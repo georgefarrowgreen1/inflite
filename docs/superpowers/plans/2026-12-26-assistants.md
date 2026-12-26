@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Starts from the newest InFlite 3 release branch (read here at `80269d06`, 3.14.1, on `test/3-release`). This branch has no `gen2/`. Everything below is under `gen2/`.
-- Four releases: Task 0; Tasks 1–4a; Tasks 5–7; Tasks 8–10. Each takes the next feature number, except Task 0, which is a fix. Version and release notes change together.
+- Four releases: Task 0; Tasks 1–4a; Tasks 5–7; Tasks 8–10, with 9a. Each takes the next feature number, except Task 0, which is a fix. Version and release notes change together.
 - A route goes in the contract first, then `npm run docs`. Screens draw only with `@inflite/ui` and ask only through `app/src/data.ts`; `npm run lint` holds this. Imports keep `.ts`. No enums.
 - A migration only adds. Take the next free number.
 - An assistant's requests, search words, and the words in what it read are never kept, logged or put in an error.
@@ -28,6 +28,7 @@
 - A dropped connection makes the assistant add the same thing twice (Task 6).
 - Tom opens the approval link that was made for Maya (Task 9).
 - A made-up link says an assistant asked for Mail when it didn't (Task 4a).
+- An app answers its own form, for something shared (Task 9a).
 
 ---
 
@@ -344,6 +345,28 @@ The page shows InFlite's own words for each step, who asked, Approve and Don't, 
 - [ ] **Step 2:** Run them. Expected: FAIL. **Step 3:** Write it. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `Say yes to a change without losing the chat`.
 
+### Task 9a: Small things, in the chat
+
+**Files:** Modify `services/web/src/mcp-now.ts`, `services/web/src/assist.ts`, `services/identity/src/access.ts`, `packages/contract/src/actor.ts`, `app/src/screens/assistant.tsx`, `app/src/screens/ask.tsx`. Test: `services/web/test/mcp-now.test.ts`, `services/identity/test/reach.test.ts`.
+
+**Interfaces — Consumes:** `mine` (Task 5), `plans.approve` with `steps`, Task 6's ten-minute rule. **Produces:**
+
+```ts
+// services/web/src/assist.ts
+export const byForm: (plan: Plan, access: { known: boolean; reach: Reach }, can: ClientCapabilities) => boolean;
+// true only if `mine` holds for every step, known, no mail in reach, acts is 'chat', and can.elicitation.form is there
+```
+
+`Reach.acts` gains `'chat'`, between `'ask'` and `'own'`. `wider` counts it as more than `ask` and less than `own`, so choosing it needs a passkey. It's refused with `mail:read` or an app that isn't `known`, as `own` is with Mail. An older release doesn't know the word and reads it as `ask`. Exact words: `Ask me in the chat`, `For small things of my own. The rest is in InFlite`. The done page offers `Next time, say yes in the chat?` once, for the first plan that `byForm` would have allowed but for `acts`.
+
+When `byForm` is true, the answer is `input_required` with `method: 'elicitation/create'`, `mode: 'form'`. The message is `Add these to InFlite? They're only yours.` There's one boolean for each step, named `s0` to `s4`, `default: true`, with the step's own words as its title. Otherwise it's Task 9's link, and then `waiting`.
+
+The answer is checked again from the start, with the plan and the connection as they are then. `accept` approves the steps that are exactly `true`. `decline`, `cancel`, no steps, a name that wasn't sent, or a value that isn't a boolean approves nothing. The form is sent once for each plan.
+
+- [ ] **Step 1: Write the failing tests:** two own steps get a form, and `s1: false` keeps only the first; a shared step, six steps, a removal, Mail on, an app that isn't known, and `acts: 'ask'` each get the link instead; `accept` sent for a plan that got the link approves nothing; Mail turned on between the form and the answer approves nothing; `s9: true` and `s0: "true"` approve nothing; the same answer twice adds one thing; choosing it without a passkey is refused; Mail turned on moves it to `ask`; the offer comes once, and not with Mail on.
+- [ ] **Step 2:** Run both files. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run them. Expected: PASS.
+- [ ] **Step 5:** Commit: `Say yes to your own small things in the chat`.
+
 ### Task 10: Pausing, and the owner's page
 
 **Files:**
@@ -372,3 +395,4 @@ The page shows InFlite's own words for each step, who asked, Approve and Don't, 
 - Is Claude a checked app:
 - Claude's Add window on a phone, and whether it's then in the app:
 - How Claude shows the link, and what it does with no answer:
+- How Claude shows the form, and whether its ticks start on:

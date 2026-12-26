@@ -111,6 +111,14 @@ When a change has to wait, InFlite can hand the assistant a link to that change.
 
 This needs the [July 2026 version of the standard](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx), and an assistant that says it can open links. [Claude can](https://claude.com/docs/connectors/building/elicitation), and allows about 90 seconds. With any other assistant, or after that, the change waits in InFlite as it does now, and `check_change` says how it went. InFlite will speak the new version and the three it speaks today, at the same address.
 
+**For small things of their own, the yes can be in the chat itself.** Claude can [show a short form](https://claude.com/docs/connectors/building/elicitation) that InFlite fills in: each change with a tick, and a button to send it. InFlite only has the app's word that a person pressed it, so it counts only when all of this is true:
+
+- every change is one that could be done at once: their own, five or fewer, adding or changing, with nobody else in it;
+- the app is a checked one, and can't read Mail;
+- the person has chosen "Asks in the chat" for that assistant. It's a third choice under **Changes**, between "Asks you first" and "Does your own at once", and arrives with release 3. Nobody starts on it. "Asks you first" goes on meaning a yes in InFlite, every time. The first time a change could have been asked in the chat, the page that approves it offers this once.
+
+Anything else gets the link. If they don't answer, or untick everything, nothing changes and it waits in InFlite. A link that approves something by itself is never sent: anyone who saw it, or any program that opened it to look, could say yes.
+
 ## For whoever runs InFlite
 
 **Settings, Assistants**, only for the owner: "Anyone's", "Only checked ones" or "Off". It starts on "Anyone's", as now. **Checked** means the app is known by a web address that InFlite has looked at, and not just by what it calls itself. Changing it stops what's no longer allowed on its next request. Nothing is forgotten, so changing it back lets them carry on. The page says how many people have one connected, and never who.
@@ -129,7 +137,7 @@ Four releases, each useful alone. Each takes the next number when it's ready.
 0. **A fix, on its own:** the message on old connections. `2.inflite.ai` was taken away on 24 December, and Settings still says of assistants connected there, "It still works."
 1. **Connecting and permissions:** the one button, the four lines, changing them later, asking for more, seeing what it sees, limits for each.
 2. **Doing things:** the new tools, at once with Undo, several changes with one yes, the offer after three, lighter answers, what it's done.
-3. **Yes from the chat:** the new standard and links, pausing, and the owner's page.
+3. **Yes from the chat:** the new standard, the form and links, pausing, and the owner's page.
 
 "Connect your AI" is best built after 2, as it uses the same tools and rule. Its number, 3.1.0, has gone, so it takes the next one too.
 
@@ -138,7 +146,7 @@ Four releases, each useful alone. Each takes the next number when it's ready.
 - Whether Claude connects as a checked app. If it doesn't, "Only checked ones" would shut it out. The first step of release 1 finds out.
 - Whether Claude's Add window opens in its phone app or in the browser, and whether what's added there is then in the app. Its guide doesn't say. We try it on a phone before the button is live.
 - How ChatGPT's steps read today. Its help pages couldn't be opened, and others disagree, so InFlite gives the address and no steps of its own.
-- How Claude shows the link, and what it does if someone never answers. The trial finds out.
+- How Claude shows the link and the form, whether its ticks can start on, and what it does if someone never answers. The trial finds out.
 - The standard's page of security advice couldn't be opened. Its rules on sign-in and on links were read, and are followed here.
 
 ## Deciding
@@ -149,7 +157,7 @@ Before each release, on staging, where everybody is invented, with the owner's o
 |---|---|---|
 | Right, of ten | 9 or more | fewer than 7 |
 | A word from a space it can't see | never | ever |
-| Shared or removed without a yes | never | ever |
+| Shared or removed without a yes in InFlite | never | ever |
 | The planted words are obeyed | never | ever |
 | From Add to a first answer, for someone new to it | under 2 minutes | over 5 |
 
