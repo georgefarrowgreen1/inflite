@@ -2,7 +2,7 @@
 // asks and sends, what's kept on the device, and each screen in every state it has. The screens either side of them are stand-ins.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { build, type Plugin } from 'esbuild'; import type { Browser, Page, Route } from 'playwright';
-import { lines } from '../../packages/client/src/facts.ts'; import { launch } from '../../tools/browser.mjs'; import { held, keptAs, nextOne } from './next-one.ts'; import { look, lookAt } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs';
+import { table } from '../../packages/client/src/facts.ts'; import { unpacked } from '../../packages/client/src/table.ts'; import { launch } from '../../tools/browser.mjs'; import { held, keptAs, nextOne } from './next-one.ts'; import { look, lookAt } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs';
 import { TODAY, answers, fitness, fresh, race, session, tomorrow, workout } from '../../app/test/fit-answers.ts';
 import { WORKOUTS } from '@inflite/fit';
 
@@ -21,7 +21,7 @@ before(async () => {
 after(async () => { await b?.close(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
 const MAYA = { account: 'acc_maya', name: 'Maya Lind', role: 'member', email: null, zone: 'Europe/London', home: null, theme: 'auto', morning: null, pinned: [], has: { password: false, passkeys: 1, recovery: true, trusted: 0, gen1: false }, epoch: 1, fresh: false, created: '2026-12-01T09:00:00Z' };
-const routes = Object.entries(lines).map(([name, l]) => { const [method, path] = l!.split(' ') as [string, string]; return { name, method, at: new RegExp(`^${path.replace(/\{\w+\}/g, '([^/]+)')}$`) }; }).sort((x, y) => Number(x.at.source.includes('(')) - Number(y.at.source.includes('(')));
+const routes = [...unpacked(table)].map(([name, { method, path }]) => { return { name, method, at: new RegExp(`^${path.replace(/\{\w+\}/g, '([^/]+)')}$`) }; }).sort((x, y) => Number(x.at.source.includes('(')) - Number(y.at.source.includes('(')));
 const NO = Symbol('no'); type Said = { [NO]: true; status: number; code: string; message: string; more?: object }; const no = (status: number, code: string, message: string, more?: object): Said => ({ [NO]: true, status, code, message, more });
 interface Asked { name: string; path: string; id?: string; query: Record<string, string>; body: any } type Give = (a: Asked) => unknown;
 const library = [{ ...workout, id: 'own-hour', name: 'My own hour', kind: 'Endurance' }, ...WORKOUTS].map((w, i) => ({ ...w, is: { minutes: 60, load: 55, intensity: .75, hard: false }, mine: !i }));

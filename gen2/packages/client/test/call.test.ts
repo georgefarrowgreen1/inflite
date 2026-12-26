@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { routes, type RouteName, type RouteSpec } from '@inflite/contract';
-import { addressOf, caller, CallFailed, factOf, newId } from '../src/call.ts'; import { live } from '../src/live.ts'; import { rest, until } from './core.ts';
+import { addressOf, caller, CallFailed, factOf, newId } from '../src/call.ts'; import { table } from '../src/facts.ts'; import { packed } from '../src/table.ts'; import { live } from '../src/live.ts'; import { rest, until } from './core.ts';
 const answers = (...all: (Response | Error)[]) => { const sent: { url: string; init: RequestInit & { headers: Record<string, string> } }[] = []; const reached: boolean[] = []; return { sent, reached, call: caller({ fetch: async (url, init) => { sent.push({ url, init: init as never }); const a = all.shift()!; if (a instanceof Error) throw a; return a; }, reached: (y) => { reached.push(y); } }) }; };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
 
@@ -10,6 +10,10 @@ test('an address carries its parts, safely', () => {
 });
 test('every route is known here as the contract has it', () => {
   for (const [n, r] of Object.entries(routes) as [RouteName, RouteSpec][]) if (r.access !== 'internal' && r.path.startsWith('/v2/')) assert.deepEqual(factOf(n), { method: r.method, path: r.path, service: r.service, open: r.access === 'public', raw: r.raw }, n);
+});
+test('the list the browser carries says nothing twice, and one that couldn’t be read back the same is never built', () => {
+  assert.ok(table.length < 11_000, `${table.length} letters`); assert.doesNotMatch(table, /v2|GET|POST/);
+  for (const path of ['/v2/x:y', '/v2/a b', '/v2/a.', '/v2/+a']) assert.throws(() => packed([['x.y', { method: 'GET', path, service: 'core', open: false }]]), /x\.y/, path);
 });
 test('a dropped connection is tried again with the same key', async () => {
   const a = answers(new TypeError('gone'), json({ ok: true })); await a.call('journal.undo', { params: { id: 'jrn_1' } }); assert.equal(a.sent.length, 2); assert.ok(a.sent[0]!.init.headers['idempotency-key']); assert.equal(a.sent[0]!.init.headers['idempotency-key'], a.sent[1]!.init.headers['idempotency-key']); assert.deepEqual(a.reached, [true]);
