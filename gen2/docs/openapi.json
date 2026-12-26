@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "3.17.3",
+  "version": "3.18.1",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
