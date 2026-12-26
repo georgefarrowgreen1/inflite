@@ -2909,6 +2909,7 @@ Never served by the front door: only services bound to each other can call these
 | `day.alerts` | core | Reminders due between two times |
 | `plans.one` | core | How a change an app put forward stands: only that app’s, and as the newest made in its place has it |
 | `plans.yes` | core | Do it, as the person whose app it is. Past forty steps in an hour it waits for them instead |
+| `plans.shown` | core | A change that waits is about to be put to its person in the app that asked for it. It’s kept once, so it’s never put to them twice |
 | `plans.no` | core | Not this one, as the person whose app it is |
 | `plans.back` | core | Put back what was done at once, or by a yes in the app, and never what they approved in InFlite |
 | `day.riding` | core | Whether they’re out on a ride now, and when at the latest that ends |
