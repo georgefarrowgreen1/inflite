@@ -125,6 +125,11 @@ test('with Asks you first, or anything else that means InFlite’s own page, a y
     const no = await t.use('card_no', { change: id }); assert.equal(no.card.state, 'waiting', `${why}: it can’t say no for her either`); assert.equal((await t.plan(id))!.state, 'proposed');
   }, o)();
 });
+test('what’s too long to be shown whole is approved in InFlite, and the card says so', both(async (t) => {
+  const long = { id: 'b', do: 'create', say: 'x', item: { type: 'document', title: 'Plans', data: { kind: 'note', body: `<p>${'word '.repeat(80)}</p>` } } }, { change: id, card } = await put(t, [step('a', 'Milk'), long]), { text } = await t.use('card_state', { change: id }); assert.ok(YesCard.safeParse(card).success); assert.deepEqual([card.here, card.long, card.already, card.mail], [false, true, undefined, undefined]); assert.doesNotMatch(text, /whole/);
+  const r = await t.use('card_yes', { change: id, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.long, r.card.state, r.out.open, t.yeses()], [false, true, 'waiting', card.open, 0]); assert.doesNotMatch(r.text, /whole/); assert.deepEqual(await t.titles(), []);
+  assert.equal((await put(t, [step('a', 'Oats')])).card.long, undefined);
+}, CHAT));
 test('one that’s paused hears that, and nothing of which cards or tools it had', both(async (t) => {
   t.be({ ...CHAT, held: 'person', scopes: [] }); const r = await t.use('add_task', { title: 'Milk' }); assert.equal(r.isError, true); assert.equal(r.text, 'Maya has paused this in InFlite.');
 }, CHAT));
