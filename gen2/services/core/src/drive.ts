@@ -10,13 +10,15 @@ import { roomFor, roomThere, type Drive } from './room.ts';
 import { dataOf, erase, write, type Row } from './store.ts';
 import { clip } from './views/say.ts';
 
-const PART = 8 * 1024 ** 2, HOUR = 36e5, FILE = "json_extract(i.data, '$.file')", DOC = "i.type = 'document'";
+const PART = 8 * 1024 ** 2, HOUR = 36e5, /** a picture waits this long to see whether it's for a note, which isn't saved until after it's up */ LOOK = 2 * 60e3, FILE = "json_extract(i.data, '$.file')", DOC = "i.type = 'document'";
 export const driveOf = (db: D1Database, account: string) => db.prepare('SELECT * FROM drives WHERE account = ?1').bind(account).first<Drive>();
 /** Someone other than `who` has it too, as it is or as it was. (`+` keeps to the index on what's named: ./stored.ts) */
 const OTHERS = (who: string) => `(EXISTS (SELECT 1 FROM items i WHERE ${DOC} AND ${FILE} = +s.key AND +i.owner <> ${who}) OR EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND +i.owner <> ${who}))`;
 const THEIRS = `(EXISTS (SELECT 1 FROM items i WHERE ${DOC} AND ${FILE} = +s.key AND +i.owner = ?1) OR EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND +i.owner = ?1))`;
-/** Those of ?1's that may go to their Drive: a file of theirs, that nobody else has a copy of, and that isn't just being brought from the older InFlite. */
-export const GOES = `s.account = ?1 AND s.gone IS NULL AND s.place IS NULL AND s.size > 0 AND ${THEIRS} AND NOT ${OTHERS('?1')}
+/** The pictures in ?1's notes, which stay with the note. (Asked once for them all, not once a file: it names nothing outside itself) */
+const NOTED = `(SELECT json_extract(p.data, '$.file') FROM items n CROSS JOIN items p WHERE n.owner = ?1 AND n.type = 'document' AND n.deleted IS NULL AND instr(n.data, '/v2/files/itm_') AND p.owner = ?1 AND p.type = 'document' AND json_extract(p.data, '$.file') IS NOT NULL AND instr(n.data, '/v2/files/' || p.id))`;
+/** Those of ?1's that may go to their Drive: a file of theirs, that nobody else has a copy of, that isn't in a note, and that isn't just being brought from the older InFlite. */
+export const GOES = `s.account = ?1 AND s.gone IS NULL AND s.place IS NULL AND s.size > 0 AND ${THEIRS} AND NOT ${OTHERS('?1')} AND s.key NOT IN ${NOTED}
   AND NOT EXISTS (SELECT 1 FROM carried c WHERE c.key = s.key AND json_extract(c.more, '$.fresh') IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM crossings x WHERE x.account = ?1 AND x.area = 'files' AND x.state IN ('copying', 'checked'))`;
 /** Those in ?1's Drive that InFlite still has. */
 const IN = 's.holder = ?1 AND s.place IS NOT NULL AND s.gone IS NULL AND s.lost IS NULL';
@@ -62,6 +64,8 @@ export async function notElsewhere(db: D1Database, me: string, keys: string[]): 
 }
 
 type Job = AnswerOf<'drive.next'>['job'];
+// (not one that was here when they last connected it, or asked for all of them to go)
+const FRESH = `(s.mime LIKE 'image/%' AND s.made > ?2 - ${LOOK} AND s.made > (SELECT at FROM drives WHERE account = ?1))`;
 async function next(c: Ctx, d: Drive): Promise<Job> {
   const db = c.env.DB, me = d.account, now = +c.now, one = <T>(sql: string, ...v: unknown[]) => db.prepare(sql).bind(me, now, ...v).first<T>(), ready = '(s.wait IS NULL OR s.wait <= ?2)';
   // what they've let go of for good here goes to Google's bin, where it can still be found for a while
@@ -73,8 +77,9 @@ async function next(c: Ctx, d: Drive): Promise<Job> {
   if (put) return { do: 'put', key: put.key, file: put.place, name: named(put.name), old: !!put.old };
   if (d.full && d.full > now) return { do: 'none' };
   // (one that doesn't fit there waits, and doesn't keep a smaller one from going)
-  const send = await one<{ key: string; size: number; mime: string; name: string; old: number }>(`SELECT s.key, s.size, s.mime, ${NAME} AS name, ${OLD} AS old FROM stored s WHERE ${GOES} AND s.made > ?3 AND s.size <= ?4 AND ${ready} ORDER BY s.made DESC, s.key LIMIT 1`, d.after, roomThere(d));
+  const send = await one<{ key: string; size: number; mime: string; name: string; old: number }>(`SELECT s.key, s.size, s.mime, ${NAME} AS name, ${OLD} AS old FROM stored s WHERE ${GOES} AND s.made > ?3 AND s.size <= ?4 AND ${ready} AND NOT ${FRESH} ORDER BY s.made DESC, s.key LIMIT 1`, d.after, roomThere(d));
   if (send) return { do: 'send', key: send.key, name: named(send.name), mime: send.mime, size: send.size, old: !!send.old };
+  if (await one(`SELECT 1 AS x FROM stored s WHERE ${GOES} AND s.made > ?3 AND ${ready} AND ${FRESH} LIMIT 1`, d.after)) return { do: 'none', in: LOOK / 1000 };
   // (all that could go has gone: what they asked for is done)
   if (d.many !== null && !await one(`SELECT 1 AS x FROM stored s WHERE ${GOES} AND s.made > ?3 AND ?2 LIMIT 1`, d.after)) { await db.prepare('UPDATE drives SET many = NULL WHERE account = ?1').bind(me).run(); c.touch(me); }
   return { do: 'none' };
@@ -110,7 +115,7 @@ export const driveViews: Pick<Handlers<'core', Env>, 'drive.look' | 'drive.set' 
   },
   async 'drive.set'(c) {
     const db = c.env.DB, me = c.actor.account, d = await mine(c), n = async (sql: string) => (await db.prepare(`SELECT count(*) AS n, coalesce(sum(s.size), 0) AS size FROM stored s WHERE ${sql}`).bind(me).first<{ n: number; size: number }>())!;
-    if (c.body.do === 'all') { const { n: many } = await n(GOES); await db.prepare("UPDATE drives SET state = 'on', after = 0, many = ?2, full = NULL WHERE account = ?1").bind(me, many || null).run(); await db.prepare('UPDATE stored SET wait = NULL WHERE account = ?1 AND place IS NULL AND wait IS NOT NULL').bind(me).run(); }
+    if (c.body.do === 'all') { const { n: many } = await n(GOES); await db.prepare("UPDATE drives SET state = 'on', after = 0, many = ?2, full = NULL, at = ?3 WHERE account = ?1").bind(me, many || null, +c.now).run(); await db.prepare('UPDATE stored SET wait = NULL WHERE account = ?1 AND place IS NULL AND wait IS NOT NULL').bind(me).run(); }
     // (whatever hasn't gone, or has come back, stays here; what's added from now on still goes)
     if (c.body.do === 'stop') await db.prepare("UPDATE drives SET state = 'on', after = ?2, many = NULL WHERE account = ?1").bind(me, +c.now).run();
     if (c.body.do === 'back' && d.state !== 'back') { const { n: many, size } = await n(IN); await roomFor(c.env, me, size, +c.now); await db.prepare("UPDATE drives SET state = 'back', many = ?2 WHERE account = ?1").bind(me, many || null).run(); await db.prepare('UPDATE stored SET wait = NULL WHERE holder = ?1').bind(me).run(); }

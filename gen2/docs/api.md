@@ -863,7 +863,22 @@ Copy a file, or a folder and what’s in it. `file.copy`
 How much room your files take, and what takes most. `files.room`
 
 - Who: signed in, or `notes:read`
-- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[], now: string }`
+- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[], drive?: { who: string, state: "on" | "back" | "off", count: whole number, size: whole number, used?: whole number, limit?: whole number, folder?: string, full: boolean, here: { count: whole number, size: whole number }, moving?: { of: whole number, done: whole number } }, now: string }`
+
+### GET /v2/drive
+
+Which of your files are in your Google Drive. `drive.look`
+
+- Who: signed in, not a guest
+- Answer: `{ files: { item: string, file: string }[], folder?: string }`
+
+### PUT /v2/drive
+
+Move what’s here to your Google Drive, bring it all back and then disconnect, or stop doing either. `drive.set`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the body: `{ do: "all" | "back" | "stop" }`
+- Answer: `{ ok: true }`
 
 ### POST /v2/versions/empty
 
@@ -3125,6 +3140,13 @@ Never served by the front door: only services bound to each other can call these
 | `spaces.accounts` | core | Who’s in a space |
 | `spaces.enter` | core | An invitation accepted |
 | `core.export` | core | Everything core holds about an account |
+| `drive.on` | core | They’ve signed in to a Google Drive: files added from now on go there. Refused if theirs are in another account’s |
+| `drive.off` | core | They’ve disconnected it. What’s there stays there |
+| `drive.next` | core | What’s to be done next with their Drive |
+| `drive.part` | core | A piece of a file on its way there |
+| `drive.did` | core | How it went. `ok: false`: it wasn’t taken, and what was sent isn’t wanted there |
+| `drive.told` | core | What their Drive says of itself, and what has changed there |
+| `drive.leave` | core | They’re leaving: what others have too is brought here from their Drive first |
 | `core.remove` | core | Delete it all |
 | `mail.given` | mail | Everyone who has or has had Mail, for the owner’s page |
 | `mail.ingest` | mail | A message a mailbox connector fetched |
@@ -3146,6 +3168,8 @@ Never served by the front door: only services bound to each other can call these
 | `mail.titles` | mail | What these conversations are about: only theirs, and only what’s still here |
 | `mail.stopped` | mail | What came of asking |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
+| `drive.read` | live | A file in their Google Drive, or a piece of it |
+| `drive.tend` | live | There’s something to do with their Drive |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
 | `live.end` | live | Close streams whose sign-in has ended |
 | `moves.run` | live | Move every area for someone who hasn’t come to do it, and quieten nothing |

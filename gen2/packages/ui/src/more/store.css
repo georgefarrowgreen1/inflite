@@ -1,0 +1,26 @@
+/* Where files are kept. Each is water, as deep as it's full: over .4 the words are in it, and under that they float on it */
+.i-store-wells { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.i-store-well { --tall: 212px; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s4); min-width: 0; min-height: var(--tall); padding: var(--s4); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.i-store-well[data-wide] { --tall: 148px; }
+/* (the ring is over the water, or a full one would hide it) */
+.i-store-well[data-on]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--light-sun); pointer-events: none; }
+.i-store-well[data-off] { background: none; box-shadow: none; border: 2px dashed var(--line); padding: 14px; }
+
+.i-store-water { --top: var(--water-1); position: absolute; z-index: -1; inset: auto 0 0; height: calc(var(--deep) * 100%); background: linear-gradient(var(--water-1), var(--water-2) 22px, var(--water-3)); transition: height var(--draw) var(--ease); }
+.i-store-well[data-warm] .i-store-water { --top: var(--dusk-1); background: linear-gradient(var(--dusk-1), var(--dusk-2) 60%, var(--dusk-3)); }
+.i-store-well[data-high]:not([data-warm]) .i-store-water { background: linear-gradient(var(--water-2), var(--water-3)); --top: var(--water-2); }
+.i-store-water svg { position: absolute; inset: auto auto calc(100% - 1px) 0; width: 200%; height: 13px; fill: var(--top); animation: i-store-settle 5s var(--ease) both; }
+@starting-style { .i-store-water { height: 0; } }
+@keyframes i-store-settle { from { transform: translateX(-50%) scaleY(1.5); } to { transform: translateX(0); } }
+.i-store-water svg { transform-origin: bottom; }
+
+.i-store-name { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: var(--t3); min-height: 20px; }
+.i-store-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--light-sun); box-shadow: 0 0 0 1px var(--light-night), 0 0 0 5px color-mix(in srgb, var(--light-sun) 40%, transparent); }
+.i-store-said { display: grid; margin-block-end: calc(var(--deep) * var(--tall)); transition: margin var(--draw) var(--ease); }
+.i-store-said strong { font-size: var(--t6); letter-spacing: -.02em; line-height: 1.1; }
+.i-store-said span { font-size: var(--t2); color: var(--mut); overflow-wrap: anywhere; }
+.i-store-well[data-wet] .i-store-said { margin: 0; }
+.i-store-well[data-wet] .i-store-said, .i-store-well[data-wet] .i-store-said span, .i-store-well[data-high] .i-store-name { color: var(--on-navy); }
+.i-store-well[data-warm][data-wet] .i-store-said, .i-store-well[data-warm][data-wet] .i-store-said span, .i-store-well[data-warm][data-high] .i-store-name { color: var(--light-night); }
+@media (prefers-reduced-motion: reduce) { .i-store-water svg { animation: none; } }
+@media (forced-colors: active) { .i-store-water { display: none; } .i-store-well { border: 1px solid CanvasText; } .i-store-well[data-on] { border-width: 3px; } .i-store-well[data-wet] :is(.i-store-said, .i-store-name) { color: CanvasText; } }

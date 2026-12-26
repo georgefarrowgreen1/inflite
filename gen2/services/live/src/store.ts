@@ -46,14 +46,14 @@ async function send(h: Hands, job: { key: string; name: string; mime: string; si
   h.forget(); return so;
 }
 /** Sees to what's waiting. `more`: there's more to do, so again straight away. `end`: it's all back in InFlite, and the Drive's to be let go of. */
-export async function tend(h: Hands): Promise<{ more: boolean; end?: true; sent: number; back: number }> {
+export async function tend(h: Hands): Promise<{ more: boolean; /** seconds until there may be more */ in?: number; end?: true; sent: number; back: number }> {
   const until = h.now() + LONG, sum = { sent: 0, back: 0 }, { store, api } = h; let looked = false, folder = '', older = '';
   const room = async () => { const r = await store.room({ api }); if (r) await core(h, 'drive.told', { used: r.used, most: r.most }); };
   // (first what they've done there themselves, so that nothing below is done with a file that has gone or changed)
   for (let since = h.since; ;) { h.stopped(); const c = await store.changes({ api, since }); if (c.changes.length) await core(h, 'drive.told', { changes: c.changes }); await h.got(since = c.next); if (!c.more) break; }
   await room();
   for (;;) {
-    h.stopped(); const n = await core(h, 'drive.next'), job = n.job; if (job.do === 'none' || job.do === 'end') { if (sum.sent) await room(); return { more: false, ...job.do === 'end' ? { end: true } : {}, ...sum }; }
+    h.stopped(); const n = await core(h, 'drive.next'), job = n.job; if (job.do === 'none' || job.do === 'end') { if (sum.sent) await room(); return { more: false, ...job.do === 'end' ? { end: true } : job.in ? { in: job.in } : {}, ...sum }; }
     const folders = async (old: boolean) => {
       if (!looked) { folder = await store.folder({ api, had: n.folder, name: FOLDER }); if (folder !== n.folder) await core(h, 'drive.told', { folder }); looked = true; }
       if (old && !older) { older = await store.folder({ api, had: n.older, name: OLDER, within: folder }); if (older !== n.older) await core(h, 'drive.told', { older }); } return old ? older : folder;

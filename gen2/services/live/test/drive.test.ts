@@ -84,3 +84,9 @@ test('leaving InFlite: what others have comes back first, their Drive keeps the 
   await s.core.ok(background(ada, 'system'), 'drive.leave'); await j.w.t.ok(background(ada, 'system'), 'live.remove'); await s.gone(ada); assert.equal(g.revoked, 1); assert.deepEqual(g.names(), ['Home.txt', 'Mine.txt']); assert.deepEqual(await s.all('SELECT * FROM drives'), []);
   const has = await s.all<{ id: string }>('SELECT id FROM items WHERE deleted IS NULL AND title = ?1', 'Home.txt'); if (has.length) assert.equal(await s.open(maya, it.id), 'for the house');
 });
+test('a picture in a note stays with the note; one that isn’t in any goes, once it’s had time to be', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); const pic = await s.up(ada, 'Boiler.png', 'a picture', { mime: 'image/png' }), loose = await s.up(ada, 'Garden.png', 'another', { mime: 'image/png' });
+  await j.pass(); assert.deepEqual(g.names(), [], 'neither’s been long enough here to know'); await s.core.ok(ada, 'items.make', { body: { type: 'document', title: 'Boiler', space: 'me', data: { kind: 'note', body: `<p>This one</p><img src="/v2/files/${pic.id}" alt="">` } } } as never);
+  // (core's clock is the real one)
+  await s.env.DB.prepare('UPDATE stored SET made = made - 180000').run(); await s.env.DB.prepare('UPDATE drives SET after = after - 180000, at = at - 180000').run(); await w.pass(3 * 60e3); await j.pass(); assert.deepEqual(g.names(), ['Garden.png']); assert.equal((await j.room())!.here.count, 0); await j.set('all'); await w.pass(HOUR); await j.pass(); assert.deepEqual(g.names(), ['Garden.png']); assert.equal(await s.open(ada, pic.id), 'a picture'); assert.equal(await s.open(ada, loose.id), 'another'); assert.equal((await j.room())!.moving, undefined);
+});

@@ -96,11 +96,11 @@ export const kindOf = <C extends Pick<Connection, 'id'>>(c: Pick<Connection, 'id
 export function connectionSaid(c: Connection, now: number, zone: string): string {
   switch (c.state) {
     case 'off': return c.gives; case 'soon': return c.note ?? 'Not ready yet.'; case 'paused': return 'Paused'; case 'signed-out': return 'Needs you to sign in again'; case 'failing': return c.note ?? 'Isn’t answering. InFlite keeps trying.';
-    default: return c.lastSync ? `${c.signIn === 'key' ? 'Last sent' : 'Read'} ${lower(ago(c.lastSync, now, zone))}` : c.signIn === 'key' ? 'Waiting for the first one to be sent' : 'Reading for the first time';
+    default: return c.kind === 'files' ? `Keeps your files${c.account ? `, in ${c.account}’s Drive` : ''}` : c.lastSync ? `${c.signIn === 'key' ? 'Last sent' : 'Read'} ${lower(ago(c.lastSync, now, zone))}` : c.signIn === 'key' ? 'Waiting for the first one to be sent' : 'Reading for the first time';
   }
 }
 /** Whether it's doing just what it should: nothing about that is worth a line of its own. */
-const well = (c: Connection, now: number) => c.state === 'on' && c.signIn !== 'key' && !!c.lastSync && now - Date.parse(c.lastSync) < 36e5;
+const well = (c: Connection, now: number) => c.state === 'on' && c.signIn !== 'key' && c.kind !== 'files' && !!c.lastSync && now - Date.parse(c.lastSync) < 36e5;
 /** A group of them, with what several would each say said once, over them all. A row then says only what's different about it: whose it is, what it
  *  gives, or how it stands. What's wrong with one is always on its own row, however many it's wrong with. */
 export function saidOnce(all: Connection[], now: number, zone: string): { over?: string; rows: { of: Connection; detail: string }[] } {

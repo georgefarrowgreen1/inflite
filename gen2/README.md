@@ -42,7 +42,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/doors` | The first generation's old addresses, once each is opened here. |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
 
-Calls go one way: `web` to the others, `live` to `core`, `mail`, `chat` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
+Calls go one way: `web` to the others, `live` to `core`, `mail`, `chat` and `identity`, and some of them to the first generation. `core` calls `live` for one thing: a file kept in someone’s own Google Drive, as only `live` holds a sign-in to anywhere. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
 
 ## Write a screen
 
@@ -106,7 +106,7 @@ The first time, queues, databases and secrets come before the first release: a W
 | `KEEP_KEY` | identity, mail, live | Locks sign-ins at rest. 32 characters or more, different in each. **Never change one**: what it locked can’t be opened again. |
 | `OWNER_GEN1` | identity | The owner’s first-generation account id. [Going live](docs/going-live.md) says how to find it. |
 | `HUB_KEY` | web | Optional. With it the first generation’s apps believe where a request came from, but only while their own Workers hold the same one. Today they hold none. |
-| `GOOGLE_ID`, `GOOGLE_SECRET` | live | Google Calendar, Contacts, Gmail and Drive. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://inflite.ai/v2/connections/<id>/back`. |
+| `GOOGLE_ID`, `GOOGLE_SECRET` | live | Keeping files in someone’s own Google Drive. With `GOOGLE_WIDE` set to anything as well, Google Calendar, Contacts and Gmail, whose permissions Google has to review first. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://inflite.ai/v2/connections/<id>/back`. |
 | `APNS_KEY_ID`, `APNS_KEY` | live | Notifications in the iPhone app. |
 
 Staging needs `KEEP_KEY`, in the same three, and a `GEN2_KEY` of its own, shared with what stands in for the first generation there (below), not with the real one. The iPhone app’s name, `APPLE_APP`, isn’t a secret: it’s in web’s and live’s `wrangler.jsonc`.

@@ -5,9 +5,9 @@ import { Glyph, type GlyphName } from './glyphs.tsx';
 type Kids = { children?: ComponentChildren };
 type Tap = (e: TargetedMouseEvent<HTMLElement>) => unknown;
 
-/** `kind="go"` is the lime one: at most one on a screen, for its main action. With `pressed`, true or false, it's one of several small ones that can each
+/** `kind="go"` is the lime one: at most one on a screen, for its main action. `sun` is its warm twin, on a screen with none. With `pressed`, true or false, it's one of several small ones that can each
  *  be on: any number of them, wrapping in a Line under a Label. (For one of a few, use Choice.) */
-export interface ButtonProps extends Kids { onClick?: Tap; kind?: 'go' | 'bad' | 'plain'; glyph?: GlyphName; wide?: boolean; disabled?: boolean; href?: string; type?: 'button' | 'submit'; form?: string; label?: string; pressed?: boolean; expanded?: boolean; popup?: 'menu' | 'dialog'; id?: string; inputRef?: Ref<HTMLButtonElement> }
+export interface ButtonProps extends Kids { onClick?: Tap; kind?: 'go' | 'sun' | 'bad' | 'plain'; glyph?: GlyphName; wide?: boolean; disabled?: boolean; href?: string; type?: 'button' | 'submit'; form?: string; label?: string; pressed?: boolean; expanded?: boolean; popup?: 'menu' | 'dialog'; id?: string; inputRef?: Ref<HTMLButtonElement> }
 export function Button({ children, kind, glyph, wide, disabled, href, type = 'button', label, pressed, expanded, popup, inputRef, ...rest }: ButtonProps) {
   const inside = <>{glyph && <Glyph name={glyph} />}{children}</>;
   if (href) return <a class="i-btn" href={href} data-kind={kind} data-wide={wide || undefined} aria-label={label} onClick={rest.onClick} id={rest.id}>{inside}</a>;

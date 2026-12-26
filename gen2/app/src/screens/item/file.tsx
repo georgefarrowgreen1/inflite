@@ -6,6 +6,8 @@ import { Banner, Button, FileButton, FileLink, Label, Line, Menu, Out, Preview, 
 import type { Item } from '@inflite/contract';
 import { addressOf, call, failed, items, load, me, online, refresh, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
+import { fileAt } from '../../parts/drive.ts';
+import { useInDrive } from '../../parts/in-drive.ts';
 import { addedSaid, showsAs, webOf, type Fact } from '../../parts/facts.ts';
 import { isOpen } from '../../parts/item.tsx';
 import { CopySheet } from '../../parts/folders.tsx';
@@ -37,7 +39,7 @@ export const inReach = (item: AFile) => !!item.data.file && (online.value || her
 export interface Filed { /** its main buttons */ main: ComponentChildren[]; more: MenuItem[]; body: ComponentChildren; facts: Fact[] }
 /** `fixed`: it can only be looked at. `onShare`: shows who can see it, for one that's too large for a message. */
 export function WithFile({ item, folder, fixed, onShare, children }: { item: AFile; folder?: Item | null; fixed: boolean; onShare: () => void; children: (of: Filed) => ComponentChildren }) {
-  const [open, set] = useState<Open>(''), shut = () => set(''), { zone, now } = useNow(), pin = usePinned(item.id, `“${item.title}”`), here = hereOf(item.id), /** asked for, or in a folder that is */ held = !!here && (here.asked || here.folder), going = uploads.value.filter((u) => u.replaces === item.id), kept = !!item.data.file, can = inReach(item), on = online.value, guest = isGuest(), how = showsAs(item.data.mime), src = kept ? srcOf(item) : undefined;
+  const [open, set] = useState<Open>(''), shut = () => set(''), { zone, now } = useNow(), pin = usePinned(item.id, `“${item.title}”`), drive = useInDrive().get(item.id), here = hereOf(item.id), /** asked for, or in a folder that is */ held = !!here && (here.asked || here.folder), going = uploads.value.filter((u) => u.replaces === item.id), kept = !!item.data.file, can = inReach(item), on = online.value, guest = isGuest(), how = showsAs(item.data.mime), src = kept ? srcOf(item) : undefined;
   // (only for whoever may, and has a space to share it in)
   const { spaces } = useSpaces(), who = !fixed && writable(spaces).length ? onShare : undefined;
   // (the viewer isn't fetched for something that isn't a picture; and by the time one's been seen, it's here)
@@ -50,7 +52,7 @@ export function WithFile({ item, folder, fixed, onShare, children }: { item: AFi
     ...(on && !fixed && !guest && !going.length ? [{ label: 'Replace it', glyph: 'repeat' as const, onPick: () => set('replace') }] : []), { label: 'Earlier versions', glyph: 'clock', onPick: () => set('versions') },
     ...(on && !guest ? [{ label: item.space !== 'me' && item.owner !== me.value?.account ? 'Keep your own copy' : 'Make a copy', glyph: 'plus' as const, onPick: () => set('copy') }] : []), ...sendable(item, { can, onShare: who, share: () => set('share') }),
     ...(canKeep.value || held ? [held ? { label: 'Take off this device', glyph: 'close' as const, onPick: () => { void takeOff(item); } } : { label: 'Keep on this device', glyph: 'down' as const, onPick: () => { void keep(item); } }] : []), ...(on ? [pin.item] : [])];
-  return <>{children({ main, more, facts: factsIn(item, folder, held ? here!.state : null, { zone, now }),
+  return <>{children({ main, more, facts: factsIn(item, folder, held ? here!.state : null, { zone, now }, drive),
     body: kept && <><Coming all={going} /><Inside key={item.data.file} item={item} here={held ? here!.state : null} onOpen={() => { void look(); }} /></> })}
     {open === 'replace' && <ReplaceSheet item={item} onClose={shut} />}{open === 'versions' && <VersionsSheet item={item} fixed={fixed} onClose={shut} />}{open === 'copy' && <CopySheet item={item} onClose={shut} />}{open === 'share' && <ShareOut item={item} onClose={shut} />}{open === 'pictures' && Pictures && <Pictures item={item} onShare={who} onClose={shut} />}</>;
 }
@@ -58,9 +60,9 @@ let Pictures: typeof import('./pictures.tsx')['Pictures'] | null = null; const h
 
 /** Where a file is, and since when. (Its line has what it is, and when it runs out.) `here`: how it's doing on this device, when it's wanted there. (Something in
  *  another space than its folder isn't in it, for whoever sees either) */
-function factsIn(item: AFile, folder: Item | null | undefined, here: Here['state'] | null, a: { zone: string; now: number }): Fact[] {
+function factsIn(item: AFile, folder: Item | null | undefined, here: Here['state'] | null, a: { zone: string; now: number }, drive?: string): Fact[] {
   const page = item.data.file && webOf(item.data.outside);
-  return [...(folder?.space === item.space ? [{ name: 'In', ways: [{ label: folder.title || 'Untitled', href: hrefOf(folder) }] }] : []), ...(page ? [{ name: 'Also kept', ways: [{ label: 'Where it came from', href: page, out: true }] }] : []), { name: 'Added', text: cap(addedSaid(item.created, a).replace('Added ', '')) }, ...(here ? [here === 'full' ? { name: 'On this device', ways: [{ label: 'There isn’t room for it yet', href: '/settings/storage' }] } : { name: 'On this device', text: here === 'here' ? 'Opens with no connection' : 'On its way' }] : [])];
+  return [...(folder?.space === item.space ? [{ name: 'In', ways: [{ label: folder.title || 'Untitled', href: hrefOf(folder) }] }] : []), ...(drive ? [{ name: 'Kept in', ways: [{ label: 'Google Drive', href: fileAt(drive), out: true }] }] : []), ...(page ? [{ name: 'Also kept', ways: [{ label: 'Where it came from', href: page, out: true }] }] : []), { name: 'Added', text: cap(addedSaid(item.created, a).replace('Added ', '')) }, ...(here ? [here === 'full' ? { name: 'On this device', ways: [{ label: 'There isn’t room for it yet', href: '/settings/storage' }] } : { name: 'On this device', text: here === 'here' ? 'Opens with no connection' : 'On its way' }] : [])];
 }
 
 /* ---- what's in it ---- */

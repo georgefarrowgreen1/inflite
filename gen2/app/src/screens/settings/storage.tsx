@@ -5,20 +5,25 @@ import { Banner, Button, Card, Label, Meter, Row, Rows, Sheet, Stack, Text, Thin
 import type { AnswerOf } from '@inflite/contract';
 import { call, load, me, online, refresh, useRoute, type Read } from '../../data.ts';
 import { NO_KEEPING, canKeep, onDevice, takeAllOff, takeOff } from '../../parts/kept-files.ts';
+import { DRIVE, roomSaid, standsOf } from '../../parts/drive.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf } from '../../parts/kinds.ts';
 import { useNow } from '../../parts/now.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { count, dateName, dayAt, listOf, sizeName } from '../../parts/words.ts';
+import { at, go } from '../../router.ts';
 import type { Section, Told } from '../settings.tsx';
+import { Drive, Places, again } from './drive.tsx';
 
 type Room = AnswerOf<'files.room'>;
-/** For its row in Settings. How much of it is used: '340 MB of 1 GB'. */
-export const useStorage = (on: boolean): Told => { const r = useRoute('files.room', on ? {} : null, { fresh: 60e3 }).data; return r && `${sizeName(r.used)} of ${sizeName(r.limit)}`; };
+/** For its row in Settings. How much of it is used, '340 MB of 1 GB', or that they're in their Drive. */
+export const useStorage = (on: boolean): Told => { const r = useRoute('files.room', on ? {} : null, { fresh: 60e3 }).data; return r && roomSaid(r); };
 
-export const Storage: Section = () => {
-  const room = useRoute('files.room', {}), guest = me.value?.role === 'guest';
-  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => <><InAll r={r} of={room} /><Largest all={r.largest} /></>}</Ready><OnThisDevice /><Maps />{!guest && <FromOlder />}</Stack>;
+export const Storage: Section = ({ query }) => {
+  const room = useRoute('files.room', {}), guest = me.value?.role === 'guest', links = useRoute('connections.list', guest ? null : {}), [came, set] = useState<Record<string, string> | null>(null), [asked, ask] = useState(false), c = links.data?.connections.find((x) => x.id === DRIVE) ?? (links.data ? null : undefined);
+  // (what came of signing in to Google. Said once: the address is put back. And only once it's known how things stand since, not as they were before)
+  useEffect(() => { if (query.on !== DRIVE && query.not !== DRIVE) return; ask(true); go(at.peek().path.split('?')[0]!, { replace: true }); void again().then(() => set(query), () => set(query)).finally(() => ask(false)); }, [query.on, query.not]);
+  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => { const is = standsOf(c, r.drive, me.value); return <>{asked ? <Waiting lines={4} label="Seeing how that went" /> : <><Places r={r} is={is} /><Drive r={r} is={is} came={came} onSeen={() => set(null)} /></>}<InAll r={r} of={room} />{!r.drive?.count && <Largest all={r.largest} />}</>; }}</Ready><OnThisDevice /><Maps />{!guest && <FromOlder />}</Stack>;
 };
 
 /** What there is to clear, as words that begin a sentence: "The Bin has 200 MB". */
@@ -32,8 +37,11 @@ function InAll({ r, of }: { r: Room; of: Read<Room> }) {
   const [asking, ask] = useState(false), doing = useDoing(), files = Math.max(0, r.used - r.versions - r.bin), near = nearlySaid(r), share = (n: number) => r.limit > 0 ? n / r.limit : 0;
   // (only what was there when it was looked at, by InFlite's clock and not this device's: a file replaced since keeps what it was before)
   const clear = async () => { const got = await doing.run(() => call('versions.empty', { body: { before: r.now } })); if (!got.ok) return; ask(false); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
+  // (the water over this says how full it is: this is what there is to clear, when there's something)
+  if (!near && !r.bin && !r.versions) return r.count || r.drive ? null : <Text size={2} tone="mut">Files you add, and pictures in your notes, are counted here.</Text>;
+  if (!r.bin && !r.versions) return <Banner tone="bad">{near}</Banner>;
   return <><Card><Stack gap={3}><Meter label={`${sizeName(r.used)} used`} said={`of ${sizeName(r.limit)}`} parts={[{ share: share(files), name: `Files, ${sizeName(files)}` }, ...(r.versions > 0 ? [{ share: share(r.versions), name: `Earlier versions, ${sizeName(r.versions)}` }] : []), ...(r.bin > 0 ? [{ share: share(r.bin), name: `The Bin, ${sizeName(r.bin)}` }] : [])]} />
-    {near ? <Banner tone="bad">{near}</Banner> : !r.count && <Text size={2} tone="mut">Files you add, and pictures in your notes, are counted here.</Text>}
+    {near && <Banner tone="bad">{near}</Banner>}
     {r.bin > 0 && <Button wide href="/bin">Open the Bin</Button>}{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => { doing.clear(); ask(true); }}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
     {asking && <Sheet title="Clear earlier versions?" onClose={() => ask(false)} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>}</>;
 }

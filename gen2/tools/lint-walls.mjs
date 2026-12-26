@@ -1,5 +1,5 @@
 // Keeps the parts apart: node tools/lint-walls.mjs
-// Calls go one way (web to the rest, live to core, mail, identity and chat, some of them to the first generation, nothing to web), only the front door
+// Calls go one way (web to the rest, live to core, mail, identity and chat, some of them to the first generation, core to live for a file in someone's Drive, nothing to web), only the front door
 // and the status page have an address, no file lays a route of the zone's (tools/switch.mjs does), a part is used only by name, and staging never touches anything live.
 import { existsSync } from 'node:fs'; import { dirname, join } from 'node:path/posix'; import { code, files, jsonc, lineOf, quoted, report, root, uncommented } from './source.mjs';
 
@@ -42,7 +42,8 @@ const OLD_SEAL = /\bsealGen1\w*/, PUTS_BACK = 'app/src/chat/back.ts', OLD_WAY = 
 /** The services each one may be bound to: ours by name, and the first generation's by the Worker's. */
 export const calls = {
   web: ['identity', 'core', 'mail', 'live', 'routes', 'chat', 'status', 'inflite-apps'], live: ['core', 'mail', 'identity', 'chat', 'inflite-apps'],
-  identity: ['inflite-apps'], core: ['inflite-apps'], mail: ['inflite-email'], routes: [], chat: ['inflite-apps'], status: [],
+  // (core asks live for one thing: a file that's in someone's own Google Drive, since only live holds a sign-in to anywhere)
+  identity: ['inflite-apps'], core: ['live', 'inflite-apps'], mail: ['inflite-email'], routes: [], chat: ['inflite-apps'], status: [],
   doors: ['inflite-apps', 'inflite-email', 'inflite', 'inflite-next'],
 };
 /** The ones with an address: the front door, and the page that says how it is when it doesn't answer. */

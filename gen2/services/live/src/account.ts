@@ -544,7 +544,7 @@ export class Account {
     const part = await this.part(id), here = part?.state === 'moved';
     // (or it has just come and all of it is being gone through once more for its links, which takes every answer the older one gives in a minute. If that won't go, this doesn't wait for it)
     if (moving.busy(part) || await heldByFitness(this.env, this.account, id) || here && part.step === 'links' && !moving.failing((k) => this.recall(k), part)) { if (full) this.next(id, this.d.now() + 5 * MIN); return; }
-    const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
+    const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, soon = 0, sent = 0;
     try {
       // (not looked at while Mail's off for them, which is nothing wrong with it. They look when they're next here, and it's read as soon as it's on)
       if (c.kind === 'mail') { if (!await mayMail(this.env, actor)) { this.remember(`off:${id}`, '1'); this.next(id, this.d.now() + 6 * HOUR); return; } this.forget(`off:${id}`); }
@@ -554,7 +554,7 @@ export class Account {
       if (c.store) {
         const k = `going:${id}`, r = await tend({ env: this.env, actor: system(this.account), store: c.store, api, now: () => this.d.now(), stopped, touched: (t) => { h.touched.push(...t); }, flush: () => this.flush(h), recall: () => this.recall(k), remember: (v) => this.remember(k, v), forget: () => this.forget(k), since: row.cursor, got: async (v) => { await this.env.DB.prepare('UPDATE connections SET cursor = ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, v).run(); } });
         if (r.sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, r.sent).run(); await this.log(id, 'changed', `Moved ${r.sent === 1 ? 'one file' : `${r.sent} files`} there`, r.sent); }
-        if (r.back) await this.log(id, 'read', `Brought ${r.back === 1 ? 'one file' : `${r.back} files`} back`, r.back); more = r.more; stopped();
+        if (r.back) await this.log(id, 'read', `Brought ${r.back === 1 ? 'one file' : `${r.back} files`} back`, r.back); more = r.more; soon = r.in ?? 0; stopped();
         // (nothing of theirs is only there now, so it's let go of, as they asked)
         if (r.end) { await this.env.DB.prepare("UPDATE connections SET state = 'ending', paused = 0, keep = 0, next = NULL WHERE account = ?1 AND id = ?2").bind(this.account, id).run(); this.timer(name, null); this.sooner(`end:${id}`, this.d.now()); this.noteConnections(); return; }
       }
@@ -563,7 +563,7 @@ export class Account {
       if (part && !more) { const r = await settled(this.hands(signal), actor, c, api); if (r) { sum.removed += r.removed; h.touched.push(...r.touched); } }
       stopped();
     } catch (e) { if (signal.aborted || e instanceof Stopped) return; await this.failed(c, row, e, full); return; } finally { await this.flush(h); }
-    const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : now + this.pace(here ? 60 : every(c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
+    const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : soon ? now + soon * 1000 : now + this.pace(here ? 60 : every(c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
     await this.env.DB.prepare("UPDATE connections SET state = 'on', fails = 0, note = ?3, last = ?4, next = ?5, read = read + ?6 WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')").bind(this.account, id, note, now, Math.round(next), count).run();
     if (signal.aborted) return;
     this.next(id, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); if (c.record || c.upload) this.sooner('rides', now + 1000); }

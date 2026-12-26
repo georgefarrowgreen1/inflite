@@ -142,6 +142,8 @@ ul, ol { list-style: none; }
 .i-btn { min-height: var(--tap); padding: var(--s2) var(--s4); border-radius: var(--r-pill); background: var(--btn); font-weight: var(--bold); font-size: var(--t2); display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); text-decoration: none; color: var(--ink); text-align: center; transition: scale var(--quick) var(--ease); }
 .i-btn:active { scale: .97; }
 .i-btn[data-kind="go"] { background: var(--lime); color: var(--on-lime); }
+/* (the sun's, for the one thing to do where lime would shout) */
+.i-btn[data-kind="sun"] { background: var(--light-sun); color: var(--light-night); }
 .i-btn[data-kind="bad"] { background: var(--bad-tint); color: var(--bad); }
 .i-btn[data-kind="plain"] { background: none; color: var(--link); padding-inline: var(--s2); }
 .i-btn[data-kind="on"] { background: var(--ink); color: var(--ground); }
