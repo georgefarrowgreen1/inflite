@@ -14,7 +14,8 @@ after(async () => { await b?.close(); rmSync(dir, { recursive: true, force: true
 
 test('every day it draws fits, light and dark, on a phone and a wide screen', { timeout: 60_000 }, async () => {
   const first = await open('rain'), names = await first.evaluate(() => (window as unknown as { names: string[] }).names);
-  for (const name of names) { const p = await open(name); assert.deepEqual(await look(p, `ask-sky-${name}`, out), [], name); assert.doesNotMatch(await p.locator('.i-ribbon').first().innerHTML(), /NaN|undefined|Infinity/, name); await p.context().close(); }
+  // (the times of a vote have no day drawn in them: parts.test.ts looks at those)
+  for (const name of names.filter((x) => x !== 'times')) { const p = await open(name); assert.deepEqual(await look(p, `ask-sky-${name}`, out), [], name); assert.doesNotMatch(await p.locator('.i-ribbon').first().innerHTML(), /NaN|undefined|Infinity/, name); await p.context().close(); }
   assert.deepEqual(errs, []);
 });
 test('the light is the hour’s: day only while the sun’s up, rain only where it rains, and no other light’s row shows', { timeout: 30_000 }, async () => {
