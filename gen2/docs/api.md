@@ -475,6 +475,23 @@ Change what an app may reach. Less is at once; more is for someone who’s just 
 - Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string } }`
 - Answer: `{ access: Access }`
 
+### GET /v2/access/{id}/wanted
+
+What an app is asking to see, if it asked in the last ten minutes. `access.wanted`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ name: string, what: "day" | "notes" | "people" | "training" | "mail" | "money" | "shared", known: boolean, reach: Reach }`
+
+### POST /v2/access/{id}/more
+
+Let an app see what it’s asking to, or don’t. Yes is for someone who’s just confirmed it’s them. `access.more`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ yes: false, what: "day" | "notes" | "people" | "training" | "mail" | "money" | "shared" } | { yes: true, what: "day" | "notes" | "people" | "training" | "mail" | "money" | "shared", spaces?: string[], hour: boolean }`
+- Answer: `{ ok: true }`
+
 ### POST /v2/access/not-me
 
 This wasn’t me: end every other sign-in, app, token and connection and, just after confirming it’s you, every other key. `access.notme`
@@ -2931,6 +2948,7 @@ Never served by the front door: only services bound to each other can call these
 | `actor.of` | identity | An account acting in the background, for a connector or a rule |
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
 | `access.used` | identity | An app or a token asked for something: its name, for “What can get in”, and never what was in it |
+| `access.want` | identity | An app asks to see something that’s off. Which app is whoever’s asking, and never in what’s sent |
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.join` | identity | The same, once the front door has asked everyone |
 | `identity.help` | identity | Make the way in that `people.help` was asked for |

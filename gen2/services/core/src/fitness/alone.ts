@@ -16,6 +16,8 @@ export const aloneOf = (sources: Pick<Src, 'source'>[]) => sources.length > 0 &&
 export const reached = (a: Actor, item: string) => a.spaces === undefined ? '' : ` AND EXISTS (SELECT 1 FROM items y WHERE y.id = ${item}${inReach(a, 'y.space')})`;
 /** The end of a question's WHERE: whoever isn't the person themselves gets none of those, nor of what's out of their reach. */
 export const unsaid = (a: Actor, item: string) => `${outside(a) ? ` AND NOT ${alone(item)}` : ''}${reached(a, item)}`;
+/** The same, of the rides one's set beside to say it was their best, or their third. An app that was given everything has always had all of them counted, so for it there's no end. */
+export const uncounted = (a: Actor, item: string) => a.spaces === undefined ? '' : unsaid(a, item);
 /** The same end, for what isn't in the Bin. It's asked of the few that are, by an index with nothing else in it, and not of each one's own row. */
 export const unbinned = (item: string) => `NOT EXISTS (SELECT 1 FROM items x INDEXED BY items_binned WHERE x.id = ${item} AND x.deleted IS NOT NULL)`;
 /** Of these, those that may be told to whoever's asking. */

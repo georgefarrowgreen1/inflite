@@ -52,7 +52,7 @@ interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number;
 export const NEVER: ReadonlySet<RouteName> = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list', 'likes.waiting']);
 /** Answers that say more than they did when an earlier release kept them, and how many times they've grown. A screen counts on all of it, so one that was kept
  *  before is passed over, and asked for again. test/answers.test.ts says when one is owed a place here. */
-export const GREW: Partial<Record<RouteName, number>> = { 'money.get': 1, 'mail.addresses': 1, 'fitness.week': 1, 'fitness.get': 1, health: 1, 'weather.choices': 1 };
+export const GREW: Partial<Record<RouteName, number>> = { 'money.get': 1, 'mail.addresses': 1, 'fitness.week': 1, 'fitness.get': 1, health: 1, 'weather.choices': 1, 'plans.list': 1 };
 const ITEM = /^[a-z]{3}_[a-z0-9]{20}$/;
 const MOST = 300, CORE: Service[] = ['core'];
 const spell = (v: unknown): unknown => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== 'signal' && k !== 'key').sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, spell(x)])) : v;
