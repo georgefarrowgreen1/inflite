@@ -126,6 +126,13 @@ describe('moving one', () => {
   test('one that’s been answered can’t be', clocked(async () => { const w = await world(), r = await w.wish(); await w.keep(r.plan!.id); await refuses(w.move(r.plan!.id, '2', when(r, 'Dentist')[1]!), /already_done/); }));
 });
 
+test('times found in a job are left by that job; once it’s finished the app neither moves them nor keeps them, and she may', clocked(async () => {
+  const w = await world(), job = { ...w.app, waits: true, job: 'run_1' }, r = await w.wish(four(), job), id = r.plan!.id, key = keyOf(r, 'Long ride'), runs = async () => (await w.core.ok(maya, 'plans.list')).plans.filter((p) => p.state === 'proposed').map((p) => p.run); assert.deepEqual(await runs(), ['run_1']);
+  const m = await w.move(id, key, when(r, 'Long ride')[1]!, job); assert.deepEqual(await runs(), ['run_1']); const now = m.plan!.id, was = first(m, 'Long ride');
+  await refuses(w.move(now, key, when(m, 'Long ride')[1]!), /cannot/); const full = first(m, 'Dentist')!.slice(0, 10), free = when(m, 'Long ride').find((t) => t !== was && t.slice(0, 10) !== full)!; await add(w.env, maya, event('Physio', full, '00:00', '23:00')); const k = await w.keep(now); assert.equal(k.state, 'proposed'); assert.equal(k.plan?.id, now); assert.deepEqual(await runs(), ['run_1']); assert.deepEqual(await w.titles(), ['Physio']);
+  const hers = await w.move(now, key, free, maya); assert.equal(first(hers, 'Long ride'), free); assert.deepEqual(await runs(), ['run_1']);
+}));
+
 describe('for her alone', () => {
   const see = { id: 'app_claude', scopes: claude.scopes as never, spaces: [] as string[] };
   test('what it runs into, with what it is', clocked(async () => {

@@ -45,6 +45,8 @@ export const byLine = (j: { name?: string; app?: string }, r: Pick<Run, 'started
 export const mayHave = (w: Way, now: number): boolean => w.kind === 'app' && !!w.reach?.scopes.includes('plans:write') && !runOut(w.reach, now) && !(w as Way & { paused?: unknown }).paused;
 /** What one of a run's lines says, in two parts: what it does and to what, and then all the rest. Nothing of it is left out. */
 export function halves(say: string): { title: string; detail?: string } { const m = /^([^“]{0,60}“[^”]{1,160}”)(?:[,.:]?\s+)(\S[\s\S]*)$/.exec(say); return m ? { title: m[1]!, detail: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1) } : { title: say }; }
+/** The lines that aren't to be kept: those unticked, and any that wasn't there when the page was first shown, as nobody has said they want that one. */
+export const leftOff = (lines: { id: string }[], shown: string[] | null, off: string[]): string[] => shown ? [...new Set([...off, ...lines.filter((l) => !shown.includes(l.id)).map((l) => l.id)])] : off;
 /** What's kept once this one's ticked or not. A part that follows another about the same thing goes when that goes, and brings it back when it's wanted, so that what's kept is as it's written. */
 export function kept(steps: { id: string; about?: string }[], off: string[], id: string, on: boolean): string[] {
   const at = steps.findIndex((s) => s.id === id), its = steps[at]?.about, tied = steps.filter((s, i) => s.id === id || !!its && s.about === its && (on ? i < at : i > at)).map((s) => s.id); return on ? off.filter((x) => !tied.includes(x)) : [...new Set([...off, ...tied])];
