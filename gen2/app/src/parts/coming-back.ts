@@ -40,8 +40,8 @@ export function didSaid(w: Pick<Way, 'used' | 'created' | 'here' | 'lately'>, no
 }
 /** "Read your day 12 times, searched 3 times": the last thirty days. */
 export const latelySaid = (lately: Way['lately']): string => big((lately ?? []).map((x) => `${small(x.say)} ${x.n === 1 ? 'once' : x.n === 2 ? 'twice' : `${x.n.toLocaleString('en-GB')} times`}`).join(', '));
-/** For an app that was let in at the address InFlite had first, once it has another. (One from before that was noted could only have been let in there.) */
+/** For an app that was let in at the address InFlite had first, which has gone. (One from before that was noted could only have been let in there.) */
 export function movedSaid(w: Pick<Way, 'kind' | 'site'>, host: string): string | null {
   if (w.kind !== 'app' || !/(^|\.)inflite\.ai$/.test(host) || /^2(-next)?\./.test(host)) return null; let at = ''; try { at = new URL(w.site ?? '').host; } catch { /* it wasn't noted */ }
-  return at === host ? null : `Connected at InFlite’s earlier address. It still works. Connect it again at ${host}/mcp when you can.`;
+  return at && at !== '2.inflite.ai' ? null : 'Connected at InFlite’s earlier address, which has gone, so it can’t reach you any more. Connect it again at inflite.ai/mcp, then end this one.';
 }

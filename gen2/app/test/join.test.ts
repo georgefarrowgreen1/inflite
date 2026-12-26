@@ -85,10 +85,12 @@ test('what a tool has done is said as it was, and never more than is known', () 
   assert.equal(said({ used: '2027-03-22T07:00:00Z' }), 'Used at 07:00'); assert.equal(said({}), 'Not used yet'); assert.equal(said({ used: '2027-03-03T07:00:00Z', lately: [day, found] }), 'Read your day and searched, last on 3 March'); assert.equal(said({ used: '2027-03-22T08:55:00Z', lately: [found] }), 'Searched 5 min ago');
   assert.equal(latelySaid([day, found]), 'Read your day 12 times, searched 3 times'); assert.equal(latelySaid([{ say: 'Proposed a plan', n: 1 }, { say: 'Searched', n: 2 }]), 'Proposed a plan once, searched twice'); assert.equal(latelySaid(undefined), ''); assert.equal(latelySaid([]), '');
 });
-test('a tool that was let in at the earlier address is told where to go, and any other isn’t', () => {
-  assert.equal(movedSaid({ kind: 'app', site: 'https://2.inflite.ai' }, 'inflite.ai'), 'Connected at InFlite’s earlier address. It still works. Connect it again at inflite.ai/mcp when you can.');
-  assert.ok(movedSaid({ kind: 'app' }, 'inflite.ai'), 'one from before InFlite noted it was let in there too');
-  for (const [w, host] of [[{ kind: 'app', site: 'https://inflite.ai' }, 'inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai/mcp' }, 'inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai' }, '2.inflite.ai'], [{ kind: 'app' }, '2.inflite.ai'], [{ kind: 'app' }, 'in.example'], [{ kind: 'token' }, 'inflite.ai'], [{ kind: 'device' }, 'inflite.ai']] as const) assert.equal(movedSaid(w, host), null, `${JSON.stringify(w)} at ${host}`);
+test('a tool that was let in at the earlier address is said to have stopped, and any other isn’t', () => {
+  const gone = 'Connected at InFlite’s earlier address, which has gone, so it can’t reach you any more. Connect it again at inflite.ai/mcp, then end this one.';
+  assert.equal(movedSaid({ kind: 'app', site: 'https://2.inflite.ai' }, 'inflite.ai'), gone);
+  assert.equal(movedSaid({ kind: 'app' }, 'inflite.ai'), gone, 'one from before InFlite noted it was let in there too');
+  assert.equal(movedSaid({ kind: 'app', site: 'https://2.inflite.ai' }, 'weather.inflite.ai'), gone, 'and it’s inflite.ai it’s sent to, wherever it’s read');
+  for (const [w, host] of [[{ kind: 'app', site: 'https://inflite.ai' }, 'inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai/mcp' }, 'inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai' }, 'weather.inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai' }, '2.inflite.ai'], [{ kind: 'app' }, '2.inflite.ai'], [{ kind: 'app' }, 'in.example'], [{ kind: 'token' }, 'inflite.ai'], [{ kind: 'device' }, 'inflite.ai']] as const) assert.equal(movedSaid(w, host), null, `${JSON.stringify(w)} at ${host}`);
 });
 test('an earlier key is only offered while something of theirs could open it, whichever of them that is', () => {
   const w = (kind: string, left?: true) => ({ id: 'w', kind, for: 'x', alg: 'a', box: 'b', epoch: 1, ...(left ? { left } : {}) }), e = (epoch: number, ...wraps: object[]) => ({ epoch, until: '2027-04-21T09:00:00Z', keys: { box: 'b', sign: 's' }, wraps, sealed: [] }), of = (earlier: object | null, ...others: object[]) => ({ earlier, ...(others.length ? { others } : {}) }) as unknown as NonNullable<Parameters<typeof toOpen>[0]>;
