@@ -7,6 +7,7 @@ import { FITNESS, OLDER } from './fitness/home.ts';
 import { usualRide } from './fitness/usual.ts';
 import { partsHere } from './homes.ts';
 import { whereOf } from './items.ts';
+import { aroundLikes, likesOf, roomy } from './likes.ts';
 import { suggest } from './plans.ts';
 import { tidy } from './leave.ts';
 import { canEdit, change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
@@ -64,7 +65,7 @@ const named = (s: string) => s.trim().toLowerCase();
 /** What a ride can be in the way of: an event, or a ride agreed with someone (which only reads here). Not what's the ride itself, put in the calendar as well; nor what lasts a day or more, which is somewhere to be and not something to be at; nor when a parcel may come. */
 const inTheWay = (r: Row, o: On) => o.to - o.from < DAY && !o.r.ref?.startsWith('parcel:') && (o.r.type === 'event' ? named(o.r.title) !== named(r.title) && !linksOf(r).includes(o.r.id) && !linksOf(o.r).includes(r.id) : !!o.r.readonly);
 async function rides(a: Around, mode: Mode): Promise<Ran> {
-  const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }, db = c.env.DB, home = await homeOf(c.env, c.actor), held: [number, number][] = [];
+  const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }, db = c.env.DB, held: [number, number][] = [], [home, likes] = await Promise.all([homeOf(c.env, c.actor), likesOf(db, c.actor.account)]);
   const mine = a.rows.filter((r) => { if (r.type !== 'activity' || r.owner !== c.actor.account || r.readonly || r.repeats || r.starts === null || r.starts < now + NOTICE || r.starts >= now + 2 * DAY) return false; const d = dataOf<'activity'>(r); return d.planned && !d.done && !d.indoor && OUT.has(d.sport); });
   for (const r of mine) {
     // (one in a space they may only look at now isn't theirs to move, nor to be asked about)
@@ -76,7 +77,8 @@ async function rides(a: Around, mode: Mode): Promise<Ran> {
     const on = whatsOn(a, r.id, starts - DAY, starts + DAY); if (on.some((o) => o.r.type === 'activity' && o.r.readonly && o.from < ends && o.to > starts)) continue;
     // (one it's over says more than one it's only close to)
     const these = on.filter((o) => inTheWay(r, o)), clash = clashOf(ride, these, 0) ?? clashOf(ride, these), f = await forecast(c.env, at, now, 'held'), known = !oldSince(f, now), sky = outdoors(f.hours, starts, ends, c.actor.units), wet = known && sky?.rain ? sky.say : null; if (!wet && !clash) continue;
-    const to = drier(f, starts, ends, { zone, now, busy: [...busy(a, r.id, starts - DAY, starts + DAY), ...held] }); if (to === null || to === starts) continue;
+    // (and never into time they like to keep clear, before they like to start, or closer to anything than they like)
+    const to = drier(f, starts, ends, { zone, now, busy: [...roomy(likes, [...busy(a, r.id, starts - DAY, starts + DAY), ...held]), ...aroundLikes(likes, zone, starts)] }); if (to === null || to === starts) continue;
     // (the next one that needs a dry time doesn't take this one's)
     held.push([to, to + ends - starts]);
     // (the reason stays with the ride. Whoever else can see it may not be able to see what it was in the way of)

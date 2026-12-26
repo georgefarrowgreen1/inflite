@@ -29,7 +29,7 @@ test('an assistant finds its own way in: 401, the resource, the server, register
   const g = s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { grant: string; reach: Reach }; assert.match(g.grant, /^if2g_/); assert.deepEqual(g.reach.scopes, ['day:read'], 'only what was agreed to');
   const code = back.searchParams.get('code')!; assert.equal((await swap(client, code, { code_verifier: 'x'.repeat(50) })).status, 400, 'a code alone is no use');
   const again = new URL((await (await allow(q, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, t = await (await swap(client, again)).json() as { access_token: string; scope: string }; assert.equal(t.scope, 'day:read');
-  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day']);
+  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'read_likes']);
   assert.equal((await swap(client, again)).status, 400, 'a code works once');
 });
 test('an app’s name is asked about as it’ll be listed: one line, with nothing unseen in it, and inside its quotes', async () => {
@@ -94,15 +94,15 @@ test('either permission is enough for what holds both kinds, and each tool’s o
   const { s, say } = talker({ scopes: ['notes:read'] }), tools = ((await say(call('tools/list'))).body!.result!.tools as { name: string }[]).map((x) => x.name); assert.deepEqual(tools.sort(), ['read_item', 'search']);
   const get = async (p: string) => (await s.go(p, { headers: { authorization: 'Bearer if2_tok12345' } })).status; assert.deepEqual([await get('/v2/items'), await get('/v2/files/itm_1/versions'), await get('/v2/bin')], [200, 200, 403]); s.people['if2_tok12345']!.scopes = ['items:read']; assert.deepEqual([await get('/v2/items'), await get('/v2/files/itm_1/versions'), await get('/v2/room')], [200, 403, 403]);
 });
-/** Everything an app can ever reach, by what it needs for it. Each only shows something, puts something forward (`plans.make`) or works something out (`routes.plan`). A new route with a
+/** Everything an app can ever reach, by what it needs for it. Each only shows something, puts something forward (`plans.make`, `likes.suggest`) or works something out (`routes.plan`). A new route with a
  *  permission fails the test below until it's been thought about and put here: a GET is no promise that nothing changes, as one that opens a stream has shown. */
 const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   nothing: ['invite.look', 'weather.find', 'health'],
-  'day:read': ['me.get', 'day.get'],
+  'day:read': ['me.get', 'day.get', 'likes.get'],
   'items:read': ['items.list', 'items.get', 'library.get', 'search', 'bin.list'],
   'notes:read': ['items.list', 'items.get', 'library.get', 'search', 'file.get', 'file.versions', 'file.version', 'files.room'],
   'people:read': ['people.list', 'people.get', 'photo.list', 'photo.get'],
-  'plans:write': ['plans.make'],
+  'plans:write': ['plans.make', 'likes.suggest'],
   'weather:read': ['weather.get', 'weather.places', 'weather.warnings', 'weather.more', 'weather.record'],
   'rides:read': ['left.look', 'fitness.get', 'fitness.week', 'fitness.activities', 'fitness.activity', 'fitness.progress', 'fitness.records', 'fitness.year', 'fitness.totals', 'fitness.figures', 'fitness.nights', 'fitness.numbers', 'plan.get', 'session.get', 'workouts.list', 'workouts.get', 'races.list', 'races.get',
     'gear.list', 'share.list', 'astra.home', 'astra.kept', 'astra.road', 'astra.board', 'astra.ghost', 'astra.events', 'astra.event', 'astra.riding', 'astra.next', 'routes.plan'],
@@ -129,7 +129,7 @@ test('no app or key of theirs opens a stream, whatever it may do: only InFlite�
 test('no app changes anything directly, whatever identity says it may do; a token still can', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, as = { authorization: `Bearer ${t.access_token}` }; s.people[grant] = { ...s.people[grant]!, scopes: ALL, role: 'owner' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false });
   // (what other services post to with keys of their own is nobody's: whoever's asking isn't looked at)
-  const FORWARDS = ['plans.make', 'routes.plan'], writes = names.filter((n) => { const r = routes[n] as unknown as RouteSpec; return r.method !== 'GET' && r.access !== 'internal' && r.path.startsWith('/v2/') && !fromOutside(n); }), through: string[] = []; assert.ok(writes.length > 150); await s.settle(); s.asked.length = 0;
+  const FORWARDS = ['likes.suggest', 'plans.make', 'routes.plan'], writes = names.filter((n) => { const r = routes[n] as unknown as RouteSpec; return r.method !== 'GET' && r.access !== 'internal' && r.path.startsWith('/v2/') && !fromOutside(n); }), through: string[] = []; assert.ok(writes.length > 150); await s.settle(); s.asked.length = 0;
   for (const n of writes) { const r = await s.go(requestFor(n, { headers: as })), code = await codeOf(r); if (code !== 'not_allowed') through.push(n); } assert.deepEqual(through.sort(), FORWARDS); assert.deepEqual([...new Set(s.names())].filter((n) => (routes[n] as unknown as RouteSpec).method !== 'GET' && n !== 'access.used' && n !== 'live.tell').sort(), FORWARDS, 'nor did any of them get further than the front door');
   const no = await s.go(requestFor('items.make', { headers: as })); assert.equal((await no.json() as { error: { message: string } }).error.message, 'This app can put changes forward, and you approve them.');
   for (const n of ['items.make', 'fitness.check', 'items.remove'] as const) { const r = await s.go(requestFor(n, { headers: { authorization: 'Bearer if2_tok12345' } })); assert.equal(r.status, 200, `${n}: ${await r.clone().text()}`); }
@@ -298,7 +298,12 @@ test('a tool that can’t says why; a mistake in the protocol is told apart', as
   s.answers['day.get'] = () => { throw new Error('secret table'); }; const old = console.error; console.error = () => {}; assert.doesNotMatch(JSON.stringify(await use('read_day', { from: '2026-12-21' })), /secret/); console.error = old;
 });
 test('no tool changes anything but by proposing', async () => {
-  const { tools } = await import('../src/mcp.ts'); assert.deepEqual([...tools].filter(([, t]) => t.spec.method !== 'GET').map(([n]) => n), ['propose_plan']);
+  const { tools } = await import('../src/mcp.ts'); assert.deepEqual([...tools].filter(([, t]) => t.spec.method !== 'GET').map(([n]) => n), ['propose_plan', 'suggest_like']);
+});
+test('an app reads what someone likes and suggests a line, and is refused at the front door whatever would add one or say yes', async () => {
+  const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, as = { authorization: `Bearer ${t.access_token}` }; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own', role: 'owner' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
+  for (const n of ['likes.add', 'likes.answer', 'likes.change', 'likes.remove', 'likes.set', 'likes.waiting'] as const) { for (const headers of [as, { authorization: 'Bearer if2_tok12345' }]) assert.equal(await codeOf(await s.go(requestFor(n, { headers }))), 'not_allowed', n); assert.ok(!s.names().includes(n), n); assert.equal((await s.go(requestFor(n, { headers: s.as('good') }))).status, 200, `${n} is a person’s`); }
+  for (const n of ['likes.get', 'likes.suggest'] as const) assert.equal((await s.go(requestFor(n, { headers: as }))).status, 200, n);
 });
 test('an assistant isn’t offered what isn’t built yet, and one that asks for it anyway is told so, never given all of it as if it were', async () => {
   const { s, say } = talker({ scopes: ['mail:read'], role: 'member' }), tools = (await say(call('tools/list'))).body!.result!.tools as { name: string; inputSchema: { properties: object } }[], has = Object.keys(tools.find((t) => t.name === 'list_mail')!.inputSchema.properties);
