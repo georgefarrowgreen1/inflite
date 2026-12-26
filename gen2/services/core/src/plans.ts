@@ -133,8 +133,8 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   if (row.next) throw new Refused('changed_elsewhere', CHANGED); if (row.state === 'proposed' && row.created < +c.now - WAITS) throw new Refused('cannot', 'That plan is over a week old. Ask again.');
   if (!chosen.length || (only && chosen.length !== new Set(only).size)) throw new Refused('bad_request', 'Choose steps from this plan.', { field: 'steps' });
   // (taken by one approval only, so that two taps or two devices do it once. What an app has done in the hour is counted in the same statement, as it may ask for twenty at one moment. While one's being done all its steps count)
-  const room = once === null ? '' : ` AND ?4 + (SELECT coalesce(sum(json_array_length(CASE p.results WHEN '[]' THEN p.steps ELSE p.results END)), 0) FROM plans p WHERE p.app = plans.app AND p.account = plans.account AND p.once IS NOT NULL AND p.done > ?2 - ${HOUR}) <= ${FORTY} AND NOT ${inJob('plans.app', 'plans.account', '?2')}`;
-  // (nor does anything go by without that yes while a job is at work: it's looked at in the same statement, as the job may be starting at that moment)
+  const room = once === null ? '' : ` AND ?4 + (SELECT coalesce(sum(json_array_length(CASE p.results WHEN '[]' THEN p.steps ELSE p.results END)), 0) FROM plans p WHERE p.app = plans.app AND p.account = plans.account AND p.once IS NOT NULL AND p.done > ?2 - ${HOUR}) <= ${FORTY} AND run IS NULL AND NOT ${inJob('plans.app', 'plans.account', '?2')}`;
+  // (nor does anything go by without that yes while a job is at work: it's looked at in the same statement, as the job may be starting at that moment. And what a job left is only ever kept by its person, in InFlite)
   // (whether it's all theirs alone goes by each thing as it was, so it's looked at before any of it's done)
   const own = row.app && await allOwn(c, chosen) ? 1 : null;
   if (!await db.prepare(`UPDATE plans SET state = 'part-done', results = '[]', updated = ?2, done = ?2, once = ?3, own = ${own ? 1 : 'NULL'} WHERE id = ?1 AND state = 'proposed'${room} RETURNING id`).bind(row.id, +c.now, once, ...(once === null ? [] : [chosen.length])).first()) {

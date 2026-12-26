@@ -30,6 +30,7 @@ async function scene() {
 }
 type Scene = Awaited<ReturnType<typeof scene>>;
 const clocked = (run: (s: Scene, on: (ms: number) => void, to: (iso: string) => void) => Promise<unknown>) => async () => { mock.timers.enable({ apis: ['Date'], now: Date.parse(NOW) }); try { await run(await scene(), (ms) => mock.timers.setTime(Date.now() + ms), (iso) => mock.timers.setTime(Date.parse(iso))); } finally { mock.timers.reset(); } };
+const ask1 = (s: Scene, id: string) => s.ask(maya, 'plans.approve', { params: { id }, body: {} });
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => e.code as string), words = (p: Promise<unknown>) => p.then(() => 'ok', (e) => `${e.code}: ${e.message}`);
 
 /* ---- how one begins ---- */
@@ -71,7 +72,7 @@ test('one they wrote does nothing until it’s given to an assistant', clocked(a
 test('all that a connection does waits from the start of a job until an hour after it’s finished', clocked(async (s, on) => {
   await s.add(); assert.deepEqual(await s.now(), { waits: false, run: null }); const { run } = await s.start(); assert.deepEqual(await s.now(), { waits: true, run }); assert.deepEqual(await s.now(second), { waits: false, run: null }, 'another connection of the same app isn’t doing it');
   const bread = await s.put(['Bread'], run); for (const how of ['once', 'form', 'card']) assert.equal((await s.yes(bread.id, how)).state, 'proposed', how);
-  on(10 * MINUTE); await s.finish(run); assert.deepEqual(await s.now(), { waits: true, run: null }); on(59 * MINUTE); assert.equal((await s.now()).waits, true); assert.equal((await s.yes(bread.id)).state, 'proposed'); on(MINUTE); assert.deepEqual(await s.now(), { waits: false, run: null }); assert.equal((await s.yes(bread.id)).state, 'done');
+  on(10 * MINUTE); await s.finish(run); assert.deepEqual(await s.now(), { waits: true, run: null }); on(59 * MINUTE); assert.equal((await s.now()).waits, true); assert.equal((await s.yes(bread.id)).state, 'proposed'); on(MINUTE); assert.deepEqual(await s.now(), { waits: false, run: null }); assert.equal((await s.yes((await s.put(['Eggs'], null)).id)).state, 'done', 'and what it does then is as it was before');
 }));
 test('never finished, it waits for two hours', clocked(async (s, on) => {
   await s.add(); const { run } = await s.start(); on(2 * HOUR - MINUTE); assert.deepEqual(await s.now(), { waits: true, run }); on(MINUTE); assert.deepEqual(await s.now(), { waits: false, run: null });
@@ -125,6 +126,10 @@ test('what’s changed since last time: hers and what she shares, never who, and
 test('a file or a folder is never an assistant’s to hear of, though it may read notes', clocked(async (s, on) => {
   await s.add(); await s.finish((await s.start()).run); on(DAY);
   await s.make(maya, { type: 'document', title: 'Folder of scans', data: { kind: 'folder' } }); const scan = await s.make(maya, { type: 'document', title: 'Scan', data: { kind: 'note', body: '' } }); await s.db.prepare("UPDATE items SET data = json_set(data, '$.kind', 'file') WHERE id = ?1").bind(scan.id).run(); await s.make(maya, { type: 'document', title: 'Shopping', data: { kind: 'list', checks: [] } } as never); await s.make(maya, { type: 'document', title: 'Plans', data: { kind: 'note', body: '' } }); on(MINUTE); assert.deepEqual((await s.start()).since.map((c: any) => c.title).sort(), ['Plans', 'Shopping']);
+}));
+test('what a job left is only ever for its person to keep, however long after', clocked(async (s, on) => {
+  await s.add(); const { run } = await s.start(), left = await s.put(['Ride'], run); await s.finish(run); on(3 * HOUR); assert.equal((await s.now()).waits, false); assert.equal((await s.yes(left.id)).state, 'proposed'); assert.equal((await s.put(['Milk'], null).then((p: any) => s.yes(p.id))).state, 'done');
+  await ask1(s, left.id); assert.deepEqual((await s.plans()).filter((p) => p.run === run).map((p) => p.state), ['done']);
 }));
 test('that something of hers was tied to a thing it can’t see isn’t said', clocked(async (s, on) => {
   await s.add(); const post = await s.make(maya, { type: 'task', title: 'Post', data: {} }), bins = await s.make(tom, { type: 'task', title: 'Bins', space: 'spc_home', data: {} }); await s.finish((await s.start()).run); on(DAY); await s.change(maya, post.id, 1, { links: [bins.id] });
