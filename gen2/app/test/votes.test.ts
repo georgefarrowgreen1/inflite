@@ -18,7 +18,8 @@ test('what it’ll hear is said, and only what’s so', () => {
 });
 test('a vote by itself, its times and who it’s for', () => {
   assert.equal(isVote(plan()), true); assert.equal(isVote(plan({ data: {} })), false); assert.equal(isVote({ steps: [...plan().steps, ...plan().steps] }), false); assert.equal(isVote({ steps: [{ id: '1', do: 'settle', say: '', target: 'pln_a', args: { option: '1' } }] }), false);
-  assert.deepEqual(asked(plan({}, { args: { who: ['Tom', 3] } }), { zone: 'Europe/London', today: '2026-12-30' }), { title: 'Lunch', times: ['Saturday 2 January, 12:30', 'Sunday 3 January, 12:30 to 14:00'], space: 'me', who: ['Tom'] });
+  assert.deepEqual(asked(plan({}, { args: { who: ['Tom', 3] } }), { zone: 'Europe/London', today: '2026-12-30', now: Date.parse('2026-12-30T09:00:00Z') }), { title: 'Lunch', times: ['Saturday 2 January, 12:30', 'Sunday 3 January, 12:30 to 14:00'], gone: 0, space: 'me', who: ['Tom'] });
+  for (const [now, gone] of [['2027-01-02T12:29:00Z', 0], ['2027-01-02T12:30:00Z', 1], ['2027-01-04T09:00:00Z', 2]] as const) assert.equal(asked(plan(), { zone: 'Europe/London', today: '2027-01-02', now: Date.parse(now) }).gone, gone, now);
 });
 test('one with anything in it that page doesn’t show isn’t given that page', () => {
   const { poll } = (plan().steps[0]!.item as { data: { poll: object } }).data; for (const o of [{ data: { poll, notes: 'x' } }, { data: { poll, location: 'x' } }, { data: { poll, zone: 'Asia/Tokyo' } }, { links: ['itm_a'] }, { starts: '2027-01-02T12:30:00Z' }, { allDay: '2027-01-02' }, { sealed: true }]) assert.equal(isVote(plan(o)), false, JSON.stringify(o)); assert.equal(isVote(plan({ space: 'spc_home', links: [], sealed: false, data: { poll, notes: undefined } })), true);

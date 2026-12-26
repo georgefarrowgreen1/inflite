@@ -77,7 +77,7 @@ function Suggested({ id }: { id: string }) {
 function Asked({ of: w }: { of: Waits }) {
   const [words, set] = useState(w.say), doing = useDoing(), { now, zone } = useNow(), heed = heedSaid(w), off = !!doing.busy || !online.value;
   const answer = (yes: boolean) => void doing.run(async () => { await call('likes.answer', { params: { id: w.id }, body: yes ? { yes, say: words } : { yes } }); go(LIST, { replace: true }); say(yes ? 'Remembered' : 'It won’t be suggested again'); void again(); }, yes ? 'yes' : 'no');
-  return <Page title={ASKS} hello={<Asker name={w.who} title={ASKS} />} lead={suggestedSaid(w, zone, now)}><Stack>
+  return <Page title={ASKS} hello={<Asker name={w.who} known={w.known} title={ASKS} />} lead={suggestedSaid(w, zone, now)}><Stack>
     {heed && <Heed>{heed}</Heed>}<Whole><Field label="You can change the words" rows={2} maxLength={LONG} value={words} onInput={set} /></Whole>
     <Stack gap={2}><Button kind="go" wide disabled={off || !words.trim()} onClick={() => answer(true)}>{doing.busy === 'yes' ? 'Remembering it' : 'Remember it'}</Button><Button wide disabled={off} onClick={() => answer(false)}>Don’t</Button></Stack>
     <Trouble of={doing.error} /><NeedsConnection>Answering needs a connection.</NeedsConnection><Text size={2} tone="mut">Every assistant you let in will be told this, now and later. It’s in How I like things, where you can change it or take it away.</Text></Stack></Page>;

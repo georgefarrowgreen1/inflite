@@ -11,6 +11,9 @@ export const settledOn = (r: Kept | null | undefined) => eventOf(r)?.poll?.settl
 /** The same event with a count in place of each list of names (`Counted`, in the contract). */
 export const tally = (d: Event, me: string): Event => ({ ...d, poll: { ...d.poll!, options: d.poll!.options.map(({ yes, ...o }) => ({ ...o, yes: yes.length, mine: yes.includes(me) })) } }) as unknown as Event;
 
+/** A vote as it was asked: the same thing, with nobody's answer in it. */
+export function unanswered<T extends Kept>(r: T): T { const d = eventOf(r); return d?.poll ? { ...r, data: JSON.stringify({ ...d, poll: { ...d.poll, options: d.poll.options.map((o) => ({ ...o, yes: [] })) } }) } : r; }
+
 /** Everything about it but who said yes, and what changes with every write. */
 const but = (json: string) => { const { version: _, seq: _s, updated: _u, because: _b, data, ...r } = JSON.parse(json) as Kept & Record<string, unknown>, d = JSON.parse(data) as Event; return JSON.stringify([r, { ...d, poll: d.poll && { ...d.poll, options: d.poll.options.map(({ yes: _y, ...o }) => o) } }]); };
 /** Whether a line of the history is somebody's answer to a vote. What was there before is forgotten after a while: then any change

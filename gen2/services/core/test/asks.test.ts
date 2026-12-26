@@ -201,12 +201,28 @@ describe('settling', () => {
       const e = await s.refused(claude, 'plans.make', { body: { title: `y${item}`, steps: [{ id: '1', do: 'settle', say: '', target: id, args: { option: '2' } }] } }); assert.equal(e.code, 'cannot'); assert.doesNotMatch(JSON.stringify(e), /ZEBRA|Home/); }
   }));
   test('not once the time’s gone', clocked(async (s, on) => { const { change } = await s.asked(), p = await settle(s, change); on(5.5 * DAY); const late = await s.yes(p.id); assert.match(late.results[0].message, /^The time for this has gone/); }));
+  test('nor is it put forward by then', clocked(async (s, on) => { const { change } = await s.asked(); on(5.5 * DAY); const r = await s.refused(claude, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'settle', say: '', target: change, args: { option: '1' } }] } }); assert.equal(r.message, 'That time has gone, so it can’t be settled on.'); assert.equal((await settle(s, change, '2')).state, 'proposed'); }));
   test('only by someone who can change the space, and in InFlite as it was', clocked(async (s) => {
     const { item, change } = await s.asked(), p = await settle(s, change); await s.env.DB.prepare("UPDATE members SET role = 'view' WHERE space = 'spc_all' AND account = 'acc_maya'").run(); assert.match((await s.yes(p.id)).results[0].message, /has to settle it/); assert.equal((await s.refused(tom, 'items.settle', { params: { id: item }, body: { option: '1', version: 7 } })).code, 'changed_elsewhere'); assert.equal((await s.core.ok(tom, 'items.settle', { params: { id: item }, body: { option: '1', version: 1 } })).item.starts, SAT);
   }));
 });
 
 /* ---- whose it is ---- */
+test('nobody’s asked about a time that’s gone, and it isn’t written either', clocked(async (s, on) => {
+  const p = await s.ask(); on(5.5 * DAY); const late = await s.choose(p); assert.deepEqual([late.results[0].ok, late.results[0].message], [false, 'One of those times has gone.']); assert.equal((await s.core.ok(tom, 'items.list', { query: {} })).items.length, 0);
+  assert.match((await s.refused(claude, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'create', say: '', item: lunch() }] } })).message, /^One of those times has gone\./);
+}));
+test('she can take it back once they’ve answered, and not once it’s been changed or settled', clocked(async (s) => {
+  const back = (id: string) => s.core.ok(maya, 'plans.undo', { params: { id } }), one = await s.asked(); await s.says(tom, one.item, '1'); await s.says(ada, one.item, '2'); await s.says(maya, one.item, '1');
+  assert.equal((await back(one.done.id)).plan.state, 'undone'); assert.equal((await s.refused(tom, 'items.get', { params: { id: one.item } })).code, 'not_found'); assert.equal((await s.of(one.change)).state, 'gone');
+  const two = await s.asked(); await s.says(tom, two.item, '1'); await s.core.ok(maya, 'items.settle', { params: { id: two.item }, body: { option: '1', version: (await s.item(two.item)).version } }); const not = async (id: string) => assert.match((await s.refused(maya, 'plans.undo', { params: { id } })).message, /changed since/); await not(two.done.id); assert.equal((await s.item(two.item)).data.poll.settled, '1');
+  const three = await s.asked(); await s.core.ok(maya, 'items.change', { params: { id: three.item }, body: { version: 1, title: 'Supper' } }); await not(three.done.id); assert.equal((await s.item(three.item)).title, 'Supper');
+}));
+test('whose app it was is known: hers says so to her, and somebody else’s doesn’t', clocked(async (s) => {
+  const by = async (as: any, who: Actor, id: string) => { const p = (await s.core.ok(as, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'change', say: '', target: id, patch: { version: (await s.item(id)).version, title: `By ${who.name}` } }] } })).plan; await s.core.ok(who, 'plans.approve', { params: { id: p.id } }); };
+  const { id } = (await s.core.ok(maya, 'items.make', { body: { type: 'event', title: 'Tea', space: 'spc_all', data: {}, starts: SAT } })).item, tea = async (as: Actor) => (await s.item(id, as)).because; await by({ ...claude, spaces: undefined }, maya, id); assert.deepEqual([(await tea(maya)).other, (await tea(tom)).other], [undefined, true]);
+  await by({ ...claude, account: 'acc_tom', name: 'Tom', access: 'app_toms' }, tom, id); assert.deepEqual([(await tea(maya)).by, (await tea(maya)).other, (await tea(tom)).other], ['token', true, undefined]);
+}));
 test('what she asked is in her export, and goes with her account', clocked(async (s) => {
   const { item } = await s.asked(), rows = async () => (await s.env.DB.prepare('SELECT item, account, app, at FROM asks').all()).results; assert.deepEqual(await rows(), [{ item, account: 'acc_maya', app: 'app_claude', at: NOW }]); assert.deepEqual((await s.core.ok(maya, 'core.export')).asks.map((a: any) => [a.item, a.wrote.title, a.at]), [[item, 'Lunch together', NOW]]); assert.deepEqual((await s.core.ok(tom, 'core.export')).asks, []);
   await s.core.ok(tom, 'core.remove', {}); assert.equal((await rows()).length, 1); await s.core.ok(maya, 'core.remove', {}); assert.deepEqual(await rows(), []);

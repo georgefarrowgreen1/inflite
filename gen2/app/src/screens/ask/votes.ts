@@ -9,8 +9,8 @@ const HAS = new Set(['type', 'id', 'title', 'space', 'data']), bare = (v: unknow
 /** A plan that puts a vote to people, and does nothing else. Its page shows a name and times, so one with any more than that isn't one of these, and is said in full on the ordinary page. */
 export const isVote = (p: Pick<Plan, 'steps'>): boolean => { const s = p.steps[0], i = s?.do === 'create' ? s.item : undefined; return p.steps.length === 1 && i?.type === 'event' && !!i.data.poll && !i.data.poll.settled && Object.entries(i).every(([k, v]) => HAS.has(k) || bare(v)) && Object.entries(i.data).every(([k, v]) => k === 'poll' || bare(v)); };
 /** What it would ask, each time as it's said everywhere else here. */
-export function asked(p: Pick<Plan, 'steps'>, c: Pick<Clock, 'zone' | 'today'>): { title: string; times: string[]; space: string; who: string[] } {
-  const s = p.steps[0]!, i = s.item!, poll = i.type === 'event' ? i.data.poll : undefined, who = s.args?.who; return { title: i.title, times: (poll?.options ?? []).map((o) => whenName(o, c.zone, c.today)), space: i.space ?? 'me', who: Array.isArray(who) ? who.filter((x): x is string => typeof x === 'string') : [] };
+export function asked(p: Pick<Plan, 'steps'>, c: Pick<Clock, 'zone' | 'today'> & { now: number }): { title: string; times: string[]; /** how many of them have gone, so that it isn't asked */ gone: number; space: string; who: string[] } {
+  const s = p.steps[0]!, i = s.item!, poll = i.type === 'event' ? i.data.poll : undefined, who = s.args?.who; return { title: i.title, times: (poll?.options ?? []).map((o) => whenName(o, c.zone, c.today)), gone: (poll?.options ?? []).filter((o) => Date.parse(o.starts) <= c.now).length, space: i.space ?? 'me', who: Array.isArray(who) ? who.filter((x): x is string => typeof x === 'string') : [] };
 }
 
 /** Somewhere it could be put: who'd be asked, in a line and on the button. */
