@@ -1,6 +1,8 @@
 // The plan: chooses which of 1.0's engines makes it, gives that engine the days that are already taken, and says what changed since last time.
 // Days here are YYYY-MM-DD, the person's own. Turning them into the engines' midnights and back is done in here, with wall.ts, and nowhere else.
-import { DAY, PLANS, compose, dailyStress, fitness, flatten, ftpSeen, layOut, measure, nightOf, readinessOf, rhythm2Plan, rhythmPlan, session, workoutById, workoutOf, type Act, type AnyWorkout, type By, type Feel, type Level, type Night, type NightRead, type Objective, type PlanDay, type Prescription, type Rhythm2Input, type Step, type StepKind, type Workout } from './gen1.js';
+import { DAY, PLANS, compose, dailyStress, fitness, flatten, ftpSeen, layOut, measure, rhythm2Plan, rhythmPlan, session, sparse, workoutById, workoutOf, type Act, type AnyWorkout, type By, type Feel, type Level, type Night, type NightRead, type Objective, type PlanDay, type Prescription, type Rhythm2Input, type Step, type StepKind, type Workout } from './gen1.js';
+import { SPIKE, calmed, longestRun, nightSeen, readyOf, runMetres } from './body.ts';
+import { backOf, lastOf, type Break } from './season.ts';
 import type { Sport } from './load.ts';
 import type { Used } from './numbers.ts';
 import { speedOf, timed } from './timed.ts';
@@ -12,11 +14,13 @@ export interface SessionWorkout { id: string; sport: Sport; kind: string; name: 
 export type Programmed = 'sportive' | 'ftp' | 'base' | '10k' | 'tri';
 export interface PlanSettings { /** minutes, Monday first. What a rhythm goes by: a programme's days and lengths are its own, as they were in 1.0 */ days: number[]; run: boolean; swim: boolean; aim: Objective; mode: 'build' | 'hold'; level: Level; plan: { is: 'rhythm'; since: string } | { is: 'programme'; id: Programmed; from: string } | { is: 'none' } }
 /** Everything the plan goes by. `acts` start at walls (wall.ts), so that a ride falls on the day it was for them, and `sum.tss` is the activity's load, however that was found. */
+/** A stretch that gets in the way. `sports`: what's stopped by it, which is all of them unless it says. `worse`: an illness that's gone to the chest or the whole body, or a pain bad enough to stop for. */
+export interface PlanBreak extends Break { sports?: readonly Sport[]; worse?: boolean }
 export interface PlanAsk {
   today: string; settings: PlanSettings; numbers: Used; acts: readonly Act[];
   /** how they said they were, by day */ checks: { [day: string]: Feel | undefined }; nights: readonly { day: string; hrv?: number; low?: number; high?: number; rest?: number; minutes?: number; score?: number }[]; wet: readonly string[];
   /** days that aren't the plan's to choose: moved, chosen or taken out by hand, or agreed with someone. Null is a rest day */ held: readonly { day: string; workout: SessionWorkout | null }[];
-  race?: { day: string; kind: 'sportive' | 'race' | 'tt'; name: string }; /** what was asked on each day, and how it went */ records: readonly Prescription[];
+  race?: { day: string; kind: 'sportive' | 'race' | 'tt'; name: string }; /** away, busy, ill or hurt */ breaks?: readonly PlanBreak[]; /** what was asked on each day, and how it went */ records: readonly Prescription[];
   /** the plan as it was, to say what changed */ before?: readonly Pick<PlannedSession, 'day' | 'sport' | 'workout'>[] }
 /** How long and how hard a workout is, for them. */
 export interface Measured { minutes: number; load: number; /** of threshold */ intensity: number; hard: boolean }
@@ -66,12 +70,12 @@ function reasons(check: Feel | undefined, night: NightRead | null): string {
     night?.hrvLow ? 'your heart rate variability is low' : night?.trendLow ? 'your heart rate variability has been low this week' : '', night?.rhrUp ? 'your resting heart rate is up' : ''].filter(Boolean); return out.length ? list(out) : 'you’ve been tired lately';
 }
 /** Whether how they are says today shouldn't be hard. By how tired they are from training the engines go already, so it takes something about this morning, and more than one odd reading. */
-function low(tsb: number, check: Feel | undefined, night: NightRead | null): boolean { const now = readinessOf(tsb, check, night).v; return now < 58 && (readinessOf(tsb).v - now >= 12 || !!check && [check.sleep, check.legs, check.mood].includes(0)); }
+function low({ tsb, ctl }: Run, check: Feel | undefined, night: NightRead | null): boolean { const now = readyOf(tsb, ctl, check, night).v; return now < 58 && (readyOf(tsb, ctl).v - now >= 12 || !!check && [check.sleep, check.legs, check.mood].includes(0)); }
 
 /* ---- the engines ---- */
 /** A day as either engine or a programme has it. */
 interface Made { day: string; kind: string; workout: SessionWorkout | null; why: string; done: boolean }
-interface Run { days: Map<string, Made>; tsb: number; phase(monday: string): Phase | null }
+interface Run { days: Map<string, Made>; tsb: number; ctl: number; phase(monday: string): Phase | null }
 type Held = Map<string, SessionWorkout[]>;
 interface Tidy extends PlanAsk { held: { day: string; workout: SessionWorkout | null }[]; well: By<Night> }
 
@@ -93,8 +97,13 @@ function nearest(ws: SessionWorkout[], n: Used): string {
 /** Seconds in each power zone that the older engine would take for one of these. */
 const ZONES: { [kind: string]: number[] } = { vo2: [0, 0, 0, 0, 600, 0, 0], thirty: [0, 0, 0, 0, 600, 0, 0], sprint: [0, 0, 0, 0, 0, 0, 60], threshold: [0, 0, 0, 1000, 0, 0, 0], durable: [0, 0, 0, 1000, 0, 0, 0], event: [0, 0, 0, 1000, 0, 0, 0], sweet: [0, 0, 1200, 400, 0, 0, 0], tempo: [0, 0, 1300, 0, 0, 0, 0] };
 
-function rhythm(a: Tidy, held: Held): Run {
-  const { settings: s, numbers: n, today } = a, since = s.plan.is === 'rhythm' ? s.plan.since : today, older = s.run || s.swim || !!a.race && a.race.day >= later(today, -7), ftp = n.ftp || ftpSeen(a.acts, key(today), 1, null)?.ftp || 200, swaps: By<string | null> = {}, ones = new Map<string, AnyWorkout>();
+/** What came before the first thing there is of theirs isn't known, and the engines take it for nothing, so that six steady weeks look like far too much. For them it's as those first four weeks were (body.ts has the same). Somebody with next to nothing they begin from the level given, as they always did. */
+function before1(a: Tidy): Act[] {
+  const first = a.acts.reduce((m, x) => Math.min(m, x.start), Infinity), day = first === Infinity ? a.today : dayAt(first), long = between(day, a.today); if (long < 14 || long >= 126 || sparse(a.acts, key(a.today))) return [];
+  const end = later(day, Math.min(28, long)), each = Math.round(a.acts.reduce((n, x) => n + (dayAt(x.start) < end ? x.sum?.tss ?? 0 : 0), 0) / between(day, end)); return each < 1 ? [] : Array.from({ length: 126 - long }, (_, i) => ({ start: key(later(day, -i - 1)) + DAY / 2, sport: 'other', sum: { secs: 0, moving: 0, tss: each } }));
+}
+function rhythm(given: Tidy, held: Held): Run {
+  const { settings: s, numbers: n, today } = given, since = s.plan.is === 'rhythm' ? s.plan.since : today, older = s.run || s.swim || !!given.race && given.race.day >= later(today, -7), a: Tidy = older ? { ...given, acts: [...before1(given), ...given.acts] } : given, ftp = n.ftp || ftpSeen(a.acts, key(today), 1, null)?.ftp || 200, swaps: By<string | null> = {}, ones = new Map<string, AnyWorkout>();
   // (once today's been ridden, what counts is what they did and not what they meant to)
   const ridden = a.acts.some((x) => dayAt(x.start) === today); for (const [day, ws] of held) { if (ridden && day === today) continue; const one = ws.length ? older ? nearest(ws, n) : `held:${day}` : null; swaps[key(day)] = one; if (one && !older) ones.set(one, asOne(ws, n, day)); }
   // (the older one makes up for a ride missed on a day there's no time, and warms up for a race on one. There's no time. And it begins with its first Monday, whatever day they said)
@@ -104,7 +113,7 @@ function rhythm(a: Tidy, held: Held): Run {
   const first = rhythm2Plan(input), days = new Map<string, Made>(), take = (d: PlanDay, w: AnyWorkout | null | undefined) => { const day = dayAt(d.date), free = s.days[weekday(day)]!; let workout = w && !d.done ? keep(w) : null; if (workout && d.event) workout = { ...workout, name: a.race!.name.slice(0, 60) }; else if (workout) workout = fitted(workout, free, n);
     // (neither engine looks ahead: it keeps the day after a hard one of theirs easy, and not the day before)
     const is = workout && !d.event && held.get(later(day, 1))?.some((x) => measured(x, n).hard) ? measured(workout, n) : null; if (is?.hard) workout = gentle(workout!.sport, Math.min(60, is.minutes), n); days.set(day, { day, kind: d.kind, workout, why: is?.hard ? 'Easy, as tomorrow’s a hard one' : plainly(d.why), done: d.done }); };
-  if (first.betaUnavailable === undefined) { for (const d of first.days) if (dayAt(d.date) >= today) take(d, d.id ? first.workouts[d.id] : null); return { days, tsb: first.ctl - first.atl, phase: (m) => first.recovery.until !== null && key(m) < first.recovery.until ? 'easier' : null }; }
+  if (first.betaUnavailable === undefined) { for (const d of first.days) if (dayAt(d.date) >= today) take(d, d.id ? first.workouts[d.id] : null); return { days, tsb: first.ctl - first.atl, ctl: first.ctl, phase: (m) => first.recovery.until !== null && key(m) < first.recovery.until ? 'easier' : null }; }
   for (const d of first.days) if (dayAt(d.date) >= today && dayAt(d.date) < later(today, 7)) take(d, workoutOf(d.id, first.targets));
   // It looks seven days on and no further. So for the week after, it's asked again as if this one had gone as planned: each day of it done, or rested on purpose
   const next = later(today, 7), ahead: Act[] = [], rested = (day: string, tss = 0): Act => ({ start: key(day) + DAY / 2, sport: 'other', sum: { secs: 0, moving: 0, tss } });
@@ -113,7 +122,7 @@ function rhythm(a: Tidy, held: Held): Run {
   if (first.seeded) for (let i = 1; i <= 126; i++) if (!a.acts.some((x) => dayAt(x.start) === later(today, -i))) ahead.push(rested(later(today, -i), Math.round(first.ctl)));
   const second = rhythmPlan({ ...input, today: key(next), acts: [...a.acts, ...ahead], feel: {}, well: {} }); for (const d of second.days) if (dayAt(d.date) >= next && dayAt(d.date) < later(next, 7)) take(d, workoutOf(d.id, second.targets));
   const blocks = new Map([...first.days, ...second.days].map((d) => [dayAt(d.date), d.block]));
-  return { days, tsb: first.ctl - first.atl, phase: (m) => { const away = a.race ? (wallOf(a.race.day) - wallOf(m)) / DAY : null; if (away !== null && away >= 0 && away < 18) return away < 7 ? 'race' : 'taper'; const b = blocks.get(m) ?? blocks.get(later(m, 6)) ?? blocks.get(today); return !b ? null : b.absorb ? 'easier' : b.theme === 'aerobic' ? 'base' : 'build'; } };
+  return { days, tsb: first.ctl - first.atl, ctl: first.ctl, phase: (m) => { const away = a.race ? (wallOf(a.race.day) - wallOf(m)) / DAY : null; if (away !== null && away >= 0 && away < 18) return away < 7 ? 'race' : 'taper'; const b = blocks.get(m) ?? blocks.get(later(m, 6)) ?? blocks.get(today); return !b ? null : b.absorb ? 'easier' : b.theme === 'aerobic' ? 'base' : 'build'; } };
 }
 const PHASES: { [phase: string]: Phase } = { Base: 'base', Build: 'build', Peak: 'race', Taper: 'taper' };
 function programme(a: Tidy, held: Held, id: Programmed, from: string): Run {
@@ -122,23 +131,63 @@ function programme(a: Tidy, held: Held, id: Programmed, from: string): Run {
     for (const d of w.days) { const day = dayAt(d.date); if (day < a.today || day < from) continue; const race = a.race?.day === day ? a.race : undefined, asked = race || d.id === 'event' ? eventOf(race, id) : d.id ? keep(workoutById(d.id)!) : null;
       // (its weeks are set out with no race in mind. One of theirs in the middle has nothing hard beside it)
       const away = a.race && !race && asked && measured(asked, a.numbers).hard ? (wallOf(day) - wallOf(a.race.day)) / DAY : 0, beside = away === -1 ? keep(session('rh:openers:40')!) : away === 1 ? gentle(asked!.sport, 40, a.numbers) ?? keep(compose('recovery', 40)!) : null, w2 = beside ?? asked, done = day === a.today && !!w2 && (did.has(w2.sport) || w2.sport === 'other' && did.size > 0); days.set(day, { day, kind: '', workout: done || held.has(day) ? null : w2, why: race ? `${race.name}: the day it’s all been for` : beside ? away < 0 ? `Openers: ${a.race!.name} is tomorrow` : `Easy, the day after ${a.race!.name}` : w2?.kind === 'Event' ? 'The day it’s all been for' : `Week ${w.week} of ${weeks.length}, ${w.recovery ? 'an easier one' : { Base: 'building the miles', Build: 'the harder work', Peak: 'close to the day itself', Taper: 'less, to be fresh for the day' }[w.phase]}`, done }); } }
-  const stress = dailyStress(a.acts), first = Math.min(...a.acts.map((x) => x.start), key(a.today)), form = a.acts.length >= 6 ? fitness(stress, first, key(a.today)).at(-1)!.tsb : 0; return { days, tsb: form, phase: (m) => phases.get(m) ?? null };
+  const stress = dailyStress(a.acts), first = Math.min(...a.acts.map((x) => x.start), key(a.today)), form = a.acts.length >= 6 ? fitness(stress, first, key(a.today)).at(-1)! : null; return { days, tsb: form?.tsb ?? 0, ctl: form?.ctl ?? 50, phase: (m) => phases.get(m) ?? null };
+}
+
+/* ---- what gets in the way ---- */
+type Set1 = { workout: SessionWorkout | null; why: string };
+const between = (a: string, b: string) => Math.round((wallOf(b) - wallOf(a)) / DAY), keepIn = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** The days that being away, busy, ill or hurt changes, and the way back from each. What's cut is how long, before how hard: that's what keeps fitness (Hickson; Spiering and others). Coming back goes by days, as nobody can say how somebody's body is but them. */
+function round1(a: Tidy, run: Run, theirs: (day: string) => boolean): Map<string, Set1> {
+  const out = new Map<string, Set1>(), { settings: s, numbers: n, today } = a, breaks = a.breaks ?? []; if (!breaks.length) return out;
+  for (const [day, d] of run.days) {
+    if (d.done || theirs(day) || day === a.race?.day) continue; const w = d.workout, is = w && measured(w, n); let to: SessionWorkout | null | undefined, why = '';
+    const say = (workout: SessionWorkout | null, because: string) => { if (to !== undefined && (to === null || workout && measured(workout, n).load >= measured(to, n).load)) return; to = workout; why = because; };
+    for (const b of breaks) {
+      const last = b.kind === 'hurt' && b.worse && !b.to ? later(today, 400) : lastOf(b, today), stops = (x: Sport) => !b.sports?.length || b.sports.includes(x), other = (['ride', 'run', 'swim'] as const).find((x) => !stops(x) && (x === 'ride' || s[x])); if (day < b.from) continue;
+      if (day <= last) {
+        if (b.kind === 'ill') say(b.worse || !w ? null : gentle(w.sport, Math.min(30, is!.minutes), n), b.worse ? 'Rest, while you’re ill' : 'Short and easy, or nothing at all, while you’ve a cold');
+        else if (b.kind === 'away') { if (b.share <= 0) say(null, 'You’re away'); else if (w && stops(w.sport)) say(other ? gentle(other, Math.min(40, is!.minutes), n) : null, 'What you can do while you’re away'); else if (w) say(fitted(w, Math.max(20, Math.floor(is!.minutes * b.share)), n) ?? gentle(w.sport, 30, n), 'Less, while you’re away'); }
+        else if (b.kind === 'busy') { const free = Math.floor(s.days[weekday(day)]! * b.share / 5) * 5; if (w && is!.minutes > free) say(free < 20 ? null : fitted(w, free, n) ?? gentle(w.sport, free, n), 'Shorter, as you’re busy'); }
+        else if (w && stops(w.sport)) say(b.worse ? other ? gentle(other, Math.min(45, is!.minutes), n) : null : gentle(w.sport, Math.max(20, Math.floor(is!.minutes * .6)), n), b.worse ? other ? 'Instead, while that mends' : 'Rest, while that mends' : 'Short and easy, while that settles');
+        continue;
+      }
+      const since = between(last, day), long = between(b.from, last) + 1; if (!w) continue;
+      if (b.kind === 'ill') { const back = b.worse ? keepIn(long, 3, 10) : keepIn(Math.ceil(long / 2), 2, 5); if (since <= back) say(gentle(w.sport, Math.min(is!.minutes, since * 2 <= back ? 30 : 45), n), 'Easy, on your way back from being ill'); }
+      else if (b.kind === 'hurt' && stops(w.sport)) { const back = b.worse ? 14 : 5; if (since <= back) say(gentle(w.sport, Math.max(20, Math.floor(Math.min(60, is!.minutes) * backOf(Math.max(4, back), since - 1))), n), 'Easy, and not far, on your way back'); }
+      else if (b.kind === 'away' && b.share < .3 && long >= 7 && since <= (long >= 14 ? 7 : 4) && is!.hard) say(gentle(w.sport, Math.min(60, is!.minutes), n), 'Easy, for your first days back');
+    }
+    if (to !== undefined && JSON.stringify(to) !== JSON.stringify(w)) out.set(day, { workout: to, why });
+  }
+  return out;
+}
+/** No run goes much past the longest they've run in a month, however much time the day has. */
+function notFar(a: Tidy, days: Map<string, Made>): void {
+  const n = a.numbers, runs = [...days.values()].filter((d) => d.workout?.sport === 'run' && d.workout.kind !== 'Event'); if (!runs.length) return; const next = later(a.today, 7), known = a.acts.some((x) => x.sport === 'run'); if (!known && a.settings.plan.is === 'programme') return; let week = 0;
+  for (const d of runs) {
+    const w = d.workout!, far = runMetres(w, n), minutes = measured(w, n).minutes, most = Math.max(longestRun(a.acts, key(d.day), n), d.day >= next ? week : 0), free = most ? Math.floor(minutes * most * SPIKE / far) : 30, cut = far > most * SPIKE && minutes > Math.max(20, free) ? (w.id.startsWith('run-long') && free < 45 ? null : fitted(w, Math.max(20, free), n)) ?? gentle('run', Math.max(20, free), n) : null;
+    if (cut) Object.assign(d, { workout: cut, why: `${d.why}. ${most ? 'No further than a little over your longest lately' : 'Not far, as you haven’t run lately'}` }); if (d.day < next) week = Math.max(week, runMetres(d.workout!, n));
+  }
 }
 
 /** A fortnight from today, or to the end of a programme. The same things given make the same plan, so nothing is written when nothing changed. */
 export function planOf(ask: PlanAsk): PlanMade {
-  const a = tidy(ask), { today, numbers: n, settings: { plan } } = a, held: Held = new Map(), sessions: PlannedSession[] = [], check = a.checks[today], night = nightOf(a.well, key(today));
+  const as = tidy(ask), { today, numbers: n, settings: { plan } } = as, night = nightSeen(as.well, key(today)), a: Tidy = { ...as, well: calmed(as.well, key(today)) }, held: Held = new Map(), sessions: PlannedSession[] = [], check = a.checks[today];
   for (const h of a.held) held.set(h.day, [...held.get(h.day) ?? [], ...h.workout ? [h.workout] : []]);
   const make = (t: Tidy, also?: SessionWorkout): Run => { const taken = also ? new Map([...held, [today, [also]]]) : held; return plan.is === 'programme' ? programme(t, taken, plan.id, plan.from) : rhythm(t, taken); };
-  let run: Run | null = plan.is === 'none' ? null : make(a), eased: PlannedSession['eased'] = null, resting = ''; const now = run?.days.get(today);
-  if (run && now && !now.done && !held.has(today) && (check || night)) {
+  let run: Run | null = plan.is === 'none' ? null : make(a), eased: PlannedSession['eased'] = null, resting = ''; const round = new Map<string, Set1>();
+  // (the engine's told what those days came to, so that the rest is made round them: and as it may then put on another day what one of them couldn't have, they're looked at again until there's nothing to change)
+  for (let i = 0; run && i < 14; i++) { const more = round1(a, run, (day) => held.has(day) || round.has(day)); if (!more.size) break; for (const [day, x] of more) round.set(day, x); const taken = new Map(held); for (const [day, x] of round) taken.set(day, x.workout ? [x.workout] : []); const again = plan.is === 'programme' ? programme(a, taken, plan.id, plan.from) : rhythm(a, taken); for (const [day, x] of round) again.days.set(day, { day, kind: again.days.get(day)?.kind ?? '', done: false, ...x }); run = again; }
+  const now = run?.days.get(today);
+  if (run && now && !now.done && !held.has(today) && !round.has(today) && (check || night)) {
     // what would today have been, if nobody had said how they are?
     const { [today]: _, ...checks } = a.checks, well = { ...a.well }; delete well[key(today)]; const plain = plan.is === 'programme' ? run : make({ ...a, checks, well }), was = plain.days.get(today)!.workout, before = was && measured(was, n); let is = now.workout, m = is && measured(is, n);
     // (a good night can talk the older engine into a harder day than it had. It isn't let)
     if (m?.hard && !before?.hard) { run = plain; is = was; m = before; }
-    if (is && m?.hard && is.kind !== 'Event' && low(run.tsb, check, night)) { const easy = gentle(is.sport, Math.min(60, m.minutes), n); if (easy) { run = make(a, easy); run.days.set(today, { ...now, workout: is = easy }); m = measured(easy, n); } }
+    if (is && m?.hard && is.kind !== 'Event' && low(run, check, night)) { const easy = gentle(is.sport, Math.min(60, m.minutes), n); if (easy) { run = make(a, easy); run.days.set(today, { ...now, workout: is = easy }); m = measured(easy, n); } }
     if (was && before && !m) resting = reasons(check, night); else if (was && is && before && m && (before.hard && !m.hard || m.load <= before.load * .85)) { const minutes = m.minutes, long = minutes === 60 ? 'hour' : minutes > 60 ? time(minutes) : `${minutes} minutes`; eased = { was: was.name, say: `${was.name} is ${m.hard ? is.name : `an eas${before.hard ? 'y' : 'ier'} ${long}`} today: ${reasons(check, night)}.` }; }
   }
+  if (run) notFar(a, run.days);
   const put = (day: string, workout: SessionWorkout, why: string, more: Partial<PlannedSession> = {}) => sessions.push({ day, sport: workout.sport, workout, is: measured(workout, n), why, eased: null, held: false, light: day > later(today, 6), ...more });
   for (const d of run?.days.values() ?? []) if (d.workout && !held.has(d.day)) { const e = d.day === today ? eased : null; put(d.day, d.workout, e ? e.say : d.why, { eased: e }); }
   for (const [day, ws] of held) if (day >= today) for (const w of ws) put(day, w, 'This day’s taken, so the plan works round it.', { held: true });

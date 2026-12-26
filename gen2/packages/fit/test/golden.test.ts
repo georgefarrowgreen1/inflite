@@ -31,8 +31,10 @@ for (const [z, zone] of ZONES.entries()) test(`someone in ${zone}: what they rec
 test('and `planOf` gives those days, session for session, where nothing of ours has a say', () => {
   let compared = 0; const plans = kept<ReturnType<typeof planAnswer>>('plans');
   plans.forEach((want, i) => { const a = askOf(i, G), free = (day: string) => a.settings.days[(new Date(fit.wallOf(day)).getUTCDay() + 6) % 7]!, to = fit.dayOf(fit.wallOf(a.today) + (i < 25 ? 6 : 13) * fit.DAY), days = want.days.filter(([day, id, , , is]) => day >= a.today && day <= to && id && !/done/.test(is));
-    // (easier after a bad night, never on a day with no time, and round what's theirs: plan.test.ts has those)
-    if (a.checks[a.today] || a.nights.some((n) => n.day === a.today) || a.held.length || days.some(([day, , minutes]) => minutes > free(day))) return; compared++;
-    assert.deepEqual(fit.planOf(a).sessions.filter((s) => s.day <= to).map((s) => [s.day, s.workout.id, s.is.minutes, s.is.load]), days.map(([day, id, minutes, load]) => [day, id, Math.round(minutes), load]), `${i}`); });
-  assert.ok(compared >= 8, `${compared}`);
+    // (easier after a bad night, never on a day with no time, not worn out for having nothing written down before last month, and round what's theirs: plan.test.ts has those)
+    if (a.checks[a.today] || a.nights.some((n) => n.day === a.today) || a.held.length || (a.settings.run || a.settings.swim || a.race) && a.acts.every((x) => x.start > fit.wallOf(a.today) - 125 * fit.DAY) || days.some(([day, , minutes]) => minutes > free(day))) return; compared++;
+    // (nor its runs, which 1.0 made as long as the day had room for: body.test.ts has how far they go now)
+    const rides = days.filter(([, id]) => !String(id).startsWith('run'));
+    assert.deepEqual(fit.planOf(a).sessions.filter((s) => s.day <= to && s.sport !== 'run').map((s) => [s.day, s.workout.id, s.is.minutes, s.is.load]), rides.map(([day, id, minutes, load]) => [day, id, Math.round(minutes), load]), `${i}`); });
+  assert.ok(compared >= 7, `${compared}`);
 });
