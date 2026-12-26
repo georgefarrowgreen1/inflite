@@ -23,6 +23,8 @@ export function ownPage(r: Request, own: string, back = false) {
   const ok = from !== null ? from === own && (site === null || site === 'same-origin') : read ? site === null || site === 'same-origin' || site === 'none' : site === 'same-origin';
   if (!ok) throw new Refused('not_allowed', STRANGE);
 }
+/** The addresses that open a stream both ways, and not a page or a file. Only a page of ours may, for someone signed in. */
+export const SOCKETS: ReadonlySet<RouteName> = new Set<RouteName>(['live', 'astra.world', 'astra.pair']);
 /** A browser always says where a WebSocket is from, and lets any page open one: so it has to be said, and be here. */
 export function ownSocket(r: Request, own: string) {
   if (r.headers.get('upgrade')?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a stream: open it as a WebSocket.');
@@ -37,6 +39,8 @@ export function itsOwn(r: Request, n: RouteName, a: Actor | null): void { const 
 /** What's left to someone whose account is going, beside what anyone may do: to see when, change their mind, take a copy, or have it gone now. */
 const LEAVING = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']);
 export function staying(a: Actor | null): void { if (a?.leaving) throw new Refused('not_allowed', 'Your account is going to be deleted. Keep it to go on using InFlite.', { field: 'leaving' }); }
+/** What an app hears once it's been stopped. */
+export const STOPPED = 'This app has been stopped in InFlite, so it can’t see or do anything for now.';
 /** What an app hears that would change something itself. */
 export const FORWARD = 'This app can put changes forward, and you approve them.';
 /** Whether this person, session or key may call this at all. The service checks again. */
@@ -45,11 +49,13 @@ export function gate(n: RouteName, a: Actor | null): void {
   if (r.access === 'internal' || !r.path.startsWith('/v2/')) throw new Refused('not_found');
   if (a?.via === 'app') {
     // (stopped, it gets nothing at all, by a tool or by any other way, not even what anyone may see)
-    if (a.held) throw new Refused('not_allowed', 'This app has been stopped in InFlite, so it can’t see or do anything for now.');
+    if (a.held) throw new Refused('not_allowed', STOPPED);
     // (nor has it any business with what's for signing in and the like, which needs no key and so asks for none)
     if (r.method !== 'GET' && !r.scope) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
     if (r.scope && listed(r.scope).every((s) => DIRECT.includes(s))) throw new Refused('not_allowed', FORWARD);
   }
+  // (a stream goes both ways, whatever its method says, and it outlasts the look at who's asking)
+  if (a && a.via !== 'session' && SOCKETS.has(n)) throw new Refused('not_allowed', 'Only InFlite’s own screens can open this.');
   if (a && (a.via === 'token' || a.via === 'app') && (r.access !== 'public' || r.scope) && (!r.scope || !allowed(a, r.scope))) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   if (r.access === 'public') return;
   if (!a) throw new Refused('signed_out');

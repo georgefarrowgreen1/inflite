@@ -1,0 +1,25 @@
+/* What someone else's assistant may do here. */
+.i-reach-mark { width: 38px; height: 38px; border-radius: var(--s3); display: grid; place-items: center; flex: none; color: var(--on-navy); background: var(--hue-slate); font-weight: 700; font-size: var(--t3); }
+.i-reach-mark[data-hue="navy"] { background: var(--hue-navy); } .i-reach-mark[data-hue="teal"] { background: var(--hue-teal); }
+.i-reach-mark[data-size="large"] { width: 52px; height: 52px; border-radius: var(--r-tile); font-size: var(--t5); }
+/* (who's asking: its mark stands beside the title and the line under it, however many lines each comes to) */
+.i-welcome h1:has(> .i-reach-mark), .i-welcome h1:has(> .i-reach-mark) + p { padding-inline-start: calc(52px + var(--s3)); overflow-wrap: anywhere; }
+.i-welcome h1:has(> .i-reach-mark) { position: relative; margin-block-start: var(--s2); } .i-welcome h1:has(> .i-reach-mark) + p { margin-block-start: calc(-1 * var(--s2)); }
+.i-welcome h1 > .i-reach-mark { position: absolute; inset: 0 auto auto 0; letter-spacing: 0; }
+.i-reach-checked { display: flex; gap: var(--s2); align-items: flex-start; font-size: var(--t2); color: var(--mut); padding-inline: var(--s1); }
+.i-reach-checked > svg { flex: none; width: 18px; height: 18px; }
+.i-reach-heed { background: var(--warn-tint); color: var(--ink); border-radius: var(--r-card); padding: var(--s3) 14px; font-size: var(--t2); overflow-wrap: anywhere; }
+/* (over the paler words of the page it's on) */ .i-welcome .i-reach-off { color: var(--ink); overflow-wrap: anywhere; } .i-reach-off b { display: block; }
+.i-reach-line { min-height: 62px; }
+.i-reach-line .i-open { display: grid; } .i-reach-line small { font-size: var(--t2); font-weight: 400; color: var(--mut); }
+.i-reach-line .i-li-b { overflow-wrap: anywhere; } .i-reach-line > svg:last-child, .i-li-end > svg { flex: none; width: 18px; height: 18px; color: var(--mut); }
+.i-reach-tag { flex: none; padding: var(--s1) 10px; border-radius: var(--r-pill); background: var(--chip); color: var(--ink); font-size: var(--t1); font-weight: var(--bold); }
+:is(.i-pane, .i-sheet) .i-reach-tag { background: var(--surface); }
+:is(.i-reach-tag, .i-pane .i-reach-tag)[data-tone="good"] { background: var(--lime-tint); } :is(.i-reach-tag, .i-pane .i-reach-tag)[data-tone="bad"] { background: var(--bad-tint); color: var(--bad); }
+.i-reach-pick { cursor: pointer; min-height: 48px; } .i-reach-pick:has(:disabled) { cursor: default; } .i-reach-pick[data-off] .i-li-b { opacity: .55; }
+.i-reach-pick > svg { flex: none; width: 20px; height: 20px; } .i-reach-pick small { display: block; font-size: var(--t2); color: var(--mut); }
+.i-reach-radio { appearance: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--mut); flex: none; display: grid; place-items: center; cursor: inherit; }
+.i-reach-radio:checked { border-color: var(--ink); } .i-reach-radio:checked::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); } .i-reach-radio:disabled { opacity: .55; }
+.i-reach-good { display: flex; gap: var(--s3); align-items: center; background: var(--lime-tint); color: var(--ink); border-radius: var(--r-card); padding: var(--s4) 14px; } .i-reach-good p { font-size: var(--t2); overflow-wrap: anywhere; } .i-reach-good > div { min-width: 0; }
+.i-reach-say .i-li-b { overflow-wrap: anywhere; }
+@media (forced-colors: active) { .i-reach-tag, .i-reach-heed, .i-reach-good, .i-reach-mark { border: 1px solid; } .i-reach-radio:checked::after { forced-color-adjust: none; background: Highlight; } }

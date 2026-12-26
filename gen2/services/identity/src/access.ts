@@ -5,7 +5,7 @@ import { endBacks, HELD_BACKS } from './back.ts';
 import { DAY, KEPT, type C } from './env.ts';
 import { connected } from './gen1.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
-import { askedOf, changed, keptOf, readsMail, reachOf, wider } from './reach.ts';
+import { askedOf, changed, isOver, keptOf, readsMail, reachOf, wider } from './reach.ts';
 import { VIA } from './recover.ts';
 import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
 import { accountOf, dropCookie, endAsked, endSessions, must, noted, OPENS, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
@@ -24,7 +24,7 @@ const ASKS = 'It can read Mail, so it always asks first. An email could hold wor
 const FEW = 5;
 /** What an app or a token has done, in a few words, by the name of the route or by what it takes. (null: a step of something that's counted by its end) */
 const DID: Record<string, string | null> = {
-  'day.get': 'Read your day', 'day.gaps': 'Looked for when you’re free', 'me.get': 'Read who you are', search: 'Searched', 'file.get': 'Opened a file', 'file.version': 'Opened a file', 'file.start': null, 'file.part': null, 'file.finish': 'Added a file', 'journal.undo': 'Undid a change', 'fitness.week': 'Read your training', 'routes.plan': 'Planned a route', 'mail.attach': null,
+  'day.get': 'Read your day', 'day.gaps': 'Looked for free time', 'me.get': 'Read who you are', search: 'Searched', 'file.get': 'Opened a file', 'file.version': 'Opened a file', 'file.start': null, 'file.part': null, 'file.finish': 'Added a file', 'journal.undo': 'Undid a change', 'access.want': 'Asked to see more', 'fitness.week': 'Read your training', 'routes.plan': 'Planned a route', 'mail.attach': null,
   'items:read': 'Read your things', 'notes:read': 'Read your notes and files', 'items:write': 'Changed your things', 'people:read': 'Read about your people', 'mail:read': 'Read your mail', 'mail:send': 'Sent mail as you', 'plans:write': 'Proposed a plan', 'rides:read': 'Read your rides', 'rides:write': 'Saved a ride', 'health:write': 'Added health readings', 'weather:read': 'Read your weather', 'money:read': 'Read your money',
 };
 const specOf = (route: string): RouteSpec | undefined => Object.hasOwn(routes, route) ? routes[route as RouteName] : undefined;
@@ -76,6 +76,8 @@ export const access = {
     // (from what's there now each time: two changes at once, and the later would put back what the other had just taken away)
     for (let tries = 0; tries < 4; tries++) {
       const row = await find(); if (!row) throw new Refused('not_found', 'That app isn’t here any more.'); const asked = askedOf(row), was = keptOf(row, now, 'app');
+      // (the front door's sign-in library lets go of an app for good the first time it's refused, so nothing said here would let it in again)
+      if (isOver(was.until, now)) throw new Refused('cannot', 'Its time is up. To let it in again, connect it again from the app.');
       if ([...b.scopes ?? [], ...b.more?.scopes ?? []].some((s) => !asked.includes(s))) throw new Refused('cannot', 'It never asked for that. To give it more, connect it again from the app.', { field: 'scopes' });
       const to = changed(was, b, now); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
       if (!c.actor.fresh && wider(was, to)) throw new Refused('confirm');
@@ -107,8 +109,8 @@ export const access = {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), id = newId('app'), name = plain(b.name) || 'An app', now = c.now.getTime(); if (b.grant.length < 32) throw new Refused('bad_request');
     // (as they chose, put in order. Said nothing of, it's what it was let do, and nothing of anyone else's)
     const reach = changed({ scopes: [], spaces: [], acts: 'ask', until: null }, b.reach ?? { scopes: b.scopes }, now), asked = askedOf({ scopes: '[]', reach: '', asked: JSON.stringify([...b.asked ?? [], ...reach.scopes]) });
-    await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, reach, asked, known, created, site) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, '[]', JSON.stringify(reach), JSON.stringify(asked), Number(!!b.known), now, b.site ?? null), noted(db, a.id, `Let ${name} in`, c.place, now)]);
-    warn(c, a.id, 'An app was let in', `${name} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
+    await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, reach, asked, known, created, site) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, '[]', JSON.stringify(reach), JSON.stringify(asked), Number(!!b.known), now, b.site ?? null), noted(db, a.id, b.known ? `Let ${name} in` : `Let in an app that calls itself “${name}”`, c.place, now)]);
+    warn(c, a.id, 'An app was let in', `${b.known ? name : `An app that calls itself “${name}”`} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
   },
   /** Whose it is comes from what's kept of the app or token, never from who asks. */
   async 'access.used'(c: C<'access.used'>) {

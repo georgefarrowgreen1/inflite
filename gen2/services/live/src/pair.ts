@@ -3,10 +3,10 @@
 // can run it as it is.) What may be shown and asked is packages/astra/rules/pair.js, and what each side says is in its pair.d.ts.
 import { publicRoute } from '@inflite/astra/rules/identity.js';
 import { GONE, command, due, frame, life, refused, rideAlert, type Alert, type Bye, type Frame, type ToPhone, type ToRide, type Told } from '@inflite/astra/rules/pair.js';
-import { Refused, may, type Actor, type AnswerOf } from '@inflite/contract';
+import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
 import { iso, newId, notYet, type Handlers } from '@inflite/server';
 import { enqueue } from './tell.ts';
-import { asking, broke, type Deps, type Env } from './types.ts';
+import { asking, broke, byScreen, type Deps, type Env } from './types.ts';
 
 const MIN = 60e3;
 /** how long a line may be open; how many phones; how long a route waits, a locked phone for a ride to come back, and a sign-in that's over to be forgotten; the longest thing either may say, in characters; how many things at once, and how many a second after that */
@@ -160,8 +160,7 @@ export const pairHandlers = (_d: Deps): Pick<Handlers<'live', Env>, 'astra.pair'
   'astra.pair': async (c) => {
     const room = await roomOf(c.env, c.mine); if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
     // (either end does more than look: a phone steers, and a ride takes another's place)
-    if (!may(c.actor, 'rides:write')) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
-    await here(c.env, c.actor); const r = await room.fetch(new Request('https://pair/', { headers: { upgrade: 'websocket', 'x-account': c.mine, 'x-access': c.actor.access, 'x-as': c.query.as } }));
+    byScreen(c.actor); await here(c.env, c.actor); const r = await room.fetch(new Request('https://pair/', { headers: { upgrade: 'websocket', 'x-account': c.mine, 'x-access': c.actor.access, 'x-as': c.query.as } }));
     if (r.status !== 101) throw new Refused('signed_out'); return r;
   },
   'astra.next': async (c) => { await here(c.env, c.actor); return { next: await ask<AnswerOf<'astra.next'>['next']>(c.env, c.mine, { op: 'next' }) }; },

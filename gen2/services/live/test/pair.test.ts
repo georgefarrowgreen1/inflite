@@ -172,7 +172,7 @@ test('sent again when the answer was lost, it’s the same one, and nobody else�
 });
 test('a key that may only look at rides can’t join one, or steer it', async () => {
   const s = await stage(), key = (scopes: string[]) => ({ ...s.ada, via: 'token', scopes }) as Actor, to = { query: { as: 'phone' as const }, headers: { upgrade: 'websocket' } };
-  assert.equal((await s.t.raw(key(['rides:read']), 'astra.pair', to)).status, 403); assert.notEqual((await s.t.raw(key(['rides:read', 'rides:write']), 'astra.pair', to).catch(() => ({ status: 0 }))).status, 403);
+  assert.equal((await s.t.raw(key(['rides:read']), 'astra.pair', to)).status, 403); for (const via of ['token', 'app'] as const) for (const route of ['astra.pair', 'astra.world', 'live'] as const) assert.equal((await s.t.raw({ ...key(['rides:read', 'rides:write']), via }, route, to as never).catch(() => ({ status: 0 }))).status, 403, `${via} ${route}`);
 });
 test('only a route everyone has can be sent, and only once Astra’s here', async () => {
   const s = await stage(); for (const route of ['imported', '__proto__', 'summit99', newId('itm')]) { const r = await s.t.call(s.ada, 'astra.next.send', { body: { route, dir: 1 } }); assert.deepEqual(!r.ok && [r.error.code, r.error.field], ['bad_request', 'route'], route); }

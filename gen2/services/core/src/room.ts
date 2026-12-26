@@ -4,6 +4,7 @@
 import { Refused } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
+import { inReach } from './spaces.ts';
 import { brief, toItem, visible, type Row } from './store.ts';
 import { known } from './stored.ts';
 import { sizeOf } from './words.ts';
@@ -21,9 +22,10 @@ const LIVE = 'AND i.deleted IS NULL', FILE = "json_extract(i.data, '$.file')", M
 /** Whether something of theirs names a stored file: as it is, or as it was. `+` keeps the query to the index on what's named (stored.ts). */
 const has = (more: string) => `EXISTS (SELECT 1 FROM items i WHERE ${MINE} AND ${FILE} = +s.key ${more})`, had = (more: string) => `EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND ${MINE} ${more})`;
 /** What someone's files take, and how much of it is earlier versions or in the Bin. Each file is one thing: in use if anything has it so, then
- *  an earlier version, and only then in the Bin, so that what's said to be in the Bin is what emptying it gives back. */
-const SUMS = `SELECT coalesce(sum(size), 0) AS kept, coalesce(sum(CASE what WHEN 'was' THEN size END), 0) AS versions, coalesce(sum(CASE what WHEN 'bin' THEN size END), 0) AS bin
-  FROM (SELECT s.size, CASE WHEN ${has(LIVE)} THEN 'now' WHEN ${had(LIVE)} THEN 'was' WHEN ${has('')} OR ${had('')} THEN 'bin' END AS what FROM stored s WHERE s.account = ?1 AND s.gone IS NULL)`;
+ *  an earlier version, and only then in the Bin, so that what's said to be in the Bin is what emptying it gives back. `its`: the end of a WHERE, for an
+ *  app that's only told of what's in some spaces. What they take in all is all of them, as that's the room there is. */
+const sums = (its = '') => `SELECT coalesce(sum(size), 0) AS kept, coalesce(sum(CASE what WHEN 'was' THEN size END), 0) AS versions, coalesce(sum(CASE what WHEN 'bin' THEN size END), 0) AS bin
+  FROM (SELECT s.size, CASE WHEN ${has(LIVE + its)} THEN 'now' WHEN ${had(LIVE + its)} THEN 'was' WHEN ${has(its)} OR ${had(its)} THEN 'bin' END AS what FROM stored s WHERE s.account = ?1 AND s.gone IS NULL)`;
 interface Sums { kept: number; versions: number; bin: number }
 
 export interface Upload { id: string; account: string; space: string; folder: string | null; name: string; mime: string; size: number; key: string; upload: string; parts: number; at: number; replaces: string | null }
@@ -37,7 +39,7 @@ export async function room(env: Env, owner: string, me: string, size: number, no
   if (size > limit) throw new Refused('too_big', `That’s ${said(size)}, and there’s ${said(limit)} in all for your files.`);
   if (size <= left) throw new Refused('too_big', `That’s ${said(size)}, and files on their way up now are taking the room. Wait for them to finish, or stop one and try again in ten minutes.`);
   // (what needn't be missed first, if it's enough by itself. What's removed waits in the Bin, so anything else takes emptying it too)
-  const { bin, versions: was } = (await env.DB.prepare(SUMS).bind(me).first<Sums>())!, need = r.kept + r.coming + size - limit;
+  const { bin, versions: was } = (await env.DB.prepare(sums()).bind(me).first<Sums>())!, need = r.kept + r.coming + size - limit;
   const how = bin && bin >= need ? `Empty the Bin to get ${said(bin)} back.` : was && was >= need ? `Clear earlier versions of your files, in Settings, to get ${said(was)} back.` : bin && was && bin + was >= need ? `Empty the Bin and clear earlier versions of your files, in Settings, to get ${said(bin + was)} back.`
     : `Remove something large, then empty the Bin${bin ? `, which has ${said(bin)} in it already` : ''}.`;
   throw new Refused('too_big', left < 1 ? `That’s ${said(size)}, and you have no room left. ${how}` : said(size) === said(left) ? `That’s just more than the ${said(left)} you have left. ${how}` : `That’s ${said(size)}, and you have ${said(left)} left. ${how}`, { field: 'room' });
@@ -62,14 +64,14 @@ export async function borrow(env: Env, me: string, keys: string[], now: number):
 
 export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
   async 'files.room'(c) {
-    const db = c.env.DB, me = c.actor.account; await known(c.env, { account: me });
-    const [sums, coming, files, largest] = await db.batch<Record<string, unknown>>([
-      db.prepare(SUMS).bind(me),
+    const db = c.env.DB, me = c.actor.account, its = inReach(c.actor, 'i.space'); await known(c.env, { account: me });
+    const [taken, coming, files, largest] = await db.batch<Record<string, unknown>>([
+      db.prepare(sums(its)).bind(me),
       db.prepare(`SELECT ${COMING('?1', '?2')} AS n`).bind(me, +c.now),
-      db.prepare(`SELECT count(*) AS n FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL`).bind(me),
+      db.prepare(`SELECT count(*) AS n FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL${its}`).bind(me),
       db.prepare(`SELECT * FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL AND i.space IN (SELECT value FROM json_each(?2)) ORDER BY json_extract(i.data, '$.size') DESC, i.updated DESC, i.id LIMIT 10`).bind(me, JSON.stringify(await visible(db, c.actor))),
     ]);
-    const sum = sums!.results[0] as unknown as Sums;
+    const sum = taken!.results[0] as unknown as Sums;
     return { used: sum.kept + Number(coming!.results[0]!.n), limit: roomIn(c.env), bin: sum.bin, versions: sum.versions, count: Number(files!.results[0]!.n), now: iso(+c.now), largest: (largest!.results as unknown as Row[]).map((r) => { const i = toItem(r, c.actor); return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), size: i.type === 'document' ? i.data.size ?? 0 : 0 }; }) };
   },
 };

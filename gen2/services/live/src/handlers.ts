@@ -20,7 +20,7 @@ import { remember, vapid, type Sub } from './push.ts';
 import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
 import { tellAll } from './tell.ts';
-import { actorOf, broke, inside, type Deps, type Env } from './types.ts';
+import { actorOf, broke, byScreen, inside, type Deps, type Env } from './types.ts';
 
 const ok = { ok: true } as const, SENT = 10 * 1024 * 1024;
 /** Back on the Connections page, which says how it went: `on` or `not`, and which. */
@@ -40,7 +40,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   ...withChats(d, moveViews(d)), ...morningViews(), ...noticeViews(d), ...runningViews(d), ...bringViews(d), ...leftViews(d), ...olderViews(d), ...astraHandlers(d),
   'live': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
-    const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));
+    byScreen(c.actor); const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));
     if (r.status !== 101) throw new Refused('signed_out'); return r;
   },
   'connections.list': async (c) => ({ connections: await list(c.env, d, c.actor) }),

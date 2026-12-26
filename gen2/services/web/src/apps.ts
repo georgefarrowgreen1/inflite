@@ -51,6 +51,8 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
     const v = await w.oauth.check(r, token, w.env); if (!v) continue;
     const { actor } = await send(w, 'actor.resolve', null, { body: { token: v.props.grant } });
     if (!actor || actor.account !== v.userId) return null;
+    // (an identity from before, for the few minutes of a release or of going back, doesn't say how an app may act, nor would it say that one's been stopped or is only given some spaces: so nothing's done on its word)
+    if (actor.via !== 'app' || actor.acts === undefined) throw new Refused('busy', 'InFlite’s being updated. Try again in a few minutes.', { retry: 60 });
     return { ...actor, via: 'app', fresh: false, scopes: actor.scopes === '*' ? [] : indirect(actor.scopes) };
   }
   return null;
@@ -91,8 +93,9 @@ export const allow: Special = {
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
     if (acts !== 'ask' && agreed.includes('mail:read')) throw new Refused('cannot', 'It can read Mail, so it always asks first. An email could hold words meant to steer it.', { field: 'acts' });
     if (until !== null && Date.parse(until) <= Date.now()) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'until' });
+    // (the scopes are in `reach` alone. An identity from before would keep only what's beside it, and for good, in every space: so there it's given nothing)
     const before = (await grants(w, a.account)).filter((g) => g.clientId === r.clientId && g.resource === r.resource);
-    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name, scopes: agreed, site: w.own, reach: { scopes: agreed, spaces, acts, until }, asked: wants, known } });
+    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name, scopes: [], site: w.own, reach: { scopes: agreed, spaces, acts, until }, asked: wants, known } });
     let url: string;
     try { url = (await api.completeAuthorization({ request: r, userId: a.account, metadata: { access } satisfies Kept, scope: agreed, props: { grant } satisfies Props, revokeExistingGrants: false })).redirectTo; }
     catch (e) { await send(w, 'access.end', a, { params: { id: access } }).catch(() => {}); throw e; }
