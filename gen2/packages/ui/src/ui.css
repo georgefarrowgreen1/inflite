@@ -441,3 +441,5 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-text[data-strong] { font-weight: var(--bold); }
 .i-text[data-num] { font-variant-numeric: tabular-nums; }
 .i-host { min-height: calc(100dvh - 130px); contain: layout; }
+/* left short by an iPhone whose keyboard has gone (more/foot.ts): what's at the foot goes down by what's missing. What sticks in a pane or a sheet is at its foot already */
+:root[style*="--short"] { :is(.i-dock, .i-toast, .i-talk-down), :is(.i-ask-box, .i-say-dock, .i-library-tools, .i-library-bar, .i-ride-foot):not(.i-pane *, dialog *) { translate: 0 var(--short); } .i-pane, .i-sheet { inset-block-end: calc(-1 * var(--short)); } :is(.i-view, .i-effort-whole, .i-ride, .i-fitness-page[data-whole]) { height: calc(100dvh + var(--short)); } }
