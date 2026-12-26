@@ -2,8 +2,11 @@
 // no hello before it. The tools, and what they answer, are the older versions' own (./mcp.ts), which hands them in.
 // Whatever an app sends here, in its headers, what it says it can do or its answers, is only the app's word. Who's asking, and what they may do, is never read from it.
 import type { Actor } from '@inflite/contract';
+import { outcome, type Outcome } from './assist.ts';
+import { asSystem, send } from './calls.ts';
 import type { World } from './env.ts';
 import { STOPPED } from './guard.ts';
+import type { Waits } from './mcp.ts';
 import { RELEASE } from './openapi.ts';
 
 export const NOW = '2026-07-28';
@@ -24,7 +27,26 @@ function canOf(v: Bag): ClientCapabilities {
 }
 
 /** What ./mcp.ts has for every version. */
-export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; use(w: World, a: Actor, params: Bag): Promise<object | null> }
+export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; use(w: World, a: Actor, params: Bag, waits?: Waits): Promise<object | null> }
+
+/* ---- a yes, without leaving the chat ---- */
+/** Puts a change that waits to its person: a link to it in InFlite, where they say yes or no. The link holds which change it is, and nothing else. It's given once. The app then sends the
+ *  same request again, which finds the same change (core's ten minutes), so all that's asked of it is that. Its own word for what they pressed is `answer`, and it's a yes to nothing: how
+ *  the change stands is looked up. */
+const put = (w: World, a: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
+  const link = !!can.elicitation?.url; if (!link && answer === undefined) return null;
+  const s = await send(w, 'plans.one', asSystem(a), { params: { id: out.change } }); if (s.state !== 'proposed') return { out: outcome(w, a, out.change, s), plan: s.plan };
+  if (answer !== undefined && s.shown) return unanswered(out, a, answer);
+  // (one its person has changed is theirs by now, and not what the app would be asking about)
+  if (!link || !s.plan || s.shown || !(await send(w, 'plans.shown', asSystem(a), { body: { id: out.change, how: 'link' } })).first) return null;
+  return asking({ mode: 'url', message: `${s.plan.title}. It needs your yes in InFlite.`, url: out.open! });
+};
+const asking = (params: object) => ({ asks: { resultType: 'input_required', inputRequests: { approve: { method: 'elicitation/create', params } } } });
+/** It still waits. That's a mistake of the app's only if it was sent back as answered: one that was closed is an ordinary answer. */
+function unanswered(out: Outcome, a: Actor, answer: unknown) {
+  const did = bag(bag(answer)?.approve)?.action; return { out: { ...out, say: `${a.name} hasn’t answered yet. It’s waiting in InFlite. Use check_change later.` }, ...(did === 'decline' || did === 'cancel' ? {} : { wrong: true as const }) };
+}
+
 /** Whether it's this version that's being spoken, by what's in it or by its header. What says hello first is an older one. */
 export function isNow(m: unknown, header: string | null): boolean {
   const says = (x: unknown) => bag(bag(bag(x)?.params)?._meta)?.[VERSION] !== undefined; return Array.isArray(m) ? header === NOW || m.some(says) : bag(m)?.method !== 'initialize' && (header === NOW || says(m));
@@ -48,7 +70,7 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   switch (q.method) {
     case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {} }, instructions: await x.hello(w, a), ...KEPT });
     case 'tools/list': return ok({ tools: await x.list(w, a), ...KEPT });
-    case 'tools/call': { const got = await x.use(w, a, params); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
+    case 'tools/call': { const got = await x.use(w, a, params, put(w, a, canOf(can), params.inputResponses)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
     default: return no(404, -32601, 'InFlite doesn’t have that method.');
   }
 }

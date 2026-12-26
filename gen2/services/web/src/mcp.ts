@@ -34,14 +34,17 @@ const allows = (a: Actor, t: Tool) => (!t.spec.scope || allowed(a, t.spec.scope)
 async function withMail(w: World, a: Actor, all: Tool[]) {
   if (!all.some((t) => t.spec.service === 'mail')) return all; const on = await send(w, 'mail.access', asSystem(a)).then((x) => x.on, () => false); return on ? all : all.filter((t) => t.spec.service !== 'mail');
 }
-async function use(w: World, a: Actor, params: Record<string, unknown>) {
+/** What to answer with in place of a change that waits, where there's a way to put it to its person from the chat. */
+export type Waits = (out: Outcome) => Promise<{ asks: object } | { out: Outcome; plan?: unknown; wrong?: true } | null>;
+async function use(w: World, a: Actor, params: Record<string, unknown>, waits?: Waits) {
   const name = String(params.name), t = tools.get(name), own = changes.get(name); if (!t && !own) return null;
   const args = params.arguments && typeof params.arguments === 'object' ? params.arguments as Record<string, unknown> : {};
   const pick = (s: Shape) => Object.fromEntries(Object.keys(s).filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
   const answered = (body: unknown, more: object = {}) => ({ content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body, ...more });
+  const came = async (out: Outcome, plan?: unknown) => { const x = out.state === 'waiting' ? await waits?.(out) : null; return !x ? answered({ ...out, ...(plan ? { plan } : {}) }) : 'asks' in x ? x.asks : answered({ ...x.out, ...(plan ? { plan: x.plan ?? plan } : {}) }, x.wrong ? { isError: true } : {}); };
   try {
-    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps || name === 'undo_change') used(w, a, 'plans.make'); return answered(out, wrong ? { isError: true } : {}); }
-    if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); used(w, a, t.name); return answered({ ...out, plan }); }
+    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps || name === 'undo_change') used(w, a, 'plans.make'); return own!.t.steps ? await came(out) : answered(out, wrong ? { isError: true } : {}); }
+    if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); used(w, a, t.name); return await came(out, plan); }
     const body = await perform(w, t.name, a, { params: pick(t.parts.params), query: pick(t.parts.query), body: t.spec.body ? pick(t.parts.body) : undefined }); used(w, a, t.name);
     return answered(body);
   } catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }

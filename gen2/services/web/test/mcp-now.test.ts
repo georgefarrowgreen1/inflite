@@ -62,3 +62,46 @@ test('one thing at a time, and nothing that isn’t a request', clocked(async ({
 test('one that’s been stopped is told that, and not whose it is', async () => {
   const { ask, be, use } = await talk(); be({ held: 'person' }); for (const m of ['server/discover', 'tools/list']) { const r = await ask(m); assert.equal(r.body.error.message, STOPPED); assert.doesNotMatch(JSON.stringify(r), /Maya/); } assert.equal((await use('add_task', { title: 'Milk' })).isError, true);
 });
+
+/* ---- a yes in InFlite, without losing the chat ---- */
+const LINK = { elicitation: { form: {}, url: {} } }, bins = { title: 'Bins', space: 'spc_home' }, said = (action: string, content?: object) => ({ approve: { action, ...(content ? { content } : {}) } }), of = (r: any) => r.structuredContent as { state: string; change: string; say: string; open?: string; item?: string };
+/** The one thing it's asked to put to them. */
+const asked = (r: any) => { assert.deepEqual([r.resultType, Object.keys(r.inputRequests ?? {}), r.requestState, r.content, r.structuredContent], ['input_required', ['approve'], undefined, undefined, undefined], JSON.stringify(r)); assert.equal(r.inputRequests.approve.method, 'elicitation/create'); return r.inputRequests.approve.params as { mode: string; message: string; url: string; requestedSchema?: { type: string; properties: Record<string, object> } }; };
+test('a change that waits comes with a link to it, which holds its id and nothing else, and is given once', clocked(async ({ use, waiting }) => {
+  const q = asked(await use('add_task', bins, { can: LINK })), [plan] = await waiting(); assert.deepEqual(q, { mode: 'url', message: `${plan!.title}. It needs your yes in InFlite.`, url: `${OWN}/ask/plan/${plan!.id}` }); assert.match(q.message, /“Bins”/);
+  const again = await use('add_task', bins, { can: LINK }); assert.deepEqual([again.resultType, again.isError, again.inputRequests, of(again).state, of(again).change], ['complete', undefined, undefined, 'waiting', plan!.id]); assert.equal((await waiting()).length, 1);
+}));
+test('one that can’t open a link is told that it waits, as ever, and nobody’s told it was shown', clocked(async ({ use, core }) => {
+  for (const [title, can] of [['A', {}], ['B', { elicitation: {} }], ['C', { elicitation: { form: {} } }], ['D', { elicitation: 'url' }], ['E', { elicitation: { url: true } }]] as const) { const r = await use('add_task', { ...bins, title }, { can }); assert.deepEqual([r.resultType, of(r).state], ['complete', 'waiting'], title); assert.equal((await core.ok({ ...claude, via: 'system' }, 'plans.one', { params: { id: of(r).change } })).shown, undefined); }
+}));
+test('each thing that can wait has one, several together among them; what was done at once, or only asked after, has none', clocked(async ({ use, be, make }) => {
+  const post = await make({ type: 'task', title: 'Post', data: {} }); for (const [n, a] of [['remove_item', { id: post.id, version: 1 }], ['draft_message', { to: ['tom@post.example'], text: 'Lunch?', via: 'chat' }], ['propose_plan', { title: 'Shop', steps: [{ id: '1', do: 'create', say: 'x', item: { type: 'task', title: 'Tea', data: {} } }, { id: '2', do: 'create', say: 'x', item: { type: 'task', title: 'Eggs', space: 'spc_home', data: {} } }] }]] as const) assert.equal(asked(await use(n, a, { can: LINK })).mode, 'url', n);
+  const waits = await use('add_task', { title: 'Milk' }); assert.equal((await use('check_change', { change: of(waits).change }, { can: LINK })).resultType, 'complete'); be({ acts: 'own' }); assert.deepEqual(of(await use('add_task', { title: 'Pens' }, { can: LINK })).state, 'done');
+}));
+test('sent again with what they did: a yes in InFlite is done, a no is a no, and neither is done twice', clocked(async ({ use, core, titles, waiting }, on) => {
+  const id = (r: any) => asked(r).url.split('/').at(-1)!, yes = id(await use('add_task', bins, { can: LINK })), tubs = { ...bins, title: 'Tubs' }, no = id(await use('add_task', tubs, { can: LINK })); await core.ok(maya, 'plans.approve', { params: { id: yes } }); await core.ok(maya, 'plans.dismiss', { params: { id: no } }); on(2 * MINUTE);
+  for (let i = 0; i < 2; i++) { const r = await use('add_task', bins, { can: LINK, answer: said('accept') }); assert.deepEqual([r.resultType, r.isError, of(r).state, of(r).change], ['complete', undefined, 'done', yes]); assert.match(of(r).say, /^Maya said yes/); } assert.deepEqual(await titles(), ['Bins']);
+  const r = await use('add_task', tubs, { can: LINK, answer: said('accept') }); assert.deepEqual([r.resultType, of(r).state], ['complete', 'declined']); assert.deepEqual([await titles(), await waiting()], [['Bins'], []]);
+}));
+test('a note that was added to is the same change once it’s been said yes to', clocked(async ({ use, core, make, items }) => {
+  const note = await make({ type: 'document', title: 'Cake', data: { kind: 'note', body: '<p>For <b>15</b></p><ul><li>Jam &amp; tea</li></ul>' } }); for (const [version, notes] of [[1, 'For 15\nJam & tea\n\nCandles <3'], [2, 'Something else\n\naltogether']] as const) {
+    const args = { id: note.id, version, notes }, id = asked(await use('change_item', args, { can: LINK })).url.split('/').at(-1)!; await core.ok(maya, 'plans.approve', { params: { id } }); const r = await use('change_item', args, { can: LINK, answer: said('accept') }); assert.deepEqual([r.isError, of(r)?.state, of(r)?.change], [undefined, 'done', id], JSON.stringify(r)); assert.equal((await items())[0]!.version, version + 1); }
+}));
+test('whatever it says they pressed, nothing’s approved but in InFlite', clocked(async ({ use, titles, waiting, s }) => {
+  const id = asked(await use('add_task', bins, { can: LINK })).url.split('/').at(-1)!;
+  for (const [answer, bad] of [[said('accept'), true], [said('accept', { s0: true, approve: true }), true], [{}, true], [{ approve: true }, true], ['yes', true], [null, true], [said('decline'), undefined], [said('cancel'), undefined]] as const) {
+    const r = await use('add_task', bins, { can: LINK, answer, more: { requestState: id, approved: true } }); assert.deepEqual([r.resultType, r.isError, r.inputRequests, of(r).state, of(r).open], ['complete', bad, undefined, 'waiting', `${OWN}/ask/plan/${id}`], JSON.stringify(answer)); assert.equal(of(r).say, 'Maya hasn’t answered yet. It’s waiting in InFlite. Use check_change later.');
+  }
+  assert.deepEqual(await titles(), []); assert.equal((await waiting()).length, 1); assert.ok(!s.names().some((n) => n === 'plans.yes' || n === 'plans.approve'));
+  // (said of one nobody's been shown, it's no answer at all: it's put to them as if nothing had been said)
+  assert.equal(asked(await use('add_task', { ...bins, title: 'Tubs' }, { can: LINK, answer: said('accept', { s0: true }) })).mode, 'url'); assert.deepEqual(await titles(), []);
+}));
+test('asked twice at one moment, the link’s given to one of them', clocked(async ({ use, waiting }) => {
+  const all = await Promise.all([1, 2, 3].map(() => use('add_task', bins, { can: LINK }))); assert.deepEqual(all.map((r) => r.resultType).sort(), ['complete', 'complete', 'input_required']); assert.equal((await waiting()).length, 1);
+}));
+test('one she’s changed meanwhile is hers: there’s no link to the old one, and nothing of hers is said', clocked(async ({ use, core }) => {
+  const r = await use('add_task', bins), p = (await core.ok(maya, 'plans.list')).plans[0]!; await core.ok(maya, 'plans.make', { body: { title: p.title, instead: p.id, steps: [{ ...p.steps[0]!, item: { ...p.steps[0]!.item!, title: 'ZEBRA' } }] } }); const again = await use('add_task', bins, { can: LINK }); assert.deepEqual([again.resultType, of(again).state, of(again).change], ['complete', 'waiting', of(r).change]); assert.doesNotMatch(JSON.stringify(again), /ZEBRA/);
+}));
+test('what they’re asked, and what came of it, is in no log', clocked(async ({ use, s }) => {
+  const old = console.error, all: string[] = []; console.error = (...x: unknown[]) => { all.push(x.join(' ')); }; try { await use('add_task', { ...bins, title: 'ZEBRA' }, { can: LINK }); await use('add_task', { ...bins, title: 'ZEBRA' }, { can: LINK, answer: said('accept', { ZEBRA: true }) }); await s.settle(); } finally { console.error = old; } assert.doesNotMatch(all.join('\n'), /ZEBRA/); assert.doesNotMatch(JSON.stringify(s.asked.filter((a) => a.service !== 'core')), /ZEBRA/);
+}));

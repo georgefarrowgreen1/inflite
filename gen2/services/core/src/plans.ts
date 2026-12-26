@@ -214,7 +214,7 @@ const does = (s: Step) => JSON.stringify(sorted([s.do, s.item, s.target, s.patch
 /** A step that's as it was keeps its id, and any other has a new one: an app is told which of its steps were done by their ids, and one that somebody changed isn't one of those. */
 const renamed = (was: Step[], now: Step[], theirs: boolean) => now.map((s) => { const o = was.find((x) => x.id === s.id); return o ? does(o) === does(s) ? s : { ...s, id: newId('stp') } : theirs ? { ...s, id: newId('stp') } : s; });
 
-export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | 'plans.undo' | 'plans.dismiss' | 'plans.one' | 'plans.yes' | 'plans.no' | 'plans.back'> = {
+export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | 'plans.undo' | 'plans.dismiss' | 'plans.one' | 'plans.yes' | 'plans.shown' | 'plans.no' | 'plans.back'> = {
   async 'plans.make'(c) {
     const db = c.env.DB, p = c.body, app = isApp(c.actor), old = p.instead ? app ? await itsOwn(c, p.instead) : await one(c, p.instead) : null;
     /** The newest that took its place, to whoever's asking. */
@@ -250,6 +250,10 @@ export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | '
     const { id, steps, how } = c.body, row = await itsOwn(c, id); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
     if (row.state === 'proposed' && row.created >= +c.now - WAITS && (how === 'card' || await allOwn(c, JSON.parse(row.steps) as Step[]))) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
     return seen(c, id);
+  },
+  /** One statement keeps it, so that the same asked for twice at one moment is put to them once. */
+  async 'plans.shown'(c) {
+    const { id, how } = c.body, row = await itsOwn(c, id); return { first: !!await c.env.DB.prepare("UPDATE plans SET shown = ?2 WHERE id = ?1 AND shown IS NULL AND state = 'proposed' AND next IS NULL AND created > ?3 RETURNING id").bind(row.id, how, +c.now - WAITS).first() };
   },
   async 'plans.no'(c) { const row = await itsOwn(c, c.body.id); await dismissed(c, row.id); return seen(c, row.id); },
   async 'plans.back'(c) {
