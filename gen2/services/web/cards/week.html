@@ -17,38 +17,50 @@ const GONE = { busy: 'Something’s been added at that time since', far: 'There 
 let open = '';
 const same = (a, b) => Date.parse(a) === Date.parse(b), its = (t) => (t.times || []).find((x) => same(x.start, t.start)) || {};
 const about = (t) => lines(cut(its(t).sky), its(t).leave && `Leave at ${hm(its(t).leave)}`, (t.unchecked || []).includes('weather') && 'Too far ahead for the weather', (t.unchecked || []).includes('travel') && 'Travel wasn’t checked');
-const inline = (t) => t.start ? line([short(dayOf(t.start)), hm(t.start)], title(t.title), left(t) ? 'Left out' : about(t), null, left(t) ? 'off' : '') : line(['No time'], title(t.title), NONE[t.none] || 'No time was found');
+const inline = (t, again) => t.start ? line([short(dayOf(t.start)), hm(t.start)], title(t.title), left(t) ? 'Left out' : lines(again && 'A new time', about(t)), null, left(t) ? 'off' : '') : line(['No time'], title(t.title), NONE[t.none] || 'No time was found');
 function clash(c, n) { const it = n === 1 ? 'It doesn’t clash' : c.unseen ? 'None clash' : 'None of them clash'; return c.unseen ? `${it} with what ${cut(c.app, 40)} can see.` : `${it}.`; }
 /** One of the new things, with its tick and the other times it could be. */
 function fresh(c, change, t) {
   const k = `m ${t.id}`, choose = calls() && (t.times || []).length > 1;
   const other = (x) => { const day = dayOf(x.start), on = same(x.start, t.start), id = `${k} ${x.start}`; return el('button', { type: 'button', 'data-k': id, 'aria-pressed': String(on), 'aria-disabled': busy ? 'true' : undefined, 'aria-busy': busy === id ? 'true' : undefined, click: () => {
-    if (!on && !busy) press(id, 'card_move', { change, step: t.id, start: x.start }, { late: 'It may have moved, or not. Look in InFlite.', judge: (a) => { const n = ((a.rest || a).things || []).find((y) => y.id === t.id); return n && n.start && same(n.start, x.start) ? '' : 'That time isn’t free any more, so it didn’t move. These are up to date.'; } });
+    if (!on && !busy) press(id, 'card_move', { change, step: t.id, start: x.start }, { doubt: 'it moved',
+      // (that's all that's different, or nothing is)
+      own: (list, was) => list.length === was.length && list.every((y) => y.id === t.id && y.title === t.title && (same(y.start, x.start) || same(y.start, t.start)) || was.some((z) => alike(shown(y), shown(z)))), judge: (a) => { const p = a.rest || a, n = (p.things || []).find((y) => y.id === t.id); return n && n.start && same(n.start, x.start) ? '' : p.change === change ? 'It didn’t move. Try again, or open InFlite.' : 'That time isn’t free any more, so it didn’t move. These are up to date.'; } });
   } }, busy === id ? 'Moving…' : [el('span', {}, short(day)), ' ', el('span', {}, hm(x.start))]); };
   const says = lines(span(t.start, its(t).end), about(t));
   return el('li', { class: 'new' }, el('div', { class: 'pair' }, c.here && calls() ? tick(t, title(t.title), says) : el('div', { class: 'row what' }, what(title(t.title), says)), choose ? el('button', { type: 'button', 'data-k': k, 'aria-label': `Move ${title(t.title)}`, 'aria-expanded': String(open === t.id), click: () => { open = open === t.id ? '' : t.id; draw(); } }, 'Move') : null),
     open === t.id && choose ? el('div', { class: 'offers', role: 'group', 'aria-label': `Times for ${title(t.title)}` }, t.times.map(other)) : null);
 }
+/** What something has beside it on a day: when it starts or, on a later day of it, when it ends or that it's all day. Nothing, if it isn't on that day. */
+function beside(d, x) {
+  const a = x.at && dayOf(x.at), ends = a && Date.parse(x.until) > Date.parse(x.at) ? dayOf(Date.parse(x.until) - 1) : a;
+  return x.todo ? x.day === d && 'To do' : a === d ? hm(x.at) : a && a < d && d <= ends ? (dayOf(x.until) === d ? `Until ${hm(x.until)}` : 'All day') : x.day === d && 'All day';
+}
 function days(c, change, all) {
-  const out = [], had = Array.isArray(c.had) ? c.had : [], part = (name, rows) => out.push(el('section', {}, el('h2', {}, name), el('ul', {}, rows)));
-  for (let d = c.from, i = 0; d <= c.to && i < 31; i++, d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) {
-    const on = [...had.filter((x) => dayOf(x.at) === d).map((x) => [x.at, line([hm(x.at)], cut(x.title) || 'Busy', '', null, 'had')]), ...all.filter((t) => t.start && dayOf(t.start) === d).map((t) => [t.start, fresh(c, change, t)])].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]));
+  const out = [], had = Array.isArray(c.had) ? c.had : [], part = (name, rows) => out.push(el('section', {}, el('h2', {}, name), el('ul', {}, rows))), fit = all.filter((t) => t.start), span_ = (t) => ({ at: t.start, until: its(t).end });
+  // (those that were asked about, and any other that something new is on: what's in Keep is all here)
+  const asked_ = new Set(); for (let d = c.from, i = 0; d <= c.to && i < 31; i++, d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) asked_.add(d);
+  for (const d of [...new Set([...asked_, ...fit.map((t) => dayOf(t.start))])].sort()) {
+    const on = new Map(), put = (k, at, row) => on.has(k) || on.set(k, [at && dayOf(at) === d ? Date.parse(at) : 0, row]);
+    // (something over several days may have come once for each of them)
+    for (const x of had) { const w = x && beside(d, x); if (w) put(JSON.stringify([w, x.at, x.until, x.title]), x.at, line([w], cut(x.title) || 'Busy', '', null, 'had')); }
+    fit.forEach((t, i) => { const w = beside(d, span_(t)); if (w) put(i, t.start, dayOf(t.start) === d ? fresh(c, change, t) : el('li', { class: 'new' }, el('div', { class: 'row' }, whenIs(w), what(title(t.title))))); });
+    const rows = [...on.values()].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     // (a day it can't see all of is never said to be clear)
-    if (on.length || c.had) part(dated(d), on.length ? on.map((x) => x[1]) : el('li', { class: 'more' }, c.unseen ? `Nothing that ${cut(c.app, 40)} can see` : 'Clear'));
+    if (rows.length || c.had) part(dated(d), rows.length ? rows : el('li', { class: 'more' }, c.unseen ? `Nothing that ${cut(c.app, 40)} can see` : 'Clear'));
   }
   const none = all.filter((t) => !t.start); if (none.length) part('No time for', none.map((t) => line(null, title(t.title), NONE[t.none] || 'No time was found'))); return out;
 }
 let before = [];
 card('week', { modes: ['inline', 'fullscreen'], draw(c) {
   const rest = c.rest, all = rest ? rest.things : c.things, change = rest ? rest.change : c.change, fit = all.filter((t) => t.start), n = fit.length; if (!rest) { const done = became(c); if (done) return done; before = c.things; }
-  if (!all.length) return { title: 'Waiting for your yes', sub: 'It was changed in InFlite, so see it there before you approve it.', acts: [opens('Approve in InFlite', true)] };
   const found = n === all.length ? `${n === 1 ? '1 new thing' : `${n} new things`}. ${clash(c, n)}` : !n ? 'No time was found' : `${n} of the ${all.length} ${n === 1 ? 'fits' : 'fit'}${c.unseen ? `. ${clash(c, n)}` : ''}`;
-  const only = rest && n === 1 && fit[0], was = only && before.find((t) => t.id === only.id && t.start && !same(t.start, only.start)), rows = was ? [line([short(dayOf(was.start)), hm(was.start)], title(was.title), GONE[only.moved] || 'It doesn’t fit then any more', null, 'off'), line([short(dayOf(only.start)), hm(only.start)], title(only.title), lines('Free then', about(only)))] : five(all, inline, '');
+  const only = rest && n === 1 && fit[0], was = only && before.find((t) => t.id === only.id && t.start && !same(t.start, only.start)), rows = was ? [line([short(dayOf(was.start)), hm(was.start)], title(was.title), GONE[only.moved] || 'It doesn’t fit then any more', null, 'off'), line([short(dayOf(only.start)), hm(only.start)], title(only.title), lines('Free then', about(only)))] : five(all, (t) => inline(t, !!rest), '');
   const yes_ = !n ? opens() : keep(c, change, fit, only ? `Keep ${weekday(dayOf(only.start))}` : all.length > 1 && n === 1 && !left(fit[0]) ? 'Keep 1' : undefined);
   return {
     title: rest ? `Kept ${c.kept}` : full ? title(c.title) : `${title(c.title)}, checked`,
-    sub: full ? lines('New things are green', n < all.length ? found : clash(c, n)) : rest ? (all.length === 1 ? 'One doesn’t fit any more' : `${all.length} don’t fit any more`) : n && !c.here && c.mail ? lines(found, byMail(c, n)) : found,
-    ...(full ? { days: days(c, change, all) } : { rows }), acts: [yes_, full ? null : lost ? opens() : act('closer', 'Look closer', () => closer('closer'), { wait: 'Opening…' })],
+    sub: full ? lines('New things are green', n < all.length ? found : clash(c, n), n && !c.here && c.mail && byMail(c, n)) : rest ? lines(all.length === 1 ? 'One doesn’t fit any more' : `${all.length} don’t fit any more`, n && !was && (n === 1 ? 'This is a new time' : 'These are new times')) : n && !c.here && c.mail ? lines(found, byMail(c, n)) : found,
+    ...(full ? { days: days(c, change, all) } : { rows }), acts: [yes_, sent() ? opens() : full ? null : act('closer', 'Look closer', () => closer('closer'), { wait: 'Opening…' })],
   };
 } });
 </script>

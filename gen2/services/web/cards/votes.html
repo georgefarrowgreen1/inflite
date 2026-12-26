@@ -14,13 +14,15 @@
 // How many can come to each time, and never who. Settling it puts it in everyone's day, so its button only opens InFlite.
 const SAYS = { settled: 'A time’s been chosen. It’s in InFlite.', gone: 'It isn’t in InFlite any more.', changed: 'It’s been changed since, so see it in InFlite.' };
 card('votes', { knows: ['votes', 'yes'], modes: ['inline', 'fullscreen'], draw(c) {
-  if (c.card === 'yes') return yes(c); const all = Array.isArray(c.times) ? c.times : [], most = Math.max(0, ...all.map((t) => t.yes)), best = most > 0 && all.find((t) => t.yes === most);
-  if (c.state !== 'open') return { title: title(c.title || 'Your vote'), sub: SAYS[c.state], acts: [c.state === 'gone' ? null : opens()] };
-  // (of more than five, the four that most can come to, still in time order: the best is never among the ones left out)
-  const four = all.length > 5 ? all.filter((t) => [...all].sort((a, b) => b.yes - a.yes).slice(0, 4).includes(t)) : all, can = (t) => Number.isInteger(c.of) ? `${t.yes} of ${c.of} can come` : `${t.yes} can come`, day = (t) => said(t.start, { weekday: 'short', day: 'numeric' }, zone);
+  if (c.card === 'yes') return yes(c); const all = Array.isArray(c.times) ? c.times : [], count = (t) => Number.isInteger(t.yes) ? t.yes : 0, most = Math.max(0, ...all.map(count));
+  // (every time that as many can come to as to any: which says nothing if that's all of them)
+  const best = most > 0 && !all.every((t) => count(t) === most) ? all.filter((t) => count(t) === most) : [];
+  if (c.state !== 'open') return { title: c.state === 'changed' ? 'Your vote' : title(c.title), sub: SAYS[c.state], acts: [c.state === 'gone' ? null : opens()] };
+  // (of more than five, the four that most can come to, still in time order: if any of the best are left out it says so)
+  const four = all.length > 5 ? all.filter((t) => [...all].sort((a, b) => count(b) - count(a)).slice(0, 4).includes(t)) : all, good_ = best.filter((t) => !four.includes(t)).length, can = (t) => !Number.isInteger(t.yes) ? '' : Number.isInteger(c.of) ? `${t.yes} of ${c.of} can come` : `${t.yes} can come`, day = (t) => said(t.start, { weekday: 'short', day: 'numeric' }, zone);
   return {
-    title: title(c.title), sub: !Number.isInteger(c.of) ? 'What they’ve said so far' : c.of === 1 ? 'One other person was asked' : `${c.of} people were asked`, acts: [opens('Settle in InFlite', true)],
-    rows: [...four.map((t) => line([day(t), hm(t.start)], can(t), '', t === best ? el('span', { class: 'best' }, 'Best') : null)), all.length > four.length ? el('li', { class: 'more' }, `${all.length - four.length} more in InFlite`) : null].filter(Boolean),
+    title: title(c.title), sub: !Number.isInteger(c.of) ? 'What they’ve said so far' : c.of === 0 ? 'Nobody’s been asked yet' : c.of === 1 ? 'One other person was asked' : `${c.of} people were asked`, acts: [opens('Settle in InFlite', true)],
+    rows: [...four.map((t) => line([day(t), hm(t.start)], can(t), '', best.includes(t) ? el('span', { class: 'best' }, 'Best') : null)), all.length > four.length ? el('li', { class: 'more' }, `${all.length - four.length} more in InFlite${good_ ? `, ${good_} just as good` : ''}`) : null].filter(Boolean),
   };
 } });
 </script>

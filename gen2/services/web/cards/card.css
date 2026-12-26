@@ -30,7 +30,7 @@ input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--in
 .more { padding: 12px 14px; }
 .note { padding: 10px 14px; color: var(--ink); }
 footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px 14px; border-top: 1px solid var(--hair); }
-button { font: inherit; font-weight: 650; min-height: 44px; min-width: 44px; padding: 8px 12px; border: 0; border-radius: 22px; background: var(--quiet); color: var(--ink); cursor: pointer; }
+button { font: inherit; font-weight: 650; min-height: 44px; min-width: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 22px; background: var(--quiet); color: var(--ink); cursor: pointer; }
 footer button { flex: 1 1 7.5rem; }
 button.main { background: var(--lime); color: var(--on-lime); }
 [aria-disabled=true] { cursor: default; }
@@ -42,8 +42,12 @@ h1:focus { outline: none; }
 .out { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* (looked at closer: all of the screen, or beside the chat) */
 .full main { border: 0; border-radius: 0; min-height: 100vh; display: flex; flex-direction: column; overflow: visible; }
-.full header { position: sticky; top: 0; z-index: 1; align-items: center; padding: calc(12px + var(--up, 0px)) 8px 10px 16px; border-bottom: 1px solid var(--hair); background: var(--bg); }
-.full footer { position: sticky; bottom: 0; margin-top: auto; padding-bottom: calc(14px + var(--down, 0px)); background: var(--bg); }
+.full header { align-items: center; padding: calc(12px + var(--up, 0px)) 8px 10px 16px; border-bottom: 1px solid var(--hair); background: var(--bg); }
+/* (only while they leave room for the list: card.js measures them) */
+.stay header { position: sticky; top: 0; z-index: 1; }
+.stay footer { position: sticky; bottom: 0; }
+.full input { scroll-margin: 24px; }
+.full footer { margin-top: auto; padding-bottom: calc(14px + var(--down, 0px)); background: var(--bg); }
 .full h1 { font-size: 1.0625rem; }
 .days { padding: 14px 16px; display: grid; gap: 14px; }
 .days h2 { margin: 0 4px 6px; font-size: .875rem; }
@@ -51,7 +55,7 @@ h1:focus { outline: none; }
 .days li:first-child { border-top: 0; }
 .days .had b { font-weight: 400; color: var(--mut); }
 .new { background: var(--new); }
-.new small { color: inherit; }
+.new small, .new .when { color: inherit; }
 .pair { display: flex; align-items: center; }
 .pair label { flex: 1; min-width: 0; flex-wrap: nowrap; }
 .pair input { order: -1; }
@@ -61,6 +65,6 @@ h1:focus { outline: none; }
 .offers button[aria-pressed=true] { border: 2px solid var(--ink); }
 .offers span { display: block; }
 .shut { position: relative; flex: none; width: 44px; padding: 0; background: none; }
-.shut::before, .shut::after { content: ""; position: absolute; left: 14px; top: 21px; width: 16px; height: 2px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
+.shut::before, .shut::after { content: ""; position: absolute; left: 13px; top: 20px; width: 16px; border-top: 2px solid; transform: rotate(45deg); }
 .shut::after { transform: rotate(-45deg); }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .15s; } }

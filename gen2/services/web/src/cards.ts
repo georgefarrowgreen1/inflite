@@ -41,11 +41,11 @@ export function readOne(uri: unknown, version: string) {
 const words = (most: number) => z.string().max(most), web = z.url({ protocol: /^https?$/ });
 /** On all of them. The card opens `open` and nothing else, and only while it's on `origin`: so does the check here, before it's sent. */
 const ours = {
-  origin: web.describe('InFlite’s own address, with no path: the front door’s `own`'),
-  open: web.describe('where its button goes, on that address: the page this is on'),
+  origin: web.describe('InFlite’s own address, with no path: the front door’s `own`, and never one that came with a request. A shape can’t know which that is, so whoever sends a card sees to it'),
+  open: web.describe('where its button goes, on that address: the page this is on. The assistant sees it, so it says nothing else: no more than `?day=`, and never a space'),
   zone: Zone.describe('the person’s, from the actor: a card says every time in it'),
 };
-const own = <T extends { origin: string; open: string }>(x: T) => { try { const u = new URL(x.open); return u.origin === x.origin && !u.username && !u.password; } catch { return false; } }, OWN = { message: 'isn’t on InFlite’s own address', path: ['open'] };
+const own = <T extends { origin: string; open: string }>(x: T) => { try { const u = new URL(x.open); return u.origin === x.origin && !u.username && !u.password && !u.hash && [...u.searchParams.keys()].every((k) => k === 'day'); } catch { return false; } }, OWN = { message: 'isn’t on InFlite’s own address, or says more than where', path: ['open'] };
 
 /** What `read_day` found: `day.get`'s days, as that assistant is given them. */
 export const DayCard = z.strictObject({
@@ -60,10 +60,11 @@ export const DayCard = z.strictObject({
 }).refine(own, OWN);
 export type DayCard = z.infer<typeof DayCard>;
 
-/** Of any plan: what `plans.one` says of it, to the app whose plan it is. */
+const STATE = z.enum(['waiting', 'done', 'part-done', 'declined', 'undone', 'expired']).describe('Outcome.state');
+/** Of any plan that's still as the assistant wrote it: what `plans.one` says of it, to the app whose plan it is. One the person has changed is a HersCard. */
 const plan = {
   ...ours, app: words(80).describe('the assistant’s name, as the person sees it: the plan’s app_name'), change: Id.describe('the plan’s id: the newest by `next`'),
-  state: z.enum(['waiting', 'done', 'part-done', 'declined', 'undone', 'expired']).describe('Outcome.state'),
+  state: STATE,
   here: z.boolean().describe('whether a yes on the card would be enough: `yours`, worked out now. False: its button opens InFlite'), mail: z.literal(true).optional().describe('it isn’t, because the assistant can read Mail'),
   undo: z.boolean().describe('whether card_undo would work now: `once` is 1 or 2, and `yours` could still be true'),
   kept: z.int().min(0).max(20).describe('how many of its steps were done: plans.one’s `did`'), done: Instant.optional().describe('when: Plan.done'),
@@ -76,9 +77,12 @@ export const YesCard = z.strictObject({
     kind: z.enum(['event', 'task', 'note', 'activity', 'change']).describe('what it adds: Step.item.type, a document being a note. `change` for a step that isn’t `create`'),
     at: Instant.optional().describe('when it starts: Step.item.data.start'), until: Instant.optional().describe('when it ends'), day: Day.optional().describe('for something that’s all day'), due: Day.optional().describe('for a task: Step.item.data.due'),
     about: words(1000).optional().describe('InFlite’s own words for the step, Step.say: for a `change`, which the card can’t put into words by itself. Never the assistant’s (Step.said)'),
-  })).max(20).describe('Plan.steps. None at all once the person has changed the plan themselves: an assistant isn’t told to what'),
+  })).min(1).max(20).describe('Plan.steps'),
 }).refine(own, OWN);
 export type YesCard = z.infer<typeof YesCard>;
+/** In place of any card of a plan, once the person has changed it themselves: an assistant is told how it stands and where it is, and never what it was changed to. Anything more is refused. */
+export const HersCard = z.strictObject({ card: z.literal('hers'), origin: ours.origin, open: ours.open, state: STATE }).refine(own, OWN);
+export type HersCard = z.infer<typeof HersCard>;
 
 const time = { start: Instant.describe('Offer.times[].start'), end: Instant.describe('Offer.times[].end'), leave: Instant.optional().describe('Offer.times[].leave'), sky: words(120).optional().describe('Offer.times[].sky') };
 const thing = z.strictObject({
@@ -91,26 +95,30 @@ const thing = z.strictObject({
 export const WeekCard = z.strictObject({
   card: z.literal('week'), ...plan, title: words(200).describe('Plan.title, such as “Next week”'),
   unseen: z.boolean().describe('plans.wish’s own: it can’t see everything, so the card never says that nothing clashes. The same whether or not something’s there'),
-  from: Day.describe('the first day it looked at'), to: Day.describe('the last'), things: z.array(thing).max(20).describe('each wish, in time order'),
-  had: z.array(z.strictObject({ at: Instant, until: Instant.optional(), title: words(500).optional().describe('left out for something it may only know the time of') })).max(200).optional().describe('what’s in those days already, from `day.get` as that assistant is given it. Only “Look closer” shows it, and without it no day is said to be clear'),
+  from: Day.describe('the first day it looked at'), to: Day.describe('the last'), things: z.array(thing).min(1).max(20).describe('each wish, in time order'),
+  had: z.array(z.strictObject({
+    day: Day.describe('the DayView it’s in: something over several days is here once for each'), at: Instant.optional().describe('Moment.at, for what has a time'), until: Instant.optional().describe('Moment.until'), todo: z.literal(true).optional().describe('Moment.slot is to-do'),
+    title: words(500).optional().describe('Moment.title. Left out for something it may only know the time of; and with `unseen`, that’s left out altogether'),
+  })).max(500).optional().describe('everything that’s in those days already, from `day.get` as that assistant is given it. All of it or none: a day with nothing here is said to be clear, on “Look closer”, and without this no day is'),
   rest: z.strictObject({ change: Id.describe('the new plan’s id'), things: z.array(thing).min(1).max(20) }).optional().describe('plans.keep’s `rest`, with its `offers`: what didn’t fit any more, with new times'),
-}).refine(own, OWN);
+}).refine(own, OWN).refine((x) => !x.unseen || (x.had ?? []).every((h) => !!h.title?.trim()), { message: 'has a time with no title, which an assistant that can’t see everything isn’t told of', path: ['had'] });
 export type WeekCard = z.infer<typeof WeekCard>;
 
 /** What `ask_people` wrote: a vote that waits to be asked. `open` is where the person chooses who. Once it's been asked, card_state answers with a VotesCard. */
 export const TimesCard = z.strictObject({
   card: z.literal('times'), ...plan, title: words(200).describe('the vote’s title, as the assistant wrote it'),
-  times: z.array(z.strictObject({ id: words(40).describe('Poll’s option id'), start: Instant, end: Instant.optional(), free: z.boolean().optional().describe('whether the day that assistant can see has nothing then. Left out if it can’t see everything: a clash with something hidden must look like any other time') })).max(8).describe('None once the person has changed the plan themselves'),
-}).refine(own, OWN);
+  unseen: z.boolean().describe('it can’t see everything: then no time may say whether it’s free, as a clash with something hidden has to look like any other time'),
+  times: z.array(z.strictObject({ id: words(40).describe('Poll’s option id'), start: Instant, end: Instant.optional(), free: z.boolean().optional().describe('whether the day that assistant can see has nothing then. Never with `unseen`') })).min(1).max(8),
+}).refine(own, OWN).refine((x) => !x.unseen || x.times.every((t) => t.free === undefined), { message: 'says whether a time is free, to an assistant that can’t see everything', path: ['times'] });
 export type TimesCard = z.infer<typeof TimesCard>;
 
-/** How a vote stands: `asks.of`, for the app that wrote it. Counts alone, and never who. */
-export const VotesCard = z.strictObject({
-  card: z.literal('votes'), ...ours, app: plan.app, change: Id.describe('the plan that wrote it'), state: z.enum(['open', 'settled', 'gone', 'changed']).describe('asks.of’s'),
-  title: words(200).optional().describe('its title as the assistant wrote it. Left out once it’s `changed`'),
-  times: z.array(z.strictObject({ id: words(40).describe('asks.of’s `option`'), start: Instant, end: Instant.optional(), yes: z.int().min(0).describe('how many can come') })).max(8).optional().describe('asks.of’s. Left out once it’s `gone` or `changed`'),
-  of: z.int().min(0).optional().describe('how many were asked: asks.of’s'),
-}).refine(own, OWN);
+const vote = { card: z.literal('votes'), ...ours, app: plan.app, change: Id.describe('the plan that wrote it'), title: words(200).describe('its title, as the assistant wrote it') };
+const votes = z.array(z.strictObject({ id: words(40).describe('asks.of’s `option`'), start: Instant, end: Instant.optional(), yes: z.int().min(0).describe('how many can come') })).min(1).max(8).describe('asks.of’s'), of = z.int().min(0).optional().describe('how many were asked: asks.of’s');
+/** How a vote stands: `asks.of`, for the app that wrote it. Counts alone, and never who. One that someone's changed is that word and where it is, and nothing else goes with it. */
+export const VotesCard = z.discriminatedUnion('state', [
+  z.strictObject({ ...vote, state: z.literal('open'), times: votes, of }), z.strictObject({ ...vote, state: z.literal('settled'), times: votes.optional(), of }),
+  z.strictObject({ ...vote, state: z.literal('gone') }), z.strictObject({ card: vote.card, origin: ours.origin, open: ours.open, state: z.literal('changed') }),
+]).refine(own, OWN);
 export type VotesCard = z.infer<typeof VotesCard>;
 
 /** For any card, when the connection it came by has ended: `open` is where someone connects it again. */
@@ -118,7 +126,7 @@ export const EndedCard = z.strictObject({ card: z.literal('ended'), origin: ours
 export type EndedCard = z.infer<typeof EndedCard>;
 
 /** The tools a card's buttons use, which assistants are asked to hide from their model (`_meta.ui.visibility: ['app']`), and what goes in. Each answers with a card's `structuredContent`,
- *  of the plan as it is afterwards. That they came from a card is only the app's word for it: whoever answers one checks everything again. */
+ *  of the plan as it is afterwards (the newest by `next`, or a HersCard). That they came from a card is only the app's word for it: whoever answers one checks everything again. */
 const change = Id.describe('the plan’s id');
 export const ASKS = {
   /** How it stands now. Asked each time a card is shown, or looked at again. */

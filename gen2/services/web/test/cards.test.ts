@@ -2,7 +2,7 @@
 // what they do in a chat is tests/e2e/cards.test.ts.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
 import { made } from '../../../tools/cards.mjs';
-import { ASKS, CARDS, DayCard, EndedCard, TimesCard, VotesCard, WeekCard, YesCard, canShow, cardFor, listed, readOne, type Card } from '../src/cards.ts';
+import { ASKS, CARDS, DayCard, EndedCard, HersCard, TimesCard, VotesCard, WeekCard, YesCard, canShow, cardFor, listed, readOne, type Card } from '../src/cards.ts';
 
 const NAMES: Card[] = ['day', 'yes', 'week', 'times', 'votes'], TYPE = 'text/html;profile=mcp-app', OLD = '2025-11-25', NOW = '2026-07-28';
 const all = Object.entries(CARDS) as [Card, { uri: string; html: string }][];
@@ -48,8 +48,9 @@ const GOOD = [
   [DayCard, { card: 'day', ...ours, date: '2026-12-27', things: [{ title: 'Lunch', at: '2026-12-27T13:30:00Z' }], more: 0 }],
   [YesCard, { card: 'yes', ...plan, steps: [{ id: 's0', title: 'Buy brake pads', kind: 'task' }] }],
   [WeekCard, { card: 'week', ...plan, title: 'Next week', unseen: false, from: '2026-12-28', to: '2027-01-03', things: [{ id: 's0', title: 'See Gran', start: '2026-12-31T14:00:00Z', times: [{ start: '2026-12-31T14:00:00Z', end: '2026-12-31T16:00:00Z' }] }] }],
-  [TimesCard, { card: 'times', ...plan, title: 'Lunch together', times: [{ id: 'a', start: '2027-01-02T12:30:00Z' }] }],
+  [TimesCard, { card: 'times', ...plan, title: 'Lunch together', unseen: false, times: [{ id: 'a', start: '2027-01-02T12:30:00Z' }] }],
   [VotesCard, { card: 'votes', ...ours, app: 'Claude', change: 'pln_1', title: 'Lunch together', state: 'open', of: 2, times: [{ id: 'a', start: '2027-01-02T12:30:00Z', yes: 1 }] }],
+  [HersCard, { card: 'hers', origin: ours.origin, open: ours.open, state: 'waiting' }],
   [EndedCard, { card: 'ended', origin: ours.origin, open: 'https://inflite.ai/settings/assistants' }],
 ] as const;
 test('a card is told what it draws, and anything more is refused', () => {
@@ -61,6 +62,33 @@ test('a card is told what it draws, and anything more is refused', () => {
   }
   const votes = GOOD[4][1]; assert.equal(VotesCard.safeParse({ ...votes, times: [{ ...votes.times[0], who: ['acc_tom'] }] }).success, false);
   assert.ok(YesCard.safeParse({ ...GOOD[1][1], steps: Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, title: 'x', kind: 'task' })) }).success); assert.equal(YesCard.safeParse({ ...GOOD[1][1], steps: Array.from({ length: 21 }, (_, i) => ({ id: `s${i}`, title: 'x', kind: 'task' })) }).success, false);
+});
+test('a plan the person changed is only how it stands and where it is', () => {
+  const hers = GOOD[5][1]; for (const state of ['waiting', 'done', 'part-done', 'declined', 'undone', 'expired']) assert.ok(HersCard.safeParse({ ...hers, state }).success, state);
+  for (const more of [{ steps: [] }, { things: [] }, { times: [] }, { title: 'Dinner with Tom' }, { kept: 1 }, { change: 'pln_2' }, { app: 'Claude' }]) assert.equal(HersCard.safeParse({ ...hers, ...more }).success, false, JSON.stringify(more));
+  // (and none of the others can be sent empty in its place)
+  assert.equal(YesCard.safeParse({ ...GOOD[1][1], steps: [] }).success, false); assert.equal(WeekCard.safeParse({ ...GOOD[2][1], things: [] }).success, false); assert.equal(TimesCard.safeParse({ ...GOOD[3][1], times: [] }).success, false);
+});
+test('a vote someone changed is only that word, and one that’s gone has no times', () => {
+  const votes = GOOD[4][1], bare = { card: 'votes', origin: ours.origin, open: ours.open }, times = votes.times; assert.ok(VotesCard.safeParse({ ...bare, state: 'changed' }).success);
+  for (const more of [{ title: 'Tom’s party' }, { times }, { of: 2 }, { app: 'Claude' }, { change: 'pln_1' }]) assert.equal(VotesCard.safeParse({ ...bare, state: 'changed', ...more }).success, false, JSON.stringify(more));
+  const { times: _, of: _o, ...gone } = { ...votes, state: 'gone' }; assert.ok(VotesCard.safeParse(gone).success); assert.equal(VotesCard.safeParse({ ...gone, times }).success, false); assert.equal(VotesCard.safeParse({ ...gone, of: 2 }).success, false);
+  assert.ok(VotesCard.safeParse({ ...votes, state: 'settled' }).success); assert.equal(VotesCard.safeParse({ ...votes, times: undefined }).success, false); assert.equal(VotesCard.safeParse({ ...votes, state: 'other' }).success, false);
+});
+test('an assistant that can’t see everything isn’t told of a time it can’t say what’s in', () => {
+  const week = GOOD[2][1], busy = { day: '2026-12-29', at: '2026-12-29T15:30:00Z' }, seen = { ...busy, title: 'Dentist' };
+  assert.ok(WeekCard.safeParse({ ...week, had: [busy, seen] }).success); assert.ok(WeekCard.safeParse({ ...week, unseen: true, had: [seen] }).success);
+  for (const had of [[busy], [seen, busy], [{ ...busy, title: '' }], [{ ...busy, title: '  ' }], [{ day: '2026-12-29' }]]) assert.equal(WeekCard.safeParse({ ...week, unseen: true, had }).success, false, JSON.stringify(had));
+  const vote = GOOD[3][1], at = vote.times[0]; for (const free of [true, false]) { assert.ok(TimesCard.safeParse({ ...vote, times: [{ ...at, free }] }).success); assert.equal(TimesCard.safeParse({ ...vote, unseen: true, times: [{ ...at, free }] }).success, false); }
+  assert.ok(TimesCard.safeParse({ ...vote, unseen: true }).success); assert.equal(TimesCard.safeParse({ ...vote, unseen: undefined }).success, false, 'it has to say');
+});
+test('what’s in a day already can be all of it, something to do, or one day of several', () => {
+  const week = GOOD[2][1]; for (const x of [{ day: '2026-12-29', title: 'Gran’s birthday' }, { day: '2026-12-29', title: 'Buy brake pads', todo: true }, { day: '2026-12-30', at: '2026-12-28T09:00:00Z', until: '2026-12-31T17:00:00Z', title: 'Conference' }]) assert.ok(WeekCard.safeParse({ ...week, had: [x] }).success, JSON.stringify(x));
+  assert.equal(WeekCard.safeParse({ ...week, had: [{ at: '2026-12-29T15:30:00Z', title: 'Dentist' }] }).success, false, 'the day it’s on has to be said');
+});
+test('an address says nothing else', () => {
+  for (const open of ['https://inflite.ai/?space=spc_home', 'https://inflite.ai/ask/plan/pln_1?with=acc_tom', 'https://inflite.ai/ask/plan/pln_1#spc_home']) assert.equal(YesCard.safeParse({ ...GOOD[1][1], open }).success, false, open);
+  assert.ok(DayCard.safeParse({ ...GOOD[0][1], open: 'https://inflite.ai/?day=2026-12-27' }).success);
 });
 test('what a card may ask is named, with what goes in', () => {
   assert.deepEqual(Object.keys(ASKS), ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move', 'card_times']);
