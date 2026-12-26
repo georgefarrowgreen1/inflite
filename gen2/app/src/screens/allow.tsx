@@ -1,13 +1,15 @@
 // Letting something in: another device of yours that's showing a code, or an outside app. Shown on its own, with nothing
 // round it, and nothing happens until it's answered.
 import { useEffect, useState } from 'preact/hooks';
-import { Banner, Button, Facts, Label, Numbers, Rows, Stack, Text, Waiting } from '@inflite/ui';
+import type { AnswerOf } from '@inflite/contract';
+import { Asker, Button, CannotSee, Checked, Heed, Numbers, Stack, Text, Waiting } from '@inflite/ui';
 import { call, confirmThen, failed, me, useRoute, type CallFailed } from '../data.ts';
-import { scopeWords } from '@inflite/client/scopes.ts';
 import type { ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
+import { useNow } from '../parts/now.ts';
 import { Page } from '../parts/page.tsx';
-import { TickRow } from '../parts/pick.tsx';
+import { ReachLines, useShared } from '../parts/reach.tsx';
+import { enough, said, start } from '../parts/reach-said.ts';
 import { NeedsConnection } from '../parts/state.tsx';
 import * as session from '../session.ts';
 
@@ -32,17 +34,23 @@ function Device({ id }: { id: string }) {
 
 /* ---- an outside app ---- */
 function App() {
-  const [request] = useState(() => location.search.slice(1)), ask = useRoute('app.ask', request ? { query: { request } } : null, { keep: false, fresh: 600e3 }), a = ask.data, [off, set] = useState<string[]>([]), [no, refuse] = useState(false), doing = useDoing();
-  if (!request) return <Page title="Nothing’s asking" lead="Start from the app you want to connect. It opens this page itself." actions={<Button kind="go" wide href="/settings/tools">See how to connect one</Button>} />;
+  const [request] = useState(() => location.search.slice(1)), ask = useRoute('app.ask', request ? { query: { request } } : null, { keep: false, fresh: 600e3 }), a = ask.data, [no, refuse] = useState(false);
+  if (!request) return <Page title="Nothing’s asking" lead="Start from the app you want to connect. It opens this page itself." actions={<Button kind="go" wide href="/settings/assistants">See how to connect one</Button>} />;
   if (no) return <Page title="Nothing was connected" lead={`${a?.name ?? 'The app'} can’t see or change anything. You can close this.`} actions={done} />;
   if (!a) return ask.error && !ask.waiting ? <Page title="That app can’t be connected" lead={ask.error.message} actions={ask.error.code === 'cannot' ? done : <Button kind="go" wide onClick={() => { void ask.refresh(); }}>Try again</Button>} /> : <Page title="Seeing what it wants"><Waiting lines={3} label="Seeing what it wants" /></Page>;
-  const may = a.scopes.filter((s) => !off.includes(s)), sends = may.includes('mail:send');
-  const yes = () => void doing.run(async () => { location.assign((await confirmThen(() => call('app.allow', { body: { request, yes: true, scopes: may } }))).url); await new Promise(() => {}); });
+  return <LetIn of={a} request={request} onNo={() => refuse(true)} />;
+}
+/** What it would see and do, as it starts out, and each of them to be changed before it's let in. */
+function LetIn({ of: a, request, onNo }: { of: AnswerOf<'app.ask'>; request: string; onNo: () => void }) {
+  // (how long is counted from when it's let in, however long this page has been open)
+  const [opened] = useState(Date.now), { zone } = useNow(), spaces = useShared(), [r, set] = useState(() => start(a.scopes, !!a.known, opened)), doing = useDoing(), host = a.local ? 'the app on this computer' : a.to, title = `Let ${a.name} in?`, from = a.site && new URL(a.site).hostname, some = enough(r, a.scopes);
+  const yes = () => void doing.run(async () => { const { scopes, spaces, acts } = r, until = () => r.until && new Date(Date.parse(r.until) + Date.now() - opened).toISOString(); location.assign((await confirmThen(() => call('app.allow', { body: { request, yes: true, scopes, spaces, acts, until: until() } }))).url); await new Promise(() => {}); });
   // (told if it can be without asking for a passkey. Saying nothing is a no as well)
-  const never = () => { void call('app.allow', { body: { request, yes: false, scopes: [] } }).then(({ url }) => location.assign(url), () => refuse(true)); };
-  return <Page title={`Let ${a.name} in?`} lead={`It’ll use your InFlite as you, ${me.value?.name ?? 'the person signed in'}, until you end it.`} actions={<><Button kind="go" wide disabled={!may.length || !!doing.busy} onClick={yes}>{doing.busy ? 'Letting it in' : 'Let it in'}</Button><Button wide disabled={!!doing.busy} onClick={never}>Don’t</Button></>}>
-    {!a.known && <Banner>{`InFlite can’t check who made this app. “${a.name}” is only what it calls itself, so go on only if you’ve just started this yourself.`}</Banner>}
-    <Facts items={[...(a.site ? [['From', new URL(a.site).hostname] as [string, string]] : []), ...(a.to ? [['Sends you back to', a.local ? 'An app on this computer' : a.to] as [string, string]] : [])]} />
-    <div><Label>It wants to</Label><Rows>{a.scopes.map((s) => <TickRow key={s} label={scopeWords[s]} on={!off.includes(s)} onChange={(on) => set(on ? off.filter((x) => x !== s) : [...off, s])} />)}</Rows></div>
-    {!may.length && <Text size={2}>Choose at least one thing it may do.</Text>}{sends && <Text size={2}>It could send mail without asking you first. Untick that unless you need it.</Text>}<Trouble of={doing.error} /><NeedsConnection /></Page>;
+  const never = () => { void call('app.allow', { body: { request, yes: false, scopes: [] } }).then(({ url }) => location.assign(url), onNo); };
+  return <Page title={title} hello={<Asker name={a.name} title={title} />} lead={`It’ll use your InFlite as you, ${me.value?.name ?? 'the person signed in'}.`} links={host && <Text size={2} tone="mut">{`Then you go back to ${host}.`}</Text>}
+    actions={<><Button kind="go" wide disabled={!some || !!doing.busy} onClick={yes}>{doing.busy ? 'Letting it in' : 'Let it in'}</Button><Button wide disabled={!!doing.busy} onClick={never}>Don’t</Button></>}>
+    {/* (where it's sent back to says who'd get in, and nothing of who began it: someone else may have sent them here, so that's said of every one) */}
+    {a.known ? <Checked>{`Checked: this is from ${from ?? a.to}. Go on only if you’ve just started this yourself.`}</Checked> : <Heed>{`InFlite can’t check who made this. “${a.name}” is only what it calls itself, so go on only if you’ve just started this yourself.${from && from !== a.to ? ` Its address is ${from}.` : ''}`}</Heed>}
+    <ReachLines of={r} asked={a.scopes} spaces={spaces} now={opened} zone={zone} onChange={set} />
+    <CannotSee off={said(r, spaces.spaces, { now: opened, zone }).off}>{some ? 'You can change any of this later.' : 'Choose at least one thing it can see.'}</CannotSee><Trouble of={doing.error} /><NeedsConnection /></Page>;
 }

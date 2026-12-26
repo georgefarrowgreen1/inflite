@@ -30,7 +30,7 @@ export interface Row {
 }
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
-export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
+export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** the app that asked for it, by its name, which only the person whose app it is ever sees */ app?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
 export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number; /** it was `who`'s own until then, and only they can have it back as it was */ own?: true };
 
@@ -132,7 +132,7 @@ export function sensible(c: Ctx, was: Row | null, now: Row): Row {
 }
 
 /* ---- writing ---- */
-export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null }
+export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null; app?: string | null }
 export interface Write {
   was: Row | null; now: Row; entry?: Entry;
   /** tell the source: `now.source`'s connector has this to do */
@@ -150,7 +150,7 @@ export function namedIn(type: ItemType, data: unknown): string[] {
   return all;
 }
 const COLS = ['id', 'type', 'title', 'space', 'owner', 'source', 'ref', 'sealed', 'readonly', 'starts', 'ends', 'all_day', 'all_day_until', 'repeats', 'links', 'data', 'because', 'mark', 'chip', 'version', 'seq', 'created', 'updated', 'deleted', 'gone'] as const;
-const JCOLS = ['id', 'at', 'account', 'space', 'item', 'by', 'who', 'why', 'say', 'did', 'before', 'after', 'version', 'plan', 'undoes'] as const;
+const JCOLS = ['id', 'at', 'account', 'space', 'item', 'by', 'who', 'why', 'say', 'did', 'before', 'after', 'version', 'plan', 'undoes', 'app'] as const;
 const nest = (o: Record<string, unknown>, raw: Record<string, string | null>) => `{${[...Object.entries(o).filter(([k]) => !(k in raw)).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v ?? null)}`), ...Object.entries(raw).map(([k, v]) => `${JSON.stringify(k)}:${v ?? 'null'}`)].join()}}`;
 const DUE = 'json_extract(w.value, ';
 const atOnce = async (db: D1Database, all: D1PreparedStatement[]) => { try { return await together(db, all); } catch (e) { if (/CHECK constraint failed: stale|UNIQUE constraint failed: (items|came)\./.test(String((e as Error).message))) throw new Stale(); throw e; } };
@@ -205,7 +205,7 @@ const VERB = { made: 'added', changed: 'changed', removed: 'removed' } as const;
 export function explain(c: Ctx, did: 'made' | 'changed' | 'removed', was: Row | null, now: Row, say: string, why: Why = {}, undoes: string | null = null): Entry {
   const by = why.by ?? byOf(c.actor), who = why.who ?? c.actor.name, id = newId('jrn');
   // (an item leaving a shared space is news to the people in it, so that's where it's told)
-  const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes };
+  const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes, app: why.app ?? null };
   const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null),
     alone = why.among && isShared(now.space) ? why.text : undefined;
   now.because = title && !undoes ? JSON.stringify({ title: clean(alone ?? title).slice(0, 200), ...(why.text && !alone ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;

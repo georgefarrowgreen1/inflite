@@ -1,0 +1,92 @@
+// What an assistant may reach, in words, and what comes of changing it. Pure. What holds it to this is the server: here it's only said and asked for.
+import type { AnswerOf, Reach, Scope } from '@inflite/contract';
+import { along, areas } from '@inflite/client/scopes.ts';
+import { movedSaid } from './coming-back.ts';
+import type { Way } from './getting-in.ts';
+import { DAY, MIN, cap, count, dayAt, dayShort, listOf } from './words.ts';
+
+export type AreaId = (typeof areas)[number][0];
+export interface Area { id: AreaId; label: string; scopes: readonly Scope[] }
+export const AREAS: Area[] = areas.map(([id, label, scopes]) => ({ id, label, scopes }));
+type Shared = { id: string; name: string };
+
+/* ---- what it sees ---- */
+const has = (all: readonly Scope[], a: Area) => a.scopes.some((s) => all.includes(s)), asks = (all: readonly Scope[]) => all.filter((s) => (along as readonly Scope[]).includes(s));
+/** The areas it could be let see: those it asked for something of. Nothing else it asked for is ever offered. */
+export const offered = (asked: readonly Scope[]): Area[] => AREAS.filter((a) => has(asked, a));
+export const sees = (r: Reach, id: AreaId): boolean => has(r.scopes, AREAS.find((a) => a.id === id)!);
+/** Where it starts: all it asked for but Mail and Money, nothing shared, and asking first. One nobody can say who made is for a month. */
+export const start = (asked: readonly Scope[], known: boolean, now: number): Reach => {
+  const on = offered(asked).filter((a) => a.id !== 'mail' && a.id !== 'money').flatMap((a) => a.scopes.filter((s) => asked.includes(s)));
+  return { scopes: on.length || !offered(asked).length ? [...on, ...asks(asked)] : on, spaces: [], acts: 'ask', until: known ? null : new Date(now + 30 * DAY).toISOString() };
+};
+/** With an area ticked, or not. One that can read Mail asks first, and goes on asking once it can't: only they turn that back. What goes along with an area goes when the last one does. */
+export function ticked(r: Reach, id: AreaId, on: boolean, asked: readonly Scope[]): Reach {
+  const area = AREAS.find((a) => a.id === id)!, was = r.scopes.filter((s) => !area.scopes.includes(s)), any = AREAS.some((a) => has(r.scopes, a)), left = on || AREAS.some((a) => has(was, a));
+  const next = on ? [...was, ...area.scopes.filter((s) => asked.includes(s)), ...(any ? [] : asks(asked).filter((s) => !was.includes(s)))] : was;
+  return { ...r, scopes: left ? next : next.filter((s) => !(along as readonly Scope[]).includes(s)), acts: on && id === 'mail' ? 'ask' : r.acts };
+}
+/** Whether there's anything in it to let in. */
+export const enough = (r: Reach, asked: readonly Scope[]): boolean => AREAS.some((a) => has(r.scopes, a)) || !offered(asked).length && r.scopes.length > 0;
+
+/* ---- whose ---- */
+/** With a space ticked, or not. One that has them all, from before there was a choice, has just those that are left once one's unticked. */
+export const spaced = (r: Reach, id: string, on: boolean, spaces: Shared[]): Reach => { const was = r.spaces === 'all' ? spaces.map((s) => s.id) : r.spaces; return { ...r, spaces: on ? [...new Set([...was, id])] : was.filter((s) => s !== id) }; };
+/** Whose things it would see there, as they're not only the ones of whoever's choosing. */
+export function whoseIn(space: { members: { account: string; name: string }[] }, mine: string): string {
+  const others = space.members.filter((m) => m.account !== mine).map((m) => m.name); return !others.length ? 'Only you’re in it so far' : others.length > 3 ? `${count(others.length, 'person’s', 'people’s')} things are in here` : `${listOf(others.map((n) => `${n}’s`))} things are in here too`;
+}
+
+/* ---- what it may change ---- */
+export const MAIL_ASKS = 'It can read Mail, so it always asks first. An email could hold words meant to steer it.';
+/** What can be chosen of that: whether it may put changes forward at all, whether its own can be done at once, and if not, why. */
+export const actsIn = (r: Reach, asked: readonly Scope[]): { may: boolean; own: boolean; why?: string } => !asks(asked).length ? { may: false, own: false } : sees(r, 'mail') ? { may: true, own: false, why: MAIL_ASKS } : { may: true, own: true };
+/** With that chosen. One that was let in without being let put anything forward is let from now on. */
+export const acting = (r: Reach, acts: Reach['acts'], asked: readonly Scope[]): Reach => ({ ...r, acts, scopes: [...new Set([...r.scopes, ...asks(asked)])] });
+
+/* ---- how long ---- */
+export const lasting = (now: number): { id: string; label: string; detail?: string; until: string | null }[] => [
+  { id: 'day', label: 'A day', until: new Date(now + DAY).toISOString() }, { id: 'month', label: 'A month', until: new Date(now + 30 * DAY).toISOString() }, { id: 'end', label: 'Until I end it', detail: 'Or it isn’t used for 90 days', until: null }];
+/** Which of those it is, while it's just been chosen. */
+export const lengthOf = (until: string | null, now: number): string | undefined => until === null ? 'end' : lasting(now).find((x) => x.until !== null && Math.abs(Date.parse(x.until) - Date.parse(until)) < 6e4)?.id;
+/** Its time is up. What it signed in with has gone, so it can't be given more: it's connected again. */
+export const runOut = (r: Pick<Reach, 'until'> | undefined, now: number): boolean => !!r?.until && Date.parse(r.until) <= now;
+
+/* ---- in words ---- */
+/** The four lines, and what it can't see. What it has for an hour is said apart from what it has. */
+export function said(r: Reach, spaces: Shared[], at: { now: number; zone: string } = { now: Date.now(), zone: 'Europe/London' }): { see: string; whose: string; acts: string; time: string; off: string } {
+  const hour = r.more, scopes = r.scopes.filter((s) => !hour?.scopes.includes(s)), low = (a: Area) => a.label.toLowerCase(), all = r.spaces === 'all', ids = r.spaces === 'all' ? [] : r.spaces.filter((s) => !hour?.spaces.includes(s));
+  const on = AREAS.filter((a) => has(scopes, a)), late = AREAS.filter((a) => !on.includes(a) && has(hour?.scopes ?? [], a)), inThese = spaces.filter((s) => all || ids.includes(s.id)), inLate = spaces.filter((s) => !inThese.includes(s) && hour?.spaces.includes(s.id));
+  const too = (names: string[]) => names.length ? `. For an hour, ${listOf(names)} too` : '', off = AREAS.filter((a) => !on.includes(a) && !late.includes(a)), out = spaces.filter((s) => !inThese.includes(s) && !inLate.includes(s));
+  // (Mail and Money are names of places here, and the rest are only what they are)
+  const cannot = [...off.map((a) => a.id === 'mail' || a.id === 'money' ? a.label : a.id === 'day' ? 'your day' : low(a)), ...(all || spaces.length && !out.length ? [] : [!inThese.length && !inLate.length ? 'anything shared' : `anything in ${listOf(out.map((s) => s.name), 'or')}`])];
+  return {
+    see: `${on.length ? cap(listOf(on.map(low))) : 'Nothing'}${too(late.map(low))}`,
+    whose: `${all && !spaces.length ? 'Every space you’re in' : inThese.length ? listOf(['Yours', ...inThese.map((s) => s.name)]) : 'Only yours'}${too(inLate.map((s) => s.name))}`,
+    acts: !asks(r.scopes).length && r.scopes.length ? 'Can’t change anything' : r.acts === 'own' ? 'Does your own at once' : 'Asks you first',
+    time: timeSaid(r.until, at),
+    off: off.length === AREAS.length ? 'It can’t see anything.' : cannot.length ? `It can’t see ${listOf(cannot, 'or')}.` : 'It can see all of these, and every space you’re in.',
+  };
+}
+function timeSaid(until: string | null, { now, zone }: { now: number; zone: string }): string {
+  if (runOut({ until }, now)) return 'Its time is up'; const is = lengthOf(until, now); return is === 'end' ? 'Until you end it' : is ? `For ${is === 'day' ? 'a day' : 'a month'}` : `Until ${dayShort(dayAt(zone, until!), dayAt(zone, now))}`;
+}
+/** How one stands, at a glance. One let in at the address that's gone, or whose time is up, gets nothing. */
+export const standing = (w: Pick<Way, 'kind' | 'site' | 'reach'>, host: string, now: number): 'Asks first' | 'At once' | 'Stopped' => movedSaid(w, host) || runOut(w.reach, now) ? 'Stopped' : w.reach?.acts === 'own' ? 'At once' : 'Asks first';
+/** For one nobody can say who made, wherever it's shown: what it goes by here is only its own word, and could be anybody's name. */
+export const unchecked = (w: Pick<Way, 'kind' | 'known' | 'name'>): string | null => w.kind === 'app' && !w.known ? `Calls itself “${w.name}”. InFlite can’t check it.` : null;
+
+/* ---- one that's just been let in ---- */
+/** It was let in in the last ten minutes: they may have gone and come back by way of a page that was opened anew. */
+export const came = (w: Pick<Way, 'created'>, now: number): boolean => now - Date.parse(w.created) < 10 * MIN;
+/** The last of those that weren't there before. */
+export const newest = <W extends Pick<Way, 'id' | 'created'>>(all: W[], had: string[]): W | undefined => all.filter((w) => !had.includes(w.id)).toSorted((a, b) => Date.parse(b.created) - Date.parse(a.created))[0];
+/** "It can see your day, and asks before it changes anything." */
+export function cameSaid(w: Pick<Way, 'reach'>): string {
+  const r = w.reach; if (!r) return ''; const on = AREAS.filter((a) => has(r.scopes, a)).map((a) => a.id === 'day' ? 'your day' : a.label.toLowerCase()), acts = !asks(r.scopes).length ? 'can’t change anything' : r.acts === 'own' ? 'changes your own things at once' : 'asks before it changes anything';
+  return `It can see ${on.includes('your day') ? 'your day' : on.length ? listOf(on) : 'nothing yet'}, and ${acts}.`;
+}
+
+type Given = AnswerOf<'day.get'>; type Moment = Given['days'][number]['moments'][number];
+/** The day as it is, and whether each thing in it is in the day the assistant's given. */
+export function seesOnly(mine: Given, its: Given): { of: Moment; sees: boolean }[] { const ids = new Set(its.days.flatMap((d) => d.moments.map((m) => m.id))); return mine.days.flatMap((d) => d.moments.map((of) => ({ of, sees: ids.has(of.id) }))); }

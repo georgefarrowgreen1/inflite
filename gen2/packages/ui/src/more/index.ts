@@ -4,13 +4,13 @@
 // while each is filled. Every part is shown in every state in ../../gallery/, in a file of the same name.
 export * from './parts.tsx';
 export * from './day.tsx'; export * from './today.tsx'; export * from './lakeside.tsx';
-export * from './b1.tsx';
+export * from './b1.tsx'; export * from './reach.tsx';
 export * from './weather.tsx'; export * from './weather-map.tsx';
 export * from './chat.tsx';
 export * from './library.tsx';
 export * from './mail.tsx';
 export * from './fitness.tsx';
-export * from './ask.tsx'; export * from './likes.tsx';
+export * from './ask.tsx';
 
 export * from './chart.tsx'; export * from './view.tsx';
 export * from './week.tsx'; export * from './find.tsx';

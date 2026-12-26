@@ -87,7 +87,7 @@ interface Row { ask?: (s: S) => Args[]; finds: true | string }
 const its = (...k: string[]) => (s: S): Args[] => k.map((x) => ({ params: { id: s.id[x] ?? x } })), of = (...q: Args[]) => () => q.map((query) => ({ query }));
 const SUMS = 'her own sums, with no name in them', OWN = 'only ever hers, and in no space', SPOT = 'the weather at a spot, whoever asks';
 const TABLE: Record<string, Row> = {
-  'day.get': { ask: of({ from: today, to: ahead(4) }), finds: true }, 'likes.get': { finds: OWN }, 'items.list': { ask: (s) => [{ query: { limit: 100 } }, { query: { limit: 100, link: s.id.event2 } }, ...['event', 'task', 'document', 'person', 'place', 'activity', 'money', 'trip'].map((type) => ({ query: { type, limit: 100 } }))], finds: true },
+  'day.get': { ask: of({ from: today, to: ahead(4) }), finds: true }, 'day.gaps': { ask: of({ from: today, to: ahead(4), minutes: 60 }), finds: 'only when, and gaps.test.ts has what’s counted' }, 'likes.get': { finds: OWN }, 'items.list': { ask: (s) => [{ query: { limit: 100 } }, { query: { limit: 100, link: s.id.event2 } }, ...['event', 'task', 'document', 'person', 'place', 'activity', 'money', 'trip'].map((type) => ({ query: { type, limit: 100 } }))], finds: true },
   'items.get': { ask: its('mine', 'mybill', 'shown', 'event', 'task', 'note', 'folder', 'file', 'place', 'person', 'bill', 'trip', 'ride', 'plans', 'tomcard', 'asked'), finds: true },
   'people.list': { ask: of({}, { q: 'ZEBRA' }, { friends: 'new' }), finds: true }, 'people.get': { ask: its('person', 'cperson', 'tomcard'), finds: true },
   'library.get': { ask: (s) => [{ query: {} }, { query: { folder: s.id.folder } }], finds: true }, search: { ask: of({ q: 'ZEBRA' }, { q: 'zebra gas' }, { q: 'hall' }), finds: true },
@@ -163,7 +163,8 @@ describe('nor written to, nor does what it’s told say whether there’s such a
       // (what it was asked with may be said back to it, and nothing else)
       const given = [...JSON.stringify(args).matchAll(/"([^"]*)"/g)].map((m) => m[1]!).filter((x) => HIDDEN.test(x)), rest = given.reduce((t, x) => t.replaceAll(`"${x}"`, '""'), a.text); assert.ok(!HIDDEN.test(rest), where(rest)); }
     assert.equal(await house(s), was, 'nothing of the household’s is any different');
-    if (!SAME.has(name)) for (const ask of all) { const args = await own(ask, there), a = await say(s, whole, name, args), b = await say(s, whole, name, await own(ask, nowhere)); assert.notEqual(bare(a), bare(b), `one given everything hears the same of either: ${bare(a)} ${JSON.stringify(args)}`); }
+    if (!SAME.has(name)) for (const ask of all) { const other = { ...whole, access: 'app_2' }, args = await own(ask, there), a = await say(s, other, name, args), b = await say(s, other, name, await own(ask, nowhere)); // (another connection, as the same plan again from the first would be the first’s)
+      assert.notEqual(bare(a), bare(b), `one given everything hears the same of either: ${bare(a)} ${JSON.stringify(args)}`); }
   });
 });
 

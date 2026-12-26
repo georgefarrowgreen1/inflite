@@ -29,7 +29,7 @@ test('an assistant finds its own way in: 401, the resource, the server, register
   const g = s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { grant: string; reach: Reach }; assert.match(g.grant, /^if2g_/); assert.deepEqual(g.reach.scopes, ['day:read'], 'only what was agreed to');
   const code = back.searchParams.get('code')!; assert.equal((await swap(client, code, { code_verifier: 'x'.repeat(50) })).status, 400, 'a code alone is no use');
   const again = new URL((await (await allow(q, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, t = await (await swap(client, again)).json() as { access_token: string; scope: string }; assert.equal(t.scope, 'day:read');
-  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'read_likes']);
+  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'find_free_time', 'read_likes']);
   assert.equal((await swap(client, again)).status, 400, 'a code works once');
 });
 test('an app’s name is asked about as it’ll be listed: one line, with nothing unseen in it, and inside its quotes', async () => {
@@ -98,7 +98,7 @@ test('either permission is enough for what holds both kinds, and each tool’s o
  *  permission fails the test below until it's been thought about and put here: a GET is no promise that nothing changes, as one that opens a stream has shown. */
 const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   nothing: ['invite.look', 'weather.find', 'health'],
-  'day:read': ['me.get', 'day.get', 'likes.get'],
+  'day:read': ['me.get', 'day.get', 'day.gaps', 'likes.get'],
   'items:read': ['items.list', 'items.get', 'library.get', 'search', 'bin.list'],
   'notes:read': ['items.list', 'items.get', 'library.get', 'search', 'file.get', 'file.versions', 'file.version', 'files.room'],
   'people:read': ['people.list', 'people.get', 'photo.list', 'photo.get'],
@@ -299,6 +299,9 @@ test('a tool that can’t says why; a mistake in the protocol is told apart', as
 });
 test('no tool changes anything but by proposing', async () => {
   const { tools } = await import('../src/mcp.ts'); assert.deepEqual([...tools].filter(([, t]) => t.spec.method !== 'GET').map(([n]) => n), ['propose_plan', 'suggest_like']);
+  // (the ones for one change have no route of their own. Whatever they're asked, all that's asked of core is to put it forward, and for a yes only where it may give one)
+  const { assist } = await import('../src/assist.ts'), args: Record<string, object> = { add_event: { title: 'X', day: '2027-01-05' }, add_task: { title: 'X' }, add_note: { title: 'X', text: 'x' }, change_item: { id: 'itm_abc1', version: 1, title: 'X' }, remove_item: { id: 'itm_abc1', version: 1 }, draft_message: { to: ['tom@post.example'], text: 'x', via: 'mail' }, check_change: { change: 'pln_abc1' }, undo_change: { change: 'pln_abc1' } }; assert.deepEqual(Object.keys(args), Object.keys(assist));
+  const { s, say } = talker(); for (const [name, a] of Object.entries(args)) await say(call('tools/call', { name, arguments: a })); const asked = s.asked.filter((a) => a.service === 'core'); assert.deepEqual([...new Set(asked.map((a) => a.name))].sort(), ['items.get', 'plans.make', 'plans.one']); assert.ok(asked.filter((a) => a.name === 'plans.make').length === 6 && asked.filter((a) => a.name === 'plans.make').every((a) => a.call.actor!.via === 'token'));
 });
 test('an app reads what someone likes and suggests a line, and is refused at the front door whatever would add one or say yes', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, as = { authorization: `Bearer ${t.access_token}` }; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own', role: 'owner' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
@@ -324,3 +327,31 @@ test('nothing of Mail’s is offered to an app, or by one, for someone who hasn�
 test('an assistant is told, before it asks, that an empty read_fitness may be because their training is in the older InFlite', async () => {
   const { say } = talker({ scopes: ['rides:read'], role: 'member' }), tools = (await say(call('tools/list'))).body!.result!.tools as { name: string; title: string; description: string }[], t = tools.find((x) => x.name === 'read_fitness')!; assert.equal(t.title, 'Your training today'); assert.match(t.description, /older InFlite.*empty for that reason.*read_training_week/); assert.ok(tools.some((x) => x.name === 'read_training_week'));
 });
+
+/* ---- what one of them sees ---- */
+/** Maya's account with one app in it, and a core that keeps to what it's told of who's asking, as the real one does. */
+function seeing(reach: Partial<Reach> = {}, more: object = {}) {
+  const s = stage({ actor: { account: 'acc_maya', name: 'Maya' } }), all = [{ id: 'itm_ride', title: 'Long ride', space: 'me' }, { id: 'itm_lunch', title: 'Sunday lunch', space: 'spc_home' }, { id: 'itm_social', title: 'Club social', space: 'spc_club' }];
+  s.people.tom = testActor({ account: 'acc_tom', name: 'Tom' }); const mine = { id: 'app_1', kind: 'app', name: 'Claude', created: '2026-12-20T10:00:00Z', here: false, known: true, asked: ['day:read', 'items:read'], reach: { scopes: ['day:read', 'items:read'], spaces: ['spc_home'], acts: 'own', until: null, ...reach }, ...more };
+  s.answers['access.list'] = (c: Call) => ({ access: [{ id: 'dev_1', kind: 'device', name: 'A phone', created: '2026-12-20T10:00:00Z', here: true }, ...(c.actor!.account === 'acc_maya' ? [mine] : [])], recent: [] });
+  s.answers['day.get'] = (c: Call) => { const only = c.actor!.spaces; return { days: [{ date: '2026-12-27', zone: 'Europe/London', weather: null, moments: all.filter((m) => m.space === 'me' || !only || only.includes(m.space)).map((m) => ({ ...m, type: 'event', at: '2026-12-27T13:30:00Z', slot: 'timed', source: m.space === 'me' ? 'Yours' : 'Shared', actions: [] })) }], now: '2026-12-26T14:05:00Z', missing: [] }; };
+  const see = (id = 'app_1', who = 'good') => s.go(`/v2/access/${id}/sees?day=2026-12-27`, { headers: s.as(who) }); return { s, see, asked: () => s.asked.filter((x) => x.name === 'day.get').map((x) => x.call) };
+}
+test('what an assistant sees is asked for as that assistant, so nothing of a hidden space is in it', async () => {
+  const { see, asked } = seeing(), r = await see(), text = await r.text(); assert.equal(r.status, 200, text); assert.match(text, /Long ride/); assert.match(text, /Sunday lunch/); assert.doesNotMatch(text, /social|club/i);
+  const [c] = asked(), a = c!.actor!; assert.equal(asked().length, 1); assert.deepEqual([a.account, a.via, a.access, a.app, a.acts, a.known, a.fresh, a.spaces, a.scopes], ['acc_maya', 'app', 'app_1', 'Claude', 'own', true, false, ['spc_home'], ['day:read', 'items:read']]); assert.deepEqual(c!.query, { from: '2026-12-27' });
+});
+test('one with every space is asked for with none left out, and one with only theirs with none let in', async () => {
+  const every = seeing({ spaces: 'all' }); assert.match(await (await every.see()).text(), /Club social/); assert.equal('spaces' in every.asked()[0]!.actor!, false);
+  const own = seeing({ spaces: [] }), text = await (await own.see()).text(); assert.match(text, /Long ride/); assert.doesNotMatch(text, /lunch|social/); assert.deepEqual(own.asked()[0]!.actor!.spaces, []);
+});
+test('one that can’t see the day, or whose time is up, sees nothing in it, and core isn’t asked', async () => {
+  for (const x of [{ scopes: ['people:read'] }, { scopes: [] }, { until: '2026-01-01T00:00:00Z' }] as Partial<Reach>[]) { const { see, asked } = seeing(x), r = await see(); assert.equal(r.status, 200); assert.deepEqual((await r.json() as { days: { date: string; moments: unknown[] }[] }).days.map((d) => [d.date, d.moments]), [['2026-12-27', []]]); assert.equal(asked().length, 0, JSON.stringify(x)); }
+  const { see, asked } = seeing({ scopes: ['day:read', 'items:write', 'mail:send'] }); await see(); assert.deepEqual(asked()[0]!.actor!.scopes, ['day:read'], 'nor is it ever asked for with what no app has');
+});
+test('only a person asks it, and only of an app of their own', async () => {
+  const { s, see, asked } = seeing(); assert.equal(await codeOf(await see('app_1', 'tom')), 'not_found'); assert.equal(await codeOf(await see('app_2')), 'not_found'); assert.equal(await codeOf(await see('dev_1')), 'not_found', 'a device isn’t one'); assert.equal(await codeOf(await see('app_1', 'nobody')), 'signed_out');
+  const { s: t, whole } = app(), token = (await whole({ resource: `${OWN}/v2` })).access_token; assert.equal(await codeOf(await t.go('/v2/access/app_1/sees?day=2026-12-27', { headers: { authorization: `Bearer ${token}` } })), 'not_allowed', 'nor does an app of itself');
+  assert.equal(asked().length, 0); assert.ok(!s.names().includes('access.used'), 'and it’s no use of the app’s');
+});
+test('when core isn’t answering, that isn’t said to be a day with nothing in it', async () => { const { s, see } = seeing(); s.answers['day.get'] = () => ({ ok: false, error: { code: 'busy', message: 'Try again in a moment.' } }); assert.equal(await codeOf(await see()), 'busy'); });

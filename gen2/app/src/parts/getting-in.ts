@@ -47,7 +47,7 @@ export function kindOfWay(w: Pick<Way, 'id' | 'kind' | 'name' | 'detail'>): Kind
   if (w.id === 'gen1') return 'older'; if (w.id.startsWith('hook:')) return 'hook'; if (w.kind !== 'key') return w.kind; if (w.id.startsWith('connection:')) return 'send-key';
   return w.detail?.startsWith('Passkey from') ? 'old-passkey' : w.detail === 'Passkey' ? 'passkey' : w.name === 'Recovery key' ? 'recovery' : 'trusted';
 }
-const GROUPS: { label: string; kinds: Kind[] }[] = [{ label: 'Devices', kinds: ['device'] }, { label: 'Apps', kinds: ['app'] }, { label: 'Tokens', kinds: ['token'] }, { label: 'Connections', kinds: ['connection', 'send-key', 'hook'] }, { label: 'Keys', kinds: ['passkey', 'old-passkey', 'recovery', 'trusted', 'older'] }];
+const GROUPS: { label: string; kinds: Kind[] }[] = [{ label: 'Assistants', kinds: ['app'] }, { label: 'Devices', kinds: ['device'] }, { label: 'Tokens', kinds: ['token'] }, { label: 'Connections', kinds: ['connection', 'send-key', 'hook'] }, { label: 'Keys', kinds: ['passkey', 'old-passkey', 'recovery', 'trusted', 'older'] }];
 export const groupsOf = (all: Way[]) => GROUPS.flatMap(({ label, kinds }) => { const ways = all.filter((w) => kinds.includes(kindOfWay(w))); return ways.length ? [{ label, ways }] : []; });
 /** What ending each one is called, and what it means, before it's done. There's no way back from any of them. */
 export const ENDS: Record<Kind, { act: string; means: (name: string, /** they have the older InFlite too */ older?: boolean) => string }> = {
