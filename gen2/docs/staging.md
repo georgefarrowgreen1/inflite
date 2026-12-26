@@ -1,5 +1,7 @@
 # Staging
 
+**Staging was taken away on 26 December 2026.** Its Workers, databases, file stores and queues are deleted, and releases go straight to the live site. Everything below is how to make it again if it’s ever wanted: start from the top, as nothing of the old one is left. `inflite-next` isn’t part of it: that one belongs to the older InFlite and is still in use.
+
 A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). The first generation isn’t in it either: a stand-in with invented people, `inflite2-next-gen1`, takes its place there and nowhere else, so nobody’s real data is ever there. `npm run dev -- --gen1` tries it with the real thing’s code, on your own computer; add `--diary --files --moves=diary:ask,files:ask` to move a whole diary and its files from it.
 
 ## Make it, once
