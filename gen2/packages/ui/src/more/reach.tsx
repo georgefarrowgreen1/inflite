@@ -27,8 +27,8 @@ export const StandsAt = ({ children, tone }: Kids & { tone?: 'good' | 'bad' }) =
 export const Onward = ({ children }: Kids) => <>{children}<Glyph name="next" /></>;
 
 /** A line that's ticked wherever it's pressed, with what it's of before it. */
-export function ReachTick({ glyph, label, detail, on, disabled, onChange }: { glyph?: GlyphName; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
-  const id = useId(); return <label class="i-li i-reach-pick">{glyph && <Glyph name={glyph} />}<span class="i-li-b"><b>{label}</b>{detail && <small id={id}>{detail}</small>}</span><input type="checkbox" class="i-check" aria-label={label} aria-describedby={detail ? id : undefined} checked={on} disabled={disabled} onChange={(e) => { const el = e.currentTarget, to = el.checked; el.checked = on; onChange(to); }} /></label>;
+export function ReachTick({ glyph, tile, label, detail, on, disabled, onChange }: { glyph?: GlyphName; /** as a thing's drawn in a list, for one that's to be kept or not */ tile?: boolean; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const id = useId(); return <label class="i-li i-reach-pick">{glyph && (tile ? <Tile glyph={glyph} /> : <Glyph name={glyph} />)}<span class="i-li-b"><b>{label}</b>{detail && <small id={id}>{detail}</small>}</span><input type="checkbox" class="i-check" aria-label={label} aria-describedby={detail ? id : undefined} checked={on} disabled={disabled} onChange={(e) => { const el = e.currentTarget, to = el.checked; el.checked = on; onChange(to); }} /></label>;
 }
 /** One of a few, each with a line that says what it means. */
 export function ReachPick({ label, value, options, onChange }: { label: string; value?: string; options: { id: string; label: string; detail?: string; disabled?: boolean }[]; onChange: (id: string) => void }) {
@@ -42,4 +42,10 @@ export function SayTo({ words }: { words: string }) {
   const box = useRef<HTMLElement>(null), [said, say] = useState('');
   const copy = async () => { try { await navigator.clipboard.writeText(words); say('Copied'); } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents(box.current!); s?.removeAllRanges(); s?.addRange(r); say('Selected'); } };
   return <div class="i-li i-reach-say"><div class="i-li-b"><b>“<span ref={box}>{words}</span>”</b></div><div class="i-li-end"><Button label={`Copy: ${words}`} onClick={() => { void copy(); }}>{said || 'Copy'}</Button><span class="i-sr" aria-live="polite">{said}</span></div></div>;
+}
+/** One line to be given to an assistant just as it is, and the button that copies it. */
+export function CopyLine({ words, label = 'Copy it' }: { words: string; label?: string }) {
+  const box = useRef<HTMLParagraphElement>(null), [said, say] = useState('');
+  const copy = async () => { try { await navigator.clipboard.writeText(words); say('Copied'); } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents(box.current!); s?.removeAllRanges(); s?.addRange(r); say('It’s selected. Copy it from there'); } };
+  return <div class="i-reach-line-out"><p ref={box}>{words}</p><Button kind="go" wide onClick={() => { void copy(); }}>{said || label}</Button><span class="i-sr" aria-live="polite">{said}</span></div>;
 }

@@ -4,6 +4,7 @@ import { Refused, statusOf, type Actor, type RouteName } from '@inflite/contract
 import { newId } from '@inflite/server';
 import { across, acrossBytes } from './across.ts';
 import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, used, type OAuth } from './apps.ts';
+import { jobs } from './jobs.ts';
 import { sees } from './sees.ts';
 import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw, takeAfter, within } from './calls.ts';
 import { owner } from './checkup.ts';
@@ -107,7 +108,7 @@ async function lookThere(w: World, r: Request, a: Actor | null, given: Input) {
 
 /* ---- everything ---- */
 const placeOf = (cf: { city?: string; country?: string } | undefined) => { if (!cf?.country) return undefined; let c = cf.country; try { c = new Intl.DisplayNames('en-GB', { type: 'region' }).of(c) ?? c; } catch { /* Tor and the like have codes that aren't countries */ } return (cf.city ? `${cf.city}, ${c}` : c).slice(0, 100); };
-const special: Special = handing({ ...across, ...allow, ...sees, ...owner, ...run, ...health });
+const special: Special = handing({ ...across, ...allow, ...jobs, ...sees, ...owner, ...run, ...health });
 export function world(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, own: string, o: OAuth | null, r?: Request): World {
   const cf = (r as { cf?: { city?: string; country?: string } } | undefined)?.cf;
   return { env, own, request: newId('req'), ip: r ? addressOf(r) : 'itself', agent: (r?.headers.get('user-agent') ?? '').slice(0, 300), place: placeOf(cf), oauth: o, special, cookies: [], status: 200, wait: (p) => ctx.waitUntil(p) };

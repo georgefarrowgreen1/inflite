@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import { DIRECT, ScopeName, routes, type Actor, type Call, type Reach, type RouteName, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
-import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts';
+import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts'; import { jobsDue } from '../src/jobs.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
 const NEW = 'https://inflite.ai', json = (o: unknown, h: Record<string, string> = {}, origin = OWN) => ({ method: 'POST', headers: { origin, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
 /** An app, from registering itself to holding a token, with identity remembering what was allowed. */
@@ -350,3 +350,35 @@ test('only a person asks it, and only of an app of their own', async () => {
   assert.equal(asked().length, 0); assert.ok(!s.names().includes('access.used'), 'and it’s no use of the app’s');
 });
 test('when core isn’t answering, that isn’t said to be a day with nothing in it', async () => { const { s, see } = seeing(); s.answers['day.get'] = () => ({ ok: false, error: { code: 'busy', message: 'Try again in a moment.' } }); assert.equal(await codeOf(await see()), 'busy'); });
+
+/* ---- jobs, when a connection ends ---- */
+const stops = (s: Stage) => s.asked.filter((a) => a.name === 'jobs.stop').map((a) => [a.call.actor!.account, (a.call.body as unknown as { access?: string }).access ?? 'all']), backs = (s: Stage) => s.asked.filter((a) => a.name === 'jobs.back').map((a) => a.call.body as unknown as { access: string; client: string; name: string });
+test('each way a connection ends stops its jobs', async () => {
+  const a = app(); await a.whole(); await a.s.settle(); assert.deepEqual(stops(a.s), []); await a.s.go('/v2/access/app_1', { method: 'DELETE', headers: { ...a.s.as('good'), origin: OWN } }); await a.s.settle(); assert.deepEqual(stops(a.s), [['acc_maya', 'app_1']]);
+  const b = app(); await b.whole(); b.s.answers['connections.list'] = () => ({ connections: [] }); b.s.answers['hooks.list'] = () => ({ hooks: [] }); await b.s.go('/v2/access/not-me', json({}, b.s.as('good'))); await b.s.settle(); assert.deepEqual(stops(b.s), [['acc_maya', 'all']]);
+  const c = app(), t = await c.whole(); await c.token({ token: t.refresh_token, client_id: t.client }); await c.s.settle(); assert.deepEqual(stops(c.s), [['acc_maya', 'app_1']], 'signing itself out');
+  const d = app(); listed(d.s, { acc_maya: () => ['app_old'] }); await ranOut(world(d.s.env, { waitUntil() {} }, OWN, d.s.oauth)); assert.deepEqual(stops(d.s), [['acc_maya', 'app_old']], 'running out');
+  // (and with no store of the library's to look in, or one that's down)
+  const e = app(); e.s.env.OAUTH_KV!.list = async () => { throw new Error('down'); }; await heard(() => e.s.go('/v2/access/app_9', { method: 'DELETE', headers: { ...e.s.as('good'), origin: OWN } })); assert.deepEqual(stops(e.s), [['acc_maya', 'app_9']]);
+  const f = app({ role: 'owner' }); f.s.answers['people.end'] = () => ({ ok: true }); await f.s.go('/v2/owner/people/acc_tom/end', json({}, f.s.as('good'))); await f.s.settle(); if (f.s.names().includes('people.end')) assert.deepEqual(stops(f.s), [['acc_tom', 'all']]); else assert.fail('nobody was signed out');
+});
+test('the same app connected again: the jobs of its last time stop first, and are then offered to it', async () => {
+  const { s, whole, allow, request } = app(), t = await whole(); await s.settle(); assert.deepEqual(backs(s).map((b) => [b.access, b.client, b.name]), [['app_1', t.client, 'Assistant']]); s.asked.length = 0; await allow(request(t.client), ['day:read']); await s.settle();
+  assert.deepEqual(stops(s), [['acc_maya', 'app_1']]); assert.deepEqual(backs(s).map((b) => [b.access, b.client]), [['app_2', t.client]]); const order = s.names().filter((n) => n === 'jobs.stop' || n === 'jobs.back'); assert.deepEqual(order, ['jobs.stop', 'jobs.back']); assert.ok(!s.names().includes('jobs.given'), 'nothing starts');
+});
+test('the timer stops the jobs of a connection that’s gone, paused or whose time is up, and asks nobody when there are none', async () => {
+  const { s } = app(), w = world(s.env, { waitUntil() {} }, OWN, s.oauth), way = (id: string, o: object = {}) => ({ id, kind: 'app', name: 'Assistant', created: '2026-12-01T00:00:00Z', here: false, reach: { scopes: ['plans:write'], spaces: [], acts: 'ask', until: null }, ...o }); s.answers['jobs.due'] = () => ({ jobs: [] }); await jobsDue(w); assert.deepEqual(s.names(), ['jobs.due']);
+  s.answers['jobs.due'] = () => ({ jobs: [['acc_maya', 'app_on'], ['acc_maya', 'app_gone'], ['acc_maya', 'app_over'], ['acc_maya', 'app_paused'], ['acc_maya', 'app_barred'], ['acc_tom', 'app_down'], ['acc_ada', 'app_none']].map(([account, access]) => ({ account, access })) });
+  s.answers['access.list'] = (c: Call) => { if (c.actor!.account === 'acc_tom') throw new Error('down'); return { recent: [], access: c.actor!.account === 'acc_ada' ? [] : [way('app_on'), way('app_over', { reach: { scopes: [], spaces: [], acts: 'ask', until: '2026-01-01T00:00:00Z' } }), way('app_paused', { paused: { at: '2026-12-01T00:00:00Z', why: 'you' } }), way('app_barred', { barred: 'off' })] }; };
+  s.asked.length = 0; const said = await heard(() => jobsDue(w)); assert.deepEqual(stops(s).map((x) => x[1]).sort(), ['app_gone', 'app_none', 'app_over', 'app_paused']); assert.equal(s.asked.filter((a) => a.name === 'access.list').length, 3, 'each person once'); assert.ok(said.length >= 1); assert.doesNotMatch(said.join(), /acc_|app_/);
+  s.asked.length = 0; await jobsDue(w, 0); assert.deepEqual(s.names(), ['jobs.due'], 'out of time, it leaves the rest for the next hour');
+});
+test('a job’s given only to an assistant that’s theirs, connected, and can put something forward', async () => {
+  const { s } = app(), reach = { scopes: ['plans:write'], spaces: [], acts: 'ask', until: null }, give = (access: string) => s.go('/v2/jobs/job_1/give', json({ access }, s.as('good'))); s.answers['access.list'] = () => ({ recent: [], access: [{ id: 'app_1', kind: 'app', name: 'Claude', known: true, created: '2026-12-01T00:00:00Z', here: false, reach }, { id: 'app_2', kind: 'app', name: 'Reader', created: '2026-12-01T00:00:00Z', here: false, reach: { ...reach, scopes: ['day:read'] } }, { id: 'ses_1', kind: 'device', name: 'Phone', created: '2026-12-01T00:00:00Z', here: true }] });
+  for (const id of ['app_2', 'app_9', 'ses_1']) assert.equal(await codeOf(await give(id)), 'cannot', id); assert.ok(!s.names().includes('jobs.given')); assert.equal((await give('app_1')).status, 200); assert.deepEqual(s.asked.find((a) => a.name === 'jobs.given')!.call.body, { id: 'job_1', access: 'app_1', name: 'Claude', known: true, client: null });
+  s.people['if2_tok12345'] = testActor({ via: 'app', acts: 'own', scopes: ['plans:write'], fresh: false }); assert.equal(await codeOf(await s.go('/v2/jobs/job_1/give', { ...json({ access: 'app_1' }), headers: { 'content-type': 'application/json', authorization: 'Bearer if2_tok12345' } })), 'not_allowed');
+});
+test('a yes to one whose assistant has been ended since leaves it stopped', async () => {
+  const { s } = app(), job = { id: 'job_1', name: 'x', say: 'x', days: [1], at: '18:00', zone: 'Europe/London', made: '2026-12-01T00:00:00Z', state: 'on', app: { id: 'app_1', name: 'Claude', known: true }, back: false, runs: [] }; s.answers['jobs.answer'] = () => ({ job }); s.answers['access.list'] = () => ({ access: [], recent: [] });
+  const r = await (await s.go('/v2/jobs/job_1/answer', json({ yes: true }, s.as('good')))).json() as { job: { state: string } }; assert.equal(r.job.state, 'stopped'); assert.deepEqual(stops(s), [['acc_maya', 'app_1']]);
+});

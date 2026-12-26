@@ -5,6 +5,7 @@ import { broke, type Env } from './env.ts';
 import { fitnessGone, fitnessOut } from './fitness/leave.ts';
 import { depart } from './households.ts';
 import { unread } from './inside.ts';
+import { jobsOut } from './jobs.ts';
 import { KEPT } from './journal.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { toItem, visible, type Row } from './store.ts';
@@ -70,7 +71,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
       // (whom they've blocked, and never who's blocked them)
       friends: await all('SELECT other, friends, blocked, at FROM ties WHERE account = ?1 ORDER BY other'),
-      ...await more(all), money: await savings(all),
+      ...await more(all), money: await savings(all), jobs: await jobsOut(all),
     };
   },
   async 'core.remove'(c) {
@@ -95,7 +96,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       // (and an alert of theirs that's still in anything, or in what a change can be put back from)
       db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id <> ?1')} WHERE ${ALERTED} AND instr(data, ?1)`).bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${sifted(`json_extract(${k}, '$.data')`, 'a.id <> ?1')} || '') WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'money' AND json_extract(json_extract(${k}, '$.data'), '$.alerts') IS NOT NULL`).bind(me)),
-      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told', 'money_plans'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
+      ...['plans', 'jobs', 'runs', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told', 'money_plans'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
       db.prepare('DELETE FROM moved WHERE space = ?1').bind(me), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(me), db.prepare("DELETE FROM cache WHERE instr(key, ?1)").bind(me), ...files.rows,
     ]);
     await files.bytes((photo!.results as { key: string | null }[]).flatMap((p) => p.key ?? []));
