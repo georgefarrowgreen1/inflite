@@ -51,8 +51,8 @@ test('the page may ask the status page, and only once there is one', async () =>
 const KEYS = { keys: [{ id: 'pk_maya', key: 'AAAA', alg: -7, count: 3 }] };
 /** A front door with a status page beside it. */
 function beside(o: { role?: 'owner' | 'member'; fails?: number } = {}) {
-  const told: unknown[] = []; let fails = o.fails ?? 0; const s = stage({ actor: { role: o.role ?? 'owner' }, env: { STATUS: { async call(c: { route: string; body: unknown }) { assert.equal(c.route, 'status.owners'); if (fails-- > 0) throw new Error('gone'); told.push(c.body); return { ok: true, body: { ok: true } }; } } } as never }); s.answers['identity.owners'] = () => KEYS;
-  return { s, told, async does(n: RouteName) { const r = await s.go(requestFor(n, { headers: s.as('good') })); await s.settle(); assert.ok(r.status < 300, `${n} ${r.status}`); } };
+  const told: unknown[] = [], out: string[] = []; let fails = o.fails ?? 0; const s = stage({ actor: { role: o.role ?? 'owner' }, env: { STATUS: { async call(c: { route: string; body: unknown }) { if (c.route === 'status.out') { if (fails-- > 0) throw new Error('gone'); out.push(c.route); return { ok: true, body: { ok: true } }; } assert.equal(c.route, 'status.owners'); if (fails-- > 0) throw new Error('gone'); told.push(c.body); return { ok: true, body: { ok: true } }; } } } as never }); s.answers['identity.owners'] = () => KEYS;
+  return { s, told, out, async does(n: RouteName) { const r = await s.go(requestFor(n, { headers: s.as('good') })); await s.settle(); assert.ok(r.status < 300, `${n} ${r.status}`); } };
 }
 test('the status page is given the owner’s passkeys when they may have changed, and nobody waits for it', async () => {
   for (const n of ['passkey.finish', 'passkey.remove', 'access.end', 'access.notme'] as const) { const b = beside(); await b.does(n); assert.deepEqual(b.told, [KEYS], n); }
@@ -64,6 +64,13 @@ test('the status page is given the owner’s passkeys when they may have changed
   for (const n of ['signin.finish', 'recover.finish'] as const) for (const role of ['owner', 'member'] as const) for (const before of [true, false]) {
     const b = beside({ role: 'member' }); b.s.answers[n] = () => { const a = answerOf(n) as { me: object }; return { ...a, me: { ...a.me, role } }; }; assert.equal((await b.s.go(requestFor(n, { headers: before ? b.s.as('good') : {} }))).status, 200); await b.s.settle(); assert.deepEqual(b.told, role === 'owner' ? [KEYS] : [], `${n} as ${role}`);
   }
+});
+test('signed out of InFlite, the owner’s signed out of the status page too, and nobody else’s signing out is anything to it', async () => {
+  for (const n of ['signout', 'signout.others', 'access.end', 'access.notme'] as const) { const b = beside(); await b.does(n); assert.deepEqual(b.out, ['status.out'], n); const tom = beside({ role: 'member' }); await tom.does(n); assert.deepEqual([tom.out, tom.told], [[], []], n); }
+  for (const n of ['me.get', 'passkey.finish'] as const) { const b = beside(); await b.does(n); assert.deepEqual(b.out, [], n); }
+  // (disconnecting something isn't signing out)
+  const c = beside(); assert.equal((await c.s.go('/v2/access/hook:hk1', { method: 'DELETE', headers: { ...c.s.as('good'), origin: OWN } })).status, 200); await c.s.settle(); assert.deepEqual(c.out, []);
+  const late = beside({ fails: 1 }); await quiet(() => late.does('signout')); assert.deepEqual(late.out, ['status.out'], 'tried again'); const gone = beside({ fails: 9 }), { said } = await quiet(() => gone.does('signout')); assert.deepEqual(gone.out, []); assert.match(said, /status page’s sign-ins weren’t ended/);
 });
 test('opening InFlite is enough for the status page to know them, and isn’t told every time', async () => {
   const b = beside(); await b.does('me.get'); await b.does('me.get'); assert.deepEqual(b.told, [KEYS]); const tom = beside({ role: 'member' }); await tom.does('me.get'); assert.deepEqual(tom.told, []);

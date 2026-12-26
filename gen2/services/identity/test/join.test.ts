@@ -86,6 +86,10 @@ test('signed in as one person, joining as another ends the first on that browser
 });
 
 /* ---- an invitation, and someone who has an account already ---- */
+test('the front door can ask who sent one that still works, and of any other hears nobody', async () => {
+  const w = world(), tom = await join(w, 'Tom'), maya = await join(w), a = { ...await who(w, maya), via: 'system' as const }, code = await invite(w, tom, home), whose = async (c: string) => (await w.t.ok(a, 'invite.whose', { body: { code: c } })).by; assert.equal(await whose(code), (await who(w, tom)).account); assert.equal(await whose('not-one-of-ours'), null);
+  await w.t.ok(await who(w, maya), 'invite.accept', { body: { code } }); assert.equal(await whose(code), null, 'used');
+});
 const invite = async (w: World, by: Person, body: object = {}) => (await w.t.ok(await who(w, by), 'invite.make', { body: body as never })).code, home = { space: 'spc_home', spaceName: 'Home', spaceKind: 'household' as const }, left = (w: World, code: string) => w.t.call(null, 'invite.look', { params: { code } }).then((r) => r.ok);
 test('an invitation taken by someone already here makes no account, and lets them in to the space', async () => {
   const w = world(), tom = await join(w, 'Tom'), maya = await join(w), a = await who(w, maya), code = await invite(w, tom, { ...home, spaceRole: 'view' }), accept = (o = {}) => w.t.call(a, 'invite.accept', { body: { code }, ...o }), r = await accept(); assert.ok(r.ok);

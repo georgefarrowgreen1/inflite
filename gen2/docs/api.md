@@ -2830,6 +2830,7 @@ Never served by the front door: only services bound to each other can call these
 
 | Name | Service | What it does |
 | --- | --- | --- |
+| `invite.whose` | identity | Who sent an invitation that can still be used |
 | `actor.resolve` | identity | Who a cookie, a token or an app’s grant belongs to. Only the front door calls it, and never serves it |
 | `actor.of` | identity | An account acting in the background, for a connector or a rule |
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
@@ -2931,9 +2932,11 @@ Never served by the front door: only services bound to each other can call these
 | `people.met` | core | These two are friends now |
 | `keys.parted` | identity | `account` has blocked `other`, who can’t help them back in any more |
 | `people.parted` | core | These two aren’t friends any more, or one has blocked the other |
+| `people.apart` | core | Whether either of these two has blocked the other |
 | `photo.some` | core | Which of these people have a photo |
 | `routes.health` | routes | How the route planner is |
 | `status.owners` | status | The public halves of the owner’s passkeys, so that they can sign in to the status page when nothing else answers |
+| `status.out` | status | The owner has signed out of InFlite, so they’re signed out of the status page too |
 
 ## The status page
 

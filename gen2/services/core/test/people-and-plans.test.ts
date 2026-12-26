@@ -25,6 +25,15 @@ test('a space: made, renamed, joined by invitation, and only its owner says whoâ
   assert.deepEqual((await core.ok(background(tom, 'system'), 'spaces.accounts', { params: { id } })).accounts.sort(), ['acc_ada', 'acc_maya']); assert.equal(await code(core.ok(ada, 'spaces.leave', { params: { id: 'me', account: ada.account } })), 'cannot');
   await core.ok({ ...ada, name: 'Ada L' }, 'spaces.list'); assert.equal((await core.ok(maya, 'spaces.list')).spaces[1]!.members[0]!.name, 'Ada L');
 });
+test('nor does an invitation bring anyone in across a block, whichever of them made it, and it says no more than that', async () => {
+  for (const by of [ada, tom]) {
+    const { core } = stage(), { space: { id } } = await core.ok(ada, 'spaces.make', { body: { name: 'Household', kind: 'household' } }), other = by === ada ? tom : ada; let at = 1;
+    const tie = (blocked: boolean) => core.ok({ ...background(by, 'system'), name: 'InFlite' }, 'people.parted', { body: { account: by.account, other: other.account, blocked, at: ++at } }), apart = async (a: Actor, b: Actor) => (await core.ok(background(a, 'system'), 'people.apart', { params: { account: b.account } })).apart;
+    const enter = async (role: 'view' | 'edit' = 'edit') => { assert.deepEqual(await core.ok(background(ada, 'system'), 'spaces.enter', { params: { id }, body: { account: tom.account, name: 'Tom', role } }), { ok: true }); return (await core.ok(ada, 'spaces.list')).spaces.find((s) => s.id === id)!.members.map((m) => `${m.name} ${m.role}`); };
+    assert.equal(await apart(ada, tom), false); await tie(true); assert.deepEqual([await apart(ada, tom), await apart(tom, ada), await apart(ada, maya)], [true, true, false]); assert.deepEqual(await enter(), ['Ada owner']);
+    await tie(false); assert.equal(await apart(ada, tom), false); assert.deepEqual(await enter('view'), ['Ada owner', 'Tom view']);
+  }
+});
 test('somebody taken out of a space isnâ€™t put back by the invitation that let them in, only by another', async () => {
   const { core } = stage(), { space: { id } } = await core.ok(ada, 'spaces.make', { body: { name: 'Household', kind: 'household' } }), enter = (who: Actor, again?: boolean) => core.ok(background(ada, 'system'), 'spaces.enter', { params: { id }, body: { account: who.account, name: who.name, role: 'edit', ...(again ? { again } : {}) } });
   const there = async () => (await core.ok(ada, 'spaces.list')).spaces.find((s) => s.id === id)!.members.map((m) => m.name), out = (by: Actor, who: Actor) => core.ok(by, 'spaces.leave', { params: { id, account: who.account } });

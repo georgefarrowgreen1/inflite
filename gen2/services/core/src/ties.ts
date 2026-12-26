@@ -6,6 +6,8 @@ import { together, type Context, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { befriended } from './views/people.ts';
 
+/** Whether either has blocked the other. */
+export const apart = async (db: D1Database, a: string, b: string): Promise<boolean> => !!await db.prepare('SELECT 1 FROM ties WHERE blocked = 1 AND (account, other) IN (VALUES (?1, ?2), (?2, ?1)) LIMIT 1').bind(a, b).first();
 interface Tie { friends: number; blocked: number; at: number }
 type C = Pick<Context<'people.met', Env>, 'env' | 'actor' | 'now' | 'touch'>;
 async function tied(c: C, account: string, other: string, is: Tie): Promise<void> {
@@ -20,7 +22,8 @@ async function tied(c: C, account: string, other: string, is: Tie): Promise<void
 }
 /** The front door says it as the one it's about. Nobody meets themselves. */
 const whose = (c: C, b: { account: string; other: string }) => { if (c.actor.account !== b.account) throw new Refused('bad_request'); return b.account !== b.other; };
-export const tieViews: Pick<Handlers<'core', Env>, 'people.met' | 'people.parted'> = {
+export const tieViews: Pick<Handlers<'core', Env>, 'people.met' | 'people.parted' | 'people.apart'> = {
+  async 'people.apart'(c) { return { apart: await apart(c.env.DB, c.actor.account, c.params.account) }; },
   async 'people.met'(c) {
     const { account, other, name, at } = c.body; if (!whose(c, c.body)) return { ok: true }; const was = await c.env.DB.prepare('SELECT friends, blocked, at FROM ties WHERE account = ?1 AND other = ?2').bind(account, other).first<Tie>();
     // (the person first: if that doesn't work the tie isn't kept either, so it's told again)

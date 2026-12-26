@@ -60,6 +60,8 @@ export const invites = {
     if (i.by) { c.tell({ account: i.by, title: `${me.name} accepted your invitation`, body: i.space ? `They’ve joined ${i.space_name ?? 'a space you share'}.` : raised ? 'They have all of InFlite now.' : 'You can chat now.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
     c.touch(me.id, 'account'); return { space: spaceIn(i), already: false, ...entering(i) };
   },
+  /** Only for the front door, which asks core whether the two have blocked each other before it's used. */
+  async 'invite.whose'(c: C<'invite.whose'>) { return { by: await openInvite(c, c.body.code).then((i) => i.by, (e: unknown) => { if (e instanceof Refused) return null; throw e; }) }; },
   async 'invite.look'(c: C<'invite.look'>) {
     const i = await openInvite(c, c.params.code);
     return { from: i.from_name ?? 'InFlite', space: spaceIn(i), role: i.role, expires: iso(i.expires) };

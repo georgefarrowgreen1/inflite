@@ -15,17 +15,28 @@ export async function handOver(w: World): Promise<void> {
     await send(w, 'status.owners', itself('acc_inflite'), { body }); told = now;
   } } catch (e) { if (i === 2) return say('the status page wasn’t told who the owner is', { request: w.request, ...faultOf(e) }); await new Promise((r) => setTimeout(r, 500 * 6 ** i)); }
 }
+/** Signed out of InFlite, they're signed out there too. Tried as often. */
+async function outThere(w: World): Promise<void> {
+  if (!w.env.STATUS) return;
+  for (let i = 0; ; i++) try { await send(w, 'status.out', itself('acc_inflite')); return; }
+  catch (e) { if (i === 2) return say('the status page’s sign-ins weren’t ended', { request: w.request, ...faultOf(e) }); await new Promise((r) => setTimeout(r, 500 * 6 ** i)); }
+}
+/** What ends a sign-in, here or on another device. */
+const OUT = ['signout', 'signout.others', 'access.end', 'access.notme', 'email.undo', 'recover.finish'] as const;
 /** What can add or take off a passkey, a link that puts an address back and takes off those made since, a new one that came with signing in too, the owner's page, and opening InFlite, which is what the status page asks for when it doesn't know them. */
 const AFTER = ['passkey.finish', 'passkey.remove', 'access.end', 'access.notme', 'email.undo', 'recover.finish', 'signin.finish', 'owner.look', 'me.get'] as const;
+const has = (all: readonly string[], n: string) => all.includes(n);
 const opened = new WeakMap<Env, number>();
 /** (once an hour is plenty: nothing has changed) */
 const opens = (w: World, a: Actor | null) => { const now = Date.now(); if (a?.via !== 'session' || now - (opened.get(w.env) ?? 0) < 3600e3) return false; opened.set(w.env, now); return true; };
 /** The front door's own routes, with the status page told after these when it's the owner who did them. */
 export function handing(all: Special): Special {
   type Way = (w: World, a: Parameters<typeof send>[2], i: Input) => Promise<unknown>; const out = { ...all } as Record<string, Way | undefined>;
-  for (const n of AFTER) { const own = out[n]; out[n] = async (w, a, i) => {
+  for (const n of new Set([...AFTER, ...OUT])) { const own = out[n]; out[n] = async (w, a, i) => {
     const r = await (own ? own(w, a, i) : send(w, n, a, { ...i, key: w.key } as Parameters<typeof send>[3])); /* (whoever follows that link needn't be signed in, and whose it was isn't said here) */ const whose = n === 'email.undo' ? !!(r as { signedOut?: string }).signedOut : ((r as { me?: { role: string } }).me ?? a)?.role === 'owner';
-    if (whose && (n !== 'me.get' || opens(w, a))) w.wait(handOver(w)); return r;
+    // (what's connected is ended in the same way, and that's no sign-in)
+    if (whose && has(OUT, n) && !/^(connection|hook):/.test((i.params as { id?: string } | undefined)?.id ?? '')) w.wait(outThere(w));
+    if (whose && has(AFTER, n) && (n !== 'me.get' || opens(w, a))) w.wait(handOver(w)); return r;
   }; }
   return out as Special;
 }

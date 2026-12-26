@@ -26,6 +26,8 @@ export const inside: Handlers<'status', Env> = {
       db.prepare("INSERT INTO owners (id, key, alg, count) SELECT value ->> 'id', value ->> 'key', value ->> 'alg', value ->> 'count' FROM json_each(?1) WHERE true ON CONFLICT (id) DO UPDATE SET key = excluded.key, alg = excluded.alg").bind(keys),
     ]); return ok;
   },
+  /** Signed out of InFlite, on any device: a sign-in here doesn't say which it goes with, so all of them end. */
+  async 'status.out'({ env: { DB: db } }) { await db.prepare('DELETE FROM seats').run(); return ok; },
 };
 const SEAT = '__Host-status', SITS = 12 * HOUR, ASKED = 5 * MIN;
 /** (two of one name could be another site's doing, so they count as none) */

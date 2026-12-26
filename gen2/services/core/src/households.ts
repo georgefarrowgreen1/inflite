@@ -9,6 +9,7 @@ import { said } from './journal.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { roleIn, visible, type SpaceRole } from './spaces.ts';
 import { blanks } from './stored.ts';
+import { apart } from './ties.ts';
 import { count } from './views/say.ts';
 type Core = Handlers<'core', Env>;
 type Space = Awaited<ReturnType<Core['spaces.list']>>['spaces'][number];
@@ -143,6 +144,8 @@ export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.chan
     const db = c.env.DB, { id } = c.params, { account, name, role, again = false } = c.body;
     // (the caller is whoever invited them, who may have left since)
     await shared(c, id, 'owner');
+    // (nor across a block in Chat, whichever made it: as in `spaces.member`. It's looked for before an invitation's used, so this is one made just then)
+    if (await apart(db, c.actor.account, account)) return { ok: true };
     // (asked again, as the first time may have stopped before this. If it didn't, and they aren't in now, they left or were taken out)
     if (again && await db.prepare("SELECT 1 FROM journal WHERE space = ?1 AND account = ?2 AND did = 'said' AND item IS NULL AND say = who || ' joined' AND at > ?3").bind(id, account, +c.now - 36e5).first()) return { ok: true };
     const r = await db.prepare('INSERT INTO members (space, account, name, role, joined) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (space, account) DO NOTHING RETURNING account').bind(id, account, name, role, +c.now).first();

@@ -50,6 +50,8 @@ async function history(env: Env, actor: Actor, r: Row): Promise<{ since: string;
 export async function look(env: Env, d: Deps, account: string, received: string[] = []): Promise<void> {
   const { results } = await env.DB.prepare("SELECT * FROM hooks WHERE account = ?1 AND state != 'off'").bind(account).all<Row>(); if (!results.length) return;
   const actor = await actorOf(env, account, 'system'); if (!actor) return;
+  // (a guest may have none. They go when somebody's made one, and this is for any that didn't)
+  if (actor.role === 'guest') { await env.DB.prepare('DELETE FROM hooks WHERE account = ?1').bind(account).run(); return; }
   const jobs: { body: Job }[] = [], marks: D1PreparedStatement[] = [];
   for (const r of results) {
     const now = d.now(), first = r.since === null, h = await history(env, actor, r), events = h.events.filter((e) => wants(r, e.event)); let plans = JSON.parse(r.plans) as string[];

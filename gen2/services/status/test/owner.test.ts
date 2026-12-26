@@ -15,7 +15,7 @@ async function place(o: { counts?: boolean; origins?: string } = {}) {
   const env = { DB: testDb(join(import.meta.dirname, '../migrations')), OWN: HOME, WATCHES: 'https://2.inflite.ai', ORIGINS: o.origins ?? HOME, RP_ID: 'inflite.ai', KEEP_KEY: 'k'.repeat(40) } as unknown as Env, t = tester('status', inside, env), door = testActor({ via: 'system' });
   const phone = new Authenticator({ origin: HOME, counts: o.counts }), key = async (on: Authenticator) => { const c = await on.make(toMake({ challenge: 'AAAA', rp: 'inflite.ai', user: 'acc_maya', name: 'Maya', not: [] })); return { id: c.id as string, key: await on.spki(c.id as string), alg: -7, count: on.counts ? 1 : 0 }; };
   const mine = await key(phone), tells = (keys: (typeof mine)[]) => t.ok(door, 'status.owners', { body: { keys } }); await tells([mine]);
-  const p = { env, db: env.DB, phone, mine, key, tells, now: NOW, cookie: '',
+  const p = { env, db: env.DB, phone, mine, key, tells, leaves: () => t.ok(door, 'status.out'), now: NOW, cookie: '',
     async ask(method: string, path: string, body?: unknown, h: Record<string, string | null> = {}): Promise<Said> {
       const headers = new Headers({ origin: HOME, ...(p.cookie ? { cookie: p.cookie } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) }); for (const [k, v] of Object.entries(h)) if (v === null) headers.delete(k); else headers.set(k, v);
       const r = await owner(new Request(HOME + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env, undefined, p.now); assert.ok(r, `${method} ${path} is one of its own`); return { status: r.status, body: await r.json() as Said['body'], cookie: r.headers.get('set-cookie') };
@@ -37,6 +37,9 @@ test('a passkey of the owner’s signs in with InFlite off, for twelve hours', a
   const r = await p.enter(); assert.equal(r.status, 200); assert.match(r.cookie!, /^__Host-status=[\w-]{40,}; Path=\/; Max-Age=43200; HttpOnly; Secure; SameSite=Strict$/); assert.doesNotMatch(r.cookie!, /domain/i);
   const seat = p.cookie.split('=')[1]!; assert.equal(await p.db.prepare('SELECT hash FROM seats').first('hash'), await hashText(seat), 'only its hash is kept'); await p.ok('POST', '/owner/incidents', wrong);
   p.now += 12 * HOUR; assert.equal((await p.no('POST', '/owner/incidents', wrong)).code, 'signed_out'); await p.in(); assert.equal(await n(p.db, 'seats'), 1, 'and what’s run out goes');
+});
+test('signing out of InFlite ends it, on every device, and the passkey still works', async () => {
+  const p = await place(); await p.in(); await p.in(); assert.equal(await n(p.db, 'seats'), 2); await p.leaves(); assert.equal(await n(p.db, 'seats'), 0); assert.equal((await p.no('POST', '/owner/incidents', wrong)).code, 'signed_out'); await p.in(); await p.ok('POST', '/owner/incidents', wrong);
 });
 test('someone else’s doesn’t', async () => {
   const p = await place(), tom = new Authenticator({ origin: HOME }); await p.key(tom); const r = await p.enter(tom); assert.equal(r.status, 403); assert.match(r.body.error!.message, /isn’t the owner’s/); assert.equal(r.cookie, null);

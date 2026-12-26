@@ -74,7 +74,13 @@ test('an invitation taken by someone already here puts them in the space as them
   // (identity asks for it again for a few minutes, in case the first time stopped before they were let in)
   const again = (members: object[]) => { s.answers['spaces.list'] = () => ({ spaces: [space({ members })] }); s.answers['invite.accept'] = () => ({ space: { name: 'Home', kind: 'household' }, already: true, enter: { space: 'spc_home', role: 'edit', by: 'acc_maya' } }); return accept(); };
   await again([]); assert.deepEqual(s.asked.find((a) => a.name === 'spaces.enter')!.call.body, { account: 'acc_test1', name: 'Tom', role: 'edit', again: true }, 'taken twice, and not in yet: core knows if they were'); await again([{ account: 'acc_test1', name: 'Tom', role: 'view' }]); assert.ok(!s.names().includes('spaces.enter'), 'in already, and may only look since then');
-  s.answers['invite.accept'] = () => ({ space: null, already: true }); await accept(); assert.deepEqual(s.names(), ['invite.accept']);
+  s.answers['invite.accept'] = () => ({ space: null, already: true }); await accept(); assert.ok(!s.names().includes('spaces.enter'));
+});
+test('across a block nobody’s let in: the invitation isn’t used, and it’s said as of one that can’t be', async () => {
+  const s = stage(); s.answers['invite.whose'] = () => ({ by: 'acc_maya' }); s.answers['people.apart'] = () => ({ apart: true }); const r = await go(s, 'invite.accept'), t = await r.text(); assert.equal(r.status, 404); assert.match(t, /has been used, taken back or run out/); assert.doesNotMatch(t, /block|maya/i); assert.deepEqual(s.names(), ['invite.whose', 'people.apart']);
+  const q = s.asked[1]!.call; assert.deepEqual([q.actor!.account, q.params], ['acc_test1', { account: 'acc_maya' }]);
+  // (one of their own, one that's InFlite's, and one that's been used are for identity to answer)
+  for (const by of ['acc_test1', null]) { s.asked.length = 0; s.answers['invite.whose'] = () => ({ by }); assert.equal((await go(s, 'invite.accept')).status, 200); assert.ok(!s.names().includes('people.apart')); }
 });
 test('opening an invitation answers the same, and as soon, when a letter goes to whoever it was for', () => quiet(async () => {
   const s = stage(), plain = answerOf('join.start') as object, start = async (o: object) => { s.asked.length = 0; s.answers['join.start'] = () => ({ ...plain, ...o }); const r = await s.go(requestFor('join.start')); return [r.status, await r.text(), [...r.headers.keys()]]; }, post = { to: 'maya@home.example', kind: 'invited', values: {} };
@@ -217,7 +223,7 @@ test('an invitation used with the account they have lets them in to the space, a
   const s = stage(); pretend(s); people(s, { [ME]: { key: K, name: 'Ada' }, [TOM]: { key: K, name: 'Tom' } }); s.answers['invite.accept'] = () => ({ space: { name: 'Home', kind: 'household' }, already: false, enter: { space: 'spc_home', role: 'edit', by: TOM }, pal: TOM }); s.answers['spaces.list'] = () => ({ spaces: [space({})] }); s.answers['actor.of'] = () => ({ actor: testActor({ account: TOM, name: 'Tom' }) });
   const r = await go(s, 'invite.accept'); assert.deepEqual(await r.json(), { space: { name: 'Home', kind: 'household' }, already: false }); assert.deepEqual(said(s, 'spaces.enter')[0]!.body, { account: ME, name: 'Ada', role: 'edit' }); assert.deepEqual(said(s, 'chat.pair')[0]!.body, { other: TOM });
   s.asked.length = 0; s.answers['invite.accept'] = () => ({ space: null, already: true, pal: TOM }); await go(s, 'invite.accept'); assert.deepEqual(said(s, 'chat.pair')[0]!.body, { other: TOM, again: true }, 'chat knows if they’ve parted since');
-  s.asked.length = 0; s.answers['invite.accept'] = () => ({ space: null, already: true }); await go(s, 'invite.accept'); assert.deepEqual(s.names(), ['invite.accept']);
+  s.asked.length = 0; s.answers['invite.accept'] = () => ({ space: null, already: true }); await go(s, 'invite.accept'); assert.deepEqual(s.names(), ['invite.whose', 'people.apart', 'invite.accept']);
 });
 
 test('a block reaches core before the answer does, and lifting it makes them friends again only if they were', async () => {

@@ -143,6 +143,11 @@ async function outside(w: World, a: Actor): Promise<Way[]> {
     ...hooks.map((h): Way => ({ id: `hook:${h.id}`, kind: 'connection', name: new URL(h.url).hostname, detail: 'Told when something changes', created: h.made ?? h.last ?? now, used: h.last, here: false })),
   ];
 }
+/** A guest may have no webhooks. (Live lets go of any it still finds, too) */
+const hooksOf = (w: World, account: string) => surely(w, 'webhooks weren’t ended', async () => {
+  const it = itself(account), { hooks } = await send(w, 'hooks.list', it);
+  await Promise.all(hooks.map((h) => send(w, 'hooks.remove', it, { params: { id: h.id } }).catch((e: unknown) => { if (!(e instanceof Refused && e.code === 'not_found')) throw e; })));
+});
 /** Ends whatever was connected since then: it may be somebody else's, and hears what's written here. What it brought stays. */
 async function endSince(w: World, a: Actor, since: string) {
   const [{ connections }, { hooks }] = await Promise.all([send(w, 'connections.list', a), send(w, 'hooks.list', a)]), late = (at?: string) => !!at && Date.parse(at) >= Date.parse(since);
@@ -201,6 +206,9 @@ export const across: Special = {
     return r;
   },
   'invite.accept': async (w, a, i) => {
+    // (nobody comes in across a block, whichever of them made it. It's not used up, whoever sent it isn't told, and it's said as of any that can't be used)
+    const { by } = await send(w, 'invite.whose', asSystem(a), { body: i.body });
+    if (by && by !== a.account && (await send(w, 'people.apart', asSystem(a), { params: { account: by } })).apart) throw new Refused('not_found', 'That invitation has been used, taken back or run out. Ask for a new one.');
     const { enter: to, pal, ...r } = await send(w, 'invite.accept', a, { body: i.body, key: w.key });
     await Promise.all([to && surely(w, 'someone who accepted an invitation isn’t in its space', () => enter(w, a, to, r.already)), pal && inChat(w, a.account, pal, r.already)]);
     return r;
@@ -282,8 +290,8 @@ export const across: Special = {
     const r = await send(w, 'people.all', a), room = await Promise.all(r.people.map((p) => within(send(w, 'files.room', itself(p.account)), 3e3).then((x) => ({ bytes: x.used }), () => ({}))));
     return { ...r, people: r.people.map((p, i) => ({ ...p, ...room[i] })) };
   },
-  // (a guest may have no apps, someone who's going may let none in, and signed out everywhere is out of those too. Identity has forgotten them; the sign-ins they hold are the library's)
-  'people.role': async (w, a, i) => { const r = await send(w, 'people.role', a, { params: i.params, body: i.body, key: w.key }); if (i.body.role === 'guest') await appsOf(w, i.params.id); return r; },
+  // (a guest may have no apps or webhooks, someone who's going may let none in, and signed out everywhere is out of those too. Identity has forgotten them; the sign-ins they hold are the library's)
+  'people.role': async (w, a, i) => { const r = await send(w, 'people.role', a, { params: i.params, body: i.body, key: w.key }); if (i.body.role === 'guest') await Promise.all([appsOf(w, i.params.id), hooksOf(w, i.params.id)]); return r; },
   'people.end': async (w, a, i) => { const r = await send(w, 'people.end', a, { params: i.params, key: w.key }); await appsOf(w, i.params.id); await endStreams(w, itself(i.params.id)); return r; },
   'people.remove': async (w, a, i) => {
     const r = await send(w, 'people.remove', a, { params: i.params, body: i.body, key: w.key }), { id } = i.params;

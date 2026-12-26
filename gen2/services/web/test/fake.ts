@@ -60,7 +60,8 @@ export function stage(o: { actor?: Partial<Actor>; env?: Partial<Env>; own?: str
     const n = c.route; if (n !== 'actor.resolve') asked.push({ service, name: n, call: structuredClone({ ...c, raw: undefined }), request });
     const mine = answers[n]; if (mine) { const x = await mine(c); return x && typeof x === 'object' && !(x instanceof Response) && 'ok' in x && ('body' in x || 'error' in x) ? x as Reply : { ok: true, body: x }; }
     if (n === 'actor.resolve') { const b = c.body as unknown as { cookie?: string; token?: string }; return { ok: true, body: { actor: people[(b.cookie ?? b.token)!] ?? null } }; }
-    return { ok: true, body: answerOf(n) };
+    // (nobody's blocked anybody, unless a test says so)
+    return { ok: true, body: n === 'people.apart' ? { apart: false } : answerOf(n) };
   };
   const bind = (service: string): ServiceBinding => ({
     call: (c) => replyTo(service, c),

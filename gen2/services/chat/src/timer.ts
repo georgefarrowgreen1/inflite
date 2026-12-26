@@ -13,6 +13,8 @@ import { tellHeld } from './tell.ts';
 
 /** The older Chat lets go of everything after thirty days, and a little to be sure. */
 const STILL_THERE = 35 * DAY;
+/** How long a report is kept once it's been dealt with, and at the most, whether it has or not. */
+const DEALT = 30 * DAY, REPORTS = 90 * DAY;
 
 export async function tick(env: Env, now: number): Promise<void> {
   const db = env.DB, did: string[] = [], not: string[] = [], each = async (what: string, f: () => Promise<unknown>) => { did.push(what); try { await f(); return true; } catch (e) { broke(`timer:${what}`, e); not.push(what); return false; } };
@@ -27,7 +29,7 @@ export async function tick(env: Env, now: number): Promise<void> {
       // (what's come from the older Chat goes when it goes there, wherever chats live. What fades is read there until they've lived here, so that's for it to see to)
       each('messages past their time', () => telling(past(env, now))),
       ...(been ? [each('messages that fade', () => telling(faded(env, now)))] : []), each('photos seen once', () => telling(onceDone(env, now))), each('groups’ pictures', () => unseen(env)), each('answers kept', () => tidyOnce(db)),
-      each('old rows', () => db.batch([db.prepare('DELETE FROM links WHERE until < ?1').bind(now), db.prepare('DELETE FROM counts WHERE day < ?1').bind(dayOf(now - 2 * DAY)), db.prepare('DELETE FROM reports WHERE done < ?1').bind(now - 30 * DAY), ...tidyFeed(db, now)])),
+      each('old rows', () => db.batch([db.prepare('DELETE FROM links WHERE until < ?1').bind(now), db.prepare('DELETE FROM counts WHERE day < ?1').bind(dayOf(now - 2 * DAY)), db.prepare('DELETE FROM reports WHERE done < ?1 OR "at" < ?2').bind(now - DEALT, now - REPORTS), ...tidyFeed(db, now)])),
       each('room', () => counted(db, now)),
     ]);
     await each('files let go of', () => swept(env, now)); await each('streams', () => hear(env, heard));
