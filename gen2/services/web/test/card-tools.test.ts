@@ -3,7 +3,7 @@
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call, type NewItem, type RouteName } from '@inflite/contract'; import { handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared } from '../../core/test/scene.ts';
-import { fit } from '../src/card-tools.ts'; import { DayCard, HersCard, YesCard } from '../src/cards.ts'; import { STOPPED } from '../src/guard.ts';
+import { fit } from '../src/card-tools.ts'; import { DayCard, HersCard, YesCard } from '../src/cards.ts'; import { stopped } from '../src/guard.ts';
 import { OWN, stage } from './fake.ts';
 
 const START = '2027-01-04T14:02:00Z', MINUTE = 60e3, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' }), KEY = 'if2_tok12345', OTHER = 'if2_other123';
@@ -125,6 +125,9 @@ test('with Asks you first, or anything else that means InFlite’s own page, a y
     const no = await t.use('card_no', { change: id }); assert.equal(no.card.state, 'waiting', `${why}: it can’t say no for her either`); assert.equal((await t.plan(id))!.state, 'proposed');
   }, o)();
 });
+test('one that’s paused hears that, and nothing of which cards or tools it had', both(async (t) => {
+  t.be({ ...CHAT, held: 'person', scopes: [] }); const r = await t.use('add_task', { title: 'Milk' }); assert.equal(r.isError, true); assert.equal(r.text, 'Maya has paused this in InFlite.');
+}, CHAT));
 test('one that asks in the chat may add with a yes on a card, and what changes something that’s there already is approved in InFlite', both(async (t) => {
   const post = await t.make({ type: 'task', title: 'Post', data: {} }), lunch = await t.make({ type: 'event', title: 'Lunch', starts: '2027-01-05T12:00:00Z', data: {} }), note = await t.make({ type: 'document', title: 'Plans', data: { kind: 'note', body: '<p>One</p>' } }), was = JSON.stringify(await t.items());
   for (const [what, s, says] of [['a tick', change('a', post.id, { data: { done: '2027-01-04T14:00:00Z' } }), /mark it done/i], ['a move', change('a', lunch.id, { starts: '2027-01-05T16:00:00Z' }), /change when it is/i], ['a rename', change('a', lunch.id, { title: 'Flight cancelled' }), /Flight cancelled/], ['new words', change('a', note.id, { data: { body: '<p>One</p><p>Two</p>' } }), /Two/]] as const) for (const more of [[], [step('b', 'Milk')]]) {
@@ -184,7 +187,7 @@ test('steps that aren’t in it, or none, keep nothing, and what doesn’t fit i
   const { change: id } = await put(t, [step('a', 'Milk')]); for (const args of [{ change: id, steps: [] }, { change: id }, { change: id, steps: ['z'] }, { change: id, steps: ['a', 'z'] }, { change: id, steps: ['a'], how: 'once' }, {}]) { const r = await t.use('card_yes', args); assert.equal(r.isError, true, JSON.stringify(args)); assert.equal(r.card, undefined); } assert.deepEqual(await t.titles(), []);
 }, CHAT));
 test('stopped, or let in to less, it can do none of it', async () => {
-  for (const [o, why] of [[{ held: 'person' }, STOPPED], [{ scopes: ['day:read'] }, null], [{ leaving: true }, null]] as [Partial<Actor>, string | null][]) await both(async (t) => {
+  for (const [o, why] of [[{ held: 'person' }, stopped({ held: 'person', name: maya.name })], [{ scopes: ['day:read'] }, null], [{ leaving: true }, null]] as [Partial<Actor>, string | null][]) await both(async (t) => {
     const { change: id } = await put(t, [step('a', 'Milk')]); t.be({ ...CHAT, ...o }); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo']) { const r = await t.use(n, { change: id, ...(n === 'card_yes' ? { steps: ['a'] } : {}) }); assert.equal(r.isError, true, n); assert.equal(r.card, undefined); if (why) assert.equal(r.text, why); assert.doesNotMatch(r.text, /Milk/); } assert.deepEqual([await t.titles(), (await t.plan(id))!.state], [[], 'proposed']);
   }, CHAT)();
 });

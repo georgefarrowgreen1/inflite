@@ -5,7 +5,7 @@ import type { Actor } from '@inflite/contract';
 import { SHOWS, offered, onCards, withCards } from './card-tools.ts';
 import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
-import { STOPPED } from './guard.ts';
+import { stopped } from './guard.ts';
 import { RELEASE } from './openapi.ts';
 
 export const NOW = '2026-07-28';
@@ -26,7 +26,7 @@ function canOf(v: Bag): ClientCapabilities {
 }
 
 /** What ./mcp.ts has for every version. */
-export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; use(w: World, a: Actor, params: Bag): Promise<object | null> }
+export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; everyones(): object[]; use(w: World, a: Actor, params: Bag): Promise<object | null> }
 /** Whether it's this version that's being spoken, by what's in it or by its header. What says hello first is an older one. */
 export function isNow(m: unknown, header: string | null): boolean {
   const says = (x: unknown) => bag(bag(bag(x)?.params)?._meta)?.[VERSION] !== undefined; return Array.isArray(m) ? header === NOW || m.some(says) : bag(m)?.method !== 'initialize' && (header === NOW || says(m));
@@ -45,12 +45,12 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (!can) return no(400, -32602, `Say what you can do, in _meta, as ${CAN}.`);
   if (head('mcp-method') !== q.method) return unlike('Mcp-Method');
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
-  // (stopped, it isn't told whose this is, or what it was allowed. A tool is refused at the gate, and says so in words the assistant can pass on)
-  if (a.held && q.method !== 'tools/call') return no(200, -32603, STOPPED);
   // (one that can show InFlite's cards says so each time. Without that, nothing here is any different)
-  const cards = offered(a, can);
+  const cards = offered(a, can), starts = (instructions: string) => ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions, ...KEPT });
+  // (stopped, it hears by whom and nothing else of theirs, and the tools are everyone's, as in the older ones. Each is refused at the gate, in words it can pass on)
+  if (a.held && q.method === 'server/discover') return starts(stopped(a)); if (a.held && q.method === 'tools/list') return ok({ tools: x.everyones(), ...KEPT }); if (a.held && q.method !== 'tools/call') return no(200, -32603, stopped(a));
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions: await x.hello(w, a), ...KEPT });
+    case 'server/discover': return starts(await x.hello(w, a));
     case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
     case 'tools/call': { const got = await (cards ? onCards(w, a, params, x.use) : x.use(w, a, params)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
     case 'resources/list': if (cards) return ok(listed(NOW)); break;

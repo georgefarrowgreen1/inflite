@@ -40,7 +40,7 @@ test('recording and riding have the whole screen, and the rest of Astra is a pla
 test('Fitness’s settings open beside the rest', () => assert.deepEqual([look('/settings/fitness', '/fitness').pane?.params, look('/settings/fitness', '/fitness').under], [{ section: 'fitness' }, '/settings']));
 test('an old email address is put back from a letter, by anyone it was sent to', () => { const w = look('/undo#abc'); assert.deepEqual([w.list.screen, w.list.params, w.open, w.bare], ['welcome', { step: 'undo' }, true, true]); });
 test('people, and the first InFlite, are parts of Settings; what a letter leads to is the way in', () => {
-  for (const part of ['people', 'people/first']) assert.deepEqual([look(`/settings/${part}`, '/library').pane?.params, look(`/settings/${part}`, '/library').under], [{ section: part }, '/settings']);
+  for (const part of ['people', 'people/first', 'assistants/everyone']) assert.deepEqual([look(`/settings/${part}`, '/library').pane?.params, look(`/settings/${part}`, '/library').under], [{ section: part }, '/settings']);
   for (const [path, step] of [['back', 'come-back'], ['stop', 'stop']] as const) { const w = look(`/welcome/${path}`); assert.deepEqual([w.list.screen, w.list.params, w.open, w.bare], ['welcome', { step }, true, true]); }
   const c = look('/contact'); assert.deepEqual([c.list.screen, c.open, c.bare], ['contact', true, true]); const s = look('/stayed/hive'); assert.deepEqual([s.list.screen, s.list.params, s.open, s.bare, s.pane], ['stayed', { what: 'hive' }, true, false, undefined]);
 });
@@ -57,7 +57,7 @@ test('a screen with nothing round it is never beside anything, or under it', () 
   } finally { ways.shift(); }
 });
 test('only what a signed-out person may see is open', () => {
-  for (const at of ['/', '/item/a', '/people', '/mail', '/money', '/settings', '/qr/x', '/apps/allow', '/nothing', '/fitness', '/fitness/record', '/astra', '/week', '/month', '/bin', '/settings/people', '/settings/people/first']) assert.equal(look(at).open, false, at);
+  for (const at of ['/', '/item/a', '/people', '/mail', '/money', '/settings', '/qr/x', '/apps/allow', '/nothing', '/fitness', '/fitness/record', '/astra', '/week', '/month', '/bin', '/settings/people', '/settings/people/first', '/settings/assistants/everyone']) assert.equal(look(at).open, false, at);
   for (const at of ['/welcome', '/join', '/signin', '/recover', '/undo', '/weather', '/privacy', '/contact', '/welcome/back', '/welcome/stop', '/stayed/pigeons']) assert.equal(look(at).open, true, at);
 });
 test('a plain click on a link in the app stays in the app; anything else is left to the browser', () => {
