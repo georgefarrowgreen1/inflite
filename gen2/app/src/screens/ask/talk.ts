@@ -3,6 +3,7 @@
 // What an answer read from someone's records isn't kept, so an old answer can't pass for a current one.
 import { effect, signal } from '@preact/signals';
 import type { Item } from '@inflite/contract';
+import { parted, unmade } from '@inflite/contract/parted.ts';
 import { CallFailed } from '@inflite/client';
 import { call, failed, items, me, newId, online, refresh, state, type Change, type Patch } from '../../data.ts';
 import { approve, binDrafts, keepDrafts, undoPlan } from '../../parts/acts.tsx';
@@ -110,14 +111,14 @@ export async function drop(turn: string): Promise<void> { const o = talk.peek().
 export async function without(o: Pick<Offer, 'steps' | 'here' | 'from'>, keep: Step[]): Promise<{ steps: Step[]; notes: string[] }> {
   const off = o.steps.filter((s) => !keep.some((k) => k.id === s.id)).map((s) => s.id), r = await leaveOut(o.steps, off, async (id) => o.here ? o.from?.find((x) => x.id === id) : (await call('items.get', { params: { id } })).item, keep);
   if (!r) throw new CallFailed('cannot', CHANGED); if (!r.steps.length) throw new CallFailed('cannot', 'What’s left only follows on from what you left out, so there’d be nothing to do.');
-  return { steps: r.steps, notes: r.gone.map((s) => `“${s.say.replace(/\.$/, '')}” has gone too, as it follows on from what you left out.`) };
+  const lost = unmade(o.steps, off); return { steps: r.steps.map((s) => parted(s, lost)), notes: r.gone.map((s) => `“${s.say.replace(/\.$/, '')}” has gone too, as it follows on from what you left out.`) };
 }
 /** Does a plan made with no connection, already put together with things as they are now, a step at a time, through the changes this device keeps until it can send them. */
 function doHere(steps: Step[]): Change[] {
   return steps.flatMap((s): Change[] => { const { version: _, ...p } = s.patch ?? { version: 0 }; switch (s.do) { case 'create': return s.item ? [items.make(s.item)] : []; case 'change': return [items.change(s.target!, p as Patch)]; case 'remove': return [items.remove(s.target!)]; case 'move-session': return [items.change(s.target!, { starts: String(s.args!.starts) })]; default: return []; } });
 }
 export async function doOffer(turn: string): Promise<void> {
-  let o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'open') return; let steps = o.steps.filter((s) => !o!.off.includes(s.id)); if (steps.some((s) => gone(s, o!.made, nowHere()))) { patch(turn, { wrong: LATE }); return; } patchOffer(turn, { state: 'busy' }); patch(turn, { wrong: undefined });
+  let o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'open') return; let steps = o.steps.filter((s) => !o!.off.includes(s.id)).map((s) => parted(s, unmade(o!.steps, o!.off))); if (steps.some((s) => gone(s, o!.made, nowHere()))) { patch(turn, { wrong: LATE }); return; } patchOffer(turn, { state: 'busy' }); patch(turn, { wrong: undefined });
   // (what follows on from a part that's switched off is written again without it. If that part says nothing by itself, they see the plan first)
   if (followed(o.steps, o.off).length) try {
     const left = await without(o, steps), was = o; o = o.here ? { ...o, ...left, off: [] } : await offer({ ...o, ...left }); if (!was.here) await call('plans.dismiss', { params: { id: was.id } }).catch(() => {});

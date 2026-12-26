@@ -1050,6 +1050,16 @@ Find times that work for several new things together, as a plan that waits for a
 - Answer: `{ plan?: Plan, offers: ({ key: string, title: string, times: { start: string, end: string, leave?: string, sky?: string }[], moved?: "busy" | "far" | "wet" | "dark" | "likes", none?: "full" | "wet" | "far" | "dark" | "never", unchecked?: ("weather" | "travel" | "dark")[] })[], unseen: boolean, say: string }`
 - Ask’s tool: `plan_times`
 
+### GET /v2/items/{id}/better
+
+Whether something that’s planned is at a good time, and when would be better: dry and light if it’s outdoors, clear of what else is on, and as they like things. `items.better`
+
+- Who: signed in, or `day:read`, or `items:read`. At most 60 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ to?: string }`
+- Answer: `{ id: string, title: string, now: { start: string, end: string }, fine: boolean, times: { start: string, end: string, leave?: string, sky?: string }[], moved?: "busy" | "far" | "wet" | "dark" | "likes", none?: "full" | "wet" | "far" | "dark" | "never", unchecked?: ("weather" | "travel" | "dark")[], unseen: boolean, say: string }`
+- Ask’s tool: `find_better_time`
+
 ### POST /v2/plans/{id}/move
 
 Move one thing in a plan to another of the times on offer. It’s a new plan in place of that one, and the rest are worked out again. `plans.move`
@@ -1141,6 +1151,15 @@ Every change: who, why, and the way back. `journal.list`
 - Sent in the query: `{ item?: string, space?: "me" | string, cursor?: string, limit?: whole number }`
 - Answer: `{ entries: Entry[], next: string | null }`
 
+### GET /v2/changes
+
+What’s been added, changed or removed lately, newest first, and by whom. Each thing is there once, as it was last changed. `changes.list`
+
+- Who: signed in, or `items:read`, or `notes:read`, or `rides:read`
+- Sent in the query: `{ since?: string }`
+- Answer: `{ since: string, changes: ({ at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who?: string, say: string, item?: string, type?: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title?: string, gone?: true, times?: whole number })[], more: whole number }`
+- Ask’s tool: `whats_new`
+
 ### POST /v2/journal/{id}/undo
 
 Put it back. `journal.undo`
@@ -1187,7 +1206,7 @@ Find a place by name. `weather.find`
 
 - Who: anyone. At most 60 a minute
 - Sent in the query: `{ q: string }`
-- Answer: `{ places: { label: string, detail?: string, lat: number, lon: number }[] }`
+- Answer: `{ places: { label: string, detail?: string, area?: string, lat: number, lon: number }[] }`
 
 ### GET /v2/weather/warnings
 
@@ -1252,6 +1271,15 @@ Your training today: how you are, what’s planned, and your numbers. If `home` 
 - Sent in the query: `{ look?: "1" }`
 - Answer: `{ home: "here" | "moving" | "older", note?: string, settings: { days: whole number[], at: (string | null)[], run: boolean, swim: boolean, aim: "balanced" | "endurance" | "threshold" | "topend", mode: "build" | "hold", level: "none" | "some" | "regular" | "lots", plan: { is: "rhythm", since: string } | { is: "programme", id: "sportive" | "ftp" | "base" | "10k" | "tri", from: string } | { is: "none" }, nights: "auto" | "garmin" | "apple-health" | "you", strava: boolean, stravaNotes: boolean, remind: string | null, examples: boolean, maps: "now" | "ask", ask: boolean }, version: whole number, numbers: { ftp?: { value: number, since: string, how: "you" | "seen" | "older" }, heart?: { value: number, since: string, how: "you" | "seen" | "older" }, max?: { value: number, since: string, how: "you" | "seen" | "older" }, rest?: { value: number, since: string, how: "you" | "seen" | "older" }, weight?: { value: number, since: string, how: "you" | "seen" | "older" }, height?: { value: number, since: string, how: "you" | "seen" | "older" }, run?: { value: number, since: string, how: "you" | "seen" | "older" }, swim?: { value: number, since: string, how: "you" | "seen" | "older" } }, zones: { power: whole number[] | null, heart: whole number[] | null, run: whole number[] | null }, form: { fitness: whole number, fatigue: whole number, form: whole number, on: string, before: whole number, said: whole number, of: whole number, guessed: whole number } | null, today: { day: string, session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, light?: true } | null, done: string[], night: { day: string, source: string, hrv?: number, low?: number, high?: number, rest?: whole number, minutes?: whole number, score?: whole number } | null, check: { sleep: whole number, legs: whole number, mood: whole number } | null, ready: { score: whole number, word: string, say: string } | null, best: { from: string, to: string, say: string } | null, why: ({ what: "sleep" | "hrv" | "rest" | "week", now: number, low: number, high: number, ok: boolean })[], off: { id: string, revision: whole number, kind: "away" | "busy" | "ill" | "hurt", from: string, to?: string, name?: string, sports?: ("ride" | "run" | "swim" | "walk" | "row" | "strength" | "other")[], worse?: true, share?: number } | null }, goals: ({ id: string, kind: "ftp" | "kilo" | "distance" | "time" | "count" | "climb", sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", value: number, per?: "week" | "month" | "year", by?: string, now: number, share: number, say: string, expect: string | null, reached: string | null })[], next: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, light?: true } | null, race: { id: string, name: string, day: string, days: whole number } | null, stopped: { connection: string, name: string }[], waiting: whole number, pace: { road?: number, offroad?: number }, suggest: { what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, say: string } | null, count: whole number, first: string | null, room: { used: number, limit: number } }`
 - Ask’s tool: `read_fitness`
+
+### GET /v2/fitness/routes
+
+Routes to ride: the ones kept in InFlite, newest first, and Astra’s roads for riding indoors. How long each is and how much it climbs, and never where it goes. `fitness.routes`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ q?: string }`
+- Answer: `{ kept: ({ id: string, title: string, distance: number | null, climb: number | null, by?: "road" | "quiet" | "gravel" | "mtb", through: string[], open?: string })[], more: whole number, astra: { id: string, title: string, like: string, distance: number, climb: number, open?: string }[] }`
+- Ask’s tool: `list_routes`
 
 ### PATCH /v2/fitness
 
@@ -1378,11 +1406,12 @@ Your bests. `fitness.records`
 
 ### GET /v2/fitness/years/{year}
 
-A year of it. `fitness.year`
+A year of training: how much, month by month, the longest, the biggest week and the best twenty minutes, beside the year before. `fitness.year`
 
 - Who: signed in, or `rides:read`
 - Sent in the address: `{ year: whole number }`
 - Answer: `{ year: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null, sofar: boolean, lastYear: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null }`
+- Ask’s tool: `read_training_year`
 
 ### GET /v2/fitness/totals
 
@@ -1513,6 +1542,7 @@ Workouts: the library, and your own. `workouts.list`
 - Who: signed in, or `rides:read`
 - Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", q?: string }`
 - Answer: `{ workouts: ({ id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[], is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, mine: boolean })[] }`
+- Ask’s tool: `list_workouts`
 
 ### GET /v2/fitness/workouts/{id}
 
@@ -3221,6 +3251,7 @@ Never served by the front door: only services bound to each other can call these
 | `live.health` | live | How live is, and what it’s been told of the rest |
 | `live.export` | live | Everything live holds about an account |
 | `live.remove` | live | Delete it all, and sign out of connected services |
+| `routes.said` | routes | Ways to ride, for an assistant: how each is, in figures, and never where it goes. With `keep`, one of them as a route to keep |
 | `chat.enter` | chat | Someone’s name and Chat key, as identity has them |
 | `chat.pair` | chat | These two can chat: one invited the other |
 | `chat.knows` | chat | Whether this person may see that one’s photo |
@@ -3302,5 +3333,5 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **Said**: `{ id: string, chat: string, by: string, at: string, form: 1 | 2 | 3, key?: string, n: whole number, body?: string, wrap?: string, edited?: string, back?: true, fade?: 1 | 7 | 30, readOn?: string, named?: string[], was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, note?: { is: "joined" | "left" | "out" | "key" | "named" | "fades", who?: string[], name?: string, days?: 1 | 7 | 30 | null, n?: whole number }, files: { id: string, size: whole number, once: boolean, opened: string[], gone: boolean }[] }`
 - **Sealed**: `{ name: "chat" | "ask" | "sign" | "box" | "was", iv: string, box: string, epoch: whole number }`
 - **Space**: `{ id: "me" | string, name: string, kind: "private" | "household" | "group", role: "owner" | "edit" | "view", members: Member[], version: whole number, created: string }`
-- **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp" | "settle", when?: string, say: string, said?: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, args?: { [name]: anything } }`
+- **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp" | "settle" | "training", when?: string, say: string, said?: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, training?: { what: "session", day: string, starts?: string, workout: string | { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] } } | { what: "went", completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number } | { what: "number", name: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, day: string } | { what: "settings", days?: whole number[], aim?: "balanced" | "endurance" | "threshold" | "topend", level?: "none" | "some" | "regular" | "lots" }, args?: { [name]: anything } }`
 - **Wrap**: `{ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, created: string, left?: true }`

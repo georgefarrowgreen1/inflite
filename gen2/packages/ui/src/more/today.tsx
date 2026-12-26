@@ -14,10 +14,10 @@ export function Scene({ src, alt, at }: { src?: string; alt: string; at?: string
 }
 export interface Chip { glyph: GlyphName; text: string; label: string; href: string }
 /** `gone`: how much of it has, 0 to 1. `rain` falls over the picture, and stands still for whoever would rather it did. `at` says which part of the picture's worth keeping. */
-export const Hero = ({ src, alt, at, rain, chip, title, href, detail, gone, children }: Kids & { src?: string; alt: string; at?: 'ride' | 'night'; rain?: boolean; chip?: Chip; title: string; href?: string; detail?: string; gone?: number }) =>
+export const Hero = ({ src, alt, at, rain, chip, title, href, detail, picture, gone, children }: Kids & { src?: string; alt: string; at?: 'ride' | 'night'; rain?: boolean; chip?: Chip; title: string; href?: string; detail?: string; /** what it is, drawn, on a plate of its own over the scene */ picture?: ComponentChildren; gone?: number }) =>
   <section class="i-today-hero" aria-label="Now"><Scene src={src} alt={alt} at={at} />{rain && <i class="i-today-rain" aria-hidden="true" />}
     {chip && <a class="i-today-chip" href={chip.href} aria-label={chip.label}><Glyph name={chip.glyph} />{chip.text}</a>}
-    <div class="i-today-now"><h2>{href ? <a href={href}>{title}</a> : title}</h2>{detail && <p>{detail}</p>}{gone !== undefined && <progress aria-label="How far through" max={1} value={gone} />}<div class="i-acts">{children}</div></div></section>;
+    <div class="i-today-now"><h2>{href ? <a href={href}>{title}</a> : title}</h2>{detail && <p>{detail}</p>}{picture && <div class="i-today-plate">{picture}</div>}{gone !== undefined && <progress aria-label="How far through" max={1} value={gone} />}<div class="i-acts">{children}</div></div></section>;
 /** Where it'll be, while the day's being fetched. */
 export const HeroWait = ({ label }: { label: string }) => <div class="i-today-hero" role="status" aria-label={label} data-wait />;
 
@@ -30,12 +30,12 @@ export const TodayCols = ({ hero, side, rest, over }: { hero: ComponentChildren;
 const Head = ({ id, title, end }: { id?: string; title: string; end?: ComponentChildren }) => <div class="i-today-head"><h2 id={id}>{title}</h2>{end}</div>;
 
 /* ---- a short list ---- */
-export interface TodayRow { id: string; title: string; detail?: string; /** it should have been done by now */ late?: boolean; /** what it is, or whose: a Tile or an Avatar. Not beside a tick */ lead?: ComponentChildren; time?: string; dateTime?: string; end?: string; href?: string; on?: boolean; past?: boolean; tick?: { on: boolean; onChange: () => void }; actions?: ComponentChildren }
-function RowOf({ of: { title, detail, late, lead, time, dateTime, end, href, on, past, tick, actions } }: { of: TodayRow }) {
+export interface TodayRow { id: string; title: string; detail?: string; /** it should have been done by now */ late?: boolean; /** what it is, or whose: a Tile or an Avatar. Not beside a tick */ lead?: ComponentChildren; time?: string; dateTime?: string; end?: string; href?: string; on?: boolean; past?: boolean; tick?: { on: boolean; onChange: () => void }; /** what it is, drawn across the row under its line. Not once it's past */ picture?: ComponentChildren; actions?: ComponentChildren }
+function RowOf({ of: { title, detail, late, lead, time, dateTime, end, href, on, past, tick, picture, actions } }: { of: TodayRow }) {
   const id = useId(); return <li class="i-today-row" data-on={on || undefined} data-past={past || undefined} data-done={tick?.on || undefined}>
     <div>{tick ? <input type="checkbox" class="i-check" aria-label={title} aria-describedby={detail ? id : undefined} checked={tick.on} onChange={() => tick.onChange()} /> : lead}
       <span class="i-today-b">{href ? <a class="i-open" href={href}>{title}</a> : <b>{title}</b>}{detail && <small id={id} data-late={late || undefined}>{detail}</small>}</span>
-      {(time || end) && <span class="i-today-end">{time && <time dateTime={dateTime}>{time}</time>}{end && <small>{end}</small>}</span>}</div>{actions && <div class="i-acts">{actions}</div>}</li>;
+      {(time || end) && <span class="i-today-end">{time && <time dateTime={dateTime}>{time}</time>}{end && <small>{end}</small>}</span>}</div>{picture && !past && <div class="i-today-pic">{picture}</div>}{actions && <div class="i-acts">{actions}</div>}</li>;
 }
 /** `early`: what comes before them, folded away until `open`. It's on the page all the same, so that it's printed, and a browser that can look in it opens it when it finds something. */
 export function TodayList({ title, items, end, early, open, onOpen }: { title: string; items: TodayRow[]; end?: ComponentChildren; early?: TodayRow[]; open?: boolean; onOpen?: () => void }) {
@@ -60,9 +60,9 @@ export const FaceTile = ({ title, detail, href, face, action }: { title: string;
   <section class="i-today-tile"><h2>{href ? <a class="i-open" href={href}>{title}</a> : title}</h2>{detail && <p>{detail}</p>}<div class="i-today-face">{face}{action}</div></section>;
 
 /* ---- the days to come ---- */
-export interface ComingDay { day: string; short: string; n: number; name: string; detail: string; href: string; sky?: GlyphName; skySaid?: string; high?: string }
+export interface ComingDay { day: string; short: string; n: number; name: string; detail: string; href: string; /** what's on it, drawn small. Left out where there's hardly room for its name */ picture?: ComponentChildren; sky?: GlyphName; skySaid?: string; high?: string }
 export function ComingDays({ title, items, end }: { title: string; items: ComingDay[]; end?: ComponentChildren }) {
   const id = useId(); return <section class="i-today-part" aria-labelledby={id}><Head id={id} title={title} end={end} /><div class="i-today-card"><ul role="list" aria-labelledby={id}>{items.map((d) => <li class="i-today-row" key={d.day}><div>
-    <span class="i-today-date" aria-hidden="true"><small>{d.short}</small><b>{d.n}</b></span><span class="i-today-b"><a class="i-open" href={d.href}>{d.name}</a><small>{d.detail}</small></span>
+    <span class="i-today-date" aria-hidden="true"><small>{d.short}</small><b>{d.n}</b></span><span class="i-today-b"><a class="i-open" href={d.href}>{d.name}</a><small>{d.detail}</small></span>{d.picture && <div class="i-today-mark">{d.picture}</div>}
     {d.high && <span class="i-today-sky">{d.sky && <Glyph name={d.sky} label={d.skySaid} />}{d.high}</span>}</div></li>)}</ul></div></section>;
 }

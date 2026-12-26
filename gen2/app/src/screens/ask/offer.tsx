@@ -1,24 +1,37 @@
 // A plan, wherever it's shown: what it would do with a switch for each part, then what it did and the way back. Changing
 // it makes a new one, so what's approved is always exactly what's on the screen. For one an app put forward, each line is
-// InFlite's own, written from what the part does; what the app said of it is shown apart, as the app's words.
-import { useState } from 'preact/hooks';
+// InFlite's own, drawn or written from what the part does; what the app said of it is shown apart, as the app's words.
+import { useEffect, useState } from 'preact/hooks';
+import type { Item } from '@inflite/contract';
+import { parted, unmade } from '@inflite/contract/parted.ts';
 import { AskTurn, Button, Card, Check, Field, Label, Line, Plan, Receipt, Sheet, Stack, Text } from '@inflite/ui';
-import { online } from '../../data.ts';
+import { items, online } from '../../data.ts';
 import { useNow } from '../../parts/now.ts';
+import { drawnOf, oursOnly } from './drawn.ts';
+import { StepDrawn } from './drawn.tsx';
 import { editable, edited, receiptOf, shown, toWhom, type Edits } from './planner.ts';
 import type { Step } from './records.ts';
 import type { Offer } from './talk.ts';
 import { gone } from './leave-out.ts';
 
-const NOTHING = 'Nothing happens until you approve.';
+/** What a picture may need of this device: the things these would move, and the names of what they're with. Until it's here, and for what isn't, a line has its words. */
+function useHere(all: Step[], want: boolean): Map<string, Item> {
+  const ids = want ? [...new Set(all.flatMap((s) => [...(s.do === 'change' || s.do === 'move-session' ? [s.target] : []), ...(s.item?.links ?? []), ...(s.item?.type === 'activity' ? [s.item.data.route] : []), ...(s.item?.type === 'event' ? s.item.data.people ?? [] : [])]).filter((x): x is string => !!x))].sort().join() : '', [got, set] = useState<Map<string, Item>>(new Map());
+  useEffect(() => { if (!ids) return; let on = true; const those = new Set(ids.split(',')); void items.all((i) => those.has(i.id)).then((found) => { if (on) set(new Map(found.map((i) => [i.id, i]))); }, () => { /* its words, then */ }); return () => { on = false; }; }, [ids]); return got;
+}
 /** What an app said of its own plan: once each, and not at length. */
-const wordsOf = (o: Offer, theirs?: string) => { const all = [...new Set([theirs, ...o.steps.map((s) => s.said)].filter((x): x is string => !!x))].map((x) => `“${x}”`).join(', '); return all.length > 400 ? `${all.slice(0, 398).trimEnd()}…` : all; };
+const wordsOf = (steps: Step[], theirs?: string) => { const all = [...new Set([theirs, ...steps.map((s) => s.said)].filter((x): x is string => !!x))].map((x) => `“${x}”`).join(', '); return all.length > 400 ? `${all.slice(0, 398).trimEnd()}…` : all; };
 export function OfferCard({ of: o, by, theirs, also, clash = [], front = true, asks, unread, onToggle, onApprove, onChange, onDrop, onUndo }: { /** it's been changed since they saw it, and they haven't said they've read it: it can't be approved yet */ unread?: boolean; of: Offer; /** the one that matters now, so the one with the lime button */ front?: boolean; /** who put it forward, when that isn't the line above it */ by?: string; /** the app that asked is waiting to hear, so there's a no beside the yes */ asks?: boolean; /** what the app that put it forward called it */ theirs?: string; /** the lines that run into something, by their ids */ clash?: string[]; /** what else the same app has waiting, to be ticked with it: each line's id is its plan's and its step's, with / between */ also?: { of: Offer; on: string[] }[]; onToggle: (id: string, on: boolean) => void; onApprove: () => void; onChange: (steps: Step[]) => Promise<void>; onDrop: () => void; onUndo: () => void }) {
-  const clock = useNow(), [changing, change] = useState(false), done = o.state === 'done' || o.state === 'undone', r = done ? receiptOf(o.steps, clock, o.id, o.on) : null, left = (o.plan?.steps.length ?? o.steps.length + o.off.length) - o.steps.length, words = wordsOf(o, theirs), line = (s: Step, of: Offer, id: string) => { const x = shown(s, clock, of); return { ...x, id, ...(clash.includes(id) ? { text: `${x.text} Clashes.` } : {}) }; }, lines = o.steps.map((s) => ({ ...line(s, o, s.id), on: !o.off.includes(s.id) })), more = also?.flatMap(({ of, on }) => of.steps.map((s) => ({ ...line(s, of, `${of.id}/${s.id}`), on: on.includes(s.id) }))) ?? [], held = [...lines, ...more].some((l) => l.on && l.gone), cut = also?.some(({ of, on }) => on.length > 0 && on.length < of.steps.length);
+  const clock = useNow(), [changing, change] = useState(false), done = o.state === 'done' || o.state === 'undone', r = done ? receiptOf(o.steps, clock, o.id, o.on) : null, left = (o.plan?.steps.length ?? o.steps.length + o.off.length) - o.steps.length, words = wordsOf([o, ...also?.map((x) => x.of) ?? []].flatMap((x) => x.steps), theirs), here = useHere([o, ...also?.map((x) => x.of) ?? []].flatMap((x) => x.steps), !done),
+    line = (s0: Step, of: Offer, id: string, off: string[]) => {
+      const s = parted(s0, unmade(of.steps, off)), x = shown(s, clock, of), hits = clash.includes(id), text = hits ? `${x.text} Clashes.` : x.text, d = r ? null : drawnOf(s, { clock, on: of.on, gone: x.gone, called: (i) => { const its = of.steps.find((y) => y.item?.id === i)?.item ?? here.get(i); return its?.sealed ? undefined : its?.title || undefined; }, now: (i) => here.get(i) });
+      return { ...x, id, text, ...(d ? { drawn: <StepDrawn of={d} gone={x.gone} clash={hits} /> } : {}) };
+    },
+    lines = o.steps.map((s) => ({ ...line(s, o, s.id, o.off), on: !o.off.includes(s.id) })), more = also?.flatMap(({ of, on }) => of.steps.map((s) => ({ ...line(s, of, `${of.id}/${s.id}`, of.steps.flatMap((y) => on.includes(y.id) ? [] : [y.id])), on: on.includes(s.id) }))) ?? [], held = [...lines, ...more].some((l) => l.on && l.gone), cut = also?.some(({ of, on }) => on.length > 0 && on.length < of.steps.length);
   return <AskTurn label={done ? 'What was done' : o.title} now={o.state}>
     {r ? <Receipt title={r.title} undone={o.state === 'undone'} onUndo={onUndo} undoLabel={o.steps.length > 1 ? 'Undo all' : 'Undo'} action={o.state === 'done' && r.go ? <Button kind={front ? 'go' : undefined} href={r.go.href}>{r.go.label}</Button> : undefined}>{o.state === 'undone' ? !o.steps.some((s) => s.do === 'restore') ? 'Everything it did has been put back.' : o.steps.every((s) => s.do === 'restore') ? 'What it put back is in the Bin again.' : 'Everything it did has been undone.' : <>{o.here && !online.value && o.steps.some((s) => s.do !== 'restore') ? 'It’s kept on this device until you’re online. ' : ''}{r.text}{left > 0 && o.plan ? ` ${left === 1 ? 'One part wasn’t' : `${left} parts weren’t`} done.` : ''}</>}</Receipt>
       : o.state === 'gone' ? <Text size={2} tone="mut">This plan isn’t waiting any more. Nothing in it was done.</Text>
-        : <Plan title={by ? o.title : undefined} busy={o.state === 'busy'} held={held || unread} lines={lines} also={more.length ? { label: 'Also waiting, from earlier', lines: more } : undefined} onToggle={onToggle} onApprove={onApprove} onNo={asks ? onDrop : undefined} onChange={() => change(true)} note={o.state === 'busy' ? 'Doing it now.' : <>{by && <>{by}<br /></>}{words && <>{`In its own words: ${words}`}<br /></>}{o.notes.map((n) => <span key={n}>{n}<br /></span>)}{cut && <>Some of these were asked for together. What you leave out of those is over, and won’t go on waiting.<br /></>}{!held ? NOTHING : lines.length > 1 ? 'Part of this can’t be approved as it is. Change it, or leave it out.' : 'It can’t be approved as it is. Change it, or ask again.'}</>} />}
+        : <Plan title={lines.every((l) => l.drawn) && (!by || oursOnly(o.title)) ? null : by ? o.title : undefined} busy={o.state === 'busy'} held={held || unread} lines={lines} also={more.length ? { label: 'Also waiting, from earlier', lines: more } : undefined} onToggle={onToggle} onApprove={onApprove} onNo={asks ? onDrop : undefined} onChange={() => change(true)} note={o.state === 'busy' ? 'Doing it now.' : <>{by && <>{by}<br /></>}{words && <>{`In its own words: ${words}`}<br /></>}{o.notes.map((n) => <span key={n}>{n}<br /></span>)}{cut && <>Some of these were asked for together. What you leave out of those is over, and won’t go on waiting.<br /></>}{held && (lines.length > 1 ? 'Part of this can’t be approved as it is. Change it, or leave it out.' : 'It can’t be approved as it is. Change it, or ask again.')}</>} />}
     {changing && o.state === 'open' && <ChangeSheet of={o} onClose={() => change(false)} onDrop={() => { change(false); onDrop(); }} onSave={async (steps) => { await onChange(steps); change(false); }} />}</AskTurn>;
 }
 /** An earlier plan that's still waiting, while a newer one is in front of it. */

@@ -347,7 +347,7 @@ async function sessionMoved(c: Ctx, me: string, rows: Row[]): Promise<void> {
   for (const s of results) {
     const r = rows.find((x) => x.id === s.id)!, d = dataOf<'activity'>(r); if (r.deleted !== null) continue; const day = r.starts !== null ? dayOf(toWall(r.starts, zone)) : r.all_day ?? s.day, state = d.done && ['planned', 'missed', 'skipped'].includes(s.state) ? 'done' : !d.done && ['done', 'reduced'].includes(s.state) && !s.activity ? day < today ? 'missed' : 'planned' : s.state;
     // (another version than the plan last wrote is a person's doing, or a rule's: the plan leaves it where it is)
-    all.push(db.prepare("UPDATE fit_sessions SET day = ?2, sport = ?3, held = CASE WHEN placed IS NULL OR placed <> ?4 THEN 1 ELSE held END, state = ?5, given = CASE WHEN ?5 = 'done' THEN coalesce(given, workout) ELSE given END, revision = revision + 1, updated = ?6 WHERE id = ?1 AND (day <> ?2 OR sport <> ?3 OR state <> ?5 OR held = 0)").bind(s.id, day, d.sport, r.version, state, +c.now));
+    all.push(db.prepare("UPDATE fit_sessions SET day = ?2, sport = ?3, held = CASE WHEN placed IS NULL OR placed <> ?4 THEN 1 ELSE held END, state = ?5, given = CASE WHEN ?5 = 'done' THEN coalesce(given, workout) ELSE given END, went = CASE WHEN ?5 IN ('planned', 'missed') THEN NULL ELSE went END, revision = revision + 1, updated = ?6 WHERE id = ?1 AND (day <> ?2 OR sport <> ?3 OR state <> ?5 OR held = 0)").bind(s.id, day, d.sport, r.version, state, +c.now));
   }
   await together(db, all);
 }

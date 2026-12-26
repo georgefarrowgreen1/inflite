@@ -51,12 +51,12 @@ export function Days({ before, onBefore, beforeLabel, onAfter, onReading, childr
 
 /** Part of a day that's folded away: a quiet line that says what's in it, and opens with one press. With a `title`, such as a day's own name, that's what's pressed,
  *  and the line is under it only while it's shut. What's in it is always on the page, so that it's printed, and a browser that can look in it opens it when it finds something. */
-export function DayFold({ title, label, open, onToggle, children }: Kids & { title?: string; label: string; open: boolean; onToggle: (open: boolean) => void }) {
+export function DayFold({ title, label, open, onToggle, picture, children }: Kids & { title?: string; label: string; open: boolean; onToggle: (open: boolean) => void; /** what's in it, drawn small at the row's end while it's shut */ picture?: ComponentChildren }) {
   const id = useId(), box = useRef<HTMLDivElement>(null), told = useRef(onToggle); told.current = onToggle;
   useLayoutEffect(() => { box.current!.toggleAttribute('hidden', !open); if (!open) box.current!.setAttribute('hidden', 'until-found'); }, [open]);
   useEffect(() => { const e = box.current!, found = () => told.current(true); e.addEventListener('beforematch', found); return () => e.removeEventListener('beforematch', found); }, []);
   const button = (words: string) => <button type="button" aria-expanded={open} aria-controls={id} aria-describedby={title && !open ? `${id}s` : undefined} onClick={() => onToggle(!open)}><span>{words}</span><Glyph name="down" /></button>;
-  return <div class="i-day-fold"><div class="i-day-fold-h" data-titled={!!title || undefined}>{title ? <h2>{button(title)}</h2> : button(label)}{title && !open && <p id={`${id}s`}>{label}</p>}</div><div class="i-day-fold-in" id={id} ref={box} hidden={!open}>{children}</div></div>;
+  return <div class="i-day-fold"><div class="i-day-fold-h" data-titled={!!title || undefined}>{title ? <h2>{button(title)}</h2> : button(label)}{title && !open && <p id={`${id}s`}>{label}</p>}{picture && !open && <div class="i-day-fold-pic">{picture}</div>}</div><div class="i-day-fold-in" id={id} ref={box} hidden={!open}>{children}</div></div>;
 }
 
 /* ---- leading out ---- */

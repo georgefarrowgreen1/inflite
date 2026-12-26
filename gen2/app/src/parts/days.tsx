@@ -9,7 +9,8 @@ import type { AnswerOf } from '@inflite/contract';
 import { act } from './acts.tsx';
 import { ahead, aheadSaid, behind, buttonsOf, daySaid, fewOf, firstOf, freeOf, gathered, isToDo, mondayOf, monthBy, monthTitle, halves, nextOf, opensItself, over, runName, runsOf, strip, sumUp, tickOf, tickedHere, weekName, weeksOf, type Free, type Span, type View } from './days.ts';
 import { useFolds } from './folds.ts';
-import { MomentLine, isOpen } from './item.tsx';
+import { trainingIn } from './day-pictures.ts';
+import { MomentLine, Session, isOpen } from './item.tsx';
 import { hrefOf, type Moment } from './kinds.ts';
 import { useNow } from './now.ts';
 import { useComing } from './on-its-way.tsx';
@@ -28,16 +29,16 @@ const RECENT = 2;
  *  there. `next`: the id of what's on now or next, whichever day that's on, which is the one that has its buttons. */
 export function Moments({ of: d, plain, within, next }: { of: View; plain?: boolean; within?: string; next?: string }) {
   const { now, today } = useNow(), [all, show] = useState(false), here = d.date === today;
-  const line = (m: Moment) => <MomentLine key={m.id} of={{ ...m, actions: buttonsOf(m, next), past: over(m, now), ...(within && (m.from === within || m.from === `${within} calendar`) ? { from: undefined } : {}) }} zone={d.zone} />, lines = (some: Moment[]) => gathered(some).map((x) => Array.isArray(x) ? <ToDos key="to-do" of={x} within={within} /> : line(x));
+  const line = (m: Moment) => <MomentLine key={m.id} of={{ ...m, actions: buttonsOf(m, next), past: over(m, now), ...(within && (m.from === within || m.from === `${within} calendar`) ? { from: undefined } : {}) }} zone={d.zone} day={d.date} />, lines = (some: Moment[]) => gathered(some).map((x) => Array.isArray(x) ? <ToDos key="to-do" of={x} within={within} /> : line(x));
   if (plain || !here || !d.moments.length) return <>{lines(d.moments)}</>; const [was, on] = halves(d.moments, now), early = was.length > RECENT + 1 ? was.length - RECENT : 0;
   return <>{early > 0 && <Line><Button kind="plain" expanded={all} onClick={() => show(!all)}>{all ? 'Hide earlier today' : `${early} earlier today`}</Button></Line>}{(all ? was : was.slice(early)).map(line)}<Now key="now">{`Now, ${timeAt(d.zone, now)}`}</Now>{lines(on)}</>;
 }
 /** Whether what's open is one of these, by its own address. (What's only shown beside the list, until something's opened, is `beside`) */
 const opened = (all: Moment[]) => !!at.value.pane && all.some((m) => isOpen(hrefOf(m))), beside = (m: Moment) => !at.value.pane && isOpen(hrefOf(m));
 /** What's folded away on Day: as they left it, and otherwise shut, unless what's open is in it, however that was come to. */
-function Folded({ id, of: all, usual = false, title, label, children }: { id: string; of: Moment[]; /** open until they've shut it */ usual?: boolean; title?: string; label: string; children?: ComponentChildren }) {
+function Folded({ id, of: all, usual = false, title, label, picture, children }: { id: string; of: Moment[]; picture?: ComponentChildren; /** open until they've shut it */ usual?: boolean; title?: string; label: string; children?: ComponentChildren }) {
   const { today } = useNow(), folds = useFolds(today), holds = opened(all), path = at.value.path; useLayoutEffect(() => { if (holds && folds.ready) folds.set(id, true); }, [holds, path, folds.ready]);
-  return <DayFold title={title} label={label} open={folds.is(id) ?? (usual || holds)} onToggle={(on) => folds.set(id, on)}>{children}</DayFold>;
+  return <DayFold title={title} label={label} picture={picture} open={folds.is(id) ?? (usual || holds)} onToggle={(on) => folds.set(id, on)}>{children}</DayFold>;
 }
 /** Ticking what there is to do, in any list of it. A line that's been ticked leaves the list, some time after, and would take the cursor with it: it goes to the one that comes up in its
  *  place, unless it's been taken somewhere else since. Where a finger doesn't move the cursor there's nothing to put back. */
@@ -58,11 +59,13 @@ function ToDos({ of: all, within }: { of: Moment[]; within?: string }) {
   return <Checklist title="To do" left={all.filter((m) => !isOn(m)).length} items={all.slice(0, few).map((m) => { const a = tickOf(m), href = hrefOf(m); return { id: m.id, title: m.title, detail: m.detail, href, on: isOpen(href), tick: a && { on: isOn(m, a), onChange: () => { void does(m, a); } }, end: m.sealed ? 'Sealed' : within && m.from === within ? undefined : m.from }; })}
     action={few < all.length ? <Button kind="plain" expanded={false} onClick={() => show(true)}>{`${all.length - few} more`}</Button> : every && most < all.length ? <Button kind="plain" expanded onClick={() => show(false)}>Show fewer</Button> : undefined} />;
 }
+/** A day in a row, or folded: the shape of the first session on it. */
+export const drawnBy = (d: View): ComponentChildren => { const m = trainingIn(d); return m && <Session of={m} day={d.date} small />; };
 /** `lead`: the stretch before ended with nothing on, and has spoken for the first of these. `tail`: how far the days with nothing on go past the end of this one. */
 function Runs({ of: s, days, focus, within, next, lead, tail, calm }: { of: Span; days: Shown[]; focus: string; within?: string; next?: string; lead?: boolean; tail?: string; calm?: boolean }) {
   const { today } = useNow(), coming = useComing('diary', 'gen1-calendar', !within), all = runsOf(days, s, focus).map((r) => 'day' in r || r.to !== s.last || !tail ? r : { ...r, to: tail }); if (lead && all[0] && !('day' in all[0])) all.shift();
   return <>{all.map((r) => 'day' in r
-    ? r.day.date === focus ? null : calm && r.day.date > focus && r.day.date !== today ? <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Folded id={r.day.date} of={r.day.moments} usual={opensItself(r.day, next) || r.day.moments.some(beside)} title={dayName(r.day.date, today)} label={aheadSaid(r.day)}><Moments of={r.day} next={next} /></Folded></DayPart>
+    ? r.day.date === focus ? null : calm && r.day.date > focus && r.day.date !== today ? <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Folded id={r.day.date} of={r.day.moments} usual={opensItself(r.day, next) || r.day.moments.some(beside)} title={dayName(r.day.date, today)} label={aheadSaid(r.day)} picture={drawnBy(r.day)}><Moments of={r.day} next={next} /></Folded></DayPart>
     : <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Label>{dayName(r.day.date, today)}</Label><Moments of={r.day} within={within} next={next} /></DayPart>
     : <DayPart key={r.from} day={r.from} label={runName(r.from, r.to, today)}><Label>{runName(r.from, r.to, today)}</Label><DayNote>{coming ? 'Nothing here yet.' : days.some((d) => d.hid && d.date >= r.from && d.date <= r.to) ? 'Nothing else.' : r.to < today ? 'Nothing was planned.' : 'Nothing planned.'}</DayNote></DayPart>)}</>;
 }

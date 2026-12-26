@@ -1,12 +1,13 @@
 // Everything worth knowing about one item, as its own page says it: the line under its name, its facts one by one, what
 // can be done to it, and where it came from and who can see it. Pure.
 import type { AnswerOf, Brief, Item } from '@inflite/contract';
+import { minutesSaid } from '@inflite/ui/more/written.ts';
 import { withName } from './apart.ts';
 import { onlyThis, type Around } from './draft.ts';
 import { detailOf, expiryName, hrefOf, sourceOf, type Action, type Moment, type Space } from './kinds.ts';
 import { whoSees } from './rights.ts';
 import { splitName } from '../screens/money/before.ts';
-import { DAY, METRIC, MIN, beforeName, cap, dateName, dayAt, dayShort, degrees, distance, height, lengthName, listOf, money, repeatName, sizeName, speed, timeAt, units, whenName } from './words.ts';
+import { DAY, METRIC, MIN, beforeName, cap, dateName, dayAt, dayShort, degrees, distance, height, dayName, lengthName, listOf, money, monthName, repeatName, sizeName, speed, timeAt, units, weekdayName, whenName } from './words.ts';
 
 export interface Way { label: string; href: string; /** outside InFlite */ out?: boolean }
 /** One line of what's known: a few words, someone's own words, people by their ids, or ways to somewhere. */
@@ -43,19 +44,45 @@ export function sortOf(mime: string | undefined, name: string): string {
 /* ---- the line under its name ---- */
 const ended = (s: string) => /[.!?…]$/.test(s) ? s : `${s}.`, sentences = (...all: (string | false | undefined)[]) => { const s = all.filter((x): x is string => !!x); return s.length > 1 ? s.map(ended).join(' ') : s[0] ?? ''; };
 const OUT = new Set(['ride', 'run', 'walk']);
-/** "Box Hill loop, 62 km. Back by 12:10." `on`: which day of a repeat. `told`: what the day says about it, the weather above all. */
-export function leadOf(item: Item, a: Around, o: { on?: string; linked?: Brief[]; told?: string } = {}): string {
+/** "Box Hill loop, 62 km. Back by 12:10." `on`: which day of a repeat. `told`: what the day says about it, the weather above all. `drawn`: its day and figures are drawn under it. */
+export function leadOf(item: Item, a: Around, o: { on?: string; linked?: Brief[]; told?: string; drawn?: boolean } = {}): string {
   const today = dayAt(a.zone, a.now), i = item.type === 'event' && item.data.repeat && o.on ? onlyThis(item, o.on, a).item : item;
   switch (i.type) {
-    case 'event': return i.data.poll && !i.data.poll.settled ? detailOf(i, a.zone, a.now) : whenName(i, a.zone, today);
+    case 'event': return i.data.poll && !i.data.poll.settled ? detailOf(i, a.zone, a.now) : o.drawn && leafOf(item, a, o.on) ? '' : whenName(i, a.zone, today);
     case 'activity': {
-      const d = i.data, route = o.linked?.find((x) => x.id === d.route)?.title, far = [route, d.distance ? distance(d.distance) : ''].filter(Boolean).join(', '), ends = i.ends ?? (i.starts && d.minutes ? new Date(Date.parse(i.starts) + d.minutes * MIN).toISOString() : undefined);
-      return sentences(far, d.planned && !d.done && ends && Date.parse(ends) > a.now && `${OUT.has(d.sport) ? 'Back' : 'Done'} by ${timeAt(a.zone, ends)}`, o.told); // (when it is and how long are facts of their own, under it)
+      const d = i.data, drawn = !!o.drawn && !!leafOf(i, a), route = o.linked?.find((x) => x.id === d.route)?.title, far = [route, d.distance && !o.drawn ? distance(d.distance) : ''].filter(Boolean).join(', '), ends = endOf(i);
+      return sentences(far, !drawn && d.planned && !d.done && ends && Date.parse(ends) > a.now && `${OUT.has(d.sport) ? 'Back' : 'Done'} by ${timeAt(a.zone, ends)}`, o.told); // (when it is and how long are facts of their own, under it)
     }
     case 'document': return i.data.kind === 'file' ? sentences([sortOf(i.data.mime, i.title), i.data.size !== undefined ? sizeName(i.data.size) : ''].filter(Boolean).join(', '), i.data.expires && expiryName(i.data.expires, today)) : detailOf(i, a.zone, a.now);
     case 'message': return i.data.lands ? detailOf(i, a.zone, a.now) : i.data.from ?? '';
     case 'place': return i.data.home ? 'Home' : ''; default: return cap(detailOf(i, a.zone, a.now));
   }
+}
+
+/* ---- what's drawn of it ---- */
+const endOf = (i: Of<'activity'>) => i.ends ?? (i.starts && i.data.minutes ? new Date(Date.parse(i.starts) + i.data.minutes * MIN).toISOString() : undefined);
+/** Its day as a leaf of the calendar (`label` is all of it, in words), and its hours to go beside that. */
+export interface Leaf { weekday: string; date: string; month: string; label: string; /** "Tomorrow", when it's as near as that */ near?: string; hours?: string }
+/** Null for what's sealed, what isn't on a calendar or has no day, and a vote that hasn't settled which. `on`: which day of a repeat. */
+export function leafOf(item: Item, a: Around, on?: string): Leaf | null {
+  if (item.sealed || item.type !== 'event' && item.type !== 'activity' || item.type === 'event' && item.data.poll && !item.data.poll.settled) return null; const i = item.type === 'event' && item.data.repeat && on ? onlyThis(item, on, a).item : item, day = i.allDay ?? (i.starts ? dayAt(a.zone, i.starts) : null); if (!day) return null;
+  const today = dayAt(a.zone, a.now), named = dayName(day, today), whole = `${weekdayName(day)} ${dateName(day, today)}`, to = i.type === 'activity' && !i.allDay ? { ...i, ends: endOf(i) } : i, when = whenName(to, a.zone, today);
+  const hours = !i.allDay ? when.slice(named.length + 2) : when !== named ? when : item.type === 'event' ? 'All day' : item.data.planned && !item.data.done ? 'Any time' : undefined; return { weekday: weekdayName(day).slice(0, 3), date: String(Number(day.slice(8))), month: monthName(day).slice(0, 3), label: whole, near: named === whole ? undefined : named, hours };
+}
+/** How far, how high, how long and how hard. `way`: the route it's to go, for what a plan doesn't say itself. */
+export function figuresOf(item: Item, way?: { distance?: number; climb?: number }): { value: string; unit?: string; name: string }[] {
+  if (item.type !== 'activity' || item.sealed) return []; const d = item.data, plan = d.planned && !d.done, far = d.distance ?? (plan ? way?.distance : undefined), up = d.climb ?? (plan ? way?.climb : undefined), split = (s: string, name: string) => { const at = s.lastIndexOf(' '); return { value: s.slice(0, at), unit: s.slice(at + 1), name }; };
+  return [...far ? [split(distance(far), 'Distance')] : [], ...up ? [split(height(up), 'Climbing')] : [], ...d.minutes ? [{ value: minutesSaid(Math.round(d.minutes)), name: 'Time' }] : [], ...d.load ? [{ value: String(Math.round(d.load)), name: 'Load' }] : [], ...d.power ? [{ value: String(Math.round(d.power)), unit: 'W', name: 'Average power' }] : [], ...d.heart ? [{ value: String(Math.round(d.heart)), unit: 'bpm', name: 'Heart rate' }] : []];
+}
+/** Which pictures there could be of it: a session's shape, the route it goes, where it went, or the place it's at. `mine`: it's theirs to change, so it may be in their training. */
+export function picturesOf(item: Item, mine: boolean): { session?: true; route?: string; went?: true; place?: string } {
+  if (item.sealed) return {}; if (item.type === 'event') { const at = item.data.location?.trim(); return at && !webOf(at) ? { place: at } : {}; } if (item.type !== 'activity') return {};
+  const d = item.data, plan = d.planned && !d.done; return { ...mine && plan && d.sport !== 'strength' ? { session: true } : {}, ...d.route ? { route: d.route } : !plan && !d.indoor ? { went: true } : {} };
+}
+/** The place they've kept that's meant by what's written: by its name, its address or both, and only when there's just the one; or one it's linked to. Nothing's ever looked up. */
+export function placeIn(all: Item[], said: string, linked: string[]): Of<'place'> | undefined {
+  const plain = (s: string | undefined) => (s ?? '').toLowerCase().replace(/[\s,]+/g, ' ').trim(), at = plain(said), places = all.filter((i): i is Of<'place'> => i.type === 'place' && !i.sealed), one = places.filter((p) => [p.title, p.data.address, `${p.title} ${p.data.address ?? ''}`].some((x) => !!at && plain(x) === at));
+  if (one.length) return one.length === 1 ? one[0] : undefined; const by = places.filter((p) => linked.includes(p.id)); return by.length === 1 ? by[0] : undefined;
 }
 
 /* ---- its facts ---- */
@@ -64,7 +91,8 @@ const text = (name: string, t: string | false | undefined): Fact[] => t ? [{ nam
 const cityOf = (zone: string) => zone.split('/').at(-1)!.replaceAll('_', ' ');
 /** "18:30 there", for something on another clock. */
 function elsewhere(i: Of<'event'>, a: Around): Fact[] { const z = i.data.zone; if (!z || !i.starts || z === a.zone || /^(UTC|Etc\/|GMT)/.test(z) || timeAt(z, i.starts) === timeAt(a.zone, i.starts)) return []; return text('Time there', `${timeAt(z, i.starts)} in ${cityOf(z)}`); }
-export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[] } = {}): Fact[] {
+/** `drawn`: without what leafOf and figuresOf draw. */
+export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[]; drawn?: boolean } = {}): Fact[] {
   const today = dayAt(a.zone, a.now), named = (id: string | undefined): Way[] => { const b = id && o.linked?.find((x) => x.id === id); return b ? [{ label: b.title || 'Untitled', href: hrefOf(b) }] : []; }, way = (name: string, ways: Way[]): Fact[] => ways.length ? [{ name, ways }] : [];
   switch (item.type) {
     case 'event': {
@@ -78,6 +106,7 @@ export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[
     case 'message': return [...text('From', item.data.lands ? item.data.from : undefined), ...text('Distance', item.data.miles !== undefined && distance(item.data.miles * 1609.344, units.value === METRIC ? { ...METRIC, distance: 'mi' } : units.value)), ...(item.data.preview ? [{ name: 'It says', words: item.data.preview }] : [])];
     case 'activity': {
       const d = item.data, sort = d.effort ? /ride|run|swim|walk|activity|session/i.test(d.effort) ? d.effort : `${cap(d.effort)} ${SPORT[d.sport].toLowerCase()}` : SPORT[d.sport], hard = [d.load ? `training load ${Math.round(d.load)}` : '', d.power ? `${Math.round(d.power)} watts` : '', d.heart ? `${Math.round(d.heart)} beats a minute` : ''].filter(Boolean).join(', ');
+      if (o.drawn) return [...text(d.planned && !d.done ? 'The plan' : 'What you did', !item.title.toLowerCase().includes(sort.toLowerCase()) && cap(sort)), ...words(d.notes)];
       return [...text('When', whenName(item, a.zone, today)), ...text(d.planned && !d.done ? 'The plan' : 'What you did', [sort.toLowerCase() !== item.title.trim().toLowerCase() && sort, d.minutes ? lengthName(d.minutes) : '', d.climb ? `${height(d.climb)} climbing` : ''].filter(Boolean).join(', ')), ...text('How hard', cap(hard)), ...words(d.notes)];
     }
     case 'money': {

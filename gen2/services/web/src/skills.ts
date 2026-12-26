@@ -13,7 +13,7 @@ export const skillAt = (uri: unknown) => skills.find((s) => s.uri === uri);
 export const wordsAt = (uri: unknown) => { const g = guides.find((x) => uriOf(x.name) === uri); return g && { uri: uriOf(g.name), text: g.text }; };
 
 const what = z.enum(guides.map((g) => g.name)).describe(guides.map((g) => `${g.name}: ${g.description}`).join(' '));
-export const HOW = { name: 'how_to', title: 'How to use InFlite', description: 'A short guide to doing one thing well here: planning a week, finding a time with other people, or doing a regular job. Read the one you need before you start.', inputSchema: schema(z.object({ what }), 'input'), annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } };
+export const HOW = { name: 'how_to', title: 'How to use InFlite', description: 'A short guide to doing one thing well here: planning a week, finding a time with other people, planning a ride or their training, or doing a regular job. Read the one you need before you start.', inputSchema: schema(z.object({ what }), 'input'), annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } };
 /** The same words, without what's at their head. */
 export function howTo(args: unknown) {
   const name = what.safeParse((args as { what?: unknown } | undefined)?.what).data, g = guides.find((x) => x.name === name);

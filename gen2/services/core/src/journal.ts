@@ -1,24 +1,25 @@
 // Every change, who made it and why, and the way back. Undo writes what was there before, as a change of its own, if
 // nothing has changed since; otherwise it says why it can't.
 import { Refused, type Actor, type Item, type ItemType, placeOf } from '@inflite/contract';
-import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
+import { cursorOf, iso, ms, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
-import { movedIn, numberBack } from './fitness/numbers.ts';
+import { movedIn as numberIn, numberBack } from './fitness/numbers.ts';
+import { settingsBack, settingsIn } from './fitness/settings.ts';
 import { isFolder, removeAll } from './folders.ts';
 import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
-import { zoneOr } from './views/when.ts';
+import { startOf, zoneOr } from './views/when.ts';
 import { reaches, within } from './spaces.ts';
-import { outside } from './fitness/alone.ts';
+import { outside, unsaid } from './fitness/alone.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
 import { answered, isApp, unanswered } from './votes.ts';
-import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, matters, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, matters, mayHave, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
-type Kept = Entry & { undone: number | null };
+type Kept = Entry & { undone: number | null }; type Answer = Awaited<ReturnType<Core['changes.list']>>;
 type Shown = Awaited<ReturnType<Core['journal.list']>>['entries'][number];
 /** How long a change can be taken back. After that, what was there before is forgotten (tidy). */
 export const KEPT = 30 * 864e5;
@@ -27,6 +28,8 @@ export const KEPT = 30 * 864e5;
 export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string; /** payments it put down as what settled a bill. With an item, the bill's own, that's all it did */ pays?: Pay[] }
 interface Its { id: string; title: string }
 const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null && !movedIn(e);
+/** One about a number of theirs, or what their training plan goes by, which each have their own way back. */
+const movedIn = (e: Kept) => numberIn(e) ?? settingsIn(e);
 /** Where what's found in someone's mail comes from: ours, and the older InFlite's. */
 const READ = new Set(['mail', 'gen1-day']);
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
@@ -155,7 +158,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   // (what was done together, or moved from one space to another, can be of things an app wasn't given)
   if (c.actor.spaces !== undefined && (many(e) || movedIn(e) || elsewhere(c.actor, e))) throw new Refused('not_allowed', ONLY_YOU);
   if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
-  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await numberBack(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
+  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await (numberIn(e) ? numberBack : settingsBack)(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !reaches(c.actor, row.space)) throw new Refused('not_found'); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);
@@ -173,7 +176,21 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
 /** An entry about no one item: "Google Calendar added 212 things". */
 export const said = (c: Ctx, space: string, say: string, by: Entry['by'], who: string): Entry => ({ id: `jrn_${crypto.randomUUID().replaceAll('-', '')}`, at: +c.now, account: c.actor.account, space, item: null, by, who, why: null, say, did: 'said', before: null, after: null, version: null, plan: null, undoes: null });
 
-export const journal: Pick<Core, 'journal.list' | 'journal.undo' | 'journal.say'> = {
+const LATELY = 2 * 864e5, LINES = 60;
+export const journal: Pick<Core, 'journal.list' | 'journal.undo' | 'journal.say' | 'changes.list'> = {
+  /** What's new, to somebody who's been away. The lines that are kept name whatever they like, so a thing is told of only if it could be read itself, as it is now, and is always said again from that. */
+  async 'changes.list'(c) {
+    const db = c.env.DB, a = c.actor, zone = zoneOr(a.zone), now = +c.now, { since: said } = c.query, since = Math.max(now - KEPT, said === undefined ? now - LATELY : said.length > 10 ? ms(said) : startOf(zone, said)), spaces = await visible(db, a);
+    const { results } = await db.prepare(`SELECT * FROM journal WHERE space IN (SELECT value FROM json_each(?1)) AND at >= ?2 AND undone IS NULL AND undoes IS NULL AND (item IS NULL OR 1${unsaid(a, 'journal.item')}) ORDER BY at DESC, rowid DESC LIMIT 1000`).bind(JSON.stringify(spaces), since).all<Kept>(), rows = await findAll(db, results.flatMap((e) => e.item ?? [])), had = new Map<string, Answer['changes'][number]>();
+    for (const e of results) {
+      const r = e.item ? rows.get(e.item) : undefined, by = e.by === 'you' && e.account !== a.account ? 'member' : e.by, line = { at: iso(e.at), by, ...(e.account !== a.account ? { who: e.who } : {}) };
+      // (with nothing it's about, only their own numbers and what their plan goes by are anything to tell)
+      if (!e.item) { if (movedIn(e) && e.account === a.account && mayRead(a, 'activity')) had.set(e.id, { ...line, say: e.say }); continue; }
+      if (!r || r.sealed || r.type === 'message' || !mayHave(a, r) || !spaces.includes(r.space) || elsewhere(a, e) || answered(e, r)) continue;
+      const seen = had.get(r.id); if (seen) { seen.times = (seen.times ?? 1) + 1; continue; } had.set(r.id, { ...line, say: bare(e, r, a), item: r.id, type: r.type, title: r.title, ...(r.deleted !== null ? { gone: true as const } : {}) });
+    }
+    const all = [...had.values()]; return { since: iso(since), changes: all.slice(0, LINES), more: Math.max(0, all.length - LINES) };
+  },
   /** Something another service did, that there's no item for: only the front door says so. */
   async 'journal.say'(c) { await c.env.DB.batch(journalled(c.env.DB, c.body.entries.map((e) => said(c, e.space, e.say, 'you', c.actor.name)))); for (const e of c.body.entries) c.touch(e.space, 'items'); return { ok: true }; },
   async 'journal.list'(c) {

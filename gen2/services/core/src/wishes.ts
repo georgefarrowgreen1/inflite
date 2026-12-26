@@ -10,7 +10,7 @@ import { likesOf } from './likes.ts';
 import { taken, whole, type Taken } from './gaps.ts';
 import type { Step } from './gone.ts';
 import { AGAIN, CHANGED, MOST, WAITS, add, allOwn, asPerson, carry, heard, isApp, itsOwn, lately, line, notByCard, one, plans, renamed, replace, runOf, described, forApp, seen, told, type New, type PlanRow } from './plans.ts';
-import { dataOf, findAll } from './store.ts';
+import { dataOf, find, findAll } from './store.ts';
 import { times, type Likes, type Offer as Found, type Wish } from './times.ts';
 import { dateName, count, listOf, weekdayName } from './views/say.ts';
 import { DAY, MIN, addDays, dayAt, daysFrom, startOf, zoneOr } from './views/when.ts';
@@ -35,14 +35,14 @@ const OUT = new Set(['ride', 'run', 'walk']);
 const USUAL: Likes = { before: null, room: 15, clear: [] };
 const tidy = (s: string) => s.normalize('NFC').trim().toLowerCase();
 /** Times for them all, as `a` may see the days. `at`: when something is already, where it stays if it can. */
-async function work(c: Pick<Ctx, 'env' | 'now' | 'later'>, a: Actor, things: Thing[], at = new Map<string, string>()): Promise<Wishes> {
+async function work(c: Pick<Ctx, 'env' | 'now' | 'later'>, a: Actor, things: Thing[], at = new Map<string, string>(), /** what's there already and is to be left out of the way: the thing itself */ but?: string): Promise<Wishes> {
   const { env } = c, now = +c.now, zone = zoneOr(a.zone), from = things.map((t) => t.from).sort()[0]!, to = things.map((t) => t.to).sort().at(-1)!, out = (t: Thing) => t.outdoors ?? (t.type === 'activity' && OUT.has(t.sport ?? '')), home = may(a, 'weather:read') ? await homeOf(env, a, now) : null;
   // (where they live comes with the weather, as it does in `me.get`. Without that nothing here goes by it, or guesses at a place and the time it takes to get there would find it)
   const [on, likes, places, sky] = await Promise.all([taken(env.DB, a.busy ? whole(a) : a, startOf(zone, addDays(from, -2)), startOf(zone, addDays(to, 3))), may(a, 'day:read') ? likesOf(env.DB, a.account) : USUAL, may(a, 'items:read') ? keysHere(env, a).then((all) => all.filter((p) => home || p.key !== 'home')) : [], home && things.some(out) ? forecast(env, home, now, purseFor(a, true), { later: c.later }).catch(() => null) : null]);
   /** Where it is, if that's home or a place of theirs it can see: undefined when it doesn't say, and null when nobody can tell. */
   const spot = (where?: string) => { if (where === undefined) return undefined; const w = tidy(where); return home && (w === 'home' || w === tidy(home.label)) ? home : places.find((p) => p.key === where || tidy(p.label) === w) ?? null; };
   const wishes = things.map((t): Wish => { const held = at.get(t.key), around = held ?? t.around; return { key: t.key, minutes: t.minutes, from: t.from, to: t.to, ...(around === undefined ? {} : { around: iso(ms(around)) }), ...(out(t) ? { out: true } : {}), ...(t.where === undefined ? {} : { at: spot(t.where) ?? null }), ...(held ? { held: true as const } : {}) }; });
-  const offers = times(wishes, { zone, now, busy: on.map((o) => [o.from, o.to]), likes, home, forecast: sky, whys: true });
+  const offers = times(wishes, { zone, now, busy: on.flatMap((o) => o.r.id === but ? [] : [[o.from, o.to]]), likes, home, forecast: sky, whys: true });
   return { things, offers: offers.map(({ key, ...o }, i) => ({ key, title: things[i]!.title, ...o })), unseen: partly(a) };
 }
 /** The steps of a plan of it, in the order of the days. */
@@ -58,7 +58,7 @@ const quoted = (all: { title: string }[]) => listOf(all.map((o) => `“${o.title
 function saying(a: Actor, w: Wishes): string {
   const has = w.offers.filter((o) => o.times.length), none = w.offers.filter((o) => o.none), app = a.app ?? 'this', all: string[] = [];
   if (has.length) all.push(`${count(has.length, 'new thing')}.`, w.unseen ? has.length > 1 ? `None clash with what ${app} can see.` : `It doesn’t clash with anything ${app} can see.` : has.length > 1 ? 'None of them clash.' : 'It doesn’t clash with anything.');
-  if (w.unseen) all.push(!may(a, 'day:read') && !may(a, 'items:read') ? 'I can’t see what’s in your day, so check these against it.' : a.spaces !== undefined ? 'I can’t see your shared spaces, so check these against them.' : 'I can’t see your training, so check these against it.');
+  if (w.unseen) all.push(!may(a, 'day:read') && !may(a, 'items:read') ? 'I can’t see what’s in your day, so check these against it.' : a.spaces !== undefined ? a.spaces.length ? 'I only see the shared spaces you’ve chosen for me, so check these against any others.' : 'I can’t see your shared spaces, so check these against them.' : 'I can’t see your training, so check these against it.');
   for (const o of none) all.push(`There’s no time that works for “${o.title}”: ${NONE[o.none!]}.`);
   for (const k of ['weather', 'travel', 'dark'] as const) { const not = has.filter((o) => o.unchecked?.includes(k)); if (not.length) all.push(`For ${quoted(not)}, ${NOT[k]} couldn’t be checked.`); }
   return all.join(' ');
@@ -134,7 +134,19 @@ async function follow(c: Ctx, app: Actor, id: string): Promise<void> {
   try { await warn(c, row, app, done); const { tried: _, ...rest } = w; await kept(rest); } catch (e) { broke('plans.keep', e); }
 }
 
-export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 'plans.keep' | 'plans.week' | 'plans.clashes'> = {
+const WRONG = { busy: 'something else is on then', far: 'there isn’t time to get there and back', wet: 'it’s wet then', dark: 'it’s dark then', likes: 'it’s in time they keep clear, or earlier than they like' } as const, MOVES = new Set(['activity', 'event']);
+export const wishes: Pick<Core, 'items.better' | 'plans.wish' | 'plans.move' | 'plans.checked' | 'plans.keep' | 'plans.week' | 'plans.clashes'> = {
+  /** (it only says. To move it is a change like any other, and is put forward as one) */
+  async 'items.better'(c) {
+    const a = c.actor, row = await find(c.env.DB, a, c.params.id), zone = zoneOr(a.zone); if (!MOVES.has(row.type) || row.starts === null) throw new Refused('cannot', 'That has no time to look at.', { field: 'id' }); if (row.repeats) throw new Refused('cannot', 'That one repeats, so it has more than one time.', { field: 'id' }); if (row.starts <= +c.now) throw new Refused('cannot', 'That’s begun already.', { field: 'id' });
+    const d = dataOf<'activity' & 'event'>(row) as { sport?: string; minutes?: number; indoor?: boolean; done?: boolean; location?: string }, minutes = Math.round(row.ends !== null ? (row.ends - row.starts) / MIN : d.minutes ?? 60) || 60; if (minutes > 840) throw new Refused('cannot', 'That lasts too long to find another time for.', { field: 'id' });
+    const from = dayAt(zone, row.starts), to = c.query.to ?? from; if (to < from || daysFrom(from, to) > 7) throw new Refused('bad_request', 'Give a day from the one it’s on to a week after.', { field: 'to' });
+    const start = iso(row.starts), thing: Thing = { key: '1', title: row.title, type: row.type as 'activity' | 'event', minutes, from, to, around: start, ...(d.sport ? { sport: d.sport as Thing['sport'] } : {}), ...(d.indoor ? { outdoors: false } : {}), ...(d.location ? { where: d.location } : {}) }, w = await work(c, a, [thing], undefined, row.id), { key: _k, title: _t, ...o } = forAll(w.offers)[0]!, fine = !!o.times[0] && ms(o.times[0].start) === row.starts;
+    // (one that isn't on a quarter hour is only as wrong as the quarter hour nearest it)
+    const ok = fine || !!o.times[0] && !o.moved && Math.abs(ms(o.times[0].start) - row.starts) <= 15 * MIN, why = w.offers[0]!.also ?? (o.moved ? [o.moved] : []), blind = w.unseen ? ' I may not see all of their day, so check it against the rest.' : '', not = (['weather', 'travel', 'dark'] as const).filter((k) => o.unchecked?.includes(k)).map((k) => NOT[k]);
+    const say = ok ? `“${row.title}” is fine when it is.` : o.none ? `There’s no better time for “${row.title}” ${from === to ? 'that day' : 'on those days'}: ${NONE[o.none]}.` : `${why.length ? `“${row.title}” would be better at another time: ${listOf(why.map((x) => WRONG[x]))}.` : `“${row.title}” could be at another time.`} change_item moves it.`;
+    return { id: row.id, title: row.title, now: { start, end: iso(row.starts + minutes * MIN) }, fine: ok, ...o, unseen: w.unseen, say: `${say}${not.length ? ` I couldn’t check ${listOf(not)}.` : ''}${blind}` };
+  },
   async 'plans.wish'(c) {
     const db = c.env.DB, a = c.actor, app = isApp(a), { title } = c.body, things = c.body.things.map((t, i): Thing => ({ ...t, key: String(i + 1) })), by = { app: app ? a.access : null, app_name: app ? a.app?.slice(0, 80) ?? null : null, same: app ? await hashText(JSON.stringify(['wish', title, things])) : null, run: await runOf(c, null) };
     const again = async () => { const id = app ? await db.prepare(lately(1)).bind(a.account, a.access, by.same, +c.now - AGAIN).first<string>('id') : null; if (!id) return null; const r = await one(c, id); return shown(c, r.theirs ? await db.prepare('SELECT * FROM plans WHERE account = ?1 AND app = ?2 AND same = ?3 AND theirs IS NULL ORDER BY rowid DESC LIMIT 1').bind(a.account, a.access, by.same).first<PlanRow>() ?? r : r); };
