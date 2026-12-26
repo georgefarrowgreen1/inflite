@@ -115,7 +115,11 @@ export async function propose(w: World, a: Actor, body: unknown): Promise<{ out:
 /** Keeps a plan InFlite found the times for. By itself an app does only what it may do at once. Anything else waits, as it would have. */
 async function keep(w: World, a: Actor, { plan, steps }: { plan: string; steps?: string[] }): Promise<z.infer<typeof Kept>> {
   await limitTo(w.env, 'plans.make', counted(a), 30); if (!atOnce(a)) return outcome(w, a, plan, await send(w, 'plans.one', asSystem(a), { params: { id: plan } }));
-  const { rest, offers, ...s } = await send(w, 'plans.keep', asItself(a), { body: { id: plan, ...(steps ? { steps } : {}), how: 'once' } }), out = outcome(w, a, plan, s); if (!offers?.length) return out;
+  return keepIt(w, a, plan, steps, 'once');
+}
+/** `how`: whoever asks has seen to it that this may be done now, that way. Core sees to it as well. */
+export async function keepIt(w: World, a: Actor, plan: string, steps: string[] | undefined, how: 'once' | 'card'): Promise<z.infer<typeof Kept>> {
+  const { rest, offers, ...s } = await send(w, 'plans.keep', asItself(a), { body: { id: plan, ...(steps ? { steps } : {}), how } }), out = outcome(w, a, plan, s); if (!offers?.length) return out;
   const n = s.did.length, all = n + offers.length, none = offers.filter((o) => !o.times.length).map((o) => `“${o.title}”`), more = rest ? ' There are new times for it in `rest`, which waits for a yes.' : '';
   const say = `${n ? `${n} of the ${all} fit, and ${n === 1 ? 'it’s' : 'they’re'} done. ${offers.length === 1 ? 'One doesn’t' : `${offers.length} don’t`} fit any more.` : 'None of it fits any more, so nothing’s been added.'}${more}${none.length ? ` There’s no time now for ${new Intl.ListFormat('en-GB').format(none)}.` : ''}${n ? ' undo_change puts back what was done.' : ''}`;
   return { ...out, say, offers, ...(rest ? { rest, open: openOf(w, rest.id) } : {}) };

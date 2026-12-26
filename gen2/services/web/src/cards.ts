@@ -66,8 +66,8 @@ const plan = {
   ...ours, app: words(80).describe('the assistant’s name, as the person sees it: the plan’s app_name'), change: Id.describe('the plan’s id: the newest by `next`'),
   state: STATE,
   here: z.boolean().describe('whether a yes on the card would be enough: `yours`, worked out now. False: its button opens InFlite'), mail: z.literal(true).optional().describe('it isn’t, because the assistant can read Mail'), long: z.literal(true).optional().describe('it isn’t, because some of what it would do is too long to be shown whole'), already: z.literal(true).optional().describe('it isn’t, because some of it changes what’s there already, and this assistant asks in the chat'),
-  undo: z.boolean().describe('whether card_undo would work now: `once` is 1 or 2, and `yours` could still be true'),
-  kept: z.int().min(0).max(20).describe('how many of its steps were done: plans.one’s `did`'), done: Instant.optional().describe('when: Plan.done'),
+  undo: z.boolean().describe('whether card_undo would work now: `once` is 1 or 2, `yours` could still be true, and there’s something left that can be put back'),
+  kept: z.int().min(0).max(20).describe('how many of its steps were done and still are: plans.one’s `did`, less `back`'), back: z.int().min(1).max(20).optional().describe('how many were done and have been put back since, when some haven’t'), done: Instant.optional().describe('when: Plan.done'),
 };
 /** Changes that wait for a yes, or that were done: every tool that makes a plan, and card_state, card_yes, card_no and card_undo of one. */
 export const YesCard = z.strictObject({
@@ -88,6 +88,7 @@ const time = { start: Instant.describe('Offer.times[].start'), end: Instant.desc
 const thing = z.strictObject({
   id: words(40).describe('Step.id; or Offer.key, for one with no time'), title: words(500).describe('Step.item.title, or the wish’s own'),
   start: Instant.optional().describe('the time it has in the plan now: one of `times`. Left out when none was found'), times: z.array(z.strictObject(time)).max(3).describe('Offer.times: what card_move may choose from'),
+  about: words(400).optional().describe('what else it has, so that nothing’s kept unseen: that it’s a to-do, or the kind of training, and where it is'),
   moved: z.enum(['busy', 'far', 'wet', 'dark', 'likes']).optional().describe('Offer.moved: why it isn’t when it was first asked for'), none: z.enum(['full', 'wet', 'far', 'dark', 'never']).optional().describe('Offer.none: why it has no time'),
   unchecked: z.array(z.enum(['weather', 'travel', 'dark'])).max(3).optional().describe('Offer.unchecked'),
 });
