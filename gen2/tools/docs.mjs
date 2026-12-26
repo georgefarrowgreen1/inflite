@@ -1,6 +1,6 @@
 // Writes the API's documentation from the contract: node tools/docs.mjs, or --check to see that what's written is what the contract says now.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
-import { errors, routes, scopes, statusRoutes } from '@inflite/contract'; import { built, openapi, schema } from '../services/web/src/openapi.ts';
+import { DIRECT, errors, listed, routes, scopes, statusRoutes } from '@inflite/contract'; import { built, openapi, schema } from '../services/web/src/openapi.ts';
 const root = resolve(import.meta.dirname, '..'), ORIGIN = 'https://inflite.ai', STATUS = 'https://status.inflite.ai', HEAD = '<!-- Written by tools/docs.mjs from packages/contract. Change that, then run: npm run docs -->';
 
 /** A JSON Schema said as briefly as a type is. */
@@ -30,11 +30,12 @@ export function docs() {
     '- **An edit** carries the `version` it was looking at. If that’s out of date the answer is `changed_elsewhere`, with the version there is now in `current`.',
     '- **An error** is always `{ error: { code, message } }`: the code is for programs, the message is for people.', '',
     '## Errors', '', '| Code | Status | What it says |', '| --- | --- | --- |', ...Object.entries(errors).map(([c, [n, say]]) => `| \`${c}\` | ${n} | ${say} |`), '',
-    '## Permissions', '', '| Permission | What it allows |', '| --- | --- |', ...Object.entries(scopes).map(([s, say]) => `| \`${s}\` | ${say} |`), ''];
+    '## Permissions', '', '| Permission | What it allows |', '| --- | --- |', ...Object.entries(scopes).map(([s, say]) => `| \`${s}\` | ${say} |`), '',
+    `Only a personal token can have ${DIRECT.map((s) => `\`${s}\``).join(', ').replace(/, (?=[^,]*$)/, ' or ')}. An outside app never does, whatever it asks for: it puts changes forward with \`plans.make\`, and whoever let it in approves them. What an app may reach can be changed at any time, and it holds from its next request.`, ''];
   const said = (name, r) => {
     const sent = [['in the address', r.params], ['in the query', built(r.query, r)], ['in the body', r.raw === 'in' ? null : built(r.body, r)]].filter(([, s]) => s).map(([where, s]) => `- Sent ${where}: ${told(s, 'input')}`);
     return [`### ${r.method} ${r.path}`, '', `${r.summary}. \`${name}\``, '',
-      `- Who: ${WHO[r.access]}${r.guests === false ? ', not a guest' : ''}${r.scope ? `, or \`${r.scope}\`` : ''}${r.limit ? `. At most ${r.limit} a minute` : ''}`, ...sent, ...(r.raw === 'in' ? ['- Sent: bytes'] : []),
+      `- Who: ${WHO[r.access]}${r.guests === false ? ', not a guest' : ''}${listed(r.scope).map((s) => `, or \`${s}\``).join('')}${r.limit ? `. At most ${r.limit} a minute` : ''}`, ...sent, ...(r.raw === 'in' ? ['- Sent: bytes'] : []),
       `- Answer: ${r.raw === 'out' ? 'bytes' : told(r.output, 'output')}`, ...(r.tool ? [`- Ask’s tool: \`${r.tool}\``] : []), ''];
   };
   for (const [part, title] of Object.entries(PARTS)) { const own = all.filter(([, r]) => r.service === part && r.access !== 'internal' && r.path.startsWith('/v2/')); if (own.length) out.push(`## ${title}`, '', ...own.flatMap(([n, r]) => said(n, r))); }

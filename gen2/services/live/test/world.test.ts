@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { DatabaseSync } from 'node:sqlite';
 import { Refused, type Actor, type BodyOf } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { courseCode } from '@inflite/astra/rules/progress.js'; import { venues } from '@inflite/astra/rules/race-rules.js';
-import { World } from '../src/world.ts'; import { world as inflite } from './stand.ts';
+import { FREE, World, openRoom } from '../src/world.ts'; import { world as inflite } from './stand.ts';
 
 type Said = Record<string, unknown> & { t: string; riders?: Row[] }; type Row = Record<string, unknown> & { id: string; name: string; s: number; updated: number };
 type Entry = { account: string; name: string; team: number; joined: string; metres: number; stamp: string | null; finish: number | null }; type Event = { id: string; kind: 'race'; course: string; starts: string; series?: string; round?: number; entries: Entry[] };
@@ -50,6 +50,10 @@ const ids = (r: Said) => (r.riders ?? []).map((x) => x.id), refused = (code: str
 /** Two friends out together, each of whom has seen the other. */
 async function two(o: Parameters<typeof scene>[0] = {}) { const s = await scene(o), a = await s.open(s.ada), t = await s.open(s.tom), A = await a.at('join'), T = await t.at('join', { s: 900 }); await a.at('move', { session: A.session }); return { ...s, a, t, A: { session: A.session }, T: { session: T.session } }; }
 
+test('no app or key of theirs is let onto the road, whatever it may do', async () => {
+  const s = await scene(); for (const via of ['app', 'token'] as const) { const a = s.actor('acc_ada', { via, scopes: ['rides:read', 'rides:write'] }); await assert.rejects(s.open(a), { code: 'not_allowed' }); await assert.rejects(async () => openRoom(s.w.env, FREE, { ...a, scopes: '*' }), { code: 'not_allowed' }); }
+  assert.equal((await (await s.open(s.actor('acc_ada'))).at('join')).t, 'at');
+});
 test('friends see each other’s place and look, and nobody else does', async () => {
   const s = await scene(), a = await s.open(s.ada), t = await s.open(s.tom), m = await s.open(s.maya), first = await a.at('join', { style: { build: 1, ftp: 300 }, kit: [1, 2, 3, 4, 5, 5, 1, 1], lane: 1, standing: true, sampleMs: 80, progress: 50, sensor: true, gesture: 'wave', meet: -7 });
   assert.equal(first.t, 'at'); assert.deepEqual(first.riders, []); assert.equal(typeof first.session, 'string'); assert.equal(first.now, s.w.now());

@@ -32,7 +32,8 @@ Everything InFlite’s own app does, it does through these. They’re at https:/
 | Permission | What it allows |
 | --- | --- |
 | `day:read` | See your day |
-| `items:read` | Read your events, tasks, notes and places |
+| `items:read` | Read your events, tasks and places |
+| `notes:read` | Read your notes, lists and files |
 | `items:write` | Add, change and remove them, each with an undo |
 | `people:read` | See the people you know |
 | `mail:read` | Read your mail |
@@ -43,6 +44,8 @@ Everything InFlite’s own app does, it does through these. They’re at https:/
 | `health:write` | Add health readings |
 | `weather:read` | See the weather at your places |
 | `money:read` | See your bills and balances |
+
+Only a personal token can have `items:write`, `mail:send`, `rides:write` or `health:write`. An outside app never does, whatever it asks for: it puts changes forward with `plans.make`, and whoever let it in approves them. What an app may reach can be changed at any time, and it holds from its next request.
 
 ## Accounts, keys and permissions
 
@@ -463,6 +466,15 @@ End one of them. `access.end`
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
+### PATCH /v2/access/{id}
+
+Change what an app may reach. Less is at once; more is for someone who’s just confirmed it’s them. `access.set`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string } }`
+- Answer: `{ access: Access }`
+
 ### POST /v2/access/not-me
 
 This wasn’t me: end every other sign-in, app, token and connection and, just after confirming it’s you, every other key. `access.notme`
@@ -483,7 +495,7 @@ Shut or open the way in from the older InFlite. `access.older`
 A personal token, for your own tools. `token.make`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 10 a minute
-- Sent in the body: `{ name: string, scopes: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], days?: whole number, here?: boolean }`
+- Sent in the body: `{ name: string, scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], days?: whole number, here?: boolean }`
 - Answer: `{ id: string, token: string, expires: string }`
 
 ### POST /v2/owner/older
@@ -612,7 +624,7 @@ Everything on a day or a run of days, in time order. `day.get`
 
 Items, newest change first. `items.list`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `items:read`, or `notes:read`
 - Sent in the query: `{ type?: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", space?: "me" | string, link?: string, from?: string, to?: string, cursor?: string, limit?: whole number }`
 - Answer: `{ items: Item[], next: string | null }`
 
@@ -620,7 +632,7 @@ Items, newest change first. `items.list`
 
 One item, and what it’s linked to. `items.get`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `items:read`, or `notes:read`
 - Sent in the address: `{ id: string }`
 - Answer: `{ item: Item, linked: Brief[], weather: Hour | null, history: Entry[] }`
 - Ask’s tool: `read_item`
@@ -716,7 +728,7 @@ These two are the same person. `people.join`
 
 What you keep. `library.get`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `items:read`, or `notes:read`
 - Sent in the query: `{ kind?: "all" | "note" | "list" | "file" | "trip" | "route", folder?: string, space?: "me" | string, cursor?: string, limit?: whole number }`
 - Answer: `{ items: Brief[], next: string | null, pinned: Brief[] }`
 
@@ -724,7 +736,7 @@ What you keep. `library.get`
 
 Find anything that isn’t sealed. `search`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `items:read`, or `notes:read`
 - Sent in the query: `{ q: string, type?: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", limit?: whole number }`
 - Answer: `{ results: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, snippet?: string })[] }`
 - Ask’s tool: `search`
@@ -759,7 +771,7 @@ All the parts are up. `file.finish`
 
 The file itself. `file.get`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `notes:read`
 - Sent in the address: `{ id: string }`
 - Answer: bytes
 
@@ -767,7 +779,7 @@ The file itself. `file.get`
 
 A file as it is, and as it was before, newest first. `file.versions`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `notes:read`
 - Sent in the address: `{ id: string }`
 - Answer: `{ now: { id: string, name: string, size: whole number, mime: string, made: string, who?: string }, versions: { id: string, name: string, size: whole number, mime: string, made: string, who?: string }[] }`
 
@@ -775,7 +787,7 @@ A file as it is, and as it was before, newest first. `file.versions`
 
 An earlier version itself. `file.version`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `notes:read`
 - Sent in the address: `{ id: string, version: string }`
 - Answer: bytes
 
@@ -800,7 +812,7 @@ Copy a file, or a folder and what’s in it. `file.copy`
 
 How much room your files take, and what takes most. `files.room`
 
-- Who: signed in, or `items:read`
+- Who: signed in, or `notes:read`
 - Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[], now: string }`
 
 ### POST /v2/versions/empty
@@ -2416,7 +2428,7 @@ Who’s riding now, of those you ride with. `astra.riding`
 
 The road, with those on it (a WebSocket). `astra.world`
 
-- Who: signed in, or `rides:read`
+- Who: signed in
 - Sent in the query: `{ event?: string }`
 - Answer: bytes
 
@@ -2424,7 +2436,7 @@ The road, with those on it (a WebSocket). `astra.world`
 
 Your phone and your ride, together (a WebSocket). `astra.pair`
 
-- Who: signed in, or `rides:read`
+- Who: signed in
 - Sent in the query: `{ as: "ride" | "phone" }`
 - Answer: bytes
 
@@ -2754,14 +2766,14 @@ What an outside app wants. `app.ask`
 
 - Who: signed in
 - Sent in the query: `{ request: string }`
-- Answer: `{ name: string, site: string | null, scopes: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], to?: string, local?: boolean, known?: boolean }`
+- Answer: `{ name: string, site: string | null, scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], to?: string, local?: boolean, known?: boolean }`
 
 ### POST /v2/apps/allow
 
 Let an outside app in, or don’t. `app.allow`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 20 a minute
-- Sent in the body: `{ request: string, yes: boolean, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[] }`
+- Sent in the body: `{ request: string, yes: boolean, scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "own", until?: string | null }`
 - Answer: `{ url: string }`
 
 ### POST /v2/owner/people/{id}/help
@@ -2964,7 +2976,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 
 ## Shapes
 
-- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, passkey?: string, off?: boolean, site?: string, lately?: { say: string, n: whole number }[] }`
+- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, passkey?: string, off?: boolean, site?: string, lately?: { say: string, n: whole number }[], reach?: Reach, asked?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], known?: boolean, first?: boolean }`
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
@@ -2989,6 +3001,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account" | "watch" | "isa", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[], shares?: { id: string, amount?: whole number, parts?: number }[], pays?: { bill: string, on: string }, trades?: { id: string, on: string, units?: number, price?: number, times?: number }[], quoted?: string, each?: number, since?: string, held?: "isa" | "sipp" | "gia", order?: whole number, alerts?: { id: string, pct?: number, above?: number, below?: number }[], interest?: { rate: number, above?: { limit: whole number, rate: number }, paid?: { on: string, every: "month" | "quarter" | "year" | "once", end?: boolean } } } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **Plan**: `{ id: string, title: string, asked?: string, said?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule" }`
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
+- **Reach**: `{ scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: "all" | string[], acts: "ask" | "own", until: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string } }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`
 - **Rule**: `{ id: string, label: string, detail: string, mode: "do" | "suggest" | "quiet", last?: string }`
 - **Said**: `{ id: string, chat: string, by: string, at: string, form: 1 | 2 | 3, key?: string, n: whole number, body?: string, wrap?: string, edited?: string, back?: true, fade?: 1 | 7 | 30, readOn?: string, named?: string[], was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, note?: { is: "joined" | "left" | "out" | "key" | "named" | "fades", who?: string[], name?: string, days?: 1 | 7 | 30 | null, n?: whole number }, files: { id: string, size: whole number, once: boolean, opened: string[], gone: boolean }[] }`

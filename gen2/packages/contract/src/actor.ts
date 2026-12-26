@@ -1,13 +1,25 @@
 import { z } from 'zod';
+import { Instant } from './items.ts';
 import type { UnitsKept } from './routes.ts';
 /** What a token or an outside app may do. A session may do everything its role allows. Routes with no scope take a session only. */
 export const scopes = {
-  'day:read': 'See your day', 'items:read': 'Read your events, tasks, notes and places', 'items:write': 'Add, change and remove them, each with an undo',
+  'day:read': 'See your day', 'items:read': 'Read your events, tasks and places', 'notes:read': 'Read your notes, lists and files', 'items:write': 'Add, change and remove them, each with an undo',
   'people:read': 'See the people you know', 'mail:read': 'Read your mail', 'mail:send': 'Send mail as you', 'plans:write': 'Propose plans, which you still approve here',
   'rides:read': 'See your rides and training plan', 'rides:write': 'Save rides', 'health:write': 'Add health readings', 'weather:read': 'See the weather at your places', 'money:read': 'See your bills and balances',
 } as const;
 export type Scope = keyof typeof scopes;
 export const ScopeName = z.enum(Object.keys(scopes) as [Scope, ...Scope[]]);
+/** What changes something there and then. An outside app never has these, whatever it asks for or was once given: it puts changes forward, and its person approves them. A token someone made for a tool of their own may. */
+export const DIRECT: readonly Scope[] = ['items:write', 'mail:send', 'rides:write', 'health:write'];
+/** The same permissions, without those. */
+export const indirect = (all: readonly Scope[]): Scope[] => all.filter((s) => !DIRECT.includes(s));
+/** What a connection may reach: what sort of thing, whose, what it may do without asking, and until when. */
+export const Reach = z.object({
+  scopes: z.array(ScopeName), spaces: z.union([z.literal('all'), z.array(z.string().max(80)).max(100)]).describe('shared ones; their own is always in'),
+  acts: z.enum(['ask', 'own']).describe('ask: every change waits for them. own: a change to their own things may be done at once'), until: Instant.nullable().describe('null: until they end it'),
+  more: z.object({ scopes: z.array(ScopeName), spaces: z.array(z.string().max(80)).max(100), until: Instant }).optional().describe('for an hour'),
+});
+export type Reach = z.infer<typeof Reach>;
 export const Role = z.enum(['owner', 'member', 'guest']);
 export type Role = z.infer<typeof Role>;
 /** Who is asking. The front door makes it; services trust it because nothing else can reach them. */
@@ -25,6 +37,12 @@ export interface Actor {
   spaces?: string[];
   /** the app's name, as it gave it */
   app?: string;
+  /** for an app: what it may do without asking first */
+  acts?: Reach['acts'];
+  /** for an app: it was let in at an address InFlite has looked at, so it's who it says it is */
+  known?: boolean;
+  /** for an app: it's been stopped for now, by its person or by whoever runs InFlite. The front door gives it nothing */
+  held?: 'person' | 'owner';
   /** the units they read, once they've chosen */
   units?: UnitsKept;
   /** they've asked for the account to be deleted, and it hasn't been yet */
@@ -39,3 +57,7 @@ export interface Actor {
   gen1?: { id: string; cookie: string; bearer?: string };
 }
 export const may = (a: Actor, s: Scope) => a.scopes === '*' || a.scopes.includes(s);
+/** The same for a route's own `scope`, which may be a list: any one of them is enough. */
+export const allowed = (a: Actor, s: Scope | readonly Scope[]) => listed(s).some((x) => may(a, x));
+/** A route's `scope` as a list, whichever way it's written. */
+export const listed = (s: Scope | readonly Scope[] | undefined): readonly Scope[] => s === undefined ? [] : typeof s === 'string' ? [s] : s;

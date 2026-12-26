@@ -2,7 +2,7 @@
 // batch with their place in the space's history, their links, their words, the journal and what a connector must be told,
 // so all of it happens or none does. If a row has moved on since it was read, or would belong to someone who isn't in its
 // space, none does.
-import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem, whyFixed } from '@inflite/contract';
+import { Instant, Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem, whyFixed } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
 import { broke, type Ctx } from './env.ts';
 import { STRAVA, alone, outside } from './fitness/alone.ts';
@@ -115,9 +115,16 @@ export const onlyAlerts = (was: Row, now: Row) => contentOf(was) === contentOf(n
 export const ALERT_SAID = 'Changed a price alert';
 export function sorted(v: unknown): unknown { return Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v; }
 
+/** A time is kept as the instant it is, so one at the very edge of the calendar would come back in a year the contract has no way to write, and nothing that lists it could be read. */
+function readable(was: Row | null, now: Row): void {
+  const time = (t: number | null) => t === null || Instant.safeParse(iso(t)).success, wrong = (field: string): never => { throw new Refused('bad_request', 'That’s too far off to keep. Choose another day.', { field }); };
+  if (now.starts !== was?.starts && !time(now.starts)) wrong('starts'); if (now.ends !== was?.ends && !time(now.ends)) wrong('ends');
+  // (one of a vote's is only words until it's settled, and is when it happens from then on)
+  const votes = (r: Row | null) => r?.type === 'event' ? dataOf<'event'>(r).poll?.options.flatMap((o) => o.ends ? [o.starts, o.ends] : [o.starts]) ?? [] : [], had = votes(was); if (votes(now).some((t) => !had.includes(t) && !time(ms(t)))) wrong('data.poll');
+}
 /** What a person or an app writes of what they hold has to be able to be so. (What's here already, or comes from where it's kept, is left as it is.) */
 export function sensible(c: Ctx, was: Row | null, now: Row): Row {
-  if (now.type !== 'money') return now; const d = dataOf<'money'>(now), b = was?.type === 'money' ? dataOf<'money'>(was) : null;
+  readable(was, now); if (now.type !== 'money') return now; const d = dataOf<'money'>(now), b = was?.type === 'money' ? dataOf<'money'>(was) : null;
   if (d.units !== undefined && d.units < 0 && d.units !== b?.units) throw new Refused('bad_request', 'There can’t be fewer than none.', { field: 'data.units' });
   // (a day's grace: it's tomorrow already somewhere)
   const last = addDays(dayAt('Europe/London', +c.now), 1), had = new Set((b?.trades ?? []).map((t) => `${t.id} ${t.on}`)), ahead = d.since && d.since > last && d.since !== b?.since ? 'since' : d.trades?.some((t) => t.on > last && !had.has(`${t.id} ${t.on}`)) ? 'trades' : null;

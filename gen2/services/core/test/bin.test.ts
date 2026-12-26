@@ -3,7 +3,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts'; import type { NewItem } from '@inflite/contract';
 import { tidy } from '../src/leave.ts'; import { contentOf, emptied, remove } from '../src/store.ts'; import { DAY, code, stage, type Binned, type Stage } from './shelf-bin.ts'; import { ada, ctx, maya, tom } from './scene.ts';
-const key = testActor({ account: ada.account, name: 'Ada', via: 'token', access: 'tok_1', scopes: ['items:read', 'items:write'], fresh: false });
+const key = testActor({ account: ada.account, name: 'Ada', via: 'token', access: 'tok_1', scopes: ['items:read', 'notes:read', 'items:write'], fresh: false });
 const soon = (days: number) => new Date(Date.now() + days * DAY).toISOString(), day = (days: number) => soon(days).slice(0, 10);
 
 const LIFE: Record<string, (s: Stage) => Promise<void>> = {

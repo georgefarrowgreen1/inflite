@@ -127,7 +127,7 @@ test('a plan is checked before anyone is asked, only its own steps are done, and
 /* ---- rules ---- */
 const NOW = '2026-12-21T07:00:00Z', day = '2026-12-21', ride = (time: string, o = {}): NewItem => ({ type: 'activity', title: 'Endurance ride', starts: at(day, time), data: { sport: 'ride', planned: true, minutes: 60, ...o } });
 /* ---- plans from an app or a key ---- */
-const app: Actor = { ...ada, via: 'app', access: 'app_1', scopes: ['items:read', 'rides:read', 'plans:write'], fresh: false }, note = (title: string, body: string, more: object = {}): NewItem => ({ type: 'document', title, data: { kind: 'note', body }, ...more }) as NewItem;
+const app: Actor = { ...ada, via: 'app', access: 'app_1', scopes: ['items:read', 'notes:read', 'rides:read', 'plans:write'], fresh: false }, note = (title: string, body: string, more: object = {}): NewItem => ({ type: 'document', title, data: { kind: 'note', body }, ...more }) as NewItem;
 const homely = async () => { const s = stage(); await shared(s.env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); return s; };
 const on21st = async (run: () => Promise<void>) => { mock.timers.enable({ apis: ['Date'], now: Date.parse(NOW) }); try { await run(); } finally { mock.timers.reset(); } };
 const proposes = async (core: ReturnType<typeof stage>['core'], steps: unknown[], title = 'Remind you to buy milk', who = app) => (await core.ok(who, 'plans.make', { body: { title, steps } })).plan;

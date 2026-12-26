@@ -8,7 +8,7 @@ import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw,
 import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
-import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
+import { SESSION, SOCKETS, addressOf, bearerOf, cookieOf, counted, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
@@ -58,8 +58,6 @@ async function bodyOf(r: Request, n: RouteName): Promise<unknown> {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
 }
 const PASS = ['content-type', 'content-length', 'range', 'if-none-match', 'if-range'], SHOW = ['content-type', 'content-length', 'content-disposition', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-security-policy', 'location', 'retry-after', 'content-language'];
-/** The addresses that open a stream both ways, and not a page or a file. Only a page of ours may. */
-const SOCKETS = new Set<RouteName>(['live', 'astra.world', 'astra.pair']);
 async function bytes(w: World, r: Request, n: RouteName, a: Actor | null, given: Input): Promise<Response> {
   const spec = specOf(n), live = SOCKETS.has(n), h = new Headers(); for (const k of live ? ['upgrade', 'sec-websocket-protocol', 'sec-websocket-key', 'sec-websocket-version'] : fromOutside(n) ? [...PASS, 'authorization', 'x-signature'] : PASS) { const v = r.headers.get(k); if (v !== null) h.set(k, v); }
   const input = checkIn(n, given); await limitRoute(w, n, a, input.params);
@@ -127,7 +125,7 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
     await limitAll(w.env, w.ip); const from = r.headers.get('origin'), at = resourcesOf(w.own).mcp; if (from !== null && from !== w.own) throw new Refused('not_allowed', 'That request didn’t come from InFlite.');
     let a: Actor | null = null; try { if (r.headers.has('authorization')) a = await whoIs(w, r, [at]); } catch (e) { if (!(e instanceof Refused) || e.code !== 'signed_out') throw e; }
     if (!a) { const x = refusal(new Refused('signed_out'), w.request); x.headers.set('www-authenticate', challenge(w.own, at, r.headers.has('authorization'))); return x; }
-    await limitTo(w.env, 'mcp', a.account, 120); return mcp(w, r, a);
+    await limitTo(w.env, 'mcp', counted(a), 120); return mcp(w, r, a);
   }
   if (p === '/v2/openapi.json' && read) return new Response(JSON.stringify(openapi(w.own)), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
   if (p === '/v2' || p.startsWith('/v2/')) {
