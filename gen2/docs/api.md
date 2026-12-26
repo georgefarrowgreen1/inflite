@@ -31,7 +31,7 @@ Everything InFlite’s own app does, it does through these. They’re at https:/
 
 | Permission | What it allows |
 | --- | --- |
-| `day:read` | See your day |
+| `day:read` | See your day, and how you like things |
 | `items:read` | Read your events, tasks and places |
 | `notes:read` | Read your notes, lists and files |
 | `items:write` | Add, change and remove them, each with an undo |
@@ -671,7 +671,7 @@ Items, newest change first. `items.list`
 
 ### GET /v2/day/gaps
 
-Free time on a day or a run of days. What’s on all day isn’t in the way, and nor is anything you haven’t let this see. `day.gaps`
+Free time on a day or a run of days. What’s on all day isn’t in the way, and nor is anything you haven’t let this see. It goes by how you like things: never earlier than you start, in time you keep clear, or closer to anything than you like. `day.gaps`
 
 - Who: signed in, or `day:read`
 - Sent in the query: `{ from: string, to: string, minutes: whole number, after?: string, before?: string }`
@@ -1031,7 +1031,7 @@ Not this one. `plans.dismiss`
 What the person likes: nothing before a time, room between things, times they keep clear, and lines in their own words. None of it allows anything. `likes.get`
 
 - Who: signed in, or `day:read`
-- Answer: `{ about: string, times: { before: string | null, room: whole number, clear: { days: whole number[], from: string, to: string }[] }, words: ({ id: string, say: string, by: "person" | "assistant", who?: string })[] }`
+- Answer: `{ about: string, times: { before: string | null, room: whole number, clear: { days: whole number[], from: string, to: string }[] }, words: ({ id: string, say: string, by: "person" | "assistant", who?: string, known?: boolean })[] }`
 - Ask’s tool: `read_likes`
 
 ### PUT /v2/likes

@@ -2,7 +2,7 @@
 import { AREAS, Area, Refused, type Reach, type Scope } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import { DAY, HOUR, homeOf, type Any, type C } from './env.ts';
-import { askedOf, changed, hasReadMail, isOver, keptOf, readsMail, reachOf, wider, type Kept } from './reach.ts';
+import { askedOf, changed, hasReadMail, isOver, keptOf, readBy, readsMail, reachOf, wider, type Kept } from './reach.ts';
 import { noted, parsed } from './store.ts';
 
 const ok = { ok: true as const };
@@ -56,7 +56,7 @@ export const wants = {
       }
       if (now - w.at! >= LATELY || isOn(row, what, now)) throw nothing(); const spaces = b.spaces ?? []; if (what !== 'shared' && spaces.length) throw new Refused('bad_request', undefined, { field: 'spaces' });
       const was = keptOf(row, now, 'app'), to = given(was, partOf(row, what), spaces, b.hour, now); if (!wider(was, to)) throw new Refused('bad_request', 'Choose at least one space it can’t see yet.', { field: 'spaces' }); if (!c.actor.fresh) throw new Refused('confirm');
-      const mailed = hasReadMail(row) || readsMail([...to.scopes, ...to.more?.scopes ?? []]);
+      const mailed = hasReadMail(row) || readsMail([...to.scopes, ...to.more?.scopes ?? []]); if (mailed) await readBy(db, a, row.name).run();
       if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]', wants = ?5, mailed = CASE WHEN ?9 THEN 1 ELSE mailed END WHERE account = ?1 AND id = ?2 AND reach IS ?6 AND scopes = ?7 AND wants IS ?8 RETURNING id").bind(a, id, JSON.stringify(to), JSON.stringify(askedOf(row)), JSON.stringify({ no: w.no } satisfies Wants), row.reach, row.scopes, row.wants, Number(mailed)).first()) continue;
       await noted(db, a, `Let ${row.name} see ${WORDS[what]}${b.hour ? ' for an hour' : ''}`, c.place, now, 'reach').run(); c.touch(a, 'account'); return ok;
     }

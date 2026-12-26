@@ -26,6 +26,8 @@ function tidy(r: Partial<Record<keyof Reach, unknown>>, now: number, kind: Kind)
 export const readsMail = (scopes: readonly Scope[]) => scopes.includes('mail:read');
 /** Whether an app has ever been able to read Mail, now or not. One from before that was written down goes by the words of what's kept, so that an hour of it that's over counts too. */
 export const hasReadMail = (row: Kept & { mailed: number | null }) => !!row.mailed || [row.scopes, row.reach].some((x) => !!x?.includes('"mail:read"'));
+/** Its name is kept as well, and before it's given any, so that however it ends it's known for one that read Mail if it's ever connected again. */
+export const readBy = (db: D1Database, account: string, name: string) => db.prepare('INSERT OR IGNORE INTO read_mail (account, name) VALUES (?, ?)').bind(account, name);
 /** As it's kept: what's only for an hour is apart, in `more`. */
 export function keptOf(row: Kept, now: number, kind: Kind): Reach {
   if (row.reach === null) return before(row.scopes, kind);
