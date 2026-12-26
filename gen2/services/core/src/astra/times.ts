@@ -16,12 +16,12 @@ const LONGEST = 864000; export const whole = (trace: Trace, metres: number) => t
 
 export const timeViews: Pick<Handlers<'core', Env>, 'astra.board' | 'astra.ghost' | 'astra.time' | 'astra.time.share' | 'astra.time.drop'> = {
   async 'astra.board'(c) {
-    const db = c.env.DB, me = c.actor.account, course = on(c.params.course), near = await circle(db, me), zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), since = c.query.week ? startOf(zone, addDays(today, 1 - weekday(today))) : 0;
+    const db = c.env.DB, me = c.actor.account, course = on(c.params.course), near = await circle(db, c.actor), zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), since = c.query.week ? startOf(zone, addDays(today, 1 - weekday(today))) : 0;
     const { results } = await db.prepare("SELECT account, seconds, made, scope FROM astra_times WHERE course = ?1 AND made >= ?4 AND (account = ?2 OR (scope = 'friends' AND account IN (SELECT value FROM json_each(?3)))) ORDER BY seconds, made, account LIMIT 50").bind(course, me, JSON.stringify(riding(near)), since).all<{ account: string; seconds: number; made: number; scope: Scope }>();
     return { times: results.map((r) => ({ account: r.account, name: r.account === me ? c.actor.name : near.get(r.account)!.name, me: r.account === me, seconds: r.seconds, made: iso(r.made), scope: r.scope })) };
   },
   async 'astra.ghost'(c) {
-    const db = c.env.DB, me = c.actor.account, { account } = c.params, course = on(c.params.course), mine = account === me, who = mine ? { name: c.actor.name, here: true } : (await circle(db, me)).get(account);
+    const db = c.env.DB, me = c.actor.account, { account } = c.params, course = on(c.params.course), mine = account === me, who = mine ? { name: c.actor.name, here: true } : (await circle(db, c.actor)).get(account);
     // (one that's only theirs, one from someone they don't ride with, and one that never was all read the same)
     const r = who?.here ? await db.prepare('SELECT seconds, trace, scope FROM astra_times WHERE account = ?1 AND course = ?2').bind(account, course).first<{ seconds: number; trace: string; scope: Scope }>() : null;
     if (!r || !mine && r.scope !== 'friends') throw new Refused('not_found', 'There’s no time there to ride against.'); return { name: who!.name, seconds: r.seconds, trace: JSON.parse(r.trace) as Trace };

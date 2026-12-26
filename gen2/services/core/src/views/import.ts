@@ -3,6 +3,7 @@ import { Refused, type ItemData, type ItemOf } from '@inflite/contract';
 import { newId, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
+import { within } from '../spaces.ts';
 import { Stale, change, commit, dataOf, explain, journalled, settled, toItem, type Row, type Write } from '../store.ts';
 import { COUNTS, paying, putDown, type Pay } from '../pays.ts';
 import { current, paidPatch } from './day.ts';
@@ -97,7 +98,7 @@ export const importViews: Pick<Handlers<'core', Env>, 'money.import'> = {
     const days = s.rows.map((r) => r.date).sort(), first = days[0]!, last = days[days.length - 1]!;
     // (one that was removed here is still known, so sending the file again doesn't bring it back)
     const refs = (await db.prepare("SELECT ref FROM items WHERE owner = ?1 AND source = 'statement' AND ref >= ?2 AND ref < ?3").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<{ ref: string }>()).results.map((r) => r.ref), fresh = freshOf(s.rows, refs, account);
-    const { results: open } = await db.prepare("SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1 WHERE i.deleted IS NULL AND (i.readonly = 0 OR json_extract(i.data, '$.repeat') IS NULL) AND i.type = 'money' AND json_extract(i.data, '$.kind') IN ('bill', 'subscription') AND (i.space = ?1 OR m.role IN ('owner', 'edit'))").bind(c.actor.account).all<Row>(), bills = open.map((row) => ({ row, item: toItem(row, c.actor) as Cash }));
+    const { results: open } = await db.prepare(`SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1${within(c.actor, 'm.space')} WHERE i.deleted IS NULL AND (i.readonly = 0 OR json_extract(i.data, '$.repeat') IS NULL) AND i.type = 'money' AND json_extract(i.data, '$.kind') IN ('bill', 'subscription') AND (i.space = ?1 OR m.role IN ('owner', 'edit'))`).bind(c.actor.account).all<Row>(), bills = open.map((row) => ({ row, item: toItem(row, c.actor) as Cash }));
     const { results: were } = await db.prepare("SELECT all_day, data FROM items WHERE owner = ?1 AND deleted IS NULL AND source = 'statement' AND ref >= ?2 AND ref < ?3 AND json_extract(data, '$.pays') IS NOT NULL").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<Pick<Row, 'all_day' | 'data'>>(), down = new Set(were.map((r) => { const d = dataOf<'money'>(r); return downAs(d.pays!.bill, d.pays!.on, { date: r.all_day!, amount: d.amount, currency: d.currency }); }));
     const paid = settles(bills.filter((x) => x.item.data.kind === 'bill'), s.rows, new Set(fresh.map((x) => x.p)), zone, today, down);
     const pays = new Map<Payment, Pays>(paid.map((x) => [x.p, { bill: x.row.id, on: x.due }])), marked = await earlier(c, bills, fresh.map((x) => x.p).filter((p) => !pays.has(p)), zone, today); for (const [p, x] of marked) pays.set(p, x);

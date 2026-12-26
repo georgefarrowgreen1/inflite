@@ -1,6 +1,6 @@
 // Races, and how they went. One that's still to come is also a planned activity in the diary, written in the same breath, and
 // there its name, day and time can be changed like anything else's: where the two say different things, the diary is right.
-import { Refused, type ItemPatch, type Race } from '@inflite/contract';
+import { Refused, type Actor, type ItemPatch, type Race } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { visible } from '../spaces.ts';
@@ -8,7 +8,7 @@ import { Stale, bytes, commit, contentOf, dataOf, explain, findAll, laid, patche
 import { clip } from '../views/say.ts';
 import { DAY, dayAt, zoneOr } from '../views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from '../words.ts';
-import { unsaid } from './alone.ts';
+import { reached, unsaid } from './alone.ts';
 import { shaOf } from './bytes.ts';
 import { again, planDue, type Asking } from './form.ts';
 
@@ -23,10 +23,12 @@ function raceOf(r: Joined, zone: string, whole: boolean): Race {
 }
 /** True of one that was removed, or whose adding was undone. It's `gone` for as long as its day in the diary has been: put back there, by Undo or from the Bin, it's a race again, and taken out of there after that it's still one. (One changed here since it was added was there before what's undone.) */
 const AWAY = "(r.gone IS NOT NULL AND (i.id IS NULL OR i.deleted IS r.gone) OR r.revision = 1 AND i.deleted IS NOT NULL AND EXISTS (SELECT 1 FROM journal j JOIN journal m ON m.id = j.undoes WHERE j.item = i.id AND j.version = i.version AND m.did = 'made'))";
+/** (one whose day in the diary is in a space whoever's asking wasn't given isn't a race to them, nor a name to know) */
+const hid = (a: Actor) => { const seen = reached(a, 'i.id'); return seen && ` AND (i.id IS NULL OR 1${seen})`; };
 async function rowsOf(c: Asking, id: string | null, all: boolean): Promise<Joined[]> {
   return (await c.env.DB.prepare(`SELECT r.id, r.account, r.item, r.name, r.kind, r.day, ${id ? 'r.data' : "json_remove(r.data, '$.plan') AS data"}, r.revision, r.updated, r.gone, ${AWAY} AS away, i.version, i.deleted, i.title, i.starts AS begins, i.all_day,
     (SELECT g.id FROM fit_gear g WHERE g.id = json_extract(r.data, '$.bike') AND g.account = r.account) AS its_bike, (SELECT x.id FROM items x JOIN fit_activities a ON a.item = x.id WHERE x.id = json_extract(r.data, '$.result.activity') AND a.account = r.account AND x.deleted IS NULL${unsaid(c.actor, 'x.id')}) AS its_activity
-    FROM fit_races r LEFT JOIN items i ON i.id = r.item WHERE ${id ? 'r.id = ?1' : 'r.account = ?1'}${all ? '' : ` AND NOT ${AWAY}`}`).bind(id ?? c.actor.account).all<Joined>()).results;
+    FROM fit_races r LEFT JOIN items i ON i.id = r.item WHERE ${id ? 'r.id = ?1' : 'r.account = ?1'}${hid(c.actor)}${all ? '' : ` AND NOT ${AWAY}`}`).bind(id ?? c.actor.account).all<Joined>()).results;
 }
 /** All of theirs: what's to come first, soonest first, and then what's been, latest first. `from`: only from a day on. */
 export async function racesOf(c: Asking, o: { from?: string } = {}): Promise<Race[]> {
