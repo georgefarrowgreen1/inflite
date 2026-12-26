@@ -24,7 +24,7 @@ test('with nothing in the way it’s the earliest, on up to three days, and neve
 test('it’s the nearest to when they had in mind, and the earlier of two as near', () => {
   const around = at('2026-12-23', '18:00'); assert.equal(first(only({ to: SUN, around })), 'Wed 18:00'); assert.equal(only({ to: SUN, around }).moved, undefined); assert.equal(first(only({ to: SUN, around: at('2026-12-23', '18:05') })), 'Wed 18:00');
   const o = only({ around: at(MON, '12:00') }, { busy: busy(['11:30', '13:30']) }); assert.equal(first(o), 'Mon 10:15'); assert.equal(o.moved, 'busy'); assert.equal(first(only({ around: at(MON, '12:00') }, { busy: busy(['11:15', '13:45']) })), 'Mon 10:00', 'two hours either way');
-  assert.deepEqual(whens(only({ to: SUN, around })), ['Wed 18:00', 'Thu 07:00', 'Tue 20:00'], 'and the others are the nearest to it on other days');
+  assert.deepEqual(whens(only({ to: SUN, around })), ['Wed 18:00', 'Thu 18:00', 'Tue 18:00'], 'and the others are at the same time on the nearest days');
 });
 test('back to back, with room between', () => {
   const b = busy(['07:00', '09:00'], ['09:00', '10:00'], ['11:00', '21:00']); assert.equal(only({}, { busy: b }).none, 'full', 'an hour isn’t enough for an hour with room round it'); assert.equal(first(only({ minutes: 30 }, { busy: b })), 'Mon 10:15'); assert.equal(first(only({}, { busy: b, likes: { ...plain, room: 0 } })), 'Mon 10:00', 'unless they want none');
@@ -52,8 +52,20 @@ test('outdoors it’s dry and light, and says so', () => {
 test('it’s dark at four in December, by the forecast or by the sun itself', () => {
   for (const forecast of [sky(), null]) { const o = only({ out: true, around: at(MON, '17:00') }, { forecast }), end = Date.parse(o.times[0]!.end); assert.equal(o.moved, 'dark'); assert.ok(end <= t(MON, '16:00') && end >= t(MON, '15:30'), when(o.times[0]!.end)); }
   assert.deepEqual([undefined, '15:30'].map((x) => { const y = only({ out: true, from: '2026-12-29', to: '2026-12-29', ...(x ? { around: at('2026-12-29', x) } : {}) }).times[0]!; return `${timeAt(zone, Date.parse(y.start))} to ${timeAt(zone, Date.parse(y.end))}`; }), ['08:15 to 09:15', '15:00 to 16:00'], 'the sun’s up there just after eight and down just after four');
-  assert.equal(only({ out: true, minutes: 9 * 60 }, { forecast: sky() }).none, 'full', 'eight hours of light, and it isn’t the rain'); assert.equal(first(only({ around: at(MON, '17:00') })), 'Mon 17:00');
+  assert.equal(only({ out: true, minutes: 9 * 60 }, { forecast: sky() }).none, 'dark', 'eight hours of light, and it isn’t the rain'); assert.equal(first(only({ around: at(MON, '17:00') })), 'Mon 17:00');
   const june = only({ out: true, from: '2027-06-21', to: '2027-06-21', around: at('2027-06-21', '19:30') }); assert.equal(first(june), 'Mon 19:30');
+});
+test('the other times keep to the time of day, and then to the nearest days', () => {
+  const around = at('2026-12-23', '18:00'), on18 = (...days: number[]) => ({ busy: days.map((d): [number, number] => [t(addDays(MON, d), '17:00'), t(addDays(MON, d), '20:00')]) });
+  assert.deepEqual(whens(only({ to: SUN, around }, on18(1, 3))), ['Wed 18:00', 'Fri 18:00', 'Mon 18:00'], 'two days off at six, before the next day at another time'); assert.deepEqual(whens(only({ from: '2026-12-22', to: '2026-12-24', around }, on18(1, 3))), ['Wed 18:00', 'Thu 15:45', 'Tue 15:45'], 'and as near to six as there is');
+  assert.deepEqual(whens(only({ to: '2026-12-25', around }, on18(2))), ['Wed 15:45', 'Thu 18:00', 'Tue 18:00'], 'by what was asked for, though the first had to move'); assert.deepEqual(whens(only({ to: '2026-12-23' }, { busy: [...busy(['07:00', '08:45']), [t('2026-12-22', '08:30'), t('2026-12-22', '12:00')]] })), ['Mon 09:00', 'Wed 09:00', 'Tue 07:15'], 'or by the first, when nothing was');
+  // (the clocks go forward on Sunday 28 March 2027, and back on 31 October)
+  for (const [sat, mon] of [['2027-03-27', '2027-03-29'], ['2027-10-30', '2027-11-01']] as const) { assert.deepEqual(whens(only({ from: sat, to: mon, around: at(sat, '18:00') }, { now })), ['Sat 18:00', 'Sun 18:00', 'Mon 18:00']); assert.deepEqual(whens(only({ from: sat, to: mon, around: at(mon, '09:30') }, { now })), ['Mon 09:30', 'Sun 09:30', 'Sat 09:30']); }
+  assert.deepEqual(whens(only({ from: '2027-03-27', to: '2027-03-28', around: at('2027-03-27', '01:30') }, { now, likes: { ...plain, before: '00:00' } })), ['Sat 01:30', 'Sun 02:00'], 'and the nearest there is to one that’s skipped');
+});
+test('when it’s only the dark that’s in the way, it says so, and never that the day is full', () => {
+  const day = busy(['07:00', '16:00']), go = (o: Partial<On>, w: Partial<Wish> = {}) => only({ out: true, ...w }, o).none; assert.equal(go({ busy: day, forecast: sky() }), 'dark', 'the evening’s free'); assert.equal(go({ busy: day }), 'dark'); assert.equal(go({ busy: day, forecast: sky(hours(16, 24)) }), 'dark', 'and wet as well');
+  assert.equal(go({ busy: busy(['07:00', '21:00']), forecast: sky() }), 'full'); assert.equal(go({ forecast: sky(hours(8, 16)) }), 'wet', 'it would be light enough, but for the rain'); assert.equal(only({}, { busy: day }).none, undefined, 'indoors it doesn’t matter');
 });
 test('past the end of the forecast it says the weather wasn’t checked', () => {
   const o = only({ out: true, from: addDays(MON, 8), to: addDays(MON, 8) }, { forecast: sky([], 6) }); assert.equal(o.times.length, 1); assert.deepEqual(o.unchecked, ['weather']); assert.equal(o.times[0]!.sky, undefined); assert.ok(Date.parse(o.times[0]!.start) >= t(addDays(MON, 8), '08:00'), 'though it’s light');

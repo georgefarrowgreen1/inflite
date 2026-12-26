@@ -4,7 +4,7 @@ import { iso, ms } from '@inflite/server';
 import { oldSince, type Forecast, type Spot } from './weather/forecast.ts';
 import { outdoors } from './weather/say.ts';
 import { light, type Point } from './weather/sun.ts';
-import { DAY, HOUR, MIN, addDays, dayAt, eachDay, instantOn, startOf, weekday, zoneOr } from './views/when.ts';
+import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, instantOn, startOf, wallAt, wallOf, weekday, zoneOr } from './views/when.ts';
 
 const STEP = 15 * MIN; export const NOTICE = 2 * HOUR;
 /** The dry time nearest the one it has, on the same day, in daylight and clear of everything else; null when there isn't one. */
@@ -32,8 +32,8 @@ type Day = string; type Instant = string; /** "09:30" */ type HHMM = string;
 export interface Wish { key: string; minutes: number; from: Day; to: Day; around?: Instant; out?: boolean; at?: { lat: number; lon: number } }
 /** `before`: nothing starts before this. `room`: minutes between things. `clear`: kept free, by ISO weekday; one that ends before it starts ends the next day. */
 export interface Likes { before: HHMM | null; room: number; clear: { days: number[]; from: HHMM; to: HHMM }[] }
-/** `times`: the one to have first, then up to two on other days. `moved`: why the first isn't when they had in mind, unless that had gone by or was too late in the day for anything. `none`: why there isn't one. `unchecked`: what couldn't be looked at for at least one of them; only a time whose weather was has a `sky`. */
-export interface Offer { key: string; times: { start: Instant; end: Instant; leave?: Instant; sky?: string }[]; moved?: 'busy' | 'far' | 'wet' | 'dark' | 'likes'; none?: 'full' | 'wet' | 'far'; unchecked?: ('weather' | 'travel')[] }
+/** `times`: the one to have first, then up to two on other days, as near as they can be to the same time of day. `moved`: why the first isn't when they had in mind, unless that had gone by or was too late in the day for anything. `none`: why there isn't one. `unchecked`: what couldn't be looked at for at least one of them; only a time whose weather was has a `sky`. */
+export interface Offer { key: string; times: { start: Instant; end: Instant; leave?: Instant; sky?: string }[]; moved?: 'busy' | 'far' | 'wet' | 'dark' | 'likes'; none?: 'full' | 'wet' | 'far' | 'dark'; unchecked?: ('weather' | 'travel')[] }
 
 const OPENS = '07:00', SHUTS = '21:00', ROOM = 15, LONGEST = 500;
 /** What stops something being at a time, each its own bit, as there may be several. FAR: only the way there or back is in the way. */
@@ -88,14 +88,20 @@ export function times(wishes: Wish[], o: { zone: string; now: number; busy: [num
   const span = (j: Job): Taken => [j.first!.at - (j.leg ?? 0), j.first!.at + j.length + (j.leg ?? 0)], free = new Map(jobs.map((j) => [j, j.slots.filter((s) => !s.bits).length])), said = new Map<Job, Pick<Offer, 'moved' | 'none'>>(), had: Taken[] = [];
   for (const j of [...jobs].sort((a, b) => free.get(a)! - free.get(b)! || (a.w.key < b.w.key ? -1 : a.w.key > b.w.key ? 1 : a.place - b.place))) {
     j.first = best(j, j.slots.filter((s) => !s.bits && !stops(j, s.at, had)));
-    if (!j.first) { const all = new Set(j.slots.map((s) => s.bits | stops(j, s.at, had))), but = (bits: number) => all.has(bits); said.set(j, { none: but(WET) ? 'wet' : but(FAR) ? 'far' : but(WET | FAR) ? 'wet' : 'full' }); continue; }
+    if (!j.first) {
+      // (one thing in the way says more than several. A time that's free, whatever else is wrong with it, is never said to be full)
+      const all = new Set(j.slots.map((s) => s.bits | stops(j, s.at, had))), but = (bits: number) => all.has(bits); said.set(j, { none: but(WET) ? 'wet' : but(FAR) ? 'far' : but(DARK) ? 'dark' : but(WET | FAR) ? 'wet' : [...all].some((b) => !(b & (BUSY | LIKES))) ? 'dark' : 'full' }); continue;
+    }
     // (why it isn't when they had in mind, which is asked of the quarter hour nearest that)
     const meant = j.around === null ? null : Math.round(j.around / STEP) * STEP; if (meant !== null && meant >= now) { const bits = stops(j, meant, [...o.busy, ...had]) | (likes.before && meant < instantOn(zone, dayAt(zone, meant), likes.before) ? LIKES : 0), why = WHY.find(([b]) => bits & b); if (why) said.set(j, { moved: why[1] }); }
     had.push(span(j));
   }
   return jobs.map((j): Offer => {
     if (!j.first) return { key: j.w.key, times: [], ...said.get(j) }; const picked = [j.first], others = jobs.filter((x) => x !== j && x.first).map(span), left = j.slots.filter((s) => !s.bits && !stops(j, s.at, others));
-    while (picked.length < 3) { const next = best(j, left.filter((s) => picked.every((p) => p.day !== s.day))); if (!next) break; picked.push(next); }
+    // (by the clock on the wall, so that six o'clock is still six o'clock once the clocks have changed. Of two days as near, the later)
+    const meant = j.around ?? j.first.at, on = dayAt(zone, meant), clock = wallAt(zone, meant) - wallOf(on), off = (s: Slot) => Math.abs(wallAt(zone, s.at) - wallOf(s.day) - clock);
+    const ranked = left.map((s) => ({ s, off: off(s), days: daysFrom(on, s.day) })).sort((a, b) => a.off - b.off || Math.abs(a.days) - Math.abs(b.days) || b.days - a.days || a.s.at - b.s.at);
+    for (const { s } of ranked) if (picked.length < 3 && picked.every((p) => p.day !== s.day)) picked.push(s);
     const seen = (s: Slot) => known(s.at, s.at + j.length) === Math.ceil(j.length / STEP), unchecked: Offer['unchecked'] = [...(j.w.out && !picked.every(seen) ? ['weather' as const] : []), ...(j.leg === null ? ['travel' as const] : [])];
     const time = (s: Slot) => { const sky = j.w.out && f && seen(s) ? outdoors(f.hours, s.at, s.at + j.length)?.say : undefined; return { start: iso(s.at), end: iso(s.at + j.length), ...(j.leg ? { leave: iso(s.at - j.leg) } : {}), ...(sky ? { sky } : {}) }; };
     return { key: j.w.key, times: picked.map(time), ...said.get(j), ...(unchecked.length ? { unchecked } : {}) };
