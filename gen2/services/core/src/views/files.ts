@@ -7,6 +7,7 @@ import { broke, type Ctx, type Env } from '../env.ts';
 import { readInside } from '../inside.ts';
 import { alikeAs, arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
 import { begin, goOn, room, type Upload } from '../room.ts';
+import { reaches } from '../spaces.ts';
 import { canEdit, dataOf, find, make, toItem, write, type Done, type Row } from '../store.ts';
 import { blanking, placesIn, type Blank } from '../placeless.ts';
 import { going, known, letGo } from '../stored.ts';
@@ -60,7 +61,7 @@ export function rangeOf(h: string | undefined, size: number): { offset: number; 
 const matches = (h: string | undefined, etag: string) => !!h && (h.trim() === '*' || h.split(',').some((x) => x.trim().replace(/^W\//, '') === etag));
 const lengthOf = (u: Upload, n: number) => n < u.parts ? PART : u.size - PART * (u.parts - 1);
 const itemId = (upload: string) => `itm_${upload.slice(upload.indexOf('_') + 1)}`, keyOf = (upload: string) => `files/${upload.slice(upload.indexOf('_') + 1)}`;
-async function mine(db: D1Database, actor: Actor, id: string): Promise<Upload> { const u = await db.prepare('SELECT * FROM uploads WHERE id = ?1 AND account = ?2').bind(id, actor.account).first<Upload>(); if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); return u; }
+async function mine(db: D1Database, actor: Actor, id: string): Promise<Upload> { const u = await db.prepare('SELECT * FROM uploads WHERE id = ?1 AND account = ?2').bind(id, actor.account).first<Upload>(); if (!u || !reaches(actor, u.space)) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); return u; }
 /** Its parts have been put together already, and it only has to be made a file here. */
 const joined = async (env: Env, u: Pick<Upload, 'key' | 'size'>) => u.size > 0 && (await env.FILES.head(u.key))?.size === u.size;
 /** Forgets an upload and everything stored for it, whether its parts are still apart or were joined already; unless it did become a file here. */
@@ -133,7 +134,8 @@ export async function handed(c: Pick<Ctx, 'env' | 'actor' | 'now'> & { headers: 
 
 export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' | 'file.finish' | 'file.get'> = {
   async 'file.start'(c) {
-    const { size } = c.body, from = c.body.from || null, db = c.env.DB, type = mimeOf(c.body.mime), me = c.actor.account, now = +c.now, parts = Math.max(1, Math.ceil(size / PART)), was = from ? await sentAs(db, me, from) : null;
+    // (`from` is for InFlite's own page on a device. What came of one may be somewhere an app wasn't given, so to that it says nothing)
+    const { size } = c.body, from = c.actor.spaces === undefined && c.body.from || null, db = c.env.DB, type = mimeOf(c.body.mime), me = c.actor.account, now = +c.now, parts = Math.max(1, Math.ceil(size / PART)), was = from ? await sentAs(db, me, from) : null;
     // (here already: there's nothing to send, and `file.finish` answers with it)
     if (was?.item) { if (!await find(db, c.actor, was.item, { gone: true }).catch(() => null)) throw new Refused('already_done', 'That file came here before, and is somewhere you can’t open any more.'); return { upload: was.upload, ...ALL_HERE }; }
     // (one from there is a file of its own if it can't take the other's place, and goes to the top if its folder has gone since, or is where others are by now: it would never be sent otherwise)
@@ -152,7 +154,7 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     c.later(sweep(c.env, me, now)); return { upload: id, part: PART, parts };
   },
   async 'file.part'(c) {
-    const u = await mine(c.env.DB, c.actor, c.params.id).catch(async (e: unknown) => { if (await cameAs(c.env.DB, c.mine, itemId(c.params.id))) return null; throw e; }), n = c.params.n;
+    const u = await mine(c.env.DB, c.actor, c.params.id).catch(async (e: unknown) => { if (c.actor.spaces === undefined && await cameAs(c.env.DB, c.mine, itemId(c.params.id))) return null; throw e; }), n = c.params.n;
     if (!u || (!c.raw || c.headers['content-length'] === '0') && await joined(c.env, u)) return { etag: 'here' }; if (n > u.parts) throw new Refused('bad_request', `This file has ${u.parts} ${u.parts === 1 ? 'part' : 'parts'}.`, { field: 'n' }); if (!u.size) return { etag: 'empty' }; await goOn(c.env, u, +c.now);
     const length = lengthOf(u, n), said = c.headers['content-length']; if (!c.raw || (said !== undefined && Number(said) !== length)) throw new Refused('bad_request', `Part ${n} should be ${length.toLocaleString('en-GB')} bytes.`);
     // (R2 has to know how long a stream is before it starts; one that turns out longer or shorter fails here)
@@ -168,7 +170,7 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     // (finished already, and the answer was lost on its way back: it's the same file)
     const sent = !u && await cameAs(db, c.mine, id), r = sent ? await find(db, c.actor, sent, { gone: true }).catch(() => null) : null; if (r) return { item: toItem(r, c.actor), journal: await madeBy(r) };
     const had = await landed(c, c.params.id, u?.key ?? keyOf(c.params.id)); if (had) { if (u) await forget(had.item); return had; }
-    if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.', await became(db, c.params.id) ? { field: 'landed' } : {});
+    if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.', c.actor.spaces === undefined && await became(db, c.params.id) ? { field: 'landed' } : {});
     const over = u.replaces && await theirs(c, u.replaces).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; });
     if (!over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
     await goOn(c.env, u, +c.now);

@@ -10,7 +10,7 @@ import { unsaid } from '../fitness/alone.ts';
 import { onceEach } from '../fitness/week.ts';
 import { textOf } from '../html.ts';
 import { findAll, toItem, type Row } from '../store.ts';
-import { typesFor, visible } from '../spaces.ts';
+import { typesFor, visible, within } from '../spaces.ts';
 import { cap, clip, count, dayName, distanceOf, firstLine, heightOf, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
 import { owedAfter, type Payer } from './shares.ts';
 import { atNow, forecast, homeOf, oldSince, outdoors, strip, type Forecast } from './weather.ts';
@@ -24,7 +24,7 @@ const LONGEST = 62, OLDEST = 400 * DAY;
 /* ---- what's asked of the database ---- */
 export interface SpaceInfo { name: string; edit: boolean }
 export async function spacesOf(db: D1Database, actor: Actor): Promise<Map<string, SpaceInfo>> {
-  const { results } = await db.prepare('SELECT s.id, s.name, m.role FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1').bind(actor.account).all<{ id: string; name: string; role: string }>();
+  const { results } = await db.prepare(`SELECT s.id, s.name, m.role FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1${within(actor, 'm.space')}`).bind(actor.account).all<{ id: string; name: string; role: string }>();
   return new Map([[actor.account, { name: '', edit: true }], ...results.map((r) => [r.id, { name: r.name, edit: r.role !== 'view' }] as const)]);
 }
 /** Rows from any of these spaces. `?1` and on are `values`; the spaces come after. */
@@ -259,6 +259,8 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
   return { days, missing, look };
 }
 async function offersFor(db: D1Database, actor: Actor, now: number, missing: Missing[]): Promise<Offer[]> {
+  // (what InFlite suggests can name what's in any space, so an app that wasn't given them all has none of it)
+  if (actor.spaces !== undefined) return [];
   try {
     const { results } = await db.prepare("SELECT id, title, steps, created FROM plans WHERE account = ?1 AND state = 'proposed' AND by = 'rule' AND created > ?2 ORDER BY created DESC LIMIT 40").bind(actor.account, now - 7 * DAY).all<{ id: string; title: string; steps: string; created: number }>();
     const may = daily(actor); return results.flatMap((p) => { const steps = JSON.parse(p.steps) as Offer['step'][], type = steps[0]?.item?.type; return steps.length === 1 && (type === undefined || may.has(type as string)) && !gone(steps[0] as unknown as Step, p.created, now, actor.zone) ? [{ plan: p.id, title: p.title, step: steps[0]! }] : []; });

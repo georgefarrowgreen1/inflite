@@ -6,6 +6,7 @@ import type { Ctx, Env } from './env.ts';
 import { gone, type Step } from './gone.ts';
 import { undo } from './journal.ts';
 import { vote } from './items.ts';
+import { reaches, within } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { changedSaid, draftSaid, madeSaid, plainly, removedSaid, shortSaid, voteSaid, type Place } from './told.ts';
 import { count } from './views/say.ts';
@@ -31,10 +32,11 @@ const one = async (c: Ctx, id: string) => { const r = await c.env.DB.prepare('SE
 /** Checks a plan makes sense before anyone is asked to approve it, and notes which version of a thing it's about to remove. */
 async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
   if (new Set(steps.map((s) => s.id)).size !== steps.length) throw new Refused('bad_request', 'Two steps have the same id.', { field: 'steps' });
-  const out: Step[] = [], ids = steps.flatMap((s) => s.do === 'create' && s.item?.id ? [s.item.id] : []), had = await findAll(c.env.DB, ids);
+  const out: Step[] = [], ids = steps.flatMap((s) => s.do === 'create' && s.item?.id ? [s.item.id] : []), had = await findAll(c.env.DB, ids), taken = (id: string) => { const r = had.get(id); return !!r && reaches(c.actor, r.space); };
+  // (whether there's something with that id in a space an app wasn't given isn't for it to hear: it's as if there were nothing, and the step can't be done when the time comes)
   for (const [i, s] of steps.entries()) {
     const wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field: `steps.${i}.${field}` }); };
-    if (s.do === 'create') { if (!s.item) wrong('A step that adds something needs the item.', 'item'); if (s.item!.id && (had.has(s.item!.id) || ids.filter((x) => x === s.item!.id).length > 1)) wrong('That id is taken.', 'item.id'); if (!await canEdit(c.env.DB, c.actor, spaceOf(c.actor, s.item!.space ?? 'me'))) wrong('That step adds to a space you can’t change.', 'item.space'); }
+    if (s.do === 'create') { if (!s.item) wrong('A step that adds something needs the item.', 'item'); if (s.item!.id && (taken(s.item!.id) || ids.filter((x) => x === s.item!.id).length > 1)) wrong('That id is taken.', 'item.id'); if (!await canEdit(c.env.DB, c.actor, spaceOf(c.actor, s.item!.space ?? 'me'))) wrong('That step adds to a space you can’t change.', 'item.space'); }
     if (s.do === 'draft' && !s.draft) wrong('A step that writes a message needs the draft.', 'draft');
     if (s.do === 'change' && !s.patch) wrong('A step that changes something needs the change.', 'patch');
     // (only a person's own device can seal something, and sealing takes away every plan that says what it was)
@@ -55,7 +57,7 @@ async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
 /** A plan from an app or a key, said by InFlite: each step's line and the plan's name are written from what the steps would do, as
  *  each leaves things for the next, and hold nothing they won't do. What the app called them is kept as its own words. */
 async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }): Promise<{ title: string; said: string; steps: Step[] }> {
-  const db = c.env.DB, { results: known } = await db.prepare('SELECT DISTINCT account, name FROM members WHERE space IN (SELECT space FROM members WHERE account = ?1)').bind(c.actor.account).all<{ account: string; name: string }>(), people = new Map(known.map((m) => [m.account, m.name] as const)).set(c.actor.account, 'you'), clock = { zone: c.actor.zone, year: String(c.now.getUTCFullYear()), who: (a: string) => people.get(a) }, rows = new Map<string, Row | null>(), names = new Map<string, Place>(), short: string[] = [], steps: Step[] = [], item = (r: Row) => toItem(r, c.actor);
+  const db = c.env.DB, { results: known } = await db.prepare(`SELECT DISTINCT account, name FROM members WHERE space IN (SELECT space FROM members WHERE account = ?1${within(c.actor, 'space')})`).bind(c.actor.account).all<{ account: string; name: string }>(), people = new Map(known.map((m) => [m.account, m.name] as const)).set(c.actor.account, 'you'), clock = { zone: c.actor.zone, year: String(c.now.getUTCFullYear()), who: (a: string) => people.get(a) }, rows = new Map<string, Row | null>(), names = new Map<string, Place>(), short: string[] = [], steps: Step[] = [], item = (r: Row) => toItem(r, c.actor);
   const place = async (space: string): Promise<Place> => { let n = names.get(space); if (!n) names.set(space, n = space === c.actor.account ? { name: '', shared: false } : { name: await db.prepare('SELECT name FROM spaces WHERE id = ?1').bind(space).first<string>('name') ?? 'a shared space', shared: true }); return n; };
   for (const [i, s] of p.steps.entries()) {
     const wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field: `steps.${i}.${field}` }); }, base = { id: s.id, do: s.do, said: plainly(s.said ?? s.say, 300) || undefined };

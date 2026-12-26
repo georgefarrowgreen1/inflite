@@ -6,6 +6,7 @@ import { keptHere, partsHere } from '../homes.ts';
 import { pricesFor, type History, type Kept, type Quote, type Rates } from '../prices/index.ts';
 import { RATES_CREDIT } from '../prices/rates.ts';
 import { sessionOf } from '../prices/session.ts';
+import { within } from '../spaces.ts';
 import { toItem, visible, type Row } from '../store.ts';
 import { current, payAction, payable } from './day.ts';
 import { importViews } from './import.ts';
@@ -96,7 +97,7 @@ export const moneyWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
       db.prepare("SELECT json_extract(data, '$.currency') AS currency, count(*) AS n, sum(CASE WHEN json_extract(data, '$.amount') > 0 THEN json_extract(data, '$.amount') ELSE 0 END) AS got, sum(CASE WHEN json_extract(data, '$.amount') < 0 THEN -json_extract(data, '$.amount') ELSE 0 END) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1 ORDER BY n DESC").bind(spaces, month.from, month.to).all<{ currency: string; n: number; got: number; went: number }>(),
       ask("json_extract(data, '$.kind') IN ('holding', 'account', 'watch', 'isa') ORDER BY title, id"), planOf(db, c.actor.account),
       db.prepare("SELECT substr(all_day, 1, 7) AS month, json_extract(data, '$.currency') AS currency, sum(max(json_extract(data, '$.amount'), 0)) AS got, sum(max(-json_extract(data, '$.amount'), 0)) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1, 2 ORDER BY 1, 2").bind(spaces, year, month.to).all<{ month: string; currency: string; got: number; went: number }>(),
-      db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string }>(), markets(c.env, c.actor), partsHere(db, c.actor.account)]);
+      db.prepare(`SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${within(c.actor, 'space')}`).bind(c.actor.account).all<{ space: string }>(), markets(c.env, c.actor), partsHere(db, c.actor.account)]);
     const next = (r: Row, d: ItemData['money']) => d.due ? current(d.due, d.repeat, d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, shortOf(r)) : d.paid ? null : '9999';
     const edit = new Set([c.actor.account, ...may.results.map((x) => x.space)]), pay: Money['pay'] = {};
     for (const { r, i } of bills) { const on = i.data.kind === 'bill' && payable(r, i) && edit.has(r.space) ? next(r, i.data) : null; if (on) pay[i.id] = payAction(i, on === '9999' ? today : on, +c.now, shortOf(r), { who: c.actor.account, on: today }); }
