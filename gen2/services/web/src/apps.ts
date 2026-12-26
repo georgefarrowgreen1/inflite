@@ -1,11 +1,12 @@
 // Outside apps: OAuth 2.1 with PKCE. The library keeps clients, codes and tokens; who allowed what is identity's, so
 // ending an app in the list of access stops it at once. The page that asks is the app's own screen, /apps/allow.
-import { Refused, routes, scopes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
+import { DIRECT, Refused, indirect, listed, routes, scopes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
 import { secret } from '@inflite/server';
 import type * as Library from '@cloudflare/workers-oauth-provider';
 import { asSystem, itself, say, send } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
-import { readUpTo } from './guard.ts';
+import { FORWARD, readUpTo } from './guard.ts';
+import { knownAs } from './known.ts';
 
 export const ALLOW = '/apps/allow', TOKEN = '/oauth/token', REGISTER = '/oauth/register', DAY = 86400;
 interface Props { grant: string }
@@ -18,16 +19,17 @@ export interface OAuth {
   deniedTo(r: Library.AuthRequest): string;
 }
 /** What an app may ask for when it doesn't say: what the tools over MCP use. */
-export const usual = [...new Set((Object.values(routes) as RouteSpec[]).filter((r) => r.tool && r.scope).map((r) => r.scope!))];
+export const usual = [...new Set((Object.values(routes) as RouteSpec[]).filter((r) => r.tool).flatMap((r) => listed(r.scope)))];
 export const resourcesOf = (own: string) => ({ mcp: `${own}/mcp`, api: `${own}/v2` });
 
 /** The library is handed in because it can only be imported inside a Worker. `stands` says whether an app is still allowed. */
 export function provider(lib: Pick<typeof Library, 'OAuthAuthorizationServer' | 'OAuthError' | 'authorizationErrorRedirect'>, own: string, stands: (env: Env, grant: string) => Promise<boolean>): OAuth {
   const { mcp, api } = resourcesOf(own);
+  // (PKCE by S256 alone, which is all this library takes; and `asked` refuses a request that has none)
   const server = new lib.OAuthAuthorizationServer<Env>({
     issuer: own, authorizeEndpoint: ALLOW, tokenEndpoint: TOKEN, clientRegistrationEndpoint: REGISTER,
     // (an MCP client from before resources were named leaves it out; anything else calling the API is told to name it)
-    resources: [mcp, api], defaultResource: mcp, scopesSupported: Object.keys(scopes),
+    resources: [mcp, api], defaultResource: mcp, scopesSupported: indirect(Object.keys(scopes) as Scope[]),
     clientIdMetadataDocumentEnabled: true, accessTokenTTL: 3600, refreshTokenTTL: 90 * DAY, refreshTokenIdleTTL: 90 * DAY,
     tokenExchangeCallback: async ({ grantType, props, env }) => {
       if (grantType !== 'refresh_token') return;
@@ -40,15 +42,15 @@ export function provider(lib: Pick<typeof Library, 'OAuthAuthorizationServer' | 
 }
 const need = (w: World): OAuth => { if (!w.oauth || !w.env.OAUTH_KV) throw new Refused('busy', 'Connecting outside apps isn’t set up here yet.'); return w.oauth; };
 
-/** An app's token: allowed for this address, still in the person's list, and only for what both it and the token may do. */
+/** An app's token: allowed for this address, and still in the person's list. It only says which app it is: what that may do is what identity says now, so a change
+ *  to it holds on the next request. What changes things directly is left out here too, whatever identity says: one from another release might not. */
 export async function appActor(w: World, token: string, resources: string[]): Promise<Actor | null> {
   if (!w.oauth || !w.env.OAUTH_KV) return null;
   for (const r of resources) {
     const v = await w.oauth.check(r, token, w.env); if (!v) continue;
     const { actor } = await send(w, 'actor.resolve', null, { body: { token: v.props.grant } });
     if (!actor || actor.account !== v.userId) return null;
-    const has = v.scope.filter((s): s is Scope => s in scopes);
-    return { ...actor, via: 'app', fresh: false, scopes: actor.scopes === '*' ? has : has.filter((s) => (actor.scopes as Scope[]).includes(s)) };
+    return { ...actor, via: 'app', fresh: false, scopes: actor.scopes === '*' ? [] : indirect(actor.scopes) };
   }
   return null;
 }
@@ -66,24 +68,30 @@ async function asked(w: World, a: Actor, request: string) {
   try { r = await api.parseAuthRequest(new Request(`${w.own}${ALLOW}?${request.replace(/^\?/, '')}`)); about = await api.describeConsent(r); }
   catch (e) { const n = (e as Error).name; if (n !== 'AuthorizationError' && n !== 'CimdFetchError') throw e; throw new Refused('cannot', 'That app’s request isn’t right, so nothing was connected. Start again from the app.'); }
   if (!r.codeChallenge || r.codeChallengeMethod !== 'S256') throw new Refused('cannot', 'That app doesn’t connect safely enough, so nothing was connected.');
-  const known = r.scope.filter((s): s is Scope => s in scopes);
-  if (!known.length && r.scope.some((s) => s !== 'offline_access')) throw new Refused('cannot', 'That app asked for something InFlite doesn’t have.');
+  const named = r.scope.filter((s): s is Scope => s in scopes);
+  if (!named.length && r.scope.some((s) => s !== 'offline_access')) throw new Refused('cannot', 'That app asked for something InFlite doesn’t have.');
+  // (nor is what would change things without them: it's never offered, whatever's asked for)
+  if (named.length && named.every((s) => DIRECT.includes(s))) throw new Refused('cannot', `That app only asked to change things by itself, and no app may. ${FORWARD}`);
   // (nothing of Mail's is offered to an app by someone who hasn't got Mail)
-  const all = known.length ? [...new Set(known)] : usual, mail = (s: Scope) => s.startsWith('mail:'), wants = !all.some(mail) || (await send(w, 'mail.access', { ...a, via: 'system' })).on ? all : all.filter((s) => !mail(s));
-  if (!wants.length) throw new Refused('cannot', 'That app only works with Mail, which you don’t have here. The owner of this InFlite can turn it on for you.'); return { api, r, about, wants };
+  const all = named.length ? [...new Set(indirect(named))] : usual, mail = (s: Scope) => s.startsWith('mail:'), wants = !all.some(mail) || (await send(w, 'mail.access', { ...a, via: 'system' })).on ? all : all.filter((s) => !mail(s));
+  if (!wants.length) throw new Refused('cannot', 'That app only works with Mail, which you don’t have here. The owner of this InFlite can turn it on for you.');
+  // (by where it's sent back to, as the library has just checked it. What isn't known goes by what it calls itself, and is said to)
+  const known = knownAs(r.redirectUri, about.redirectIsLoopback); return { api, r, about, wants, known: known !== null, name: known ?? called(about.clientName), site: known !== null ? new URL(r.redirectUri).origin : about.clientDomain ? `https://${about.clientDomain}` : null };
 }
 export const allow: Special = {
   'app.ask': async (w, a, i) => {
-    const { about, wants } = await asked(w, a, i.query.request);
-    return { name: called(about.clientName), site: about.clientDomain ? `https://${about.clientDomain}` : null, scopes: wants, to: about.redirectHost, local: about.redirectIsLoopback, known: !!about.clientDomain };
+    const { about, wants, known, name, site } = await asked(w, a, i.query.request);
+    return { name, site, scopes: wants, to: about.redirectHost, local: about.redirectIsLoopback, known };
   },
   'app.allow': async (w, a, i) => {
-    const { api, r, about, wants } = await asked(w, a, i.body.request);
+    const { api, r, wants, known, name } = await asked(w, a, i.body.request), { spaces, acts, until } = i.body;
     if (!i.body.yes) return { url: need(w).deniedTo(r) };
     const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
+    if (acts !== 'ask' && agreed.includes('mail:read')) throw new Refused('cannot', 'It can read Mail, so it always asks first. An email could hold words meant to steer it.', { field: 'acts' });
+    if (until !== null && Date.parse(until) <= Date.now()) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'until' });
     const before = (await grants(w, a.account)).filter((g) => g.clientId === r.clientId && g.resource === r.resource);
-    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name: called(about.clientName), scopes: agreed, site: w.own } });
+    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name, scopes: agreed, site: w.own, reach: { scopes: agreed, spaces, acts, until }, asked: wants, known } });
     let url: string;
     try { url = (await api.completeAuthorization({ request: r, userId: a.account, metadata: { access } satisfies Kept, scope: agreed, props: { grant } satisfies Props, revokeExistingGrants: false })).redirectTo; }
     catch (e) { await send(w, 'access.end', a, { params: { id: access } }).catch(() => {}); throw e; }

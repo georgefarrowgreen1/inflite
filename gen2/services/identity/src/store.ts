@@ -1,9 +1,10 @@
 // Accounts and sign-ins: what every handler here is made of.
-import { DayShows, Refused, Tip, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
+import { DayShows, Refused, Tip, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Sealed, type Wrap } from '@inflite/contract';
 import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
 import type { z } from 'zod';
 import { DAY, HOUR, homeOf, MIN, type Any, type Env } from './env.ts';
 import { oldLeft } from './older.ts';
+import { isOver, reachOf } from './reach.ts';
 export type MeOut = z.infer<typeof Me>; export type WrapOut = z.infer<typeof Wrap>; export type SealedOut = z.infer<typeof Sealed>; export type Way = z.infer<typeof Access>;
 /** An email for the front door to send once the answer has gone. */
 export type Post = NonNullable<AnswerOf<'me.delete'>['post']>;
@@ -57,7 +58,7 @@ export async function accountOf(db: D1Database, id: string): Promise<Account> {
   const a = await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(id).first<Account>(); if (!a) throw new Refused('not_found', 'That account isn’t here any more.'); return a;
 }
 /** `kind`: for a line someone signed in can add as often as they like. Only the last few of each are listed. */
-export const noted = (db: D1Database, account: string, say: string, place: string | null, at = Date.now(), kind: 'name' | 'ended' | null = null) => db.prepare('INSERT INTO events (account, at, say, place, kind) SELECT id, ?2, ?3, ?4, ?5 FROM accounts WHERE id = ?1').bind(account, at, say, place, kind);
+export const noted = (db: D1Database, account: string, say: string, place: string | null, at = Date.now(), kind: 'name' | 'ended' | 'reach' | null = null) => db.prepare('INSERT INTO events (account, at, say, place, kind) SELECT id, ?2, ?3, ?4, ?5 FROM accounts WHERE id = ?1').bind(account, at, say, place, kind);
 /** Something that opens or closes a way in: kept in the list of what's happened, and said to their devices. */
 export function warn(c: Any, account: string, title: string, body: string) { c.tell({ account, title, body, url: '/settings/access', tag: 'access', kind: 'account' }); c.touch(account, 'account'); }
 
@@ -111,7 +112,7 @@ async function gen1Of(env: Env, a: Account): Promise<Actor['gen1']> {
 /** What Day shows. (Kept in `units`, beside how things are measured, where the version before 3.3.1 neither minds it nor sees it: a column of its own would be one more to add) */
 export const dayOf = (a: Pick<Account, 'units'>) => DayShows.safeParse(parsed<{ day?: unknown }>(a.units)?.day).data ?? { off: [], order: [] };
 export const unitsOf = (a: Pick<Account, 'units'>) => UnitsKept.safeParse(parsed(a.units)).data ?? null;
-export async function actorFrom(env: Env, a: Account, o: Pick<Actor, 'via' | 'access' | 'scopes' | 'fresh'>): Promise<Actor> {
+export async function actorFrom(env: Env, a: Account, o: Pick<Actor, 'via' | 'access' | 'scopes' | 'fresh' | 'spaces' | 'app' | 'acts' | 'known' | 'held'>): Promise<Actor> {
   const home = parsed<NonNullable<Actor['home']>>(a.home), gen1 = await gen1Of(env, a), units = unitsOf(a);
   // (said whether or not they're signed in to it just now. One that's still to be made, or has gone, has nothing in it to ask about)
   const there = !!env.GEN1 && !!a.gen1 && !a.gen1_gone, made = there && !!a.gen1_made && !a.gen1_wanted, own = there && !a.gen1_made;
@@ -126,14 +127,14 @@ export async function bySession(env: Env, token: string, now: number): Promise<{
   const renew = now - f.s_seen > HOUR; if (renew || f.s_seen === f.s_created) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE id = ?').bind(Math.max(now, f.s_created + 1), f.s_id).run();
   return { actor: await actorFrom(env, f, { via: 'session', access: f.s_id, scopes: '*', fresh: now - f.s_proved < FRESH }), account: f, ...(renew ? { cookie: giveCookie(token) } : {}) };
 }
-/** A personal token (if2_…), or an outside app's grant as `app.grant` was given it. A token that belongs to a sign-in is refused once that's over. */
+/** A personal token (if2_…), or an outside app's grant as `app.grant` was given it. A token that belongs to a sign-in is refused once that's over, and an app once it's lasted as long as it was given. */
 export async function byToken(env: Env, token: string, now: number): Promise<{ actor: Actor; account: Account } | null> {
   const own = token.startsWith('if2_'), table = own ? 'tokens' : 'apps'; if (token.length < 20) return null;
-  const f = await env.DB.prepare(`SELECT a.*, t.id AS s_id, t.scopes AS s_scopes, t.used AS s_used FROM ${table} t JOIN accounts a ON a.id = t.account WHERE t.hash = ?1 AND a.gone IS NULL${own ? ' AND t.expires > ?2 AND (t.session IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = t.session AND s.account = t.account AND s.seen > ?3 AND s.created > ?4))' : ''}`)
-    .bind(...own ? [await hashText(token), now, now - IDLE, now - LONGEST] : [await hashText(token)]).first<Account & { s_id: string; s_scopes: string; s_used: number | null }>();
-  if (!f) return null;
+  const f = await env.DB.prepare(`SELECT a.*, t.id AS s_id, t.scopes AS s_scopes, t.reach AS s_reach, t.used AS s_used${own ? '' : ', t.name AS s_name, t.known AS s_known, t.held AS s_held'} FROM ${table} t JOIN accounts a ON a.id = t.account WHERE t.hash = ?1 AND a.gone IS NULL${own ? ' AND t.expires > ?2 AND (t.session IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = t.session AND s.account = t.account AND s.seen > ?3 AND s.created > ?4))' : ''}`)
+    .bind(...own ? [await hashText(token), now, now - IDLE, now - LONGEST] : [await hashText(token)]).first<Account & { s_id: string; s_scopes: string; s_reach: string | null; s_used: number | null; s_name?: string; s_known?: number | null; s_held?: number | null }>();
+  if (!f) return null; const r = reachOf({ scopes: f.s_scopes, reach: f.s_reach }, now, own ? 'token' : 'app'); if (isOver(r.until, now)) return null;
   if (now - (f.s_used ?? 0) > HOUR) await env.DB.prepare(`UPDATE ${table} SET used = ? WHERE id = ?`).bind(now, f.s_id).run();
-  return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: parsed<Scope[]>(f.s_scopes) ?? [], fresh: false }), account: f };
+  return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: r.scopes, fresh: false, ...(r.spaces === 'all' ? {} : { spaces: r.spaces }), ...(own ? {} : { app: f.s_name!, acts: r.acts, known: !!f.s_known, ...(f.s_held ? { held: 'person' as const } : {}) }) }), account: f };
 }
 
 /** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, a recovery key that gets nobody in any more, or someone who

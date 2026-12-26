@@ -5261,6 +5261,169 @@
       "session": []
      }
     ]
+   },
+   "patch": {
+    "operationId": "access.set",
+    "summary": "Change what an app may reach. Less is at once; more is for someone who’s just confirmed it’s them",
+    "tags": [
+     "access"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "scopes": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "day:read",
+            "items:read",
+            "notes:read",
+            "items:write",
+            "people:read",
+            "mail:read",
+            "mail:send",
+            "plans:write",
+            "rides:read",
+            "rides:write",
+            "health:write",
+            "weather:read",
+            "money:read"
+           ]
+          }
+         },
+         "spaces": {
+          "anyOf": [
+           {
+            "type": "string",
+            "const": "all"
+           },
+           {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 80
+            }
+           }
+          ]
+         },
+         "acts": {
+          "type": "string",
+          "enum": [
+           "ask",
+           "own"
+          ]
+         },
+         "until": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "more": {
+          "type": "object",
+          "properties": {
+           "scopes": {
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "day:read",
+              "items:read",
+              "notes:read",
+              "items:write",
+              "people:read",
+              "mail:read",
+              "mail:send",
+              "plans:write",
+              "rides:read",
+              "rides:write",
+              "health:write",
+              "weather:read",
+              "money:read"
+             ]
+            }
+           },
+           "spaces": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 80
+            }
+           },
+           "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+           }
+          },
+          "required": [
+           "scopes",
+           "spaces",
+           "until"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "access": {
+           "$ref": "#/components/schemas/Access"
+          }
+         },
+         "required": [
+          "access"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
    }
   },
   "/v2/access/not-me": {
@@ -5422,13 +5585,14 @@
          },
          "scopes": {
           "minItems": 1,
-          "maxItems": 12,
+          "maxItems": 20,
           "type": "array",
           "items": {
            "type": "string",
            "enum": [
             "day:read",
             "items:read",
+            "notes:read",
             "items:write",
             "people:read",
             "mail:read",
@@ -5545,6 +5709,7 @@
             "enum": [
              "day:read",
              "items:read",
+             "notes:read",
              "items:write",
              "people:read",
              "mail:read",
@@ -5623,6 +5788,7 @@
            "enum": [
             "day:read",
             "items:read",
+            "notes:read",
             "items:write",
             "people:read",
             "mail:read",
@@ -5635,6 +5801,44 @@
             "money:read"
            ]
           }
+         },
+         "spaces": {
+          "default": [],
+          "anyOf": [
+           {
+            "type": "string",
+            "const": "all"
+           },
+           {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 80
+            }
+           }
+          ]
+         },
+         "acts": {
+          "default": "ask",
+          "type": "string",
+          "enum": [
+           "ask",
+           "own"
+          ]
+         },
+         "until": {
+          "default": null,
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         },
         "required": [
@@ -8091,6 +8295,11 @@
       "app": [
        "items:read"
       ]
+     },
+     {
+      "app": [
+       "notes:read"
+      ]
      }
     ]
    },
@@ -8149,11 +8358,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -8235,6 +8439,11 @@
       "app": [
        "items:read"
       ]
+     },
+     {
+      "app": [
+       "notes:read"
+      ]
      }
     ]
    },
@@ -8302,11 +8511,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    },
@@ -8389,11 +8593,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -8467,11 +8666,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -9230,6 +9424,11 @@
       "app": [
        "items:read"
       ]
+     },
+     {
+      "app": [
+       "notes:read"
+      ]
      }
     ]
    }
@@ -9394,6 +9593,11 @@
       "app": [
        "items:read"
       ]
+     },
+     {
+      "app": [
+       "notes:read"
+      ]
      }
     ]
    }
@@ -9507,11 +9711,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ],
     "x-guests": false
@@ -9588,11 +9787,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ],
     "x-limit": 600
@@ -9677,11 +9871,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -9729,7 +9918,7 @@
      },
      {
       "app": [
-       "items:read"
+       "notes:read"
       ]
      }
     ]
@@ -9856,7 +10045,7 @@
      },
      {
       "app": [
-       "items:read"
+       "notes:read"
       ]
      }
     ]
@@ -9914,7 +10103,7 @@
      },
      {
       "app": [
-       "items:read"
+       "notes:read"
       ]
      }
     ]
@@ -9984,11 +10173,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -10095,11 +10279,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ],
     "x-guests": false
@@ -10262,7 +10441,7 @@
      },
      {
       "app": [
-       "items:read"
+       "notes:read"
       ]
      }
     ]
@@ -10651,11 +10830,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -11866,11 +12040,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -19726,11 +19895,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ]
    }
@@ -21830,11 +21994,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -22176,11 +22335,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ],
     "x-limit": 300
@@ -26035,11 +26189,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "health:write"
-      ]
      }
     ]
    }
@@ -26166,11 +26315,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -29454,11 +29598,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -30168,11 +30307,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -30741,11 +30875,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -36565,11 +36694,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -36675,11 +36799,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ],
     "x-limit": 10
@@ -36736,11 +36855,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -36956,11 +37070,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    },
@@ -37037,11 +37146,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    },
@@ -37096,11 +37200,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -37516,11 +37615,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ],
     "x-limit": 10,
@@ -38008,11 +38102,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38095,11 +38184,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    },
@@ -38153,11 +38237,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38252,11 +38331,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38348,11 +38422,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38434,11 +38503,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38529,11 +38593,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38906,11 +38965,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -38972,11 +39026,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "rides:write"
-      ]
      }
     ]
    }
@@ -41116,11 +41165,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ],
     "x-limit": 20
@@ -41431,11 +41475,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "items:write"
-      ]
      }
     ],
     "x-limit": 20
@@ -42790,11 +42829,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "mail:send"
-      ]
      }
     ],
     "x-limit": 20,
@@ -43360,11 +43394,6 @@
      },
      {
       "token": []
-     },
-     {
-      "app": [
-       "mail:send"
-      ]
      }
     ],
     "x-limit": 60,
@@ -52533,6 +52562,7 @@
        "enum": [
         "day:read",
         "items:read",
+        "notes:read",
         "items:write",
         "people:read",
         "mail:read",
@@ -52595,6 +52625,36 @@
         "n"
        ]
       }
+     },
+     "reach": {
+      "$ref": "#/components/schemas/Reach"
+     },
+     "asked": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "day:read",
+        "items:read",
+        "notes:read",
+        "items:write",
+        "people:read",
+        "mail:read",
+        "mail:send",
+        "plans:write",
+        "rides:read",
+        "rides:write",
+        "health:write",
+        "weather:read",
+        "money:read"
+       ]
+      }
+     },
+     "known": {
+      "type": "boolean"
+     },
+     "first": {
+      "type": "boolean"
      }
     },
     "required": [
@@ -52603,6 +52663,117 @@
      "name",
      "created",
      "here"
+    ]
+   },
+   "Reach": {
+    "type": "object",
+    "properties": {
+     "scopes": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "day:read",
+        "items:read",
+        "notes:read",
+        "items:write",
+        "people:read",
+        "mail:read",
+        "mail:send",
+        "plans:write",
+        "rides:read",
+        "rides:write",
+        "health:write",
+        "weather:read",
+        "money:read"
+       ]
+      }
+     },
+     "spaces": {
+      "anyOf": [
+       {
+        "type": "string",
+        "const": "all"
+       },
+       {
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 80
+        }
+       }
+      ]
+     },
+     "acts": {
+      "type": "string",
+      "enum": [
+       "ask",
+       "own"
+      ]
+     },
+     "until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "more": {
+      "type": "object",
+      "properties": {
+       "scopes": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "day:read",
+          "items:read",
+          "notes:read",
+          "items:write",
+          "people:read",
+          "mail:read",
+          "mail:send",
+          "plans:write",
+          "rides:read",
+          "rides:write",
+          "health:write",
+          "weather:read",
+          "money:read"
+         ]
+        }
+       },
+       "spaces": {
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 80
+        }
+       },
+       "until": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+       }
+      },
+      "required": [
+       "scopes",
+       "spaces",
+       "until"
+      ]
+     }
+    },
+    "required": [
+     "scopes",
+     "spaces",
+     "acts",
+     "until"
     ]
    },
    "DayView": {
@@ -60527,7 +60698,7 @@
    },
    "app": {
     "type": "oauth2",
-    "description": "OAuth 2.1 with PKCE. Ask for the resource https://inflite.ai/v2.",
+    "description": "OAuth 2.1 with PKCE. Ask for the resource https://inflite.ai/v2. An app can’t change things itself: it puts changes forward with `plans.make`, and whoever let it in approves them.",
     "flows": {
      "authorizationCode": {
       "authorizationUrl": "https://inflite.ai/apps/allow",
@@ -60535,15 +60706,12 @@
       "refreshUrl": "https://inflite.ai/oauth/token",
       "scopes": {
        "day:read": "See your day",
-       "items:read": "Read your events, tasks, notes and places",
-       "items:write": "Add, change and remove them, each with an undo",
+       "items:read": "Read your events, tasks and places",
+       "notes:read": "Read your notes, lists and files",
        "people:read": "See the people you know",
        "mail:read": "Read your mail",
-       "mail:send": "Send mail as you",
        "plans:write": "Propose plans, which you still approve here",
        "rides:read": "See your rides and training plan",
-       "rides:write": "Save rides",
-       "health:write": "Add health readings",
        "weather:read": "See the weather at your places",
        "money:read": "See your bills and balances"
       }

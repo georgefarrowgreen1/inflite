@@ -1,5 +1,5 @@
 // What a request must be before anything is asked of anyone: from this site, from someone, not too often, not too big.
-import { Refused, routes, type Actor, type RouteName, type RouteSpec, may } from '@inflite/contract';
+import { DIRECT, Refused, allowed, listed, routes, type Actor, type RouteName, type RouteSpec } from '@inflite/contract';
 import type { Env, Limiter, World } from './env.ts';
 
 export const SESSION = '__Host-inflite';
@@ -37,11 +37,20 @@ export function itsOwn(r: Request, n: RouteName, a: Actor | null): void { const 
 /** What's left to someone whose account is going, beside what anyone may do: to see when, change their mind, take a copy, or have it gone now. */
 const LEAVING = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']);
 export function staying(a: Actor | null): void { if (a?.leaving) throw new Refused('not_allowed', 'Your account is going to be deleted. Keep it to go on using InFlite.', { field: 'leaving' }); }
+/** What an app hears that would change something itself. */
+export const FORWARD = 'This app can put changes forward, and you approve them.';
 /** Whether this person, session or key may call this at all. The service checks again. */
 export function gate(n: RouteName, a: Actor | null): void {
   const r = specOf(n);
   if (r.access === 'internal' || !r.path.startsWith('/v2/')) throw new Refused('not_found');
-  if (a && (a.via === 'token' || a.via === 'app') && (r.access !== 'public' || r.scope) && (!r.scope || !may(a, r.scope))) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
+  if (a?.via === 'app') {
+    // (stopped, it gets nothing at all, by a tool or by any other way, not even what anyone may see)
+    if (a.held) throw new Refused('not_allowed', 'This app has been stopped in InFlite, so it can’t see or do anything for now.');
+    // (nor has it any business with what's for signing in and the like, which needs no key and so asks for none)
+    if (r.method !== 'GET' && !r.scope) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
+    if (r.scope && listed(r.scope).every((s) => DIRECT.includes(s))) throw new Refused('not_allowed', FORWARD);
+  }
+  if (a && (a.via === 'token' || a.via === 'app') && (r.access !== 'public' || r.scope) && (!r.scope || !allowed(a, r.scope))) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   if (r.access === 'public') return;
   if (!a) throw new Refused('signed_out');
   if (!LEAVING.has(n)) staying(a);

@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
-import { routes, type Actor, type Call, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
-import { OWN, codeOf, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { world } from '../src/router.ts';
+import { DIRECT, ScopeName, routes, type Actor, type Call, type Reach, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { fromOutside } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
 const NEW = 'https://inflite.ai', json = (o: unknown, h: Record<string, string> = {}, origin = OWN) => ({ method: 'POST', headers: { origin, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
 /** An app, from registering itself to holding a token, with identity remembering what was allowed. */
@@ -74,6 +74,70 @@ test('without the store, outside apps are said to be not ready, and nothing else
   const s = stage({ env: { OAUTH_KV: undefined } }); assert.equal((await s.go('/oauth/token', { method: 'POST', body: '' })).status, 503); assert.equal((await s.go('/v2/spaces', { headers: s.as('good') })).status, 200); assert.equal((await rpc(s, 'a:b:c12345', call('ping'))).status, 401);
 });
 
+/* ---- what each may reach ---- */
+const ALL = [...ScopeName.options], grantOf = (s: Stage) => s.asked.filter((a) => a.name === 'app.grant').at(-1)!.call.body as unknown as { name: string; scopes: Scope[]; reach: Reach; asked: Scope[]; known: boolean };
+test('what changes things directly is never offered, and what’s chosen goes with it', async () => {
+  const { s, register, request, allow } = app(), client = await register(), q = request(client, { scope: `${ALL.join(' ')} offline_access` }), look = async (r: string) => s.go(`/v2/apps/ask?request=${encodeURIComponent(r)}`, { headers: s.as('good') }), all = (await (await look(q)).json() as { scopes: Scope[] }).scopes;
+  assert.deepEqual(all, ALL.filter((x) => !DIRECT.includes(x))); for (const x of DIRECT) assert.equal(await codeOf(await allow(q, ['day:read', x])), 'bad_request', x);
+  const none = await look(request(client, { scope: 'items:write mail:send' })); assert.equal(none.status, 422); assert.match((await none.json() as { error: { message: string } }).error.message, /This app can put changes forward, and you approve them\./);
+  await allow(q, ['day:read']); assert.deepEqual([grantOf(s).reach, grantOf(s).asked, grantOf(s).known], [{ scopes: ['day:read'], spaces: [], acts: 'ask', until: null }, all, false], 'nothing shared unless it’s said');
+  const until = new Date(Date.now() + 864e5).toISOString(), more = (o: object) => s.go('/v2/apps/allow', json({ request: q, yes: true, scopes: ['day:read', 'mail:read'], ...o }, s.as('good')));
+  assert.equal((await more({ spaces: ['spc_home'], until })).status, 200); assert.deepEqual(grantOf(s).reach, { scopes: ['day:read', 'mail:read'], spaces: ['spc_home'], acts: 'ask', until }); s.asked.length = 0;
+  assert.equal(await codeOf(await more({ acts: 'own' })), 'cannot'); assert.equal(await codeOf(await more({ until: '2020-01-01T00:00:00Z' })), 'bad_request'); assert.ok(!s.names().includes('app.grant')); assert.equal((await more({ scopes: ['day:read'], acts: 'own', spaces: 'all' })).status, 200); assert.deepEqual([grantOf(s).reach.acts, grantOf(s).reach.spaces], ['own', 'all']);
+});
+test('what it may do is what identity says now, not what its token was made with', async () => {
+  const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, get = async (p: string) => (await s.go(p, { headers: { authorization: `Bearer ${t.access_token}` } })).status, may = (o: Partial<Actor>) => { s.people[grant] = { ...s.people[grant]!, ...o }; };
+  assert.deepEqual([await get('/v2/day?from=2026-12-21'), await get('/v2/money')], [200, 403]); may({ scopes: ['money:read'], spaces: ['spc_home'] }); assert.deepEqual([await get('/v2/day?from=2026-12-21'), await get('/v2/money')], [403, 200]); assert.deepEqual(s.asked.findLast((a) => a.name === 'money.get')!.call.actor!.spaces, ['spc_home']);
+  may({ scopes: '*' }); assert.equal(await get('/v2/money'), 403, 'an app that may do everything is no app of ours');
+});
+test('either permission is enough for what holds both kinds, and each tool’s offered for either', async () => {
+  const { s, say } = talker({ scopes: ['notes:read'] }), tools = ((await say(call('tools/list'))).body!.result!.tools as { name: string }[]).map((x) => x.name); assert.deepEqual(tools.sort(), ['read_item', 'search']);
+  const get = async (p: string) => (await s.go(p, { headers: { authorization: 'Bearer if2_tok12345' } })).status; assert.deepEqual([await get('/v2/items'), await get('/v2/files/itm_1/versions'), await get('/v2/bin')], [200, 200, 403]); s.people['if2_tok12345']!.scopes = ['items:read']; assert.deepEqual([await get('/v2/items'), await get('/v2/files/itm_1/versions'), await get('/v2/room')], [200, 403, 403]);
+});
+/** What isn't a GET that an app may ask for: each puts something forward, or only works something out. Anything new has to be thought about to be here. */
+const PUTS_FORWARD = ['plans.make', 'routes.plan'];
+test('no app changes anything directly, whatever identity says it may do; a token still can', async () => {
+  const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, as = { authorization: `Bearer ${t.access_token}` }; s.people[grant] = { ...s.people[grant]!, scopes: ALL, role: 'owner' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false });
+  // (what other services post to with keys of their own is nobody's: whoever's asking isn't looked at)
+  const writes = names.filter((n) => { const r = routes[n] as unknown as RouteSpec; return r.method !== 'GET' && r.access !== 'internal' && r.path.startsWith('/v2/') && !fromOutside(n); }), through: string[] = []; assert.ok(writes.length > 150); await s.settle(); s.asked.length = 0;
+  for (const n of writes) { const r = await s.go(requestFor(n, { headers: as })), code = await codeOf(r); if (code !== 'not_allowed') through.push(n); } assert.deepEqual(through.sort(), PUTS_FORWARD); assert.deepEqual([...new Set(s.names())].filter((n) => (routes[n] as unknown as RouteSpec).method !== 'GET' && n !== 'access.used' && n !== 'live.tell').sort(), PUTS_FORWARD, 'nor did any of them get further than the front door');
+  const no = await s.go(requestFor('items.make', { headers: as })); assert.equal((await no.json() as { error: { message: string } }).error.message, 'This app can put changes forward, and you approve them.');
+  for (const n of ['items.make', 'fitness.check', 'items.remove'] as const) { const r = await s.go(requestFor(n, { headers: { authorization: 'Bearer if2_tok12345' } })); assert.equal(r.status, 200, `${n}: ${await r.clone().text()}`); }
+});
+test('stopped, it gets nothing: by a tool, by asking the API, or what anyone may see', async () => {
+  for (const held of ['person', 'owner'] as const) {
+    const { s, allowed, whole } = app(), t = await whole(), api = await whole({ resource: `${OWN}/v2` }), use = async () => (await (await rpc(s, t.access_token, call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } }))).json() as { result: { isError?: boolean } }).result, get = async (p: string) => codeOf(await s.go(p, { headers: { authorization: `Bearer ${api.access_token}` } }));
+    assert.equal((await use()).isError, undefined); assert.equal(await get('/v2/items'), 200); await s.settle(); s.asked.length = 0; for (const { grant } of allowed.values()) s.people[grant] = { ...s.people[grant]!, held };
+    assert.equal((await use()).isError, true); for (const p of ['/v2/items', '/v2/day?from=2026-12-21', '/v2/weather', '/v2/weather/places?q=Leeds', '/v2/me']) assert.equal(await get(p), 'not_allowed', p); assert.deepEqual(s.names(), []);
+  }
+});
+
+/* ---- who's who ---- */
+const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
+test('an app’s known by exactly where it’s sent back to, and called what InFlite calls it', async () => {
+  const { s, register, request, allow, token } = app(), ask = async (q: string) => await (await s.go(`/v2/apps/ask?request=${encodeURIComponent(q)}`, { headers: s.as('good') })).json() as { name: string; site: string | null; known: boolean; to: string; local: boolean };
+  const client = await register({ client_name: 'Totally Claude', redirect_uris: [CLAUDE] }), q = request(client, { redirect_uri: CLAUDE }), a = await ask(q); assert.deepEqual([a.known, a.name, a.site, a.to], [true, 'Claude', 'https://claude.ai', 'claude.ai']);
+  const url = new URL((await (await allow(q, ['day:read'])).json() as { url: string }).url); assert.equal(url.origin + url.pathname, CLAUDE, 'and only there is its code sent'); assert.deepEqual([grantOf(s).known, grantOf(s).name], [true, 'Claude']);
+  // (and swapped only by naming that address, if any's named, and with what the code was asked for with)
+  const swap = (o: Record<string, string>) => token({ grant_type: 'authorization_code', client_id: client, code: url.searchParams.get('code')!, ...o }); for (const o of [{ redirect_uri: BACK, code_verifier: verifier }, { redirect_uri: `${CLAUDE}/x`, code_verifier: verifier }, { redirect_uri: CLAUDE }, { redirect_uri: CLAUDE, code_verifier: 'x'.repeat(50) }] as Record<string, string>[]) assert.equal((await swap(o)).status, 400, JSON.stringify(o)); assert.equal((await swap({ redirect_uri: CLAUDE, code_verifier: verifier })).status, 200);
+});
+test('nothing like it is known, whatever it calls itself, nor one that has that address and was let in through another', async () => {
+  const { s, register, request, allow, token } = app(), ask = async (q: string) => await (await s.go(`/v2/apps/ask?request=${encodeURIComponent(q)}`, { headers: s.as('good') })).json() as { name: string; known: boolean; site: string | null };
+  for (const at of [`${CLAUDE}/x`, `${CLAUDE}/`, `${CLAUDE}?x=1`, 'https://claude.ai.example.com/api/mcp/auth_callback', 'https://claude.example.com/api/mcp/auth_callback', 'https://claude.ai/', 'http://localhost:4000/api/mcp/auth_callback', 'http://127.0.0.1/api/mcp/auth_callback']) {
+    const client = await register({ client_name: 'Claude', redirect_uris: [at] }), q = request(client, { redirect_uri: at }), a = await ask(q); assert.deepEqual([a.known, a.name, a.site], [false, 'Claude', null], at); await allow(q, ['day:read']); assert.equal(grantOf(s).known, false, at);
+  }
+  const both = await register({ client_name: 'Claude', redirect_uris: [CLAUDE, BACK] }), theirs = request(both); assert.equal((await ask(theirs)).known, false); const code = new URL((await (await allow(theirs, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!; assert.equal(grantOf(s).known, false); assert.equal((await token({ grant_type: 'authorization_code', client_id: both, redirect_uri: CLAUDE, code, code_verifier: verifier })).status, 400);
+  assert.equal(knownAs(CLAUDE, false), 'Claude'); assert.equal(knownAs(CLAUDE, true), null, 'nor on their own computer, whatever’s in the list'); const local = 'http://localhost/back'; assert.equal(knownAs(local, true, new Map([[local, 'Something']])), null); for (const at of KNOWN.keys()) { const u = new URL(at); assert.deepEqual([u.protocol, u.href, u.search, u.hash], ['https:', at, '', '']); }
+});
+test('a website doesn’t make it known', async (t) => {
+  const { s, request, allow } = app(), id = 'https://claude.example.com/client.json', here = globalThis as { Cloudflare?: unknown }; here.Cloudflare = { compatibilityFlags: { global_fetch_strictly_public: true } }; t.after(() => { delete here.Cloudflare; });
+  t.mock.method(globalThis, 'fetch', async (u: string | URL | Request) => { assert.equal(String(u instanceof Request ? u.url : u), id); return Response.json({ client_id: id, client_name: 'Claude', redirect_uris: [BACK], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }); });
+  const q = request(id), a = await (await s.go(`/v2/apps/ask?request=${encodeURIComponent(q)}`, { headers: s.as('good') })).json() as { known: boolean; site: string; name: string }; assert.deepEqual([a.known, a.site, a.name], [false, 'https://claude.example.com', 'Claude']); assert.equal((await allow(q, ['day:read'])).status, 200); assert.equal(grantOf(s).known, false);
+});
+test('a request without PKCE by S256 connects nothing', async () => {
+  const { s, register, request, allow } = app(), client = await register(); for (const less of [['code_challenge'], ['code_challenge_method'], ['code_challenge', 'code_challenge_method']]) { const q = new URLSearchParams(request(client)); for (const k of less) q.delete(k); assert.equal(await codeOf(await allow(q.toString(), ['day:read'])), 'cannot', less.join()); } assert.ok(!s.names().includes('app.grant'));
+});
+
 /* ---- two addresses ---- */
 test('a token for the old address works there and not at the new one', async () => {
   const old = app(), { s } = old, t = await old.whole(), now = app({}, NEW, s), there = `${NEW}/mcp`, renew = { grant_type: 'refresh_token', client_id: t.client, refresh_token: t.refresh_token };
@@ -120,7 +184,7 @@ test('/mcp and /oauth/token answer at both, and never redirect', async () => {
 /* ---- what they're used for ---- */
 const uses = (s: Stage) => s.asked.filter((a) => a.name === 'access.used').map((a) => a.call);
 test('what’s used is counted by route and holds no words', async () => {
-  const { s, whole } = app(), t = await whole(), api = await whole({ resource: `${OWN}/v2` }), h = { headers: { authorization: `Bearer ${api.access_token}` } }; s.people['if2_tok12345'] = testActor({ account: 'acc_tom', via: 'token', access: 'tok_1', scopes: ['items:read'], fresh: false }); await s.settle(); s.asked.length = 0;
+  const { s, whole } = app(), t = await whole(), api = await whole({ resource: `${OWN}/v2` }), h = { headers: { authorization: `Bearer ${api.access_token}` } }; s.people['if2_tok12345'] = testActor({ account: 'acc_tom', via: 'token', access: 'tok_1', scopes: ['notes:read'], fresh: false }); await s.settle(); s.asked.length = 0;
   await rpc(s, t.access_token, call('tools/call', { name: 'search', arguments: { q: 'Private words' } })); await s.go('/v2/day?from=2026-12-21', h); await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } }); await s.settle();
   assert.deepEqual(uses(s).map((c) => [c.actor!.account, c.actor!.via, c.body]), [['acc_maya', 'system', { access: 'app_1', route: 'search' }], ['acc_maya', 'system', { access: 'app_2', route: 'day.get' }], ['acc_tom', 'system', { access: 'tok_1', route: 'files.room' }]]); assert.doesNotMatch(JSON.stringify(uses(s)), /Private|2026/);
   // (bytes too, once they're on their way)

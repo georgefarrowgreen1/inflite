@@ -1,6 +1,6 @@
 // The Model Context Protocol, for assistants someone has allowed in: one address, no session of its own, and the same
 // routes, permissions and limits as everything else. A tool that changes things only ever proposes.
-import { may, routes, type Actor, type RouteName, type RouteSpec } from '@inflite/contract';
+import { allowed, routes, type Actor, type RouteName, type RouteSpec } from '@inflite/contract';
 import { z } from 'zod';
 import { used } from './apps.ts';
 import { asSystem, perform, refused, send } from './calls.ts';
@@ -22,7 +22,7 @@ type Id = string | number; interface Ask { jsonrpc: '2.0'; id?: Id; method: stri
 const failed = (id: Id | null, code: number, message: string) => ({ jsonrpc: '2.0' as const, id, error: { code, message } });
 const isAsk = (x: unknown): x is Ask => !!x && typeof x === 'object' && (x as Ask).jsonrpc === '2.0' && typeof (x as Ask).method === 'string' && ['undefined', 'string', 'number'].includes(typeof (x as Ask).id);
 const isAnswer = (x: unknown) => !!x && typeof x === 'object' && !('method' in x) && ('result' in x || 'error' in x);
-const allows = (a: Actor, t: Tool) => (!t.spec.scope || may(a, t.spec.scope)) && !(t.spec.guests === false && a.role === 'guest');
+const allows = (a: Actor, t: Tool) => (!t.spec.scope || allowed(a, t.spec.scope)) && !(t.spec.guests === false && a.role === 'guest');
 
 /** Mail's own tools aren't there for someone who hasn't got Mail. Mail refuses them too, whatever's said here; and if it can't be asked they're left out. */
 async function withMail(w: World, a: Actor, all: Tool[]) {

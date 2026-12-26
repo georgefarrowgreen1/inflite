@@ -17,8 +17,8 @@ export async function roleIn(db: D1Database, actor: Actor, space: string): Promi
 export async function canEdit(db: D1Database, actor: Actor, space: string): Promise<boolean> { const r = await roleIn(db, actor, space); return r === 'owner' || r === 'edit'; }
 
 /* A key or an outside app sees only the kinds of thing it was allowed. */
-const READ: Record<ItemType, Scope> = { person: 'people:read', event: 'items:read', task: 'items:read', place: 'items:read', document: 'items:read', trip: 'items:read', message: 'mail:read', activity: 'rides:read', money: 'money:read' };
+const READ: Record<ItemType, Scope> = { person: 'people:read', event: 'items:read', task: 'items:read', place: 'items:read', document: 'notes:read', trip: 'items:read', message: 'mail:read', activity: 'rides:read', money: 'money:read' };
 export const mayRead = (a: Actor, t: ItemType) => may(a, READ[t]);
-export const mayWrite = (a: Actor, t: ItemType) => may(a, 'items:write') && (READ[t] === 'items:read' || mayRead(a, t));
+export const mayWrite = (a: Actor, t: ItemType) => may(a, 'items:write') && (READ[t] === 'items:read' || READ[t] === 'notes:read' || mayRead(a, t));
 /** The types this caller may read, for a query's `type IN (…)`. */
 export const typesFor = (a: Actor) => (Object.keys(READ) as ItemType[]).filter((t) => mayRead(a, t));

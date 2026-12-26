@@ -129,7 +129,7 @@ test('catching up: only what changed, page after page, and nothing kept of a spa
   const ahead = await pull(core, ada, 'me:9999'); assert.equal(ahead.spaces[0]!.reset, true, 'a history shorter than the device remembers starts again'); assert.ok(ahead.spaces[0]!.items.length);
 });
 test('a token reads and writes only the kinds of thing it was given', async () => {
-  const { core } = stage(), key: Actor = { ...ada, via: 'token', scopes: ['items:read', 'items:write'] };
+  const { core } = stage(), key: Actor = { ...ada, via: 'token', scopes: ['items:read', 'notes:read', 'items:write'] };
   await made(core, ada, dinner); const { item: bill } = await made(core, ada, { type: 'money', title: 'Water', data: { kind: 'bill', amount: -4210, currency: 'GBP' } }), { item: friend } = await made(core, ada, { type: 'person', title: 'Tom', data: {} });
   assert.deepEqual((await core.ok(key, 'items.list')).items.map((i) => i.type), ['event']); assert.equal(await code(core.ok(key, 'items.get', { params: { id: bill.id } })), 'not_found'); assert.equal(await code(core.ok(key, 'items.change', { params: { id: friend.id }, body: { version: 1, title: 'X' } })), 'not_found');
   assert.equal(await code(made(core, key, { type: 'money', title: 'Fake', data: { kind: 'bill', amount: 1, currency: 'GBP' } })), 'not_allowed'); const own = await made(core, key, dinner); assert.equal((await core.ok(ada, 'items.get', { params: { id: own.item.id } })).item.because?.by, 'token');
@@ -145,10 +145,19 @@ test('sealing a note leaves nothing readable behind, here or in the history', as
   await shared(env, 'spc_home', 'Household', [[ada, 'owner']]); assert.equal(await code(core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 3, space: 'spc_home' } })), 'cannot');
   assert.equal(await code(core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 3, data: { body: 'plain' } } })), 'bad_request'); assert.equal(await code(made(core, ada, { type: 'document', title: 'x', sealed: true, data: { kind: 'note', body: 'plain' } })), 'bad_request');
 });
+test('notes, lists and files need a permission of their own: with events and tasks alone they aren’t there at all', async () => {
+  const { core } = stage(), as = (via: 'app' | 'token', ...scopes: string[]) => ({ ...ada, via, scopes }) as Actor, note = (await made(core, ada, { type: 'document', title: 'Lantern plans', data: { kind: 'note', body: 'the lantern' } })).item, event = (await made(core, ada, { ...dinner, title: 'Lantern dinner' })).item;
+  for (const via of ['app', 'token'] as const) for (const [scope, sees, not] of [['items:read', event, note], ['notes:read', note, event]] as const) {
+    const a = as(via, scope); assert.equal(await code(core.ok(a, 'items.get', { params: { id: not.id } })), 'not_found'); assert.equal((await core.ok(a, 'items.get', { params: { id: sees.id } })).item.title, sees.title);
+    assert.deepEqual((await core.ok(a, 'items.list', { query: {} as never })).items.map((i) => i.id), [sees.id], `${via} ${scope}`); assert.deepEqual((await core.ok(a, 'search', { query: { q: 'lantern' } as never })).results.map((r) => r.id), [sees.id]);
+  }
+  // (a personal token that may write but not read them writes as it always did)
+  assert.equal((await core.ok(as('token', 'items:write'), 'items.make', { body: { type: 'document', title: 'From the phone', data: { kind: 'note', body: 'x' } } })).item.title, 'From the phone');
+});
 test('an app or a key can’t say what a sealed note holds or who someone is, and whatever it may do can be put back', async () => {
   const env = envWith(), core = tester('core', handlers, env), note = (sealed?: string) => add(env, ada, { type: 'document', title: 'Diary', data: { kind: 'note', ...(sealed ? { sealed } : { body: '<p>Ten years of it</p>' }) } }), words = await note(), shut = await note('AQAAAAE'), nan = await add(env, ada, { type: 'person', title: 'Nan Green', data: { kind: 'person', emails: [], phones: ['07700 900123'], same: ['per_nan2'] } }), said = async (id: string) => (await core.ok(ada, 'items.get', { params: { id } })).item;
   for (const via of ['app', 'token'] as const) {
-    const app = { ...ada, via, scopes: ['items:read', 'items:write', 'people:read'] } as typeof ada, change = async (id: string, data: object) => { const r = await core.call(app, 'items.change', { params: { id }, body: { version: (await said(id)).version, data } } as never); return r.ok ? 'fine' : `${r.error.code} ${r.error.field}`; }, make = async (body: object) => { const r = await core.call(app, 'items.make', { body } as never); return r.ok ? 'fine' : r.error.code; };
+    const app = { ...ada, via, scopes: ['items:read', 'notes:read', 'items:write', 'people:read'] } as typeof ada, change = async (id: string, data: object) => { const r = await core.call(app, 'items.change', { params: { id }, body: { version: (await said(id)).version, data } } as never); return r.ok ? 'fine' : `${r.error.code} ${r.error.field}`; }, make = async (body: object) => { const r = await core.call(app, 'items.make', { body } as never); return r.ok ? 'fine' : r.error.code; };
     for (const [id, data] of [[words.id, { sealed: 'AAAA' }], [shut.id, { sealed: 'AfQkoAA' }], [shut.id, { sealed: null, body: 'Open' }], [shut.id, { sealed: null }]] as const) assert.equal(await change(id, data), 'cannot data.sealed', JSON.stringify(data));
     for (const [data, field] of [[{ account: 'acc_tom' }, 'account'], [{ same: null }, 'same'], [{ same: ['per_nan2', 'per_tom'] }, 'same']] as const) assert.equal(await change(nan.id, data), `cannot data.${field}`);
     assert.equal(await make({ type: 'document', title: '', sealed: true, data: { kind: 'note', sealed: 'AAAA' } }), 'cannot'); assert.equal(await make({ type: 'person', title: 'Nan', data: { account: 'acc_tom' } }), 'cannot'); assert.equal(await make({ type: 'person', title: 'Nan', data: {} }), 'fine');

@@ -7,8 +7,8 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type Gate = 'public' | 'member' | 'fresh' | 'owner' | 'internal';
 export interface RouteSpec<P extends z.ZodType = z.ZodType, Q extends z.ZodType = z.ZodType, B extends z.ZodType = z.ZodType, O extends z.ZodType = z.ZodType> {
   method: Method; path: string; service: Service; access: Gate; summary: string;
-  /** the permission a token or an outside app needs; without one, only a session may call it */
-  scope?: Scope;
+  /** the permission a token or an outside app needs; without one, only a session may call it. A list: any one of them is enough, and the service gives only what those it has are for */
+  scope?: Scope | readonly Scope[];
   params?: P; query?: Q; body?: B; output: O;
   /** a body or an answer that is bytes, not JSON */
   raw?: 'in' | 'out';

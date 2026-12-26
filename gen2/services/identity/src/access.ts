@@ -1,33 +1,45 @@
 // What can reach an account, and ending any of it.
-import { Refused, routes, type Scope } from '@inflite/contract';
+import { Refused, listed, routes, type Reach, type RouteName, type RouteSpec } from '@inflite/contract';
 import { hashText, iso, newId, secret } from '@inflite/server';
 import { endBacks, HELD_BACKS } from './back.ts';
 import { DAY, type C } from './env.ts';
 import { connected } from './gen1.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
+import { askedOf, changed, keptOf, readsMail, reachOf, wider } from './reach.ts';
 import { VIA } from './recover.ts';
 import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
-import { accountOf, dropCookie, endAsked, endSessions, must, noted, OPENS, parsed, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
+import { accountOf, dropCookie, endAsked, endSessions, must, noted, OPENS, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
 
 const ok = { ok: true as const };
-interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number; site?: string | null }
+interface Kept { id: string; name: string; scopes: string; reach: string | null; created: number; used: number | null; expires?: number; site?: string | null }
+interface App extends Kept { asked: string | null; known: number | null }
 /** Someone who's about to be let in, or can be already. */
 interface Held { id: string; how: 'trusted' | 'code' | 'owner' | 'key'; place: string | null; ready: number; at: number; name: string }
 interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number; shut?: number | null; left?: number }
 /** The way in from the first generation, in the list. */
 const OLDER = 'gen1';
+/** Said when someone would let one that can read Mail do things without asking. */
+const ASKS = 'It can read Mail, so it always asks first. An email could hold words meant to steer it.';
 /** How many lines of one kind are listed. */
 const FEW = 5;
 /** What an app or a token has done, in a few words, by the name of the route or by what it takes. (null: a step of something that's counted by its end) */
 const DID: Record<string, string | null> = {
   'day.get': 'Read your day', 'me.get': 'Read who you are', search: 'Searched', 'file.get': 'Opened a file', 'file.version': 'Opened a file', 'file.start': null, 'file.part': null, 'file.finish': 'Added a file', 'journal.undo': 'Undid a change', 'fitness.week': 'Read your training', 'routes.plan': 'Planned a route', 'mail.attach': null,
-  'items:read': 'Read your things', 'items:write': 'Changed your things', 'people:read': 'Read about your people', 'mail:read': 'Read your mail', 'mail:send': 'Sent mail as you', 'plans:write': 'Proposed a plan', 'rides:read': 'Read your rides', 'rides:write': 'Saved a ride', 'health:write': 'Added health readings', 'weather:read': 'Read your weather', 'money:read': 'Read your money',
+  'items:read': 'Read your things', 'notes:read': 'Read your notes and files', 'items:write': 'Changed your things', 'people:read': 'Read about your people', 'mail:read': 'Read your mail', 'mail:send': 'Sent mail as you', 'plans:write': 'Proposed a plan', 'rides:read': 'Read your rides', 'rides:write': 'Saved a ride', 'health:write': 'Added health readings', 'weather:read': 'Read your weather', 'money:read': 'Read your money',
 };
-const didOf = (route: string) => { const by = DID[route]; return by !== undefined ? by : DID[(routes as Record<string, { scope?: Scope }>)[route]?.scope ?? ''] ?? 'Used InFlite'; };
+const specOf = (route: string): RouteSpec | undefined => Object.hasOwn(routes, route) ? routes[route as RouteName] : undefined;
+const didOf = (route: string) => { const by = DID[route]; return by !== undefined ? by : DID[listed(specOf(route)?.scope)[0] ?? ''] ?? 'Used InFlite'; };
+interface Use { access: string; route: string; n: number }
+const LATELY = 'SELECT access, route, SUM(n) AS n FROM uses WHERE account = ? AND day > ? GROUP BY access, route', lately = (now: number) => iso(now - 30 * DAY).slice(0, 10);
 /** The most first. */
-function latelyOf(uses: { access: string; route: string; n: number }[], id: string): { lately?: { say: string; n: number }[] } {
+function latelyOf(uses: Use[], id: string): { lately?: { say: string; n: number }[] } {
   const all = new Map<string, number>(); for (const u of uses) { const say = u.access === id ? didOf(u.route) : null; if (say) all.set(say, (all.get(say) ?? 0) + u.n); }
   return all.size ? { lately: [...all].map(([say, n]) => ({ say, n })).sort((a, b) => b.n - a.n).slice(0, 12) } : {};
+}
+/** An app, as it's listed. */
+function appOf(s: App, uses: Use[], now: number, here: string): Way {
+  const reach = reachOf(s, now, 'app');
+  return { id: s.id, kind: 'app', name: s.name, scopes: reach.scopes, ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === here, reach, asked: askedOf(s), known: !!s.known, ...(s.reach === null ? { first: true } : {}) };
 }
 export const access = {
   async 'access.list'(c: C<'access.list'>) {
@@ -36,12 +48,12 @@ export const access = {
       q('SELECT * FROM sessions WHERE account = ? AND seen > ? AND created > ? ORDER BY seen DESC', now - 180 * DAY, now - 365 * DAY), q('SELECT * FROM apps WHERE account = ? ORDER BY created DESC'), q('SELECT * FROM tokens WHERE account = ? AND expires > ? ORDER BY created DESC', now), q('SELECT * FROM passkeys WHERE account = ? ORDER BY created'),
       q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.shut, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND (${OPENS} OR w.shut IS NOT NULL) ORDER BY w.created`), // (what can be done over and over never pushes out the rest)
       q(`SELECT at, say, place FROM (SELECT rowid AS n, at, say, place, kind, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY at DESC, rowid DESC) AS nth FROM events WHERE account = ? AND at > ?) WHERE kind IS NULL OR nth <= ${FEW} ORDER BY at DESC, n DESC LIMIT 50`, now - 90 * DAY),
-      q(`SELECT r.id, 'trusted' AS how, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now), q(HELD_BACKS, now), q('SELECT access, route, SUM(n) AS n FROM uses WHERE account = ? AND day > ? GROUP BY access, route', iso(now - 30 * DAY).slice(0, 10)),
-    ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], Held[], Held[], { access: string; route: string; n: number }[]];
+      q(`SELECT r.id, 'trusted' AS how, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now), q(HELD_BACKS, now), q(LATELY, lately(now)),
+    ])).map((r) => r.results) as unknown as [Session[], App[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], Held[], Held[], Use[]];
     const all: Way[] = [
       ...devices.map((s) => ({ id: s.id, kind: 'device' as const, name: s.device, ...(s.place ? { detail: `Near ${s.place}` } : {}), created: iso(s.created), used: iso(s.seen), here: s.id === c.actor.access, ...(s.passkey ? { passkey: s.passkey } : {}) })),
-      ...apps.map((s) => ({ id: s.id, kind: 'app' as const, name: s.name, scopes: parsed<Scope[]>(s.scopes) ?? [], ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
-      ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: parsed<Scope[]>(s.scopes) ?? [], ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
+      ...apps.map((s) => appOf(s, uses, now, c.actor.access)),
+      ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: reachOf(s, now, 'token').scopes, ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...own.map((p) => ({ id: p.id, kind: 'key' as const, name: p.label ?? 'Passkey', detail: p.rp === LEGACY_RP ? 'Passkey from InFlite’s old address. It can confirm it’s you, but not sign you in here' : 'Passkey', created: iso(p.created), ...usedAt(p.used), here: false })),
       ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.shut ? 'Has a new key, and can’t help just now. Choose them again' : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), ...(w.kind === 'trusted' ? { account: w.whose } : {}), here: false })),
       ...(connected(c.env) && me.gen1 && !me.gen1_made && !me.gen1_gone ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
@@ -58,6 +70,21 @@ export const access = {
     if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found');
     return await db.prepare('SELECT 1 FROM passkeys WHERE account = ? AND id = ?').bind(a, id).first() ? passkeys['passkey.remove'](c) : keys['keys.unwrap'](c);
   },
+  /** What an app may reach, from its next request on. It's never past what it asked for. Less is for anyone signed in as them; more only for someone who's just shown it's them. */
+  async 'access.set'(c: C<'access.set'>) {
+    const db = c.env.DB, a = c.actor.account, id = c.params.id, now = c.now.getTime(), b = c.body, find = () => db.prepare('SELECT * FROM apps WHERE account = ? AND id = ?').bind(a, id).first<App>();
+    // (from what's there now each time: two changes at once, and the later would put back what the other had just taken away)
+    for (let tries = 0; tries < 4; tries++) {
+      const row = await find(); if (!row) throw new Refused('not_found', 'That app isn’t here any more.'); const asked = askedOf(row), was = keptOf(row, now, 'app');
+      if ([...b.scopes ?? [], ...b.more?.scopes ?? []].some((s) => !asked.includes(s))) throw new Refused('cannot', 'It never asked for that. To give it more, connect it again from the app.', { field: 'scopes' });
+      const to = changed(was, b, now); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
+      if (!c.actor.fresh && wider(was, to)) throw new Refused('confirm');
+      if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]' WHERE account = ?1 AND id = ?2 AND reach IS ?5 AND scopes = ?6 RETURNING id").bind(a, id, JSON.stringify(to), JSON.stringify(asked), row.reach, row.scopes).first()) continue;
+      if (JSON.stringify(to) !== JSON.stringify(was)) { await noted(db, a, `Changed what ${row.name} may reach`, c.place, now, 'reach').run(); c.touch(a, 'account'); }
+      return { access: appOf((await find()) ?? { ...row, reach: JSON.stringify(to) }, (await db.prepare(LATELY).bind(a, lately(now)).all<Use>()).results, now, c.actor.access) };
+    }
+    throw new Refused('changed_elsewhere', 'Something was changed on another device at the same moment. Try again.');
+  },
   /** Whether signing in to the first generation lets someone in here. Shut, only a passkey of this account's or a way back in does. */
   async 'access.older'(c: C<'access.older'>) { return shutOlder(c, !c.body.open); },
   /** Everything but this device goes. Keys go only just after confirming it's them, all but the passkey they confirmed with. If
@@ -71,14 +98,16 @@ export const access = {
     const session = b.here ? c.actor.access : null, signed = () => db.prepare('SELECT 1 FROM sessions WHERE id = ? AND account = ?').bind(session, c.actor.account).first();
     if (!await sure(db, [
       ...(session ? [must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', session, c.actor.account)] : []), must(db, 'SELECT 1 WHERE (SELECT COUNT(*) FROM tokens WHERE account = ?1 AND expires > ?2) < 50', c.actor.account, now),
-      db.prepare('INSERT INTO tokens (id, hash, account, name, scopes, created, expires, session) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(token), c.actor.account, name, JSON.stringify([...new Set(b.scopes)]), now, expires, session), noted(db, c.actor.account, `Made a token called ${name}`, c.place, now),
+      db.prepare('INSERT INTO tokens (id, hash, account, name, scopes, reach, created, expires, session) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(token), c.actor.account, name, '[]', JSON.stringify({ scopes: [...new Set(b.scopes)], spaces: 'all', acts: 'ask', until: null } satisfies Reach), now, expires, session), noted(db, c.actor.account, `Made a token called ${name}`, c.place, now),
     ])) throw session && !await signed() ? new Refused('signed_out') : new Refused('cannot', 'You have 50 tokens. End one first.');
     // (one that ends with this device can do nothing its own sign-in couldn't, so it's only listed)
     if (session) c.touch(c.actor.account, 'account'); else warn(c, c.actor.account, 'A token was made', `It’s called ${name}. If that wasn’t you, open this and choose This wasn’t me.`); return { id, token, expires: iso(expires) };
   },
   async 'app.grant'(c: C<'app.grant'>) {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), id = newId('app'), name = plain(b.name) || 'An app', now = c.now.getTime(); if (b.grant.length < 32) throw new Refused('bad_request');
-    await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, created, site) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, JSON.stringify([...new Set(b.scopes)]), now, b.site ?? null), noted(db, a.id, `Let ${name} in`, c.place, now)]);
+    // (as they chose, put in order. Said nothing of, it's what it was let do, and nothing of anyone else's)
+    const reach = changed({ scopes: [], spaces: [], acts: 'ask', until: null }, b.reach ?? { scopes: b.scopes }, now), asked = askedOf({ scopes: '[]', reach: '', asked: JSON.stringify([...b.asked ?? [], ...reach.scopes]) });
+    await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, reach, asked, known, created, site) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, '[]', JSON.stringify(reach), JSON.stringify(asked), Number(!!b.known), now, b.site ?? null), noted(db, a.id, `Let ${name} in`, c.place, now)]);
     warn(c, a.id, 'An app was let in', `${name} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
   },
   /** Whose it is comes from what's kept of the app or token, never from who asks. */
