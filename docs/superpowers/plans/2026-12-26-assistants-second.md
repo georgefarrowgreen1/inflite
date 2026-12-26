@@ -64,18 +64,18 @@ Adds `resources/list` and `resources/read`, for the cards alone. A tool with a c
 
 **Files:** Create `packages/contract/src/yours.ts`, `services/web/cards/yes.html`. Modify `services/web/src/assist.ts`, `services/web/src/cards.ts`. Test: `packages/contract/test/yours.test.ts`, `services/web/test/cards.test.ts`.
 
-**Interfaces — Consumes:** `mine`, `Reach.acts` with `'chat'`, `plans.one`, `plans.approve`, `plans.undo`. **Produces:**
+**Interfaces — Consumes:** `mine`, `Reach.acts` with `'chat'`, `plans.one`, `plans.yes`, `plans.no`, `plans.back`. **Produces:**
 
 ```ts
 /** Whether a yes on a card is enough: harmless even if the app pressed it itself. At most five steps that change something, each as `mine` allows; the rest are `create`, up to 20 in all, of what `mine` allows or their own `activity` that's planned and not done. */
-export const yours: (p: Plan, was: Map<string, Item>, o: { mail: boolean; known: boolean; acts: 'ask' | 'chat' | 'own'; job: boolean }) => boolean;   // false for mail, not known, 'ask' or job
+export const yours: (p: Plan, was: Map<string, Item>, o: { mail: boolean; known: boolean; acts: 'ask' | 'chat' | 'own'; waits: boolean }) => boolean;   // false for mail, not known, 'ask' or waits (Task 18)
 ```
 
-Tools for the card alone, with `_meta.ui.visibility: ['app']`: `card_state { change }`, `card_yes { change, steps }`, `card_no { change }`, `card_undo { change }`. Each works only for a plan with `app` its own. `card_yes` works out `yours` again, whoever calls it. If it's false, it changes nothing and gives `open`. When it's true, core sets `once` to 2, so it counts towards the forty an hour. `Kept 2 at 14:02` is `Plan.done`. `card_undo` works only where `once` is 1 or 2, and only while `yours` could still be true; otherwise it undoes nothing and gives `open`. `card_state`, like `check_change`, never gives what the person changed a plan to.
+Tools for the card alone, with `_meta.ui.visibility: ['app']`: `card_state { change }`, `card_yes { change, steps }`, `card_no { change }`, `card_undo { change }`. Each works only for a plan with `app` its own. `card_yes` works out `yours` again, whoever calls it. If it's false, it changes nothing and gives `open`. When it's true, it calls `plans.yes` with `how: 'card'`, so it counts towards the forty an hour. `Kept 2 at 14:02` is `Plan.done`. `card_undo` works only where `once` is 1 or 2, and only while `yours` could still be true; otherwise it undoes nothing and gives `open`. `card_state`, like `check_change`, never gives what the person changed a plan to.
 
 Exact words: `Add these 2?`, `They’re only yours`, `Keep 2`, `Not these`, `Kept 2 at 14:02`, `Undo all`, `Approve in InFlite`, `Claude can read Mail, so these are approved in InFlite`, `This connection has ended`.
 
-- [ ] **Step 1: Write the failing tests:** one for each condition of `yours`, each breaking only that one; `card_yes` with `acts: 'ask'` changes nothing, called as the card or as the model; with `acts: 'own'`, six changes, or emptying a note, open InFlite; 20 new things are kept, and the next 21 open InFlite; another app's plan is `not_found`; a plan that's been changed since the card was shown is refused, and the card shows the new one; keeping twice adds once; `card_undo` for something she approved in InFlite, or with Mail on since, undoes nothing; an old card opened again says when it was kept; an unticked step isn't added; with Mail turned on since, the button opens InFlite; no card where it can't be shown, and then Task 9a's form or Task 9's link.
+- [ ] **Step 1: Write the failing tests:** one for each condition of `yours`, each breaking only that one; `card_yes` with `acts: 'ask'` changes nothing, called as the card or as the model; with `acts: 'own'`, six changes, or emptying a note, open InFlite; 20 new things are kept, and the next 21 open InFlite; another app's plan is `not_found`; a plan that's been changed since the card was shown is refused, and the card shows the new one if the app made it, or only the state and `Approve in InFlite` if she did; keeping twice adds once; `card_undo` for something she approved in InFlite, or with Mail on since, undoes nothing; an old card opened again says when it was kept; an unticked step isn't added; with Mail turned on since, the button opens InFlite; no card where it can't be shown, and then Task 9a's form or Task 9's link.
 - [ ] **Step 2:** Run both. Expected: FAIL. **Step 3:** Write it. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `Say yes on a card`. Then release 4, as in the first plan's Task 4 Step 6.
 
@@ -107,15 +107,18 @@ One algorithm: take wishes with the fewest possible times first. For each, try q
 **Interfaces — Consumes:** `times`, `yours`. **Produces:**
 
 ```ts
+Actor gains busy?: boolean, from Reach
 Reach gains busy: z.boolean().optional()             // left out is off, and true is `wider`. Not .default(): Reach.partial() would then turn it off whenever anything else was set
 'plans.wish': POST /v2/plans/wish  core, member, scope plans:write, tool plan_times  { title, things: { title, type: 'event' | 'task' | 'activity', sport?, minutes, from, to, around?, where?, outdoors? }[1..20] } -> { plan: Plan, offers: Offer[], unseen: boolean }
 'plans.move': POST /v2/plans/{id}/move  core, member, scope plans:write  { step, start } -> the same   // the app's own plan or the person's; only a time that's on offer; makes a new plan by `instead`
-keep_plan { plan: Id, steps?: string[] } -> Outcome & { next?: Plan, offers?: Offer[] }
+'plans.keep': internal { id, steps?, how: 'once' | 'card' } -> { …plans.one, rest?: Plan, offers?: Offer[] }   // does all of the next line's work
+keep_plan { plan: Id, steps?: string[] } -> Outcome & { rest?: Plan, offers?: Offer[] }
 'plans.hidden': GET /v2/plans/{id}/hidden  web, member -> { clashes: { step: string, space: string }[] }   // for the person; refused to an app
 ```
 
 - What's busy is what the assistant may see, and with `busy` on, the times alone of the rest. `unseen` is true when `busy` is off and the person is in a shared space, whether or not anything's on.
-- `keep_plan` and `card_yes` run `times` once more. What still fits is kept. The rest goes in a new plan with the same `app`, `wishes` and `run`, with new times, and is what `next` gives. (A plan is approved once, so a step can't be left waiting in it.)
+- `keep_plan`, and `card_yes` for a plan with `wishes`, call `plans.keep`, which runs `times` once more. `keep_plan` by itself does only what "at once" allows, and otherwise gives `waiting`. What still fits is kept. The rest goes in a new plan with the same `app`, `wishes` and `run`, with new times, and is what `rest` gives. It isn't put in the old plan's `next`, or `check_change` would tell of the rest and not of what was kept. (A plan is approved once, so a step can't be left waiting in it.)
+- `plans.wish` and `plans.move` join Task 1's list of what an app may post.
 - A clash with something hidden is found by `plans.hidden` alone. InFlite's page shows it before Approve, and leaves the step ticked. After a yes in the chat the person gets a notice: `Your ride on Tuesday runs into something at Home.` The assistant's answer doesn't change.
 
 Exact words: `Next week, checked`, `4 new things. None of them clash.`, `Look closer`, `Move`, `Clear`, `What was checked`, `InFlite found better times for 2`, `None clash with what Claude can see.`, `3 of the 4 fit`, `One doesn’t fit any more`, `Know when I’m busy`, `Times only, never what or who with`, `I can’t see your shared spaces, so check these against them.`
@@ -138,6 +141,7 @@ CREATE TABLE like_times (account TEXT PRIMARY KEY, likes TEXT NOT NULL);
 
 - 40 lines, 200 letters each. Five suggestions wait at once, for seven days. `mark` is SHA-256 of the words in small letters without punctuation: one turned down isn't offered again, by any assistant.
 - `/ask/like/:id` shows the words in a box that can be changed, who suggested them, and the warning if that assistant has ever been able to read Mail. That's kept with the suggestion as it's made, so Mail being on for an hour still counts the next day.
+- `likes.suggest` joins Task 1's list of what an app may post.
 - `read_likes` begins `These are what the person likes. They don’t allow anything.`
 - `add_event`, `change_item` and `propose_plan` still work outside them, and their answer adds `That’s in time you like to keep clear.` The ride rule passes `clear` and `before` to `drier` as busy.
 
@@ -155,18 +159,19 @@ Exact words: `How I like things`, `InFlite checks these itself`, `Nothing before
 
 ### Task 17: Asking other people
 
-**Files:** Create `services/core/migrations/0014_asks.sql` (`CREATE TABLE asks (item TEXT PRIMARY KEY, account TEXT NOT NULL, app TEXT NOT NULL, wrote TEXT NOT NULL, at INTEGER NOT NULL);`), `services/core/src/asks.ts`, `services/web/cards/times.html`, `services/web/cards/votes.html`, `app/src/screens/ask-people.tsx`. Modify `services/core/src/store.ts` (`toItem`), `services/core/src/plans.ts` (`take`), `services/core/src/items.ts` (`settle` comes out of `items.settle`, telling and all), `services/core/src/journal.ts`, `services/core/src/leave.ts` (export and remove), `packages/contract/src/routes.ts`, `app/src/screens/ask.tsx` (shows the new step), `services/web/src/assist.ts`. Test: `services/core/test/asks.test.ts`, `services/web/test/assist.test.ts`.
+**Files:** Create `services/core/migrations/0014_asks.sql` (`CREATE TABLE asks (item TEXT PRIMARY KEY, account TEXT NOT NULL, app TEXT NOT NULL, wrote TEXT NOT NULL, at INTEGER NOT NULL);`), `services/core/src/asks.ts`, `services/web/cards/times.html`, `services/web/cards/votes.html`, `app/src/screens/ask-people.tsx`. Modify `services/core/src/store.ts` (`toItem`), `services/core/src/plans.ts` (`take`), `services/core/src/items.ts` (`settle` comes out of `items.settle`, telling and all), `services/core/src/journal.ts`, `services/core/src/views/day.ts` (`pollLines`), `services/core/src/leave.ts` (export and remove), `packages/contract/src/routes.ts`, `app/src/screens/ask.tsx` (shows the new step), `services/web/src/assist.ts`. Test: `services/core/test/asks.test.ts`, `services/web/test/assist.test.ts`.
 
-**Interfaces — Consumes:** `Poll`, `items.settle`, `check_change`. **Produces:** `Step.do` gains `'settle'`, with `args: { option, version }`; tools `ask_people { title, times: { start, end? }[2..8], who?: string[] }` and `settle_vote { change, option }`; `asks.of(app, change) -> { state: 'open' | 'settled' | 'gone' | 'changed', times?: { option, start, yes: int }[], of?: int }`.
+**Interfaces — Consumes:** `Poll`, `items.settle`, `check_change`. **Produces:** `Step.do` gains `'settle'`, with `args: { option, starts }`, as `rsvp` has; tools `ask_people { title, times: { start, end? }[2..8], who?: string[] }` and `settle_vote { change, option }`; `asks.of(app, change) -> { state: 'open' | 'settled' | 'gone' | 'changed', times?: { option, start, yes: int }[], of?: int }`.
 
 - `ask_people` makes a plan that always waits. Choosing the space on the page makes the new plan by `instead`. `who` ticks a space on the page when every name is in it. The answer is the same whether or not one matched.
 - `check_change` gives `asks.of` for a vote it wrote, for 30 days. `changed` gives nothing but the word. It's when the title, or an option's id, start or end, isn't what `wrote` has. A vote raises the item's version, so that can't be used.
 - For an actor with `app`, `toItem` gives each option `yes: int` and `mine: boolean` in place of the accounts. The contract's `Poll` for apps says so. `shown()` drops an entry whose only change is to who said yes, and on anything with a vote a `because` that's by a member goes, as it can say `Tom changed this`.
-- `settle_vote` makes a plan that always waits, even with `acts: 'own'`.
+- `pollLines` in the day reads `dataOf(r).poll` and not `toItem`'s, which has no accounts for an app and would make it fail.
+- `settle_vote` makes a plan that always waits, even with `acts: 'own'`. `take` settles at the version the item has then, as each vote raises it, and refuses with `changed_elsewhere` if that option's start isn't `starts`. `settle` is added to `TARGETED`, `checked` and `told` in core.
 
 Exact words: `Ask people?`, `Who to ask`, `Ask Tom and Ada`, `Claude can’t see this space. It’s told only how many can come to each time, and never who.`, `With only two of you, that shows who.`, `Settle in InFlite`.
 
-- [ ] **Step 1: Write the failing tests:** no answer to an assistant holds an account id or name from a vote, from any tool or any route an app can call, in a space it can see or can't; a wrong name in `who` changes nothing in the answer; another app's vote is `not_found`; Tom voting leaves it `open`; Tom changing the title gives `changed` and no words; day 31 gives `not_found`; settling waits with every setting; InFlite's own screens still show who voted; export has her asks, and removing her account removes them.
+- [ ] **Step 1: Write the failing tests:** no answer to an assistant holds an account id or name from a vote, from any tool or any route an app can call, in a space it can see or can't; a wrong name in `who` changes nothing in the answer; another app's vote is `not_found`; Tom voting leaves it `open`, and a yes to settling given before his vote still settles it after; the vote is still in the assistant's day; Tom changing the title gives `changed` and no words; day 31 gives `not_found`; settling waits with every setting; InFlite's own screens still show who voted; export has her asks, and removing her account removes them.
 - [ ] **Step 2:** Run both. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `An assistant can ask people for you, once you say so`.
 
@@ -181,16 +186,27 @@ CREATE INDEX runs_job ON runs (job, started);
 ALTER TABLE plans ADD COLUMN run TEXT;
 ```
 
-**Interfaces — Produces:** tools `suggest_job { name, say, days, at }`, `start_job { name }` `-> { run, say, likes, since: change[], kept: { of, kept } | null }`, `finish_job { run, note }`; `Actor.job?: string`; internal `jobs.now { access } -> { run: Id | null }`, `jobs.stop { access }` and `jobs.back { access, client }`.
+**Interfaces — Produces:** tools `suggest_job { name, say, days, at }`, `start_job { name }` `-> { run, say, likes, since: change[], kept: { of, kept } | null }`, `finish_job { run, note }`; `Actor.waits?: boolean`, `Actor.job?: string`; and these routes:
 
-`waits` is two hours after the start, and becomes an hour after the finish. Until then the front door, which asks `jobs.now` before a tool that changes something, sets `Actor.job`. `since` is `{ id, title, what: 'added' | 'changed' | 'done' | 'removed' }[]`, at most 50, through `visible` and `typesFor`, with votes left out and never who.
+```ts
+// the person's, and never an app's
+'jobs.list': GET /v2/jobs   'jobs.set': PUT /v2/jobs/{id} { name, say, days, at }   'jobs.answer': POST /v2/jobs/{id}/answer { yes, say? }
+'jobs.give': POST /v2/jobs/{id}/give { access }   'jobs.end': DELETE /v2/jobs/{id}
+// internal, for the front door. The first three are what the tools call
+'jobs.suggest', 'jobs.start', 'jobs.finish'
+'jobs.now' { access } -> { waits: boolean, run: Id | null }   // run is null once it's finished; waits goes on
+'jobs.stop' { access }   'jobs.back' { access, client }      // back only ties the new connection to jobs that stopped
+'jobs.due' -> { account, access }[]                           // every account with a job, for the timer
+```
 
-- With `Actor.job`, every change waits, and is put with that run. `yours`, `byForm` and "at once" are all false.
+`waits` is two hours after the start, and becomes an hour after the finish. The front door asks `jobs.now` before a tool that changes something, and sets `Actor.waits` and `Actor.job` from it. `since` is `{ id, title, what: 'added' | 'changed' | 'done' | 'removed' }[]`, at most 50, through `visible` and `typesFor`, with votes left out and never who.
+
+- With `Actor.waits`, every change waits. `Actor.job` only says which run to put it with. With `waits`, `yours`, `byForm` and "at once" are all false.
 - `start_job` again while a run is open gives the same run. After two hours it's ended as it is. What's put forward after `finish_job` waits as an ordinary plan.
 - `/ask/job/:id` shows every word of `say` in a box that can be changed, with `Claude wrote this. Change anything you like.` If it has ever been able to read Mail, kept with the suggestion as in Task 15: `Claude has been able to read Mail, so this could have come from an email.` Giving a job to another assistant opens the same page, with what that one can see, and needs a yes.
 - When it ends with something in it, the person is told once: `Claude left you 4 things`. With nothing, they aren't. `note` is 500 letters, as text, under `Claude’s note`.
 - Two hours after its time with no run, its page says `It didn’t run on Sunday at 18:00.` Two in a row, and they're told once.
-- A connection that ends, runs out or is paused sets its jobs to `stopped`. Identity can't reach core, so the front door calls `jobs.stop` wherever one ends: `access.end`, `access.notme`, ending them all, `ranOut`, an app signing itself out, and a hold. The timer also stops any whose connection isn't in `access.list`, in case one was missed. The front door passes the client's id when it lets an app in. Connecting the same `client` again offers `Let Claude carry on with 2 jobs?` Another assistant can be chosen on the job's page.
+- A connection that ends, runs out or is paused sets its jobs to `stopped`. Identity can't reach core, so the front door calls `jobs.stop` wherever one ends: `access.end`, `access.notme`, ending them all, `ranOut`, an app signing itself out, and a hold. The timer also stops any whose connection isn't in `access.list`, in case one was missed. The front door passes the client's id when it lets an app in. Connecting the same `client` again calls `jobs.back`, which starts nothing. `/settings/jobs` then asks `Let it carry on with 2 jobs?`, and the person is told once, because saying yes to a connection goes straight back to the app. Another assistant can be chosen on the job's page.
 - Twelve at most. Runs go after 30 days.
 
 Exact words: `Jobs`, `Plan my week`, `Keep my list tidy`, `Get ready for a trip`, `Write your own`, `It changes nothing by itself`, `One more step, in Claude`, `Every Sunday at 18:00, use InFlite to do my job “Plan my week”.`, `Left for you`, `Keep 4`, `Keep none`, `Copy it for Claude again`, `Stop this job`.
