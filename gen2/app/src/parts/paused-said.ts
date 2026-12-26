@@ -13,9 +13,10 @@ export function whyPaused(why: Paused['why']): { title: string; says: string; ma
 }
 /** Between when, for one InFlite paused. */
 export const betweenSaid = (p: Paused, zone: string): string | null => { if (!p.from) return null; const from = timeAt(zone, p.from), to = timeAt(zone, p.at); return from === to ? `All at ${to}` : `Between ${from} and ${to}`; };
-/** One that whoever runs InFlite doesn't allow just now. Nothing of it is lost. */
-export const barredSaid = (why: NonNullable<Way['barred']>): { title: string; says: string; short: string } => why === 'off'
+/** One that whoever runs InFlite doesn't allow just now. Nothing of it is lost. `known`, as the list gives it: one from before that was noted may be one InFlite can check, once it's added again. */
+export const barredSaid = (why: NonNullable<Way['barred']>, known: Way['known']): { title: string; says: string; short: string; again?: true } => why === 'off'
   ? { title: 'Assistants are turned off', says: 'Whoever runs this InFlite has turned them off for everyone, so this one can’t see or change anything. If they’re turned back on, it carries on as it was.', short: 'Assistants are turned off here' }
+  : known === undefined ? { title: 'InFlite hasn’t checked it', says: 'Only assistants InFlite can check are allowed here, and this was connected before it kept a note of that. Add it again so that it can be checked, then end this one.', short: 'Add it again so that it can be checked', again: true }
   : { title: 'It isn’t one InFlite can check', says: 'Whoever runs this InFlite only allows assistants it can check, so this one can’t see or change anything. If that’s changed back, it carries on as it was.', short: 'Only checked ones are allowed here' };
 
 /* ---- for whoever runs InFlite ---- */

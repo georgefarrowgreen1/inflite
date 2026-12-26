@@ -42,7 +42,7 @@ function latelyOf(uses: Use[], id: string): { lately?: { say: string; n: number 
 /** An app, as it's listed. */
 function appOf(s: App, uses: Use[], now: number, here: string, who: Allows): Way {
   const reach = reachOf(s, now, 'app');
-  return { id: s.id, kind: 'app', name: s.name, scopes: reach.scopes, ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === here, reach, asked: askedOf(s), known: !!s.known, ...(s.reach === null ? { first: true } : {}), ...heldOf(s, who) };
+  return { id: s.id, kind: 'app', name: s.name, scopes: reach.scopes, ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === here, reach, asked: askedOf(s), /* (left out for one from before that was noted) */ ...(s.known === null ? {} : { known: !!s.known }), ...(s.reach === null ? { first: true } : {}), ...heldOf(s, who) };
 }
 export const access = {
   async 'access.list'(c: C<'access.list'>) {

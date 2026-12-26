@@ -11,8 +11,8 @@ function useHold(w: Way) { const doing = useDoing(); return { doing, put: (on: b
 export function PauseIt({ of: w }: { of: Way }) { const { doing, put } = useHold(w); return <><Trouble of={doing.error} /><Button wide disabled={!!doing.busy} onClick={() => put(true)}>{doing.busy ? 'Pausing it' : 'Pause it'}</Button></>; }
 /** In place of what it may do, for one that's stopped. */
 export function Stopped({ of: w, onEnd }: { of: Way; onEnd: () => void }) {
-  const { zone } = useNow(), { doing, put } = useHold(w), p = w.paused, why = p && whyPaused(p.why), no = w.barred && barredSaid(w.barred), when = p && betweenSaid(p, zone), end = <Button kind="bad" wide onClick={onEnd}>End its access</Button>;
-  return <>{no && <Halted glyph="lock" title={no.title}><Text>{no.says}</Text></Halted>}
+  const { zone } = useNow(), { doing, put } = useHold(w), p = w.paused, why = p && whyPaused(p.why), no = w.barred && barredSaid(w.barred, w.known), when = p && betweenSaid(p, zone), end = <Button kind="bad" wide onClick={onEnd}>End its access</Button>;
+  return <>{no && <Halted glyph="lock" title={no.title}><Text>{no.says}</Text>{no.again && <Button kind="go" wide href="/settings/assistants">Add it again</Button>}</Halted>}
     {p && why && <Halted glyph="pause" title={why.title}><Text>{why.says}</Text>{why.maybe && <Text>{why.maybe}</Text>}<Trouble of={doing.error} />
       <Button kind="go" wide disabled={!!doing.busy} onClick={() => put(false)}>{doing.busy ? 'Letting it go on' : 'Let it go on'}</Button>{end}</Halted>}
     {p && p.why !== 'you' && <Rows>{when && <Thing glyph="clock" wrap title={when} />}{p.changed ? <Thing glyph="edit" wrap title="It put changes forward, too" detail="Anything it did is in Changes" href="/settings/changes" /> : <Thing glyph="check" wrap title="Nothing was changed" />}</Rows>}

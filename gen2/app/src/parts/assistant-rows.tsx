@@ -12,6 +12,6 @@ export function AssistantRows({ all, spaces: { of, spaces } }: { all: Way[]; spa
   return <Rows>{all.map((w) => {
     const is = standing(w, location.host, now), some = w.reach && (of.data || w.reach.spaces === 'all' || !w.reach.spaces.length), used = w.used ? usedSaid({ ...w, here: false }, now, zone) : 'Not used yet';
     return <Row key={w.id} wrap lead={<AppMark name={w.name} />} title={w.name} href={`/settings/access/${encodeURIComponent(w.id)}`} end={<Onward><StandsAt tone={is === 'Stopped' || is === 'Paused' ? 'bad' : undefined}>{is}</StandsAt></Onward>}
-      detail={[unchecked(w)?.replace(/\.$/, ''), is === 'Stopped' ? w.barred && !movedSaid(w, location.host) && !runOut(w.reach, now) ? barredSaid(w.barred).short : 'Connect it again' : is === 'Paused' ? pausedAt(w.paused!, now, zone) : some && (w.reach!.spaces === 'all' ? 'Every space you’re in' : said(w.reach!, spaces, { now, zone }).whose), is !== 'Stopped' && is !== 'Paused' && used].filter(Boolean).join('. ')} />;
+      detail={[unchecked(w)?.replace(/\.$/, ''), is === 'Stopped' ? w.barred && !movedSaid(w, location.host) && !runOut(w.reach, now) ? barredSaid(w.barred, w.known).short : 'Connect it again' : is === 'Paused' ? pausedAt(w.paused!, now, zone) : some && (w.reach!.spaces === 'all' ? 'Every space you’re in' : said(w.reach!, spaces, { now, zone }).whose), is !== 'Stopped' && is !== 'Paused' && used].filter(Boolean).join('. ')} />;
   })}</Rows>;
 }
