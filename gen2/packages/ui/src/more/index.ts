@@ -18,6 +18,6 @@ export * from './talk.tsx';
 export * from './money.tsx';
 export * from './map.tsx'; export * from './routes.tsx';
 export * from './training.tsx'; export * from './ride.tsx';
-export * from './status.tsx';
+export * from './status.tsx'; export * from './store.tsx';
 export * from './drawn.tsx';
 export * from './invest.tsx'; export * from './worth.tsx';

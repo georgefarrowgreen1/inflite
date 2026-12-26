@@ -8,13 +8,13 @@ const DAY = 864e5, T = Date.now(), bytesOf = (v: string | Uint8Array) => typeof 
 /** R2, as far as core uses it. `down`: it's away, for reading or for deleting. `begun`: uploads nobody has finished or stopped. */
 export function bucket() {
   const kept = new Map<string, Uint8Array>(), begun = new Map<string, Map<number, Uint8Array>>(); let n = 0;
-  const b = { kept, begun, down: false, put: async (k: string, v: string | Uint8Array) => { kept.set(k, bytesOf(v)); }, head: async (k: string) => { const v = kept.get(k); return v ? { size: v.length, etag: k, httpEtag: `"${k}"` } : null; }, list: async () => ({ objects: [...kept.keys()].sort().map((key) => ({ key })) }),
+  const b = { kept, begun, down: false as boolean, put: async (k: string, v: string | Uint8Array) => { kept.set(k, bytesOf(v)); }, head: async (k: string) => { const v = kept.get(k); return v ? { size: v.length, etag: k, httpEtag: `"${k}"` } : null; }, list: async () => ({ objects: [...kept.keys()].sort().map((key) => ({ key })) }),
     get: async (k: string, o: { range?: { offset: number; length: number } } = {}) => { if (b.down) throw new Error('R2 is away'); const v = kept.get(k), some = v && o.range ? v.slice(o.range.offset, o.range.offset + o.range.length) : v; return some ? { size: v!.length, body: new Response(some as Uint8Array<ArrayBuffer>).body! } : null; },
     delete: async (k: string | string[]) => { if (b.down) throw new Error('R2 is away'); for (const x of [k].flat()) kept.delete(x); },
-    createMultipartUpload: async (key: string) => { const uploadId = `u${++n} ${key}`; begun.set(uploadId, new Map()); return { uploadId }; },
+    createMultipartUpload: async (key: string): Promise<{ uploadId: string }> => { const uploadId = `u${++n} ${key}`; begun.set(uploadId, new Map()); return { ...b.resumeMultipartUpload(key, uploadId), uploadId }; },
     resumeMultipartUpload: (key: string, id: string) => { const parts = () => { const p = begun.get(id); if (!p) throw new Error('no such upload'); return p; }; return {
       uploadPart: async (at: number, s: ReadableStream<Uint8Array>) => { parts().set(at, new Uint8Array(await new Response(s as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer())); return { etag: `p${at}` }; }, abort: async () => { parts(); begun.delete(id); },
-      complete: async () => { kept.set(key, new Uint8Array(await new Blob([...parts()].sort(([x], [y]) => x - y).map(([, v]) => v as Uint8Array<ArrayBuffer>)).arrayBuffer())); begun.delete(id); } }; } };
+      complete: async (): Promise<void> => { kept.set(key, new Uint8Array(await new Blob([...parts()].sort(([x], [y]) => x - y).map(([, v]) => v as Uint8Array<ArrayBuffer>)).arrayBuffer())); begun.delete(id); } }; } };
   return b;
 }
 export type To = { space?: string; folder?: string; replaces?: string; mime?: string };

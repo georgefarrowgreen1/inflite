@@ -14,6 +14,7 @@ import { detailOf, glyphOf, hrefOf, kindName } from '../parts/kinds.ts';
 import { canKeep, hereOf, keep, keptHere, takeOff } from '../parts/kept-files.ts';
 import { useUnlock } from '../parts/locked.tsx';
 import { gistOf, type Doc, type Words } from '../parts/note.ts';
+import { useInDrive } from '../parts/in-drive.ts';
 import { useNow } from '../parts/now.ts';
 import { Uploads } from '../parts/pick.tsx';
 import { usePinned } from '../parts/pins.ts';
@@ -121,9 +122,9 @@ function Next({ query, cursor, words, choosing }: { query: Asked; cursor: string
   const [open, set] = useState(false), got = useRoute('library.get', open ? { query: { ...query, cursor } } : null); if (!got.data) return <>{got.error && !got.waiting && <Text size={2} tone="mut">{got.error.message}</Text>}<More next={cursor} busy={open && got.waiting} onMore={() => { if (open) void got.refresh(); else set(true); }} /></>;
   return <><Lines of={got.data.items} words={words} choosing={choosing} />{got.data.next && <Next query={query} cursor={got.data.next} words={words} choosing={choosing} />}</>;
 }
-const Lines = ({ of, words, choosing }: { of: (Brief | Item)[]; words: ReadonlyMap<string, Words>; choosing?: Choosing }) => <Rows>{of.map((x) => <One key={x.id} of={x} words={words.get(x.id)} choosing={choosing} />)}</Rows>;
-function One({ of: x, words, choosing }: { of: Brief | Item; words?: Words; choosing?: Choosing }) {
-  const { zone, now } = useNow(), { may, ready } = useSpaces(), href = hrefOf(x), name = (words?.title ?? x.title) || 'Untitled', whole = 'data' in x, said = words ? gistOf(words) || 'Only your devices can open this' : whole ? detailOf(x, zone, now) : x.detail, detail = keptHere.value.has(x.id) ? said ? `${said}, on this device` : 'On this device' : said, end = whole ? kindName(x) : x.end;
+function Lines({ of, words, choosing }: { of: (Brief | Item)[]; words: ReadonlyMap<string, Words>; choosing?: Choosing }) { const there = useInDrive(); return <Rows>{of.map((x) => <One key={x.id} of={x} words={words.get(x.id)} there={there.has(x.id)} choosing={choosing} />)}</Rows>; }
+function One({ of: x, words, there, choosing }: { of: Brief | Item; words?: Words; /** it's in their Google Drive */ there?: boolean; choosing?: Choosing }) {
+  const { zone, now } = useNow(), { may, ready } = useSpaces(), href = hrefOf(x), name = (words?.title ?? x.title) || 'Untitled', whole = 'data' in x, said = words ? gistOf(words) || 'Only your devices can open this' : whole ? detailOf(x, zone, now) : x.detail, where = there ? said ? `${said}, in Drive` : 'In Drive' : said, detail = keptHere.value.has(x.id) ? where ? `${where}, on this device` : 'On this device' : where, end = whole ? kindName(x) : x.end;
   // (brings it into reach, for what's done to several at once)
   if (choosing) items.now(x.id);
   const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;

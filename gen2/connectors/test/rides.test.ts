@@ -149,7 +149,7 @@ test('a calendar’s link: read again when it changes, and half a file is no fil
 test('the list: every one there is, each saying what it does in plain words', () => {
   assert.deepEqual(connectors.map((c) => c.id).sort(), ['apple-health', 'calendar-link', 'garmin', 'gen1-calendar', 'gen1-day', 'gen1-fitness', 'gen1-markets', 'gen1-notes', 'gen1-people', 'gen1-reminders', 'gmail', 'google', 'google-drive', 'icloud', 'imap', 'outlook', 'strava', 'wahoo']); assert.equal(Object.keys(byId).length, connectors.length);
   for (const c of connectors) {
-    assert.equal(byId[c.id], c); assert.equal(connector(c), c); assert.match(c.gives, /^[^!“”]+[^.!]$/, c.id); if (c.soon) assert.match(c.soon, /^[A-Z].*\.$/); assert.ok(c.pull || c.receive, c.id); assert.equal(!!c.receive, c.signIn.how === 'key'); assert.equal(!!c.writes?.length, !!c.writes?.length && !!c.push);
+    assert.equal(byId[c.id], c); assert.equal(connector(c), c); assert.match(c.gives, /^[^!“”]+[^.!]$/, c.id); if (c.soon) assert.match(c.soon, /^[A-Z].*\.$/); assert.ok(c.pull || c.receive || c.store, c.id); assert.equal(!!c.receive, c.signIn.how === 'key'); assert.equal(!!c.writes?.length, !!c.writes?.length && !!c.push);
     if (c.signIn.how === 'oauth') { for (const u of [c.signIn.authorize, c.signIn.token]) assert.match(u, /^https:/); assert.match(c.signIn.id, /^[A-Z]+_ID$/); assert.match(c.signIn.secret, /^[A-Z]+_SECRET$/); assert.ok(!c.hosts.includes('*')); } if (c.kind === 'inflite') assert.deepEqual([c.signIn.how, c.hosts], ['none', []]); if (c.kind === 'mail') assert.ok(c.send);
   }
 });

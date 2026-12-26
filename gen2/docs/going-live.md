@@ -59,7 +59,7 @@ Then the secrets, each with `npx wrangler secret put NAME --env=""` in the servi
 | `GEN2_KEY` | identity, core, live, web | The key from section 1, the same in all four |
 | `KEEP_KEY` | identity, mail, live | A new one in each. **Never change one**: what it locked can’t be opened again. Keep them in your password manager |
 | `OWNER_GEN1` | identity | Your account id in the first generation (below) |
-| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://inflite.ai/v2/connections/<id>/back`. Strava takes one callback domain: `inflite.ai` |
+| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://inflite.ai/v2/connections/<id>/back`. Google’s two are for Drive, where `<id>` is `google-drive`; its Calendar, Contacts and Gmail wait for `GOOGLE_WIDE` too, set once Google has reviewed those permissions. Strava takes one callback domain: `inflite.ai` |
 
 **Finding your account id.** This only reads. It lists the first generation’s oldest accounts: copy the `id` beside your own name, exactly.
 
@@ -105,7 +105,7 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 1. Looks for anything missing, and notes which release is there and which version of each service is running. If it couldn’t go back by itself should this fail, it says so now, before anything’s changed.
 2. Builds them all without sending any.
 3. Gives each database its new migrations: identity, core, mail, chat, live, doors. A migration only ever adds, so the version that’s running keeps working.
-4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`, `doors`. Each is bound only to the ones before it. `web` comes after all it asks, so nobody reaches a half-finished release. Nobody reaches `doors` until an address is given to it (section 10). Each is marked with the release’s number.
+4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`, `doors`. Each is bound only to the ones before it, but for `core`, which is bound to `live` for files in someone’s Google Drive (where there’s never been a `live`, send `core` that once without its `LIVE` binding, and again after). `web` comes after all it asks, so nobody reaches a half-finished release. Nobody reaches `doors` until an address is given to it (section 10). Each is marked with the release’s number.
 5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
 6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 

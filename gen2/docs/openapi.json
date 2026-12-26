@@ -11117,6 +11117,94 @@
             ]
            }
           },
+          "drive": {
+           "type": "object",
+           "properties": {
+            "who": {
+             "type": "string"
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "on",
+              "back",
+              "off"
+             ]
+            },
+            "count": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "size": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "used": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "limit": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "folder": {
+             "type": "string"
+            },
+            "full": {
+             "type": "boolean"
+            },
+            "here": {
+             "type": "object",
+             "properties": {
+              "count": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "size": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "count",
+              "size"
+             ]
+            },
+            "moving": {
+             "type": "object",
+             "properties": {
+              "of": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "done": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "of",
+              "done"
+             ]
+            }
+           },
+           "required": [
+            "who",
+            "state",
+            "count",
+            "size",
+            "full",
+            "here"
+           ]
+          },
           "now": {
            "type": "string",
            "format": "date-time",
@@ -11153,6 +11241,130 @@
       ]
      }
     ]
+   }
+  },
+  "/v2/drive": {
+   "get": {
+    "operationId": "drive.look",
+    "summary": "Which of your files are in your Google Drive",
+    "tags": [
+     "drive"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "files": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "item": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "file": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "item",
+             "file"
+            ]
+           }
+          },
+          "folder": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "files"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   },
+   "put": {
+    "operationId": "drive.set",
+    "summary": "Move what’s here to your Google Drive, bring it all back and then disconnect, or stop doing either",
+    "tags": [
+     "drive"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "do": {
+          "type": "string",
+          "enum": [
+           "all",
+           "back",
+           "stop"
+          ]
+         }
+        },
+        "required": [
+         "do"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
    }
   },
   "/v2/versions/empty": {
