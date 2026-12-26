@@ -19,6 +19,13 @@ export async function shared(env: Env, id: string, name: string, members: [Actor
   for (const [a, role] of members) await env.DB.prepare('INSERT INTO members (space, account, name, role, joined) VALUES (?1, ?2, ?3, ?4, 1)').bind(id, a.account, a.name, role).run();
 }
 
+/** Makes its database take a moment over each thing it's asked, no two alike, as a real one does: what's asked for at one moment then really overlaps. */
+export function slowly(env: Env): void {
+  const db = env.DB, prepare = db.prepare.bind(db), batch = db.batch.bind(db), moment = async () => { for (let n = Math.floor(Math.random() * 6); n >= 0; n--) await new Promise((go) => { setImmediate(go); }); };
+  const slow = (st: D1PreparedStatement): D1PreparedStatement => new Proxy(st, { get: (o, k) => { const f = Reflect.get(o, k) as unknown; return typeof f !== 'function' ? f : k === 'bind' ? (...a: unknown[]) => slow(o.bind(...a)) : k === 'first' || k === 'run' || k === 'all' ? async (...a: unknown[]) => { await moment(); const x = await f.apply(o, a); await moment(); return x; } : f.bind(o); } });
+  db.prepare = (q) => slow(prepare(q)); db.batch = (async (all: D1PreparedStatement[]) => { await moment(); return batch(all); }) as typeof db.batch;
+}
+
 /* ---- the weather ---- */
 export interface Sky { temp?: (h: number) => number; /** the hours it rains in, from the first day's midnight */ wet?: number[]; code?: number; gust?: number }
 /** What Open-Meteo sends: `days` days from `from`, by the hour. The rain it gives an hour is what fell in the hour before. */
