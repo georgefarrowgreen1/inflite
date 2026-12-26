@@ -35,6 +35,7 @@ export async function vote(c: Ctx, id: string, option: string, yes: boolean, pla
     catch (e) { if (turn < 4 && e instanceof Refused && e.code === 'changed_elsewhere') continue; throw e; }
   }
 }
+const LIKE_OURS = /^(itm|per|plc)_[0-9a-hjkmnp-tv-z]{20}$/;
 export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'items.change' | 'items.remove' | 'items.vote' | 'items.settle'> = {
   async 'items.list'(c) {
     const { type, space, link, from, to, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor), types = typesFor(c.actor).filter((t) => !type || t === type), zone = zoneOr(c.actor.zone);
@@ -54,7 +55,8 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
     const [weather, past] = await Promise.all([weatherAt(c, row, near), history(db, c.actor, row.id, c.now)]);
     return { item: toItem(row, c.actor), linked: near.map((r) => brief(toItem(r, c.actor), c.actor.zone, c.actor.units)), weather, history: past };
   },
-  async 'items.make'(c) { const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
+  // (an app may make up an id, to ask twice and have one thing, but only one like InFlite's own: there's no room in that for a word)
+  async 'items.make'(c) { if ((c.actor.via === 'app' || c.actor.via === 'token') && c.body.id && !LIKE_OURS.test(c.body.id)) throw new Refused('bad_request', 'An id is itm_, per_ or plc_ and then twenty random characters. Leave it out and InFlite gives it one.', { field: 'id' }); const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
   async 'items.change'(c) { const { item, journal } = await change(c, c.params.id, c.body); return { item, journal }; },
   async 'items.remove'(c) { const { journal, count } = await remove(c, c.params.id, c.query.version, {}, c.query.all); return { journal, count: count ?? 1 }; },
   async 'items.vote'(c) { return { item: (await vote(c, c.params.id, c.body.option, c.body.yes)).item }; },

@@ -2,7 +2,7 @@
 import { Refused, listed, routes, type Allows, type Reach, type RouteName, type RouteSpec } from '@inflite/contract';
 import { hashText, iso, newId, secret } from '@inflite/server';
 import { endBacks, HELD_BACKS } from './back.ts';
-import { DAY, KEPT, type C } from './env.ts';
+import { CHANGED, DAY, KEPT, type C } from './env.ts';
 import { connected } from './gen1.ts';
 import { ALLOWS, allowsOf, heldOf, mayConnect, paced, pacedOut } from './holds.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
@@ -124,15 +124,16 @@ export const access = {
   /** Whose it is comes from what's kept of the app or token, never from who asks. `held`: it's paused by now, by this or by anything else, so it isn't given what it asked for. */
   async 'access.used'(c: C<'access.used'>) {
     const { access: id, route, about } = c.body, now = c.now.getTime(), whose = 'FROM (SELECT account, id FROM apps WHERE id = ?1 UNION ALL SELECT account, id FROM tokens WHERE id = ?1) WHERE true', db = c.env.DB; if (!Object.hasOwn(routes, route)) throw new Refused('bad_request');
+    // (the same change asked for again, when a connection dropped, is still the one)
     // (counted first, so that the one that was too many, which it's never given, isn't kept as something it was. A change is, as it's done)
     const count = paced(db, id, route, now), given = `${whose}${specOf(route)!.method === 'GET' ? ' AND NOT EXISTS (SELECT 1 FROM apps h WHERE h.id = ?1 AND h.held IS NOT NULL)' : ''}`;
     const r = await db.batch([...count, db.prepare(`INSERT INTO uses (account, access, day, route, n) SELECT account, id, ?2, ?3, 1 ${given} ON CONFLICT DO UPDATE SET n = n + 1`).bind(id, iso(now).slice(0, 10), route),
-      ...(didOf(route) === null ? [] : [db.prepare(`INSERT INTO did (account, access, at, route, about) SELECT account, id, ?2, ?3, ?4 ${given}`).bind(id, now, route, JSON.stringify(about ?? {}))])]);
+      ...(didOf(route) === null ? [] : [db.prepare(`INSERT INTO did (account, access, at, route, about) SELECT account, id, ?2, ?3, ?4 ${given} AND NOT (?3 = 'plans.make' AND EXISTS (SELECT 1 FROM did d WHERE d.access = ?1 AND d.route = ?3 AND d.about = ?4 AND ?4 <> '{}'))`).bind(id, now, route, JSON.stringify(about ?? {}))])]);
     return { held: await pacedOut(c, r.slice(0, count.length)) };
   },
   async 'access.done'(c: C<'access.done'>) {
     const db = c.env.DB, a = c.actor.account, id = c.params.id; if (!await db.prepare('SELECT 1 AS x FROM apps WHERE account = ?1 AND id = ?2 UNION ALL SELECT 1 FROM tokens WHERE account = ?1 AND id = ?2').bind(a, id).first()) throw new Refused('not_found', 'That app isn’t here any more.');
-    const { results } = await db.prepare(`SELECT at, route, about FROM did WHERE account = ?1 AND access = ?2 AND at > ?3 ORDER BY at DESC, id DESC LIMIT ${KEPT}`).bind(a, id, c.now.getTime() - 30 * DAY).all<{ at: number; route: string; about: string }>();
+    const { results } = await db.prepare(`SELECT at, route, about FROM (SELECT *, row_number() OVER (PARTITION BY ${CHANGED} ORDER BY at DESC, id DESC) AS nth FROM did WHERE account = ?1 AND access = ?2 AND at > ?3) WHERE nth <= ${KEPT} ORDER BY at DESC, id DESC`).bind(a, id, c.now.getTime() - 30 * DAY).all<{ at: number; route: string; about: string }>();
     return { did: results.map((r) => ({ at: iso(r.at), route: r.route, say: didOf(r.route) ?? 'Used InFlite', about: JSON.parse(r.about) as object })) };
   },
 };
