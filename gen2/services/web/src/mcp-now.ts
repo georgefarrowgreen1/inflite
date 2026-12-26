@@ -17,6 +17,8 @@ export const NOW = '2026-07-28';
 const META = 'io.modelcontextprotocol/', VERSION = `${META}protocolVersion`, CAN = `${META}clientCapabilities`;
 /** How long an app may keep the list of tools, and what it's told as it starts. What it may do is looked at each time it asks for something, whatever it kept. */
 const KEPT = { ttlMs: 300_000, cacheScope: 'private' } as const;
+/** What it's told of itself isn't kept while it's paused: it may be let go on at any moment. */
+const kept = (a: Actor) => ({ ...KEPT, ttlMs: a.held ? 0 : KEPT.ttlMs });
 /** What says a request is for a tool or a thing by name, in `Mcp-Name`. */
 const NAMED = new Map([['tools/call', 'name'], ['prompts/get', 'name'], ['resources/read', 'uri']]);
 
@@ -40,25 +42,26 @@ export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Pr
 const put = (w: World, who: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
   const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null; const a = await withJob(w, who);
   const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = (x: typeof s) => ({ out: outcome(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
-  if (answer !== undefined && s.shown) {
-    const got = answerOf(answer), may = s.shown === 'form' && byForm(s, a, can), steps = may && got.action === 'accept' ? ticked(got.content, s.plan!.steps) : null;
+  // (an answer is to the one it was asked about, by name. What's here may have taken that one's place since)
+  const of = s.plan?.id ?? id; if (answer !== undefined && s.shown) {
+    const got = answerOf(answer, of), may = s.shown === 'form' && byForm(s, a, can), steps = may && got.action === 'accept' ? ticked(got.content, s.plan!.steps) : null;
     // (they may have had their forty for the hour, and then it still waits, and says so as anything does)
-    return steps?.length ? now(await send(w, 'plans.yes', as, { body: { id, how: 'form', steps } })) : unanswered(out, a, got.action === 'decline' || steps ? 'no' : got.action === 'cancel' ? 'shut' : 'nothing');
+    return steps?.length ? now(await send(w, 'plans.yes', as, { body: { id: of, how: 'form', steps } })) : unanswered(out, a, got.action === 'decline' || steps ? 'no' : got.action === 'cancel' ? 'shut' : 'nothing');
   }
   // (one its person has changed is theirs by now, and not what the app would be asking about)
   if (!s.plan || s.shown) return null; const form = byForm(s, a, can), chat = !form && a.acts === 'ask' && byForm(s, { ...a, acts: 'chat' }, can); if (!form && !link && !chat) return null;
   const { first } = await send(w, 'plans.shown', as, { body: { id, ...(form ? { how: 'form' } : link ? { how: 'link' } : {}), ...(chat ? { chat } : {}) } }); if (!first) return null;
-  return asking(form ? formOf(s.plan.steps) : { mode: 'url', message: `${s.plan.title}. It needs your yes in InFlite.`, url: out.open! });
+  return asking(form ? formOf(s.plan.steps) : { mode: 'url', message: `${s.plan.title}. It needs your yes in InFlite.`, url: out.open! }, of);
 };
 /** What's put to them, in the shape the standard has for it. */
-export const asking = (params: object) => ({ asks: { resultType: 'input_required', inputRequests: { approve: { method: 'elicitation/create', params } } } });
+export const asking = (params: object, name = 'approve') => ({ asks: { resultType: 'input_required', inputRequests: { [name]: { method: 'elicitation/create', params } } } });
 type Steps = { id: string; do: string; say: string }[];
 /** A box for each, ticked to begin with, in InFlite's own words for it. (None is `required`: a box that's unticked may come back as nothing at all) */
 function formOf(steps: Steps) {
   const one = steps.length === 1;
   return { mode: 'form', message: `Add ${one ? 'this' : 'these'} to InFlite? ${one ? 'It’s' : 'They’re'} only yours.`, requestedSchema: { type: 'object', properties: Object.fromEntries(steps.map((s, i) => [`s${i}`, { type: 'boolean', title: s.say, default: true }])) } };
 }
-const answerOf = (v: unknown): { action?: unknown; content?: unknown } => bag(bag(v)?.approve) ?? {};
+const answerOf = (v: unknown, name: string): { action?: unknown; content?: unknown } => { const all = bag(v); return (all && Object.hasOwn(all, name) ? bag(all[name]) : undefined) ?? {}; };
 /** The steps that came back ticked. Null when there's anything in it that wasn't asked, or that isn't a tick: then none of it's taken for an answer. */
 function ticked(content: unknown, steps: Steps): string[] | null {
   const c = bag(content), names = new Map(steps.map((s, i) => [`s${i}`, s.id])); return c && Object.entries(c).every(([k, v]) => names.has(k) && typeof v === 'boolean') ? [...names].flatMap(([k, id]) => c[k] === true ? [id] : []) : null;
@@ -89,8 +92,8 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   // (one that can show InFlite's cards says so each time. Without that, it's told of none, and they're not there)
   const cards = offered(a, can);
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, resources: {}, extensions: { [SKILLS]: {}, ...(cards ? SHOWS.extensions : {}) } }, instructions: await x.hello(w, a), ...KEPT });
-    case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, resources: {}, extensions: { [SKILLS]: {}, ...(cards ? SHOWS.extensions : {}) } }, instructions: await x.hello(w, a), ...kept(a) });
+    case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...kept(a) }); }
     case 'tools/call': {
       const c = canOf(can), back = params.inputResponses, chat = c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined;
       // (a change that waits is put to its person once: on a card where there's one to show, and otherwise by a form or a link)
