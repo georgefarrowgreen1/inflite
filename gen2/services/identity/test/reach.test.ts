@@ -143,6 +143,13 @@ test('a change that was on its way when it was paused is still said', async (t) 
 test('what it was refused isn’t kept as something it was given, and what it changed is', async (t) => {
   const s = await counted(t), kept = async (route: string) => (await s.w.row<{ n: number; d: number }>('SELECT TOTAL(n) AS n, (SELECT COUNT(*) FROM did WHERE route = ?1) AS d FROM uses WHERE route = ?1', route))!; await s.many('mail.thread', 60); for (let i = 0; i < 3; i++) await s.use('mail.thread'); await s.use('plans.make'); assert.deepEqual([await kept('mail.thread'), await kept('plans.make')], [{ n: 60, d: 60 }, { n: 1, d: 1 }]);
 });
+test('she’s told that it’s paused even if the line in her history can’t be written', async (t) => {
+  t.mock.method(console, 'error', () => {}); const s = await counted(t); await s.many('mail.thread', 60); await s.w.db.prepare("CREATE TRIGGER no_line BEFORE INSERT ON events WHEN NEW.say LIKE 'Paused%' BEGIN SELECT RAISE(ABORT, 'not now'); END").run();
+  assert.equal(await s.use('mail.thread'), true); assert.deepEqual(s.told.map((x) => x.title), ['Claude is paused']); assert.equal(await s.use('mail.thread'), true); assert.equal(s.told.length, 1);
+});
+test('the list tells one InFlite can’t check from one it never noted who made', async () => {
+  const s = await letIn({ known: false }), old = await letIn({ old: ['items:read'] }); assert.equal((await s.listed()).known, false); assert.equal((await old.listed()).known, undefined); await old.ok({ scopes: [] }); assert.equal((await old.listed()).known, undefined, 'changed since or not');
+});
 test('of many at the same moment each is counted, and one of them pauses it', async (t) => {
   const s = await counted(t), held = await Promise.all(Array.from({ length: 80 }, () => s.use('mail.thread'))); assert.equal(held.filter((x) => !x).length, 60); assert.equal(s.told.length, 1);
 });
