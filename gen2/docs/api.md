@@ -2819,6 +2819,14 @@ Find ways to ride: through places, or a loop. `routes.find`
 
 ## The front door itself
 
+### GET /v2/access/{id}/did
+
+What an app or a token has opened and changed in the last thirty days, newest first. `access.did`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ did: { at: string, say: string, titles: string[], undo?: string }[] }`
+
 ### GET /v2/apps/ask
 
 What an outside app wants. `app.ask`
@@ -2924,6 +2932,7 @@ Never served by the front door: only services bound to each other can call these
 | `actor.of` | identity | An account acting in the background, for a connector or a rule |
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
 | `access.used` | identity | An app or a token asked for something: its name, for “What can get in”, and never what was in it |
+| `access.done` | identity | What an app or a token of theirs was given in the last thirty days, newest first |
 | `access.want` | identity | An app asks to see something that’s off. Which app is whoever’s asking, and never in what’s sent |
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.join` | identity | The same, once the front door has asked everyone |
@@ -3005,6 +3014,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.marked` | mail | What it’s been told |
 | `mail.seen` | mail | What was read or put away in a connected mailbox |
 | `mail.stopping` | mail | Where to ask a sender to stop; not_found once that’s settled |
+| `mail.titles` | mail | What these conversations are about: only theirs, and only what’s still here |
 | `mail.stopped` | mail | What came of asking |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
@@ -3036,6 +3046,7 @@ Never served by the front door: only services bound to each other can call these
 | `keys.parted` | identity | `account` has blocked `other`, who can’t help them back in any more |
 | `people.parted` | core | These two aren’t friends any more, or one has blocked the other |
 | `people.apart` | core | Whether either of these two has blocked the other |
+| `titles` | core | What these things are called now, and how these plans stand: only theirs, and only what’s still here |
 | `photo.some` | core | Which of these people have a photo |
 | `routes.health` | routes | How the route planner is |
 | `status.owners` | status | The public halves of the owner’s passkeys, so that they can sign in to the status page when nothing else answers |

@@ -118,3 +118,7 @@ test('one address at a time: only what came to it or went from it, drafts too', 
   await w.t.ok(w.ada, 'mail.draft', { params: { id: 'msg_draft0009' }, body: { from: 'ada@lane.example', subject: 'Begun' } });
   assert.deepEqual((await subjects(w, {})).sort(), ['Here', 'There']); assert.deepEqual(await subjects(w, { mailbox: 'ADA@lane.example' }), ['There']); assert.deepEqual(await subjects(w, { mailbox: 'ada@inflite.ai' }), ['Here']); assert.deepEqual(await subjects(w, { mailbox: 'ada@lane.example', box: 'drafts' }), ['Begun']); assert.deepEqual(await subjects(w, { mailbox: 'someone@else.example' }), []);
 });
+test('what conversations are called, for whoever’s they are, while they’re still here', async () => {
+  const w = await start(); await get(w, { Subject: 'Café plans' }); await get(w, { Subject: '' }); await w.deliver(eml({ Subject: 'Tom’s own' }), 'tom.reed@inflite.ai'); const all = (await list(w)).threads, toms = (await list(w, {}, w.tom)).threads[0]!, ask = async (ids: string[]) => (await w.t.ok({ ...w.ada, via: 'system' }, 'mail.titles', { body: { ids } })).titles;
+  assert.deepEqual((await ask([...all.map((t) => t.id), toms.id, 'nothing'])).map((t) => t.title).sort(), ['(No subject)', 'Café plans']); assert.deepEqual(await ask(['g1_abc']), [{ id: 'g1_abc', title: 'a conversation in the older InFlite' }]); assert.equal(await code(w.t.call(w.ada, 'mail.titles', { body: { ids: [] } })), 'not_found');
+});

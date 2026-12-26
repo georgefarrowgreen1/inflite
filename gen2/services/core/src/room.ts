@@ -15,7 +15,7 @@ export const roomIn = (env: Env) => { const n = Number(env.ROOM_GB ?? 1); return
 export const QUIET = 10 * 60e3;
 // (each is SQL, and so are `who` and `now`. A file that takes another's place will be that one's owner's, so it counts there)
 const KEPT = (who: string) => `coalesce((SELECT sum(s.size) FROM stored s WHERE s.account = ${who} AND s.gone IS NULL), 0)`;
-const COMING = (who: string, now: string) => `coalesce((SELECT sum(u.size) FROM uploads u WHERE u.at > ${now} - ${QUIET} AND coalesce((SELECT r.owner FROM items r WHERE r.id = u.replaces AND r.deleted IS NULL), u.account) = ${who} AND NOT EXISTS (SELECT 1 FROM stored s WHERE s.key = u.key)), 0)`;
+const COMING = (who: string, now: string, its = '') => `coalesce((SELECT sum(u.size) FROM uploads u WHERE u.at > ${now} - ${QUIET} AND coalesce((SELECT r.owner FROM items r WHERE r.id = u.replaces AND r.deleted IS NULL), u.account) = ${who} AND NOT EXISTS (SELECT 1 FROM stored s WHERE s.key = u.key)${its}), 0)`;
 const fits = (who: string, size: string, now: string, limit: string) => `${KEPT(who)} + ${COMING(who, now)} + ${size} <= ${limit}`;
 
 const LIVE = 'AND i.deleted IS NULL', FILE = "json_extract(i.data, '$.file')", MINE = `i.type = 'document' AND +i.owner = ?1`;
@@ -23,8 +23,8 @@ const LIVE = 'AND i.deleted IS NULL', FILE = "json_extract(i.data, '$.file')", M
 const has = (more: string) => `EXISTS (SELECT 1 FROM items i WHERE ${MINE} AND ${FILE} = +s.key ${more})`, had = (more: string) => `EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND ${MINE} ${more})`;
 /** What someone's files take, and how much of it is earlier versions or in the Bin. Each file is one thing: in use if anything has it so, then
  *  an earlier version, and only then in the Bin, so that what's said to be in the Bin is what emptying it gives back. `its`: the end of a WHERE, for an
- *  app that's only told of what's in some spaces. What they take in all is all of them, as that's the room there is. */
-const sums = (its = '') => `SELECT coalesce(sum(size), 0) AS kept, coalesce(sum(CASE what WHEN 'was' THEN size END), 0) AS versions, coalesce(sum(CASE what WHEN 'bin' THEN size END), 0) AS bin
+ *  app that's only told of what's in some spaces. To it a file that nothing it can reach has isn't there, so it's in none of these. */
+const sums = (its = '') => `SELECT coalesce(sum(${its ? 'CASE WHEN what IS NOT NULL THEN size END' : 'size'}), 0) AS kept, coalesce(sum(CASE what WHEN 'was' THEN size END), 0) AS versions, coalesce(sum(CASE what WHEN 'bin' THEN size END), 0) AS bin
   FROM (SELECT s.size, CASE WHEN ${has(LIVE + its)} THEN 'now' WHEN ${had(LIVE + its)} THEN 'was' WHEN ${has(its)} OR ${had(its)} THEN 'bin' END AS what FROM stored s WHERE s.account = ?1 AND s.gone IS NULL)`;
 interface Sums { kept: number; versions: number; bin: number }
 
@@ -67,7 +67,7 @@ export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
     const db = c.env.DB, me = c.actor.account, its = inReach(c.actor, 'i.space'); await known(c.env, { account: me });
     const [taken, coming, files, largest] = await db.batch<Record<string, unknown>>([
       db.prepare(sums(its)).bind(me),
-      db.prepare(`SELECT ${COMING('?1', '?2')} AS n`).bind(me, +c.now),
+      db.prepare(`SELECT ${COMING('?1', '?2', inReach(c.actor, 'u.space'))} AS n`).bind(me, +c.now),
       db.prepare(`SELECT count(*) AS n FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL${its}`).bind(me),
       db.prepare(`SELECT * FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL AND i.space IN (SELECT value FROM json_each(?2)) ORDER BY json_extract(i.data, '$.size') DESC, i.updated DESC, i.id LIMIT 10`).bind(me, JSON.stringify(await visible(db, c.actor))),
     ]);

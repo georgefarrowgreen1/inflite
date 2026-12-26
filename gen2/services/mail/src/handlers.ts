@@ -22,7 +22,7 @@ import * as sending from './send.ts';
 import { aboutOf, senderViews } from './senders.ts';
 import { stillViews } from './still.ts';
 import { stopViews } from './stop.ts';
-import { filesOf, gone, listed, messageOf, oneRow, placeOf, shown, thread, threadOf, unreadOf, type Thread } from './store.ts';
+import { filesOf, gone, listed, messageOf, oneRow, placeOf, shown, subjectOf, thread, threadOf, unreadOf, type Thread } from './store.ts';
 import { letterViews } from './letter.ts';
 import { wrongViews } from './wrong.ts';
 import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type Kept, type Row } from './env.ts';
@@ -137,6 +137,11 @@ const OFF = () => new Refused('busy', 'Mail is off for them, so nothing’s read
 export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
   ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stillViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...letterViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
+  // (by the first thing said in it, as the person has it here. One that's still in the older InFlite is only said to be there: asking after each would take too long)
+  'mail.titles': async (c) => {
+    const { results } = await c.env.DB.prepare(`SELECT t.id, (SELECT m.subject FROM messages m WHERE m.account = t.account AND m.thread = t.id ORDER BY m.at LIMIT 1) AS subject FROM threads t WHERE t.account = ?1 AND t.id IN (SELECT value FROM json_each(?2)) AND NOT ${gone('t')}`).bind(c.mine, JSON.stringify(c.body.ids)).all<{ id: string; subject: string | null }>(), had = new Set(results.map((r) => r.id));
+    return { titles: [...results.map((r) => ({ id: r.id, title: subjectOf(r.subject ?? '') })), ...c.body.ids.filter((id) => gen1.isGen1(id) && !had.has(id)).map((id) => ({ id, title: 'a conversation in the older InFlite' }))] };
+  },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
     await staying(c.env.DB, c.mine, [c.body.id]);
