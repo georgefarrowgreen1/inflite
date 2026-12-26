@@ -68,7 +68,7 @@ test('it’s right for a screen reader, light and dark, at 320 wide and with the
   }
 });
 test('it’s said, quietly, where someone with a keyboard would see it, and not on a phone', { timeout: 60_000 }, async () => {
-  const p = await at('/ask'); await p.getByText('finds or does anything, wherever you are.').waitFor(); await p.close(); const d = await device(b, s, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await join(d, await s.invite({ role: 'guest' }), 'Gil'); const q = d.page; await q.goto('/ask'); await q.getByText('Nothing changes until you approve it').waitFor(); assert.equal(await q.getByText('finds or does anything').count(), 0);
+  const p = await at('/ask'); await p.getByText('finds or does anything, wherever you are.').waitFor(); await p.close(); const d = await device(b, s, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await join(d, await s.invite({ role: 'guest' }), 'Gil'); const q = d.page; await q.goto('/ask'); await q.locator('.i-ask-try').waitFor(); assert.equal(await q.getByText('finds or does anything').count(), 0);
   // (a guest with a keyboard isn't offered what's for members)
   await q.waitForTimeout(500); await open(q); assert.equal(await q.getByRole('option', { name: 'Write a mail' }).count(), 0); assert.equal(await q.getByRole('option', { name: 'Mail', exact: true }).count(), 0); await box(q).fill('invit'); await q.waitForTimeout(500); assert.equal(await q.getByRole('option', { name: 'Invitations' }).count(), 0); assert.deepEqual(d.errors, []); await d.context.close(); assert.deepEqual(c.maya.device.errors, []);
 });

@@ -1,6 +1,7 @@
 // Ask: a conversation that follows what's new, and a place that takes the cursor when what was in it has changed.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Orb } from '../base.tsx';
 import { Typed } from './lakeside.tsx';
 
 type Kids = { children?: ComponentChildren };
@@ -8,7 +9,10 @@ type Kids = { children?: ComponentChildren };
 export function AskThread({ label, last, children }: Kids & { label: string; last: string }) {
   const foot = useRef<HTMLDivElement>(null), was = useRef(last);
   useEffect(() => { if (was.current === last) return; was.current = last; foot.current?.scrollIntoView({ block: 'end' }); }, [last]);
-  return <div class="i-thread i-ask-thread" role="log" aria-label={label}>{children}<div class="i-ask-foot" ref={foot} /></div>;
+  // (a map comes after what's said about it, and is followed too, until they've moved the page themselves)
+  const box = useRef<HTMLDivElement>(null), follows = useRef(false); useEffect(() => { follows.current = foot.current !== null && was.current !== first.current; }, [last]); const first = useRef(last);
+  useEffect(() => { const el = box.current; if (!el) return; const stop = () => { follows.current = false; }, seen = new ResizeObserver(() => { if (follows.current) foot.current?.scrollIntoView({ block: 'end' }); }); seen.observe(el); for (const x of ['wheel', 'touchmove', 'pointerdown'] as const) addEventListener(x, stop, { passive: true }); return () => { seen.disconnect(); for (const x of ['wheel', 'touchmove', 'pointerdown'] as const) removeEventListener(x, stop); }; }, []);
+  return <div class="i-thread i-ask-thread" ref={box} role="log" aria-label={label}>{children}<div class="i-ask-foot" ref={foot} /></div>;
 }
 /** One answer. When `now` changes its buttons have gone with what they did, so the cursor comes here, by the time that's seen, and it's read out. */
 export function AskTurn({ now = '', label, children }: Kids & { now?: string; label: string }) {
@@ -24,3 +28,29 @@ export const AskHead = ({ children }: Kids) => <div class="i-ask-head">{children
 export function AskTry({ lines, onAsk }: { lines: string[]; onAsk: (line: string) => void }) { const [line, set] = useState(lines[0] ?? ''); return <button type="button" class="i-ask-try" onClick={() => onAsk(line)}><span class="i-sr">Ask: {line}</span><Typed lines={lines} onLine={set} /></button>; }
 /** Holds the box at the foot, with what scrolls behind it hidden rather than showing through beside the dock. */
 export const AskBox = ({ children }: Kids) => <div class="i-ask-box">{children}</div>;
+
+/** What Ask says back: its first sentence is the answer, in large, and whatever else there is comes under it, quietly. */
+export function AskSaid({ children: text, detail, foot }: { children: string; detail?: string; foot?: string }) { const all = text.split(/(?<=[^A-Z][.?!])\s+(?=[\p{Lu}“£$€\d])/u), first = all[0]!, rest = all.slice(1).join(' '); return <div class="i-ask-said" data-long={first.length > 72 || undefined}><span class="i-sr">Ask: </span><p>{first}</p>{rest && <p>{rest}</p>}{detail && <p>{detail}</p>}{foot && <small>{foot}</small>}</div>; }
+/** It's thinking: the orb, small, where the answer will be. */
+export const AskThinks = ({ children, end }: Kids & { end?: ComponentChildren }) => <div class="i-ask-thinks"><Orb size="medium" busy /><span aria-live="polite">{children}</span>{end}</div>;
+/** What can be said next, to press. Short ones are side by side, and ones with more to say are a list. */
+export const AskPicks = ({ items, onPick }: { items: { label: string; detail?: string; as: string }[]; onPick: (as: string) => void }) => <div class="i-ask-picks" data-rows={items.some((x) => (x.label + (x.detail ?? '')).length > 30) || undefined}>{items.map((x) => <button key={x.as} type="button" onClick={() => onPick(x.as)}><b>{x.label}</b>{x.detail && <small>{x.detail}</small>}</button>)}</div>;
+
+/* ---- a day to look at, in an answer ---- */
+/** Minutes are of the day. `hours`: how much rain, 0 to 1, with all of it in words; `blocks`: what's in the day, by what it means to the answer. */
+export interface RibbonDay { name: string; rise: number; set: number; now?: number; hours?: { at: number; tall: number; say: string }[]; blocks?: { from: number; to: number; title: string; is: 'busy' | 'free' | 'best' }[] }
+/** A day as its light goes, from `from` to `to`, with the rain that's falling in it and what's in the way. One is tall, and says each hour as a finger, a pointer or the arrow keys come to it; several are a row each. */
+export function AskRibbon({ label, from, to, days, foot }: { label: string; from: number; to: number; days: RibbonDay[]; /** in words, until an hour's picked */ foot?: string }) {
+  const one = days.length === 1 ? days[0]! : null, all = to - from, at = (m: number) => Math.min(100, Math.max(0, (m - from) / all * 100)), hours = one?.hours?.filter((h) => h.at >= from && h.at < to) ?? [], [on, pick] = useState<number | null>(null), hour = on === null ? undefined : hours[on], marks = Array.from({ length: Math.floor(all / 180) + 1 }, (_, i) => Math.ceil(from / 180) * 180 + i * 180).filter((m) => m <= to), clock = (m: number) => String(Math.floor(m / 60) % 24).padStart(2, '0');
+  const light = (d: RibbonDay) => ({ '--rise': `${(d.rise - from) / all * 100}%`, '--set': `${(d.set - from) / all * 100}%`, '--hour': `${6000 / all}%` });
+  return <figure class="i-ribbon" data-one={!!one || undefined} role={hours.length ? 'group' : 'img'} aria-label={label}>
+    <div class="i-ribbon-days">{days.map((d) => <div key={d.name} class="i-ribbon-day">{!one && <b aria-hidden="true">{d.name}</b>}<div class="i-ribbon-light" style={light(d)}>
+      {d.blocks?.map((b) => { const w = at(b.to) - at(b.from); return w > 0 && <span key={`${b.is}${b.from}`} data-is={b.is} style={{ insetInlineStart: `${at(b.from)}%`, width: `${w}%` }} aria-hidden="true">{one && b.title && <b>{b.title}</b>}</span>; })}
+      {(one ? hours : d.hours?.filter((h) => h.at >= from && h.at < to) ?? []).map((h, i) => h.tall > 0 && <i key={h.at} data-on={(one && i === on) || undefined} style={{ insetInlineStart: `${at(h.at)}%`, width: `${6000 / all}%`, '--tall': h.tall }} aria-hidden="true" />)}
+      {d.now !== undefined && d.now > from && d.now < to && <em style={{ insetInlineStart: `${at(d.now)}%` }} aria-hidden="true" />}{hour && <u style={{ insetInlineStart: `${at(hour.at + 30)}%` }} aria-hidden="true" />}
+      {hours.length > 0 && <input type="range" min={0} max={hours.length - 1} value={on ?? 0} aria-label="Hour" aria-valuetext={(hour ?? hours[0]!).say} onInput={(e) => pick(Number(e.currentTarget.value))} onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const box = e.currentTarget.getBoundingClientRect(), m = from + (e.clientX - box.left) / box.width * all, i = hours.findIndex((h) => m >= h.at && m < h.at + 60); if (i >= 0) pick(i); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') pick(null); }} onBlur={() => pick(null)} />}
+    </div></div>)}</div>
+    <div class="i-ribbon-clock" aria-hidden="true">{marks.map((m) => <span key={m} data-end={m === from ? 'from' : m === to ? 'to' : undefined} style={{ insetInlineStart: `${at(m)}%` }}>{clock(m)}</span>)}</div>
+    {(foot || hours.length > 0) && <figcaption aria-hidden="true">{hour?.say ?? foot ?? ' '}</figcaption>}
+  </figure>;
+}

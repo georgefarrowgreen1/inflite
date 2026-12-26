@@ -2,7 +2,7 @@
 // of: a place to go, an answer from someone's own records (./ask/answers.ts), a plan that waits for a yes
 // (./ask/planner.ts), or what was found. Nothing here sends what was typed anywhere but Search and the plan itself.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { AskBox, AskHead, AskRoom, AskThread, AskTry, AskTurn, Banner, Button, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
+import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskThread, AskTry, AskTurn, Banner, Button, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { asks } from '../parts/asks.ts';
@@ -12,12 +12,15 @@ import { nowHere } from '../parts/now.ts';
 import { Me } from '../parts/me.tsx';
 import { approve, undoPlan } from '../parts/acts.tsx';
 import { Failed, Gone } from '../parts/state.tsx';
-import { canHear, hive } from './ask/hive.ts';
+import { canHear, helpers, hive } from './ask/hive.ts';
 import { look } from './ask/engine.ts';
 import { OfferCard, OfferWaiting } from './ask/offer.tsx';
 import { Behind, DevicePage, EarlierPage, MemoryPage, Unlock } from './ask/pages.tsx';
 import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, without, type Offer, type Turn } from './ask/talk.ts';
 import { followed } from './ask/leave-out.ts';
+import { mixed, ownLines, type Own } from './ask/own.ts';
+import { reads } from './ask/reads.ts';
+import { Shown } from './ask/shown.tsx';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
 
@@ -35,9 +38,11 @@ function Asking({ params }: ScreenProps) {
 
 /* ---- a conversation ---- */
 function Talking({ id }: { id: string }) {
-  const t = talk.value, [text, write] = useState(''), [gone, lost] = useState(false), [front, bring] = useState(''), busy = t.turns.some((x) => x.busy), last = t.turns.at(-1), tries = useMemo(() => { const { now, zone } = nowHere(); return asks(hourAt(now, zone)); }, [t.id]); useEffect(() => { void look(); }, []); useEffect(() => { lost(false); if (id) void reopen(id).then((ok) => lost(!ok)); }, [id]);
+  const t = talk.value, [text, write] = useState(''), [gone, lost] = useState(false), [front, bring] = useState(''), busy = t.turns.some((x) => x.busy), last = t.turns.at(-1), tries = useMemo(() => { const { now, zone } = nowHere(); return asks(hourAt(now, zone)); }, [t.id]), [own, have] = useState<Own[]>([]), lines = useMemo(() => mixed(own, tries), [own, tries]);
+  // (what's theirs comes in when it's been read, and isn't looked for once something's been asked)
+  useEffect(() => { if (t.turns.length) return; let on = true; void helpers().then((h) => ownLines(reads(), h)).then((x) => { if (on && x.length) have(x); }, () => { /* the others are there */ }); return () => { on = false; }; }, [t.id, !t.turns.length]); useEffect(() => { void look(); }, []); useEffect(() => { lost(false); if (id) void reopen(id).then((ok) => lost(!ok)); }, [id]);
   const send = (words: string) => { write(''); void ask(words); }, open = t.turns.filter((x) => x.offer?.state === 'open' || x.offer?.state === 'busy'), now = open.find((x) => x.id === front) ?? open.at(-1) ?? (last?.offer?.state === 'done' ? last : undefined); if (gone) return <Gone what="That conversation" href="/ask" back="Go to Ask" />; if (id && t.id !== id) return <Waiting />;
-  return <AskRoom open={!t.turns.length}><AskHead><Orb size="large" busy={busy} />{!t.turns.length && <><AskTry lines={tries} onAsk={send} /><KeyHint /></>}</AskHead>{!t.turns.length ? <Waits /> : <AskThread label="Your conversation with Ask" last={`${last?.id} ${last?.busy ?? 'done'} ${last?.offer?.state ?? ''}`}>{t.turns.map((x) => <OneTurn key={x.id} of={x} front={x === now} onFront={() => bring(x.id)} onAsk={send} />)}</AskThread>}
+  return <AskRoom open={!t.turns.length}>{!t.turns.length && <AskHead><Orb size="large" /><AskTry lines={lines} onAsk={(x) => send(own.find((o) => o.line === x)?.as ?? x)} /><KeyHint /></AskHead>}{!t.turns.length ? <Waits /> : <AskThread label="Your conversation with Ask" last={`${last?.id} ${last?.busy ?? 'done'} ${last?.offer?.state ?? ''}`}>{t.turns.map((x) => <OneTurn key={x.id} of={x} front={x === now} onFront={() => bring(x.id)} onAsk={send} />)}</AskThread>}
     <AskBox><Say label="Ask Hive" placeholder="Ask anything" value={text} onInput={write} onSend={() => send(text)} busy={busy} quiet={!!now || !text.trim()} end={<Voice onHeard={(w) => write(text ? `${text} ${w}` : w)} />} /></AskBox></AskRoom>;
 }
 /** What's waiting for a yes, in a line over the box. Where there's room it's beside this. */
@@ -45,13 +50,16 @@ function Waits() {
   const plans = useWaiting(), [every, show] = useState(false); if (besideNow() || !plans?.length) return null; const all = every || plans.length === 1;
   return <Rows>{all ? plans.map((p) => <Row key={p.id} title={p.title} detail="Waiting for you" href={`/ask/plan/${p.id}`} />) : <Row title={`${plans.length} plans`} detail="Waiting for you" onOpen={() => show(true)} />}</Rows>;
 }
+/** What only says where an answer's from: under a picture there's a button to it instead. */
+const NAMES = new Set(['weather', 'fitness']);
 function OneTurn({ of: t, front, onFront, onAsk }: { of: Turn; front: boolean; onFront: () => void; onAsk: (words: string) => void }) {
   const a = t.answer, o = t.offer, none = !a && !o && !t.busy && !t.wrong && !t.before;
+  const show = a?.show, used = a?.used.filter((u) => !show || !NAMES.has(u.id) && !(show.is === 'day' && show.whole)) ?? [], next = a?.next ?? (show && a.used.some((u) => u.id === 'weather') ? { label: 'Open Weather', href: '/weather' } : undefined);
   return <><Message mine>{t.asked}</Message>
-    {t.busy && <Line><Text size={2} tone="mut" live>{t.busy === 'reading' ? 'Reading what was found, on this device' : 'Looking'}</Text>{t.busy === 'reading' && <Button onClick={stop}>Stop</Button>}</Line>}
+    {t.busy && <AskThinks end={t.busy === 'reading' && <Button onClick={stop}>Stop</Button>}>{t.busy === 'reading' ? 'Reading what was found, on this device' : 'Looking'}</AskThinks>}
     {t.before && <AskTurn label="From before"><Line><Text size={2} tone="mut">This was answered from your records as they were.</Text><Button onClick={() => { void again(t.id); }}>Ask again</Button></Line></AskTurn>}
-    {(a || t.wrong || none) && <AskTurn label="Answer">{a && <Message who="Ask" foot={t.foot}>{a.say}{a.detail && <Text size={2} tone="mut">{a.detail}</Text>}</Message>}{t.wrong && <Banner tone="bad" action={!o && <Button onClick={() => { void again(t.id); }}>Try again</Button>}>{t.wrong}</Banner>}
-      {a && a.used.length > 0 && <Rows>{a.used.slice(0, 8).map((u) => <Row key={`${u.id} ${u.detail}`} wrap title={u.title} detail={u.detail} href={u.href} />)}</Rows>}{a?.choices && <Rows>{a.choices.map((c) => <Row key={c.as + c.detail} title={c.label} detail={c.detail} onOpen={() => onAsk(c.as)} />)}</Rows>}{t.unlock && <Unlock none={false} onDone={() => { void (t.unlock === 'open' ? again(t.id) : keepFact(t.unlock!).then((p) => patch(t.id, { unlock: undefined, ...p }))); }} />}{a?.next && <Line><Button href={a.next.href}>{a.next.label}</Button></Line>}</AskTurn>}
+    {(a || t.wrong || none) && <AskTurn label="Answer">{a && <AskSaid detail={show?.is === 'day' ? undefined : a.detail} foot={t.foot}>{show?.is === 'day' ? show.brief ?? a.say : a.say}</AskSaid>}{show && <Shown of={show} say={a.say} />}{t.wrong && <Banner tone="bad" action={!o && <Button onClick={() => { void again(t.id); }}>Try again</Button>}>{t.wrong}</Banner>}
+      {used.length > 0 && <Rows>{used.slice(0, 8).map((u) => <Row key={`${u.id} ${u.detail}`} wrap title={u.title} detail={u.detail} href={u.href} />)}</Rows>}{a?.choices && <AskPicks items={a.choices} onPick={onAsk} />}{t.unlock && <Unlock none={false} onDone={() => { void (t.unlock === 'open' ? again(t.id) : keepFact(t.unlock!).then((p) => patch(t.id, { unlock: undefined, ...p }))); }} />}{next && <Line><Button href={next.href}>{next.label}</Button></Line>}</AskTurn>}
     {o && (o.state === 'open' && !front ? <OfferWaiting of={o} onFront={onFront} /> : <><OfferCard of={o} front={front} onToggle={(s, on) => patchOffer(t.id, { off: on ? o.off.filter((x) => x !== s) : [...o.off, s] })} onApprove={() => { void doOffer(t.id); }} onChange={(steps) => replace(t.id, steps)} onDrop={() => { void drop(t.id); }} onUndo={() => { void undoOffer(t.id); }} />{t.foot && <Text size={2} tone="mut">{t.foot}</Text>}</>)}</>;
 }
 /** Only where the browser can turn speech into words on the device itself. */

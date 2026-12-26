@@ -18,6 +18,8 @@ import { facts, forget, memory, recall, remember } from './memory.ts';
 import { binAgain, putBack } from './back.ts';
 import { caughtUp, followed, gone, leaveOut } from './leave-out.ts';
 import { near } from './near.ts';
+import { ownLines } from './own.ts';
+import { smallSaid } from './small.ts';
 import { propose, revised } from './planner.ts';
 import { best, fits, flat, owes, usedOf, type Answer, type Plan, type Step } from './records.ts';
 import { reads, type Reads } from './reads.ts';
@@ -75,7 +77,7 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
     case 'undo': { const t = before.findLast((x) => x.offer?.state === 'done'); if (!t) return say('There’s nothing here to undo. Settings has everything that’s changed.', { next: { label: 'Open Changes', href: '/settings/changes' } }); const back = t.offer!.steps.some((s) => s.do === 'restore'); return say(await undoOffer(t.id) ? back ? 'It’s been undone.' : 'It’s been put back.' : back ? 'That couldn’t all be undone.' : 'That couldn’t be put back.'); }
     case 'fresh': startAfresh(); return {};
     case 'yes': return say(open ? 'Approve it above when it’s right. A plan is only done from its own button.' : 'There’s nothing waiting for a yes.'); case 'no': if (open) { await drop(open.id); return say('It’s been thrown away. Nothing changed.'); } return say('Nothing changed.');
-    case 'help': return { answer: HELP }; case 'thanks': return say('You’re welcome.'); case 'sum': return say(i.say); case 'wrong': return say(i.say);
+    case 'help': return { answer: HELP }; case 'small': { const said = smallSaid(i.of, r.clock, me.peek()?.name); if (i.of === 'bye' || i.of === 'sorry' || i.of === 'well') return say(said); const own = await ownLines(r, hived).catch(() => []); return say(said, { choices: [...own.slice(0, 2).map((o) => ({ label: o.line, as: o.as })), { label: 'What should I do today?', as: 'What should I do today?' }, ...(i.of === 'who' ? [{ label: 'What can you do?', as: 'What can you do?' }] : [])] }); } case 'thanks': return say('You’re welcome.'); case 'sum': return say(i.say); case 'wrong': return say(i.say);
     case 'memory': go('/ask/memory'); return say('What Ask remembers is open.', { next: { label: 'What Ask remembers', href: '/ask/memory' } });
     case 'remember': return keepFact(i.fact);
     case 'forget': { const m = await recall(); if (!i.q) return say('That can’t be undone, so it’s done where you can see what would go.', { next: { label: 'What Ask remembers', href: '/ask/memory' } }); if (m.state !== 'open') return m.state === 'off' ? say(m.why ?? 'That couldn’t be forgotten.') : { ...say('What Ask remembers is locked on this device. Open it with your passkey first.'), unlock: 'open' }; const hit = m.rows.filter((x) => fits(i.q, x.text) > 0); if (!hit.length) return say(`Nothing about “${i.q}” is remembered.`, { next: { label: 'What Ask remembers', href: '/ask/memory' } }); await forget(hit.map((x) => x.id)); return say(`Forgotten: ${hit.map((x) => `“${x.text}”`).join(', ')}.`); }

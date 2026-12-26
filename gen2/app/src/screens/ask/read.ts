@@ -1,6 +1,7 @@
 // What someone means by what they typed, worked out on this device by rules that can be read here: a place to go, a
 // question about their own records, a change to propose, something to remember, or words to look for. Only ever what the
 // person typed is read this way. Nothing found in a record is, so a record can't ask for anything. Pure.
+import { smallIn, type Small } from './small.ts';
 import { MIN, addDays, dayAt, dayShort, daysFrom, instantOn } from '../../parts/words.ts';
 import { taxYear, taxYearOf } from '../money/earn.ts';
 import { everyday } from './everyday.ts';
@@ -27,7 +28,7 @@ export type Part =
   | { do: 'week'; when: When } | { do: 'pack'; q?: string } | { do: 'owed'; q: string };
 export type Sport = 'ride' | 'run' | 'swim' | 'walk' | 'strength' | 'other';
 export type Intent =
-  | { kind: 'go'; href: string; label: string; /** what's said of it, when it's more than that it's open */ say?: string } | { kind: 'open'; q: string } | { kind: 'undo' } | { kind: 'fresh' } | { kind: 'yes' } | { kind: 'no' } | { kind: 'help' } | { kind: 'thanks' }
+  | { kind: 'go'; href: string; label: string; /** what's said of it, when it's more than that it's open */ say?: string } | { kind: 'open'; q: string } | { kind: 'undo' } | { kind: 'fresh' } | { kind: 'yes' } | { kind: 'no' } | { kind: 'help' } | { kind: 'small'; of: Small } | { kind: 'thanks' }
   | { kind: 'memory' } | { kind: 'remember'; fact: string } | { kind: 'forget'; q: string } | { kind: 'sum'; say: string } | { kind: 'pay'; q: string }
   | Ask | { kind: 'plan'; parts: Part[]; day?: When } | { kind: 'wrong'; say: string } | { kind: 'find'; q: string; question: boolean };
 /** What the first generation's own rules add, once they've loaded: sums, and what sounds like something to remember. */
@@ -366,7 +367,7 @@ export function understand(raw: string, c: Clock, o: { was?: Intent; hive?: Help
   if (new RegExp(`^(?:${VERB}|bring|get) (?:it|that)(?: back)?$`).test(t)) return { kind: 'undo' }; if (/^empty (?:the |my )?(?:bin|trash)$/.test(t)) return place('bin')!;
   if (/^(?:undo|undo (?:that|it|all|everything|the last (?:one|thing|change))|put (?:it|that|them|those|everything) back|put back (?:it|that|them|those)|take (?:it|that) back)$/.test(t)) return { kind: 'undo' };
   if (/^(?:(?:start )?(?:a )?new (?:conversation|chat)|start (?:again|over|afresh)|clear(?: this)?)$/.test(t)) return { kind: 'fresh' }; if (/^(?:yes|yep|yeah|ok|okay|do it|go ahead|go for it|approve(?: (?:it|all|them))?|sounds good|perfect)$/.test(t)) return { kind: 'yes' }; if (/^(?:no|nope|never mind|not now|no thanks|forget it|don't|dismiss(?: it)?)$/.test(t)) return { kind: 'no' };
-  if (/^(?:help|what can (?:you|i) (?:do|ask|say)(?: here)?|how does this work|how do you work|what are you|hi|hello|hey|good (?:morning|afternoon|evening))$/.test(t)) return { kind: 'help' }; if (/^(?:thanks|thank you|cheers|ta)\b.{0,12}$/.test(t)) return { kind: 'thanks' };
+  if (/^(?:help|what can (?:you|i) (?:do|ask|say)(?: here)?|how does this work|how do you work)$/.test(t)) return { kind: 'help' }; const small = smallIn(t); if (small) return { kind: 'small', of: small }; if (/^(?:thanks|thank you|cheers|ta)\b.{0,12}$/.test(t)) return { kind: 'thanks' };
   if (/^(?:what do you (?:remember|know)(?: about me)?|what have i told you|what's in your memory|show me what you remember)$/.test(t)) return { kind: 'memory' };
   if ((m = /^forget (?:that |about |what i (?:said|told you) about )?(.+)$/i.exec(text)) && !/^(?:it|that)$/i.test(m[1]!)) return { kind: 'forget', q: /^(?:everything|all|all of it|everything about me)$/i.test(m[1]!) ? '' : m[1]!.replace(/[.\s]+$/, '') };
   if ((m = /^(?:remember|bear in mind|keep in mind)(?: that|:) (.+)$/is.exec(text) ?? /^remember (?!to\b|me\b|when\b)((?:my|i|we|our|that)\b.+)$/is.exec(text))) return { kind: 'remember', fact: curly(cap(m[1]!.trim().replace(/[.\s]+$/, ''))).slice(0, 280) };

@@ -1,5 +1,6 @@
 // What Ask may read, and finding the one thing someone means among it. The app reads through reads.ts; a test hands over
 // its own. Names and titles are only ever compared with what was typed here: none of them is read as a request. Pure.
+import type { Show } from './ribbon.ts';
 import type { AnswerOf, Brief, Item, ItemOf, NewItem } from '@inflite/contract';
 import type { Entry, Moment, Space } from '../../parts/kinds.ts';
 import { detailOf, hrefOf } from '../../parts/kinds.ts';
@@ -23,7 +24,7 @@ export interface Records {
 /** A line saying what an answer used, and where to look at it. */
 export interface Used { id: string; title: string; detail?: string; href: string }
 /** What's said back. `choices` ask which was meant: each says the whole request again, with the name put right. */
-export interface Answer { say: string; detail?: string; used: Used[]; choices?: { label: string; detail?: string; as: string }[]; /** somewhere to carry on */ next?: { label: string; href: string }; /** nothing here answers it, so what's nearest is worth saying */ none?: true }
+export interface Answer { say: string; detail?: string; used: Used[]; choices?: { label: string; detail?: string; as: string }[]; /** somewhere to carry on */ next?: { label: string; href: string }; /** what's drawn under what's said */ show?: Show; /** nothing here answers it, so what's nearest is worth saying */ none?: true }
 
 /* ---- words ---- */
 export const flat = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']s\b/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
