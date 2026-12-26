@@ -18,17 +18,18 @@ export function AskPeople({ of: p, since, again: anew, onDropped }: { of: Plan; 
   const ask = asked(p, clock), spaces = all.data?.spaces ?? [], could = whom(spaces, mine), first = ask.space !== 'me' ? ask.space : meant(ask.who, spaces, mine), to = could.find((x) => x.id === (chosen ?? first)), app = p.from?.name ?? 'It';
   const doing = async (f: () => Promise<unknown>) => { set(true); tell(''); try { await f(); } catch (e) { tell(failed(e).message); } await anew(); set(false); };
   if (p.state !== 'proposed') {
-    const item = p.results.find((r) => r.ok)?.item, back = p.state === 'undone'; if (p.state !== 'done' && !back) return <Text live>This isn’t waiting any more. Nobody was asked.</Text>;
-    return <Stack gap={3}><AskTimes title={ask.title} times={ask.times} /><AskTurn label="What was done" now={p.state}><Receipt title={to ? `${to.others} ${to.n === 1 || /^1 /.test(to.others) ? 'has' : 'have'} been asked` : 'They’ve been asked'} undone={back} onUndo={() => { void doing(() => undoPlan(p.id, { quiet: true })); }} action={item && !back ? <Button kind="go" href={`/item/${item}`}>See who can come</Button> : undefined}>{back ? 'It’s been taken back, and nobody can answer it any more.' : 'It’s in your calendar for each of those times, until you settle it on one.'}</Receipt></AskTurn>{wrong && <Banner tone="bad">{wrong}</Banner>}</Stack>;
+    const item = p.results.find((r) => r.ok)?.item, back = p.state === 'undone', no = p.results.find((r) => !r.ok); if (!item && !back) return <Text live>{no ? `That couldn’t be done, so nobody was asked. ${no.message ?? ''}`.trim() : 'This isn’t waiting any more. Nobody was asked.'}</Text>;
+    return <Stack gap={3}><AskTimes title={ask.title} times={ask.times} /><AskTurn label="What was done" now={p.state}><Receipt title={to ? `${to.others} ${to.n === 1 ? 'has' : 'have'} been asked` : 'They’ve been asked'} undone={back} onUndo={() => { void doing(() => undoPlan(p.id, { quiet: true })); }} action={item && !back ? <Button kind="go" href={`/item/${item}`}>See who can come</Button> : undefined}>{back ? 'It’s been taken back, and nobody can answer it any more.' : 'It’s in your calendar for each of those times, until you settle it on one.'}</Receipt></AskTurn>{wrong && <Banner tone="bad">{wrong}</Banner>}</Stack>;
   }
   // (what's approved is always what's on the screen: with somewhere else chosen it's a new plan, made in place of this one)
   const yes = () => doing(async () => {
+    choose(to!.id);
     const s = p.steps[0]!, id = to!.id === ask.space ? p.id : (await call('plans.make', { body: { title: p.title, instead: p.id, steps: [{ ...s, item: { ...s.item!, space: to!.id as `spc_${string}` } }], ...(p.said ? { said: p.said } : {}), ...(p.asked ? { asked: p.asked } : {}) } })).plan.id;
     const { plan } = await approving(id), no = plan.results.find((r) => !r.ok); if (no) tell(no.message ?? 'It couldn’t be done.'); await refresh((_, x) => x === 'core');
   });
   const no = () => doing(async () => { await call('plans.dismiss', { params: { id: p.id } }); onDropped(); });
   const reach = access.data?.access.find((a) => a.id === p.from?.id)?.reach, sees = !to || !reach ? null : reach.spaces === 'all' || reach.spaces.includes(to.id) || !!reach.more?.spaces.includes(to.id);
-  return <Stack gap={5}>{since && <Banner>It’s been changed since that link was made, so read it again.</Banner>}<AskTimes title={ask.title} times={ask.times}>Which of these suit you?</AskTimes>
+  return <Stack gap={5}>{since && chosen === null && !busy && <Banner>It’s been changed since that link was made, so read it again.</Banner>}<AskTimes title={ask.title} times={ask.times}>Which of these suit you?</AskTimes>
     <div role="group" aria-label="Who to ask"><Label>Who to ask</Label>{!all.data ? all.error && !all.waiting ? <Failed error={all.error} what="Your spaces" onRetry={() => { void all.refresh(); }} /> : <Waiting lines={2} label="Opening your spaces" />
       : could.length ? <Rows>{could.map((x) => <ReachTick key={x.id} glyph="people" tile label={x.name} detail={x.detail} on={x.id === to?.id} disabled={busy} onChange={(on) => choose(on ? x.id : '')} />)}</Rows>
         : <Stack gap={3}><Text tone="mut">You don’t share a space with anyone yet, so there’s nobody to ask.</Text><Line><Button href="/settings/spaces">Share a space</Button></Line></Stack>}</div>

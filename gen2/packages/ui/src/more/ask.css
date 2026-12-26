@@ -41,4 +41,4 @@
 .i-ribbon > p { margin-block-start: 2px; font-size: var(--t2); color: var(--mut); }
 @media (forced-colors: active) { .i-ribbon-light { border: 1px solid CanvasText; } .i-ribbon-light > span { border: 1px solid CanvasText; } .i-ribbon-light > [data-is="free"], .i-ribbon-light > [data-is="best"] { border: 2px solid Highlight; } }
 /* what's to be asked of other people */
-.i-ask-times h2 { font-size: var(--t4); overflow-wrap: anywhere; } .i-ask-times ul { list-style: none; margin: var(--s2) 0 0; padding: 0; } .i-ask-times li { padding-block: var(--s2); border-block-start: 1px solid var(--line); }
+.i-ask-times h2 { font-size: var(--t4); overflow-wrap: anywhere; } .i-ask-times > p { color: var(--ink); font-size: inherit; } .i-ask-times ul { list-style: none; margin: var(--s2) 0 0; padding: 0; } .i-ask-times li { padding-block: var(--s2); border-block-start: 1px solid var(--line); }

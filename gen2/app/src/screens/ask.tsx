@@ -78,7 +78,7 @@ function OnePlan({ id }: { id: string }) {
   const r = useRoute('plans.list', {}, { hold: true }), p = r.data && planAt(r.data.plans, id), [dropped, gone] = useState(false);
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" />;
   if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
-  if (isVote(p)) return <AskPeople key={p.id} of={p} since={p.id !== id && p.state === 'proposed'} again={r.refresh} onDropped={() => gone(true)} />;
+  if (isVote(p)) return <AskPeople key={id} of={p} since={p.id !== id && p.state === 'proposed'} again={r.refresh} onDropped={() => gone(true)} />;
   // (another in its place is a page of its own: what was switched off in the one before says nothing about this one)
   return <PlanHere key={p.id} of={p} all={r.data.plans} since={p.id !== id} again={r.refresh} onDropped={() => gone(true)} />;
 }
