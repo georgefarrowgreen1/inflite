@@ -8,10 +8,11 @@ import { at } from '../router.ts';
 import { files } from '../screens/astra/files.ts';
 import { Acts, act } from './acts.tsx';
 import { ahead, behind, over, type View } from './days.ts';
-import { Stretch, useDays, useShown, useTicks } from './days.tsx';
+import { draws } from './day-pictures.ts';
+import { Stretch, drawnBy, useDays, useShown, useTicks } from './days.tsx';
 import { faceOf } from './faces.ts';
 import { useFolds } from './folds.ts';
-import { isOpen } from './item.tsx';
+import { Session, isOpen, usePictures } from './item.tsx';
 import { hrefOf, type Action, type Moment } from './kinds.ts';
 import { lakeOf } from './lake.ts';
 import { useNow } from './now.ts';
@@ -50,7 +51,7 @@ function Page({ of: d, days, now, known, foot, onAdd, onChoose }: { of: View & {
   const row = (m: Moment, o: { plain?: boolean } = {}): TodayRow => {
     const href = hrefOf(m), a = o.plain ? undefined : m.actions.find((x) => x.kind === 'done' || x.kind === 'pay'), late = isLate(m, clock, today), acts = o.plain ? m.actions.filter((x) => x.kind === 'undo') : buttons(m), account = m.with?.[0] && accountOf(m.with[0].id);
     return { id: m.id, ...saysOf(m), ...(late && m.slot === 'timed' ? { detail: `Was for ${timeAt(zone, m.at!)}` } : {}), late, href, on: isOpen(href), past: o.plain || over(m, clock), end: m.sealed ? 'Sealed' : m.session ? undefined : m.from, ...(m.slot === 'timed' && m.at && !late ? { time: timeAt(zone, m.at), dateTime: m.at } : {}),
-      ...(a ? { tick: { on: isOn(m, a), onChange: () => { void does(m, a); } } } : { lead: m.with?.[0] ? <Avatar id={m.with[0].id} name={m.with[0].name} src={faceOf(account)} /> : m.type === 'person' ? <Avatar id={m.item ?? m.id} name={m.title} src={faceOf(accountOf(m.item ?? ''))} /> : <Tile glyph={glyphOf(m)} /> }), actions: acts.length ? <Acts actions={acts} title={m.title} /> : undefined };
+      ...(a ? { tick: { on: isOn(m, a), onChange: () => { void does(m, a); } } } : { lead: m.with?.[0] ? <Avatar id={m.with[0].id} name={m.with[0].name} src={faceOf(account)} /> : m.type === 'person' ? <Avatar id={m.item ?? m.id} name={m.title} src={faceOf(accountOf(m.item ?? ''))} /> : o.plain && m.type === 'activity' ? <Went of={m} /> : <Tile glyph={glyphOf(m)} /> }), ...(!o.plain && draws(m) && !over(m, clock) ? { picture: <Session of={m} day={today} /> } : {}), actions: acts.length ? <Acts actions={acts} title={m.title} /> : undefined };
   };
   // what's over, which is folded away: over what's next, or by itself at the foot once it's all there is
   const opened = !!at.value.pane, inEarly = opened && p.was.some((m) => isOpen(hrefOf(m))), early = folds.is('early') ?? inEarly, fold = (id: string, on: boolean) => folds.set(id, on), path = at.value.path; useLayoutEffect(() => { if (inEarly) fold('early', true); }, [inEarly, path]);
@@ -64,14 +65,17 @@ function Page({ of: d, days, now, known, foot, onAdd, onChoose }: { of: View & {
     : of(k).map((m) => <FaceTile key={m.id} title={m.title} detail={m.detail} href={hrefOf(m)} face={<Avatar id={m.item ?? m.id} name={m.title} src={faceOf(accountOf(m.item ?? ''))} />} action={m.item && <Button kind="plain" href={write(m.item)}>Send a message</Button>} />))}</TodayTiles>;
   const others = kinds.filter((k) => !tiled(k)).flatMap(of), whole = others.length > 0 && <TodayList key="whole" title="All day" items={others.map((m) => row(m))} />, choose = off && <Line key="off"><Text size={2} tone="mut">{off}</Text><Button kind="plain" onClick={onChoose}>Choose what shows</Button></Line>, also = [kinds[0] && !tiled(kinds[0]) ? [whole, tiles] : [tiles, whole], choose].flat();
   // the days to come
-  const ahead3: ComingDay[] = comingUp(days, today).map((x) => ({ day: x.date, short: weekdayName(x.date).slice(0, 3), n: Number(x.date.slice(8)), name: x.date === addDays(today, 1) ? 'Tomorrow' : weekdayName(x.date), detail: comingSaid(x) || (x.hid ? 'Nothing else' : 'Nothing planned'), href: `/day/${x.date}`, ...(x.weather?.day ? { sky: glyphFor(x.weather.day.sky), high: degrees(x.weather.day.high) } : {}) }));
+  const ahead3: ComingDay[] = comingUp(days, today).map((x) => ({ day: x.date, short: weekdayName(x.date).slice(0, 3), n: Number(x.date.slice(8)), name: x.date === addDays(today, 1) ? 'Tomorrow' : weekdayName(x.date), detail: comingSaid(x) || (x.hid ? 'Nothing else' : 'Nothing planned'), href: `/day/${x.date}`, picture: drawnBy(x), ...(x.weather?.day ? { sky: glyphFor(x.weather.day.sky), high: degrees(x.weather.day.high) } : {}) }));
   const to_come = ahead3.length > 0 && !nothing && <ComingDays key="coming" title="Coming up" items={ahead3} end={<Button kind="plain" href="/week">Week</Button>} />;
   const list = coming.length > 0 || (p.was.length > 0 && !done) ? <TodayList key="next" title={p.next.length ? 'Next' : 'Today'} end={earlier} early={before} open={early} onOpen={() => fold('early', true)} items={coming.map((m) => row(m))} /> : null;
   const hour = hourNow(w, clock), light = lightOf(w, clock, zone, today, !(c.off as string[]).includes('weather')), rides = is.is === 'ride' && is.m?.session?.sport === 'ride' && files?.coast;
   const hero = <Hero src={rides || lakeOf(light)} alt={rides ? 'A rider on a coast road' : LIGHT[light]} at={rides ? 'ride' : light === 'night' ? 'night' : undefined} rain={!rides && light === 'rain'} chip={hour && { glyph: glyphFor(hour.sky), text: degrees(hour.temp), label: `Weather, ${degrees(hour.temp)}`, href: '/weather' }}
-    title={is.title} href={is.m && is.is !== 'free' ? hrefOf(is.m) : undefined} detail={is.says} gone={is.gone}><Does of={is} clock={clock} today={today} write={write} onAdd={onAdd} /></Hero>;
+    title={is.title} href={is.m && is.is !== 'free' ? hrefOf(is.m) : undefined} detail={is.says} gone={is.gone} picture={is.m && is.is !== 'free' && draws(is.m) ? <Session of={is.m} day={today} /> : undefined}><Does of={is} clock={clock} today={today} write={write} onAdd={onAdd} /></Hero>;
   return <TodayCols over={done} hero={is.is === 'new' ? <OnItsWay of="diary" part="gen1-calendar">{hero}</OnItsWay> : hero} side={done ? [todo, also, p.was.length > 0 && <DayFold key="early" label={`${p.was.length} earlier today`} open={early} onToggle={(on) => fold('early', on)}><TodayRows items={before} /></DayFold>, foot] : [list, todo]} rest={done ? [to_come] : [also, to_come, foot]} />;
 }
+
+/** What stands before something that's been done: the outline of the route it was on, once that's here, and otherwise what sort it is. */
+function Went({ of: m }: { of: Moment }) { const P = usePictures(); return P ? <P.Went of={m} /> : <Tile glyph={glyphOf(m)} />; }
 
 /** The buttons on the picture: what does it is the same as anywhere else, with the same way back. */
 function Does({ of: is, clock, today, write, onAdd }: { of: Now; clock: number; today: string; write: (id: string) => string; onAdd: () => void }) {

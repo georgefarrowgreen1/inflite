@@ -105,6 +105,8 @@ export const Banner = ({ children, tone, action }: Kids & { tone?: 'bad'; action
 export const Waiting = ({ lines = 3, label = 'Loading' }: { lines?: number; label?: string }) => <div class="i-stack" style={{ '--gap': 'var(--s3)' }} role="status" aria-label={label}>{Array.from({ length: lines }, (_, i) => <div class="i-skel" key={i} />)}</div>;
 
 /* figures */
+/** One figure of something that's drawn (Drawn, in more/drawn.tsx): 22, km, Distance. (It has a part's name, as the part shows the same thing among others.) */
+export interface Figure { value: string; unit?: string; name: string }
 /** `main`: the one figure that's the answer. It has a line of `Figures` to itself, larger than the rest. */
 export const Figure = ({ value, main, children }: Kids & { value: ComponentChildren; main?: boolean }) => <div class="i-fig" data-main={main || undefined}><b>{value}</b><span>{children}</span></div>;
 export const Figures = ({ children }: Kids) => <div class="i-figs">{children}</div>;

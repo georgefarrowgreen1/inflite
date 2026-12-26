@@ -2,17 +2,19 @@
 // whether it's sealed or shared, and is marked while it's the open one.
 import type { ComponentChildren, ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Moment as Line, Person, Rows, Thing, say, type MenuItem } from '@inflite/ui';
+import { Avatar, Moment as Line, Person, PictureRoom, Rows, Thing, say, type MenuItem } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { home } from '../chat/home.ts';
-import { failed, load, useRoute } from '../data.ts';
+import { failed, load, useHad, useRoute } from '../data.ts';
 import { at, besideNow, go } from '../router.ts';
 import { Acts } from './acts.tsx';
 import { detailOf, glyphOf, hrefOf, kindName, kindOf, type Moment } from './kinds.ts';
+import { draws, expects, facesOf } from './day-pictures.ts';
 import { slotName } from './days.ts';
 import { faceOf } from './faces.ts';
+import { LOOK, homeOf } from './home.ts';
 import { useNow } from './now.ts';
-import { timeAt } from './words.ts';
+import { dayAt, timeAt } from './words.ts';
 
 /** Whether this address is what's beside its list: the open item, what an open page is about, or what's shown there while nothing's open. Follows it. */
 export const isOpen = (href: string) => { const w = at.value; return w.pane ? w.path === href || w.inside === href : besideNow() === href; };
@@ -28,10 +30,21 @@ export function ItemRow({ of, detail, end }: { of: Item | Brief; detail?: Compon
 /** (whose account it is comes from the list of people, never from the record: anyone can write that in one that's shared) */
 function Someone(p: Parameters<typeof Person>[0]) { const { data } = useRoute('people.list', {}, { fresh: 60e3 }); return <Person {...p} src={faceOf(data?.people.find((x) => x.id === p.id)?.account)} />; }
 export const ItemRows = ({ all }: { all: (Item | Brief)[] }) => <Rows>{all.map((x) => <ItemRow key={x.id} of={x} />)}</Rows>;
-/** One line of a day, as core gives it, with what can be done about it. `quiet` leaves the buttons out. */
-export function MomentLine({ of: m, zone, quiet }: { of: Moment; zone: string; quiet?: boolean }) {
-  const href = hrefOf(m), shared = m.space !== 'me', time = m.slot === 'timed' && m.at ? timeAt(zone, m.at) : slotName(m);
-  return <Line time={time} dateTime={m.slot === 'timed' ? m.at : undefined} title={m.title} detail={m.detail} source={m.from ?? (m.sealed ? 'Sealed' : undefined)} sealed={m.sealed} shared={shared} href={href} on={isOpen(href)} past={m.past} actions={!quiet && m.actions.length ? <Acts actions={m.actions} title={m.title} /> : undefined} />;
+
+/* ---- what a line of a day is drawn with ---- */
+type Pictures = typeof import('./day-pictures.tsx'); let pictures: Pictures | undefined;
+/** What draws them, fetched once there's one to draw and the day itself is there. Null when it can't be had: a day reads as well without. */
+export function usePictures(): Pictures | null | undefined { const [is, set] = useState<Pictures | null | undefined>(pictures); useEffect(() => { if (is) return; let on = true; void load.quietly(() => import('./day-pictures.tsx')).then((m) => { pictures = m; if (on) set(m); }, () => { if (on) set(null); }); return () => { on = false; }; }, []); return is; }
+/** A session of theirs that's still to do: its shape, and the route it's on. Its room is kept while it's on its way, unless it's known that their training is still in the older InFlite. */
+export function Session({ of: m, day, small }: { of: Moment; day: string; small?: boolean }) {
+  const P = usePictures(), { data } = useHad('fitness.get', LOOK); return P ? <P.Training key={m.id} of={m} day={day} small={small} /> : P === null || !expects(m) || homeOf({ data, error: null }) === 'older' ? null : <PictureRoom small={small} />;
+}
+/** The faces of whoever's on it. Their names are in the line itself. */
+function Faces({ of: all }: { of: { id: string; name: string }[] }) { const { data } = useRoute('people.list', {}, { fresh: 60e3 }); return <>{all.map((p) => <Avatar key={p.id} id={p.id} name={p.name} src={faceOf(data?.people.find((x) => x.id === p.id)?.account)} size="small" />)}</>; }
+/** One line of a day, as core gives it, with what can be done about it. `quiet` leaves the buttons out. `day`: the one it's under, when that isn't the day it begins. */
+export function MomentLine({ of: m, zone, day, quiet }: { of: Moment; zone: string; day?: string; quiet?: boolean }) {
+  const href = hrefOf(m), shared = m.space !== 'me', time = m.slot === 'timed' && m.at ? timeAt(zone, m.at) : slotName(m), on = day ?? (m.at && dayAt(zone, Date.parse(m.at))), faces = facesOf(m), picture = on && draws(m) ? <Session of={m} day={on} /> : faces.length ? <Faces of={faces} /> : undefined;
+  return <Line time={time} dateTime={m.slot === 'timed' ? m.at : undefined} title={m.title} detail={m.detail} picture={picture} source={m.from ?? (m.sealed ? 'Sealed' : undefined)} sealed={m.sealed} shared={shared} href={href} on={isOpen(href)} past={m.past} actions={!quiet && m.actions.length ? <Acts actions={m.actions} title={m.title} /> : undefined} />;
 }
 
 const SENDS = new Set(['event', 'task', 'place', 'trip', 'note', 'list', 'file']);

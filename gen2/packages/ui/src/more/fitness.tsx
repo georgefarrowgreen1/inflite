@@ -3,9 +3,9 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar } from '../base.tsx'; import { Glyph } from '../glyphs.tsx'; import { Menu, useNarrow, type MenuItem } from '../patterns.tsx';
 
-/** A route as a line, north at the top, with where it starts and ends. `d` and the ends are in a box `w` by `h`. A `mark` is only its shape, as large as a tile, for a row that says the rest. */
-export function RouteLine({ d, w, h, from, to, label, size }: { d: string; w: number; h: number; from: [number, number]; to?: [number, number] } & ({ size: 'mark'; label?: undefined } | { size?: undefined; label: string })) {
-  if (size) return <span class="i-fitness-mark" aria-hidden="true"><svg viewBox={`0 0 ${w} ${h}`}><path d={d} /></svg></span>;
+/** A route as a line, north at the top, with where it starts and ends. `d` and the ends are in a box `w` by `h`. A `mark` is only its shape, as large as a tile, for a row that says the rest, or says so itself with a `label`. */
+export function RouteLine({ d, w, h, from, to, label, size }: { d: string; w: number; h: number; from: [number, number]; to?: [number, number] } & ({ size: 'mark'; label?: string } | { size?: undefined; label: string })) {
+  if (size) return <span class="i-fitness-mark" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}><svg viewBox={`0 0 ${w} ${h}`}><path d={d} /></svg></span>;
   return <figure class="i-fitness-route" role="img" aria-label={label}><svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><path data-part="under" d={d} /><path data-part="line" d={d} />{to && <circle data-part="end" cx={to[0]} cy={to[1]} r="6" />}<circle data-part="start" cx={from[0]} cy={from[1]} r="7" /></svg></figure>;
 }
 
