@@ -7,7 +7,7 @@ const thing = (o: Partial<Checked['things'][number]> = {}): Checked['things'][nu
 
 test('what it runs into, and that the app isn’t told', () => {
   const at = { step: '1', space: 'Home', title: 'Birthday tea', start: '2027-01-05T10:30:00.000Z' }; assert.equal(clashSaid(at, [spin, gran], 'Claude', c), 'Your ride on Tuesday runs into “Birthday tea” at Home. Claude can’t see that, and isn’t told.');
-  assert.equal(clashSaid({ ...at, step: '2', space: '' }, [spin, gran], 'Claude', c), '“See Gran” on Tuesday 12 January runs into “Birthday tea”. Claude can’t see that, and isn’t told.'); assert.match(clashSaid({ ...at, seen: true }, [spin], 'Claude', c), /It’s been added since/); assert.ok(!clashSaid({ ...at, seen: true }, [spin], 'Claude', c).includes('can’t see'));
+  assert.equal(clashSaid({ ...at, step: '2', space: '' }, [spin, gran], 'Claude', c), '“See Gran” on Tuesday 12 January runs into “Birthday tea”. Claude can’t see that, and isn’t told.'); assert.match(clashSaid({ ...at, seen: true, since: true }, [spin], 'Claude', c), /“Birthday tea” at Home\. It’s been added since this was put forward\.$/); assert.match(clashSaid({ ...at, seen: true }, [spin], 'Claude', c), /at Home\. Claude can see that\.$/); assert.ok(!clashSaid({ ...at, seen: true }, [spin], 'Claude', c).includes('can’t see'));
   assert.equal(untickSaid([at], [spin, gran], 'Claude'), 'Untick the ride if you’d rather not. Claude is told only which ones you approved, and never why.'); assert.match(untickSaid([at, { ...at, step: '2' }], [spin, gran], 'Claude'), /^Untick those/); assert.match(untickSaid([at], [spin], 'Claude'), /throw it away/);
 });
 test('what it had first, why not, and when it is now', () => {

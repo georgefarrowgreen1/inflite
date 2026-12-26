@@ -100,7 +100,7 @@ export function runOf(c: Ctx, old: Pick<PlanRow, 'run'> | null): string | null {
 /** Whether a connection has a job running, or had one so lately that what it does still waits: nobody may be there to see it. */
 export const inJob = (app: string, account: string, now: string) => `EXISTS (SELECT 1 FROM runs r WHERE r.app = ${app} AND r.account = ${account} AND r.waits > ${now})`;
 /** All of it has been put back, by the plan's own Undo or by each thing's. */
-export const undone = (p: string) => `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`;
+export function undone(p: string): string { return `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`; }
 /** Nothing it added is there any more. */
 const emptied = (p: string) => `(EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.did = 'made' AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j JOIN items i ON i.id = j.item WHERE j.plan = ${p}.id AND j.did = 'made' AND j.undoes IS NULL AND i.deleted IS NULL))`;
 /** The last this app put forward that was the same, if it was lately, hasn't been changed for another, and what it did hasn't been undone or removed since. Each takes the account, the app, what's the same and since when. */
@@ -170,7 +170,8 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   finally {
     results.sort((a, b) => steps.findIndex((s) => s.id === a.step) - steps.findIndex((s) => s.id === b.step));
     // (if none of it could be done, it's still there to try again)
-    const state = results.length && results.every((r) => r.ok) && chosen.length === steps.length ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
+    // (one that stopped on the way has no word of the rest of it, so it isn't done)
+    const state = results.length === steps.length && results.every((r) => r.ok) ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
     // (what they typed was for the plan to be read against. Once it's done, or turned down, it's done with)
     await db.prepare("UPDATE plans SET state = ?2, results = ?3, updated = ?4, asked = CASE ?2 WHEN 'proposed' THEN asked END, done = CASE ?2 WHEN 'proposed' THEN NULL ELSE done END, once = CASE ?2 WHEN 'proposed' THEN NULL ELSE once END, own = CASE ?2 WHEN 'proposed' THEN NULL ELSE own END WHERE id = ?1").bind(row.id, state, JSON.stringify(results), +c.now).run();
     if (state !== 'proposed') await forgotten(db, row.id).run();

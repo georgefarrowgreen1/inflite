@@ -105,7 +105,8 @@ jobs:
       - &mail1
         name: The first generation's Mail, to compare ours with
         run: npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
-      - run: npm test -- --test-shard=${{ matrix.part }}/3
+      # (what `npm test` runs, a third of it: an option has to come before the files)
+      - run: eval "$(node -p 'require("./package.json").scripts.test.replace("--test ", "--test --test-shard=${{ matrix.part }}/3 ")')"
         working-directory: gen2
 
   browser:

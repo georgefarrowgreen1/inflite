@@ -2,7 +2,7 @@
 import type { AnswerOf } from '@inflite/contract';
 import { cap, dateName, dayAt, daysFrom, listOf, timeAt, weekdayName } from './words.ts';
 
-export type Checked = AnswerOf<'plans.checked'>; type Thing = Checked['things'][number]; type Clash = AnswerOf<'plans.hidden'>['clashes'][number]; interface Clock { today: string; zone: string }
+export type Checked = AnswerOf<'plans.checked'>; type Thing = Checked['things'][number]; export type Clash = AnswerOf<'plans.hidden'>['clashes'][number]; interface Clock { today: string; zone: string }
 type Step = { id: string; item?: { type: string; title: string; data?: object; starts?: string } | undefined; patch?: { starts?: string | null } | undefined; args?: Record<string, unknown> | undefined };
 /** "Tuesday", or "Tuesday 12 January" once there's another Tuesday before it. */
 const dayOf = (at: string, { today, zone }: Clock) => { const day = dayAt(zone, at), n = daysFrom(today, day); return `${weekdayName(day)}${n >= 0 && n < 7 ? '' : ` ${dateName(day, today)}`}`; };
@@ -14,8 +14,10 @@ const sportOf = (s?: Step) => s?.item?.type === 'activity' ? YOURS[(s.item.data 
 /** “Your ride on Tuesday runs into Birthday tea at Home. Claude can’t see that, and isn’t told.” */
 export function clashSaid(x: Clash, steps: Step[], app: string, c: Clock): string {
   const s = steps.find((y) => y.id === x.step), sport = sportOf(s), at = s?.item?.starts ?? s?.patch?.starts ?? (typeof s?.args?.starts === 'string' ? s.args.starts : x.start), on = `on ${dayOf(at, c)}`;
-  return `${sport ? `Your ${sport} ${on}` : s?.item?.title ? `“${s.item.title}” ${on}` : `One of these ${on}`} runs into “${x.title}”${x.space ? ` at ${x.space}` : ''}. ${x.seen ? 'It’s been added since this was put forward.' : `${app} can’t see that, and isn’t told.`}`;
+  return `${sport ? `Your ${sport} ${on}` : s?.item?.title ? `“${s.item.title}” ${on}` : `One of these ${on}`} runs into “${x.title}”${x.space ? ` at ${x.space}` : ''}. ${x.since ? 'It’s been added since this was put forward.' : x.seen ? `${app} can see that.` : `${app} can’t see that, and isn’t told.`}`;
 }
+/** When that couldn't be found out: that nothing's said of a clash mustn't be taken to mean there's none. */
+export const UNSURE = 'InFlite couldn’t check what this runs into.';
 /** They choose, and nothing's unticked for them: what an app hears was approved is what they chose, and never a hint of why. */
 export const untickSaid = (all: Clash[], steps: Step[], app: string): string => {
   if (steps.length < 2) return `If you’d rather not, throw it away. ${app} is told only that, and never why.`; const sport = all.length === 1 ? sportOf(steps.find((s) => s.id === all[0]!.step)) : null;
