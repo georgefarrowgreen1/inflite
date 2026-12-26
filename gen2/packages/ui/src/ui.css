@@ -252,6 +252,8 @@ ul, ol { list-style: none; }
 
 /* weather strip */
 .i-wx { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max(44px, 2.6rem), 1fr); gap: var(--s1); background: var(--surface); border-radius: var(--r-card); padding: 10px var(--s3); text-align: center; font-size: var(--t1); color: var(--mut); width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* (a few hours go on to another line sooner than off the edge, where words are large) */
+.i-wx[data-few] { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(max(44px, 2.6rem), 1fr)); }
 .i-wx b { display: block; white-space: nowrap; color: var(--ink); font-size: var(--t3); font-weight: var(--bold); }
 .i-wx i { display: block; height: 4px; border-radius: 9px; background: var(--dry); margin-top: 6px; }
 .i-wx [data-rain] i { background: var(--rain); }
