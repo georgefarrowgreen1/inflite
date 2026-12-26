@@ -98,7 +98,7 @@ test('either permission is enough for what holds both kinds, and each tool’s o
  *  permission fails the test below until it's been thought about and put here: a GET is no promise that nothing changes, as one that opens a stream has shown. */
 const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   nothing: ['invite.look', 'weather.find', 'health'],
-  'day:read': ['me.get', 'day.get'],
+  'day:read': ['me.get', 'day.get', 'day.gaps'],
   'items:read': ['items.list', 'items.get', 'library.get', 'search', 'bin.list'],
   'notes:read': ['items.list', 'items.get', 'library.get', 'search', 'file.get', 'file.versions', 'file.version', 'files.room'],
   'people:read': ['people.list', 'people.get', 'photo.list', 'photo.get'],
