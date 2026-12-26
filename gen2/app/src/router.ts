@@ -13,7 +13,7 @@ import type { Place } from '@inflite/ui';
 import { ALONE, NAME, elsewhere } from './alone.ts';
 import { load } from './load.ts';
 
-export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'assistant' | 'sees' | 'jobs' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
+export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'assistant' | 'sees' | 'more' | 'jobs' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
 export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
 export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }
@@ -31,11 +31,13 @@ interface Way {
 }
 /** One of Fitness's own: beside its list when it has one, or both columns. */
 const ofFitness = (at: string, is: string, title: string, list?: string): Way => ({ at: `/fitness${at}`, screen: 'fitness', title, params: { is }, ...(list ? { beside: `/fitness/${list}`, own: true } : { wide: true }) });
+/** A page whose title is its address. */
+const named = (x: string) => x[0]!.toUpperCase() + x.slice(1);
 /** `:name` is one part, `*name` is the rest. The first that fits. */
 export const ways: Way[] = [
   // (today is a page as wide as there's room for; any other day is a list, with what's opened beside it)
   ...['/', '/day'].map((at): Way => ({ at, screen: 'day', title: 'Today', place: 'day', wide: true })), { at: '/day/:date', screen: 'day', title: 'Today', place: 'day' }, ...['/new', '/new/:type'].map((at): Way => ({ at, screen: 'day', title: 'Today', place: 'day', wide: true, params: { new: 'yes' } })),
-  ...(['week', 'month'] as const).flatMap((x): Way[] => ['', '/:date'].map((on) => ({ at: `/${x}${on}`, screen: x, title: x === 'week' ? 'Week' : 'Month', place: 'day', wide: true }))),
+  ...(['week', 'month'] as const).flatMap((x): Way[] => ['', '/:date'].map((on) => ({ at: `/${x}${on}`, screen: x, title: named(x), place: 'day', wide: true }))),
   { at: '/item/:id', screen: 'item', title: 'Item', beside: '/' },
   { at: '/people', screen: 'people', title: 'People', place: 'people' }, { at: '/people/mail/:thread', screen: 'mail', title: 'Mail', beside: '/people' },
   // (a chat, and what's about it. The code in a link to chat is after #, where no server's ever sent it: its screen reads it from there)
@@ -61,11 +63,11 @@ export const ways: Way[] = [
   { at: '/mail', screen: 'mail', title: 'Mail' }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail' }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
   { at: '/settings/jobs', screen: 'jobs', title: 'Jobs', beside: '/settings', own: true }, { at: '/settings/jobs/:id', screen: 'jobs', title: 'Job', beside: '/settings', own: true, up: '/settings/jobs' },
   { at: '/settings', screen: 'settings', title: 'Settings' }, { at: '/settings/access', screen: 'access', title: 'What can get in', beside: '/settings', own: true }, { at: '/settings/access/:id', screen: 'assistant', title: 'Assistant', beside: '/settings', own: true, up: '/settings/access' }, { at: '/settings/access/:id/sees', screen: 'sees', title: 'What it sees', beside: '/settings', own: true, inside: true }, { at: '/settings/connections', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/connections/:id', screen: 'connections', title: 'Connections', beside: '/settings', own: true, up: '/settings/connections' }, { at: '/settings/:section', screen: 'settings', title: 'Settings', beside: '/settings', own: true }, { at: '/settings/people/first', screen: 'settings', title: 'Settings', beside: '/settings', own: true, params: { section: 'people/first' } },
-  { at: '/apps/allow', screen: 'allow', title: 'Let an app in', bare: true }, { at: '/qr/:qr', screen: 'allow', title: 'Sign in another device', bare: true },
+  { at: '/ask/more/:id', screen: 'more', title: 'Let it see more', bare: true }, { at: '/apps/allow', screen: 'allow', title: 'Let an app in', bare: true }, { at: '/qr/:qr', screen: 'allow', title: 'Sign in another device', bare: true },
   { at: '/welcome', screen: 'welcome', title: 'Welcome', bare: true, open: true }, { at: '/join', screen: 'welcome', title: 'Join', bare: true, open: true, params: { step: 'join' } }, { at: '/signin', screen: 'welcome', title: 'Sign in', bare: true, open: true, params: { step: 'signin' } }, { at: '/recover', screen: 'welcome', title: 'Get back in', bare: true, open: true, params: { step: 'recover' } }, { at: '/undo', screen: 'welcome', title: 'Undo', bare: true, open: true, params: { step: 'undo' } },
   { at: '/welcome/back', screen: 'welcome', title: 'Come back in', bare: true, open: true, params: { step: 'come-back' } }, { at: '/welcome/stop', screen: 'welcome', title: 'Stop it', bare: true, open: true, params: { step: 'stop' } },
   { at: '/contact', screen: 'contact', title: 'Get in touch', bare: true, open: true }, { at: '/stayed/:what', screen: 'stayed', title: 'Not here now', open: true },
-  ...['about', 'privacy', 'terms', 'status'].map((x): Way => ({ at: `/${x}`, screen: 'about', title: x === 'terms' ? 'Terms' : x === 'privacy' ? 'Privacy' : x === 'status' ? 'Status' : 'About', bare: true, open: true, params: { page: x } })),
+  ...['about', 'privacy', 'terms', 'status'].map((x): Way => ({ at: `/${x}`, screen: 'about', title: named(x), bare: true, open: true, params: { page: x } })),
 ];
 /** Addresses that are written down elsewhere, or that people guess. */
 export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/mail/box/bin': '/bin?kind=mail', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/fitness/astra': '/astra', '/alerts': '/', '/add': '/new', '/items': '/library', '/settings/account': '/settings', '/mail/standalone': '/mail', ...(ALONE ? { '/': `/${ALONE}` } : {}) };

@@ -73,16 +73,16 @@ async function keptOf(db: D1Database, run: string): Promise<{ of: number; kept: 
 }
 /** SQL: a part of an item's `data`, in an entry of the journal's. */
 const part = (when: 'before' | 'after', path: string) => `json_extract(json_extract(j.${when}, '$.data'), '${path}')`;
-const SAME = ['title', 'space', 'starts', 'ends', 'all_day', 'all_day_until', 'links'].map((k) => `json_extract(j.before, '$.${k}') IS json_extract(j.after, '$.${k}')`).join(' AND ');
-/** SQL: nothing about it changed but a vote or somebody's own alert. If what it became wasn't kept there's no telling, and it isn't said. */
-const QUIET = `(j.did = 'changed' AND i.type IN ('event', 'money') AND (j.after IS NULL OR ${SAME} AND json_remove(json_extract(j.before, '$.data'), '$.poll', '$.alerts') IS json_remove(json_extract(j.after, '$.data'), '$.poll', '$.alerts')))`;
+const SAME = ['title', 'space', 'starts', 'ends', 'all_day', 'all_day_until'].map((k) => `json_extract(j.before, '$.${k}') IS json_extract(j.after, '$.${k}')`).join(' AND ');
+/** SQL: nothing about it changed but a vote, somebody's own alert, or what it's linked to, which may be something this app isn't given. If what an event became wasn't kept there's no telling, and it isn't said. */
+const QUIET = `(j.did = 'changed' AND (j.after IS NULL AND i.type IN ('event', 'money') OR j.after IS NOT NULL AND ${SAME} AND json_remove(json_extract(j.before, '$.data'), '$.poll', '$.alerts') IS json_remove(json_extract(j.after, '$.data'), '$.poll', '$.alerts')))`;
 /** What's changed since then in all that this app may see: each thing once, by its name now, and what happened to it. Never who did it, and nothing about a vote. */
 async function since(c: Ctx, from: number): Promise<Change[]> {
   const db = c.env.DB, spaces = await visible(db, c.actor), types = typesFor(c.actor); if (!types.length) return [];
   // (a vote that's open is left out whole. What's narrowed is narrowed before anything's counted)
   const { results } = await db.prepare(`SELECT * FROM (SELECT j.rowid AS n, j.at, j.item AS id, j.did, i.title, i.deleted, json_extract(i.data, '$.done') AS isDone, json_extract(j.before, '$.space') AS came, ${QUIET} AS quiet,
       j.did = 'changed' AND i.type IN ('task', 'activity') AND coalesce(${part('after', '$.done')}, 0) <> 0 AND coalesce(${part('before', '$.done')}, 0) = 0 AS done
-    FROM journal j JOIN items i ON i.id = j.item WHERE j.space IN (SELECT value FROM json_each(?1)) AND j.at > ?3 AND j.did <> 'said' AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND i.sealed = 0 AND i.title <> ''
+    FROM journal j JOIN items i ON i.id = j.item WHERE j.space IN (SELECT value FROM json_each(?1)) AND j.at > ?3 AND j.did <> 'said' AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND i.sealed = 0 AND i.title <> '' AND (i.type <> 'document' OR json_extract(i.data, '$.kind') IN ('note', 'list'))
       AND NOT (i.type = 'event' AND json_extract(i.data, '$.poll') IS NOT NULL AND json_extract(i.data, '$.poll.settled') IS NULL)${unsaid(c.actor, 'i.id')} ORDER BY j.at DESC, j.rowid DESC LIMIT 500) ORDER BY at, n`)
     .bind(JSON.stringify(spaces), JSON.stringify(types), from).all<{ id: string; did: 'made' | 'changed' | 'removed'; title: string; deleted: number | null; isDone: unknown; came: string | null; quiet: number; done: number }>();
   const all = new Map<string, typeof results>(); for (const r of results) { const had = all.get(r.id); all.delete(r.id); all.set(r.id, had ? [...had, r] : [r]); }

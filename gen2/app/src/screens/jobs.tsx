@@ -2,7 +2,7 @@
 // theirs, and what one left for them to keep or not. The assistant keeps the clock and starts it: InFlite only holds the words and what came of them.
 import { useEffect, useState } from 'preact/hooks';
 import { Asker, AppMark, Banner, Button, Card, CopyLine, Detail, Field, Glyph, Heed, Label, Line, ReachTick, Row, Rows, Select, Sheet, Stack, Text, Thing, say, type GlyphName } from '@inflite/ui';
-import { call, failed, newId, online, refresh, useRoute } from '../data.ts';
+import { call, failed, online, refresh, useRoute } from '../data.ts';
 import { go, useTitle, type ScreenProps } from '../router.ts';
 import { approving, undoPlan } from '../parts/acts.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
@@ -35,9 +35,9 @@ const Foot = ({ of }: { of: ReturnType<typeof useDoing> }) => <><Trouble of={of.
 function Mine() {
   useTitle('Jobs'); const all = useJobs(), clock = useNow();
   return <Detail title="Jobs" lead="What assistants do while you’re away"><LiveOnly of={all} what="Your jobs" lines={4}>{({ jobs }) => {
-    const waits = jobs.filter((j) => j.state === 'waiting'), mine = jobs.filter((j) => j.state !== 'waiting'), back = Object.values(Object.groupBy(mine.filter((j) => j.back && j.app), (j) => j.app!.id));
+    const waits = jobs.filter((j) => j.state === 'waiting'), mine = jobs.filter((j) => j.state !== 'waiting'), again = mine.filter((j) => j.back && j.app), back = [...new Set(again.map((j) => j.app!.id))].map((id) => again.filter((j) => j.app!.id === id));
     return <Stack gap={5}>
-      {back.map((of) => <Back key={of![0]!.app!.id} of={of!} />)}
+      {back.map((of) => <Back key={of[0]!.app!.id} of={of} />)}
       {waits.length > 0 && <div><Label>Suggested</Label><Rows>{waits.map((j) => <Row key={j.id} wrap lead={<AppMark name={j.by?.name ?? '?'} />} title={j.name} detail={`${whenSaid(j)}. ${calledSaid(j.by ?? { name: 'An assistant', known: true })} suggested it. Read it first`} end={<Next />} href={`/ask/job/${j.id}`} />)}</Rows></div>}
       {mine.length > 0 && <div><Label>Yours</Label><Rows>{mine.map((j) => <Row key={j.id} wrap lead={<AppMark name={j.app?.name ?? '?'} />} title={j.name} detail={`${whenSaid(j)}. ${standsSaid(j, clock)}`} end={<Next />} href={at(j.id)} />)}</Rows></div>}
       <div><Label>{mine.length ? 'More you could add' : 'Some to start from'}</Label><Rows>
@@ -82,7 +82,7 @@ function Asked({ job: j, from, to, title }: { job?: Job; from: Words; to?: strin
   const { now, zone } = useNow(), those = useThose(), spaces = useShared(), waiting = j?.state === 'waiting', { doing, off, run } = useDo(), [w, set] = useState<Words>({ name: from.name, say: from.say, days: from.days, at: from.at }), [when, open] = useState(false), [picked, pick] = useState(to ?? '');
   // (the one that suggested it is the one it's for, until they give it to another)
   const wants = waiting ? j.app?.id ?? '' : picked, able = those.able, it = waiting ? those.all.find((x) => x.id === wants) : able.find((x) => x.id === wants) ?? able[0], on = it && mayHave(it, now), name = it ? calledSaid({ name: it.name, known: !!it.known }) : j?.app && waiting ? calledSaid(j.app) : null, by = j?.by, called = name ?? 'An assistant';
-  const written = by && calledSaid(by), r = it?.reach && said(it.reach, spaces.spaces, { now, zone }), clock = j ? clockSaid(j.zone, zone) : null, body = { name: w.name.trim(), say: w.say.trim(), days: w.days, at: w.at }, whole = !!body.name && !!body.say, [mine] = useState(() => j?.id ?? newId('job'));
+  const written = by && calledSaid(by), r = it?.reach && said(it.reach, spaces.spaces, { now, zone }), clock = j ? clockSaid(j.zone, zone) : null, body = { name: w.name.trim(), say: w.say.trim(), days: w.days, at: w.at }, whole = !!body.name && !!body.say, [mine] = useState(() => j?.id ?? `job_${crypto.randomUUID()}`);
   // (whatever's changed is kept first, so that what begins is what's on this page. One of their own begins only once it's been given to an assistant)
   const yes = () => run(async () => {
     if (!waiting) { await call('jobs.set', { params: { id: mine }, body }); await call('jobs.give', { params: { id: mine }, body: { access: it!.id } }); return; }
@@ -147,7 +147,7 @@ function Left({ run: id }: { run: string }) {
   const back = () => run(async () => { for (const c of came ?? []) if (c.plan) await undoPlan(c.id, { quiet: true }); had([]); await renew(); }, () => say('Put back'), 'back');
   const note = r?.note && <Card title={`${whose}’s note`}>{`“${r.note}”`}</Card>;
   if (came) { const did = came.reduce((n, c) => n + (c.plan?.results.filter((x) => x.ok).length ?? 0), 0), not = came.flatMap((c) => c.wrong); return <Page title={did ? `Kept ${did}` : 'Nothing was kept'} lead={did ? 'They’re done, and in InFlite now.' : 'Nothing has changed.'} actions={<><Button kind="go" wide href="/">Open Today</Button>{did > 0 && <Button wide disabled={cut} onClick={back}>{doing.busy === 'back' ? 'Putting it back' : 'Undo'}</Button>}<Button wide href={last.href}>{last.said}</Button></>}><Stack>{not.length > 0 && <Banner tone="bad">{not.map((x) => <span key={x}>{x}<br /></span>)}</Banner>}<Foot of={doing} /></Stack></Page>; }
-  if (!jobs.data || !plans.data) return <Page title={title}><LiveOnly of={jobs.data ? plans : jobs} what="What was left" lines={3}>{() => null}</LiveOnly></Page>;
+  if (!jobs.data || !plans.data) return <Page title={title}>{jobs.data ? <LiveOnly of={plans} what="What was left" lines={3}>{() => null}</LiveOnly> : <LiveOnly of={jobs} what="What was left" lines={3}>{() => null}</LiveOnly>}</Page>;
   if (!r && !its?.length) return <Page title="Nothing’s here" lead="What a job leaves is kept for 30 days, and this may have been for somebody else." actions={<Button kind="go" wide href={LIST}>See your jobs</Button>} />;
   if (!open.length) return <Page title={title} lead={lead} actions={<Button kind="go" wide href={last.href}>{last.said}</Button>}><Stack><Text>{!r?.put ? 'It left nothing for you to answer.' : `You’ve answered ${r.put === 1 ? 'this' : 'these'}. You kept ${r.kept || 'none'}${r.kept ? ` of ${r.put}` : ''}.`}</Text>{note}</Stack></Page>;
   return <Page title={title} lead={lead}><Stack>

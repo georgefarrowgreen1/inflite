@@ -51,7 +51,9 @@ export async function everyone(env: Env, actor: Actor, now: number): Promise<Som
   const own = (r: Row) => r.space === actor.account, all = people.results.map((r) => ({ r, d: JSON.parse(r.data) as Person })), at = new Map(all.map(({ r }) => [r.id, r.space]));
   /** Whether a record may say this account, or this other record, is the same person. (Of someone who's only in a space an app wasn't given, not even their own can) */
   const goes = (r: Row, id: string) => { if (own(r)) return actor.spaces === undefined || members.has(id) || at.has(id); const m = members.get(id); return m ? couldBe(m.name, r.title) : at.get(id) === r.space; };
-  const rows = all.filter(({ d }) => d.account !== actor.account).map(({ r, d: { account, same, ...d } }) => ({ r, d: { ...d, ...(account && goes(r, account) ? { account } : {}), ...(same ? { same: same.filter((x) => goes(r, x)) } : {}) } as Person })), up = new Map<string, string>(), said = new Map(rows.map(({ r, d }) => [r.id, d]));
+  // (that there were others is as much to say as who)
+  const left = (r: Row, same?: string[]) => { const those = same?.filter((x) => goes(r, x)); return those && (those.length || actor.spaces === undefined) ? { same: those } : {}; };
+  const rows = all.filter(({ d }) => d.account !== actor.account).map(({ r, d: { account, same, ...d } }) => ({ r, d: { ...d, ...(account && goes(r, account) ? { account } : {}), ...left(r, same) } as Person })), up = new Map<string, string>(), said = new Map(rows.map(({ r, d }) => [r.id, d]));
   const top = (x: string): string => { const p = up.get(x) ?? x; if (p === x) return x; const t = top(p); up.set(x, t); return t; }, tie = (a: string, b: string) => { const [x, y] = [top(a), top(b)]; if (x !== y) up.set(y, x); };
   // first what's been said outright, and whose account that makes each of them
   interface Whose { account: string; /** you said so, not someone else in a space */ yours: boolean }

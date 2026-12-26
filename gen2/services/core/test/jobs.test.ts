@@ -122,6 +122,14 @@ test('what’s changed since last time: hers and what she shares, never who, and
   const less = await s.start(claude, WEEK.name, ['items:read', 'plans:write']); assert.deepEqual(less.since, []); on(3 * HOUR); await s.change(maya, note.id, 2, { title: 'Plans for Tom' }); await s.change(tom, bins.id, 2, { title: 'Bins in' }); await s.change(maya, plain.id, 2, { title: 'Early lunch' });
   assert.deepEqual(sort((await s.start({ ...claude, spaces: [] }, WEEK.name, ['items:read', 'plans:write'])).since), ['changed Early lunch']);
 }));
+test('a file or a folder is never an assistant’s to hear of, though it may read notes', clocked(async (s, on) => {
+  await s.add(); await s.finish((await s.start()).run); on(DAY);
+  await s.make(maya, { type: 'document', title: 'Folder of scans', data: { kind: 'folder' } }); const scan = await s.make(maya, { type: 'document', title: 'Scan', data: { kind: 'note', body: '' } }); await s.db.prepare("UPDATE items SET data = json_set(data, '$.kind', 'file') WHERE id = ?1").bind(scan.id).run(); await s.make(maya, { type: 'document', title: 'Shopping', data: { kind: 'list', checks: [] } } as never); await s.make(maya, { type: 'document', title: 'Plans', data: { kind: 'note', body: '' } }); on(MINUTE); assert.deepEqual((await s.start()).since.map((c: any) => c.title).sort(), ['Plans', 'Shopping']);
+}));
+test('that something of hers was tied to a thing it can’t see isn’t said', clocked(async (s, on) => {
+  await s.add(); const post = await s.make(maya, { type: 'task', title: 'Post', data: {} }), bins = await s.make(tom, { type: 'task', title: 'Bins', space: 'spc_home', data: {} }); await s.finish((await s.start()).run); on(DAY); await s.change(maya, post.id, 1, { links: [bins.id] });
+  assert.deepEqual((await s.start({ ...claude, spaces: [] })).since, []); await s.stop(); on(DAY);
+}));
 test('a vote on something that was changed another way isn’t what’s said of it, and settling one is a change', clocked(async (s, on) => {
   await s.add(); const night = await s.make(maya, { type: 'event', title: 'Night out', space: 'spc_home', starts: '2027-01-09T19:00:00Z', data: { poll: { ask: 'When?', options: [{ id: 'a', starts: '2027-01-09T19:00:00Z', yes: [] }, { id: 'b', starts: '2027-01-10T19:00:00Z', yes: [] }] } } } as never);
   on(MINUTE); await s.finish((await s.start()).run); on(DAY); await s.ask(tom, 'items.vote', { params: { id: night.id }, body: { option: 'b', yes: true } }); assert.deepEqual((await s.start()).since, []); await s.ask(maya, 'items.settle', { params: { id: night.id }, body: { version: 2, option: 'b' } }); assert.deepEqual((await s.start()).since, [{ id: night.id, title: 'Night out', what: 'changed' }]);
