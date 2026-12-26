@@ -1,6 +1,7 @@
 // Calling the API: a route's name and its parts, typed from the contract. Nothing here knows about screens or storage.
 import type { AnswerOf, ErrorCode, ItemType, RouteName, Routes, SendBody, SendParams, SendQuery } from '@inflite/contract';
-import { lines, messages, prefixes, type Fact } from './facts.ts';
+import { messages, prefixes, table } from './facts.ts';
+import { unpacked, type Fact } from './table.ts';
 
 /** `offline`: it couldn't be reached, so it may or may not have been done. */
 export type FailCode = ErrorCode | 'offline';
@@ -20,13 +21,8 @@ export type Args<N extends RouteName> = object extends Ask<N> ? [ask?: Ask<N> & 
 export type Answer<N extends RouteName> = Routes[N] extends { raw: 'out' } ? Response : AnswerOf<N>;
 export type Call = <N extends RouteName>(name: N, ...args: Args<N>) => Promise<Answer<N>>;
 
-const known = new Map<string, Fact>();
-export function factOf(name: RouteName): Fact {
-  let f = known.get(name); if (f) return f;
-  const line = lines[name]; if (!line) throw new Error(`No route ${name}`);
-  const [method, path, service, ...more] = line.split(' ') as [string, string, Fact['service'], ...string[]];
-  known.set(name, f = { method, path, service, open: more.includes('open'), raw: more.includes('in') ? 'in' : more.includes('out') ? 'out' : undefined }); return f;
-}
+const known = unpacked(table);
+export function factOf(name: RouteName): Fact { const f = known.get(name); if (!f) throw new Error(`No route ${name}`); return f; }
 /** A route's address: for a link to a file, or a stream. */
 export function addressOf<N extends RouteName>(name: N, ...[ask]: Args<N>): string {
   const a = (ask ?? {}) as { params?: Record<string, unknown>; query?: Record<string, unknown> }, q = new URLSearchParams();
