@@ -1,6 +1,6 @@
 // A plan is steps that wait for a yes. Each is then done the way the person would have done it, so it's checked, told and
 // undone the same way; what can't be done says why, and the rest still is.
-import { Refused, cardMay, mine, prefixOf, yours, type Actor, type Item } from '@inflite/contract';
+import { Refused, cardMay, mine, parted, prefixOf, unmade, yours, type Actor, type Item } from '@inflite/contract';
 import { hashText, iso, newId, spaceOf, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { ASKS, asking, isVote, namesOf, past, toSettle, voteOf } from './asks.ts';
@@ -178,7 +178,7 @@ async function itsWords(c: Ctx, plan: PlanRow): Promise<Step | null> {
 const session = (a: Actor) => { if (a.via !== 'session') throw new Refused('not_allowed', 'Only you can approve a plan, in InFlite.'); };
 const say = (e: unknown) => { if (!(e instanceof Refused) || e.code === 'broken') throw e; return e.code === 'changed_elsewhere' ? 'It’s been changed since this was suggested.' : e.message; };
 
-const CHANGED = 'It’s been changed since that was put forward. Read it as it is now.';
+const CHANGED = 'It’s been changed since that was put forward. Read it as it is now.', UNADDED = 'What it’s for wasn’t added.';
 /** Does it, as whoever `c` is for. `once` is a yes that wasn't given in InFlite, and those are counted: false, and nothing done, when it would go past what an app may do in an hour. */
 async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 | 2 | null): Promise<boolean> {
   const db = c.env.DB, steps = JSON.parse(row.steps) as Step[], chosen = only ? steps.filter((s) => only.includes(s.id)) : steps;
@@ -197,14 +197,15 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   // (one day of a repeat is moved by adding it where it goes and taking it off where it was. It's taken off first, so that it's never there twice)
   const from = (s: Step) => s.do === 'create' ? chosen.find((x) => x.do === 'change' && x.target === (s.item!.data as { series?: string }).series && x.patch?.data && 'except' in x.patch.data && steps.indexOf(x) > steps.indexOf(s)) : undefined, moved = new Map(chosen.flatMap((s) => { const x = from(s); return x ? [[s, x] as const] : []; }));
   const inOrder = steps.filter((s) => !moved.has(s)).flatMap((s) => [s, ...[...moved].flatMap(([to, x]) => x === s ? [to] : [])]);
-  const old = await stale(c, chosen);
+  // (what's done without something that was left out has nothing pointing at it. With something that was wanted and couldn't be added, it isn't what they said yes to)
+  const old = await stale(c, chosen), lost = unmade(steps, steps.flatMap((s) => chosen.includes(s) ? [] : [s.id]));
   try { for (const s of inOrder) {
-    const on = s.do === 'create' ? s.item?.id : s.target, skip = (why = 'An earlier step on it wasn’t done.') => { if (on && !off.has(on)) off.set(on, s.do === 'create' ? 'What it’s for wasn’t added.' : why); }; if (!chosen.includes(s)) { skip('It follows on from a step that was left out. Make the plan again without that one.'); continue; }
+    const on = s.do === 'create' ? s.item?.id : s.target, skip = (why = 'An earlier step on it wasn’t done.') => { if (on && !off.has(on)) off.set(on, s.do === 'create' ? UNADDED : why); }; if (!chosen.includes(s)) { skip('It follows on from a step that was left out. Make the plan again without that one.'); continue; }
     try {
       const pair = moved.get(s), not = pair && results.find((r) => r.step === pair.id && !r.ok), to = [...moved].find(([, x]) => x === s)?.[0]; if (not) throw new Refused('cannot', not.message);
       // (nor is it taken off for a day that's gone)
       if (to && gone(to, row.created, +c.now, c.actor.zone)) throw new Refused('cannot', GONE);
-      if (on && off.has(on)) throw new Refused('cannot', off.get(on)); if (old.has(s.id)) throw new Refused('changed_elsewhere'); results.push(await take(c, s, row, left)); } catch (e) { skip(); results.push({ step: s.id, ok: false, message: say(e) }); }
+      if (on && off.has(on)) throw new Refused('cannot', off.get(on)); if (old.has(s.id)) throw new Refused('changed_elsewhere'); const as = parted(s, lost); if (parted(as, [...off].flatMap(([id, x]) => x === UNADDED && !lost.includes(id) ? [id] : [])) !== as) throw new Refused('cannot', UNADDED); results.push(await take(c, as, row, left)); } catch (e) { skip(); results.push({ step: s.id, ok: false, message: say(e) }); }
   } }
   finally {
     await roundThem(c, chosen.filter((s) => results.some((r) => r.step === s.id && r.ok))).catch(() => {});

@@ -10,8 +10,8 @@ const MARK: Record<Extract<Picture, { is: 'went' }>['as'], GlyphName> = { comple
 /** `gone` and `clash` are said under it, whatever's drawn. */
 export const StepDrawn = ({ of: { of, say, words }, gone, clash }: { of: Drew; /** its time has gone */ gone?: boolean; /** it runs into something */ clash?: boolean }) =>
   <Stack gap={2}><Drawn title={of.title} detail={of.detail} lead={of.tile && <DateTile {...of.tile} />} picture={of.picture && hasPicture(of.picture) ? <Pictured of={of.picture} /> : undefined} figures={of.figures} words={words} />
-    {say && <Text size={2} tone="mut">{say}</Text>}{gone && <Text size={2} tone="bad">The time for this has gone.</Text>}{clash && <Text size={2} tone="bad">Clashes.</Text>}</Stack>;
-/** (what's lifted isn't harder or easier than an hour's best, so it has no shape: its steps are under Details) */
+    {of.says?.map((x) => <Text size={2} key={x}>{x}</Text>)}{say && <Text size={2} tone="mut">{say}</Text>}{gone && <Text size={2} tone="bad">The time for this has gone.</Text>}{clash && <Text size={2} tone="bad">Clashes.</Text>}</Stack>;
+/** (what's lifted isn't harder or easier than an hour's best, so it has no shape: its steps are written out) */
 const hasPicture = (p: Picture) => p.is !== 'shape' || p.workout.sport !== 'strength';
 function Pictured({ of: p }: { of: Picture }) {
   if (p.is === 'way') return <Way line={p.line} title={p.title} />;

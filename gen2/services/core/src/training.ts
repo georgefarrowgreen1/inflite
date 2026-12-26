@@ -3,6 +3,7 @@
 import { Refused, may, type FitSettings, type NumberEntry, type Session, type Workout } from '@inflite/contract';
 import type { Ctx } from './env.ts';
 import { fitnessHome } from './fitness/home.ts';
+import { known } from './fitness/kept.ts';
 import { numbersSaid } from './fitness/form.ts';
 import { NUMBERS, checkNumber, numberViews } from './fitness/numbers.ts';
 import { replanned } from './fitness/plan.ts';
@@ -19,13 +20,13 @@ const NONE = 'There’s no training in this InFlite yet. It begins once they’v
 interface Over { id: string; version: number; name: string }
 const todayOf = (c: Ctx) => dayAt(zoneOr(c.actor.zone), +c.now), here = async (c: Ctx) => { if (await fitnessHome(c.env.DB, c.actor.account) !== 'here') throw new Refused('cannot', NONE); };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** A step that makes sense, with the workout whole and what it would take the place of. `others`: the ones before it in the plan. */
+/** A step that makes sense, with the workout whole and what it would take the place of. `others`: the ones before it in the plan. (`ours`: it's one of InFlite's own, word for word, so nobody else wrote anything in it) */
 export async function trains(c: Ctx, s: Step, others: Step[]): Promise<Step> {
   const t = s.training; if (!t) throw new Refused('bad_request', 'A step about training needs to say what.', { field: 'training' }); if (!may(c.actor, 'rides:read')) throw new Refused('not_allowed'); await here(c);
   if (t.what === 'session') {
     const f = await sessionFor(c, t), over: Over | null = f.there && { id: f.there.id, version: f.there.version, name: f.there.workout.name };
     if (others.some((o) => o.training?.what === 'session' && o.training.day === t.day && typeof o.training.workout !== 'string' && o.training.workout.sport === f.workout.sport)) throw new Refused('bad_request', 'There’s one session a day for each sport. Put them together, or on another day.', { field: 'day' });
-    return { ...s, training: { ...t, workout: f.workout }, args: { over, ...f.is, ftp: f.ftp ?? null, starts: f.starts } };
+    return { ...s, training: { ...t, workout: f.workout }, args: { over, ...f.is, ftp: f.ftp ?? null, starts: f.starts, ours: same(known(f.workout.id, f.ftp), f.workout) } };
   }
   if (t.what === 'went') { const was = s.target ? await sessionNow(c, s.target) : null; if (!was) throw new Refused('not_found', 'That session isn’t here any more.'); if (was.day > todayOf(c)) throw new Refused('cannot', 'That one’s still to come.', { field: 'id' }); return { ...s, args: { revision: was.revision, name: was.workout.name, day: was.day } }; }
   if (t.what === 'number') {
