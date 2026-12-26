@@ -11,6 +11,7 @@ export class Fake extends WorkerEntrypoint {
   async call(c) { const ok = (body, more) => ({ ok: true, body, ...more });
     if (c.route === 'actor.resolve') { const { cookie, token } = c.body; return ok({ actor: cookie === 'good' ? actor : granted.get(token) ?? null }); }
     if (c.route === 'app.grant') { granted.set(c.body.grant, { ...actor, via: 'app', access: 'app_1', scopes: c.body.reach.scopes, acts: c.body.reach.acts }); return ok({ access: 'app_1' }); }
+    if (c.route === 'assistants.get') return ok({ who: 'anyone', connected: 0 }); if (c.route === 'access.used') return ok({ held: false });
     if (c.route === 'live.end') return ok({ ok: true }); if (c.route === 'live.tell') { told.push(c.body); return ok({ ok: true }); }
     if (c.route === 'plans.dismiss') return ok({ ok: true }, { touched: [{ space: 'acc_maya', seq: 3 }], cookie: ['__Host-inflite=next; Path=/; Secure; HttpOnly; SameSite=Lax'] });
     if (c.route === 'identity.due') return ok({ told: 1 }, { tell: [{ account: 'acc_maya', title: 'In an hour', url: '/settings/access' }] });

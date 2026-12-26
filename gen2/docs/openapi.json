@@ -5503,6 +5503,78 @@
     ]
    }
   },
+  "/v2/access/{id}/hold": {
+   "post": {
+    "operationId": "access.hold",
+    "summary": "Pause an app, or let it go on. Letting it go on is for someone who’s just confirmed it’s them",
+    "tags": [
+     "access"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "on"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
   "/v2/access/{id}/wanted": {
    "get": {
     "operationId": "access.wanted",
@@ -6497,6 +6569,130 @@
       "session": []
      }
     ]
+   }
+  },
+  "/v2/owner/assistants": {
+   "get": {
+    "operationId": "assistants.get",
+    "summary": "Which assistants people may connect, and how many people have one",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "who": {
+           "type": "string",
+           "enum": [
+            "anyone",
+            "checked",
+            "off"
+           ]
+          },
+          "connected": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "who",
+          "connected"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "assistants.set",
+    "summary": "Choose which assistants people may connect. It holds for those connected already, from their next request, and none of them is lost",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "who": {
+          "type": "string",
+          "enum": [
+           "anyone",
+           "checked",
+           "off"
+          ]
+         }
+        },
+        "required": [
+         "who"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "who": {
+           "type": "string",
+           "enum": [
+            "anyone",
+            "checked",
+            "off"
+           ]
+          },
+          "connected": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "who",
+          "connected"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
    }
   },
   "/v2/owner/people": {
@@ -53753,6 +53949,43 @@
      },
      "first": {
       "type": "boolean"
+     },
+     "paused": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+       },
+       "why": {
+        "type": "string",
+        "enum": [
+         "you",
+         "mail",
+         "much"
+        ]
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+       },
+       "changed": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "at",
+       "why"
+      ]
+     },
+     "barred": {
+      "type": "string",
+      "enum": [
+       "off",
+       "checked"
+      ]
      }
     },
     "required": [

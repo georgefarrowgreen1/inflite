@@ -475,6 +475,15 @@ Change what an app may reach. Less is at once; more is for someone who’s just 
 - Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string } }`
 - Answer: `{ access: Access }`
 
+### POST /v2/access/{id}/hold
+
+Pause an app, or let it go on. Letting it go on is for someone who’s just confirmed it’s them. `access.hold`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ on: boolean }`
+- Answer: `{ ok: true }`
+
 ### GET /v2/access/{id}/wanted
 
 What an app is asking to see, if it asked in the last ten minutes. `access.wanted`
@@ -539,6 +548,21 @@ Done with a report, with an answer if there is one. `report.close`
 - Sent in the address: `{ id: string }`
 - Sent in the body: `{ answer?: string }`
 - Answer: `{ ok: true }`
+
+### GET /v2/owner/assistants
+
+Which assistants people may connect, and how many people have one. `assistants.get`
+
+- Who: InFlite’s owner
+- Answer: `{ who: "anyone" | "checked" | "off", connected: whole number }`
+
+### PUT /v2/owner/assistants
+
+Choose which assistants people may connect. It holds for those connected already, from their next request, and none of them is lost. `assistants.set`
+
+- Who: InFlite’s owner. At most 30 a minute
+- Sent in the body: `{ who: "anyone" | "checked" | "off" }`
+- Answer: `{ who: "anyone" | "checked" | "off", connected: whole number }`
 
 ### GET /v2/owner/people
 
@@ -3093,7 +3117,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 
 ## Shapes
 
-- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, passkey?: string, off?: boolean, site?: string, lately?: { say: string, n: whole number }[], reach?: Reach, asked?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], known?: boolean, first?: boolean }`
+- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, passkey?: string, off?: boolean, site?: string, lately?: { say: string, n: whole number }[], reach?: Reach, asked?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], known?: boolean, first?: boolean, paused?: { at: string, why: "you" | "mail" | "much", from?: string, changed?: boolean }, barred?: "off" | "checked" }`
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`

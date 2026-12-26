@@ -39,8 +39,8 @@ export function itsOwn(r: Request, n: RouteName, a: Actor | null): void { const 
 /** What's left to someone whose account is going, beside what anyone may do: to see when, change their mind, take a copy, or have it gone now. */
 const LEAVING = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']);
 export function staying(a: Actor | null): void { if (a?.leaving) throw new Refused('not_allowed', 'Your account is going to be deleted. Keep it to go on using InFlite.', { field: 'leaving' }); }
-/** What an app hears once it's been stopped. */
-export const STOPPED = 'This app has been stopped in InFlite, so it can’t see or do anything for now.';
+/** What an app hears while it's stopped, whatever it asks for: by whom, so that it can say so to whoever's asking it. */
+export const stopped = (a: Pick<Actor, 'held' | 'name'>) => a.held === 'owner' ? 'Whoever runs this InFlite has turned assistants off.' : a.held === 'unchecked' ? 'Whoever runs this InFlite only allows assistants it can check.' : `${a.name} has paused this in InFlite.`;
 /** What an app hears that would change something itself. */
 export const FORWARD = 'This app can put changes forward, and you approve them.';
 /** Whether this person, session or key may call this at all. The service checks again. */
@@ -49,7 +49,7 @@ export function gate(n: RouteName, a: Actor | null): void {
   if (r.access === 'internal' || !r.path.startsWith('/v2/')) throw new Refused('not_found');
   if (a?.via === 'app') {
     // (stopped, it gets nothing at all, by a tool or by any other way, not even what anyone may see)
-    if (a.held) throw new Refused('not_allowed', STOPPED);
+    if (a.held) throw new Refused('not_allowed', stopped(a));
     // (nor has it any business with what's for signing in and the like, which needs no key and so asks for none)
     if (r.method !== 'GET' && !r.scope) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
     if (r.scope && listed(r.scope).every((s) => DIRECT.includes(s))) throw new Refused('not_allowed', FORWARD);
