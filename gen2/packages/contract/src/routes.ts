@@ -24,6 +24,14 @@ export const DayKind = z.enum(['weather', 'whole', 'birthdays', 'trips', 'traini
 export type DayKind = z.infer<typeof DayKind>;
 export const DayShows = O({ off: z.array(DayKind.exclude(['whole'])).max(7).describe('hidden from Today'), order: z.array(DayKind).max(7).describe('what comes first among what has no time of its own; any left out come after, in their usual order') });
 export type DayShows = z.infer<typeof DayShows>;
+/** How someone likes their time, which InFlite checks itself. It's only ever what they like: nothing in it says what anything may do. */
+export const LikeTimes = O({
+  before: S().regex(new RegExp(`^${HHMM}$`)).nullable().describe('nothing starts before this; null when any time will do'), room: z.int().min(0).max(180).describe('minutes between one thing and the next'),
+  clear: z.array(O({ days: z.array(z.int().min(1).max(7)).min(1).max(7).describe('ISO weekdays, Monday is 1'), from: S().regex(new RegExp(`^${HHMM}$`)), to: S().regex(new RegExp(`^${HHMM}$`)).describe('the next day’s, if it isn’t after `from`') })).max(10).describe('times they like to keep clear'),
+});
+export type LikeTimes = z.infer<typeof LikeTimes>;
+/** One line of it in their own words, or in an assistant's until they've said yes. */
+const LikeSaid = S().trim().min(1).max(200);
 export const Mutable = NoticeKind.extract(['weather', 'mail', 'chat', 'money', 'fitness', 'space']);
 /** The places that say one thing about themselves to somebody who's new to them. */
 export const Tip = z.enum(['mail', 'money', 'astra']);
@@ -343,6 +351,14 @@ export const routes = {
   'plans.approve': route({ method: 'POST', path: '/v2/plans/{id}/approve', service: 'core', access: 'member', summary: 'Do it', params: idP, body: O({ steps: z.array(S()).max(20).optional().describe('only these') }).optional(), output: O({ plan: Plan, yeses: z.int().optional().describe('when an app put it forward and it was all theirs alone: how many like it they’ve said yes to here, with this one') }) }),
   'plans.undo': route({ method: 'POST', path: '/v2/plans/{id}/undo', service: 'core', access: 'member', summary: 'Undo all of it', params: idP, output: O({ plan: Plan }) }),
   'plans.dismiss': route({ method: 'POST', path: '/v2/plans/{id}/dismiss', service: 'core', access: 'member', summary: 'Not this one', params: idP, output: none }),
+  'likes.get': route({ method: 'GET', path: '/v2/likes', service: 'core', access: 'member', scope: 'day:read', tool: 'read_likes', summary: 'What the person likes: nothing before a time, room between things, times they keep clear, and lines in their own words. None of it allows anything', output: O({ about: S(), times: LikeTimes, words: z.array(O({ id: Id, say: S(), by: z.enum(['person', 'assistant']).describe('assistant: one suggested it, and they said yes'), who: S().optional().describe('which one, for the person only') })) }) }),
+  'likes.set': route({ method: 'PUT', path: '/v2/likes', service: 'core', access: 'member', summary: 'What InFlite checks itself: only what’s sent changes', body: LikeTimes.partial(), output: none }),
+  'likes.add': route({ method: 'POST', path: '/v2/likes', service: 'core', access: 'member', limit: 30, summary: 'A line of your own', body: O({ say: LikeSaid }), output: O({ id: Id }) }),
+  'likes.change': route({ method: 'PATCH', path: '/v2/likes/{id}', service: 'core', access: 'member', summary: 'Put a line another way', params: idP, body: O({ say: LikeSaid }), output: none }),
+  'likes.remove': route({ method: 'DELETE', path: '/v2/likes/{id}', service: 'core', access: 'member', summary: 'Take a line away', params: idP, output: none }),
+  'likes.waiting': route({ method: 'GET', path: '/v2/likes/waiting', service: 'core', access: 'member', summary: 'Lines an assistant suggested, which wait seven days for you', output: O({ waiting: z.array(O({ id: Id, say: S(), who: S().describe('as it named itself'), known: z.boolean().describe('it’s who it says it is'), mailed: z.boolean().describe('it has been able to read Mail'), at: Instant })) }) }),
+  'likes.answer': route({ method: 'POST', path: '/v2/likes/{id}/answer', service: 'core', access: 'member', summary: 'Remember what an assistant suggested, as it is or put another way, or don’t', params: idP, body: O({ yes: z.boolean(), say: LikeSaid.optional() }), output: none }),
+  'likes.suggest': route({ method: 'POST', path: '/v2/likes/suggest', service: 'core', access: 'member', scope: 'plans:write', tool: 'suggest_like', limit: 10, summary: 'Suggest a line about how the person likes things: give them the link that comes back, as nothing is remembered until they open it and say yes there', body: O({ say: LikeSaid.describe('one short line, as they’d say it: “No calls before ten”') }), output: O({ open: S() }) }),
   'journal.list': route({ method: 'GET', path: '/v2/journal', service: 'core', access: 'member', summary: 'Every change: who, why, and the way back', query: O({ item: Id.optional(), space: SpaceId.optional(), ...page }), output: O({ entries: z.array(Entry), next: S().nullable() }) }),
   'journal.say': route({ method: 'POST', path: '/internal/core/journal', service: 'core', access: 'internal', summary: 'Something done in another service, in the History of each it’s about', body: O({ entries: z.array(O({ space: Id, say: S().max(300) })).min(1).max(10) }), output: none }),
   'journal.undo': route({ method: 'POST', path: '/v2/journal/{id}/undo', service: 'core', access: 'member', scope: 'items:write', summary: 'Put it back', params: idP, output: O({ entry: Entry, item: Item.nullable(), left: z.array(S()).optional().describe('when it was about several things: those that stay as they are, as they’ve been changed since') }) }),

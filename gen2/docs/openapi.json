@@ -12353,6 +12353,645 @@
     ]
    }
   },
+  "/v2/likes": {
+   "get": {
+    "operationId": "likes.get",
+    "summary": "What the person likes: nothing before a time, room between things, times they keep clear, and lines in their own words. None of it allows anything",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "about": {
+           "type": "string"
+          },
+          "times": {
+           "type": "object",
+           "properties": {
+            "before": {
+             "anyOf": [
+              {
+               "type": "string",
+               "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "room": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 180
+            },
+            "clear": {
+             "maxItems": 10,
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "days": {
+                "minItems": 1,
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                 "type": "integer",
+                 "minimum": 1,
+                 "maximum": 7
+                }
+               },
+               "from": {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+               },
+               "to": {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+               }
+              },
+              "required": [
+               "days",
+               "from",
+               "to"
+              ]
+             }
+            }
+           },
+           "required": [
+            "before",
+            "room",
+            "clear"
+           ]
+          },
+          "words": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "say": {
+              "type": "string"
+             },
+             "by": {
+              "type": "string",
+              "enum": [
+               "person",
+               "assistant"
+              ]
+             },
+             "who": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "id",
+             "say",
+             "by"
+            ]
+           }
+          }
+         },
+         "required": [
+          "about",
+          "times",
+          "words"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "day:read"
+      ]
+     }
+    ]
+   },
+   "put": {
+    "operationId": "likes.set",
+    "summary": "What InFlite checks itself: only what’s sent changes",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "before": {
+          "anyOf": [
+           {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "room": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 180
+         },
+         "clear": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "days": {
+             "minItems": 1,
+             "maxItems": 7,
+             "type": "array",
+             "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+             }
+            },
+            "from": {
+             "type": "string",
+             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "to": {
+             "type": "string",
+             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            }
+           },
+           "required": [
+            "days",
+            "from",
+            "to"
+           ]
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "likes.add",
+    "summary": "A line of your own",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "say"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "required": [
+          "id"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/likes/{id}": {
+   "patch": {
+    "operationId": "likes.change",
+    "summary": "Put a line another way",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "say"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "likes.remove",
+    "summary": "Take a line away",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/likes/waiting": {
+   "get": {
+    "operationId": "likes.waiting",
+    "summary": "Lines an assistant suggested, which wait seven days for you",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "waiting": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "say": {
+              "type": "string"
+             },
+             "who": {
+              "type": "string"
+             },
+             "known": {
+              "type": "boolean"
+             },
+             "mailed": {
+              "type": "boolean"
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             }
+            },
+            "required": [
+             "id",
+             "say",
+             "who",
+             "known",
+             "mailed",
+             "at"
+            ]
+           }
+          }
+         },
+         "required": [
+          "waiting"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/likes/{id}/answer": {
+   "post": {
+    "operationId": "likes.answer",
+    "summary": "Remember what an assistant suggested, as it is or put another way, or don’t",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "yes": {
+          "type": "boolean"
+         },
+         "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "yes"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/likes/suggest": {
+   "post": {
+    "operationId": "likes.suggest",
+    "summary": "Suggest a line about how the person likes things: give them the link that comes back, as nothing is remembered until they open it and say yes there",
+    "tags": [
+     "likes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "say"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "open": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "open"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "plans:write"
+      ]
+     }
+    ],
+    "x-limit": 10
+   }
+  },
   "/v2/journal": {
    "get": {
     "operationId": "journal.list",

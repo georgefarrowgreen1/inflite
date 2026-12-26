@@ -1002,6 +1002,72 @@ Not this one. `plans.dismiss`
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
+### GET /v2/likes
+
+What the person likes: nothing before a time, room between things, times they keep clear, and lines in their own words. None of it allows anything. `likes.get`
+
+- Who: signed in, or `day:read`
+- Answer: `{ about: string, times: { before: string | null, room: whole number, clear: { days: whole number[], from: string, to: string }[] }, words: ({ id: string, say: string, by: "person" | "assistant", who?: string })[] }`
+- Ask’s tool: `read_likes`
+
+### PUT /v2/likes
+
+What InFlite checks itself: only what’s sent changes. `likes.set`
+
+- Who: signed in
+- Sent in the body: `{ before?: string | null, room?: whole number, clear?: { days: whole number[], from: string, to: string }[] }`
+- Answer: `{ ok: true }`
+
+### POST /v2/likes
+
+A line of your own. `likes.add`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ say: string }`
+- Answer: `{ id: string }`
+
+### PATCH /v2/likes/{id}
+
+Put a line another way. `likes.change`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ say: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/likes/{id}
+
+Take a line away. `likes.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/likes/waiting
+
+Lines an assistant suggested, which wait seven days for you. `likes.waiting`
+
+- Who: signed in
+- Answer: `{ waiting: { id: string, say: string, who: string, known: boolean, mailed: boolean, at: string }[] }`
+
+### POST /v2/likes/{id}/answer
+
+Remember what an assistant suggested, as it is or put another way, or don’t. `likes.answer`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ yes: boolean, say?: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/likes/suggest
+
+Suggest a line about how the person likes things: give them the link that comes back, as nothing is remembered until they open it and say yes there. `likes.suggest`
+
+- Who: signed in, or `plans:write`. At most 10 a minute
+- Sent in the body: `{ say: string }`
+- Answer: `{ open: string }`
+- Ask’s tool: `suggest_like`
+
 ### GET /v2/journal
 
 Every change: who, why, and the way back. `journal.list`

@@ -46,6 +46,8 @@ export interface Actor {
   acts?: Reach['acts'];
   /** for an app: it was let in at an address InFlite has looked at, so it's who it says it is */
   known?: boolean;
+  /** for an app: it has been able to read Mail at some time, whether or not it can now. What it says could have come from an email */
+  mailed?: true;
   /** for an app: it's been stopped for now, by its person or by whoever runs InFlite. The front door gives it nothing */
   held?: 'person' | 'owner';
   /** the units they read, once they've chosen */

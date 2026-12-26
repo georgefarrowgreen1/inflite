@@ -24,6 +24,8 @@ function tidy(r: Partial<Record<keyof Reach, unknown>>, now: number, kind: Kind)
   return { scopes, spaces, acts: readsMail(scopes) || on && readsMail(more.scopes) ? 'ask' : ACTS.find((x) => x === r.acts) ?? 'ask', until: untilIn(r.until), ...(on ? { more } : {}) };
 }
 export const readsMail = (scopes: readonly Scope[]) => scopes.includes('mail:read');
+/** Whether an app has ever been able to read Mail, now or not. One from before that was written down goes by the words of what's kept, so that an hour of it that's over counts too. */
+export const hasReadMail = (row: Kept & { mailed: number | null }) => !!row.mailed || [row.scopes, row.reach].some((x) => !!x?.includes('"mail:read"'));
 /** As it's kept: what's only for an hour is apart, in `more`. */
 export function keptOf(row: Kept, now: number, kind: Kind): Reach {
   if (row.reach === null) return before(row.scopes, kind);

@@ -52,6 +52,25 @@ test('it ends when it said it would, and then it has to be connected again', asy
   for (const body of [{ until: null }, { until: iso(Date.now() + HOUR) }, { scopes: [] }, { more: { scopes: ['mail:read'], spaces: [], until: iso(Date.now() + HOUR) } }] as Partial<Reach>[]) { const r = await s.set(body); assert.ok(!r.ok); assert.deepEqual([r.error.code, r.error.message], ['cannot', 'Its time is up. To let it in again, connect it again from the app.']); } assert.equal(await s.now(), null);
   const u = await letIn({ reach: { until: iso(Date.now() + HOUR) } }); on(59 * MIN); await u.ok({ until: iso(Date.now() + 2 * HOUR) }); on(90 * MIN); assert.ok(await u.now(), 'one that still has time goes on being changed'); await u.ok({ until: null }); on(900 * HOUR); assert.ok(await u.now());
 });
+test('one that has been able to read Mail is known to have been, for good', async (t) => {
+  const on = clock(t), mail = async (s: Awaited<ReturnType<typeof letIn>>) => (await s.now())?.mailed, never = await letIn(); assert.equal(await mail(never), undefined); await never.ok({ scopes: ['day:read', 'notes:read'] }); assert.ok(!('mailed' in (await never.now())!));
+  // (let in with it, given it later, or only for an hour)
+  const had = await letIn({ reach: { scopes: ['day:read', 'mail:read'] } }); assert.equal(await mail(had), true); await had.ok({ scopes: ['day:read'] }, had.stale); assert.deepEqual([await mail(had), (await had.now())!.scopes], [true, ['day:read']], 'after it’s taken away');
+  await never.ok({ scopes: ['day:read', 'mail:read'] }); await never.ok({ scopes: ['day:read'] }); await never.ok({ spaces: 'all' }); assert.equal(await mail(never), true);
+  const hour = await letIn(); await hour.ok({ more: { scopes: ['mail:read'], spaces: [], until: iso(Date.now() + HOUR) } }); assert.equal(await mail(hour), true); on(2 * HOUR); assert.deepEqual([await mail(hour), (await hour.now())!.scopes], [true, ['day:read', 'items:read']], 'after its hour'); await hour.ok({ scopes: ['day:read'] }); assert.equal(await mail(hour), true);
+});
+test('one from before that could read Mail counts, before and after it’s first changed', async () => {
+  const s = await letIn({ old: ['day:read', 'mail:read'] }); assert.equal((await s.now())!.mailed, true); await s.ok({ scopes: ['day:read'] }); assert.equal((await s.now())!.mailed, true); assert.equal((await (await letIn({ old: ['day:read'] })).now())!.mailed, undefined);
+  // (one kept by the release before this, which had its reach and said nothing of Mail, and had it for an hour that's over)
+  for (const [reach, want] of [[{ ...base, scopes: ['mail:read'] }, true], [{ ...base, more: { scopes: ['mail:read'], spaces: [], until: iso(1000) } }, true], [base, undefined]] as const) { const u = await letIn(); await u.w.db.prepare('UPDATE apps SET mailed = NULL, reach = ? WHERE id = ?').bind(JSON.stringify(reach), u.id).run(); assert.equal((await u.now())!.mailed, want); await u.ok({ scopes: ['day:read'] }); assert.equal((await u.now())!.mailed, want); }
+});
+test('connected again under the same name, it’s still one that has read Mail; asking for Mail and not being given it isn’t reading it', async () => {
+  const s = await letIn({ reach: { scopes: ['mail:read'] } }), again = async (name: string, account = s.p.id) => { const grant = `if2g_${`${name}${account}`.replace(/\W/g, 'q').padEnd(43, 'z')}`; await s.w.t.ok(system(account), 'app.grant', { body: { grant, name, scopes: ['day:read'], reach: { ...base, scopes: ['day:read'] }, asked: ['day:read', 'mail:read'] } }); return (await resolved(s.w, { token: grant }))!.mailed; };
+  assert.equal(await again('Claude'), true); assert.equal(await again('Planner'), undefined); assert.equal(await again('Claude', (await join(s.w, 'Tom')).id), undefined, 'and it’s Maya’s, not Tom’s');
+});
+test('a session and a key of hers are never said to be an app that read Mail', async () => {
+  const s = await letIn(), key = await s.w.t.ok(s.a, 'token.make', { body: { name: 'Script', scopes: ['mail:read'], days: 1 } }); assert.ok(!('mailed' in (await resolved(s.w, { token: key.token }))!)); assert.ok(!('mailed' in s.a));
+});
 test('Mail means it always asks', async () => {
   const s = await letIn({ reach: { acts: 'own' } }); assert.equal((await s.now())!.acts, 'own'); assert.equal(await refused(s.set({ scopes: ['day:read', 'mail:read'], acts: 'own' })), 'cannot');
   assert.equal((await s.ok({ scopes: ['day:read', 'mail:read'] })).reach.acts, 'ask'); assert.equal((await s.now())!.acts, 'ask'); assert.equal(await refused(s.set({ acts: 'own' })), 'cannot');
@@ -74,7 +93,7 @@ test('no app can change its own reach, and nobody somebody else’s', async () =
   const t = await s.w.t.ok(s.a, 'token.make', { body: { name: 'Script', scopes: ['day:read'], days: 1 } }); for (const id of [t.id, s.a.access, 'app_nobody']) assert.equal(await refused(s.w.t.call(s.a, 'access.set', { params: { id }, body: { scopes: [] } })), 'not_found', id);
 });
 /** What an app may ask for that isn't a GET: each only puts something forward, or works something out. */
-const PUTS_FORWARD = ['plans.make', 'routes.plan'];
+const PUTS_FORWARD = ['likes.suggest', 'plans.make', 'routes.plan'];
 test('no app is let change anything directly, new or old, whatever it asked for; a token still is', async () => {
   const fresh = await letIn({ reach: { scopes: every, spaces: 'all' }, asked: every }), old = await letIn({ old: every }), writes = (Object.entries(routes) as unknown as [string, RouteSpec][]).filter(([, r]) => r.method !== 'GET' && r.scope), may = (a: Actor) => writes.filter(([, r]) => allowed(a, r.scope!)).map(([n]) => n);
   for (const s of [fresh, old]) assert.deepEqual(may((await s.now())!).sort(), PUTS_FORWARD); assert.ok(writes.length > 30); const t = await fresh.w.t.ok(fresh.a, 'token.make', { body: { name: 'Script', scopes: every, days: 1 } }); assert.equal(may((await resolved(fresh.w, { token: t.token }))!).length, writes.length);
@@ -119,6 +138,10 @@ async function asker(o: Parameters<typeof letIn>[0] = {}, w?: World) {
   const s = await letIn({ asked: ASKED, known: true, ...o }, w), app = { ...system(s.p.id), access: s.id }, at = { params: { id: s.id } };
   return { ...s, app, want: (what: Area, as = app) => s.w.t.call(as, 'access.want', { body: { what }, origin: 'https://2.inflite.ai' }), wanted: (as = s.a) => s.w.t.call(as, 'access.wanted', at), more: (body: BodyOf<'access.more'>, as = s.a) => s.w.t.call(as, 'access.more', { ...at, body }) };
 }
+test('one given Mail for the hour it asked for has read Mail, whatever it’s given once that’s over', async (t) => {
+  const on = clock(t), s = await asker(); await did(s.want('mail')); assert.ok(!('mailed' in (await s.now())!), 'asking isn’t reading'); await did(s.more({ what: 'mail', yes: true, hour: true })); assert.equal((await s.now())!.mailed, true);
+  on(2 * HOUR); await did(s.want('notes')); await did(s.more({ what: 'notes', yes: true, hour: false })); const by = (await s.now())!; assert.deepEqual([by.mailed, by.scopes.includes('mail:read'), by.scopes.includes('notes:read')], [true, false, true]);
+});
 type Wanted = AnswerOf<'access.wanted'>;
 test('nothing’s asking unless it really did, in the last ten minutes', async (t) => {
   const on = clock(t), s = await asker(), look = () => did<Wanted>(s.wanted()); assert.equal(await refused(s.wanted()), 'not_found');
