@@ -19,7 +19,9 @@ async function talk(o: Partial<Actor> = {}) {
     const v = x.v ?? V, name = params.name ?? params.uri, h = { 'mcp-protocol-version': String(v), 'mcp-method': method, ...(typeof name === 'string' ? { 'mcp-name': name } : {}), ...x.h };
     return raw({ jsonrpc: '2.0', id: ++id, method, params: { ...params, _meta: x.meta ?? { [`${META}protocolVersion`]: v, [`${META}clientCapabilities`]: x.can ?? {}, [`${META}clientInfo`]: { name: 't', version: '1' } } } }, Object.fromEntries(Object.entries(h).filter((e): e is [string, string] => e[1] !== null)));
   };
-  const use = async (name: string, args: object, x: { can?: object; answer?: unknown; more?: object } = {}) => { const r = await ask('tools/call', { name, arguments: args, ...(x.answer === undefined ? {} : { inputResponses: x.answer }), ...x.more }, { can: x.can }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.result; };
+  /** (what's put to them is named by its change, so what's written here as `approve` is sent under the name it was last asked by) */
+  const names = new Map<string, string>(), named = (key: string, v: unknown) => v && typeof v === 'object' && 'approve' in v ? { [names.get(key) ?? 'approve']: v.approve } : v;
+  const use = async (name: string, args: object, x: { can?: object; answer?: unknown; more?: object } = {}) => { const key = JSON.stringify([name, args]), r = await ask('tools/call', { name, arguments: args, ...(x.answer === undefined ? {} : { inputResponses: named(key, x.answer) }), ...x.more }, { can: x.can }); assert.equal(r.status, 200, JSON.stringify(r.body)); const [is] = Object.keys(r.body.result.inputRequests ?? {}); if (is) names.set(key, is); return r.body.result; };
   const items = async () => (await core.ok(maya, 'items.list', { query: { limit: 100 } })).items;
   return { env, core, s, be, raw, ask, use, items, make: async (item: NewItem) => (await core.ok(maya, 'items.make', { body: item })).item, titles: async () => (await items()).map((i) => i.title).sort(), waiting: async () => (await core.ok(maya, 'plans.list')).plans.filter((p) => p.state === 'proposed') };
 }
@@ -63,7 +65,7 @@ test('one that’s been stopped is still answered: told by whom, and nothing of 
   const { ask, be, use } = await talk(), SEES: Partial<Actor>[] = [{ scopes: ['day:read'] }, { scopes: MAIL }], names = async () => (await ask('tools/list')).body.result.tools.map((t: { name: string }) => t.name) as string[];
   for (const held of ['person', 'owner', 'unchecked'] as const) {
     const why = stopped({ held, name: 'Maya' }), all: string[][] = []; for (const sees of SEES) {
-      be({ ...sees, held }); assert.equal((await ask('server/discover')).body.result.instructions, why); all.push(await names()); const r = await use('add_task', { title: 'Milk' }); assert.deepEqual([r.isError, r.content[0].text], [true, why]);
+      be({ ...sees, held }); assert.equal((await ask('server/discover')).body.result.instructions, why); for (const m of ['server/discover', 'tools/list']) assert.equal((await ask(m)).body.result.ttlMs, 0, 'and it isn’t kept, as she may let it go on'); all.push(await names()); const r = await use('add_task', { title: 'Milk' }); assert.deepEqual([r.isError, r.content[0].text], [true, why]);
       const card = await ask('resources/list', {}, { can: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } } }); assert.equal(card.body.result, undefined);
     }
     assert.deepEqual(all[0], all[1], 'the tools don’t say what it was allowed'); assert.ok(all[0]!.includes('add_task'));
@@ -73,7 +75,7 @@ test('one that’s been stopped is still answered: told by whom, and nothing of 
 /* ---- a yes in InFlite, without losing the chat ---- */
 const LINK = { elicitation: { form: {}, url: {} } }, bins = { title: 'Bins', space: 'spc_home' }, said = (action: string, content?: object) => ({ approve: { action, ...(content ? { content } : {}) } }), of = (r: any) => r.structuredContent as { state: string; change: string; say: string; open?: string; item?: string };
 /** The one thing it's asked to put to them. */
-const asked = (r: any) => { assert.deepEqual([r.resultType, Object.keys(r.inputRequests ?? {}), r.requestState, r.content, r.structuredContent], ['input_required', ['approve'], undefined, undefined, undefined], JSON.stringify(r)); assert.equal(r.inputRequests.approve.method, 'elicitation/create'); return r.inputRequests.approve.params as { mode: string; message: string; url: string; requestedSchema?: { type: string; properties: Record<string, object> } }; };
+const asked = (r: any) => { const all = Object.values(r.inputRequests ?? {}) as any[]; assert.deepEqual([r.resultType, all.length, r.requestState, r.content, r.structuredContent], ['input_required', 1, undefined, undefined, undefined], JSON.stringify(r)); assert.equal(all[0].method, 'elicitation/create'); return all[0].params as { mode: string; message: string; url: string; requestedSchema?: { type: string; properties: Record<string, object> } }; };
 test('a change that waits comes with a link to it, which holds its id and nothing else, and is given once', clocked(async ({ use, waiting }) => {
   const q = asked(await use('add_task', bins, { can: LINK })), [plan] = await waiting(); assert.deepEqual(q, { mode: 'url', message: `${plan!.title}. It needs your yes in InFlite.`, url: `${OWN}/ask/plan/${plan!.id}` }); assert.match(q.message, /“Bins”/);
   const again = await use('add_task', bins, { can: LINK }); assert.deepEqual([again.resultType, again.isError, again.inputRequests, of(again).state, of(again).change], ['complete', undefined, undefined, 'waiting', plan!.id]); assert.equal((await waiting()).length, 1);
@@ -154,6 +156,12 @@ test('the answer’s looked at from the start, with the app and the change as th
   let n = 0; const then = async (change: () => unknown, why: string, args: object = { title: `Milk ${n++}` }, name = 'add_task') => { be(); assert.equal(asked(await use(name, args, { can: LINK })).mode, 'form', why); await change(); const r = await use(name, args, { can: LINK, answer: ticks({ s0: true }) }); assert.equal(r.resultType, 'complete'); assert.notEqual(of(r)?.state, 'done', why); };
   for (const [more, why] of [[{ scopes: MAIL }, 'Mail turned on'], [{ known: false }, 'no longer known'], [{ acts: 'ask' }, 'asks in InFlite now'], [{ held: 'person' }, 'stopped']] as [Partial<Actor>, string][]) await then(() => be(more), why); assert.deepEqual(await titles(), []);
   be(); const args = { title: 'Soap' }; asked(await use('add_task', args, { can: LINK })); const r = await use('add_task', args, { can: { elicitation: { url: {} } }, answer: ticks({ s0: true }) }); assert.equal(of(r).state, 'waiting', 'nor from one that couldn’t have shown it');
+}));
+test('an answer is to the change it was asked about, and never to one that took its place', chats(async ({ use, waiting, titles }) => {
+  const a = several(own('a', 'Milk')), ra = await use('propose_plan', a, { can: LINK }), [first] = await waiting(), b = { ...several(own('a', 'Tell Tom on Friday')), instead: first!.id }, rb = await use('propose_plan', b, { can: LINK }), [next] = await waiting(); asked(ra); asked(rb); assert.deepEqual([Object.keys(ra.inputRequests), Object.keys(rb.inputRequests)], [[first!.id], [next!.id]]);
+  // (she says yes to Milk, in the chat that asked her that. By then it's something else that waits)
+  for (const answer of [{ [first!.id]: ticks({ s0: true }).approve }, ticks({ s0: true }), { approve: ticks({ s0: true }).approve, [first!.id]: ticks({ s0: true }).approve }]) for (const args of [a, b]) { const r = await use('propose_plan', args, { can: LINK, answer: { ...answer, approve: undefined, ...('approve' in answer ? { was: answer.approve } : {}) } }); assert.notEqual(of(r)?.state, 'done'); } assert.deepEqual(await titles(), []);
+  assert.equal(of(await use('propose_plan', b, { can: LINK, answer: ticks({ s0: true }) })).state, 'done'); assert.deepEqual(await titles(), ['Tell Tom on Friday']);
 }));
 test('only a tick that was asked for is one, and one thing that’s wrong spoils it all', chats(async ({ use, titles, waiting }) => {
   const args = several(own('a', 'Milk'), own('b', 'Eggs')); assert.equal(asked(await use('propose_plan', args, { can: LINK })).mode, 'form');

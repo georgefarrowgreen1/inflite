@@ -24,7 +24,7 @@ async function talk(way: Way, o: Partial<Actor> = {}, can: object = UI) {
   };
   const use = async (name: string, args: object, as = KEY): Promise<Got> => { const { result } = (await ask('tools/call', { name, arguments: args }, as)).body, text = result.content.at(-1).text as string; let out: any; try { out = JSON.parse(text); } catch { /* plain words */ } return { card: result.structuredContent, out, text, isError: result.isError, result }; };
   const items = async () => (await core.ok(maya, 'items.list', { query: { limit: 100 } })).items, plan = async (change: string) => (await core.ok(maya, 'plans.list')).plans.find((p) => p.id === change);
-  return { env, core, s, be, raw, hello, ask, use, items, plan, before, make: async (item: NewItem) => (await core.ok(maya, 'items.make', { body: item })).item, titles: async () => (await items()).map((i) => i.title).sort(), yeses: () => s.asked.filter((a) => a.name === 'plans.yes' || a.name === 'plans.approve').length };
+  return { env, core, s, be, /** what it says it can do from now on */ says: (c: object) => { can = c; }, raw, hello, ask, use, items, plan, before, make: async (item: NewItem) => (await core.ok(maya, 'items.make', { body: item })).item, titles: async () => (await items()).map((i) => i.title).sort(), yeses: () => s.asked.filter((a) => a.name === 'plans.yes' || a.name === 'plans.approve').length };
 }
 type Talk = Awaited<ReturnType<typeof talk>>;
 /** Runs it in each way of speaking, with the clock held. */
@@ -130,6 +130,25 @@ test('what’s too long to be shown whole is approved in InFlite, and the card s
   const r = await t.use('card_yes', { change: id, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.long, r.card.state, r.out.open, t.yeses()], [false, true, 'waiting', card.open, 0]); assert.doesNotMatch(r.text, /whole/); assert.deepEqual(await t.titles(), []);
   assert.equal((await put(t, [step('a', 'Oats')])).card.long, undefined);
 }, CHAT));
+test('a yes on a card is only for what a card was sent for, and not for what was put to her as a link or a form', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse(START) }); try {
+    const t = await talk('new', CHAT), FORM = { elicitation: { form: {}, url: {} } }, press = async (steps: object[], why: string, can: object, answer?: string) => {
+      t.says(can); const args = { title: why, steps }, r = (await t.ask('tools/call', { name: 'propose_plan', arguments: args })).body.result, id = (await t.core.ok(maya, 'plans.list')).plans.find((p) => p.state === 'proposed')!.id;
+      if (answer) { const [name] = Object.keys(r.inputRequests); await t.ask('tools/call', { name: 'propose_plan', arguments: args, inputResponses: { [name!]: { action: answer } } }); }
+      t.says(UI); const y = await t.use('card_yes', { change: id, steps: steps.map((x) => (x as { id: string }).id) }); assert.deepEqual([y.card.state, y.card.here, y.out.open], ['waiting', false, `${OWN}/ask/plan/${id}`], why); assert.deepEqual(await t.titles(), [], why); if (can === FORM) assert.equal((await t.use('card_state', { change: id })).card.here, false, why);
+      // (nor when it's core that's asked)
+      assert.equal((await t.core.ok({ ...claude, ...CHAT, via: 'system' }, 'plans.yes', { body: { id, how: 'card' } })).state, 'proposed', why); await t.core.ok(maya, 'plans.dismiss', { params: { id } });
+    };
+    await press(many(6), 'six, by a link', FORM); await press(many(2, 10), 'turned down in a form', FORM, 'decline'); await press(many(2, 20), 'said to be waiting', {});
+  } finally { mock.timers.reset(); }
+});
+test('one that shows cards has the offer of a yes in the chat too, once she’s said yes to one that could have had it', both(async (t) => {
+  const yes = async (steps: object[]) => (await t.core.ok(maya, 'plans.approve', { params: { id: (await put(t, steps)).change } })).chat; assert.equal(await yes([step('a', 'Bins', { space: 'spc_home' })]), undefined, 'shared'); t.be({ known: false }); assert.equal(await yes([step('a', 'Tea')]), undefined); t.be(); assert.equal(await yes([step('a', 'Milk')]), true); assert.equal(await yes([step('a', 'Eggs')]), undefined, 'once');
+}, { acts: 'ask' }));
+test('one that asks in the chat takes back what it added, and not what it changed', both(async (t) => {
+  const post = await t.make({ type: 'task', title: 'Post', data: {} }), { card } = await t.use('change_item', { id: post.id, version: 1, title: 'Letters' }); assert.deepEqual([card.state, card.undo], ['done', true]); t.be(CHAT); assert.equal((await t.use('card_state', { change: card.change })).card.undo, false);
+  const no = await t.use('card_undo', { change: card.change }); assert.deepEqual([no.card.state, no.out.open], ['done', card.open]); assert.deepEqual(await t.titles(), ['Letters']); await assert.rejects(t.core.ok({ ...claude, ...CHAT, via: 'system' }, 'plans.back', { body: { id: card.change } }), 'nor by core'); assert.deepEqual(await t.titles(), ['Letters']);
+}));
 test('one that’s paused hears that, and nothing of which cards or tools it had', both(async (t) => {
   t.be({ ...CHAT, held: 'person', scopes: [] }); const r = await t.use('add_task', { title: 'Milk' }); assert.equal(r.isError, true); assert.equal(r.text, 'Maya has paused this in InFlite.');
 }, CHAT));

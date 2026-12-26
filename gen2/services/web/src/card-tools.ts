@@ -1,7 +1,7 @@
 // InFlite's cards, joined to its tools: who's offered them, what each is told, and what their buttons do. What a card is, and all that it may be told, is ./cards.ts.
 // That a press came from a card is only the app's word for it, and an app can show its model what it was asked to hide. So each of these stands up by itself: whoever
 // calls it, whether a yes here is enough is worked out again at that moment, from the plan, the things in it and what the app may do as they are then.
-import { Refused, allowed, may, yours, type Actor, type AnswerOf, type Item } from '@inflite/contract';
+import { Refused, allowed, cardMay, may, yours, type Actor, type AnswerOf, type Item } from '@inflite/contract';
 import type { z } from 'zod';
 import { used } from './apps.ts';
 import { openOf, outcome, type Outcome } from './assist.ts';
@@ -44,10 +44,11 @@ const thing = (w: World, as: Actor, id: string): Promise<Item | null> => send(w,
 /** Whether a yes on a card is enough for this one, now: each thing it would change is read again, as its person has it. One that can't be read is one that isn't known.
  *  (One that can't see training isn't to know of a plan there. So for that one a session is always InFlite's own to say yes to, with a plan or without) */
 async function here(w: World, a: Actor, s: Seen): Promise<boolean> {
-  if (s.state !== 'proposed' || !s.plan || !could(a)) return false; const ids = [...new Set(s.plan.steps.flatMap((x) => x.target ?? []))]; if (ids.length > 5) return false;
+  // (what was put to them as a link or a form has been answered there, or will be)
+  if (s.state !== 'proposed' || !s.plan || (s.shown ?? 'card') !== 'card' || !could(a)) return false; const ids = [...new Set(s.plan.steps.flatMap((x) => x.target ?? []))]; if (ids.length > 5) return false;
   const all = await Promise.all(ids.map((id) => thing(w, asSystem(a), id))); return enough(a, s.plan, new Map(all.flatMap((i) => i ? [[i.id, i] as const] : [])), !may(a, 'rides:read') || s.trains !== false, s.whole === true);
 }
-const undoes = (a: Actor, s: Seen) => (s.state === 'done' || s.state === 'part-done') && !!s.plan && s.once > 0 && could(a);
+const undoes = (a: Actor, s: Seen) => (s.state === 'done' || s.state === 'part-done') && !!s.plan && s.once > 0 && could(a) && cardMay(s.plan.steps.filter((x) => s.did.includes(x.id)), a.acts);
 
 /* ---- what a card is told ---- */
 /** A card as it's sent: only in one of its shapes, and only from this server's own address. One that isn't right isn't sent at all. */
@@ -75,8 +76,12 @@ async function planCard(w: World, a: Actor, change: string, s: Seen, shut?: bool
   const state = outcome(w, a, change, s).state, p = s.plan; if (!p) return fit(w, HersCard, { card: 'hers', origin: w.own, open: openOf(w, change), state });
   const reads = allowed(a, ['items:read', 'notes:read']), ids = [...new Set(p.steps.flatMap((x) => x.target ?? []))], [yes, names] = await Promise.all([shut ? false : here(w, a, s), Promise.all(reads ? ids.map((id) => thing(w, a, id)) : [])]);
   const steps = p.steps.map((x) => { const it = x.do === 'create' ? made(x, a.zone) : null; if (it) return it; const name = x.do === 'create' ? x.item!.title : names.find((i) => i?.id === x.target)?.title; return { id: x.id, kind: 'change', ...(name ? { title: name, about: x.say } : { title: x.say.slice(0, 500), ...(x.say.length > 500 ? { about: x.say } : {}) }) }; });
-  return fit(w, YesCard, { card: 'yes', origin: w.own, open: openOf(w, change), zone: a.zone, app: a.app?.slice(0, 80) || 'the assistant', change, state, here: yes, ...(state === 'waiting' && may(a, 'mail:read') ? { mail: true } : state !== 'waiting' || yes || !could(a) ? {} : s.whole !== true ? { long: true } : a.acts !== 'own' && p.steps.some((x) => x.do === 'change') ? { already: true } : {}), undo: undoes(a, s), kept: s.did.length, ...only({ done: s.done }), steps });
+  const card = (yes: boolean) => fit(w, YesCard, { card: 'yes', origin: w.own, open: openOf(w, change), zone: a.zone, app: a.app?.slice(0, 80) || 'the assistant', change, state, here: yes, ...(state === 'waiting' && may(a, 'mail:read') ? { mail: true } : state !== 'waiting' || yes || !could(a) ? {} : s.whole !== true ? { long: true } : a.acts !== 'own' && p.steps.some((x) => x.do === 'change') ? { already: true } : {}), undo: undoes(a, s), kept: s.did.length, ...only({ done: s.done }), steps }), it = card(yes);
+  // (a yes on a card is taken only for what one was sent for, so that's kept before it goes)
+  return it && yes && !s.shown && !await put(w, a, p.id) ? card(false) : it;
 }
+/** Keeps that it's been put to them on a card, unless it's been put to them another way at that same moment. */
+const put = async (w: World, a: Actor, id: string) => (await send(w, 'plans.shown', asSystem(a), { body: { id, how: 'card' } })).first || (await send(w, 'plans.one', asSystem(a), { params: { id } })).shown === 'card';
 
 /* ---- what its buttons do ---- */
 const STALE = 'It’s been changed since that card was shown, so nothing was done.';
@@ -90,7 +95,7 @@ async function pressed(w: World, a: Actor, name: string, args: unknown) {
   // (a press is for what was on the card. If there's a newer one, or she's changed it herself, that's shown and nothing's done)
   if (name !== 'card_state' && s.plan?.id !== change) changed();
   else switch (name) {
-    case 'card_yes': if (s.state !== 'proposed') break; if (!await here(w, a, s)) { shut = true; no('say yes to this'); break; }
+    case 'card_yes': if (s.state !== 'proposed') break; if (s.shown !== 'card' || !await here(w, a, s)) { shut = true; no('say yes to this'); break; }
       try { s = await send(w, 'plans.yes', as, { body: { id: change, steps: 'steps' in q.data ? q.data.steps as string[] : [], how: 'card' } }); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await read(); changed(); break; }
       // (past what an app may do in an hour, none of it was tried)
       if (s.state !== 'proposed') await used(w, a, 'plans.make', { ids: [change] }); else if (!s.plan?.results.length) { shut = true; no('say yes to this'); } break;
@@ -109,5 +114,7 @@ export async function onCards(w: World, a: Actor, params: Bag, use: (w: World, a
     catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
   const got = await use(w, a, params) as { structuredContent?: Bag; isError?: boolean } | null, on = cardOf(name); if (!got || !on || got.isError || !got.structuredContent) return got;
   // (what was asked for has been done, or is waiting, whatever becomes of the card)
-  try { const change = got.structuredContent.change as string, card = on === 'day' ? dayCard(w, a, got.structuredContent as unknown as AnswerOf<'day.get'>) : await send(w, 'plans.one', asSystem(a), { params: { id: change } }).then((s) => planCard(w, a, s.plan?.id ?? change, s)); return card ? { ...got, structuredContent: card } : got; } catch (e) { refused(e, w); return got; }
+  try { const change = got.structuredContent.change as string, card = on === 'day' ? dayCard(w, a, got.structuredContent as unknown as AnswerOf<'day.get'>) : await send(w, 'plans.one', asSystem(a), { params: { id: change } }).then(async (s) => { const id = s.plan?.id ?? change;
+    // (one that asks first, and could have asked here if she'd chosen that: she's told so once she's said yes to it)
+    if (a.acts === 'ask' && await here(w, { ...a, acts: 'chat' }, s)) await send(w, 'plans.shown', asSystem(a), { body: { id, chat: true } }); return planCard(w, a, id, s); }); return card ? { ...got, structuredContent: card } : got; } catch (e) { refused(e, w); return got; }
 }

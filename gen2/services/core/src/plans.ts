@@ -1,6 +1,6 @@
 // A plan is steps that wait for a yes. Each is then done the way the person would have done it, so it's checked, told and
 // undone the same way; what can't be done says why, and the rest still is.
-import { Refused, cardMay, mine, type Actor, type Item } from '@inflite/contract';
+import { Refused, cardMay, mine, yours, type Actor, type Item } from '@inflite/contract';
 import { hashText, iso, newId, spaceOf, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { fitnessHome } from './fitness/home.ts';
@@ -17,7 +17,7 @@ type Plan = Awaited<ReturnType<Core['plans.make']>>['plan'];
 type Seen = Awaited<ReturnType<Core['plans.one']>>;
 type Result = NonNullable<Plan['results']>[number];
 interface PlanRow { id: string; account: string; title: string; asked: string | null; said: string | null; steps: string; state: Plan['state']; results: string; by: Plan['by']; mark: string | null; created: number; updated: number;
-  /** the app or key that put it forward, by its access, and the app's name */ app: string | null; app_name: string | null; same: string | null; once: 1 | 2 | null; own: number | null; shown: 'form' | 'link' | null; done: number | null; /** the one made in its place */ next: string | null; /** a person has changed it */ theirs: number | null; /** they could have been asked in the app itself */ chat: number | null; /** every step was said whole */ whole: number | null }
+  /** the app or key that put it forward, by its access, and the app's name */ app: string | null; app_name: string | null; same: string | null; once: 1 | 2 | null; own: number | null; shown: 'form' | 'link' | 'card' | null; done: number | null; /** the one made in its place */ next: string | null; /** a person has changed it */ theirs: number | null; /** they could have been asked in the app itself */ chat: number | null; /** every step was said whole */ whole: number | null }
 /** How long a plan waits, and how many may. */
 const WAITS = 7 * 864e5, MOST = 50;
 /** The same asked for within this long is the same change. And how many steps an app may do in an hour without their yes in InFlite. */
@@ -207,9 +207,9 @@ async function seen(c: Ctx, id: string): Promise<Seen> {
 /** As the person whose app it is. What the app isn't given is still out of reach, so nothing's done with what it couldn't have put forward. */
 const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', fresh: false, scopes: '*' } });
 /** Whether these steps are what an app may do by itself, going by how each thing is now. (Whether it can read Mail is the front door's to know, and it asks nothing of the kind for one that can.) */
-async function allOwn(c: Ctx, steps: Step[]): Promise<boolean> {
-  const had = await findAll(c.env.DB, steps.flatMap((s) => s.target ?? [])); return mine({ steps } as unknown as Parameters<typeof mine>[0], new Map([...had].map(([id, r]) => [id, toItem(r, { ...c.actor, spaces: undefined })])), { mail: false });
-}
+const allOwn = async (c: Ctx, steps: Step[]): Promise<boolean> => mine({ steps } as unknown as Parameters<typeof mine>[0], await asItIs(c, steps), { mail: false });
+/** What these steps are for, each as it is now and as its person has it. */
+const asItIs = async (c: Ctx, steps: Step[]) => new Map([...await findAll(c.env.DB, steps.flatMap((s) => s.target ?? []))].map(([id, r]) => [id, toItem(r, { ...c.actor, spaces: undefined })]));
 const adds = (steps: Step[]) => steps.some((s) => s.do === 'create' && s.item?.type === 'activity');
 /** Whether a training plan of theirs would make way for a session these add. It's made round whatever they've put in the diary themselves, so enough of those would leave none of it. (While Fitness is in the older InFlite, whether one's running there can't be told from here: so it may be) */
 export async function makesWay(c: Ctx, steps: Step[]): Promise<boolean> {
@@ -217,8 +217,11 @@ export async function makesWay(c: Ctx, steps: Step[]): Promise<boolean> {
 }
 /** Whether all of what it would do has been said, with nothing cut. A yes that's given anywhere but on InFlite's own page, on a card or a form, is only for a plan like that, whichever of its steps it's for. */
 export const saidWhole = (r: Pick<PlanRow, 'whole'>): boolean => r.whole === 1;
-/** What a yes on a card may never do, whatever the front door made of the rest. */
-export const notByCard = async (c: Ctx, row: PlanRow, steps: Step[]): Promise<boolean> => !saidWhole(row) || !cardMay(steps, c.actor.acts) || await makesWay(c, steps);
+/** Whether a yes on a card won't do for these steps: worked out here from the start, whatever the front door made of it. (Whether the app can read Mail, and whether it's on a job, are the front door's to know) */
+export async function notByCard(c: Ctx, row: PlanRow, steps: Step[]): Promise<boolean> {
+  const { held, known, acts } = c.actor; if (held || known !== true || !acts || !saidWhole(row)) return true;
+  return !yours({ steps } as unknown as Parameters<typeof yours>[0], await asItIs(c, steps), { mail: false, known, acts, waits: false, trains: await makesWay(c, steps), whole: true });
+}
 const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v;
 /** What a step does, whatever it's called. */
 const does = (s: Step) => JSON.stringify(sorted([s.do, s.item, s.target, s.patch, s.draft, s.args]));
@@ -269,7 +272,12 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
   async 'plans.one'(c) { return seen(c, c.params.id); },
   async 'plans.yes'(c) {
     const { id, steps, how } = c.body, row = await itsOwn(c, id); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
-    if (row.state === 'proposed' && row.created >= +c.now - WAITS && (how !== 'form' || row.shown === 'form' && isNew(row) && saidWhole(row)) && (how === 'card' ? !await notByCard(c, row, (JSON.parse(row.steps) as Step[]).filter((s) => !steps || steps.includes(s.id))) : await allOwn(c, JSON.parse(row.steps) as Step[]))) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
+    if (row.state === 'proposed' && row.created >= +c.now - WAITS) {
+      const all = JSON.parse(row.steps) as Step[], chosen = all.filter((s) => !steps || steps.includes(s.id));
+      // (a form or a card counts only where that's how it was put to them. When none of it was chosen, `carry` says so and does nothing)
+      const may = how === 'card' ? row.shown === 'card' && (!chosen.length || !await notByCard(c, row, chosen)) : (how !== 'form' || row.shown === 'form' && isNew(row) && saidWhole(row)) && await allOwn(c, all);
+      if (may) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
+    }
     return seen(c, id);
   },
   /** One statement keeps it, so that the same asked for twice at one moment is put to them once. */
@@ -281,6 +289,8 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
   async 'plans.back'(c) {
     const h = await heard(c, (await itsOwn(c, c.body.id)).id), { now } = h; if (h.state === 'undone') return seen(c, c.body.id);
     if (!now.once) throw new Refused('not_allowed', `${c.actor.name} said yes to that in InFlite, so only they can undo it, there.`);
+    // (what it could do unasked when it did this, it may not be let do now: then it takes back only what it added)
+    if (!cardMay((JSON.parse(now.steps) as Step[]).filter((s) => h.did.includes(s.id)), c.actor.acts)) throw new Refused('not_allowed', `Only ${c.actor.name} can undo that, in InFlite.`);
     await unwind(asPerson(c), now, { by: 'token', ...(now.app_name ? { app: now.app_name } : {}) }); return seen(c, c.body.id);
   },
 };
