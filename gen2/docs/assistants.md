@@ -7,6 +7,7 @@ Someone can let the assistant they already use (Claude, or any other that speaks
 - **What it sees, and whose.** They choose when it connects, and can change it in Settings, Assistants, at any time. Less is at once. More takes their passkey, and can be for an hour only. An assistant never gets files, folders or routes.
 - **How it makes changes.** *Asks you first*: every change waits in InFlite. *Asks in the chat*: something new may be said yes to there, on a card or a form, and a change to anything that’s already there still waits in InFlite. *Does your own at once*: what’s theirs alone is done, can be undone, and is written down.
 - **Always waits:** anything in a shared space or that reaches somebody else, anything whose words didn’t fit where it was shown, and everything while it can read Mail, or while it’s doing a job by itself.
+- **Asking other people.** It can write a vote on a few times: a title and those times, by itself, and nothing else. Its person reads all of it in InFlite, chooses who’s asked, and says yes there. It’s told how many can come, never who.
 - **Pausing** stops one, or all of them, and keeps how they were set. **Ending** one deletes its record.
 
 `mayActNow` in `packages/contract/src/actor.ts` decides what may be done without them, and says no when it isn’t told enough. `services/core` checks again, and goes by what’s stored.
