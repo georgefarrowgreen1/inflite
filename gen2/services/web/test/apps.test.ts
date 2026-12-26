@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import { Area, DIRECT, Refused, ScopeName, routes, type Actor, type Call, type Reach, type RouteName, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
-import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts'; import { jobsDue } from '../src/jobs.ts';
+import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { FILES, SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts'; import { jobsDue } from '../src/jobs.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
 const NEW = 'https://inflite.ai', json = (o: unknown, h: Record<string, string> = {}, origin = OWN) => ({ method: 'POST', headers: { origin, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
 /** An app, from registering itself to holding a token, with identity remembering what was allowed. */
@@ -100,7 +100,7 @@ const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   nothing: ['invite.look', 'weather.find', 'health'],
   'day:read': ['me.get', 'day.get', 'day.gaps', 'likes.get'],
   'items:read': ['items.list', 'items.get', 'library.get', 'search', 'bin.list'],
-  'notes:read': ['items.list', 'items.get', 'library.get', 'search', 'file.get', 'file.versions', 'file.version', 'files.room'],
+  'notes:read': ['items.list', 'items.get', 'library.get', 'search'],
   'people:read': ['people.list', 'people.get', 'photo.list', 'photo.get'],
   'plans:write': ['plans.make', 'plans.wish', 'plans.move', 'likes.suggest'],
   'weather:read': ['weather.get', 'weather.places', 'weather.warnings', 'weather.more', 'weather.record'],
@@ -113,9 +113,14 @@ const sorted = (x: Iterable<string>) => [...new Set(x)].sort();
 test('what an app can reach is on a list, GETs and all, for each permission and with every one', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, every = names.filter((n) => { const r = routes[n] as unknown as RouteSpec; return r.access !== 'internal' && r.path.startsWith('/v2/') && !fromOutside(n); }); assert.ok(every.length > 300);
   for (const has of [...ALL.map((x) => [x]), ALL, []] as Scope[][]) {
-    s.people[grant] = { ...s.people[grant]!, scopes: has, role: 'owner' }; const through: string[] = []; for (const n of every) { forgetLimits(); if (await codeOf(await s.go(requestFor(n, { headers: { authorization: `Bearer ${t.access_token}`, upgrade: 'websocket', origin: OWN } }))) !== 'not_allowed') through.push(n); }
+    s.people[grant] = { ...s.people[grant]!, scopes: has, role: 'owner' }; const through: string[] = []; for (const n of every) { forgetLimits(); const code = await codeOf(await s.go(requestFor(n, { headers: { authorization: `Bearer ${t.access_token}`, upgrade: 'websocket', origin: OWN } }))); if (code !== 'not_allowed' && code !== 'not_found') through.push(n); }
     assert.deepEqual(sorted(through), sorted([...REACHES.nothing!, ...has.flatMap((x) => REACHES[x] ?? [])]), has.join(' ') || 'nothing');
   }
+});
+test('there are no files for an app, whatever it was given; a key of theirs, and their own screens, have them', async () => {
+  const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
+  for (const p of ['/v2/files/doc_1', '/v2/files/doc_1/versions', '/v2/files/doc_1/versions/ver_1', '/v2/room']) { assert.equal(await codeOf(await s.go(p, { headers: { authorization: `Bearer ${t.access_token}` } })), 'not_found', p); assert.deepEqual(s.names(), [], 'it goes no further than the front door'); }
+  for (const n of FILES) { assert.doesNotThrow(() => gate(n, testActor({ via: 'token', scopes: ['notes:read'] })), n); assert.doesNotThrow(() => gate(n, testActor({})), n); } assert.equal((await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } })).status, 200);
 });
 test('no app or key of theirs opens a stream, whatever it may do: only InFlite’s own screens', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
@@ -348,8 +353,8 @@ test('one with every space is asked for with none left out, and one with only th
   const own = seeing({ spaces: [] }), text = await (await own.see()).text(); assert.match(text, /Long ride/); assert.doesNotMatch(text, /lunch|social/); assert.deepEqual(own.asked()[0]!.actor!.spaces, []);
 });
 test('one that can’t see the day, or whose time is up, sees nothing in it, and core isn’t asked', async () => {
-  for (const x of [{ scopes: ['people:read'] }, { scopes: [] }, { until: '2026-01-01T00:00:00Z' }] as Partial<Reach>[]) { const { see, asked } = seeing(x), r = await see(); assert.equal(r.status, 200); assert.deepEqual((await r.json() as { days: { date: string; moments: unknown[] }[] }).days.map((d) => [d.date, d.moments]), [['2026-12-27', []]]); assert.equal(asked().length, 0, JSON.stringify(x)); }
-  const { see, asked } = seeing({ scopes: ['day:read', 'items:write', 'mail:send'] }); await see(); assert.deepEqual(asked()[0]!.actor!.scopes, ['day:read'], 'nor is it ever asked for with what no app has');
+  for (const x of [{ scopes: ['people:read'] }, { scopes: ['items:read', 'rides:read'] }, { scopes: [] }, { until: '2026-01-01T00:00:00Z' }] as Partial<Reach>[]) { const { see, asked } = seeing(x), r = await see(); assert.equal(r.status, 200); assert.deepEqual((({ days, open }) => [open, ...days.map((d) => [d.date, d.moments])])(await r.json() as { open: boolean; days: { date: string; moments: unknown[] }[] }), [false, ['2026-12-27', []]], 'it’s said not to open it, as it may still read some of what’s in it'); assert.equal(asked().length, 0, JSON.stringify(x)); }
+  const { see, asked } = seeing({ scopes: ['day:read', 'items:write', 'mail:send'] }); assert.equal((await (await see()).json() as { open: boolean }).open, true); assert.deepEqual(asked()[0]!.actor!.scopes, ['day:read'], 'nor is it ever asked for with what no app has');
 });
 test('only a person asks it, and only of an app of their own', async () => {
   const { s, see, asked } = seeing(); assert.equal(await codeOf(await see('app_1', 'tom')), 'not_found'); assert.equal(await codeOf(await see('app_2')), 'not_found'); assert.equal(await codeOf(await see('dev_1')), 'not_found', 'a device isn’t one'); assert.equal(await codeOf(await see('app_1', 'nobody')), 'signed_out');

@@ -4,6 +4,7 @@ import { cursorOf, readCursor, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { textOf } from '../html.ts';
 import { pinned } from '../pins.ts';
+import { written } from '../spaces.ts';
 import { toItem, typesFor, visible, type Row } from '../store.ts';
 import { sizeOf, sortOf, wayOf } from '../words.ts';
 import { clip, count, dateName, dayName, firstLine, listOf, monthName } from './say.ts';
@@ -65,12 +66,12 @@ const WHERE = {
 } as const;
 export const libraryViews: Pick<Handlers<'core', Env>, 'library.get'> = {
   async 'library.get'(c) {
-    const { kind, folder, space, cursor, limit } = c.query, db = c.env.DB, spaces = JSON.stringify(await visible(db, c.actor, space)), at = readCursor(cursor), v: (string | number)[] = [spaces, JSON.stringify(typesFor(c.actor)), typeof at?.[0] === 'number' ? at[0] : Number.MAX_SAFE_INTEGER, typeof at?.[1] === 'string' ? at[1] : '~', limit + 1];
-    // what's in a folder is found by opening it, unless you asked for every note or every route
-    const where = folder ? "json_extract(i.data, '$.folder') = ?6" : kind === 'all' || kind === 'file' ? "NOT EXISTS (SELECT 1 FROM items f WHERE f.id = json_extract(i.data, '$.folder') AND f.deleted IS NULL AND f.space IN (SELECT value FROM json_each(?1)))" : 'true'; if (folder) v.push(folder);
-    const { results } = await db.prepare(`SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN (SELECT value FROM json_each(?2)) AND ${WHERE[kind]} AND ${where} AND (updated, id) < (?3, ?4) ORDER BY updated DESC, id DESC LIMIT ?5`).bind(...v).all<Row>();
+    const { kind, folder, space, cursor, limit } = c.query, app = c.actor.via === 'app', only = written(c.actor, 'i.id'), db = c.env.DB, spaces = JSON.stringify(await visible(db, c.actor, space)), at = readCursor(cursor), v: (string | number)[] = [spaces, JSON.stringify(typesFor(c.actor)), typeof at?.[0] === 'number' ? at[0] : Number.MAX_SAFE_INTEGER, typeof at?.[1] === 'string' ? at[1] : '~', limit + 1];
+    // what's in a folder is found by opening it, unless you asked for every note or every route. (An app has no folders to open, so it finds each by itself)
+    const where = folder ? "json_extract(i.data, '$.folder') = ?6" : !app && (kind === 'all' || kind === 'file') ? "NOT EXISTS (SELECT 1 FROM items f WHERE f.id = json_extract(i.data, '$.folder') AND f.deleted IS NULL AND f.space IN (SELECT value FROM json_each(?1)))" : 'true'; if (folder) v.push(folder);
+    const { results } = await db.prepare(`SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN (SELECT value FROM json_each(?2)) AND ${WHERE[kind]}${only} AND ${where} AND (updated, id) < (?3, ?4) ORDER BY updated DESC, id DESC LIMIT ?5`).bind(...v).all<Row>();
     // (what's kept at the top is found there wherever it is, and in its own place as well)
-    const top = cursor ? [] : await pinned(db, c.mine, `i.type IN (SELECT value FROM json_each(?3)) AND ${WHERE[kind]}${folder ? " AND json_extract(i.data, '$.folder') = ?4" : ''}`, [spaces, v[1], ...folder ? [folder] : []]);
+    const top = cursor ? [] : await pinned(db, c.mine, `i.type IN (SELECT value FROM json_each(?3)) AND ${WHERE[kind]}${only}${folder ? " AND json_extract(i.data, '$.folder') = ?4" : ''}`, [spaces, v[1], ...folder ? [folder] : []]);
     const rows = results.slice(0, limit), last = rows[rows.length - 1], a = await around(db, c.actor, [...rows, ...top], +c.now), drawn = (all: Row[]) => all.map((r) => shelved(r, c.actor, a));
     return { items: drawn(rows), next: results.length > limit && last ? cursorOf(last.updated, last.id) : null, pinned: drawn(top) };
   },

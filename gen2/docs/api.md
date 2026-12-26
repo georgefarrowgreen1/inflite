@@ -472,7 +472,7 @@ Change what an app may reach. Less is at once; more is for someone who’s just 
 
 - Who: signed in. At most 30 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "chat" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string }, busy?: boolean }`
+- Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "chat" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string }, busy?: boolean, hour?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[] } }`
 - Answer: `{ access: Access }`
 
 ### POST /v2/access/{id}/hold
@@ -2958,7 +2958,7 @@ A day as one of your apps would be given it now, so that you can see what it see
 - Who: signed in. At most 60 a minute
 - Sent in the address: `{ id: string }`
 - Sent in the query: `{ day: string }`
-- Answer: `{ days: DayView[], now: string, missing: Missing[] }`
+- Answer: `{ days: DayView[], now: string, missing: Missing[], open: boolean }`
 
 ### POST /v2/apps/allow
 

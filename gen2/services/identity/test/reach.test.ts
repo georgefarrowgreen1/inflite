@@ -4,6 +4,7 @@ import { DIRECT, Reach, ScopeName, allowed, routes, type Actor, type AnswerOf, t
 import { reachOf, wider } from '../src/reach.ts'; import { sweep } from '../src/sweep.ts'; import { did, join, refused, resolved, who, world, type World } from './support/people.ts';
 const MIN = 60e3, HOUR = 60 * MIN, iso = (t: number) => new Date(t).toISOString(), system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false }), every = [...ScopeName.options];
 const GRANT = `if2g_${'k'.repeat(43)}`, base: Reach = { scopes: ['day:read', 'items:read'], spaces: [], acts: 'ask', until: null };
+type Set = BodyOf<'access.set'>;
 /** The clock, which only moves when it's told to. */
 function clock(t: TestContext) { t.mock.timers.enable({ apis: ['Date'], now: Date.now() }); return (ms: number) => t.mock.timers.tick(ms); }
 /** Maya, and an app she let in. `old`: as a release from before this wrote it. */
@@ -11,8 +12,8 @@ async function letIn(o: { reach?: Partial<Reach>; asked?: Scope[]; old?: Scope[]
   const p = await join(w), a: Actor = { ...await who(w, p), fresh: true }, stale: Actor = { ...a, fresh: false }, reach = { ...base, ...o.reach }; let id = 'app_old';
   if (o.old) await w.db.prepare('INSERT INTO apps (id, hash, account, name, scopes, created, site) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(GRANT), p.id, 'Claude', JSON.stringify(o.old), Date.now(), 'https://2.inflite.ai').run();
   else id = (await w.t.ok(system(p.id), 'app.grant', { body: { grant: GRANT, name: 'Claude', scopes: reach.scopes, reach, asked: o.asked ?? ['day:read', 'items:read', 'notes:read', 'mail:read', 'plans:write'], known: o.known } })).access;
-  const set = (body: Partial<Reach>, as = a) => w.t.call(as, 'access.set', { params: { id }, body }), now = () => resolved(w, { token: GRANT }), row = () => w.row<{ scopes: string; reach: string | null; asked: string | null; known: number | null }>('SELECT scopes, reach, asked, known FROM apps WHERE id = ?', id);
-  return { w, p, a, stale, id, set, now, row, ok: async (body: Partial<Reach>, as = a) => (await did<{ access: { reach: Reach; first?: boolean } }>(set(body, as))).access, listed: async () => (await w.t.ok(a, 'access.list')).access.find((x) => x.id === id)! };
+  const set = (body: Set, as = a) => w.t.call(as, 'access.set', { params: { id }, body }), now = () => resolved(w, { token: GRANT }), row = () => w.row<{ scopes: string; reach: string | null; asked: string | null; known: number | null }>('SELECT scopes, reach, asked, known FROM apps WHERE id = ?', id);
+  return { w, p, a, stale, id, set, now, row, ok: async (body: Set, as = a) => (await did<{ access: { reach: Reach; first?: boolean } }>(set(body, as))).access, listed: async () => (await w.t.ok(a, 'access.list')).access.find((x) => x.id === id)! };
 }
 
 test('one from before keeps what it had', async () => {
@@ -91,6 +92,20 @@ test('an hour is an hour', async (t) => {
   // (what's on for the hour is in the list the page has, so sending that back doesn't make it for good)
   await s.ok({ scopes: ['day:read', 'mail:read'] }, s.stale); assert.deepEqual((await s.now())!.scopes, ['day:read', 'mail:read']);
   on(2 * MIN); by = (await s.now())!; assert.deepEqual([by.scopes, by.spaces, by.acts], [['day:read'], [], 'ask']); assert.equal((await s.listed()).reach!.more, undefined);
+});
+test('an hour that ends while the page is open leaves nothing of itself, whatever the page sends', async (t) => {
+  const on = clock(t), start = async () => { const s = await letIn(); await s.ok({ more: { scopes: ['mail:read'], spaces: ['spc_home'], until: iso(Date.now() + HOUR) } }); return s; }, after = async (s: Awaited<ReturnType<typeof letIn>>) => { const by = (await s.now())!; return [by.scopes, by.spaces]; }, list: Partial<Reach> = { scopes: ['day:read', 'mail:read'], spaces: ['spc_home', 'spc_club'] }, hour = { scopes: ['mail:read' as const], spaces: ['spc_home'] }, only = [['day:read'], ['spc_club']];
+  // (the list was drawn while the hour was on, and is sent once it's over: by a page that says what was for the hour, and by one that says nothing of it, however just they've shown it's them)
+  for (const body of [{ ...list, hour }, list]) { const s = await start(); on(61 * MIN); await s.ok(body); assert.deepEqual(await after(s), only); on(HOUR); await s.ok(body); assert.deepEqual(await after(s), only, 'nor the next time'); }
+  // (something else changed meanwhile, and there's been another hour since)
+  const s = await start(); on(61 * MIN); await s.ok({ until: iso(Date.now() + 90 * HOUR) }); await s.ok(list); assert.deepEqual(await after(s), only); await s.ok({ more: { scopes: ['items:read'], spaces: [], until: iso(Date.now() + HOUR) } }); on(61 * MIN); await s.ok({ scopes: ['day:read', 'mail:read', 'items:read'] }); assert.deepEqual((await s.now())!.scopes, ['day:read']);
+  // (and what's only taken off is still at once, for anyone signed in as them)
+  const less = await start(); on(61 * MIN); await less.ok({ scopes: ['day:read', 'mail:read'] }, less.stale); assert.deepEqual((await less.now())!.scopes, ['day:read']);
+});
+test('chosen once the hour’s over, it’s for good; and while it’s on, what the page says was for the hour stays so', async (t) => {
+  const on = clock(t), s = await letIn(), none = { scopes: [], spaces: [] }, hour = { scopes: ['mail:read' as const], spaces: [] }; await s.ok({ more: { ...hour, until: iso(Date.now() + HOUR) } }); await s.ok({ scopes: ['day:read', 'items:read', 'mail:read'], spaces: ['spc_home'], hour }); on(61 * MIN); assert.deepEqual([(await s.now())!.scopes, (await s.now())!.spaces], [['day:read', 'items:read'], ['spc_home']]);
+  assert.equal(await refused(s.set({ scopes: ['day:read', 'mail:read'], hour: none }, s.stale)), 'confirm'); await s.ok({ scopes: ['day:read', 'mail:read'], hour: none }); on(61 * MIN); assert.deepEqual((await s.now())!.scopes, ['day:read', 'mail:read']);
+  await s.ok({ scopes: ['mail:read'] }); assert.deepEqual((await s.now())!.scopes, ['mail:read'], 'what lasts by now goes on lasting, whoever says nothing of an hour'); assert.ok(!('once' in (await s.listed()).reach!));
 });
 test('no longer than an hour, whatever’s asked, and taken away before it’s over it’s gone at once', async (t) => {
   const on = clock(t), s = await letIn(), give = { more: { scopes: ['mail:read' as const], spaces: [], until: iso(Date.now() + 900 * HOUR) } }; await s.ok(give); await s.ok({ scopes: ['day:read'] }, s.stale); assert.deepEqual((await s.now())!.scopes, ['day:read']); await s.ok(give); on(61 * MIN); assert.deepEqual((await s.now())!.scopes, ['day:read']);

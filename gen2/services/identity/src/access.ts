@@ -6,7 +6,7 @@ import { DAY, KEPT, type C } from './env.ts';
 import { connected } from './gen1.ts';
 import { ALLOWS, allowsOf, heldOf, mayConnect, paced, pacedOut } from './holds.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
-import { askedOf, changed, hasReadMail, isOver, keptOf, readsMail, reachOf, wider } from './reach.ts';
+import { askedOf, changed, hasReadMail, isOver, keptOf, onceOf, readsMail, reachOf, wider, written } from './reach.ts';
 import { VIA } from './recover.ts';
 import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
 import { accountOf, dropCookie, endAsked, endSessions, must, noted, OPENS, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
@@ -83,12 +83,12 @@ export const access = {
       // (the front door's sign-in library lets go of an app for good the first time it's refused, so nothing said here would let it in again)
       if (isOver(was.until, now)) throw new Refused('cannot', 'Its time is up. To let it in again, connect it again from the app.');
       if ([...b.scopes ?? [], ...b.more?.scopes ?? []].some((s) => !asked.includes(s))) throw new Refused('cannot', 'It never asked for that. To give it more, connect it again from the app.', { field: 'scopes' });
-      const to = changed(was, b, now); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
+      const to = changed(was, b, now, onceOf(row)); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
       if (b.acts === 'chat' && !row.known) throw new Refused('cannot', UNKNOWN, { field: 'acts' });
       if (!c.actor.fresh && wider(was, to)) throw new Refused('confirm');
       // (that it could read Mail is never forgotten: it may still say something it read there)
       const mailed = hasReadMail(row) || readsMail([...to.scopes, ...to.more?.scopes ?? []]);
-      if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]', mailed = CASE WHEN ?7 THEN 1 ELSE mailed END WHERE account = ?1 AND id = ?2 AND reach IS ?5 AND scopes = ?6 RETURNING id").bind(a, id, JSON.stringify(to), JSON.stringify(asked), row.reach, row.scopes, Number(mailed)).first()) continue;
+      if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]', mailed = CASE WHEN ?7 THEN 1 ELSE mailed END WHERE account = ?1 AND id = ?2 AND reach IS ?5 AND scopes = ?6 RETURNING id").bind(a, id, written(to, row), JSON.stringify(asked), row.reach, row.scopes, Number(mailed)).first()) continue;
       if (JSON.stringify(to) !== JSON.stringify(was)) { await noted(db, a, `Changed what ${row.name} may reach`, c.place, now, 'reach').run(); c.touch(a, 'account'); }
       return { access: appOf((await find()) ?? { ...row, reach: JSON.stringify(to) }, (await db.prepare(LATELY).bind(a, lately(now)).all<Use>()).results, now, c.actor.access, allowsOf(await db.prepare(ALLOWS).first<string>('v'))) };
     }

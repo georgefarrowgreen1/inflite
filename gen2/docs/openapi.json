@@ -5393,6 +5393,44 @@
          },
          "busy": {
           "type": "boolean"
+         },
+         "hour": {
+          "type": "object",
+          "properties": {
+           "scopes": {
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "day:read",
+              "items:read",
+              "notes:read",
+              "items:write",
+              "people:read",
+              "mail:read",
+              "mail:send",
+              "plans:write",
+              "rides:read",
+              "rides:write",
+              "health:write",
+              "weather:read",
+              "money:read"
+             ]
+            }
+           },
+           "spaces": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 80
+            }
+           }
+          },
+          "required": [
+           "scopes",
+           "spaces"
+          ]
          }
         }
        }
@@ -6156,12 +6194,16 @@
            "items": {
             "$ref": "#/components/schemas/Missing"
            }
+          },
+          "open": {
+           "type": "boolean"
           }
          },
          "required": [
           "days",
           "now",
-          "missing"
+          "missing",
+          "open"
          ]
         }
        }
