@@ -89,6 +89,10 @@ describe('what it can’t see', () => {
 
 describe('keeping it', () => {
   test('four things, one a ride, by a yes on the card', clocked(async () => { const w = await world(), r = await w.wish(), k = await w.keep(r.plan!.id); assert.deepEqual([k.state, k.once, k.did.length, k.rest, k.offers], ['done', 2, 4, undefined, undefined]); assert.deepEqual(await w.titles(), ['Call the bank', 'Dentist', 'Long ride', 'Post the parcel']); }));
+  test('on a card, by the same rule as any other plan: not while a training plan would make way, and not when its words were cut', clocked(async () => {
+    const w = await world(), chat = (await w.wish()).plan!.id; assert.deepEqual((await w.keep(chat, { how: 'card' })).once, 2);
+    const x = await world(), id = (await x.wish()).plan!.id; await x.core.env.DB.prepare('UPDATE plans SET whole = 0 WHERE id = ?1').bind(id).run(); assert.equal((await x.keep(id, { how: 'card' })).state, 'proposed'); assert.deepEqual(await x.titles(), []);
+  }));
   test('at once, only what may be done at once: a ride waits', clocked(async () => { const w = await world(), r = await w.wish(); assert.equal((await w.keep(r.plan!.id, { how: 'once' })).state, 'proposed'); assert.deepEqual(await w.titles(), []); const own = await w.keep(r.plan!.id, { how: 'once', steps: ['2', '3'] }); assert.deepEqual([own.state, own.once, own.did], ['part-done', 1, ['2', '3']]); assert.deepEqual(await w.titles(), ['Dentist', 'Post the parcel']); }));
   test('one that doesn’t fit any more is offered again, and the rest are kept', clocked(async () => {
     const w = await world(), r = await w.wish(); await add(w.env, maya, event('Physio', TUE, '14:45', '16:00')); const k = await w.keep(r.plan!.id); assert.deepEqual([k.state, k.did], ['part-done', ['1', '3', '4']]); assert.deepEqual(await w.titles(), ['Call the bank', 'Long ride', 'Physio', 'Post the parcel']);
@@ -125,6 +129,13 @@ describe('moving one', () => {
   test('one put in its place with times InFlite didn’t choose has none to choose from', clocked(async () => { const w = await world(), r = await w.wish(), to = when(r, 'Dentist')[1]!, { plan } = await w.core.ok(w.app, 'plans.make', { body: { title: 'Mine', instead: r.plan!.id, steps: [{ id: 'a', do: 'create', say: 'x', item: { type: 'task', title: 'Milk', space: 'me', data: {} } }] } as never }); await refuses(w.move(r.plan!.id, '2', to), /changed_elsewhere/); await refuses(w.move(plan.id, 'a', to), /cannot/); const again = await w.wish(); assert.ok(again.plan && again.plan.id !== r.plan!.id && again.plan.id !== plan.id, 'what was changed for another isn’t what it asks for now'); }));
   test('one that’s been answered can’t be', clocked(async () => { const w = await world(), r = await w.wish(); await w.keep(r.plan!.id); await refuses(w.move(r.plan!.id, '2', when(r, 'Dentist')[1]!), /already_done/); }));
 });
+
+test('times found in a job are left by that job; once it’s finished the app neither moves them nor keeps them, and she may', clocked(async () => {
+  const w = await world(), job = { ...w.app, waits: true, job: 'run_1' }, r = await w.wish(four(), job), id = r.plan!.id, key = keyOf(r, 'Long ride'), runs = async () => (await w.core.ok(maya, 'plans.list')).plans.filter((p) => p.state === 'proposed').map((p) => p.run); assert.deepEqual(await runs(), ['run_1']);
+  const m = await w.move(id, key, when(r, 'Long ride')[1]!, job); assert.deepEqual(await runs(), ['run_1']); const now = m.plan!.id, was = first(m, 'Long ride');
+  await refuses(w.move(now, key, when(m, 'Long ride')[1]!), /cannot/); const full = first(m, 'Dentist')!.slice(0, 10), free = when(m, 'Long ride').find((t) => t !== was && t.slice(0, 10) !== full)!; await add(w.env, maya, event('Physio', full, '00:00', '23:00')); const k = await w.keep(now); assert.equal(k.state, 'proposed'); assert.equal(k.plan?.id, now); assert.deepEqual(await runs(), ['run_1']); assert.deepEqual(await w.titles(), ['Physio']);
+  const hers = await w.move(now, key, free, maya); assert.equal(first(hers, 'Long ride'), free); assert.deepEqual(await runs(), ['run_1']);
+}));
 
 describe('for her alone', () => {
   const see = { id: 'app_claude', scopes: claude.scopes as never, spaces: [] as string[] };

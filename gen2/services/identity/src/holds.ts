@@ -28,6 +28,8 @@ export async function mayConnect(db: D1Database, known: boolean): Promise<void> 
 /* ---- reading far too much ---- */
 /** What's opening an email: a conversation, or one message of it as it came. And asking to see more, which isn't a GET and changes nothing. Anything else that isn't one is taken for a change. */
 const MAIL = new Set<string>(['mail.thread', 'mail.original']), ASKS = 'access.want', kindOf = (route: string) => MAIL.has(route) ? 'mail' : route === ASKS || (routes[route as RouteName] as unknown as RouteSpec).method === 'GET' ? 'read' : 'change';
+/** What one from before any of this may reach is moved to where this release keeps it, once it's stopped. A release from before knows nothing of a pause, and goes by the older column alone: so if InFlite's ever put back to one, what's stopped has nothing there, and here it's as it was. */
+const outOfOld = (db: D1Database) => { const had = "CASE WHEN scopes LIKE '%\"items:read\"%' AND scopes NOT LIKE '%\"notes:read\"%' THEN json_insert(scopes, '$[#]', 'notes:read') ELSE scopes END"; return db.prepare(`UPDATE apps SET asked = COALESCE(asked, ${had}), reach = json_object('scopes', json(${had}), 'spaces', 'all', 'acts', 'ask', 'until', NULL), scopes = '[]' WHERE held IS NOT NULL AND reach IS NULL AND json_valid(scopes)`); };
 /** Counts one more, in the one batch with whether that was too many, so that of any number at once each is counted and only one is the one that pauses it. The last hour is the last sixty minutes by the clock. */
 export function paced(db: D1Database, id: string, route: string, now: number): D1PreparedStatement[] {
   const minute = Math.floor(now / MIN), what = kindOf(route);
@@ -45,6 +47,7 @@ export function paced(db: D1Database, id: string, route: string, now: number): D
 export async function pacedOut(c: Any, r: D1Result[]): Promise<boolean> {
   const was = r[1]!.results[0] as { id: string; account: string; name: string; pause: string } | undefined;
   if (was) {
+    await outOfOld(c.env.DB).run().catch((e: unknown) => console.error(JSON.stringify({ where: 'identity:pause', what: 'what it had wasn’t moved', ...faultOf(e) })));
     const say = parsed<Pause>(was.pause)?.why === 'mail' ? `It opened ${MOST.mail} emails in an hour.` : `It asked for ${MOST.much} things in an hour.`;
     // (told whatever becomes of the line in their history: it's paused by now, and nothing would tell them later)
     c.tell({ account: was.account, title: `${was.name} is paused`, body: `${say} Let it go on, or end it.`, url: `/settings/access/${encodeURIComponent(was.id)}`, tag: `held-${was.id}`, kind: 'account' }); c.touch(was.account, 'account');
@@ -68,7 +71,7 @@ export const holds: Pick<Handlers<'identity', Env>, 'access.hold' | 'assistants.
     if (!on && !c.actor.fresh) throw new Refused('confirm');
     // (as `access.set` says: what it signed in with has gone)
     if (isOver(keptOf(row, now, 'app').until, now)) throw new Refused('cannot', 'Its time is up. To let it in again, connect it again from the app.');
-    const r = on ? await db.batch([db.prepare("UPDATE apps SET held = COALESCE(held, ?1), pause = json_object('why', 'you', 'at', ?1) WHERE account = ?2 AND id = ?3 AND pause IS NULL RETURNING id").bind(now, a, id)])
+    const r = on ? await db.batch([db.prepare("UPDATE apps SET held = COALESCE(held, ?1), pause = json_object('why', 'you', 'at', ?1) WHERE account = ?2 AND id = ?3 AND pause IS NULL RETURNING id").bind(now, a, id), outOfOld(db)])
       : await db.batch([db.prepare(`UPDATE apps SET pause = NULL, held = CASE WHEN ${BARRED} THEN held END WHERE account = ?2 AND id = ?3 AND held IS NOT NULL RETURNING id`).bind(await allowed(db), a, id), db.prepare('DELETE FROM paces WHERE access = (SELECT id FROM apps WHERE account = ? AND id = ?)').bind(a, id)]);
     if (r[0]!.results.length) { await noted(db, a, on ? `Paused ${row.name}` : `Let ${row.name} go on`, c.place, now, 'reach').run(); c.touch(a, 'account'); } return ok;
   },
@@ -79,7 +82,7 @@ export const holds: Pick<Handlers<'identity', Env>, 'access.hold' | 'assistants.
     const r = await db.batch<{ account: string }>([
       db.prepare("INSERT INTO settings (k, v, at) VALUES ('assistants', ?1, ?2) ON CONFLICT (k) DO UPDATE SET v = ?1, at = ?2").bind(who, now),
       db.prepare(`UPDATE apps SET held = CASE WHEN ${BARRED} THEN COALESCE(held, ?2) WHEN pause IS NULL THEN NULL ELSE held END`).bind(who, now),
-      db.prepare('INSERT INTO owner_log (at, say) VALUES (?, ?)').bind(now, LOG[who]), db.prepare('SELECT DISTINCT account FROM apps')]);
+      db.prepare('INSERT INTO owner_log (at, say) VALUES (?, ?)').bind(now, LOG[who]), db.prepare('SELECT DISTINCT account FROM apps'), outOfOld(db)]);
     for (const { account } of r[3]!.results) c.touch(account, 'account'); return standing(db, now);
   },
 };

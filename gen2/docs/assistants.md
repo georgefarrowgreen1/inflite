@@ -25,4 +25,10 @@ The owner can shut out one app for everyone, or all of them, in Settings, Owner,
 
 ## Going back a release
 
-Going back past 3.17.1 is safe, and assistants lose what they were given: what one may do is kept in `apps.reach`, which an older version doesn’t know, and the older column is left empty. So nothing is let see more than it was. Each has to be connected again there. Sent forward once more, they’re as they were set.
+What one may do is kept in `apps.reach`, which a release from before 3.17.1 doesn’t know. It goes by the older column, `scopes`, alone.
+
+- **One connected or changed since, or stopped,** has nothing there, so it’s let see nothing until it’s connected again. A pause holds.
+- **One from before that nobody has touched** goes on as it did then, changes that wait and all.
+- **Keys and iPhone passes made since** (Widgets and sharing) do nothing there. Make new ones.
+
+Sent forward once more, they’re all as they were set. Find what the older release left behind: anyone who deleted their account meanwhile has rows in `jobs`, `runs`, `likes` and `like_times` that it didn’t know to take.

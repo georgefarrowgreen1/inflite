@@ -164,6 +164,9 @@ test('starting one, it’s told how they like things, if it may see their day; a
   await t.core.ok(maya, 'likes.set', { body: { before: '09:30', room: 15, clear: [] } }); await hired(t); const { likes } = await start(t); assert.deepEqual([likes.times.before, likes.times.room], ['09:30', 15]);
   t.be({ scopes: ['items:read', 'plans:write'] }); assert.equal((await start(t)).likes, null); t.be({ mailed: true }); await t.use('suggest_job', { ...WEEK, name: 'Pay everyone' }); assert.equal((await t.core.ok(maya, 'jobs.list')).jobs.find((j) => j.name === 'Pay everyone')!.by!.mailed, true);
 }));
+test('times it finds while it’s doing one are left by it', clocked(async (t) => {
+  await hired(t); const { run } = await start(t); await t.use('plan_times', { title: 'Next week', things: [{ title: 'Dentist', type: 'event', minutes: 45, from: '2027-01-05', to: '2027-01-08' }] }); assert.deepEqual((await t.core.ok(maya, 'plans.list')).plans.map((p) => p.run), [run]);
+}));
 test('paused as it starts one, it’s given nothing of theirs', clocked(async (t) => { await hired(t); t.s.answers['access.used'] = () => ({ held: true }); const no = await t.use('start_job', { name: WEEK.name }); assert.equal(no.isError, true); assert.match(no.text, /Maya has paused this/); assert.doesNotMatch(no.text, /two rides/); }));
 test('one that can’t put anything forward has no tools for jobs, and can’t use them by asking; nor can a key', clocked(async (t) => {
   const list = async () => ((await t.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools as { name: string }[]).map((x) => x.name).filter((n) => /_job$/.test(n)); assert.deepEqual(await list(), ['suggest_job', 'start_job', 'finish_job']); t.be({ scopes: ['items:read'] }); assert.deepEqual(await list(), []); for (const [n, a] of [['suggest_job', WEEK], ['start_job', { name: 'x' }], ['finish_job', { run: 'run_x' }]] as const) assert.equal((await t.use(n, a)).isError, true, n);

@@ -77,6 +77,11 @@ async function shown(db: D1Database, actor: Actor, every: Kept[], now: number): 
     return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.app && e.account === actor.account && !outside(actor) ? `${e.app}, for you` : e.who, ...(e.why && !some ? { why: e.why } : {}), say: some ? bare(e, row, actor) : e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
   });
 }
+/** What a plan did, oldest first: which have been put back since, and whether any that hasn't can be now. */
+export async function standing(c: Pick<Ctx, 'env' | 'now'>, actor: Actor, plan: string): Promise<{ item: string | null; back: boolean; can: boolean }[]> {
+  const { results } = await c.env.DB.prepare('SELECT * FROM journal WHERE plan = ?1 AND account = ?2 AND undoes IS NULL ORDER BY at, rowid').bind(plan, actor.account).all<Kept>(), now = new Map((await shown(c.env.DB, actor, results, +c.now)).map((s) => [s.id, s.undo]));
+  return results.map((e) => ({ item: e.item, back: e.undone !== null, can: now.get(e.id) === 'can' }));
+}
 const typeOf = (e: Kept): ItemType | null => { const r = together(e); return r ? (JSON.parse(r) as Row).type : null; };
 const readable = (actor: Actor, e: Kept) => { const t = typeOf(e); return actor.scopes === '*' || (t !== null && mayRead(actor, t)); };
 export async function history(db: D1Database, actor: Actor, item: string, now: Date, limit = 20): Promise<Shown[]> {

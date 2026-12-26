@@ -7,7 +7,7 @@ import { ASKS, asking, isVote, namesOf, toSettle, voteOf } from './asks.ts';
 import { fitnessHome } from './fitness/home.ts';
 import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
-import { undo } from './journal.ts';
+import { standing, undo } from './journal.ts';
 import { settle, vote } from './items.ts';
 import { mayHave, reaches, within } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
@@ -25,14 +25,19 @@ const WAITS = 7 * 864e5, MOST = 50;
 /** The same asked for within this long is the same change. And how many steps an app may do in an hour without their yes in InFlite. */
 const AGAIN = 10 * 60e3, HOUR = 36e5, FORTY = 40;
 
+const VOTES = 'A vote has a title and its times, and nothing else. It’s put to people by itself, and not by changing something.';
 const GONE_PLAN = 'That plan isn’t here any more.', GONE = 'The time for this has gone since it was suggested. Ask for it again.';
 const TARGETED = new Set(['change', 'remove', 'move-session', 'rsvp', 'settle']);
 /** A step may settle a vote by the change that made it, as an app isn't told where that is. */
 const isPlan = (id?: string) => !!id?.startsWith('pln_');
 /** What settling one goes by, besides its time: what it's called, who's in it and when it would end. All of it has to be the same at their yes. */
 const asIs = (c: Ctx, r: Row, option: unknown) => { const ends = r.type === 'event' ? dataOf<'event'>(r).poll?.options.find((o) => o.id === option)?.ends : undefined; return { title: r.title, space: r.space === c.actor.account ? 'me' : r.space, ...(ends ? { ends } : {}) }; };
+/** What people are asked by a vote: its times, and whether it's settled. Null when there's none. */
+const askedOf = (r: Row) => { const v = r.type === 'event' ? dataOf<'event'>(r).poll : undefined; return v ? JSON.stringify([v.options.map((o) => [o.id, Date.parse(o.starts), o.ends ? Date.parse(o.ends) : null]), v.settled ?? null]) : null; };
 /** What's put to other people, or settled for them: only ever by a yes in InFlite. */
 const asksOthers = (s: Step) => s.do === 'settle' || !!(s.do === 'create' ? s.item : s.patch)?.data && 'poll' in (s.do === 'create' ? s.item! : s.patch!).data!;
+/** The same, and moving something with a vote on it to where others are, which asks them. */
+const anyAsked = async (c: Ctx, steps: Step[]): Promise<boolean> => { if (steps.some(asksOthers)) return true; const moved = steps.flatMap((s) => s.target && s.patch?.space !== undefined ? [s.target] : []); return moved.length > 0 && [...(await findAll(c.env.DB, moved)).values()].some((r) => askedOf(r) !== null); };
 async function described({ env: { DB: db }, actor: { zone }, now: at }: Ctx, rows: PlanRow[]): Promise<Plan[]> {
   const now = +at;
   const { results } = rows.length ? await db.prepare('SELECT id, plan FROM journal WHERE plan IN (SELECT value FROM json_each(?1)) AND undoes IS NULL ORDER BY at, rowid').bind(JSON.stringify(rows.map((r) => r.id))).all<{ id: string; plan: string }>() : { results: [] };
@@ -92,14 +97,17 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     const whose = (type: string, data?: object) => { if (type === 'person' && data && ('account' in data || 'same' in data)) wrong('Only you can say who someone is here.', s.do === 'create' ? 'item.data' : 'patch.data'); };
     if (s.do === 'create') { whose(s.item!.type, s.item!.data); const r = laid(c, s.item!, s.item!.id ?? 'itm_new', spaceOf(c.actor, s.item!.space ?? 'me')), to = await place(r.space); if (s.item!.id) rows.set(s.item!.id, r); const i = item(r);
       // (what's put to other people is all on the page where she chooses who, so there's no more to it than that page has)
-      if (i.type === 'event' && i.data.poll && isApp(c.actor) && !(onlyVotes(i) && clearly(s.item!.title))) return wrong('A vote has a title and its times, and nothing else.', 'item'); if (isVote(p.steps)) { put(() => onlyVotes(i) ? askSaid(i, to, clock) : madeSaid(i, to, clock), shortSaid.ask(i), { item: s.item, ...namesOf(s) }); continue; } put(() => madeSaid(i, to, clock), shortSaid.made(i, to), { item: s.item }); continue; }
+      if (i.type === 'event' && i.data.poll && isApp(c.actor) && !(onlyVotes(i) && clearly(s.item!.title))) return wrong(VOTES, 'item'); if (isVote(p.steps)) { put(() => onlyVotes(i) ? askSaid(i, to, clock) : madeSaid(i, to, clock), shortSaid.ask(i), { item: s.item, ...namesOf(s) }); continue; } put(() => madeSaid(i, to, clock), shortSaid.made(i, to), { item: s.item }); continue; }
     if (s.do === 'settle' && isPlan(s.target)) { const v = await toSettle(c, s.target!, s.args!.option); put(() => settleSaid(v.title, v.starts, clock), shortSaid.settle(v.title), { target: s.target, args: { option: s.args!.option, starts: v.starts } }); continue; }
     const id = s.target!, was = rows.has(id) ? rows.get(id)! : await find(db, c.actor, id); if (!was) return wrong('An earlier step removes that.', 'target');
     whose(was.type, s.patch?.data); const from = await place(was.space), version = s.do === 'change' ? s.patch!.version : isApp(c.actor) && typeof s.args?.version === 'number' ? s.args.version : was.version; if (version !== was.version) throw new Refused('changed_elsewhere', undefined, { current: was.version });
     if (s.do === 'remove') { rows.set(id, null); put(() => removedSaid(item(was), from), shortSaid.removed(item(was)), { target: id, args: { version } }); continue; }
     if (s.do === 'rsvp') { const o = was.type === 'event' ? dataOf<'event'>(was).poll?.options.find((x) => x.id === s.args!.option) : undefined, yes = s.args!.yes !== false; if (!o) return wrong('That time isn’t one of the choices.', 'args.option'); rows.set(id, { ...was, version: was.version + 1 }); put(() => voteSaid(item(was), o.starts, yes, clock), shortSaid.vote(item(was)), { target: id, args: { option: o.id, yes, starts: o.starts } }); continue; }
     if (s.do === 'settle') { const o = was.type === 'event' ? dataOf<'event'>(was).poll?.options.find((x) => x.id === s.args!.option) : undefined; if (!o) return wrong('That time isn’t one of the choices.', 'args.option'); rows.set(id, { ...was, version: was.version + 1 }); put(() => settleSaid(was.title, o.starts, clock), shortSaid.settle(was.title), { target: id, args: { option: o.id, starts: o.starts, ...asIs(c, was, o.id) } }); continue; }
-    const starts = s.args?.starts as string, now: Row = { ...sensible(c, was, settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c))), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space'); const to = await place(now.space); rows.set(id, now);
+    const starts = s.args?.starts as string, now: Row = { ...sensible(c, was, settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c))), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space');
+      // (nor does an app put a vote to anyone by a change: what else is on it, or was cut from its line, would be theirs to read and never said to her)
+      if (isApp(c.actor) && askedOf(now) !== null && (askedOf(now) !== askedOf(was) || now.space !== was.space || p.steps.slice(0, i).some((x) => x.do === 'create' && x.item?.id === id))) return wrong(VOTES, 'patch');
+    const to = await place(now.space); rows.set(id, now);
     put(() => changedSaid(item(was), item(now), from, to, clock), shortSaid.changed(item(was), item(now), to), { target: id, ...(s.do === 'change' ? { patch: s.patch } : { args: { starts, version } }) });
   }
   return { title: `${short[0]}${short.length > 1 ? ` and ${count(short.length - 1, 'other thing')}` : ''}`, said: plainly(p.said ?? p.title, 200), steps, whole };
@@ -107,6 +115,10 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
 interface New { title: string; said?: string; asked?: string; steps: Step[]; by: Plan['by']; mark?: string; app?: string | null; app_name?: string | null; same?: string | null; theirs?: boolean; whole?: boolean; run?: string | null; wishes?: string }
 const COLUMNS = ['id', 'account', 'title', 'asked', 'steps', 'state', 'by', 'mark', 'created', 'updated', 'said', 'app', 'app_name', 'same', 'theirs', 'whole', 'run', 'wishes'], /** the first number free for what `where` needs */ FREE = COLUMNS.length + 1, put = (c: Ctx, id: string, p: New, where: string, ...more: (string | number)[]) => c.env.DB.prepare(`INSERT INTO plans (${COLUMNS.join(', ')}) SELECT ${COLUMNS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${where} ON CONFLICT DO NOTHING RETURNING *`)
   .bind(id, c.actor.account, p.title.slice(0, 200), p.asked ?? null, JSON.stringify(p.steps), 'proposed', p.by, p.mark ?? null, +c.now, +c.now, p.said ?? null, p.app ?? null, p.app_name ?? null, p.same ?? null, p.theirs ? 1 : null, p.whole === undefined ? null : +p.whole, p.run ?? null, p.wishes ?? null, ...more);
+/** The run a plan goes with: what's made or changed in a job is left by it. Once it's finished, an app doesn't change what it left: that's for its person to keep or not, as it was when they were told. */
+export function runOf(c: Ctx, old: Pick<PlanRow, 'run'> | null): string | null {
+  const app = isApp(c.actor), job = app ? c.actor.job ?? null : null; if (app && old?.run && old.run !== job) throw new Refused('cannot', `You left that for ${c.actor.name} in a job that’s finished, so only they can change it now, in InFlite. Put forward a new one.`); return old?.run ?? job;
+}
 /** Whether a connection has a job running, or had one so lately that what it does still waits: nobody may be there to see it. */
 export const inJob = (app: string, account: string, now: string) => `EXISTS (SELECT 1 FROM runs r WHERE r.app = ${app} AND r.account = ${account} AND r.waits > ${now})`;
 /** All of it has been put back, by the plan's own Undo or by each thing's. */
@@ -241,9 +253,16 @@ async function forApp(c: Ctx, { own, now, state, did }: Heard): Promise<Plan> {
   const p = (await described(c, [own]))[0]!, { done: _, from: _from, run: _run, mark: _mark, ...rest } = p, all = c.actor.spaces === undefined;
   return { ...rest, state, journal: [], was: [], results: now.theirs ? did.map((step) => ({ step, ok: true })) : (p.results ?? []).map(({ message, ...r }) => ({ ...r, ...(all && message ? { message } : {}) })), ...(now.done === null ? {} : { done: iso(now.done) }) };
 }
+/** Which of the steps that were done have been put back since, by an undo that couldn't do all of it or by the person, one at a time; and whether undoing it now would do nothing. */
+async function sinceOf(c: Ctx, { now, state, did }: Heard): Promise<Pick<Seen, 'back' | 'stuck'>> {
+  if (state !== 'done' && state !== 'part-done') return {}; const left = await standing(c, asPerson(c).actor, now.id), items = new Map((JSON.parse(now.results) as Result[]).flatMap((r) => r.ok && r.item ? [[r.step, r.item] as const] : []));
+  // (two steps can be of one thing, and are in the same order there)
+  const back = did.filter((s) => { const item = items.get(s), i = left.findIndex((e) => item !== undefined && e.item === item); return i >= 0 && left.splice(i, 1, { ...left[i]!, item: null })[0]!.back; });
+  return { ...(back.length ? { back } : {}), ...(left.length && !left.some((e) => e.can && !e.back) ? { stuck: true as const } : {}) };
+}
 async function seen(c: Ctx, id: string): Promise<Seen> {
-  const h = await heard(c, id), { now, state, did, back } = h, shown = now.shown ?? h.own.shown, steps = state === 'proposed' ? JSON.parse(now.steps) as Step[] : [];
-  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(state === 'done' || state === 'part-done' ? isVote(JSON.parse(now.steps) as Step[]) && isVote(JSON.parse(h.own.steps) as Step[]) && { vote: true as const } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
+  const h = await heard(c, id), { now, state, did, back } = h, shown = now.shown ?? h.own.shown, steps = state === 'proposed' ? JSON.parse(now.steps) as Step[] : [], /** whether it can still be put back turns on whether anybody's answered */ asked = (JSON.parse(now.steps) as Step[]).some(asksOthers);
+  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(state === 'done' || state === 'part-done' ? isVote(JSON.parse(now.steps) as Step[]) && isVote(JSON.parse(h.own.steps) as Step[]) && { vote: true as const } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h), ...(asked ? {} : await sinceOf(c, h)) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
 }
 /** As the person whose app it is. What the app isn't given is still out of reach, so nothing's done with what it couldn't have put forward. */
 const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', fresh: false, scopes: '*' } });
@@ -259,7 +278,7 @@ export async function makesWay(c: Ctx, steps: Step[]): Promise<boolean> {
 /** Whether all of what it would do has been said, with nothing cut. A yes that's given anywhere but on InFlite's own page, on a card or a form, is only for a plan like that, whichever of its steps it's for. */
 export const saidWhole = (r: Pick<PlanRow, 'whole'>): boolean => r.whole === 1;
 /** What a yes on a card may never do, whatever the front door made of the rest. */
-export const notByCard = async (c: Ctx, row: PlanRow, steps: Step[]): Promise<boolean> => !saidWhole(row) || !cardMay(steps, c.actor.acts) || steps.some(asksOthers) || await makesWay(c, steps);
+export const notByCard = async (c: Ctx, row: PlanRow, steps: Step[]): Promise<boolean> => !saidWhole(row) || !cardMay(steps, c.actor.acts) || await anyAsked(c, steps) || await makesWay(c, steps);
 /** InFlite's own tick, from change_item, has the time it was made in it, and ticking something off is the same thing a minute later. A time an app gives is one it means. */
 const timeless = (c: Ctx, s: Omit<Step, 'id'>, title: string) => { const d = s.patch?.data as { done?: unknown } | undefined; return title || s.say || s.do !== 'change' || typeof d?.done !== 'string' || Math.abs(Date.parse(d.done) - +c.now) > 60e3 ? s : { ...s, patch: { ...s.patch, data: { ...d, done: true } } }; };
 const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v;
@@ -286,7 +305,7 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
     // (one an app put forward is still the app's after someone's changed a part of it, and is said again from what it does now)
     const fine = await checked(c, p.steps), steps = app ? numbered(fine, old ? JSON.parse(old.steps) as Step[] : []) : fine, its = app || !!p.said || steps.some((s) => s.said) || old?.by === 'app', called = p.said ?? old?.said ?? undefined;
     const said = its ? await told(c, app ? { title: p.title, steps: steps.map(({ said: _, ...s }) => s) } : { title: p.title, said: called, steps }) : { title: p.title, steps };
-    const next: New = { ...said, asked: app && p.asked ? plainly(p.asked, 500) : p.asked, by: its ? 'app' : 'ask', app: old ? old.app : app ? c.actor.access : null, app_name: old ? old.app_name : app ? c.actor.app?.slice(0, 80) : null, same, theirs: !!old && !app, run: old ? old.run : app ? c.actor.job : null };
+    const next: New = { ...said, asked: app && p.asked ? plainly(p.asked, 500) : p.asked, by: its ? 'app' : 'ask', app: old ? old.app : app ? c.actor.access : null, app_name: old ? old.app_name : app ? c.actor.app?.slice(0, 80) : null, same, theirs: !!old && !app, run: runOf(c, old) };
     // (to a person it's never answered with something else that took its place: only with the same from them, sent again because its answer was lost)
     const hers = async (from: PlanRow): Promise<{ plan: Plan }> => { const r = (await line(c, from)).at(-1)!, what = (title: string, called: string | null | undefined, all: Step[]) => JSON.stringify([title.slice(0, 200), called ?? null, all.map((s) => [s.say, does(s)])]); if (!r.theirs || what(r.title, r.said, JSON.parse(r.steps) as Step[]) !== what(next.title, next.said, next.steps)) throw new Refused('changed_elsewhere', CHANGED); return { plan: (await described(c, [r]))[0]! }; };
     if (old?.next) return hers(old);
@@ -319,7 +338,7 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
     const { id, steps, how } = c.body, row = await itsOwn(c, id); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
     // (the front door looks at this first, and at whether it can read Mail, which isn't known here)
     if (how === 'once' && (c.actor.acts !== 'own' || c.actor.held)) throw new Refused('not_allowed', `${c.actor.name} hasn’t said it may do anything at once.`);
-    if (row.state === 'proposed' && row.created >= +c.now - WAITS && !(JSON.parse(row.steps) as Step[]).some(asksOthers) && (how !== 'form' || row.shown === 'form' && isNew(row)) && (how === 'card' ? !await notByCard(c, row, (JSON.parse(row.steps) as Step[]).filter((s) => !steps || steps.includes(s.id))) : (how === 'once' || saidWhole(row)) && await allOwn(c, JSON.parse(row.steps) as Step[]))) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
+    if (row.state === 'proposed' && row.created >= +c.now - WAITS && !await anyAsked(c, JSON.parse(row.steps) as Step[]) && (how !== 'form' || row.shown === 'form' && isNew(row)) && (how === 'card' ? !await notByCard(c, row, (JSON.parse(row.steps) as Step[]).filter((s) => !steps || steps.includes(s.id))) : (how === 'once' || saidWhole(row)) && await allOwn(c, JSON.parse(row.steps) as Step[]))) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
     return seen(c, id);
   },
   /** One statement keeps it, so that the same asked for twice at one moment is put to them once. */

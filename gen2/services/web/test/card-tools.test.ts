@@ -3,7 +3,7 @@
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call, type NewItem, type RouteName } from '@inflite/contract'; import { handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared } from '../../core/test/scene.ts';
-import { fit } from '../src/card-tools.ts'; import { DayCard, HersCard, YesCard } from '../src/cards.ts'; import { stopped } from '../src/guard.ts';
+import { fit } from '../src/card-tools.ts'; import { DayCard, HersCard, WeekCard, YesCard } from '../src/cards.ts'; import { stopped } from '../src/guard.ts';
 import { OWN, stage } from './fake.ts';
 
 const START = '2027-01-04T14:02:00Z', MINUTE = 60e3, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' }), KEY = 'if2_tok12345', OTHER = 'if2_other123';
@@ -44,10 +44,10 @@ test('an app that says it can show cards is offered them, and one that doesn’t
 });
 test('each tool that has a card says which, and the ones for a card alone say that they are', both(async ({ ask }) => {
   const all = (await ask('tools/list')).body.result.tools as { name: string; outputSchema?: unknown; inputSchema: { required?: string[] }; _meta?: { ui: { resourceUri?: string; visibility?: string[] } } }[], of = (n: string) => all.find((x) => x.name === n)!;
-  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes'], ['settle_vote', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
+  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['keep_plan', 'week'], ['plan_times', 'week'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes'], ['settle_vote', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
   // (what it answers with is a card, and an app that checks an answer against what was said of it would refuse that)
   for (const x of all) if (x._meta?.ui.resourceUri) { assert.equal(x.outputSchema, undefined, x.name); assert.equal(x._meta.ui.visibility, undefined); }
-  assert.deepEqual(all.filter((x) => x._meta?.ui.visibility).map((x) => x.name), ['card_state', 'card_yes', 'card_no', 'card_undo']); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo']) assert.deepEqual(of(n)._meta, { ui: { visibility: ['app'] } }); assert.deepEqual(of('card_yes').inputSchema.required, ['change', 'steps']); assert.equal(of('read_item')._meta, undefined); assert.ok(of('check_change').outputSchema);
+  assert.deepEqual(all.filter((x) => x._meta?.ui.visibility).map((x) => x.name), ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move']); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move']) assert.deepEqual(of(n)._meta, { ui: { visibility: ['app'] } }); assert.deepEqual(of('card_yes').inputSchema.required, ['change', 'steps']); assert.equal(of('read_item')._meta, undefined); assert.ok(of('check_change').outputSchema);
 }));
 test('and they’re given only to one that may put changes forward, and none to a key', async () => {
   for (const way of WAYS) { const names = async (o: Partial<Actor>) => { const t = await talk(way, o); return ((await t.ask('tools/list')).body.result.tools as { name: string; _meta?: unknown }[]); };
@@ -221,4 +221,47 @@ test('no button on a card asks anyone, or settles what they were asked, and none
   await core.ok(maya, 'plans.approve', { params: { id: home } }); const [asked] = await items(); await core.ok(tom, 'items.vote', { params: { id: asked!.id }, body: { option: '1', yes: true } });
   const now = await use('card_state', { change: home }); assert.deepEqual([now.out.state, now.out.item, now.out.vote.times.map((x: { yes: number }) => x.yes)], ['done', undefined, [1, 0]]); assert.doesNotMatch(now.text + JSON.stringify(now.card), /acc_|Tom/);
   const settle = (await use('settle_vote', { change: home, option: '1' })).out.change as string; assert.match((await use('card_yes', { change: settle, steps: ['1'] })).out.say, /^Only Maya can say yes to this/); assert.equal((await items())[0]!.starts, undefined);
+}, CHAT));
+
+/* ---- after some of it's been put back ---- */
+test('after some of it’s put back, the card says how many are kept now, and offers Undo only while there’s any that can be', both(async (t) => {
+  const { change: id } = await put(t, [step('a', 'Milk'), step('b', 'Eggs')]); await t.use('card_yes', { change: id, steps: ['a', 'b'] }); const milk = (await t.items()).find((i) => i.title === 'Milk')!; await t.core.ok(maya, 'items.change', { params: { id: milk.id }, body: { version: milk.version, title: 'Oat milk' } });
+  const before = (await t.use('card_state', { change: id })).card; assert.deepEqual([before.kept, before.back, before.undo], [2, undefined, true]);
+  const r = await t.use('card_undo', { change: id }); assert.ok(YesCard.safeParse(r.card).success); assert.deepEqual([r.card.state, r.card.kept, r.card.back, r.card.undo], ['part-done', 1, 1, false]); assert.deepEqual(await t.titles(), ['Oat milk']); assert.deepEqual((await t.use('card_state', { change: id })).card, r.card);
+  // (and one she put back herself)
+  const two = await put(t, [step('a', 'Tea'), step('b', 'Jam')]); await t.use('card_yes', { change: two.change, steps: ['a', 'b'] }); const jam = (await t.items()).find((i) => i.title === 'Jam')!, line = (await t.core.ok(maya, 'journal.list', { query: { item: jam.id, limit: 5 } })).entries[0]!; await t.core.ok(maya, 'journal.undo', { params: { id: line.id } });
+  const s = (await t.use('card_state', { change: two.change })).card; assert.deepEqual([s.kept, s.back, s.undo], [1, 1, true]); assert.equal((await t.use('card_undo', { change: two.change })).card.state, 'undone'); assert.deepEqual(await t.titles(), ['Oat milk']);
+}, CHAT));
+test('and a name that’s cut is approved in InFlite', both(async (t) => {
+  const long = 'A'.repeat(90); for (const s of [step('a', long), { id: 'a', do: 'create', say: 'x', item: { type: 'event', title: 'Lunch', starts: '2027-01-05T12:00:00Z', data: { location: long } } }]) { const { card } = await put(t, [s]); assert.deepEqual([card.here, card.long], [false, true]); }
+}, CHAT));
+
+/* ---- a plan whose times InFlite finds ---- */
+const TUE = '2027-01-05', things = [{ title: 'Dentist', type: 'event', minutes: 45, from: TUE, to: '2027-01-08', around: `${TUE}T15:00:00Z`, where: 'High Street' }, { title: 'Post', type: 'task', minutes: 15, from: TUE, to: '2027-01-08', around: `${TUE}T10:00:00Z` }];
+const week = async (t: Talk, title = 'Next week') => { const r = await t.use('plan_times', { title, things }); assert.ok(WeekCard.safeParse(r.card).success, JSON.stringify(r.card)); return { ...r, change: r.out.plan.id as string }; }, physio = { type: 'event', title: 'Physio', starts: `${TUE}T14:45:00Z`, ends: `${TUE}T16:00:00Z`, data: {} } as NewItem;
+test('times found for a few things are on a card, with what else each has, the others it could be, and what’s in those days', both(async (t) => {
+  await t.make({ type: 'event', title: 'Lunch', starts: `${TUE}T12:00:00Z`, ends: `${TUE}T13:00:00Z`, data: {} }); const { card, out, change: id } = await week(t); assert.equal(out.offers.length, 2);
+  assert.deepEqual([card.card, card.change, card.state, card.here, card.title, card.from, card.to, card.open], ['week', id, 'waiting', true, 'Next week', TUE, '2027-01-08', `${OWN}/ask/plan/${id}`]); assert.deepEqual(card.things.map((x: { title: string; start: string; about?: string }) => [x.title, x.start, x.about]), [['Post', `${TUE}T10:00:00.000Z`, 'To-do'], ['Dentist', `${TUE}T15:00:00.000Z`, 'At High Street']]); assert.ok(card.things[1].times.length > 1); assert.ok(card.had.some((x: { title: string }) => x.title === 'Lunch')); assert.ok(t.s.asked.some((x) => x.name === 'access.used' && (x.call.body as unknown as { route: string }).route === 'day.get')); assert.deepEqual(await t.titles(), ['Lunch']);
+  assert.deepEqual((await t.use('card_state', { change: id })).card, card); assert.equal((await t.use('card_no', { change: id })).card.state, 'declined'); assert.deepEqual(await t.titles(), ['Lunch']);
+}, CHAT));
+test('Keep looks at the times again: what fits is kept, and what doesn’t has new ones, which wait', both(async (t) => {
+  const { card, change: id } = await week(t); await t.make(physio); const r = await t.use('card_yes', { change: id, steps: card.things.map((x: { id: string }) => x.id) }); assert.ok(WeekCard.safeParse(r.card).success, JSON.stringify(r.card));
+  assert.deepEqual([r.card.state, r.card.kept, r.card.rest.things.map((x: { title: string }) => x.title), r.card.here], ['part-done', 1, ['Dentist'], true]); assert.notEqual(r.card.rest.change, id); assert.equal(r.card.open, `${OWN}/ask/plan/${r.card.rest.change}`); assert.equal(r.out.open, r.card.open); assert.match(r.out.say, /1 of the 2 fit/); assert.deepEqual(await t.titles(), ['Physio', 'Post']);
+  const rest = await t.use('card_yes', { change: r.card.rest.change, steps: r.card.rest.things.map((x: { id: string }) => x.id) }); assert.deepEqual([rest.card.state, rest.card.kept, rest.card.undo], ['done', 1, true]); assert.deepEqual(await t.titles(), ['Dentist', 'Physio', 'Post']); assert.equal((await t.use('card_undo', { change: id })).card.state, 'undone'); assert.deepEqual(await t.titles(), ['Dentist', 'Physio']);
+}, CHAT));
+test('only what’s ticked, and none of it by one whose yes isn’t enough here', both(async (t) => {
+  for (const [o, why] of [[{ scopes: [...claude.scopes as [], 'mail:read'] }, 'mail'], [{ acts: 'ask' }, null], [{ known: false }, null]] as [Partial<Actor>, string | null][]) {
+    t.be({ ...CHAT, ...o }); const { card, change: id } = await week(t, `Week ${why} ${o.acts}`); assert.equal(card.here, false); if (why) assert.equal(card[why], true);
+    for (const [n, x] of [['card_yes', { steps: [card.things[0].id] }], ['card_move', { step: card.things[1].id, start: card.things[1].times[1].start }]] as const) { const r = await t.use(n, { change: id, ...x }); assert.deepEqual([r.card.state, r.card.change, r.card.here], ['waiting', id, false], n); assert.match(r.out.say, /Nothing’s been changed/); } assert.ok(!t.s.asked.some((x) => x.name === 'plans.keep' || x.name === 'plans.move')); }
+  t.be(CHAT); const { card, change: id } = await week(t, 'Mine'), r = await t.use('card_yes', { change: id, steps: [card.things[0].id] }); assert.deepEqual([r.card.state, r.card.kept], ['part-done', 1]); assert.deepEqual(await t.titles(), ['Post']);
+}, CHAT));
+test('one thing is moved to another of its times, and to no other', both(async (t) => {
+  const { card, change: id } = await week(t), one = card.things[1], to = one.times[1].start, r = await t.use('card_move', { change: id, step: one.id, start: to }); assert.ok(WeekCard.safeParse(r.card).success, JSON.stringify(r.card)); assert.notEqual(r.card.change, id); assert.equal(r.card.things.find((x: { id: string }) => x.id === one.id).start, to); assert.equal(r.card.here, true); assert.deepEqual(await t.titles(), []);
+  assert.equal((await t.use('card_move', { change: r.card.change, step: one.id, start: '2027-01-05T03:00:00.000Z' })).isError, true); const old = await t.use('card_yes', { change: id, steps: [one.id] }); assert.deepEqual([old.card.change, old.card.state], [r.card.change, 'waiting']); assert.match(old.out.say, /changed since/); assert.deepEqual(await t.titles(), []);
+}, CHAT));
+test('nothing it wasn’t given is on the card: only that there may be more', both(async (t) => {
+  await t.core.ok(tom, 'items.make', { body: { type: 'event', title: 'Birthday tea', space: 'spc_home', starts: `${TUE}T15:00:00Z`, ends: `${TUE}T16:00:00Z`, data: {} } }); const { result, card } = await week(t); assert.equal(card.unseen, true); assert.doesNotMatch(JSON.stringify(result), /Birthday|Home/); const r = await t.use('card_yes', { change: card.change, steps: card.things.map((x: { id: string }) => x.id) }); assert.equal(r.card.state, 'done'); assert.doesNotMatch(JSON.stringify(r.result), /Birthday|Home|runs into/);
+}, { ...CHAT, spaces: [] }));
+test('keep_plan answers with the same card, for one that can do its own at once', both(async (t) => {
+  const { change: id } = await week(t); await t.make(physio); const r = await t.use('keep_plan', { plan: id }); assert.ok(WeekCard.safeParse(r.card).success, JSON.stringify(r.card)); assert.deepEqual([r.card.state, r.card.kept, r.card.rest.things.length], ['part-done', 1, 1]); assert.match(r.out.say, /1 of the 2 fit/);
 }));

@@ -169,6 +169,11 @@ test('the 61st email in an hour pauses it, and she’s told once, of how many an
   const x = await s.listed(); assert.deepEqual([x.paused!.why, x.paused!.at, x.paused!.changed, x.barred, x.reach!.scopes], ['mail', iso(Date.now()), false, undefined, ['mail:read']]); assert.ok(from - Date.parse(x.paused!.from!) >= 0 && from - Date.parse(x.paused!.from!) < MIN, 'since the first of them, to the minute');
   assert.ok((await s.w.t.ok(s.a, 'access.list')).recent.some((e) => e.say === 'Paused Claude. It opened 60 emails in an hour.'));
 });
+test('one from before any of this that’s paused has nothing where an older release looks, and goes on with what it had', async (t) => {
+  const old: Scope[] = ['day:read', 'items:read', 'mail:read'], s = await counted(t, { old }), had = (await s.now())!, sorted = (x: readonly string[]) => [...x].sort();
+  const stopped = async (how: string) => { assert.deepEqual([(await s.now())!.scopes, (await s.row())!.scopes], [[], '[]'], how); await s.hold(false); const now = (await s.now())!; assert.deepEqual([sorted(now.scopes), now.spaces, now.acts], [sorted(had.scopes), had.spaces, had.acts], how); };
+  assert.equal((await s.row())!.reach, null); await s.hold(true); await stopped('by her'); await s.w.db.prepare('UPDATE apps SET scopes = ?, reach = NULL, asked = NULL').bind(JSON.stringify(old)).run(); await s.many('mail.thread', 60); assert.equal(await s.use('mail.thread'), true); await stopped('by itself');
+});
 test('and so does the 601st thing of any sort, changes and all', async (t) => {
   const s = await counted(t); await s.many('day.get', 299); await s.many('access.want', 1); await s.many('plans.make', 5); await s.many('search', 295); assert.equal(await s.use('items.get'), true); assert.equal(s.told[0]!.body, 'It asked for 600 things in an hour. Let it go on, or end it.'); const x = await s.listed(); assert.deepEqual([x.paused!.why, x.paused!.changed], ['much', true]);
 });

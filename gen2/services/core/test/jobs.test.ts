@@ -104,6 +104,19 @@ test('one they changed before keeping is theirs: how many it makes isn’t the a
   await s.add(); const a = await s.start(), p = await s.put(['Milk', 'Eggs'], a.run); await s.finish(a.run); const now = (await s.ask(maya, 'plans.make', { body: { title: 'x', instead: p.id, steps: [p.steps[0], { ...p.steps[1], item: { ...p.steps[1].item, title: 'Six eggs' } }, { ...p.steps[1], id: '9', item: { ...p.steps[1].item, id: undefined, title: 'Secret' } }] } })).plan; assert.equal(now.run, a.run);
   await s.ask(maya, 'plans.approve', { params: { id: now.id } }); assert.deepEqual((await s.jobs())[0]!.runs.map((r: any) => [r.put, r.kept]), [[3, 3]]); on(DAY); assert.deepEqual((await s.start()).kept, { of: 2, kept: 1 });
 }));
+const swap = (s: Scene, a: Actor, instead: string, title: string, run?: string) => s.ask({ ...a, ...(a.via === 'app' ? { waits: true, ...(run ? { job: run } : {}) } : {}) }, 'plans.make', { body: { title, instead, steps: [{ id: '1', do: 'create', say: 'x', item: { type: 'task', title, data: {} } }] } }).then((r) => r.plan);
+test('what it left is as it was when it finished: the app changes it only while it’s doing that job, and she may whenever she likes', clocked(async (s, on) => {
+  await s.add(); const a = await s.start(), p = await s.put(['Tea'], a.run), q = await swap(s, claude, p.id, 'Green tea', a.run); assert.deepEqual((await s.plans()).filter((x) => x.state === 'proposed').map((x) => [x.title, x.run]), [['Add “Green tea”', a.run]]); await s.finish(a.run);
+  assert.match(await words(swap(s, claude, q.id, 'Swapped')), /^cannot: .*Maya/); on(5 * HOUR); assert.match(await words(swap(s, claude, q.id, 'Swapped')), /^cannot: /); const b = await s.start(); assert.match(await words(swap(s, claude, q.id, 'Swapped', b.run)), /^cannot: /, 'nor in the next one'); assert.deepEqual((await s.plans()).filter((x) => x.state === 'proposed').map((x) => x.title), ['Add “Green tea”']);
+  assert.equal((await swap(s, maya, q.id, 'Mint tea')).run, a.run);
+}));
+test('what it changes in a job is left by the job, and she’s told of it', clocked(async (s) => {
+  await s.add(); const p = await s.put(['Tea'], null), { run } = await s.start(); await swap(s, claude, p.id, 'Green tea', run); assert.deepEqual(await s.finish(run), { put: 1 }); assert.deepEqual(s.told.map((t) => [t.title, t.url]), [['Claude left you 1 thing', `/ask/left/${run}`]]); assert.deepEqual((await s.plans()).filter((x) => x.state === 'proposed').map((x) => x.run), [run]);
+}));
+test('however often it does one, she’s told once in six hours for each job, and all of it’s there to see', clocked(async (s, on) => {
+  await s.add(); await s.add(claude, { name: 'Tidy' }); const go = async (name = WEEK.name) => { const { run } = await s.start(claude, name); await s.put([`Thing ${Math.random()}`], run); await s.finish(run); }; for (let i = 0; i < 6; i++) { await go(); on(MINUTE); } assert.equal(s.told.length, 1); assert.equal((await s.jobs()).find((j) => j.name === WEEK.name)!.runs.length, 6);
+  await go('Tidy'); assert.equal(s.told.length, 2, 'the other’s its own'); on(6 * HOUR - 8 * MINUTE); await go(); assert.equal(s.told.length, 2); on(10 * MINUTE); await go(); assert.equal(s.told.length, 3); const { run } = await s.start(); on(7 * HOUR); await s.due(); assert.equal(s.told.length, 3, 'nothing left, nothing said'); assert.ok(run);
+}));
 test('another app can’t start or finish it, and hears the same as for one that was never there', clocked(async (s) => {
   const id = await s.add(), none = await words(s.start(claude, 'No such job')); assert.match(none, /^cannot: /); for (const who of [other, second]) assert.equal(await words(s.start(who)), none);
   const toms = { ...claude, account: tom.account, name: 'Maya' }; assert.equal(await words(s.start(toms)), none); const { run } = await s.start(); const gone = await words(s.finish('run_nowhere')); for (const who of [other, second, toms]) assert.equal(await words(s.finish(run, 'x', who)), gone);

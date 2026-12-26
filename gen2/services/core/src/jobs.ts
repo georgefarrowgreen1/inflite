@@ -14,7 +14,7 @@ type Change = Awaited<ReturnType<Core['jobs.start']>>['since'][number];
 interface JobRow { id: string; account: string; name: string; mark: string; say: string; days: string; at: string; zone: string; app: string | null; app_name: string | null; known: number | null; client: string | null; state: Job['state']; back: number; wrote: string | null; sure: number | null; mailed: number | null; made: number; next: number | null; missed: number; miss: number | null }
 interface RunRow { id: string; job: string; account: string; app: string; app_name: string | null; started: number; ended: number | null; waits: number; note: string | null }
 
-const HOUR = 36e5, DAY = 24 * HOUR;
+const HOUR = 36e5, DAY = 24 * HOUR, QUIET_FOR = 6 * HOUR;
 /** The longest one runs for, how long everything still waits once it's finished, and how long after its time it's been missed. */
 const LONGEST = 2 * HOUR, AFTER = HOUR, LATE = 2 * HOUR;
 /** Started this long before its time, it's that time's. */
@@ -94,7 +94,9 @@ async function since(c: Ctx, from: number): Promise<Change[]> {
 /** They're told once, if there's anything there: by whatever ended it. */
 async function tellOf(c: Ctx, r: RunRow, known: unknown) {
   const n = await c.env.DB.prepare("SELECT coalesce(sum(json_array_length(steps)), 0) AS n FROM plans WHERE run = ?1 AND state = 'proposed' AND next IS NULL").bind(r.id).first<number>('n') ?? 0; c.touch(r.account, 'account');
-  if (n) c.tell({ account: r.account, title: `${called(r.app_name, known)} left you ${count(n, 'thing')}`, body: 'Nothing’s changed. Keep what you like.', url: `/ask/left/${r.id}`, tag: `job-${r.job}`, kind: 'account' });
+  // (once in six hours for each job, however often it's done: an app says when it starts and finishes one, so it'd otherwise be the one to say how often they hear from it. One they've since taken off their list has nothing to go by, and can't be started again)
+  if (!n || !await c.env.DB.prepare(`UPDATE jobs SET told = ?2 WHERE id = ?1 AND (told IS NULL OR told <= ?2 - ${QUIET_FOR}) RETURNING id`).bind(r.job, +c.now).first() && await c.env.DB.prepare('SELECT id FROM jobs WHERE id = ?1').bind(r.job).first()) return;
+  c.tell({ account: r.account, title: `${called(r.app_name, known)} left you ${count(n, 'thing')}`, body: 'Nothing’s changed. Keep what you like.', url: `/ask/left/${r.id}`, tag: `job-${r.job}`, kind: 'account' });
 }
 
 export const jobs: Pick<Core, 'jobs.list' | 'jobs.set' | 'jobs.answer' | 'jobs.end' | 'jobs.given' | 'jobs.suggest' | 'jobs.start' | 'jobs.finish' | 'jobs.now' | 'jobs.stop' | 'jobs.back' | 'jobs.due'> = {
