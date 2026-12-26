@@ -56,7 +56,7 @@ let last: HTMLElement | undefined;
  *  a copy would have to fetch or draw again. */
 function picture(sheet: HTMLElement): Node[] {
   const copy = sheet.cloneNode(true) as HTMLElement, was = sheet.querySelectorAll('select'), drawn = sheet.querySelectorAll('img, canvas');
-  copy.querySelectorAll('select').forEach((x, i) => { x.selectedIndex = was[i]!.selectedIndex; }); copy.querySelectorAll('img, canvas').forEach((x, i) => x.replaceWith(drawn[i]!)); return [...copy.childNodes];
+  /* (what's said is said on the page now) */ copy.querySelector('.i-live')?.remove(); copy.querySelectorAll('select').forEach((x, i) => { x.selectedIndex = was[i]!.selectedIndex; }); copy.querySelectorAll('img, canvas').forEach((x, i) => x.replaceWith(drawn[i]!)); return [...copy.childNodes];
 }
 goes.down = (sheet) => {
   last?.remove(); const duration = long(), { top, left, width, height } = sheet.getBoundingClientRect(), at = [...sheet.children].map((x) => x.scrollTop);
