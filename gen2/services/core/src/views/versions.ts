@@ -2,6 +2,7 @@
 // put back and a copy are both another name for what's stored already, and that's kept until nothing names it (stored.ts).
 import { Refused, type ItemData, type NewItem } from '@inflite/contract';
 import { iso, newId, spaceOf, type Handlers } from '@inflite/server';
+import { notElsewhere } from '../drive.ts';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { DEEP } from '../folders.ts';
 import { alike } from '../inside.ts';
@@ -85,7 +86,7 @@ export const versionViews: Pick<Handlers<'core', Env>, 'file.versions' | 'file.v
     if (rows.some((r) => r.sealed)) throw new Refused('cannot', 'There’s a sealed note in that folder, which only your devices can open, so InFlite can’t copy it. Move it out first.');
     const down = Math.max(0, ...all.flatMap((x) => dataOf<'document'>(x.row).kind === 'folder' ? [x.deep] : [])); if (down && (folder ? await depthOf(db, folder) : 0) + down > DEEP) throw new Refused('cannot', 'That’s too many folders deep. Sixteen is the most.');
     for (const account of new Set(rows.flatMap((r) => dataOf<'document'>(r).file ? [r.owner] : []))) await known(c.env, { account });
-    await borrow(c.env, me, rows.flatMap((r) => dataOf<'document'>(r).file ?? []), +c.now);
+    await notElsewhere(db, me, rows.flatMap((r) => dataOf<'document'>(r).file ?? [])); await borrow(c.env, me, rows.flatMap((r) => dataOf<'document'>(r).file ?? []), +c.now);
     const ids = new Map(rows.map((r) => [r.id, newId('itm')])), lines = await toDos(db, rows.flatMap((r) => dataOf<'document'>(r).kind === 'list' ? [r.id] : [])), called = b.name ?? `Copy of ${src.title || 'Untitled'}`, title = d.kind === 'file' ? fileName(called) : called.slice(0, 200);
     const items = rows.map((r): NewItem => {
       const { folder: was, ...x } = dataOf<'document'>(r), to = r.id === src.id ? folder : ids.get(was!), checks = [...x.checks ?? [], ...lines.get(r.id) ?? []].slice(0, 500);

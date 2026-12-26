@@ -1,0 +1,86 @@
+// Files kept in someone's own Google Drive: live and core as they really are, joined, with a Drive that isn't Google's.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
+import type { Actor, Call, ServiceBinding } from '@inflite/contract'; import { background, handle, handleRaw } from '@inflite/server';
+import drive from '../../../connectors/google-drive.ts'; import { pretendDrive } from '../../../connectors/test/pretend-drive.ts';
+import { handlers as coreHandlers } from '../../core/src/handlers.ts'; import { ada, maya } from '../../core/test/scene.ts'; import { shelf } from '../../core/test/shelf.ts';
+import { handlers } from '../src/handlers.ts'; import { world } from './stand.ts';
+
+(crypto as { DigestStream?: unknown }).DigestStream ??= class extends WritableStream<Uint8Array> { digest: Promise<ArrayBuffer>; constructor(kind: string) { let done = (_: ArrayBuffer) => {}; const sum = createHash(kind.replace('-', '').toLowerCase()), p = new Promise<ArrayBuffer>((y) => { done = y; }); super({ write(b) { sum.update(b); }, close() { done(new Uint8Array(sum.digest()).buffer); } }); this.digest = p; } };
+const HOUR = 36e5, ID = 'google-drive';
+/** Someone's InFlite, whole as far as files go, and their Google Drive. */
+async function joined(o: Parameters<typeof pretendDrive>[0] & { gb?: string } = {}) {
+  const g = pretendDrive(o), s = await shelf(o.gb ? { ROOM_GB: o.gb } as never : {}), w = await world(), waits: Promise<unknown>[] = [], wait = (p: Promise<unknown>) => { waits.push(p); };
+  const to = (name: 'core' | 'live', its: never, env: object): ServiceBinding => ({ call: (c: Call) => handle(name, its, env, JSON.parse(JSON.stringify(c)) as Call, wait), fetch: (r: Request) => handleRaw(name, its, env, r, wait) }) as unknown as ServiceBinding;
+  w.deps.connectors.push(drive); Object.assign(w.env, { GOOGLE_ID: 'id', GOOGLE_SECRET: 'hush', CORE: to('core', coreHandlers as never, s.env) }); s.env.LIVE = to('live', handlers(w.deps) as never, w.env); w.web.answer = (u, i) => g.answer(u, i);
+  const j = {
+    g, s, w,
+    /** all that's to be done now, and in the hours after */
+    async pass(ms = 5000) { for (let i = 0; i < 4; i++) { await s.settled(); await Promise.all(waits); await w.pass(i ? 1000 : ms); } },
+    start: async (who: Actor = ada) => new URL((await w.t.ok(who, 'connections.start', { params: { id: ID }, body: {} })).url!),
+    /** to Google's page and back, saying where they end up */
+    async connect(who: Actor = ada, back: Record<string, string> = { code: 'c0de' }) { const u = await j.start(who), r = await w.t.raw(who, 'connections.back', { params: { id: ID }, query: { state: u.searchParams.get('state')!, ...back } }); return r.headers.get('location')!; },
+    room: async (who: Actor = ada) => (await s.room(who)).drive, set: (x: 'all' | 'back' | 'stop', who: Actor = ada) => s.core.ok(who, 'drive.set', { body: { do: x } }), row: async (id: string) => (await s.all<Record<string, unknown>>("SELECT s.* FROM stored s JOIN items i ON json_extract(i.data, '$.file') = s.key WHERE i.id = ?1", id))[0]!,
+    state: (who: Actor = ada) => w.state(ID, who),
+  }; return j;
+}
+const says = (r: Response) => r.text();
+
+test('connecting: Google’s page, back to Storage, new files go there, and those here wait to be asked about', async () => {
+  const j = await joined(), { s, g } = j, was = await s.up(ada, 'Old.txt', 'old words'); assert.equal(await j.room(), undefined);
+  const u = await j.start(); assert.equal(u.host, 'accounts.google.com'); assert.deepEqual([u.searchParams.get('scope'), u.searchParams.get('access_type'), u.searchParams.get('prompt'), u.searchParams.get('login_hint')], ['https://www.googleapis.com/auth/drive.file', 'offline', 'consent select_account', null]); assert.match(u.searchParams.get('redirect_uri')!, /\/v2\/connections\/google-drive\/back$/);
+  assert.equal(await j.connect(), '/settings/storage?on=google-drive'); await j.pass(); assert.deepEqual(g.names(), []); assert.equal((await j.state()).account, 'ada@example.com');
+  assert.deepEqual(await j.room(), { who: 'ada@example.com', state: 'on', count: 0, size: 0, used: 6.2e9, limit: 15e9, full: false, here: { count: 1, size: 9 } });
+  const it = await s.up(ada, 'Survey.txt', 'new words'); await j.pass(); assert.deepEqual(g.names(), ['Survey.txt']); const f = g.of('Survey.txt')!; assert.equal(g.files.get(f.parents[0]!)!.name, 'InFlite'); assert.equal(s.kept(), 1, 'and it has left here'); assert.equal((await s.room(ada)).used, 9);
+  assert.equal(await s.open(ada, it.id), 'new words'); assert.equal(await s.open(ada, was.id), 'old words'); const part = await s.core.raw(ada, 'file.get', { params: { id: it.id }, headers: { range: 'bytes=4-8' } }); assert.deepEqual([part.status, part.headers.get('content-range'), await says(part)], [206, 'bytes 4-8/9', 'words']);
+  const look = await s.core.ok(ada, 'drive.look'); assert.deepEqual(look.files, [{ item: it.id, file: f.id }]); assert.equal(look.folder, f.parents[0]); assert.deepEqual(await s.found(ada, 'words'), await s.found(ada, 'words'));
+});
+test('the ways back that aren’t yes: each says which, and nothing’s connected', async () => {
+  const j = await joined(), { g, w } = j; assert.equal(await j.connect(ada, { error: 'access_denied' }), '/settings/storage?not=google-drive&why=no'); assert.equal(await j.connect(ada, { code: 'wrong' }), '/settings/storage?not=google-drive&why=failed');
+  g.trouble.push(() => new Response('', { status: 500 })); assert.equal(await j.connect(), '/settings/storage?not=google-drive&why=down');
+  const u = await j.start(); await w.pass(11 * 60e3); assert.equal((await w.t.raw(ada, 'connections.back', { params: { id: ID }, query: { state: u.searchParams.get('state')!, code: 'c0de' } })).headers.get('location'), '/settings/storage?not=google-drive&why=late');
+  g.scope = 'openid'; assert.equal(await j.connect(), '/settings/storage?not=google-drive&why=ticked'); assert.equal((await j.state()).state, 'off'); assert.equal(await j.room(), undefined); g.scope = 'https://www.googleapis.com/auth/drive.file'; assert.equal(await j.connect(), '/settings/storage?on=google-drive');
+});
+test('moving all of them: large ones in pieces, one that’s cut off goes on from there, and none leaves before it’s checked', async () => {
+  const j = await joined(), { s, g, w } = j, big = new Uint8Array(9 * 1024 ** 2).fill(66); const { upload } = await s.start(ada, 'Film.mov', big.length, { mime: 'video/quicktime' }); for (const n of [1, 2]) assert.equal((await s.core.raw(ada, 'file.part', { params: { id: upload, n }, raw: big.slice((n - 1) * 8388608, n * 8388608) })).status, 200); await s.core.ok(ada, 'file.finish', { params: { id: upload }, body: { etags: ['p1', 'p2'] } }); await s.up(ada, 'Small.txt', 'small'); await s.up(ada, 'Empty.txt', ''); await j.connect(); await j.pass();
+  g.garble = true; await j.set('all'); await j.pass(); assert.equal((await j.room())!.moving!.of, 2); assert.equal(s.kept(), 3, 'what’s there isn’t what was sent, so it’s kept here'); assert.deepEqual(g.names(), [], 'and that one’s binned');
+  g.garble = false; let cut = 0; g.trouble.push((p, m) => p.includes('/upload/') && m === 'PUT' && ++cut > 0 ? new Response('', { status: 500 }) : null); await s.env.DB.prepare('UPDATE stored SET wait = NULL').run(); await w.pass(5 * HOUR); await j.pass();
+  assert.deepEqual(g.names(), ['Film.mov', 'Small.txt']); assert.equal(g.of('Film.mov')!.bytes.length, big.length); assert.equal(s.kept(), 1, 'the empty one has nothing to move'); const r = (await j.room())!; assert.deepEqual([r.count, r.here.count, r.moving], [2, 0, undefined]); assert.ok((await s.room(ada)).used < 10);
+  assert.ok(g.asked.some((a) => a.range === `bytes 8388608-${big.length - 1}/${big.length}`)); const id = (await s.all<{ id: string }>("SELECT id FROM items WHERE title = 'Film.mov'"))[0]!.id; assert.equal((await s.open(ada, id)).length, big.length);
+});
+test('a Drive that’s full, or signed out: new files wait here, open here, and go when they can', async () => {
+  const j = await joined({ limit: 6.2e9 + 10 }), { s, g, w } = j; await j.connect(); await j.pass(); const it = await s.up(ada, 'Long.txt', 'longer than ten letters'); await j.pass(); assert.equal((await j.room())!.full, true); assert.equal(await s.open(ada, it.id), 'longer than ten letters'); assert.deepEqual(g.names(), []); assert.equal((await j.state()).state, 'on');
+  g.limit = 15e9; await w.pass(HOUR); await j.pass(); assert.deepEqual(g.names(), ['Long.txt']); assert.equal((await j.room())!.full, false);
+  g.signOut(); const two = await s.up(ada, 'Two.txt', 'two'); await j.pass(); assert.equal((await j.state()).state, 'signed-out'); assert.equal(await s.open(ada, two.id), 'two'); const no = await s.core.raw(ada, 'file.get', { params: { id: it.id } }); assert.notEqual(no.status, 200); assert.match(await no.text(), /Sign in again in Settings, under Storage/);
+  assert.equal((await j.start()).searchParams.get('login_hint'), 'ada@example.com', 'and it’s that account it asks for'); g.who = 'other@example.com'; assert.equal(await j.connect(), '/settings/storage?not=google-drive&why=other'); g.who = 'ada@example.com'; assert.equal(await j.connect(), '/settings/storage?on=google-drive'); await j.pass(); assert.deepEqual(g.names(), ['Long.txt', 'Two.txt']); assert.equal(await s.open(ada, it.id), 'longer than ten letters');
+});
+test('what’s changed here is so there, and what they do there is so here', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); const it = await s.up(ada, 'Plan.txt', 'first'); await j.pass(); const f = g.of('Plan.txt')!;
+  await s.alter(ada, it.id, { title: 'Final plan.txt' }); await w.pass(HOUR); await j.pass(); assert.equal(f.name, 'Final plan.txt');
+  await s.up(ada, 'Final plan.txt', 'second', { replaces: it.id }); await j.pass(); assert.equal(await s.open(ada, it.id), 'second'); await w.pass(HOUR); await j.pass(); const old = [...g.files.values()].find((x) => x.name === 'Earlier versions')!; assert.deepEqual(g.names(old.id), ['Final plan.txt']); assert.equal(g.text(f.id), 'first'); const v = (await s.earlier(ada, it.id)).versions[0]!; assert.equal(await s.opens(ada, it.id, v.id), 'first');
+  const now = [...g.files.values()].find((x) => x.name === 'Final plan.txt' && x.id !== f.id)!; g.edit(now.id, 'changed there'); await w.pass(HOUR); await j.pass(); assert.equal(await s.open(ada, it.id), 'changed there'); assert.equal(((await s.item(ada, it.id)).data as { size?: number }).size, 13);
+  g.trash(now.id); await w.pass(HOUR); await j.pass(); await assert.rejects(s.item(ada, it.id)); const bin = (await s.core.ok(ada, 'bin.list')).items; assert.equal(bin.length, 1); await s.core.ok(ada, 'bin.restore', { params: { id: it.id } } as never); await w.pass(HOUR); await j.pass(); assert.equal(now.trashed, false, 'put back here, it’s put back there'); assert.equal(await s.open(ada, it.id), 'changed there');
+});
+test('emptied here for good, it goes to Google’s bin; gone there for good, it goes from here', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); const a = await s.up(ada, 'A.txt', 'a words'), b = await s.up(ada, 'B.txt', 'b words'); await j.pass(); const fa = g.of('A.txt')!, fb = g.of('B.txt')!;
+  await s.remove(ada, a.id); await w.pass(HOUR); await j.pass(); assert.equal(fa.trashed, false, 'in the Bin here, it’s still there'); await s.tidy(31); await s.tidy(33); await w.pass(HOUR); await j.pass(); assert.equal(fa.trashed, true); assert.equal((await s.all('SELECT 1 FROM stored WHERE place = ?1', fa.id)).length, 0);
+  g.erase(fb.id); await w.pass(HOUR); await j.pass(); await assert.rejects(s.item(ada, b.id)); assert.equal((await j.room())!.count, 0);
+});
+test('people in a space open what’s in someone’s Drive with nothing of Google’s; what others have too is never only there', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Shared.txt', 'for everyone', { space: 'spc_home' }); await j.pass(); assert.deepEqual(g.names(), ['Shared.txt']); assert.equal(await s.open(maya, it.id), 'for everyone');
+  await assert.rejects(s.copy(maya, it.id), /someone else’s Google Drive/); assert.equal((await s.room(maya)).drive, undefined); assert.deepEqual((await s.core.ok(maya, 'drive.look')).files, []);
+  g.signOut(); await j.w.pass(2 * HOUR); await j.pass(); const no = await s.core.raw(maya, 'file.get', { params: { id: it.id } }); assert.match(await no.text(), /whoever added it/);
+});
+test('disconnecting: brought back first, or left there and opened again later', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Keep.txt', 'keep me'); await j.pass(); assert.equal(s.kept(), 0);
+  await j.w.t.ok(ada, 'connections.end', { params: { id: ID }, query: { keep: '1' } }); assert.equal(g.revoked, 0); assert.equal((await j.state()).state, 'off'); const r = (await j.room())!; assert.deepEqual([r.state, r.count], ['off', 1]); assert.deepEqual(g.names(), ['Keep.txt']); assert.equal((await s.core.raw(ada, 'file.get', { params: { id: it.id } })).status === 200, false); const later = await s.up(ada, 'Later.txt', 'stays'); await j.pass(); assert.deepEqual(g.names(), ['Keep.txt']);
+  assert.equal(await j.connect(), '/settings/storage?on=google-drive'); await j.pass(); assert.equal(await s.open(ada, it.id), 'keep me'); assert.equal(await s.open(ada, later.id), 'stays');
+  await j.set('back'); await j.pass(); assert.equal(await s.open(ada, it.id), 'keep me'); assert.equal(s.kept(), 2); assert.deepEqual(g.names(), ['Keep.txt'], 'nothing there is deleted'); assert.equal((await j.state()).state, 'off'); assert.equal(g.revoked, 1); assert.equal(await j.room(), undefined);
+});
+test('bringing back needs room for it', async () => {
+  const j = await joined({ gb: '0.000001' }), { s } = j; await j.connect(); await s.up(ada, 'One.txt', 'x'.repeat(700)); await j.pass(); await s.up(ada, 'Two.txt', 'y'.repeat(700)); await j.pass(); assert.equal((await j.room())!.count, 2); await assert.rejects(j.set('back'), /isn’t room/); assert.equal((await j.room())!.state, 'on');
+});
+test('leaving InFlite: what others have comes back first, their Drive keeps the rest, and Google’s told to forget InFlite', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Home.txt', 'for the house', { space: 'spc_home' }); await s.up(ada, 'Mine.txt', 'mine'); await j.pass(); assert.equal(s.kept(), 0);
+  await s.core.ok(background(ada, 'system'), 'drive.leave'); await j.w.t.ok(background(ada, 'system'), 'live.remove'); await s.gone(ada); assert.equal(g.revoked, 1); assert.deepEqual(g.names(), ['Home.txt', 'Mine.txt']); assert.deepEqual(await s.all('SELECT * FROM drives'), []);
+  const has = await s.all<{ id: string }>('SELECT id FROM items WHERE deleted IS NULL AND title = ?1', 'Home.txt'); if (has.length) assert.equal(await s.open(maya, it.id), 'for the house');
+});

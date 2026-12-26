@@ -10,7 +10,8 @@
   "workers_dev": false, "preview_urls": false,
   "d1_databases": [{ "binding": "DB", "database_name": "inflite2-core", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-files" }],
-  "services": [{ "binding": "GEN1", "service": "inflite-apps" }],
+  // LIVE: files someone keeps in their own Google Drive are read and moved through it (src/drive.ts)
+  "services": [{ "binding": "GEN1", "service": "inflite-apps" }, { "binding": "LIVE", "service": "inflite2-live" }],
   // ROOM_GB: how much room each person’s files have. PRICES_NEWS: `yes` for a company’s news beside its price
   "vars": { "ROOM_GB": "1", "PRICES_NEWS": "yes" },
   "secrets": { "required": ["GEN2_KEY"] },
@@ -19,7 +20,7 @@
     "name": "inflite2-next-core", "workers_dev": false, "preview_urls": false,
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-core", "migrations_dir": "migrations" }],
     "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-next-files" }],
-    "services": [{ "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "services": [{ "binding": "GEN1", "service": "inflite2-next-gen1" }, { "binding": "LIVE", "service": "inflite2-next-live" }],
     "vars": { "ROOM_GB": "1", "PRICES_NEWS": "yes" },
     "secrets": { "required": ["GEN2_KEY"] }
   } }

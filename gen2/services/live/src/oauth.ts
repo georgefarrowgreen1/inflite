@@ -6,18 +6,18 @@ import { after, reach } from './safe.ts';
 import { setting, type Deps, type Env } from './types.ts';
 
 export type OAuth = Extract<SignIn, { how: 'oauth' }>;
-export interface Tokens { access: string; refresh?: string; /** when it stops working, if the service said */ until?: number }
+export interface Tokens { access: string; refresh?: string; /** when it stops working, if the service said */ until?: number; /** what they agreed to, if it said: they may have left some of it unticked */ scope?: string }
 const LIVES = 600e3;
 export const challenge = async (verifier: string) => b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
 
-export async function goTo(env: Env, account: string, connection: string, s: OAuth, back: string, now: number): Promise<string> {
+export async function goTo(env: Env, account: string, connection: string, s: OAuth, back: string, now: number, more: Record<string, string> = {}): Promise<string> {
   const state = secret(32), verifier = secret(48), hash = await hashText(state);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM oauth WHERE (account = ?1 AND connection = ?2) OR expires < ?3').bind(account, connection, now),
     env.DB.prepare('INSERT INTO oauth (hash, account, connection, verifier, back, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(hash, account, connection, await keep(env.KEEP_KEY, 'oauth', `${account} ${connection}`, verifier), back, now + LIVES),
   ]);
   const u = new URL(s.authorize);
-  for (const [k, v] of Object.entries({ response_type: 'code', client_id: setting(env, s.id)!, redirect_uri: back, scope: s.scopes.join(' '), state, ...(s.pkce === false ? {} : { code_challenge: await challenge(verifier), code_challenge_method: 'S256' }), ...s.extra })) u.searchParams.set(k, v);
+  for (const [k, v] of Object.entries({ response_type: 'code', client_id: setting(env, s.id)!, redirect_uri: back, scope: s.scopes.join(' '), state, ...(s.pkce === false ? {} : { code_challenge: await challenge(verifier), code_challenge_method: 'S256' }), ...s.extra, ...more })) u.searchParams.set(k, v);
   return u.href;
 }
 /** Uses up a state. Null unless it was this account's, for this connection, and in time; whoever brings it, it's gone. */
@@ -34,12 +34,12 @@ async function post(d: Deps, url: string, body: Record<string, string | undefine
 }
 async function tokens(d: Deps, r: Response, old?: string): Promise<Tokens> {
   if (r.status === 429 || r.status >= 500) throw new TryLater(after(r, d.now()), 'its sign-in isn’t answering');
-  const b = await r.json().catch(() => null) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; error?: unknown } | null;
+  const b = await r.json().catch(() => null) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; scope?: unknown; error?: unknown } | null;
   // (our own settings are wrong: nothing the person can do by signing in again)
   if (b?.error === 'invalid_client' || b?.error === 'unauthorized_client') throw new TryLater(3600, 'its sign-in won’t take InFlite');
   if (!r.ok || typeof b?.access_token !== 'string' || !b.access_token) throw new SignedOut();
   const lasts = Number(b.expires_in);
-  return { access: b.access_token, refresh: typeof b.refresh_token === 'string' && b.refresh_token ? b.refresh_token : old, until: Number.isFinite(lasts) && lasts > 0 ? d.now() + lasts * 1000 : undefined };
+  return { access: b.access_token, refresh: typeof b.refresh_token === 'string' && b.refresh_token ? b.refresh_token : old, until: Number.isFinite(lasts) && lasts > 0 ? d.now() + lasts * 1000 : undefined, ...typeof b.scope === 'string' ? { scope: b.scope } : {} };
 }
 const client = (env: Env, s: OAuth) => ({ client_id: setting(env, s.id), client_secret: setting(env, s.secret) });
 export const exchange = async (env: Env, d: Deps, s: OAuth, code: string, verifier: string, back: string) => tokens(d, await post(d, s.token, { grant_type: 'authorization_code', code, redirect_uri: back, ...client(env, s), code_verifier: s.pkce === false ? undefined : verifier }));

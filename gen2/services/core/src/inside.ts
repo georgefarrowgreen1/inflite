@@ -1,6 +1,7 @@
 // The words inside a text file, so that search finds it by them. They're kept beside the item's own, which are written
 // again whenever it's renamed, and belong to the bytes they came from: other bytes, and they've gone before those are read.
 import { together } from '@inflite/server';
+import { kept } from './bytes.ts';
 import { broke, type Env } from './env.ts';
 import type { Row } from './store.ts';
 import { wordsOf } from './words.ts';
@@ -29,7 +30,7 @@ function textOf(b: ArrayBuffer): string {
 export async function readInside(env: Env, row: Row): Promise<void> {
   const db = env.DB, { kind, file, mime, size } = fileOf(row), name = row.title.toLowerCase(); if (kind !== 'file' || !file || !size || size > BIGGEST || !(KINDS.includes(mime ?? '') || ENDS.some((e) => name.endsWith(e)))) return;
   try {
-    const o = await env.FILES.get(file); if (!o) return; const words = textOf(await new Response((o as R2ObjectBody).body).arrayBuffer());
+    const b = await (await kept(env, file))?.read(); if (!b) return; const words = textOf(await new Response(b as BodyInit).arrayBuffer());
     // (as it is by now: it may have been renamed while it was read, or have other bytes, which are read by themselves)
     for (let turn = 0; turn < 4; turn++) {
       const now = await db.prepare('SELECT * FROM items WHERE id = ?1').bind(row.id).first<Row>(); if (!now || now.deleted !== null || fileOf(now).file !== file) return;

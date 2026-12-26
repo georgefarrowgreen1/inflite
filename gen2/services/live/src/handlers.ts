@@ -19,12 +19,13 @@ import { olderViews } from './older-left.ts';
 import { remember, vapid, type Sub } from './push.ts';
 import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
+import { STORE, readFrom } from './store.ts';
 import { tellAll } from './tell.ts';
 import { actorOf, broke, byScreen, inside, type Deps, type Env } from './types.ts';
 
 const ok = { ok: true } as const, SENT = 10 * 1024 * 1024;
-/** Back on the Connections page, which says how it went: `on` or `not`, and which. */
-const home = (o: Record<string, string>) => new Response(null, { status: 303, headers: { location: `/settings/connections?${new URLSearchParams(o)}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+/** Back on the page they left from, Connections or Storage, which says how it went: `on` or `not`, and which. */
+const home = (o: { on?: string; not?: string; why?: string }) => new Response(null, { status: 303, headers: { location: `/settings/${(o.on ?? o.not) === STORE ? 'storage' : 'connections'}?${new URLSearchParams(o)}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
 async function whole(raw: ReadableStream<Uint8Array> | null, most: number): Promise<string> {
   if (!raw) return ''; const read = raw.getReader(), text = new TextDecoder(); let out = '', n = 0;
   for (;;) { const { done, value } = await read.read(); if (done) return out + text.decode(); n += value.byteLength; if (n > most) { read.cancel().catch(() => {}); throw new TooBig(); } out += text.decode(value, { stream: true }); }
@@ -51,7 +52,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
       const s = await comeBack(c.env, c.mine, id, c.query.state, d.now()); if (!s) return home({ not: id, why: 'late' });
       if (c.query.error || !c.query.code) return home({ not: id, why: c.query.error === 'access_denied' ? 'no' : 'failed' });
       await inside(c.env, c.mine, 'back', c.actor, id, c.query.code, s.verifier, s.back); return home({ on: id });
-    } catch (e) { if (!(e instanceof Refused)) broke('back', e, { connector: id.slice(0, 40) }); return home({ not: id, why: e instanceof Refused && e.code === 'source_down' ? 'down' : 'failed' }); }
+    } catch (e) { if (!(e instanceof Refused)) broke('back', e, { connector: id.slice(0, 40) }); return home({ not: id, why: !(e instanceof Refused) ? 'failed' : e.code === 'source_down' ? 'down' : e.extra.field === 'who' ? 'other' : e.extra.field === 'scopes' ? 'ticked' : 'failed' }); }
   },
   'connections.set': async (c) => {
     if ((c.body.sync || c.body.paused === false) && connectorOf(d, c.params.id).kind === 'mail' && !await mayMail(c.env, c.actor)) throw new Refused('not_allowed', NO_MAIL);
@@ -83,6 +84,8 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   'push.also': async (c) => { const r = await c.env.DB.prepare('UPDATE devices SET also = ?3 WHERE account = ?1 AND hash = ?2 AND only IS NULL').bind(c.mine, c.body.id, c.body.also ? 1 : null).run(); if (!r.meta.changes) throw new Refused('not_found', 'That device isn’t here any more.'); return ok; },
 
   'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell.map((t) => ({ ...t, kind: t.kind ?? 'account' })), { now: d.now() }); return ok; },
+  'drive.read': (c) => readFrom(c.env, d, c.actor, c.query),
+  'drive.tend': async (c) => { await inside(c.env, c.mine, 'nudge', `sync:${STORE}`); return ok; },
   'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },
   'live.end': async (c) => {
     await inside(c.env, c.mine, 'end', c.body.access, c.body.keep);

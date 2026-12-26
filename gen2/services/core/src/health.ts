@@ -13,7 +13,7 @@ export async function healthy(env: Env, now: number): Promise<Health> {
   const [[made, files, cleared, up, out, stuck], store] = await Promise.all([db.batch<Record<string, number | null>>([
     // (the number the next one's after: counting them would read every one there is)
     db.prepare('SELECT max(n) AS n FROM items'),
-    db.prepare('SELECT count(*) AS n, sum(size) AS size FROM stored WHERE gone IS NULL'),
+    db.prepare('SELECT count(*) AS n, sum(CASE WHEN place IS NULL THEN size END) AS size FROM stored WHERE gone IS NULL'),
     // (deleted, and kept for a day in case; anyone's tidying clears them all, so a week means that none of it can)
     db.prepare('SELECT count(*) AS n FROM stored WHERE gone < ?1').bind(now - 7 * DAY),
     db.prepare('SELECT count(*) AS n FROM uploads'),

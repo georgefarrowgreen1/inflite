@@ -50,6 +50,8 @@ async function first(api: Api, c: Cursor): Promise<Pull> {
 
 export default connector({
   id: 'gmail', name: 'Gmail', kind: 'mail', gives: 'Your Gmail, to read and to send from, kept in step with what you read and archive here', soon: 'Coming once Google has reviewed how InFlite handles mail.', label: 'Gmail',
+  // (Google looks into any app that asks for this much, which takes weeks: GOOGLE_WIDE is set once it has)
+  needs: 'GOOGLE_WIDE',
   signIn: oauth({ authorize: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', revoke: 'https://oauth2.googleapis.com/revoke', scopes: ['https://www.googleapis.com/auth/gmail.modify'], id: 'GOOGLE_ID', secret: 'GOOGLE_SECRET', extra: { access_type: 'offline', prompt: 'consent' } }),
   reads: ['message'], hosts: ['gmail.googleapis.com'], every: 5,
   who: async ({ api }) => (await json<{ emailAddress: string }>(api, `${API}/profile`)).body.emailAddress,

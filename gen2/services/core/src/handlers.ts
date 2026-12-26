@@ -1,6 +1,7 @@
 import type { Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { asks } from './asks.ts';
+import { driveViews } from './drive.ts';
 import { gapViews } from './gaps.ts';
 import { outside } from './apply.ts';
 import { astraViews } from './astra/index.ts';
@@ -50,6 +51,6 @@ import { moreViews } from './weather/more.ts';
 import { weatherNoticeViews } from './weather/notices.ts';
 /** Every route core answers. The type is the check that none is missing. */
 export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...asks, ...jobs, ...wishes, ...journal, ...rules, ...likes, ...outside, ...leave, ...dayViews, ...gapViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews,
-  ...homeViews, ...carryViews, ...versionViews, ...binViews, ...pinViews, ...roomViews, ...photoViews, ...ridingViews, ...moreViews, ...choiceViews, ...weatherNoticeViews, ...healthViews,
+  ...homeViews, ...carryViews, ...versionViews, ...binViews, ...pinViews, ...roomViews, ...driveViews, ...photoViews, ...ridingViews, ...moreViews, ...choiceViews, ...weatherNoticeViews, ...healthViews,
   ...investViews, ...incomeViews, ...findViews, ...planViews, ...pastViews, ...watchViews, ...tallyViews, ...tieViews,
   ...astraViews, ...astraNewViews, ...alongViews, ...leftViews, ...olderViews };

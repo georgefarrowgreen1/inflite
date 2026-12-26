@@ -10,6 +10,8 @@ export interface Door {
   env: Env; deps: Deps; connector: Connector; actor: Actor; fields: Record<string, string>; signal: AbortSignal;
   /** an access token that works; given one that didn't, a newer one */
   token?(bad?: string): Promise<string>;
+  /** how long one answer may take, all of it, and how much it may be: files are larger than most things (./safe.ts) */
+  wait?: number; most?: number;
   say(line: string): void;
   /** a message this mailbox gave, handed to mail */
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }): Promise<void>;
@@ -27,7 +29,7 @@ export function apiFor(o: Door): Api {
   const check = async (host: string) => { if (listed(host, c.hosts)) return; if (!any) throw new Refused('cannot', `${callIt(c.name, true)} tried to reach somewhere it isn’t allowed to.`); await checkHost(deps, host); };
   const go = async (url: string, init: RequestInit, token?: string): Promise<Response> => {
     try {
-      return await reach(deps, url, init, { check: (u) => check(u.hostname), together: (a, b) => listed(a.hostname, c.hosts) && listed(b.hostname, c.hosts), signal, sign: token ? (u, h) => { if (listed(u.hostname, c.hosts)) h.set('authorization', `Bearer ${token}`); } : undefined });
+      return await reach(deps, url, init, { check: (u) => check(u.hostname), together: (a, b) => listed(a.hostname, c.hosts) && listed(b.hostname, c.hosts), signal, wait: o.wait, most: o.most, sign: token ? (u, h) => { if (listed(u.hostname, c.hosts)) h.set('authorization', `Bearer ${token}`); } : undefined });
     } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${callIt(c.name, true)} isn’t answering`); }
   };
   const api: Api = {

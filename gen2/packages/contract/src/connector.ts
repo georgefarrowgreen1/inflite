@@ -54,6 +54,30 @@ export interface Api {
 }
 export class SignedOut extends Error { constructor(m = 'signed out') { super(m); this.name = 'SignedOut'; } }
 export class TryLater extends Error { seconds: number; constructor(seconds = 300, m = 'try later') { super(m); this.name = 'TryLater'; this.seconds = seconds; } }
+/** There's no room there for any more. */
+export class NoRoom extends Error { constructor() { super('no room'); this.name = 'NoRoom'; } }
+/** A file kept there: its id, and what the service says is in it. */
+export interface InStore { file: string; md5: string; size: number }
+/** Somewhere of a person's own that their files can be kept (services/live/src/store.ts). Each is one thing asked of it, and may be asked again. */
+export interface Store {
+  /** a folder of InFlite's: the one there was, or a new one if that has gone */
+  folder(o: { api: Api; had: string | null; name: string; within?: string }): Promise<string>;
+  /** where to send a new file, a piece at a time. Throws NoRoom */
+  begin(o: { api: Api; folder: string; name: string; mime: string; size: number }): Promise<string>;
+  /** how much of it is there now, or that it all is; null when it has forgotten that upload */
+  send(o: { api: Api; to: string; from: number; size: number; bytes: Uint8Array<ArrayBuffer> }): Promise<{ at: number } | InStore | null>;
+  at(o: { api: Api; to: string; size: number }): Promise<{ at: number } | InStore | null>;
+  /** null: it isn't there */
+  read(o: { api: Api; file: string; from?: number; size?: number }): Promise<Response | null>;
+  /** gives it this name, takes it out of the bin, and moves it to `folder` if it's in `other`. False: it isn't there */
+  put(o: { api: Api; file: string; name: string; folder: string; other: string | null }): Promise<boolean>;
+  /** puts it in the service's own bin */
+  bin(o: { api: Api; file: string }): Promise<void>;
+  /** all that's kept there, of anything; null when it won't say */
+  room(o: { api: Api }): Promise<{ used: number; most: number | null } | null>;
+  /** what has changed since, by anyone's hand; with nothing to go from, only where to begin */
+  changes(o: { api: Api; since: string | null }): Promise<{ changes: { file: string; gone?: boolean; trashed?: boolean; md5?: string; size?: number }[]; next: string; more: boolean }>;
+}
 export interface Connector {
   id: string; name: string; kind: 'inflite' | 'calendar' | 'contacts' | 'mail' | 'rides' | 'health' | 'files' | 'other';
   /** one line for the Connections page */
@@ -69,6 +93,10 @@ export interface Connector {
   asks?: true;
   /** minutes between syncs */
   every?: number;
+  /** a setting of live's that has to be there as well: for what a service has to look into before anyone may agree to it */
+  needs?: string;
+  /** it keeps files, and gives nothing of its own */
+  store?: Store;
   /** set while a service still has to approve InFlite: shown as coming, not connectable */
   soon?: string;
   /** who signed in, for the Connections page; also proves the sign-in works */

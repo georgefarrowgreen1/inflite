@@ -3,6 +3,7 @@
 // which is one file here however often it's sent.
 import type { OldPart } from '@inflite/contract';
 import { b64u, hashText, type Handlers } from '@inflite/server';
+import { kept } from './bytes.ts';
 import type { Env } from './env.ts';
 import type { Upload } from './room.ts';
 import { dataOf, visible, type Row } from './store.ts';
@@ -44,7 +45,7 @@ export async function alikeAs(env: Env, account: string, own: string, u: Pick<Up
   const sha = await shaOf(env, u.key); return results.find((r) => r.sha === sha)?.id ?? null;
 }
 /** What's in one that's kept, in short. Null when it isn't there any more. */
-export async function shaOf(env: Env, key: string): Promise<string | null> { const o = await env.FILES.get(key); if (!o) return null; const sum = new (crypto as unknown as { DigestStream: typeof DigestStream }).DigestStream('SHA-256'); await o.body.pipeTo(sum); return b64u(await sum.digest); }
+export async function shaOf(env: Env, key: string): Promise<string | null> { const b = await (await kept(env, key))?.read(); if (!b) return null; const sum = new (crypto as unknown as { DigestStream: typeof DigestStream }).DigestStream('SHA-256'); await b.pipeTo(sum); return b64u(await sum.digest); }
 /** What a device has sent that the ordinary copy hasn't met: each as it was when it came, whatever's been done with it since. Its own page there may send it too, once
  *  that InFlite's gone back to, under an id of its own: it's this one all the same. */
 export const sentHere = async (db: D1Database, account: string) => (await db.prepare(`SELECT l.item, l.size, json_extract(l.more, '$.name') AS name, json_extract(l.more, '$.folder') AS folder, json_extract(l.more, '$.key') AS key FROM carried l JOIN items i ON i.id = l.item AND i.owner = ?1 WHERE l.account = ?1 AND l.area = 'left' AND l.state = 'here'

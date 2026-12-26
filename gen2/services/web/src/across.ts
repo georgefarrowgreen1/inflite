@@ -123,6 +123,8 @@ const reallyGone = async (w: World, a: Actor, never = false) => {
 };
 /** The account itself goes last: if a service can't do its part, the person is still signed in and can try again. */
 async function removeFrom(w: World, a: Actor, never = false) {
+  // (files of theirs that others have too, and are in their Google Drive, come here while it can still be opened. If they can't, they stay in that Drive, which is theirs)
+  await send(w, 'drive.leave', asSystem(a), {}).catch(() => {});
   for (const n of ['live.remove', 'mail.remove'] as const) await send(w, n, asSystem(a), {});
   // (years of chats may be more than one go can delete. Each goes on from where the last stopped. What someone who never came had said to friends in the older Chat stays with those friends)
   for (let i = 0; ; i++) try { await outOfChat(w, a, never); break; } catch (e) { if (i === 3 || !(e instanceof Refused) || e.code !== 'busy' && e.code !== 'broken') throw e; }

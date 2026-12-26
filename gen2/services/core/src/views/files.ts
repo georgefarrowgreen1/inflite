@@ -3,6 +3,8 @@
 // the browser, and everything else is handed over to be saved.
 import { Refused, type Actor, type ItemData } from '@inflite/contract';
 import { newId, spaceOf, together, type Handlers } from '@inflite/server';
+import { kept, type Kept } from '../bytes.ts';
+import { tended } from '../drive.ts';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { readInside } from '../inside.ts';
 import { alikeAs, arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
@@ -112,24 +114,23 @@ async function landed(c: Ctx, id: string, key: string): Promise<{ item: Done['it
 /** Whether it did become a file, whatever's been done with that since: removed, replaced, or moved where they can't see it. Said, or whoever's sending it couldn't tell that from one that was refused and forgotten, and is still only on their device. */
 const became = async (db: D1Database, id: string) => !!await db.prepare("SELECT 1 AS x FROM items WHERE id = ?1 UNION ALL SELECT 1 FROM items WHERE type = 'document' AND json_extract(data, '$.file') = ?2 UNION ALL SELECT 1 FROM versions WHERE key = ?2 LIMIT 1").bind(itemId(id), keyOf(id)).first();
 /** Where in a file it says where it was taken: found once, and kept for a month. (Only where to look is kept, never what's there) */
-async function places(c: Pick<Ctx, 'env' | 'now'>, key: string, head: R2Object): Promise<Blank[]> {
-  const db = c.env.DB, name = `places1:${key}`, now = +c.now, had = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(name, now).first<string>('value'); if (had !== null) return JSON.parse(had) as Blank[];
-  const all = await placesIn(async (offset, length) => { const o = await c.env.FILES.get(key, { range: { offset, length }, onlyIf: { etagMatches: head.etag } }); if (!o || !('body' in o)) throw new Refused('not_found', GONE); return new Uint8Array(await new Response(o.body as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer()); }, head.size);
+async function places(c: Pick<Ctx, 'env' | 'now'>, key: string, held: Kept): Promise<Blank[]> {
+  const db = c.env.DB, name = `places1:${key}${held.etag.endsWith('-d"') ? held.etag.slice(1, -1) : ''}`, now = +c.now, had = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(name, now).first<string>('value'); if (had !== null) return JSON.parse(had) as Blank[];
+  const all = await placesIn(async (offset, length) => { const b = await held.read({ offset, length }); if (!b) throw new Refused('not_found', GONE); return new Uint8Array(await new Response(b as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer()); }, held.size);
   await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until').bind(name, JSON.stringify(all), now + 30 * DAY).run(); return all;
 }
 /** The bytes under a key, or the piece of them that was asked for. A photo or a film goes to anyone but whoever put it here without where it was taken: they were
  *  shown a picture, not told where someone lives. `owner`: whose it is, for one from before that was kept. */
 export async function handed(c: Pick<Ctx, 'env' | 'actor' | 'now'> & { headers: Record<string, string> }, key: string, name: string, mime: string, owner: string): Promise<Response> {
-  const gone = () => new Refused('not_found', GONE), [head, who] = await Promise.all([c.env.FILES.head(key), c.env.DB.prepare('SELECT who FROM stored WHERE key = ?1').bind(key).first<string>('who')]); if (!head) throw gone();
-  const without = (who || owner) === c.actor.account ? [] : await places(c, key, head), etag = without.length ? head.httpEtag.replace(/"$/, '-p"') : head.httpEtag, h = headersFor(name, mime, etag), ask = c.headers;
+  const gone = () => new Refused('not_found', GONE), [held, who] = await Promise.all([kept(c.env, key, c.actor.account), c.env.DB.prepare('SELECT who FROM stored WHERE key = ?1').bind(key).first<string>('who')]); if (!held) throw gone();
+  const without = (who || owner) === c.actor.account ? [] : await places(c, key, held), etag = without.length ? held.etag.replace(/"$/, '-p"') : held.etag, h = headersFor(name, mime, etag), ask = c.headers;
   if (matches(ask['if-none-match'], etag)) return new Response(null, { status: 304, headers: h });
-  const range = ask['if-range'] && ask['if-range'].trim() !== etag ? null : rangeOf(ask.range, head.size);
-  if (range === 'none') { h.set('content-range', `bytes */${head.size}`); h.delete('content-disposition'); return new Response(null, { status: 416, headers: h }); }
-  // (exactly what was looked at a moment ago, or nothing)
-  const o = await c.env.FILES.get(key, { ...(range ? { range } : {}), onlyIf: { etagMatches: head.etag } }); if (!o || !('body' in o)) throw gone();
-  const from = range?.offset ?? 0, length = range ? range.length : head.size, here = without.filter(([at, n]) => at < from + length && at + n > from);
-  h.set('content-length', String(length)); if (range) h.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${head.size}`);
-  return new Response(here.length ? o.body.pipeThrough(blanking(from, here)).pipeThrough(new FixedLengthStream(length)) : o.body, { status: range ? 206 : 200, headers: h });
+  const range = ask['if-range'] && ask['if-range'].trim() !== etag ? null : rangeOf(ask.range, held.size);
+  if (range === 'none') { h.set('content-range', `bytes */${held.size}`); h.delete('content-disposition'); return new Response(null, { status: 416, headers: h }); }
+  const body = await held.read(range ?? undefined); if (!body) throw gone();
+  const from = range?.offset ?? 0, length = range ? range.length : held.size, here = without.filter(([at, n]) => at < from + length && at + n > from);
+  h.set('content-length', String(length)); if (range) h.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${held.size}`);
+  return new Response(here.length ? body.pipeThrough(blanking(from, here)).pipeThrough(new FixedLengthStream(length)) : body, { status: range ? 206 : 200, headers: h });
 }
 
 export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' | 'file.finish' | 'file.get'> = {
@@ -181,7 +182,7 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
       catch (e) { if (!await c.env.FILES.head(u.key)) { broke('file.finish', e); throw new Refused('cannot', 'Some of that file didn’t arrive. Send it again.'); } /* told twice at once: the other has joined them */ }
     }
     if ((await c.env.FILES.head(u.key))?.size !== u.size) { await drop(c.env, u); throw new Refused('cannot', 'That file isn’t the size it said it was. Send it again.'); }
-    const put = over && await given(c, u.replaces!, u, (r, was) => retitled(r.title, was.mime ?? '', u.mime, u.name), (t) => `Replaced “${clip(t, 80)}”`); if (put) { await forget(put.item); return { item: put.item, journal: put.journal }; }
+    const put = over && await given(c, u.replaces!, u, (r, was) => retitled(r.title, was.mime ?? '', u.mime, u.name), (t) => `Replaced “${clip(t, 80)}”`); if (put) { await forget(put.item); c.later(tended(c.env, put.row.owner)); return { item: put.item, journal: put.journal }; }
     // (what it was to replace has gone, or gone where they can't change it: it's a file of its own, and isn't lost)
     if (over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
     // (and it's theirs now, not whoever's that was, so it's their own room it has to have. Refused, it's kept, and can land once there is some)
@@ -190,7 +191,7 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     // (come from there already: that's the file, and these bytes aren't needed)
     const same = u.replaces ? null : await alikeAs(c.env, c.mine, id, u, folder), as = same && await find(db, c.actor, same).catch(() => null); if (as) { await forget(as, ...going(db, [u.key], +c.now)); await letGo(c.env, [u.key], +c.now); return { item: toItem(as, c.actor), journal: await madeBy(as) }; }
     const { item, journal, row } = await make(c, { type: 'document', id, title: u.name, space: u.space === c.actor.account ? 'me' : u.space, data: { kind: 'file', file: u.key, mime: u.mime, size: u.size, ...(folder ? { folder } : {}) } }, { file: true });
-    await forget(item); c.later(readInside(c.env, row)); return { item, journal };
+    await forget(item); c.later(readInside(c.env, row).then(() => tended(c.env, row.owner))); return { item, journal };
   },
   async 'file.get'(c) { const { row, d } = await opened(c, c.params.id); return handed(c, d.file, row.title, d.mime ?? '', row.owner); },
 };

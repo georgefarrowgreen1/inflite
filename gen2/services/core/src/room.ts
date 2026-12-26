@@ -1,8 +1,9 @@
 // How much room someone's files take, and how much they have. Everything kept counts, once, against someone who has it:
 // what's in the Bin and what files were before too, but never a copy, which is the same bytes. A file on its way up has
 // its room kept from the start, so that two can't both have the last of it. (A copy of someone else's has to fit all the same: `borrow`)
-import { Refused } from '@inflite/contract';
+import { Refused, type AnswerOf } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
+import { GOES } from './drive.ts';
 import type { Env } from './env.ts';
 import { inReach } from './spaces.ts';
 import { brief, toItem, visible, type Row } from './store.ts';
@@ -14,7 +15,9 @@ export const roomIn = (env: Env) => { const n = Number(env.ROOM_GB ?? 1); return
 /** How long after its last part a file still has its room kept. After that it asks again as it carries on: one that was given up on doesn't keep anything else out. */
 export const QUIET = 10 * 60e3;
 // (each is SQL, and so are `who` and `now`. A file that takes another's place will be that one's owner's, so it counts there)
-const KEPT = (who: string) => `coalesce((SELECT sum(s.size) FROM stored s WHERE s.account = ${who} AND s.gone IS NULL), 0)`;
+/** What's here in InFlite, or will be: not what's in its own person's Google Drive (./drive.ts). */
+const HERE = '(s.place IS NULL OR s.holder <> s.account)';
+const KEPT = (who: string) => `coalesce((SELECT sum(s.size) FROM stored s WHERE s.account = ${who} AND s.gone IS NULL AND ${HERE}), 0)`;
 const COMING = (who: string, now: string, its = '') => `coalesce((SELECT sum(u.size) FROM uploads u WHERE u.at > ${now} - ${QUIET} AND coalesce((SELECT r.owner FROM items r WHERE r.id = u.replaces AND r.deleted IS NULL), u.account) = ${who} AND NOT EXISTS (SELECT 1 FROM stored s WHERE s.key = u.key)${its}), 0)`;
 const fits = (who: string, size: string, now: string, limit: string) => `${KEPT(who)} + ${COMING(who, now)} + ${size} <= ${limit}`;
 
@@ -25,7 +28,7 @@ const has = (more: string) => `EXISTS (SELECT 1 FROM items i WHERE ${MINE} AND $
  *  an earlier version, and only then in the Bin, so that what's said to be in the Bin is what emptying it gives back. `its`: the end of a WHERE, for an
  *  app that's only told of what's in some spaces. To it a file that nothing it can reach has isn't there, so it's in none of these. */
 const sums = (its = '') => `SELECT coalesce(sum(${its ? 'CASE WHEN what IS NOT NULL THEN size END' : 'size'}), 0) AS kept, coalesce(sum(CASE what WHEN 'was' THEN size END), 0) AS versions, coalesce(sum(CASE what WHEN 'bin' THEN size END), 0) AS bin
-  FROM (SELECT s.size, CASE WHEN ${has(LIVE + its)} THEN 'now' WHEN ${had(LIVE + its)} THEN 'was' WHEN ${has(its)} OR ${had(its)} THEN 'bin' END AS what FROM stored s WHERE s.account = ?1 AND s.gone IS NULL)`;
+  FROM (SELECT s.size, CASE WHEN ${has(LIVE + its)} THEN 'now' WHEN ${had(LIVE + its)} THEN 'was' WHEN ${has(its)} OR ${had(its)} THEN 'bin' END AS what FROM stored s WHERE s.account = ?1 AND s.gone IS NULL AND ${HERE})`;
 interface Sums { kept: number; versions: number; bin: number }
 
 export interface Upload { id: string; account: string; space: string; folder: string | null; name: string; mime: string; size: number; key: string; upload: string; parts: number; at: number; replaces: string | null }
@@ -62,6 +65,25 @@ export async function borrow(env: Env, me: string, keys: string[], now: number):
   throw new Refused('too_big', `There isn’t room for that copy. It’s ${said(more)}, which would count as yours if the first were removed, and you have ${left < 1 ? 'no room' : said(left)} left${others > more ? ', with the copies you have already' : ''}. Remove something large, then empty the Bin.`);
 }
 
+/** Someone's Google Drive, as it's kept (./drive.ts). */
+export interface Drive { account: string; who: string; state: 'on' | 'back' | 'off'; after: number; folder: string | null; older: string | null; used: number | null; most: number | null; full: number | null; many: number | null; at: number }
+/** What fits in it, by what Google last said. */
+export const roomThere = (d: Drive) => d.used === null || d.most === null ? Number.MAX_SAFE_INTEGER : Math.max(0, d.most - d.used);
+/** Whether what's coming back from their Drive fits. */
+export async function roomFor(env: Env, me: string, size: number, now: number): Promise<void> {
+  const r = (await env.DB.prepare(`SELECT ${KEPT('?1')} + ${COMING('?1', '?2')} AS used`).bind(me, now).first<{ used: number }>())!, left = Math.max(0, roomIn(env) - r.used);
+  if (size > left) throw new Refused('too_big', `There isn’t room to bring them back. They’re ${said(size)}, and you have ${said(left)} left here.`, { field: 'room' });
+}
+/** What their Drive has, for the Storage screen. Null: they've never had one here, or nothing's left of it. */
+async function drive(env: Env, me: string): Promise<AnswerOf<'files.room'>['drive']> {
+  const db = env.DB, d = await db.prepare('SELECT * FROM drives WHERE account = ?1').bind(me).first<Drive>(); if (!d) return undefined;
+  const [there, goes, all] = await db.batch<{ n: number; size: number; least: number | null }>([
+    db.prepare('SELECT count(*) AS n, coalesce(sum(s.size), 0) AS size FROM stored s WHERE s.holder = ?1 AND s.place IS NOT NULL AND s.gone IS NULL AND s.lost IS NULL').bind(me),
+    db.prepare(`SELECT count(*) AS n, coalesce(sum(s.size), 0) AS size FROM stored s WHERE ${GOES}`).bind(me), db.prepare(`SELECT count(*) AS n, coalesce(sum(s.size), 0) AS size, min(s.size) AS least FROM stored s WHERE ${GOES} AND s.made > ?2`).bind(me, d.after),
+  ]), at = there!.results[0]!, here = goes!.results[0]!, waits = all!.results[0]!, left = d.state === 'back' ? at.n : waits.n; if (d.state === 'off' && !at.n) return undefined;
+  return { who: d.who, state: d.state, count: at.n, size: at.size, ...d.used === null ? {} : { used: d.used }, ...d.most === null ? {} : { limit: d.most }, ...d.folder ? { folder: d.folder } : {}, full: d.state === 'on' && waits.n > 0 && (!!d.full || waits.least! > roomThere(d)), here: { count: here.n, size: here.size }, ...d.many && left ? { moving: { of: Math.max(d.many, left), done: Math.max(0, d.many - left) } } : {} };
+}
+
 export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
   async 'files.room'(c) {
     // (an app has no files, so there's no room for it to hear of)
@@ -73,7 +95,7 @@ export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
       db.prepare(`SELECT count(*) AS n FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL${its}`).bind(me),
       db.prepare(`SELECT * FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL AND i.space IN (SELECT value FROM json_each(?2)) ORDER BY json_extract(i.data, '$.size') DESC, i.updated DESC, i.id LIMIT 10`).bind(me, JSON.stringify(await visible(db, c.actor))),
     ]);
-    const sum = taken!.results[0] as unknown as Sums;
-    return { used: sum.kept + Number(coming!.results[0]!.n), limit: roomIn(c.env), bin: sum.bin, versions: sum.versions, count: Number(files!.results[0]!.n), now: iso(+c.now), largest: (largest!.results as unknown as Row[]).map((r) => { const i = toItem(r, c.actor); return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), size: i.type === 'document' ? i.data.size ?? 0 : 0 }; }) };
+    const sum = taken!.results[0] as unknown as Sums, theirs = its ? undefined : await drive(c.env, me);
+    return { ...theirs ? { drive: theirs } : {}, used: sum.kept + Number(coming!.results[0]!.n), limit: roomIn(c.env), bin: sum.bin, versions: sum.versions, count: Number(files!.results[0]!.n), now: iso(+c.now), largest: (largest!.results as unknown as Row[]).map((r) => { const i = toItem(r, c.actor); return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), size: i.type === 'document' ? i.data.size ?? 0 : 0 }; }) };
   },
 };

@@ -17,7 +17,7 @@ export const baseOf = (id: string) => id.split('~')[0]!;
 /** How many of one kind someone may have. */
 export const MANY = 12;
 /** Why it can't be connected yet, or undefined when it can. */
-export const waiting = (env: Env, c: Connector): string | undefined => c.soon ?? (c.signIn.how === 'oauth' && !setting(env, c.signIn.id) ? 'Coming once this service has approved InFlite.' : undefined);
+export const waiting = (env: Env, c: Connector): string | undefined => c.soon ?? (c.signIn.how === 'oauth' && (!setting(env, c.signIn.id) || c.needs && !setting(env, c.needs)) ? 'Coming once this service has approved InFlite.' : undefined);
 export function view(env: Env, c: Connector, r: Row | null | undefined) {
   const soon = waiting(env, c), on = going(r);
   const state: 'off' | 'on' | 'paused' | 'signed-out' | 'failing' | 'soon' = !on ? soon ? 'soon' : 'off' : r.state === 'signed-out' ? 'signed-out' : r.paused ? 'paused' : r.state as 'on' | 'failing';
