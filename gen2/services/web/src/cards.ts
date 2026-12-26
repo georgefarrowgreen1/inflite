@@ -88,8 +88,8 @@ const time = { start: Instant.describe('Offer.times[].start'), end: Instant.desc
 const thing = z.strictObject({
   id: words(40).describe('Step.id; or Offer.key, for one with no time'), title: words(500).describe('Step.item.title, or the wish’s own'),
   start: Instant.optional().describe('the time it has in the plan now: one of `times`. Left out when none was found'), times: z.array(z.strictObject(time)).max(3).describe('Offer.times: what card_move may choose from'),
-  moved: z.enum(['busy', 'far', 'wet', 'dark', 'likes']).optional().describe('Offer.moved: why it isn’t when it was first asked for'), none: z.enum(['full', 'wet', 'far']).optional().describe('Offer.none: why it has no time'),
-  unchecked: z.array(z.enum(['weather', 'travel'])).max(2).optional().describe('Offer.unchecked'),
+  moved: z.enum(['busy', 'far', 'wet', 'dark', 'likes']).optional().describe('Offer.moved: why it isn’t when it was first asked for'), none: z.enum(['full', 'wet', 'far', 'dark', 'never']).optional().describe('Offer.none: why it has no time'),
+  unchecked: z.array(z.enum(['weather', 'travel', 'dark'])).max(3).optional().describe('Offer.unchecked'),
 });
 /** What `plan_times` found, and `keep_plan`, card_yes, card_move and the rest of a plan with `wishes`. */
 export const WeekCard = z.strictObject({

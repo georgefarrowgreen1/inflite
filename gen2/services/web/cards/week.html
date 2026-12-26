@@ -12,11 +12,11 @@
 <script src="card.js"></script>
 <script>
 // New things with times that work, already checked. Looked at closer it's the whole of those days, with a tick and other times for each.
-const NONE = { full: 'No free time that’s long enough', wet: 'No dry, light time that’s free', far: 'No time to get there and back' };
+const NONE = { full: 'No free time that’s long enough', wet: 'No dry, light time that’s free', far: 'No time to get there and back', dark: 'No free time while it’s light', never: 'It’s too long, or its days have gone by' };
 const GONE = { busy: 'Something’s been added at that time since', far: 'There isn’t time to get there any more', wet: 'It’s going to rain then', dark: 'It would be dark', likes: 'You keep that time clear' };
 let open = '';
 const same = (a, b) => Date.parse(a) === Date.parse(b), its = (t) => (t.times || []).find((x) => same(x.start, t.start)) || {};
-const about = (t) => lines(cut(its(t).sky), its(t).leave && `Leave at ${hm(its(t).leave)}`, (t.unchecked || []).includes('weather') && 'Too far ahead for the weather', (t.unchecked || []).includes('travel') && 'Travel wasn’t checked');
+const about = (t) => lines(cut(its(t).sky), its(t).leave && `Leave at ${hm(its(t).leave)}`, (t.unchecked || []).includes('weather') && 'Too far ahead for the weather', (t.unchecked || []).includes('travel') && 'Travel wasn’t checked', (t.unchecked || []).includes('dark') && 'It may be dark then');
 const inline = (t, again) => t.start ? line([short(dayOf(t.start)), hm(t.start)], title(t.title), left(t) ? 'Left out' : lines(again && 'A new time', about(t)), null, left(t) ? 'off' : '') : line(['No time'], title(t.title), NONE[t.none] || 'No time was found');
 function clash(c, n) { const it = n === 1 ? 'It doesn’t clash' : c.unseen ? 'None clash' : 'None of them clash'; return c.unseen ? `${it} with what ${cut(c.app, 40)} can see.` : `${it}.`; }
 /** One of the new things, with its tick and the other times it could be. */

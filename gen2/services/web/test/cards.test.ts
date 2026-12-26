@@ -86,6 +86,10 @@ test('what’s in a day already can be all of it, something to do, or one day of
   const week = GOOD[2][1]; for (const x of [{ day: '2026-12-29', title: 'Gran’s birthday' }, { day: '2026-12-29', title: 'Buy brake pads', todo: true }, { day: '2026-12-30', at: '2026-12-28T09:00:00Z', until: '2026-12-31T17:00:00Z', title: 'Conference' }]) assert.ok(WeekCard.safeParse({ ...week, had: [x] }).success, JSON.stringify(x));
   assert.equal(WeekCard.safeParse({ ...week, had: [{ at: '2026-12-29T15:30:00Z', title: 'Dentist' }] }).success, false, 'the day it’s on has to be said');
 });
+test('what finding times can say of a wish, a card can be told', () => {
+  const week = GOOD[2][1], [w] = week.things; for (const none of ['full', 'wet', 'far', 'dark', 'never']) assert.ok(WeekCard.safeParse({ ...week, things: [{ id: 'w1', title: 'Ride', times: [], none }] }).success, none);
+  assert.ok(WeekCard.safeParse({ ...week, things: [{ ...w, moved: 'dark', unchecked: ['weather', 'travel', 'dark'] }] }).success); assert.equal(WeekCard.safeParse({ ...week, things: [{ ...w, none: 'hidden' }] }).success, false);
+});
 test('an address says nothing else', () => {
   for (const open of ['https://inflite.ai/?space=spc_home', 'https://inflite.ai/ask/plan/pln_1?with=acc_tom', 'https://inflite.ai/ask/plan/pln_1#spc_home']) assert.equal(YesCard.safeParse({ ...GOOD[1][1], open }).success, false, open);
   assert.ok(DayCard.safeParse({ ...GOOD[0][1], open: 'https://inflite.ai/?day=2026-12-27' }).success);
