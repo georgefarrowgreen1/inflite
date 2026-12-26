@@ -29,7 +29,7 @@ async function described({ env: { DB: db }, actor: { zone }, now: at }: Ctx, row
   const { results: before } = rows.length ? await db.prepare('WITH RECURSIVE w (top, id, n) AS (SELECT next, id, 1 FROM plans WHERE next IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.id, w.n + 1 FROM w JOIN plans p ON p.next = w.id) SELECT top, id FROM w ORDER BY top, n').bind(JSON.stringify(rows.map((r) => r.id))).all<{ top: string; id: string }>() : { results: [] };
   // (nobody asked for a rule's idea, so it goes with its day. What someone asked for stays, for them to put right)
   const over = (r: PlanRow) => r.created < now - WAITS || (r.by === 'rule' && (JSON.parse(r.steps) as Step[]).every((s) => gone(s, r.created, now, zone)));
-  return rows.map((r) => ({ id: r.id, title: r.title, ...(r.asked ? { asked: r.asked } : {}), ...(r.said ? { said: r.said } : {}), steps: JSON.parse(r.steps) as Step[], state: r.state === 'proposed' && over(r) ? 'expired' : r.state, journal: results.flatMap((j) => j.plan === r.id ? [j.id] : []), results: JSON.parse(r.results) as Result[], created: iso(r.created), by: r.by, ...(r.done === null ? {} : { done: iso(r.done) }), was: before.flatMap((b) => b.top === r.id ? [b.id] : []) }));
+  return rows.map((r) => ({ id: r.id, title: r.title, ...(r.asked ? { asked: r.asked } : {}), ...(r.said ? { said: r.said } : {}), steps: JSON.parse(r.steps) as Step[], state: r.state === 'proposed' && over(r) ? 'expired' : r.state, journal: results.flatMap((j) => j.plan === r.id ? [j.id] : []), results: JSON.parse(r.results) as Result[], created: iso(r.created), by: r.by, ...(r.app && r.app_name ? { from: { id: r.app, name: r.app_name } } : {}), ...(r.done === null ? {} : { done: iso(r.done) }), was: before.flatMap((b) => b.top === r.id ? [b.id] : []) }));
 }
 /** The same words in the answer that's kept for a day, in case it was asked for twice. */
 const forgotten = (db: D1Database, id: string) => db.prepare("UPDATE once SET reply = json_remove(reply, '$.body.plan.asked') WHERE account = (SELECT account FROM plans WHERE id = ?1) AND json_extract(reply, '$.body.plan.id') = ?1").bind(id);
@@ -129,7 +129,9 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   if (!chosen.length || (only && chosen.length !== new Set(only).size)) throw new Refused('bad_request', 'Choose steps from this plan.', { field: 'steps' });
   // (taken by one approval only, so that two taps or two devices do it once. What an app has done in the hour is counted in the same statement, as it may ask for twenty at one moment. While one's being done all its steps count)
   const room = once === null ? '' : ` AND ?4 + (SELECT coalesce(sum(json_array_length(CASE p.results WHEN '[]' THEN p.steps ELSE p.results END)), 0) FROM plans p WHERE p.app = plans.app AND p.account = plans.account AND p.once IS NOT NULL AND p.done > ?2 - ${HOUR}) <= ${FORTY}`;
-  if (!await db.prepare(`UPDATE plans SET state = 'part-done', results = '[]', updated = ?2, done = ?2, once = ?3 WHERE id = ?1 AND state = 'proposed'${room} RETURNING id`).bind(row.id, +c.now, once, ...(once === null ? [] : [chosen.length])).first()) {
+  // (whether it's all theirs alone goes by each thing as it was, so it's looked at before any of it's done)
+  const own = row.app && await allOwn(c, chosen) ? 1 : null;
+  if (!await db.prepare(`UPDATE plans SET state = 'part-done', results = '[]', updated = ?2, done = ?2, once = ?3, own = ${own ? 1 : 'NULL'} WHERE id = ?1 AND state = 'proposed'${room} RETURNING id`).bind(row.id, +c.now, once, ...(once === null ? [] : [chosen.length])).first()) {
     const now = await one(c, row.id); if (now.next) throw new Refused('changed_elsewhere', CHANGED); if (now.state === 'proposed' && once !== null) return false; throw new Refused('already_done', now.state === 'dismissed' ? 'That plan was dismissed.' : 'That plan has been done already.');
   }
   const results: Result[] = [], left = new Map<string, Left>(), off = new Map<string, string>();
@@ -150,7 +152,7 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
     // (if none of it could be done, it's still there to try again)
     const state = results.length && results.every((r) => r.ok) && chosen.length === steps.length ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
     // (what they typed was for the plan to be read against. Once it's done, or turned down, it's done with)
-    await db.prepare("UPDATE plans SET state = ?2, results = ?3, updated = ?4, asked = CASE ?2 WHEN 'proposed' THEN asked END, done = CASE ?2 WHEN 'proposed' THEN NULL ELSE done END, once = CASE ?2 WHEN 'proposed' THEN NULL ELSE once END WHERE id = ?1").bind(row.id, state, JSON.stringify(results), +c.now).run();
+    await db.prepare("UPDATE plans SET state = ?2, results = ?3, updated = ?4, asked = CASE ?2 WHEN 'proposed' THEN asked END, done = CASE ?2 WHEN 'proposed' THEN NULL ELSE done END, once = CASE ?2 WHEN 'proposed' THEN NULL ELSE once END, own = CASE ?2 WHEN 'proposed' THEN NULL ELSE own END WHERE id = ?1").bind(row.id, state, JSON.stringify(results), +c.now).run();
     if (state !== 'proposed') await forgotten(db, row.id).run();
   }
   c.touch(c.actor.account); return true;
@@ -193,7 +195,7 @@ async function heard(c: Ctx, id: string): Promise<Heard> {
 }
 /** Its own plan, for it to read: never what a person made of it. Why a step couldn't be done can say something's elsewhere, so that's only for one that was given everything. */
 async function forApp(c: Ctx, { own, now, state, did }: Heard): Promise<Plan> {
-  const p = (await described(c, [own]))[0]!, { done: _, ...rest } = p, all = c.actor.spaces === undefined;
+  const p = (await described(c, [own]))[0]!, { done: _, from: _from, ...rest } = p, all = c.actor.spaces === undefined;
   return { ...rest, state, journal: [], was: [], results: now.theirs ? did.map((step) => ({ step, ok: true })) : (p.results ?? []).map(({ message, ...r }) => ({ ...r, ...(all && message ? { message } : {}) })), ...(now.done === null ? {} : { done: iso(now.done) }) };
 }
 async function seen(c: Ctx, id: string): Promise<Seen> {
@@ -229,14 +231,18 @@ export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | '
     const said = its ? await told(c, app ? { title: p.title, steps: steps.map(({ said: _, ...s }) => s) } : { title: p.title, said: called, steps }) : { title: p.title, steps };
     const next: New = { ...said, asked: app && p.asked ? plainly(p.asked, 500) : p.asked, by: its ? 'app' : 'ask', app: old ? old.app : app ? c.actor.access : null, app_name: old ? old.app_name : app ? c.actor.app?.slice(0, 80) : null, same, theirs: !!old && (!app || !!old.theirs) };
     if (old) { const row = await replace(c, old, { ...next, steps: renamed(JSON.parse(old.steps) as Step[], next.steps, !app) }); if (!row) { const r = await one(c, old.id); if (r.next) return newest(r); answered(r); } c.status(201); return app ? newest(row!) : { plan: (await described(c, [row!]))[0]! }; }
-    const row = await add(c, next); if (row) { c.status(201); return { plan: (await described(c, [row]))[0]! }; }
+    const row = await add(c, next); if (row) { c.status(201); const { from: _, ...plan } = (await described(c, [row]))[0]!; return { plan }; }
     const id = await db.prepare(lately(1)).bind(c.actor.account, c.actor.access, same, +c.now - AGAIN).first<string>('id'), other = id ? await had(id) : null; if (!other) throw new Refused('busy', undefined, { retry: 1 }); return other;
   },
   async 'plans.list'(c) {
     const { results } = await c.env.DB.prepare("SELECT * FROM (SELECT * FROM plans WHERE account = ?1 AND state = 'proposed' AND created > ?2 ORDER BY created DESC LIMIT 50) UNION ALL SELECT * FROM (SELECT * FROM plans WHERE account = ?1 AND state IN ('done', 'part-done', 'undone') ORDER BY updated DESC LIMIT 10)").bind(c.mine, +c.now - WAITS).all<PlanRow>();
     return { plans: (await described(c, results)).filter((p) => p.state !== 'expired') };
   },
-  async 'plans.approve'(c) { session(c.actor); const row = await one(c, c.params.id); await carry(c, row, c.body?.steps, null); return { plan: (await described(c, [await one(c, row.id)]))[0]! }; },
+  async 'plans.approve'(c) {
+    session(c.actor); const row = await one(c, c.params.id); await carry(c, row, c.body?.steps, null); const now = await one(c, row.id);
+    // (each of these makes it one more, so any number is only ever said once)
+    const yeses = now.own ? await c.env.DB.prepare('SELECT count(*) AS n FROM plans WHERE account = ?1 AND app = ?2 AND own = 1 AND once IS NULL').bind(now.account, now.app).first<number>('n') : null; return { plan: (await described(c, [now]))[0]!, ...(yeses ? { yeses } : {}) };
+  },
   async 'plans.undo'(c) { session(c.actor); const row = await one(c, c.params.id); await unwind(c, row); return { plan: (await described(c, [await one(c, row.id)]))[0]! }; },
   async 'plans.dismiss'(c) { const row = await one(c, c.params.id); await dismissed(c, row.id); return { ok: true }; },
   async 'plans.one'(c) { return seen(c, c.params.id); },

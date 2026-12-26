@@ -2,15 +2,15 @@
 // of: a place to go, an answer from someone's own records (./ask/answers.ts), a plan that waits for a yes
 // (./ask/planner.ts), or what was found. Nothing here sends what was typed anywhere but Search and the plan itself.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskThread, AskTry, AskTurn, Banner, Button, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
-import { call, failed, me, online, refresh, useRoute } from '../data.ts';
+import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskThread, AskTry, AskTurn, Banner, Button, Card, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
+import { call, confirmThen, failed, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { asks } from '../parts/asks.ts';
 import { hourAt } from '../parts/hellos.ts';
 import { KeyHint } from '../parts/key-hint.tsx';
 import { nowHere } from '../parts/now.ts';
 import { Me } from '../parts/me.tsx';
-import { approve, undoPlan } from '../parts/acts.tsx';
+import { approving, undoPlan } from '../parts/acts.tsx';
 import { Failed, Gone } from '../parts/state.tsx';
 import { canHear, helpers, hive } from './ask/hive.ts';
 import { look } from './ask/engine.ts';
@@ -20,7 +20,7 @@ import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer,
 import { followed } from './ask/leave-out.ts';
 import { mixed, ownLines, type Own } from './ask/own.ts';
 import { reads } from './ask/reads.ts';
-import { planAt } from './ask/together.ts';
+import { approveAll, earlier, mayOffer, planAt, type Came } from './ask/together.ts';
 import { Shown } from './ask/shown.tsx';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
@@ -77,11 +77,20 @@ function OnePlan({ id }: { id: string }) {
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" />;
   if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
   // (another in its place is a page of its own: what was switched off in the one before says nothing about this one)
-  return <PlanHere key={p.id} of={p} since={p.id !== id} again={r.refresh} onDropped={() => gone(true)} />;
+  return <PlanHere key={p.id} of={p} all={r.data.plans} since={p.id !== id} again={r.refresh} onDropped={() => gone(true)} />;
 }
-function PlanHere({ of: p, since, again: anew, onDropped }: { of: Plan; /** it was changed after the link to it was made */ since: boolean; again: () => Promise<void>; onDropped: () => void }) {
-  const { id } = p, [off, leave] = useState<string[]>([]), [busy, set] = useState(false), [wrong, tell] = useState('');
-  const o: Offer = { ...offerOf(p), notes: since && p.state === 'proposed' ? ['It’s been changed since that link was made, so read it again.'] : [], off: p.state === 'proposed' ? off : [], ...(busy ? { state: 'busy' as const } : {}) }, doing = async (f: () => Promise<unknown>) => { set(true); tell(''); try { await f(); await anew(); } catch (e) { tell(failed(e).message); } set(false); };
+function PlanHere({ of: p, all, since, again: anew, onDropped }: { of: Plan; all: Plan[]; /** it was changed after the link to it was made */ since: boolean; again: () => Promise<void>; onDropped: () => void }) {
+  const { id } = p, [off, leave] = useState<string[]>([]), [on, tick] = useState<string[]>([]), [busy, set] = useState(false), [wrong, tell] = useState(''), [came, had] = useState<Came[]>([]), [may, offer] = useState(false), waiting = p.state === 'proposed', others = waiting ? earlier(all, p) : [], key = (x: Plan, step: string) => `${x.id}/${step}`;
+  const o: Offer = { ...offerOf(p), notes: since && waiting ? ['It’s been changed since that link was made, so read it again.'] : [], off: waiting ? off : [], ...(busy ? { state: 'busy' as const } : {}) }, doing = async (f: () => Promise<unknown>) => { set(true); tell(''); try { await f(); await anew(); } catch (e) { tell(failed(e).message); } set(false); };
+  // (what couldn't be done stays on the page with its reason, by what it was called when it was ticked)
+  const yes = () => doing(async () => { const now = await approveAll([p, ...others], (x, step) => x === p ? !off.includes(step) : on.includes(key(x, step)), approving, (e) => failed(e).message); had([...came.filter((x) => !now.some((y) => y.id === x.id)), ...now]); tick([]); if (p.from && now.some((x) => x.yeses)) { const { access } = await call('access.list', {}).catch(() => ({ access: [] })); offer(mayOffer(now, p.from.id, access)); } });
+  const did = came.filter((x) => x.id !== id).flatMap((x) => all.find((y) => y.id === x.id && y.state !== 'proposed') ?? []), not = came.flatMap((x) => x.wrong);
   const renew = () => refresh((_, s) => s === 'core'), change = async (keep: Step[], also = '') => { tell(''); try { const { steps, notes } = await without(o, keep), { plan } = await call('plans.make', { body: { title: p.title, instead: id, steps: steps as Plan['steps'], ...(p.said ? { said: p.said } : {}), ...(p.asked ? { asked: p.asked } : {}) } }); await renew(); go(`/ask/plan/${plan.id}`, { replace: true }); if (also || notes.length) say([also, ...notes].filter(Boolean).join(' ')); } catch (e) { tell(failed(e).message); if ((e as { code?: string }).code === 'changed_elsewhere') await anew(); } };
-  return <Stack gap={3}><OfferCard of={o} by={proposedBy(p)} theirs={p.said} onToggle={(s, on) => leave(on ? off.filter((x) => x !== s) : [...off, s])} onApprove={() => { if (followed(o.steps, off).length) void change(o.steps.filter((s) => !off.includes(s.id)), 'This is the plan without what you switched off. Approve it if it’s right.'); else void doing(() => approve(id, { quiet: true, steps: off.length ? p.steps.filter((s) => !off.includes(s.id)).map((s) => s.id) : undefined })); }} onChange={(steps) => change(steps)} onDrop={() => { void doing(async () => { await call('plans.dismiss', { params: { id } }); onDropped(); }); }} onUndo={() => { void doing(() => undoPlan(id, { quiet: true })); }} />{wrong && <Banner tone="bad">{wrong}</Banner>}{p.state === 'proposed' && !online.value && <Text size={2} tone="mut">Approving it needs a connection.</Text>}</Stack>;
+  return <Stack gap={3}><OfferCard of={o} by={proposedBy(p)} theirs={p.said} also={others.map((x) => ({ of: offerOf(x), on: x.steps.map((s) => s.id).filter((s) => on.includes(key(x, s))) }))} onToggle={(s, yes) => { const [list, put] = s.includes('/') ? [on, tick] as const : [off, leave] as const, there = s.includes('/') === yes; put(there ? [...list, s] : list.filter((x) => x !== s)); }} onApprove={() => { if (followed(o.steps, off).length) void change(o.steps.filter((s) => !off.includes(s.id)), 'This is the plan without what you switched off. Approve it if it’s right.'); else void yes(); }} onChange={(steps) => change(steps)} onDrop={() => { void doing(async () => { await call('plans.dismiss', { params: { id } }); onDropped(); }); }} onUndo={() => { void doing(() => undoPlan(id, { quiet: true })); }} />{did.map((x) => <OfferCard key={x.id} of={offerOf(x)} front={false} onToggle={() => {}} onApprove={() => {}} onChange={async () => {}} onDrop={() => {}} onUndo={() => { void doing(() => undoPlan(x.id, { quiet: true })); }} />)}{not.length > 0 && <Banner tone="bad">{not.map((x) => <span key={x}>{x}<br /></span>)}</Banner>}{may && p.from && <AtOnce app={p.from} onDone={() => offer(false)} />}{wrong && <Banner tone="bad">{wrong}</Banner>}{p.state === 'proposed' && !online.value && <Text size={2} tone="mut">Approving it needs a connection.</Text>}</Stack>;
+}
+/** Asked once, after the third yes to things that were all theirs alone. */
+function AtOnce({ app, onDone }: { app: { id: string; name: string }; onDone: () => void }) {
+  const [busy, set] = useState(false), [wrong, tell] = useState('');
+  const yes = async () => { set(true); tell(''); try { await confirmThen(() => call('access.set', { params: { id: app.id }, body: { acts: 'own' } })); await refresh((_, s) => s === 'identity'); say(`${app.name} does your own things at once now`); onDone(); } catch (e) { tell(failed(e).message); set(false); } };
+  return <Card title="Shall it do your own things at once?" actions={<><Button onClick={() => { void yes(); }} disabled={busy}>Yes, at once</Button><Button kind="plain" onClick={onDone} disabled={busy}>Keep asking me</Button></>}>{app.name} would add and change what’s only yours as you ask, each with Undo. Anything shared, and anything it would remove or send, still waits for you.{wrong && <><br /><Text size={2} tone="bad" live>{wrong}</Text></>}</Card>;
 }

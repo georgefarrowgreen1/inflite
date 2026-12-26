@@ -1,5 +1,27 @@
-// The plan a link leads to. Pure.
+// The plan a link leads to, what else the same app has waiting, and one yes for several. Pure but for what it's given to do.
+import type { AnswerOf } from '@inflite/contract';
 import type { Plan } from './records.ts';
 
 /** The plan with that id, or the one that was made in its place: a plan never changes, so what an old link leads to is what it has become, to be read again. */
 export const planAt = (plans: readonly Plan[], id: string): Plan | undefined => plans.find((p) => p.id === id && p.state !== 'dismissed') ?? plans.find((p) => p.was?.includes(id)) ?? plans.find((p) => p.id === id);
+/** What else that app has waiting. */
+export const earlier = (plans: readonly Plan[], p: Plan): Plan[] => p.from ? plans.filter((x) => x.id !== p.id && x.state === 'proposed' && x.from?.id === p.from!.id) : [];
+
+/** What came of one of them. `wrong`: what couldn't be done, and why. */
+export interface Came { id: string; from?: string; plan?: Plan; yeses?: number; wrong: string[] }
+/** Approves each with what's ticked in it, one after another. One that can't be done stops none of the rest, and one with nothing ticked goes on waiting. */
+export async function approveAll(of: readonly Plan[], ticked: (p: Plan, step: string) => boolean, one: (id: string, steps?: string[]) => Promise<{ plan: Plan; yeses?: number }>, why = (e: unknown) => (e as Error).message): Promise<Came[]> {
+  const out: Came[] = [];
+  for (const p of of) {
+    const steps = p.steps.map((s) => s.id).filter((s) => ticked(p, s)), from = p.from ? { from: p.from.id } : {}; if (!steps.length) continue;
+    try { const { plan, yeses } = await one(p.id, steps.length < p.steps.length ? steps : undefined); out.push({ id: p.id, ...from, plan, ...(yeses ? { yeses } : {}), wrong: plan.results.filter((r) => !r.ok).map((r) => `${p.steps.find((s) => s.id === r.step)?.say ?? p.title} ${r.message ?? 'It couldn’t be done.'}`) }); }
+    catch (e) { out.push({ id: p.id, ...from, wrong: [`${p.title}: ${why(e)}`] }); }
+  }
+  return out;
+}
+
+const THREE = 3;
+/** Whether to ask, now, if it may do their own things at once: they've just said yes to a third that was all theirs alone, it asks first, and it can't read Mail. Nothing's ever the third twice, so it's asked once. */
+export function mayOffer(came: readonly Came[], app: string, access: AnswerOf<'access.list'>['access']): boolean {
+  const r = access.find((a) => a.id === app)?.reach; return !!r && r.acts === 'ask' && ![...r.scopes, ...r.more?.scopes ?? []].includes('mail:read') && came.some((x) => x.from === app && x.yeses === THREE);
+}

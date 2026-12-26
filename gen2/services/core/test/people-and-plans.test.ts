@@ -351,6 +351,22 @@ test('it isn’t told what she changed it to', clocked(async ({ core, put, look,
 test('an assistant changing its own is still told of it, and it’s still its own', clocked(async ({ put, look, yes, core }) => {
   const old = await put(), next = await put([milk({ title: 'Oat milk' })], { instead: old.id }); assert.notEqual(next.id, old.id); const r = await look(old.id); assert.equal(r.plan!.title, 'Add “Oat milk”'); assert.equal((await yes(next.id)).state, 'done'); assert.equal((await look(old.id)).state, 'done'); assert.equal((await core.ok(maya, 'plans.list')).plans.length, 1);
 }));
+test('she’s told whose a plan is, and an app isn’t', clocked(async ({ core, put, look }) => {
+  const plan = await put(), hers = (await core.ok(maya, 'plans.make', { body: { title: 'Mine', steps: [milk()] } })).plan, key = await put([milk()], { who: { ...claude, via: 'token', access: 'tok_1', app: undefined } }); const { plans } = await core.ok(maya, 'plans.list'), from = (id: string) => plans.find((p) => p.id === id)!.from;
+  assert.deepEqual(from(plan.id), { id: 'app_claude', name: 'Claude' }); assert.equal(from(hers.id), undefined); assert.equal(from(key.id), undefined); assert.equal(plan.from, undefined); assert.equal((await look(plan.id)).plan!.from, undefined);
+  assert.deepEqual((await core.ok(maya, 'plans.make', { body: { title: 'Shopping', instead: plan.id, steps: [milk({ title: 'Tea' })] } })).plan.from, { id: 'app_claude', name: 'Claude' }, 'nor is it any less its for having been changed');
+}));
+test('how many of its own things she’s said yes to is counted, and nothing else is', clocked(async ({ core, put, yes, make, titles }, on) => {
+  let n = 0; const one = (o: object = {}, who = claude) => put([milk({ title: `T${n++}`, ...o })], { who }), approve = async (id: string, steps?: string[]) => (await core.ok(maya, 'plans.approve', { params: { id }, body: steps ? { steps } : {} })).yeses;
+  assert.equal(await approve((await one()).id), 1); assert.equal(await approve((await one({ space: 'spc_home' })).id), undefined, 'not a shared one'); await yes((await one()).id); await yes((await one()).id, { how: 'form' }); assert.equal(await approve((await one({}, other)).id), 1, 'nor another app’s'); assert.equal(await approve((await core.ok(maya, 'plans.make', { body: { title: 'Mine', steps: [milk()] } })).plan.id), undefined);
+  assert.equal(await approve((await one()).id), 2);
+  // (as each thing was before it was done: once it's hers to share, it's too late to look)
+  const post = await make(maya, { type: 'task', title: 'Post', data: {} }); assert.equal(await approve((await put([{ id: '1', do: 'change', say: 'x', target: post.id, patch: { version: 1, title: 'Letters', space: 'spc_home' } }])).id), undefined);
+  // (and of what was ticked, not what was asked for)
+  const both = await put([milk({ title: 'Tea' }), milk({ title: 'Bins', space: 'spc_home' })].map((s, i) => ({ ...s, id: String(i) }))); assert.equal(await approve(both.id, ['0']), 3); on(MINUTE); assert.equal(await approve((await one()).id), 4); assert.ok(!(await titles()).includes('Bins'));
+  // (nothing done, nothing counted)
+  const gone = await make(maya, { type: 'task', title: 'Gone', data: {} }), plan = await put([{ id: '1', do: 'change', say: 'x', target: gone.id, patch: { version: 1, title: 'Went' } }]); await core.ok(maya, 'items.remove', { params: { id: gone.id }, query: { version: 1 } }); assert.equal(await approve(plan.id), undefined); assert.equal(await approve((await one()).id), 5);
+}));
 test('nothing it hears of its own change names what it was never given, or isn’t given now', clocked(async ({ core, put, look, make }) => {
   const plan = await put([milk({ space: 'spc_home' })]), kept: Actor = { ...claude, spaces: [] }; assert.match((await look(plan.id)).plan!.steps[0]!.say, /Home/); const r = await look(plan.id, kept); assert.deepEqual([r.state, r.plan], ['proposed', undefined]); assert.equal(await code(put([milk({ space: 'spc_home' })], { who: kept })), 'bad_request');
   const post = await make(maya, { type: 'task', title: 'Post', data: {} }), move = await put([{ id: '1', do: 'change', say: 'x', target: post.id, patch: { version: 1, title: 'Post office' } }, { ...milk(), id: '2' }], { who: kept }); await core.ok(maya, 'items.change', { params: { id: post.id }, body: { version: 1, space: 'spc_home' } }); await core.ok(maya, 'plans.approve', { params: { id: move.id } });

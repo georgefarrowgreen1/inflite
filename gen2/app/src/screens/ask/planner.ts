@@ -286,4 +286,4 @@ export function receiptOf(done: Step[], c: Clock, plan: string, on?: string): { 
   return { title: `Done. ${n === 1 ? 'One thing' : `${NUMBERS[n] ?? n} things`} changed.`, text: texts.join(' '), ...(go ? { go } : {}) };
 }
 /** Who put a plan forward, for one that's opened from somewhere else. */
-export function proposedBy(p: { by: string; asked?: string }): string { return p.by === 'rule' ? 'Suggested by one of your rules.' : p.by === 'app' ? `Asked for by an app you’ve let in${p.asked ? `: “${p.asked}”` : ''}.` : p.asked ? `You asked: “${p.asked}”` : 'You asked for this.'; }
+export function proposedBy(p: { by: string; from?: { name: string }; asked?: string }): string { return p.by === 'rule' ? 'Suggested by one of your rules.' : p.by === 'app' ? `Asked for by ${p.from?.name ?? 'an app you’ve let in'}${p.asked ? `: “${p.asked}”` : ''}.` : p.asked ? `You asked: “${p.asked}”` : 'You asked for this.'; }

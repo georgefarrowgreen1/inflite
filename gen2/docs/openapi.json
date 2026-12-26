@@ -11875,6 +11875,11 @@
          "properties": {
           "plan": {
            "$ref": "#/components/schemas/Plan"
+          },
+          "yeses": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
           }
          },
          "required": [
@@ -57616,6 +57621,21 @@
        "ask",
        "app",
        "rule"
+      ]
+     },
+     "from": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
       ]
      },
      "done": {
