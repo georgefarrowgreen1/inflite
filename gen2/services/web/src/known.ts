@@ -3,7 +3,8 @@
 // library holds it to the one that was asked with, letter for letter). So whoever set it up, only whoever answers at that address can use it.
 
 /** Each exact address an app is sent back to once it's let in, and InFlite's own name for what's there. To add one: find the address in that app's own
- *  documentation, over https, and see that a connection really comes back to it. It's all or nothing, with no patterns, and only a release adds one. */
+ *  documentation, over https, and see that a connection really comes back to it. It's all or nothing, with no patterns, and only a release adds one. One that's
+ *  taken out has to be unmarked as well, where it was let in: a migration of identity's, `UPDATE apps SET known = 0 WHERE known = 1 AND name = …`, as the name of one that's known is always the one here. */
 export const KNOWN: ReadonlyMap<string, string> = new Map([
   // Claude, wherever it's Anthropic's own that's asking: the web, the desktop and phone apps
   ['https://claude.ai/api/mcp/auth_callback', 'Claude'],

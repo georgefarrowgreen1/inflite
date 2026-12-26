@@ -4,7 +4,7 @@ import { WORKOUTS, bestWindow, measured, windWords, type Used } from '@inflite/f
 import { iso, ms, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said as line } from '../journal.ts';
-import { visible } from '../spaces.ts';
+import { reaches, visible } from '../spaces.ts';
 import { byOf, commit, contentOf, dataOf, detachQuietly, explain, findAll, journalled, toItem, type Row, type Write } from '../store.ts';
 import { quoted, sayChanged, sayMade } from '../words.ts';
 import { busy } from '../views/busy.ts';
@@ -13,7 +13,7 @@ import { forecast, homeOf } from '../views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, instantOn, isDay, startOf, timeAt, zoneOr } from '../views/when.ts';
 import { purseFor } from '../weather/budget.ts';
 import { mine } from './activities.ts';
-import { outside, said } from './alone.ts';
+import { outside, reached, said } from './alone.ts';
 import { fromSession, toSessions } from './arrive.ts';
 import { CHOSEN, INDOORS, added, dayOfItem, fromFamily, indoors, itemOf, keepWas, known, lasting, live, placesFor, putRows, rowFor, shapeOf, shown, tooMuch, usualStart, workoutNow, type Kept, type Was } from './kept.ts';
 import type { Asking } from './form.ts';
@@ -30,10 +30,10 @@ async function numbersBy(c: Asking): Promise<(day: string) => Promise<Used>> { c
 
 /** Every session from one day up to another (that one not), on the day the diary has it, whoever put it there. One that's been taken out of the diary is a day decided against, and isn't here. */
 export async function sessionsOf(c: Asking, from: string, to: string): Promise<Session[]> {
-  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), { results: rows } = await db.prepare('SELECT f.* FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND i.deleted IS NULL AND (i.starts >= ?2 AND i.starts < ?3 OR i.all_day >= ?4 AND i.all_day < ?5)').bind(me, startOf(zone, from), startOf(zone, to), from, to).all<Kept>(); if (!rows.length) return [];
+  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), { results: rows } = await db.prepare(`SELECT f.* FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND i.deleted IS NULL AND (i.starts >= ?2 AND i.starts < ?3 OR i.all_day >= ?4 AND i.all_day < ?5)${reached(c.actor, 'f.id')}`).bind(me, startOf(zone, from), startOf(zone, to), from, to).all<Kept>(); if (!rows.length) return [];
   const [items, was, by, told] = await Promise.all([findAll(db, rows.map((r) => r.id)), wasOf(db, me), numbersBy(c), said(db, c.actor, rows.flatMap((r) => r.activity ?? []))]), out: Session[] = [];
   for (const r of rows) { const i = items.get(r.id); if (live(i)) out.push(shown(r, i, zone, today, was, await by(dayOfItem(i, zone) ?? r.day), r.activity && told.includes(r.activity) ? r.activity : null)); }
-  return out.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.starts ? ms(a.starts) : 0) - (b.starts ? ms(b.starts) : 0) || (a.id < b.id ? -1 : 1));
+  return (c.actor.spaces === undefined ? out : out.map(bare)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.starts ? ms(a.starts) : 0) - (b.starts ? ms(b.starts) : 0) || (a.id < b.id ? -1 : 1));
 }
 
 /* ---- when to go ---- */
@@ -70,11 +70,12 @@ function insteadOf(s: Session, item: Row, was: Was, n: Used, today: string): Ins
 interface One { row: Kept; item: Row; was: Was; n: Used; zone: string; today: string }
 async function oneOf(c: Asking, id: string, o: { gone?: boolean } = {}): Promise<One> {
   const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), [row, items] = await Promise.all([db.prepare('SELECT * FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first<Kept>(), findAll(db, [id])]), item = items.get(id);
-  if (!row || !item || !o.gone && !live(item)) throw new Refused('not_found', GONE); const [was, by] = await Promise.all([wasOf(db, me), numbersBy(c)]); return { row, item, was, n: await by(dayOfItem(item, zone) ?? row.day), zone, today };
+  if (!row || !item || !o.gone && !live(item) || !reaches(c.actor, item.space)) throw new Refused('not_found', GONE); const [was, by] = await Promise.all([wasOf(db, me), numbersBy(c)]); return { row, item, was, n: await by(dayOfItem(item, zone) ?? row.day), zone, today };
 }
-/** A key that may only write is told nothing of how they are, which is what the plan's reasons are made of. */
-const blind = (c: Asking) => outside(c.actor) && !may(c.actor, 'rides:read');
-const seen = async (c: Asking, o: One): Promise<Session> => { const s = shown(o.row, o.item, o.zone, o.today, o.was, o.n, o.row.activity ? (await said(c.env.DB, c.actor, [o.row.activity]))[0] ?? null : null); return blind(c) ? { ...s, why: '', eased: null } : s; };
+/** A key that may only write is told nothing of how they are, which is what the plan's reasons are made of. Nor is an app that was given only some of their spaces, as a race it's all for may be in another. */
+const blind = (c: Asking) => c.actor.spaces !== undefined || outside(c.actor) && !may(c.actor, 'rides:read');
+const bare = (s: Session): Session => ({ ...s, why: '', eased: null });
+const seen = async (c: Asking, o: One): Promise<Session> => { const s = shown(o.row, o.item, o.zone, o.today, o.was, o.n, o.row.activity ? (await said(c.env.DB, c.actor, [o.row.activity]))[0] ?? null : null); return blind(c) ? bare(s) : s; };
 const after = async (c: Asking, id: string, before: One): Promise<Session> => { try { return await seen(c, await oneOf(c, id)); } catch (e) { if (!(e instanceof Refused)) throw e; return { ...await seen(c, before), held: false, eased: null }; } };
 /** One as it is now, or null. */
 export async function sessionNow(c: Asking, id: string): Promise<Session | null> { try { return await seen(c, await oneOf(c, id)); } catch (e) { if (e instanceof Refused) return null; throw e; } }
@@ -111,13 +112,13 @@ export const sessionViews: Pick<Views, 'session.get' | 'session.add' | 'session.
     const db = c.env.DB, me = c.actor.account, { id, day, starts, workout: asked } = c.body, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now); let journal = '', at = '';
     if (id && !id.startsWith('itm_')) throw new Refused('bad_request', 'That id should start with itm_.', { field: 'id' });
     await steadily(async () => {
-      if (id) { const had = (await findAll(db, [id])).get(id), row = had && await db.prepare('SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first(); if (had && !row) throw new Refused('bad_request', 'That id is taken.', { field: 'id' }); if (had) { at = id; journal = await lastSaid(c, id); return; } }
+      if (id) { const had = (await findAll(db, [id])).get(id), row = had && reaches(c.actor, had.space) && await db.prepare('SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first(); if (had && !row) throw new Refused('bad_request', 'That id is taken.', { field: 'id' }); if (had) { at = id; journal = await lastSaid(c, id); return; } }
       const s = placeOf(c, zone, day, starts), [by, { settings }] = await Promise.all([numbersBy(c), settingsOf(db, me)]), n = await by(day), workout = await workoutFor(c, asked, n), when = s ?? usualStart(settings.at, day, zone), there = (await sessionsOf(c, day, addDays(day, 1))).find((x) => x.sport === workout.sport && x.state === 'planned');
       if (there) { at = there.id; journal = await alter(c, await oneOf(c, there.id), { workout, day, starts: starts === undefined && there.starts ? ms(there.starts) : when, chosen: true }); return; }
       const spot = id ? { id, old: null } : (await placesFor(db, me, [{ day, sport: workout.sport }]))[0]!, now = itemOf({ ...blank(c, spot.id), version: (spot.old?.version ?? 0) + 1 }, { workout, day, starts: when, why: CHOSEN, numbers: n }), entry = explain(c, 'made', null, now, sayMade(toItem(now, c.actor))), json = JSON.stringify(workout); at = now.id; journal = entry.id;
       await put(c, [{ was: spot.old, now, entry }], [{ now: rowFor(c, { id: now.id, day, sport: workout.sport, by: 'you', workout: json, why: CHOSEN, held: 1, placed: now.version, given: day === today ? json : null }), was: null }],
         // (two at once may both have found the day free)
-        { first: [db.prepare("INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND f.day = ?2 AND f.sport = ?3 AND f.state = 'planned' AND i.deleted IS NULL)").bind(me, day, workout.sport)] });
+        { first: [db.prepare(`INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND f.day = ?2 AND f.sport = ?3 AND f.state = 'planned' AND i.deleted IS NULL${reached(c.actor, 'f.id')})`).bind(me, day, workout.sport)] });
     }, waits);
     await replanned(c, today); return { session: await seen(c, await oneOf(c, at)), journal };
   },

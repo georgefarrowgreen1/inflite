@@ -4,8 +4,10 @@ import { Refused, type FitSettings, type OutputOf, type Session, type Sport } fr
 import { PLANS, dayOf, measured, planOf, toWall, wallOf, wetDays, workoutFromId, type Act, type PlanAsk, type PlanMade, type PlannedSession, type Prescription, type Used } from '@inflite/fit';
 import { iso, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
+import { reached } from './alone.ts';
+import { anywhere } from '../spaces.ts';
 import { journalled, commit, contentOf, dataOf, detachQuietly, explain, findAll, type Entry, type Row, type Write } from '../store.ts';
-import { said as line } from '../journal.ts';
+import { CHANGED, said as line } from '../journal.ts';
 import { cap, count, dateName, dayName, lengthOf, listOf } from '../views/say.ts';
 import { forecast, homeOf, type Forecast } from '../views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, instantOn, offsetAt, startOf, weekday, zoneOr } from '../views/when.ts';
@@ -66,8 +68,8 @@ async function wentOf(db: D1Database, me: string, today: string, nums: Nums): Pr
 /** Every session from today on, sorted into whose it is to say. */
 interface Taken { /** the plan's to change */ free: { row: Kept; item: Row; workout: Session['workout'] }[]; /** not the plan's: theirs, a rule's, agreed, or done */ held: { day: string; workout: Session['workout'] | null }[]; /** rows to put right, that make no difference to anyone */ mend: { now: Kept; was: number | null }[]; drop: Kept[]; rest: string[]; /** every one that's in the diary */ ids: Set<string>; /** where the plan had those that somebody has moved */ put: { [id: string]: string } }
 async function takenOf(c: Ctx, today: string, was: Was, n: Used, race: { item: string | null } | null, put: { [id: string]: string }): Promise<Taken> {
-  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), [{ results: rows }, { results: outings }] = await Promise.all([db.prepare('SELECT f.* FROM fit_sessions f WHERE f.account = ?1 AND (f.day >= ?2 OR f.id IN (SELECT value FROM json_each(?4)) OR EXISTS (SELECT 1 FROM items i WHERE i.id = f.id AND i.deleted IS NULL AND (i.all_day >= ?2 OR i.starts >= ?3))) ORDER BY f.day, f.id').bind(me, today, startOf(zone, today), JSON.stringify(Object.keys(put))).all<Kept>(),
-    db.prepare("SELECT * FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND json_extract(data, '$.planned') = 1 AND coalesce(json_extract(data, '$.done'), 0) = 0 AND (starts >= ?2 OR all_day >= ?3) AND NOT EXISTS (SELECT 1 FROM fit_sessions f WHERE f.id = items.id) ORDER BY id LIMIT 300").bind(me, startOf(zone, today), today).all<Row>()]);
+  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), [{ results: rows }, { results: outings }] = await Promise.all([db.prepare(`SELECT f.* FROM fit_sessions f WHERE f.account = ?1 AND (f.day >= ?2 OR f.id IN (SELECT value FROM json_each(?4)) OR EXISTS (SELECT 1 FROM items i WHERE i.id = f.id AND i.deleted IS NULL AND (i.all_day >= ?2 OR i.starts >= ?3)))${reached(c.actor, 'f.id')} ORDER BY f.day, f.id`).bind(me, today, startOf(zone, today), JSON.stringify(Object.keys(put))).all<Kept>(),
+    db.prepare(`SELECT * FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND json_extract(data, '$.planned') = 1 AND coalesce(json_extract(data, '$.done'), 0) = 0 AND (starts >= ?2 OR all_day >= ?3) AND NOT EXISTS (SELECT 1 FROM fit_sessions f WHERE f.id = items.id)${reached(c.actor, 'items.id')} ORDER BY id LIMIT 300`).bind(me, startOf(zone, today), today).all<Row>()]);
   const items = await findAll(db, rows.map((r) => r.id)), out: Taken = { free: [], held: [], mend: [], drop: [], rest: [], ids: new Set(rows.map((r) => r.id)), put: {} }, now = +c.now;
   for (const r of rows) {
     const item = items.get(r.id), from = put[r.id] ?? '', day = live(item) ? dayOfItem(item, zone) ?? r.day : r.day, hand = !live(item) || byHand(r, item);
@@ -107,15 +109,16 @@ async function askOf(c: Ctx, today: string, s: FitSettings, p: Person | null): P
 /* ---- making it ---- */
 const busy = () => new Refused('busy', 'Your plan is being made again just now. Try again in a moment.', { retry: 5 });
 /** Makes the plan again from `today`, and writes only what's different. `changed` is what it did about it, in words, or null. `clear`: one that's only just been made is being taken back, and what it put today goes with it. */
-export async function replan(c: Ctx, today: string, clear?: true): Promise<{ changed: string | null }> {
-  const db = c.env.DB, me = c.actor.account; if (await fitnessHome(db, me) !== 'here') return { changed: null };
+export async function replan(asker: Ctx, today: string, clear?: true): Promise<{ changed: string | null }> {
+  // (made of all they have, whoever's change it was that asked for it. What it says it did may name any of that)
+  const c = anywhere(asker), told = ({ changed }: { changed: string | null }) => ({ changed: c === asker ? changed : null }), db = c.env.DB, me = c.actor.account; if (await fitnessHome(db, me) !== 'here') return { changed: null };
   const made = (async () => {
     // (taken off before anything's read: whatever changes from here on asks for it again)
     await db.prepare('UPDATE fit_people SET plan_due = NULL WHERE account = ?1 AND plan_due IS NOT NULL').bind(me).run();
     try { return await steadily(() => once(c, today, clear), busy); } catch (e) { await db.prepare('UPDATE fit_people SET plan_due = coalesce(plan_due, ?2) WHERE account = ?1').bind(me, +c.now).run(); throw e; }
   })();
   // (once it's been taken off it's seen through, even if the page that asked has gone)
-  c.later(made.catch(() => {})); return made;
+  c.later(made.catch(() => {})); return told(await made);
 }
 /** The same, for someone waiting on something else: if it can't be made now it's made in a while, and what they asked for is done all the same. */
 export async function replanned(c: Ctx, today: string, clear?: true): Promise<string | null> { try { return (await replan(c, today, clear)).changed; } catch (e) { if (!(e instanceof Refused)) broke('replan', e); return null; } }
@@ -186,7 +189,7 @@ export const planViews: Pick<Views, 'plan.get' | 'plan.preview'> = {
     // (no more than 120 days are answered for, however many are asked)
     const { from } = c.query, last = addDays(from, 120), to = c.query.to < last ? c.query.to : last, db = c.env.DB, me = c.actor.account, now = +c.now, [sessions, p, { results }] = await Promise.all([sessionsOf(c, from, to), personOf(db, me),
       db.prepare("SELECT at, say FROM journal WHERE space = ?1 AND at > ?2 AND by = 'rule' AND who = ?3 AND undoes IS NULL AND undone IS NULL ORDER BY at DESC, rowid DESC LIMIT 20").bind(me, now - 14 * DAY, WHO).all<{ at: number; say: string }>()]), phase = new Map((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), weeks: OutputOf<'plan.get'>['weeks'] = [];
-    for (let m = addDays(from, 1 - weekday(from)); m < to; m = addDays(m, 7)) weeks.push({ from: m, phase: phase.get(m) ?? null }); return { sessions, weeks, changed: results.map((r) => ({ at: iso(r.at), say: r.say })) };
+    for (let m = addDays(from, 1 - weekday(from)); m < to; m = addDays(m, 7)) weeks.push({ from: m, phase: phase.get(m) ?? null }); return { sessions, weeks, changed: results.map((r) => ({ at: iso(r.at), say: c.actor.spaces === undefined ? r.say : CHANGED })) };
   },
   async 'plan.preview'(c) {
     const today = dayAt(zoneOr(c.actor.zone), +c.now), zone = zoneOr(c.actor.zone), p = await personOf(c.env.DB, c.actor.account), s = withThese(p?.settings ?? chosenIn(null), c.body.settings, today), a = await askOf(c, today, s, p), made = planOf(a.ask), weeks = new Map(made.weeks.map((w) => [w.from, { ...w, minutes: 0, load: 0 }]));

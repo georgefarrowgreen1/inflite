@@ -6,6 +6,7 @@ import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type Ite
 import { gen1Json, hashText, iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { unsaid } from '../fitness/alone.ts';
+import { within } from '../spaces.ts';
 import { brief, change, make, mayRead, toItem, typesFor, visible, type Row } from '../store.ts';
 import { cap, dayName, distanceOf } from './say.ts';
 import { around, sharedRow, shelved, tripDays } from './library.ts';
@@ -48,8 +49,8 @@ export async function everyone(env: Env, actor: Actor, now: number): Promise<Som
     db.prepare('SELECT other FROM ties WHERE account = ?1 AND friends = 1').bind(actor.account).all<{ other: string }>()]);
   const members = new Map<string, { account: string; name: string; spaces: string[] }>(); for (const m of joined.results) { const had = members.get(m.account); if (had) had.spaces.push(m.space); else members.set(m.account, { account: m.account, name: m.name, spaces: [m.space] }); }
   const own = (r: Row) => r.space === actor.account, all = people.results.map((r) => ({ r, d: JSON.parse(r.data) as Person })), at = new Map(all.map(({ r }) => [r.id, r.space]));
-  /** Whether a record may say this account, or this other record, is the same person. */
-  const goes = (r: Row, id: string) => { if (own(r)) return true; const m = members.get(id); return m ? couldBe(m.name, r.title) : at.get(id) === r.space; };
+  /** Whether a record may say this account, or this other record, is the same person. (Of someone who's only in a space an app wasn't given, not even their own can) */
+  const goes = (r: Row, id: string) => { if (own(r)) return actor.spaces === undefined || members.has(id) || at.has(id); const m = members.get(id); return m ? couldBe(m.name, r.title) : at.get(id) === r.space; };
   const rows = all.filter(({ d }) => d.account !== actor.account).map(({ r, d: { account, same, ...d } }) => ({ r, d: { ...d, ...(account && goes(r, account) ? { account } : {}), ...(same ? { same: same.filter((x) => goes(r, x)) } : {}) } as Person })), up = new Map<string, string>(), said = new Map(rows.map(({ r, d }) => [r.id, d]));
   const top = (x: string): string => { const p = up.get(x) ?? x; if (p === x) return x; const t = top(p); up.set(x, t); return t; }, tie = (a: string, b: string) => { const [x, y] = [top(a), top(b)]; if (x !== y) up.set(y, x); };
   // first what's been said outright, and whose account that makes each of them
@@ -134,7 +135,7 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
     const now = +c.now, db = c.env.DB, today = dayAt(zoneOr(c.actor.zone), now), find = async () => (await everyone(c.env, c.actor, now)).find((x) => x.id === c.params.id || x.ids.includes(c.params.id)); let s = await find();
     if (!s && c.params.id.startsWith('per_gen1-')) { await forgetFriends(c.env, c.actor); s = await find(); } if (!s) throw new Refused('not_found', 'That person isn’t here any more.');
     const spaces = await visible(db, c.actor), ids = [...new Set([...s.ids, ...s.rows.flatMap((r) => JSON.parse(r.links) as string[])])], person = itemOf(s, c.actor, now);
-    const [plans, common, tied] = await Promise.all([plansWith(db, c.actor, now, s.ids), s.account ? db.prepare('SELECT space FROM members WHERE account = ?1').bind(s.account).all<{ space: string }>() : null,
+    const [plans, common, tied] = await Promise.all([plansWith(db, c.actor, now, s.ids), s.account ? db.prepare(`SELECT space FROM members WHERE account = ?1${within(c.actor, 'space')}`).bind(s.account).all<{ space: string }>() : null,
       db.prepare(`SELECT DISTINCT i.* FROM items i LEFT JOIN links l ON l.item = i.id WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (l.other IN (SELECT value FROM json_each(?3)) OR i.id IN (SELECT value FROM json_each(?3)))${unsaid(c.actor, 'i.id')} ORDER BY i.updated DESC LIMIT 100`).bind(JSON.stringify(spaces), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'person')), JSON.stringify(ids)).all<Row>()]);
     const both = (common?.results ?? []).map((x) => x.space).filter((x) => spaces.includes(x)), theirs = both.length ? (await db.prepare("SELECT * FROM items WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('document', 'trip') AND type IN (SELECT value FROM json_each(?2)) ORDER BY updated DESC LIMIT 20").bind(JSON.stringify(both), JSON.stringify(typesFor(c.actor))).all<Row>()).results : [];
     const planned = new Set(plans.map((p) => p.r.id)), kept = [...new Map([...theirs, ...tied.results.filter((r) => r.type === 'document' || r.type === 'trip' || r.type === 'task')].filter((r) => !planned.has(r.id)).map((r) => [r.id, r])).values()].slice(0, 30), a = await around(db, c.actor, kept, now);

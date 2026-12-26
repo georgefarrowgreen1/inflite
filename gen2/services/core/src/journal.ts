@@ -7,7 +7,10 @@ import { movedIn, numberBack } from './fitness/numbers.ts';
 import { isFolder, removeAll } from './folders.ts';
 import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
-import { quoted } from './words.ts';
+import { zoneOr } from './views/when.ts';
+import { reaches, within } from './spaces.ts';
+import { outside } from './fitness/alone.ts';
+import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
@@ -48,13 +51,27 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (row.readonly && !(e.did === 'made' && e.by === 'rule') && !(e.did === 'changed' && e.before && !matters(JSON.parse(e.before) as Row, row))) return `It comes from ${placeOf({ source: row.source, type: row.type, mine: row.owner === me })}, and can’t be changed here.`;
   return null;
 }
-async function shown(db: D1Database, actor: Actor, all: Kept[], now: number): Promise<Shown[]> {
-  if (!all.length) return [];
-  const rows = await findAll(db, all.flatMap((e) => e.item ? [e.item] : []));
-  const { results } = await db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
+/** What InFlite did, to an app that was given only some of their spaces: why, and how it's said here, can name what's in the others. */
+export const CHANGED = 'Changed by InFlite';
+const ONLY_YOU = 'Only you can undo that, in InFlite.';
+/** What anyone else did, to the same: said again from the thing itself, as the line that's kept may name another space, a plan, or a bill that's in one. */
+function bare(e: Kept, row: Row | undefined, actor: Actor): string {
+  if (e.by === 'rule') return CHANGED;
+  const known = (s: string | null) => { const r = s ? JSON.parse(s) as Row : null; return r && reaches(actor, r.space) ? toItem(r, actor) : null; }, was = known(e.before), now = known(e.after), it = now ?? (row ? toItem(row, actor) : was);
+  if (!it) return e.did === 'made' ? 'Added something' : e.did === 'removed' ? 'Removed something' : 'Changed something';
+  return e.did === 'made' ? sayMade(it) : e.did === 'removed' ? sayRemoved(was ?? it) : was && now ? sayChanged(was, now, zoneOr(actor.zone), null) : `Changed ${quoted(it)}`;
+}
+/** Whether something was, or is, in a space whoever's asking wasn't given. */
+const elsewhere = (actor: Actor, e: Kept) => actor.spaces !== undefined && !!e.before && e.did !== 'said' && !reaches(actor, (JSON.parse(e.before) as Row).space);
+async function shown(db: D1Database, actor: Actor, every: Kept[], now: number): Promise<Shown[]> {
+  if (!every.length) return [];
+  const rows = await findAll(db, every.flatMap((e) => e.item ? [e.item] : [])), some = actor.spaces !== undefined;
+  // (and a line that's only words isn't one it can have, nor any about what's in one of those now)
+  const all = some ? every.filter((e) => { const r = e.item ? rows.get(e.item) : undefined; return e.did !== 'said' && (!r || reaches(actor, r.space)); }) : every;
+  const { results } = await db.prepare(`SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${within(actor, 'space')}`).bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
   return all.map((e) => {
-    const why = e.undone ? null : stopped(e, e.item ? rows.get(e.item) : undefined, (s) => edits.has(s), now, actor.account);
-    return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.who, ...(e.why ? { why: e.why } : {}), say: e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
+    const row = e.item ? rows.get(e.item) : undefined, why = e.undone ? null : elsewhere(actor, e) ? ONLY_YOU : stopped(e, row, (s) => edits.has(s), now, actor.account);
+    return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.app && e.account === actor.account && !outside(actor) ? `${e.app}, for you` : e.who, ...(e.why && !some ? { why: e.why } : {}), say: some ? bare(e, row, actor) : e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
   });
 }
 const typeOf = (e: Kept): ItemType | null => { const r = together(e); return r ? (JSON.parse(r) as Row).type : null; };
@@ -125,9 +142,11 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   const db = c.env.DB, e = await db.prepare('SELECT * FROM journal WHERE id = ?1').bind(id).first<Kept>();
   if (!e || !(await visible(db, c.actor)).includes(e.space) || !readable(c.actor, e)) throw new Refused('not_found');
   if (e.undone) throw new Refused('already_done', 'That’s been undone already.');
+  // (what was done together, or moved from one space to another, can be of things an app wasn't given)
+  if (c.actor.spaces !== undefined && (many(e) || movedIn(e) || elsewhere(c.actor, e))) throw new Refused('not_allowed', ONLY_YOU);
   if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
   if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await numberBack(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
-  const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
+  const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !reaches(c.actor, row.space)) throw new Refused('not_found'); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);
   const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;

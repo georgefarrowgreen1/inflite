@@ -6,7 +6,7 @@ import { iso, newId } from '@inflite/server';
 import { NotSo, hasRoad, placeOf, readCourse, readPose, readRider, supportsVolcano, usesVolcano, type Draws, type Shown } from '@inflite/astra/rules/position.js';
 import { courseCode, score, type Entry, type Race } from '@inflite/astra/rules/progress.js';
 import { tellAll } from './tell.ts';
-import { asking, broke, system, type Deps, type Env } from './types.ts';
+import { asking, broke, byScreen, system, type Deps, type Env } from './types.ts';
 
 export const FREE = 'free', eventRoom = (id: string) => `event:${id}`;
 const SEC = 1000, HOUR = 3600 * SEC;
@@ -45,7 +45,7 @@ async function ask(env: Env, room: string, path: string, init: { method?: string
 }
 export const askRoom = async <K extends keyof Ops>(env: Env, room: string, op: K, body: Ops[K]['ask']): Promise<Ops[K]['say']> => await (await ask(env, room, op, { method: 'POST', body: JSON.stringify(body) })).json() as Ops[K]['say'];
 /** Opens someone's socket there. Throws what it's refused for. */
-export const openRoom = (env: Env, room: string, actor: Actor) => ask(env, room, 'ride', { headers: { upgrade: 'websocket', 'x-who': encodeURIComponent(JSON.stringify(whoOf(actor))) } });
+export const openRoom = async (env: Env, room: string, actor: Actor) => { byScreen(actor); return ask(env, room, 'ride', { headers: { upgrade: 'websocket', 'x-who': encodeURIComponent(JSON.stringify(whoOf(actor))) } }); };
 export const ridingFor = (env: Env, actor: Actor) => askRoom(env, FREE, 'riding', { who: whoOf(actor) });
 
 export class World {
