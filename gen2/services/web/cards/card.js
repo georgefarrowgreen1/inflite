@@ -245,10 +245,10 @@ function became(c, asking) {
   if (c.state === 'expired') return { title: 'It’s too late for these', sub: `Nothing was changed. Ask ${cut(c.app, 40) || 'again'}${c.app ? ' again' : ''} if you still want them.` };
   if (asking) return { title: title(c.title), sub: c.kept ? 'Asked. The others answer in InFlite.' : 'Nobody was asked. InFlite says why.', acts: [opens()] };
   if (!c.kept) return { title: 'Nothing was kept', sub: 'None of these could be done. InFlite says why.', acts: [opens()] };
-  const undo = c.undo && calls(), day = c.done && dayOf(c.done), plainly = c.steps && c.steps.some((s) => s.kind === 'note' || s.kind === 'change') ? 'in InFlite' : 'in your day';
+  const undo = c.undo && calls(), back = c.back || 0, day = c.done && dayOf(c.done), plainly = c.steps && c.steps.some((s) => s.kind === 'note' || s.kind === 'change') ? 'in InFlite' : 'in your day';
   return {
-    title: `Kept ${c.kept}${sooner ? ' more' : ''}${c.done ? ` at ${hm(c.done)}` : ''}`, sub: `${day && away(day) ? `On ${whole(day)}. ` : ''}${things(c.kept)} ${plainly} now${sooner ? `, with the ${sooner} from before` : ''}.${undo ? ' Undo is in InFlite too.' : ''}`,
-    acts: [undo ? act('undo', sooner ? (c.kept === 1 ? 'Undo this one' : `Undo these ${c.kept}`) : c.kept === 1 ? 'Undo' : 'Undo all', () => press('undo', 'card_undo', { change: c.change }, { doubt: c.kept === 1 ? 'this was undone' : 'these were undone', judge: (a) => a.state === 'undone' ? '' : a.undo ? 'Nothing was undone. Try again, or open InFlite.' : 'Nothing was undone here. You can undo it in InFlite.' }), { wait: 'Undoing…' }) : opens(), undo && sent() ? opens() : null],
+    title: `Kept ${c.kept}${sooner ? ' more' : ''}${c.done ? ` at ${hm(c.done)}` : ''}`, sub: `${day && away(day) ? `On ${whole(day)}. ` : ''}${things(c.kept)} ${plainly} now${sooner ? `, with the ${sooner} from before` : ''}.${back ? ` ${back === 1 ? 'The other one was' : `The other ${back} were`} put back.` : ''}${undo ? ' Undo is in InFlite too.' : ''}`,
+    acts: [undo ? act('undo', sooner ? (c.kept === 1 ? 'Undo this one' : `Undo these ${c.kept}`) : c.kept === 1 ? 'Undo' : 'Undo all', () => press('undo', 'card_undo', { change: c.change }, { doubt: c.kept === 1 ? 'this was undone' : 'these were undone', judge: (a) => a.state === 'undone' ? '' : (a.back || 0) > back ? 'Some of it couldn’t be put back. InFlite says why.' : a.undo ? 'Nothing was undone. Try again, or open InFlite.' : 'Nothing was undone here. InFlite has how it stands.' }), { wait: 'Undoing…' }) : opens(), undo && sent() ? opens() : null],
   };
 }
 /** A plan the person has changed themselves: the assistant isn't told to what, so nor is this. */

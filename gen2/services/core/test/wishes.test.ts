@@ -89,6 +89,10 @@ describe('what it can’t see', () => {
 
 describe('keeping it', () => {
   test('four things, one a ride, by a yes on the card', clocked(async () => { const w = await world(), r = await w.wish(), k = await w.keep(r.plan!.id); assert.deepEqual([k.state, k.once, k.did.length, k.rest, k.offers], ['done', 2, 4, undefined, undefined]); assert.deepEqual(await w.titles(), ['Call the bank', 'Dentist', 'Long ride', 'Post the parcel']); }));
+  test('on a card, by the same rule as any other plan: not while a training plan would make way, and not when its words were cut', clocked(async () => {
+    const w = await world(), chat = (await w.wish()).plan!.id; assert.deepEqual((await w.keep(chat, { how: 'card' })).once, 2);
+    const x = await world(), id = (await x.wish()).plan!.id; await x.core.env.DB.prepare('UPDATE plans SET whole = 0 WHERE id = ?1').bind(id).run(); assert.equal((await x.keep(id, { how: 'card' })).state, 'proposed'); assert.deepEqual(await x.titles(), []);
+  }));
   test('at once, only what may be done at once: a ride waits', clocked(async () => { const w = await world(), r = await w.wish(); assert.equal((await w.keep(r.plan!.id, { how: 'once' })).state, 'proposed'); assert.deepEqual(await w.titles(), []); const own = await w.keep(r.plan!.id, { how: 'once', steps: ['2', '3'] }); assert.deepEqual([own.state, own.once, own.did], ['part-done', 1, ['2', '3']]); assert.deepEqual(await w.titles(), ['Dentist', 'Post the parcel']); }));
   test('one that doesn’t fit any more is offered again, and the rest are kept', clocked(async () => {
     const w = await world(), r = await w.wish(); await add(w.env, maya, event('Physio', TUE, '14:45', '16:00')); const k = await w.keep(r.plan!.id); assert.deepEqual([k.state, k.did], ['part-done', ['1', '3', '4']]); assert.deepEqual(await w.titles(), ['Call the bank', 'Long ride', 'Physio', 'Post the parcel']);
