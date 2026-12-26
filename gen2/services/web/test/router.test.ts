@@ -60,7 +60,7 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
 const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
   // (the front door's own aren't any one service's. By name, so that a new one is either in a service or thought about here)
-  const here = new Set<RouteName>([...SOCKETS, 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'people.move', 'first.look', 'first.join', 'contact.send', 'mail.people', 'mail.give', 'health']);
+  const here = new Set<RouteName>([...SOCKETS, 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'access.sees', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'people.move', 'first.look', 'first.join', 'contact.send', 'mail.people', 'mail.give', 'health']);
   // (what has to have one thing or another, which its schema can't say)
   const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {

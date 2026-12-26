@@ -1,0 +1,27 @@
+// Using InFlite from an assistant someone already has: adding one, what to say to it once it's here, and those they've let in.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Button, CameGood, Card, CopyBox, Label, AppMark, Onward, Out, Row, Rows, SayTo, Sheet, Stack, Steps, Text } from '@inflite/ui';
+import { refresh, seen, useRoute } from '../../data.ts';
+import { TRY, addressOf, toClaude } from '../../parts/add-to.ts';
+import { AssistantRows } from '../../parts/assistant-rows.tsx';
+import type { Way } from '../../parts/getting-in.ts';
+import { LiveOnly } from '../../parts/not-kept.tsx';
+import { useShared } from '../../parts/reach.tsx';
+import { came, cameSaid, newest, unchecked } from '../../parts/reach-said.ts';
+
+export function Assistants() {
+  const all = useRoute('access.list', {}), spaces = useShared(), apps = all.data?.access.filter((w) => w.kind === 'app') ?? [], had = useRef<string[] | null>(null), [opened] = useState(Date.now), [adding, add] = useState<string | null>(null), [more, another] = useState(false), looked = useRef(true), on = seen.value;
+  if (all.data && !had.current) had.current = apps.filter((w) => !came(w, opened)).map((w) => w.id);
+  // (it's added somewhere else, in the assistant itself, so whether it was is asked when they're back)
+  useEffect(() => { if (on && !looked.current) void refresh((n) => n === 'access.list'); looked.current = on; }, [on]);
+  const fresh = newest(apps, had.current ?? []), adds = !fresh || more;
+  return <Stack>
+    {fresh && <><Came of={fresh} /><div><Label>Try saying to it</Label><Rows>{TRY.map((words) => <SayTo key={words} words={words} />)}</Rows></div></>}
+    <LiveOnly of={all} what="Your assistants" lines={1}>{() => apps.length ? <div><Label>Connected</Label><AssistantRows all={apps} spaces={spaces} /></div> : null}</LiveOnly>
+    {adds ? <><div><Label>Add one</Label><Rows><Row wrap lead={<AppMark name="Claude" />} title="Claude" detail="Opens ready to press Add" end={<Out kind="go" href={toClaude(location.origin)} label="Add to Claude">Add</Out>} />
+      <Row wrap lead={<AppMark name="ChatGPT" />} title="ChatGPT" detail="Copy an address into it" onOpen={() => add('ChatGPT')} end={<Onward />} /><Row wrap lead={<AppMark name="Other" />} title="Another assistant" detail="Any that speaks MCP" onOpen={() => add('Another assistant')} end={<Onward />} /></Rows></div>
+      <Card title="What happens"><Steps>{['Claude opens. Press Add, then Connect.', 'InFlite asks what it may see and change.', 'You’re back in Claude, and it’s ready.']}</Steps></Card>
+      <Text size={2} tone="mut">Claude’s free plan allows one connector like this. On a work plan, whoever runs it adds it.</Text></> : <Button wide onClick={() => another(true)}>Add another</Button>}
+    {adding && <Sheet title={adding} onClose={() => add(null)}><Text>{`In ${adding === 'ChatGPT' ? adding : 'the assistant'}, add a connector or an MCP server with this address. It opens InFlite, which asks what it may do.`}</Text><CopyBox label="InFlite’s address" value={addressOf(location.origin)} hint="Some assistants need a paid plan for this." /></Sheet>}</Stack>;
+}
+function Came({ of: w }: { of: Way }) { const not = unchecked(w); return <CameGood name={w.name} title={`${w.name} is connected`}>{`${not ? `${not} ` : ''}${cameSaid(w)}`}</CameGood>; }

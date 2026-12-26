@@ -6,8 +6,8 @@ const owner: Can = { mail: true, guest: false, owner: true, apps: ['money', 'wea
 
 test('nobody’s offered what isn’t theirs', () => {
   assert.equal(new Set(keys(owner)).size, keys(owner).length, 'each is there once'); assert.deepEqual(keys(owner).filter((k) => !keys(member).includes(k)), ['set people', 'set running']);
-  assert.deepEqual(keys(member).filter((k) => !keys(guest).includes(k)), ['write', 'to /mail', 'set invitations', 'set mail', 'set connections', 'set fitness']);
-  const none = offers({ ...member, mail: false }); assert.ok(!none.some((o) => /mail/i.test(`${o.title} ${o.href}`)), 'nothing of Mail for someone who hasn’t got it'); assert.deepEqual(titles('letter', { ...member, mail: false }), []);
+  assert.deepEqual(keys(member).filter((k) => !keys(guest).includes(k)), ['write', 'to /mail', 'set invitations', 'set mail', 'set connections', 'set tools', 'set fitness']);
+  assert.deepEqual(titles('claude', guest), ['Assistants']); const none = offers({ ...member, mail: false }); assert.ok(!none.some((o) => /mail/i.test(`${o.title} ${o.href}`)), 'nothing of Mail for someone who hasn’t got it'); assert.deepEqual(titles('letter', { ...member, mail: false }), []);
 });
 test('before anything’s typed there’s a little of each, with what’s pinned in its own order', () => {
   const first = offers(owner).filter((o) => o.first).map((o) => o.title); assert.deepEqual(first, ['Add an event', 'Add a to-do', 'Add a note', 'Add a bill', 'Write a mail', 'Today', 'People', 'Library', 'Ask', 'Money', 'Weather', 'Ride club', 'Settings']);

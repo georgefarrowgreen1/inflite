@@ -4,7 +4,7 @@
 // while each is filled. Every part is shown in every state in ../../gallery/, in a file of the same name.
 export * from './parts.tsx';
 export * from './day.tsx'; export * from './today.tsx'; export * from './lakeside.tsx';
-export * from './b1.tsx';
+export * from './b1.tsx'; export * from './reach.tsx';
 export * from './weather.tsx'; export * from './weather-map.tsx';
 export * from './chat.tsx';
 export * from './library.tsx';
