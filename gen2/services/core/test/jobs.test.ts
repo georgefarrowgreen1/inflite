@@ -101,7 +101,7 @@ test('what they kept is told to the next: three of four', clocked(async (s, on) 
   on(DAY); assert.deepEqual((await s.start()).kept, { of: 4, kept: 3 }); assert.deepEqual((await s.start()).kept, { of: 4, kept: 3 }, 'and asked again');
 }));
 test('one they changed before keeping is theirs: how many it makes isn’t the assistant’s to know', clocked(async (s, on) => {
-  await s.add(); const a = await s.start(), p = await s.put(['Milk', 'Eggs'], a.run); await s.finish(a.run); const now = (await s.ask(maya, 'plans.make', { body: { title: 'x', instead: p.id, steps: [p.steps[0], { ...p.steps[1], item: { ...p.steps[1].item, title: 'Six eggs' } }, { ...p.steps[1], id: '9', item: { ...p.steps[1].item, title: 'Secret' } }] } })).plan; assert.equal(now.run, a.run);
+  await s.add(); const a = await s.start(), p = await s.put(['Milk', 'Eggs'], a.run); await s.finish(a.run); const now = (await s.ask(maya, 'plans.make', { body: { title: 'x', instead: p.id, steps: [p.steps[0], { ...p.steps[1], item: { ...p.steps[1].item, title: 'Six eggs' } }, { ...p.steps[1], id: '9', item: { ...p.steps[1].item, id: undefined, title: 'Secret' } }] } })).plan; assert.equal(now.run, a.run);
   await s.ask(maya, 'plans.approve', { params: { id: now.id } }); assert.deepEqual((await s.jobs())[0]!.runs.map((r: any) => [r.put, r.kept]), [[3, 3]]); on(DAY); assert.deepEqual((await s.start()).kept, { of: 2, kept: 1 });
 }));
 test('another app can’t start or finish it, and hears the same as for one that was never there', clocked(async (s) => {

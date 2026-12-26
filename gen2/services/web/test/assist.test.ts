@@ -1,8 +1,8 @@
 // What an assistant adds and changes things with, all the way through: asked over MCP, by core as it is, for Maya, who shares a home with Tom.
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call, type NewItem } from '@inflite/contract'; import { background, handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
-import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared } from '../../core/test/scene.ts';
-import { Outcome, assist, paper, rewritten } from '../src/assist.ts';
+import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared, slowly } from '../../core/test/scene.ts';
+import { Outcome, assist, atOnce, paper, rewritten } from '../src/assist.ts';
 import { works } from '../src/jobs.ts'; import { OWN, stage } from './fake.ts';
 
 const NOW = '2027-01-04T09:00:00Z', MINUTE = 60e3, HOUR = 60 * MINUTE, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' });
@@ -52,6 +52,23 @@ test('and so is something that’s been ticked, moved or added to', clocked(asyn
   const post = await make({ type: 'task', title: 'Post', data: {} }), tick = { id: post.id, version: 1, done: true }, [a, b] = await many([['change_item', tick], ['change_item', tick]]); assert.deepEqual([a!.out.state, b!.out.state, b!.out.change], ['done', 'done', a!.out.change]);
   on(MINUTE); assert.equal((await use('change_item', tick)).out.change, a!.out.change); assert.equal((await all())[0]!.version, 2); assert.equal((await core.ok(maya, 'plans.list')).plans.length, 1);
 }));
+test('and on a database that takes a moment over it, too', clocked(async ({ env, many, titles }) => {
+  slowly(env); for (let i = 0; i < 10; i++) { const r = await many(Array.from({ length: 3 }, () => ['add_task', { title: `M${i}` }])); assert.deepEqual([new Set(r.map((x) => x.out.change)).size, r.map((x) => x.out.state)], [1, ['done', 'done', 'done']], `round ${i}`); } assert.equal((await titles()).length, 10);
+}));
+test('after part of an undo it’s told which was put back, and which wasn’t and why', clocked(async ({ use, all, core }) => {
+  const step = (id: string, title: string) => ({ id, do: 'create', say: title, item: { type: 'task', title, data: {} } }), { out } = await use('propose_plan', { title: 'Shop', steps: [step('1', 'Milk'), step('2', 'Tea')] }), tea = (await all()).find((i) => i.title === 'Tea')!; await core.ok(maya, 'items.change', { params: { id: tea.id }, body: { version: 1, title: 'Green tea' } });
+  for (const name of ['undo_change', 'check_change']) { const r = await use(name, { change: out.change }); assert.deepEqual([r.isError, r.out.state, r.out.item], [undefined, 'part-done', tea.id]); assert.match(r.out.say, /^Part of it has been put back\. This has: Add the to-do “Milk”[^“]*\. This hasn’t: Add the to-do “Tea”[^“]*\. It’s been changed since\.$/); assert.doesNotMatch(r.out.say, /was done/); }
+  const no = await use('undo_change', { change: out.change }); assert.deepEqual([no.isError, typeof no.out.open], [true, 'string']);
+}));
+test('removing goes by the version it read, as changing does', clocked(async ({ use, make, core }) => {
+  const old = await make({ type: 'task', title: 'Old rubbish', data: {} }); await core.ok(maya, 'items.change', { params: { id: old.id }, body: { version: 1, title: 'Passport renewal' } }); const no = await use('remove_item', { id: old.id, version: 1 }); assert.equal(no.isError, true); assert.equal((await core.ok(maya, 'plans.list')).plans.length, 0); assert.equal((await use('remove_item', { id: old.id, version: 2 })).out.state, 'waiting');
+}));
+test('one that’s been stopped, or asks first, or can read Mail, does nothing at once', () => {
+  const free = { ...claude, waits: false }; assert.equal(atOnce(free), true); for (const more of [{ waits: undefined }, { waits: true }, { held: 'person' }, { held: 'owner' }, { acts: 'ask' }, { acts: undefined }, { via: 'token' }, { scopes: [...claude.scopes, 'mail:read'] }] as Partial<Actor>[]) assert.equal(atOnce({ ...free, ...more }), false, JSON.stringify(more));
+});
+test('it may look at how its changes stand sixty times a minute', clocked(async ({ use }) => {
+  const { out } = await use('add_task', { title: 'Milk' }); for (let i = 0; i < 60; i++) assert.equal((await use('check_change', { change: out.change })).isError, undefined, String(i)); const r = await use('check_change', { change: out.change }); assert.equal(r.isError, true); assert.equal(r.out.state, undefined);
+}));
 test('one can’t see or undo another’s', clocked(async ({ use, be, titles, core }) => {
   const { out } = await use('add_task', { title: 'Milk' }); be({ access: 'app_other', app: 'Other' }, 'if2_other123'); const gone = 'That plan isn’t here any more.'; for (const name of ['check_change', 'undo_change']) { const r = await use(name, { change: out.change }, 'if2_other123'); assert.deepEqual([r.isError, r.text, r.out], [true, gone, {}]); assert.equal((await use(name, { change: 'pln_nowhere' }, 'if2_other123')).text, gone); }
   const hers = await core.ok(maya, 'plans.make', { body: { title: 'Mine', steps: [{ id: '1', do: 'create', say: 'x', item: { type: 'task', title: 'Tea', data: {} } }] } }); assert.equal((await use('check_change', { change: hers.plan.id })).text, gone); assert.deepEqual(await titles(), ['Milk']);
@@ -97,7 +114,7 @@ test('it’s told what’s off for it, and where that’s changed', async () => 
 });
 test('a note’s words: more on the end leaves the rest as it was made', () => {
   assert.equal(paper(' One\r\n\r\nTwo '), '<p>One</p><p><br></p><p>Two</p>'); const was = '<p>Cake for <b>15</b></p><ul><li>Jam &amp; tea</li></ul>';
-  assert.equal(rewritten(was, 'Cake for 15\nJam & tea\n\nCandles'), `${was}<p>Candles</p>`); assert.equal(rewritten(was, `${was}\nCandles`), `${was}<p>Candles</p>`); assert.equal(rewritten(was, `${was}<p>Candles</p>`), `${was}<p>Candles</p>`); assert.equal(rewritten(was, 'Cake for 15 Jam & tea'), was); assert.equal(rewritten('<p>Cake for 15</p>', 'Cake for 150'), '<p>Cake for 150</p>', 'not a word that runs on from what was there'); assert.equal(rewritten(was, 'Cake for 16'), '<p>Cake for 16</p>'); assert.equal(rewritten('', 'New'), '<p>New</p>'); assert.equal(rewritten(was, '<p>New</p>'), '<p>New</p>');
+  assert.equal(rewritten(was, 'Cake for 15\nJam & tea\n\nCandles'), `${was}<p>Candles</p>`); assert.equal(rewritten(was, `${was}\nCandles`), `${was}<p>Candles</p>`); assert.equal(rewritten(was, `${was}<p>Candles</p>`), `${was}<p>Candles</p>`); assert.equal(rewritten(was, 'Cake for 15 Jam & tea'), was); assert.equal(rewritten('<p>Cake for 15</p>', 'Cake for 150'), '<p>Cake for 150</p>', 'not a word that runs on from what was there'); assert.equal(rewritten(was, 'Cake for 16'), '<p>Cake for 16</p>'); assert.equal(rewritten('<p>Meet at 12</p>', 'Meet at 1 2'), '<p>Meet at 1 2</p>', 'a space can be all that’s different'); assert.equal(rewritten('<p>Meet at 1 2</p>', 'Meet at 12'), '<p>Meet at 12</p>'); assert.equal(rewritten('<p>Meet  at&nbsp;12</p>', ' Meet at 12\n'), '<p>Meet  at&nbsp;12</p>', 'and how many of them isn’t'); assert.equal(rewritten('', 'New'), '<p>New</p>'); assert.equal(rewritten(was, '<p>New</p>'), '<p>New</p>');
 });
 test('nothing it asked for is kept in a log', clocked(async ({ use, s }) => {
   const old = console.error, said: string[] = []; console.error = (...x: unknown[]) => { said.push(x.join(' ')); }; try { await use('add_task', { title: 'ZEBRA', space: 'ZEBRA' }); await use('add_task', { title: 'ZEBRA' }); await use('add_event', { title: 'ZEBRA', starts: 'ZEBRA' }); await s.settle(); } finally { console.error = old; } assert.doesNotMatch(said.join('\n'), /ZEBRA/); assert.doesNotMatch(JSON.stringify(s.asked.filter((a) => a.service !== 'core')), /ZEBRA/);
