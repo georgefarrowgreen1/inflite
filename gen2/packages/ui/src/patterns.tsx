@@ -52,6 +52,8 @@ function cursorAt(): HTMLElement[] {
   // (a list that's lost what was pressed says for itself where the cursor goes next: main and pane are only for a chat, which has nothing better)
   const msg = at.closest<HTMLElement>('[role="article"]'), pane = msg?.closest<HTMLElement>('#pane, #main'); if (!msg || !pane) return [at]; const all = [...pane.querySelectorAll<HTMLElement>('[role="article"]')], n = all.indexOf(msg); return [at, ...all.slice(n), ...all.slice(0, n).reverse(), pane];
 }
+/** Takes one that's being shut back down, once that's here (more/motion.ts): told before it goes, and again once it has. */
+export const goes: { down?: (sheet: HTMLElement) => () => void } = {};
 export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId(), tidy = useRef<() => void>(undefined);
   const ask = useRef(onClose), from = useRef<HTMLElement[] | undefined>(undefined); ask.current = onClose; if (!open) from.current = undefined; else from.current ??= cursorAt();
@@ -59,9 +61,9 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
     const d = ref.current, was = from.current ?? []; if (!d || !open) return; const it = { d, was }; up.push(it); if (!d.open) d.showModal();
     // (a browser shuts it by itself at a second Escape, or a second Back, without asking. It's put back, and asked for as ever.)
     const shut = () => { if (d.isConnected && !d.open) { d.showModal(); ask.current(); } };
-    d.addEventListener('close', shut); tidy.current = () => { d.removeEventListener('close', shut); if (d.open) d.close();
+    d.addEventListener('close', shut); tidy.current = () => { d.removeEventListener('close', shut); const gone = d.open && goes.down?.(d); if (d.open) d.close();
       // (back to what opened it: a browser forgets, when something in the sheet took the cursor as it opened)
-      queueMicrotask(() => { up.splice(up.indexOf(it), 1); const on = document.activeElement; if (!on || on === document.body) was.find((x) => x.isConnected && !x.matches(':disabled') && x.getClientRects().length)?.focus(); }); };
+      queueMicrotask(() => { up.splice(up.indexOf(it), 1); if (gone && !d.isConnected) gone(); const on = document.activeElement; if (!on || on === document.body) was.find((x) => x.isConnected && !x.matches(':disabled') && x.getClientRects().length)?.focus(); }); };
   }, [open]);
   // (as it goes, not after: an effect's own tidying waits for the next paint, and a key pressed before then would be nobody's)
   useLayoutEffect(() => () => { tidy.current?.(); tidy.current = undefined; }, [open]);

@@ -1,0 +1,34 @@
+// The same few movements wherever the same thing happens, in a real browser: what comes over something comes up and goes back down, what opens unfolds from
+// what was pressed, what's drawn is drawn from its start, and what's pressed gives. That none of it's in anyone's way is held here too.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { still } from '../../tools/shots.mjs';
+import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+declare global { var stirs: string[] }
+
+let s: Stack, b: Browser, c: Scene, p: Page;
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(10_000);
+  await p.addInitScript(() => { globalThis.stirs = []; addEventListener('animationstart', (e) => { stirs.push(`${e.animationName} ${(e.target as Element).getAttribute('class') ?? (e.target as Element).tagName}${e.pseudoElement} ${document.documentElement.dataset.turn ?? ''}`); }, true); }); }, { timeout: 120_000 });
+after(async () => { await b?.close(); await s?.stop(); });
+const go = async (path: string, width = 390, height = 844) => { await p.setViewportSize({ width, height }); await p.goto(path); await still(p); await p.evaluate(() => { stirs.length = 0; }); }, moves = () => p.evaluate(() => stirs), had = async (what: RegExp) => { await p.waitForTimeout(100); const all = await moves(); assert.ok(all.some((x) => what.test(x)), `${what} in ${all.join(', ')}`); };
+
+test('a sheet comes up as what’s behind it dims, and goes back down when it’s shut, in nobody’s way', { timeout: 60_000 }, async () => {
+  await go('/'); await p.waitForTimeout(600); const add = p.getByRole('button', { name: /^Add/ }).first(); await add.click(); await p.locator('dialog[open]').waitFor(); await had(/^i-up i-sheet /); await had(/^i-shows i-sheet::backdrop /);
+  const seen = await p.evaluate(async () => { const d = document.querySelector('dialog[open]')!, words = d.querySelector('h2')!.textContent, top = Math.round(d.getBoundingClientRect().top); (d.querySelector('[aria-label="Close"]') as HTMLElement).click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const g = document.querySelector<HTMLElement>('.i-gone')!; return { open: !!document.querySelector('dialog'), same: g?.querySelector('h2')?.textContent === words, off: g?.inert && g.ariaHidden, near: Math.abs(g.firstElementChild!.getBoundingClientRect().top - top) < 45, under: document.elementFromPoint(195, 800)?.closest('.i-gone') }; });
+  assert.deepEqual(seen, { open: false, same: true, off: 'true', near: true, under: null }); assert.equal(await add.evaluate((e) => e === document.activeElement), true, 'the cursor’s back where it was');
+  await p.waitForFunction(() => !document.querySelector('.i-gone')); await add.click(); await p.locator('dialog[open]').waitFor(); assert.equal(await p.locator('.i-gone').count(), 0); await p.keyboard.press('Escape');
+});
+test('a menu unfolds from its button, a message comes up, and a tab goes to the side it’s on', { timeout: 60_000 }, async () => {
+  await go('/library'); await p.locator('[aria-haspopup="menu"]').first().click(); await p.getByRole('menu').waitFor(); await had(/^i-unfolds i-pop/); await p.keyboard.press('Escape');
+  await go('/fitness', 1000, 900); await p.waitForTimeout(600); const tabs = p.locator('.i-parts a'), turn = () => p.evaluate(() => { const o: string[] = []; for (const x of stirs) if (/^i-turn/.test(x)) o.push(x.split(' ')[0]!); return [...new Set(o)]; }), still = () => p.locator('.i-parts').evaluate((e) => e.getAnimations({ subtree: false }).length);
+  await tabs.nth(2).click(); await p.waitForFunction(() => stirs.some((x) => x.startsWith('i-turn'))); assert.deepEqual([await turn(), await still()], [['i-turn-on'], 0], (await moves()).join(' | ')); await p.waitForTimeout(500); await p.evaluate(() => { stirs.length = 0; });
+  await tabs.nth(1).click(); await p.waitForFunction(() => stirs.some((x) => x.startsWith('i-turn'))); assert.deepEqual(await turn(), ['i-turn-back']);
+});
+test('what’s drawn is drawn from its start, once', { timeout: 60_000 }, async () => {
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto('/weather'); await still(p); const drawn = (await moves()).filter((x) => x.startsWith('i-draws')); assert.ok(drawn.length > 0, (await moves()).join(', '));
+  const n = drawn.length; await p.waitForTimeout(700); assert.equal((await moves()).filter((x) => x.startsWith('i-draws')).length, n);
+});
+test('what’s pressed gives, and none of it moves for someone who’s asked for less motion', { timeout: 60_000 }, async () => {
+  await go('/library'); const place = p.locator('.i-dock a').nth(1), box = (await place.boundingBox())!; await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); await p.waitForTimeout(250); assert.equal(await place.evaluate((e) => getComputedStyle(e).scale), '0.97'); await p.mouse.move(195, 300); await p.mouse.up();
+  await p.emulateMedia({ reducedMotion: 'reduce' }); try { await go('/'); await p.waitForTimeout(600); await p.getByRole('button', { name: /^Add/ }).first().click(); await p.locator('dialog[open]').waitFor(); assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().duration) > 0).length), 0);
+    assert.equal(await p.evaluate(async () => { (document.querySelector('dialog[open] [aria-label="Close"]') as HTMLElement).click(); await new Promise((r) => requestAnimationFrame(r)); return document.querySelectorAll('.i-gone').length; }), 0); } finally { await p.emulateMedia({ reducedMotion: 'no-preference' }); }
+});

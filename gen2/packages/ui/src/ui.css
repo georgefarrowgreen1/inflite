@@ -328,7 +328,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-check { appearance: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--mut); flex: none; display: grid; place-items: center; cursor: pointer; position: relative; }
 .i-check::before { content: ""; position: absolute; inset: -12px; }
 .i-check:checked { background: var(--ink); border-color: var(--ink); }
-.i-check:checked::after { content: ""; width: 11px; height: 6px; border: solid var(--ground); border-width: 0 0 2.5px 2.5px; rotate: -45deg; translate: 0 -2px; }
+.i-check::after { content: ""; width: 11px; height: 6px; border: solid var(--ground); border-width: 0 0 2.5px 2.5px; rotate: -45deg; translate: 0 -2px; scale: 0; transition: scale var(--quick) var(--ease); } .i-check:checked::after { scale: 1; }
 .i-seg { display: flex; flex-wrap: wrap; background: var(--sunk); border-radius: var(--r-pill); padding: 3px; gap: 2px; }
 .i-seg button { flex: 1; min-height: 38px; padding: 6px 12px; border-radius: var(--r-pill); font-size: var(--t2); font-weight: 600; color: var(--mut); text-align: center; }
 .i-seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px #0002; }

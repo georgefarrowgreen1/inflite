@@ -1,6 +1,6 @@
 // How one screen gives way to the next. Which way it goes is for the app to say (app/src/motion.ts): this is only how it looks, with motion.css. What's there
 // already is the next screen, live from its first moment, but for `shrink`, where the browser keeps a picture of what's gone for as long as it takes.
-import { options } from 'preact';
+import { options } from 'preact'; import { goes } from '../patterns.tsx';
 
 /** A turn of the list or of what's open: `place` for another place, `on` and `back` for a little to one side, `item` for another item where one was, `over` for one that comes up over its list. */
 export type Turn = 'place' | 'on' | 'back' | 'item' | 'over';
@@ -48,3 +48,16 @@ export function shrink(page: HTMLElement, set: () => void, drawn: () => void, li
     if (to) mine.push(of('group', { clipPath: [ALL, only(to, size)] }, { easing: token('--ease') })); const done = () => { for (const a of mine) a.cancel(); }; t.finished.then(done, done);
   }).catch(over); return true;
 }
+
+/* ---- a sheet, going back down ---- */
+/** What was in it, for as long as it takes: only a picture, which nothing can press, read or put the cursor in. */
+let last: HTMLElement | undefined;
+goes.down = (sheet) => {
+  last?.remove(); const duration = parseFloat(token('--quick')) * 1000 || 0, { top, left, width, height } = sheet.getBoundingClientRect(), at = [...sheet.children].map((x) => x.scrollTop);
+  // (another one behind it, or opened by it, is over everything. And what's playing, or a page of its own, would start again)
+  return () => {
+    if (!duration || document.hidden || !height || document.querySelector('dialog[open]') || sheet.querySelector('iframe, video, audio')) return; const all = last = document.createElement('div'), it = document.createElement('div'); all.className = 'i-gone'; all.inert = true; all.ariaHidden = 'true'; it.className = 'i-sheet';
+    Object.assign(it.style, { top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` }); while (sheet.firstChild) it.appendChild(sheet.firstChild); all.appendChild(it); document.body.appendChild(all); [...it.children].forEach((x, i) => { x.scrollTop = at[i]!; });
+    const done = () => all.remove(); all.animate({ opacity: [1, 0] }, { duration, fill: 'forwards' }).finished.then(done, done); it.animate({ translate: ['0 0', '0 40px'] }, { duration, easing: 'ease-in', fill: 'forwards' });
+  };
+};
