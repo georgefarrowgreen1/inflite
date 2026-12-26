@@ -1,6 +1,6 @@
 // The year: where they are, where it's going, what a change would do, and what happens when they're away, ill or hurt.
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import { routes, type Season, type Stretch } from '@inflite/contract'; import { FIGURES } from '@inflite/fit';
-import { addDays } from '../src/views/when.ts'; import { fieldsOf } from '../src/fitness/work.ts'; import { MON, RHYTHM, done, planned } from './fit-stage.ts'; import { tom } from './scene.ts';
+import { addDays } from '../src/views/when.ts'; import { fieldsOf } from '../src/fitness/work.ts'; import { MON, RHYTHM, done, planned } from './fit-stage.ts'; import { ada, tom } from './scene.ts';
 type S = Awaited<ReturnType<typeof planned>>;
 const race = (s: S, id: string, name: string, n: number, more: object = {}) => s.call('races.set', { params: { id }, body: { revision: 0, name, kind: 'sportive', day: addDays(MON, n), ...more } }), /** (each is what InFlite says it answers: it checks its own, and one that isn't never arrives) */ season = async (s: S): Promise<Season> => routes['season.get'].output.parse(await s.call('season.get')).season, tryIt = async (s: S, body: object) => routes['season.try'].output.parse(await s.call('season.try', { body }));
 /** Three rides a week for as long as anyone would need. */
@@ -52,4 +52,7 @@ test('nothing measured it, but they said how hard it was: that’s its load, unt
 });
 test('a 10K on the way gets its easy days, and the plan still builds to the one that matters', async () => {
   const s = await going(8); await race(s, 'rac_main', 'Summit 160', 60); await s.tick(); const hard = async () => (await s.get()).sessions.filter((x) => x.day >= addDays(MON, 3) && x.day < addDays(MON, 6)).reduce((n, x) => n + x.is.load, 0), was = await hard(); await race(s, 'rac_10k', 'Spring 10K', 6, { kind: 'run', matters: 'some' }); const all = (await s.get()).sessions; assert.ok(await hard() < was, `${await hard()} and not ${was}`); assert.ok(all.some((x) => x.why?.includes('before Spring 10K')), JSON.stringify(all.map((x) => x.why)));
+});
+test('an app that may see their rides isn’t told they’re ill', async () => {
+  const s = await planned(); await s.call('breaks.set', { params: { id: 'brk_a' }, body: { revision: 0, kind: 'ill', from: MON } }); const off = async (who?: object) => (await s.call<{ today: { off: Stretch | null } }>('fitness.get', {}, who as never)).today.off; assert.equal((await off())?.kind, 'ill'); assert.equal(await off({ ...ada, via: 'app', scopes: ['rides:read'] }), null);
 });
