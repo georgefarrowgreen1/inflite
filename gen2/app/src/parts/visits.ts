@@ -8,5 +8,5 @@ export function visits<T extends { at: string }>(did: T[], zone = 'UTC'): T[][] 
 }
 /** Puts back each change in a visit, the last first. One that can't be, or not all of it, is named, and the rest still are. */
 export async function undoVisit(visit: { titles: string[]; undo?: string }[], undo: (id: string) => Promise<{ state: string }>): Promise<{ done: number; not: string[] }> {
-  let done = 0; const not: string[] = []; for (const x of visit) if (x.undo) { let state = ''; try { ({ state } = await undo(x.undo)); } catch { /* it's named below */ } if (state === 'undone') done++; else not.push(x.titles[0] ?? 'A change'); } return { done, not };
+  let done = 0; const not: string[] = []; const had = new Set<string>(); for (const x of visit) if (x.undo && !had.has(x.undo)) { had.add(x.undo); let state = ''; try { ({ state } = await undo(x.undo)); } catch { /* it's named below */ } if (state === 'undone') done++; else not.push(x.titles[0] ?? 'A change'); } return { done, not };
 }

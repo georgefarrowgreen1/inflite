@@ -3,7 +3,7 @@
 // who asks for it here is removed, or somebody who never came here and has gone from there, by the front door, from every service (`identity.gone`, then each service's own remove).
 import { Refused } from '@inflite/contract';
 import { chunks, iso, together } from '@inflite/server';
-import { DAY, HOUR, KEPT, type Env } from './env.ts';
+import { CHANGED, DAY, HOUR, KEPT, type Env } from './env.ts';
 import { goneSince } from './first.ts';
 import { aliveOf, connected, ownWay, payOwed } from './gen1.ts';
 import { dayIn, goingOf, haveCome } from './store.ts';
@@ -29,7 +29,7 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
     // (what somebody locked to an earlier key goes with it, as nothing can open it now, and the version before 2.5 would take it for a way in. `shut`: which key)
     db.prepare(`INSERT INTO events (account, at, say) SELECT w.account, ?1, h.name || ' can’t help you back in any more' FROM wraps w JOIN accounts h ON h.id = w.whose WHERE ${LOST}`).bind(now), db.prepare(`DELETE FROM wraps AS w WHERE ${LOST}`), db.prepare('DELETE FROM uses WHERE day < ?').bind(day(now - 30 * DAY)),
     // (one that ran out by itself takes what it did with it)
-    db.prepare('DELETE FROM did WHERE at < ? OR access NOT IN (SELECT id FROM apps UNION ALL SELECT id FROM tokens)').bind(now - 30 * DAY), db.prepare('DELETE FROM did WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY access ORDER BY at DESC, id DESC) AS nth FROM did) WHERE nth > ?)').bind(KEPT),
+    db.prepare('DELETE FROM did WHERE at < ? OR access NOT IN (SELECT id FROM apps UNION ALL SELECT id FROM tokens)').bind(now - 30 * DAY), db.prepare(`DELETE FROM did WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY access, ${CHANGED} ORDER BY at DESC, id DESC) AS nth FROM did) WHERE nth > ?)`).bind(KEPT),
     db.prepare('DELETE FROM letters WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM owner_log WHERE at < ?').bind(now - 365 * DAY),
     db.prepare('DELETE FROM senders WHERE day < ?').bind(day(now)), db.prepare("DELETE FROM settings WHERE k = 'salt' AND at < ?").bind(Date.parse(day(now))),
   ]);

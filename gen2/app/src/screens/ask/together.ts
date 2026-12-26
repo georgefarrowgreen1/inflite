@@ -19,6 +19,10 @@ export async function approveAll(of: readonly Plan[], ticked: (p: Plan, step: st
   }
   return out;
 }
+/** The link's plan as it is now. The list has only the last few that were done, so one that's just been approved here is as that left it. */
+export const standing = (plans: readonly Plan[], came: readonly Came[], id: string): Plan | undefined => planAt(plans, id) ?? came.find((x) => x.id === id || x.plan?.was?.includes(id))?.plan;
+/** What else has been approved here, as each is now, or as that left it. */
+export const receipts = (plans: readonly Plan[], came: readonly Came[], id: string): Plan[] => came.flatMap((x) => x.id === id || !x.plan ? [] : plans.find((p) => p.id === x.id && p.state !== 'proposed') ?? x.plan);
 
 const THREE = 3;
 /** Whether to ask, now, if it may do their own things at once: they've just said yes to a third that was all theirs alone, it asks first, and it can't read Mail. Nothing's ever the third twice, so it's asked once. */

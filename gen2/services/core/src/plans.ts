@@ -6,7 +6,7 @@ import type { Ctx, Env } from './env.ts';
 import { gone, type Step } from './gone.ts';
 import { undo } from './journal.ts';
 import { vote } from './items.ts';
-import { reaches, within } from './spaces.ts';
+import { reaches, visible, within } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { changedSaid, draftSaid, madeSaid, plainly, removedSaid, shortSaid, voteSaid, type Place } from './told.ts';
 import { count } from './views/say.ts';
@@ -267,9 +267,12 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
   async 'plans.dismiss'(c) { const row = await one(c, c.params.id); await dismissed(c, row.id); return { ok: true }; },
   /** For someone looking back over what an app has done: a thing that's gone, or isn't theirs to see, isn't in the answer. */
   async 'titles'(c) {
-    const db = c.env.DB, me = c.actor.account, { results: items } = await db.prepare('SELECT id, title, sealed FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND deleted IS NULL AND (space = ?2 OR space IN (SELECT space FROM members WHERE account = ?2))').bind(JSON.stringify(c.body.items), me).all<{ id: string; title: string; sealed: number }>();
-    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.state, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'state' | 'created'> & { top: string; back: number }>();
-    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: p.title, state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state })) };
+    const db = c.env.DB, me = c.actor.account, spaces = await visible(db, c.actor), its = JSON.stringify(spaces), { results: items } = await db.prepare('SELECT id, title, sealed FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND deleted IS NULL AND space IN (SELECT value FROM json_each(?2)) UNION ALL SELECT account, min(name), 0 FROM members WHERE account IN (SELECT value FROM json_each(?1)) AND space IN (SELECT value FROM json_each(?2)) GROUP BY account').bind(JSON.stringify(c.body.items), its).all<{ id: string; title: string; sealed: number }>();
+    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.steps, p.state, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'steps' | 'state' | 'created'> & { top: string; back: number }>();
+    // (what a change is called has the names of things in it, as they were. Where one of those is somewhere they've left, or isn't to be found, it isn't said)
+    const steps = new Map(all.map((p) => [p.id, JSON.parse(p.steps) as Step[]])), had = await findAll(db, [...steps.values()].flat().flatMap((s) => s.target ?? [])), theirs = (space?: string) => space === undefined || spaces.includes(spaceOf(c.actor, space));
+    const open = (of: Step[]) => of.every((s) => theirs(s.item?.space) && theirs(s.patch?.space) && (!s.target || of.some((x) => x.item?.id === s.target) || had.has(s.target) && theirs(had.get(s.target)!.space)));
+    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: open(steps.get(p.id)!) ? p.title : '', state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state })) };
   },
   async 'plans.one'(c) { return seen(c, c.params.id); },
   async 'plans.yes'(c) {
