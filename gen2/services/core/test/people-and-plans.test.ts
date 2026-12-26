@@ -275,6 +275,93 @@ test('an app’s plan that’s been changed before it’s approved is still the 
   const own = await core.ok(ada, 'plans.make', { body: { title: 'Mine', steps: [{ id: 'a', do: 'create', say: 'Buy milk.', item: { type: 'task', title: 'Milk', data: {} } }] } }); assert.deepEqual([own.plan.by, own.plan.title, own.plan.steps[0]!.say], ['ask', 'Mine', 'Buy milk.'], 'what Ask made from your own words stays in them');
 });
 
+/* ---- an assistant's own ---- */
+const HOUR = 36e5, MINUTE = 60e3, claude: Actor = { ...maya, via: 'app', access: 'app_claude', app: 'Claude', acts: 'own', scopes: ['day:read', 'items:read', 'notes:read', 'plans:write'], fresh: false }, other: Actor = { ...claude, access: 'app_other', app: 'Other' }, milk = (o: object = {}) => ({ id: '1', do: 'create', say: 'x', item: { type: 'task', title: 'Milk', data: {}, ...o } });
+/** Maya's household, which Tom's in, an assistant of hers, and the front door asking for it. */
+const helped = async () => {
+  const s = stage(), { core } = s; await shared(s.env, 'spc_home', 'Home', [[maya, 'owner'], [tom, 'edit']]); const door = (a = claude) => background(a, 'system');
+  return { ...s, put: async (steps: unknown[] = [milk()], o: { who?: Actor; title?: string; instead?: string } = {}) => (await core.ok(o.who ?? claude, 'plans.make', { body: { title: o.title ?? 'Shopping', steps, ...(o.instead ? { instead: o.instead } : {}) } })).plan,
+    yes: (id: string, o: { who?: Actor; how?: 'once' | 'form' | 'card'; steps?: string[] } = {}) => core.ok(door(o.who), 'plans.yes', { body: { id, how: o.how ?? 'once', ...(o.steps ? { steps: o.steps } : {}) } }),
+    look: (id: string, who = claude) => core.ok(door(who), 'plans.one', { params: { id } }), back: (id: string, who = claude) => core.ok(door(who), 'plans.back', { body: { id } }), no: (id: string, who = claude) => core.ok(door(who), 'plans.no', { body: { id } }),
+    titles: async () => (await s.list(maya)).map((i) => i.title).sort() };
+};
+const clocked = (run: (s: Awaited<ReturnType<typeof helped>>, on: (ms: number) => void) => Promise<void>) => async () => { mock.timers.enable({ apis: ['Date'], now: Date.parse(NOW) }); try { await run(await helped(), (ms) => mock.timers.setTime(Date.now() + ms)); } finally { mock.timers.reset(); } };
+test('its own at once, with Undo; and the front door’s own routes are nobody else’s', clocked(async ({ core, put, yes, look, back, titles }) => {
+  const plan = await put(), done = await yes(plan.id); assert.deepEqual([done.state, done.once, done.did], ['done', 1, ['1']]); assert.equal(done.done, new Date(NOW).toISOString()); assert.deepEqual(await titles(), ['Milk']); assert.deepEqual(await look(plan.id), done); assert.deepEqual(await yes(plan.id), done, 'asked again, it’s how it is');
+  const undone = await back(plan.id); assert.equal(undone.state, 'undone'); assert.deepEqual(await titles(), []); assert.equal((await back(plan.id)).state, 'undone');
+  for (const who of [claude, maya]) for (const [n, a] of [['plans.one', { params: { id: plan.id } }], ['plans.yes', { body: { id: plan.id, how: 'once' } }], ['plans.no', { body: { id: plan.id } }], ['plans.back', { body: { id: plan.id } }]] as const) assert.equal(await code(core.ok(who, n, a)), 'not_found', n);
+  assert.equal(await code(core.ok(claude, 'plans.approve', { params: { id: plan.id } })), 'not_allowed');
+}));
+test('only what’s theirs alone is done at once, or by a form, whoever says it may be', clocked(async ({ put, yes, make, titles, list }) => {
+  const mine = await make(maya, { type: 'task', title: 'Post', data: {} }), ours = await make(maya, { type: 'task', title: 'Bins', space: 'spc_home', data: {} }), was = await titles();
+  for (const steps of [[milk({ space: 'spc_home' })], [{ id: '1', do: 'remove', say: 'x', target: mine.id }], [{ id: '1', do: 'draft', say: 'x', draft: { to: ['tom@post.example'], text: 'Hi', via: 'mail' } }], [{ id: '1', do: 'change', say: 'x', target: ours.id, patch: { version: 1, title: 'Tubs' } }], [milk(), { id: '2', do: 'remove', say: 'x', target: mine.id }]]) for (const how of ['once', 'form'] as const) { const r = await yes((await put(steps)).id, { how }); assert.deepEqual([r.state, r.once, r.done], ['proposed', 0, undefined], JSON.stringify(steps)); }
+  assert.deepEqual(await titles(), was); const card = await yes((await put([milk({ space: 'spc_home' })])).id, { how: 'card' }); assert.deepEqual([card.state, card.once], ['done', 2], 'a card is their own yes'); assert.equal((await list(tom)).length, 2);
+}));
+test('asked twice, added once: at the same moment, or nine minutes on; eleven minutes on, or once it’s undone, it’s another', clocked(async ({ core, put, yes, back, titles, make, list }, on) => {
+  const [a, b] = await Promise.all([put(), put()]); assert.equal(a.id, b.id); const both = await Promise.all([yes(a.id), yes(b.id)]); assert.deepEqual(both.map((r) => [r.state, r.did]), [['done', ['1']], ['done', ['1']]]); assert.deepEqual(await titles(), ['Milk']);
+  on(9 * MINUTE); const nine = await put([{ ...milk(), id: 'another' }]); assert.deepEqual([nine.id, nine.state], [a.id, 'done']); assert.notEqual((await put([milk()], { who: other })).id, a.id, 'another assistant’s is its own'); assert.notEqual((await put([milk()], { title: 'More' })).id, a.id);
+  on(2 * MINUTE); const later = await put(); assert.notEqual(later.id, a.id); await yes(later.id); await back(later.id); const again = await put(); assert.notEqual(again.id, later.id); await yes(again.id);
+  // (undone from the thing itself, where there’s an Undo as well)
+  const made = (await list(maya)).find((i) => i.because?.journal && i.title === 'Milk' && i.id !== undefined)!; assert.equal((await put()).id, again.id); for (const i of (await list(maya)).filter((x) => x.title === 'Milk')) await core.ok(maya, 'journal.undo', { params: { id: i.because!.journal! } }); assert.ok(made); assert.notEqual((await put()).id, again.id);
+  // (a change that’s been made: the version it was asked for has gone by the second time)
+  const post = await make(maya, { type: 'task', title: 'Post', data: {} }), move = [{ id: '1', do: 'change', say: 'x', target: post.id, patch: { version: 1, title: 'Post office' } }], first = await put(move); assert.equal((await yes(first.id)).state, 'done'); assert.equal((await put(move)).id, first.id);
+}));
+test('one can’t see, answer or undo another’s, nor what a person or a rule put there', clocked(async ({ core, put, yes, look, back, no, titles }) => {
+  const plan = await put(), hers = (await core.ok(maya, 'plans.make', { body: { title: 'Mine', steps: [milk()] } })).plan, toms = { ...claude, account: tom.account, name: 'Tom' };
+  for (const [who, id] of [[other, plan.id], [toms, plan.id], [claude, hers.id]] as const) { assert.equal(await code(look(id, who)), 'not_found'); assert.equal(await code(yes(id, { who })), 'not_found'); assert.equal(await code(no(id, who)), 'not_found'); assert.equal(await code(back(id, who)), 'not_found'); assert.equal(await code(put([milk()], { who, instead: id })), 'not_found'); }
+  assert.deepEqual(await titles(), []);
+}));
+test('nor undo what the person approved', clocked(async ({ core, put, back, look, titles }) => {
+  const plan = await put(); await core.ok(maya, 'plans.approve', { params: { id: plan.id } }); assert.equal((await look(plan.id)).once, 0); assert.equal(await code(back(plan.id)), 'not_allowed'); assert.deepEqual(await titles(), ['Milk']); assert.equal((await core.ok(maya, 'plans.undo', { params: { id: plan.id } })).plan.state, 'undone');
+}));
+test('one that couldn’t be done at once still waits, and isn’t counted as done', clocked(async ({ core, put, yes, look, make, back, db }) => {
+  const post = await make(maya, { type: 'task', title: 'Post', data: {} }), plan = await put([{ id: '1', do: 'change', say: 'x', target: post.id, patch: { version: 1, title: 'Post office' } }]); await core.ok(maya, 'items.change', { params: { id: post.id }, body: { version: 1, title: 'Parcel' } });
+  const r = await yes(plan.id); assert.deepEqual([r.state, r.once, r.done, r.did], ['proposed', 0, undefined, []]); assert.equal(await db.prepare('SELECT once FROM plans WHERE id = ?1').bind(plan.id).first('once'), null); assert.equal(await code(back(plan.id)), 'not_allowed'); assert.equal((await look(plan.id)).state, 'proposed');
+}));
+test('what’s approved is what was shown: changed since, the old one does nothing, and the new one says which it was', clocked(async ({ core, put, look, yes, titles }) => {
+  const old = await put(), change = (title: string, instead = old.id) => core.ok(maya, 'plans.make', { body: { title: 'x', instead, steps: [{ ...old.steps[0]!, item: { ...old.steps[0]!.item, title } }] } }).then((r) => r.plan), oat = await change('Oat milk');
+  assert.equal(await code(core.ok(maya, 'plans.approve', { params: { id: old.id } })), 'changed_elsewhere'); for (const how of ['once', 'card'] as const) assert.equal(await code(yes(old.id, { how })), 'changed_elsewhere'); assert.deepEqual(await titles(), []);
+  const { plans } = await core.ok(maya, 'plans.list'); assert.deepEqual(plans.map((p) => [p.id, p.was, p.by, p.said, p.title]), [[oat.id, [old.id], 'app', 'Shopping', 'Add “Oat milk”']]); assert.equal((await look(old.id)).state, 'proposed', 'it isn’t heard as a no');
+  // (the same twice makes one, and what comes of it is the newest)
+  const two = await Promise.all([change('Rye', oat.id), change('Rye', oat.id)]); assert.equal(two[0].id, two[1].id); assert.equal((await change('Tea')).id, two[0].id); const now = (await core.ok(maya, 'plans.list')).plans; assert.deepEqual(now.map((p) => [p.id, p.was]), [[two[0].id, [oat.id, old.id]]]);
+  await core.ok(maya, 'plans.approve', { params: { id: two[0].id } }); assert.deepEqual(await titles(), ['Rye']); assert.equal(await code(change('Late', two[0].id)), 'already_done');
+}));
+test('a plan being changed as it’s approved is one or the other, and never both', clocked(async ({ core, put, titles }) => {
+  for (let i = 0; i < 6; i++) {
+    const old = await put([milk({ title: `Old ${i}` })]), change = () => core.call(maya, 'plans.make', { body: { title: 'x', instead: old.id, steps: [{ ...old.steps[0]!, item: { ...old.steps[0]!.item, title: `New ${i}` } }] } }), approve = () => core.call(maya, 'plans.approve', { params: { id: old.id } }), [made, done] = i % 2 ? await Promise.all([change(), approve()]) : await Promise.all([approve(), change()]).then(([d, m]) => [m, d] as const);
+    assert.equal([made.ok, done.ok].filter(Boolean).length, 1, JSON.stringify([made, done])); const waits = (await core.ok(maya, 'plans.list')).plans.filter((p) => p.state === 'proposed' && p.title.includes(`${i}”`)); assert.equal(waits.length, made.ok ? 1 : 0); assert.equal((await titles()).filter((t) => t === `Old ${i}`).length, done.ok ? 1 : 0);
+  }
+}));
+test('one step left out is still a yes', clocked(async ({ core, put, look, titles }) => {
+  const three = ['Milk', 'Eggs', 'Tea'].map((title, i) => ({ ...milk({ title }), id: String(i + 1) })), a = await put(three); await core.ok(maya, 'plans.approve', { params: { id: a.id }, body: { steps: ['1', '3'] } }); const left = await look(a.id); assert.deepEqual([left.state, left.did, left.once], ['part-done', ['1', '3'], 0]); assert.deepEqual(await titles(), ['Milk', 'Tea']);
+  // (and where the page had to make the plan again without it)
+  const b = await put(three, { title: 'Again' }), { plan } = await core.ok(maya, 'plans.make', { body: { title: 'x', instead: b.id, steps: b.steps.slice(0, 2) } }); assert.deepEqual(plan.steps.map((s) => s.id), ['1', '2'], 'steps nobody changed keep their ids'); await core.ok(maya, 'plans.approve', { params: { id: plan.id } }); const r = await look(b.id); assert.deepEqual([r.state, r.did], ['part-done', ['1', '2']]);
+  const c = await put(three, { title: 'And again' }); await core.ok(maya, 'plans.dismiss', { params: { id: c.id } }); assert.equal((await look(c.id)).state, 'dismissed');
+}));
+test('forty an hour: the forty-first waits, a crowd at one moment does no more, and an hour on it’s at once again', clocked(async ({ put, yes, back, titles, core }, on) => {
+  const five = (n: number) => Array.from({ length: 5 }, (_, i) => ({ ...milk({ title: `T${n}.${i}` }), id: String(i) })), crowd = await Promise.all(Array.from({ length: 20 }, (_, n) => put(five(n), { title: `P${n}` }))), done = await Promise.all(crowd.map((p) => yes(p.id)));
+  assert.deepEqual([done.filter((r) => r.state === 'done').length, done.filter((r) => r.state === 'proposed').length], [8, 12]); assert.equal((await titles()).length, 40); const one = await put(); assert.equal((await yes(one.id)).state, 'proposed'); assert.equal((await yes(one.id, { how: 'form' })).state, 'proposed'); assert.equal((await yes((await put([milk()], { who: other })).id, { who: other })).state, 'done', 'each has its own forty');
+  await back(crowd[done.findIndex((r) => r.state === 'done')]!.id); assert.equal((await yes(one.id)).state, 'proposed', 'putting some back makes no room'); assert.equal((await core.ok(maya, 'plans.approve', { params: { id: one.id } })).plan.state, 'done', 'their own yes is never one of them'); on(HOUR + 1); assert.equal((await yes((await put()).id)).state, 'done');
+}));
+test('it isn’t told what she changed it to', clocked(async ({ core, put, look, titles }) => {
+  const old = await put([milk({ title: 'Bread' }), { ...milk({ title: 'Eggs' }), id: '2' }]), { plan } = await core.ok(maya, 'plans.make', { body: { title: 'x', instead: old.id, steps: [{ ...old.steps[0]!, item: { ...old.steps[0]!.item, title: 'Rye', space: 'spc_home' } }, old.steps[1]!] } }); assert.notEqual(plan.steps[0]!.id, '1');
+  const hears = async (state: string, did: string[]) => { const r = await look(old.id), again = await core.ok(claude, 'plans.make', { body: { title: 'Shopping', steps: [milk({ title: 'Bread' }), { ...milk({ title: 'Eggs' }), id: '2' }] } }); assert.deepEqual([r.state, r.did, r.plan], [state, did, undefined]); assert.equal(again.plan.id, old.id); for (const x of [r, again]) assert.doesNotMatch(JSON.stringify(x), new RegExp(`spc_home|Home|Rye|${plan.id}|${plan.steps[0]!.id}`)); };
+  await hears('proposed', []); assert.equal(await code(put([milk({ title: 'Tea' })], { instead: old.id })), 'changed_elsewhere'); await core.ok(maya, 'plans.approve', { params: { id: plan.id } }); await hears('part-done', ['2']); assert.deepEqual(await titles(), ['Eggs', 'Rye']);
+}));
+test('an assistant changing its own is still told of it, and it’s still its own', clocked(async ({ put, look, yes, core }) => {
+  const old = await put(), next = await put([milk({ title: 'Oat milk' })], { instead: old.id }); assert.notEqual(next.id, old.id); const r = await look(old.id); assert.equal(r.plan!.title, 'Add “Oat milk”'); assert.equal((await yes(next.id)).state, 'done'); assert.equal((await look(old.id)).state, 'done'); assert.equal((await core.ok(maya, 'plans.list')).plans.length, 1);
+}));
+test('nothing it hears of its own change names what it was never given, or isn’t given now', clocked(async ({ core, put, look, make }) => {
+  const plan = await put([milk({ space: 'spc_home' })]), kept: Actor = { ...claude, spaces: [] }; assert.match((await look(plan.id)).plan!.steps[0]!.say, /Home/); const r = await look(plan.id, kept); assert.deepEqual([r.state, r.plan], ['proposed', undefined]); assert.equal(await code(put([milk({ space: 'spc_home' })], { who: kept })), 'bad_request');
+  const post = await make(maya, { type: 'task', title: 'Post', data: {} }), move = await put([{ id: '1', do: 'change', say: 'x', target: post.id, patch: { version: 1, title: 'Post office' } }, { ...milk(), id: '2' }], { who: kept }); await core.ok(maya, 'items.change', { params: { id: post.id }, body: { version: 1, space: 'spc_home' } }); await core.ok(maya, 'plans.approve', { params: { id: move.id } });
+  const seen = await look(move.id, kept); assert.deepEqual([seen.state, seen.did, seen.plan], ['part-done', ['2'], undefined]);
+}));
+test('history names it to the person alone', clocked(async ({ core, put, yes, back, list }) => {
+  const plan = await put([milk({ space: 'spc_home' })]); await core.ok(maya, 'plans.approve', { params: { id: plan.id } }); const who = async (a: Actor) => (await core.ok(a, 'journal.list')).entries.map((e) => e.who); assert.deepEqual([await who(maya), await who(tom)], [['Claude, for you'], ['Maya']]);
+  const item = (await list(tom))[0]!, past = async (a: Actor) => (await core.ok(a, 'items.get', { params: { id: item.id } })).history.map((e) => e.who); assert.deepEqual([await past(maya), await past(tom), await past(claude), await past(other)], [['Claude, for you'], ['Maya'], ['Maya'], ['Maya']]);
+  const own = await put(); await yes(own.id); await back(own.id); assert.deepEqual(await who(maya), ['Claude, for you', 'Claude, for you', 'Claude, for you']); assert.equal((await core.ok(maya, 'journal.list')).entries.every((e) => e.by === 'token'), true);
+}));
+
 /** Rain, by the hour, from the midnight before `day`: hour 24 is midnight today. */
 const wetFrom = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => 24 + a + i);
 async function ruled(wet: number[], run: (s: ReturnType<typeof stage>, go: (who?: Actor) => ReturnType<ReturnType<typeof stage>['core']['call']>) => Promise<void>, o = {}) {

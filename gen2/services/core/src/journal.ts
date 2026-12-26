@@ -9,6 +9,7 @@ import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
 import { zoneOr } from './views/when.ts';
 import { reaches, within } from './spaces.ts';
+import { outside } from './fitness/alone.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
@@ -70,7 +71,7 @@ async function shown(db: D1Database, actor: Actor, every: Kept[], now: number): 
   const { results } = await db.prepare(`SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${within(actor, 'space')}`).bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
   return all.map((e) => {
     const row = e.item ? rows.get(e.item) : undefined, why = e.undone ? null : elsewhere(actor, e) ? ONLY_YOU : stopped(e, row, (s) => edits.has(s), now, actor.account);
-    return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.who, ...(e.why && !some ? { why: e.why } : {}), say: some ? bare(e, row, actor) : e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
+    return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.app && e.account === actor.account && !outside(actor) ? `${e.app}, for you` : e.who, ...(e.why && !some ? { why: e.why } : {}), say: some ? bare(e, row, actor) : e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
   });
 }
 const typeOf = (e: Kept): ItemType | null => { const r = together(e); return r ? (JSON.parse(r) as Row).type : null; };
