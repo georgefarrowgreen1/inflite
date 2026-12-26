@@ -1,5 +1,6 @@
 // The shared patterns (person, receipt, sheet), and the frame they sit in. The other two, a moment and a plan, are in cards.tsx: all of this file is in the first
 // load, so it has only what the frame draws with, and what goes with that.
+import { goes } from './goes.ts';
 import type { ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -52,8 +53,6 @@ function cursorAt(): HTMLElement[] {
   // (a list that's lost what was pressed says for itself where the cursor goes next: main and pane are only for a chat, which has nothing better)
   const msg = at.closest<HTMLElement>('[role="article"]'), pane = msg?.closest<HTMLElement>('#pane, #main'); if (!msg || !pane) return [at]; const all = [...pane.querySelectorAll<HTMLElement>('[role="article"]')], n = all.indexOf(msg); return [at, ...all.slice(n), ...all.slice(0, n).reverse(), pane];
 }
-/** Takes one that's being shut back down, once that's here (more/motion.ts): told before it goes, and again once it has. */
-export const goes: { down?: (sheet: HTMLElement) => () => void } = {};
 export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId(), tidy = useRef<() => void>(undefined);
   const ask = useRef(onClose), from = useRef<HTMLElement[] | undefined>(undefined); ask.current = onClose; if (!open) from.current = undefined; else from.current ??= cursorAt();

@@ -1,6 +1,6 @@
 // How one screen gives way to the next. Which way it goes is for the app to say (app/src/motion.ts): this is only how it looks, with motion.css. What's there
 // already is the next screen, live from its first moment, but for `shrink`, where the browser keeps a picture of what's gone for as long as it takes.
-import { options } from 'preact'; import { goes } from '../patterns.tsx';
+import { options } from 'preact'; import { goes } from '../goes.ts';
 
 /** A turn of the list or of what's open: `place` for another place, `on` and `back` for a little to one side, `item` for another item where one was, `over` for one that comes up over its list. */
 export type Turn = 'place' | 'on' | 'back' | 'item' | 'over';
