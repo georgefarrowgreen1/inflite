@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../services/core/src/handlers.ts'; import { envWith, maya, shared, tom } from '../../services/core/test/scene.ts';
 import type { AnswerOf } from '@inflite/contract';
-import { approveAll, earlier, mayOffer, planAt } from '../src/screens/ask/together.ts';
+import { approveAll, earlier, mayChat, mayOffer, planAt } from '../src/screens/ask/together.ts';
 
 const step = (id: string, title: string, o: object = {}) => ({ id, do: 'create' as const, say: title, item: { type: 'task' as const, title, data: {}, ...o } });
 
@@ -45,4 +45,9 @@ test('after the third yes to its own things, and only then, it’s asked whether
   for (const t of ['A', 'B', 'C', 'D']) { const id = await put([t]), came = await approveAll([planAt(await list(), id)!], () => true, one); asked.push(mayOffer(came, 'app_claude', [way()])); } assert.deepEqual(asked, [false, false, true, false]);
   const third = [{ id: 'pln_1', from: 'app_claude', yeses: 3, wrong: [] }]; assert.equal(mayOffer([{ ...third[0]!, yeses: 2 }, { ...third[0]!, yeses: 3 }, { ...third[0]!, yeses: 4 }], 'app_claude', [way()]), true, 'gone past in one go');
   for (const o of [{ acts: 'own' }, { acts: 'chat' }, { scopes: ['items:read', 'mail:read'] }, { more: { scopes: ['mail:read'], spaces: [], until: '2027-01-04T10:00:00Z' } }]) assert.equal(mayOffer(third, 'app_claude', [way(o)]), false, JSON.stringify(o)); assert.equal(mayOffer(third, 'app_claude', []), false, 'it’s been ended'); assert.equal(mayOffer(third, 'app_other', [{ ...way(), id: 'app_other' }]), false);
+});
+test('the first that could have been said yes to in the chat offers that, for one that’s known, asks first and can’t read Mail', async () => {
+  const way = (o: object = {}, more: object = {}) => ({ id: 'app_claude', kind: 'app', name: 'Claude', known: true, reach: { scopes: ['items:read'], spaces: 'all', acts: 'ask', until: null, ...o }, ...more }) as unknown as AnswerOf<'access.list'>['access'][number], first = [{ id: 'pln_1', from: 'app_claude', yeses: 1, chat: true as const, wrong: [] }];
+  assert.equal(mayChat(first, 'app_claude', [way()]), true); assert.equal(mayChat([{ ...first[0]!, chat: undefined }], 'app_claude', [way()]), false); for (const x of [way({ acts: 'own' }), way({ acts: 'chat' }), way({ scopes: ['mail:read'] }), way({ more: { scopes: ['mail:read'], spaces: [], until: '2027-01-04T10:00:00Z' } }), way({}, { known: false }), way({}, { id: 'app_other' })]) assert.equal(mayChat(first, 'app_claude', [x]), false, JSON.stringify(x));
+  const { put, list, core } = await waiting(), id = await put(['Milk']); const [came] = await approveAll([planAt(await list(), id)!], () => true, async (x) => ({ ...await core.ok(maya, 'plans.approve', { params: { id: x } }), chat: true })); assert.equal(came!.chat, true);
 });

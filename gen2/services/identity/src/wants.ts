@@ -1,5 +1,5 @@
 // An app asking to see something that's off, and what its person says to that. All that's kept of it is what was asked for, when, and what they've lately said no to.
-import { AREAS, Area, Refused, type Reach, type Scope } from '@inflite/contract';
+import { AREAS, Area, Refused, type AnswerOf, type Reach, type Scope } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import { DAY, HOUR, homeOf, type Any, type C } from './env.ts';
 import { askedOf, changed, hasReadMail, isOver, keptOf, readsMail, reachOf, wider, type Kept } from './reach.ts';
@@ -29,14 +29,16 @@ const WORDS: Record<Area, string> = { day: 'your day and tasks', notes: 'your no
 
 export const wants = {
   /** From the app itself, by way of the front door. It changes nothing the app can see. What it hears never says which spaces there are, nor that there are any. */
-  async 'access.want'(c: C<'access.want'>) {
-    const db = c.env.DB, a = c.actor.account, id = c.actor.access, now = c.now.getTime(), { what } = c.body;
+  async 'access.want'(c: C<'access.want'>): Promise<AnswerOf<'access.want'>> {
+    const db = c.env.DB, a = c.actor.account, id = c.actor.access, now = c.now.getTime(), { what, again } = c.body, open = `${homeOf(c.env, c.origin)}/ask/more/${id}`;
     for (let tries = 0; tries < 4; tries++) {
-      const row = await live(c, a, id, now); if (!row) throw new Refused('not_found'); const { no } = wantsOf(row, now);
+      const row = await live(c, a, id, now); if (!row) throw new Refused('not_found'); const { no, ...last } = wantsOf(row, now);
       if (what !== 'shared' && !partOf(row, what).length) throw new Refused('cannot', 'This wasn’t asked for when you were connected, so it can’t be turned on. The person can connect you again.');
+      // (hearing how it went asks nothing. With 'shared', having any is as much of a yes as there is: it's never told that there are others)
+      if (again) { const state = isOn(row, what, now) ? 'on' : no[what] !== undefined ? 'no' : last.what === what ? now - last.at! < LATELY ? 'waiting' : null : what === 'shared' && reachOf(row, now, 'app').spaces.length ? 'on' : null; if (state) return { open, state }; }
       if (isOn(row, what, now)) throw new Refused('cannot', 'That’s on already.'); if (no[what] !== undefined) throw new Refused('cannot', 'The person said not now. You can’t ask for this again for a day.');
       // (only if nothing's been said meanwhile: a no is never lost to a question that was asked as it was said)
-      if (await db.prepare('UPDATE apps SET wants = ?3 WHERE account = ?1 AND id = ?2 AND wants IS ?4 RETURNING id').bind(a, id, JSON.stringify({ what, at: now, no } satisfies Wants), row.wants).first()) return { open: `${homeOf(c.env, c.origin)}/ask/more/${id}` };
+      if (await db.prepare('UPDATE apps SET wants = ?3 WHERE account = ?1 AND id = ?2 AND wants IS ?4 RETURNING id').bind(a, id, JSON.stringify({ what, at: now, no } satisfies Wants), row.wants).first()) return { open };
     }
     throw twice();
   },
