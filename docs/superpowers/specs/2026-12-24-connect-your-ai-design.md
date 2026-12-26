@@ -12,6 +12,7 @@ Assistants went live in 3.17, with permissions, pausing, a record of what each d
 - **It has every tool assistants have now:** finding times, putting forward a week, asking people, and what someone likes. It can't leave jobs, as it only works when it's asked.
 - **It keeps to the owner's rule on assistants.** With assistants off, it's off too. The owner's page is "AI in Ask", beside "Which assistants are allowed".
 - **It's known by where the question's sent,** so it has its maker's logo. An outside app that calls itself Claude still doesn't.
+- **No explaining on the screens,** as the owner asked on 26 December: a name, a value and a button, and nothing under them. Where it's sent is a line of its own on the page that lets it in, "Sent to: OpenRouter and Claude", as that has to be known before saying yes. The sentences quoted further down aren't shown.
 - **There's a cheap one now.** Claude Haiku is ticked to begin with too. By OpenRouter's prices on 26 December and the size of question assumed below (24,000 tokens in, 900 out), a question costs:
 
   | Kind | Cents | A company runs it and keeps nothing |
