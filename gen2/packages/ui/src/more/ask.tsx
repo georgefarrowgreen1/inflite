@@ -28,6 +28,8 @@ export const AskHead = ({ children }: Kids) => <div class="i-ask-head">{children
 /** What could be asked, typed out one after another. Pressed, it's that one that's asked. */
 export function AskTry({ lines, onAsk }: { lines: string[]; onAsk: (line: string) => void }) { const [line, set] = useState(lines[0] ?? ''); return <button type="button" class="i-ask-try" onClick={() => onAsk(line)}><span class="i-sr">Ask: {line}</span><Typed lines={lines} onLine={set} /></button>; }
 /** Holds the box at the foot, with what scrolls behind it hidden rather than showing through beside the dock. */
+/** What's to be asked of other people, as they'll see it: what it is, the question, and each time on a line of its own. */
+export const AskTimes = ({ title, times, children }: { title: string; times: string[]; children?: ComponentChildren }) => <section class="i-card i-ask-times"><h2>{title}</h2>{children && <p>{children}</p>}<ul role="list">{times.map((t) => <li key={t}>{t}</li>)}</ul></section>;
 export const AskBox = ({ children }: Kids) => <div class="i-ask-box">{children}</div>;
 
 /** What Ask says back: its first sentence is the answer, in large, and whatever else there is comes under it, quietly. */

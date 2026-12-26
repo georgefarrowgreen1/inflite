@@ -24,6 +24,8 @@ import { approveAll, earlier, mayOffer, planAt, type Came } from './ask/together
 import { Shown } from './ask/shown.tsx';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
+import { AskPeople, WroteBy } from './ask-people.tsx';
+import { isVote } from './ask/votes.ts';
 
 const PAGES = { earlier: ['Earlier', EarlierPage], memory: ['What Ask remembers', MemoryPage], device: ['On this device', DevicePage] } as const;
 export default function Ask(p: ScreenProps) { return p.pane ? <Behind plans={useWaiting() ?? []} /> : <Asking {...p} />; }
@@ -32,9 +34,9 @@ function Asking({ params }: ScreenProps) {
   // (what's waiting, and what was asked before, are beside it on a wide screen. What's
   // come of this conversation doesn't count, so that nothing moves while it goes on)
   const waits = useWaiting(), was = past.value, own = new Set([params.plan, ...talk.value.turns.map((t) => t.offer?.id)]), some = !!waits?.some((p) => !own.has(p.id)) || (Array.isArray(was) && was.some((p) => p.id !== talk.value.id)); useEffect(() => { void lookBack(); }, []); useBeside(params.id === 'earlier' ? null : some ? '/ask/earlier' : !waits || was === null ? undefined : null);
-  const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', name = page ? PAGES[page][0] : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
+  const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', vote = params.plan && waits ? planAt(waits, params.plan) : undefined, asks = vote && isVote(vote) ? vote : undefined, name = page ? PAGES[page][0] : asks ? 'Ask people?' : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
   const sections: MenuItem[] = [{ label: 'Ask', href: '/ask', on: !page }, ...(talk.value.turns.length ? [{ label: 'New conversation', onPick: () => { startAfresh(); go('/ask'); } }] : []), ...(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((p) => ({ label: PAGES[p][0], href: `/ask/${p}`, on: p === page }))];
-  return <><Title title={name} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
+  return <><Title title={name} detail={asks && <WroteBy of={asks} />} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
 }
 
 /* ---- a conversation ---- */
@@ -76,6 +78,7 @@ function OnePlan({ id }: { id: string }) {
   const r = useRoute('plans.list', {}, { hold: true }), p = r.data && planAt(r.data.plans, id), [dropped, gone] = useState(false);
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" />;
   if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
+  if (isVote(p)) return <AskPeople key={p.id} of={p} since={p.id !== id && p.state === 'proposed'} again={r.refresh} onDropped={() => gone(true)} />;
   // (another in its place is a page of its own: what was switched off in the one before says nothing about this one)
   return <PlanHere key={p.id} of={p} all={r.data.plans} since={p.id !== id} again={r.refresh} onDropped={() => gone(true)} />;
 }

@@ -27,8 +27,8 @@ export const StandsAt = ({ children, tone }: Kids & { tone?: 'good' | 'bad' }) =
 export const Onward = ({ children }: Kids) => <>{children}<Glyph name="next" /></>;
 
 /** A line that's ticked wherever it's pressed, with what it's of before it. */
-export function ReachTick({ glyph, label, detail, on, disabled, onChange }: { glyph?: GlyphName; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
-  const id = useId(); return <label class="i-li i-reach-pick">{glyph && <Glyph name={glyph} />}<span class="i-li-b"><b>{label}</b>{detail && <small id={id}>{detail}</small>}</span><input type="checkbox" class="i-check" aria-label={label} aria-describedby={detail ? id : undefined} checked={on} disabled={disabled} onChange={(e) => { const el = e.currentTarget, to = el.checked; el.checked = on; onChange(to); }} /></label>;
+export function ReachTick({ glyph, tile, label, detail, on, disabled, onChange }: { glyph?: GlyphName; /** it's on a square, as a page's own rows have it */ tile?: boolean; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const id = useId(); return <label class="i-li i-reach-pick">{glyph && (tile ? <Tile glyph={glyph} /> : <Glyph name={glyph} />)}<span class="i-li-b"><b>{label}</b>{detail && <small id={id}>{detail}</small>}</span><input type="checkbox" class="i-check" aria-label={label} aria-describedby={detail ? id : undefined} checked={on} disabled={disabled} onChange={(e) => { const el = e.currentTarget, to = el.checked; el.checked = on; onChange(to); }} /></label>;
 }
 /** One of a few, each with a line that says what it means. */
 export function ReachPick({ label, value, options, onChange }: { label: string; value?: string; options: { id: string; label: string; detail?: string; disabled?: boolean }[]; onChange: (id: string) => void }) {

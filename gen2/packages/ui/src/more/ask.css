@@ -40,3 +40,5 @@
 .i-ribbon-clock { position: relative; height: 1.3rem; margin-block-start: 6px; margin-inline-start: 3.2rem; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; } .i-ribbon[data-one] .i-ribbon-clock { margin-inline-start: 0; } .i-ribbon-clock span { position: absolute; transform: translateX(-50%); } .i-ribbon-clock span[data-end="from"] { transform: none; } .i-ribbon-clock span[data-end="to"] { transform: translateX(-100%); }
 .i-ribbon > p { margin-block-start: 2px; font-size: var(--t2); color: var(--mut); }
 @media (forced-colors: active) { .i-ribbon-light { border: 1px solid CanvasText; } .i-ribbon-light > span { border: 1px solid CanvasText; } .i-ribbon-light > [data-is="free"], .i-ribbon-light > [data-is="best"] { border: 2px solid Highlight; } }
+/* what's to be asked of other people */
+.i-ask-times h2 { font-size: var(--t4); overflow-wrap: anywhere; } .i-ask-times ul { list-style: none; margin: var(--s2) 0 0; padding: 0; } .i-ask-times li { padding-block: var(--s2); border-block-start: 1px solid var(--line); }

@@ -41,6 +41,8 @@ export async function leaveOut(all: Step[], off: string[], item: (id: string) =>
  *  owed is still owed, and what was asked for on a day already gone by is as it was asked for. */
 export function gone(s: Step, made: number, c: Clock): boolean {
   const end = (d: string) => d.length > 10 ? Date.parse(d) : Date.parse(instantOn(c.zone, addDays(d, 1), '00:00')), on = s.do === 'create' ? s.item : s.do === 'change' ? s.patch : undefined, data = (on?.data ?? {}) as { due?: string | null; repeat?: unknown; minutes?: number };
+  const votes = s.do === 'create' && s.item!.type === 'event' && !s.item!.starts && !s.item!.allDay ? s.item!.data.poll?.options : undefined, settles = s.do === 'settle' ? s.args?.starts : undefined;
+  if (typeof settles === 'string' || votes?.length) { const at = votes ? Math.max(...votes.map((o) => end(o.ends ?? o.starts))) : end(settles as string); return at <= c.now && at > made; }
   if (s.do !== 'move-session' && (!on || data.repeat || (s.do === 'create' && s.item!.type === 'money'))) return false; const w = (s.do === 'move-session' ? { starts: s.args?.starts } : on) as { starts?: string; ends?: string; allDay?: string; allDayUntil?: string };
   const over = w.ends ? end(w.ends) : w.starts ? end(w.starts) + (data.minutes ?? 0) * MIN : w.allDay ? end(w.allDayUntil ?? w.allDay) : data.due && (s.do === 'create' || Object.keys(data).length === 1) ? end(data.due) : null; return over !== null && over <= c.now && over > made;
 }

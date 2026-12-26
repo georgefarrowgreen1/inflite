@@ -6,7 +6,7 @@ import { handlers } from '../src/handlers.ts'; import { tidy } from '../src/leav
 
 const NOW = Date.parse('2027-01-04T09:00:00Z'), DAY = 864e5, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' }), ada = testActor({ account: 'acc_ada', name: 'Ada' });
 const SCOPES = ['day:read', 'items:read', 'notes:read', 'items:write', 'people:read', 'plans:write', 'rides:read', 'weather:read', 'money:read'] as const;
-const claude: Actor = { ...maya, via: 'app', access: 'app_claude', app: 'Claude', acts: 'own', scopes: [...SCOPES], fresh: false }, blind: Actor = { ...claude, spaces: [] }, other: Actor = { ...claude, access: 'app_other', app: 'Other' }, key: Actor = { ...claude, via: 'token', access: 'tok_1', app: undefined };
+const claude: Actor = { ...maya, via: 'app', access: 'app_claude', app: 'Claude', acts: 'own', scopes: [...SCOPES], fresh: false }, blind: Actor = { ...claude, spaces: [] }, given: Actor = { ...claude, spaces: ['spc_all'] }, other: Actor = { ...claude, access: 'app_other', app: 'Other' }, key: Actor = { ...claude, via: 'token', access: 'tok_1', app: undefined };
 const SAT = '2027-01-09T12:30:00.000Z', SUN = '2027-01-10T13:00:00.000Z', FRI = '2027-01-15T19:00:00.000Z', options = [{ id: '1', starts: SAT }, { id: '2', starts: SUN, ends: '2027-01-10T15:00:00.000Z' }];
 const lunch = (space?: string, more: object = {}) => ({ type: 'event', title: 'Lunch together', ...(space ? { space } : {}), data: { poll: { options } }, ...more });
 
@@ -40,7 +40,7 @@ async function heard(s: S, as: Actor, id: string, only = reads): Promise<Record<
 /** One vote in Home, that who said yes to, and all that's been said and done to it. */
 async function world(s: S, who: Actor, not: Actor) { const { item } = await s.asked(); await s.says(who, item, '1'); await s.says(who, item, '2'); await s.says(who, item, '2', false); void not; return item; }
 describe('it hears nothing by which to tell who', () => {
-  for (const [what, as] of [['an app', claude], ['one that was only given it', { ...claude, spaces: ['spc_all'] }], ['one that wasn’t', blind], ['a key', key]] as const) test(what, async () => {
+  for (const [what, as] of [['an app', claude], ['one that was only given it', given], ['one that wasn’t', blind], ['a key', key]] as const) test(what, async () => {
     const all: Record<string, string>[] = [], hers: Record<string, string>[] = [];
     for (const [who, not] of [[tom, ada], [ada, tom]] as const) await clocked(async (s) => { const id = await world(s, who, not); all.push(await heard(s, as, id)); hers.push(await heard(s, maya, id, ['items.get', 'items.list', 'day.get'])); })();
     assert.notDeepEqual(hers[0]!['items.get 0'], hers[1]!['items.get 0'], 'Maya herself sees who, or this proves nothing'); assert.ok(hers[0]!['items.get 0']!.includes('acc_tom') && Object.keys(all[0]!).length > 40);
