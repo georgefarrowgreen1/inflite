@@ -40,7 +40,7 @@ test('an app that says it can show cards is offered them, and one that doesn’t
   const t = await talk('old'), yes = await t.hello(), none = await talk('old', {}, {}), no = await none.hello();
   assert.deepEqual(yes.body.result.capabilities, { tools: { listChanged: false }, resources: {}, extensions: { 'io.modelcontextprotocol/ui': {} } }); assert.match(yes.headers.get(SESSION)!, /^cards-[\w-]{20,}$/); assert.notEqual((await t.hello()).headers.get(SESSION), yes.headers.get(SESSION));
   assert.deepEqual([no.body.result.capabilities, no.headers.get(SESSION)], [{ tools: { listChanged: false } }, null]); assert.equal(no.body.result.instructions, yes.body.result.instructions);
-  const now = (await (await talk('new')).ask('server/discover')).body.result, not = (await (await talk('new', {}, {})).ask('server/discover')).body.result; assert.deepEqual(now.capabilities, { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/ui': {} } }); assert.deepEqual(not.capabilities, { tools: {} });
+  const now = (await (await talk('new')).ask('server/discover')).body.result, not = (await (await talk('new', {}, {})).ask('server/discover')).body.result; const guides = { 'io.modelcontextprotocol/skills': {} }; assert.deepEqual(now.capabilities, { tools: {}, resources: {}, extensions: { ...guides, 'io.modelcontextprotocol/ui': {} } }); assert.deepEqual(not.capabilities, { tools: {}, resources: {}, extensions: guides });
 });
 test('each tool that has a card says which, and the ones for a card alone say that they are', both(async ({ ask }) => {
   const all = (await ask('tools/list')).body.result.tools as { name: string; outputSchema?: unknown; inputSchema: { required?: string[] }; _meta?: { ui: { resourceUri?: string; visibility?: string[] } } }[], of = (n: string) => all.find((x) => x.name === n)!;
@@ -60,7 +60,7 @@ test('the cards themselves, and nothing else, can be read', both(async ({ ask },
 }));
 test('one that can’t show cards has the same tools and answers as ever, and none of this', async () => {
   for (const way of WAYS) for (const can of [{}, { extensions: {} }, { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html'] } } }, { elicitation: {} }]) {
-    const t = await talk(way, {}, can); assert.doesNotMatch((await t.ask('tools/list')).text, /"ui"|card_|"_meta":\{"ui/); for (const m of ['resources/list', 'resources/read']) assert.equal((await t.ask(m, { uri: 'ui://inflite/day' })).body.error.code, -32601);
+    const t = await talk(way, {}, can); assert.doesNotMatch((await t.ask('tools/list')).text, /"ui"|card_|"_meta":\{"ui/); const read = (await t.ask('resources/read', { uri: 'ui://inflite/day' })).body, all = (await t.ask('resources/list')).body; assert.equal(read.error.code, way === 'new' ? -32602 : -32601); if (way === 'new') assert.deepEqual(all.result.resources, []); else assert.equal(all.error.code, -32601);
     assert.equal((await t.ask('tools/call', { name: 'card_state', arguments: { change: 'pln_1' } })).body.error.code, -32602); const { card, out } = await t.use('add_task', { title: 'Milk' }); assert.deepEqual(card, out); assert.equal(card.state, 'done');
   }
 });
@@ -205,6 +205,11 @@ test('what comes from a card is counted, and nothing of it is kept in a log', bo
     const { change: id } = await put(t, [step('a', 'Zanzibar')]), used = () => t.s.asked.filter((a) => a.name === ('access.used' satisfies RouteName)).length, first = used(); await t.use('card_state', { change: id }); assert.equal(used(), first); await t.use('card_yes', { change: id, steps: ['a'] }); assert.equal(used(), first + 1);
     for (let i = 0; i < 60; i++) await t.use('card_state', { change: id }); assert.match((await t.use('card_state', { change: id })).text, /./); assert.equal((await t.use('card_state', { change: id })).isError, true);
   } finally { console.log = was; } assert.doesNotMatch(lines.join('\n'), /Zanzibar/);
+}, CHAT));
+test('while a job’s on, a card’s own button keeps nothing, and puts nothing back: it’s done in InFlite', both(async (t) => {
+  const front = { ...claude, via: 'system' as const }, { id } = await t.core.ok(front, 'jobs.suggest', { body: { name: 'Plan my week', say: 'Plan it.', days: [7], at: '18:00', client: null, mailed: false } }); await t.core.ok(maya, 'jobs.answer', { params: { id }, body: { yes: true } });
+  const one = await put(t, [step('a', 'Milk')]), two = await put(t, [step('a', 'Eggs')]); assert.equal(two.card.here, true); assert.equal((await t.use('card_yes', { change: one.change, steps: ['a'] })).card.state, 'done'); const n = t.yeses(); await t.core.ok(front, 'jobs.start', { body: { name: 'Plan my week', scopes: [] } });
+  const r = await t.use('card_yes', { change: two.change, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.state, t.yeses()], [false, 'waiting', n]); await t.use('card_undo', { change: one.change }); assert.deepEqual(await t.titles(), ['Milk']);
 }, CHAT));
 
 /* ---- after some of it's been put back ---- */

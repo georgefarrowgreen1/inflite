@@ -26,6 +26,6 @@ function whatOf(route: RouteName, params: unknown, body: unknown): About {
     case 'day.gaps': return { from: p.from!, to: p.to! };
     case 'items.get': return one(b.item.id); case 'items.list': return some(b.items); case 'search': return some(b.results); case 'people.list': return some(b.people);
     case 'fitness.activity': return one(b.id); case 'fitness.activities': return some(b.activities);
-    case 'mail.thread': return one(b.thread.id); case 'mail.list': return some(b.threads); case 'plans.make': return one(b.plan.id); default: return {};
+    case 'mail.thread': return one(b.thread.id); case 'mail.list': return some(b.threads); case 'plans.make': return one(b.plan.id); case 'jobs.start': return some(b.since); default: return {};
   }
 }

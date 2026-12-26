@@ -12,7 +12,7 @@ after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) r
 const open = async (page: Page, view: View, props: object = {}) => { await page.evaluate(([v, x]) => bench(v, x), [view, props] as const); await still(page); };
 const get = async (id: string) => (await c.maya.ok('items.get', `/v2/items/${id}`)).item, all = async (type: string) => (await c.maya.ok('items.list', `/v2/items?type=${type}&limit=100`)).items, named = async (type: string, title: string) => (await all(type)).filter((i) => i.title === title);
 async function until<T>(f: () => Promise<T>, good: (x: T) => boolean): Promise<T> { let x = await f(); for (let i = 0; i < 80 && !good(x); i++) { await new Promise((r) => setTimeout(r, 50)); x = await f(); } assert.ok(good(x), `it stayed as ${JSON.stringify(x)?.slice(0, 300)}`); return x; }
-const sheet = () => p.getByRole('dialog'), field = (label: string) => sheet().getByLabel(label, { exact: true }), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = () => sheet().waitFor({ state: 'detached' });
+const sheet = () => p.getByRole('dialog'), field = (label: string) => sheet().getByLabel(label, { exact: true }), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = async () => { await sheet().waitFor({ state: 'detached' }); await p.locator('.i-gone').waitFor({ state: 'detached' }); };
 
 test('an event is added in a few keys: what’s wrong is said where it is, and there’s a way back', { timeout: 60_000 }, async () => {
   await open(p, 'day'); await p.getByRole('button', { name: 'Add', exact: true }).click(); await sheet().getByText('Event', { exact: true }).click(); await press('Add');

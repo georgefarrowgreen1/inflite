@@ -43,6 +43,11 @@ test('nor is it by a tool, and what it hears says by whom', async () => {
 test('of many asked for at once, sixty are handed over', async () => {
   const x = await scene(), c = await x.connect(CLAUDE, V2), all = await Promise.all(Array.from({ length: 75 }, () => c.get('/v2/mail/threads/thr_1'))); assert.equal(all.filter((r) => r.status === 200).length, 60);
 });
+test('nor is what’s sent as bytes: a whole message is an email opened, and an attachment is one of the 600', async () => {
+  const x = await scene(), c = await x.connect(CLAUDE, V2), whole = () => c.get('/v2/mail/messages/msg_1/original'), file = () => c.get('/v2/mail/files/fil_1'); for (const n of ['mail.original', 'mail.file'] as const) x.s.answers[n] = () => ({ ok: true, body: new Response('ZEBRA') });
+  for (let i = 0; i < 60; i++) { const r = await whole(); assert.equal(r.status, 200, String(i)); assert.equal(await r.text(), 'ZEBRA'); } const no = await whole(), said = await no.text(); assert.equal(no.status, 403); assert.doesNotMatch(said, /ZEBRA/); assert.ok(said.includes(PAUSED)); x.clear(); assert.equal(await codeOf(await file()), 'not_allowed'); assert.deepEqual(x.reached(), []);
+  await x.hold(false); assert.equal((await file()).status, 200); await x.w.db.prepare("UPDATE paces SET n = 599 WHERE what = 'read'").run(); assert.equal((await file()).status, 200, 'the 600th'); const over = await file(); assert.equal(over.status, 403); assert.doesNotMatch(await over.text(), /ZEBRA/);
+});
 test('if it can’t be counted it isn’t handed over; but what was changed is told', async (t) => {
   t.mock.method(console, 'error', () => {}); const x = await scene(), c = await x.connect(CLAUDE, V2), was = x.s.answers['access.used']!; x.s.answers['access.used'] = () => { throw new Error('down'); }; assert.equal(await codeOf(await c.get('/v2/day?from=2026-12-21')), 'busy');
   const plan = () => x.s.go(requestFor('plans.make', { origin: null, headers: { authorization: `Bearer ${c.got.access_token}` } })); const down = await plan(); assert.ok(down.status < 300, await down.text());

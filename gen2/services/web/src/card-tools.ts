@@ -1,13 +1,14 @@
 // InFlite's cards, joined to its tools: who's offered them, what each is told, and what their buttons do. What a card is, and all that it may be told, is ./cards.ts.
 // That a press came from a card is only the app's word for it, and an app can show its model what it was asked to hide. So each of these stands up by itself: whoever
 // calls it, whether a yes here is enough is worked out again at that moment, from the plan, the things in it and what the app may do as they are then.
-import { Refused, allowed, may, yours, type Actor, type AnswerOf, type Item } from '@inflite/contract';
+import { Refused, allowed, may, mayActNow, yours, type Actor, type AnswerOf, type Item } from '@inflite/contract';
 import type { z } from 'zod';
 import { used } from './apps.ts';
 import { keepIt, openOf, outcome, type Outcome } from './assist.ts';
 import { asItself, asSystem, refused, say as log, send } from './calls.ts';
 import { ASKS, CARDS, DayCard, HersCard, WeekCard, YesCard, canShow, cardFor, type Card } from './cards.ts';
 import type { World } from './env.ts';
+import { withJob } from './jobs.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import { about } from './lean.ts';
 import { schema } from './openapi.ts';
@@ -37,9 +38,7 @@ const buttons = Object.entries(BUTTONS).map(([name, { title, description, reads 
 export const withCards = (a: Actor, all: object[]): object[] => [...all.map((t) => { const c = cardOf((t as { name: string }).name); if (!c) return t; const { outputSchema: _, ...rest } = t as Bag; return { ...rest, _meta: { ui: { resourceUri: CARDS[c]!.uri } } }; }), ...!a.held && allowed(a, 'plans:write') ? buttons : []];
 
 /* ---- whether a yes here is enough ---- */
-/** Whether this app may do anything now without InFlite's own page. (The one place for it here: `mayActNow` in the contract takes it over, with `waits` below, once there are jobs) */
-const mayNow = (a: Actor) => a.via === 'app' && !a.held && !may(a, 'mail:read');
-const enough = (a: Actor, p: Plan, was: Map<string, Item>, trains: boolean, whole: boolean) => mayNow(a) && yours(p, was, { mail: may(a, 'mail:read'), known: a.known === true, acts: a.acts ?? 'ask', waits: false, trains, whole });
+const enough = (a: Actor, p: Plan, was: Map<string, Item>, trains: boolean, whole: boolean) => mayActNow(a) && yours(p, was, { mail: may(a, 'mail:read'), known: a.known === true, acts: a.acts ?? 'ask', waits: false, trains, whole });
 /** The least there could be to say yes to. If this isn't enough for, nothing is, whatever's in it. */
 const LEAST = { steps: [{ id: '1', do: 'create', say: '', item: { type: 'task', title: 'x', space: 'me', data: {} } }] } as unknown as Plan, could = (a: Actor) => enough(a, LEAST, new Map(), true, true);
 const thing = (w: World, as: Actor, id: string): Promise<Item | null> => send(w, 'items.get', as, { params: { id } }).then((x) => x.item, () => null);
@@ -137,7 +136,9 @@ async function pressed(w: World, a: Actor, name: string, args: unknown) {
   const id = s.plan?.id ?? change, out: Outcome = went ?? outcome(w, a, id, s); return { out: say ? { ...out, say: say === STALE ? `${say} ${out.say}` : say, open: openOf(w, id) } : out, card: await planCard(w, a, id, s, shut) };
 }
 /** Runs a tool for an app that can show cards. The text is what it would have been, for the model; the card is beside it. `use` is every app's own (./mcp.ts), and has no form to show here: a card is asked on, or a form is, and never both. */
-export async function onCards(w: World, a: Actor, params: Bag, use: (w: World, a: Actor, params: Bag) => Promise<object | null>): Promise<object | null> {
+export async function onCards(w: World, who: Actor, params: Bag, use: (w: World, a: Actor, params: Bag) => Promise<object | null>): Promise<object | null> {
+  // (with whether a job of its is running: then nothing here is a yes)
+  const a = who.held ? who : await withJob(w, who);
   const name = String(params.name);
   if (Object.hasOwn(BUTTONS, name)) try { const { out, card } = await pressed(w, a, name, params.arguments); return { content: [{ type: 'text', text: JSON.stringify(out) }], ...(card ? { structuredContent: card } : {}) }; }
     catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }

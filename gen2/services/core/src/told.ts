@@ -36,6 +36,11 @@ const KINDS: Partial<Record<ItemType, string>> = { event: 'event', task: 'to-do'
 const kindOf = (i: Item) => KINDS[i.type] ?? (i.type === 'money' && i.data.kind === 'holding' ? 'investment' : i.type === 'money' && i.data.kind === 'watch' ? 'investment you follow' : i.type === 'money' && i.data.kind === 'isa' ? 'ISA payment' : i.type === 'person' && i.data.kind === 'business' ? 'business' : i.type === 'person' ? 'person' : (i.data as { kind: string }).kind);
 /** What can't be seen: breaks between lines first, then letters with no shape. (An emoji's own joins, first of all, stay.) */
 const UNSEEN = /((?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})|(?<=\p{Emoji})\ufe0f)|([\p{Cc}\p{Zl}\p{Zp}]+)|[\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
+const seen = (s: string) => s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : ''));
+/** Someone else's words in lines of their own, with nothing hidden in them and nothing pushed out of sight: whoever's asked about them can read them all. */
+export const inLines = (s: string) => s.normalize('NFC').split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/).map((l) => seen(l).replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+/** On one line, with nothing hidden in it. */
+export const oneLine = (s: string, max: number) => clip(seen(s), max);
 /** Someone else's words, safe to set in a sentence: on one line, the way it reads, nothing hidden, and with no quotation marks of ours in them. */
 export const plainly = (s: string, max = 80) => clip(s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : partly(''))).replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', '’'), max);
 /** The first and last words two pieces of writing don't share: how many come before, and how many after. */

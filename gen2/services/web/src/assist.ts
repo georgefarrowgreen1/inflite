@@ -1,11 +1,12 @@
 // What an assistant adds and changes things with. Each tool writes a plan and nothing more, so all of it is checked, told and
 // undone the one way. InFlite then does it at once, if it's theirs alone and they've said it may, or it waits for their yes.
-import { Day, Instant, Plan as PlanOut, Refused, TimeOffer, may, type AnswerOf, type Actor, type Item, type NewItem, type Scope } from '@inflite/contract';
+import { Day, Instant, Plan as PlanOut, Refused, TimeOffer, mayActNow, type AnswerOf, type Actor, type Item, type NewItem, type Scope } from '@inflite/contract';
 import { z } from 'zod';
 import { asItself, asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import type { ClientCapabilities } from './mcp-now.ts';
+import { withJob } from './jobs.ts';
 type Plan = z.infer<typeof PlanOut>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
 export const Outcome = z.object({
@@ -100,13 +101,15 @@ export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state
   return { state, change, say, ...(items.length === 1 && state !== 'undone' ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
 }
 
-/** Whether they've said this one may do their own things at once. One that can read Mail never may: anybody can send an email, and it could hold words meant to steer it. */
-export const atOnce = (a: Actor) => a.via === 'app' && a.acts === 'own' && !a.held && !may(a, 'mail:read');
+/** Whether they've said this one may do their own things at once, and it may just now (`mayActNow`): so whoever's asking has been through `withJob`. */
+export const atOnce = (a: Actor) => mayActNow(a) && a.acts === 'own';
 /** Whether they may say yes to it in the chat itself, by a form. InFlite has only the app's word that a person pressed anything, so it's for a few new things of their own and never for changing what's there, from an
- *  app that's known, that can't read Mail, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
-export const byForm = (s: Pick<Seen, 'own' | 'whole' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && s.whole === true && !!s.plan?.steps.every((x) => x.do === 'create') && a.via === 'app' && a.known === true && !a.held && a.acts === 'chat' && !may(a, 'mail:read') && !!can.elicitation?.form;
+ *  app that's known, that `mayActNow` lets, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
+export const byForm = (s: Pick<Seen, 'own' | 'whole' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && s.whole === true && !!s.plan?.steps.every((x) => x.do === 'create') && mayActNow(a) && a.known === true && a.acts === 'chat' && !!can.elicitation?.form;
 /** Puts a plan forward, and does it if it may be. What's theirs alone, and how much is too much, is core's to say: it looks at each thing as it is at that moment. */
-export async function propose(w: World, a: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
+export async function propose(w: World, who: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
+  // (a job it's doing makes this wait, and is what the plan's put with)
+  const a = await withJob(w, who);
   const { plan } = await perform(w, 'plans.make', a, { params: {}, query: {}, body }) as { plan: Plan }, ask = { params: { id: plan.id } }; let s: Seen | undefined;
   if (plan.state !== 'proposed') s = await send(w, 'plans.one', asSystem(a), ask);
   else if (atOnce(a)) try { s = await send(w, 'plans.yes', asSystem(a), { body: { id: plan.id, how: 'once' } }); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await send(w, 'plans.one', asSystem(a), ask); }
@@ -129,18 +132,22 @@ async function spaceOf(w: World, a: Actor, said: string): Promise<string> {
   if (said === 'me') return said; const all = (await send(w, 'spaces.list', asSystem(a))).spaces, name = (s: string) => s.normalize('NFC').trim().toLowerCase(), one = all.find((s) => s.id === said), called = all.filter((s) => name(s.name) === name(said)); if (one) return one.id; if (called.length === 1) return called[0]!.id;
   const shared = all.filter((s) => s.id !== 'me'), list = new Intl.ListFormat('en-GB').format((called.length ? called : shared).map((s) => called.length ? `${s.name} (${s.id})` : s.name)); return wrong(called.length ? `There’s more than one called that. Give the id of the one you mean: ${list}.` : `There’s no space called that.${list ? ` There’s ${list}.` : ''} Leave it out for ${a.name}’s own things.`, 'space');
 }
+/** What a tool was given, or a refusal that says which part of it is wrong, and never what it held. */
+export function taken(input: z.ZodType, args: Record<string, unknown>): unknown {
+  const r = input.safeParse(args); if (r.success) return r.data; const i = r.error.issues[0]!;
+  throw i.code === 'unrecognized_keys' ? new Refused('bad_request', `This takes only ${Object.keys((input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', undefined, { field: String(i.path[0] ?? '') || undefined });
+}
 /** Does what a tool of these was asked. `wrong`: it was refused, and the outcome says where the person can do it. */
 export async function assisted(w: World, a: Actor, name: string, args: Record<string, unknown>): Promise<{ out: Outcome; wrong?: true }> {
   // (what's stopped, or was never allowed to put a change forward, does none of this: these have no route of their own to be held at)
-  const t = assist[name]!; gate('plans.make', a); const r = t.input.safeParse(args);
-  if (!r.success) { const i = r.error.issues[0]!; throw i.code === 'unrecognized_keys' ? new Refused('bad_request', `This takes only ${Object.keys((t.input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', undefined, { field: String(i.path[0] ?? '') || undefined }); }
-  if (name === 'keep_plan') return { out: await keep(w, a, r.data as { plan: string; steps?: string[] }) };
+  const t = assist[name]!; gate('plans.make', a); const said = taken(t.input, args);
+  if (name === 'keep_plan') return { out: await keep(w, await withJob(w, a), said as { plan: string; steps?: string[] }) };
   if (!t.steps) {
-    const { change: of } = r.data as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); const s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }), out = outcome(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
+    const { change: of } = said as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); const s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }), out = outcome(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
     const no = (say: string) => ({ out: { ...out, say, open: openOf(w, of) }, wrong: true as const }); if (s.state !== 'done' && s.state !== 'part-done') return no('That hasn’t been done, so there’s nothing to undo.');
-    if (s.once !== 1 || !atOnce(a)) return no(`Only ${a.name} can undo that, in InFlite. Nothing’s been changed.`);
+    if (s.once !== 1 || !atOnce(await withJob(w, a))) return no(`Only ${a.name} can undo that, in InFlite. Nothing’s been changed.`);
     try { return { out: outcome(w, a, of, await send(w, 'plans.back', asSystem(a), { body: { id: of } })) }; } catch (e) { if (!(e instanceof Refused) || e.code !== 'cannot') throw e; return no(e.message); }
   }
-  const input = r.data as { id?: string; space?: string }, was = name === 'change_item' ? (await perform(w, 'items.get', a, { params: { id: input.id }, query: {}, body: undefined }) as { item: Item }).item : undefined; if (input.space !== undefined) input.space = await spaceOf(w, a, input.space);
+  const input = said as { id?: string; space?: string }, was = name === 'change_item' ? (await perform(w, 'items.get', a, { params: { id: input.id }, query: {}, body: undefined }) as { item: Item }).item : undefined; if (input.space !== undefined) input.space = await spaceOf(w, a, input.space);
   return { out: (await propose(w, a, { title: '', steps: t.steps(a, input as never, was) })).out };
 }

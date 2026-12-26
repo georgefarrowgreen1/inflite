@@ -8,7 +8,7 @@ let s: Stack, b: Browser, c: Scene, p: Page; const out = process.env.SHOTS ?? mk
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/pick-hands.tsx', outside }), launch()]); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
-const sheet = () => p.getByRole('dialog'), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = () => sheet().waitFor({ state: 'detached' }), given = () => p.evaluate(() => chose), find = () => sheet().getByRole('searchbox'); // (its label's id is the app's too, as the two are drawn apart here)
+const sheet = () => p.getByRole('dialog'), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = async () => { await sheet().waitFor({ state: 'detached' }); await p.locator('.i-gone').waitFor({ state: 'detached' }); }, given = () => p.evaluate(() => chose), find = () => sheet().getByRole('searchbox'); // (its label's id is the app's too, as the two are drawn apart here)
 const ask = async (asked: Parameters<typeof choosing>[0]) => { await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate((x) => choosing(x), asked); await sheet().waitFor(); await still(p); };
 const file = (name: string, size = 4) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) }), put = (...all: ReturnType<typeof file>[]) => sheet().locator('input[type=file]').setInputFiles(all), tick = (name: string) => sheet().getByRole('checkbox', { name });
 

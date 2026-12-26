@@ -1,0 +1,2 @@
+/* Words that must all be there to be read: the box can't be made smaller than they are. */
+.i-whole textarea.i-in { resize: none; }

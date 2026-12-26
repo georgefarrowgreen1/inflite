@@ -18,7 +18,7 @@ before(async () => {
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
-const open = async (to: string, size: keyof typeof SIZES = 'wide') => { await p.setViewportSize(SIZES[size]); await p.goto(to); await still(p); }, gone = () => p.getByRole('dialog').waitFor({ state: 'detached' });
+const open = async (to: string, size: keyof typeof SIZES = 'wide') => { await p.setViewportSize(SIZES[size]); await p.goto(to); await still(p); }, gone = async () => { await p.getByRole('dialog').waitFor({ state: 'detached' }); await p.locator('.i-gone').waitFor({ state: 'detached' }); };
 const here = () => p.evaluate(() => location.pathname), at = (to: string) => p.waitForFunction((x) => location.pathname === x, to), button = (name: string) => p.getByRole('button', { name, exact: true }), link = (name: string | RegExp) => p.getByRole('link', { name, exact: typeof name === 'string' });
 /** What has the cursor, as it would be read out, and once whatever was going to move it has. */
 const held = async () => { await p.waitForTimeout(150); return p.evaluate(() => { const e = document.activeElement!; return e.ariaLabel || e.querySelector('.i-sr')?.textContent || e.textContent || e.id; }); };

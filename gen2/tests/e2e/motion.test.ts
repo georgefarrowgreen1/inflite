@@ -8,9 +8,9 @@ let s: Stack, b: Browser, maya: Device, notes: string[] = [];
 /** What moved, as this page's own hand saw it; `slow` makes each take that long. */
 declare global { var seen: string[], pictures: number }
 const watch = () => {
-  globalThis.seen = []; globalThis.pictures = 0; const animate = Element.prototype.animate; Element.prototype.animate = function (frames, how) { const a = animate.call(this, frames, how), clip = (frames as PropertyIndexedKeyframes)?.clipPath; if (clip) seen.push(`${(how as KeyframeAnimationOptions).pseudoElement ? 'shut' : 'open'} ${String(clip)}`); return a; };
+  globalThis.seen = []; globalThis.pictures = 0; const animate = Element.prototype.animate; Element.prototype.animate = function (frames, how) { const a = animate.call(this, frames, how), clip = (frames as PropertyIndexedKeyframes)?.clipPath; /* (a sheet going back down isn't a page: motion-all.test.ts) */ if (clip && !this.closest('.i-gone')) seen.push(`${(how as KeyframeAnimationOptions).pseudoElement ? 'shut' : 'open'} ${String(clip)}`); return a; };
   const start = document.startViewTransition; if (start) document.startViewTransition = function (f) { pictures++; return start.call(document, f); };
-  document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('i-turn')) seen.push(`${document.documentElement.dataset.turn}`); }, true);
+  document.addEventListener('animationstart', (e) => { if (e.animationName.startsWith('i-turn')) seen.push(document.documentElement.dataset.turn + (/^(on|back)$/.test(document.documentElement.dataset.turn ?? '') && !e.animationName.endsWith(document.documentElement.dataset.turn!) ? ', but not to the side' : '')); }, true);
 };
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts' }), launch()]); maya = await device(b, s); await join(maya, await s.invite(), 'Maya');
   notes = await maya.page.evaluate(async () => { const ids: string[] = []; for (let i = 0; i < 24; i++) { const c = hands.data.items.make({ type: 'document', title: `Note ${i}`, data: { kind: 'note', body: `<p>What’s in note ${i}</p>` } }); await c.saved; ids.push(c.id); } return ids; }); }, { timeout: 120_000 });

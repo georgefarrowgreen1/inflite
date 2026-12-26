@@ -31,7 +31,7 @@ Everything InFlite’s own app does, it does through these. They’re at https:/
 
 | Permission | What it allows |
 | --- | --- |
-| `day:read` | See your day |
+| `day:read` | See your day, and how you like things |
 | `items:read` | Read your events, tasks and places |
 | `notes:read` | Read your notes, lists and files |
 | `items:write` | Add, change and remove them, each with an undo |
@@ -472,7 +472,7 @@ Change what an app may reach. Less is at once; more is for someone who’s just 
 
 - Who: signed in. At most 30 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "chat" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string }, busy?: boolean }`
+- Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "chat" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string }, busy?: boolean, hour?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[] } }`
 - Answer: `{ access: Access }`
 
 ### POST /v2/access/{id}/hold
@@ -671,7 +671,7 @@ Items, newest change first. `items.list`
 
 ### GET /v2/day/gaps
 
-Free time on a day or a run of days. What’s on all day isn’t in the way, and nor is anything you haven’t let this see, unless you let it know when you’re busy. `day.gaps`
+Free time on a day or a run of days. What’s on all day isn’t in the way, and nor is anything you haven’t let this see, unless you let it know when you’re busy. It goes by how you like things: never earlier than you start, in time you keep clear, or closer to anything than you like. `day.gaps`
 
 - Who: signed in, or `day:read`
 - Sent in the query: `{ from: string, to: string, minutes: whole number, after?: string, before?: string }`
@@ -1057,7 +1057,7 @@ What was looked at to find a plan’s times, and what an assistant had first. `p
 What the person likes: nothing before a time, room between things, times they keep clear, and lines in their own words. None of it allows anything. `likes.get`
 
 - Who: signed in, or `day:read`
-- Answer: `{ about: string, times: { before: string | null, room: whole number, clear: { days: whole number[], from: string, to: string }[] }, words: ({ id: string, say: string, by: "person" | "assistant", who?: string })[] }`
+- Answer: `{ about: string, times: { before: string | null, room: whole number, clear: { days: whole number[], from: string, to: string }[] }, words: ({ id: string, say: string, by: "person" | "assistant", who?: string, known?: boolean })[] }`
 - Ask’s tool: `read_likes`
 
 ### PUT /v2/likes
@@ -1691,6 +1691,39 @@ Be on the board or not, and share each new activity there by itself or not. `sha
 - Sent in the address: `{ id: "me" | string }`
 - Sent in the body: `{ on: boolean, every?: boolean }`
 - Answer: `{ on: boolean, every: boolean }`
+
+### GET /v2/jobs
+
+What your assistants do while you’re away. `jobs.list`
+
+- Who: signed in, not a guest
+- Answer: `{ jobs: ({ id: string, name: string, say: string, days: whole number[], at: string, zone: string, made: string, state: "waiting" | "on" | "stopped", app: { id: string, name: string, known: boolean } | null, back: boolean, by?: { name: string, known: boolean, mailed: boolean }, missed?: string, runs: ({ id: string, started: string, ended: string | null, put: whole number, kept: whole number, note?: string })[] })[] }`
+
+### PUT /v2/jobs/{id}
+
+Write a job, or change one. A new one does nothing until it’s given to an assistant. `jobs.set`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ name: string, say: string, days: whole number[], at: string }`
+- Answer: `{ job: { id: string, name: string, say: string, days: whole number[], at: string, zone: string, made: string, state: "waiting" | "on" | "stopped", app: { id: string, name: string, known: boolean } | null, back: boolean, by?: { name: string, known: boolean, mailed: boolean }, missed?: string, runs: ({ id: string, started: string, ended: string | null, put: whole number, kept: whole number, note?: string })[] } }`
+
+### POST /v2/jobs/{id}/answer
+
+Say yes or no to a job an assistant suggested. `jobs.answer`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ yes: boolean, say?: string }`
+- Answer: `{ job: { id: string, name: string, say: string, days: whole number[], at: string, zone: string, made: string, state: "waiting" | "on" | "stopped", app: { id: string, name: string, known: boolean } | null, back: boolean, by?: { name: string, known: boolean, mailed: boolean }, missed?: string, runs: ({ id: string, started: string, ended: string | null, put: whole number, kept: whole number, note?: string })[] } | null }`
+
+### DELETE /v2/jobs/{id}
+
+Stop a job, and take it off the list. `jobs.end`
+
+- Who: signed in, not a guest
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
 
 ### GET /v2/astra
 
@@ -2925,7 +2958,7 @@ A day as one of your apps would be given it now, so that you can see what it see
 - Who: signed in. At most 60 a minute
 - Sent in the address: `{ id: string }`
 - Sent in the query: `{ day: string }`
-- Answer: `{ days: DayView[], now: string, missing: Missing[] }`
+- Answer: `{ days: DayView[], now: string, missing: Missing[], open: boolean }`
 
 ### POST /v2/apps/allow
 
@@ -2989,6 +3022,15 @@ What a plan an app put forward runs into, for the person alone: the app isn’t 
 - Sent in the address: `{ id: string }`
 - Answer: `{ clashes: { step: string, space: string, title: string, start: string, seen?: true }[] }`
 
+### POST /v2/jobs/{id}/give
+
+Give a job to one of your assistants. `jobs.give`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ access: string }`
+- Answer: `{ job: { id: string, name: string, say: string, days: whole number[], at: string, zone: string, made: string, state: "waiting" | "on" | "stopped", app: { id: string, name: string, known: boolean } | null, back: boolean, by?: { name: string, known: boolean, mailed: boolean }, missed?: string, runs: ({ id: string, started: string, ended: string | null, put: whole number, kept: whole number, note?: string })[] } }`
+
 ### GET /v2/owner/mail
 
 Who can use Mail, and what each has. `mail.people`
@@ -3035,6 +3077,14 @@ Never served by the front door: only services bound to each other can call these
 | `fitness.out` | core | One recording, for sending |
 | `fitness.nights.apply` | core | Nights a connector read |
 | `fitness.tick` | core | What’s due: the night’s plan, a reminder, sums to do again |
+| `jobs.given` | core | A job was given to this app, which the front door has seen is theirs and still connected |
+| `jobs.suggest` | core | An app wrote a job, which is nothing until its person says yes |
+| `jobs.start` | core | An app is starting a job of its own: from here on everything it does waits |
+| `jobs.finish` | core | An app has finished a job. What it does goes on waiting for an hour |
+| `jobs.now` | core | Whether what an app does now has to wait, and the job it’s doing |
+| `jobs.stop` | core | A connection has ended, so its jobs stop, and are kept |
+| `jobs.back` | core | The same app is connected again: its jobs that stopped are offered to it, and none starts |
+| `jobs.due` | core | Ends what never finished, sees which didn’t run, and says which connections to look at |
 | `astra.new` | core | Where Astra and Fitness live for them |
 | `astra.company` | core | Who this person rides with, and the race they’re in |
 | `astra.progress` | core | How far each has got. It only ever goes forward, so twice or late changes nothing |
@@ -3178,7 +3228,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
 - **Moment**: `{ id: string, item?: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", slot: "timed" | "all-day" | "to-do", at?: string, until?: string, title: string, detail?: string, due?: string, comes?: string, source: string, from?: string, space: "me" | string, sealed?: boolean, because?: Because, leave?: string, where?: string, with?: { id: string, name: string }[], session?: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", indoor: boolean }, yours?: whole number, actions: Action[], past: boolean }`
 - **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account" | "watch" | "isa", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[], shares?: { id: string, amount?: whole number, parts?: number }[], pays?: { bill: string, on: string }, trades?: { id: string, on: string, units?: number, price?: number, times?: number }[], quoted?: string, each?: number, since?: string, held?: "isa" | "sipp" | "gia", order?: whole number, alerts?: { id: string, pct?: number, above?: number, below?: number }[], interest?: { rate: number, above?: { limit: whole number, rate: number }, paid?: { on: string, every: "month" | "quarter" | "year" | "once", end?: boolean } } } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
-- **Plan**: `{ id: string, title: string, asked?: string, said?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule", from?: { id: string, name: string }, done?: string, was: string[], checked?: true }`
+- **Plan**: `{ id: string, title: string, asked?: string, said?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule", from?: { id: string, name: string }, done?: string, run?: string, was: string[], checked?: true }`
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
 - **Reach**: `{ scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: "all" | string[], acts: "ask" | "chat" | "own", until: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string }, busy?: boolean }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`

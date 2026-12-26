@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import { Area, DIRECT, Refused, ScopeName, routes, type Actor, type Call, type Reach, type RouteName, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
-import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts';
+import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { FILES, SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts'; import { jobsDue } from '../src/jobs.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
 const NEW = 'https://inflite.ai', json = (o: unknown, h: Record<string, string> = {}, origin = OWN) => ({ method: 'POST', headers: { origin, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
 /** An app, from registering itself to holding a token, with identity remembering what was allowed. */
@@ -100,7 +100,7 @@ const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   nothing: ['invite.look', 'weather.find', 'health'],
   'day:read': ['me.get', 'day.get', 'day.gaps', 'likes.get'],
   'items:read': ['items.list', 'items.get', 'library.get', 'search', 'bin.list'],
-  'notes:read': ['items.list', 'items.get', 'library.get', 'search', 'file.get', 'file.versions', 'file.version', 'files.room'],
+  'notes:read': ['items.list', 'items.get', 'library.get', 'search'],
   'people:read': ['people.list', 'people.get', 'photo.list', 'photo.get'],
   'plans:write': ['plans.make', 'plans.wish', 'plans.move', 'likes.suggest'],
   'weather:read': ['weather.get', 'weather.places', 'weather.warnings', 'weather.more', 'weather.record'],
@@ -113,9 +113,14 @@ const sorted = (x: Iterable<string>) => [...new Set(x)].sort();
 test('what an app can reach is on a list, GETs and all, for each permission and with every one', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, every = names.filter((n) => { const r = routes[n] as unknown as RouteSpec; return r.access !== 'internal' && r.path.startsWith('/v2/') && !fromOutside(n); }); assert.ok(every.length > 300);
   for (const has of [...ALL.map((x) => [x]), ALL, []] as Scope[][]) {
-    s.people[grant] = { ...s.people[grant]!, scopes: has, role: 'owner' }; const through: string[] = []; for (const n of every) { forgetLimits(); if (await codeOf(await s.go(requestFor(n, { headers: { authorization: `Bearer ${t.access_token}`, upgrade: 'websocket', origin: OWN } }))) !== 'not_allowed') through.push(n); }
+    s.people[grant] = { ...s.people[grant]!, scopes: has, role: 'owner' }; const through: string[] = []; for (const n of every) { forgetLimits(); const code = await codeOf(await s.go(requestFor(n, { headers: { authorization: `Bearer ${t.access_token}`, upgrade: 'websocket', origin: OWN } }))); if (code !== 'not_allowed' && code !== 'not_found') through.push(n); }
     assert.deepEqual(sorted(through), sorted([...REACHES.nothing!, ...has.flatMap((x) => REACHES[x] ?? [])]), has.join(' ') || 'nothing');
   }
+});
+test('there are no files for an app, whatever it was given; a key of theirs, and their own screens, have them', async () => {
+  const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
+  for (const p of ['/v2/files/doc_1', '/v2/files/doc_1/versions', '/v2/files/doc_1/versions/ver_1', '/v2/room']) { assert.equal(await codeOf(await s.go(p, { headers: { authorization: `Bearer ${t.access_token}` } })), 'not_found', p); assert.deepEqual(s.names(), [], 'it goes no further than the front door'); }
+  for (const n of FILES) { assert.doesNotThrow(() => gate(n, testActor({ via: 'token', scopes: ['notes:read'] })), n); assert.doesNotThrow(() => gate(n, testActor({})), n); } assert.equal((await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } })).status, 200);
 });
 test('no app or key of theirs opens a stream, whatever it may do: only InFlite’s own screens', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
@@ -348,8 +353,8 @@ test('one with every space is asked for with none left out, and one with only th
   const own = seeing({ spaces: [] }), text = await (await own.see()).text(); assert.match(text, /Long ride/); assert.doesNotMatch(text, /lunch|social/); assert.deepEqual(own.asked()[0]!.actor!.spaces, []);
 });
 test('one that can’t see the day, or whose time is up, sees nothing in it, and core isn’t asked', async () => {
-  for (const x of [{ scopes: ['people:read'] }, { scopes: [] }, { until: '2026-01-01T00:00:00Z' }] as Partial<Reach>[]) { const { see, asked } = seeing(x), r = await see(); assert.equal(r.status, 200); assert.deepEqual((await r.json() as { days: { date: string; moments: unknown[] }[] }).days.map((d) => [d.date, d.moments]), [['2026-12-27', []]]); assert.equal(asked().length, 0, JSON.stringify(x)); }
-  const { see, asked } = seeing({ scopes: ['day:read', 'items:write', 'mail:send'] }); await see(); assert.deepEqual(asked()[0]!.actor!.scopes, ['day:read'], 'nor is it ever asked for with what no app has');
+  for (const x of [{ scopes: ['people:read'] }, { scopes: ['items:read', 'rides:read'] }, { scopes: [] }, { until: '2026-01-01T00:00:00Z' }] as Partial<Reach>[]) { const { see, asked } = seeing(x), r = await see(); assert.equal(r.status, 200); assert.deepEqual((({ days, open }) => [open, ...days.map((d) => [d.date, d.moments])])(await r.json() as { open: boolean; days: { date: string; moments: unknown[] }[] }), [false, ['2026-12-27', []]], 'it’s said not to open it, as it may still read some of what’s in it'); assert.equal(asked().length, 0, JSON.stringify(x)); }
+  const { see, asked } = seeing({ scopes: ['day:read', 'items:write', 'mail:send'] }); assert.equal((await (await see()).json() as { open: boolean }).open, true); assert.deepEqual(asked()[0]!.actor!.scopes, ['day:read'], 'nor is it ever asked for with what no app has');
 });
 test('only a person asks it, and only of an app of their own', async () => {
   const { s, see, asked } = seeing(); assert.equal(await codeOf(await see('app_1', 'tom')), 'not_found'); assert.equal(await codeOf(await see('app_2')), 'not_found'); assert.equal(await codeOf(await see('dev_1')), 'not_found', 'a device isn’t one'); assert.equal(await codeOf(await see('app_1', 'nobody')), 'signed_out');
@@ -358,6 +363,46 @@ test('only a person asks it, and only of an app of their own', async () => {
 });
 test('when core isn’t answering, that isn’t said to be a day with nothing in it', async () => { const { s, see } = seeing(); s.answers['day.get'] = () => ({ ok: false, error: { code: 'busy', message: 'Try again in a moment.' } }); assert.equal(await codeOf(await see()), 'busy'); });
 
+/* ---- jobs, when a connection ends ---- */
+const stops = (s: Stage) => s.asked.filter((a) => a.name === 'jobs.stop').map((a) => [a.call.actor!.account, (a.call.body as unknown as { access?: string }).access ?? 'all']), backs = (s: Stage) => s.asked.filter((a) => a.name === 'jobs.back').map((a) => a.call.body as unknown as { access: string; client: string; name: string });
+test('each way a connection ends stops its jobs', async () => {
+  const a = app(); await a.whole(); await a.s.settle(); assert.deepEqual(stops(a.s), []); await a.s.go('/v2/access/app_1', { method: 'DELETE', headers: { ...a.s.as('good'), origin: OWN } }); await a.s.settle(); assert.deepEqual(stops(a.s), [['acc_maya', 'app_1']]);
+  const b = app(); await b.whole(); b.s.answers['connections.list'] = () => ({ connections: [] }); b.s.answers['hooks.list'] = () => ({ hooks: [] }); await b.s.go('/v2/access/not-me', json({}, b.s.as('good'))); await b.s.settle(); assert.deepEqual(stops(b.s), [['acc_maya', 'all']]);
+  const c = app(), t = await c.whole(); await c.token({ token: t.refresh_token, client_id: t.client }); await c.s.settle(); assert.deepEqual(stops(c.s), [['acc_maya', 'app_1']], 'signing itself out');
+  const d = app(); listed(d.s, { acc_maya: () => ['app_old'] }); await ranOut(world(d.s.env, { waitUntil() {} }, OWN, d.s.oauth)); assert.deepEqual(stops(d.s), [['acc_maya', 'app_old']], 'running out');
+  // (and with no store of the library's to look in, or one that's down)
+  const e = app(); e.s.env.OAUTH_KV!.list = async () => { throw new Error('down'); }; await heard(() => e.s.go('/v2/access/app_9', { method: 'DELETE', headers: { ...e.s.as('good'), origin: OWN } })); assert.deepEqual(stops(e.s), [['acc_maya', 'app_9']]);
+  const f = app({ role: 'owner' }); f.s.answers['people.end'] = () => ({ ok: true }); await f.s.go('/v2/owner/people/acc_tom/end', json({}, f.s.as('good'))); await f.s.settle(); if (f.s.names().includes('people.end')) assert.deepEqual(stops(f.s), [['acc_tom', 'all']]); else assert.fail('nobody was signed out');
+});
+test('the same app connected again: the jobs of its last time stop first, and are then offered to it', async () => {
+  const { s, whole, allow, request } = app(), t = await whole(); await s.settle(); assert.deepEqual(backs(s).map((b) => [b.access, b.client, b.name]), [['app_1', t.client, 'Assistant']]); s.asked.length = 0; await allow(request(t.client), ['day:read']); await s.settle();
+  assert.deepEqual(stops(s), [['acc_maya', 'app_1']]); assert.deepEqual(backs(s).map((b) => [b.access, b.client]), [['app_2', t.client]]); const order = s.names().filter((n) => n === 'jobs.stop' || n === 'jobs.back'); assert.deepEqual(order, ['jobs.stop', 'jobs.back']); assert.ok(!s.names().includes('jobs.given'), 'nothing starts');
+});
+test('the timer stops the jobs of a connection that’s gone, paused or whose time is up, and asks nobody when there are none', async () => {
+  const { s } = app(), w = world(s.env, { waitUntil() {} }, OWN, s.oauth), way = (id: string, o: object = {}) => ({ id, kind: 'app', name: 'Assistant', created: '2026-12-01T00:00:00Z', here: false, reach: { scopes: ['plans:write'], spaces: [], acts: 'ask', until: null }, ...o }); s.answers['jobs.due'] = () => ({ jobs: [] }); await jobsDue(w); assert.deepEqual(s.names(), ['jobs.due']);
+  s.answers['jobs.due'] = () => ({ jobs: [['acc_maya', 'app_on'], ['acc_maya', 'app_gone'], ['acc_maya', 'app_over'], ['acc_maya', 'app_paused'], ['acc_maya', 'app_barred'], ['acc_tom', 'app_down'], ['acc_ada', 'app_none']].map(([account, access]) => ({ account, access })) });
+  s.answers['access.list'] = (c: Call) => { if (c.actor!.account === 'acc_tom') throw new Error('down'); return { recent: [], access: c.actor!.account === 'acc_ada' ? [] : [way('app_on'), way('app_over', { reach: { scopes: [], spaces: [], acts: 'ask', until: '2026-01-01T00:00:00Z' } }), way('app_paused', { paused: { at: '2026-12-01T00:00:00Z', why: 'you' } }), way('app_barred', { barred: 'off' })] }; };
+  s.asked.length = 0; const said = await heard(() => jobsDue(w)); assert.deepEqual(stops(s).map((x) => x[1]).sort(), ['app_gone', 'app_none', 'app_over', 'app_paused']); assert.equal(s.asked.filter((a) => a.name === 'access.list').length, 3, 'each person once'); assert.ok(said.length >= 1); assert.doesNotMatch(said.join(), /acc_|app_/);
+  s.asked.length = 0; await jobsDue(w, 0); assert.deepEqual(s.names(), ['jobs.due'], 'out of time, it leaves the rest for the next hour');
+});
+test('paused, by its person or by InFlite, its jobs stop with it; let go on, they’re offered to it again and none starts', async () => {
+  const { s, whole } = app(), t = await whole(); await s.settle(); const way = (o: object = {}) => ({ id: 'app_1', kind: 'app', name: 'Claude', known: true, created: '2026-12-01T00:00:00Z', here: false, reach: { scopes: ['plans:write'], spaces: [], acts: 'ask', until: null }, ...o }), paused = { paused: { at: '2026-12-01T00:00:00Z', why: 'you' } }, hold = (on: boolean) => s.go('/v2/access/app_1/hold', json({ on }, s.as('good')));
+  s.answers['access.hold'] = () => ({ ok: true }); s.answers['access.list'] = () => ({ recent: [], access: [way(paused)] }); s.asked.length = 0; assert.equal((await hold(true)).status, 200); assert.deepEqual(stops(s), [['acc_maya', 'app_1']]); assert.equal(backs(s).length, 0);
+  s.asked.length = 0; s.answers['access.list'] = () => ({ recent: [], access: [way()] }); assert.equal((await hold(false)).status, 200); await s.settle(); assert.deepEqual(backs(s), [{ access: 'app_1', client: t.client, name: 'Claude', known: true }]); assert.equal(stops(s).length, 0); assert.ok(!s.names().includes('jobs.given'));
+  // (refused, nothing's touched; and let go on by them while whoever runs InFlite still shuts it out, nothing's offered yet)
+  s.asked.length = 0; s.answers['access.list'] = () => ({ recent: [], access: [way({ barred: 'off' })] }); await hold(false); await s.settle(); assert.equal(backs(s).length, 0); s.answers['access.hold'] = () => { throw new Refused('not_found'); }; await hold(true); assert.equal(stops(s).length, 0);
+  // (and the one read that was too many. One that's only shut out, by whoever runs InFlite, keeps its jobs)
+  for (const [o, n] of [[paused, 1], [{ barred: 'off' }, 0]] as const) { const x = talker({ via: 'app', access: 'app_1' }); x.s.answers['access.used'] = () => ({ held: true }); x.s.answers['access.list'] = () => ({ recent: [], access: [way(o)] }); await x.say(call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } })); await x.s.settle(); assert.ok(x.s.names().includes('access.used')); assert.equal(stops(x.s).length, n, JSON.stringify(o)); }
+});
+test('a job’s given only to an assistant that’s theirs, connected, and can put something forward', async () => {
+  const { s } = app(), reach = { scopes: ['plans:write'], spaces: [], acts: 'ask', until: null }, give = (access: string) => s.go('/v2/jobs/job_1/give', json({ access }, s.as('good'))); s.answers['access.list'] = () => ({ recent: [], access: [{ id: 'app_1', kind: 'app', name: 'Claude', known: true, created: '2026-12-01T00:00:00Z', here: false, reach }, { id: 'app_2', kind: 'app', name: 'Reader', created: '2026-12-01T00:00:00Z', here: false, reach: { ...reach, scopes: ['day:read'] } }, { id: 'ses_1', kind: 'device', name: 'Phone', created: '2026-12-01T00:00:00Z', here: true }] });
+  for (const id of ['app_2', 'app_9', 'ses_1']) assert.equal(await codeOf(await give(id)), 'cannot', id); assert.ok(!s.names().includes('jobs.given')); assert.equal((await give('app_1')).status, 200); assert.deepEqual(s.asked.find((a) => a.name === 'jobs.given')!.call.body, { id: 'job_1', access: 'app_1', name: 'Claude', known: true, client: null });
+  s.people['if2_tok12345'] = testActor({ via: 'app', acts: 'own', scopes: ['plans:write'], fresh: false }); assert.equal(await codeOf(await s.go('/v2/jobs/job_1/give', { ...json({ access: 'app_1' }), headers: { 'content-type': 'application/json', authorization: 'Bearer if2_tok12345' } })), 'not_allowed');
+});
+test('a yes to one whose assistant has been ended since leaves it stopped', async () => {
+  const { s } = app(), job = { id: 'job_1', name: 'x', say: 'x', days: [1], at: '18:00', zone: 'Europe/London', made: '2026-12-01T00:00:00Z', state: 'on', app: { id: 'app_1', name: 'Claude', known: true }, back: false, runs: [] }; s.answers['jobs.answer'] = () => ({ job }); s.answers['access.list'] = () => ({ access: [], recent: [] });
+  const r = await (await s.go('/v2/jobs/job_1/answer', json({ yes: true }, s.as('good')))).json() as { job: { state: string } }; assert.equal(r.job.state, 'stopped'); assert.deepEqual(stops(s), [['acc_maya', 'app_1']]);
+});
 /* ---- asking for more ---- */
 const MORE = 'ask_for_more', asksFor = (what?: unknown) => call('tools/call', { name: MORE, arguments: what === undefined ? {} : { what } }), saidBy = (b: { result?: Record<string, unknown> } | null) => (b!.result!.content as { text: string }[]).map((x) => x.text).join('\n');
 test('an assistant can ask to see more, and gets a link to give its person, and nothing else', async () => {
