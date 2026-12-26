@@ -8,6 +8,7 @@ import type { World } from './env.ts';
 import { stopped } from './guard.ts';
 import type { Waits } from './mcp.ts';
 import { RELEASE } from './openapi.ts';
+import { SKILLS, skillAt, skills, wordsAt } from './skills.ts';
 
 export const NOW = '2026-07-28';
 const META = 'io.modelcontextprotocol/', VERSION = `${META}protocolVersion`, CAN = `${META}clientCapabilities`;
@@ -83,9 +84,14 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   // (stopped, `hello` and `list` say that and nothing of whose it is, and a tool is refused at the gate, in words it can pass on. There's nothing else for it)
   if (a.held && !['server/discover', 'tools/list', 'tools/call'].includes(q.method)) return no(200, -32603, stopped(a));
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {} }, instructions: await x.hello(w, a), ...KEPT });
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, resources: {}, extensions: { [SKILLS]: {} } }, instructions: await x.hello(w, a), ...KEPT });
     case 'tools/list': return ok({ tools: await x.list(w, a), ...KEPT });
     case 'tools/call': { const c = canOf(can), back = params.inputResponses, got = await x.use(w, a, params, put(w, a, c, back), c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
+    // (the guides are the only things kept at an address, and they're listed as what they are)
+    case 'resources/list': return ok({ resources: [], ...KEPT });
+    case 'resources/read': { const words = wordsAt(params.uri); return words ? ok({ contents: [words], ...KEPT }) : no(200, -32602, 'There’s nothing at that address.'); }
+    case 'skills/list': return ok({ skills, ...KEPT });
+    case 'skills/get': { const skill = skillAt(params.uri); return skill ? ok({ skill, ...KEPT }) : no(200, -32602, 'There’s no guide at that address.'); }
     default: return no(404, -32601, 'InFlite doesn’t have that method.');
   }
 }
