@@ -40,14 +40,26 @@ export const cameIn = (by: By, did: Entry['did']) => by === 'connector' && did =
 /* ---- reading ---- */
 export const dataOf = <T extends ItemType = ItemType>(r: Pick<Row, 'data'>) => JSON.parse(r.data) as ItemData[T];
 export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[];
+/** A ride InFlite put there itself, by a plan or as one they usually do: its notes are why it did. */
+export const itsOwn = (r: Pick<Row, 'id' | 'type'>) => r.type === 'activity' && /^itm_(fit|usual)-/.test(r.id);
+/** What changed something, to an app that was given only some of their spaces: what InFlite says of it is no more than what it did, and a plan is called nothing, as the rest can name what's in the others. */
+function held(b: NonNullable<Item['because']>): NonNullable<Item['because']> {
+  if (b.by === 'member') return b; const { text: _, ...rest } = b; return b.by === 'ask' ? { ...rest, title: 'Ask changed this' } : b.by === 'token' ? { ...rest, title: 'One of your apps changed this' } : rest;
+}
+/** What it holds, to the same: not InFlite's reasons, nor who someone is here or which other records are theirs, as they may only be in the others. */
+function heldBack(r: Row, d: ItemData[ItemType], actor: Actor): ItemData[ItemType] {
+  if (itsOwn(r)) { const { notes: _, ...rest } = d as ItemData['activity']; return rest; }
+  if (r.type === 'person') { const { account, same: _, ...rest } = d as ItemData['person']; return account === actor.account ? { ...rest, account } : rest; } return d;
+}
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
   if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
+  const some = actor.spaces !== undefined, data = r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r); if (some && because) because = held(because);
   // (its id at the source may name an account or somebody's address there, so it's only for whoever brought it)
   return {
     id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null || r.owner !== actor.account ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
-    links: linksOf(r), data: r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
+    links: linksOf(r), data: some ? heldBack(r, data, actor) : data, ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
 }
 const ITEM_GONE = 'That isn’t here any more.', onlyTheirs = async (db: D1Database, id: string) => !!await db.prepare(`SELECT ${alone('?1')} AS n`).bind(id).first<number>('n');

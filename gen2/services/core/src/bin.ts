@@ -9,7 +9,7 @@ import { notATwin } from './fitness/home.ts';
 import { ALONG, DEEP, andInside, fitsAgain, isFolder, within } from './folders.ts';
 import { KEPT } from './journal.ts';
 import { keepAlerts } from './own-alerts.ts';
-import { roleIn } from './spaces.ts';
+import { roleIn, within as given } from './spaces.ts';
 import { Stale, brief, canEdit, commit, dataOf, emptied, explain, find, findAll, mayWrite, rode, toItem, typesFor, visible, type Done, type Row, type Write } from './store.ts';
 import { blanks, emptying, known, letGo } from './stored.ts';
 import { quoted, wordsOf } from './words.ts';
@@ -57,7 +57,7 @@ const BY_ITSELF = `NOT EXISTS (SELECT 1 FROM items f WHERE i.type = 'document' A
 const SORT = "CASE WHEN i.type <> 'document' THEN i.type WHEN json_extract(i.data, '$.kind') = 'folder' THEN 'file' ELSE json_extract(i.data, '$.kind') END";
 const binOf = async (c: Ctx) => [JSON.stringify(await visible(c.env.DB, c.actor)), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'message')), +c.now - KEPT, blanks()];
 /** The shared spaces someone runs, and all they can change things in, their own with them. */
-async function theirs(c: Ctx) { const { results } = await c.env.DB.prepare("SELECT space, role FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string; role: string }>(); return { runs: new Set(results.filter((r) => r.role === 'owner').map((r) => r.space)), edits: new Set([c.actor.account, ...results.map((r) => r.space)]) }; }
+async function theirs(c: Ctx) { const { results } = await c.env.DB.prepare(`SELECT space, role FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${given(c.actor, 'space')}`).bind(c.actor.account).all<{ space: string; role: string }>(); return { runs: new Set(results.filter((r) => r.role === 'owner').map((r) => r.space)), edits: new Set([c.actor.account, ...results.map((r) => r.space)]) }; }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase(), LOT = 4_000_000;
 /** Those that have every word, or the start of one, in what they're called or say. Search has none of what's been removed, so each is read, a few megabytes at a time. */

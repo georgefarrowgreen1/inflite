@@ -1,10 +1,10 @@
 // People's photos: one each, seen by whoever is in a space with them. A photo is a small square JPEG, cut on the device.
 // What draws it is all that's kept of it: where it was taken, and anything else said inside it, never gets in.
-import { Refused } from '@inflite/contract';
+import { Refused, type Actor } from '@inflite/contract';
 import { b64u, background, newId, together, type Context, type Handlers } from '@inflite/server';
 import { photo } from './carry/photo.ts';
 import { broke, type Ctx, type Env } from './env.ts';
-import { visible } from './spaces.ts';
+import { visible, within } from './spaces.ts';
 import { letGo } from './stored.ts';
 
 /** The most bytes one may be, and the most across or down: a small file can still be enormous to draw, for everyone who sees it. */
@@ -82,9 +82,9 @@ function chosen(c: Context<'photo.put' | 'photo.remove', Env>, picture: Uint8Arr
 
 /* ---- seeing one ---- */
 /** The photos ?1 may see: their own, and those of everyone in a space with them. */
-const SEEN = 'FROM photos WHERE key IS NOT NULL AND account IN (SELECT ?1 UNION SELECT m.account FROM members me JOIN members m ON m.space = me.space WHERE me.account = ?1)';
+const seen = (a: Actor) => `FROM photos WHERE key IS NOT NULL AND account IN (SELECT ?1 UNION SELECT m.account FROM members me JOIN members m ON m.space = me.space WHERE me.account = ?1${within(a, 'me.space')})`;
 export const photoViews: Pick<Handlers<'core', Env>, 'photo.list' | 'photo.some' | 'photo.put' | 'photo.remove' | 'photo.get'> = {
-  async 'photo.list'(c) { return { photos: (await c.env.DB.prepare(`SELECT account, v ${SEEN} ORDER BY account`).bind(c.actor.account).all<{ account: string; v: string }>()).results }; },
+  async 'photo.list'(c) { return { photos: (await c.env.DB.prepare(`SELECT account, v ${seen(c.actor)} ORDER BY account`).bind(c.actor.account).all<{ account: string; v: string }>()).results }; },
   // (which of them someone may see through Chat is Chat's to say: the front door asks it first)
   async 'photo.some'(c) { return { photos: (await c.env.DB.prepare('SELECT account, v FROM photos WHERE key IS NOT NULL AND account IN (SELECT value FROM json_each(?1)) ORDER BY account').bind(JSON.stringify(c.body.accounts)).all<{ account: string; v: string }>()).results }; },
   async 'photo.put'(c) { return { v: (await chosen(c, await read(c.raw, c.headers['content-length'])))!.v }; },
@@ -92,7 +92,7 @@ export const photoViews: Pick<Handlers<'core', Env>, 'photo.list' | 'photo.some'
   async 'photo.get'(c) {
     // (its bytes go as soon as there's a new one: if that was just now, the new one is what they're after)
     for (let had = ''; ;) {
-      const p = await c.env.DB.prepare(`SELECT key, v ${SEEN} AND account = ?2`).bind(c.actor.account, c.params.account).first<{ key: string; v: string }>(); if (!p || p.key === had) throw new Refused('not_found', 'There’s no photo of them here.');
+      const p = await c.env.DB.prepare(`SELECT key, v ${seen(c.actor)} AND account = ?2`).bind(c.actor.account, c.params.account).first<{ key: string; v: string }>(); if (!p || p.key === had) throw new Refused('not_found', 'There’s no photo of them here.');
       // (a new one has a new address. Asked for by any other, it's looked at again each time)
       const etag = `"${p.v}"`, h = new Headers({ 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': c.query.v === p.v ? 'private, max-age=86400' : 'private, no-cache', etag });
       if (c.headers['if-none-match']?.includes(etag)) return new Response(null, { status: 304, headers: h });

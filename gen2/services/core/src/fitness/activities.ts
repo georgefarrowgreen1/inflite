@@ -6,10 +6,11 @@ import { cursorOf, iso, readCursor, type Handlers } from '@inflite/server';
 import { nameOf } from '../apply.ts';
 import type { Ctx, Env } from '../env.ts';
 import { said as line } from '../journal.ts';
+import { reaches, within } from '../spaces.ts';
 import { change, dataOf, findAll, journalled, toItem } from '../store.ts';
 import { quoted } from '../words.ts';
 import { distanceOf, lengthOf } from '../views/say.ts';
-import { alone, aloneOf, outside, unbinned, unsaid } from './alone.ts';
+import { aloneOf, outside, reached, unbinned, unsaid } from './alone.ts';
 import { RIDE_ID, follow, fromSession, toSessions } from './arrive.ts';
 import { openStreams } from './bytes.ts';
 import { sentOf } from './sends.ts';
@@ -23,7 +24,7 @@ export async function mine(c: Ctx, id: string): Promise<Known & { fit: Fit }> {
   for (let i = 0; i < 4; i++) {
     const row = (await findAll(db, [at])).get(at);
     if (row && row.owner === me && row.type === 'activity' && row.deleted === null) {
-      if (dataOf<'activity'>(row).planned) throw no(); let k = (await known(db, [at])).get(at);
+      if (dataOf<'activity'>(row).planned || !reaches(c.actor, row.space)) throw no(); let k = (await known(db, [at])).get(at);
       // (made while something was in the way of its figures: they're found now)
       if (!k?.fit) { await follow(c, [at]); k = (await known(db, [at])).get(at); } if (!k?.fit || outside(c.actor) && aloneOf(k.sources)) throw no(); return { ...k, fit: k.fit };
     }
@@ -81,8 +82,8 @@ const OURS = 'Fitness';
 async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
   const db = c.env.DB, me = c.actor.account, { row, fit: f, sources } = k, out = outside(c.actor), s = JSON.parse(f.sums) as Sum, used = usedOf(sources);
   const [brief, session, shares, sent, same, places] = await Promise.all([briefs(db, me, [{ ...f, title: row.title, starts: row.starts, power: s.avgPwr ?? null, heart: s.avgHr ?? null, recorded: Number(!!(f.file || f.streams)) }]),
-    f.session ? db.prepare('SELECT id, workout, given, state, went, revision FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(f.session, me).first<{ id: string; workout: string; given: string | null; state: NonNullable<FitActivity['session']>['state']; went: string | null; revision: number }>() : null,
-    sharesOf(db, me, f.item), sentOf(db, f.item), likeIt(db, me, f, c.actor),
+    f.session ? db.prepare(`SELECT id, workout, given, state, went, revision FROM fit_sessions WHERE id = ?1 AND account = ?2${reached(c.actor, 'fit_sessions.id')}`).bind(f.session, me).first<{ id: string; workout: string; given: string | null; state: NonNullable<FitActivity['session']>['state']; went: string | null; revision: number }>() : null,
+    sharesOf(db, me, f.item, within(c.actor, 's.space')), sentOf(db, f.item), likeIt(db, me, f, c.actor),
     db.prepare(`SELECT b.kind, b.at, b.value, 1 + ${KINDS((than) => `(SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.value ${than} b.value AND ${unbinned('o.item')})`)} AS rank FROM fit_bests b WHERE b.item = ?1 AND ${NAMED('b', 3)} ORDER BY b.kind DESC, b.at`).bind(f.item, me, SAID).all<FitActivity['places'][number]>()]);
   const d = dataOf<'activity'>(row), asked = session?.given ?? session?.workout ?? null;
   return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device && f.device !== OURS ? f.device : undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x, c.actor.units), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),
@@ -94,9 +95,9 @@ const SORT = { day: 'a.start', distance: 'coalesce(a.metres, 0)', load: 'a.load'
 export const activityViews: Pick<Handlers<'core', Env>, 'fitness.activities' | 'fitness.activity' | 'fitness.change'> = {
   async 'fitness.activities'(c) {
     const db = c.env.DB, { q, sport, from, to, gear, sort, limit, cursor } = c.query, bind: unknown[] = [c.actor.account], and = ['a.account = ?1', unbinned('a.item')], add = (sql: (n: string) => string, v: unknown) => { bind.push(v); and.push(sql(`?${bind.length}`)); };
-    if (sport) add((n) => `a.sport = ${n}`, sport); if (from) add((n) => `a.day >= ${n}`, from); if (to) add((n) => `a.day < ${n}`, to); if (gear) add((n) => `a.gear = ${n}`, gear); if (outside(c.actor)) and.push(`NOT ${alone('a.item')}`);
+    if (sport) add((n) => `a.sport = ${n}`, sport); if (from) add((n) => `a.day >= ${n}`, from); if (to) add((n) => `a.day < ${n}`, to); if (gear) add((n) => `a.gear = ${n}`, gear); const told = unsaid(c.actor, 'a.item');
     for (const w of (q ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 10)) add((n) => `(instr(lower(i.title), ${n}) OR instr(lower(coalesce(json_extract(i.data, '$.notes'), '')), ${n}))`, w);
-    const where = and.join(' AND '), table = 'fit_activities a JOIN items i ON i.id = a.item', total = await db.prepare(`SELECT count(*) AS n FROM ${q ? table : 'fit_activities a'} WHERE ${where}`).bind(...bind).first<number>('n') ?? 0, by = SORT[sort], after = readCursor(cursor); let more = '';
+    const where = `${and.join(' AND ')}${told}`, table = 'fit_activities a JOIN items i ON i.id = a.item', total = await db.prepare(`SELECT count(*) AS n FROM ${q ? table : 'fit_activities a'} WHERE ${where}`).bind(...bind).first<number>('n') ?? 0, by = SORT[sort], after = readCursor(cursor); let more = '';
     // (one read on from another order, or made up, begins again)
     if (after?.[0] === sort && after.length === 4 && after.slice(1, 3).every((v) => typeof v === 'number') && typeof after[3] === 'string') { bind.push(...after.slice(1)); const n = bind.length; more = ` AND (${by}, a.start, a.item) < (?${n - 2}, ?${n - 1}, ?${n})`; }
     bind.push(limit + 1); const { results } = await db.prepare(`SELECT ${BRIEF}, ${by} AS "by" FROM ${table} WHERE ${where}${more} ORDER BY ${by} DESC, a.start DESC, a.item DESC LIMIT ?${bind.length}`).bind(...bind).all<Listing & { by: number }>(), page = results.slice(0, limit), last = page.at(-1), all = await briefs(db, c.actor.account, page);
@@ -106,7 +107,7 @@ export const activityViews: Pick<Handlers<'core', Env>, 'fitness.activities' | '
   async 'fitness.change'(c) {
     const db = c.env.DB, me = c.actor.account, { version, effort, gear, session, title, sport, indoor, notes } = c.body, k = await mine(c, c.params.id), id = k.row.id; if (k.row.version !== version) throw new Refused('changed_elsewhere', undefined, { current: k.row.version });
     if (gear && !await db.prepare('SELECT 1 FROM fit_gear WHERE id = ?1 AND account = ?2').bind(gear, me).first()) throw new Refused('not_found', 'That isn’t among your gear any more.', { field: 'gear' });
-    if (session && !await db.prepare('SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(session, me).first()) throw new Refused('not_found', 'That session isn’t here any more.', { field: 'session' });
+    if (session && !await db.prepare(`SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2${reached(c.actor, 'fit_sessions.id')}`).bind(session, me).first()) throw new Refused('not_found', 'That session isn’t here any more.', { field: 'session' });
     // (whoever may say how a ride was may name it: the route has asked for that already, and the item's own rule is for items)
     const as: Ctx = { ...c, actor: { ...c.actor, scopes: '*' } }, data = { ...(sport ? { sport } : {}), ...(indoor === undefined ? {} : { indoor: indoor || null }), ...(notes === undefined ? {} : { notes: notes || null }) }; let journal = '';
     if (title !== undefined || Object.keys(data).length) journal = (await change(as, id, { version, ...(title === undefined ? {} : { title }), ...(Object.keys(data).length ? { data: data as never } : {}) })).journal;

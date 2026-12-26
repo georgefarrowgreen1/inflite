@@ -4,6 +4,7 @@ import { Refused, type ItemOf } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
+import { within } from '../spaces.ts';
 import { Stale, byOf, canEdit, dataOf, find, findAll, journalled, mayWrite, toItem, visible, type Row } from '../store.ts';
 import { COUNTS, paying, putDown } from '../pays.ts';
 import { daysOf, paceOf, pastOf, regular, rhythmOf, type Paid, type Round } from './rhythm.ts';
@@ -19,7 +20,7 @@ async function paymentsOf(c: Ctx, from: string, to: string, spaces: string[], cu
   const { results } = await c.env.DB.prepare(`SELECT i.*, ${TIED} AS tied FROM items i WHERE i.deleted IS NULL AND i.type = 'money' AND i.space IN (SELECT value FROM json_each(?1)) AND json_extract(i.data, '$.kind') IN ('payment', 'income') AND i.all_day >= ?2 AND i.all_day <= ?3 AND (?4 IS NULL OR json_extract(i.data, '$.currency') = ?4) ORDER BY i.all_day DESC, i.id LIMIT 8000`).bind(JSON.stringify(spaces), from, to, currency ?? null).all<Row & { tied: number }>();
   return results.map(({ tied, ...row }) => { const d = dataOf<'money'>(row); return { id: row.id, on: row.all_day!, payee: d.payee ?? row.title, amount: d.amount, currency: d.currency, ...(tied ? { pays: d.pays! } : {}), row }; });
 }
-const editable = async (c: Ctx) => (await c.env.DB.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string }>()).results.map((r) => r.space).concat(c.actor.account);
+const editable = async (c: Ctx) => (await c.env.DB.prepare(`SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${within(c.actor, 'space')}`).bind(c.actor.account).all<{ space: string }>()).results.map((r) => r.space).concat(c.actor.account);
 /** A bill or a subscription that comes round, that this person can see. */
 async function billOf(c: Ctx, id: string): Promise<Row> { const row = await find(c.env.DB, c.actor, id), d = row.type === 'money' ? dataOf<'money'>(row) : null; if (!d || (d.kind !== 'bill' && d.kind !== 'subscription')) throw new Refused('cannot', 'That isn’t a bill.'); return row; }
 /** Payments that are down for a bill. */
