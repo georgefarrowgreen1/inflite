@@ -35,7 +35,7 @@ export async function within<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 export interface Sent<N extends RouteName> { params?: ParamsOf<N>; query?: QueryOf<N>; body?: BodyOf<N>; headers?: Record<string, string>; key?: string }
 /** What makes a link that's given to somebody else, who opens it wherever InFlite is for people now, and not where whoever made it happened to be. */
-const GIVEN: ReadonlySet<string> = new Set<RouteName>(['invite.make', 'identity.help', 'chat.link', 'mail.notice']);
+const GIVEN: ReadonlySet<string> = new Set<RouteName>(['invite.make', 'identity.help', 'chat.link', 'mail.notice', 'likes.suggest']);
 export const callOf = <N extends RouteName>(w: World, n: N, actor: Actor | null, a: Sent<N>): Call => ({ route: n, actor, params: a.params ?? {}, query: a.query ?? {}, body: a.body, request: w.request, key: a.key, origin: w.own, agent: w.agent, place: w.place, headers: a.headers }) as unknown as Call;
 /** Asks a service, keeps its cookies for the answer, and passes on what changed. */
 export async function send<N extends RouteName>(w: World, n: N, actor: Actor | null, a: Sent<N> = {}): Promise<AnswerOf<N>> {

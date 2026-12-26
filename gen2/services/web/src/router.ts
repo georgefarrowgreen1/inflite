@@ -84,11 +84,11 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   // (refused before a body is read: nobody signed out gets to send megabytes)
   itsOwn(r, name, a); gate(name, a);
   const input: Input = { params, query: queryOf(u), body: undefined };
-  if (spec.raw && !w.special[name]) { const x = await bytes(w, r, name, a, input); if (x.status < 400) used(w, a, name); return x; }
+  if (spec.raw && !w.special[name]) { const x = await bytes(w, r, name, a, input); if (x.status < 400) try { await used(w, a, name); } catch (e) { x.body?.cancel().catch(() => {}); throw e; } return x; }
   input.body = await bodyOf(r, name);
   // (a Worker stops where it is once whoever asked has gone, so what changes something is waited for: a connection that drops never leaves it half done)
   const doing = name === 'signin.gen1' ? current(w, r, a, input) : name === 'signin.gen1.look' ? lookThere(w, r, a, input) : perform(w, name, a, input); if (spec.method !== 'GET') w.wait(doing.catch(() => {})); const b = await doing;
-  used(w, a, name, b instanceof Response ? {} : about(name, Object.assign({}, input.params, input.query), b));
+  await used(w, a, name, b instanceof Response ? {} : about(name, Object.assign({}, input.params, input.query), b));
   return b instanceof Response ? b : Response.json(b, { status: w.status });
 }
 /** Gen 1's own cookie, if this browser has one: read for these two alone, handed to identity once, and it goes nowhere else. */

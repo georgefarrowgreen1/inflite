@@ -49,7 +49,7 @@ export interface Asked<T> {
 interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal<unknown>; data: ReadonlySignal<unknown>; error: Signal<CallFailed | null>; busy: Signal<boolean>; at: Signal<number>; old: Signal<boolean>; users: number; keep: boolean; disk?: Promise<void>; load?: Promise<void>; again: boolean; used: number; pub: Asked<unknown> }
 interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number; /** GREW, as it was then */ grew?: number }
 /** Answers that aren't written down: keys, one-time things, and what someone typed to search for. */
-export const NEVER: ReadonlySet<RouteName> = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list', 'jobs.list']);
+export const NEVER: ReadonlySet<RouteName> = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list', 'jobs.list', 'likes.waiting']);
 /** Answers that say more than they did when an earlier release kept them, and how many times they've grown. A screen counts on all of it, so one that was kept
  *  before is passed over, and asked for again. test/answers.test.ts says when one is owed a place here. */
 export const GREW: Partial<Record<RouteName, number>> = { 'money.get': 1, 'mail.addresses': 1, 'fitness.week': 1, 'fitness.get': 1, health: 1, 'weather.choices': 1, 'plans.list': 1 };
@@ -252,7 +252,7 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- the stream, and other tabs ---- */
-  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' && n !== 'notices.older' || n === 'access.list' || n === 'day.get', /* (the older InFlite is asked for its morning each time, so only when that may have changed) */ account: (n, s) => s === 'identity' || /^(weather\.(choices|more)|mail\.people|chat\.reports|notices\.older|jobs\.list)$/.test(n), chat: () => false, photos: (n) => n === 'photo.list',
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' && n !== 'notices.older' || n === 'access.list' || n === 'day.get', /* (the older InFlite is asked for its morning each time, so only when that may have changed) */ account: (n, s) => s === 'identity' || /^(weather\.(choices|more)|mail\.people|chat\.reports|notices\.older|jobs\.list|likes\.(get|waiting))$/.test(n), chat: () => false, photos: (n) => n === 'photo.list',
     fitness: (n) => /^(fitness|session|workouts|goals|races|gear|share)\./.test(n) || n === 'plan.get', astra: (n) => n.startsWith('astra.') };
   const due = new Set<Kind>(); let soon = false;
   /** Something changed, somewhere. Several in a moment are one look. */

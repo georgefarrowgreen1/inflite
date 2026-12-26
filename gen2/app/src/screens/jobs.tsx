@@ -51,7 +51,7 @@ function Back({ of }: { of: Job[] }) {
   const app = of[0]!.app!, [on, tick] = useState(() => of.map((j) => j.id)), [later, leave] = useState(false), { doing, off, run } = useDo(), n = on.length, one = of.length === 1; if (later) return null;
   // (each is given to it by itself. One that couldn't be is still there, and still stopped)
   const yes = () => run(async () => { try { for (const id of on) await call('jobs.give', { params: { id }, body: { access: app.id } }); } finally { void again(); } }, () => say(`${app.name} can carry on`));
-  return <Stack gap={3}><Card title={`Let it carry on with ${count(of.length, 'job')}?`}>{`${calledSaid(app)} is back. ${one ? 'It' : 'They'} stopped when the last connection ended.`}</Card>
+  return <Stack gap={3}><Card title={`Let it carry on with ${count(of.length, 'job')}?`}>{`${calledSaid(app)} is back. Its ${one ? 'job' : 'jobs'} stopped while it couldn’t get in.`}</Card>
     <Rows>{of.map((j) => <ReachTick key={j.id} label={j.name} detail={whenSaid(j)} on={on.includes(j.id)} onChange={(x) => tick(x ? [...on, j.id] : on.filter((i) => i !== j.id))} />)}</Rows>
     <Button kind="go" wide disabled={off || !n} onClick={yes}>{`Carry on with ${n || 'none'}`}</Button><Button wide disabled={!!doing.busy} onClick={() => leave(true)}>Not now</Button><Foot of={doing} />
     <Text size={2} tone="mut">{`${one ? 'It’s' : 'They’re'} kept in Jobs either way, and you can give ${one ? 'it' : 'them'} to another assistant.`}</Text></Stack>;

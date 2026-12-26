@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { routes, type Actor, type Call, type Reply, type RouteName, type RouteSpec, type ServiceBinding } from '@inflite/contract';
 import { testActor } from '@inflite/server/testing.ts';
 import { z } from 'zod';
-import { provider, type OAuth } from '../src/apps.ts'; import { forgetLooked } from '../src/across.ts'; import { forgetTroubles } from '../src/calls.ts'; import type { Env } from '../src/env.ts'; import { forgetLimits } from '../src/guard.ts'; import { front } from '../src/router.ts';
+import { provider, standsBy, type OAuth } from '../src/apps.ts'; import { forgetLooked } from '../src/across.ts'; import { forgetTroubles } from '../src/calls.ts'; import type { Env } from '../src/env.ts'; import { forgetLimits } from '../src/guard.ts'; import { front } from '../src/router.ts';
 
 // (the OAuth library only needs this name from the Workers runtime)
 registerHooks({ resolve: (s, c, next) => s === 'cloudflare:workers' ? { url: 'data:text/javascript,export class WorkerEntrypoint{constructor(c,e){this.ctx=c;this.env=e}};export const env={}', shortCircuit: true } : next(s, c) });
@@ -60,8 +60,8 @@ export function stage(o: { actor?: Partial<Actor>; env?: Partial<Env>; own?: str
     const n = c.route; if (n !== 'actor.resolve') asked.push({ service, name: n, call: structuredClone({ ...c, raw: undefined }), request });
     const mine = answers[n]; if (mine) { const x = await mine(c); return x && typeof x === 'object' && !(x instanceof Response) && 'ok' in x && ('body' in x || 'error' in x) ? x as Reply : { ok: true, body: x }; }
     if (n === 'actor.resolve') { const b = c.body as unknown as { cookie?: string; token?: string }; return { ok: true, body: { actor: people[(b.cookie ?? b.token)!] ?? null } }; }
-    // (nobody's blocked anybody, unless a test says so)
-    return { ok: true, body: n === 'people.apart' ? { apart: false } : answerOf(n) };
+    // (nobody's blocked anybody, and no app has read too much, unless a test says so)
+    return { ok: true, body: n === 'people.apart' ? { apart: false } : n === 'access.used' ? { held: false } : answerOf(n) };
   };
   const bind = (service: string): ServiceBinding => ({
     call: (c) => replyTo(service, c),
@@ -74,7 +74,7 @@ export function stage(o: { actor?: Partial<Actor>; env?: Partial<Env>; own?: str
     ...o.env } as Env;
   const ctx = { waitUntil(p: Promise<unknown>) { waits.push(p); }, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
   // (one for each address it answers at, all with the one store, as ./index.ts makes them)
-  const oauthAt = new Map<string, OAuth>(), oauthFor = (at: string) => { let o = oauthAt.get(at); if (!o) oauthAt.set(at, o = provider(library, at, async (_e, grant) => !!people[grant])); return o; }, oauth = oauthFor(own);
+  const oauthAt = new Map<string, OAuth>(), oauthFor = (at: string) => { let o = oauthAt.get(at); if (!o) oauthAt.set(at, o = provider(library, at, async (_e, token) => standsBy(((await replyTo('identity', { route: 'actor.resolve', body: { token } } as unknown as Call)) as { body: { actor: Actor | null } }).body.actor))); return o; }, oauth = oauthFor(own);
   return { env, asked, gen1, answers, people, oauth, as: (cookie) => ({ cookie: `__Host-inflite=${cookie}` }), names: () => asked.map((a) => a.name),
     async settle() { while (waits.length) await Promise.allSettled(waits.splice(0)); },
     go: (r, init) => front(typeof r === 'string' ? new Request(own + r, init) : r, env, ctx, oauthFor) };

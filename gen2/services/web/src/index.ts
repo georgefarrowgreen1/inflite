@@ -1,6 +1,6 @@
 // The front door as a Worker. Everything it does is in modules that don't need a Worker to run, so tests can use them.
 import * as library from '@cloudflare/workers-oauth-provider';
-import { provider, ranOut, type OAuth } from './apps.ts';
+import { provider, ranOut, standsBy, type OAuth } from './apps.ts';
 import { itself, post, say, send } from './calls.ts';
 import { sweep, ties } from './across.ts';
 import { check } from './checkup.ts';
@@ -13,7 +13,7 @@ import { front, world } from './router.ts';
 const NOWHERE = { waitUntil(p: Promise<unknown>) { p.catch(() => {}); } };
 const made = new Map<string, OAuth>();
 const oauthFor = (own: string) => {
-  let o = made.get(own); if (!o) { if (made.size > 4) made.clear(); made.set(own, o = provider(library, own, async (env, grant) => !!(await send(world(env, NOWHERE, own, null), 'actor.resolve', null, { body: { token: grant } })).actor)); } return o;
+  let o = made.get(own); if (!o) { if (made.size > 4) made.clear(); made.set(own, o = provider(library, own, async (env, grant) => standsBy((await send(world(env, NOWHERE, own, null), 'actor.resolve', null, { body: { token: grant } })).actor))); } return o;
 };
 export default {
   fetch: (r, env, ctx) => front(r, env, ctx, oauthFor),

@@ -23,6 +23,8 @@ export const ReachLine = ({ glyph, label, value, onOpen }: { glyph: GlyphName; l
 export const CannotSee = ({ off, children }: Kids & { off: string }) => <p class="i-reach-off"><b aria-live="polite">{off}</b>{children}</p>;
 /** How something stands, in a word or two at the end of its row. */
 export const StandsAt = ({ children, tone }: Kids & { tone?: 'good' | 'bad' }) => <span class="i-reach-tag" data-tone={tone}>{children}</span>;
+/** Why one's stopped, what that means, and what can be done about it, in place of what it may do. */
+export const Halted = ({ glyph, title, children }: Kids & { glyph: GlyphName; title: string }) => <div class="i-card i-reach-halt"><div><Tile glyph={glyph} /><h2>{title}</h2></div>{children}</div>;
 /** For the end of a row that opens a page of its own: what's said there, and the arrow. */
 export const Onward = ({ children }: Kids) => <>{children}<Glyph name="next" /></>;
 

@@ -25,6 +25,9 @@ export const Reach = z.object({
   more: z.object({ scopes: z.array(ScopeName), spaces: z.array(z.string().max(80)).max(100), until: Instant }).optional().describe('for an hour'),
 });
 export type Reach = z.infer<typeof Reach>;
+/** Which assistants may be connected here, and go on being: whoever runs InFlite says. checked: only those let in at an address InFlite has looked at. */
+export const Allows = z.enum(['anyone', 'checked', 'off']);
+export type Allows = z.infer<typeof Allows>;
 export const Role = z.enum(['owner', 'member', 'guest']);
 export type Role = z.infer<typeof Role>;
 /** Who is asking. The front door makes it; services trust it because nothing else can reach them. */
@@ -46,8 +49,10 @@ export interface Actor {
   acts?: Reach['acts'];
   /** for an app: it was let in at an address InFlite has looked at, so it's who it says it is */
   known?: boolean;
-  /** for an app: it's been stopped for now, by its person or by whoever runs InFlite. The front door gives it nothing */
-  held?: 'person' | 'owner';
+  /** for an app: it has been able to read Mail at some time, whether or not it can now. What it says could have come from an email */
+  mailed?: true;
+  /** for an app: it's been stopped for now, by its person (or for reading far too much), by whoever runs InFlite, or as one InFlite can't check where only those it can are allowed. The front door gives it nothing */
+  held?: 'person' | 'owner' | 'unchecked';
   /** for an app: it's doing a job with nobody there, or lately was, so everything it does waits. The front door asks core each time. Left out, nobody has asked, and that counts as waiting */
   waits?: boolean;
   /** and the run of that job, until it's finished: it only says which run a plan was left by */

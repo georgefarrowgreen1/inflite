@@ -7,6 +7,7 @@ import { depart } from './households.ts';
 import { unread } from './inside.ts';
 import { jobsOut } from './jobs.ts';
 import { KEPT } from './journal.ts';
+import { likesOut, swept } from './likes.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { toItem, visible, type Row } from './store.ts';
 import { WENT, blanks, emptying, forsaken, known, letGo, strays } from './stored.ts';
@@ -33,6 +34,8 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
     // (what was typed for a plan that's done or turned down, or that nobody answered in the week it had)
     db.prepare("UPDATE plans SET asked = NULL WHERE account = ?1 AND asked IS NOT NULL AND (state <> 'proposed' OR created < ?2)").bind(account, now - 7 * DAY),
     db.prepare("DELETE FROM plans WHERE account = ?1 AND updated < ?2").bind(account, now - 90 * 864e5),
+    // (and what an assistant suggested remembering, which nobody answered)
+    swept(db, account, now),
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),
     // (what was only looked at goes after a week, and what someone holds once nobody has wanted it for two months. Past the most that's kept, the oldest go sooner, but never one somebody holds)
     db.prepare('DELETE FROM prices WHERE key IN (SELECT key FROM prices WHERE at < ?1 AND (held IS NULL OR held < ?2) ORDER BY at LIMIT 500)').bind(now - 7 * DAY, now - 60 * DAY),
@@ -71,7 +74,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
       // (whom they've blocked, and never who's blocked them)
       friends: await all('SELECT other, friends, blocked, at FROM ties WHERE account = ?1 ORDER BY other'),
-      ...await more(all), money: await savings(all), jobs: await jobsOut(all),
+      ...await more(all), money: await savings(all), jobs: await jobsOut(all), likes: await likesOut(all),
     };
   },
   async 'core.remove'(c) {
@@ -96,7 +99,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       // (and an alert of theirs that's still in anything, or in what a change can be put back from)
       db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id <> ?1')} WHERE ${ALERTED} AND instr(data, ?1)`).bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${sifted(`json_extract(${k}, '$.data')`, 'a.id <> ?1')} || '') WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'money' AND json_extract(json_extract(${k}, '$.data'), '$.alerts') IS NOT NULL`).bind(me)),
-      ...['plans', 'jobs', 'runs', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told', 'money_plans'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
+      ...['plans', 'jobs', 'runs', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told', 'money_plans', 'likes', 'like_times'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
       db.prepare('DELETE FROM moved WHERE space = ?1').bind(me), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(me), db.prepare("DELETE FROM cache WHERE instr(key, ?1)").bind(me), ...files.rows,
     ]);
     await files.bytes((photo!.results as { key: string | null }[]).flatMap((p) => p.key ?? []));

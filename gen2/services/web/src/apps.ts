@@ -3,10 +3,10 @@
 import { DIRECT, Refused, indirect, listed, routes, scopes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
 import { secret } from '@inflite/server';
 import type * as Library from '@cloudflare/workers-oauth-provider';
-import { asSystem, itself, say, send } from './calls.ts';
+import { asSystem, itself, say, send, within } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
-import { FORWARD, readUpTo } from './guard.ts';
-import { backJobs, stopJobs, withJobs } from './jobs.ts';
+import { FORWARD, readUpTo, specOf, stopped } from './guard.ts';
+import { backJobs, stopJobs, stopIfOver, withJobs } from './jobs.ts';
 import { knownAs } from './known.ts';
 import type { About } from './lean.ts';
 
@@ -24,8 +24,11 @@ export interface OAuth {
 export const usual = [...new Set((Object.values(routes) as RouteSpec[]).filter((r) => r.tool).flatMap((r) => listed(r.scope)))];
 export const resourcesOf = (own: string) => ({ mcp: `${own}/mcp`, api: `${own}/v2` });
 
+/** Whether an app is still allowed. later: not just now, as whoever runs InFlite has turned them all off. What it signs in with is kept, and works again once they're back on: told `no`, the library would let go of it for good. */
+export type Stands = 'yes' | 'later' | 'no';
+export const standsBy = (a: Actor | null): Stands => !a ? 'no' : a.held === 'owner' ? 'later' : 'yes';
 /** The library is handed in because it can only be imported inside a Worker. `stands` says whether an app is still allowed. */
-export function provider(lib: Pick<typeof Library, 'OAuthAuthorizationServer' | 'OAuthError' | 'authorizationErrorRedirect'>, own: string, stands: (env: Env, grant: string) => Promise<boolean>): OAuth {
+export function provider(lib: Pick<typeof Library, 'OAuthAuthorizationServer' | 'OAuthError' | 'authorizationErrorRedirect'>, own: string, stands: (env: Env, grant: string) => Promise<Stands>): OAuth {
   const { mcp, api } = resourcesOf(own);
   // (PKCE by S256 alone, which is all this library takes; and `asked` refuses a request that has none)
   const server = new lib.OAuthAuthorizationServer<Env>({
@@ -35,13 +38,18 @@ export function provider(lib: Pick<typeof Library, 'OAuthAuthorizationServer' | 
     clientIdMetadataDocumentEnabled: true, accessTokenTTL: 3600, refreshTokenTTL: 90 * DAY, refreshTokenIdleTTL: 90 * DAY,
     tokenExchangeCallback: async ({ grantType, props, env }) => {
       if (grantType !== 'refresh_token') return;
-      let ok: boolean; try { ok = await stands(env, (props as Props).grant); } catch { throw new lib.OAuthError('temporarily_unavailable', { description: 'Try again in a moment.', statusCode: 503, headers: { 'Retry-After': '10' } }); }
-      if (!ok) throw new lib.OAuthError('invalid_grant', { description: 'This app is no longer allowed.' });
+      const later = (description: string, wait: number) => new lib.OAuthError('temporarily_unavailable', { description, statusCode: 503, headers: { 'Retry-After': String(wait) } });
+      let is: Stands; try { is = await stands(env, (props as Props).grant); } catch { throw later('Try again in a moment.', 10); }
+      if (is === 'later') throw later(OFF, 3600); if (is === 'no') throw new lib.OAuthError('invalid_grant', { description: 'This app is no longer allowed.' });
     },
     onError: (e) => { if (e.status >= 500) say('oauth', { code: e.code }); },
   });
   return { fetch: (r, env, ctx) => server.fetch(r, env, ctx), api: (env) => server.getOAuthApi(env), check: (r, t, env) => server.validateToken<Props>(r, t, env), tidy: (env) => server.purgeExpiredData(env, { batchSize: 50 }), deniedTo: (r) => lib.authorizationErrorRedirect(r, 'access_denied') };
 }
+/** Said wherever one would be connected, or go on, while they're all off. */
+const OFF = stopped({ held: 'owner', name: '' });
+/** Which may be connected here, as whoever runs InFlite says now: asked each time, and never kept. */
+const allowsNow = async (w: World) => (await send(w, 'assistants.get', { ...itself('acc_inflite'), role: 'owner' })).who;
 const need = (w: World): OAuth => { if (!w.oauth || !w.env.OAUTH_KV) throw new Refused('busy', 'Connecting outside apps isn’t set up here yet.'); return w.oauth; };
 
 /** An app's token: allowed for this address, and still in the person's list. It only says which app it is: what that may do is what identity says now, so a change
@@ -59,9 +67,17 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
   return null;
 }
 
-/** An app or a token was given what it asked for. Which route it was is counted, with which things those were, so that whoever let it in can see what it's used for: never what was in it, and nothing waits for it. */
-export function used(w: World, a: Actor | null, route: RouteName, what: About = {}) {
-  if (a?.via === 'app' || a?.via === 'token') w.wait(send(w, 'access.used', asSystem(a), { body: { access: a.access, route, ...(Object.keys(what).length ? { about: what } : {}) } }).catch((e) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code })));
+/** An app or a token is about to be given what it asked for. Which route it was is counted, with which things those were, so that whoever let it in can see what it's used for: never what was in it. For an app that's
+ *  before it's handed over, as identity stops one that's reading far too much, and it isn't given the one that was too many, nor any that came at the same moment: so wait for this first,
+ *  and what it throws is the answer. If it can't be counted it isn't handed over either. What's changed is changed, though, and it's always told of that. Nothing waits for a token, which is never stopped. */
+export async function used(w: World, a: Actor | null, route: RouteName, what: About = {}): Promise<void> {
+  if (a?.via !== 'app' && a?.via !== 'token') return;
+  const count = send(w, 'access.used', asSystem(a), { body: { access: a.access, route, ...(Object.keys(what).length ? { about: what } : {}) } }), lost = (e: unknown) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code }); w.wait(count.catch(lost)); if (a.via === 'token') return;
+  // (starting a job changes nothing of theirs, and hands over what to do, what's changed and how they like things: that's reading)
+  const reads = specOf(route).method === 'GET' || route === 'jobs.start'; let held = false; try { held = (await within(count, 10e3)).held === true; } catch { if (reads) throw new Refused('busy', undefined, { retry: 5 }); }
+  // (held from now on, if it is: it's here that the front door first knows. So its jobs stop too, if it was paused)
+  if (held) w.wait(stopIfOver(w, a.account, [a.access]));
+  if (held && reads) throw new Refused('not_allowed', stopped({ ...a, held: 'person' }));
 }
 
 /** What an app calls itself, on one line, with nothing in it that can't be seen or that ends the quotes it's shown in: the same where it's asked about as in the list after. */
@@ -80,7 +96,9 @@ async function asked(w: World, a: Actor, request: string) {
   const all = named.length ? [...new Set(indirect(named))] : usual, mail = (s: Scope) => s.startsWith('mail:'), wants = !all.some(mail) || (await send(w, 'mail.access', { ...a, via: 'system' })).on ? all : all.filter((s) => !mail(s));
   if (!wants.length) throw new Refused('cannot', 'That app only works with Mail, which you don’t have here. The owner of this InFlite can turn it on for you.');
   // (by where it's sent back to, as the library has just checked it. What isn't known goes by what it calls itself, and is said to)
-  const known = knownAs(r.redirectUri, about.redirectIsLoopback); return { api, r, about, wants, known: known !== null, name: known ?? called(about.clientName), site: known !== null ? new URL(r.redirectUri).origin : about.clientDomain ? `https://${about.clientDomain}` : null };
+  const known = knownAs(r.redirectUri, about.redirectIsLoopback), who = await allowsNow(w);
+  if (who === 'off') throw new Refused('cannot', `${OFF} Nothing was connected.`); if (who === 'checked' && known === null) throw new Refused('cannot', `${stopped({ held: 'unchecked', name: '' })} Nothing was connected.`);
+  return { api, r, about, wants, known: known !== null, name: known ?? called(about.clientName), site: known !== null ? new URL(r.redirectUri).origin : about.clientDomain ? `https://${about.clientDomain}` : null };
 }
 export const allow: Special = {
   'app.ask': async (w, a, i) => {
@@ -133,7 +151,8 @@ export async function ranOut(w: World, now = Date.now()): Promise<number> {
 /** The library's own addresses. An app that signs itself out leaves the person's list too. */
 export const isOAuth = (path: string) => path === TOKEN || path === REGISTER || path === '/.well-known/oauth-authorization-server';
 export async function oauth(w: World, sent: Request, ctx: ExecutionContext): Promise<Response> {
-  const o = need(w); let leaving: { account: string; grant: Grant } | undefined; const { pathname, search } = new URL(sent.url), url = w.own + pathname + search;
+  const o = need(w), at = new URL(sent.url).pathname; if (at === REGISTER && sent.method === 'POST' && await allowsNow(w) === 'off') { sent.body?.cancel().catch(() => {}); return Response.json({ error: 'access_denied', error_description: OFF }, { status: 403, headers: { 'cache-control': 'no-store' } }); }
+  let leaving: { account: string; grant: Grant } | undefined; const { pathname, search } = new URL(sent.url), url = w.own + pathname + search;
   // (the library only knows itself at its own address, so what's asked for anywhere else is put to it there)
   let r = sent.method === 'POST' || url === sent.url ? sent : new Request(url, sent);
   if (sent.method === 'POST') {

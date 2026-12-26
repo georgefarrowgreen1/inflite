@@ -22,5 +22,6 @@
 .i-reach-radio:checked { border-color: var(--ink); } .i-reach-radio:checked::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); } .i-reach-radio:disabled { opacity: .55; }
 .i-reach-good { display: flex; gap: var(--s3); align-items: center; background: var(--lime-tint); color: var(--ink); border-radius: var(--r-card); padding: var(--s4) 14px; } .i-reach-good p { font-size: var(--t2); overflow-wrap: anywhere; } .i-reach-good > div { min-width: 0; }
 .i-reach-line-out { display: grid; gap: var(--s2); } .i-reach-line-out > p { background: var(--chip); color: var(--ink); border-radius: var(--s3); padding: var(--s3); overflow-wrap: anywhere; } .i-pane .i-card .i-reach-line-out > p { background: var(--surface); }
+.i-reach-halt { display: grid; gap: var(--s3); padding-block: var(--s4); } .i-reach-halt > div:first-child { display: flex; gap: var(--s3); align-items: center; } .i-reach-halt h2 { font-size: var(--t4); min-width: 0; overflow-wrap: anywhere; } .i-reach-halt p { color: var(--ink); margin: 0; }
 .i-reach-say .i-li-b { overflow-wrap: anywhere; }
-@media (forced-colors: active) { .i-reach-tag, .i-reach-heed, .i-reach-good, .i-reach-mark { border: 1px solid; } .i-reach-radio:checked::after { forced-color-adjust: none; background: Highlight; } }
+@media (forced-colors: active) { .i-reach-tag, .i-reach-heed, .i-reach-good, .i-reach-mark, .i-reach-halt { border: 1px solid; } .i-reach-radio:checked::after { forced-color-adjust: none; background: Highlight; } }
