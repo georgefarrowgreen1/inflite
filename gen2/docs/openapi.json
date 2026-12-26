@@ -5331,6 +5331,7 @@
           "type": "string",
           "enum": [
            "ask",
+           "chat",
            "own"
           ]
          },
@@ -6246,6 +6247,7 @@
           "type": "string",
           "enum": [
            "ask",
+           "chat",
            "own"
           ]
          },
@@ -12426,6 +12428,10 @@
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
+          },
+          "chat": {
+           "type": "boolean",
+           "const": true
           }
          },
          "required": [
@@ -55056,6 +55062,7 @@
       "type": "string",
       "enum": [
        "ask",
+       "chat",
        "own"
       ]
      },

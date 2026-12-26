@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
+import type { ClientCapabilities } from './mcp-now.ts';
 import { withJob } from './jobs.ts';
 type Plan = z.infer<typeof PlanShape>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
@@ -84,7 +85,7 @@ export const assist: Record<string, Tool> = {
 
 /* ---- what came of it ---- */
 const STATE = { proposed: 'waiting', done: 'done', 'part-done': 'part-done', undone: 'undone', dismissed: 'declined', expired: 'expired' } as const satisfies Record<Seen['state'], Outcome['state']>;
-const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
+export const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
 /** What an app is told of its own change, in InFlite's words. If its person changed it since, that's how it stands and no more: `plan` isn't there. */
 export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan'>): Outcome {
   const state = STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
@@ -96,6 +97,9 @@ export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state
 
 /** Whether they've said this one may do their own things at once, and it may just now (`mayActNow`): so whoever's asking has been through `withJob`. */
 export const atOnce = (a: Actor) => mayActNow(a) && a.acts === 'own';
+/** Whether they may say yes to it in the chat itself, by a form. InFlite has only the app's word that a person pressed anything, so it's for a few new things of their own and never for changing what's there, from an
+ *  app that's known, that `mayActNow` lets, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
+export const byForm = (s: Pick<Seen, 'own' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && !!s.plan?.steps.every((x) => x.do === 'create') && mayActNow(a) && a.known === true && a.acts === 'chat' && !!can.elicitation?.form;
 /** Puts a plan forward, and does it if it may be. What's theirs alone, and how much is too much, is core's to say: it looks at each thing as it is at that moment. */
 export async function propose(w: World, who: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
   // (a job it's doing makes this wait, and is what the plan's put with)

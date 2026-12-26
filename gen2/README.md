@@ -69,6 +69,7 @@ npm run check               # everything below, in order
 npm run types               # TypeScript
 npm run lint                # the design system and the walls
 npm run docs -- --check     # docs/ says what the contract does (without --check, writes it)
+npm run cards               # makes the cards an assistant shows (services/web/cards) into services/web/src/cards-made.ts; a test says when it’s needed
 npm test                    # each part by itself
 npm run build               # the app; fails over 60 KB of script on a first visit
 npm run test:e2e            # the Workers together, and a real browser

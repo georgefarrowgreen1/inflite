@@ -22,8 +22,8 @@ const OWN = [
   [/font(?:-size)?\s*:[^;}]*\d(?:px|pt|em|vw)\b/gi, 'a text size that doesn’t follow the reader’s: use --t1 to --t7'], [/font-family\s*:(?!\s*(?:inherit|var\())/gi, 'a typeface of its own'],
   [/@media[^{]*?\b(?<!height:\s*)(?!(?:700|699\.98|1080|1079\.98)px)\d[\d.]*(?:px|r?em)/gi, 'a width that isn’t one of the three (700px, 1080px)'], [/!important/gi, '!important'],
 ];
-/** The one exemption. Astra's engine draws a road and, over it, what a rider reads at arm's length while it moves: that isn't made of rows and cards. Its pages in app/src are, like any others. */
-const EXEMPT = /^packages\/astra\//;
+/** The two exemptions. A card that an assistant shows in its chat isn't in the app, and can load nothing: its one stylesheet goes inside it, and gives way to the chat's own colours. And Astra's engine draws a road and, over it, what a rider reads at arm's length while it moves: that isn't made of rows and cards. Its pages in app/src are, like any others. */
+const EXEMPT = /^packages\/astra\/|^services\/web\/cards\/card\.css$/;
 const MADE = /\b(?:h|createElement)\(\s*['"](button|input|select|textarea|dialog|svg|style|canvas|img)['"]/;
 
 /** What's wrong in these files ({ path: text }), as 'path:line: what'. */
