@@ -29,6 +29,7 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
     // (what somebody locked to an earlier key goes with it, as nothing can open it now, and the version before 2.5 would take it for a way in. `shut`: which key)
     db.prepare(`INSERT INTO events (account, at, say) SELECT w.account, ?1, h.name || ' can’t help you back in any more' FROM wraps w JOIN accounts h ON h.id = w.whose WHERE ${LOST}`).bind(now), db.prepare(`DELETE FROM wraps AS w WHERE ${LOST}`), db.prepare('DELETE FROM uses WHERE day < ?').bind(day(now - 30 * DAY)),
     db.prepare('DELETE FROM letters WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM owner_log WHERE at < ?').bind(now - 365 * DAY),
+    db.prepare('DELETE FROM paces WHERE minute < ?').bind(Math.floor((now - DAY) / 60e3)),
     db.prepare('DELETE FROM senders WHERE day < ?').bind(day(now)), db.prepare("DELETE FROM settings WHERE k = 'salt' AND at < ?").bind(Date.parse(day(now))),
   ]);
   // (anyone going who didn't ask to, or not until later, was marked by the version before 2.1, for an older account that had gone. They're let back

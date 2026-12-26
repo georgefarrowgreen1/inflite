@@ -71,8 +71,8 @@ export function said(r: Reach, spaces: Shared[], at: { now: number; zone: string
 function timeSaid(until: string | null, { now, zone }: { now: number; zone: string }): string {
   if (runOut({ until }, now)) return 'Its time is up'; const is = lengthOf(until, now); return is === 'end' ? 'Until you end it' : is ? `For ${is === 'day' ? 'a day' : 'a month'}` : `Until ${dayShort(dayAt(zone, until!), dayAt(zone, now))}`;
 }
-/** How one stands, at a glance. One let in at the address that's gone, or whose time is up, gets nothing. */
-export const standing = (w: Pick<Way, 'kind' | 'site' | 'reach'>, host: string, now: number): 'Asks first' | 'At once' | 'Stopped' => movedSaid(w, host) || runOut(w.reach, now) ? 'Stopped' : w.reach?.acts === 'own' ? 'At once' : 'Asks first';
+/** How one stands, at a glance. One let in at the address that's gone, whose time is up, or that isn't allowed here just now, gets nothing; nor does one that's paused, until they let it go on. */
+export const standing = (w: Pick<Way, 'kind' | 'site' | 'reach' | 'paused' | 'barred'>, host: string, now: number): 'Asks first' | 'At once' | 'Paused' | 'Stopped' => movedSaid(w, host) || runOut(w.reach, now) || w.barred ? 'Stopped' : w.paused ? 'Paused' : w.reach?.acts === 'own' ? 'At once' : 'Asks first';
 /** For one nobody can say who made, wherever it's shown: what it goes by here is only its own word, and could be anybody's name. */
 export const unchecked = (w: Pick<Way, 'kind' | 'known' | 'name'>): string | null => w.kind === 'app' && !w.known ? `Calls itself “${w.name}”. InFlite can’t check it.` : null;
 

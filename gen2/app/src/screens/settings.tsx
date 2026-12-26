@@ -19,6 +19,7 @@ import { Gone } from '../parts/state.tsx';
 import { UNWRITTEN, useUnwritten } from '../parts/unwritten.ts';
 import { count } from '../parts/words.ts';
 import { useNotifying } from '../parts/you.tsx';
+import { Everyone } from './settings/assistants.tsx';
 import { Assistants } from './settings/assistants-mine.tsx';
 import { Bring } from './settings/bring.tsx';
 import { Chats, useChats } from './settings/chats.tsx';
@@ -51,7 +52,7 @@ const SECTIONS: Record<string, { title: string; of: Section | null; lead?: strin
   fitness: { title: 'Fitness', of: Fitness, only: (who) => who.role !== 'guest' },
   recovery: { title: 'Ways back in', of: Recovery, lead: 'If you lose this device, any of these brings back everything, including old messages. Have at least two. InFlite can’t open your account for you.' },
   key: { title: 'A new account key', of: NewKey, lead: 'Your account key opens your sealed notes and your messages, and only your devices have it. If someone else may have it too, put a new one in its place.' },
-  changes: { title: 'Changes', of: Changes, lead: 'Whoever or whatever made a change, it’s here with the reason, and you can put it back.' }, assistants: { title: 'Assistants', of: Assistants, lead: 'Use InFlite from the AI you already have' }, tools: { title: 'Tools', of: Tools, lead: 'For scripts and tools of your own.', only: (who) => who.role !== 'guest' }, export: { title: 'Take a copy', of: Export, lead: 'One file with everything InFlite holds about you: your account, your days, notes, people, mail, connections and every change. It’s JSON, which other tools can read.' },
+  changes: { title: 'Changes', of: Changes, lead: 'Whoever or whatever made a change, it’s here with the reason, and you can put it back.' }, assistants: { title: 'Assistants', of: Assistants, lead: 'Use InFlite from the AI you already have' }, 'assistants/everyone': { title: 'Assistants', of: Everyone, only: owner, own: true }, tools: { title: 'Tools', of: Tools, lead: 'For scripts and tools of your own.', only: (who) => who.role !== 'guest' }, export: { title: 'Take a copy', of: Export, lead: 'One file with everything InFlite holds about you: your account, your days, notes, people, mail, connections and every change. It’s JSON, which other tools can read.' },
   delete: { title: 'Delete your account', of: Delete, lead: deleting.lead }, shortcuts: { title: 'Keyboard', of: Shortcuts, lead: 'Everything in InFlite can be done from a keyboard.' },
   iphone: { title: 'This iPhone', of: Iphone, only: () => inApp(), lead: 'What the app adds on this iPhone. Everything else is the same wherever you sign in.' },
 };

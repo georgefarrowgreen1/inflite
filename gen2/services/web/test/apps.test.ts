@@ -135,7 +135,7 @@ test('no app changes anything directly, whatever identity says it may do; a toke
   for (const n of ['items.make', 'fitness.check', 'items.remove'] as const) { const r = await s.go(requestFor(n, { headers: { authorization: 'Bearer if2_tok12345' } })); assert.equal(r.status, 200, `${n}: ${await r.clone().text()}`); }
 });
 test('stopped, it gets nothing: by a tool, by asking the API, or what anyone may see', async () => {
-  for (const held of ['person', 'owner'] as const) {
+  for (const held of ['person', 'owner', 'unchecked'] as const) {
     const { s, allowed, whole } = app(), t = await whole(), api = await whole({ resource: `${OWN}/v2` }), use = async () => (await (await rpc(s, t.access_token, call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } }))).json() as { result: { isError?: boolean } }).result, get = async (p: string) => codeOf(await s.go(p, { headers: { authorization: `Bearer ${api.access_token}` } }));
     assert.equal((await use()).isError, undefined); assert.equal(await get('/v2/items'), 200); await s.settle(); s.asked.length = 0; for (const { grant } of allowed.values()) s.people[grant] = { ...s.people[grant]!, held };
     assert.equal((await use()).isError, true); for (const p of ['/v2/items', '/v2/day?from=2026-12-21', '/v2/weather', '/v2/weather/places?q=Leeds', '/v2/me']) assert.equal(await get(p), 'not_allowed', p); assert.deepEqual(s.names(), []);
@@ -152,10 +152,12 @@ test('and so it is with each route: an app’s, a token’s and the person’s o
   for (let i = 0; i < most; i++) assert.equal(await go(as(one.access_token)), 200); assert.equal(await go(as(one.access_token)), 429); assert.equal(await go(as(two.access_token)), 200); for (let i = 0; i < most; i++) assert.equal(await go(as('if2_tok_a12345')), 200); assert.equal(await go(as('if2_tok_a12345')), 429); assert.equal(await go(as('if2_tok_b12345')), 200); assert.equal(await go(s.as('good')), 200);
 });
 
-test('stopped, it isn’t told whose it is or what it was allowed, and a tool says why', async () => {
-  const { s, allowed, whole } = app(), t = await whole(), say = async (m: unknown) => await (await rpc(s, t.access_token, m)).json() as { result?: { isError?: boolean; content?: { text: string }[] }; error?: { message: string } }; for (const { grant } of allowed.values()) s.people[grant] = { ...s.people[grant]!, held: 'person' };
-  for (const m of [call('initialize', { protocolVersion: '2025-06-18' }), call('tools/list')]) { const r = await say(m); assert.equal(r.result, undefined); assert.match(r.error!.message, /has been stopped in InFlite/); assert.doesNotMatch(JSON.stringify(r), /Maya|London|read_day/); }
-  const r = (await say(call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } }))).result!; assert.equal(r.isError, true); assert.match(r.content![0]!.text, /has been stopped in InFlite/);
+test('stopped, it’s still answered, and told by whom and nothing else: not what it was allowed, nor anything of theirs', async () => {
+  for (const [held, words] of [['person', 'Maya has paused this in InFlite.'], ['owner', 'Whoever runs this InFlite has turned assistants off.'], ['unchecked', 'Whoever runs this InFlite only allows assistants it can check.']] as const) {
+    const { s, allowed, whole } = app(), t = await whole(), say = async (m: unknown) => await (await rpc(s, t.access_token, m)).json() as { result?: { isError?: boolean; content?: { text: string }[]; instructions?: string; tools?: { name: string }[] }; error?: { message: string } }; for (const { grant } of allowed.values()) s.people[grant] = { ...s.people[grant]!, held, scopes: [], spaces: [] }; s.asked.length = 0;
+    const hi = (await say(call('initialize', { protocolVersion: '2025-06-18' }))).result!; assert.equal(hi.instructions, words); assert.doesNotMatch(JSON.stringify(hi), /London|read_day/); const all = (await say(call('tools/list'))).result!.tools!; assert.ok(all.some((x) => x.name === 'read_mail'), 'the same list whatever it was allowed'); assert.doesNotMatch(JSON.stringify(all), /Maya/);
+    const r = (await say(call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } }))).result!; assert.equal(r.isError, true); assert.equal(r.content![0]!.text, words); assert.deepEqual(s.names(), []);
+  }
 });
 test('while the front door and identity are of different releases, an app gets less and never more', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant, get = async () => s.go('/v2/day?from=2026-12-21', { headers: { authorization: `Bearer ${t.access_token}` } }); assert.equal((await get()).status, 200);
@@ -244,11 +246,11 @@ test('what’s used is counted by route and holds no words', async () => {
   const file = { headers: { authorization: 'Bearer if2_tok12345' } }; s.asked.length = 0; s.answers['file.get'] = () => ({ ok: false, error: { code: 'not_found', message: 'No.' } }); await s.go('/v2/files/itm_1', file); await s.settle(); assert.deepEqual(uses(s), []);
   s.answers['file.get'] = () => new Response('hello'); assert.equal(await (await s.go('/v2/files/itm_1', file)).text(), 'hello'); await s.settle(); assert.deepEqual(uses(s).map((c) => c.body), [{ access: 'tok_1', route: 'file.get' }]);
 });
-test('only what was answered is counted, only for an app or a token, and nothing waits for it', async () => {
+test('only what was answered is counted, only for an app or a token: before an app’s given it, and a token waits for nothing', async () => {
   const { s, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), as = { headers: { authorization: `Bearer ${t.access_token}` } }; await s.settle(); s.asked.length = 0;
   await s.go('/v2/money', as); await s.go('/v2/day?from=soon', as); await s.go('/v2/day?from=2026-12-21', { headers: s.as('good') }); await s.go('/v2/weather'); await s.settle(); assert.deepEqual(uses(s), []);
-  let done!: () => void; const held = new Promise<void>((y) => { done = y; }); s.answers['access.used'] = async () => { await held; throw new Error('down'); }; const old = console.error; console.error = () => {};
-  assert.equal((await s.go('/v2/day?from=2026-12-21', as)).status, 200, 'answered while it’s still being counted'); done(); await s.settle(); console.error = old;
+  let done!: () => void; const held = new Promise<void>((y) => { done = y; }); s.answers['access.used'] = async () => { await held; throw new Error('down'); }; const old = console.error; console.error = () => {}; s.people['if2_tok12345'] = testActor({ via: 'token', access: 'tok_1', scopes: ['day:read'], fresh: false });
+  assert.equal((await s.go('/v2/day?from=2026-12-21', { headers: { authorization: 'Bearer if2_tok12345' } })).status, 200, 'answered while it’s still being counted'); let came = false; const app1 = s.go('/v2/day?from=2026-12-21', as).then((r) => { came = true; return r; }); await new Promise((y) => { setTimeout(y, 30); }); assert.equal(came, false, 'an app’s isn’t'); done(); assert.equal(await codeOf(await app1), 'busy', 'nor is it given what couldn’t be'); await s.settle(); console.error = old;
 });
 /** Identity's list of everyone, and of what each let in: by when, for the ones in `made`, and two days ago for the rest. */
 function listed(s: Stage, whose: Record<string, () => string[]>, made: Record<string, string> = {}) {
