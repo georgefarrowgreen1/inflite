@@ -105,3 +105,12 @@ test('one she’s changed meanwhile is hers: there’s no link to the old one, a
 test('what they’re asked, and what came of it, is in no log', clocked(async ({ use, s }) => {
   const old = console.error, all: string[] = []; console.error = (...x: unknown[]) => { all.push(x.join(' ')); }; try { await use('add_task', { ...bins, title: 'ZEBRA' }, { can: LINK }); await use('add_task', { ...bins, title: 'ZEBRA' }, { can: LINK, answer: said('accept', { ZEBRA: true }) }); await s.settle(); } finally { console.error = old; } assert.doesNotMatch(all.join('\n'), /ZEBRA/); assert.doesNotMatch(JSON.stringify(s.asked.filter((a) => a.service !== 'core')), /ZEBRA/);
 }));
+
+/* ---- asking for more, in the same way ---- */
+test('asking to see more comes with its own link, and what it hears afterwards is what they said in InFlite', clocked(async ({ use, s }) => {
+  const open = `${OWN}/ask/more/app_claude`, bodies = () => s.asked.filter((x) => x.name === 'access.want').map((x) => x.call.body), words = (r: any) => r.content.map((x: { text: string }) => x.text).join(' '); let state: string | undefined; s.answers['access.want'] = () => ({ open, ...(state ? { state } : {}) });
+  const q = asked(await use('ask_for_more', { what: 'mail' }, { can: LINK })); assert.deepEqual(q, { mode: 'url', message: 'Claude asks to see Mail. You decide in InFlite.', url: open }); assert.deepEqual(bodies(), [{ what: 'mail' }]);
+  for (const [is, action, bad, say] of [['waiting', 'accept', true, 'Maya hasn’t answered yet. The page is open for ten minutes.'], ['waiting', 'cancel', undefined, 'Maya hasn’t answered yet. The page is open for ten minutes.'], ['no', 'accept', undefined, 'Maya said not now. Don’t ask for this again today.'], ['on', 'decline', undefined, 'It’s on now, so you can look.']] as const) { state = is; const r = await use('ask_for_more', { what: 'mail' }, { can: LINK, answer: said(action, { s0: true }) }); assert.deepEqual([r.resultType, r.isError, words(r)], ['complete', bad, say]); }
+  assert.deepEqual(bodies().slice(1), Array.from({ length: 4 }, () => ({ what: 'mail', again: true }))); state = undefined; assert.equal(asked(await use('ask_for_more', { what: 'mail' }, { can: LINK, answer: said('accept') })).url, open, 'an answer to what was never asked is asked');
+  const plain = await use('ask_for_more', { what: 'mail' }); assert.deepEqual([plain.resultType, words(plain)], ['complete', `${open}\n\nGive this link to the person. They decide in InFlite.`]); assert.equal((await use('ask_for_more', { what: 'all' }, { can: LINK })).isError, true);
+}));

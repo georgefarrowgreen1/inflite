@@ -8,7 +8,7 @@ import { asSystem, perform, refused, send } from './calls.ts';
 import type { World } from './env.ts';
 import { STOPPED, readUpTo, staying } from './guard.ts';
 import { BY_OTHERS, MOST, OTHERS, TOO_MUCH, about, lean } from './lean.ts';
-import { NOW, isNow, latest } from './mcp-now.ts';
+import { NOW, asking, isNow, latest } from './mcp-now.ts';
 import { RELEASE, built, schema } from './openapi.ts';
 
 /** The versions that begin with a hello. The one since, where each request stands alone, is ./mcp-now.ts. */
@@ -37,18 +37,22 @@ async function withMail(w: World, a: Actor, all: Tool[]) {
 }
 /** Asking to see something that's off. It isn't a route of theirs, since it gives nothing and answers nothing: identity keeps that it was asked, and their person decides on InFlite's own page. Only an app has anyone to ask. */
 const MORE = { name: 'ask_for_more', title: 'Ask to see something that’s off', description: 'Ask to see something that’s off, such as Mail. It answers with a link to give the person: they decide there, for an hour or for good. Ask only when what they want needs it.', inputSchema: schema(z.object({ what: Area.describe('shared: what’s in the spaces they share. They choose which') }), 'input'), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } };
-async function askMore(w: World, a: Actor, args: unknown) {
+const WORDS: Record<Area, string> = { day: 'your day', notes: 'your notes', people: 'your people', training: 'your training', mail: 'Mail', money: 'Money', shared: 'what’s in spaces you share' };
+/** `chat`: it can put the link to them itself, and asks again once it has. `answered`: this is it asking again. How it went is what they said in InFlite, whatever the app says of it. */
+async function askMore(w: World, a: Actor, args: unknown, chat?: { answered: boolean; shut: boolean }) {
   const said = (text: string, isError?: true) => ({ content: [{ type: 'text', text }], ...(isError && { isError }) });
   try {
     if (a.held) throw new Refused('not_allowed', 'This app has been stopped in InFlite, so it can’t ask for anything for now.'); staying(a);
     const what = Area.safeParse((args as { what?: unknown } | undefined)?.what).data; if (!what) throw new Refused('bad_request', `Ask for one of these: ${Area.options.join(', ')}.`);
-    const { open } = await send(w, 'access.want', asSystem(a), { body: { what } }); used(w, a, 'access.want'); return said(`${open}\n\nGive this link to the person. They decide in InFlite.`);
+    const { open, state } = await send(w, 'access.want', asSystem(a), { body: { what, ...(chat?.answered ? { again: true as const } : {}) } });
+    if (state) return state === 'on' ? said('It’s on now, so you can look.') : state === 'no' ? said(`${a.name} said not now. Don’t ask for this again today.`) : said(`${a.name} hasn’t answered yet. The page is open for ten minutes.`, chat?.shut ? undefined : true);
+    used(w, a, 'access.want'); if (chat) return asking({ mode: 'url', message: `${a.app ?? 'An app'} asks to see ${WORDS[what]}. You decide in InFlite.`, url: open }).asks; return said(`${open}\n\nGive this link to the person. They decide in InFlite.`);
   } catch (e) { return said(refused(e, w).message, true); }
 }
 /** What to answer with in place of a change that waits, where there's a way to put it to its person from the chat. */
 export type Waits = (out: Outcome) => Promise<{ asks: object } | { out: Outcome; plan?: unknown; wrong?: true } | null>;
-async function use(w: World, a: Actor, params: Record<string, unknown>, waits?: Waits) {
-  if (params.name === MORE.name && a.via === 'app') return askMore(w, a, params.arguments);
+async function use(w: World, a: Actor, params: Record<string, unknown>, waits?: Waits, chat?: { answered: boolean; shut: boolean }) {
+  if (params.name === MORE.name && a.via === 'app') return askMore(w, a, params.arguments, chat);
   const name = String(params.name), t = tools.get(name), own = changes.get(name); if (!t && !own) return null;
   const args = params.arguments && typeof params.arguments === 'object' ? params.arguments as Record<string, unknown> : {};
   const pick = (s: Shape) => Object.fromEntries(Object.keys(s).filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));

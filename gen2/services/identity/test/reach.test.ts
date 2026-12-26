@@ -117,7 +117,7 @@ const ASKED: Scope[] = ['day:read', 'items:read', 'notes:read', 'rides:read', 'm
 /** An app that asks, as the front door does for it, and the page the person's sent to. */
 async function asker(o: Parameters<typeof letIn>[0] = {}, w?: World) {
   const s = await letIn({ asked: ASKED, known: true, ...o }, w), app = { ...system(s.p.id), access: s.id }, at = { params: { id: s.id } };
-  return { ...s, app, want: (what: Area, as = app) => s.w.t.call(as, 'access.want', { body: { what }, origin: 'https://2.inflite.ai' }), wanted: (as = s.a) => s.w.t.call(as, 'access.wanted', at), more: (body: BodyOf<'access.more'>, as = s.a) => s.w.t.call(as, 'access.more', { ...at, body }) };
+  return { ...s, app, want: (what: Area, as = app, again?: true) => s.w.t.call(as, 'access.want', { body: { what, ...(again && { again }) }, origin: 'https://2.inflite.ai' }), wanted: (as = s.a) => s.w.t.call(as, 'access.wanted', at), more: (body: BodyOf<'access.more'>, as = s.a) => s.w.t.call(as, 'access.more', { ...at, body }) };
 }
 type Wanted = AnswerOf<'access.wanted'>;
 test('nothing’s asking unless it really did, in the last ten minutes', async (t) => {
@@ -173,4 +173,10 @@ test('one whose time is up, or that’s been stopped or ended, isn’t given mor
 test('what’s kept of its asking is what it asked for and when; anything else there is nothing', async () => {
   const s = await asker(), kept = () => s.w.row<{ wants: string | null }>('SELECT wants FROM apps WHERE id = ?', s.id), put = (v: string) => s.w.db.prepare('UPDATE apps SET wants = ? WHERE id = ?').bind(v, s.id).run(); await did(s.want('mail')); assert.deepEqual(Object.keys(JSON.parse((await kept())!.wants!) as object).sort(), ['at', 'no', 'what']);
   for (const v of ['nonsense', 'null', '[]', '{"what":"everything","at":9e15}', '{"what":"mail"}', `{"what":"mail","at":${Date.now() + 9e9}}`, '{"what":"mail","at":"now"}']) { await put(v); assert.equal(await refused(s.wanted()), 'not_found', v); assert.equal(await refused(s.more({ yes: true, what: 'mail', hour: true })), 'not_found', v); } await did(s.want('mail'));
+});
+test('it can hear what’s been said to what it asked, and hearing asks nothing', async (t) => {
+  const on = clock(t), s = await asker(), hear = async (what: Area) => (await did<AnswerOf<'access.want'>>(s.want(what, s.app, true))), open = `https://2.inflite.ai/ask/more/${s.id}`; assert.deepEqual(await hear('mail'), { open }, 'nothing had been asked, so it’s asked now'); assert.equal((await did<Wanted>(s.wanted())).what, 'mail');
+  on(9 * MIN); assert.deepEqual(await hear('mail'), { open, state: 'waiting' }); on(MIN); assert.equal(await refused(s.wanted()), 'not_found', 'and it’s no newer for it'); await did(s.want('mail')); await did(s.more({ yes: false, what: 'mail' })); assert.equal((await hear('mail')).state, 'no'); assert.equal(await refused(s.wanted()), 'not_found'); assert.equal(await refused(s.want('mail')), 'cannot');
+  await did(s.want('training')); await did(s.more({ yes: true, what: 'training', hour: true })); assert.equal((await hear('training')).state, 'on'); for (const what of ['people', 'money'] as const) assert.equal(await refused(s.want(what, s.app, true)), 'cannot', 'nor what it never asked for');
+  await did(s.want('shared')); await did(s.more({ yes: true, what: 'shared', hour: true, spaces: ['spc_home'] })); assert.deepEqual(await hear('shared'), { open, state: 'on' }, 'some of them is a yes, and it isn’t told which');
 });
