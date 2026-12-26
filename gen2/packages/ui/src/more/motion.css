@@ -19,8 +19,9 @@
 .i-toast { animation: i-up var(--calm) var(--ease); }
 .i-ask-turn { animation: i-shows var(--calm); }
 /* what's opened unfolds from what was pressed, over it or under it */
-@keyframes i-unfolds { from { clip-path: var(--shut, inset(0 -40px 100%)); } to { clip-path: inset(-40px); } }
-.i-pop, .i-fold-in, .i-day-fold-in, .i-opens[open] > div { animation: i-unfolds var(--move) var(--ease); } .i-pop:is([style*="bottom"], [data-up]), .i-library-up { --shut: inset(100% -40px 0); }
+/* (a mask, as a sheet's is, so that a quick press isn't what's under it. The 40px are its shadow's) */
+@keyframes i-unfolds { from { mask: linear-gradient(var(--ink) 0 0) left -40px var(--side, top) -40px / calc(100% + 80px) 40px no-repeat; mask-clip: no-clip; } to { mask: linear-gradient(var(--ink) 0 0) left -40px var(--side, top) -40px / calc(100% + 80px) calc(100% + 80px) no-repeat; mask-clip: no-clip; } }
+.i-pop, .i-fold-in, .i-day-fold-in, .i-opens[open] > div { animation: i-unfolds var(--move) var(--ease); } .i-pop:is([style*="bottom"], [data-up]), .i-library-up { --side: bottom; }
 /* what's drawn is drawn from its start */
 @keyframes i-draws { from { clip-path: inset(-9px 100% -9px -9px); } to { clip-path: inset(-9px); } }
 .i-chart-plot > :is(svg, .i-chart-bars), .i-chart-spark, .i-chart-traces svg, .i-fitness-route svg, .i-outing-of svg, .i-ask-sky svg, .i-worth-glance svg, .i-worth-mark svg, .i-worth-glance > i, .i-worth-bar, .i-today-bars, .i-chart-mix li > i > i, .i-chart-meter > div > i { animation: i-draws var(--draw) var(--ease); } .i-chart-ground { animation: i-shows var(--draw); }

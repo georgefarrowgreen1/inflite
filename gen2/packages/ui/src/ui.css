@@ -338,7 +338,8 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 /* sheet: over everything, but still inside whatever opened it, so it has its own words and not that thing's */
 .i-sheet { border: 0; padding: 0; background: var(--surface); color: var(--ink); font: 400 var(--t3)/1.4 var(--font); text-align: start; white-space: normal; width: 100%; max-width: 560px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; margin: auto auto 0; overflow: hidden; box-shadow: var(--lift); }
 .i-sheet[open] { display: flex; flex-direction: column; animation: i-rises var(--calm) var(--ease); } .i-sheet[open] > * { animation: i-up var(--calm) var(--ease); }
-@keyframes i-rises { from { clip-path: inset(100% 0 0 round var(--r-sheet) var(--r-sheet) 0 0); } to { clip-path: inset(0 0 0 round var(--r-sheet) var(--r-sheet) 0 0); } }
+/* (a mask, not a clip: all of it can be pressed from the first moment, however much of it is up) */
+@keyframes i-rises { from { mask: linear-gradient(var(--ink) 0 0) bottom / 100% 0 no-repeat; } to { mask: linear-gradient(var(--ink) 0 0) bottom / 100% 100% no-repeat; } }
 .i-sheet::backdrop { background: var(--scrim); }
 .i-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s4) var(--s2) var(--s5); }
 .i-sheet > header h2 { font-size: var(--t5); letter-spacing: -.02em; font-weight: 700; line-height: 1.15; }
