@@ -2,6 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { indirect, scopes, type Area, type Reach, type Scope } from '@inflite/contract'; import { along, areas } from '@inflite/client/scopes.ts';
 import { toClaude } from '../src/parts/add-to.ts';
+import { barredSaid, betweenSaid, connectedSaid, pausedAt, whyPaused } from '../src/parts/paused-said.ts';
 import { answeredSaid, moreSaid, MAIL_ASKS, acting, actsIn, came, cameSaid, chatIn, enough, lasting, newest, offered, said, seesOnly, spaced, standing, start, ticked, unchecked, whoseIn } from '../src/parts/reach-said.ts';
 
 const now = Date.parse('2026-12-26T14:05:00Z'), iso = (ms: number) => new Date(now + ms).toISOString(), DAY = 864e5, ALL = Object.keys(scopes) as Scope[], USUAL = indirect(ALL);
@@ -52,6 +53,12 @@ test('whose things are in a space, by name while there are few', () => {
 test('how it stands, at a glance', () => {
   const w = { kind: 'app', site: 'https://inflite.ai', reach: reach() } as never, own = { kind: 'app', site: 'https://inflite.ai', reach: reach({ acts: 'own' }) } as never, old = { kind: 'app' } as never, over = { kind: 'app', site: 'https://inflite.ai', reach: reach({ until: iso(-1) }) } as never;
   assert.deepEqual([w, own, old, over].map((x) => standing(x, 'inflite.ai', now)), ['Asks first', 'At once', 'Stopped', 'Stopped']); assert.equal(standing(old, 'maya.example', now), 'Asks first');
+});
+test('one that’s stopped for now says so, and by whom', () => {
+  const w = (x: object, r = reach()) => standing({ kind: 'app', site: 'https://inflite.ai', reach: r, ...x } as never, 'inflite.ai', now), paused = { at: iso(-60e3), why: 'you' }; assert.deepEqual([w({ paused }), w({ barred: 'off' }), w({ paused, barred: 'checked' }), w({ paused }, reach({ until: iso(-1) }))], ['Paused', 'Stopped', 'Stopped', 'Stopped'], 'one it takes more than her to start again isn’t only paused');
+  const p = (ago: number, more: object = {}) => ({ at: iso(-ago), why: 'mail', ...more }) as Parameters<typeof pausedAt>[0], zone = 'Europe/London'; assert.deepEqual([pausedAt(p(60e3), now, zone), pausedAt(p(DAY), now, zone), pausedAt(p(5 * DAY), now, zone)], ['Paused at 14:04', 'Paused yesterday', 'Paused 21 December']);
+  assert.deepEqual([betweenSaid(p(0, { from: iso(-17 * 60e3) }), zone), betweenSaid(p(0, { from: iso(-10e3 * 0) }), zone), betweenSaid(p(0), zone)], ['Between 13:48 and 14:05', 'All at 14:05', null]); assert.equal(whyPaused('mail').title, 'It opened 60 emails in an hour'); assert.equal(whyPaused('much').title, 'It asked for 600 things in an hour'); assert.equal(whyPaused('you').maybe, undefined); for (const x of ['off', 'checked'] as const) assert.match(barredSaid(x).says, /carries on as it was/);
+  assert.deepEqual([0, 1, 4].map(connectedSaid), ['Nobody has one connected', 'One person has one connected', '4 people have one connected']);
 });
 test('one nobody can say who made is said to be so wherever it’s shown, whatever it calls itself', () => {
   const w = (x: object) => ({ kind: 'app', name: 'Claude', ...x }) as never; assert.equal(unchecked(w({ known: true })), null); for (const x of [{ known: false }, {}]) assert.equal(unchecked(w(x)), 'Calls itself “Claude”. InFlite can’t check it.'); assert.equal(unchecked(w({ kind: 'token' })), null);

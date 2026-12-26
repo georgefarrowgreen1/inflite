@@ -5,7 +5,7 @@ import type { Actor } from '@inflite/contract';
 import { byForm, outcome, type Outcome } from './assist.ts';
 import { asSystem, send } from './calls.ts';
 import type { World } from './env.ts';
-import { STOPPED } from './guard.ts';
+import { stopped } from './guard.ts';
 import type { Waits } from './mcp.ts';
 import { RELEASE } from './openapi.ts';
 
@@ -80,8 +80,8 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (!can) return no(400, -32602, `Say what you can do, in _meta, as ${CAN}.`);
   if (head('mcp-method') !== q.method) return unlike('Mcp-Method');
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
-  // (stopped, it isn't told whose this is, or what it was allowed. A tool is refused at the gate, and says so in words the assistant can pass on)
-  if (a.held && q.method !== 'tools/call') return no(200, -32603, STOPPED);
+  // (stopped, `hello` and `list` say that and nothing of whose it is, and a tool is refused at the gate, in words it can pass on. There's nothing else for it)
+  if (a.held && !['server/discover', 'tools/list', 'tools/call'].includes(q.method)) return no(200, -32603, stopped(a));
   switch (q.method) {
     case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {} }, instructions: await x.hello(w, a), ...KEPT });
     case 'tools/list': return ok({ tools: await x.list(w, a), ...KEPT });

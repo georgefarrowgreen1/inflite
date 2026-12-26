@@ -2,7 +2,7 @@
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call, type NewItem } from '@inflite/contract'; import { handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared } from '../../core/test/scene.ts';
-import { STOPPED } from '../src/guard.ts'; import { RELEASE } from '../src/openapi.ts';
+import { RELEASE } from '../src/openapi.ts';
 import { OWN, stage } from './fake.ts';
 
 const NOW = '2027-01-04T09:00:00Z', MINUTE = 60e3, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' }), KEY = 'if2_tok12345';
@@ -59,8 +59,10 @@ test('one thing at a time, and nothing that isn’t a request', clocked(async ({
   const h = { 'mcp-protocol-version': V, 'mcp-method': 'tools/call', 'mcp-name': 'add_task' }, meta = { [`${META}protocolVersion`]: V, [`${META}clientCapabilities`]: {} }, one = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_task', arguments: { title: 'Milk' }, _meta: meta } };
   failed(await raw([one], h), 400, -32600); failed(await raw([one]), 400, -32600); failed(await raw([], h), 400, -32600); failed(await raw({ jsonrpc: '2.0', id: 1, result: {} }, h), 400, -32600); failed(await raw({ hello: 1 }, h), 400, -32600); failed(await raw('{', h), 400, -32700); assert.deepEqual(await raw({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { _meta: meta } }, h), { status: 202, body: null }); assert.deepEqual(await waiting(), []);
 }));
-test('one that’s been stopped is told that, and not whose it is', async () => {
-  const { ask, be, use } = await talk(); be({ held: 'person' }); for (const m of ['server/discover', 'tools/list']) { const r = await ask(m); assert.equal(r.body.error.message, STOPPED); assert.doesNotMatch(JSON.stringify(r), /Maya/); } assert.equal((await use('add_task', { title: 'Milk' })).isError, true);
+test('one that’s been stopped is told that and by whom, and nothing else of whose it is', async () => {
+  const { ask, raw, be, use } = await talk(); be({ held: 'person' }); const r = (await ask('server/discover')).body.result; assert.equal(r.instructions, 'Maya has paused this in InFlite.'); assert.deepEqual(r.supportedVersions, ALL);
+  const all = (await ask('tools/list')).body.result.tools; assert.deepEqual(all, (await raw({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).body.result.tools); be({ held: 'person', scopes: [] }); assert.deepEqual((await ask('tools/list')).body.result.tools, all, 'whatever it was allowed'); const no = await use('add_task', { title: 'Milk' }); assert.equal(no.isError, true); assert.equal(no.content[0].text, 'Maya has paused this in InFlite.');
+  be({ held: 'owner' }); assert.equal((await ask('server/discover')).body.result.instructions, 'Whoever runs this InFlite has turned assistants off.');
 });
 
 /* ---- a yes in InFlite, without losing the chat ---- */

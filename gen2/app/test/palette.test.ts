@@ -5,7 +5,7 @@ import { adding, askOf, asking, matching, offers, type Can } from '../src/parts/
 const owner: Can = { mail: true, guest: false, owner: true, apps: ['money', 'weather'], spaces: [{ id: 'spc_1', name: 'Ride club' }] }, member: Can = { ...owner, owner: false }, guest: Can = { ...member, mail: false, guest: true }, keys = (c: Can) => offers(c).map((o) => o.key), titles = (q: string, c = owner) => matching(q, offers(c)).map((o) => o.title);
 
 test('nobody’s offered what isn’t theirs', () => {
-  assert.equal(new Set(keys(owner)).size, keys(owner).length, 'each is there once'); assert.deepEqual(keys(owner).filter((k) => !keys(member).includes(k)), ['set people', 'set running']);
+  assert.equal(new Set(keys(owner)).size, keys(owner).length, 'each is there once'); assert.deepEqual(keys(owner).filter((k) => !keys(member).includes(k)), ['set assistants/everyone', 'set people', 'set running']);
   assert.deepEqual(keys(member).filter((k) => !keys(guest).includes(k)), ['write', 'to /mail', 'set invitations', 'set mail', 'set connections', 'set tools', 'set fitness']);
   assert.deepEqual(titles('claude', guest), ['Assistants']); const none = offers({ ...member, mail: false }); assert.ok(!none.some((o) => /mail/i.test(`${o.title} ${o.href}`)), 'nothing of Mail for someone who hasn’t got it'); assert.deepEqual(titles('letter', { ...member, mail: false }), []);
 });
