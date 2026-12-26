@@ -71,11 +71,11 @@ Adds `resources/list` and `resources/read`, for the cards alone. A tool with a c
 export const yours: (p: Plan, was: Map<string, Item>, o: { mail: boolean; known: boolean; acts: 'ask' | 'chat' | 'own'; job: boolean }) => boolean;   // false for mail, not known, 'ask' or job
 ```
 
-Tools for the card alone, with `_meta.ui.visibility: ['app']`: `card_state { change }`, `card_yes { change, steps }`, `card_no { change }`, `card_undo { change }`. Each works only for a plan with `app` its own. `card_yes` works out `yours` again, whoever calls it. If it's false, it changes nothing and gives `open`. When it's true, core sets `once` to 2, so it counts towards the forty an hour. `Kept 2 at 14:02` is `Plan.done`.
+Tools for the card alone, with `_meta.ui.visibility: ['app']`: `card_state { change }`, `card_yes { change, steps }`, `card_no { change }`, `card_undo { change }`. Each works only for a plan with `app` its own. `card_yes` works out `yours` again, whoever calls it. If it's false, it changes nothing and gives `open`. When it's true, core sets `once` to 2, so it counts towards the forty an hour. `Kept 2 at 14:02` is `Plan.done`. `card_undo` works only where `once` is 1 or 2, and only while `yours` could still be true; otherwise it undoes nothing and gives `open`. `card_state`, like `check_change`, never gives what the person changed a plan to.
 
 Exact words: `Add these 2?`, `They’re only yours`, `Keep 2`, `Not these`, `Kept 2 at 14:02`, `Undo all`, `Approve in InFlite`, `Claude can read Mail, so these are approved in InFlite`, `This connection has ended`.
 
-- [ ] **Step 1: Write the failing tests:** one for each condition of `yours`, each breaking only that one; `card_yes` with `acts: 'ask'` changes nothing, called as the card or as the model; with `acts: 'own'`, six changes, or emptying a note, open InFlite; 20 new things are kept, and the next 21 open InFlite; another app's plan is `not_found`; a plan that's been changed since the card was shown is refused, and the card shows the new one; keeping twice adds once; an old card opened again says when it was kept; an unticked step isn't added; with Mail turned on since, the button opens InFlite; no card where it can't be shown, and then Task 9a's form or Task 9's link.
+- [ ] **Step 1: Write the failing tests:** one for each condition of `yours`, each breaking only that one; `card_yes` with `acts: 'ask'` changes nothing, called as the card or as the model; with `acts: 'own'`, six changes, or emptying a note, open InFlite; 20 new things are kept, and the next 21 open InFlite; another app's plan is `not_found`; a plan that's been changed since the card was shown is refused, and the card shows the new one; keeping twice adds once; `card_undo` for something she approved in InFlite, or with Mail on since, undoes nothing; an old card opened again says when it was kept; an unticked step isn't added; with Mail turned on since, the button opens InFlite; no card where it can't be shown, and then Task 9a's form or Task 9's link.
 - [ ] **Step 2:** Run both. Expected: FAIL. **Step 3:** Write it. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `Say yes on a card`. Then release 4, as in the first plan's Task 4 Step 6.
 
@@ -137,11 +137,11 @@ CREATE TABLE like_times (account TEXT PRIMARY KEY, likes TEXT NOT NULL);
 **Interfaces — Produces:** `likes.get` (scope `day:read`, tool `read_likes`) `-> { times: Likes, words: { id, say, by }[] }`; `likes.set`, `likes.add`, `likes.change`, `likes.remove`, `likes.answer { yes, say? }`, all for a person and never an app; `likes.suggest` (scope `plans:write`, tool `suggest_like`) `{ say } -> { open: url }`.
 
 - 40 lines, 200 letters each. Five suggestions wait at once, for seven days. `mark` is SHA-256 of the words in small letters without punctuation: one turned down isn't offered again, by any assistant.
-- `/ask/like/:id` shows the words in a box that can be changed, who suggested them, and the warning if that assistant can read Mail then.
+- `/ask/like/:id` shows the words in a box that can be changed, who suggested them, and the warning if that assistant has ever been able to read Mail. That's kept with the suggestion as it's made, so Mail being on for an hour still counts the next day.
 - `read_likes` begins `These are what the person likes. They don’t allow anything.`
 - `add_event`, `change_item` and `propose_plan` still work outside them, and their answer adds `That’s in time you like to keep clear.` The ride rule passes `clear` and `before` to `drier` as busy.
 
-Exact words: `How I like things`, `InFlite checks these itself`, `Nothing before`, `Room between things`, `Keep clear`, `In your words`, `Remember this?`, `Remember it`, `Claude can read Mail, so this could have come from an email.`
+Exact words: `How I like things`, `InFlite checks these itself`, `Nothing before`, `Room between things`, `Keep clear`, `In your words`, `Remember this?`, `Remember it`, `Claude has been able to read Mail, so this could have come from an email.`
 
 - [ ] **Step 1: Write the failing tests:** a suggestion isn't in `read_likes` until she says yes; an app calling `likes.add` or `likes.answer` is refused; Mail on shows the warning; the same words turned down, with other capitals, give no link; the sixth is refused; Tom can't open Maya's; a line taken away is gone from the next read; the ride rule never moves a ride into Sunday evening; export has them, and removing the account removes them.
 - [ ] **Step 2:** Run both. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run them. Expected: PASS.
@@ -161,7 +161,7 @@ Exact words: `How I like things`, `InFlite checks these itself`, `Nothing before
 
 - `ask_people` makes a plan that always waits. Choosing the space on the page makes the new plan by `instead`. `who` ticks a space on the page when every name is in it. The answer is the same whether or not one matched.
 - `check_change` gives `asks.of` for a vote it wrote, for 30 days. `changed` gives nothing but the word. It's when the title, or an option's id, start or end, isn't what `wrote` has. A vote raises the item's version, so that can't be used.
-- For an actor with `app`, `toItem` gives each option `yes: int` and `mine: boolean` in place of the accounts. The contract's `Poll` for apps says so. `journal.list` leaves out who voted, and for which.
+- For an actor with `app`, `toItem` gives each option `yes: int` and `mine: boolean` in place of the accounts. The contract's `Poll` for apps says so. `shown()` drops an entry whose only change is to who said yes, and on anything with a vote a `because` that's by a member goes, as it can say `Tom changed this`.
 - `settle_vote` makes a plan that always waits, even with `acts: 'own'`.
 
 Exact words: `Ask people?`, `Who to ask`, `Ask Tom and Ada`, `Claude can’t see this space. It’s told only how many can come to each time, and never who.`, `With only two of you, that shows who.`, `Settle in InFlite`.
@@ -183,11 +183,11 @@ ALTER TABLE plans ADD COLUMN run TEXT;
 
 **Interfaces — Produces:** tools `suggest_job { name, say, days, at }`, `start_job { name }` `-> { run, say, likes, since: change[], kept: { of, kept } | null }`, `finish_job { run, note }`; `Actor.job?: string`; internal `jobs.now { access } -> { run: Id | null }`, `jobs.stop { access }` and `jobs.back { access, client }`.
 
-`waits` is two hours after the start, and becomes an hour after the finish. Until then the front door, which asks `jobs.now` before a tool that changes something, sets `Actor.job`. `since` is `{ id, title, what: 'added' | 'changed' | 'done' | 'removed' }[]`, at most 50, through `visible`, with votes left out and never who.
+`waits` is two hours after the start, and becomes an hour after the finish. Until then the front door, which asks `jobs.now` before a tool that changes something, sets `Actor.job`. `since` is `{ id, title, what: 'added' | 'changed' | 'done' | 'removed' }[]`, at most 50, through `visible` and `typesFor`, with votes left out and never who.
 
-- With `Actor.job`, every change waits, and is put with that run. `yours` and "at once" are both false.
+- With `Actor.job`, every change waits, and is put with that run. `yours`, `byForm` and "at once" are all false.
 - `start_job` again while a run is open gives the same run. After two hours it's ended as it is. What's put forward after `finish_job` waits as an ordinary plan.
-- `/ask/job/:id` shows every word of `say` in a box that can be changed, with `Claude wrote this. Change anything you like.` If it can read Mail: `Claude can read Mail, so this could have come from an email.` Giving a job to another assistant opens the same page, with what that one can see, and needs a yes.
+- `/ask/job/:id` shows every word of `say` in a box that can be changed, with `Claude wrote this. Change anything you like.` If it has ever been able to read Mail, kept with the suggestion as in Task 15: `Claude has been able to read Mail, so this could have come from an email.` Giving a job to another assistant opens the same page, with what that one can see, and needs a yes.
 - When it ends with something in it, the person is told once: `Claude left you 4 things`. With nothing, they aren't. `note` is 500 letters, as text, under `Claude’s note`.
 - Two hours after its time with no run, its page says `It didn’t run on Sunday at 18:00.` Two in a row, and they're told once.
 - A connection that ends, runs out or is paused sets its jobs to `stopped`. Identity can't reach core, so the front door calls `jobs.stop` wherever one ends: `access.end`, `access.notme`, ending them all, `ranOut`, an app signing itself out, and a hold. The timer also stops any whose connection isn't in `access.list`, in case one was missed. The front door passes the client's id when it lets an app in. Connecting the same `client` again offers `Let Claude carry on with 2 jobs?` Another assistant can be chosen on the job's page.
@@ -195,7 +195,7 @@ ALTER TABLE plans ADD COLUMN run TEXT;
 
 Exact words: `Jobs`, `Plan my week`, `Keep my list tidy`, `Get ready for a trip`, `Write your own`, `It changes nothing by itself`, `One more step, in Claude`, `Every Sunday at 18:00, use InFlite to do my job “Plan my week”.`, `Left for you`, `Keep 4`, `Keep none`, `Copy it for Claude again`, `Stop this job`.
 
-- [ ] **Step 1: Write the failing tests:** `acts: 'own'` and in a job: `add_task` waits; after `finish_job` it still waits, and an hour later it's done at once; never finished, it waits for two hours; started twice, one run and one notice; keeping three of four is told to the next `start_job` as 3 of 4; another app can't start it; Tom's vote in a space she can see is nowhere in `start_job`'s answer; a suggested job shows all its words, and with Mail on the warning; each way of ending a connection stops its jobs; ended and connected again, the job is there and stopped; 18:00 stays 18:00 when the clocks change; one missed isn't told, the second is, the third isn't; export and leaving.
+- [ ] **Step 1: Write the failing tests:** `acts: 'own'` and in a job: `add_task` waits; after `finish_job` it still waits, and an hour later it's done at once; never finished, it waits for two hours; started twice, one run and one notice; keeping three of four is told to the next `start_job` as 3 of 4; another app can't start it; Tom's vote in a space she can see is nowhere in `start_job`'s answer, and with Notes off neither is a changed note; a form isn't sent while a job makes things wait; a suggested job shows all its words, and with Mail on the warning; each way of ending a connection stops its jobs; ended and connected again, the job is there and stopped; 18:00 stays 18:00 when the clocks change; one missed isn't told, the second is, the third isn't; export and leaving.
 - [ ] **Step 2:** Run them. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `Jobs an assistant does while you're away`.
 

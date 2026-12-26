@@ -107,7 +107,7 @@ A job is a name, a time, and what to do in the person's own words. "Plan my week
 2. From then **everything that connection does waits**, even if it may do their own things at once. It goes on waiting for an hour after it says it's finished, or two hours after it started if it never does. So words planted somewhere can't have it finish early and carry on with nobody there. Someone who chats with it in that hour gets a yes to press.
 3. InFlite puts it all on one page, **Left for you**: each thing with a tick, one button, and the assistant's note, marked as its own words. They're told once. If there's nothing, they aren't told.
 
-**The words of a job matter,** because they're given to the assistant every time as the person's own. When an assistant suggests one, the page shows all of its words, says who wrote them, and lets them be changed. If that assistant can read Mail, it says they could have come from an email. Giving a job to another assistant shows them again, with what that one can see.
+**The words of a job matter,** because they're given to the assistant every time as the person's own. When an assistant suggests one, the page shows all of its words, says who wrote them, and lets them be changed. If that assistant has ever been able to read Mail, it says they could have come from an email. Giving a job to another assistant shows them again, with what that one can see.
 
 What's changed since last time is a list of things and what happened to them. It never has who did it, or anything about a vote.
 

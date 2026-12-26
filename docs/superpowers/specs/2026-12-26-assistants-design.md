@@ -96,6 +96,8 @@ The tools that read stay, and get lighter. Email comes as plain text alone, wher
 
 **At once never takes anything away.** Emptying or replacing the words of a note, leaving a day out of something that repeats, or ending or changing how it repeats, waits for a yes. Adding to the end of a note doesn't. Undo would bring it back, but the person may not notice for weeks.
 
+**It can undo only what it did at once,** and only while it may still do things at once. What someone approved in InFlite, only they can undo.
+
 **Forty an hour.** Past that, an assistant's changes wait, however it's set. A muddled or misled one can't fill someone's day.
 
 **A plan never changes once it's written.** Changing one makes another, and the old page says so. So what's approved is what was on the screen.

@@ -51,7 +51,7 @@
 
 **Files:**
 - Create: `services/identity/migrations/0011_reach.sql`, `services/identity/src/reach.ts`, `services/web/src/known.ts`
-- Modify: `services/web/src/mcp.ts`, `services/web/src/openapi.ts`, `tools/docs.mjs`, `packages/contract/src/actor.ts`, `packages/contract/src/route.ts`, `packages/contract/src/routes.ts`, `services/identity/src/access.ts`, `services/identity/src/store.ts` (`byToken`), `services/web/src/apps.ts`, `services/web/src/guard.ts`, `packages/server/src/handle.ts`
+- Modify: `services/web/src/guard.ts` (`gate`: no app with `held` gets any route), `services/web/src/mcp.ts`, `services/web/src/openapi.ts`, `tools/docs.mjs`, `packages/contract/src/actor.ts`, `packages/contract/src/route.ts`, `packages/contract/src/routes.ts`, `services/identity/src/access.ts`, `services/identity/src/store.ts` (`byToken`), `services/web/src/apps.ts`, `packages/server/src/handle.ts`
 - Test: `services/identity/test/reach.test.ts`, `services/web/test/apps.test.ts`
 
 **Interfaces — Produces:**
@@ -62,7 +62,7 @@ scopes['notes:read'] = 'Read your notes, lists and files';   // items:read becom
 export const Reach = z.object({ scopes: z.array(ScopeName), spaces: z.union([z.literal('all'), z.array(z.string().max(80)).max(100)]).describe('shared ones; their own is always in'),
   acts: z.enum(['ask', 'own']), until: Instant.nullable(),
   more: z.object({ scopes: z.array(ScopeName), spaces: z.array(z.string().max(80)).max(100), until: Instant }).optional().describe('for an hour') });
-interface Actor { /* … */ spaces?: string[]; /** the app’s name */ app?: string; acts?: 'ask' | 'own'; held?: 'person' | 'owner' }   // held is set from Task 10
+interface Actor { /* … */ spaces?: string[]; /** the app’s name */ app?: string; acts?: 'ask' | 'own'; held?: 'person' | 'owner' }   // the column and the check in `gate` are here from the start; Task 10 sets it
 export const allowed = (a: Actor, s: Scope | readonly Scope[]) => (Array.isArray(s) ? s : [s]).some((x) => may(a, x));
 // route.ts: scope?: Scope | readonly Scope[]   (a list: any one is enough)
 // reach.ts
@@ -74,12 +74,12 @@ Access gains: reach: Reach.optional(), asked: ScopeName[].optional(), known: boo
 'app.allow' body gains spaces, acts, until;  'app.grant' body gains reach, asked, known
 ```
 
-`0011_reach.sql`: `ALTER TABLE apps ADD COLUMN reach TEXT; … asked TEXT; … known INTEGER; ALTER TABLE tokens ADD COLUMN reach TEXT;`
+`0011_reach.sql`: `ALTER TABLE apps ADD COLUMN reach TEXT; … asked TEXT; … known INTEGER; … held INTEGER; ALTER TABLE tokens ADD COLUMN reach TEXT;`
 
 - `reachOf`: with no `reach`, it's the old row's scopes, plus `notes:read` if it has `items:read`; every space; `ask`; no end.
 - Every new app and token writes `reach`, and `'[]'` in `scopes`. So does `access.set` on an old one, which first copies `scopes` to `asked` if that's empty. That is what makes going back safe.
 - `export const DIRECT = ['items:write', 'mail:send', 'rides:write', 'health:write'] as const` in `actor.ts`. `app.ask` leaves them out of what it offers, and `reachOf` leaves them out of every app's scopes, old or new. A token someone made keeps them. A person's own app that used them hears `This app can put changes forward, and you approve them.`
-- `known` is true only when the client's id is in `KNOWN` in `known.ts`: exact addresses, each with its name. A client's own document or website doesn't make it known. It starts with what Step 1 finds for Claude, or empty.
+- `known` is true only when the client's id is in `KNOWN` in `known.ts`: exact addresses, each with its name. A client's own document or website doesn't make it known. It starts with what Step 1 finds for Claude, or empty. It's false whatever the id when `redirectIsLoopback`, as any program on that computer could use the same id.
 - A list of scopes is flattened in `usual` in `apps.ts`, the tool list in `mcp.ts`, the security in `openapi.ts` and `tools/docs.mjs`. The cast at `services/identity/src/access.ts:26` goes, so that the types find any other.
 - `appActor` takes scopes from identity alone. The library's token says only which connection it is.
 - `items.get`, `search` and `items.list` take `['items:read', 'notes:read']`; `READ.document` becomes `notes:read`, and `mayWrite` treats it as it does `items:read`.
@@ -99,6 +99,7 @@ test('an hour is an hour', …)                      // more until now + 1h: see
 test('no app can change its own reach', …)         // via 'app' on access.set -> 'not_allowed'
 test('no app changes anything directly', …)        // for every route that isn't GET, with an app that asked for every scope, new and old: 'not_allowed', but for plans.make and routes.plan. A token still can
 test('going back after less gives less', …)        // an old row with mail:read; access.set without it -> SELECT scopes is '[]'
+test('held stops everything', …)                   // set by hand: a tool and GET /v2/items both -> 'not_allowed'
 test('a website doesn’t make it known', …)         // https://claude.example.com/client.json, called Claude -> known false
 ```
 
@@ -114,7 +115,7 @@ test('a website doesn’t make it known', …)         // https://claude.example
 
 **Interfaces — Produces:** `visible` and `roleIn` keep their signatures and hold to `actor.spaces`. New: `export const within = (a: Actor, column: string) => string` gives ` AND <column> IN (…)` for queries that join `members`, and nothing for an actor without `spaces`. Ids are checked against `/^spc_[\w-]+$/` before they go in.
 
-For an actor with `spaces`: a `because` that's by `rule` keeps its title and loses its `text`; `journal.list` does the same; and `offersFor` gives none. That covers ones stored before this. The person still sees them all.
+For an actor with `spaces`: a `because` that's by `rule` keeps its title and loses its `text`. `shown()` in `journal.ts`, which every history goes through, `items.get`'s too, drops a rule's `why`, and its `say` becomes `Changed by InFlite`: a rule's `say` can name what a ride was moved clear of. `offersFor` gives none. That covers ones stored before this. The person still sees them all.
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -125,7 +126,7 @@ for (const [name, r] of Object.entries(routes)) if (r.scope && r.service === 'co
 test('nor can it be named, linked to, or searched for', …)   // ?space=, items.get by id, linked, search 'ZEBRA' -> not_found or empty
 test('nor written to', …)                                    // plans.make with item.space the household -> refused
 test('nor who’s in it', …)                                   // the same loop, for the account id of Tom, who’s only in the household, and photo.get of his -> not_found
-test('nor through InFlite’s own notes', …)                   // rules.run first, with Maya’s ride over ZEBRA in the household, on do and on suggest; then the same loop
+test('nor through InFlite’s own notes', …)                   // rules.run first, with Maya’s ride over ZEBRA in the household, on do and on suggest; then the same loop, and items.get of the ride, whose history says only `Changed by InFlite`
 test('members is read in one place', …)                      // every /\b(FROM|JOIN) members\b/ in src is in the test’s own list, with why it’s safe
 ```
 
@@ -216,9 +217,9 @@ If "Connect your AI" has been built, `mine.ts` is there: go to Step 5.
 export const mine: (p: Plan, was: Map<string, Item>, o: { mail: boolean }) => boolean;
 ```
 
-True only if: not `mail`; one to five steps; each is `create` or `change`; the type is `event`, `task`, or `document` of kind `note` or `list`; `space` is `me` in the item, in `was` and in the patch; `was` is there, with `source` `inflite`, not `readonly` and not `sealed`; and neither the data nor the patch has `people`, `poll`, `account` or `sealed`. A patch may not have `except` or `repeat`. It may have `notes`, `text` or `checks` only if what was there is still there whole, at the start. Anything it doesn't know is false.
+True only if: not `mail`; one to five steps; each is `create` or `change`; the type is `event`, `task`, or `document` of kind `note` or `list`; `space` is `me` in the item, in `was` and in the patch; `was` is there, with `source` `inflite`, not `readonly` and not `sealed`; and neither the data nor the patch has `people`, `poll`, `account` or `sealed`. A patch may not have `except` or `repeat`. It may have `notes`, `body` or `checks` only if what was there is still there whole, at the start. No field that had something in it may become null or empty, such as `due` or `where`. Anything it doesn't know is false.
 
-- [ ] **Step 1: Write the failing tests:** one for each condition, each with a plan that breaks only that one. Also: a private event moved to a shared space; one on a connected calendar; emptying a note, replacing half of it, and taking away a tick each wait; adding a line at its end doesn't; `except`, `repeat.until` and `repeat: null` wait.
+- [ ] **Step 1: Write the failing tests:** one for each condition, each with a plan that breaks only that one. Also: a private event moved to a shared space; one on a connected calendar; emptying a note, replacing half of it, and taking away a tick each wait; adding a line at its end doesn't; `due: null` and an empty `where` wait; `except`, `repeat.until` and `repeat: null` wait.
 - [ ] **Step 2:** Run `node --test packages/contract/test/mine.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write it. **Step 4:** Run it. Expected: PASS.
 - [ ] **Step 5:** Commit: `One rule says what's done at once`.
@@ -234,7 +235,7 @@ True only if: not `mail`; one to five steps; each is `create` or `change`; the t
 
 ```ts
 // core
-'plans.one':  GET /internal/plans/{id}   -> { plan: Plan }        // only where plans.app is actor.access; follows `next` to the newest
+'plans.one':  GET /internal/plans/{id}   -> { plan: Plan }        // only where plans.app is actor.access; follows `next` for the state, as below
 Plan gains done: Instant.optional()
 'plans.make' body gains instead: Id.optional()                    // the person's session, or the app whose plan it is
 'day.gaps':   GET /v2/day/gaps  scope day:read, tool find_free_time  { from: Day, to: Day, minutes: 15..720, after?: HHMM = '08:00', before?: HHMM = '20:00' } -> { gaps: { start: Instant, end: Instant }[] }
@@ -256,10 +257,10 @@ export const assist: Record<string, { title: string; say: string; input: z.ZodTy
 
 - Each tool that changes calls `plans.make`. If `a.acts === 'own'`, `can('mail:read')` is false and `mine` is true, it then calls `plans.approve` with `{ ...a, via: 'session', scopes: '*' }`, which keeps `app` and `access`. Core sets `once` only when `actor.app` is there and `actor.access` is the plan's `app`. If that's refused or part done, the outcome is as it came back. `propose_plan` goes the same way.
 - `plans.make` keeps `app` and `same`: SHA-256 of the title and steps, less their ids. The insert is one statement that adds nothing if that app has the same one from the last ten minutes. It then gives back that plan, unless it's been undone since: then it's a new one.
-- At most 40 steps an hour for each `app`, counted from its plans with `once` set: 1 for at once, and 2 for a yes on a form (Task 9a) or a card. Only 1 can be undone with `undo_change`. The one that goes past it waits.
-- **A plan never changes.** `instead` makes a new one with the old one's `app`, `app_name`, `same`, and later its `wishes` and `run`; the old one is `dismissed`, with `next` its id. `ask.tsx` uses it in place of making and then dismissing. Approving the old one is `changed_elsewhere`, and the page shows the new one to be read. `check_change` follows `next`, so leaving a step out isn't heard as `declined`.
+- At most 40 steps an hour for each `app`, counted from its plans with `once` set: 1 for at once, and 2 for a yes on a form (Task 9a) or a card. Only 1 can be undone with `undo_change`. The one that goes past it waits. They're counted and `once` is set in one statement, before any step runs, because `/mcp` answers up to 20 calls together.
+- **A plan never changes.** `instead` makes a new one with the old one's `app`, `app_name`, `same`, and later its `wishes` and `run`; the old one is `dismissed`, with `next` its id. `ask.tsx` uses it in place of making and then dismissing. Approving the old one is `changed_elsewhere`, and the page shows the new one to be read. `check_change` follows `next`, so leaving a step out isn't heard as `declined`. Of a plan the person changed, an app hears only the state, and which of its own steps were done. It never gets the new title, words, steps or space.
 - `space` is an id or a name, matched only among those it was given. No match is `bad_request`, naming the ones there are.
-- `undo_change` only for a plan with `app` its own and `once` set, which is when it was done at once.
+- `undo_change` works only for the app's own plan with `once` 1, while `acts` is `own`, Mail is off and nothing is waiting because of a job (Task 18). Otherwise it undoes nothing and gives `open`, where the person can.
 - `why.app` is the plan's `app_name`, as core can't ask identity, and `journal.list` gives it only to the person whose account it was.
 - `mcp.ts`: `outputSchema` on these tools alone; `destructiveHint: true` for `change_item`, `remove_item` and `undo_change`. `instructions` names each area that's off and `/settings/access/{id}`.
 
@@ -273,7 +274,8 @@ test('one can’t see or undo another’s', …)        // check_change, undo_ch
 test('nor undo what the person approved', …)      // -> not_allowed
 test('what’s approved is what was shown', …)      // a page open on the old plan, changed since -> changed_elsewhere, and nothing done
 test('one step left out is still a yes', …)       // Maya unticks one of three: check_change says part-done, never declined
-test('forty an hour', …)                          // the 41st waits; an hour on, it’s at once again
+test('forty an hour', …)                          // the 41st waits; 20 calls of five steps in one request do 40; an hour on, it’s at once again
+test('it isn’t told what she changed it to', …)   // Maya moves it to the household and approves: nothing check_change gives has the household’s name or id
 test('history names it to the person alone', …)   // Maya: 'Claude, for you'; Tom, in the shared space: 'Maya'
 test('gaps', …)                                   // back to back, overlapping, all-day (not busy), over midnight, the hour the clocks go forward
 ```
@@ -392,8 +394,8 @@ The answer is checked again from the start, with the plan and the connection as 
 ### Task 10: Pausing, and the owner's page
 
 **Files:**
-- Create: `services/identity/migrations/0014_held.sql` (`ALTER TABLE apps ADD COLUMN held INTEGER;`), `app/src/screens/settings/assistants.tsx` (`/settings/assistants/everyone`, linked from `/settings/assistants` for the owner)
-- Modify: `services/identity/src/access.ts`, `services/web/src/apps.ts`, `services/web/src/guard.ts` (`gate`), `services/web/src/mcp.ts`, `packages/contract/src/routes.ts`, `app/src/screens/assistant.tsx`, `app/src/router.ts`, `app/src/shell.tsx`
+- Create: `app/src/screens/settings/assistants.tsx` (`/settings/assistants/everyone`, linked from `/settings/assistants` for the owner)
+- Modify: `services/identity/src/access.ts`, `services/web/src/apps.ts`, `services/web/src/mcp.ts`, `packages/contract/src/routes.ts`, `app/src/screens/assistant.tsx`, `app/src/router.ts`, `app/src/shell.tsx`
 - Test: `services/identity/test/reach.test.ts`, `services/web/test/owner.test.ts`
 
 **Interfaces — Produces:**
@@ -404,7 +406,7 @@ The answer is checked again from the start, with the plan and the connection as 
 ```
 
 - `access.used` counts `did` for the last hour as it adds: over 60 of `mail.thread`, or over 600 of anything, sets `held` and tells the person `Claude is paused`, `It opened 60 emails in an hour. Let it go on, or end it.`
-- `who` is kept in identity's `settings` table. `gate` refuses every route for an actor with `held`, so `/v2` stops too.
+- `who` is kept in identity's `settings` table. `gate` has refused every route for an actor with `held` since Task 1, so `/v2` stops too, and going back a release leaves a paused one paused.
 - Held, or not allowed by the owner: `/mcp` still answers. Every tool gives `isError` and says `Maya has paused this in InFlite.` or `Whoever runs this InFlite has turned assistants off.`
 - `checked` needs `known`. `off` and `checked` also refuse at `app.ask`. `off` refuses at `/oauth/register` and gives `temporarily_unavailable` on refresh, so nothing is lost.
 
