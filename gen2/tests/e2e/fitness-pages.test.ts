@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'; import assert from 'node:assert
 import { routeOf } from '@inflite/fit/route/route.ts'; import { loop } from '../../app/test/route-made.ts'; import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { fitness, made, no, open as pretend, usual, type Made, type Says, type Seen } from './fit-pretend.ts';
 
 let b: Browser, m: Made; const out = process.env.SHOTS ?? join(tmpdir(), 'fitness-pages'); before(async () => { [b, m] = await Promise.all([launch(), made()]); }, { timeout: 120_000 }); after(async () => { await b?.close(); });
-const NARROW = { width: 320, height: 640 }, SIX = ['Today', 'Plan', 'Progress', 'Ride', 'Friends', 'You'], main = (x: Seen) => x.p.getByRole('main'), row = (x: Seen) => x.p.getByRole('navigation', { name: 'Fitness', exact: true });
+const NARROW = { width: 320, height: 640 }, SIX = ['Today', 'Season', 'Progress', 'Ride', 'Friends', 'You'], main = (x: Seen) => x.p.getByRole('main'), row = (x: Seen) => x.p.getByRole('navigation', { name: 'Fitness', exact: true });
 const ID = 'itm_moor0000000000000000', moor = { ...routeOf({ title: 'Round the moor', line: loop.line, heights: loop.heights, by: 'quiet', made: 'planned' }), id: ID, space: 'me', owner: 'acc_maya', source: 'inflite', sealed: false, readonly: false, version: 1, links: [], created: '2026-12-01T09:00:00Z', updated: '2026-12-01T09:00:00Z' }, kept: Says = { 'sync.pull': { spaces: [{ space: 'spc_maya', seq: 1, items: [moor], gone: [], reset: false }], more: false } };
 const sideways = (x: Seen) => x.p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 

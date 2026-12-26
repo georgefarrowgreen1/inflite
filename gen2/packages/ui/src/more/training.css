@@ -7,7 +7,7 @@
 .i-train-strip-w { container-type: inline-size; width: 100%; }
 .i-train-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .i-train-strip a { display: grid; justify-items: center; align-content: start; gap: var(--s1); height: 100%; min-height: var(--tap); padding: var(--s2) 0; border-radius: var(--r-field); color: var(--ink); text-decoration: none; text-align: center; }
-.i-train-strip a:hover { background: var(--quiet); } .i-train-strip a[aria-current] { background: var(--lime-tint); }
+.i-train-strip a:hover { background: var(--quiet); } .i-train-strip a[aria-current] { background: var(--warn-tint); }
 .i-train-strip b { font-size: var(--t2); font-weight: 600; color: var(--mut); } .i-train-strip [aria-current] b { color: var(--ink); font-weight: var(--bold); }
 .i-train-strip a > span:not(.i-sr) { font-size: var(--t1); font-variant-numeric: tabular-nums; line-height: 1.25; } .i-train-strip a:has([data-is="rest"], [data-is="missed"]) > span { color: var(--mut); } .i-train-strip a[data-mark] > span:not(.i-sr) { color: var(--ink); font-weight: var(--bold); }
 .i-train-strip i { position: relative; display: block; width: 24px; height: 56px; border-block-end: 2px solid var(--dry); }

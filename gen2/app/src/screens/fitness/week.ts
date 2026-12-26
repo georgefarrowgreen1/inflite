@@ -174,15 +174,6 @@ export function todayOf(f: Pick<Fitness, 'today' | 'settings'>): Today {
 export const nextSaid = (s: Planned | null, today: string): string => { if (!s) return ''; const n = daysFrom(today, s.day), d = dayShort(s.day, today); return `${n === 1 ? 'Tomorrow' : 'Next'}: ${s.workout.name}, ${minutesSaid(s.is.minutes)}${n > 1 ? `, on ${d}` : ''}.`; };
 /** How long it was beside what was asked. A few minutes either way is what was asked. */
 export function matchSaid(asked: number, was: number): string { const off = Math.round(was - asked), n = Math.abs(off); return n <= Math.max(5, asked * .1) ? 'Matches what was planned' : `${n < 60 ? count(n, 'minute') : minutesSaid(n)} ${off > 0 ? 'longer' : 'shorter'} than planned`; }
-const clock = (s: number) => { const n = Math.round(s), h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, two = (x: number) => String(x).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(n % 60)}` : `${m}:${two(n % 60)}`; };
-const long = (secs: number) => secs < 60 ? count(secs, 'second') : secs === 3600 ? 'hour' : secs < 3600 ? secs === 60 ? 'minute' : `${secs / 60} minutes` : minutesSaid(secs / 60);
-type Best = AnswerOf<'fitness.records'>['bests'][number];
-/** The one of an activity's new bests most worth saying: twenty minutes before the rest, and the longest run. Nothing without one to beat. */
-export function bestSaid(id: string, bests: Best[]): string | null {
-  const mine = bests.filter((b) => b.id === id && b.before !== undefined), watts = mine.filter((b) => b.kind === 'power').sort((a, b) => Math.abs(Math.log(a.at / 1200)) - Math.abs(Math.log(b.at / 1200)))[0], run = mine.filter((b) => b.kind !== 'power').sort((a, b) => b.at - a.at)[0];
-  if (watts && watts.value > watts.before!) return `Your best ${long(watts.at)} yet: ${Math.round(watts.value)} W, ${Math.max(1, Math.round(watts.value - watts.before!))} W more`;
-  return run && run.value < run.before! ? `Your fastest ${run.name} yet: ${clock(run.value)}, ${((n) => n < 60 ? `${count(n, 'second')} quicker` : `${clock(n)} quicker`)(Math.max(1, Math.round(run.before! - run.value)))}` : null;
-}
 /** What the readiness is from, in figures: only those there are. */
 export function nightSaid(n: Fitness['today']['night']): [string, string][] { return !n ? [] : [...(n.minutes ? [[minutesSaid(n.minutes), 'asleep'] as [string, string]] : []), ...(n.rest ? [[String(n.rest), 'resting heart rate'] as [string, string]] : []), ...(n.hrv ? [[`${Math.round(n.hrv)} ms`, `heart rate variability${n.low && n.high ? n.hrv < n.low ? ', under your usual' : n.hrv > n.high ? ', over your usual' : ', normal for you' : ''}`] as [string, string]] : [])]; }
 

@@ -36294,8 +36294,16 @@
               "type": "object",
               "properties": {
                "id": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                 },
+                 {
+                  "type": "string",
+                  "const": "new"
+                 }
+                ]
                },
                "name": {
                 "type": "string"
@@ -36402,8 +36410,16 @@
               "type": "object",
               "properties": {
                "id": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                 },
+                 {
+                  "type": "string",
+                  "const": "new"
+                 }
+                ]
                },
                "revision": {
                 "type": "integer",
@@ -36794,8 +36810,16 @@
               "type": "object",
               "properties": {
                "id": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                 },
+                 {
+                  "type": "string",
+                  "const": "new"
+                 }
+                ]
                },
                "name": {
                 "type": "string"
@@ -36902,8 +36926,16 @@
               "type": "object",
               "properties": {
                "id": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                 },
+                 {
+                  "type": "string",
+                  "const": "new"
+                 }
+                ]
                },
                "revision": {
                 "type": "integer",

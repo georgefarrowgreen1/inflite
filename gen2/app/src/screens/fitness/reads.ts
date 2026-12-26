@@ -1,8 +1,9 @@
 // What Fitness's front page, its plan and a session ask InFlite for, and every change they make. No other file of theirs names a route, so
 // that a change to one is a change here. What can be done with no connection is a change to an item, which waits; the rest is a call.
-import type { AnswerOf, Check, FitBrief, Fitness, Session, Went } from '@inflite/contract';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AnswerOf, Check, FitBrief, Fitness, Season, SendBody, Session, Stretch, Went } from '@inflite/contract';
 import { say } from '@inflite/ui';
-import { answer, call, changes, did, failed, items, online, refresh, useRoute, type Read } from '../../data.ts';
+import { answer, call, changes, did, failed, items, newId, online, refresh, useRoute, type CallFailed, type Read } from '../../data.ts';
 import { putBack } from '../../parts/acts.tsx'; import { nowHere } from '../../parts/now.ts'; import { useHome, type Home } from '../../parts/rooms.tsx'; import { addDays, instantOn, timeAt } from '../../parts/words.ts';
 import { badStart, movedSaid } from './week.ts';
 
@@ -26,8 +27,7 @@ export function useDone(from: string, to: string): Read<{ activities: FitBrief[]
   return { ...a, data: !a.data || cursor && b.waiting ? undefined : { activities: [...a.data.activities, ...b.data?.activities ?? []] }, waiting: a.waiting || b.waiting };
 }
 export const useForm = (from: string, to: string) => useRoute('fitness.progress', { query: { from, to } }, { hold: true });
-/** Asked only when an activity has a best in it: `sport` is null otherwise. */
-export const useBests = (sport: Session['sport'] | null) => useRoute('fitness.records', sport && { query: { sport } }), useSources = () => useRoute('connections.list', {}, { fresh: 60e3 });
+export const useSources = () => useRoute('connections.list', {}, { fresh: 60e3 });
 export const useSession = (id: string) => useRoute('session.get', { params: { id } });
 export const useWorkouts = (sport: Session['sport']) => useRoute('workouts.list', { query: { sport } });
 /** The hours of a day where home is, or nothing when that isn't known, or it's done indoors. */
@@ -65,4 +65,28 @@ export async function tell(day: string, check: Check): Promise<string | null> { 
 export async function endPlan(): Promise<void> {
   const { data: f } = await answer('fitness.get', {}), was = f.settings.plan, set = async (plan: Fitness['settings']['plan']) => { const now = await call('fitness.get', {}); await call('fitness.set', { body: { version: now.version, settings: { plan } } }); again(); };
   await set({ is: 'none' }); say('Your plan has ended', was.is === 'none' ? undefined : () => { void set(was).then(() => say('Your plan is back'), (e: unknown) => say(failed(e).message)); });
+}
+
+/* ---- the season ---- */
+export const useSeason = (on = true) => useRoute('season.get', on ? {} : null);
+/** What one that's done did for them. */
+export const useAfter = (id: string | null) => useRoute('fitness.after', id ? { params: { id } } : null);
+export type Ask = SendBody<'season.try'>; export interface Tried { season: Season; says: string[]; days?: number[] }
+/** What the year would be, asked a moment after they've stopped changing it. What was last said stays until there's something else to say. */
+export function useTry(ask: Ask | null): { of: Tried | null; /** it's of what's asked now */ ready: boolean; error: CallFailed | null } {
+  const key = ask ? JSON.stringify(ask) : '', [got, set] = useState<{ key: string; of: Tried | null; error: CallFailed | null }>({ key: '', of: null, error: null }), first = useRef(true), up = online.value;
+  useEffect(() => { if (!key) return; let on = true; const t = setTimeout(() => { call('season.try', { body: JSON.parse(key) as Ask }).then((of) => { if (on) set({ key, of, error: null }); }, (e: unknown) => { if (on) set((was) => ({ key, of: was.of, error: failed(e) })); }); }, first.current ? 0 : 250); first.current = false; return () => { on = false; clearTimeout(t); }; }, [key, up]);
+  return { of: got.of, ready: !!key && got.key === key && !got.error, error: got.key === key ? got.error : null };
+}
+type New = Omit<Stretch, 'id' | 'revision'>; const keep = (id: string, revision: number, s: New) => call('breaks.set', { params: { id }, body: { revision, ...s } }), drop = (id: string) => call('breaks.remove', { params: { id } });
+const wrong = (e: unknown) => say(failed(e).message), undo = (go: () => Promise<unknown>) => () => { void go().then(() => { again(); say('It’s as it was'); }, wrong); };
+/** Says they're away, busy, ill or hurt, or changes it (`was`). The plan goes round it, and there's a way back. */
+export async function setBreak(s: New, was: Stretch | null, text?: string): Promise<void> {
+  const id = was?.id ?? `brk_${newId('key')}`, r = await keep(id, was?.revision ?? 0, s); again(); say([text, r.changed ?? (text ? null : 'Your plan’s changed')].filter(Boolean).join('. '), undo(() => { if (!was) return drop(id); const { id: _, revision: __, ...old } = was; return keep(id, r.stretch.revision, old); }));
+}
+export async function dropBreak(was: Stretch, text: string): Promise<void> { const { id, revision: _, ...old } = was, r = await drop(id); again(); say([text, r.changed].filter(Boolean).join('. '), undo(() => keep(id, 0, old))); }
+/** The time they have, day by day, and the plan with it. */
+export async function setDays(days: number[]): Promise<void> {
+  const f = await call('fitness.get', {}), was = f.settings.days, set = async (d: number[], version: number) => { const r = await call('fitness.set', { body: { version, settings: { days: d } } }); again(); return r; };
+  await set(days, f.version); say('Your season’s changed', undo(async () => { const now = await call('fitness.get', {}); await set(was, now.version); }));
 }

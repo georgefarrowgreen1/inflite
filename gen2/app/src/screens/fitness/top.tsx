@@ -7,7 +7,7 @@ import { load, me } from '../../data.ts'; import { at } from '../../router.ts';
 import { Me } from '../../parts/me.tsx';
 import { useAstra, useFitnessHome } from './reads.ts';
 
-export const PARTS = { today: ['Today', '/fitness'], plan: ['Plan', '/fitness/plan'], progress: ['Progress', '/fitness/progress'], ride: ['Ride', '/fitness/ride'], friends: ['Friends', '/fitness/friends'], you: ['You', '/fitness/you'] } as const;
+export const PARTS = { today: ['Today', '/fitness'], season: ['Season', '/fitness/season'], progress: ['Progress', '/fitness/progress'], ride: ['Ride', '/fitness/ride'], friends: ['Friends', '/fitness/friends'], you: ['You', '/fitness/you'] } as const;
 export type Part = keyof typeof PARTS;
 const MORE: [label: string, href: string, mine?: 'owner'][] = [['Activities', '/fitness/activities'], ['Routes', '/fitness/routes'], ['Workouts', '/fitness/workouts'], ['Races', '/fitness/races', 'owner'], ['Bikes and shoes', '/fitness/gear'], ['Your numbers', '/fitness/numbers'], ['Where it comes from', '/fitness/sources'], ['Fitness settings', '/settings/fitness'], ['Bin', '/bin?kind=activity']];
 /** What the pages from before have instead, for someone whose training is still in the older InFlite. */

@@ -86,11 +86,11 @@ function Along({ weeks, at, home, label, set, style }: { weeks: SeasonAt[]; at: 
 /* ---- the day ---- */
 export type AnswerIs = 'hard' | 'easy' | 'rest'; const UNDER: Record<AnswerIs, SeasonSky> = { hard: 'day', easy: 'dawn', rest: 'night' }, HIGH: Record<AnswerIs, number> = { hard: 142, easy: 96, rest: 58 };
 /** Today's one answer, in two words, over the hills that are today's session. `why` is a line; the buttons are its children. */
-export function DayAnswer({ is, day, word, why, what, hills, children }: Kids & { is: AnswerIs; day: string; word: string; why?: string; what: string; hills: Height[] }) {
+export function DayAnswer({ is, day, word, why, what, href, hills, children }: Kids & { is: AnswerIs; day: string; word: string; why?: string; what: string; /** the session itself */ href?: string; hills: Height[] }) {
   const id = useId(), { box, head, foot, room } = useRoom(`${word}${why}${what}`), land = useMemo(() => { if (!room) return null; const end = room.to - 18, top = Math.min(end - 40, Math.max(end - HIGH[is], room.from + 16)), most = Math.max(...hills.map((h) => h.value), .01); return landOf({ points: hills, lo: 0, hi: most, wide: room.wide, tall: room.tall, top, foot: end, rough: .7, steep: 1, seed: is === 'hard' ? 6 : is === 'easy' ? 9 : 12 }); }, [room, hills, is]);
   const sun: Lit['sun'] = !land ? [0, 0, 0] : is === 'hard' ? [land.of.wide - 52, 66, 22] : is === 'easy' ? [land.of.wide * .72, land.over(land.of.wide * .72) - 4, 24] : [land.of.wide - 72, 92, 17];
   return <section class="i-season" data-of={is} data-sky={UNDER[is]} aria-labelledby={id} ref={box}>{land && <Picture land={land} id={id} sun={sun} ground={[{ at: 0, of: 'a' }, { at: .6, of: 'b' }, { at: 1, of: 'c' }]} stars={is === 'rest'}>{is !== 'rest' && <path data-of="gone" d={pathOf(land.ridge(0, land.of.wide, 2))} />}</Picture>}
-    <div class="i-season-head" data-big ref={head}><p>{day}</p><h2 id={id}>{word}</h2>{why && <p>{why}</p>}</div><i class="i-season-gap" /><div class="i-season-foot" ref={foot}><b class="i-season-what">{what}</b>{children && <div class="i-season-acts">{children}</div>}</div></section>;
+    <div class="i-season-head" data-big ref={head}><p>{day}</p><h2 id={id}>{word}</h2>{why && <p>{why}</p>}</div><i class="i-season-gap" /><div class="i-season-foot" ref={foot}><b class="i-season-what">{href ? <a href={href}>{what}</a> : what}</b>{children && <div class="i-season-acts">{children}</div>}</div></section>;
 }
 /** What was done, drawn as it went, with the best of it in gold. */
 export function DayDone({ was, title, hills, best, figures, children }: Kids & { was: string; title: string; hills: Height[]; best?: { from: number; to: number; said: string } | null; figures: { value: string; name: string }[] }) {
@@ -104,6 +104,8 @@ export function DayDone({ was, title, hills, best, figures, children }: Kids & {
 export const SeasonWait = ({ label, of = 'year' }: { label: string; of?: 'year' | 'easy' | 'if' | 'done' }) => <div class="i-season" role="status" aria-label={label} data-of={of} data-wait />;
 
 /* ---- under it ---- */
+/** What's under it: one after another on a phone, and side by side where there's room. */
+export const SeasonCols = ({ children }: Kids) => <div class="i-season-cols">{children}</div>;
 /** What's against what's usual: a bar as long as it goes, the usual part of it, and where this one is. `at`, `lo` and `hi` are 0 to 1 along it. */
 export interface WhyRow { key: string; glyph: GlyphName; name: string; value: string; usual?: string; at?: number; lo?: number; hi?: number; off?: boolean }
 export const WhyRows = ({ label, rows }: { label: string; rows: WhyRow[] }) => <ul class="i-season-why" role="list" aria-label={label}>{rows.map((x) => <li key={x.key} data-off={x.off || undefined}><Glyph name={x.glyph} /><b>{x.name}</b><span>{x.value}</span>{x.at !== undefined && <i aria-hidden="true" style={{ '--at': pct(x.at), '--lo': pct(x.lo ?? 0), '--hi': pct(x.hi ?? 0) }} />}{x.usual && <small>{x.usual}</small>}</li>)}</ul>;

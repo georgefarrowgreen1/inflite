@@ -1,0 +1,54 @@
+// What a season says: its line through the year, what's coming, today's one answer, and what being ill or hurt does to the plan.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { Fitness, Season, SeasonRace, Session, Stretch } from '@inflite/contract';
+import { TODAY, fitness, on, season, session } from './fit-answers.ts'; import { usedOf } from '../src/parts/fit/workout.ts';
+import { FELT, answerOf, awayIn, badIn, barsOf, betterOf, comingIn, costSaid, feltAs, figuresIn, flagsIn, gainSaid, hurtOf, illOf, lastsSaid, mainNext, monthsIn, movedTo, nowIn, offSaid, phaseSaid, pictureSaid, stillOf, weeksIn, whyOf, wouldBe, wrongDays } from '../src/screens/fitness/season-words.ts';
+
+const race = (over: Partial<SeasonRace>): SeasonRace => ({ ...season.races[0]!, ...over }), with_ = (over: Partial<Season>): Season => ({ ...season, ...over }), brk = (over: Partial<Stretch>): Stretch => ({ id: 'brk_x', revision: 3, kind: 'ill', from: TODAY, ...over });
+
+test('its line is in order, meets this morning and each race, and stays inside the year', () => {
+  const w = weeksIn(season), ats = w.map((x) => x.at); assert.deepEqual(ats, [...ats].sort((a, b) => a - b)); assert.ok(ats[0]! >= 0 && ats.at(-1)! <= 1); assert.equal(w.find((x) => x.at === nowIn(season))?.value, season.fitness);
+  const r = season.races[0]!, its = w.find((x) => x.title === r.name)!; assert.equal(its.value, r.fitness); assert.ok(w.filter((x) => Math.abs(x.at - its.at) < 3 / 365).length === 1, 'nothing beside a race to make a step of it');
+  assert.ok(w.some((x) => x.detail?.startsWith('Lisbon, ')), 'a week away is said to be'); const m = monthsIn(season); assert.equal(m.filter((x) => x.now).length, 1); assert.equal(m.find((x) => x.now)?.name, 'Dec'); assert.equal(m.reduce((n, x) => n + x.share, 0), (Date.parse(season.to) - Date.parse(season.from)) / 864e5 + 1, 'every day of it is in a month');
+});
+test('what’s asked about is drawn as that, and never as if it were so', () => {
+  const s = with_({ races: [...season.races, race({ id: 'new', name: 'Coast 100', day: on(200), days: 200, fitness: 50 })], breaks: [...season.breaks, { id: 'new', revision: 0, kind: 'away', from: on(30), to: on(36) }] });
+  assert.deepEqual(flagsIn(s).map((f) => !!f.asked), [false, true]); assert.equal(awayIn(s).length, season.breaks.length); assert.deepEqual(wouldBe(season, s).slice(0, 2).map((x) => x.name), [`fitness for ${season.races[0]!.name}`, 'fitness for Coast 100']);
+  const less = with_({ races: [race({ fitness: 54 })], hours: season.hours - 60 }); assert.deepEqual(wouldBe(season, less)[0], { value: '54', was: '56', name: `fitness for ${season.races[0]!.name}` }); assert.ok(wouldBe(season, less).at(-1)!.was); assert.equal(wouldBe(season, season)[0]!.was, undefined, 'the same isn’t struck through');
+});
+test('what it costs is said as it is', () => {
+  const at = (n: number) => with_({ races: [race({ fitness: n })] }), n = season.races[0]!.name; assert.equal(costSaid(season, season), `${n} is still on time.`); assert.equal(costSaid(season, at(55)), `It costs you very little: 55 on the day of ${n}, not 56.`); assert.match(costSaid(season, at(52))!, /a little: 52/); assert.match(costSaid(season, at(40))!, /some of it: 40/); assert.equal(costSaid(season, with_({ races: [] })), null);
+});
+test('what’s coming is soonest first, without what’s been', () => {
+  const s = with_({ races: [race({ id: 'old', day: on(-9), days: -9, state: 'been' }), race({}), race({ id: 'fun', name: 'Park run', matters: 'fun', day: on(4), days: 4 }), race({ id: 'b', name: 'Warm-up', matters: 'some', day: on(40), days: 40, taper: 5 })], breaks: [brk({ from: on(-9), to: on(-3) }), ...season.breaks] }), rows = comingIn(s);
+  assert.deepEqual(rows.map((r) => r.title), ['Park run', 'Lisbon, for a week', 'Warm-up', season.races[0]!.name]); assert.deepEqual(rows.map((r) => r.detail), ['For the fun of it', 'Nothing planned, and easy days when you’re back', 'Five easier days before it', 'The big one. Twelve lighter days first']); assert.equal(mainNext(s)?.id, season.races[0]!.id); assert.equal(comingIn(s, 2).length, 2);
+  assert.deepEqual(['a day', 'three days', 'a week', 'two weeks'], [1, 3, 7, 14].map(lastsSaid)); assert.match(comingIn(with_({ races: [], breaks: [brk({ from: on(-2) })] }))[0]!.detail!, /waiting until you’re better/);
+});
+test('two figures, and the picture in words', () => {
+  assert.deepEqual(figuresIn(season).map((f) => f.value), ['41', '56']); assert.match(figuresIn(season)[0]!.name, /^fitness now, up 5 since /); assert.match(figuresIn(with_({ guessed: true }))[0]!.name, /first guess/); assert.match(figuresIn(with_({ races: [] }))[1]!.name, /^a week/);
+  assert.match(pictureSaid(season), /It’s 41 now, and about 56 for /); assert.equal(phaseSaid({ ...season.weeks[0]!, phase: 'build', nth: 3 }), 'Building, 3rd of 4 weeks'); assert.equal(phaseSaid({ ...season.weeks[0]!, phase: 'taper', nth: 1 }), 'Easing off'); assert.equal(phaseSaid(undefined), undefined);
+});
+test('today is one answer', () => {
+  const o = { zone: 'Europe/London', today: TODAY, n: usedOf(fitness.numbers) }, ask = (f: Partial<Fitness['today']>, s: Session | null, more: Partial<Fitness> = {}) => answerOf({ ...fitness, race: null, next: { ...session, day: on(2) }, ...more, today: { ...fitness.today, off: null, ...f } }, s, o), hard = { ...session, is: { ...session.is, hard: true } }, soft = { ...session, is: { ...session.is, hard: false } };
+  assert.equal(ask({}, hard).word, 'Go hard'); assert.ok(ask({}, hard).hills.length > 4); assert.equal(ask({}, soft).word, 'Go easy'); assert.equal(ask({}, { ...soft, eased: { was: 'Hill repeats', say: 'You slept badly' } }).why, 'You slept badly.'); assert.deepEqual([ask({}, null).word, ask({}, null).what], ['Rest', 'Nothing planned. Back on it on Thursday']); assert.equal(ask({}, null, { next: null }).what, 'Nothing planned today');
+  assert.match(ask({ off: brk({}) }, null).why!, /Get better first/); assert.equal(ask({ off: brk({}) }, null).what, 'Nothing planned until you’re better'); assert.equal(ask({}, hard, { race: { id: 'r', name: 'Summit 160', day: TODAY, days: 0 } }).word, 'Race day');
+  const at = (day: string, name: string, is = true): Session => ({ ...session, id: `itm_${day}`, day, state: 'planned', workout: { ...session.workout, name }, is: { ...session.is, hard: is } }), eased = { ...soft, eased: { was: 'Hill repeats', say: 'x' } };
+  assert.equal(movedTo(eased, [at(on(4), 'Threshold'), at(on(2), 'Easy spin', false), at(on(5), 'Hill repeats')])?.title, 'Hill repeats moves to Sunday'); assert.equal(movedTo(eased, [at(on(4), 'Threshold')])?.title, 'Your next hard one’s on Saturday'); assert.equal(movedTo(eased, [at(on(1), 'Easy spin', false)]), null);
+});
+test('why, beside what’s usual, always on its line', () => {
+  for (const r of whyOf([{ what: 'sleep', now: 200, low: 420, high: 465, ok: false }, { what: 'rest', now: 49, low: 47, high: 52, ok: true }, { what: 'load', now: 9000, low: 240, high: 390, ok: false }] as Fitness['today']['why'])) { const at = r.at!, lo = r.lo!, hi = r.hi!; assert.ok(at >= 0 && at <= 1 && lo < hi, r.key); if (r.key === 'rest') assert.ok(at > lo && at < hi && !r.off); else assert.ok(r.off && (at < lo || at > hi)); }
+});
+test('being hurt stops only what it should, and says where to go', () => {
+  const both = { run: true, swim: true } as Fitness['settings'], ride = { run: false, swim: false } as Fitness['settings'], a = hurtOf('knee', 'some', TODAY, both); assert.deepEqual([a.title, a.stretch.to, a.stretch.sports, a.stretch.worse], ['Short, easy runs until Friday', on(2), ['run'], undefined]);
+  const b = hurtOf('knee', 'moves', TODAY, both); assert.deepEqual([b.title, b.stretch.to, b.stretch.worse], ['No running for a week', on(6), true]); assert.match(b.care, /swells, gives way or still hurts next Tuesday/); assert.equal(hurtOf('knee', 'moves', TODAY, ride).title, 'No training for a week'); assert.equal(hurtOf('shoulder', 'some', TODAY, both).title, 'Short, easy swims until Friday');
+  for (const p of ['knee', 'back', 'neck', 'other', 'shoulder'] as const) { const c = hurtOf(p, 'stops', TODAY, both); assert.deepEqual([c.stretch.to, c.stretch.worse, c.press], [undefined, true, 'Hold my plan']); assert.match(c.care, /111/); assert.match(c.care, /999|A&E/); assert.equal(badIn(p).length, 3); } for (const bad of ['some', 'moves', 'stops'] as const) assert.match(hurtOf('other', bad, TODAY, both).care, /999 for sudden chest pain/); assert.match(hurtOf('back', 'stops', TODAY, both).care, /can’t pee/);
+});
+test('a cold is two easy days, and anything more is none until it’s gone', () => {
+  assert.deepEqual([illOf('cold', on(-1), TODAY).stretch.to, illOf('cold', on(-1), TODAY).stretch.worse], [on(1), undefined]); for (const k of ['chest', 'stomach'] as const) { const x = illOf(k, TODAY, TODAY); assert.deepEqual([x.stretch.to, x.stretch.worse], [undefined, true]); assert.match(x.care, /999/); assert.match(x.care, /111/); }
+  assert.equal(offSaid(brk({ kind: 'away', to: on(3) }), TODAY), null); assert.deepEqual(offSaid(brk({ from: on(-1) }), TODAY), { asks: false, better: 'I’m better', title: 'You’re ill, since Monday', detail: 'Your plan waits until you’re better.' }); const last = offSaid(brk({ kind: 'hurt', name: 'Knee', from: on(-2), to: TODAY }), TODAY)!; assert.deepEqual([last.title, last.asks, last.still], ['How’s your knee now?', true, 'Still hurts']);
+  assert.equal(betterOf(brk({}), TODAY), null, 'one that only began today never was'); assert.deepEqual(betterOf(brk({ from: on(-3), worse: true }), TODAY), { kind: 'ill', from: on(-3), worse: true, to: on(-1) }); assert.equal(stillOf(brk({ kind: 'hurt', worse: true }), TODAY).to, on(6)); assert.equal(stillOf(brk({ kind: 'hurt' }), TODAY).to, on(2)); assert.equal(stillOf(brk({}), TODAY).to, on(1));
+});
+test('how it felt, what it did, and days that can’t be', () => {
+  assert.deepEqual([null, 1, 5, 6, 10].map(feltAs), ['', '2', '6', '6', '10']); assert.equal(FELT.length, 5); assert.deepEqual(gainSaid({ gained: 1.2, fitness: 42, best: null, race: { name: 'Summit 160', days: 1 }, changed: null }), { by: '+1', say: 'Fitness is 42. 1 day to Summit 160.' }); assert.equal(gainSaid({ gained: .3, fitness: 42, best: null, race: null, changed: null })?.by, '+0.3'); assert.equal(gainSaid({ gained: 0, fitness: 0, best: null, race: null, changed: null }), null);
+  assert.deepEqual(wrongDays(on(1), on(2), TODAY), {}); assert.ok(wrongDays('', on(2), TODAY).from); assert.ok(wrongDays(on(2), on(1), TODAY).to); assert.ok(wrongDays(on(-5), on(-2), TODAY).to);
+  assert.equal(barsOf([{ date: TODAY, lines: [] }, { date: on(1), lines: [] }], TODAY, { name: 'Summit 160', day: on(1) }).days[1]!.word, 'Race'); assert.equal(barsOf([], TODAY, null).foot, 'Nothing this week yet');
+});

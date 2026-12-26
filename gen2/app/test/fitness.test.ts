@@ -1,7 +1,7 @@
 // What Fitness works out for itself: the week, what's to come, moving a session, form in words, and lines on a map.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { badStart, besideOf, betterTime, daysFor, daysOf, firstSlot, formSaid, fromHash, missed, mondayOf, outThen, paceOf, reasonOf, saidOf, signed, stateSaid, sumsOf, takenIn, toFive, toHash, trainers, weekName, weeksOf, type Session, type Week } from '../src/screens/fitness/week.ts';
-import { askedDay, asNow, bestSaid, briefSaid, clashOf, comingSaid, eating, fitsSaid, hardSaid, headSaid, kilojoules, lateOf, lightSaid, linesOf, markOf, matchSaid, monthLoad, movedSaid, nextSaid, nightSaid, placed, planWeeks, sendSaid, spotsOf, stoppedOf, strengthAfter, stripOf, swapOf, todayOf, weekAfter, weekDetail, weekSums, weeksChart, zoneMinutes, type Planned, type Spot } from '../src/screens/fitness/week.ts';
+import { askedDay, asNow, briefSaid, clashOf, comingSaid, eating, fitsSaid, hardSaid, headSaid, kilojoules, lateOf, lightSaid, linesOf, markOf, matchSaid, monthLoad, movedSaid, nextSaid, nightSaid, placed, planWeeks, sendSaid, spotsOf, stoppedOf, strengthAfter, stripOf, swapOf, todayOf, weekAfter, weekDetail, weekSums, weeksChart, zoneMinutes, type Planned, type Spot } from '../src/screens/fitness/week.ts';
 import type { Fitness } from '@inflite/contract'; import { answers, brief, session as asked, settings, workout } from './fit-answers.ts';
 import { decode, encode, evenly, keepable, type Line } from '@inflite/fit/route/line.ts'; import { drawn, lineSaid, longest, metresFrom } from '../src/screens/fitness/route.ts';
 import { lengthName } from '../src/parts/words.ts';
@@ -116,12 +116,6 @@ test('an address can ask for any day a plan could have, and for one that couldnâ
 test('whatâ€™s next, and how what was done compares', () => {
   assert.deepEqual([nextSaid(null, TODAY), nextSaid(ses('a', '2026-12-17'), TODAY), nextSaid(ses('a', '2026-12-19', {}, { minutes: 90 }), TODAY), nextSaid(ses('a', '2026-12-28'), TODAY)], ['', 'Tomorrow: Easy spin, 1 h.', 'Next: Easy spin, 1 h 30 min, on Saturday.', 'Next: Easy spin, 1 h, on 28 December.']);
   assert.deepEqual([[60, 62], [60, 78], [60, 40], [180, 196], [60, 55], [60, 140], [30, 24]].map(([a, b]) => matchSaid(a!, b!)), ['Matches what was planned', '18 minutes longer than planned', '20 minutes shorter than planned', 'Matches what was planned', 'Matches what was planned', '1 h 20 min longer than planned', '6 minutes shorter than planned']);
-});
-test('a new best is said by its length, and only when there was one to beat', () => {
-  const b = (kind: string, at: number, name: string, value: number, before?: number, id = 'x') => ({ kind, at, name, value, id, day: TODAY, ...(before === undefined ? {} : { before }) }) as unknown as Parameters<typeof bestSaid>[1][number];
-  assert.equal(bestSaid('x', [b('power', 300, '5 minutes', 300, 290), b('power', 1200, '20 minutes', 268, 259)]), 'Your best 20 minutes yet: 268 W, 9 W more'); assert.equal(bestSaid('x', [b('power', 3600, 'An hour', 240, 236)]), 'Your best hour yet: 240 W, 4 W more'); assert.equal(bestSaid('x', [b('power', 5, '5 seconds', 800, 790)]), 'Your best 5 seconds yet: 800 W, 10 W more');
-  assert.equal(bestSaid('x', [b('distance', 5000, '5 km', 1490, 1514)]), 'Your fastest 5 km yet: 24:50, 24 seconds quicker'); assert.equal(bestSaid('x', [b('distance', 21_097, 'half marathon', 6300, 6400)]), 'Your fastest half marathon yet: 1:45:00, 1:40 quicker');
-  assert.equal(bestSaid('x', [b('power', 1200, '20 minutes', 268)]), null); assert.equal(bestSaid('y', [b('power', 1200, '20 minutes', 268, 259)]), null); assert.equal(bestSaid('x', []), null);
 });
 test('a night in figures, and only those there are', () => {
   assert.deepEqual(nightSaid(null), []); assert.deepEqual(nightSaid({ day: TODAY, source: 'garmin', minutes: 460, rest: 48, hrv: 40, low: 49, high: 66 } as never), [['7 h 40 min', 'asleep'], ['48', 'resting heart rate'], ['40 ms', 'heart rate variability, under your usual']]); assert.deepEqual(nightSaid({ day: TODAY, source: 'you', minutes: 450 } as never), [['7 h 30 min', 'asleep']]);
