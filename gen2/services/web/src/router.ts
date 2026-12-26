@@ -8,7 +8,7 @@ import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw,
 import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
-import { SESSION, addressOf, bearerOf, cookieOf, counted, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
+import { SESSION, SOCKETS, addressOf, bearerOf, cookieOf, counted, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
@@ -58,8 +58,6 @@ async function bodyOf(r: Request, n: RouteName): Promise<unknown> {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
 }
 const PASS = ['content-type', 'content-length', 'range', 'if-none-match', 'if-range'], SHOW = ['content-type', 'content-length', 'content-disposition', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-security-policy', 'location', 'retry-after', 'content-language'];
-/** The addresses that open a stream both ways, and not a page or a file. Only a page of ours may. */
-const SOCKETS = new Set<RouteName>(['live', 'astra.world', 'astra.pair']);
 async function bytes(w: World, r: Request, n: RouteName, a: Actor | null, given: Input): Promise<Response> {
   const spec = specOf(n), live = SOCKETS.has(n), h = new Headers(); for (const k of live ? ['upgrade', 'sec-websocket-protocol', 'sec-websocket-key', 'sec-websocket-version'] : fromOutside(n) ? [...PASS, 'authorization', 'x-signature'] : PASS) { const v = r.headers.get(k); if (v !== null) h.set(k, v); }
   const input = checkIn(n, given); await limitRoute(w, n, a, input.params);

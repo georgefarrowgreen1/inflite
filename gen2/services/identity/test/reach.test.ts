@@ -31,6 +31,8 @@ test('a token from before keeps all it had, what changes things too', async () =
 });
 test('one let in with nothing said of its reach gets nothing shared', async () => {
   const w = world(), p = await join(w); await w.t.ok(system(p.id), 'app.grant', { body: { grant: GRANT, name: 'Planner', scopes: ['day:read', 'items:write'] } }); const by = (await resolved(w, { token: GRANT }))!; assert.deepEqual([by.scopes, by.spaces, by.acts], [['day:read'], [], 'ask']);
+  // (and one kept by identity from before, which knew only of the scopes beside it, and there the front door sends none)
+  const s = await letIn({ old: [] }); assert.deepEqual((await s.now())!.scopes, []); assert.equal(await refused(s.set({ scopes: ['day:read'] })), 'cannot');
 });
 test('less is at once, more needs a passkey', async () => {
   const s = await letIn({ reach: { scopes: ['day:read', 'items:read', 'mail:read'], spaces: ['spc_home', 'spc_club'] } });
@@ -44,9 +46,11 @@ test('what it lasts is the same: sooner is at once, later needs a passkey', asyn
   const s = await letIn(), at = (ms: number) => ({ until: iso(Date.now() + ms) }); await s.ok(at(48 * HOUR), s.stale); await s.ok(at(24 * HOUR), s.stale); assert.equal(await refused(s.set(at(30 * HOUR), s.stale)), 'confirm'); assert.equal(await refused(s.set({ until: null }, s.stale)), 'confirm'); assert.equal((await s.ok({ until: null })).reach.until, null);
 });
 test('it works on the next request', async () => { const s = await letIn({ reach: { spaces: 'all' } }); assert.deepEqual((await s.now())!.scopes, ['day:read', 'items:read']); await s.ok({ scopes: ['day:read'], spaces: [] }); const by = (await s.now())!; assert.deepEqual([by.scopes, by.spaces, by.access], [['day:read'], [], s.id]); });
-test('it ends when it said it would, and may be let go on', async (t) => {
+test('it ends when it said it would, and then it has to be connected again', async (t) => {
   const on = clock(t), s = await letIn({ reach: { until: iso(Date.now() + 24 * HOUR) } }); on(24 * HOUR - MIN); assert.ok(await s.now()); on(MIN); assert.equal(await s.now(), null); assert.ok(await s.listed(), 'it’s still there to be seen, and ended');
-  assert.equal(await refused(s.set({ until: null }, s.stale)), 'confirm'); await s.ok({ until: null }); assert.ok(await s.now());
+  // (the sign-in library lets go of it for good the first time it's refused, so InFlite mustn't say that it's let in again)
+  for (const body of [{ until: null }, { until: iso(Date.now() + HOUR) }, { scopes: [] }, { more: { scopes: ['mail:read'], spaces: [], until: iso(Date.now() + HOUR) } }] as Partial<Reach>[]) { const r = await s.set(body); assert.ok(!r.ok); assert.deepEqual([r.error.code, r.error.message], ['cannot', 'Its time is up. To let it in again, connect it again from the app.']); } assert.equal(await s.now(), null);
+  const u = await letIn({ reach: { until: iso(Date.now() + HOUR) } }); on(59 * MIN); await u.ok({ until: iso(Date.now() + 2 * HOUR) }); on(90 * MIN); assert.ok(await u.now(), 'one that still has time goes on being changed'); await u.ok({ until: null }); on(900 * HOUR); assert.ok(await u.now());
 });
 test('Mail means it always asks', async () => {
   const s = await letIn({ reach: { acts: 'own' } }); assert.equal((await s.now())!.acts, 'own'); assert.equal(await refused(s.set({ scopes: ['day:read', 'mail:read'], acts: 'own' })), 'cannot');
@@ -82,7 +86,10 @@ test('going back after less gives less', async () => {
 test('two changes at once: neither puts back what the other took away', async () => {
   const s = await letIn({ reach: { scopes: ['day:read', 'items:read', 'mail:read'], spaces: 'all' } }); await Promise.all([s.ok({ scopes: ['day:read'] }, s.stale), s.ok({ spaces: [] }, s.stale)]); const by = (await s.now())!; assert.deepEqual([by.scopes, by.spaces], [['day:read'], []]);
 });
-test('stopped, whoever asks is told so', async () => { const s = await letIn(); await s.w.db.prepare('UPDATE apps SET held = 1').run(); assert.equal((await s.now())!.held, 'person'); });
+test('stopped, whoever asks is told so, and a front door from before that doesn’t look finds that it may do nothing', async () => { for (const old of [undefined, ['day:read', 'items:read'] as Scope[]]) { const s = await letIn({ old }); await s.w.db.prepare('UPDATE apps SET held = 1').run(); const by = (await s.now())!; assert.deepEqual([by.held, by.scopes, by.spaces], ['person', [], []]); await s.w.db.prepare('UPDATE apps SET held = NULL').run(); assert.ok((await s.now())!.scopes.length); } });
+test('one InFlite doesn’t know is put down as only what it calls itself', async () => {
+  const last = async (known: boolean) => { const s = await letIn({ known }); return (await s.w.t.ok(s.a, 'access.list')).recent.map((e) => e.say); }; assert.ok((await last(true)).includes('Let Claude in')); const says = await last(false); assert.ok(says.includes('Let in an app that calls itself “Claude”')); assert.ok(!says.includes('Let Claude in'));
+});
 test('whether it was let in at an address InFlite knows is kept with it', async () => { const s = await letIn({ known: true }); assert.equal((await s.now())!.known, true); assert.equal((await s.listed()).known, true); assert.equal((await letIn()).id.startsWith('app_'), true); });
 test('a change is in the list of what’s happened, and a copy of what’s held says what each may reach', async () => {
   const s = await letIn({ reach: { spaces: ['spc_home'] } }); for (const spaces of [[], 'all', [], 'all', [], 'all', []] as Reach['spaces'][]) await s.ok({ spaces }); const says = (await s.w.t.ok(s.a, 'access.list')).recent.map((e) => e.say).filter((x) => /Claude/.test(x)); assert.equal(says.filter((x) => x === 'Changed what Claude may reach').length, 5, 'the last few, so the rest aren’t pushed out');

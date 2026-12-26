@@ -2428,7 +2428,7 @@ Who’s riding now, of those you ride with. `astra.riding`
 
 The road, with those on it (a WebSocket). `astra.world`
 
-- Who: signed in, or `rides:read`
+- Who: signed in
 - Sent in the query: `{ event?: string }`
 - Answer: bytes
 
@@ -2436,7 +2436,7 @@ The road, with those on it (a WebSocket). `astra.world`
 
 Your phone and your ride, together (a WebSocket). `astra.pair`
 
-- Who: signed in, or `rides:read`
+- Who: signed in
 - Sent in the query: `{ as: "ride" | "phone" }`
 - Answer: bytes
 

@@ -38717,14 +38717,6 @@
     "security": [
      {
       "session": []
-     },
-     {
-      "token": []
-     },
-     {
-      "app": [
-       "rides:read"
-      ]
      }
     ]
    }
@@ -38769,14 +38761,6 @@
     "security": [
      {
       "session": []
-     },
-     {
-      "token": []
-     },
-     {
-      "app": [
-       "rides:read"
-      ]
      }
     ]
    }

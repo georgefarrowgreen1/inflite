@@ -74,6 +74,8 @@ export async function actorOf(env: Env, account: string, via: 'connector' | 'sys
   const { actor } = (await asking(env.IDENTITY, system(account), 'actor.of', { params: { account } })).body;
   return actor && { ...actor, via, fresh: false, scopes: '*' };
 }
+/** A stream goes both ways, and stays open after whoever's asking has been looked at: so it's for InFlite's own screens, with someone signed in, and for no app or token whatever it may do. The front door has refused them already. */
+export function byScreen(a: Actor): void { if (a.via !== 'session') throw new Refused('not_allowed', 'Only InFlite’s own screens can open this.'); }
 export const system = (account: string): Actor => ({ account, name: 'InFlite', role: 'member', via: 'system', access: 'live', scopes: '*', fresh: false, zone: 'UTC' });
 /** What broke, for the log: never what it said, which could be someone's. */
 export const broke = (where: string, e: unknown, more: Record<string, string | number> = {}) => console.error(JSON.stringify({ service: 'live', where, ...faultOf(e), ...more }));
