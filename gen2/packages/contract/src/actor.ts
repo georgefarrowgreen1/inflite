@@ -13,6 +13,11 @@ export const ScopeName = z.enum(Object.keys(scopes) as [Scope, ...Scope[]]);
 export const DIRECT: readonly Scope[] = ['items:write', 'mail:send', 'rides:write', 'health:write'];
 /** The same permissions, without those. */
 export const indirect = (all: readonly Scope[]): Scope[] => all.filter((s) => !DIRECT.includes(s));
+/** What an assistant can be let see, as someone thinks of it, and the permissions each comes to. */
+export const AREAS = { day: ['day:read', 'items:read', 'weather:read'], notes: ['notes:read'], people: ['people:read'], training: ['rides:read'], mail: ['mail:read'], money: ['money:read'] } as const satisfies Record<string, readonly Scope[]>;
+/** One of those, or what's in the spaces they share. */
+export const Area = z.enum(['day', 'notes', 'people', 'training', 'mail', 'money', 'shared']);
+export type Area = z.infer<typeof Area>;
 /** What a connection may reach: what sort of thing, whose, what it may do without asking, and until when. */
 export const Reach = z.object({
   scopes: z.array(ScopeName), spaces: z.union([z.literal('all'), z.array(z.string().max(80)).max(100)]).describe('shared ones; their own is always in'),

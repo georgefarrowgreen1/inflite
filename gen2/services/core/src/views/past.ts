@@ -4,7 +4,7 @@ import { Refused, type ItemOf } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
-import { within } from '../spaces.ts';
+import { inReach, within } from '../spaces.ts';
 import { Stale, byOf, canEdit, dataOf, find, findAll, journalled, mayWrite, toItem, visible, type Row } from '../store.ts';
 import { COUNTS, paying, putDown } from '../pays.ts';
 import { daysOf, paceOf, pastOf, regular, rhythmOf, type Paid, type Round } from './rhythm.ts';
@@ -25,15 +25,15 @@ const editable = async (c: Ctx) => (await c.env.DB.prepare(`SELECT space FROM me
 async function billOf(c: Ctx, id: string): Promise<Row> { const row = await find(c.env.DB, c.actor, id), d = row.type === 'money' ? dataOf<'money'>(row) : null; if (!d || (d.kind !== 'bill' && d.kind !== 'subscription')) throw new Refused('cannot', 'That isn’t a bill.'); return row; }
 /** Payments that are down for a bill. */
 const DOWN = `deleted IS NULL AND type = 'money' AND json_extract(data, '$.pays.bill') IS NOT NULL AND json_extract(data, '$.pays.bill') = ?1 AND ${COUNTS}`;
-/** What's down for it already, the latest first: only what they can see, though a day someone else has a payment for is taken. */
-async function keptOf(c: Ctx, id: string): Promise<{ row: Row; on: string }[]> {
-  const { results } = await c.env.DB.prepare(`SELECT * FROM items WHERE ${DOWN}`).bind(id).all<Row>(); return results.map((row) => ({ row, on: dataOf<'money'>(row).pays!.on })).sort((a, b) => a.on < b.on ? 1 : a.on > b.on ? -1 : 0);
+/** What's down for it already, the latest first: only what they can see, though a day someone else has a payment for is taken. `told`: it's only being looked at, and one from a space an app wasn't given is no payment to it. */
+async function keptOf(c: Ctx, id: string, told = false): Promise<{ row: Row; on: string }[]> {
+  const { results } = await c.env.DB.prepare(`SELECT * FROM items WHERE ${DOWN}${told ? inReach(c.actor, 'space') : ''}`).bind(id).all<Row>(); return results.map((row) => ({ row, on: dataOf<'money'>(row).pays!.on })).sort((a, b) => a.on < b.on ? 1 : a.on > b.on ? -1 : 0);
 }
 const middle = (all: number[]) => all.length ? all.toSorted((a, b) => a - b)[Math.floor((all.length - 1) / 2)]! : null;
 
 export const pastViews: Pick<Handlers<'core', Env>, 'money.past' | 'money.past.keep' | 'money.regular'> = {
   async 'money.past'(c) {
-    const zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), row = await billOf(c, c.params.id), bill = roundOf(row, zone), { now, days } = daysOf(bill, today), all = await keptOf(c, row.id), spaces = await visible(c.env.DB, c.actor);
+    const zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), row = await billOf(c, c.params.id), bill = roundOf(row, zone), { now, days } = daysOf(bill, today), all = await keptOf(c, row.id, true), spaces = await visible(c.env.DB, c.actor);
     // (what paid the day it's waiting for, before that was taken back, isn't one of its earlier ones)
     const kept = all.filter((x) => spaces.includes(x.row.space) && (!now || x.on < now)), may = days.length > 0 && mayWrite(c.actor, 'money') && await canEdit(c.env.DB, c.actor, row.space);
     const maybe = may ? pastOf(bill, await paymentsOf(c, addDays(days.at(-1)!, -10), today, await editable(c), bill.data.currency), today, new Set(all.map((x) => x.on))) : [], shown = kept.length ? kept.map((x) => dataOf<'money'>(x.row).amount) : maybe.map((m) => m.payment.amount);

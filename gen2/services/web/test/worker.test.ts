@@ -11,6 +11,7 @@ export class Fake extends WorkerEntrypoint {
   async call(c) { const ok = (body, more) => ({ ok: true, body, ...more });
     if (c.route === 'actor.resolve') { const { cookie, token } = c.body; return ok({ actor: cookie === 'good' ? actor : granted.get(token) ?? null }); }
     if (c.route === 'app.grant') { granted.set(c.body.grant, { ...actor, via: 'app', access: 'app_1', scopes: c.body.reach.scopes, acts: c.body.reach.acts }); return ok({ access: 'app_1' }); }
+    if (c.route === 'assistants.get') return ok({ who: 'anyone', connected: 0 }); if (c.route === 'access.used') return ok({ held: false });
     if (c.route === 'live.end') return ok({ ok: true }); if (c.route === 'live.tell') { told.push(c.body); return ok({ ok: true }); }
     if (c.route === 'plans.dismiss') return ok({ ok: true }, { touched: [{ space: 'acc_maya', seq: 3 }], cookie: ['__Host-inflite=next; Path=/; Secure; HttpOnly; SameSite=Lax'] });
     if (c.route === 'identity.due') return ok({ told: 1 }, { tell: [{ account: 'acc_maya', title: 'In an hour', url: '/settings/access' }] });
@@ -84,7 +85,7 @@ test('an outside app gets in and uses a tool', async () => {
   const request = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: back, scope: 'day:read', state: 's', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', resource: `${OWN}/mcp` }).toString();
   const yes = await go('/v2/apps/allow', { method: 'POST', headers: me, body: JSON.stringify({ request, yes: true, scopes: ['day:read'] }) }), code = new URL((await yes.json() as { url: string }).url).searchParams.get('code')!;
   const t = await (await go('/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: client, redirect_uri: back, code, code_verifier: verifier }).toString() })).json() as { access_token: string };
-  const r = await (await go('/mcp', { method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' })).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(r.result.tools.map((x) => x.name), ['read_day', 'find_free_time']);
+  const r = await (await go('/mcp', { method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' })).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(r.result.tools.map((x) => x.name), ['read_day', 'find_free_time', 'ask_for_more']);
 });
 test('every ten minutes, what identity has to say by now goes to their devices, and nobody’s removed', async () => {
   await (await mf.getWorker('web')).scheduled({ cron: '*/10 * * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('"title":"In an hour"'))); assert.ok(!JSON.stringify(await told()).includes('acc_gone'));

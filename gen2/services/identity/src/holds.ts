@@ -26,8 +26,8 @@ export async function mayConnect(db: D1Database, known: boolean): Promise<void> 
 }
 
 /* ---- reading far too much ---- */
-/** What's opening an email: a conversation, or one message of it as it came. */
-const MAIL = new Set<string>(['mail.thread', 'mail.original']), kindOf = (route: string) => MAIL.has(route) ? 'mail' : (routes[route as RouteName] as unknown as RouteSpec).method === 'GET' ? 'read' : 'change';
+/** What's opening an email: a conversation, or one message of it as it came. And asking to see more, which isn't a GET and changes nothing. Anything else that isn't one is taken for a change. */
+const MAIL = new Set<string>(['mail.thread', 'mail.original']), ASKS = 'access.want', kindOf = (route: string) => MAIL.has(route) ? 'mail' : route === ASKS || (routes[route as RouteName] as unknown as RouteSpec).method === 'GET' ? 'read' : 'change';
 /** Counts one more, in the one batch with whether that was too many, so that of any number at once each is counted and only one is the one that pauses it. The last hour is the last sixty minutes by the clock. */
 export function paced(db: D1Database, id: string, route: string, now: number): D1PreparedStatement[] {
   const minute = Math.floor(now / MIN), what = kindOf(route);

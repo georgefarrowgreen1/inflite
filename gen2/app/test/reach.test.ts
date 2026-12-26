@@ -1,9 +1,9 @@
 // What an assistant may see, in words, and what comes of each tick: ../src/parts/reach-said.ts and add-to.ts.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { indirect, scopes, type Reach, type Scope } from '@inflite/contract'; import { along, areas } from '@inflite/client/scopes.ts';
+import { indirect, scopes, type Area, type Reach, type Scope } from '@inflite/contract'; import { along, areas } from '@inflite/client/scopes.ts';
 import { toClaude } from '../src/parts/add-to.ts';
 import { barredSaid, betweenSaid, connectedSaid, pausedAt, whyPaused } from '../src/parts/paused-said.ts';
-import { MAIL_ASKS, actsIn, came, cameSaid, enough, lasting, newest, offered, said, seesOnly, spaced, standing, start, ticked, unchecked, whoseIn } from '../src/parts/reach-said.ts';
+import { answeredSaid, moreSaid, MAIL_ASKS, actsIn, came, cameSaid, enough, lasting, newest, offered, said, seesOnly, spaced, standing, start, ticked, unchecked, whoseIn } from '../src/parts/reach-said.ts';
 
 const now = Date.parse('2026-12-26T14:05:00Z'), iso = (ms: number) => new Date(now + ms).toISOString(), DAY = 864e5, ALL = Object.keys(scopes) as Scope[], USUAL = indirect(ALL);
 const HOME = { id: 'spc_home', name: 'Home' }, CLUB = { id: 'spc_club', name: 'Sunday club' }, both = [HOME, CLUB], at = { now, zone: 'Europe/London' };
@@ -70,4 +70,14 @@ test('the lengths it can be let in for', () => { assert.deepEqual(lasting(now), 
 test('one that wasn’t there before is said to have come, and what it can do', () => {
   const w = (id: string, min: number) => ({ id, created: iso(-min * 60e3) }); assert.equal(newest([w('a', 90), w('b', 2), w('c', 1)], ['a'])?.id, 'c'); assert.equal(newest([w('a', 90)], ['a']), undefined); assert.deepEqual([w('a', 9), w('b', 11)].map((x) => came(x, now)), [true, false]);
   assert.equal(cameSaid({ reach: reach() }), 'It can see your day, and asks before it changes anything.'); assert.equal(cameSaid({ reach: reach({ scopes: ['notes:read', 'people:read'], acts: 'own' }) }), 'It can see notes and people, and can’t change anything.'); assert.equal(cameSaid({ reach: reach({ acts: 'own' }) }), 'It can see your day, and changes your own things at once.');
+});
+
+test('one that asks for more says what, for how long, and what each answer comes to', () => {
+  const at = { now: Date.parse('2026-12-26T14:20:00Z'), zone: 'Europe/London' }, reach = { scopes: ['day:read' as const], spaces: [], acts: 'ask' as const, until: null }, q = (what: Area, more: object = {}) => moreSaid({ name: 'Claude', what, reach: { ...reach, ...more } }, [{ id: 'spc_home', name: 'Home' }], at);
+  const mail = q('mail'); assert.deepEqual([mail.title, mail.hour, mail.heed, mail.after, mail.ends], ['Let Claude see Mail?', 'For an hour', 'While it can read Mail, it asks before every change. An email could hold words meant to steer it.', 'After an hour it can’t open Mail any more. It keeps asking first until you say it needn’t. Letting it see more uses your passkey.', undefined]);
+  const shared = q('shared'); assert.deepEqual([shared.title, shared.heed, shared.after], ['Let Claude see something shared?', undefined, 'After an hour it’s off again by itself. It still asks before it changes anything shared. Letting it see more uses your passkey.']); assert.match(q('notes').after, /^After an hour they’re off again by themselves\./);
+  // (what's added goes off with what's on for the hour now, so that's what the button says)
+  const both = q('training', { more: { scopes: ['mail:read'], spaces: ['spc_home'], until: '2026-12-26T15:05:00Z' } }); assert.equal(both.hour, 'Until 15:05'); assert.match(both.after, /^It can see Mail and Home until 15:05, and this would go off then too\./);
+  assert.equal(q('training', { more: { scopes: ['mail:read'], spaces: [], until: '2026-12-26T14:19:00Z' } }).hour, 'For an hour', 'that one’s over'); assert.equal(q('mail', { until: '2027-01-25T12:00:00Z' }).ends, 'All it has ends on 25 January, unless you change how long it lasts.');
+  assert.deepEqual(answeredSaid('Claude', 'mail', true, '15:20'), { title: 'Claude can see Mail', lead: 'Until 15:20. You can go back to Claude.' }); assert.match(answeredSaid('Claude', 'shared', false, null).lead, /can’t see anything more that’s shared, and can’t ask for that again for a day/);
 });
