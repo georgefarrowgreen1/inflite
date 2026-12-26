@@ -135,7 +135,7 @@ describe('she’s asked about exactly what goes to them', () => {
 
 /* ---- a vote by any other way in ---- */
 describe('no change an app puts forward asks anyone anything', () => {
-  const poll = { options }, plain = (o: object = {}) => ({ type: 'event', title: 'Lunch', starts: SAT, data: { notes: 'ZEBRA' }, ...o }), refuses = async (s: S, as: Actor, steps: object[]) => { const e = await s.refused(as, 'plans.make', { body: { title: `y${Math.random()}`, steps: steps.map((x, i) => ({ id: String(i + 1), say: '', ...x })) } }); assert.equal(e.code, 'bad_request', JSON.stringify(e)); assert.match(e.message, /^A vote has a title and its times, and nothing else/); assert.doesNotMatch(JSON.stringify(e), /ZEBRA/); };
+  const poll = { options }, plain = (o: object = {}) => ({ type: 'event', title: 'Lunch', starts: SAT, data: { notes: 'ZEBRA' }, ...o }), refuses = async (s: S, as: Actor, steps: object[]) => { const e = await s.refused(as, 'plans.make', { body: { title: `y${Math.random()}`, steps: steps.map((x, i) => ({ id: String(i + 1), say: '', ...x })) } }); assert.equal(e.code, 'bad_request', JSON.stringify(e)); assert.match(e.message, /^(A vote has a title and its times, and nothing else|Put a vote forward by itself|People have been asked about that)/); assert.doesNotMatch(JSON.stringify(e), /ZEBRA/); };
   for (const [what, as] of [['an app', claude], ['a key', key]] as const) {
     test(`${what}: a vote put on something that’s there already`, clocked(async (s) => {
       const { item } = await s.core.ok(maya, 'items.make', { body: plain() }); for (const patch of [{ space: 'spc_all', data: { poll } }, { data: { poll } }, { space: 'spc_all', starts: null, data: { poll, notes: null } }]) await refuses(s, as, [{ do: 'change', target: item.id, patch: { version: 1, ...patch } }]); await refuses(s, as, [{ do: 'change', target: item.id, patch: { version: 1, data: { poll } } }, { do: 'change', target: item.id, patch: { version: 2, space: 'spc_all' } }]);
@@ -146,6 +146,14 @@ describe('no change an app puts forward asks anyone anything', () => {
       const { item } = await s.core.ok(maya, 'items.make', { body: plain({ starts: undefined, data: { poll, notes: 'ZEBRA' } }) }); await refuses(s, as, [{ do: 'change', target: item.id, patch: { version: 1, space: 'spc_all' } }]); await refuses(s, as, [{ do: 'change', target: item.id, patch: { version: 1, title: 'Supper' } }, { do: 'change', target: item.id, patch: { version: 2, space: 'spc_all' } }]);
       // (what isn't about who's asked, or when, it may still put forward)
       assert.equal((await s.make(as, { do: 'change', target: item.id, patch: { version: 1, title: 'Supper' } })).state, 'proposed');
+    }));
+    test(`${what}: a vote beside anything else`, clocked(async (s) => {
+      const post = { do: 'create', item: { type: 'task', title: 'Post', data: {} } }, vote = { do: 'create', item: lunch('spc_all', { title: 'A'.repeat(500) }) }; for (const steps of [[vote, post], [post, vote], [vote, { do: 'create', item: lunch('spc_two') }]]) await refuses(s, as, steps); assert.equal((await s.make(as, vote)).steps.length, 1);
+    }));
+    test(`${what}: any change to what people have been asked`, clocked(async (s) => {
+      const { item, change } = await s.asked(); for (const patch of [{ title: 'ZEBRA' }, { data: { notes: 'ZEBRA' } }, { data: { location: 'ZEBRA' } }, { starts: FRI }, { space: 'spc_two' }, { space: 'me' }, { links: [] }, { data: { poll: null } }]) await refuses(s, as, [{ do: 'change', target: item, patch: { version: 1, ...patch } }]);
+      // (an answer of hers, and settling it, wait for her as they did)
+      assert.equal((await s.make(as, { do: 'rsvp', target: item, args: { option: '1' } })).state, 'proposed'); for (const target of as === claude ? [item, change] : [item]) assert.equal((await s.make(as, { do: 'settle', target, args: { option: '1' } })).state, 'proposed');
     }));
     test(`${what}: one it adds, and then changes`, clocked(async (s) => {
       const id = 'itm_x1x1x1x1x1x1x1x1x1x1', then = (patch: object) => ({ do: 'change', target: id, patch: { version: 1, ...patch } }); await refuses(s, as, [{ do: 'create', item: plain({ id, space: 'spc_all', title: 'A'.repeat(300) }) }, then({ data: { poll } })]);
