@@ -28,6 +28,10 @@ export const rampOf = (fitness: number): number => Math.max(1.5, 4.5 - fitness /
 export const taperOf = (matters: Matters, fitness: number): number => matters === 'main' ? fitness >= 60 ? 14 : fitness >= 35 ? 11 : 8 : matters === 'some' ? 4 : 1;
 /** How much of the usual there is so many days before one: 41 to 60% less in all is what works best, coming down as it goes. How often, and how hard, stay. */
 const easeOf = (matters: Matters, away: number, long: number): number => matters === 'main' ? away > long / 2 ? .65 : .4 : matters === 'some' ? .6 : .5;
+/** Doing less into a race, as stretches of the plan: for one the engines don't ease into themselves (a run, a triathlon, or one on the way). */
+export const easingInto = (r: Pick<SeasonRace, 'id' | 'name' | 'day' | 'matters'>, fitness: number): (Break & { why: string })[] => {
+  const m = r.matters ?? 'main', long = taperOf(m, fitness), half = Math.floor(long / 2), of = (from: number, to: number): Break & { why: string } => ({ id: `${r.id}-${from}`, kind: 'busy', from: later(r.day, -from), to: later(r.day, -to), share: easeOf(m, from, long), why: `Shorter, before ${r.name}` }); return m === 'fun' ? [] : half && m === 'main' ? [of(long, half + 1), of(half, 1)] : [of(long, 1)];
+};
 /** What one takes out of them, by how long it is and how hard that can be held. */
 const TAKES: Record<RaceKind, [minutes: number, of: number]> = { sportive: [270, .7], race: [120, .86], tt: [60, .98], run: [75, .92], tri: [165, .8], other: [90, .75] };
 export const raceLoad = (r: Pick<SeasonRace, 'kind' | 'minutes'>): number => { const [m, of] = TAKES[r.kind], mins = r.minutes ?? m; return Math.round(mins / 60 * (of - hold((mins - m) / 60 * .02, -.06, .1)) ** 2 * 100); };

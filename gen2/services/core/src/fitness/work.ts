@@ -1,7 +1,7 @@
 // Working an activity out: what everyone who knows of it says, put together into its item, and its figures, laps, bests and
 // load beside it. What a person said stands; then its recording; then each service. And the one way any of it is written.
 import { Refused, Sum, type Detail } from '@inflite/contract';
-import { FIGURES, bestsOf, criticalPower, defaultName, dayOf, ftpSeen, farCant, loadOf, madeUp, timeOurs, toWall, usedOn, wallOf, work, type BestAt, type How, type NumberEntry, type Sport, type Streams, type Used, type Worked } from '@inflite/fit';
+import { FIGURES, bestsOf, criticalPower, defaultName, dayOf, feltLoad, feltScale, ftpSeen, farCant, loadOf, madeUp, timeOurs, toWall, usedOn, wallOf, work, type BestAt, type How, type NumberEntry, type Sport, type Streams, type Used, type Worked } from '@inflite/fit';
 import { together } from '@inflite/server';
 import { broke, type Ctx } from '../env.ts';
 import { Stale, bytes, commit, contentOf, dataOf, findAll, settled, type Entry, type Row, type Write } from '../store.ts';
@@ -44,11 +44,11 @@ export async function known(db: D1Database, ids: string[]): Promise<Map<string, 
 
 /* ---- numbers ---- */
 type Ridden = { start: number; sport: 'ride'; sum: { curve: Record<number, number> } };
-export interface Nums { on(day: string): Used; /** the FTP their rides say, this one's best among them, for someone who hasn't said */ seen(day: string, curve?: { [secs: string]: number }): Promise<number | undefined>;
+export interface Nums { on(day: string): Used; /** the FTP their rides say, this one's best among them, for someone who hasn't said */ seen(day: string, curve?: { [secs: string]: number }): Promise<number | undefined>; /** how what they say of their effort has compared with what was measured */ felt?(): Promise<number>;
   /** what was read, for `save` to see that it still stands, and to read it again when it doesn't. Not on those that come with the thing itself */ kept?: { print(): string; anew(): Promise<void> } }
 /** Someone's numbers, read once, and again only when a `save` finds that they've changed. */
 export async function numbersFor(c: Pick<Ctx, 'env'>, account: string): Promise<Nums> {
-  const db = c.env.DB, look = async () => (await db.prepare('SELECT what, day, value, how FROM fit_numbers WHERE account = ?1').bind(account).all<NumberEntry>()).results, months = new Map<string, Promise<Ridden[]>>(); let said = await look();
+  const db = c.env.DB, look = async () => (await db.prepare('SELECT what, day, value, how FROM fit_numbers WHERE account = ?1').bind(account).all<NumberEntry>()).results, months = new Map<string, Promise<Ridden[]>>(); let said = await look(), scale: Promise<number> | undefined;
   // (a month's rides and the twelve weeks before it, which is as far back as this looks: not years of them for each one that comes in)
   const past = async (month: string) => {
     const { results } = await db.prepare("SELECT b.item, b.at, b.value, a.day FROM fit_activities a CROSS JOIN fit_bests b ON b.item = a.item AND b.kind = 'power' AND b.at IN (120, 300, 600, 1200) JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND a.sport = 'ride' AND i.deleted IS NULL").bind(account, addDays(`${month}-01`, -84), `${month}-31`).all<{ item: string; at: number; value: number; day: string }>(), by = new Map<string, Ridden>();
@@ -56,6 +56,7 @@ export async function numbersFor(c: Pick<Ctx, 'env'>, account: string): Promise<
   };
   return {
     kept: { print: () => JSON.stringify(said.map((n) => [n.what, n.day, n.value])), async anew() { said = await look(); months.clear(); } }, on: (day) => usedOn(said, day),
+    felt: () => scale ??= db.prepare("SELECT seconds, effort, load FROM fit_activities WHERE account = ?1 AND effort > 0 AND load > 0 AND how IN ('power', 'heart', 'pace') ORDER BY day DESC LIMIT 60").bind(account).all<{ seconds: number; effort: number; load: number }>().then(({ results }) => feltScale(results.map((r) => ({ minutes: r.seconds / 60, effort: r.effort, load: r.load })))),
     async seen(day, curve) {
       const today = wallOf(day), month = day.slice(0, 7); let rides = months.get(month); if (!rides) months.set(month, rides = past(month)); const acts = [...await rides, ...curve ? [{ start: today, sport: 'ride' as const, sum: { curve } }] : []], best = bestsOf(acts, today - 84 * DAY, today + DAY), guess = (best[1200]?.raw ?? 0) * .95;
       return guess ? ftpSeen(acts, today, 1, criticalPower(best, guess))?.ftp : undefined;
@@ -145,14 +146,18 @@ export async function settle(c: Ctx, account: string, nums: Nums, o: Change): Pr
   // what the item then says, and what they've said over it
   if (theirs('minutes') && at.minutes !== undefined) n.seconds = Math.round(at.minutes * 60); if (theirs('distance') && at.distance !== undefined) n.metres = at.distance; if (theirs('climb') && at.climb !== undefined) n.climb = at.climb;
   if (theirs('load') && at.load !== undefined) Object.assign(n, { load: at.load, how: 'given' });
+  // (nothing measured it, and they've said how hard it was: that says more than its time does. Taken back, it's its time again)
+  const by = JSON.parse(n.sums) as Sum & { felt?: true }; let felt = false; if (!theirs('load') && (by.felt && (n.how === 'given' || n.how === 'time') || n.how === 'time' && (set.effort !== undefined || !old))) {
+    if (n.effort && n.seconds) { Object.assign(n, { load: feltLoad(n.seconds / 60, n.effort, await nums.felt?.()), how: 'given' }); by.felt = true; felt = true; } else if (by.felt) { Object.assign(n, loadOf({ secs: n.seconds, moving: n.seconds }, sport, nums.on(day))); delete by.felt; felt = true; } if (felt) n.sums = JSON.stringify({ ...by, tss: n.load });
+  }
   if (!o.still) { const put = (k: 'minutes' | 'distance' | 'climb' | 'load', v: number | null | undefined) => { if (!theirs(k) && v !== null && v !== undefined) at[k] = Math.round(v); }; if (recorded || old) { put('minutes', n.seconds ? Math.min(2880, n.seconds / 60) : undefined); put('distance', n.metres ?? undefined); put('climb', n.climb ?? undefined); } put('load', n.load); }
   n.load = Math.round(n.load); n.sport = sport;
   const base: Row = was ?? { id: o.id, type: 'activity', title: '', space: account, owner: account, source: 'inflite', ref: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{"sport":"other","planned":false,"done":true}', because: null, mark: null, chip: null, version: 1, seq: 0, created: now, updated: now, deleted: null, gone: null };
-  let row = base; if (o.still && set.notes && cur.notes !== at.notes) row = settled({ ...base, data: JSON.stringify({ ...JSON.parse(base.data) as object, notes: at.notes }) }); if (!o.still) {
+  let row = base; if (o.still && (set.notes && cur.notes !== at.notes || felt)) row = settled({ ...base, data: JSON.stringify({ ...JSON.parse(base.data) as object, ...(set.notes ? { notes: at.notes } : {}), ...(felt ? { load: n.load } : {}) }) }); if (!o.still) {
     const data = { ...JSON.parse(base.data) as Record<string, unknown> }; for (const k of DATA) if (at[k] === undefined) delete data[k]; else data[k] = at[k]; if (set.route) data.route = set.route;
     row = settled({ ...base, title: at.title || defaultName(sport, toWall(begun, zone), indoor), starts: at.starts ?? null, ends: at.ends ?? null, data: JSON.stringify(data) });
   }
-  const has = fieldsOf(row), next: Record<string, unknown> = { ...wrote }; if (o.still ? !fit && o.sources.length : true) for (const k of KEYS) if (o.still || !(k === 'starts' || k === 'ends' ? timed : theirs(k))) next[k] = has[k];
+  const has = fieldsOf(row), next: Record<string, unknown> = { ...wrote, ...(felt ? { load: has.load } : {}) }; if (o.still ? !fit && o.sources.length : true) for (const k of KEYS) if (o.still || !(k === 'starts' || k === 'ends' ? timed : theirs(k))) next[k] = has[k];
   // (one that was an item before it had figures: where its name, its notes or its time aren't what its source says, somebody chose them)
   if (o.still && !fit) { next.title = all.fields.title; next.notes = all.fields.notes; if (all.start !== undefined && has.starts !== undefined && Math.abs(has.starts - all.start) >= 60e3) next.starts = all.start; }
   if (set.apart !== undefined) { if (set.apart) next.apart = true; else delete next.apart; } n.wrote = JSON.stringify(next);

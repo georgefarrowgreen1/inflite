@@ -1,7 +1,7 @@
 // The plan, made here: 14 days ahead, or to the end of a programme. The first week is firm. What a person did stands: a session they moved, changed or
 // timed stays as they left it, one they took out is a rest day, and the rest is made round them. Making it twice writes nothing the second time.
 import { Refused, type FitSettings, type OutputOf, type Session, type Sport } from '@inflite/contract';
-import { PLANS, dayOf, measured, planOf, toWall, wallOf, wetDays, workoutFromId, type Act, type PlanAsk, type PlanMade, type PlannedSession, type Prescription, type Used } from '@inflite/fit';
+import { PLANS, dayOf, easingInto, measured, planOf, toWall, wallOf, wetDays, workoutFromId, type Act, type PlanAsk, type PlanMade, type PlannedSession, type Prescription, type Used } from '@inflite/fit';
 import { iso, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { reached } from './alone.ts';
@@ -12,6 +12,7 @@ import { cap, count, dateName, dayName, lengthOf, listOf } from '../views/say.ts
 import { forecast, homeOf, type Forecast } from '../views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, instantOn, offsetAt, startOf, weekday, zoneOr } from '../views/when.ts';
 import { light, type Point } from '../weather/sun.ts';
+import { breaksFor } from './breaks.ts';
 import { fitnessHome } from './home.ts';
 import { CHOSEN, added, byHand, dayOfItem, itemOf, keepWas, live, outingOf, placesFor, planId, putRows, rowFor, shapeOf, usualStart, workoutIn, workoutNow, type Kept, type Was } from './kept.ts';
 import { nightsOf } from './nights.ts';
@@ -97,13 +98,14 @@ interface Asked extends Taken { ask: PlanAsk; numbers: Used; race: { day: string
 export const KINDS: ReadonlySet<string> = new Set(['sportive', 'race', 'tt']);
 async function askOf(c: Ctx, today: string, s: FitSettings, p: Person | null): Promise<Asked> {
   const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), nums = await numbersFor(c, me), numbers = await numbersOn(nums, today), races = await racesOf(c, { from: today });
-  const race = races.find((r) => KINDS.has(r.kind)) ?? null;
+  // (one on the way, or for the fun of it, isn't what the plan's built to)
+  const race = races.find((r) => KINDS.has(r.kind) && (r.matters ?? 'main') === 'main') ?? null, breaks = await breaksFor(c, today), easing = races.filter((r) => r !== race && !r.result).flatMap((r) => easingInto(r, 45)).filter((b) => b.to! >= today && b.from <= addDays(today, AHEAD));
   const [taken, acts, nights, records, wet, checks] = await Promise.all([takenOf(c, today, p?.told.was ?? {}, numbers, race, p?.planned?.put ?? {}), doneOf(db, me, zone, today), nightsFor(c, today, s.nights), wentOf(db, me, today, nums), s.plan.is === 'none' ? [] : wetOf(c),
     db.prepare('SELECT day, sleep, legs, mood FROM fit_checks WHERE account = ?1 AND day BETWEEN ?2 AND ?3').bind(me, addDays(today, -14), today).all<{ day: string; sleep: number | null; legs: number | null; mood: number | null }>()]);
-  // (a run or a triathlon isn't something the engines train for, only a day that's taken. And one that's in the diary as an outing is there once)
+  // (a run or a triathlon isn't something the engines train for, only a day that's taken, with less in the days before it. And one that's in the diary as an outing is there once)
   const others = races.filter((r) => r !== race && !(r.item && taken.ids.has(r.item))).map((r) => ({ day: r.day, workout: { id: 'race', sport: r.kind === 'run' ? 'run' : r.kind === 'tri' ? 'other' : 'ride', kind: 'Event', name: r.name.slice(0, 60), about: '', steps: [{ kind: 'steady', secs: 5400, from: .85 }] } as Session['workout'] }));
   return { ...taken, numbers, race: race && { day: race.day, item: race.item }, ask: { today, numbers, acts, nights, records, wet, settings: { days: s.days, run: s.run, swim: s.swim, aim: s.aim, mode: s.mode, level: s.level, plan: s.plan }, checks: Object.fromEntries(checks.results.map((r) => [r.day, { sleep: r.sleep ?? 1, legs: r.legs ?? 1, mood: r.mood ?? 1 }])),
-    held: [...taken.held, ...others] as PlanAsk['held'], ...(race ? { race: { day: race.day, kind: race.kind as 'race', name: race.name } } : {}), before: taken.free.map(({ row, item, workout }) => ({ day: dayOfItem(item, zone) ?? row.day, sport: workout.sport, workout })) } };
+    held: [...taken.held, ...others] as PlanAsk['held'], breaks: [...breaks, ...easing], ...(race ? { race: { day: race.day, kind: race.kind as 'race', name: race.name } } : {}), before: taken.free.map(({ row, item, workout }) => ({ day: dayOfItem(item, zone) ?? row.day, sport: workout.sport, workout })) } };
 }
 
 /* ---- making it ---- */

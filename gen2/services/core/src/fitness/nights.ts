@@ -1,7 +1,7 @@
 // Nights' sleep, and how someone feels in the morning. Every night from everywhere is kept, and one place at a time is gone
 // by: Apple's heart rate variability isn't Garmin's, so a usual range is only ever one source's own.
 import { Refused, may, type AnswerOf, type Check, type FitSettings, type Fitness, type Form, type Night } from '@inflite/contract';
-import { nightOf, readinessOf, wallOf, type NightRead } from '@inflite/fit';
+import { formFor, nightSeen, readyOf, wallOf, type NightSeen } from '@inflite/fit';
 import { together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import type { Row } from '../store.ts';
@@ -12,7 +12,7 @@ import { again, daysOf, formOf, planDue, type Asking } from './form.ts';
 import { settingsOf } from './settings.ts';
 
 interface Kept { day: string; source: string; hrv: number | null; hrv_low: number | null; hrv_high: number | null; rest: number | null; minutes: number | null; score: number | null }
-const YOU = 'you', LATELY = 14, BACK = 37, ORDER = ['garmin', 'apple-health'], LONGEST = 1100, AHEAD = 'That day hasn’t come yet. Choose today, or one before it.';
+const YOU = 'you', LATELY = 14, /** (sixty days to know what's usual, before the week that's read against them) */ BACK = 67, ORDER = ['garmin', 'apple-health'], LONGEST = 1100, AHEAD = 'That day hasn’t come yet. Choose today, or one before it.';
 const rank = (s: string) => ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length;
 const nightFrom = (r: Kept): Night => ({ day: r.day, source: r.source, ...Object.fromEntries(([['hrv', r.hrv], ['low', r.hrv_low], ['high', r.hrv_high], ['rest', r.rest], ['minutes', r.minutes], ['score', r.score]] as const).filter(([, v]) => v !== null)) });
 const checkOf = async (c: Asking, day: string) => await c.env.DB.prepare('SELECT sleep, legs, mood FROM fit_checks WHERE account = ?1 AND day = ?2').bind(c.actor.account, day).first<Check>();
@@ -24,7 +24,7 @@ export function sourceOn(all: { day: string; source: string }[], day: string): s
   const look = (on: string) => { const since = addDays(on, 1 - LATELY); for (const d of had.values()) while (d.length && d[0]! < since) d.shift(); if (now && now !== YOU && of(now)) return; now = [...had.keys()].filter(of).sort((a, b) => Number(a === YOU) - Number(b === YOU) || of(b) - of(a) || rank(a) - rank(b) || (a < b ? -1 : 1))[0] ?? now; };
   for (let i = 0; i < all.length; i++) { const { day: on, source } = all[i]!; if (on > day) break; had.set(source, [...had.get(source) ?? [], on]); if (all[i + 1]?.day !== on) look(on); } if (all.length) look(day); return now;
 }
-export interface Nights { source: string | null; /** the night that counts for a day */ on(day: string): Night | null; /** it read against their usual */ read(day: string): NightRead | null; usual(day: string): AnswerOf<'fitness.nights'>['usual'] }
+export interface Nights { source: string | null; /** the night that counts for a day */ on(day: string): Night | null; /** it read against their usual */ read(day: string): NightSeen | null; usual(day: string): AnswerOf<'fitness.nights'>['usual']; /** that night's, each beside what's usual for them */ facts(day: string): Fitness['today']['why'] }
 /** Their nights from one day to another, both of them, and what's needed to read them. */
 export async function nightsOf(c: Asking, from: string, to: string, chosen?: FitSettings['nights']): Promise<Nights> {
   const db = c.env.DB, me = c.actor.account, is = chosen ?? (await settingsOf(db, me)).settings.nights;
@@ -35,9 +35,15 @@ export async function nightsOf(c: Asking, from: string, to: string, chosen?: Fit
   const asNight = (r: Pick<Night, 'hrv' | 'low' | 'high' | 'rest' | 'minutes' | 'score'>) => ({ hrv: r.hrv ?? null, hrv_lo: r.low ?? null, hrv_hi: r.high ?? null, rhr: r.rest ?? null, sleep: r.minutes === undefined ? null : r.minutes * 60, score: r.score ?? null });
   // (a heart rate variability they wrote in isn't measured as the watch's is, so it's never read against it)
   const well = Object.fromEntries([...new Set([...its.keys(), ...typed.keys()])].map((d) => { const { hrv, ...rest } = on(d)!; return [wallOf(d), asNight(source !== YOU && typed.get(d)?.hrv != null ? rest : { ...rest, hrv })]; }));
+  const spread = (xs: number[]): [number, number] | null => { if (xs.length < 7) return null; const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); return [m - sd, m + sd]; };
   return {
     source, on,
-    read: (day) => nightOf(well, wallOf(day)),
+    facts(day) {
+      const n = on(day), r = n && nightSeen(well, wallOf(day)), before = (k: 'minutes' | 'rest' | 'hrv') => spread(Array.from({ length: 30 }, (_, i) => on(addDays(day, -i - 1))).flatMap((x) => x?.[k] === undefined || k === 'hrv' && x.source !== source ? [] : [x[k]!])); if (!n || !r) return [];
+      const of = (what: 'sleep' | 'hrv' | 'rest', now: number | undefined, range: [number, number] | null, ok: boolean) => now === undefined || !range ? [] : [{ what, now, low: Math.round(range[0]), high: Math.round(range[1]), ok }], own: [number, number] | null = n.low && n.high ? [n.low, n.high] : null;
+      return [...of('sleep', n.minutes, before('minutes'), !r.short), ...of('hrv', n.hrv, own ?? before('hrv'), !r.hrvLow && !r.trendLow), ...of('rest', n.rest, before('rest'), !r.rhrUp)];
+    },
+    read: (day) => nightSeen(well, wallOf(day)),
     usual(day) {
       const last = [...its.values()].filter((r) => r.day <= day && r.day > addDays(day, -30)), own = last.findLast((r) => r.hrv_low && r.hrv_high);
       const range = (all: (number | null)[]): [number, number] | undefined => { const xs = all.filter((v): v is number => !!v); if (xs.length < 7) return; const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); return [Math.round(m - sd), Math.round(m + sd)]; };
@@ -48,8 +54,8 @@ export async function nightsOf(c: Asking, from: string, to: string, chosen?: Fit
 
 type Ready = Fitness['today']['ready'];
 /** How ready they are, out of 100, and the one or two things that most say so. Null with nothing at all to go by. */
-export function readySaid(form: number | null, check: Check | null, n: NightRead | null): Ready {
-  if (form === null && !check && !n) return null; const tsb = form ?? 0, r = readinessOf(tsb, check, n), well = check?.sleep === 2;
+export function readySaid(form: Pick<Form, 'form' | 'fitness'> | null, check: Check | null, n: NightSeen | null): Ready {
+  if (form === null && !check && !n) return null; const tsb = form ? formFor(form.form, form.fitness) : 0, r = readyOf(form?.form ?? 0, form?.fitness, check, n), well = check?.sleep === 2;
   const bad = [n?.hrvLow && 'your heart rate variability is under its usual', n?.rhrUp && `your resting heart rate is ${Math.round(n.rhr! - n.rb!)} over its usual`, !n?.hrvLow && n?.trendLow && 'your heart rate variability has been low all week', !well && n?.short && (n.sleep && n.sleep < 6 * 3600 ? `you slept ${lengthOf(n.sleep / 60)}` : 'you didn’t sleep well'), !well && !n?.short && n?.debt && 'you’ve had three short nights',
     check?.sleep === 0 && !n?.short && 'you slept badly', check?.legs === 0 && 'your legs are heavy', check?.mood === 0 && 'you’re not feeling up to much', tsb <= -25 ? 'you’ve done far more than usual lately' : tsb <= -5 && 'you’ve done more than usual lately'];
   const good = [n?.green ? 'you slept well' : well && 'you slept well', check?.legs === 2 && 'your legs are good', tsb >= 5 && 'you’re rested', check?.mood === 2 && 'you’re in good spirits'];
@@ -57,7 +63,7 @@ export function readySaid(form: number | null, check: Check | null, n: NightRead
 }
 /** The same for any day, from all that's known of it. */
 export async function readyOn(c: Asking, day: string, had: { form?: Form | null; nights?: Nights; check?: Check | null } = {}): Promise<Ready> {
-  const [form, nights, check] = await Promise.all([had.form === undefined ? daysOf(c).then((d) => formOf(d, day)) : had.form, had.nights ?? nightsOf(c, day, day), had.check === undefined ? checkOf(c, day) : had.check]); return readySaid(form?.form ?? null, check, nights.read(day));
+  const [form, nights, check] = await Promise.all([had.form === undefined ? daysOf(c).then((d) => formOf(d, day)) : had.form, had.nights ?? nightsOf(c, day, day), had.check === undefined ? checkOf(c, day) : had.check]); return readySaid(form, check, nights.read(day));
 }
 
 /** "Slept 7 h 12 min", read back out of the words Apple Health's nights were kept as. */

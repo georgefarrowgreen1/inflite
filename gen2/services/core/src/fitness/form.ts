@@ -1,7 +1,7 @@
-// What the rest go by: the numbers they've given, and fitness, fatigue and form, which are 1.0's sum over every day since the
-// first activity, from one question to the database. There's no table of it, so it can't fall behind what was done.
+// What the rest go by: the numbers they've given, and fitness, fatigue and form, summed over every day since the
+// first activity (which begins at what their first weeks came to, and not at nought), from one question to the database. There's no table of it, so it can't fall behind what was done.
 import type { Form, NumberEntry, Sport } from '@inflite/contract';
-import { loadSeries, wallOf, type Load } from '@inflite/fit';
+import { seriesSeen, wallOf, type Load } from '@inflite/fit';
 import type { Ctx } from '../env.ts';
 import { addDays } from '../views/when.ts';
 import { unbinned, unsaid } from './alone.ts';
@@ -16,7 +16,7 @@ export async function daysOf(c: Asking, sport?: Sport): Promise<DayDone[]> {
   return (await c.env.DB.prepare(`SELECT a.day, sum(a.load) AS load, count(*) AS count, sum(a.how = 'time') AS guessed FROM fit_activities a WHERE a.account = ?1 AND ${unbinned('a.item')} AND (?2 IS NULL OR a.sport = ?2)${unsaid(c.actor, 'a.item')} GROUP BY a.day ORDER BY a.day`).bind(c.actor.account, sport ?? null).all<DayDone>()).results;
 }
 /** Each day from the first to `on`, rest days too. Form is what the day began with, before what was done on it. */
-export const seriesOf = (days: Pick<DayDone, 'day' | 'load'>[], on: string): Load[] => days.length && days[0]!.day <= on ? loadSeries(Object.fromEntries(days.map((d) => [wallOf(d.day), d.load])), wallOf(days[0]!.day), wallOf(on)) : [];
+export const seriesOf = (days: Pick<DayDone, 'day' | 'load'>[], on: string): Load[] => days.length && days[0]!.day <= on ? seriesSeen(Object.fromEntries(days.map((d) => [wallOf(d.day), d.load])), wallOf(days[0]!.day), wallOf(on)) : [];
 /** How they are on a day. Null with fewer than six activities in the six weeks up to it: that's too few to say. */
 export function formOf(days: DayDone[], on: string, series = seriesOf(days, on)): Form | null {
   const since = addDays(on, 1 - WEEKS), lately = days.filter((d) => d.day >= since && d.day <= on), sum = (k: 'count' | 'guessed') => lately.reduce((n, d) => n + d[k], 0), of = sum('count'), guessed = sum('guessed'), now = series.at(-1); if (of < FEW || !now) return null;

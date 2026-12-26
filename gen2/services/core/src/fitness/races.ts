@@ -12,7 +12,7 @@ import { reached, unsaid } from './alone.ts';
 import { shaOf } from './bytes.ts';
 import { again, planDue, type Asking } from './form.ts';
 
-type Data = Pick<Race, 'starts' | 'target' | 'route' | 'bike' | 'result' | 'plan'>; type Kept = { id: string; account: string; item: string | null; name: string; kind: Race['kind']; day: string; data: string; revision: number; updated: number; gone: number | null };
+type Data = Pick<Race, 'matters' | 'starts' | 'target' | 'route' | 'bike' | 'result' | 'plan'>; type Kept = { id: string; account: string; item: string | null; name: string; kind: Race['kind']; day: string; data: string; revision: number; updated: number; gone: number | null };
 type Joined = Kept & { version: number | null; deleted: number | null; title: string | null; begins: number | null; all_day: string | null; its_bike: string | null; its_activity: string | null; away: number };
 const MOST = 500, PLAN = 256 * 1024, KEPT = 30, GONE = 'That race isn’t here any more.', EFFORT = 'Race', SPORT: Record<Race['kind'], 'ride' | 'run' | 'other'> = { sportive: 'ride', race: 'ride', tt: 'ride', run: 'run', tri: 'other', other: 'other' };
 /** One as it is now, with what the diary says of it, or last said if it's been taken out of there since. `whole`: with its pacing, which is for one at a time. */

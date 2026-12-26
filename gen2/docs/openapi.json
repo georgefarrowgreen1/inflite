@@ -18675,6 +18675,120 @@
                "type": "null"
               }
              ]
+            },
+            "why": {
+             "default": [],
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "what": {
+                "type": "string",
+                "enum": [
+                 "sleep",
+                 "hrv",
+                 "rest",
+                 "week"
+                ]
+               },
+               "now": {
+                "type": "number"
+               },
+               "low": {
+                "type": "number"
+               },
+               "high": {
+                "type": "number"
+               },
+               "ok": {
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "what",
+               "now",
+               "low",
+               "high",
+               "ok"
+              ]
+             }
+            },
+            "off": {
+             "default": null,
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                "revision": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "kind": {
+                 "type": "string",
+                 "enum": [
+                  "away",
+                  "busy",
+                  "ill",
+                  "hurt"
+                 ]
+                },
+                "from": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "to": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "name": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 60
+                },
+                "sports": {
+                 "maxItems": 8,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "enum": [
+                   "ride",
+                   "run",
+                   "swim",
+                   "walk",
+                   "row",
+                   "strength",
+                   "other"
+                  ]
+                 }
+                },
+                "worse": {
+                 "type": "boolean",
+                 "const": true
+                },
+                "share": {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                }
+               },
+               "required": [
+                "id",
+                "revision",
+                "kind",
+                "from"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
             }
            },
            "required": [
@@ -18684,7 +18798,9 @@
             "night",
             "check",
             "ready",
-            "best"
+            "best",
+            "why",
+            "off"
            ]
           },
           "goals": {
@@ -20711,6 +20827,120 @@
                "type": "null"
               }
              ]
+            },
+            "why": {
+             "default": [],
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "what": {
+                "type": "string",
+                "enum": [
+                 "sleep",
+                 "hrv",
+                 "rest",
+                 "week"
+                ]
+               },
+               "now": {
+                "type": "number"
+               },
+               "low": {
+                "type": "number"
+               },
+               "high": {
+                "type": "number"
+               },
+               "ok": {
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "what",
+               "now",
+               "low",
+               "high",
+               "ok"
+              ]
+             }
+            },
+            "off": {
+             "default": null,
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                "revision": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "kind": {
+                 "type": "string",
+                 "enum": [
+                  "away",
+                  "busy",
+                  "ill",
+                  "hurt"
+                 ]
+                },
+                "from": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "to": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "name": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 60
+                },
+                "sports": {
+                 "maxItems": 8,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "enum": [
+                   "ride",
+                   "run",
+                   "swim",
+                   "walk",
+                   "row",
+                   "strength",
+                   "other"
+                  ]
+                 }
+                },
+                "worse": {
+                 "type": "boolean",
+                 "const": true
+                },
+                "share": {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                }
+               },
+               "required": [
+                "id",
+                "revision",
+                "kind",
+                "from"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
             }
            },
            "required": [
@@ -20720,7 +20950,9 @@
             "night",
             "check",
             "ready",
-            "best"
+            "best",
+            "why",
+            "off"
            ]
           },
           "goals": {
@@ -22738,6 +22970,10 @@
             "garmin": {
              "type": "number"
             },
+            "felt": {
+             "type": "boolean",
+             "const": true
+            },
             "astra": {
              "type": "object",
              "properties": {
@@ -23692,6 +23928,10 @@
               },
               "garmin": {
                "type": "number"
+              },
+              "felt": {
+               "type": "boolean",
+               "const": true
               },
               "astra": {
                "type": "object",
@@ -24938,6 +25178,10 @@
               "garmin": {
                "type": "number"
               },
+              "felt": {
+               "type": "boolean",
+               "const": true
+              },
               "astra": {
                "type": "object",
                "properties": {
@@ -25837,6 +26081,10 @@
               },
               "garmin": {
                "type": "number"
+              },
+              "felt": {
+               "type": "boolean",
+               "const": true
               },
               "astra": {
                "type": "object",
@@ -34910,6 +35158,14 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
              },
+             "matters": {
+              "type": "string",
+              "enum": [
+               "main",
+               "some",
+               "fun"
+              ]
+             },
              "starts": {
               "type": "string",
               "format": "date-time",
@@ -35054,6 +35310,14 @@
              "format": "date",
              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             },
+            "matters": {
+             "type": "string",
+             "enum": [
+              "main",
+              "some",
+              "fun"
+             ]
+            },
             "starts": {
              "type": "string",
              "format": "date-time",
@@ -35179,6 +35443,14 @@
           "format": "date",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
          },
+         "matters": {
+          "type": "string",
+          "enum": [
+           "main",
+           "some",
+           "fun"
+          ]
+         },
          "starts": {
           "type": "string",
           "format": "date-time",
@@ -35277,6 +35549,14 @@
              "type": "string",
              "format": "date",
              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "matters": {
+             "type": "string",
+             "enum": [
+              "main",
+              "some",
+              "fun"
+             ]
             },
             "starts": {
              "type": "string",
@@ -35379,6 +35659,1287 @@
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
           }
          }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/fitness/season": {
+   "get": {
+    "operationId": "season.get",
+    "summary": "Your year: how fit you’ve been, how fit you’ll be if it goes to plan, and what’s in it",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "season": {
+           "type": "object",
+           "properties": {
+            "today": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "from": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "to": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "fitness": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "guessed": {
+             "type": "boolean"
+            },
+            "past": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "load": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fitness": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "from",
+               "load",
+               "minutes",
+               "fitness"
+              ]
+             }
+            },
+            "weeks": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "phase": {
+                "type": "string",
+                "enum": [
+                 "base",
+                 "build",
+                 "race",
+                 "taper",
+                 "easier"
+                ]
+               },
+               "nth": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "load": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fitness": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "low": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "from",
+               "phase",
+               "nth",
+               "load",
+               "minutes",
+               "fitness",
+               "low",
+               "high"
+              ]
+             }
+            },
+            "races": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               },
+               "day": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "sportive",
+                 "race",
+                 "tt",
+                 "run",
+                 "tri",
+                 "other"
+                ]
+               },
+               "matters": {
+                "type": "string",
+                "enum": [
+                 "main",
+                 "some",
+                 "fun"
+                ]
+               },
+               "days": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fitness": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "low": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "form": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "taper": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "state": {
+                "type": "string",
+                "enum": [
+                 "been",
+                 "week",
+                 "taper",
+                 "building",
+                 "far"
+                ]
+               },
+               "wants": {
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "enum": [
+                   "time",
+                   "longer"
+                  ]
+                 },
+                 {
+                  "type": "null"
+                 }
+                ]
+               }
+              },
+              "required": [
+               "id",
+               "name",
+               "day",
+               "kind",
+               "matters",
+               "days",
+               "fitness",
+               "low",
+               "high",
+               "form",
+               "taper",
+               "state",
+               "wants"
+              ]
+             }
+            },
+            "breaks": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "revision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "away",
+                 "busy",
+                 "ill",
+                 "hurt"
+                ]
+               },
+               "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+               },
+               "sports": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                 "type": "string",
+                 "enum": [
+                  "ride",
+                  "run",
+                  "swim",
+                  "walk",
+                  "row",
+                  "strength",
+                  "other"
+                 ]
+                }
+               },
+               "worse": {
+                "type": "boolean",
+                "const": true
+               },
+               "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+               }
+              },
+              "required": [
+               "id",
+               "revision",
+               "kind",
+               "from"
+              ]
+             }
+            },
+            "title": {
+             "type": "string"
+            },
+            "say": {
+             "type": "string"
+            },
+            "hours": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            }
+           },
+           "required": [
+            "today",
+            "from",
+            "to",
+            "fitness",
+            "guessed",
+            "past",
+            "weeks",
+            "races",
+            "breaks",
+            "title",
+            "say",
+            "hours"
+           ]
+          }
+         },
+         "required": [
+          "season"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/fitness/season/try": {
+   "post": {
+    "operationId": "season.try",
+    "summary": "What your year would be, changing nothing",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "const": "race"
+           },
+           "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "sportive",
+             "race",
+             "tt",
+             "run",
+             "tri",
+             "other"
+            ]
+           },
+           "day": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           },
+           "matters": {
+            "default": "main",
+            "type": "string",
+            "enum": [
+             "main",
+             "some",
+             "fun"
+            ]
+           }
+          },
+          "required": [
+           "do",
+           "name",
+           "kind",
+           "day"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "const": "break"
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "away",
+             "busy",
+             "ill",
+             "hurt"
+            ]
+           },
+           "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           },
+           "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           },
+           "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "sports": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "ride",
+              "run",
+              "swim",
+              "walk",
+              "row",
+              "strength",
+              "other"
+             ]
+            }
+           },
+           "worse": {
+            "type": "boolean",
+            "const": true
+           },
+           "share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+           }
+          },
+          "required": [
+           "do",
+           "kind",
+           "from"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "const": "day"
+           }
+          },
+          "required": [
+           "do"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "season": {
+           "type": "object",
+           "properties": {
+            "today": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "from": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "to": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "fitness": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "guessed": {
+             "type": "boolean"
+            },
+            "past": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "load": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fitness": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "from",
+               "load",
+               "minutes",
+               "fitness"
+              ]
+             }
+            },
+            "weeks": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "phase": {
+                "type": "string",
+                "enum": [
+                 "base",
+                 "build",
+                 "race",
+                 "taper",
+                 "easier"
+                ]
+               },
+               "nth": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "load": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "minutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fitness": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "low": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "from",
+               "phase",
+               "nth",
+               "load",
+               "minutes",
+               "fitness",
+               "low",
+               "high"
+              ]
+             }
+            },
+            "races": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               },
+               "day": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "sportive",
+                 "race",
+                 "tt",
+                 "run",
+                 "tri",
+                 "other"
+                ]
+               },
+               "matters": {
+                "type": "string",
+                "enum": [
+                 "main",
+                 "some",
+                 "fun"
+                ]
+               },
+               "days": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fitness": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "low": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "form": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "taper": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "state": {
+                "type": "string",
+                "enum": [
+                 "been",
+                 "week",
+                 "taper",
+                 "building",
+                 "far"
+                ]
+               },
+               "wants": {
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "enum": [
+                   "time",
+                   "longer"
+                  ]
+                 },
+                 {
+                  "type": "null"
+                 }
+                ]
+               }
+              },
+              "required": [
+               "id",
+               "name",
+               "day",
+               "kind",
+               "matters",
+               "days",
+               "fitness",
+               "low",
+               "high",
+               "form",
+               "taper",
+               "state",
+               "wants"
+              ]
+             }
+            },
+            "breaks": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "revision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "away",
+                 "busy",
+                 "ill",
+                 "hurt"
+                ]
+               },
+               "from": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "to": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+               },
+               "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+               },
+               "sports": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                 "type": "string",
+                 "enum": [
+                  "ride",
+                  "run",
+                  "swim",
+                  "walk",
+                  "row",
+                  "strength",
+                  "other"
+                 ]
+                }
+               },
+               "worse": {
+                "type": "boolean",
+                "const": true
+               },
+               "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+               }
+              },
+              "required": [
+               "id",
+               "revision",
+               "kind",
+               "from"
+              ]
+             }
+            },
+            "title": {
+             "type": "string"
+            },
+            "say": {
+             "type": "string"
+            },
+            "hours": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            }
+           },
+           "required": [
+            "today",
+            "from",
+            "to",
+            "fitness",
+            "guessed",
+            "past",
+            "weeks",
+            "races",
+            "breaks",
+            "title",
+            "say",
+            "hours"
+           ]
+          },
+          "says": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "days": {
+           "type": "array",
+           "items": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+           }
+          }
+         },
+         "required": [
+          "season",
+          "says"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   }
+  },
+  "/v2/fitness/breaks/{id}": {
+   "put": {
+    "operationId": "breaks.set",
+    "summary": "Say you’re away, busy, ill or hurt, or change it. The plan goes round it",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "away",
+           "busy",
+           "ill",
+           "hurt"
+          ]
+         },
+         "from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "to": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "sports": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "ride",
+            "run",
+            "swim",
+            "walk",
+            "row",
+            "strength",
+            "other"
+           ]
+          }
+         },
+         "worse": {
+          "type": "boolean",
+          "const": true
+         },
+         "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         }
+        },
+        "required": [
+         "revision",
+         "kind",
+         "from"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "stretch": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "revision": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "away",
+              "busy",
+              "ill",
+              "hurt"
+             ]
+            },
+            "from": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "to": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "name": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 60
+            },
+            "sports": {
+             "maxItems": 8,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "ride",
+               "run",
+               "swim",
+               "walk",
+               "row",
+               "strength",
+               "other"
+              ]
+             }
+            },
+            "worse": {
+             "type": "boolean",
+             "const": true
+            },
+            "share": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            }
+           },
+           "required": [
+            "id",
+            "revision",
+            "kind",
+            "from"
+           ]
+          },
+          "changed": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "stretch",
+          "changed"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "breaks.remove",
+    "summary": "Take one out, as if it had never been",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "changed": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "changed"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/fitness/activities/{id}/after": {
+   "get": {
+    "operationId": "fitness.after",
+    "summary": "What an activity did for you",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "gained": {
+           "type": "number"
+          },
+          "fitness": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "best": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "type": "string"
+              },
+              "at": {
+               "type": "number"
+              },
+              "value": {
+               "type": "number"
+              },
+              "say": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "kind",
+              "at",
+              "value",
+              "say"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "race": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string"
+              },
+              "days": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "name",
+              "days"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "changed": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "say": {
+               "type": "string"
+              },
+              "journal": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "session": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              }
+             },
+             "required": [
+              "say",
+              "journal",
+              "session"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "gained",
+          "fitness",
+          "best",
+          "race",
+          "changed"
+         ]
         }
        }
       }
@@ -36246,6 +37807,10 @@
               },
               "garmin": {
                "type": "number"
+              },
+              "felt": {
+               "type": "boolean",
+               "const": true
               },
               "astra": {
                "type": "object",
@@ -37137,6 +38702,10 @@
               },
               "garmin": {
                "type": "number"
+              },
+              "felt": {
+               "type": "boolean",
+               "const": true
               },
               "astra": {
                "type": "object",

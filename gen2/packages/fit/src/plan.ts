@@ -15,7 +15,7 @@ export type Programmed = 'sportive' | 'ftp' | 'base' | '10k' | 'tri';
 export interface PlanSettings { /** minutes, Monday first. What a rhythm goes by: a programme's days and lengths are its own, as they were in 1.0 */ days: number[]; run: boolean; swim: boolean; aim: Objective; mode: 'build' | 'hold'; level: Level; plan: { is: 'rhythm'; since: string } | { is: 'programme'; id: Programmed; from: string } | { is: 'none' } }
 /** Everything the plan goes by. `acts` start at walls (wall.ts), so that a ride falls on the day it was for them, and `sum.tss` is the activity's load, however that was found. */
 /** A stretch that gets in the way. `sports`: what's stopped by it, which is all of them unless it says. `worse`: an illness that's gone to the chest or the whole body, or a pain bad enough to stop for. */
-export interface PlanBreak extends Break { sports?: readonly Sport[]; worse?: boolean }
+export interface PlanBreak extends Break { sports?: readonly Sport[]; worse?: boolean; /** what a day it shortens says */ why?: string }
 export interface PlanAsk {
   today: string; settings: PlanSettings; numbers: Used; acts: readonly Act[];
   /** how they said they were, by day */ checks: { [day: string]: Feel | undefined }; nights: readonly { day: string; hrv?: number; low?: number; high?: number; rest?: number; minutes?: number; score?: number }[]; wet: readonly string[];
@@ -148,7 +148,7 @@ function round1(a: Tidy, run: Run, theirs: (day: string) => boolean): Map<string
       if (day <= last) {
         if (b.kind === 'ill') say(b.worse || !w ? null : gentle(w.sport, Math.min(30, is!.minutes), n), b.worse ? 'Rest, while you’re ill' : 'Short and easy, or nothing at all, while you’ve a cold');
         else if (b.kind === 'away') { if (b.share <= 0) say(null, 'You’re away'); else if (w && stops(w.sport)) say(other ? gentle(other, Math.min(40, is!.minutes), n) : null, 'What you can do while you’re away'); else if (w) say(fitted(w, Math.max(20, Math.floor(is!.minutes * b.share)), n) ?? gentle(w.sport, 30, n), 'Less, while you’re away'); }
-        else if (b.kind === 'busy') { const free = Math.floor(s.days[weekday(day)]! * b.share / 5) * 5; if (w && is!.minutes > free) say(free < 20 ? null : fitted(w, free, n) ?? gentle(w.sport, free, n), 'Shorter, as you’re busy'); }
+        else if (b.kind === 'busy') { const free = Math.floor(s.days[weekday(day)]! * b.share / 5) * 5; if (w && is!.minutes > free) say(free < 20 ? null : fitted(w, free, n) ?? gentle(w.sport, free, n), b.why ?? 'Shorter, as you’re busy'); }
         else if (w && stops(w.sport)) say(b.worse ? other ? gentle(other, Math.min(45, is!.minutes), n) : null : gentle(w.sport, Math.max(20, Math.floor(is!.minutes * .6)), n), b.worse ? other ? 'Instead, while that mends' : 'Rest, while that mends' : 'Short and easy, while that settles');
         continue;
       }

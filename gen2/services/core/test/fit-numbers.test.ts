@@ -11,8 +11,8 @@ const watts = (n: number, power: number, more: object = {}) => says(`w${n}`, at(
 const nights = (s: S, connector: string, all: object[]) => s.core.ok(live, 'fitness.nights.apply', { body: { connector, nights: all.map((n) => ({ source: connector, ...n })) } } as never), night = (n: number, o: object = {}) => ({ day: day(n), hrv: 60, low: 50, high: 70, rest: 48, minutes: 450, ...o });
 
 /* ---- form ---- */
-test('the worked example gives what it always has: seventy days of 50', () => {
-  const days = Array.from({ length: 70 }, (_, i) => ({ day: addDays('2026-10-05', i), load: 50, count: 1, guessed: 0 })); assert.deepEqual(formOf(days, '2026-12-13'), { fitness: 41, fatigue: 50, form: -10, on: '2026-12-13', before: 32, said: 42, of: 42, guessed: 0 });
+test('seventy days of 50 is fifty fit, and neither tired nor fresh: it isn’t begun from nought, as if they’d never done a thing before', () => {
+  const days = Array.from({ length: 70 }, (_, i) => ({ day: addDays('2026-10-05', i), load: 50, count: 1, guessed: 0 })); assert.deepEqual(formOf(days, '2026-12-13'), { fitness: 50, fatigue: 50, form: 0, on: '2026-12-13', before: 50, said: 42, of: 42, guessed: 0 });
   assert.equal(formOf(days.slice(0, 5), '2026-10-09'), null, 'too few to say'); assert.equal(formOf(days, '2027-02-01'), null, 'and too long ago'); assert.equal(formOf([], '2026-12-13'), null); assert.equal(seriesOf(days, '2026-10-14').length, 10); assert.equal(formOf(days.map((d) => ({ ...d, guessed: 1 })), '2026-12-13')!.said, 0);
 });
 test('form is there when the service gave no load for any of it, and says what it went by', async () => {
@@ -110,7 +110,7 @@ test('typed in by hand it stands for its day, over the watch’s, and taken out 
   await assert.rejects(put(1, { minutes: 300 }), /hasn’t come yet/); await assert.rejects(put(0, {}), /Write in how long you slept/); assert.deepEqual((await put(0, { rest: 60 }, key('health:write'))).night, { day: today, source: 'you', rest: 60 }, 'a key that only writes is told only that'); await assert.rejects(put(0, { rest: 60 }, key('rides:write')), /not_allowed/); assert.equal((await now(s, tom)).today.night, null);
 });
 test('how the morning is, said from what’s known, and null from nothing', async () => {
-  assert.equal(readySaid(null, null, null), null); assert.deepEqual(readySaid(0, { sleep: 0, legs: 0, mood: 1 }, null)!.say, 'You slept badly and your legs are heavy.'); assert.equal(readySaid(0, null, null)!.say, 'Much as you usually are.');
+  assert.equal(readySaid(null, null, null), null); assert.deepEqual(readySaid({ form: 0, fitness: 50 }, { sleep: 0, legs: 0, mood: 1 }, null)!.say, 'You slept badly and your legs are heavy.'); assert.equal(readySaid({ form: 0, fitness: 50 }, null, null)!.say, 'Much as you usually are.');
   const s = await stage(), check = (n: number, body: object | null, who: Actor = ada) => s.core.ok(who, 'fitness.check', { params: { day: day(n) }, body } as never); const first = await check(0, { sleep: 2, legs: 2, mood: 2 }); assert.equal(first.ready!.word, 'Ready'); assert.equal(first.changed, null); const t = (await now(s)).today; assert.deepEqual(t.check, { sleep: 2, legs: 2, mood: 2 }); assert.deepEqual(t.ready, first.ready); const bad = await check(0, { sleep: 0, legs: 0, mood: 0 }); assert.ok(bad.ready!.score < first.ready!.score); assert.equal((await check(0, null)).ready, null); assert.equal((await s.rows('SELECT day FROM fit_checks')).length, 0);
   await assert.rejects(check(1, { sleep: 1, legs: 1, mood: 1 }), /hasn’t come yet/); assert.deepEqual(await check(0, { sleep: 1, legs: 1, mood: 1 }, key('rides:write')), { ready: null, changed: null });
 });
@@ -123,7 +123,7 @@ test('a recording is waited for only while there’s an activity it’s of', asy
   const s = await stage(); await s.list('garmin', [watts(-3, 200), watts(-2, 200)]); assert.equal((await now(s)).waiting, 2); const [a] = await s.alive(), { item } = await s.core.ok(ada, 'items.get', { params: { id: a!.id } }); await s.core.ok(ada, 'items.remove', { params: { id: a!.id }, query: { version: item.version } } as never); assert.equal((await now(s)).waiting, 1);
 });
 test('nothing yet: every part of it has an answer, and none is made up', async () => {
-  const s = await stage(), f = await now(s); assert.equal(f.home, 'here'); assert.deepEqual([f.version, f.numbers, f.form, f.goals, f.next, f.race, f.stopped, f.waiting, f.pace, f.suggest, f.count, f.first], [0, {}, null, [], null, null, [], 0, {}, null, 0, null]); assert.deepEqual(f.today, { day: today, session: null, done: [], night: null, check: null, ready: null, best: null }); assert.deepEqual(f.room, { used: 0, limit: 5 * 1024 ** 3 });
+  const s = await stage(), f = await now(s); assert.equal(f.home, 'here'); assert.deepEqual([f.version, f.numbers, f.form, f.goals, f.next, f.race, f.stopped, f.waiting, f.pace, f.suggest, f.count, f.first], [0, {}, null, [], null, null, [], 0, {}, null, 0, null]); assert.deepEqual(f.today, { day: today, session: null, done: [], night: null, check: null, ready: null, best: null, why: [], off: null }); assert.deepEqual(f.room, { used: 0, limit: 5 * 1024 ** 3 });
   await s.run('DELETE FROM homes'); const away = await now(s, { ...ada, gen1: { id: 'g', cookie: 'c', bearer: 'b' } }); assert.notEqual(away.home, 'here'); assert.equal(away.form, null);
 });
 test('today’s session, the best time for it round the rest of the day, the next one and what’s been done', async () => {
