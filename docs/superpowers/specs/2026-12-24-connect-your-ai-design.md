@@ -1,6 +1,31 @@
-# Connect your AI (InFlite 3.1.0)
+# Connect your AI
 
-Asked for on 24 December 2026. Not approved yet: the owner reads this first. **InFlite has since gone past 3.1.0, so it takes the next number when it’s built.** It’s best built after release 2 of [Assistants](2026-12-26-assistants-design.md), whose tools and rule it uses. It takes the place of the trial with Claude's scheduled tasks, written the same day.
+Asked for on 24 December 2026, and brought up to date on 26 December for InFlite 3.17.3. **Not approved yet: the owner reads this first.** It takes the next free number when it's built, after Google Drive's 3.18.1. Where the next section differs from the rest, the next section is right.
+
+## What changed on 26 December
+
+Assistants went live in 3.17, with permissions, pausing, a record of what each did, and Undo. So the AI in Ask is **one more assistant, under the same rules**, and not a second set of them.
+
+- **It's let in on the same page,** with the same lines: It can see, Whose, Changes. A fourth, It can spend, takes the place of It lasts. Mail, Money and shared spaces are off to begin with.
+- **It asks first,** as every assistant does. The change is shown under the answer, with Approve. They can let it do their own things at once, as they can now, and never while it can read Mail. This takes the place of "done at once" below, and of the separate rule in `mine.ts`, which isn't built.
+- **It's in Settings, Assistants,** under "In Ask", apart from those in their own apps. Its page there has what it did, what it sees, Pause and Disconnect, and what's been spent. There's no separate "Your AI" page.
+- **It has every tool assistants have now:** finding times, putting forward a week, asking people, and what someone likes. It can't leave jobs, as it only works when it's asked.
+- **It keeps to the owner's rule on assistants.** With assistants off, it's off too. The owner's page is "AI in Ask", beside "Which assistants are allowed".
+- **It's known by where the question's sent,** so it has its maker's logo. An outside app that calls itself Claude still doesn't.
+- **There's a cheap one now.** Claude Haiku is ticked to begin with too. By OpenRouter's prices on 26 December and the size of question assumed below (24,000 tokens in, 900 out), a question costs:
+
+  | Kind | Cents | A company runs it and keeps nothing |
+  |---|---|---|
+  | Claude Haiku | 0.3 | yes |
+  | Claude Sonnet | 5.7 | yes |
+  | ChatGPT Sol | 5.7 | yes |
+  | Gemini Helium | 4.3 | yes |
+  | Claude Opus 5.6 | 11.4 | no, so an older version would answer |
+  | Claude Fable | 22.8 | no, so it isn't offered |
+
+  These are estimates. The trial measures them.
+
+What it takes to build is smaller than the plan says: Task 4 becomes using the assistants' own rule, and most of the Settings pages are there already. The plan is brought up to date once this is approved.
 
 ## Why
 
