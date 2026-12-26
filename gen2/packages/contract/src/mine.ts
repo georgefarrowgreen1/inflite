@@ -39,7 +39,7 @@ const ENDS = /[ \t\r\n]$/, BEGINS = /^[ \t\r\n]/;
 /** And in a note, whose tags are tidied after: a space or a tag that begins a line, and then a word before anything's closed. A tag that closes what was never opened is taken out, and so is one with nothing in it, and what's after either would run on. */
 const BLOCK = 'p|div|br|ul|ol|h[1-3]|blockquote|pre', NEW_LINE = new RegExp(`^(?:[ \\t\\r\\n]|<(?:${BLOCK})\\s*/?>)(?:[ \\t\\r\\n]|<(?:${BLOCK}|li|b|strong|i|em|u|s|code)\\s*/?>|<a href="[^"<>]*">)*(?:[^${UNSEEN}<>&]|&(?:amp|lt|gt|quot);)`, 'iu');
 /** In a line of a list that's never closed, a new line is put on the end of the old one, so there it's only a space that keeps them apart. */
-const inList = (html: string) => { let deep = 0; for (const [, end] of html.matchAll(/<(\/?)li\b/gi)) deep = end ? Math.max(0, deep - 1) : deep + 1; return deep > 0; };
+const inList = (html: string) => { let deep = 0; for (const [, end] of html.matchAll(/<(\/?)(?:li|ul|ol)\b/gi)) deep = end ? Math.max(0, deep - 1) : deep + 1; return deep > 0; };
 /** Everything that was there is there still, whole and first. */
 function kept(k: string, was: unknown, now: unknown): boolean {
   if (was === undefined || was === null) return true;
