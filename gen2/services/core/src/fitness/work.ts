@@ -82,7 +82,7 @@ export const machineMade = (title: string, source = '') => source === 'apple-hea
 interface Fields { title?: string; starts?: number; ends?: number; sport?: Sport; minutes?: number; distance?: number; climb?: number; effort?: string; load?: number; power?: number; heart?: number; indoor?: boolean; notes?: string; outside?: string }
 type Wrote = Fields & { /** they said it wasn't that session's */ apart?: true };
 const DATA = ['sport', 'minutes', 'distance', 'climb', 'effort', 'load', 'power', 'heart', 'indoor', 'notes', 'outside'] as const, KEYS = ['title', 'starts', 'ends', ...DATA] as const;
-const fieldsOf = (r: Row): Fields => { const d = dataOf<'activity'>(r); return { title: r.title, ...(r.starts === null ? {} : { starts: r.starts }), ...(r.ends === null ? {} : { ends: r.ends }), ...Object.fromEntries(DATA.flatMap((k) => d[k] === undefined ? [] : [[k, d[k]]])) }; };
+export const fieldsOf = (r: Row): Fields => { const d = dataOf<'activity'>(r); return { title: r.title, ...(r.starts === null ? {} : { starts: r.starts }), ...(r.ends === null ? {} : { ends: r.ends }), ...Object.fromEntries(DATA.flatMap((k) => d[k] === undefined ? [] : [[k, d[k]]])) }; };
 export const wroteOf = (f: Pick<Fit, 'wrote'> | null) => (f ? JSON.parse(f.wrote) : {}) as Wrote;
 const round = (n: number | undefined | null) => n === undefined || n === null ? undefined : Math.round(n);
 
