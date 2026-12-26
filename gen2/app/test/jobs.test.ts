@@ -1,5 +1,5 @@
 // How a job is said, and what's kept of what it left.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { STARTS, byLine, calledSaid, cameSaid, everySaid, halves, kept, lineFor, mayHave, missedSaid, ranSaid, standsSaid, whenSaid, type Job, type Run } from '../src/parts/jobs-said.ts'; import type { Way } from '../src/parts/getting-in.ts'; import { look } from '../src/router.ts';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { STARTS, byLine, calledSaid, cameSaid, everySaid, halves, kept, leftOff, lineFor, mayHave, missedSaid, ranSaid, standsSaid, whenSaid, type Job, type Run } from '../src/parts/jobs-said.ts'; import type { Way } from '../src/parts/getting-in.ts'; import { look } from '../src/router.ts';
 const ZONE = 'Europe/London', now = Date.parse('2027-01-03T19:00:00Z'), at = { now, zone: ZONE }, run = (o: Partial<Run> = {}): Run => ({ id: 'run_1', started: '2027-01-03T18:02:00Z', ended: '2027-01-03T18:05:00Z', put: 4, kept: 3, ...o }), job = (o: Partial<Job> = {}): Job => ({ id: 'job_1', name: 'Plan my week', say: 'Plan two rides.', days: [7], at: '18:00', zone: ZONE, made: '2026-12-26T09:00:00Z', state: 'on', app: { id: 'app_1', name: 'Claude', known: true }, back: false, runs: [], ...o });
 
 test('when it’s for, and the line for the assistant, on the job’s own clock', () => {
@@ -28,4 +28,7 @@ test('what follows on from something goes with it, and brings it back', () => {
 test('the pages that ask are on their own, and the list is beside Settings', () => {
   const ask = look('/ask/job/job_abc'), left = look('/ask/left/run_abc'), one = look('/settings/jobs/job_abc'), all = look('/settings/jobs'); assert.deepEqual([ask.list.screen, ask.list.params.job, ask.bare, ask.open], ['jobs', 'job_abc', true, false]); assert.deepEqual([left.list.screen, left.list.params.run, left.bare], ['jobs', 'run_abc', true]);
   assert.deepEqual([one.pane?.screen, one.pane?.params.id, one.list.screen, all.pane?.screen], ['jobs', 'job_abc', 'settings', 'jobs']); assert.equal(look('/ask/con_abc').list.screen, 'ask');
+});
+test('a line that comes after the page was opened isn’t kept until it’s ticked', () => {
+  const [a, b, c] = ['1', '2', '3'].map((id) => ({ id })) as [{ id: string }, { id: string }, { id: string }]; assert.deepEqual(leftOff([a, b], ['1', '2'], ['2']), ['2']); assert.deepEqual(leftOff([a, b, c], ['1', '2'], ['2']), ['2', '3']); assert.deepEqual(leftOff([a, c], ['1', '2'], []), ['3'], 'one in the place of another is another'); assert.deepEqual(leftOff([a, c], null, []), []); assert.deepEqual(leftOff([a], [], []), ['1'], 'nor the first, on a page that was opened with nothing on it');
 });

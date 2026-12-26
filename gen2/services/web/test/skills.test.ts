@@ -32,7 +32,7 @@ test('they’re short, the same for everybody, and ask nobody anything', async (
   for (const x of ['skills/list', 'resources/list']) assert.deepEqual((await t.ask(x)).body, (await m.ask(x)).body); assert.deepEqual(m.s.asked.filter((x) => x.service !== 'identity'), [], 'they’re no part of what anyone has');
 });
 /** Tools that are on their way, from work beside this. Take each out of here once it's in, so that a guide can't go on naming one that's been called something else. */
-const COMING = ['plan_times', 'keep_plan', 'ask_people', 'settle_vote', 'suggest_job', 'start_job', 'finish_job', 'read_likes', 'suggest_like'];
+const COMING = ['ask_people', 'settle_vote'];
 test('every tool a guide names is there', async () => {
   const t = talk({ scopes: [...ScopeName.options] }), there = ((await t.ask('tools/list')).body.result.tools as { name: string }[]).map((x) => x.name), states = ['done']; assert.ok(there.includes('how_to') && there.includes('read_day'));
   for (const n of NAMES) { const named = [...new Set([...(await textOf(t, n)).matchAll(/`([^`]+)`/g)].map((m) => m[1]!))]; assert.ok(named.length > 3); assert.deepEqual(named.filter((x) => !there.includes(x) && !COMING.includes(x) && !states.includes(x)), [], n); }

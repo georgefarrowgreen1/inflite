@@ -151,6 +151,22 @@ describe('moving one', () => {
   test('one that’s been answered can’t be', clocked(async () => { const w = await world(), r = await w.wish(); await w.keep(r.plan!.id); await refuses(w.move(r.plan!.id, '2', when(r, 'Dentist')[1]!), /already_done/); }));
 });
 
+test('what’s put forward while a job’s on is the job’s, by whichever way it came in, and is still left an hour after', clocked(async (on) => {
+  const w = await world(), now = Date.now(); await w.env.DB.prepare("INSERT INTO runs (id, job, account, app, app_name, started, waits) VALUES ('run_1', 'job_1', 'acc_maya', 'app_claude', 'Claude', ?1, ?2)").bind(now, now + 4 * 60 * MINUTE).run(); const other = await w.wish([dentist({ title: 'Vet' })], { ...w.app, access: 'app_other', app: 'Other' });
+  const r = await w.wish(), { plan } = await w.core.ok(w.app, 'plans.make', { body: { title: 'x', steps: [{ id: 'a', do: 'create', say: 'x', item: { type: 'task', title: 'Milk', space: 'me', data: {} } }] } as never }), runs = async () => Object.fromEntries((await w.core.ok(maya, 'plans.list')).plans.map((p) => [p.id, p.run])); assert.deepEqual(await runs(), { [r.plan!.id]: 'run_1', [plan.id]: 'run_1', [other.plan!.id]: undefined });
+  on(MINUTE); await w.env.DB.prepare('UPDATE runs SET ended = ?1, waits = ?2').bind(Date.now(), Date.now() + 60 * MINUTE).run(); on(61 * MINUTE); for (const id of [r.plan!.id, plan.id]) for (const how of ['once', 'card'] as const) assert.equal((await w.keep(id, { how })).state, 'proposed'); assert.deepEqual(await w.titles(), []); const next = await w.wish([dentist({ title: 'Haircut' })]); assert.equal((await runs())[next.plan!.id], undefined);
+}));
+test('how many another app has waiting is nothing to this one', clocked(async () => {
+  const w = await world(), fill = (app: string) => w.env.DB.prepare("INSERT INTO plans (id, account, title, steps, state, results, created, updated, by, app) SELECT ?1 || value, 'acc_maya', 'x', '[]', 'proposed', '[]', ?2, ?2, 'app', ?1 FROM generate_series(1, 50)").bind(app, Date.now()).run().catch(async () => { for (let i = 0; i < 50; i++) await w.env.DB.prepare("INSERT INTO plans (id, account, title, steps, state, results, created, updated, by, app) VALUES (?1, 'acc_maya', 'x', '[]', 'proposed', '[]', ?2, ?2, 'app', ?3)").bind(`${app}${i}`, Date.now(), app).run(); });
+  await fill('app_other'); assert.ok((await w.wish([post()])).plan); await fill('app_claude'); await refuses(w.wish([dentist()]), /cannot/);
+}));
+test('times found in a job are left by that job; once it’s finished the app neither moves them nor keeps them, and she may', clocked(async () => {
+  const w = await world(), job = { ...w.app, waits: true, job: 'run_1' }, r = await w.wish(four(), job), id = r.plan!.id, key = keyOf(r, 'Long ride'), runs = async () => (await w.core.ok(maya, 'plans.list')).plans.filter((p) => p.state === 'proposed').map((p) => p.run); assert.deepEqual(await runs(), ['run_1']);
+  const m = await w.move(id, key, when(r, 'Long ride')[1]!, job); assert.deepEqual(await runs(), ['run_1']); const now = m.plan!.id, was = first(m, 'Long ride');
+  await refuses(w.move(now, key, when(m, 'Long ride')[1]!), /cannot/); const full = first(m, 'Dentist')!.slice(0, 10), free = when(m, 'Long ride').find((t) => t !== was && t.slice(0, 10) !== full)!; await add(w.env, maya, event('Physio', full, '00:00', '23:00')); const k = await w.keep(now); assert.equal(k.state, 'proposed'); assert.equal(k.plan?.id, now); assert.deepEqual(await runs(), ['run_1']); assert.deepEqual(await w.titles(), ['Physio']);
+  const hers = await w.move(now, key, free, maya); assert.equal(first(hers, 'Long ride'), free); assert.deepEqual(await runs(), ['run_1']);
+}));
+
 describe('for her alone', () => {
   const see = { id: 'app_claude', scopes: claude.scopes as never, spaces: [] as string[] };
   test('what it runs into, with what it is', clocked(async (on) => {

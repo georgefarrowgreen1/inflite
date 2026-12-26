@@ -9,7 +9,7 @@ import { broke, type Ctx, type Env } from './env.ts';
 import { likesOf } from './likes.ts';
 import { taken, whole, type Taken } from './gaps.ts';
 import type { Step } from './gone.ts';
-import { AGAIN, CHANGED, MOST, WAITS, add, allOwn, asPerson, carry, heard, isApp, itsOwn, lately, line, notByCard, one, plans, renamed, replace, described, forApp, seen, told, type New, type PlanRow } from './plans.ts';
+import { AGAIN, CHANGED, MOST, WAITS, add, allOwn, asPerson, carry, heard, isApp, itsOwn, lately, line, notByCard, one, plans, renamed, replace, runOf, described, forApp, seen, told, type New, type PlanRow } from './plans.ts';
 import { dataOf, findAll } from './store.ts';
 import { times, type Likes, type Offer as Found, type Wish } from './times.ts';
 import { dateName, count, listOf, weekdayName } from './views/say.ts';
@@ -66,7 +66,7 @@ function saying(a: Actor, w: Wishes): string {
 
 /* ---- keeping it as a plan ---- */
 /** A plan of it, said by InFlite as any an app puts forward is. */
-const planned = async (c: Ctx, w: Wishes, called: string, by: Pick<PlanRow, 'app' | 'app_name' | 'same'>): Promise<New> => ({ ...await told(c, { title: called, steps: stepsOf(w) }), by: 'app', app: by.app, app_name: by.app_name, same: by.same, wishes: JSON.stringify(w) });
+const planned = async (c: Ctx, w: Wishes, called: string, by: Pick<PlanRow, 'app' | 'app_name' | 'same' | 'run'>): Promise<New> => ({ ...await told(c, { title: called, steps: stepsOf(w) }), by: 'app', app: by.app, app_name: by.app_name, same: by.same, run: by.run, wishes: JSON.stringify(w) });
 /** The newest of a plan's own, to whoever's asking, with its times. */
 async function shown(c: Ctx, row: PlanRow): Promise<Worked> {
   if (!isApp(c.actor)) { const now = (await line(c, row)).at(-1)!; if (!now.wishes) throw new Refused('changed_elsewhere', CHANGED); const w = wishesOf(now); return { plan: (await described(c, [now]))[0]!, offers: forAll(w.offers), unseen: w.unseen, say: saying(c.actor, w) }; }
@@ -136,10 +136,10 @@ async function follow(c: Ctx, app: Actor, id: string): Promise<void> {
 
 export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 'plans.keep' | 'plans.week' | 'plans.clashes'> = {
   async 'plans.wish'(c) {
-    const db = c.env.DB, a = c.actor, app = isApp(a), { title } = c.body, things = c.body.things.map((t, i): Thing => ({ ...t, key: String(i + 1) })), by = { app: app ? a.access : null, app_name: app ? a.app?.slice(0, 80) ?? null : null, same: app ? await hashText(JSON.stringify(['wish', title, things])) : null };
+    const db = c.env.DB, a = c.actor, app = isApp(a), { title } = c.body, things = c.body.things.map((t, i): Thing => ({ ...t, key: String(i + 1) })), by = { app: app ? a.access : null, app_name: app ? a.app?.slice(0, 80) ?? null : null, same: app ? await hashText(JSON.stringify(['wish', title, things])) : null, run: await runOf(c, null) };
     const again = async () => { const id = app ? await db.prepare(lately(1)).bind(a.account, a.access, by.same, +c.now - AGAIN).first<string>('id') : null; if (!id) return null; const r = await one(c, id); return shown(c, r.theirs ? await db.prepare('SELECT * FROM plans WHERE account = ?1 AND app = ?2 AND same = ?3 AND theirs IS NULL ORDER BY rowid DESC LIMIT 1').bind(a.account, a.access, by.same).first<PlanRow>() ?? r : r); };
     const had = await again(); if (had) return had;
-    if ((await db.prepare("SELECT count(*) AS n FROM plans WHERE account = ?1 AND state = 'proposed' AND created > ?2").bind(c.mine, +c.now - WAITS).first<number>('n') ?? 0) >= MOST) throw new Refused('cannot', 'Too many plans are waiting already. Approve or dismiss some first.');
+    if ((await db.prepare("SELECT count(*) AS n FROM plans WHERE account = ?1 AND app IS ?3 AND state = 'proposed' AND created > ?2").bind(c.mine, +c.now - WAITS, by.app).first<number>('n') ?? 0) >= MOST) throw new Refused('cannot', 'Too many plans are waiting already. Approve or dismiss some first.');
     const w = await work(c, a, things); if (!stepsOf(w).length) return { offers: forAll(w.offers), unseen: w.unseen, say: saying(a, w) };
     const row = await add(c, await planned(c, w, title, by)); if (row) { c.status(201); return shown(c, row); } const other = await again(); if (!other) throw new Refused('busy', undefined, { retry: 1 }); return other;
   },
@@ -151,13 +151,13 @@ export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 
     const since = async (): Promise<Worked> => { const now = await shown(c, old), o = now.offers[i]; if (!o?.times[0] || ms(o.times[0].start) !== at) throw new Refused('changed_elsewhere', CHANGED); return now; };
     if (old.next) return since(); if (!waits(c, old)) throw old.state === 'proposed' ? new Refused('cannot', 'That plan is over a week old. Ask again.') : new Refused('already_done', old.state === 'dismissed' ? 'That plan was dismissed.' : 'That plan has been done already.');
     if (time === w.offers[i]!.times[0]) return shown(c, old);
-    const held = (o: Offer) => o.times[0] ? [[o.key, o.times[0].start] as const] : [], still = new Map(w.offers.flatMap(held)), there = new Map(still).set(step, time.start); let now = await work(c, a, w.things, there);
+    const run = await runOf(c, old), held = (o: Offer) => o.times[0] ? [[o.key, o.times[0].start] as const] : [], still = new Map(w.offers.flatMap(held)), there = new Map(still).set(step, time.start); let now = await work(c, a, w.things, there);
     // (gone since it was offered: it's left where it was, and what's offered now is what there is)
     if (now.offers[i]!.times[0]?.start !== time.start) now = await work(c, a, w.things, still);
     // (what a person moves is another step, as in any plan they change: an app is told which of its own were done. One it moved itself is the same one)
     const stays = (k: number) => { const t = now.offers[k]!.times[0]?.start; return t !== undefined && t === still.get(now.offers[k]!.key); }, offers = now.offers.map((o, k) => { if (!stays(k)) return o; const { moved: _m, also: _a, ...rest } = o, { moved, also } = w.offers[k]!; return { ...rest, ...(moved ? { moved } : {}), ...(also ? { also } : {}) }; });
     const steps = stepsOf({ ...now, offers }), named = new Map(app ? [] : renamed(JSON.parse(old.steps) as Step[], steps, true).map((s, k) => [steps[k]!.id, s.id])), key = (k: string) => named.get(k) ?? k, next: Wishes = { ...now, unseen: w.unseen || now.unseen, things: now.things.map((t) => ({ ...t, key: key(t.key) })), offers: offers.map((o) => ({ ...o, key: key(o.key) })) };
-    const row = await replace(c, old, { ...await planned(c, next, old.said ?? old.title, old), theirs: !app || !!old.theirs }); if (!row) { const r = await one(c, old.id); if (r.next) return since(); throw new Refused('already_done', 'That plan has been answered already.'); } c.status(201); return shown(c, row);
+    const row = await replace(c, old, { ...await planned(c, next, old.said ?? old.title, { ...old, run }), theirs: !app || !!old.theirs }); if (!row) { const r = await one(c, old.id); if (r.next) return since(); throw new Refused('already_done', 'That plan has been answered already.'); } c.status(201); return shown(c, row);
   },
   async 'plans.checked'(c) {
     const row = await one(c, c.params.id); if (!row.wishes) throw new Refused('not_found', 'InFlite didn’t choose the times in that plan.'); const w = wishesOf(row), all = w.things.map((t, i) => ({ t, o: w.offers[i]! })), had = all.flatMap(({ t, o }) => o.moved && t.around ? [ms(t.around)] : []), on = had.length ? await taken(c.env.DB, whole(c.actor), Math.min(...had) - DAY, Math.max(...had) + 2 * DAY) : [];
@@ -174,6 +174,8 @@ export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 
     return inTurn(c, async (): Promise<Kept> => {
       const row = await itsOwn(c, id), w = wishesOf(row); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
       const after = async (): Promise<Kept> => { await follow(c, a, id); const now = await itsOwn(c, id), k = wishesOf(now), s = await seen(c, id); return { ...s, ...(k.rest ? { rest: await forApp(c, await heard(c, k.rest)) } : {}), ...(k.lost?.length ? { offers: k.lost } : {}) }; }; if (!waits(c, row)) return after();
+      // (what a job left is only ever kept by its person, in InFlite)
+      if (row.run) return seen(c, id);
       const steps = JSON.parse(row.steps) as Step[], chosen = steps.filter((s) => !only || only.includes(s.id)); if (!chosen.length || (only && chosen.length !== new Set(only).size)) throw new Refused('bad_request', 'Choose steps from this plan.', { field: 'steps' }); if (how === 'once' && !await allOwn(c, chosen)) return seen(c, id); if (how === 'card' && await notByCard(c, row, chosen)) return seen(c, id);
       const at = new Map(w.offers.flatMap((o) => o.times[0] ? [[o.key, o.times[0].start] as const] : [])), picked = new Set(chosen.map((s) => s.id)), now = await work(c, a, w.things.filter((t) => picked.has(t.key)), at), fits = new Set(now.offers.filter((o) => o.times[0] && ms(o.times[0].start) === ms(at.get(o.key)!)).map((o) => o.key));
       // (when it was is what it's said to have been moved from)
