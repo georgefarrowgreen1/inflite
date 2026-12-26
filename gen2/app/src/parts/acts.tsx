@@ -19,11 +19,15 @@ export async function keepDrafts(plan: string, steps: Pick<Plan['steps'][number]
   for (const { id, draft: d } of steps) if (d) await keepDraft(blank(draftId(plan, id), { to: d.to.map((address) => ({ name: '', address })), subject: d.subject ?? '', text: d.text })); void flush();
 }
 export async function binDrafts(plan: string, steps: { id: string }[]): Promise<void> { if (!steps.length) return; const { binDraft } = await load(() => import('./post.ts')); for (const { id } of steps) await binDraft(draftId(plan, id)); }
-/** Approves a plan, or only some of its steps, and says what came of it. Null when it couldn't be. */
+/** Approves a plan, or only some of its steps. */
+export async function approving(id: string, steps?: string[]): Promise<AnswerOf<'plans.approve'>> {
+  // (what puts a message in Mail comes first, so that a plan isn't done with its messages left out)
+  await load(() => import('./post.ts')); const done = await confirmThen(() => call('plans.approve', { params: { id }, body: { steps } })); await keepDrafts(id, written(done.plan)); again(); return done;
+}
+/** The same, and says what came of it. Null when it couldn't be. */
 export async function approve(id: string, o: { steps?: string[]; quiet?: boolean; said?: string } = {}): Promise<Plan | null> {
   try {
-    // (what puts a message in Mail comes first, so that a plan isn't done with its messages left out)
-    await load(() => import('./post.ts')); const { plan } = await confirmThen(() => call('plans.approve', { params: { id }, body: { steps: o.steps } })), bad = plan.results.filter((r) => !r.ok), letters = written(plan); await keepDrafts(id, letters); again();
+    const { plan } = await approving(id, o.steps), bad = plan.results.filter((r) => !r.ok), letters = written(plan);
     if (!o.quiet || bad.length) say(bad.length ? `${bad.length === plan.results.length ? 'That couldn’t be done.' : 'Some of it couldn’t be done.'} ${bad[0]!.message ?? ''}`.trim() : o.said ?? 'Done', plan.journal.length || letters.length ? () => { void undoPlan(id); } : undefined); return plan;
   } catch (e) { say(failed(e).message); return null; }
 }

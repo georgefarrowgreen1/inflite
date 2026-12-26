@@ -1,0 +1,45 @@
+// What someone else's assistant may do here: who's asking, the lines that say it, and what each is chosen with.
+import type { ComponentChildren } from 'preact';
+import { useId, useRef, useState } from 'preact/hooks';
+import { Button, Tile } from '../base.tsx';
+import { Glyph, type GlyphName } from '../glyphs.tsx';
+import { Open } from '../open.tsx';
+
+type Kids = { children?: ComponentChildren };
+const HUES: Record<string, string> = { Claude: 'navy', ChatGPT: 'teal' }, LETTERS: Record<string, string> = { ChatGPT: 'G' };
+/** An app that isn't InFlite's: a letter on a square, as a person's is on a circle. Its own mark is never drawn, since nobody can say it's the one it says it is. */
+export const AppMark = ({ name, large }: { name: string; large?: boolean }) => <span class="i-reach-mark" data-size={large ? 'large' : undefined} data-hue={HUES[name]} aria-hidden="true">{LETTERS[name] ?? ([...name.trim()][0] ?? '?').toUpperCase()}</span>;
+/** For Welcome's `hello`: the same title, beside the mark of whatever's asking. */
+export const Asker = ({ name, title }: { name: string; title: string }) => <><AppMark name={name} large /><span aria-hidden="true">{title}</span></>;
+/** Something InFlite has looked at, under the title. */
+export const Checked = ({ children }: Kids) => <p class="i-reach-checked"><Glyph name="check" /><span>{children}</span></p>;
+/** What to know before going on. */
+export const Heed = ({ children }: Kids) => <div class="i-reach-heed" role="note">{children}</div>;
+
+/** One line of what it may do: what's being said, what it is now, and the sheet that changes it. */
+export const ReachLine = ({ glyph, label, value, onOpen }: { glyph: GlyphName; label: string; value: string; onOpen?: () => void }) =>
+  <div class="i-li i-reach-line"><Tile glyph={glyph} /><div class="i-li-b"><Open onOpen={onOpen}><small>{label}<span class="i-sr">: </span></small><span>{value}</span></Open></div>{onOpen && <Glyph name="next" />}</div>;
+/** What it can't see, said again each time that changes, and a line after it. */
+export const CannotSee = ({ off, children }: Kids & { off: string }) => <p class="i-reach-off"><b aria-live="polite">{off}</b>{children}</p>;
+/** How something stands, in a word or two at the end of its row. */
+export const StandsAt = ({ children, tone }: Kids & { tone?: 'good' | 'bad' }) => <span class="i-reach-tag" data-tone={tone}>{children}</span>;
+/** For the end of a row that opens a page of its own: what's said there, and the arrow. */
+export const Onward = ({ children }: Kids) => <>{children}<Glyph name="next" /></>;
+
+/** A line that's ticked wherever it's pressed, with what it's of before it. */
+export function ReachTick({ glyph, label, detail, on, disabled, onChange }: { glyph?: GlyphName; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const id = useId(); return <label class="i-li i-reach-pick">{glyph && <Glyph name={glyph} />}<span class="i-li-b"><b>{label}</b>{detail && <small id={id}>{detail}</small>}</span><input type="checkbox" class="i-check" aria-label={label} aria-describedby={detail ? id : undefined} checked={on} disabled={disabled} onChange={(e) => { const el = e.currentTarget, to = el.checked; el.checked = on; onChange(to); }} /></label>;
+}
+/** One of a few, each with a line that says what it means. */
+export function ReachPick({ label, value, options, onChange }: { label: string; value?: string; options: { id: string; label: string; detail?: string; disabled?: boolean }[]; onChange: (id: string) => void }) {
+  const name = useId(); return <div class="i-ls" role="radiogroup" aria-label={label}>{options.map((o) => <label key={o.id} class="i-li i-reach-pick" data-off={o.disabled || undefined}><span class="i-li-b"><b>{o.label}</b>{o.detail && <small id={`${name}${o.id}`}>{o.detail}</small>}</span><input type="radio" class="i-reach-radio" name={name} aria-label={o.label} aria-describedby={o.detail ? `${name}${o.id}` : undefined} checked={value === o.id} disabled={o.disabled} onChange={() => onChange(o.id)} /></label>)}</div>;
+}
+
+/** Something that's come good, over everything else on its page. */
+export const CameGood = ({ name, title, children }: Kids & { name: string; title: string }) => <div class="i-reach-good" role="status"><AppMark name={name} /><div><b>{title}</b><p>{children}</p></div></div>;
+/** Words to say to an assistant, with a button that copies them. */
+export function SayTo({ words }: { words: string }) {
+  const box = useRef<HTMLElement>(null), [said, say] = useState('');
+  const copy = async () => { try { await navigator.clipboard.writeText(words); say('Copied'); } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents(box.current!); s?.removeAllRanges(); s?.addRange(r); say('Selected'); } };
+  return <div class="i-li i-reach-say"><div class="i-li-b"><b>“<span ref={box}>{words}</span>”</b></div><div class="i-li-end"><Button label={`Copy: ${words}`} onClick={() => { void copy(); }}>{said || 'Copy'}</Button><span class="i-sr" aria-live="polite">{said}</span></div></div>;
+}

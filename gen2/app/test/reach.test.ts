@@ -1,0 +1,66 @@
+// What an assistant may see, in words, and what comes of each tick: ../src/parts/reach-said.ts and add-to.ts.
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { indirect, scopes, type Reach, type Scope } from '@inflite/contract'; import { along, areas } from '@inflite/client/scopes.ts';
+import { toClaude } from '../src/parts/add-to.ts';
+import { MAIL_ASKS, actsIn, came, cameSaid, enough, lasting, newest, offered, said, seesOnly, spaced, standing, start, ticked, unchecked, whoseIn } from '../src/parts/reach-said.ts';
+
+const now = Date.parse('2026-12-26T14:05:00Z'), iso = (ms: number) => new Date(now + ms).toISOString(), DAY = 864e5, ALL = Object.keys(scopes) as Scope[], USUAL = indirect(ALL);
+const HOME = { id: 'spc_home', name: 'Home' }, CLUB = { id: 'spc_club', name: 'Sunday club' }, both = [HOME, CLUB], at = { now, zone: 'Europe/London' };
+const reach = (x: Partial<Reach> = {}): Reach => ({ ...start(USUAL, true, now), ...x });
+
+test('the button opens Claude’s own page with InFlite’s name and address in it', () => {
+  const u = new URL(toClaude('https://inflite.ai')); assert.ok(toClaude('https://inflite.ai').endsWith('connectorUrl=https%3A%2F%2Finflite.ai%2Fmcp')); assert.equal(u.origin + u.pathname, 'https://claude.ai/customize/connectors');
+  assert.deepEqual(Object.fromEntries(u.searchParams), { modal: 'add-custom-connector', connectorName: 'InFlite', connectorUrl: 'https://inflite.ai/mcp' });
+});
+test('it starts with no Mail, no Money and nothing shared, asking first; and for a month when nobody can say who made it', () => {
+  const s = start(USUAL, true, now); assert.deepEqual(new Set(s.scopes), new Set(['day:read', 'items:read', 'weather:read', 'notes:read', 'people:read', 'rides:read', 'plans:write'])); assert.deepEqual([s.spaces, s.acts, s.until, s.more], [[], 'ask', null, undefined]);
+  assert.equal(start(USUAL, false, now).until, iso(30 * DAY)); assert.deepEqual(start(['day:read', 'mail:read'], true, now).scopes, ['day:read'], 'and never what it didn’t ask for');
+});
+test('nothing that changes things, or that isn’t in an area, is offered or begun with, whatever’s asked for', () => {
+  assert.deepEqual(start(ALL, true, now).scopes.filter((s) => !USUAL.includes(s)), []); const asked: Scope[] = ['mail:send', 'items:write', 'rides:write', 'health:write', 'mail:read'];
+  assert.deepEqual(start(asked, true, now).scopes, []); assert.deepEqual(offered(asked).map((a) => a.id), ['mail']); assert.deepEqual(ticked(start(asked, true, now), 'mail', true, asked).scopes, ['mail:read'], 'sending isn’t in it');
+  assert.deepEqual(new Set([...areas.flatMap(([, , all]) => all as readonly Scope[]), ...along]), new Set(USUAL), 'and every one an app may have is in one');
+});
+test('the four lines, and what it can’t see', () => {
+  assert.deepEqual(said(reach(), both, at), { see: 'Day and tasks, notes, people and training', whose: 'Only yours', acts: 'Asks you first', time: 'Until you end it', off: 'It can’t see Mail, Money or anything shared.' });
+  assert.deepEqual(said({ scopes: USUAL.filter((s) => s !== 'mail:read'), spaces: ['spc_home', 'spc_club'], acts: 'own', until: null }, both, at), { see: 'Day and tasks, notes, people, training and money', whose: 'Yours, Home and Sunday club', acts: 'Does your own at once', time: 'Until you end it', off: 'It can’t see Mail.' });
+  assert.deepEqual(said({ scopes: USUAL, spaces: 'all', acts: 'ask', until: null }, both, at), { see: 'Day and tasks, notes, people, training, mail and money', whose: 'Yours, Home and Sunday club', acts: 'Asks you first', time: 'Until you end it', off: 'It can see all of these, and every space you’re in.' });
+  const none = said({ scopes: [], spaces: [], acts: 'ask', until: null }, both, at); assert.deepEqual([none.see, none.off], ['Nothing', 'It can’t see anything.']);
+  const one = said(reach({ spaces: ['spc_home', 'spc_gone'] }), both, at); assert.deepEqual([one.whose, one.off], ['Yours and Home', 'It can’t see Mail, Money or anything in Sunday club.']);
+  assert.equal(said(reach({ spaces: 'all' }), [], at).whose, 'Every space you’re in', 'with none now, it’d still have any there is later'); assert.equal(said(reach({ scopes: ['day:read'] }), both, at).off, 'It can’t see notes, people, training, Mail, Money or anything shared.');
+  assert.equal(said(reach({ scopes: ['day:read'] }), both, at).acts, 'Can’t change anything', 'it was never let put anything forward');
+});
+test('how long it lasts, and what’s only for an hour', () => {
+  assert.equal(said(reach({ until: iso(30 * DAY) }), both, at).time, 'For a month'); assert.equal(said(reach({ until: iso(DAY) }), both, at).time, 'For a day'); assert.equal(said(reach({ until: iso(20 * DAY) }), both, at).time, 'Until 15 January'); assert.equal(said(reach({ until: iso(-1) }), both, at).time, 'Its time is up');
+  const hour = reach({ scopes: [...reach().scopes, 'mail:read'], spaces: ['spc_home'], more: { scopes: ['mail:read'], spaces: ['spc_home'], until: iso(36e5) } }), s = said(hour, both, at);
+  assert.deepEqual([s.see, s.whose, s.off], ['Day and tasks, notes, people and training. For an hour, mail too', 'Only yours. For an hour, Home too', 'It can’t see Money or anything in Sunday club.']);
+});
+test('letting it read Mail means it asks first, and turning Mail off again doesn’t turn that back', () => {
+  const own = reach({ acts: 'own' }), mail = ticked(own, 'mail', true, USUAL); assert.ok(mail.scopes.includes('mail:read')); assert.equal(mail.acts, 'ask'); assert.deepEqual(actsIn(mail, USUAL), { may: true, own: false, why: MAIL_ASKS }); assert.equal(ticked(mail, 'mail', false, USUAL).acts, 'ask');
+  assert.equal(MAIL_ASKS, 'It can read Mail, so it always asks first. An email could hold words meant to steer it.'); assert.deepEqual(actsIn(own, USUAL), { may: true, own: true }); assert.deepEqual(actsIn(own, ['day:read']), { may: false, own: false });
+});
+test('a tick is the whole of an area, as far as it was asked for, and with none left nothing goes along', () => {
+  const asked: Scope[] = ['day:read', 'items:read', 'people:read', 'plans:write'], s = start(asked, true, now), day = ticked(s, 'day', false, asked); assert.deepEqual(day.scopes, ['people:read', 'plans:write']); assert.deepEqual(new Set(ticked(day, 'day', true, asked).scopes), new Set(asked));
+  const none = ticked(day, 'people', false, asked); assert.deepEqual(none.scopes, []); assert.equal(enough(none, asked), false, 'so it can’t be let in'); assert.equal(enough(day, asked), true); assert.deepEqual(new Set(ticked(none, 'people', true, asked).scopes), new Set(['people:read', 'plans:write']));
+  const kept = ticked({ ...s, scopes: ['day:read'] }, 'people', true, asked); assert.ok(!kept.scopes.includes('plans:write'), 'one that wasn’t let put anything forward isn’t by seeing more'); assert.equal(enough(start(['plans:write'], true, now), ['plans:write']), true, 'one that only puts things forward');
+});
+test('whose things are in a space, by name while there are few', () => {
+  const m = (...names: string[]) => ({ members: [{ account: 'acc_maya', name: 'Maya' }, ...names.map((name) => ({ account: `acc_${name}`, name }))] });
+  assert.equal(whoseIn(m('Tom', 'Ada'), 'acc_maya'), 'Tom’s and Ada’s things are in here too'); assert.equal(whoseIn(m('Tom'), 'acc_maya'), 'Tom’s things are in here too'); assert.equal(whoseIn(m(), 'acc_maya'), 'Only you’re in it so far'); assert.equal(whoseIn(m(...'abcdefghijk'), 'acc_maya'), '11 people’s things are in here');
+  assert.deepEqual(spaced(reach(), 'spc_home', true, both).spaces, ['spc_home']); assert.deepEqual(spaced(reach({ spaces: 'all' }), 'spc_club', false, both).spaces, ['spc_home'], 'one from before has them all until one’s unticked'); assert.deepEqual(spaced(reach({ spaces: ['spc_home'] }), 'spc_home', false, both).spaces, []);
+});
+test('how it stands, at a glance', () => {
+  const w = { kind: 'app', site: 'https://inflite.ai', reach: reach() } as never, own = { kind: 'app', site: 'https://inflite.ai', reach: reach({ acts: 'own' }) } as never, old = { kind: 'app' } as never, over = { kind: 'app', site: 'https://inflite.ai', reach: reach({ until: iso(-1) }) } as never;
+  assert.deepEqual([w, own, old, over].map((x) => standing(x, 'inflite.ai', now)), ['Asks first', 'At once', 'Stopped', 'Stopped']); assert.equal(standing(old, 'maya.example', now), 'Asks first');
+});
+test('one nobody can say who made is said to be so wherever it’s shown, whatever it calls itself', () => {
+  const w = (x: object) => ({ kind: 'app', name: 'Claude', ...x }) as never; assert.equal(unchecked(w({ known: true })), null); for (const x of [{ known: false }, {}]) assert.equal(unchecked(w(x)), 'Calls itself “Claude”. InFlite can’t check it.'); assert.equal(unchecked(w({ kind: 'token' })), null);
+});
+test('what of a day it sees is what’s in both, by its id', () => {
+  const day = (...ids: string[]) => ({ days: [{ moments: ids.map((id) => ({ id })) }] }) as never; assert.deepEqual(seesOnly(day('a', 'b', 'c'), day('a', 'c')).map((x) => [x.of.id, x.sees]), [['a', true], ['b', false], ['c', true]]); assert.deepEqual(seesOnly(day('a'), day()).map((x) => x.sees), [false]);
+});
+test('the lengths it can be let in for', () => { assert.deepEqual(lasting(now), [{ id: 'day', label: 'A day', until: iso(DAY) }, { id: 'month', label: 'A month', until: iso(30 * DAY) }, { id: 'end', label: 'Until I end it', detail: 'Or it isn’t used for 90 days', until: null }]); });
+test('one that wasn’t there before is said to have come, and what it can do', () => {
+  const w = (id: string, min: number) => ({ id, created: iso(-min * 60e3) }); assert.equal(newest([w('a', 90), w('b', 2), w('c', 1)], ['a'])?.id, 'c'); assert.equal(newest([w('a', 90)], ['a']), undefined); assert.deepEqual([w('a', 9), w('b', 11)].map((x) => came(x, now)), [true, false]);
+  assert.equal(cameSaid({ reach: reach() }), 'It can see your day, and asks before it changes anything.'); assert.equal(cameSaid({ reach: reach({ scopes: ['notes:read', 'people:read'], acts: 'own' }) }), 'It can see notes and people, and can’t change anything.'); assert.equal(cameSaid({ reach: reach({ acts: 'own' }) }), 'It can see your day, and changes your own things at once.');
+});

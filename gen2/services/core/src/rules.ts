@@ -10,11 +10,13 @@ import { whereOf } from './items.ts';
 import { suggest } from './plans.ts';
 import { tidy } from './leave.ts';
 import { canEdit, change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
+import { NOTICE, clashOf, drier, travel } from './times.ts';
 import { busy, whatsOn, type On } from './views/busy.ts';
 import { cap, clip, dateName, lengthOf, possessive, weekdayName } from './views/say.ts';
 import { forecast, homeOf, oldSince, outdoors, type Forecast } from './views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, instantOn, nextBirthday, timeAt, zoneOr } from './views/when.ts';
 type Core = Handlers<'core', Env>; type Rule = Awaited<ReturnType<Core['rules.list']>>['rules'][number]; export type Mode = Rule['mode'];
+export { clashOf, drier, travel } from './times.ts';
 
 const RULES = {
   'ride-weather': { label: 'Keep rides dry and clear of your day', detail: 'Moves an outdoor session that would be rained on, or that runs into something else, to a dry, free time the same day. Never within two hours of starting.' },
@@ -57,19 +59,7 @@ const did = (c: Ctx, id: RuleId) => c.env.DB.prepare("INSERT INTO rules (account
 
 type Ran = { did: number; suggested: number };
 interface Around { c: Ctx; now: number; zone: string; rows: Row[]; near: Map<string, Row> }
-const STEP = 15 * MIN, NOTICE = 2 * HOUR, OUT = new Set(['ride', 'run', 'walk']);
-/** The dry time nearest the one it has, on the same day, in daylight and clear of everything else; null when there isn't one. */
-export function drier(f: Forecast, starts: number, ends: number, o: { zone: string; now: number; busy: [number, number][] }): number | null {
-  const day = dayAt(o.zone, starts), length = ends - starts, sun = f.days.find((d) => d.date === day), open = Math.max(instantOn(o.zone, day, '07:00'), sun?.sunrise ? ms(sun.sunrise) : 0, o.now + NOTICE), shut = Math.min(instantOn(o.zone, day, '21:00'), sun?.sunset ? ms(sun.sunset) : Infinity);
-  let best: number | null = null;
-  for (let at = Math.ceil(open / STEP) * STEP; at + length <= shut; at += STEP) {
-    if (outdoors(f.hours, at, at + length)?.rain !== false || o.busy.some(([a, b]) => at < b + STEP && at + length > a - STEP)) continue;
-    if (best === null || Math.abs(at - starts) < Math.abs(best - starts)) best = at;
-  }
-  return best;
-}
-/** The first thing a ride runs into, or that's within a quarter of an hour of it (`room`): what `drier` leaves round everything too, so that a ride it moved is never moved again for this. */
-export const clashOf = <T extends { from: number; to: number }>(ride: { from: number; to: number }, on: T[], room = STEP): T | null => on.filter((x) => x.from < ride.to + room && x.to > ride.from - room).reduce<T | null>((a, x) => a && a.from <= x.from ? a : x, null);
+const OUT = new Set(['ride', 'run', 'walk']);
 const named = (s: string) => s.trim().toLowerCase();
 /** What a ride can be in the way of: an event, or a ride agreed with someone (which only reads here). Not what's the ride itself, put in the calendar as well; nor what lasts a day or more, which is somewhere to be and not something to be at; nor when a parcel may come. */
 const inTheWay = (r: Row, o: On) => o.to - o.from < DAY && !o.r.ref?.startsWith('parcel:') && (o.r.type === 'event' ? named(o.r.title) !== named(r.title) && !linksOf(r).includes(o.r.id) && !linksOf(o.r).includes(r.id) : !!o.r.readonly);
@@ -98,12 +88,6 @@ async function rides(a: Around, mode: Mode): Promise<Ran> {
   return out;
 }
 const linked = (a: Around, r: Row) => linksOf(r).flatMap((id) => a.near.get(id) ?? []);
-const far = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => { const rad = Math.PI / 180, x = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
-/** Minutes from door to door, by distance alone: a walk if it's near, and roads that bend and slow down in towns if it isn't. */
-export function travel(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number | null {
-  const d = far(a, b) * 1.3; if (d < .3 || d > 500) return null;
-  return Math.ceil((d < 1.6 ? d / 4.8 * 60 : 8 + 60 * (Math.min(d, 15) / 26 + Math.max(0, Math.min(d, 60) - 15) / 45 + Math.max(0, d - 60) / 75)) / 5) * 5;
-}
 async function setOff(a: Around, mode: Mode): Promise<Ran> {
   const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }, home = await homeOf(c.env, c.actor); if (!home) return out;
   for (const r of a.rows) {

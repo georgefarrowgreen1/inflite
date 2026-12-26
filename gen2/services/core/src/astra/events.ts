@@ -1,10 +1,10 @@
 // Rides and races arranged with others. Each is in the diary of whoever has joined it.
 import { cafeRoads } from '@inflite/astra/rules/courses.js';
 import { championship, championshipTable, classify, eligibleCourse, plans } from '@inflite/astra/rules/race-rules.js';
-import { Refused, type AstraEntry, type AstraEvent, type AstraKind, type AstraStanding } from '@inflite/contract';
+import { Refused, type Actor, type AstraEntry, type AstraEvent, type AstraKind, type AstraStanding } from '@inflite/contract';
 import { iso, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
-import { roleIn } from '../spaces.ts';
+import { anywhere, roleIn, within } from '../spaces.ts';
 import { Stale, commit } from '../store.ts';
 import { instantAt, wallAt, zoneOr } from '../views/when.ts';
 import { daysOf, inDay, outOfDays } from './diary.ts';
@@ -22,14 +22,16 @@ type C = Pick<Ctx, 'env' | 'actor' | 'now'>;
 /* ---- who sees one ---- */
 interface Ev { id: string; host: string; space: string | null; title: string; kind: AstraKind; course: string; starts: number; series: string | null; round: number | null; riders: number; /** this person's own */ team: 1 | 2 | null; finish: number | null }
 const THEIRS = 'SELECT e.id, e.host, e.space, e.title, e.kind, e.course, e.starts, e.series, e.round, (SELECT count(*) FROM astra_entries x WHERE x.event = e.id) AS riders, m.team, m.finish FROM astra_events e LEFT JOIN astra_entries m ON m.event = e.id AND m.account = ?1';
+/** One for a space an app wasn't given is nothing to that app, though its person arranged it or has joined it. */
+const itsOwn = (a: Actor) => { const given = within(a, 'e.space'); return given && ` AND (e.space IS NULL OR 1${given})`; };
 /** Whoever arranged it, and those in its space and those it was offered to, for as long as they and its host (one of ?2) may see each other. They may join. */
-const OPEN = `(e.host = ?1 OR (e.host IN (SELECT value FROM json_each(?2)) AND (e.space IN (SELECT s.space FROM members s WHERE s.account = ?1) OR EXISTS (SELECT 1 FROM astra_asked a WHERE a.event = e.id AND a.account = ?1))))`;
+const open = (a: Actor) => `(e.host = ?1 OR (e.host IN (SELECT value FROM json_each(?2)) AND (e.space IN (SELECT s.space FROM members s WHERE s.account = ?1${within(a, 's.space')}) OR EXISTS (SELECT 1 FROM astra_asked a WHERE a.event = e.id AND a.account = ?1))))${itsOwn(a)}`;
 /** And whoever has joined, whatever has become of them since: what they've ridden is still theirs to see. */
-const SEEN = `(m.account IS NOT NULL OR ${OPEN})`, those = (near: Map<string, Near>) => JSON.stringify([...near.keys()]);
+const theirs = (a: Actor) => `(m.account IS NOT NULL OR ${open(a)})${itsOwn(a)}`, those = (near: Map<string, Near>) => JSON.stringify([...near.keys()]);
 export interface Seen { e: Ev; near: Map<string, Near> }
 /** One this person may see. One they may not, one that's been cancelled and one that never was all read the same. */
 export async function seen(c: C, id: string): Promise<Seen> {
-  const near = await circle(c.env.DB, c.actor.account), e = await c.env.DB.prepare(`${THEIRS} WHERE e.id = ?3 AND ${SEEN}`).bind(c.actor.account, those(near), id).first<Ev>();
+  const near = await circle(c.env.DB, c.actor), e = await c.env.DB.prepare(`${THEIRS} WHERE e.id = ?3 AND ${theirs(c.actor)}`).bind(c.actor.account, those(near), id).first<Ev>();
   if (!e) throw new Refused('not_found', NONE); return { e, near };
 }
 /** All of a championship's rounds, or the one there is. */
@@ -47,7 +49,7 @@ async function watching(db: D1Database, ids: string[]): Promise<string[]> {
 export const tellAll = async (c: Pick<Ctx, 'env' | 'touch'>, ids: string[]) => { for (const a of await watching(c.env.DB, ids)) c.touch(a, 'astra'); };
 /** The next few that are any use to them: joined and not finished, or still to start. */
 export async function nextFew(c: C): Promise<AstraEvent[]> {
-  const near = await circle(c.env.DB, c.actor.account), now = +c.now, { results } = await c.env.DB.prepare(`${THEIRS} WHERE e.starts > ?3 AND m.finish IS NULL AND (m.account IS NOT NULL OR e.starts > ?4) AND ${SEEN} ORDER BY e.starts, e.id LIMIT 5`).bind(c.actor.account, those(near), now - OVER, now).all<Ev>(); return results.map((e) => shown(c, near, e));
+  const near = await circle(c.env.DB, c.actor), now = +c.now, { results } = await c.env.DB.prepare(`${THEIRS} WHERE e.starts > ?3 AND m.finish IS NULL AND (m.account IS NOT NULL OR e.starts > ?4) AND ${theirs(c.actor)} ORDER BY e.starts, e.id LIMIT 5`).bind(c.actor.account, those(near), now - OVER, now).all<Ev>(); return results.map((e) => shown(c, near, e));
 }
 
 /* ---- how it stands ---- */
@@ -68,9 +70,9 @@ export const uncaptained = (db: D1Database, which: string, ...binds: unknown[]):
 
 export const eventViews: Pick<Handlers<'core', Env>, 'astra.events' | 'astra.event' | 'astra.event.make' | 'astra.event.enter' | 'astra.event.leave' | 'astra.event.cancel' | 'astra.event.rule' | 'astra.event.captain' | 'astra.event.plan' | 'astra.base'> = {
   async 'astra.events'(c) {
-    const db = c.env.DB, me = c.actor.account, near = await circle(db, me), past = !!c.query.past, [all, bases] = await together(db, [
-      db.prepare(`${THEIRS} WHERE e.starts ${past ? '<=' : '>'} ?3 AND ${SEEN} ORDER BY e.starts ${past ? 'DESC' : ''}, e.id LIMIT ${LIST}`).bind(me, those(near), +c.now - OVER),
-      db.prepare("SELECT s.id AS space, s.name, b.cafe, m.role = 'owner' AS mine FROM members m JOIN spaces s ON s.id = m.space LEFT JOIN astra_bases b ON b.space = s.id WHERE m.account = ?1 AND (b.cafe IS NOT NULL OR m.role = 'owner') ORDER BY s.name, s.id").bind(me)]) as unknown as [D1Result<Ev>, D1Result<{ space: string; name: string; cafe: number | null; mine: number }>];
+    const db = c.env.DB, me = c.actor.account, near = await circle(db, c.actor), past = !!c.query.past, [all, bases] = await together(db, [
+      db.prepare(`${THEIRS} WHERE e.starts ${past ? '<=' : '>'} ?3 AND ${theirs(c.actor)} ORDER BY e.starts ${past ? 'DESC' : ''}, e.id LIMIT ${LIST}`).bind(me, those(near), +c.now - OVER),
+      db.prepare(`SELECT s.id AS space, s.name, b.cafe, m.role = 'owner' AS mine FROM members m JOIN spaces s ON s.id = m.space LEFT JOIN astra_bases b ON b.space = s.id WHERE m.account = ?1 AND (b.cafe IS NOT NULL OR m.role = 'owner')${within(c.actor, 'm.space')} ORDER BY s.name, s.id`).bind(me)]) as unknown as [D1Result<Ev>, D1Result<{ space: string; name: string; cafe: number | null; mine: number }>];
     return { events: all.results.map((e) => shown(c, near, e)), bases: bases.results.map((b) => ({ ...b, mine: !!b.mine })) };
   },
   async 'astra.event'(c) {
@@ -91,7 +93,7 @@ export const eventViews: Pick<Handlers<'core', Env>, 'astra.events' | 'astra.eve
     if (!known(course)) throw new Refused('bad_request', 'Choose one of Astra’s courses.', { field: 'course' }); if (!eligibleCourse(kind, course)) throw new Refused('bad_request', 'That course doesn’t suit this kind of ride. Choose another.', { field: 'course' });
     if (starts < now - 2 * MIN) throw new Refused('bad_request', 'That time has passed. Choose a later one.', { field: 'starts' }); if (starts > now + 60 * DAY) throw new Refused('bad_request', 'Choose a time in the next 60 days.', { field: 'starts' });
     if (space) { const role = await roleIn(db, c.actor, space); if (!role) throw new Refused('not_found', 'That space isn’t here any more.', { field: 'space' }); if (role === 'view') throw new Refused('not_allowed', 'You can look at this space, but not change it.', { field: 'space' }); }
-    if (people.length) { const may = new Set(riding(await circle(db, me))); if (people.some((a) => !may.has(a))) throw new Refused('cannot', 'You can ask anyone who shares a space with you or is your friend in Chat, once their Astra is here too.', { field: 'people' }); }
+    if (people.length) { const may = new Set(riding(await circle(db, c.actor))); if (people.some((a) => !may.has(a))) throw new Refused('cannot', 'You can ask anyone who shares a space with you or is your friend in Chat, once their Astra is here too.', { field: 'people' }); }
     if ((await db.prepare('SELECT count(*) AS n FROM astra_events WHERE host = ?1 AND starts > ?2 AND coalesce(round, 0) = 0').bind(me, now).first<number>('n'))! >= ARRANGED) throw new Refused('cannot', `You’ve arranged ${ARRANGED} already. Cancel one first.`);
     // (a day apart as their clocks have it, which is an hour more or less where those change)
     const zone = zoneOr(c.actor.zone), id = newId('ast'), rounds = (kind === 'series' ? championship : [{ kind, course }]).map((r, i) => ({ id: i ? newId('ast') : id, kind: r.kind, course: r.course, starts: i ? instantAt(zone, wallAt(zone, starts) + i * DAY) : starts, title, ...(kind === 'series' ? { series: id, round: i } : {}) })), list = JSON.stringify(rounds);
@@ -112,7 +114,7 @@ export const eventViews: Pick<Handlers<'core', Env>, 'astra.events' | 'astra.eve
       const { e, near } = await seen(c, c.params.id), rounds = await roundsOf(c, e), first = rounds[0], was = rounds.find((r) => r.team)?.team ?? null, moves = was !== null && was !== team; if (!first) throw new Refused('not_found', NONE); if (rounds.every((r) => r.team === team)) return { ok: true };
       if (rounds.at(-1)!.starts <= now - OVER) throw new Refused('cannot', 'That’s over.'); if (moves && first.starts <= now) throw new Refused('cannot', 'It has started, so you’re in the team you began in.');
       // (asked now, and again as it's written: they may have been let go of a moment ago, and a round they've ridden is no way back in)
-      const fresh = rounds.some((r) => !r.team), open = `EXISTS (SELECT 1 FROM astra_events e WHERE e.id = ?3 AND ${OPEN})`, may = [me, those(near), first.id]; if (fresh && !await db.prepare(`SELECT 1 WHERE ${open}`).bind(...may).first()) throw new Refused('cannot', 'You can’t join this any more.');
+      const fresh = rounds.some((r) => !r.team), mayJoin = `EXISTS (SELECT 1 FROM astra_events e WHERE e.id = ?3 AND ${open(c.actor)})`, may = [me, those(near), first.id]; if (fresh && !await db.prepare(`SELECT 1 WHERE ${mayJoin}`).bind(...may).first()) throw new Refused('cannot', 'You can’t join this any more.');
       const ids = JSON.stringify(rounds.map((r) => r.id)), legs = e.kind === 'relay' ? LEGS : RIDERS, inTeam = (await db.prepare('SELECT count(*) AS n FROM astra_entries WHERE event = ?1 AND team = ?2 AND account <> ?3').bind(first.id, team, me).first<number>('n'))!;
       if (!first.team && first.riders >= RIDERS) throw new Refused('cannot', 'This event is full.'); if (inTeam >= legs) throw new Refused('cannot', 'Both places in that team are taken.', { field: 'team' });
       // (someone who left the space with a round ridden, and has come back, keeps it. What was true a moment ago has to be true as it's written, or it's all looked at again: two can want the last place at once. And whoever's written later has joined later, as a relay goes by that)
@@ -120,13 +122,13 @@ export const eventViews: Pick<Handlers<'core', Env>, 'astra.events' | 'astra.eve
       const next = '(SELECT max(?4, coalesce(max(x.joined) + 1, 0)) FROM astra_entries x WHERE x.event = ?5)', put = moves
         ? [...uncaptained(db, 'k.account = ?1 AND k.series = ?2', me, e.series), db.prepare(`UPDATE astra_entries SET team = ?3, joined = ${next} WHERE account = ?2 AND event IN (SELECT value FROM json_each(?1))`).bind(ids, me, team, now, first.id)]
         : [db.prepare(`INSERT INTO astra_entries (event, account, name, team, joined) SELECT r.value, ?2, ?6, ?3, ${next} FROM json_each(?1) r WHERE true ON CONFLICT (event, account) DO NOTHING`).bind(ids, me, team, now, first.id, c.actor.name)];
-      try { const seqs = await commit(db, moves ? [] : await inDay(c, rounds.filter((r) => r.starts > now - OVER)), [still, ...(fresh ? [db.prepare(`INSERT INTO guard (ok) SELECT ${open}`).bind(...may)] : []), ...put]); if (seqs.has(me)) c.touch(me, 'items', seqs.get(me)); } catch (x) { if (!(x instanceof Stale)) throw x; if (turn < 4) continue; throw new Refused('busy', 'Others are joining just now. Try again in a moment.', { retry: 2 }); }
+      try { const seqs = await commit(db, moves ? [] : await inDay(c, rounds.filter((r) => r.starts > now - OVER)), [still, ...(fresh ? [db.prepare(`INSERT INTO guard (ok) SELECT ${mayJoin}`).bind(...may)] : []), ...put]); if (seqs.has(me)) c.touch(me, 'items', seqs.get(me)); } catch (x) { if (!(x instanceof Stale)) throw x; if (turn < 4) continue; throw new Refused('busy', 'Others are joining just now. Try again in a moment.', { retry: 2 }); }
       await tellAll(c, rounds.map((r) => r.id)); return { ok: true };
     }
   },
   /** Always works, and always says the same, whether or not they were in it or it was ever there. */
   async 'astra.event.leave'(c) {
-    const db = c.env.DB, me = c.actor.account, { results } = await db.prepare('SELECT n.event FROM astra_entries n JOIN astra_events e ON e.id = n.event WHERE n.account = ?1 AND (e.id = ?2 OR e.series = (SELECT series FROM astra_events WHERE id = ?2))').bind(me, c.params.id).all<{ event: string }>(), ids = results.map((r) => r.event); if (!ids.length) return { ok: true };
+    const db = c.env.DB, me = c.actor.account, { results } = await db.prepare(`SELECT n.event FROM astra_entries n JOIN astra_events e ON e.id = n.event WHERE n.account = ?1 AND (e.id = ?2 OR e.series = (SELECT series FROM astra_events WHERE id = ?2))${itsOwn(c.actor)}`).bind(me, c.params.id).all<{ event: string }>(), ids = results.map((r) => r.event); if (!ids.length) return { ok: true };
     await tellAll(c, ids); const list = JSON.stringify(ids); for (const s of await daysOf(db, 'n.account = ?1 AND n.event IN (SELECT value FROM json_each(?2))', me, list)) c.touch(s);
     await together(db, [...outOfDays(db, 'n.account = ?1 AND n.event IN (SELECT value FROM json_each(?2))', [me, list], +c.now), ...uncaptained(db, 'k.account = ?1 AND k.series IN (SELECT value FROM json_each(?2))', me, list), db.prepare('DELETE FROM astra_entries WHERE account = ?1 AND event IN (SELECT value FROM json_each(?2))').bind(me, list)]);
     return { ok: true };
@@ -165,6 +167,6 @@ export const eventViews: Pick<Handlers<'core', Env>, 'astra.events' | 'astra.eve
 export async function calledOff(c: Ctx, which: string, bind: string): Promise<void> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, { results: off } = await db.prepare(`SELECT e.id, e.host, e.title, e.starts, coalesce(e.series, e.id) AS one, n.account FROM astra_events e LEFT JOIN astra_entries n ON n.event = e.id AND n.finish IS NULL AND n.account <> ?2 WHERE ${which} ORDER BY e.starts`).bind(bind, me).all<{ id: string; host: string; title: string; starts: number; one: string; account: string | null }>(); if (!off.length) return;
   const ids = [...new Set(off.map((r) => r.id))]; await tellAll(c, ids); for (const s of await daysOf(db, 'n.event IN (SELECT value FROM json_each(?1))', JSON.stringify(ids))) c.touch(s);
-  const near = await circle(db, me), said = new Set<string>();
+  const near = await circle(db, anywhere(c).actor), said = new Set<string>();
   for (const r of off) { if (!r.account || r.starts <= now - OVER || said.has(`${r.one} ${r.account}`)) continue; said.add(`${r.one} ${r.account}`); c.tell({ account: r.account, title: r.host === me && c.actor.via !== 'system' && near.has(r.account) ? `${c.actor.name} cancelled ${r.title}` : `${r.title} was cancelled`, url: '/astra/events', tag: `astra-${r.one}`, kind: 'fitness', until: iso(Math.max(r.starts, now + HOUR)) }); }
 }

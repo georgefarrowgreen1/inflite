@@ -1,4 +1,4 @@
-import { Refused, may, routes, statusOf, type Actor, type AnswerOf, type BodyOf, type Call, type ErrorCode, type OutputOf, type ParamsOf, type QueryOf, type Reply, type RouteName, type Routes, type Service, type Touched } from '@inflite/contract';
+import { Refused, allowed, routes, statusOf, type Actor, type AnswerOf, type BodyOf, type Call, type ErrorCode, type OutputOf, type ParamsOf, type QueryOf, type Reply, type RouteName, type Routes, type Service, type Touched } from '@inflite/contract';
 import { claim, settle, release } from './once.ts';
 import { newId } from './ids.ts';
 import { faultOf } from './fault.ts';
@@ -30,7 +30,7 @@ export const spaceOf = (a: Actor | null, s: string) => s === 'me' ? a?.account ?
 export const spaceFor = (a: Actor | null, s: string) => a && s === a.account ? 'me' : s;
 
 function allow(name: Service, c: Call): asserts c is Call {
-  const r = routes[c.route] as unknown as { service: Service; access: string } & { guests?: false; scope?: Parameters<typeof may>[1] };
+  const r = routes[c.route] as unknown as { service: Service; access: string } & { guests?: false; scope?: Parameters<typeof allowed>[1] };
   if (!r || r.service !== name) throw new Refused('not_found');
   if (r.access === 'public') return;
   const a = c.actor; if (!a) throw new Refused('signed_out');
@@ -38,7 +38,7 @@ function allow(name: Service, c: Call): asserts c is Call {
   if (r.access === 'owner' && a.role !== 'owner') throw new Refused('not_allowed');
   if (r.guests === false && a.role === 'guest') throw new Refused('not_allowed', 'Guests can’t do this.');
   if (r.access === 'fresh' && !a.fresh) throw new Refused('confirm');
-  if ((a.via === 'token' || a.via === 'app') && (!r.scope || !may(a, r.scope))) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
+  if ((a.via === 'token' || a.via === 'app') && (!r.scope || !allowed(a, r.scope))) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
 }
 function context(env: unknown, c: Call, wait: (p: Promise<unknown>) => void) {
   const out = { touched: [] as Touched[], cookie: [] as string[], tell: [] as NonNullable<Extract<Reply, { ok: true }>['tell']>, status: 200 };

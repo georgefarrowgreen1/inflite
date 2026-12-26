@@ -49,8 +49,9 @@ export const astraRoutes = {
   'astra.base': route({ method: 'PUT', path: '/v2/astra/bases/{space}', ...core, scope: save, summary: 'The café a space meets at', params: O({ space: SpaceId }), body: O({ cafe: z.int().min(0).max(1000).nullable() }), output: none }),
 
   'astra.riding': route({ method: 'GET', path: '/v2/astra/riding', ...live, scope: see, limit: 30, summary: 'Who’s riding now, of those you ride with', output: O({ riders: z.array(O({ account: Id, name: S(), place: S(), watch: z.boolean().describe('they can be watched') })), mine: z.literal('riding').nullable() }) }),
-  'astra.world': route({ method: 'GET', path: '/v2/astra/world', ...live, scope: see, raw: 'out', summary: 'The road, with those on it (a WebSocket)', query: O({ event: Id.optional() }), output: z.unknown() }),
-  'astra.pair': route({ method: 'GET', path: '/v2/astra/pair', ...live, scope: see, raw: 'out', summary: 'Your phone and your ride, together (a WebSocket)', query: O({ as: z.enum(['ride', 'phone']) }), output: z.unknown() }),
+  // (a GET, but whoever's on it moves, waves and finishes races: so it, and the pair, are a session's alone, and no permission of an app or a token opens them)
+  'astra.world': route({ method: 'GET', path: '/v2/astra/world', ...live, raw: 'out', summary: 'The road, with those on it (a WebSocket)', query: O({ event: Id.optional() }), output: z.unknown() }),
+  'astra.pair': route({ method: 'GET', path: '/v2/astra/pair', ...live, raw: 'out', summary: 'Your phone and your ride, together (a WebSocket)', query: O({ as: z.enum(['ride', 'phone']) }), output: z.unknown() }),
   'astra.next': route({ method: 'GET', path: '/v2/astra/next', ...live, scope: see, summary: 'The route waiting for your next ride', output: Next }),
   'astra.next.send': route({ method: 'PUT', path: '/v2/astra/next', ...live, scope: save, summary: 'Send a route to your next ride', body: O({ route: S().min(1).max(40), dir: z.union([z.literal(1), z.literal(-1)]), replaces: S().max(80).optional().describe('the one you were looking at') }), output: Next }),
   'astra.next.take': route({ method: 'DELETE', path: '/v2/astra/next/{id}', ...live, scope: save, summary: 'Take it: only one screen gets it', params: O({ id: S().min(1).max(80) }), output: O({ route: S(), dir: z.int() }) }),

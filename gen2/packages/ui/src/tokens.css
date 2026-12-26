@@ -30,6 +30,8 @@
   --bad-tint: light-dark(#fbe9e7, #4a1f22);
   --good: light-dark(#1f7a3a, #8fdc9f);
   --warn: light-dark(#8a5a00, #f3c969);
+  /* under something to know before going on, in ink */
+  --warn-tint: light-dark(#fff1d0, #3b3220);
   /* what should have been done by now: said quietly, as it's nobody's fault */
   --late: light-dark(#a4380f, #ffb199);
   /* rain over a picture, which repeats every way */
