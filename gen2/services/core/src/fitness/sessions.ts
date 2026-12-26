@@ -18,6 +18,7 @@ import { fromSession, toSessions } from './arrive.ts';
 import { CHOSEN, INDOORS, added, dayOfItem, fromFamily, indoors, itemOf, keepWas, known, lasting, live, placesFor, putRows, rowFor, shapeOf, shown, tooMuch, usualStart, workoutNow, type Kept, type Was } from './kept.ts';
 import type { Asking } from './form.ts';
 import { hoursOf, numbersOn, replanned } from './plan.ts';
+import { racesHidden } from './races.ts';
 import { settingsOf } from './settings.ts';
 import { numbersFor, save, settle, steadily } from './work.ts';
 import { ownWorkout } from './workouts.ts';
@@ -33,7 +34,7 @@ export async function sessionsOf(c: Asking, from: string, to: string): Promise<S
   const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), { results: rows } = await db.prepare(`SELECT f.* FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND i.deleted IS NULL AND (i.starts >= ?2 AND i.starts < ?3 OR i.all_day >= ?4 AND i.all_day < ?5)${reached(c.actor, 'f.id')}`).bind(me, startOf(zone, from), startOf(zone, to), from, to).all<Kept>(); if (!rows.length) return [];
   const [items, was, by, told] = await Promise.all([findAll(db, rows.map((r) => r.id)), wasOf(db, me), numbersBy(c), said(db, c.actor, rows.flatMap((r) => r.activity ?? []))]), out: Session[] = [];
   for (const r of rows) { const i = items.get(r.id); if (live(i)) out.push(shown(r, i, zone, today, was, await by(dayOfItem(i, zone) ?? r.day), r.activity && told.includes(r.activity) ? r.activity : null)); }
-  return (c.actor.spaces === undefined ? out : out.map(bare)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.starts ? ms(a.starts) : 0) - (b.starts ? ms(b.starts) : 0) || (a.id < b.id ? -1 : 1));
+  return (await blind(c) ? out.map(bare) : out).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.starts ? ms(a.starts) : 0) - (b.starts ? ms(b.starts) : 0) || (a.id < b.id ? -1 : 1));
 }
 
 /* ---- when to go ---- */
@@ -72,10 +73,10 @@ async function oneOf(c: Asking, id: string, o: { gone?: boolean } = {}): Promise
   const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), [row, items] = await Promise.all([db.prepare('SELECT * FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first<Kept>(), findAll(db, [id])]), item = items.get(id);
   if (!row || !item || !o.gone && !live(item) || !reaches(c.actor, item.space)) throw new Refused('not_found', GONE); const [was, by] = await Promise.all([wasOf(db, me), numbersBy(c)]); return { row, item, was, n: await by(dayOfItem(item, zone) ?? row.day), zone, today };
 }
-/** A key that may only write is told nothing of how they are, which is what the plan's reasons are made of. Nor is an app that was given only some of their spaces, as a race it's all for may be in another. */
-const blind = (c: Asking) => c.actor.spaces !== undefined || outside(c.actor) && !may(c.actor, 'rides:read');
+/** A key that may only write is told nothing of how they are, which is what the plan's reasons are made of. Nor is an app that was given only some of their spaces, while there's a race it's all for in one of the others. */
+const blind = async (c: Asking) => outside(c.actor) && !may(c.actor, 'rides:read') || await racesHidden(c);
 const bare = (s: Session): Session => ({ ...s, why: '', eased: null });
-const seen = async (c: Asking, o: One): Promise<Session> => { const s = shown(o.row, o.item, o.zone, o.today, o.was, o.n, o.row.activity ? (await said(c.env.DB, c.actor, [o.row.activity]))[0] ?? null : null); return blind(c) ? bare(s) : s; };
+const seen = async (c: Asking, o: One): Promise<Session> => { const s = shown(o.row, o.item, o.zone, o.today, o.was, o.n, o.row.activity ? (await said(c.env.DB, c.actor, [o.row.activity]))[0] ?? null : null); return await blind(c) ? bare(s) : s; };
 const after = async (c: Asking, id: string, before: One): Promise<Session> => { try { return await seen(c, await oneOf(c, id)); } catch (e) { if (!(e instanceof Refused)) throw e; return { ...await seen(c, before), held: false, eased: null }; } };
 /** One as it is now, or null. */
 export async function sessionNow(c: Asking, id: string): Promise<Session | null> { try { return await seen(c, await oneOf(c, id)); } catch (e) { if (e instanceof Refused) return null; throw e; } }
@@ -144,7 +145,7 @@ export const sessionViews: Pick<Views, 'session.get' | 'session.add' | 'session.
       if (moved) { Object.assign(now, { version: item.version + 1, updated: +c.now }); writes.push({ was: item, now, entry: explain(c, 'changed', item, now, say) }); } else if (r.state !== STATE[went.completion]) also.push(...journalled(db, [{ ...line(c, me, say, byOf(c.actor), c.actor.name), item: id }]));
       await put(c, writes, [{ now: { ...r, state: STATE[went.completion], went: JSON.stringify(went), given: r.given ?? JSON.stringify(workoutNow(r, item, o.was, o.n)), placed: r.placed === item.version ? now.version : r.placed, ...(with_ === undefined ? {} : { activity: with_ }), revision: r.revision + 1, updated: +c.now }, was: r.revision }], { also });
     }, waits);
-    const next = await replanned(c, today); return { session: await seen(c, await oneOf(c, id)), next: blind(c) ? null : next };
+    const next = await replanned(c, today); return { session: await seen(c, await oneOf(c, id)), next: await blind(c) ? null : next };
   },
 };
 const STATE = { completed: 'done', reduced: 'reduced', skipped: 'skipped' } as const;

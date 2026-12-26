@@ -25,6 +25,10 @@ function raceOf(r: Joined, zone: string, whole: boolean): Race {
 const AWAY = "(r.gone IS NOT NULL AND (i.id IS NULL OR i.deleted IS r.gone) OR r.revision = 1 AND i.deleted IS NOT NULL AND EXISTS (SELECT 1 FROM journal j JOIN journal m ON m.id = j.undoes WHERE j.item = i.id AND j.version = i.version AND m.did = 'made'))";
 /** (one whose day in the diary is in a space whoever's asking wasn't given isn't a race to them, nor a name to know) */
 const hid = (a: Actor) => { const seen = reached(a, 'i.id'); return seen && ` AND (i.id IS NULL OR 1${seen})`; };
+/** Whether there's one still to come, or only just gone, that whoever's asking can't see. */
+export async function racesHidden(c: Asking): Promise<boolean> {
+  const seen = reached(c.actor, 'i.id'); return !!seen && !!await c.env.DB.prepare(`SELECT 1 FROM fit_races r JOIN items i ON i.id = r.item WHERE r.account = ?1 AND NOT (1${seen}) AND NOT ${AWAY} AND (r.day >= ?2 OR i.all_day >= ?2 OR i.starts >= ?3) LIMIT 1`).bind(c.actor.account, dayAt(zoneOr(c.actor.zone), +c.now - 14 * DAY), +c.now - 14 * DAY).first();
+}
 async function rowsOf(c: Asking, id: string | null, all: boolean): Promise<Joined[]> {
   return (await c.env.DB.prepare(`SELECT r.id, r.account, r.item, r.name, r.kind, r.day, ${id ? 'r.data' : "json_remove(r.data, '$.plan') AS data"}, r.revision, r.updated, r.gone, ${AWAY} AS away, i.version, i.deleted, i.title, i.starts AS begins, i.all_day,
     (SELECT g.id FROM fit_gear g WHERE g.id = json_extract(r.data, '$.bike') AND g.account = r.account) AS its_bike, (SELECT x.id FROM items x JOIN fit_activities a ON a.item = x.id WHERE x.id = json_extract(r.data, '$.result.activity') AND a.account = r.account AND x.deleted IS NULL${unsaid(c.actor, 'x.id')}) AS its_activity

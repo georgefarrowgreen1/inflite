@@ -27,6 +27,9 @@ export function sameRide(a: Ride, b: Ride): boolean {
 /** What was recorded, each outing once, as whichever record says most. */
 export function onceEach(all: Ride[]): Ride[] { const out: Ride[] = []; for (const r of all) { const n = out.findIndex((x) => sameRide(x, r)); if (n < 0) out.push(r); else if (says(r) > says(out[n]!)) out[n] = r; } return out; }
 
+/** Of one day's, the sessions that were ticked off with nothing recorded for them. They still count as done. */
+const tickedOff = (all: Ride[], done: Ride[]): Ride[] => all.filter((r) => r.data.planned && r.data.done && !done.some((d) => d.data.sport === r.data.sport));
+
 /** In a place they can see: their own, or a space they're in. */
 const seen = (a: Actor) => `(space = ?1 OR space IN (SELECT space FROM members WHERE account = ?1${within(a, 'space')}))`;
 /** Their training between two times (?2, ?3), or for the days between them (?4, ?5): the one and then the other, so that each is found by its own index and none of the years before are read. */
@@ -35,10 +38,10 @@ const LONG = 42, SHORT = 7, YEAR = 400, /** the first day of the twelve weeks, f
 /** The twelve weeks up to this one, and form: Fitness's own sums, from what every activity since then says of itself. */
 async function before(env: Env, actor: Actor, zone: string, from: string, today: string, back = YEAR): Promise<Pick<AnswerOf<'fitness.week'>, 'weeks' | 'form'>> {
   const { account } = actor, until = addDays(from, 7), first = addDays(from, -back), w = windowOf(zone, first, until), end = today < until ? today : addDays(until, -1);
-  const { results } = await env.DB.prepare(`SELECT * FROM items WHERE ${TRAINED} AND ${seen(actor)} AND json_extract(data, '$.planned') = 0${unsaid(actor, 'items.id')} ORDER BY source, n`).bind(account, w.from, w.to, first, until).all<Row>();
+  const { results } = await env.DB.prepare(`SELECT * FROM items WHERE ${TRAINED} AND ${seen(actor)} AND (json_extract(data, '$.planned') = 0 OR json_extract(data, '$.done') = 1)${unsaid(actor, 'items.id')} ORDER BY source, n`).bind(account, w.from, w.to, first, until).all<Row>();
   const by = new Map<string, Ride[]>(); for (const r of results) { const day = r.starts !== null ? dayAt(zone, r.starts) : r.all_day!, i = toItem(r, actor); if (i.type !== 'activity') continue; const had = by.get(day); if (had) had.push(i); else by.set(day, [i]); }
-  const on = new Map([...by].map(([d, all]) => [d, onceEach(all)])), sum = (all: Ride[], k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(all.reduce((n, r) => n + (r.data[k] ?? 0), 0)), of = (a: string, n: number) => [...eachDay(a, addDays(a, n))].flatMap((d) => on.get(d) ?? []);
-  const weeks = Array.from({ length: 12 }, (_, i) => addDays(from, (i - 11) * 7)).map((a) => { const all = of(a, 7); return { from: a, minutes: sum(all, 'minutes'), distance: sum(all, 'distance'), climb: sum(all, 'climb'), load: sum(all, 'load'), count: all.length }; });
+  const on = new Map([...by].map(([d, all]) => [d, onceEach(all.filter((r) => !r.data.planned))])), counts = new Map([...by].map(([d, all]) => [d, [...on.get(d)!, ...tickedOff(all, on.get(d)!)]])), sum = (all: Ride[], k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(all.reduce((n, r) => n + (r.data[k] ?? 0), 0)), of = (a: string, n: number, from = on) => [...eachDay(a, addDays(a, n))].flatMap((d) => from.get(d) ?? []);
+  const weeks = Array.from({ length: 12 }, (_, i) => addDays(from, (i - 11) * 7)).map((a) => { const all = of(a, 7, counts); return { from: a, minutes: sum(all, 'minutes'), distance: sum(all, 'distance'), climb: sum(all, 'climb'), load: sum(all, 'load'), count: all.length }; });
   // (one that doesn't say its load isn't one that was no work, so with too many of those there's nothing to go by)
   const lately = of(addDays(end, 1 - LONG), LONG), said = lately.filter((r) => r.data.load !== undefined).length; if (said < 6 || said < .75 * lately.length) return { weeks, form: null };
   // (form is what the day began with, before what was done on it, as the first generation says it)
@@ -76,8 +79,7 @@ export const weekViews: Pick<Handlers<'core', Env>, 'fitness.week' | 'fitness.mo
     // (your own training: a club's rides are in your day, not your week)
     const [{ results }, plan] = await Promise.all([c.env.DB.prepare(`SELECT * FROM items WHERE ${TRAINED} AND ${seen(c.actor)}${unsaid(c.actor, 'items.id')} ORDER BY coalesce(starts, 0), created, source, n`).bind(c.actor.account, w.from, w.to, from, to).all<Row>(), here ? planHere(c, from) : planOf(c.env, c.actor, zone, from, now)]);
     const all = results.map((r) => toItem(r, c.actor)).filter((i): i is Ride => i.type === 'activity'), done = onceEach(all.filter((r) => !r.data.planned)), on = (r: Item) => r.starts ? dayAt(zone, Date.parse(r.starts)) : r.allDay;
-    // a session ticked off with nothing recorded for it still counts as done
-    const ticked = all.filter((r) => r.data.planned && r.data.done && !done.some((d) => d.data.sport === r.data.sport && on(d) === on(r))), counted = [...done, ...ticked], sum = (k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(counted.reduce((n, r) => n + (r.data[k] ?? 0), 0));
+    const ticked = [...eachDay(from, to)].flatMap((date) => tickedOff(all.filter((r) => on(r) === date), done.filter((r) => on(r) === date))), counted = [...done, ...ticked], sum = (k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(counted.reduce((n, r) => n + (r.data[k] ?? 0), 0));
     const [past, sessions, form] = await Promise.all([before(c.env, c.actor, zone, from, today, here ? WEEKS : YEAR), here ? sessionsOf(c, from, to) : [], here ? daysOf(c).then((d) => formOf(d, today < to ? today : addDays(to, -1))) : null]);
     return { from, plan, ...past, ...(here ? { form } : {}), days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date), sessions: sessions.filter((s) => s.day === date) })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
   },

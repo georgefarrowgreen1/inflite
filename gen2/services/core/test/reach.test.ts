@@ -229,6 +229,8 @@ describe('nor through InFlite’s own notes', () => {
     assert.match((await get(maya, 'asked')).item.because.title, /ZEBRA/); assert.equal((await get(limited, 'asked')).item.because.title, 'One of your apps changed this');
     assert.deepEqual([(await get(maya, 'tomcard')).item.data.account, (await get(limited, 'tomcard')).item.data.account, (await get(limited, 'tomcard')).item.data.same], ['acc_tom', undefined, undefined]);
     const session = async (who: Actor) => (JSON.parse((await say(s, who, 'session.get', { params: { id: s.id.plans } })).text) as { session: { why: string; eased: unknown } }).session; assert.match((await session(maya)).why, /ZEBRA/); assert.deepEqual([(await session(limited)).why, (await session(limited)).eased], ['', null]);
+    // (with no race of theirs kept from it, there's nothing in a reason that it couldn't have)
+    await s.db.prepare("DELETE FROM fit_races WHERE id = 'rac_race'").run(); assert.deepEqual(await session(limited), await session(maya));
   });
 });
 test('something she took out of the household says nothing of having been there, and something put there since is gone from its history', async () => {
