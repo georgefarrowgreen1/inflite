@@ -26,6 +26,17 @@ test('its own at once, with Undo', clocked(async ({ use, titles, all, s, core })
   // (it’s never the app that says yes: a plan is approved by core’s own code, for the front door)
   assert.ok(!s.names().includes('plans.approve') && !s.names().some((n) => /^items\.(make|change|remove)$/.test(n))); assert.equal(s.asked.find((a) => a.name === 'plans.make')!.call.actor!.via, 'app');
 }));
+test('something put in time they keep clear is still done, and the answer says so', clocked(async ({ use, core, be, make }) => {
+  const says = /That’s in time you like to keep clear\.$/, add = async (title: string, starts: string, more = {}) => (await use('add_event', { title, starts, ...more })).out; assert.doesNotMatch((await add('Early', '2027-01-05T06:00:00Z')).say, says, 'nothing’s kept clear until she says'); await core.ok(maya, 'likes.set', { body: { before: '08:00', clear: [{ days: [2], from: '18:00', to: '21:00' }] } });
+  const club = await add('Club', '2027-01-05T19:00:00Z'); assert.equal(club.state, 'done'); assert.match(club.say, says); assert.match((await use('check_change', { change: club.change })).out.say, says); assert.match((await add('Run', '2027-01-06T07:00:00Z')).say, says); assert.doesNotMatch((await add('Lunch', '2027-01-05T12:00:00Z')).say, says); assert.match((await add('Late', '2027-01-05T17:00:00Z', { ends: '2027-01-05T18:30:00Z' })).say, says, 'it goes on into it');
+  assert.doesNotMatch((await use('add_event', { title: 'Away', day: '2027-01-05' })).out.say, says); assert.doesNotMatch((await use('add_task', { title: 'Milk' })).out.say, says);
+  // (moved there it is too, an hour long as it was; and renamed, it isn't said again)
+  const it = await make({ type: 'event', title: 'Call', starts: '2027-01-05T12:00:00Z', ends: '2027-01-05T13:00:00Z', data: {} } as NewItem), moved = await use('change_item', { id: it.id, version: 1, starts: '2027-01-05T17:30:00Z' }); assert.match(moved.out.say, says); assert.doesNotMatch((await use('change_item', { id: it.id, version: 2, title: 'Phone' })).out.say, says);
+  const undone = await use('undo_change', { change: club.change }); assert.doesNotMatch(undone.out.say, says);
+  be({ acts: 'ask' }); const waits = await add('Choir', '2027-01-05T19:00:00Z'); assert.equal(waits.state, 'waiting'); assert.match(waits.say, says); assert.match((await use('propose_plan', { title: 'x', steps: [{ id: '1', do: 'create', say: 'x', item: { type: 'event', title: 'Band', starts: '2027-01-05T19:00:00Z', data: {} } }] })).text, /keep clear/);
+  // (one that isn't let read what she likes isn't told it this way either)
+  be({ acts: 'ask', scopes: ['items:read', 'plans:write'] }); assert.doesNotMatch((await add('Darts', '2027-01-05T19:00:00Z')).say, says);
+}));
 test('each tool puts there what it was told to', clocked(async ({ use, all, make }) => {
   const done = async (name: string, args: object) => { const { out, text } = await use(name, args); assert.equal(out.state, 'done', text); return (await all()).find((i) => i.id === out.item)!; };
   const lunch = await done('add_event', { title: 'Lunch', starts: '2027-01-05T12:00:00+00:00', ends: '2027-01-05T13:00:00Z', where: 'The Hub', notes: 'Bring cake' }); assert.deepEqual([lunch.starts, lunch.ends, lunch.data], ['2027-01-05T12:00:00.000Z', '2027-01-05T13:00:00.000Z', { location: 'The Hub', notes: 'Bring cake' }]);
