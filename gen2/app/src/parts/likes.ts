@@ -17,7 +17,9 @@ export const clearSaid = (all: Clear[]) => all.length ? all.map(onceSaid).join('
 export const beforeSaid = (at: string | null) => at ?? 'Any time';
 export function roomSaid(minutes: number): string { const h = Math.floor(minutes / 60), m = minutes % 60; return minutes ? [h && (h === 1 ? '1 hour' : `${h} hours`), m && `${m} minutes`].filter(Boolean).join(' ') : 'None'; }
 
-/** Who suggested it, and when. One that InFlite hasn't looked at is only what it calls itself. */
-export const suggestedSaid = (w: Pick<Waits, 'who' | 'known' | 'at'>, zone: string, now: number) => `${w.known ? w.who : `An app that calls itself “${w.who}”`} suggested it, ${now - Date.parse(w.at) < 120e3 ? 'just now' : whenSaid(w.at, zone, now)}.`;
+/** Which assistant it was. One that InFlite hasn't looked at is only what it calls itself. */
+export const byOf = (w: { who?: string; known?: boolean }) => !w.who ? 'An assistant' : w.known ? w.who : `An app that calls itself “${w.who}”`;
+/** Who suggested it, and when. */
+export const suggestedSaid = (w: Pick<Waits, 'who' | 'known' | 'at'>, zone: string, now: number) => `${byOf(w)} suggested it, ${now - Date.parse(w.at) < 120e3 ? 'just now' : whenSaid(w.at, zone, now)}.`;
 /** What to know first, when it has ever been able to read Mail: an email may have been written to have it say this. */
 export const heedSaid = (w: Pick<Waits, 'who' | 'known' | 'mailed'>): string | null => w.mailed ? `${w.known ? w.who : 'It'} has been able to read Mail, so this could have come from an email.` : null;

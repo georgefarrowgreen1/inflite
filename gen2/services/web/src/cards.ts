@@ -65,7 +65,7 @@ const STATE = z.enum(['waiting', 'done', 'part-done', 'declined', 'undone', 'exp
 const plan = {
   ...ours, app: words(80).describe('the assistant’s name, as the person sees it: the plan’s app_name'), change: Id.describe('the plan’s id: the newest by `next`'),
   state: STATE,
-  here: z.boolean().describe('whether a yes on the card would be enough: `yours`, worked out now. False: its button opens InFlite'), mail: z.literal(true).optional().describe('it isn’t, because the assistant can read Mail'), already: z.literal(true).optional().describe('it isn’t, because some of it changes what’s there already, and this assistant asks in the chat'),
+  here: z.boolean().describe('whether a yes on the card would be enough: `yours`, worked out now. False: its button opens InFlite'), mail: z.literal(true).optional().describe('it isn’t, because the assistant can read Mail'), long: z.literal(true).optional().describe('it isn’t, because some of what it would do is too long to be shown whole'), already: z.literal(true).optional().describe('it isn’t, because some of it changes what’s there already, and this assistant asks in the chat'),
   undo: z.boolean().describe('whether card_undo would work now: `once` is 1 or 2, and `yours` could still be true'),
   kept: z.int().min(0).max(20).describe('how many of its steps were done: plans.one’s `did`'), done: Instant.optional().describe('when: Plan.done'),
 };

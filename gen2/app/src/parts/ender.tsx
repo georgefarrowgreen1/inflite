@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Facts, Label, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import { call, confirmThen, load, me, refresh, useRoute } from '../data.ts';
-import { scopeWords } from '@inflite/client/scopes.ts';
+import { appNotes, scopeWords } from '@inflite/client/scopes.ts';
 import { latelySaid, movedSaid } from './coming-back.ts';
 import { Trouble, useDoing } from './doing.tsx';
+import { go as open } from '../router.ts';
 import { ENDS, kindOfWay, lostBy, usedSaid, type Way } from './getting-in.ts';
 import type { Lost } from './half.ts';
 import { useNow } from './now.ts';
@@ -24,8 +25,8 @@ export function Ender({ of: w, older, onClose, onEnded = onClose }: { of: Way; /
     if (r.ok && me.peek() && !(w.here && kind === 'device')) { onEnded(); say(gone || (kind === 'device' ? `${w.name} is signed out` : kind === 'trusted' ? `${w.name} can’t help you back in any more` : kind === 'older' ? w.off ? 'It’s open again' : 'It’s shut' : `${w.name} is ended`)); }
   };
   return <Sheet title={w.name} onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => { void end(); }}>{w.here && kind === 'device' ? doing.busy ? 'Signing out' : left ? 'Sign out anyway' : 'Sign out here' : w.off ? 'Open it again' : pass ? actSaid(act, users, going) : act}</Button></>}>
-    <Facts items={[...(w.detail && w.detail !== 'Passkey' ? [['What it is', w.detail] as [string, string]] : []), ...(w.scopes ? [['It may', <Text key="s" size={2}>{w.scopes.map((s) => scopeWords[s]).join('. ')}.</Text>] as [string, preact.ComponentChildren]] : []), ['Added', dateName(dayAt(zone, w.created), today)], ...(w.used ? [['Last used', w.here ? 'Now' : ago(w.used, now, zone)] as [string, string]] : []), ...(did ? [['Lately', <Text key="l" size={2}>{did}.</Text>] as [string, preact.ComponentChildren]] : [])]} />{moved && <Text size={2}>{moved}</Text>}
-    <Text tone="mut">{left ? lostBy(left) : w.here && kind === 'device' ? 'You’re using this one. What it keeps of yours is wiped.' : w.off ? 'Anyone who can sign in to the older InFlite as you could get in here again.' : means(w.name, older)}</Text>{pass && all.length > 0 && <SignedIn of={users} going={going} onChange={go} />}{kind === 'connection' && <Text size={2} tone="mut">To pause it, or keep what it brought, open it in Connections.</Text>}<div ref={wrong}><Trouble of={doing.error} /></div></Sheet>;
+    <Facts items={[...(w.detail && w.detail !== 'Passkey' ? [['What it is', w.detail] as [string, string]] : []), ...(w.scopes ? [['It may', <Text key="s" size={2}>{w.scopes.map((s) => w.kind === 'app' && s === 'notes:read' ? appNotes : scopeWords[s]).join('. ')}.</Text>] as [string, preact.ComponentChildren]] : []), ['Added', dateName(dayAt(zone, w.created), today)], ...(w.used ? [['Last used', w.here ? 'Now' : ago(w.used, now, zone)] as [string, string]] : []), ...(did ? [['Lately', <Text key="l" size={2}>{did}.</Text>] as [string, preact.ComponentChildren]] : [])]} />{moved && <Text size={2}>{moved}</Text>}
+    <Text tone="mut">{left ? lostBy(left) : w.here && kind === 'device' ? 'You’re using this one. What it keeps of yours is wiped.' : w.off ? 'Anyone who can sign in to the older InFlite as you could get in here again.' : means(w.name, older)}</Text>{w.kind === 'app' && w.reach && <Stack gap={2}><Text>What it’s done goes too, so you couldn’t undo it from here any more.</Text><Button kind="plain" onClick={() => { onClose(); open(`/settings/access/${encodeURIComponent(w.id)}`); }}>See what it’s done first</Button></Stack>}{pass && all.length > 0 && <SignedIn of={users} going={going} onChange={go} />}{kind === 'connection' && <Text size={2} tone="mut">To pause it, or keep what it brought, open it in Connections.</Text>}<div ref={wrong}><Trouble of={doing.error} /></div></Sheet>;
 }
 /** Who's signed in with a passkey that's to go. This device is never signed out by it, and that's said. */
 function SignedIn({ of: { used, rest, here }, going, onChange }: { of: Users; going: Going; onChange: (g: Going) => void }) {

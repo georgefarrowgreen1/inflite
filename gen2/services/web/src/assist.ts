@@ -1,12 +1,13 @@
 // What an assistant adds and changes things with. Each tool writes a plan and nothing more, so all of it is checked, told and
 // undone the one way. InFlite then does it at once, if it's theirs alone and they've said it may, or it waits for their yes.
-import { Asked, Day, Instant, Refused, may, type AnswerOf, type Actor, type Item, type NewItem, type Plan as PlanShape, type Scope } from '@inflite/contract';
+import { Asked, Day, Instant, Plan as PlanOut, Refused, TimeOffer, mayActNow, type AnswerOf, type Actor, type Item, type NewItem, type Scope } from '@inflite/contract';
 import { z } from 'zod';
-import { asSystem, perform, send } from './calls.ts';
+import { asItself, asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import type { ClientCapabilities } from './mcp-now.ts';
-type Plan = z.infer<typeof PlanShape>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
+import { withJob } from './jobs.ts';
+type Plan = z.infer<typeof PlanOut>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
 export const Outcome = z.object({
   state: z.enum(['done', 'waiting', 'declined', 'undone', 'part-done', 'expired']), change: z.string().describe('its id, for check_change and undo_change'), say: z.string().describe('what happened, to tell them'),
@@ -14,7 +15,9 @@ export const Outcome = z.object({
   vote: Asked.optional().describe('for a vote you put to people: how many of the others can come to each time. InFlite never says who. `changed`: it isn’t what you wrote any more, and there’s no more to hear of it'),
 });
 export type Outcome = z.infer<typeof Outcome>;
-interface Tool { title: string; say: string; input: z.ZodType; scope: Scope | readonly Scope[]; steps?: (a: Actor, input: never, was?: Item) => Draft[]; destroys: boolean }
+/** And of a plan whose times InFlite chose, which are checked again as it's kept. */
+const Kept = Outcome.extend({ rest: PlanOut.optional().describe('a new plan of what didn’t fit any more, at new times. It waits'), offers: z.array(TimeOffer).optional().describe('what didn’t fit any more, and the times it could have') });
+interface Tool { title: string; say: string; input: z.ZodType; scope: Scope | readonly Scope[]; steps?: (a: Actor, input: never, was?: Item) => Draft[]; destroys: boolean; /** what it answers with, when that's more than an outcome */ output?: z.ZodType }
 
 /* ---- what each takes ---- */
 const title = z.string().trim().min(1).max(500), notes = z.string().max(20000), where = z.string().max(300), id = z.string().min(1).max(120), change = z.string().min(1).max(120).describe('`change`, from the answer when it was asked for'), starts = Instant.describe('with its offset, as 2027-01-05T12:00:00+00:00'), version = z.int().min(1).describe('the `version` it had when you read it');
@@ -34,12 +37,12 @@ const only = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).fi
 const escaped = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Plain writing as a note keeps it, a line to a paragraph. */
 export const paper = (text: string) => text.replace(/\r\n?/g, '\n').trim().split('\n').map((l) => l.trim() ? `<p>${escaped(l.trim())}</p>` : '<p><br></p>').join('');
-const TAG = /<\/?(?:p|div|br|ul|ol|li|h[1-3]|blockquote|pre|b|strong|i|em|u|s|a|code)\b[^>]*>/i, words = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, k: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': '’' })[k] ?? '').replace(/\s+/g, '');
+const TAG = /<\/?(?:p|div|br|ul|ol|li|h[1-3]|blockquote|pre|b|strong|i|em|u|s|a|code)\b[^>]*>/i, words = (html: string) => html.replace(/<\/?(?:p|div|br|ul|ol|li|h[1-3]|blockquote|pre)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, k: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': '’' })[k] ?? '').replace(/\s+/g, ' ').trim();
 /** A note with these words in place of its own. Where all it said is still there and first, what's new goes on the end and the rest is left as it was made, which takes nothing away. */
 export function rewritten(body: string, text: string): string {
   if (body.includes('<') && text.startsWith(body)) { const more = text.slice(body.length); return !more.trim() ? body : body + (TAG.test(more) ? more : paper(more)); }
-  const had = words(body); let at = 0, n = 0; for (; at < text.length && n < had.length; at++) { if (/\s/.test(text[at]!)) continue; if (text[at] !== had[n]) { n = -1; break; } n++; }
-  const more = text.slice(at); if (n === had.length && (!more || !had || /^\s/.test(more))) return more.trim() ? body + paper(more) : body;
+  // (how much space there is between two words is nothing, and whether there is any isn't)
+  const had = words(body), first = new RegExp(`^\\s*${had.split(' ').map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('\\s+')}`).exec(text), more = text.slice(first?.[0].length ?? 0); if (first && (!more || !had || /^\s/.test(more))) return more.trim() ? body + paper(more) : body;
   return body.includes('<') && TAG.test(text) ? text : paper(text);
 }
 
@@ -94,6 +97,10 @@ export const assist: Record<string, Tool> = {
     title: 'Settle a vote', say: 'Settle a vote you put to people on one of its times, which puts it in everyone’s day. It always waits for them to say yes', scope: 'plans:write', destroys: false,
     input: z.strictObject({ change, option: z.string().min(1).max(40).describe('`option`, from `vote.times`') }), steps: (_a, i: { change: string; option: string }) => { if (!i.change.startsWith('pln_')) throw new Refused('not_found', 'That plan isn’t here any more.'); return step({ do: 'settle', target: i.change, args: { option: i.option } }); },
   },
+  keep_plan: {
+    title: 'Keep a plan', say: 'Do a plan from plan_times, or some of its steps, once they’ve said yes to you. Its times are checked again first: what still fits is done, and the rest comes back as a new plan', scope: 'plans:write', destroys: false, output: Kept,
+    input: z.strictObject({ plan: z.string().min(1).max(120).describe('its id'), steps: z.array(z.string().min(1).max(40)).min(1).max(20).optional().describe('only these') }),
+  },
   check_change: { title: 'See what came of a change', say: 'Whether a change you put forward has been approved, and what was done', scope: 'plans:write', destroys: false, input: z.strictObject({ change }) },
   undo_change: { title: 'Undo a change', say: 'Put back something you did at once. What they approved themselves, only they can undo', scope: 'plans:write', destroys: true, input: z.strictObject({ change }) },
 };
@@ -103,49 +110,66 @@ const STATE = { proposed: 'waiting', done: 'done', 'part-done': 'part-done', und
 const isAsk = (s: Step[]) => s.length === 1 && s[0]!.do === 'create' && s[0]!.item?.type === 'event' && !!s[0]!.item.data.poll;
 export const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
 /** What an app is told of its own change, in InFlite's words. If its person changed it since, that's how it stands and no more: `plan` isn't there. */
-export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan' | 'vote'>): Outcome {
-  const state = STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
+export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'plan' | 'vote'>): Outcome {
+  const back = s.back ?? [], state = back.length && s.state === 'done' ? 'part-done' : STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item && !back.includes(r.step) ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
   const not = results.filter((r) => !r.ok).map((r) => `${steps.find((x) => x.id === r.step)?.say ?? 'One step'} ${r.message ?? 'It couldn’t be done.'}`).join(' ');
-  const say = state === 'waiting' && isAsk(steps) && !not ? `Nobody’s been asked yet. ${who} chooses who, and says yes, in InFlite.` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
+  // (once some of it's been put back: which, and what of the rest wasn't, and why)
+  const left = did.filter((x) => !back.includes(x.id) && x.do !== 'draft').map((x) => `${x.say} ${/^Not put back\. (.*)$/s.exec(results.find((r) => r.step === x.id)?.message ?? '')?.[1] ?? ''}`.trim()).join(' '), were = did.filter((x) => back.includes(x.id)).map((x) => x.say).join(' ');
+  const say = back.length ? `Part of it has been put back.${were ? ` This has: ${were}` : ''}${left ? ` This hasn’t: ${left}` : ''}${not ? ` This was never done: ${not}` : ''}` : state === 'waiting' && isAsk(steps) && !not ? `Nobody’s been asked yet. ${who} chooses who, and says yes, in InFlite.` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
     : state === 'part-done' ? `Part of it was done.${told ? ` ${told}` : ''}${not ? ` This wasn’t: ${not}` : ''}` : drafts ? `It’s ready for ${who} to read and send. Nothing’s been sent.` : `${s.once === 1 ? 'Done.' : `${who} said yes, and it’s done.`}${told ? ` ${told}` : ''}${s.once === 1 ? ' undo_change puts it back.' : ''}`;
   return { state, change, say, ...(items.length === 1 && state !== 'undone' && !s.vote ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
 }
 
 /** The same, and for a vote that's been put to people, what's come of it. Where it is, and what's been made of it, is never said: only its page is given. */
-export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan' | 'vote'>): Promise<Outcome> {
+export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'plan' | 'vote'>): Promise<Outcome> {
   if (!s.vote) return outcome(w, a, change, s); const vote = await send(w, 'asks.of', asSystem(a), { params: { id: change } }), who = a.name, others = vote.of === 1 ? 'one other person has' : `${vote.of} others have`;
   const say = vote.state === 'changed' ? `${who} said yes, and it’s been changed since you wrote it. What it says now is only in InFlite.` : vote.state === 'gone' ? `${who} said yes, but it isn’t there any more.` : `${who} said yes, and ${others} been asked.${vote.state === 'settled' ? ' It’s been settled since.' : ''} \`vote\` has how many of them can come to each time. InFlite never says who.`;
   return { state: 'done', change, say, open: openOf(w, change), vote };
 }
 
-/** Whether they've said this one may do their own things at once. One that can read Mail never may: anybody can send an email, and it could hold words meant to steer it. */
-export const atOnce = (a: Actor) => a.via === 'app' && a.acts === 'own' && !a.held && !may(a, 'mail:read');
+/** Whether they've said this one may do their own things at once, and it may just now (`mayActNow`): so whoever's asking has been through `withJob`. */
+export const atOnce = (a: Actor) => mayActNow(a) && a.acts === 'own';
 /** Whether they may say yes to it in the chat itself, by a form. InFlite has only the app's word that a person pressed anything, so it's for a few new things of their own and never for changing what's there, from an
- *  app that's known, that can't read Mail, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
-export const byForm = (s: Pick<Seen, 'own' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && !!s.plan?.steps.every((x) => x.do === 'create') && a.via === 'app' && a.known === true && !a.held && a.acts === 'chat' && !may(a, 'mail:read') && !!can.elicitation?.form;
+ *  app that's known, that `mayActNow` lets, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
+export const byForm = (s: Pick<Seen, 'own' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && !!s.plan?.steps.every((x) => x.do === 'create') && mayActNow(a) && a.known === true && a.acts === 'chat' && !!can.elicitation?.form;
 /** Puts a plan forward, and does it if it may be. What's theirs alone, and how much is too much, is core's to say: it looks at each thing as it is at that moment. */
-export async function propose(w: World, a: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
+export async function propose(w: World, who: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
+  // (a job it's doing makes this wait, and is what the plan's put with)
+  const a = await withJob(w, who);
   const { plan } = await perform(w, 'plans.make', a, { params: {}, query: {}, body }) as { plan: Plan }, ask = { params: { id: plan.id } }; let s: Seen | undefined;
   if (plan.state !== 'proposed') s = await send(w, 'plans.one', asSystem(a), ask);
   else if (atOnce(a)) try { s = await send(w, 'plans.yes', asSystem(a), { body: { id: plan.id, how: 'once' } }); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await send(w, 'plans.one', asSystem(a), ask); }
   return { out: await came(w, a, plan.id, s ?? { state: plan.state, once: 0, did: [], plan }), plan: s?.plan ?? plan };
+}
+/** Keeps a plan InFlite found the times for. By itself an app does only what it may do at once. Anything else waits, as it would have. */
+async function keep(w: World, a: Actor, { plan, steps }: { plan: string; steps?: string[] }): Promise<z.infer<typeof Kept>> {
+  await limitTo(w.env, 'plans.make', counted(a), 30); if (!atOnce(a)) return outcome(w, a, plan, await send(w, 'plans.one', asSystem(a), { params: { id: plan } }));
+  const { rest, offers, ...s } = await send(w, 'plans.keep', asItself(a), { body: { id: plan, ...(steps ? { steps } : {}), how: 'once' } }), out = outcome(w, a, plan, s); if (!offers?.length) return out;
+  const n = s.did.length, all = n + offers.length, none = offers.filter((o) => !o.times.length).map((o) => `“${o.title}”`), more = rest ? ' There are new times for it in `rest`, which waits for a yes.' : '';
+  const say = `${n ? `${n} of the ${all} fit, and ${n === 1 ? 'it’s' : 'they’re'} done. ${offers.length === 1 ? 'One doesn’t' : `${offers.length} don’t`} fit any more.` : 'None of it fits any more, so nothing’s been added.'}${more}${none.length ? ` There’s no time now for ${new Intl.ListFormat('en-GB').format(none)}.` : ''}${n ? ' undo_change puts back what was done.' : ''}`;
+  return { ...out, say, offers, ...(rest ? { rest, open: openOf(w, rest.id) } : {}) };
 }
 /** The id of a space they've let it into, by that or by its name. What else there is, it isn't told. */
 async function spaceOf(w: World, a: Actor, said: string): Promise<string> {
   if (said === 'me') return said; const all = (await send(w, 'spaces.list', asSystem(a))).spaces, name = (s: string) => s.normalize('NFC').trim().toLowerCase(), one = all.find((s) => s.id === said), called = all.filter((s) => name(s.name) === name(said)); if (one) return one.id; if (called.length === 1) return called[0]!.id;
   const shared = all.filter((s) => s.id !== 'me'), list = new Intl.ListFormat('en-GB').format((called.length ? called : shared).map((s) => called.length ? `${s.name} (${s.id})` : s.name)); return wrong(called.length ? `There’s more than one called that. Give the id of the one you mean: ${list}.` : `There’s no space called that.${list ? ` There’s ${list}.` : ''} Leave it out for ${a.name}’s own things.`, 'space');
 }
+/** What a tool was given, or a refusal that says which part of it is wrong, and never what it held. */
+export function taken(input: z.ZodType, args: Record<string, unknown>): unknown {
+  const r = input.safeParse(args); if (r.success) return r.data; const i = r.error.issues[0]!;
+  throw i.code === 'unrecognized_keys' ? new Refused('bad_request', `This takes only ${Object.keys((input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', undefined, { field: String(i.path[0] ?? '') || undefined });
+}
 /** Does what a tool of these was asked. `wrong`: it was refused, and the outcome says where the person can do it. */
 export async function assisted(w: World, a: Actor, name: string, args: Record<string, unknown>): Promise<{ out: Outcome; wrong?: true }> {
   // (what's stopped, or was never allowed to put a change forward, does none of this: these have no route of their own to be held at)
-  const t = assist[name]!; gate('plans.make', a); const r = t.input.safeParse(args);
-  if (!r.success) { const i = r.error.issues[0]!; throw i.code === 'unrecognized_keys' ? new Refused('bad_request', `This takes only ${Object.keys((t.input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', undefined, { field: String(i.path[0] ?? '') || undefined }); }
+  const t = assist[name]!; gate('plans.make', a); const said = taken(t.input, args);
+  if (name === 'keep_plan') return { out: await keep(w, await withJob(w, a), said as { plan: string; steps?: string[] }) };
   if (!t.steps) {
-    const { change: of } = r.data as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); const s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }), out = await came(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
+    const { change: of } = said as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); const s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }), out = await came(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
     const no = (say: string) => ({ out: { ...out, say, open: openOf(w, of) }, wrong: true as const }); if (s.state !== 'done' && s.state !== 'part-done') return no('That hasn’t been done, so there’s nothing to undo.');
-    if (s.once !== 1 || !atOnce(a)) return no(`Only ${a.name} can undo that, in InFlite. Nothing’s been changed.`);
+    if (s.once !== 1 || !atOnce(await withJob(w, a))) return no(`Only ${a.name} can undo that, in InFlite. Nothing’s been changed.`);
     try { return { out: outcome(w, a, of, await send(w, 'plans.back', asSystem(a), { body: { id: of } })) }; } catch (e) { if (!(e instanceof Refused) || e.code !== 'cannot') throw e; return no(e.message); }
   }
-  const input = r.data as { id?: string; space?: string }, was = name === 'change_item' ? (await perform(w, 'items.get', a, { params: { id: input.id }, query: {}, body: undefined }) as { item: Item }).item : undefined; if (input.space !== undefined) input.space = await spaceOf(w, a, input.space);
+  const input = said as { id?: string; space?: string }, was = name === 'change_item' ? (await perform(w, 'items.get', a, { params: { id: input.id }, query: {}, body: undefined }) as { item: Item }).item : undefined; if (input.space !== undefined) input.space = await spaceOf(w, a, input.space);
   return { out: (await propose(w, a, { title: '', steps: t.steps(a, input as never, was) })).out };
 }

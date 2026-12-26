@@ -9,7 +9,7 @@ import { notATwin } from './fitness/home.ts';
 import { ALONG, DEEP, andInside, fitsAgain, isFolder, within } from './folders.ts';
 import { KEPT } from './journal.ts';
 import { keepAlerts } from './own-alerts.ts';
-import { roleIn, within as given } from './spaces.ts';
+import { roleIn, within as given, written } from './spaces.ts';
 import { Stale, brief, canEdit, commit, dataOf, emptied, explain, find, findAll, mayWrite, rode, toItem, typesFor, visible, type Done, type Row, type Write } from './store.ts';
 import { blanks, emptying, known, letGo } from './stored.ts';
 import { quoted, wordsOf } from './words.ts';
@@ -52,7 +52,7 @@ async function binned(c: Ctx, id: string): Promise<Row> {
 /* ---- looking ---- */
 /** SQL for what's in the Bin. ?1: the spaces, ?2: the types, ?3: since when, ?4: what an emptied one of each type holds. */
 const IN_BIN = "i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND i.deleted > ?3 AND i.gone IS NULL AND (i.title <> '' OR i.links <> '[]' OR i.data <> json_extract(?4, '$.' || i.type))";
-/** (and isn't part of a folder that's there: that has the row) */
+/** (and isn't part of a folder that's there: that has the row. An app hears of no folder, so for it each is by itself) */
 const BY_ITSELF = `NOT EXISTS (SELECT 1 FROM items f WHERE i.type = 'document' AND f.id = json_extract(i.data, '$.folder') AND f.id <> i.id AND json_extract(f.data, '$.kind') = 'folder' AND ${ALONG})`;
 const SORT = "CASE WHEN i.type <> 'document' THEN i.type WHEN json_extract(i.data, '$.kind') = 'folder' THEN 'file' ELSE json_extract(i.data, '$.kind') END";
 const binOf = async (c: Ctx) => [JSON.stringify(await visible(c.env.DB, c.actor)), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'message')), +c.now - KEPT, blanks()];
@@ -73,7 +73,7 @@ async function* saying(db: D1Database, words: string[], all: { n: number; size: 
 async function drawn(c: Ctx, rows: Row[], may: Awaited<ReturnType<typeof theirs>>): Promise<Binned[]> {
   if (!rows.length) return []; const db = c.env.DB, me = c.actor.account, ids = JSON.stringify(rows.map((r) => r.id)), wasIn = (r: Row) => r.type === 'document' ? dataOf<'document'>(r).folder : r.type === 'task' ? (dataOf(r) as ItemData['task']).list : undefined;
   const [names, kids, by] = await db.batch([
-    db.prepare("SELECT id, space, title, json_extract(data, '$.kind') AS kind FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND type = 'document'").bind(JSON.stringify(rows.flatMap((r) => wasIn(r) ?? []))),
+    db.prepare(`SELECT id, space, title, json_extract(data, '$.kind') AS kind FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND type = 'document'${written(c.actor, 'items.id')}`).bind(JSON.stringify(rows.flatMap((r) => wasIn(r) ?? []))),
     db.prepare(`WITH RECURSIVE w(top, id) AS (SELECT value, value FROM json_each(?1) UNION SELECT w.top, i.id FROM w JOIN items f ON f.id = w.id JOIN items i ON i.type = 'document' AND json_extract(i.data, '$.folder') = +w.id WHERE ${ALONG}) SELECT top, count(*) - 1 AS n FROM w GROUP BY top`).bind(JSON.stringify(rows.filter(isFolder).map((r) => r.id))),
     // (what went with a folder has nothing about it in the history: whoever removed the folder removed it)
     db.prepare(`WITH RECURSIVE up(top, id, deep) AS (SELECT value, value, 1 FROM json_each(?1) UNION SELECT up.top, f.id, deep + 1 FROM up JOIN items i ON i.id = up.id JOIN items f ON f.id = json_extract(i.data, '$.folder') WHERE deep <= ${DEEP} AND i.type = 'document' AND ${ALONG})
@@ -110,11 +110,11 @@ async function forGood(c: Ctx, rows: Light[]): Promise<Set<string>> {
 
 export const binViews: Pick<Handlers<'core', Env>, 'bin.list' | 'bin.restore' | 'bin.remove' | 'bin.empty'> = {
   async 'bin.list'(c) {
-    const { kind, q, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor), bin = await binOf(c), may = await theirs(c), told = unsaid(c.actor, 'i.id'), asked = q?.trim(), words = asked ? [...new Set(plain(asked).match(/[\p{L}\p{N}]+/gu) ?? [])] : [];
-    const counts = cursor ? null : db.prepare(`SELECT ${SORT} AS kind, count(*) AS count, sum(i.owner = ?5 AND i.space IN (SELECT value FROM json_each(?6))) AS mine FROM items i WHERE ${IN_BIN}${told} AND ${BY_ITSELF} GROUP BY 1`).bind(...bin, c.actor.account, JSON.stringify([...may.edits])).all<AnswerOf<'bin.list'>['kinds'][number]>();
+    const { kind, q, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor), bin = await binOf(c), may = await theirs(c), told = unsaid(c.actor, 'i.id'), apart = c.actor.via === 'app' ? 'true' : BY_ITSELF, asked = q?.trim(), words = asked ? [...new Set(plain(asked).match(/[\p{L}\p{N}]+/gu) ?? [])] : [];
+    const counts = cursor ? null : db.prepare(`SELECT ${SORT} AS kind, count(*) AS count, sum(i.owner = ?5 AND i.space IN (SELECT value FROM json_each(?6))) AS mine FROM items i WHERE ${IN_BIN}${told} AND ${apart} GROUP BY 1`).bind(...bin, c.actor.account, JSON.stringify([...may.edits])).all<AnswerOf<'bin.list'>['kinds'][number]>();
     // (looked for by a word, what went with a folder is found by itself)
     const from = `FROM items i WHERE ${IN_BIN}${told} AND (?5 IS NULL OR ${SORT} = ?5) AND (?6 IS NULL OR i.deleted < ?6 OR (i.deleted = ?6 AND i.n < ?7))`, v = [...bin, kind ?? null, at?.[0] ?? null, at?.[1] ?? null], rows: (Row & { n: number })[] = [];
-    if (!asked) rows.push(...(await db.prepare(`SELECT i.* ${from} AND ${BY_ITSELF} ORDER BY i.deleted DESC, i.n DESC LIMIT ?8`).bind(...v, limit + 1).all<Row & { n: number }>()).results);
+    if (!asked) rows.push(...(await db.prepare(`SELECT i.* ${from} AND ${apart} ORDER BY i.deleted DESC, i.n DESC LIMIT ?8`).bind(...v, limit + 1).all<Row & { n: number }>()).results);
     else if (words.length) for await (const r of saying(db, words, (await db.prepare(`SELECT i.n, length(i.data) + coalesce((SELECT length(x.words) FROM inside x WHERE x.item = i.id), 0) AS size ${from} ORDER BY i.deleted DESC, i.n DESC`).bind(...v).all<{ n: number; size: number }>()).results)) { rows.push(r); if (rows.length > limit) break; }
     const page = rows.slice(0, limit), last = page.at(-1), kinds = (await counts)?.results ?? [];
     return { items: await drawn(c, page, may), next: rows.length > limit && last ? cursorOf(last.deleted!, last.n) : null, now: iso(+c.now), kinds: BinKind.options.flatMap((k) => kinds.find((x) => x.kind === k) ?? []) };

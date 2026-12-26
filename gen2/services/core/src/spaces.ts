@@ -35,3 +35,9 @@ export const mayRead = (a: Actor, t: ItemType) => may(a, READ[t]);
 export const mayWrite = (a: Actor, t: ItemType) => may(a, 'items:write') && (READ[t] === 'items:read' || READ[t] === 'notes:read' || mayRead(a, t));
 /** The types this caller may read, for a query's `type IN (…)`. */
 export const typesFor = (a: Actor) => (Object.keys(READ) as ItemType[]).filter((t) => mayRead(a, t));
+/* Files and photos are no part of what an outside app gets: of someone's documents it has their notes and lists, and any other (a file, a folder, a route) is as if it weren't there. A person's own keys, and their screens, have them all. */
+const WRITTEN = ['note', 'list'];
+/** Whether they may have this one, by what it is. */
+export const mayHave = (a: Actor, r: { type: ItemType; data: string }) => mayRead(a, r.type) && (a.via !== 'app' || r.type !== 'document' || WRITTEN.includes((JSON.parse(r.data) as { kind?: string }).kind ?? ''));
+/** The same, as the end of a WHERE. `item`: how the query names its id. */
+export const written = (a: Actor, item: string) => a.via === 'app' ? ` AND NOT EXISTS (SELECT 1 FROM items z WHERE z.id = ${item} AND z.type = 'document' AND coalesce(json_extract(z.data, '$.kind'), '') NOT IN (${WRITTEN.map((k) => `'${k}'`).join(', ')}))` : '';

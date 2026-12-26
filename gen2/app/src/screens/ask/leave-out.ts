@@ -11,7 +11,7 @@ import type { Clock } from './when.ts';
 export const patchOf = (s: Step): Patch | null => { if (s.do === 'move-session') return { starts: String(s.args?.starts) }; if (s.do !== 'change' || !s.patch) return null; const { version: _, ...p } = s.patch; return p; };
 /** Those left out that a part still in follows on from. */
 export const followed = (all: Step[], off: string[]): Step[] => all.filter((s, i) => off.includes(s.id) && !!onto(s) && all.slice(i + 1).some((x) => !off.includes(x.id) && onto(x) === onto(s)));
-const onto = (s: Step) => s.do === 'create' ? s.item?.id : s.target;
+export const onto = (s: Step) => s.do === 'create' ? s.item?.id : s.target;
 
 export interface Without { steps: Step[]; /** what had to go too: it says nothing without what was left out */ gone: Step[] }
 /** The plan without `off`. `item` gives a thing as it is now. Null: one of them has changed since the plan was made. `keep` has

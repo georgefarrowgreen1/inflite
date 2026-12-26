@@ -52,6 +52,8 @@ export async function send<N extends RouteName>(w: World, n: N, actor: Actor | n
 /** The front door acting by itself for an account. */
 export const itself = (account: string): Actor => ({ account, name: 'InFlite', role: 'member', via: 'system', access: '', scopes: '*', fresh: false, zone: 'UTC' });
 export const asSystem = (a: Actor) => background(a, 'system');
+/** The same, with only what the app itself may read, for a route that answers by that: `plans.keep` and `plans.week`. */
+export const asItself = (a: Actor): Actor => ({ ...asSystem(a), scopes: a.scopes });
 /** Cookies are only ever this site's own, never one for every inflite.ai address. */
 export const ours = (lines: string[]) => lines.filter((l) => /^__Host-[\w-]+=/.test(l) && !/;\s*domain=/i.test(l));
 

@@ -7,10 +7,10 @@ import { Open } from '../open.tsx';
 
 type Kids = { children?: ComponentChildren };
 const HUES: Record<string, string> = { Claude: 'navy', ChatGPT: 'teal' }, LETTERS: Record<string, string> = { ChatGPT: 'G' };
-/** An app that isn't InFlite's: a letter on a square, as a person's is on a circle. Its own mark is never drawn, since nobody can say it's the one it says it is. */
-export const AppMark = ({ name, large }: { name: string; large?: boolean }) => <span class="i-reach-mark" data-size={large ? 'large' : undefined} data-hue={HUES[name]} aria-hidden="true">{LETTERS[name] ?? ([...name.trim()][0] ?? '?').toUpperCase()}</span>;
+/** An app that isn't InFlite's: a letter on a square, as a person's is on a circle. Its own mark is never drawn, and one InFlite can't check (`known`) has no colour either, as its name is only what it calls itself. */
+export const AppMark = ({ name, known, large }: { name: string; known?: boolean; large?: boolean }) => <span class="i-reach-mark" data-size={large ? 'large' : undefined} data-hue={known ? HUES[name] : undefined} aria-hidden="true">{(known && LETTERS[name]) || ([...name.trim()][0] ?? '?').toUpperCase()}</span>;
 /** For Welcome's `hello`: the same title, beside the mark of whatever's asking. */
-export const Asker = ({ name, title }: { name: string; title: string }) => <><AppMark name={name} large /><span aria-hidden="true">{title}</span></>;
+export const Asker = ({ name, known, title }: { name: string; known?: boolean; title: string }) => <><AppMark name={name} known={known} large /><span aria-hidden="true">{title}</span></>;
 /** Something InFlite has looked at, under the title. */
 export const Checked = ({ children }: Kids) => <p class="i-reach-checked"><Glyph name="check" /><span>{children}</span></p>;
 /** What to know before going on. */
@@ -18,7 +18,7 @@ export const Heed = ({ children }: Kids) => <div class="i-reach-heed" role="note
 
 /** One line of what it may do: what's being said, what it is now, and the sheet that changes it. */
 export const ReachLine = ({ glyph, label, value, onOpen }: { glyph: GlyphName; label: string; value: string; onOpen?: () => void }) =>
-  <div class="i-li i-reach-line"><Tile glyph={glyph} /><div class="i-li-b"><Open onOpen={onOpen}><small>{label}<span class="i-sr">: </span></small><span>{value}</span></Open></div>{onOpen && <Glyph name="next" />}</div>;
+  <div class="i-li i-reach-line"><Tile glyph={glyph} /><div class="i-li-b"><Open onOpen={onOpen}><small><span aria-hidden="true">{label}</span><span class="i-sr">{`${label}:`}</span></small><span>{value}</span></Open></div>{onOpen && <Glyph name="next" />}</div>;
 /** What it can't see, said again each time that changes, and a line after it. */
 export const CannotSee = ({ off, children }: Kids & { off: string }) => <p class="i-reach-off"><b aria-live="polite">{off}</b>{children}</p>;
 /** How something stands, in a word or two at the end of its row. */
@@ -38,10 +38,16 @@ export function ReachPick({ label, value, options, onChange }: { label: string; 
 }
 
 /** Something that's come good, over everything else on its page. */
-export const CameGood = ({ name, title, children }: Kids & { name: string; title: string }) => <div class="i-reach-good" role="status"><AppMark name={name} /><div><b>{title}</b><p>{children}</p></div></div>;
+export const CameGood = ({ name, known, title, children }: Kids & { name: string; known?: boolean; title: string }) => <div class="i-reach-good" role="status"><AppMark name={name} known={known} /><div><b>{title}</b><p>{children}</p></div></div>;
 /** Words to say to an assistant, with a button that copies them. */
 export function SayTo({ words }: { words: string }) {
   const box = useRef<HTMLElement>(null), [said, say] = useState('');
   const copy = async () => { try { await navigator.clipboard.writeText(words); say('Copied'); } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents(box.current!); s?.removeAllRanges(); s?.addRange(r); say('Selected'); } };
   return <div class="i-li i-reach-say"><div class="i-li-b"><b>“<span ref={box}>{words}</span>”</b></div><div class="i-li-end"><Button label={`Copy: ${words}`} onClick={() => { void copy(); }}>{said || 'Copy'}</Button><span class="i-sr" aria-live="polite">{said}</span></div></div>;
+}
+/** One line to be given to an assistant just as it is, and the button that copies it. */
+export function CopyLine({ words, label = 'Copy it' }: { words: string; label?: string }) {
+  const box = useRef<HTMLParagraphElement>(null), [said, say] = useState('');
+  const copy = async () => { try { await navigator.clipboard.writeText(words); say('Copied'); } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents(box.current!); s?.removeAllRanges(); s?.addRange(r); say('It’s selected. Copy it from there'); } };
+  return <div class="i-reach-line-out"><p ref={box}>{words}</p><Button kind="go" wide onClick={() => { void copy(); }}>{said || label}</Button><span class="i-sr" aria-live="polite">{said}</span></div>;
 }

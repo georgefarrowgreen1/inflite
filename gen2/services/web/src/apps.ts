@@ -6,6 +6,7 @@ import type * as Library from '@cloudflare/workers-oauth-provider';
 import { asSystem, itself, say, send, within } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
 import { FORWARD, readUpTo, specOf, stopped } from './guard.ts';
+import { backJobs, stopJobs, stopIfOver, withJobs } from './jobs.ts';
 import { knownAs } from './known.ts';
 import type { About } from './lean.ts';
 
@@ -72,9 +73,11 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
 export async function used(w: World, a: Actor | null, route: RouteName, what: About = {}): Promise<void> {
   if (a?.via !== 'app' && a?.via !== 'token') return;
   const count = send(w, 'access.used', asSystem(a), { body: { access: a.access, route, ...(Object.keys(what).length ? { about: what } : {}) } }), lost = (e: unknown) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code }); w.wait(count.catch(lost)); if (a.via === 'token') return;
-  let held = false; try { held = (await within(count, 10e3)).held === true; } catch { if (specOf(route).method === 'GET') throw new Refused('busy', undefined, { retry: 5 }); }
-  // (held from now on, if it is: it's here that the front door first knows)
-  if (held && specOf(route).method === 'GET') throw new Refused('not_allowed', stopped({ ...a, held: 'person' }));
+  // (starting a job changes nothing of theirs, and hands over what to do, what's changed and how they like things: that's reading)
+  const reads = specOf(route).method === 'GET' || route === 'jobs.start'; let held = false; try { held = (await within(count, 10e3)).held === true; } catch { if (reads) throw new Refused('busy', undefined, { retry: 5 }); }
+  // (held from now on, if it is: it's here that the front door first knows. So its jobs stop too, if it was paused)
+  if (held) w.wait(stopIfOver(w, a.account, [a.access]));
+  if (held && reads) throw new Refused('not_allowed', stopped({ ...a, held: 'person' }));
 }
 
 /** What an app calls itself, on one line, with nothing in it that can't be seen or that ends the quotes it's shown in: the same where it's asked about as in the list after. */
@@ -117,20 +120,21 @@ export const allow: Special = {
     try { url = (await api.completeAuthorization({ request: r, userId: a.account, metadata: { access } satisfies Kept, scope: agreed, props: { grant } satisfies Props, revokeExistingGrants: false })).redirectTo; }
     catch (e) { await send(w, 'access.end', a, { params: { id: access } }).catch(() => {}); throw e; }
     // (an app connecting again takes the place of its last time; one known only by its site may be on several devices)
-    if (!r.clientId.startsWith('https://')) w.wait(Promise.all(before.map(async (g) => { await api.revokeGrant(g.id, a.account); await send(w, 'access.end', a, { params: { id: g.access } }); })).catch(() => {}));
+    // (its jobs stop with the last one, and only then is this one asked about: nothing starts)
+    w.wait((async () => { if (!r.clientId.startsWith('https://')) await Promise.allSettled(before.map(async (g) => { await stopJobs(w, a.account, g.access); await api.revokeGrant(g.id, a.account); await send(w, 'access.end', a, { params: { id: g.access } }); })); await backJobs(w, a.account, { access, client: r.clientId.slice(0, 500), name, known }); })());
     return { url };
   },
 };
 
 interface Grant { id: string; access: string; clientId: string; resource?: string }
-async function grants(w: World, account: string): Promise<Grant[]> {
+export async function grants(w: World, account: string): Promise<Grant[]> {
   if (!w.oauth || !w.env.OAUTH_KV) return [];
   const api = w.oauth.api(w.env), all: Grant[] = []; let cursor: string | undefined;
   do { const r = await api.listUserGrants(account, { cursor, limit: 100 }); for (const g of r.items) all.push({ id: g.id, clientId: g.clientId, resource: Array.isArray(g.resource) ? g.resource[0] : g.resource, access: (g.metadata as Kept | null)?.access ?? '' }); cursor = r.cursor; } while (cursor);
   return all;
 }
-export async function endApp(w: World, account: string, access: string) { for (const g of await grants(w, account)) if (g.access === access) await w.oauth!.api(w.env).revokeGrant(g.id, account); }
-export async function endApps(w: World, account: string) { for (const g of await grants(w, account)) await w.oauth!.api(w.env).revokeGrant(g.id, account); }
+export async function endApp(w: World, account: string, access: string) { await withJobs(w, account, access, async () => { for (const g of await grants(w, account)) if (g.access === access) await w.oauth!.api(w.env).revokeGrant(g.id, account); }); }
+export async function endApps(w: World, account: string) { await withJobs(w, account, undefined, async () => { for (const g of await grants(w, account)) await w.oauth!.api(w.env).revokeGrant(g.id, account); }); }
 
 /** One nobody's used for ninety days has ended by itself, and so has one that was let in and never came for its token. The library lets go of both without a word,
  *  so what's in each person's list is held against what it still has, and the rest leave the list. One that can't just now is still there to be found the next night. */
@@ -140,7 +144,7 @@ export async function ranOut(w: World, now = Date.now()): Promise<number> {
   for (const { account } of people.filter((p) => p.apps)) try {
     const { access } = await send(w, 'access.list', itself(account)), on = new Set((await grants(w, account)).map((g) => g.access));
     // (one let in today may not be in the library's list yet)
-    for (const x of access) if (x.kind === 'app' && !on.has(x.id) && Date.parse(x.created) <= now - DAY * 1e3) { await send(w, 'access.end', itself(account), { params: { id: x.id } }); n++; }
+    for (const x of access) if (x.kind === 'app' && !on.has(x.id) && Date.parse(x.created) <= now - DAY * 1e3) { await stopJobs(w, account, x.id); await send(w, 'access.end', itself(account), { params: { id: x.id } }); n++; }
   } catch (e) { say('apps that ran out are still listed', { code: (e as { code?: string }).code ?? 'broken' }); }
   return n;
 }
@@ -158,7 +162,7 @@ export async function oauth(w: World, sent: Request, ctx: ExecutionContext): Pro
     if (!f.has('grant_type') && account && id) { const grant = (await grants(w, account)).find((g) => g.id === id); if (grant) leaving = { account, grant }; }
   }
   const res = await o.fetch(r, w.env, ctx);
-  if (leaving && res.ok) { const { account, grant } = leaving; w.wait((async () => { if (!(await grants(w, account)).some((g) => g.id === grant.id)) await send(w, 'access.end', itself(account), { params: { id: grant.access } }); })().catch(() => {})); }
+  if (leaving && res.ok) { const { account, grant } = leaving; w.wait((async () => { if (!(await grants(w, account)).some((g) => g.id === grant.id)) { await stopJobs(w, account, grant.access); await send(w, 'access.end', itself(account), { params: { id: grant.access } }); } })().catch(() => {})); }
   return res;
 }
 /** How an app that got a 401 finds out where to sign in. */

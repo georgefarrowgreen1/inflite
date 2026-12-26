@@ -1,5 +1,5 @@
 // How what someone likes is said: the three InFlite checks, and who suggested a line.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { beforeSaid, clearSaid, heedSaid, onceSaid, roomSaid, suggestedSaid } from '../src/parts/likes.ts'; import { look } from '../src/router.ts';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { beforeSaid, byOf, clearSaid, heedSaid, onceSaid, roomSaid, suggestedSaid } from '../src/parts/likes.ts'; import { look } from '../src/router.ts';
 const ZONE = 'Europe/London', now = Date.parse('2026-12-21T09:00:00Z');
 
 test('times kept clear are said the way anyone would', () => {
@@ -12,6 +12,7 @@ test('who suggested it, and never as if InFlite knew who that is when it doesn�
   const x = { who: 'Claude', known: true, mailed: true, at: '2026-12-21T08:59:30Z' }; assert.equal(suggestedSaid(x, ZONE, now), 'Claude suggested it, just now.'); assert.equal(heedSaid(x), 'Claude has been able to read Mail, so this could have come from an email.'); assert.equal(heedSaid({ ...x, mailed: false }), null);
   assert.equal(suggestedSaid({ ...x, known: false, at: '2026-12-21T07:30:00Z' }, ZONE, now), 'An app that calls itself “Claude” suggested it, at 07:30.'); assert.equal(heedSaid({ ...x, known: false }), 'It has been able to read Mail, so this could have come from an email.'); assert.equal(suggestedSaid({ ...x, at: '2026-12-20T07:30:00Z' }, ZONE, now), 'Claude suggested it, yesterday at 07:30.');
 });
+test('in the list, too', () => { assert.deepEqual([{ who: 'Claude', known: true }, { who: 'Claude', known: false }, {}].map(byOf), ['Claude', 'An app that calls itself “Claude”', 'An assistant']); });
 test('the page that asks is on its own, and the list is beside Settings', () => {
   const ask = look('/ask/like/lik_abc'), list = look('/settings/likes'); assert.deepEqual([ask.list.screen, ask.list.params.like, ask.bare, ask.open], ['likes', 'lik_abc', true, false]); assert.deepEqual([list.pane?.screen, list.list.screen, list.bare], ['likes', 'settings', false]); assert.equal(look('/ask/con_abc').list.screen, 'ask'); assert.equal(look('/ask/plan/pln_abc').list.screen, 'ask');
 });

@@ -40,11 +40,11 @@ test('an app that says it can show cards is offered them, and one that doesn’t
   const t = await talk('old'), yes = await t.hello(), none = await talk('old', {}, {}), no = await none.hello();
   assert.deepEqual(yes.body.result.capabilities, { tools: { listChanged: false }, resources: {}, extensions: { 'io.modelcontextprotocol/ui': {} } }); assert.match(yes.headers.get(SESSION)!, /^cards-[\w-]{20,}$/); assert.notEqual((await t.hello()).headers.get(SESSION), yes.headers.get(SESSION));
   assert.deepEqual([no.body.result.capabilities, no.headers.get(SESSION)], [{ tools: { listChanged: false } }, null]); assert.equal(no.body.result.instructions, yes.body.result.instructions);
-  const now = (await (await talk('new')).ask('server/discover')).body.result, not = (await (await talk('new', {}, {})).ask('server/discover')).body.result; assert.deepEqual(now.capabilities, { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/ui': {} } }); assert.deepEqual(not.capabilities, { tools: {} });
+  const now = (await (await talk('new')).ask('server/discover')).body.result, not = (await (await talk('new', {}, {})).ask('server/discover')).body.result; const guides = { 'io.modelcontextprotocol/skills': {} }; assert.deepEqual(now.capabilities, { tools: {}, resources: {}, extensions: { ...guides, 'io.modelcontextprotocol/ui': {} } }); assert.deepEqual(not.capabilities, { tools: {}, resources: {}, extensions: guides });
 });
 test('each tool that has a card says which, and the ones for a card alone say that they are', both(async ({ ask }) => {
   const all = (await ask('tools/list')).body.result.tools as { name: string; outputSchema?: unknown; inputSchema: { required?: string[] }; _meta?: { ui: { resourceUri?: string; visibility?: string[] } } }[], of = (n: string) => all.find((x) => x.name === n)!;
-  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
+  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes'], ['settle_vote', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
   // (what it answers with is a card, and an app that checks an answer against what was said of it would refuse that)
   for (const x of all) if (x._meta?.ui.resourceUri) { assert.equal(x.outputSchema, undefined, x.name); assert.equal(x._meta.ui.visibility, undefined); }
   assert.deepEqual(all.filter((x) => x._meta?.ui.visibility).map((x) => x.name), ['card_state', 'card_yes', 'card_no', 'card_undo']); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo']) assert.deepEqual(of(n)._meta, { ui: { visibility: ['app'] } }); assert.deepEqual(of('card_yes').inputSchema.required, ['change', 'steps']); assert.equal(of('read_item')._meta, undefined); assert.ok(of('check_change').outputSchema);
@@ -60,7 +60,7 @@ test('the cards themselves, and nothing else, can be read', both(async ({ ask },
 }));
 test('one that can’t show cards has the same tools and answers as ever, and none of this', async () => {
   for (const way of WAYS) for (const can of [{}, { extensions: {} }, { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html'] } } }, { elicitation: {} }]) {
-    const t = await talk(way, {}, can); assert.doesNotMatch((await t.ask('tools/list')).text, /"ui"|card_|"_meta":\{"ui/); for (const m of ['resources/list', 'resources/read']) assert.equal((await t.ask(m, { uri: 'ui://inflite/day' })).body.error.code, -32601);
+    const t = await talk(way, {}, can); assert.doesNotMatch((await t.ask('tools/list')).text, /"ui"|card_|"_meta":\{"ui/); const read = (await t.ask('resources/read', { uri: 'ui://inflite/day' })).body, all = (await t.ask('resources/list')).body; assert.equal(read.error.code, way === 'new' ? -32602 : -32601); if (way === 'new') assert.deepEqual(all.result.resources, []); else assert.equal(all.error.code, -32601);
     assert.equal((await t.ask('tools/call', { name: 'card_state', arguments: { change: 'pln_1' } })).body.error.code, -32602); const { card, out } = await t.use('add_task', { title: 'Milk' }); assert.deepEqual(card, out); assert.equal(card.state, 'done');
   }
 });
@@ -125,6 +125,14 @@ test('with Asks you first, or anything else that means InFlite’s own page, a y
     const no = await t.use('card_no', { change: id }); assert.equal(no.card.state, 'waiting', `${why}: it can’t say no for her either`); assert.equal((await t.plan(id))!.state, 'proposed');
   }, o)();
 });
+test('what’s too long to be shown whole is approved in InFlite, and the card says so', both(async (t) => {
+  const long = { id: 'b', do: 'create', say: 'x', item: { type: 'document', title: 'Plans', data: { kind: 'note', body: `<p>${'word '.repeat(80)}</p>` } } }, { change: id, card } = await put(t, [step('a', 'Milk'), long]), { text } = await t.use('card_state', { change: id }); assert.ok(YesCard.safeParse(card).success); assert.deepEqual([card.here, card.long, card.already, card.mail], [false, true, undefined, undefined]); assert.doesNotMatch(text, /whole/);
+  const r = await t.use('card_yes', { change: id, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.long, r.card.state, r.out.open, t.yeses()], [false, true, 'waiting', card.open, 0]); assert.doesNotMatch(r.text, /whole/); assert.deepEqual(await t.titles(), []);
+  assert.equal((await put(t, [step('a', 'Oats')])).card.long, undefined);
+}, CHAT));
+test('one that’s paused hears that, and nothing of which cards or tools it had', both(async (t) => {
+  t.be({ ...CHAT, held: 'person', scopes: [] }); const r = await t.use('add_task', { title: 'Milk' }); assert.equal(r.isError, true); assert.equal(r.text, 'Maya has paused this in InFlite.');
+}, CHAT));
 test('one that asks in the chat may add with a yes on a card, and what changes something that’s there already is approved in InFlite', both(async (t) => {
   const post = await t.make({ type: 'task', title: 'Post', data: {} }), lunch = await t.make({ type: 'event', title: 'Lunch', starts: '2027-01-05T12:00:00Z', data: {} }), note = await t.make({ type: 'document', title: 'Plans', data: { kind: 'note', body: '<p>One</p>' } }), was = JSON.stringify(await t.items());
   for (const [what, s, says] of [['a tick', change('a', post.id, { data: { done: '2027-01-04T14:00:00Z' } }), /mark it done/i], ['a move', change('a', lunch.id, { starts: '2027-01-05T16:00:00Z' }), /change when it is/i], ['a rename', change('a', lunch.id, { title: 'Flight cancelled' }), /Flight cancelled/], ['new words', change('a', note.id, { data: { body: '<p>One</p><p>Two</p>' } }), /Two/]] as const) for (const more of [[], [step('b', 'Milk')]]) {
@@ -197,6 +205,11 @@ test('what comes from a card is counted, and nothing of it is kept in a log', bo
     const { change: id } = await put(t, [step('a', 'Zanzibar')]), used = () => t.s.asked.filter((a) => a.name === ('access.used' satisfies RouteName)).length, first = used(); await t.use('card_state', { change: id }); assert.equal(used(), first); await t.use('card_yes', { change: id, steps: ['a'] }); assert.equal(used(), first + 1);
     for (let i = 0; i < 60; i++) await t.use('card_state', { change: id }); assert.match((await t.use('card_state', { change: id })).text, /./); assert.equal((await t.use('card_state', { change: id })).isError, true);
   } finally { console.log = was; } assert.doesNotMatch(lines.join('\n'), /Zanzibar/);
+}, CHAT));
+test('while a job’s on, a card’s own button keeps nothing, and puts nothing back: it’s done in InFlite', both(async (t) => {
+  const front = { ...claude, via: 'system' as const }, { id } = await t.core.ok(front, 'jobs.suggest', { body: { name: 'Plan my week', say: 'Plan it.', days: [7], at: '18:00', client: null, mailed: false } }); await t.core.ok(maya, 'jobs.answer', { params: { id }, body: { yes: true } });
+  const one = await put(t, [step('a', 'Milk')]), two = await put(t, [step('a', 'Eggs')]); assert.equal(two.card.here, true); assert.equal((await t.use('card_yes', { change: one.change, steps: ['a'] })).card.state, 'done'); const n = t.yeses(); await t.core.ok(front, 'jobs.start', { body: { name: 'Plan my week', scopes: [] } });
+  const r = await t.use('card_yes', { change: two.change, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.state, t.yeses()], [false, 'waiting', n]); await t.use('card_undo', { change: one.change }); assert.deepEqual(await t.titles(), ['Milk']);
 }, CHAT));
 
 /* ---- a vote, which asks other people ---- */

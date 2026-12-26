@@ -9,7 +9,9 @@ import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
 import { stopped } from './guard.ts';
 import type { Waits } from './mcp.ts';
+import { withJob } from './jobs.ts';
 import { RELEASE } from './openapi.ts';
+import { SKILLS, skillAt, skills, wordsAt } from './skills.ts';
 
 export const NOW = '2026-07-28';
 const META = 'io.modelcontextprotocol/', VERSION = `${META}protocolVersion`, CAN = `${META}clientCapabilities`;
@@ -35,8 +37,8 @@ export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Pr
 /** Puts a change that waits to its person, once: by a form in the chat, where that's what they've chosen and it may be (`byForm`), and otherwise by a link to it in InFlite, which holds which
  *  change it is and nothing else. The app then sends the same request again, which finds the same change (core's ten minutes), so nothing it has to bring back is needed or read. Its own word
  *  for what they pressed is `answer`. For a link that's a yes to nothing: how the change stands is looked up. For a form it's one only if a form is what was sent, and all of it still holds. */
-const put = (w: World, a: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
-  const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null;
+const put = (w: World, who: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
+  const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null; const a = await withJob(w, who);
   const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = async (x: typeof s) => ({ out: await came(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
   if (answer !== undefined && s.shown) {
     const got = answerOf(answer), may = s.shown === 'form' && byForm(s, a, can), steps = may && got.action === 'accept' ? ticked(got.content, s.plan!.steps) : null;
@@ -84,18 +86,21 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
   // (stopped, it’s still answered, as in the older versions: it hears by whom and nothing else of theirs, and each tool is refused at the gate)
   if (a.held && !['server/discover', 'tools/list', 'tools/call'].includes(q.method)) return no(200, -32603, stopped(a));
-  // (one that can show InFlite's cards says so each time. Without that, nothing here is any different)
+  // (one that can show InFlite's cards says so each time. Without that, it's told of none, and they're not there)
   const cards = offered(a, can);
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions: await x.hello(w, a), ...KEPT });
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, resources: {}, extensions: { [SKILLS]: {}, ...(cards ? SHOWS.extensions : {}) } }, instructions: await x.hello(w, a), ...KEPT });
     case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
     case 'tools/call': {
       const c = canOf(can), back = params.inputResponses, chat = c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined;
       // (a change that waits is put to its person once: on a card where there's one to show, and otherwise by a form or a link)
       const got = await (cards ? onCards(w, a, params, (w, a, p) => x.use(w, a, p, undefined, chat)) : x.use(w, a, params, put(w, a, c, back), chat)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.');
     }
-    case 'resources/list': if (cards) return ok(listed(NOW)); break;
-    case 'resources/read': if (cards) { const got = readOne(name, NOW); return got.error ? no(200, got.error.code, got.error.message) : ok(got.result); }
+    // (the guides are there for all of them, and are listed by themselves, as what they are)
+    case 'resources/list': return ok(cards ? listed(NOW) : { resources: [], ...KEPT });
+    case 'resources/read': { const words = wordsAt(name); if (words) return ok({ contents: [words], ...KEPT }); if (!cards) return no(200, -32602, 'There’s nothing at that address.'); const got = readOne(name, NOW); return got.error ? no(200, got.error.code, got.error.message) : ok(got.result); }
+    case 'skills/list': return ok({ skills, ...KEPT });
+    case 'skills/get': { const skill = skillAt(params.uri); return skill ? ok({ skill, ...KEPT }) : no(200, -32602, 'There’s no guide at that address.'); }
   }
   return no(404, -32601, 'InFlite doesn’t have that method.');
 }

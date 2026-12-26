@@ -21,3 +21,5 @@ void open(); void offline();
 // (the first generation kept things on people's devices, at the address this now shares with it)
 if (!early) idle(() => { void load.later(() => import('./left/find.ts')).then((m) => m.begin(), () => {}); });
 if (inApp()) void load.later(() => import('./native.ts')).then((n) => n.begin(), () => {});
+// (an iPhone's Home Screen: only there is this known)
+if ((navigator as { standalone?: boolean }).standalone) void load.later(() => import('@inflite/ui/more/foot.ts')).then((m) => m.keepFoot(), () => {});

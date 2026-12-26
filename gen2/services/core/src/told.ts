@@ -3,7 +3,7 @@
 // it that's set, changed or taken off, and where it would go. What the app said of it is kept beside this, as the app's words.
 import type { Item, ItemData, ItemType } from '@inflite/contract';
 import { asWritten, linksOf, picturesOf, textOf } from './html.ts';
-import { DAYS, clip, count, listOf, money } from './views/say.ts';
+import { DAYS, clip as clipped, count, listOf, money } from './views/say.ts';
 import { whenOf } from './words.ts';
 
 /** As long as it may be. */
@@ -12,6 +12,11 @@ const MOST = 1000;
  *  last, where no values are said, what they're for is still named and what changes inside it is still counted. */
 interface Room { each: number; words: number }
 const ROOMS: Room[] = [{ each: 500, words: 300 }, { each: 12, words: 80 }, { each: 3, words: 80 }, { each: 1, words: 40 }, { each: 0, words: 0 }];
+/** Whether anything's been left out of what's being said: words that were cut, letters nobody sees, or a part that's only counted or named. */
+let short = false;
+/** Says something, and whether that's all of it. What isn't is never enough to say yes to without looking in InFlite. (Nothing here waits, so no two are said at once) */
+export function wholly(say: () => string): [said: string, whole: boolean] { short = false; const said = say(); return [said, !short]; }
+const partly = (s: string) => { short = true; return s; }, clip = (s: string, max: number) => { const some = clipped(s, max); return some === clipped(s, Infinity) ? some : partly(some); };
 type Repeat = NonNullable<ItemData['task']['repeat']>;
 type Parts = { [T in ItemType]: Record<keyof Required<ItemData[T]>, string> };
 /** Every part of every kind of thing, as someone would call it. A part that's missing here doesn't build. */
@@ -31,10 +36,15 @@ const KINDS: Partial<Record<ItemType, string>> = { event: 'event', task: 'to-do'
 const kindOf = (i: Item) => KINDS[i.type] ?? (i.type === 'money' && i.data.kind === 'holding' ? 'investment' : i.type === 'money' && i.data.kind === 'watch' ? 'investment you follow' : i.type === 'money' && i.data.kind === 'isa' ? 'ISA payment' : i.type === 'person' && i.data.kind === 'business' ? 'business' : i.type === 'person' ? 'person' : (i.data as { kind: string }).kind);
 /** What can't be seen: breaks between lines first, then letters with no shape. (An emoji's own joins, first of all, stay.) */
 const UNSEEN = /((?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})|(?<=\p{Emoji})\ufe0f)|([\p{Cc}\p{Zl}\p{Zp}]+)|[\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
+const seen = (s: string) => s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : ''));
+/** Someone else's words in lines of their own, with nothing hidden in them and nothing pushed out of sight: whoever's asked about them can read them all. */
+export const inLines = (s: string) => s.normalize('NFC').split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/).map((l) => seen(l).replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+/** On one line, with nothing hidden in it. */
+export const oneLine = (s: string, max: number) => clip(seen(s), max);
 /** Whether all of it can be seen, on one line and the way round it reads. */
 export const clearly = (s: string) => s.replace(UNSEEN, (_, join: string | undefined) => join ?? '') === s;
 /** Someone else's words, safe to set in a sentence: on one line, the way it reads, nothing hidden, and with no quotation marks of ours in them. */
-export const plainly = (s: string, max = 80) => clip(s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : '')).replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', '’'), max);
+export const plainly = (s: string, max = 80) => clip(s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : partly(''))).replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', '’'), max);
 /** The first and last words two pieces of writing don't share: how many come before, and how many after. */
 function shared(p: string[], q: string[]): [number, number] { let i = 0, j = 0; while (i < p.length && i < q.length && p[i] === q[i]) i++; while (j < p.length - i && j < q.length - i && p[p.length - 1 - j] === q[q.length - 1 - j]) j++; return [i, j]; }
 /** One line as it was and as it would be. When they're too long to say whole, it's the part that's different, with a word or two either side. */
@@ -57,8 +67,8 @@ const IDS = new Set(['series', 'people', 'list', 'from', 'folder', 'route', 'pac
 const HIDDEN = '(not shown here)';
 /** What it would be, when that can be said in a few words. When it can't, that it isn't shown. */
 function valueOf(i: Item, key: string, v: unknown, c: Clock, room: Room): string {
-  if (IDS.has(key) && !(i.type === 'message' && key === 'from')) return HIDDEN;
-  if (i.type === 'money' && key === 'held') return HELD_IN[v as keyof typeof HELD_IN] ?? HIDDEN;
+  if (IDS.has(key) && !(i.type === 'message' && key === 'from')) return partly(HIDDEN);
+  if (i.type === 'money' && key === 'held') return HELD_IN[v as keyof typeof HELD_IN] ?? partly(HIDDEN);
   if (typeof v === 'string') return /^\d{4}-\d\d-\d\d(T|$)/.test(v) && !Number.isNaN(Date.parse(v)) ? day(v, c) : lengthy(i, key) ? quote(wordsOf(v, i, key), room) : `“${plainly(v)}”`;
   if (i.type === 'money' && (key === 'amount' || key === 'cost')) return `${key === 'amount' && Number(v) > 0 ? '' : key === 'amount' ? 'minus ' : ''}${money(Number(v), i.data.currency)}`;
   if (i.type === 'money') { const said = moneySaid(i, key, v, c, room); if (said !== null) return said || 'none'; }
@@ -68,7 +78,7 @@ function valueOf(i: Item, key: string, v: unknown, c: Clock, room: Room): string
   if (key === 'except') return listOf(few((v as string[]).map((x) => day(x, c)), room)); if (key === 'poll') return listOf((v as Poll).options.map((o) => optionSaid(o, c)), 'or');
   if (key === 'checks') return listOf(few((v as Check[]).map((x) => tickSaid(x) + (x.done ? ', ticked' : '')), room)); if (key === 'parts') return listOf(few((v as Part[]).map((p) => partSaid(p, c)), room));
   if (key === 'split') return listOf((v as string[]).map((a) => whoSaid(a, c))); if (key === 'owed' && i.type === 'money') return listOf(few((v as Owed[]).map((o) => owedSaid(o, i.data.currency, c)), room));
-  return HIDDEN;
+  return partly(HIDDEN);
 }
 type Money = Extract<Item, { type: 'money' }>; type Trade = NonNullable<ItemData['money']['trades']>[number];
 const HELD_IN = { isa: 'an ISA', sipp: 'a pension', gia: 'an ordinary account' }, EVERY = { month: 'each month', quarter: 'each quarter', year: 'each year', once: 'once' };
@@ -84,7 +94,7 @@ function moneySaid(i: Money, key: string, v: unknown, c: Clock, room: Room): str
   if (key === 'interest') { const n = v as NonNullable<ItemData['money']['interest']>; return [`${n.rate}%`, n.above && `${n.above.rate}% over ${money(n.above.limit, i.data.currency)}`, n.paid && `paid ${EVERY[n.paid.every]}, ${n.paid.every === 'once' ? 'on' : 'next on'} ${day(n.paid.on, c)}`].filter(Boolean).join(', '); }
   return null;
 }
-const few = (all: string[], room: Room) => all.length > room.each ? [...all.slice(0, room.each), count(all.length - room.each, 'other')] : all;
+const few = (all: string[], room: Room) => all.length > room.each ? [...all.slice(0, room.each), partly(count(all.length - room.each, 'other'))] : all;
 
 /* ---- what has lines of its own ---- */
 type Check = NonNullable<ItemData['document']['checks']>[number]; type Part = ItemData['trip']['parts'][number]; type Owed = NonNullable<ItemData['money']['owed']>[number]; type Poll = NonNullable<ItemData['event']['poll']>;
@@ -92,7 +102,7 @@ const tickSaid = (x: Check) => quote(x.text, LINE), partNamed = (p: Part) => `th
 const optionSaid = (o: Poll['options'][number], c: Clock) => `${day(o.starts, c)}${o.ends ? ` to ${day(o.ends, c)}` : ''}`;
 /** What a booking says, besides its name. */
 const LINES: [keyof Part, string][] = [['title', 'called'], ['kind', 'kind'], ['starts', 'starts'], ['ends', 'ends'], ['from', 'from'], ['to', 'to'], ['reference', 'reference'], ['notes', 'notes'], ['ticket', 'ticket']];
-const lineOf = (p: Part, k: keyof Part, c: Clock) => k === 'ticket' ? HIDDEN : k === 'kind' ? p.kind : k === 'starts' || k === 'ends' ? day(p[k]!, c) : quote(p[k]!, LINE);
+const lineOf = (p: Part, k: keyof Part, c: Clock) => k === 'ticket' ? partly(HIDDEN) : k === 'kind' ? p.kind : k === 'starts' || k === 'ends' ? day(p[k]!, c) : quote(p[k]!, LINE);
 const partSaid = (p: Part, c: Clock) => `${partNamed(p)} (${LINES.flatMap(([k, name]) => k === 'title' || k === 'kind' || !p[k] ? [] : [`${name} ${lineOf(p, k, c)}`]).join(', ')})`;
 const partChanged = (a: Part, b: Part, c: Clock) => `${partNamed(a)} (${LINES.flatMap(([k, name]) => (a[k] || '') === (b[k] || '') ? [] : [!b[k] ? `${name} ${lineOf(a, k, c)} taken off` : !a[k] || k === 'ticket' ? `${name} ${lineOf(b, k, c)}` : k === 'kind' || k === 'starts' || k === 'ends' ? `${name} ${lineOf(b, k, c)} instead of ${lineOf(a, k, c)}` : ((x) => `${name} ${x[1]} instead of ${x[0]}`)(apart(a[k]!, b[k]!))]).join(', ')})`;
 const whoSaid = (a: string, c: Clock) => plainly(c.who?.(a) ?? 'someone', 40), owedSaid = (o: Owed, currency: string, c: Clock) => { const who = whoSaid(o.who, c); return `${who} ${who === 'you' ? 'owe' : 'owes'} ${whoSaid(o.to, c)} ${money(o.amount, currency)} from ${day(o.on, c)}`; };
@@ -118,32 +128,32 @@ function inside(was: Item, now: Item, key: string, a: unknown, b: unknown, c: Cl
   if (key === 'checks') {
     const { added, gone, both, moved } = sides(a as Check[] ?? [], b as Check[] ?? [], (x) => x.id), of = (done: boolean) => both.filter(([x, y]) => x.done !== y.done && y.done === done).map(([, y]) => y);
     list(both.filter(([x, y]) => x.text !== y.text), ([x, y]) => apart(x.text, y.text).join(' to '), (s) => `change ${s}`); list(of(true), tickSaid, (s) => `tick ${s}`); list(of(false), tickSaid, (s) => `untick ${s}`);
-    list(added, (x) => tickSaid(x) + (x.done ? ', ticked' : ''), (s) => `add ${s}`); list(gone, tickSaid, (s) => `take off ${s}`); if (moved || !out.length) out.push('change the order of its things to tick'); return out;
+    list(added, (x) => tickSaid(x) + (x.done ? ', ticked' : ''), (s) => `add ${s}`); list(gone, tickSaid, (s) => `take off ${s}`); if (moved || !out.length) out.push(partly('change the order of its things to tick')); return out;
   }
   if (key === 'parts') {
     const { added, gone, both } = sides(a as Part[] ?? [], b as Part[] ?? [], (x) => x.id);
-    list(both.filter(([x, y]) => !same(x, y)), ([x, y]) => partChanged(x, y, c), (s) => `change ${s}`); list(added, (p) => partSaid(p, c), (s) => `add ${s}`); list(gone, partNamed, (s) => `take off ${s}`); if (!out.length) out.push('change the order of its bookings'); return out;
+    list(both.filter(([x, y]) => !same(x, y)), ([x, y]) => partChanged(x, y, c), (s) => `change ${s}`); list(added, (p) => partSaid(p, c), (s) => `add ${s}`); list(gone, partNamed, (s) => `take off ${s}`); if (!out.length) out.push(partly('change the order of its bookings')); return out;
   }
   if (key === 'trades' && was.type === 'money' && now.type === 'money') {
     const { added, gone, both } = sides(a as Trade[] ?? [], b as Trade[] ?? [], (t) => t.id), had = was, has = now;
-    list(both.filter(([x, y]) => !same(x, y)), ([x, y]) => `${tradeSaid(x, had, c)} to ${tradeSaid(y, has, c)}`, (s) => `change ${s}`); list(added, (t) => tradeSaid(t, has, c), (s) => `put down ${s}`); list(gone, (t) => tradeSaid(t, had, c), (s) => `take off ${s}`); if (!out.length) out.push('change the order of its buys and sales'); return out;
+    list(both.filter(([x, y]) => !same(x, y)), ([x, y]) => `${tradeSaid(x, had, c)} to ${tradeSaid(y, has, c)}`, (s) => `change ${s}`); list(added, (t) => tradeSaid(t, has, c), (s) => `put down ${s}`); list(gone, (t) => tradeSaid(t, had, c), (s) => `take off ${s}`); if (!out.length) out.push(partly('change the order of its buys and sales')); return out;
   }
   if (key === 'owed' && was.type === 'money' && now.type === 'money') {
     const { added, gone } = sides(a as Owed[] ?? [], b as Owed[] ?? [], (o) => [o.who, o.to, o.amount, o.on].join()), sums = { had: was.data.currency, has: now.data.currency };
-    list(added, (o) => owedSaid(o, sums.has, c), (s) => `say ${s}`); list(gone, (o) => owedSaid(o, sums.had, c), (s) => `no longer say ${s}`); if (!out.length) out.push('change how what’s owed for it is put down'); return out;
+    list(added, (o) => owedSaid(o, sums.has, c), (s) => `say ${s}`); list(gone, (o) => owedSaid(o, sums.had, c), (s) => `no longer say ${s}`); if (!out.length) out.push(partly('change how what’s owed for it is put down')); return out;
   }
   if (key === 'split') { const them = (b as string[] ?? []).map((x) => whoSaid(x, c)); return [!them.length ? 'stop it being shared' : `share it ${them.length > 1 ? 'between' : 'with'} ${listOf(them)}`]; }
   if (key === 'poll' && a && b) {
     const x = a as Poll, y = b as Poll, { added, gone, both } = sides(x.options, y.options, (o) => o.id), at = (o: Poll['options'][number]) => optionSaid(o, c), on = y.options.find((o) => o.id === y.settled);
     if (x.settled !== y.settled) out.push(on ? `settle the vote on ${at(on)}` : 'open the vote again'); list(both.filter(([p, q]) => p.starts !== q.starts || p.ends !== q.ends), ([p, q]) => `${at(p)} to ${at(q)}`, (s) => `change ${s} in the vote`);
-    list(added, at, (s) => `add ${s} to the vote`); list(gone, at, (s) => `take ${s} off the vote`); if (!out.length) out.push('change the order of the times in the vote'); return out;
+    list(added, at, (s) => `add ${s} to the vote`); list(gone, at, (s) => `take ${s} off the vote`); if (!out.length) out.push(partly('change the order of the times in the vote')); return out;
   }
   if (Array.isArray(a) && a.length && Array.isArray(b) && b.length && ['emails', 'phones', 'except'].includes(key) && (key === 'except' ? b.length > 3 : b.join(', ').length > 120)) {
-    const { added, gone } = sides(a as string[], b as string[], (x) => x), one = (x: string) => key === 'except' ? day(x, c) : plainly(x); list(added, one, (s) => `add ${s} to its ${name}`); list(gone, one, (s) => `take ${s} off its ${name}`); return out.length ? out : [`change the order of its ${name}`];
+    const { added, gone } = sides(a as string[], b as string[], (x) => x), one = (x: string) => key === 'except' ? day(x, c) : plainly(x); list(added, one, (s) => `add ${s} to its ${name}`); list(gone, one, (s) => `take ${s} off its ${name}`); return out.length ? out : [partly(`change the order of its ${name}`)];
   }
   if (typeof a === 'string' && typeof b === 'string' && a && b) {
     const x = wordsOf(a, now, key), y = wordsOf(b, now, key); if (y && x.length <= 80 && y.length <= 80 && x !== y) return null; const p = x.split(' ').filter(Boolean), q = y.split(' ').filter(Boolean), [i, j] = shared(p, q);
-    if (x === y) return linked(now, key) && (still(a) === still(b) || (picturesSaid(key, a, b, room).length && bare(a) === bare(b))) ? [] : [`change how its ${name} is set out`];
+    if (x === y) return linked(now, key) && (still(a) === still(b) || (picturesSaid(key, a, b, room).length && bare(a) === bare(b))) ? [] : [partly(`change how its ${name} is set out`)];
     const words = (all: string[]) => room.words ? ` (${quote(all.join(' '), { ...room, words: Math.min(room.words, SEEN) }, true)})` : '', gaps = room.each ? apartIn(p, q, [Math.min(room.each, 12)]) : [[p.slice(i, p.length - j), q.slice(i, q.length - j)] as const];
     return gaps.map(([off, on]) => !on.length ? `take ${count(off.length, 'word')} out of its ${name}${words(off)}` : !off.length ? `put ${count(on.length, 'word')} into its ${name}${words(on)}` : `change ${count(off.length, 'word')} of its ${name}${words(off)} to ${count(on.length, 'other')}${words(on)}`);
   }
@@ -155,7 +165,7 @@ const lengthy = (i: Item, key: string) => key === 'body' || key === 'notes', wor
 /** Whether it can have links in it, and what it is apart from where they go. */
 const linked = (i: Item, key: string) => key === 'body' || (key === 'notes' && i.type === 'event'), still = (html: string) => html.replace(/<\/?a(?:\s[^>]*)?>/gi, '');
 /** Where a link goes: the site's name; or the whole address, when that's not a site or `other` is on the same one. */
-function goes(to: string, other?: string): string { const site = (s: string) => /^https?:/i.test(s) && URL.canParse(s) ? new URL(s).host : ''; return !site(to) || (other && site(other) === site(to)) ? other ? apart(other, to)[1] : `“${plainly(to)}”` : plainly(site(to)); }
+function goes(to: string, other?: string): string { const site = (s: string) => /^https?:/i.test(s) && URL.canParse(s) ? new URL(s).host : ''; if (!/^https?:\/\/[^/?#@]+\/?$/i.test(to)) partly(to); return !site(to) || (other && site(other) === site(to)) ? other ? apart(other, to)[1] : `“${plainly(to)}”` : plainly(site(to)); }
 /** The links that are new, that go somewhere else, or that aren't there any more. The words say nothing of where they go, so this does. */
 function linksSaid(i: Item, key: string, a: unknown, b: unknown, room: Room): string[] {
   if (!linked(i, key) || typeof b !== 'string') return []; const { added, gone } = sides(typeof a === 'string' ? linksOf(a) : [], linksOf(b), (x) => `${x.to}\n${x.says}`), words = (x: { says: string }) => x.says ? `“${plainly(x.says, 40)}”` : 'a link with no words';
@@ -165,7 +175,7 @@ function linksSaid(i: Item, key: string, a: unknown, b: unknown, room: Room): st
 /** The pictures that would be put in or taken out, or said to be of something else, counted, with what's said to be in them. The words say nothing of them, so this does. */
 function picturesSaid(key: string, a: unknown, b: unknown, room: Room): string[] {
   if (key !== 'body') return []; const [x, y] = [a, b].map((v) => typeof v === 'string' ? picturesOf(v) : []) as [ReturnType<typeof picturesOf>, ReturnType<typeof picturesOf>], { added, gone, both } = sides(x, y, (p) => p.file), again = both.filter(([p, q]) => p.says !== q.says), of = (all: typeof x) => { const said = all.flatMap((p) => p.says ? [`“${plainly(p.says, 60)}”`] : []); return `${count(all.length, 'picture')}${said.length && room.each ? ` (${listOf(few(said, { ...room, each: Math.min(room.each, 5) }))})` : ''}`; };
-  if (a === undefined) return y.length ? [of(y)] : [];
+  if (gone.length || added.length || again.length) partly(''); if (a === undefined) return y.length ? [of(y)] : [];
   return [...gone.length ? [`take out ${of(gone)}`] : [], ...added.length ? [`put in ${of(added)}`] : [], ...again.length ? [`change what ${again.length === 1 ? 'a picture is' : `${again.length} pictures are`} said to be of${room.each ? `, to ${listOf(few(again.map(([, q]) => `“${plainly(q.says, 60)}”`), room))}` : ''}`] : []];
 }
 const bare = (html: string) => still(html).replace(/<img\s[^>]*>/gi, '');
@@ -189,11 +199,11 @@ function partsOf(was: Item | null, now: Item): { key: string; name: string; v: u
   return [...out.values()];
 }
 /** Said with as much as fits. */
-const fitted = (say: (room: Room) => string) => { for (const room of ROOMS) { const all = say(room); if (all.length <= MOST) return all; } return clip(say(ROOMS.at(-1)!), MOST); };
+const fitted = (say: (room: Room) => string) => { for (const room of ROOMS) { short = !room.each; const all = say(room); if (all.length <= MOST) return all; } return clip(say(ROOMS.at(-1)!), MOST); };
 
 export const madeSaid = (now: Item, to: Place, c: Clock): string => fitted((room) => {
   const at = timeOf(now, c), parts = partsOf(null, now).filter((x) => !wordless(now, x.key, x.v)).map(({ key, name, v }) => { const x = v === true ? '' : room.each ? valueOf(now, key, v, c, room) : Array.isArray(v) ? `(${count(v.length, 'line')})` : ''; return x ? `${name} ${x}` : name; }), links = partsOf(null, now).flatMap(({ key, v }) => besides(now, key, undefined, v, room));
-  return `Add the ${kindOf(now)} ${named(now)} to ${where(to)}.${at ? ` ${at}.` : ''}${parts.length || links.length || now.links.length ? ` With: ${[...parts, ...links, ...now.links.length ? [`links to ${count(now.links.length, 'other thing')}`] : []].join(', ')}.` : ''}`;
+  return `Add the ${kindOf(now)} ${named(now)} to ${where(to)}.${at ? ` ${at}.` : ''}${parts.length || links.length || now.links.length ? ` With: ${[...parts, ...links, ...now.links.length ? [partly(`links to ${count(now.links.length, 'other thing')}`)] : []].join(', ')}.` : ''}`;
 });
 export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clock): string => fitted((room) => {
   const all: string[] = [], a = timeOf(was, c), b = timeOf(now, c);
@@ -205,7 +215,7 @@ export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clo
     const lines = had || key === 'split' || key === 'owed' ? inside(was, now, key, a, v, c, room) : null; if (lines && (Array.isArray(a ?? v) || !nothing(v))) { all.push(...lines, ...besides(now, key, a ?? '', v, room)); continue; } if (!had && wordless(now, key, v)) { all.push(...besides(now, key, a ?? '', v, room)); continue; }
     const x = room.each > 0 && valueOf(now, key, v, c, room); all.push(nothing(v) ? `clear its ${name}` : x ? `${had ? 'change' : 'set'} its ${name} to ${x}` : `${had ? 'change' : 'set'} its ${name}`); all.push(...besides(now, key, a ?? '', v, room));
   }
-  if (!same(was.links, now.links)) all.push(now.links.length ? `change what it’s linked to, to ${count(now.links.length, 'thing')}` : 'take off everything it’s linked to');
+  if (!same(was.links, now.links)) all.push(now.links.length ? partly(`change what it’s linked to, to ${count(now.links.length, 'thing')}`) : 'take off everything it’s linked to');
   return all.length ? `Change ${named(was)}: ${listOf(all)}.` : `Leave ${named(was)} as it is.`;
 });
 export const removedSaid = (i: Item, from: Place) => `Remove ${named(i)}${from.shared ? ` from ${plainly(from.name)}, for everyone in it` : ''}.`;

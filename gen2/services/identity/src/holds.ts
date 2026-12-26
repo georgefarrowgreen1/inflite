@@ -1,7 +1,7 @@
 // Stopping an assistant for now: by its person, by InFlite when it's reading far more than anyone's question needs, and by whoever runs InFlite for everyone's.
 // Nothing's lost by any of them. What let it in is still there, so it carries on once it's let.
 import { Allows, Refused, routes, type RouteName, type RouteSpec } from '@inflite/contract';
-import { iso, type Handlers } from '@inflite/server';
+import { faultOf, iso, type Handlers } from '@inflite/server';
 import { MIN, type Any, type C, type Env } from './env.ts';
 import { isOver, keptOf, type Kept } from './reach.ts';
 import { noted, parsed, type Way } from './store.ts';
@@ -45,8 +45,10 @@ export function paced(db: D1Database, id: string, route: string, now: number): D
 export async function pacedOut(c: Any, r: D1Result[]): Promise<boolean> {
   const was = r[1]!.results[0] as { id: string; account: string; name: string; pause: string } | undefined;
   if (was) {
-    const say = parsed<Pause>(was.pause)?.why === 'mail' ? `It opened ${MOST.mail} emails in an hour.` : `It asked for ${MOST.much} things in an hour.`; await noted(c.env.DB, was.account, `Paused ${was.name}. ${say}`, null, c.now.getTime()).run();
+    const say = parsed<Pause>(was.pause)?.why === 'mail' ? `It opened ${MOST.mail} emails in an hour.` : `It asked for ${MOST.much} things in an hour.`;
+    // (told whatever becomes of the line in their history: it's paused by now, and nothing would tell them later)
     c.tell({ account: was.account, title: `${was.name} is paused`, body: `${say} Let it go on, or end it.`, url: `/settings/access/${encodeURIComponent(was.id)}`, tag: `held-${was.id}`, kind: 'account' }); c.touch(was.account, 'account');
+    await noted(c.env.DB, was.account, `Paused ${was.name}. ${say}`, null, c.now.getTime()).run().catch((e: unknown) => console.error(JSON.stringify({ where: 'identity:pause', what: 'the line in their history wasn’t written', ...faultOf(e) })));
   }
   return !!(r.at(-1)!.results[0] as { held: number | null } | undefined)?.held;
 }

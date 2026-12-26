@@ -17,9 +17,9 @@ const alone = (s: Step, was: Map<string, Item>) => mine({ steps: [s] } as Plan, 
 /** Their own session, planned and not done. In everything but what it is, it's held to what an event would be. */
 const session = (s: Step) => s.item?.type === 'activity' && Planned.safeParse(s.item.data).success && alone({ ...s, item: { ...s.item, type: 'event', data: {} } } as Step, new Map());
 
-/** Whether a yes on a card will do for this plan. `was`: each target as it is now, read as the person. `mail`: whether the app can read Mail. `known`: it's one InFlite has checked. `acts`: what the person chose for it. `waits`: it's on a job, whose every change waits. `trains`: a training plan of theirs may be running, which is made round whatever they add: a session would take the place of some of it. */
-export function yours(p: Plan, was: Map<string, Item>, o: { mail: boolean; known: boolean; acts: Acts; waits: boolean; trains: boolean }): boolean {
-  if (o?.mail !== false || o.known !== true || o.waits !== false) return false;
+/** Whether a yes on a card will do for this plan. `was`: each target as it is now, read as the person. `mail`: whether the app can read Mail. `known`: it's one InFlite has checked. `acts`: what the person chose for it. `waits`: it's on a job, whose every change waits. `trains`: a training plan of theirs may be running, which is made round whatever they add: a session would take the place of some of it. `whole`: its steps' lines say all of what it would do, so nothing's kept that hasn't been shown. */
+export function yours(p: Plan, was: Map<string, Item>, o: { mail: boolean; known: boolean; acts: Acts; waits: boolean; trains: boolean; whole: boolean }): boolean {
+  if (o?.mail !== false || o.known !== true || o.waits !== false || o.whole !== true) return false;
   const steps: (Step | null | undefined)[] | undefined = p?.steps; if (!Array.isArray(steps) || !steps.length || steps.length > MOST) return false;
   const made = steps.filter((s) => s?.do === 'create'), rest = steps.filter((s) => s?.do === 'change'), targets = rest.map((s) => s!.target);
   if (!cardMay(steps, o.acts) || new Set(targets).size !== targets.length) return false;

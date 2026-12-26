@@ -6,6 +6,7 @@ import { fitnessGone, fitnessOut } from './fitness/leave.ts';
 import { depart } from './households.ts';
 import { unread } from './inside.ts';
 import { ASKS } from './asks.ts';
+import { jobsOut } from './jobs.ts';
 import { KEPT } from './journal.ts';
 import { likesOut, swept } from './likes.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
@@ -73,10 +74,10 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       items, bin, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, app, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
       asks: (await all<{ wrote: string }>('SELECT item, wrote, at FROM asks WHERE account = ?1 ORDER BY at')).map((a) => ({ ...a, wrote: JSON.parse(a.wrote) as unknown })),
-      plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
+      plans: (await all<{ steps: string; results: string; wishes: string | null }>('SELECT id, title, asked, steps, state, results, wishes, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown, wishes: p.wishes === null ? undefined : JSON.parse(p.wishes) as unknown })),
       // (whom they've blocked, and never who's blocked them)
       friends: await all('SELECT other, friends, blocked, at FROM ties WHERE account = ?1 ORDER BY other'),
-      ...await more(all), money: await savings(all), likes: await likesOut(all),
+      ...await more(all), money: await savings(all), jobs: await jobsOut(all), likes: await likesOut(all),
     };
   },
   async 'core.remove'(c) {
@@ -101,7 +102,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       // (and an alert of theirs that's still in anything, or in what a change can be put back from)
       db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id <> ?1')} WHERE ${ALERTED} AND instr(data, ?1)`).bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${sifted(`json_extract(${k}, '$.data')`, 'a.id <> ?1')} || '') WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'money' AND json_extract(json_extract(${k}, '$.data'), '$.alerts') IS NOT NULL`).bind(me)),
-      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told', 'money_plans', 'likes', 'like_times', 'asks'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
+      ...['plans', 'jobs', 'runs', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told', 'money_plans', 'likes', 'like_times', 'asks'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
       db.prepare('DELETE FROM moved WHERE space = ?1').bind(me), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(me), db.prepare("DELETE FROM cache WHERE instr(key, ?1)").bind(me), ...files.rows,
     ]);
     await files.bytes((photo!.results as { key: string | null }[]).flatMap((p) => p.key ?? []));

@@ -42,7 +42,9 @@ const sideways = () => {
   const rolls = (e) => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth && getComputedStyle(x).overflowY !== 'scroll') return true; return false; };
   // (a picture that's cut by the box it's directly in is cropped on purpose. The box is looked at itself)
   const cropped = (e) => e.tagName === 'IMG' && /hidden|clip/.test(getComputedStyle(e.parentElement).overflowX);
-  for (const e of document.querySelectorAll('main *, #pane *, dialog[open] *, .i-dock *')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height || e.closest('.i-sr, svg') || !(r.right > w + 1 || r.left < -1) || !e.checkVisibility({ visibilityProperty: true }) || rolls(e) || cropped(e)) continue; out.push(say(e)); if (out.length > 3) break; }
+  // (and so are words in a line that's shortened with “…”, wherever the rest of them would be)
+  const shortened = (e) => { for (let x = e; getComputedStyle(x).display === 'inline'; x = x.parentElement) { const c = getComputedStyle(x.parentElement); if (/hidden|clip/.test(c.overflowX) && (c.textOverflow === 'ellipsis' || c.webkitLineClamp !== 'none')) return true; } return false; };
+  for (const e of document.querySelectorAll('main *, #pane *, dialog[open] *, .i-dock *')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height || e.closest('.i-sr, svg') || !(r.right > w + 1 || r.left < -1) || !e.checkVisibility({ visibilityProperty: true }) || rolls(e) || cropped(e) || shortened(e)) continue; out.push(say(e)); if (out.length > 3) break; }
   return out;
 };
 /** What does once nothing's moving: a map's pins are put in their places a frame or two after the page has changed size. */
