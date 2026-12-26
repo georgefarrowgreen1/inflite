@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../services/core/src/handlers.ts'; import { envWith, maya, shared, tom } from '../../services/core/test/scene.ts';
 import type { AnswerOf } from '@inflite/contract';
-import { approveAll, earlier, mayChat, mayOffer, planAt } from '../src/screens/ask/together.ts';
+import { approveAll, earlier, mayChat, mayOffer, planAt, receipts, standing } from '../src/screens/ask/together.ts';
 
 const step = (id: string, title: string, o: object = {}) => ({ id, do: 'create' as const, say: title, item: { type: 'task' as const, title, data: {}, ...o } });
 
@@ -31,6 +31,15 @@ test('what the same assistant has waiting is there too, and nobody else’s is',
 test('three plans of one step, two of them ticked: the third goes on waiting', async () => {
   const { put, list, one, state, titles } = await waiting(), a = await put(['Milk']), b = await put(['Tea']), c = await put(['Bread']), plans = await list(), of = [c, a, b].map((id) => planAt(plans, id)!), ticked = new Set([`${c}/0`, `${a}/0`]);
   const came = await approveAll(of, (p, s) => ticked.has(`${p.id}/${s}`), one); assert.deepEqual(came.map((x) => [x.id, x.wrong]), [[c, []], [a, []]]); assert.deepEqual(await titles(), ['Bread', 'Milk']); assert.equal(await state(b), 'proposed');
+});
+test('eleven with one yes: the link’s own is still there, with every one of the rest', async () => {
+  const { put, list, one } = await waiting(), ids: string[] = []; for (let i = 0; i < 11; i++) ids.push(await put([`T${i}`])); const plans = await list(), link = planAt(plans, ids[10]!)!, came = await approveAll([link, ...earlier(plans, link)], () => true, one); assert.equal(came.filter((x) => x.plan?.state === 'done').length, 11);
+  const now = await list(); assert.equal(planAt(now, link.id), undefined, 'the list has the last ten'); assert.equal(standing(now, came, link.id)?.state, 'done'); assert.deepEqual(receipts(now, came, link.id).map((p) => p.id), came.slice(1).map((x) => x.id)); assert.equal(receipts(now, came, link.id).length, 10);
+  // (what the list has since is how it is: put back, or put back by then on another device)
+  const back = now.map((p) => p.id === came[1]!.id ? { ...p, state: 'undone' as const } : p); if (now.some((p) => p.id === came[1]!.id)) assert.equal(receipts(back, came, link.id)[0]!.state, 'undone'); assert.equal(standing(now, [], 'pln_nothing'), undefined);
+});
+test('the link’s plan swapped just before the yes: what else was done is still shown', async () => {
+  const { core, claude, put, list, one } = await waiting(), a = await put(['Milk']), b = await put(['Tea']), plans = await list(), of = [b, a].map((id) => planAt(plans, id)!), { plan: next } = await core.ok(claude, 'plans.make', { body: { title: 'x', instead: b, steps: [step('0', 'Green tea')] } }), came = await approveAll(of, () => true, one), now = await list(); assert.deepEqual([standing(now, came, b)?.id, standing(now, came, b)?.state], [next.id, 'proposed']); assert.deepEqual(receipts(now, came, next.id).map((p) => p.id), [a]); assert.equal(came[0]!.wrong.length, 1);
 });
 test('two of a plan’s three steps ticked: those two are done, and the third is over', async () => {
   const { put, list, one, state, titles } = await waiting(), a = await put(['Milk', 'Tea', 'Bread']), [came] = await approveAll([planAt(await list(), a)!], (_, s) => s !== '1', one); assert.deepEqual(came!.wrong, []); assert.deepEqual(await titles(), ['Bread', 'Milk']); assert.equal(await state(a), 'part-done'); assert.equal((await list()).filter((p) => p.state === 'proposed').length, 0);

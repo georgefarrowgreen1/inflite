@@ -289,7 +289,7 @@ const READS: Record<string, [number, string]> = {
   'asks.ts': [1, 'who else was asked in a vote it wrote and she put there, of which it’s told only how many'],
   'spaces.ts': [1, 'roleIn itself, which has turned away what wasn’t given by then'], 'views/people.ts': [1, 'of spaces from `visible`'], 'views/library.ts': [1, 'of spaces from `visible`'], 'views/versions.ts': [1, 'of spaces from `visible`'],
   'bin.ts': [1, 'who removed something that’s in a space from `visible`'], 'items.ts': [1, 'who to tell, once it’s been found and may be changed'], 'own-alerts.ts': [1, 'whose alerts go on with a row that’s being written'], 'store.ts': [3, 'a guard on what’s being written, and whose something is as it’s moved'], 'astra/events.ts': [1, 'a guard on an event for a space `roleIn` has said yes to'],
-  'plans.ts': [1, 'what the things an app has opened are called, for its person looking back: only the front door asks, and never for an app'],
+  'plans.ts': [1, 'what the things an app has opened are called, and people beside whom she’s in a space, for its person looking back: only the front door asks, and never for an app'],
   'pays.ts': [1, 'whether a payment’s owner may change its bill, which says nothing of whoever’s asking'], 'fitness/shares.ts': [11, 'of spaces from `visible`, or of her own as she shows something there on her own screens'],
   'stored.ts': [1, 'which kept answers to forget when something’s gone for good'], 'leave.ts': [3, 'her own copy of everything, and her leaving: neither is a route an app can call'], 'households.ts': [10, 'the spaces themselves, which no app can call'],
 };
@@ -307,6 +307,10 @@ const counts = (of: Record<string, [number, string]>) => Object.fromEntries(Obje
 test('so are her rides and sessions', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(lines(/\b(FROM|JOIN) fit_(bests|activities|sessions)\b/, /\b(reached|unsaid|uncounted|reaches)\(/)).filter(([f]) => !f.startsWith('carry/'))), counts(RIDES));
   for (const n of ['fitness.sources', 'fitness.sources.again', 'fitness.number.set', 'races.set', 'share.board', 'share.set', 'fitness.send'] as const) assert.ok(n in routes && !('scope' in (routes as any)[n] && (routes as any)[n].scope), n);
+});
+test('an app that makes a thing can’t put words in its id', async () => {
+  const s = await scene(), app = { ...whole, scopes: [...whole.scopes ?? [], 'items:write'] } as Actor, make = (who: Actor, id?: string) => s.core.call(who, 'items.make', { body: task(id ? { id } : {}) as never }); for (const id of ['itm_Tom-has-lost-his-job_ZEBRA', 'itm_note-abcdefghijabcdefghijabcdefghij12', 'per_00000000000000000000']) { const r = await make(app, id); assert.ok(!r.ok && r.error.code === 'bad_request', id); }
+  for (const r of [await make(app), await make(app, `itm_${'0123456789'.repeat(2)}`), await make(maya, 'itm_mine')]) assert.ok(r.ok);
 });
 test('members is read in one place, or for a reason', () => {
   assert.deepEqual(lines(/\b(FROM|JOIN) members\b/, /\$\{(within|given)\(\w*(\.\w+)*, '(\w+\.)?space'\)\}/), counts(READS));

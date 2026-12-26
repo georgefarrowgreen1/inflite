@@ -18,5 +18,5 @@ export const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 export const origins = (env: Env) => env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
 /** Where links go: the page that asked, if it's one of ours. */
 export const homeOf = (env: Env, origin: string) => { const all = origins(env); return all.includes(origin) ? origin : all[0]!; };
-/** How many of the times an app was given something are kept, for each. */
-export const KEPT = 500;
+/** How many of the times an app was given something are kept, for each: far more than anyone's would come to in the thirty days. What it changed is counted by itself, so that however much it reads, none of that goes. */
+export const KEPT = 5000, CHANGED = "route IN ('plans.make', 'journal.undo')";

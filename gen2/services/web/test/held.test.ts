@@ -24,7 +24,7 @@ async function scene() {
     return { client, got, rpc, use: async (name: string, args: object) => { const r = (await rpc('tools/call', { name, arguments: args })).result!; return { no: !!r.isError, text: r.content![0]!.text }; }, get: (p: string) => s.go(p, { headers: bearer }), again: () => token({ grant_type: 'refresh_token', client_id: client, refresh_token: got.refresh_token }), take: (x: { access_token: string; refresh_token: string }) => { Object.assign(got, x); bearer.authorization = `Bearer ${x.access_token}`; } };
   };
   const id = async () => (await w.row<{ id: string }>('SELECT id FROM apps ORDER BY created DESC, rowid DESC'))!.id, hold = async (on: boolean, as = 'maya') => post(`/v2/access/${await id()}/hold`, { on }, as), choose = (to: string, as = 'ada') => post('/v2/owner/assistants', { who: to }, as, 'PUT');
-  const reached = () => s.asked.filter((x) => x.service !== 'identity').map((x) => x.name), clear = () => { s.asked.length = 0; };
+  const reached = () => s.asked.filter((x) => x.service !== 'identity' && x.name !== 'jobs.stop').map((x) => x.name), clear = () => { s.asked.length = 0; };
   return { w, s, told, stale, post, register, request, connect, id, hold, choose, reached, clear };
 }
 const DAY = { from: '2026-12-21' }, V2 = `${OWN}/v2`;

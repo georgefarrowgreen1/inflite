@@ -15,6 +15,9 @@ test('undoing all three where one has changed since undoes two, the last first, 
   await core.ok(maya, 'items.change', { params: { id: ids[1]! }, body: { version: 1, title: 'Green tea' } }); const asked: string[] = [], r = await undoVisit(visits(did)[0]!, async (id) => { asked.push(id); return (await core.ok(maya, 'plans.undo', { params: { id } })).plan; });
   assert.deepEqual(asked, did.flatMap((d) => d.undo ?? []), 'the last first'); assert.equal(r.done, 2); assert.equal(r.not.length, 1); assert.match(r.not[0]!, /“Tea”/); assert.deepEqual((await core.ok(maya, 'items.list', {})).items.map((i) => i.title), ['Green tea']);
 });
+test('one that’s there twice is put back once', async () => {
+  const asked: string[] = []; assert.deepEqual(await undoVisit([{ titles: ['Add “Tea”'], undo: 'pln_1' }, { titles: ['Add “Tea”'], undo: 'pln_1' }], async (id) => { asked.push(id); if (asked.length > 1) throw new Error('already'); return { state: 'undone' }; }), { done: 1, not: [] }); assert.deepEqual(asked, ['pln_1']);
+});
 test('a change that’s put back only in part is named too', async () => {
   const r = await undoVisit([{ titles: ['Add “Milk” and 1 other thing'], undo: 'pln_1' }, { titles: ['Add “Tea”'], undo: 'pln_2' }], async (id) => ({ state: id === 'pln_1' ? 'part-done' as const : 'undone' as const })); assert.deepEqual(r, { done: 1, not: ['Add “Milk” and 1 other thing'] });
 });

@@ -11,7 +11,7 @@ type Way = z.infer<typeof Access>;
 
 /** Whoever's asking, with whether a job of its is running: asked before anything of an app's that might be done with no yes in InFlite. If that can't be known, it isn't, and what's done waits. */
 export async function withJob(w: World, a: Actor): Promise<Actor> {
-  if (a.via !== 'app') return a; const { waits, run } = await send(w, 'jobs.now', asSystem(a), { body: { access: a.access } }); return { ...a, waits, ...(run ? { job: run } : {}) };
+  if (a.via !== 'app' || a.held) return a; const { waits, run } = await send(w, 'jobs.now', asSystem(a), { body: { access: a.access } }); return { ...a, waits, ...(run ? { job: run } : {}) };
 }
 
 /* ---- when a connection ends ---- */

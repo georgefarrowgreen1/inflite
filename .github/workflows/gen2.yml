@@ -23,7 +23,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gen2-checks-${{ github.workflow }}-${{ github.ref }}
+  # (one asked for by hand doesn't wait for the last)
+  group: gen2-checks-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 defaults:
   run:
@@ -105,7 +106,8 @@ jobs:
       - &mail1
         name: The first generation's Mail, to compare ours with
         run: npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
-      - run: npm test -- --test-shard=${{ matrix.part }}/3
+      # (what `npm test` runs, a third of it: an option has to come before the files)
+      - run: eval "$(node -p 'require("./package.json").scripts.test.replace("--test ", "--test --test-shard=${{ matrix.part }}/3 ")')"
         working-directory: gen2
 
   browser:

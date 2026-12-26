@@ -9,7 +9,7 @@ import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
 import { standing, undo } from './journal.ts';
 import { settle, vote } from './items.ts';
-import { mayHave, reaches, within } from './spaces.ts';
+import { mayHave, reaches, within, visible } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { askSaid, changedSaid, clearly, draftSaid, madeSaid, onlyVotes, plainly, removedSaid, settleSaid, shortSaid, voteSaid, wholly, type Place } from './told.ts';
 import { count } from './views/say.ts';
@@ -115,14 +115,14 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
 interface New { title: string; said?: string; asked?: string; steps: Step[]; by: Plan['by']; mark?: string; app?: string | null; app_name?: string | null; same?: string | null; theirs?: boolean; whole?: boolean; run?: string | null; wishes?: string }
 const COLUMNS = ['id', 'account', 'title', 'asked', 'steps', 'state', 'by', 'mark', 'created', 'updated', 'said', 'app', 'app_name', 'same', 'theirs', 'whole', 'run', 'wishes'], /** the first number free for what `where` needs */ FREE = COLUMNS.length + 1, put = (c: Ctx, id: string, p: New, where: string, ...more: (string | number)[]) => c.env.DB.prepare(`INSERT INTO plans (${COLUMNS.join(', ')}) SELECT ${COLUMNS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${where} ON CONFLICT DO NOTHING RETURNING *`)
   .bind(id, c.actor.account, p.title.slice(0, 200), p.asked ?? null, JSON.stringify(p.steps), 'proposed', p.by, p.mark ?? null, +c.now, +c.now, p.said ?? null, p.app ?? null, p.app_name ?? null, p.same ?? null, p.theirs ? 1 : null, p.whole === undefined ? null : +p.whole, p.run ?? null, p.wishes ?? null, ...more);
-/** The run a plan goes with: what's made or changed in a job is left by it. Once it's finished, an app doesn't change what it left: that's for its person to keep or not, as it was when they were told. */
-export function runOf(c: Ctx, old: Pick<PlanRow, 'run'> | null): string | null {
-  const app = isApp(c.actor), job = app ? c.actor.job ?? null : null; if (app && old?.run && old.run !== job) throw new Refused('cannot', `You left that for ${c.actor.name} in a job that’s finished, so only they can change it now, in InFlite. Put forward a new one.`); return old?.run ?? job;
+/** The run a plan goes with: what's made or changed in a job is left by it. Once it's finished, an app doesn't change what it left: that's for its person to keep or not, as it was when they were told. It's looked up here, so that no way in can leave it out. */
+export async function runOf(c: Ctx, old: Pick<PlanRow, 'run'> | null): Promise<string | null> {
+  const app = isApp(c.actor), job = app ? c.actor.job ?? await c.env.DB.prepare('SELECT id FROM runs WHERE app = ?1 AND account = ?2 AND waits > ?3 AND ended IS NULL ORDER BY started DESC LIMIT 1').bind(c.actor.access, c.actor.account, +c.now).first<string>('id') : null; if (app && old?.run && old.run !== job) throw new Refused('cannot', `You left that for ${c.actor.name} in a job that’s finished, so only they can change it now, in InFlite. Put forward a new one.`); return old?.run ?? job;
 }
 /** Whether a connection has a job running, or had one so lately that what it does still waits: nobody may be there to see it. */
 export const inJob = (app: string, account: string, now: string) => `EXISTS (SELECT 1 FROM runs r WHERE r.app = ${app} AND r.account = ${account} AND r.waits > ${now})`;
 /** All of it has been put back, by the plan's own Undo or by each thing's. */
-export const undone = (p: string) => `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`;
+export function undone(p: string): string { return `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`; }
 /** Nothing it added is there any more. */
 const emptied = (p: string) => `(EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.did = 'made' AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j JOIN items i ON i.id = j.item WHERE j.plan = ${p}.id AND j.did = 'made' AND j.undoes IS NULL AND i.deleted IS NULL))`;
 /** The last this app put forward that was the same, if it was lately, hasn't been changed for another, and what it did hasn't been undone or removed since. Each takes the account, the app, what's the same and since when. */
@@ -199,7 +199,8 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   finally {
     results.sort((a, b) => steps.findIndex((s) => s.id === a.step) - steps.findIndex((s) => s.id === b.step));
     // (if none of it could be done, it's still there to try again)
-    const state = results.length && results.every((r) => r.ok) && chosen.length === steps.length ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
+    // (one that stopped on the way has no word of the rest of it, so it isn't done)
+    const state = results.length === steps.length && results.every((r) => r.ok) ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
     // (what they typed was for the plan to be read against. Once it's done, or turned down, it's done with)
     await db.prepare("UPDATE plans SET state = ?2, results = ?3, updated = ?4, asked = CASE ?2 WHEN 'proposed' THEN asked END, done = CASE ?2 WHEN 'proposed' THEN NULL ELSE done END, once = CASE ?2 WHEN 'proposed' THEN NULL ELSE once END, own = CASE ?2 WHEN 'proposed' THEN NULL ELSE own END WHERE id = ?1").bind(row.id, state, JSON.stringify(results), +c.now).run();
     if (state !== 'proposed') await forgotten(db, row.id).run();
@@ -305,7 +306,7 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
     // (one an app put forward is still the app's after someone's changed a part of it, and is said again from what it does now)
     const fine = await checked(c, p.steps), steps = app ? numbered(fine, old ? JSON.parse(old.steps) as Step[] : []) : fine, its = app || !!p.said || steps.some((s) => s.said) || old?.by === 'app', called = p.said ?? old?.said ?? undefined;
     const said = its ? await told(c, app ? { title: p.title, steps: steps.map(({ said: _, ...s }) => s) } : { title: p.title, said: called, steps }) : { title: p.title, steps };
-    const next: New = { ...said, asked: app && p.asked ? plainly(p.asked, 500) : p.asked, by: its ? 'app' : 'ask', app: old ? old.app : app ? c.actor.access : null, app_name: old ? old.app_name : app ? c.actor.app?.slice(0, 80) : null, same, theirs: !!old && !app, run: runOf(c, old) };
+    const next: New = { ...said, asked: app && p.asked ? plainly(p.asked, 500) : p.asked, by: its ? 'app' : 'ask', app: old ? old.app : app ? c.actor.access : null, app_name: old ? old.app_name : app ? c.actor.app?.slice(0, 80) : null, same, theirs: !!old && !app, run: await runOf(c, old) };
     // (to a person it's never answered with something else that took its place: only with the same from them, sent again because its answer was lost)
     const hers = async (from: PlanRow): Promise<{ plan: Plan }> => { const r = (await line(c, from)).at(-1)!, what = (title: string, called: string | null | undefined, all: Step[]) => JSON.stringify([title.slice(0, 200), called ?? null, all.map((s) => [s.say, does(s)])]); if (!r.theirs || what(r.title, r.said, JSON.parse(r.steps) as Step[]) !== what(next.title, next.said, next.steps)) throw new Refused('changed_elsewhere', CHANGED); return { plan: (await described(c, [r]))[0]! }; };
     if (old?.next) return hers(old);
@@ -329,9 +330,12 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
   async 'plans.dismiss'(c) { const row = await one(c, c.params.id); await dismissed(c, row.id); return { ok: true }; },
   /** For someone looking back over what an app has done: a thing that's gone, or isn't theirs to see, isn't in the answer. */
   async 'titles'(c) {
-    const db = c.env.DB, me = c.actor.account, { results: items } = await db.prepare('SELECT id, title, sealed FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND deleted IS NULL AND (space = ?2 OR space IN (SELECT space FROM members WHERE account = ?2))').bind(JSON.stringify(c.body.items), me).all<{ id: string; title: string; sealed: number }>();
-    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.state, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'state' | 'created'> & { top: string; back: number }>();
-    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: p.title, state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state })) };
+    const db = c.env.DB, me = c.actor.account, spaces = await visible(db, c.actor), its = JSON.stringify(spaces), { results: items } = await db.prepare('SELECT id, title, sealed FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND deleted IS NULL AND space IN (SELECT value FROM json_each(?2)) UNION ALL SELECT account, min(name), 0 FROM members WHERE account IN (SELECT value FROM json_each(?1)) AND space IN (SELECT value FROM json_each(?2)) GROUP BY account').bind(JSON.stringify(c.body.items), its).all<{ id: string; title: string; sealed: number }>();
+    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.steps, p.state, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'steps' | 'state' | 'created'> & { top: string; back: number }>();
+    // (what a change is called has the names of things in it, as they were. Where one of those is somewhere they've left, or isn't to be found, it isn't said)
+    const steps = new Map(all.map((p) => [p.id, JSON.parse(p.steps) as Step[]])), had = await findAll(db, [...steps.values()].flat().flatMap((s) => s.target ?? [])), theirs = (space?: string) => space === undefined || spaces.includes(spaceOf(c.actor, space));
+    const open = (of: Step[]) => of.every((s) => theirs(s.item?.space) && theirs(s.patch?.space) && (!s.target || of.some((x) => x.item?.id === s.target) || had.has(s.target) && theirs(had.get(s.target)!.space)));
+    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: open(steps.get(p.id)!) ? p.title : '', state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state })) };
   },
   async 'plans.one'(c) { return seen(c, c.params.id); },
   async 'plans.yes'(c) {
