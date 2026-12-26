@@ -1,0 +1,201 @@
+// The iPhone app round this page: what it's asked for, and what it says. The app only does what a web page can't (Health,
+// widgets, sharing, notifications inside it, Apple's own model); every screen is this one's. What's said between them is set
+// down in ios/README.md, and both ends are tested against ios/Fixtures/bridge.json. In a browser none of this is loaded.
+//
+//   inApp()                       whether there's an app at all, without loading this (parts/in-app.ts)
+//   hello.value                   what the app last said of itself: null until it has
+//   ask('health.now', {})         any one thing; it throws an AppFailed, whose code is one of the app's own words
+//   plainly(ask(…))               the same, but throws what a screen can show
+//   makePass(), takeShares(), healthOn(), healthOff(), signInTo()       the things that take several steps
+//
+// The pass and the Health key go to the app, which keeps them in its keychain. Nothing here writes them down.
+import { computed, effect, signal, type Signal } from '@preact/signals';
+import { say } from '@inflite/ui';
+import { CallFailed, call, confirmThen, failed, items, load, me, online, refresh, state } from './data.ts';
+import { bodyOf } from './parts/draft.ts';
+import { bridge, inApp } from './parts/in-app.ts';
+import { escaped, linkTo } from './parts/note.ts';
+import type { Mark } from './parts/ride/db.ts';
+import { go, isPlace } from './router.ts';
+export { inApp };
+
+export type Theme = 'light' | 'dark' | 'auto';
+export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
+/** Something shared as words or a link, for this page to seal and keep. */
+export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
+/** A training file that was shared: the thing's `id`, and which of its files. */
+export interface ToFitness { id: string; n: number; name: string; size: number }
+export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
+/** What can be asked, what goes with it and what comes back. */
+export interface Asks {
+  'hello': [{ account: string | null }, Hello]; 'token.set': [{ account: string; id: string; token: string; expires: string }, Hello]; 'out': [{}, null];
+  'health.ask': [{}, null]; 'health.on': [{ key: string }, Hello]; 'health.off': [{}, Hello]; 'health.now': [{}, { sent: number }];
+  'model.run': [{ id: string; instructions: string; text: string }, { text: string }]; 'model.stop': [{ id: string }, null];
+  'notices.ask': [{}, NoticePlace]; 'notices.off': [{}, { endpoint: string | null }];
+  'shares.take': [{}, { shares: ToSeal[] }]; 'shares.done': [{ ids: string[] }, null];
+  'connect.open': [{ url: string; back: string }, { back: string }]; 'look': [{ theme: Theme }, null]; 'settings': [{}, null];
+  /** (from here on, only an app whose `can.ride` says so) Training files that were shared: all the files of each thing, a piece of one as base64 from its `from`th byte, and those that are safe here */
+  'files.take': [{}, { files: ToFitness[] }]; 'files.read': [{ id: string; n: number; from: number }, { bytes: string; next: number; whole: boolean }]; 'files.done': [{ ids: string[] }, null];
+  /** `id`: rideId(). `line`: a route, encoded, so that it can say when they've left it. `lap`: one by itself each so many metres. `words`: what the lock screen and the voice say (ios/README.md has the keys), which only this page knows how to put */
+  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; words: Record<string, string> }, RideNow]; 'ride.look': [{}, RideNow | null]; 'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
+  /** readings as base64, 88 bytes each (parts/ride/db.ts), at most 1 MB at a time. `next`: what to ask `from` then; `whole`: that's all of it, and then `marks` are there, with what all the bytes come to once it's finished */
+  'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }]; /** this device's page has all of it, so the app may let it go */ 'ride.done': [{ id: string }, null];
+  /** `find` answers when there's something new, or in a few seconds: ask again for as long as the list is open. `use` and `forget` take an `id` */ 'ride.sensors': [{ how: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
+}
+/** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
+export interface RideNow { id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished'; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null; /** which of `steps` */ step?: number; rows: number; /** ms: the phone stopped the app then, which is why it's paused */ cut?: number; /** readings the phone hasn't room for. It holds them and keeps trying */ unkept?: number }
+/** One part of a workout. `watts`: from and to. */
+export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
+export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
+export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow };
+
+/* ---- asking ---- */
+const WHY = {
+  refused: 'The app wouldn’t do that here. Close InFlite and open it again.', unknown: 'This needs a newer version of the app. Update InFlite in the App Store.', wrong: 'The app didn’t understand that. Update InFlite in the App Store, then try again.',
+  off: 'This iPhone can’t do that just now.', blocked: 'Settings on this iPhone doesn’t allow that for InFlite. Change it there, then try again.', busy: 'It’s still doing the last one. Try again in a moment.', stopped: 'That was stopped. Try again when you’re ready.', failed: 'That didn’t work. Try again in a moment.',
+};
+export type BridgeCode = keyof typeof WHY;
+export class AppFailed extends Error { code: BridgeCode; constructor(code: BridgeCode) { super(code); this.name = 'AppFailed'; this.code = code; } }
+export async function ask<K extends keyof Asks>(what: K, body: Asks[K][0]): Promise<Asks[K][1]> {
+  const to = bridge(); if (!to || !inApp()) throw new AppFailed('off');
+  try { return await to.postMessage({ v: 1, do: what, ...body }) as Asks[K][1]; } catch (e) { const said = (e as Error | null)?.message ?? ''; throw new AppFailed(Object.hasOwn(WHY, said) ? said as BridgeCode : 'failed'); }
+}
+export const plainly = async <T>(going: Promise<T>): Promise<T> => { try { return await going; } catch (e) { if (e instanceof AppFailed) throw new CallFailed('cannot', WHY[e.code]); throw e; } };
+const quietly = (going: Promise<unknown>) => { going.catch(() => {}); };
+
+/* ---- what it says of itself ---- */
+export const hello: Signal<Hello | null> = signal(null);
+let nth = 0;
+/** Tells the app who's signed in here. `null` empties it, so it's only ever said once InFlite has said so. */
+async function tell(account: string | null): Promise<Hello> { const mine = ++nth, h = await ask('hello', { account }); if (mine === nth) hello.value = h; return h; }
+/** As it is now, for something that may have been changed outside the page. */
+export async function latest(): Promise<Hello | null> { const who = me.peek(); if (state.peek() !== 'in' || !who) return hello.peek(); return tell(who.account).catch(() => hello.peek()); }
+
+/* ---- its pass ---- */
+/** What widgets and sharing get in with: a token with only what those need, which ends when this device is signed out. */
+const PASS = { name: 'Widgets and sharing, iPhone', scopes: ['day:read' as const, 'weather:read' as const, 'items:write' as const], days: 365, here: true }, LEFT = 60 * 864e5;
+export const passHere = (h: Hello | null, account: string | undefined) => h?.pass && h.pass.account === account ? h.pass : null;
+const passNeeded = () => { const had = passHere(hello.peek(), me.peek()?.account); return !had || !(Date.parse(had.expires) - Date.now() > LEFT); };
+let making: Promise<void> | null = null, tried = '';
+async function newPass(may: <T>(go: () => Promise<T>) => Promise<T>): Promise<void> {
+  const who = me.peek()!.account, had = passHere(hello.peek(), who), t = await may(() => call('token.make', { body: PASS }));
+  // (one the app didn't take, or that's for someone who has gone, is no use to anyone)
+  const end = (id: string) => quietly(call('access.end', { params: { id } })); if (me.peek()?.account !== who) { end(t.id); return; }
+  nth++; try { hello.value = await ask('token.set', { account: who, id: t.id, token: t.token, expires: t.expires }); } catch (e) { end(t.id); throw e; }
+  if (had && had.id !== t.id) end(had.id); void refresh((n) => n === 'access.list');
+}
+const once = (may: Parameters<typeof newPass>[0]) => making ??= newPass(may).finally(() => { making = null; });
+/** From a button: asks for the passkey if it has to. */
+export const makePass = (): Promise<void> => plainly(once(confirmThen));
+/** By itself, while InFlite doesn't have to ask: just after signing in, or after a yes to something else. Once, so that it can't go round. */
+function keepPass() {
+  const who = me.peek(); if (state.peek() !== 'in' || !who?.fresh || who.role === 'guest' || !hello.peek() || making || tried === who.account || !passNeeded()) return;
+  tried = who.account; quietly(once((go) => go()).catch((e) => { if (['confirm', 'offline'].includes(failed(e).code)) tried = ''; }));
+}
+
+/* ---- what was shared ---- */
+/** The key here is shut, so what was shared waits: a sealed note can't be made without it, and it's never left unsealed for that. */
+export const sharesLocked = signal(false);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const noteOf = (s: ToSeal) => { const link = linkTo(s.link ?? ''), text = (s.text ?? '').trim(), title = (s.title.trim() || text.split('\n')[0]!.trim() || link || 'Something shared').slice(0, 200), web = link && /^https?:/i.test(link) ? link : null; return { title, body: `${text && text !== web ? bodyOf(text) : ''}${web ? `<p><a href="${escaped(web)}">${escaped(web)}</a></p>` : ''}` }; };
+let taking: Promise<void> | null = null, more = false;
+/** Puts what was shared as words or a link in Library, as Add does a new note, and lets the app forget each once it's safe here. */
+export function takeShares(): Promise<void> {
+  if (taking) { more = true; return taking; }
+  return taking = (async () => { do { more = false; await take().catch(() => {}); await takeFiles().catch(() => {}); } while (more); })().finally(() => { taking = null; });
+}
+async function take() {
+  const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ours()) return;
+  const s = await load.quietly(() => import('./session.ts')), names: string[] = [];
+  for (let turns = 0; turns < 50; turns++) {
+    const { shares } = await ask('shares.take', {}), good = shares.filter((x) => UUID.test(x.id)); if (!good.length) break;
+    const key = await s.lookForKey(); if (key === 'locked') { if (!sharesLocked.peek()) { sharesLocked.value = true; say('Something you shared is waiting. Open your notes with your passkey to keep it', () => go('/settings/iphone'), 'Open'); } break; }
+    const ids: string[] = [], ofNow = good.map((x) => `itm_${x.id.replaceAll('-', '')}`), had = new Set((await items.all((i) => ofNow.includes(i.id))).map((i) => i.id));
+    for (const x of good) {
+      const id = `itm_${x.id.replaceAll('-', '')}`, words = noteOf(x), sealed = had.has(id) || key === 'none' ? undefined : await s.sealNote({ id, ...words }); if (!ours()) return;
+      // (its id comes from the share, so one that's here already was kept before the app heard)
+      if (!had.has(id)) { await items.make(sealed ? { id, type: 'document', title: '', sealed: true, data: { kind: 'note', sealed } } : { id, type: 'document', title: words.title, space: 'me', data: { kind: 'note', body: words.body || undefined } }).kept; names.push(words.title); } ids.push(x.id);
+    }
+    await ask('shares.done', { ids }); sharesLocked.value = false; const h = hello.peek(); if (h) hello.value = { ...h, waiting: Math.max(0, h.waiting - ids.length) }; if (shares.length < 20) break;
+  }
+  if (names.length) say(names.length === 1 ? `“${names[0]!}” is in Library` : `${names.length} things you shared are in Library`);
+}
+/** Who has been told, since InFlite was opened, that a file is waiting. */
+let toldOf = '';
+/** Training files that were shared go the way every ride does (parts/rides.ts), which says when they're in. Each is let go of once it's on this device.
+ *  While their Fitness is still in the older InFlite there's nowhere for one to go, so the app keeps it, says so, and it goes in when it can. */
+async function takeFiles() {
+  const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ridesHere() || !ours()) return;
+  for (const tried = new Set<string>(); ;) {
+    const { files } = await ask('files.take', {}), id = files.find((f) => UUID.test(f.id) && !tried.has(f.id))?.id; if (!id) return;
+    if (!tried.size) { const home = await call('fitness.get').then((x) => x.home).catch(() => null); if (!ours()) return; if (home && home !== 'here') { if (toldOf !== who) { toldOf = who!; const n = new Set(files.map((f) => f.id)).size; say(`${n === 1 ? `“${files.find((f) => f.id === id)!.name}” is` : `${n} training files are`} kept in the app until your Fitness has moved here from the older InFlite`); } return; } toldOf = ''; }
+    tried.add(id);
+    // (one the phone can't read just now waits there, and doesn't hold up the rest)
+    const got: { name: string; file: ArrayBuffer }[] = []; try { for (const f of files.filter((x) => x.id === id)) got.push({ name: f.name, file: await wholeFile(f) }); } catch { continue; }
+    const { sendFile } = await load.quietly(() => import('./parts/rides.ts')); for (const f of got) { if (!ours()) return; await sendFile(f); }
+    await ask('files.done', { ids: [id] }); const h = hello.peek(); if (h) hello.value = { ...h, waiting: Math.max(0, h.waiting - 1) };
+  }
+}
+async function wholeFile({ id, n, size }: ToFitness): Promise<ArrayBuffer> {
+  const out = new Uint8Array(size); let at = 0; for (;;) { const p = await ask('files.read', { id, n, from: at }), b = Uint8Array.from(atob(p.bytes), (c) => c.charCodeAt(0)); if (at + b.length > size) break; out.set(b, at); at += b.length; if (p.whole || !b.length) break; }
+  if (at !== size) throw new AppFailed('failed'); return out.buffer;
+}
+/** How many shared things would go if this device were signed out now, and a ride the app has that isn't here yet: as the app last said, and once it's been asked. */
+export const lastHere = () => (hello.peek()?.waiting ?? 0) + (ride.peek() ? 1 : 0);
+export const stillHere = async () => { await takeShares(); await latest(); await lookForRide().catch(() => null); return lastHere(); };
+
+/* ---- Health, and signing in to a service ---- */
+const HEALTH = 'apple-health', living = (n: string, s: string) => s === 'live' || n === 'access.list';
+/** The phone's own question, then InFlite's yes, then a key that goes straight to the app. `was`: something sends it already, and this takes its place. */
+export async function healthOn(was: boolean): Promise<void> {
+  await plainly(ask('health.ask', {})); if (passNeeded()) await makePass();
+  const { key } = await confirmThen(() => call('connections.start', { params: { id: HEALTH }, body: {} })); void refresh(living);
+  try { if (!key) throw new AppFailed('failed'); nth++; hello.value = await ask('health.on', { key }); } catch (e) {
+    // (one that never sent anything isn't left looking connected; `keep`, so that what an earlier one brought stays)
+    if (!was) { await call('connections.end', { params: { id: HEALTH }, query: { keep: '1' } as never }).catch(() => {}); void refresh(living); return plainly(Promise.reject(e)); }
+    throw new CallFailed('cannot', 'This iPhone couldn’t take over. If a Shortcut was sending your Health data, it needs a new key now. Try again, or make a new key.');
+  }
+}
+/** Stops the app sending, before that connection is ended or given to something else. The key's no use after that anyway. */
+export async function healthOff(id: string): Promise<void> { if (id !== HEALTH || (await latest())?.health !== 'on') return; try { nth++; hello.value = await ask('health.off', {}); } catch { /* it finds out the next time it sends */ } }
+/** A service's own page, shown by the app where the person's usual sign-ins are. The app brings them back by itself. */
+export async function signInTo(url: string, id: string): Promise<void> { try { await ask('connect.open', { url, back: `/v2/connections/${encodeURIComponent(id)}/back` }); } catch (e) { if ((e as AppFailed).code !== 'stopped') await plainly(Promise.reject(e)); } }
+
+/* ---- a ride ---- */
+/** Whether the app records, rather than this page: false for one that's too old to, which records as a browser does. */
+export const ridesHere = () => hello.value?.can.ride === true;
+const riding = signal<RideNow | null>(null);
+/** The ride the app has going, or finished from the lock screen and not collected yet. Null when there's none, or it's somebody else's: it's kept for them, and nobody here sees it. */
+export const ride = computed(() => { const now = riding.value; return now && now.account === me.value?.account ? now : null; });
+/** What it has now. The page asks when it opens; after that the app says, once a second and at every mark. */
+export async function lookForRide(): Promise<RideNow | null> { if (!ridesHere()) return null; riding.value = await ask('ride.look', {}); return ride.peek(); }
+/** This device's page has all of it, checked, so the app lets it go. */
+export async function rideDone(id: string): Promise<void> { await ask('ride.done', { id }); if (riding.peek()?.id === id) riding.value = null; }
+const isRide = (x: unknown): x is RideNow => { const r = x as RideNow | null; return !!r && typeof r === 'object' && typeof r.id === 'string' && typeof r.account === 'string' && ['on', 'paused', 'finished'].includes(r.state) && Number.isFinite(r.ms); };
+
+/* ---- what it says ---- */
+function heard(e: Event) {
+  const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null; now: unknown }> | null>).detail; if (!d || typeof d !== 'object') return;
+  if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash); }
+  else if (d.t === 'shares') void takeShares();
+  else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
+  else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
+}
+/** Once, by main.tsx, and only in the app. */
+let begun = false;
+export function begin(): void {
+  if (begun || !inApp()) return; begun = true; addEventListener('inflite:native', heard);
+  const who = computed(() => state.value === 'in' ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
+  effect(() => { quietly(ask('look', { theme: theme.value })); });
+  effect(() => {
+    const account = who.value; tried = ''; sharesLocked.value = false; if (!account) return;
+    quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
+  });
+  effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
+  // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
+  effect(() => {
+    if (state.value !== 'out' || !online.value) return;
+    void call('me.get').catch((e) => { if (failed(e).code === 'signed_out' && state.peek() === 'out') quietly(tell(null)); });
+  });
+}

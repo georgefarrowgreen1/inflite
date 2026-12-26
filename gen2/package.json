@@ -1,0 +1,46 @@
+{
+  "name": "inflite-gen2",
+  "version": "3.15.1",
+  "private": true,
+  "type": "module",
+  "description": "InFlite 2: one product for your day. One repository, one contract, one design system, and a Worker for each part.",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "connectors",
+    "app"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/dev.mjs",
+    "types": "tsc --noEmit -p tsconfig.json",
+    "lint": "node tools/lint-design.mjs && node tools/lint-walls.mjs",
+    "docs": "node tools/docs.mjs",
+    "test": "node --test --test-concurrency=4 \"packages/*/test/*.test.ts\" \"packages/*/test/**/*.test.mjs\" \"services/*/test/*.test.ts\" \"connectors/test/*.test.ts\" \"tools/test/*.test.ts\" \"app/test/*.test.ts\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
+    "ready": "node tools/ready.mjs",
+    "release": "node tools/release.mjs",
+    "check": "npm run types && npm run lint && node tools/docs.mjs --check && npm test && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
+    "@noble/hashes": "^2.5.1",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0",
+    "preact-render-to-string": "^6.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261217.1",
+    "playwright": "^1.62.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

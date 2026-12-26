@@ -1,0 +1,104 @@
+/* mail: a list of letters, a letter, and writing one */
+.i-mail-lines { display: grid; }
+.i-mail-lines > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (who it's from and what it's about take a second line when the words are large) */
+.i-mail-lines > span:first-child, .i-li .i-mail-from { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
+.i-mail-lines > span:first-child { color: var(--ink); }
+.i-li p:has(> .i-mail-lines) { overflow: visible; }
+.i-mail-lines > .i-mail-marks { display: flex; flex-wrap: wrap; gap: var(--s1); padding-top: var(--s1); overflow: visible; white-space: normal; }
+/* (on a phone they may reach under the space beside the buttons, which is nothing but room for a thumb) */
+.i-mail-lines > .i-mail-marks { margin-inline-end: calc(-1 * var(--s5)); }
+/* (an address too long for its line is cut short, and leaves the row's menu its room) */
+.i-mail-mark { display: inline-flex; min-width: 0; max-width: calc(100% - var(--s5)); }
+.i-mail-mark .i-src { min-width: 0; max-width: 100%; }
+.i-mail-mark .i-src > svg { flex: none; }
+.i-mail-mark .i-src > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.i-mail-mark[data-warn] .i-src { background: var(--bad-tint); color: var(--bad); }
+.i-mail-from { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.i-mail-from[data-unread] { font-weight: var(--bold); }
+.i-mail-from[data-unread]::before { content: ""; display: inline-block; width: var(--s2); height: var(--s2); border-radius: 50%; background: var(--link); margin-inline-end: 6px; }
+.i-li:has(.i-mail-lines) { align-items: flex-start; }
+.i-li:has(.i-mail-lines) .i-li-end { align-self: stretch; align-items: flex-start; }
+.i-li:has(.i-mail-lines) .i-check { margin: 7px; z-index: 1; }
+.i-mail-end { display: grid; justify-items: end; align-content: space-between; height: 100%; gap: var(--s1); }
+.i-mail-end time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.i-mail-end > span { display: flex; margin: 0 calc(-1 * var(--s3)) calc(-1 * var(--s2)) 0; }
+@media (hover: hover) and (min-width: 1080px) { .i-li:has(.i-later) .i-mail-end > span { display: none; } .i-li:is(:hover, :focus-within):has(.i-later) .i-mail-end time { visibility: hidden; } }
+
+/* (a row goes sideways over what letting go does. Down the page is the browser's) */
+.i-mail-swipe { position: relative; touch-action: pan-y pinch-zoom; }
+.i-mail-swipe > .i-li { border-radius: inherit; transition: transform var(--quick); }
+.i-mail-swipe:not(:last-child) > .i-li { border-bottom: 1px solid var(--hair); }
+.i-mail-swipe[data-going] { overflow: clip; user-select: none; -webkit-user-select: none; }
+.i-mail-swipe[data-going] > .i-li { background: var(--row); transform: translateX(var(--by)); transition: none; }
+.i-mail-under { position: absolute; inset: 0; border-radius: inherit; display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s4); background: var(--btn); color: var(--ink); font-size: var(--t2); font-weight: var(--bold); }
+.i-mail-under[data-side="left"] { flex-direction: row-reverse; }
+.i-mail-under[data-on] { background: var(--lime); color: var(--on-lime); }
+
+.i-mail-bar { display: flex; align-items: center; margin-block: calc(-1 * var(--s2)); margin-inline-start: calc(-1 * var(--s3)); }
+
+.i-mail-letter { display: grid; gap: var(--s3); grid-template-columns: minmax(0, 1fr); padding-top: var(--s4); border-top: 1px solid var(--hair); }
+/* (where words are large and there's little room, when it came goes under who it's from, not over it) */
+.i-mail-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s1) var(--s3); outline: none; }
+.i-mail-head > div:has(> h3) { flex: 1 1 5.5rem; min-width: 0; }
+.i-mail-head > .i-menu, .i-mail-head > :last-child:not(time) { flex: none; margin-block: calc(-1 * var(--s1)); }
+.i-mail-head h3 { font: inherit; font-weight: var(--bold); }
+.i-mail-head p { color: var(--mut); font-size: var(--t2); overflow-wrap: anywhere; }
+.i-mail-head time { color: var(--mut); font-size: var(--t1); white-space: nowrap; padding-top: 2px; margin-inline-start: auto; }
+/* (what cuts a list down stays beside its search, whatever's said under that) */
+.i-line:has(> [data-grow] input[type=search]) { align-items: flex-start; }
+.i-mail-who { min-width: 44px; text-align: start; font: inherit; font-weight: var(--bold); position: relative; }
+.i-mail-who::before { content: ""; position: absolute; inset: calc(-1 * var(--s3)) calc(-1 * var(--s2)); }
+/* (the words keep enough room to be read, so the buttons go under them on a phone or when the words are large) */
+.i-mail-asks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); background: var(--sunk); border-radius: var(--r-field); padding: var(--s2) var(--s2) var(--s2) 14px; font-size: var(--t2); }
+.i-mail-asks > p { flex: 1 1 min(14rem, 100% - var(--s7)); min-width: 0; color: var(--mut); padding-block: var(--s1); overflow-wrap: anywhere; }
+.i-mail-asks > svg { flex: none; width: 19px; height: 19px; }
+.i-mail-asks > div { display: flex; flex-wrap: wrap; gap: var(--s1); max-width: 100%; }
+.i-mail-asks .i-btn { text-align: start; }
+.i-mail-asks .i-btn:not([data-kind]) { background: var(--surface); }
+.i-mail-asks[data-warn], .i-mail-asks[data-warn] > p { background: var(--bad-tint); color: var(--bad); }
+.i-mail-signed { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); border-inline-start: 2px solid var(--line); padding-inline-start: var(--s3); font-size: var(--t2); }
+.i-mail-signed > p { flex: 1 1 10rem; min-width: 0; color: var(--mut); white-space: pre-line; overflow-wrap: anywhere; }
+/* (a page somebody designed is always on white; someone's own writing is on ours. Its margin hangs outside the lines round it, so that its words are in line with theirs) */
+.i-mail-frame { border-radius: var(--r-field); overflow: hidden; color-scheme: light; background: Canvas; padding: var(--s3); margin-inline: calc(-1 * var(--s3)); }
+.i-mail-frame iframe { display: block; width: 100%; border: 0; border-radius: var(--r-field); color-scheme: light; }
+.i-mail-frame[data-own], .i-mail-frame[data-own] iframe { color-scheme: inherit; }
+.i-mail-frame[data-own] { background: none; padding: 0; margin: 0; }
+.i-mail-frame:not([data-ready]) { color-scheme: inherit; background: var(--sunk); }
+.i-mail-frame:not([data-ready]) iframe { opacity: 0; }
+
+.i-mail-to { position: relative; }
+.i-mail-to > .i-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--s2); cursor: text; }
+.i-mail-to > .i-in:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.i-mail-to > .i-in > .i-btn { margin-block: -6px; }
+.i-mail-to[data-bad] > .i-in { border-color: var(--bad); }
+.i-mail-to input { flex: 1 1 8ch; border: 0; background: none; outline: none; min-height: var(--tap); margin-block: -6px; padding: 0 var(--s1); font-size: max(1rem, var(--t3)); }
+.i-mail-token { display: inline-flex; align-items: center; max-width: 100%; border-radius: var(--r-pill); background: var(--btn); font-size: var(--t2); padding-inline-start: 11px; }
+.i-mail-token > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.i-mail-token[data-bad] { background: var(--bad-tint); color: var(--bad); }
+.i-mail-token button { position: relative; width: 30px; height: 30px; display: grid; place-items: center; flex: none; border-radius: 50%; }
+.i-mail-token button::before { content: ""; position: absolute; inset: -7px; }
+.i-mail-token svg { width: 14px; height: 14px; }
+.i-mail-options { top: 100%; inset-inline: 0; margin-top: var(--s1); max-height: 260px; overflow-y: auto; }
+.i-mail-options [role="option"] { min-height: var(--tap); padding: var(--s2) var(--s3); border-radius: var(--r-field); cursor: pointer; }
+.i-mail-options [role="option"] span { display: block; color: var(--mut); font-size: var(--t2); overflow-wrap: anywhere; }
+.i-mail-options [aria-selected="true"] { background: var(--quiet); }
+
+.i-mail-editor { display: grid; gap: var(--s1); grid-template-columns: minmax(0, 1fr); }
+.i-mail-write:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.i-mail-write > .i-library-write { min-height: 220px; max-width: none; padding-bottom: 0; }
+.i-mail-foot { padding-top: var(--s3); border-top: 1px solid var(--hair); }
+.i-mail-foot p { color: var(--mut); font-size: var(--t2); margin-top: var(--s1); }
+
+
+.i-mail-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.i-mail-name > .i-in { flex: 1 1 9rem; width: auto; min-width: 0; }
+.i-mail-name > span { font-weight: 600; overflow-wrap: anywhere; }
+@media (forced-colors: active) { .i-mail-from[data-unread]::before { background: CanvasText; } .i-mail-options [aria-selected="true"] { outline: 2px solid Highlight; } }
+/* on paper: only the letter that's open */
+@media print {
+  .i-frame:has([data-open] .i-mail-letter) { display: block; height: auto; overflow: visible; color-scheme: light; color: var(--ink); }
+  .i-frame:has([data-open] .i-mail-letter) > :not(.i-pane) { display: none; }
+  .i-frame:has([data-open] .i-mail-letter) > .i-pane { position: static; width: auto; height: auto; overflow: visible; padding: 0; background: none; box-shadow: none; }
+  .i-pane[data-open]:has(.i-mail-letter) :is(.i-back, .i-mail-asks, .i-mail-bar, .i-acts, .i-mail-foot, .i-mail-head button:not(.i-mail-who), .i-btn, .i-anchor) { display: none; }
+}

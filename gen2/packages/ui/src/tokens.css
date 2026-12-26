@@ -1,0 +1,95 @@
+/* InFlite 2 design tokens. The only place a colour, a text size, a radius or a breakpoint is written down.
+   Seven text sizes, three widths (phone < 700px, middle < 1080px, wide), one set of colours by meaning.
+   tools/lint-design.mjs fails the build if anything outside packages/ui names a literal. */
+:root {
+  color-scheme: light dark;
+  /* ground: the calm page; surface: what content sits on; sunk: behind the ground (sidebar, quiet buttons) */
+  --ground: light-dark(#f3f1ee, #0d1020);
+  --surface: light-dark(#ffffff, #1d2240);
+  --sunk: light-dark(#eae8e3, #151930);
+  --quiet: light-dark(#f0f0ec, #2b3154);
+  --btn: light-dark(#e6e4de, #262c4e);
+  --chip: light-dark(#f1f1ee, #2a3052);
+  --ink: light-dark(#171a18, #eef0f7);
+  --mut: light-dark(#5d6460, #a9afc6);
+  --line: light-dark(#e6e5e1, #2b3050);
+  --hair: light-dark(#eeeeea, #2a2f50);
+  --navy: #141938;
+  --on-navy: #ffffff;
+  --on-navy-mut: #c6cbe4;
+  --lime: #b0e52f;
+  --on-lime: #10150d;
+  --lime-tint: light-dark(#eef7d6, #34431c);
+  --me: light-dark(#171a18, #eef0f7);
+  --on-me: light-dark(#ffffff, #10132a);
+  --link: light-dark(#2b55c4, #9db9ff);
+  --focus: #5a8bff;
+  --rain: light-dark(#2f7bd6, #6ba6ef);
+  --dry: light-dark(#e4e4e0, #3a4066);
+  --bad: light-dark(#b3261e, #ffb4ab);
+  --bad-tint: light-dark(#fbe9e7, #4a1f22);
+  --good: light-dark(#1f7a3a, #8fdc9f);
+  --warn: light-dark(#8a5a00, #f3c969);
+  /* what should have been done by now: said quietly, as it's nobody's fault */
+  --late: light-dark(#a4380f, #ffb199);
+  /* rain over a picture, which repeats every way */
+  --falling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='220' fill='none' stroke='white' stroke-width='.9'%3E%3Cpath opacity='.18' d='M82 38l-2.4 15M149 14l-2.4 17M61 23l-2.4 17M160 149l-2.4 9M142 219l-2.4 11M78 143l-2.4 19M95 24l-2.4 17M174 136l-2.4 15M63 203l-2.4 11M134 126l-2.4 14M107 42l-2.4 14M142 146l-2.4 14M116 17l-2.4 10M165 147l-2.4 19M118 90l-2.4 11M33 189l-2.4 12'/%3E%3Cpath opacity='.32' d='M166 12l-2.4 10M54 9l-2.4 10M108 15l-2.4 18M147 149l-2.4 15M74 107l-2.4 11M46 26l-2.4 18M16 144l-2.4 9M80 119l-2.4 18M178 199l-2.4 12M114 73l-2.4 18M38 125l-2.4 15M87 177l-2.4 14M69 121l-2.4 19M114 72l-2.4 15M156 29l-2.4 16'/%3E%3Cpath opacity='.48' d='M137 24l-2.4 14M111 107l-2.4 10M31 57l-2.4 19M12 56l-2.4 9M138 30l-2.4 18M146 163l-2.4 12M158 52l-2.4 16M116 92l-2.4 13M20 147l-2.4 13M18 30l-2.4 17M10 171l-2.4 10M152 127l-2.4 18M16 15l-2.4 13M171 88l-2.4 9M15 55l-2.4 13'/%3E%3C/svg%3E");
+  /* how hard: training zones, the shape of a session, a climb on a map. Harder stands out more in either theme. The first two are quiet, so a
+     level always has its number or its name beside it. Five grades take 1, 2, 3, 5 and 7 */
+  --effort-1: light-dark(#eb9b8c, #77463f); --effort-2: light-dark(#e87a67, #9f4a41); --effort-3: light-dark(#de5a46, #c54e43); --effort-4: light-dark(#cc3f2c, #e25c50);
+  --effort-5: light-dark(#ad301f, #ec7c6f); --effort-6: light-dark(#8d2618, #f19f94); --effort-7: light-dark(#6b1f15, #f6beb6);
+  /* the orb's, in order round it (written in six figures: orb-live.ts reads them) */
+  --orb-1: #6fb3c6; --orb-2: #f19ab4; --orb-3: #ee5b62; --orb-4: #f3a13b; --orb-5: #fbdc55; --orb-6: #f8efc4;
+  /* the top of the lake's sky in each light: what's round the page (a phone's clock and signal) while it's behind it all */
+  --sky-dawn: #9597b6; --sky-day: #89b5df; --sky-cloud: #c5cbd5; --sky-rain: #9caec7; --sky-sunset: #c5a4aa; --sky-night: #4b5f89; --sky-snow: #c0c7d6; --sky-fog: #c6c9cf;
+  --stars: radial-gradient(circle at 44% 9%, #ffffff99 .8px, transparent 1.4px), radial-gradient(circle at 74% 15%, #ffffffe5 .8px, transparent 1.4px), radial-gradient(circle at 69% 7%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 76% 24%, #ffffffb2 .8px, transparent 1.4px), radial-gradient(circle at 84% 12%, #ffffffcc .8px, transparent 1.4px), radial-gradient(circle at 93% 20%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 63% 29%, #ffffff66 .8px, transparent 1.4px), radial-gradient(circle at 90% 34%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 52% 31%, #ffffff4c .8px, transparent 1.4px);
+  /* on the lake an answer's day is drawn on: before its picture's here, the sun (which navy stands on), the moon, and rain */
+  --light-night: #161d4c; --light-sun: #ffd894; --light-moon: #f4ecd6; --light-crest: #d4eeff;
+  --scrim: #0a0c1899;
+  --shade: 0 8px 24px -12px #00000055;
+  --lift: 0 24px 60px -24px #00000080;
+
+  /* people and apps: white passes 4.5:1 on every one, and each stands out from a card 3:1 or better, in both themes (test/look-tokens.test.ts) */
+  --hue-navy: light-dark(#2e3a70, #5f6fc1); --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
+  --hue-violet: light-dark(#5a4fe0, #6b61ec); --hue-amber: #9d6700; --hue-slate: #6b7180; --hue-green: #177f47;
+  --app-weather: linear-gradient(#5aa9ff, #2b69de);
+  --app-fitness: linear-gradient(#ff8f62, #ef5236);
+  --app-money: linear-gradient(#4bd487, #199a55);
+  --app-mail: linear-gradient(#4fdcd0, #119a95);
+  --app-astra: linear-gradient(#9a8cff, #5a4fe0);
+  --app-status: linear-gradient(#6a78b8, #2e3a70);
+
+  /* seven sizes, in rem so they follow the device's text-size setting */
+  --t1: .8125rem;  /* 13: chips, times beside a row, dock labels */
+  --t2: .875rem;   /* 14: the second line of anything */
+  --t3: .9375rem;  /* 15: the first line of anything; the default */
+  --t4: 1.0625rem; /* 17: reading text, small headings */
+  --t5: 1.3125rem; /* 21: a panel's title */
+  --t6: 1.6875rem; /* 27: a place's title */
+  --t7: 2.5rem;    /* 40: one figure on a screen, the welcome */
+  --bold: 650;
+
+  /* spaces: a 4px step */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 28px; --s7: 40px;
+  /* corners */
+  --r-tile: 15px; --r-field: 14px; --r-card: 20px; --r-sheet: 28px; --r-dock: 30px; --r-pill: 99px;
+  --tap: 44px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  /* (`move`: what’s open growing out of its line, and going back into it) */
+  --quick: .18s; --move: .24s; --calm: .32s;
+  --font: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+/* what someone has, over water, in each light (more/worth.css): the sky from the top down, the hills from the furthest, the water, and the sun or the moon */
+[data-sky="dawn"] { --sky-1: #26346b; --sky-2: #52569a; --sky-3: #b8779b; --sky-4: #f6bd8c; --hill-far: #7a6a9c; --hill-near: #4a5a8c; --hill-near-foot: #3a4a78; --earth: #3c9a72; --earth-foot: #0d4444; --lake: #6f6a9c; --lake-foot: #1a2e60; --sun: #ffe2b0; }
+[data-sky="day"] { --sky-1: #1f5ca8; --sky-2: #2f70bb; --sky-3: #79b0de; --sky-4: #cfe5f2; --hill-far: #86a9d2; --hill-near: #4f88ab; --hill-near-foot: #3d7492; --earth: #46b268; --earth-foot: #0b4a40; --lake: #3f8ac6; --lake-foot: #0f3f78; --sun: #fff6d6; }
+[data-sky="dusk"] { --sky-1: #171c44; --sky-2: #2f3270; --sky-3: #7f4d86; --sky-4: #f2a066; --hill-far: #594583; --hill-near: #3a3f78; --hill-near-foot: #2c3568; --earth: #2c8a63; --earth-foot: #0b3b40; --lake: #6a4a7e; --lake-foot: #141c4a; --sun: #ffd49a; }
+[data-sky="night"] { --sky-1: #0a0f2c; --sky-2: #141b49; --sky-3: #28387a; --sky-4: #4d68a8; --hill-far: #2a3869; --hill-near: #1d2a58; --hill-near-foot: #16214a; --earth: #23655f; --earth-foot: #072a33; --lake: #29457c; --lake-foot: #0b1436; --sun: #f3f0dc; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* iOS: the reader's own text size */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) { :root { font: -apple-system-body; } }
+@media (prefers-contrast: more) {
+  :root { --mut: light-dark(#3c423e, #d3d8ea); --line: light-dark(#8b908c, #7f88b5); --hair: light-dark(#b9bdb9, #5f6897); }
+}
+@media (prefers-reduced-motion: reduce) { :root { --quick: 0s; --move: 0s; --calm: 0s; } }

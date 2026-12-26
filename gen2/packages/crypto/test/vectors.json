@@ -1,0 +1,144 @@
+{
+  "ak": "eRaEHnSubSe99Q8LH7exlOd2LJMOJBEeWzOG5-SRCeE",
+  "prf": "JPANIgaRF7ied8gG6oL79NlB4ht0mYLi1II5HVeLVWA",
+  "prfSalt": "NBTZI9-f6bLPIJ3A6IPjoazSWLwkp1yn0QSnxPMr79A",
+  "recovery": {
+    "code": "14ZW-62R7-TW2E-8SNM-JSKM-VC8E-S2",
+    "hint": "E6ZM-X3F4",
+    "proof": "QZxLet1wYsbnIMW9ADp_KgeLuvuATVBv5QLDiqjqHns"
+  },
+  "device": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "OIuWY43ZYXsyyCmcbtmJJPzf4-75_UqgcSB0ERTsxHM",
+    "y": "r4DUO2xejfuiekqMbyhB1Zlyef5ORBJ4dKbAPDHrXys",
+    "d": "LUHoGFrOsVszQuXJvO8FZp4w4ITxVtj5LG1KBn73afU"
+  },
+  "wraps": {
+    "passkey": {
+      "id": "wrp_BnHiFsLVauFYah4HuZqZ",
+      "kind": "passkey",
+      "for": "c0yN2gd5ZoGzq3fHIJuJvyARh5NFSzTzhJiB06Vpyvg",
+      "alg": "inflite2/prf/1",
+      "salt": "ssUY5AvJvTfU0XnTYd9n7Q",
+      "iv": "cIf9WxkbJY9TQ6cp",
+      "box": "Tj75GTYRcRfWcT_wrWfEJ1ZD13n6Pnqj6z3xtjHYpDa_4fESzh3BNEI-q60OpAnK",
+      "epoch": 1
+    },
+    "recovery": {
+      "id": "wrp_V4IGpZSBPNfN0TdJi6Hq",
+      "kind": "recovery",
+      "for": "E6ZM-X3F4",
+      "alg": "inflite2/recovery/1",
+      "salt": "IqyupVGlBqJNlosnM7YhgQ",
+      "iv": "rLjjjhGZSmILOXWF",
+      "box": "V03sW4IQuggkuZm_8hypDr0U994MvJCdhx0Y7hL-gqM4YPeefLGd4XPP9p31mbnR",
+      "epoch": 2
+    },
+    "device": {
+      "id": "wrp_LUHoGFrOsVszQuXJvO8F",
+      "kind": "device",
+      "for": "dev_maya_laptop",
+      "alg": "inflite2/p256/1",
+      "salt": "BEpyOuCxxwrx5b7xQFO9SYlfVULYd49fHDf7Ifhi-Jx6OJhTJdmfeiRz2dVI153EGG5lxlH-8bYU0CHFgvnN_9Y",
+      "iv": "7qDdcsNLTvNrdMsc",
+      "box": "bzs0_Eno2k6DqRiOb_8UGC_t7UFeXxAZ5Y3_VL7qL2YnSFpqltzRXptrshk7sFqz",
+      "epoch": 1
+    },
+    "trusted": {
+      "id": "wrp_uNYRUBJCdWW_FHkqawYh",
+      "kind": "trusted",
+      "for": "acc_tom",
+      "alg": "inflite2/p256/1",
+      "salt": "BEpyOuCxxwrx5b7xQFO9SYlfVULYd49fHDf7Ifhi-Jx6OJhTJdmfeiRz2dVI153EGG5lxlH-8bYU0CHFgvnN_9Y",
+      "iv": "pETxWv5oCIBbjOBC",
+      "box": "4NcYczRoXhAd91eCRDDgETHckrXkVYUm5_14L4fcXoHkQiiPY08GExAgaB8JGjkk",
+      "epoch": 3
+    }
+  },
+  "keys": {
+    "box": "BGd7fS0I8myU4y3aVHp7T44ue_s6MwlZp9dwKFdfMTaa6L406sXwfU_CWMER9wfTH0H_oIIAI9kI5vAnNUVWp8Y",
+    "sign": "BM-WybnIb_-CKPLtXOlkPcXlAokH_HctrQ1-crPWJNW7TE1bShofJS7xWRZoIbwlVVhCORR48XMOBFmFjgiyNLQ"
+  },
+  "sealed": [
+    {
+      "name": "box",
+      "iv": "Qo13qTami9RfleXI",
+      "box": "uU1eDwRoj2OOO-kpJmzAVniqBfhS0KKOp3LFKDw4074T8boJ9AdYHPTYfRFS6BcEElnfAR5E0hfzssBVFqTaG3hkCcaBEVan0OWXF1HQwg6LJ-M4Mi8wfprMKjFxuRb7cgbsA0HOaRjUogjbIv7CHuUDLx7BKcsanbNdJYaP95ZWp1tYELXD0ESE5HHsR2f1nVQYpGsmCbqzffqQwm0IWpAe4-IQ8oGzv7HqmB46FKbf7TmB_aTN2NJdx5cE4HcYeb9Ir6I4TfbX",
+      "epoch": 1
+    },
+    {
+      "name": "sign",
+      "iv": "PYjEpWlQouCzHZ5r",
+      "box": "q1VoEBFuuFOTBuw6Qkyy5tjXMwtnbf9oytt7-DgNC02HWHrtDbmsG2vcTe7hbizs_c3aGizacSxU0NKu2EwyHEclL1TsHQlvT8RenJg9UbZKKdjoMcnrwz6rW5CljZrx4G16GZltvWiX3Lw0yHcBGjEhzIb2kzRsmcfUhfYMQUqpn8KVRsV_GgixcEk8yPbKlx2pe9vhHKllQoR2CehpH6ELdTJnW0K24ElDretLhFaqvwnqLraSV6RcTkKc2sbvHigl8639LwsefA",
+      "epoch": 1
+    },
+    {
+      "name": "ask",
+      "iv": "tIwXWpIHetLv5nn_",
+      "box": "9piRoiTKJ-yoWynj9gN1J6k_95_R8QAF_kjPThBz9hoZizlJ2fAvmpGwilKXbckp",
+      "epoch": 1
+    }
+  ],
+  "ask": "VyW7FuCtcwtkyH_tAP183PNqoCFpu3xp4K0GcD6N6cw",
+  "note": {
+    "id": "doc_kite1",
+    "epoch": 7,
+    "note": {
+      "title": "Présents for Ada",
+      "body": "<p>A kite 🪁</p>",
+      "checks": [
+        {
+          "id": "a",
+          "text": "String",
+          "done": true
+        }
+      ]
+    },
+    "sealed": "AQAAAAeXSEidWzEMuth7T6MDwoshrvr3sqBlVDpeNp4HLCmc5UYWUHV5B073gC5GDL-_z3O-TW5Pn6sLdHiShyEkP972nA3ZR8cV3fG4TKtuKokXi7oZr31aDzKm1ILe36t3W27LKEKb7lsQJnRAy0tEReAxAPucyyYjrJ4egNdm8DWrNzKs33iEzsnmE-ZYWlKAV1b4yaVjoFML28H1hJ8jouk65nHLQ1Tc8qMSYUIJ1bGWJD_cOMEPW-Jt2ixjigUuYr5v3TJ3XOYy22ug8rKqiRPtgIW7Mc2QnqDhNcgfstwuzZsGsBAWaygZqLTQbHINvyTP8v5Smjz3KPGNUJ0vBot5wY-g-Gm4TcDZ-lrSLktZWNkSHm2IcpDB2IpN1bij3yGSD7l9rjDtCURIuRcNZ6eheDDqJ8tQLRo1aOfSfCLm14WVs2XJOsocR5t7YRuKmtWjisk3LS1hwvk3OUWFEkOwJnYiW4eGWOIUzTtUvqVwBbDzKBGBupHSA5JR5vlsHT_ATI4OXDMRVuCU-lgZl7-JjBZ6b6BkWk2UsmPUzPY6WkqCTUIBF7vGXNVm7bRqgZ0Vxg3Z0tfFeBWL2_syrq71V_3lxPFcN1A8kR4y_TJhAehltiRPCdW41Ttzp5NizDeHDSoHMMM_j0JaKB2AFgEWztj5z8Rjw5hchqDPsApBKHBNopQ-xnoY0xQ6Cbk4ykTtInF7yokX0c--s9kkdP8p5pHuQwzhLY2W5_8mtwwaD-ercI8QOBUizRnGL9iSpZbHBpVq6Z1gYB8YxWQUzYy9xMMv7IhDjG1hyPHCcj-iIbcnUm4BjLBHR6L6fm5TMnibLh0X60Wg22qDaTpASL3EkKtSrRlHiO_EAxZZiY4VzR2Fe0R9bYTmJ7h1wtZE0YcnkMDvrBVxjRuiMNPO273SYP3wPe_e6uZJx27Itr6ruPggS8PqrtdXBlvp9PzUUKhxi7URDjjM5sfcpYM8J8iWwld-wxeGb_NXdBC5XmNsKNidg3fGFvF4EGGOmNFH9S5s_Czv_EaPbC6Hl175g2SDGnI5HMJsWU57XAERYg8nA1fs1xyUxD0dW1O2sHPmBaR_an9kv3va7j4e3g4PRbZfCkb-XKcG6cHN7nS67vsXnlylKubnCDFjfglspFXK_qhkLsy1zJceIIYxnw7fRg-ehvjVzTKP4pN_WEsxvR38PR0HlMZRsJpa9EKTJjfMyMZl1gML8eZit4nh7u-aGOVh8L9_ZnMlr-QcEOizl2cGtJjus3ErMs-8ixq3-kqW2W1CaBQmTIdnDo1p6j5j81MGqPoIbtrW9KcblxtHFdsdnEsewa9rnI12wyq2_3vJe_1ScdsIN8vpEzSsArjo_VQou_GM378Tc5zsw1go1QLo24q9bKzjNpHFQ4kSCXeJ0iqQc0w0Zye-wN5_M74"
+  },
+  "opened": {
+    "text": "rcv_1",
+    "sig": "iiVKhjeMVi_pYESgviJbh7JGBcTC-Ze9TDKl6i-gYy_xzIipbhRpSH5MQZXpBPJ_pmPtwzmOiI1a5cEuXQYupA"
+  },
+  "words": {
+    "key": "BEpyOuCxxwrx5b7xQFO9SYlfVULYd49fHDf7Ifhi-Jx6OJhTJdmfeiRz2dVI153EGG5lxlH-8bYU0CHFgvnN_9Y",
+    "nonce": "nQPywatrIsZH4OY4x2SriSJrrpkaIuWcq0lNkTb1raU",
+    "part": "OFhEy2KO-jbzu5pXDMHwyF8XfH1GON9v7LJa85C7KSY",
+    "commit": "yJcJ4dUEq8iBTNzuQmfxXUOrJCps_Pucpy8zqtjEflI",
+    "say": "polar emerald"
+  },
+  "gen1": {
+    "password": "Maya’s ﬁve kites",
+    "argon2": {
+      "salt": "a2:IOaNxAMaRDMi69GbETIJRQ",
+      "vault": "{\"v\":1,\"iv\":\"M8u+B6TmyuYW9ovM\",\"d\":\"7fEiXb7SPQ2MP9lAsyjQ7DT6+dBof736Qa7V7SAgXDjtgfa5q4v//SDuuJeJX0c4EW21UcB0uxdJVOko3aaw3T1lRSIe47FBgwolmYwwFNel4BP+BJ019C44WrsoIOWc1fYf+jFOmSqYXqkufaZvRw6FhnnhMHvSVwFIyIK12xlniO2wXBtMx7QT9JdRH/qzdWBQskiXdH26Ip+QAZ3BgchOKKNEP/a3k5fgINpwRtwAdLAKCY7ggucjqt4E5MrSwSBheK8p6ZYx\"}"
+    },
+    "pbkdf2": {
+      "salt": "IOaNxAMaRDMi69GbETIJRQ",
+      "vault": "{\"v\":1,\"iv\":\"BbWuJ/4HAJ0zbQB5\",\"d\":\"7pN/6kq6llerKod2WjmC4vH1xcTQOeB83sufvDBPQTgxaovryVb9gVvyCYnpt88rIOi2vyjroR6nlhj59hZQGi1Arvxm5iS8lw5+giymtiyO956cAq4H4m6/ZdtKcZMB9d5YJGGfeI2lD2BFK39UVHCdAuPy1ByvKCfSyu8DA7SpyoU+VnLknFg4EuqxEgnwUCLmzVVRpo4Qi7Jt7hFganlWHy5d4Wd91fsIlOVHr4+f1uV+P3O0uvaw6qCuNTP339LDbvI9QTmC\"}"
+    },
+    "passkey": {
+      "vault": "{\"v\":1,\"iv\":\"3HuZ7l6VssvmFjVk\",\"d\":\"U5SPNu4Nbgk3sYyfZvRKhcG4vy90Ic+dM7ZWJ1HFegBUiyZ912ftp3DB6Ut3uA4CdMGCEBaoSF9XSd1Di19IvKbKApqMUQu3oEicMikqAr87Z6KfRmwAugMFu/G3mcy7n+YEw9Yznw+gbY8Wv18Zd+cdj3H5P9SJuvUdgJCxyJt+CvKA9Fkd6LCkyVPv7hf0q7V1hvX+vWrZVCufxz+pYACxwSm7NL2bOl1td8XPU4o+s+etwgVfM0kyl3EBORn4joJ4J7o0q8+a\"}"
+    }
+  },
+  "keyWords": {
+    "account": "acc_tom",
+    "box": "BGd7fS0I8myU4y3aVHp7T44ue_s6MwlZp9dwKFdfMTaa6L406sXwfU_CWMER9wfTH0H_oIIAI9kI5vAnNUVWp8Y",
+    "say": "shelf ruby jazz rudder parsley washer"
+  },
+  "was": {
+    "ak": "2XC7tbF9lipxl4NpJSSlwbTGMX32iUsnoGIhYDCBaFc",
+    "sealed": {
+      "name": "was",
+      "iv": "38st9w4t_qTHt-oO",
+      "box": "BtptLTjmTmhWDVPB7WQdMo56DHEpabK30QoRaJFWq6CF-WdcoAIUhaV5QE6IKDPSfQfs3lL_LLAGyv_MyuWRNuwgCQlkZBcmC60K6QXANHnNYpoREn-AAblXCLduR9317htbmd0v7mNTNxygAF33mqhO937wrA4cpDot_R1TvuZs1zccwvdut56fQc31KbP_LkSPrdVXq3c99DotoBbcdNdcTsrOjj2bju6GBzDVR0_D9F4wGrfFzJ_n5OudM1-VGy2Q4fPmDEyzKOpf-wxbyMGG_C0lXtewQ8n_3Pgcnb0eK2nHTaMLBsRof-r6qFl3UZq67dsuRLrF53bpdweS_8rhug",
+      "epoch": 2
+    }
+  },
+  "renewal": {
+    "from": 1,
+    "others": true,
+    "text": "renew:1:PcvTXmVe0wiuQL_MUTknFnm26WCze34oRTRRPV2wYPQ"
+  }
+}

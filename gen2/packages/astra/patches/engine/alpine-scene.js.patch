@@ -1,0 +1,24 @@
+# Its worker is found at the address the host gives (`files.js`).
+diff --git a/engine/alpine-scene.js b/engine/alpine-scene.js
+--- a/engine/alpine-scene.js
++++ b/engine/alpine-scene.js
+@@ -1,4 +1,5 @@
+ // Astra renderer. WebGPU, with WebGL 2 as the fallback; self-contained geometry and materials.
+ // Terrain, lanes, buildings, wheels and animated cyclists share metre coordinates.
++import {sceneAt} from "./files.js";
+ import {VOLCANO,volcano,volcanoBridge,isLavaPass,chamber,branch,circuits,wrap,fork,earthJunction,left,portal,traffic,village,publicRoads,installCourse,IMPORTED,roadSurface,markingProfile,windFlow,at,travel,roads,shore,clamp,smooth,mix,TAU,PI,partChoices,rearTeeth} from "./alpine-course.js";
+ 
+@@ -1121,5 +1122,5 @@ export function streaming(tiles,economy){
+   }
+   try{
+-    worker=new Worker(new URL("./alpine-scene.js",import.meta.url),{type:"module",name:"alpine-landscape"});
++    worker=new Worker(sceneAt(),{type:"module",name:"alpine-landscape"});
+     worker.onerror=worker.onmessageerror=close;
+     if(indexed)worker.postMessage({course:indexed.source});
+@@ -2368,5 +2369,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
+   function spawn(target,kind){
+     try{
+-      worker=new Worker(new URL("./alpine-scene.js",import.meta.url),{type:"module"});
++      worker=new Worker(sceneAt(),{type:"module"});
+       const offscreen=target.transferControlToOffscreen();
+       const self=worker;

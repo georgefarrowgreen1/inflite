@@ -1,0 +1,1 @@
+{ "name": "@inflite/fit", "version": "2.0.0", "private": true, "type": "module", "sideEffects": ["./src/pacing/model.js"], "exports": { ".": "./src/index.ts", "./*.ts": "./src/*.ts", "./pacing/*.js": "./src/pacing/*.js" } }

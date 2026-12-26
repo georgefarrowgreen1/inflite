@@ -1,0 +1,15 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: preamble-epilogue
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+This is the preamble
+--b1
+Content-Type: text/plain
+
+inside
+--b1--
+the epilogue

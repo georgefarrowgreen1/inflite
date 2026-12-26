@@ -1,0 +1,10 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Ligne avec =C3=A9 et un tr=C3=A8s long texte qui d=C3=A9passe soixante-seiz=
+e caract=C3=A8res pour forcer une coupure douce.
+Second =3D line

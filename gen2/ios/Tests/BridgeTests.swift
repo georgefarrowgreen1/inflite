@@ -1,0 +1,118 @@
+import XCTest
+
+/// What the page may ask, held to Fixtures/bridge.json. The page’s own tests read the same file.
+final class BridgeTests: XCTestCase {
+  private var fixture: [String: Any] = [:]
+
+  override func setUpWithError() throws {
+    let at = try XCTUnwrap(Bundle(for: BridgeTests.self).url(forResource: "bridge", withExtension: "json"))
+    fixture = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: at)) as? [String: Any])
+  }
+
+  private func list(_ name: String) throws -> [[String: Any]] { try XCTUnwrap(fixture[name] as? [[String: Any]]) }
+  private func code(_ body: Any) -> BridgeCode? {
+    do {
+      _ = try PageAsk.read(body)
+      return nil
+    } catch { return error as? BridgeCode }
+  }
+
+  func testWhatIsRight() throws {
+    for one in try list("good") {
+      let message = try XCTUnwrap(one["message"])
+      XCTAssertNoThrow(try PageAsk.read(message), one["say"] as? String ?? "")
+    }
+  }
+
+  func testWhatIsWrong() throws {
+    for one in try list("bad") {
+      let message = try XCTUnwrap(one["message"])
+      XCTAssertEqual(code(message)?.rawValue, one["code"] as? String, one["say"] as? String ?? "")
+    }
+  }
+
+  func testEveryAskHasARightOneAndAWrongOne() throws {
+    let all: Set<String> = [
+      "hello", "token.set", "out", "health.ask", "health.on", "health.off", "health.now", "model.run", "model.stop", "notices.ask", "notices.off",
+      "shares.take", "shares.done", "connect.open", "look", "settings", "files.take", "files.read", "files.done",
+      "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
+    ]
+    func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
+    XCTAssertEqual(try asked("good"), all)
+    XCTAssertTrue(try asked("bad").isSuperset(of: all))
+  }
+
+  func testWhatIsRead() throws {
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": NSNull()] as [String: Any]), .hello(account: nil))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "hello", "account": "acc_ada"] as [String: Any]), .hello(account: "acc_ada"))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "look", "theme": "auto"] as [String: Any]), .look(.auto))
+    let id = UUID()
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "shares.done", "ids": [id.uuidString.lowercased()]] as [String: Any]), .sharesDone([id]))
+    let token = "if2_" + String(repeating: "a", count: 43)
+    XCTAssertEqual(
+      try PageAsk.read(["v": 1, "do": "token.set", "account": "acc_ada", "id": "tok_1", "token": token, "expires": "2027-12-21T09:00:00.000Z"] as [String: Any]),
+      .tokenSet(Pass(account: "acc_ada", id: "tok_1", token: token, expires: Date(timeIntervalSince1970: 1_829_379_600))))
+  }
+
+  func testWhatIsNotAMessage() {
+    for body in ["hello", 1, NSNull(), [1, 2], Date(), ["v": 1, "do": "hello", "account": Date()] as [String: Any]] as [Any] { XCTAssertEqual(code(body), .wrong) }
+    let more = String(repeating: "a", count: PageAsk.most)
+    XCTAssertEqual(code(["v": 1, "do": "out", "more": more] as [String: Any]), .wrong, "too big")
+    XCTAssertNil(code(["v": 1, "do": "out", "more": String(more.dropLast(100))] as [String: Any]), "just small enough")
+  }
+
+  func testLengthsAreCountedAsThePageCountsThem() {
+    func run(_ text: String) -> BridgeCode? { code(["v": 1, "do": "model.run", "id": "a", "instructions": "a", "text": text] as [String: Any]) }
+    XCTAssertNil(run(String(repeating: "\u{1F331}", count: 3000)))
+    XCTAssertEqual(run(String(repeating: "\u{1F331}", count: 3001)), .wrong)
+  }
+
+  func testWhoIsHeard() {
+    func allows(_ main: Bool = true, _ scheme: String = "https", _ host: String = "2.inflite.ai", _ port: Int = 0) -> Bool {
+      BridgeOrigin.allows(mainFrame: main, scheme: scheme, host: host, port: port, site: "2.inflite.ai")
+    }
+    XCTAssertTrue(allows())
+    XCTAssertTrue(allows(true, "https", "2.inflite.ai", 443))
+    XCTAssertFalse(allows(false), "a frame")
+    XCTAssertFalse(allows(true, "http"))
+    XCTAssertFalse(allows(true, "https", "2.inflite.ai", 8443))
+    for host in ["inflite.ai", "a.2.inflite.ai", "2-next.inflite.ai", "2.inflite.ai.example", ""] { XCTAssertFalse(allows(true, "https", host), host) }
+    XCTAssertFalse(BridgeOrigin.allows(mainFrame: true, scheme: "https", host: "", port: 0, site: ""))
+  }
+
+  func testWhatTheAppSaysOfItself() throws {
+    let said = try XCTUnwrap(fixture["hello"] as? [String: Any])
+    let hello = try JSONDecoder.inflite.decode(HelloAnswer.self, from: JSONSerialization.data(withJSONObject: said))
+    XCTAssertEqual(hello.words as NSDictionary, said as NSDictionary)
+    XCTAssertNotNil(hello.pass)
+    XCTAssertEqual(hello.can.ride, true)
+    let nobody = HelloAnswer(
+      app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
+    XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")
+  }
+
+  func testSomethingShared() throws {
+    let said = try XCTUnwrap(fixture["toSeal"] as? [String: Any])
+    let id = try XCTUnwrap(UUID(uuidString: try XCTUnwrap(said["id"] as? String)))
+    let at = try XCTUnwrap(Date(inflite: try XCTUnwrap(said["at"] as? String)))
+    let one = ToSeal(id: id, at: at, title: said["title"] as? String ?? "", text: said["text"] as? String, link: said["link"] as? String)
+    XCTAssertEqual(one.words as NSDictionary, said as NSDictionary)
+    XCTAssertEqual(Set(ToSeal(id: id, at: at, title: "Soup", text: nil, link: nil).words.keys), ["id", "at", "title"])
+  }
+
+  func testWhatTheAppTellsThePage() throws {
+    for said in try list("events") {
+      let event: FromApp
+      switch said["t"] as? String {
+      case "go": event = .go(try XCTUnwrap(said["url"] as? String))
+      case "shares": event = .shares
+      case "state":
+        let hello = try XCTUnwrap(said["hello"] as? [String: Any])
+        event = .state(try JSONDecoder.inflite.decode(HelloAnswer.self, from: JSONSerialization.data(withJSONObject: hello)))
+      case "ride": event = .ride(try JSONDecoder().decode(RideNow.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(said["now"]))))
+      default: return XCTFail("nothing the app says")
+      }
+      XCTAssertEqual(event.words as NSDictionary, said as NSDictionary)
+    }
+  }
+}

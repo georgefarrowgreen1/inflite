@@ -1,0 +1,38 @@
+/* over the rain map: a warning at the top of it */
+.i-weather-map > .i-weather-over { position: absolute; z-index: 6; inset: 10px 64px auto 10px; display: flex; pointer-events: none; }
+.i-weather-map > .i-weather-over:empty { display: none; }
+.i-weather-over > .i-weather-chip { pointer-events: auto; min-height: var(--tap); padding: var(--s1) var(--s4) var(--s1) var(--s3); border: 0; border-radius: 22px; min-width: var(--tap); justify-content: center; text-align: start; line-height: 1.25; cursor: pointer; box-shadow: var(--shade); transition: transform var(--quick) var(--ease); }
+.i-weather-chip > .i-glyph { flex: none; }
+.i-weather-over > .i-weather-chip:has(> .i-sr) { padding: 0; } .i-weather-chip:has(> .i-sr) > .i-glyph { width: 20px; height: 20px; }
+.i-weather-chip:active { transform: scale(.98); }
+/* Nothing's on it that isn't needed to read it. On the rain, places are only a dot and a name, what its colours are is there while the layers are open, and what the
+   map says of the rain has the bar's second line, for as long as that's at now. The rest of the time that line is the bar's own word for what it shows */
+.i-weather-map > [class~="wx-radar"] { bottom: 0; }
+.i-weather-map :is([class~="map-scale"], [class~="radar-dry"], [class~="rs-hourly"], [class~="rs-div"], [class~="rs-t"]) { visibility: hidden; }
+.i-weather-map[class] > [data-layer="rain"]:not(:has([class~="layer-menu"]:not([hidden]))) [class~="wx-radar-top"], .i-weather-map[class] > [data-layer="rain"] :is([class~="mp-bubble"], [class~="mo-b"]) { display: none; }
+.i-weather-map [class~="map-other"]::before { content: ""; position: absolute; inset: -22px; }
+.i-weather-map[class] > [data-layer="rain"] [class~="mp-dot"] { width: 16px; height: 16px; left: -8px; top: -8px; border-width: 3px; }
+.i-weather-map[class] > [data-layer="rain"] [class~="mp-name"] { top: 12px; }
+.i-weather-map[class] > [data-layer="rain"] [class~="mo-dot"] { width: 10px; height: 10px; left: -5px; top: -5px; box-shadow: 0 0 0 2px var(--mut); }
+.i-weather-map[class] > [data-layer="rain"] [class~="mo-n"] { top: 9px; }
+.i-weather-map > [data-layer="rain"] [class~="map-other"]:focus-visible > [class~="mo-dot"] { outline: 2px solid var(--link); outline-offset: 3px; }
+.i-weather-time { grid-area: time; min-width: 0; padding-inline-end: var(--s6); }
+.i-weather-time > [class~="radar-time"] { display: flex; flex-direction: column-reverse; }
+.i-weather-map[class] .i-weather-time > [class~="radar-time"] [class~="rt-rel"] { font-size: var(--t3); font-weight: var(--bold); color: var(--ink); }
+.i-weather-map[class] .i-weather-time :is([class~="radar-time"] > [class~="rt-k"], .i-weather-rain) { font-size: var(--t2); font-weight: 400; line-height: 1.3; color: var(--mut); }
+.i-weather-map > :not([data-layer="rain"][data-now]) .i-weather-rain, .i-weather-map > [data-layer="rain"][data-now] .i-weather-time:has(.i-weather-rain:not(:empty)) [class~="rt-k"] { display: none; }
+/* (what's been asked of a spot goes by itself) */
+.i-weather-map [class~="map-read"] { animation: i-weather-read .3s 7s forwards; }
+@keyframes i-weather-read { to { opacity: 0; visibility: hidden; } }
+/* (who made it is a © in the bar's corner, or above what's said in its place, and opens all of them. Their names are beside it at first, but not on a small map) */
+.i-weather-map[class] > [class~="wx-radar"] button[class~="radar-credit"] { z-index: 605; top: auto; bottom: calc(var(--foot, 0px) + 12px); right: max(20px, 50% - 270px); color: var(--mut); background: none; box-shadow: none; }
+.i-weather-map[class] > [class~="wx-radar"][data-rain="here"] button[class~="radar-credit"] { bottom: calc(var(--foot, 0px) - 36px); }
+.i-weather-map[class] button[class~="radar-credit"] > [class~="rc-t"] { top: auto; bottom: 0; }
+@container (max-width: 32rem) { .i-weather-map[class] button[class~="radar-credit"] > [class~="rc-t"] { display: none; } }
+/* (the place it's about is over another that's nearly on it, unless that one has the keyboard, and what's been asked of a spot is over both) */
+.i-weather-map [class~="map-pin"] { z-index: 1; }
+.i-weather-map :is([class~="map-other"]:focus-visible, [class~="map-read"]) { z-index: 2; }
+/* (the map's own menu opens over all of that) */
+.i-weather-map:has([class~="layer-menu"]:not([hidden])) > .i-weather-over { visibility: hidden; }
+@media (hover: hover) { .i-weather-chip:hover { text-decoration: underline; } }
+@media (forced-colors: active) { .i-weather-over > .i-weather-chip { border: 1px solid; } }

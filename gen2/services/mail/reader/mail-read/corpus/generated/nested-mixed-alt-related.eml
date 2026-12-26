@@ -1,0 +1,46 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: nested-mixed-alt-related
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: multipart/alternative; boundary="b2"
+
+--b2
+Content-Type: text/plain
+
+Plain version
+--b2
+Content-Type: text/html
+
+<p>HTML version</p>
+--b2--
+
+--b1
+Content-Type: multipart/related; boundary="b3"
+
+--b3
+Content-Type: text/html
+
+<p>Related <img src=cid:img1></p>
+--b3
+Content-Type: image/png
+Content-ID: <img1@example.com>
+Content-Disposition: inline
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8w
+MTIzNDU2Nzg5Ojs8PT4/
+--b3--
+--b1
+Content-Type: application/pdf; name="report.pdf"
+Content-Disposition: attachment; filename="report.pdf"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8w
+MTIzNDU2Nzg5Ojs8PT4/
+
+--b1--

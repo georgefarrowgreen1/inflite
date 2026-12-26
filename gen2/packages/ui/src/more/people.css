@@ -1,0 +1,20 @@
+/* The list of people and chats: people.tsx. */
+.i-people-line:not(:last-child) > .i-li { border-bottom: 1px solid var(--hair); }
+:is(.i-pane, .i-sheet) .i-people-line:not(:last-child) > .i-li { border-color: var(--line); }
+.i-people-line em { font-style: normal; color: var(--ink); margin-inline-end: var(--s1); font-weight: var(--bold); }
+.i-people-line p[data-live] { color: var(--good); }
+.i-people-end { display: flex; align-items: center; gap: var(--s2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.i-people-end > .i-glyph { width: 15px; height: 15px; }
+.i-people-end > .i-unread[data-marked] { min-width: 12px; min-height: 12px; padding: 0; }
+/* (it lies over what the line ends with, so that nothing moves when it comes) */
+.i-people-more { position: absolute; inset-inline-end: calc(-1 * var(--s2)); top: 50%; translate: 0 -50%; z-index: 1; padding-inline-start: var(--s3); background: var(--row); opacity: 0; pointer-events: none; transition: opacity var(--quick); }
+@media (hover: hover) { .i-li:is(:hover, :focus-within) .i-people-more { opacity: 1; pointer-events: auto; } .i-li:is(:hover, :focus-within) .i-people-more + .i-people-end { visibility: hidden; } }
+@media (hover: none) {
+  .i-people-more:not(:has(:focus-visible)) { inset-inline-end: var(--s7); width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .i-people-more:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+  .i-people-line[data-more], .i-people-line[data-more] a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+/* (what was looked for may be some way along) */
+.i-people-line .i-li p:has(> .i-people-mark) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.i-people-mark { background: var(--lime-tint); color: var(--ink); font-weight: var(--bold); border-radius: 3px; }
+@media (forced-colors: active) { .i-people-mark { background: Mark; color: MarkText; } }

@@ -1,0 +1,43 @@
+// Streams, timers, connections to other services, notifications and webhooks. One Durable Object for each account, and Astra's rooms.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-live",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // (no line for each request: it would hold the whole address, and an invitation’s code can be in one)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // No address of its own: only the services bound to it can reach it.
+  "workers_dev": false, "preview_urls": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-live", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }, { "name": "WORLD", "class_name": "World" }, { "name": "PAIR", "class_name": "Pair" }] },
+  // (staging's as well. A new kind of object is for good: Cloudflare won't put back a version from before it, so its release has a line in tools/floor.mjs. Never delete or rename one: what's in it goes too)
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }, { "tag": "v2", "new_sqlite_classes": ["World", "Pair"] }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "inflite2-jobs" }],
+    // (it gives up on a job itself, after eight tries: these only catch what it couldn't)
+    "consumers": [
+      { "queue": "inflite2-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-jobs-dead" },
+      // …and what they catch is written down, for whoever runs InFlite to see and try again (src/running.ts). After its last try a job is gone, so it has as many as there can be
+      { "queue": "inflite2-jobs-dead", "max_batch_size": 20, "max_retries": 100 }
+    ]
+  },
+  "services": [{ "binding": "CORE", "service": "inflite2-core" }, { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "CHAT", "service": "inflite2-chat" }, { "binding": "GEN1", "service": "inflite-apps" }],
+  // MOVES: what may move here from the first generation, and for whom: "diary:owner,files:ask,weather:all", or "photo:must", which nobody can refuse or take back (src/moving.ts). Empty: nothing is offered. (Everything has to come but Astra, which comes by itself and may be taken back)
+  // ORIGINS: every address of ours. Someone signing in to another service is sent back to the one they left from.
+  "vars": { "ORIGIN": "https://inflite.ai", "ORIGINS": "https://inflite.ai,https://weather.inflite.ai", "APPLE_APP": "", "MOVES": "diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must,astra:all" },
+  // KEEP_KEY locks people's sign-ins to other services at rest: never change it. A service people sign in to is there to connect once
+  // its own two are set: GOOGLE_ID and GOOGLE_SECRET, MICROSOFT_, STRAVA_, WAHOO_. The iPhone app can be notified once APPLE_APP (above:
+  // the owner's team id, a dot, and the app's bundle id) and two more secrets are set: APNS_KEY_ID and APNS_KEY, an Apple push key's id
+  // and its .p8 text.
+  "secrets": { "required": ["GEN2_KEY", "KEEP_KEY"] },
+
+  "env": { "next": {
+    "name": "inflite2-next-live", "workers_dev": false, "preview_urls": false,
+    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-live", "migrations_dir": "migrations" }],
+    "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }, { "name": "WORLD", "class_name": "World" }, { "name": "PAIR", "class_name": "Pair" }] },
+    "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }], "consumers": [{ "queue": "inflite2-next-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-next-jobs-dead" }, { "queue": "inflite2-next-jobs-dead", "max_batch_size": 20, "max_retries": 100 }] },
+    "services": [{ "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "CHAT", "service": "inflite2-next-chat" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "ORIGINS": "https://2-next.inflite.ai,https://1.2-next.inflite.ai,https://1-weather.2-next.inflite.ai", "APPLE_APP": "", "MOVES": "diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must,astra:all" },
+    "secrets": { "required": ["GEN2_KEY", "KEEP_KEY"] }
+  } }
+}

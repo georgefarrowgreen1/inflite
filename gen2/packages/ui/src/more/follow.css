@@ -1,0 +1,22 @@
+/* following a route: it's what's looked at, so on a phone the reading above it gives way, and it never has less room than it can be read in */
+.i-follow { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) auto; gap: var(--s2); min-height: 100%; } .i-ride-side > .i-follow { height: auto; }
+.i-follow[data-opening] { grid-template-rows: auto; padding: var(--s4); }
+/* (measured by its own box, so that a map with little room keeps its buttons together) */
+.i-follow-map { container: way / size; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 150px; border-radius: var(--r-sheet); overflow: clip; } .i-follow-map > .i-map { min-height: 0; } .i-follow-map .i-fitness-route { min-height: 0; } .i-follow-map .i-fitness-route svg { height: 100%; max-height: none; }
+.i-follow-by { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); align-content: end; }
+.i-follow-card { background: var(--surface); border-radius: var(--r-card); padding: var(--s3) var(--s4); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); } .i-follow-card[data-off] { background: var(--bad-tint); }
+.i-follow-says { display: flex; align-items: center; gap: var(--s3); } .i-follow-says p { flex: 1; container-type: inline-size; } .i-follow-turn { flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .i-follow-turn[data-over] { scale: -1 1; }
+/* (as large as goes on one line. What's too long for that at a size that's easily read has two) */
+.i-follow-says b { display: block; font-size: max(var(--t5), min(var(--t7), 100cqi / (var(--n) * .54))); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; text-wrap: balance; } .i-follow-says small { display: block; font-size: var(--t3); color: var(--mut); } .i-follow-card[data-off] small { color: var(--ink); }
+.i-follow-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); } .i-follow-figs li { container-type: inline-size; } .i-follow-figs .i-ride-read[data-size="cell"] b { font-size: min(var(--t7), 100cqi / (var(--n) * .62)); }
+.i-follow-does { display: flex; gap: var(--s2); } .i-follow-does .i-btn { flex: 1; } .i-ride-side .i-follow-does .i-btn { padding-inline: var(--s2); } .i-follow-does .i-round { flex: none; width: 64px; height: 64px; }
+.i-follow-note { background: var(--surface); border-radius: var(--r-sheet); padding: var(--s5); display: grid; gap: var(--s4); align-content: start; font-size: var(--t4); } .i-ride-side > .i-follow-note { height: auto; min-height: 100%; } .i-follow-note h2 { font-size: var(--t5); font-weight: 700; letter-spacing: -.02em; }
+
+.i-ride-in:has(.i-follow, .i-follow-note) { grid-template-rows: auto minmax(calc(230px + 11rem), 1fr); }
+@container ride (orientation: portrait) and (max-width: 699.98px) { .i-ride-in:has(.i-follow) .i-ride-now { padding: var(--s3) var(--s4); } .i-ride-in:has(.i-follow) .i-ride-read[data-size="main"] b { font-size: min(calc(var(--t7) * 1.3), 100cqi / (var(--n) * .62)); } }
+@container ride (min-width: 700px) and (orientation: landscape) { .i-ride-in:has(.i-follow, .i-follow-note) { grid-template-rows: minmax(0, 1fr); } }
+/* a phone on its side: more of it for the way, with what's said beside the map */
+@container ride (max-height: 30rem) and (min-width: 700px) {
+  .i-ride-in:has(.i-follow, .i-follow-note) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .i-follow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: minmax(0, 1fr); } .i-follow-map { min-height: 0; } .i-follow-card { padding: var(--s2) var(--s3); } .i-follow-turn { width: 40px; height: 40px; }
+}
+@media (forced-colors: active) { .i-follow-card, .i-follow-note { border: 1px solid; } }

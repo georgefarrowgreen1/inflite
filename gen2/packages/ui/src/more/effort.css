@@ -1,0 +1,27 @@
+/* one activity, looked into: the key to its colours, and its laps */
+.i-effort-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0; padding: 0; list-style: none; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; }
+.i-effort-key li { display: inline-flex; align-items: center; gap: 6px; } .i-effort-key i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--hard); }
+.i-effort-key [data-level="1"] { --hard: var(--effort-1); } .i-effort-key [data-level="2"] { --hard: var(--effort-2); } .i-effort-key [data-level="3"] { --hard: var(--effort-3); } .i-effort-key [data-level="4"] { --hard: var(--effort-4); } .i-effort-key [data-level="5"] { --hard: var(--effort-5); } .i-effort-key [data-level="6"] { --hard: var(--effort-6); } .i-effort-key [data-level="7"] { --hard: var(--effort-7); }
+
+.i-effort-laps { background: var(--surface); border-radius: var(--r-card); padding: var(--s2) var(--s1); font-size: var(--t2); font-variant-numeric: tabular-nums; } .i-pane .i-effort-laps { background: var(--ground); }
+.i-effort-laps ol { list-style: none; margin: 0; padding: 0; } .i-effort-laps li + li { border-top: 1px solid var(--hair); }
+.i-effort-laps :is(p, button) { display: grid; grid-template-columns: var(--cols) minmax(0, 1fr); gap: var(--s2); align-items: center; width: 100%; margin: 0; padding: var(--s1) var(--s3); text-align: start; }
+.i-effort-laps p { color: var(--mut); font-size: var(--t1); } .i-effort-laps span { white-space: nowrap; } .i-effort-laps p span { font-size: var(--t1); }
+.i-effort-laps button { min-height: 44px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-field); } .i-effort-laps button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.i-effort-laps button[aria-pressed="true"] { background: var(--sunk); } .i-effort-laps button span:first-child { color: var(--mut); } .i-effort-laps button [data-of="main"] { font-weight: var(--bold); }
+.i-effort-laps button > i { height: 8px; border-radius: var(--r-pill); background: var(--dry); overflow: hidden; } .i-effort-laps i > i { display: block; height: 100%; width: var(--v); border-radius: inherit; background: var(--rain); }
+/* with words this large they don't all go on one line: each lap takes as many as it needs */
+.i-effort-laps { container-type: inline-size; } @container (max-width: 17rem) { .i-effort-laps :is(p, button) { display: flex; flex-wrap: wrap; } .i-effort-laps button > i { flex: 1 0 100%; } }
+@media (hover: hover) { .i-effort-laps button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--sunk) 55%, transparent); } }
+@media (forced-colors: active) { .i-effort-key i, .i-effort-laps i { forced-color-adjust: none; } .i-effort-laps i > i { background: Highlight; } .i-effort-laps button > i { border: 1px solid CanvasText; } .i-effort-laps button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; } }
+
+.i-effort-edit { display: grid; gap: var(--s3); padding: var(--s2) var(--s4) var(--s4); } .i-ls > .i-effort-edit { border-top: 0; }
+
+.i-effort-map { position: relative; } .i-effort-map > span { display: none; } .i-effort-map:has(> .i-map[data-still][data-is="here"]) > span { position: absolute; inset: var(--s3) var(--s3) auto auto; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); box-shadow: var(--shade); pointer-events: none; }
+.i-effort-map > span svg { width: 20px; height: 20px; }
+.i-effort-whole { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ground); color: var(--ink); } .i-effort-whole[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .i-effort-whole::backdrop { background: var(--ground); }
+.i-effort-whole > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: max(var(--s2), env(safe-area-inset-top)) max(var(--s3), env(safe-area-inset-right)) var(--s2) max(var(--s4), env(safe-area-inset-left)); } .i-effort-whole > header h2 { margin: 0; font-size: var(--t4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.i-effort-whole > div { min-height: 0; } .i-effort-whole .i-map { height: 100%; border-radius: 0; } .i-effort-whole > footer { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) max(var(--s4), env(safe-area-inset-bottom)); }
+
+.i-effort-list { container-type: inline-size; } .i-effort-list > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); align-content: start; max-width: 640px; } .i-effort-list > div > div:empty { display: none; }
+@container (min-width: 900px) { .i-effort-list > div:has(> [data-of="side"]) { max-width: none; grid-template-columns: minmax(0, 640px) minmax(0, 320px); grid-template-rows: auto 1fr; justify-content: space-between; } .i-effort-list > div > div { grid-column: 1; } .i-effort-list > div > [data-of="side"] { grid-area: 1 / 2 / span 2; } }

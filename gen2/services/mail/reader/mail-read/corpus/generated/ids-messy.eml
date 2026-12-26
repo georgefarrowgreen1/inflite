@@ -1,0 +1,8 @@
+From: s@example.com
+Message-ID:  <with space@example.com> (comment)
+Subject: ids
+In-Reply-To: <a@example.com> <b@example.com>
+References: <r1@example.com>
+ <r2@example.com>   <r3@example.com>
+
+Hello there.

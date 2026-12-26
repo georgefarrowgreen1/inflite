@@ -1,0 +1,141 @@
+/* charts, in four inks: the thing itself in ink, what it's compared with in a dashed grey, an amount in blue, and how hard in one warm ramp */
+.i-chart-whole { --h: 168px; --gutter: max(2.9rem, calc(var(--wide, 0) * .6 * var(--t1) + var(--s3))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); container-type: inline-size; }
+.i-chart-whole[data-short] { --h: 88px; }
+.i-chart-whole .i-chart-read { margin: 0; font-size: var(--t2); color: var(--mut); display: flex; flex-wrap: wrap; gap: 0 var(--s2); font-variant-numeric: tabular-nums; min-height: 2.8em; align-content: start; }
+.i-chart-read b { color: var(--ink); font-weight: var(--bold); }
+.i-chart-read [data-mark]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-inline: 3px 7px; rotate: 45deg; border-radius: 2px; border: 2px solid var(--ink); vertical-align: .05em; }
+.i-chart-body { padding-top: var(--s2); display: grid; grid-template-columns: var(--gutter) minmax(0, 1fr); }
+.i-chart-y, .i-chart-x { position: relative; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; }
+.i-chart-y span { position: absolute; inset-inline-start: 0; top: var(--y); translate: 0 -50%; white-space: nowrap; }
+.i-chart-x { grid-column: 2; height: 1.7em; }
+.i-chart-x span { position: absolute; left: var(--x); top: var(--s1); translate: -50% 0; white-space: nowrap; }
+.i-chart-x span[data-start] { translate: 0 0; } .i-chart-x span[data-end] { left: auto; right: 0; translate: 0 0; }
+/* (with little room, an hour and a bit is too long to write: whole hours are enough) */
+@container (max-width: 26rem) { .i-chart-x[data-many="all"] span:nth-child(even), .i-chart-x span[data-odd] { display: none; } }
+@container (max-width: 16rem) { .i-chart-x span:nth-child(even), .i-chart-x[data-many] span:not(:nth-child(4n + 1)) { display: none; } .i-chart-x span[data-late] { left: auto; right: 0; translate: 0 0; } }
+@container (max-width: 24rem) { .i-chart-whole .i-chart-read[data-more] { min-height: 4.2em; } }
+
+.i-chart-plot { position: relative; isolation: isolate; height: var(--h); touch-action: pan-y; cursor: crosshair; border-radius: var(--s2); }
+.i-chart-plot:has(:focus-visible), .i-chart-traces:has(> :focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.i-chart-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.i-chart-plot path { fill: none; vector-effect: non-scaling-stroke; }
+.i-chart-plot [data-part="grid"] { stroke: var(--line); } .i-chart-plot [data-part="zero"] { stroke: var(--mut); }
+.i-chart-plot [data-part="day"] { stroke: var(--mut); stroke-dasharray: 2 4; }
+.i-chart-plot :is([data-part="line"], [data-part="ahead"]) { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.i-chart-plot [data-part="dot"] { stroke: var(--ink); stroke-width: 7; stroke-linecap: round; } .i-chart-plot [data-second] { stroke: var(--mut); } .i-chart-plot [data-part="dot"][data-ahead] { stroke-width: 4; }
+.i-chart-plot [data-part="ahead"] { stroke-dasharray: 1 5; }
+.i-chart-plot [data-part="second"] { stroke: var(--mut); stroke-width: 2; stroke-dasharray: 5 4; stroke-linejoin: round; }
+.i-chart-plot [data-part="area"] { fill: var(--rain); opacity: .14; }
+.i-chart-plot [data-part="ground"] { fill: var(--dry); }
+.i-chart-plot input, .i-chart-traces > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+/* (with no room for all of a day's name, it goes to a second line that isn't seen: its dotted line is still there, and what's read says the day) */
+.i-chart-day { position: absolute; left: var(--x); top: 0; display: flex; flex-wrap: wrap; box-sizing: border-box; width: var(--room); height: 1.5em; line-height: 1.5; overflow: hidden; font-size: var(--t1); color: var(--mut); pointer-events: none; white-space: nowrap; }
+.i-chart-day::before { content: ""; width: var(--s1); height: 1.5em; }
+
+/* (always 2px between them, however many there are, and never wider than a bar needs to be) */
+.i-chart-bars { position: absolute; inset: 0; pointer-events: none; }
+.i-chart-bars i { --bar: max(1px, min(28px, 76% / var(--n), 100% / var(--n) - 2px)); --in: var(--rain); position: absolute; left: calc(var(--x) - var(--bar) / 2); top: var(--t); width: var(--bar); height: max(2px, var(--v)); border-radius: 4px 4px 0 0; background: var(--in); }
+.i-chart-bars[data-two] i { --bar: max(1px, min(18px, 38% / var(--n), 50% / var(--n) - 2px)); left: calc(var(--x) - var(--bar) - 1px); }
+.i-chart-bars[data-two] i[data-part="other"] { left: calc(var(--x) + 1px); --in: var(--ink); }
+.i-chart-bars i[data-down] { border-radius: 0 0 4px 4px; }
+.i-chart-bars i[data-level] { --in: var(--hard); }
+.i-chart-bars i[data-ahead] { background: none; border: 1.5px solid var(--in); }
+
+/* what the ground's made of: a pattern as well as a shade, and never the height, which is the line's to say */
+.i-chart-ground { position: absolute; inset: 0; clip-path: var(--land); background: var(--dry); pointer-events: none; }
+.i-chart-ground i { position: absolute; inset-block: 0; left: var(--a); width: var(--w); }
+.i-chart-whole [data-as="paved"] { background: color-mix(in oklch, var(--mut) 38%, var(--surface)); }
+.i-chart-whole [data-as="gravel"] { background: radial-gradient(circle at 2px 2px, var(--mut) 1.3px, transparent 1.8px) 0 0 / 7px 7px, var(--dry); }
+.i-chart-whole [data-as="rough"] { background: repeating-linear-gradient(45deg, var(--mut) 0 2px, transparent 2px 6px), var(--dry); }
+.i-chart-whole [data-as="unknown"] { background: var(--dry); }
+
+.i-chart-at { position: absolute; left: var(--x); top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--focus); pointer-events: none; }
+.i-chart-at::after, .i-chart-too { content: ""; position: absolute; left: 50%; top: var(--y); width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: var(--focus); border: 2px solid var(--surface); }
+.i-chart-too { left: var(--x); background: var(--surface); border-color: var(--focus); pointer-events: none; }
+.i-chart-at[data-none]::after { content: none; }
+/* (dots are taller than a line needs, and one among many is a ring by itself with no line down from it) */
+.i-chart-whole[data-dots] { --h: 240px; } .i-chart-at[data-dot] { background: none; } .i-chart-plot [data-part="dot"][data-many] { opacity: .62; }
+.i-chart-whole .i-chart-name { margin: 0; font-size: var(--t1); color: var(--mut); } .i-chart-name[data-of="across"] { text-align: end; }
+/* (under a bar's place, so that the bars themselves stay as they are) */
+.i-chart-at[data-bar] { width: calc(100% / var(--n)); margin-left: calc(-50% / var(--n)); border-radius: 4px; opacity: .16; z-index: -1; }
+.i-chart-at[data-bar]::after { content: none; }
+.i-chart-mark { position: absolute; left: var(--x); top: var(--y); width: 11px; height: 11px; translate: -50% -50%; rotate: 45deg; border-radius: 2px; background: var(--surface); border: 2px solid var(--ink); pointer-events: none; }
+
+.i-chart-whole .i-chart-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0; font-size: var(--t1); color: var(--mut); }
+.i-chart-key span { display: inline-flex; align-items: center; gap: 6px; }
+.i-chart-key i { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+.i-chart-key [data-of="line"] { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--ink); }
+.i-chart-key [data-of="line"][data-second] { border-top: 2px dashed var(--mut); } .i-chart-key [data-of="line"][data-ahead] { border-top-style: dotted; }
+.i-chart-key [data-of="bar"] { background: var(--rain); } .i-chart-key [data-of="bar"][data-second] { background: var(--ink); } .i-chart-key [data-of="bar"][data-level] { background: var(--hard); }
+.i-chart-key [data-of="bar"][data-ahead] { background: none; border: 1.5px solid var(--rain); }
+.i-chart-key [data-of="ground"] { width: 18px; }
+.i-chart-key [data-of="mark"] { width: 9px; height: 9px; margin-inline: 2px; rotate: 45deg; border-radius: 2px; border: 2px solid var(--ink); }
+
+:is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="1"] { --hard: var(--effort-1); } :is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="2"] { --hard: var(--effort-2); }
+:is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="3"] { --hard: var(--effort-3); } :is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="4"] { --hard: var(--effort-4); }
+:is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="5"] { --hard: var(--effort-5); } :is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="6"] { --hard: var(--effort-6); }
+:is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="7"] { --hard: var(--effort-7); }
+
+.i-chart-table { max-height: 420px; overflow: auto; border-radius: var(--r-field); background: var(--surface); }
+:is(.i-pane, .i-sheet) .i-card .i-chart-table { background: none; }
+.i-chart-table table { border-collapse: collapse; width: 100%; font-size: var(--t2); font-variant-numeric: tabular-nums; }
+.i-chart-table :is(th, td) { text-align: start; font-weight: 400; padding: var(--s2) var(--s2); border-bottom: 1px solid var(--hair); }
+.i-chart-table tbody th { font-weight: var(--bold); white-space: nowrap; }
+.i-chart-table thead th { position: sticky; top: 0; background: var(--surface); color: var(--mut); font-size: var(--t1); }
+:is(.i-pane, .i-sheet) .i-card .i-chart-table thead th { background: var(--ground); }
+
+/* several on one clock: what each is, the ends of its own scale, and its line */
+.i-chart-whole:has(> .i-chart-traces) .i-chart-read { min-height: 1.4em; }
+.i-chart-traces { position: relative; display: grid; gap: 22px; border-radius: var(--s2); padding-block: var(--s1); }
+.i-chart-trace { display: grid; grid-template-columns: 5.6rem auto minmax(0, 1fr); gap: 0 var(--s2); align-items: center; }
+.i-chart-trace .i-chart-plot { --h: 56px; border-radius: 0; }
+.i-chart-whole .i-chart-trace p { margin: 0; font-size: var(--t1); color: var(--mut); }
+.i-chart-trace p b { display: block; font-size: var(--t4); line-height: 1.3; font-weight: var(--bold); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.i-chart-trace p small { margin-inline-start: 3px; font-size: var(--t1); font-weight: 400; color: var(--mut); }
+.i-chart-ends { display: flex; flex-direction: column; justify-content: space-between; align-items: end; align-self: stretch; min-width: 2.2rem; margin-block: -.55em; font-size: var(--t1); line-height: 1.1; color: var(--mut); font-variant-numeric: tabular-nums; }
+.i-chart-band { position: absolute; inset-block: 0; left: var(--a); width: var(--w); background: color-mix(in oklch, var(--focus) 18%, transparent); border-inline: 1px solid var(--focus); pointer-events: none; }
+.i-chart-do { display: flex; margin-inline-start: calc(-1 * var(--s2)); }
+/* (with large text, or no room, each line goes under its own name) */
+@container (max-width: 15rem) { .i-chart-trace { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--s2); } .i-chart-trace p { grid-column: 1 / -1; } }
+
+/* a session: as wide as it's long, as tall as it's hard */
+.i-chart-shape[data-small] { display: block; flex: none; width: clamp(64px, 22vw, 120px); height: 38px; }
+.i-chart-shape:not([data-small], [data-side]) { --gutter: 0px; }
+.i-chart-shape .i-chart-body { padding-top: 0; }
+.i-chart-steps { display: block; position: relative; height: var(--h, 100%); border-bottom: 1px solid var(--line); }
+.i-chart-steps > i:not(.i-chart-at) { position: absolute; inset-block: 0; left: var(--x); width: max(1px, calc(var(--w) - min(2px, var(--w) * .2))); background: var(--hard, var(--mut)); clip-path: polygon(0 100%, 0 var(--a), 100% var(--b), 100% 100%); }
+.i-chart-steps > i[data-open]:not(.i-chart-at), .i-chart-key i[data-open] { background: repeating-linear-gradient(45deg, var(--mut) 0 2px, transparent 2px 6px), var(--dry); }
+.i-chart-steps u { position: absolute; inset-inline: 0; top: var(--y); border-top: 1px solid var(--line); } .i-chart-steps u[data-one] { border-top: 1px dashed var(--mut); z-index: 1; }
+
+.i-chart-spark { width: 64px; height: 24px; flex: none; overflow: visible; }
+.i-chart-spark path { fill: none; stroke: var(--ink); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; } .i-chart-spark [data-part="dot"] { stroke-width: 4; }
+
+.i-chart-mix { display: grid; gap: var(--s3); }
+.i-chart-mix li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s3); font-size: var(--t2); font-variant-numeric: tabular-nums; }
+.i-chart-mix li > span { overflow-wrap: anywhere; } .i-chart-mix li > b { font-weight: var(--bold); }
+.i-chart-mix li > i { grid-column: 1 / -1; height: 8px; border-radius: var(--r-pill); background: var(--dry); overflow: hidden; }
+.i-chart-mix li > i > i { display: block; height: 100%; width: var(--v); min-width: 3px; border-radius: inherit; background: var(--hard, var(--rain)); }
+.i-chart-mix li[data-rest] { color: var(--mut); } .i-chart-mix li[data-rest] > i > i { background: var(--mut); }
+
+.i-chart-meter { display: grid; gap: var(--s2); }
+.i-chart-meter > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); margin: 0; font-size: var(--t2); color: var(--mut); font-variant-numeric: tabular-nums; }
+.i-chart-meter > p b { color: var(--ink); font-weight: var(--bold); }
+.i-chart-meter > div { display: flex; gap: 2px; height: 12px; border-radius: var(--r-pill); background: var(--dry); overflow: hidden; }
+.i-chart-meter > div > i { width: var(--v); min-width: 3px; }
+.i-chart-meter [data-n="1"] { background: var(--rain); } .i-chart-meter [data-n="2"] { background: var(--ink); } .i-chart-meter [data-n="3"] { background: var(--mut); } .i-chart-meter [data-n="4"] { background: repeating-linear-gradient(45deg, var(--mut) 0 2px, transparent 2px 5px); }
+.i-chart-meter > ul { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-size: var(--t1); color: var(--mut); }
+.i-chart-meter li { display: inline-flex; align-items: center; gap: 6px; } .i-chart-meter li i { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+
+/* a change: the arrow and the word say it, and the colour only agrees */
+.i-chart-move { display: inline-flex; align-items: flex-start; gap: 3px; font-size: var(--t2); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mut); }
+.i-chart-move[data-of="up"] { color: var(--good); } .i-chart-move[data-of="down"] { color: var(--bad); }
+/* (beside its first line, however many there are) */
+.i-chart-move .i-glyph { flex: none; width: 1.15em; height: 1.15em; margin-block: calc((1lh - 1.15em) / 2); }
+
+@media (forced-colors: active) {
+  .i-chart-plot :is([data-part="line"], [data-part="dot"], [data-part="ahead"], [data-part="grid"], [data-part="zero"], [data-part="day"]), .i-chart-spark path { stroke: CanvasText; } .i-chart-plot [data-part="second"] { stroke: LinkText; } .i-chart-plot :is([data-part="area"], [data-part="ground"]) { fill: none; }
+  /* (how hard and what ground keep their own, since a system colour can't tell them apart) */
+  .i-chart-at, .i-chart-at::after, .i-chart-too, .i-chart-band, .i-chart-bars i, .i-chart-steps > i, .i-chart-ground, .i-chart-key i:not([data-of="line"]), .i-chart-mix i > i, .i-chart-meter [data-n] { forced-color-adjust: none; }
+  .i-chart-at, .i-chart-at::after, .i-chart-bars i:not([data-ahead], [data-level]), .i-chart-mix i > i:not([data-level]), .i-chart-meter [data-n="1"], .i-chart-key [data-of="bar"]:not([data-ahead], [data-level], [data-open]) { background: Highlight; }
+  .i-chart-bars i[data-part="other"]:not([data-ahead]), .i-chart-meter [data-n="2"], .i-chart-key [data-of="bar"][data-second] { background: CanvasText; } .i-chart-meter [data-n="3"] { background: GrayText; } .i-chart-mix li > i, .i-chart-meter > div { border: 1px solid CanvasText; }
+}

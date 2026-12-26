@@ -1,0 +1,47 @@
+/* weather: the outlook, ranges and warnings */
+.i-weather-two { display: grid; gap: var(--s4); align-items: start; }
+.i-weather-two > div { display: grid; gap: var(--s4); align-content: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1080px) { .i-weather-two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--s6); } .i-frame:has(> .i-pane[data-open]) .i-weather-two { grid-template-columns: minmax(0, 1fr); } }
+
+.i-weather-now { padding: var(--s1); }
+.i-weather-now > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.i-weather-now .i-glyph { width: 2.5rem; height: 2.5rem; stroke-width: 1.5; }
+.i-weather-now b { font-size: var(--t7); line-height: 1.05; letter-spacing: -.04em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.i-weather-now span { color: var(--mut); font-size: var(--t2); flex: 1 1 9rem; }
+.i-weather-now > p { font-size: var(--t5); line-height: 1.25; letter-spacing: -.02em; font-weight: var(--bold); margin-top: var(--s3); text-wrap: balance; }
+.i-weather-now > small { display: block; font-size: var(--t2); color: var(--mut); margin-top: var(--s2); }
+
+.i-weather-range { display: flex; align-items: center; gap: var(--s2); font-size: var(--t2); color: var(--mut); font-variant-numeric: tabular-nums; }
+.i-weather-range > span:not(.i-sr), .i-weather-range > b { min-width: 2.1em; text-align: end; }
+.i-weather-range > b { color: var(--ink); font-weight: var(--bold); }
+.i-weather-range > i { position: relative; width: clamp(40px, 14vw, 120px); height: 6px; border-radius: var(--r-pill); background: var(--dry); }
+.i-weather-range > i > i { position: absolute; inset-block: 0; inset-inline: var(--a) var(--b); min-width: 6px; border-radius: inherit; background: var(--ink); }
+
+.i-weather-range u { position: absolute; left: var(--m); top: 50%; width: 14px; height: 14px; translate: -50% -50%; border-radius: 50%; background: var(--rain); border: 3px solid var(--surface); }
+.i-pane .i-card .i-weather-range u { border-color: var(--ground); }
+/* (with a mark, the two ends are over the bar's own, since what's marked may be past them; and what's marked is under where it is, kept inside at either end) */
+.i-weather-range[data-marked] { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
+.i-weather-range[data-marked] > i { width: auto; }
+.i-weather-range > small { font-size: var(--t2); }
+.i-weather-range > small:has(+ i) { display: grid; color: var(--mut); } .i-weather-range > small:has(+ i) > span { grid-column: 2; grid-row: 1; } .i-weather-range > small:has(+ i) > span + span { justify-self: end; }
+.i-weather-range > small:has(+ i) > span:first-child:not(:last-child) { padding-inline-end: 3.2em; }
+.i-weather-range > i + small { color: var(--ink); font-weight: var(--bold); } .i-weather-range > i + small > span { display: inline-block; position: relative; left: var(--m); translate: calc(-1 * var(--m)) 0; max-width: 100%; }
+
+.i-weather-level { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px var(--s2); border-radius: var(--r-pill); font-size: var(--t2); font-weight: var(--bold); color: var(--on-lime); background: color-mix(in oklch, var(--lime) 70%, var(--hue-red)); }
+.i-weather-level .i-glyph { width: 16px; height: 16px; }
+.i-weather-level:is([data-of="amber"], [data-of="red"]) { color: var(--on-navy); background: var(--hue-amber); }
+.i-weather-level[data-of="red"] { background: var(--hue-red); }
+
+@media (forced-colors: active) {
+  .i-weather-range > i > i, .i-weather-range u { forced-color-adjust: none; background: Highlight; } .i-weather-range > i { border: 1px solid CanvasText; } .i-weather-level { border: 1px solid; }
+}
+
+/* (the map's own styles are the first generation's: these are the colours and the room it has) */
+.i-weather-map { --hd-h: 0px; --tabs-h: 0px; --ifl-surface: var(--surface); --ifl-surface-2: var(--quiet); --ifl-raised: var(--surface); --ifl-text: var(--ink); --ifl-muted: var(--mut); --ifl-line: var(--line); --ifl-press: var(--quiet); --ifl-press-icon: .94; --ifl-press-scale: .98; --acc: var(--link);
+  --ifl-glass: var(--surface); --ifl-glass-strong: var(--surface); --ifl-glass-line: var(--line); --ifl-glass-highlight: transparent; --ifl-glass-blur: none; --ifl-shadow-card: var(--lift); --ifl-shadow-control: var(--lift); --ifl-radius-card: var(--r-card); --ifl-radius-group: var(--r-card); --ifl-radius-row: var(--r-field);
+  --ifl-motion-fast: var(--quick); --ifl-motion-press: var(--quick); --ifl-motion-release: var(--calm); --ifl-motion-spring: var(--calm); --ease-out: var(--ease); --ease-spring: var(--ease); --ease-glide: var(--ease); --dur-base: var(--calm);
+  position: relative; contain: layout paint; height: max(24rem, 100dvh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); container-type: inline-size; border-radius: var(--r-card); overflow: hidden; background: var(--sunk); }
+.i-weather-map[hidden] { display: none; }
+.i-weather-map > [class~="wx-radar"]:not([data-rain="here"]) :is([class~="radar-dock"], [class~="radar-legend"], [class~="radar-status"]) { display: none; }
+.i-weather-wait { position: absolute; z-index: 5; inset: auto var(--s3) var(--s3); }
+.i-weather-wait .i-banner { background: var(--surface); box-shadow: var(--shade); }

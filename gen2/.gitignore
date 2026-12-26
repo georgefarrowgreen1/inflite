@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.state/
+test-results/
+services/web/public/
+services/web/.public-*/
+services/status/public/
+ios/Generated/
+ios/*.xcodeproj/
+ios/Config/Team.xcconfig
+services/routes/.roads*

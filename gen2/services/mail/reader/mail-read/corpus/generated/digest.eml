@@ -1,0 +1,23 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: digest
+Content-Type: multipart/digest; boundary="d1"
+
+--d1
+
+From: Bob <bob@example.com>
+To: Ann <ann@example.com>, Team: c@example.com, d@example.com;
+Cc: e@example.com
+Subject: The original
+Date: Mon, 30 Jun 2003 09:00:00 +0000
+
+Original body
+--d1
+
+From: x@example.com
+Subject: second in digest
+
+second
+--d1--
