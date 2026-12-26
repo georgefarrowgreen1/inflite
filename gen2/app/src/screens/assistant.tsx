@@ -22,7 +22,7 @@ export default function Assistant({ params }: ScreenProps) {
   return <LiveOnly of={all} what="This assistant" lines={4}>{() => w?.reach ? <One key={w.id} of={w} reach={w.reach} /> : <Gone what="That assistant" href="/settings/access" back="See what can get in" why="Its access may have ended." />}</LiveOnly>;
 }
 /** Only what's different is sent: what it has for an hour is in the list of what it has, and stays for the hour. */
-const changes = (was: Reach, to: Reach): Partial<Reach> => { const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b); return { ...(same(was.scopes, to.scopes) ? {} : { scopes: to.scopes }), ...(same(was.spaces, to.spaces) ? {} : { spaces: to.spaces }), ...(was.acts === to.acts ? {} : { acts: to.acts }), ...(was.until === to.until ? {} : { until: to.until }) }; };
+const changes = (was: Reach, to: Reach): Partial<Reach> => { const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b); return { ...(same(was.scopes, to.scopes) ? {} : { scopes: to.scopes }), ...(same(was.spaces, to.spaces) ? {} : { spaces: to.spaces }), ...(was.acts === to.acts ? {} : { acts: to.acts }), ...(was.until === to.until ? {} : { until: to.until }), ...(!!was.busy === !!to.busy ? {} : { busy: !!to.busy }) }; };
 function One({ of: w, reach }: { of: Way; reach: Reach }) {
   const { now, zone } = useNow(), spaces = useShared(), [ending, end] = useState(false), moved = movedSaid(w, location.host), over = runOut(reach, now), gone = !!moved || over, held = !gone && !!(w.paused || w.barred), did = latelySaid(w.lately), not = unchecked(w), was = useRef(reach);
   // (what's tapped shows at once, and goes back if they stop, or if it couldn't be. Asking for a passkey is left to the server, which knows what's more than it was)
@@ -32,7 +32,7 @@ function One({ of: w, reach }: { of: Way; reach: Reach }) {
     {gone ? <><Text>{moved ? 'This was connected at an address InFlite no longer has, so it can’t reach you. Add it again, then end this one.' : 'Its time is up, so it can’t see or change anything. If you still want it, add it again, then end this one.'}</Text>{again}</>
       : held ? <Stopped of={w} onEnd={() => end(true)} />
       : <>{reach.spaces === 'all' && <Heed>It can see every space you’re in, as it could before. Choose which.</Heed>}
-        <ReachLines of={shown} asked={w.asked ?? reach.scopes} known={!!w.known} spaces={spaces} now={now} zone={zone} onChange={put.put} error={put.error} />
+        <ReachLines of={shown} asked={w.asked ?? reach.scopes} known={!!w.known} spaces={spaces} now={now} zone={zone} onChange={put.put} error={put.error} busy />
         <Rows><Thing glyph="eye" wrap title={`See what ${w.name} sees`} detail="Your day, as it gets it" end={<Onward />} href={`/settings/access/${encodeURIComponent(w.id)}/sees`} /></Rows>
         <Text size={2} tone="mut">Less is at once. More needs your passkey.</Text></>}
     {did && <Text size={2} tone="mut">{`In the last 30 days: ${did.charAt(0).toLowerCase()}${did.slice(1)}.`}</Text>}<NeedsConnection>Changing this needs a connection.</NeedsConnection>

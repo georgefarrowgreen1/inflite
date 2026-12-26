@@ -22,7 +22,7 @@ const before = (scopes: string, kind: Kind): Reach => { const had = scopesIn(par
 function tidy(r: Partial<Record<keyof Reach, unknown>>, now: number, kind: Kind): Reach {
   const scopes = scopesIn(r.scopes, kind), spaces = r.spaces === 'all' ? 'all' as const : spacesIn(r.spaces), m = (r.more ?? {}) as Partial<Record<'scopes' | 'spaces' | 'until', unknown>>, until = untilIn(m.until) ?? OVER;
   const more = isOver(until, now) ? null : { scopes: less(scopesIn(m.scopes, kind), scopes), spaces: spaces === 'all' ? [] : less(spacesIn(m.spaces), spaces), until }, on = !!more && more.scopes.length + more.spaces.length > 0;
-  return { scopes, spaces, acts: readsMail(scopes) || on && readsMail(more.scopes) ? 'ask' : ACTS.find((x) => x === r.acts) ?? 'ask', until: untilIn(r.until), ...(on ? { more } : {}) };
+  return { scopes, spaces, acts: readsMail(scopes) || on && readsMail(more.scopes) ? 'ask' : ACTS.find((x) => x === r.acts) ?? 'ask', until: untilIn(r.until), ...(on ? { more } : {}), ...(r.busy === true ? { busy: true } : {}) };
 }
 export const readsMail = (scopes: readonly Scope[]) => scopes.includes('mail:read');
 /** Whether an app has ever been able to read Mail, now or not. One from before that was written down goes by the words of what's kept, so that an hour of it that's over counts too. */
@@ -46,7 +46,7 @@ const later = (a: string | null, b: string | null) => b !== null && (a === null 
 export function wider(was: Reach, now: Reach): boolean {
   const had = { scopes: less(was.scopes, was.more?.scopes), spaces: was.spaces === 'all' ? null : less(was.spaces, was.more?.spaces) };
   const beyond = (r: { scopes: Scope[]; spaces: Reach['spaces'] }) => less(r.scopes, had.scopes).length > 0 || !!had.spaces && (r.spaces === 'all' || less(r.spaces, had.spaces).length > 0);
-  if (beyond(now) || ACTS.indexOf(now.acts) > ACTS.indexOf(was.acts) || later(now.until, was.until)) return true;
+  if (beyond(now) || ACTS.indexOf(now.acts) > ACTS.indexOf(was.acts) || later(now.until, was.until) || !!now.busy && !was.busy) return true;
   if (!now.more || !beyond(now.more)) return false;
   return !was.more || later(now.more.until, was.more.until) || less(less(now.more.scopes, had.scopes), was.more.scopes).length > 0 || !!had.spaces && less(less(now.more.spaces, had.spaces), was.more.spaces).length > 0;
 }
@@ -56,6 +56,6 @@ export function changed(was: Reach, to: Partial<Reach>, now: number): Reach {
   const hour = to.more ? { ...to.more, until: iso(Math.min(Date.parse(to.more.until), now + HOUR)) } : was.more, held = to.more ? undefined : was.more, still = <T>(all: T[], those: 'all' | T[] | undefined) => those === undefined || those === 'all' || to.more ? all : all.filter((x) => those.includes(x));
   return tidy({
     scopes: to.scopes ? less(to.scopes, held?.scopes) : was.scopes, spaces: to.spaces === undefined || to.spaces === 'all' ? to.spaces ?? was.spaces : less(to.spaces, held?.spaces),
-    acts: to.acts ?? was.acts, until: to.until === undefined ? was.until : to.until, more: hour && { scopes: still(hour.scopes, to.scopes), spaces: still(hour.spaces, to.spaces), until: hour.until },
+    acts: to.acts ?? was.acts, until: to.until === undefined ? was.until : to.until, more: hour && { scopes: still(hour.scopes, to.scopes), spaces: still(hour.spaces, to.spaces), until: hour.until }, busy: to.busy ?? was.busy,
   }, now, 'app');
 }

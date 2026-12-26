@@ -17,7 +17,8 @@ type Plan = Awaited<ReturnType<Core['plans.make']>>['plan'];
 type Seen = Awaited<ReturnType<Core['plans.one']>>;
 type Result = NonNullable<Plan['results']>[number];
 interface PlanRow { id: string; account: string; title: string; asked: string | null; said: string | null; steps: string; state: Plan['state']; results: string; by: Plan['by']; mark: string | null; created: number; updated: number;
-  /** the app or key that put it forward, by its access, and the app's name */ app: string | null; app_name: string | null; same: string | null; once: 1 | 2 | null; own: number | null; shown: 'form' | 'link' | null; done: number | null; /** the one made in its place */ next: string | null; /** a person has changed it */ theirs: number | null; /** they could have been asked in the app itself */ chat: number | null; /** every step was said whole */ whole: number | null }
+  /** the app or key that put it forward, by its access, and the app's name */ app: string | null; app_name: string | null; same: string | null; once: 1 | 2 | null; own: number | null; shown: 'form' | 'link' | null; done: number | null; /** the one made in its place */ next: string | null; /** a person has changed it */ theirs: number | null; /** they could have been asked in the app itself */ chat: number | null; /** every step was said whole */ whole: number | null;
+  /** what was asked for and the times found, when InFlite chose them: see ./wishes.ts */ wishes: string | null }
 /** How long a plan waits, and how many may. */
 const WAITS = 7 * 864e5, MOST = 50;
 /** The same asked for within this long is the same change. And how many steps an app may do in an hour without their yes in InFlite. */
@@ -31,7 +32,7 @@ async function described({ env: { DB: db }, actor: { zone }, now: at }: Ctx, row
   const { results: before } = rows.length ? await db.prepare('WITH RECURSIVE w (top, id, n) AS (SELECT next, id, 1 FROM plans WHERE next IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.id, w.n + 1 FROM w JOIN plans p ON p.next = w.id) SELECT top, id FROM w ORDER BY top, n').bind(JSON.stringify(rows.map((r) => r.id))).all<{ top: string; id: string }>() : { results: [] };
   // (nobody asked for a rule's idea, so it goes with its day. What someone asked for stays, for them to put right)
   const over = (r: PlanRow) => r.created < now - WAITS || (r.by === 'rule' && (JSON.parse(r.steps) as Step[]).every((s) => gone(s, r.created, now, zone)));
-  return rows.map((r) => ({ id: r.id, title: r.title, ...(r.asked ? { asked: r.asked } : {}), ...(r.said ? { said: r.said } : {}), steps: JSON.parse(r.steps) as Step[], state: r.state === 'proposed' && over(r) ? 'expired' : r.state, journal: results.flatMap((j) => j.plan === r.id ? [j.id] : []), results: JSON.parse(r.results) as Result[], created: iso(r.created), by: r.by, ...(r.app && r.app_name ? { from: { id: r.app, name: r.app_name } } : {}), ...(r.done === null ? {} : { done: iso(r.done) }), was: before.flatMap((b) => b.top === r.id ? [b.id] : []) }));
+  return rows.map((r) => ({ id: r.id, title: r.title, ...(r.asked ? { asked: r.asked } : {}), ...(r.said ? { said: r.said } : {}), steps: JSON.parse(r.steps) as Step[], state: r.state === 'proposed' && over(r) ? 'expired' : r.state, journal: results.flatMap((j) => j.plan === r.id ? [j.id] : []), results: JSON.parse(r.results) as Result[], created: iso(r.created), by: r.by, ...(r.app && r.app_name ? { from: { id: r.app, name: r.app_name } } : {}), ...(r.done === null ? {} : { done: iso(r.done) }), was: before.flatMap((b) => b.top === r.id ? [b.id] : []), ...(r.wishes ? { checked: true as const } : {}) }));
 }
 /** The same words in the answer that's kept for a day, in case it was asked for twice. */
 const forgotten = (db: D1Database, id: string) => db.prepare("UPDATE once SET reply = json_remove(reply, '$.body.plan.asked') WHERE account = (SELECT account FROM plans WHERE id = ?1) AND json_extract(reply, '$.body.plan.id') = ?1").bind(id);
@@ -81,9 +82,9 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
   }
   return { title: `${short[0]}${short.length > 1 ? ` and ${count(short.length - 1, 'other thing')}` : ''}`, said: plainly(p.said ?? p.title, 200), steps, whole };
 }
-interface New { title: string; said?: string; asked?: string; steps: Step[]; by: Plan['by']; mark?: string; app?: string | null; app_name?: string | null; same?: string | null; theirs?: boolean; whole?: boolean }
-const COLUMNS = ['id', 'account', 'title', 'asked', 'steps', 'state', 'by', 'mark', 'created', 'updated', 'said', 'app', 'app_name', 'same', 'theirs', 'whole'], /** the first number free for what `where` needs */ FREE = COLUMNS.length + 1, put = (c: Ctx, id: string, p: New, where: string, ...more: (string | number)[]) => c.env.DB.prepare(`INSERT INTO plans (${COLUMNS.join(', ')}) SELECT ${COLUMNS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${where} ON CONFLICT DO NOTHING RETURNING *`)
-  .bind(id, c.actor.account, p.title.slice(0, 200), p.asked ?? null, JSON.stringify(p.steps), 'proposed', p.by, p.mark ?? null, +c.now, +c.now, p.said ?? null, p.app ?? null, p.app_name ?? null, p.same ?? null, p.theirs ? 1 : null, p.whole === undefined ? null : +p.whole, ...more);
+interface New { title: string; said?: string; asked?: string; steps: Step[]; by: Plan['by']; mark?: string; app?: string | null; app_name?: string | null; same?: string | null; theirs?: boolean; whole?: boolean; wishes?: string }
+const COLUMNS = ['id', 'account', 'title', 'asked', 'steps', 'state', 'by', 'mark', 'created', 'updated', 'said', 'app', 'app_name', 'same', 'theirs', 'whole', 'wishes'], /** the first number free for what `where` needs */ FREE = COLUMNS.length + 1, put = (c: Ctx, id: string, p: New, where: string, ...more: (string | number)[]) => c.env.DB.prepare(`INSERT INTO plans (${COLUMNS.join(', ')}) SELECT ${COLUMNS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${where} ON CONFLICT DO NOTHING RETURNING *`)
+  .bind(id, c.actor.account, p.title.slice(0, 200), p.asked ?? null, JSON.stringify(p.steps), 'proposed', p.by, p.mark ?? null, +c.now, +c.now, p.said ?? null, p.app ?? null, p.app_name ?? null, p.same ?? null, p.theirs ? 1 : null, p.whole === undefined ? null : +p.whole, p.wishes ?? null, ...more);
 /** All of it has been put back, by the plan's own Undo or by each thing's. */
 const undone = (p: string) => `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`;
 /** The last this app put forward that was the same, if it was lately and hasn't been undone since. Each takes the account, the app, what's the same and since when. */
@@ -284,3 +285,6 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
     await unwind(asPerson(c), now, { by: 'token', ...(now.app_name ? { app: now.app_name } : {}) }); return seen(c, c.body.id);
   },
 };
+
+/* ---- for a plan whose times InFlite chose (./wishes.ts) ---- */
+export { AGAIN, CHANGED, MOST, WAITS, add, allOwn, asPerson, carry, described, forApp, heard, isApp, itsOwn, lately, line, one, renamed, replace, seen, told, type New, type PlanRow };
