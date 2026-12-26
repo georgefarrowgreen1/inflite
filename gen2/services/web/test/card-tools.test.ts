@@ -206,3 +206,8 @@ test('what comes from a card is counted, and nothing of it is kept in a log', bo
     for (let i = 0; i < 60; i++) await t.use('card_state', { change: id }); assert.match((await t.use('card_state', { change: id })).text, /./); assert.equal((await t.use('card_state', { change: id })).isError, true);
   } finally { console.log = was; } assert.doesNotMatch(lines.join('\n'), /Zanzibar/);
 }, CHAT));
+test('while a job’s on, a card’s own button keeps nothing, and puts nothing back: it’s done in InFlite', both(async (t) => {
+  const front = { ...claude, via: 'system' as const }, { id } = await t.core.ok(front, 'jobs.suggest', { body: { name: 'Plan my week', say: 'Plan it.', days: [7], at: '18:00', client: null, mailed: false } }); await t.core.ok(maya, 'jobs.answer', { params: { id }, body: { yes: true } });
+  const one = await put(t, [step('a', 'Milk')]), two = await put(t, [step('a', 'Eggs')]); assert.equal(two.card.here, true); assert.equal((await t.use('card_yes', { change: one.change, steps: ['a'] })).card.state, 'done'); const n = t.yeses(); await t.core.ok(front, 'jobs.start', { body: { name: 'Plan my week', scopes: [] } });
+  const r = await t.use('card_yes', { change: two.change, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.state, t.yeses()], [false, 'waiting', n]); await t.use('card_undo', { change: one.change }); assert.deepEqual(await t.titles(), ['Milk']);
+}, CHAT));
