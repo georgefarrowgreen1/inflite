@@ -81,8 +81,10 @@ export function useTry(ask: Ask | null): { of: Tried | null; /** it's of what's 
 type New = Omit<Stretch, 'id' | 'revision'>; const keep = (id: string, revision: number, s: New) => call('breaks.set', { params: { id }, body: { revision, ...s } }), drop = (id: string) => call('breaks.remove', { params: { id } });
 const wrong = (e: unknown) => say(failed(e).message), undo = (go: () => Promise<unknown>) => () => { void go().then(() => { again(); say('It’s as it was'); }, wrong); };
 /** Says they're away, busy, ill or hurt, or changes it (`was`). The plan goes round it, and there's a way back. */
-export async function setBreak(s: New, was: Stretch | null, text?: string): Promise<void> {
-  const id = was?.id ?? `brk_${newId('key')}`, r = await keep(id, was?.revision ?? 0, s); again(); say([text, r.changed ?? (text ? null : 'Your plan’s changed')].filter(Boolean).join('. '), undo(() => { if (!was) return drop(id); const { id: _, revision: __, ...old } = was; return keep(id, r.stretch.revision, old); }));
+export const breakId = () => `brk_${newId('key')}`;
+/** `fresh`: a new one's id, the same however often it's pressed, so that an answer that got lost doesn't make two. */
+export async function setBreak(s: New, was: Stretch | null, text?: string, fresh?: string): Promise<void> {
+  const id = was?.id ?? fresh ?? breakId(), r = await keep(id, was?.revision ?? 0, s); again(); say([text, r.changed ?? (text ? null : 'Your plan’s changed')].filter(Boolean).join('. '), undo(() => { if (!was) return drop(id); const { id: _, revision: __, ...old } = was; return keep(id, r.stretch.revision, old); }));
 }
 export async function dropBreak(was: Stretch, text: string): Promise<void> { const { id, revision: _, ...old } = was, r = await drop(id); again(); say([text, r.changed].filter(Boolean).join('. '), undo(() => keep(id, 0, old))); }
 /** The time they have, day by day, and the plan with it. */

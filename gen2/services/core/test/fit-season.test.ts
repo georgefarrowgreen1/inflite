@@ -56,3 +56,12 @@ test('a 10K on the way gets its easy days, and the plan still builds to the one 
 test('an app that may see their rides isn’t told they’re ill', async () => {
   const s = await planned(); await s.call('breaks.set', { params: { id: 'brk_a' }, body: { revision: 0, kind: 'ill', from: MON } }); const off = async (who?: object) => (await s.call<{ today: { off: Stretch | null } }>('fitness.get', {}, who as never)).today.off; assert.equal((await off())?.kind, 'ill'); assert.equal(await off({ ...ada, via: 'app', scopes: ['rides:read'] }), null);
 });
+test('races from before anybody was asked how much they matter change nothing but their own day', async () => {
+  const s = await going(8); await race(s, 'rac_main', 'Summit 160', 60); await s.tick(); const near = async () => (await s.get()).sessions.filter((x) => x.day < addDays(MON, 14) && ![5, 12].some((d) => x.day === addDays(MON, d))).map((x) => [x.day, x.workout.name, x.is.minutes]), was = await near();
+  for (const d of [5, 12]) await race(s, `rac_park${d}`, 'Parkrun', d, { kind: 'run' }); await s.tick(); const now = await near(), gone = was.filter((w) => !now.some((n) => n[0] === w[0])); assert.deepEqual(gone, [], 'no day of theirs has gone'); assert.ok((await s.get()).sessions.every((x) => !x.why?.includes('before Parkrun')));
+  await race(s, 'rac_next', 'Coast 100', 120); const y = await season(s); assert.deepEqual(Object.fromEntries(y.races.map((r) => [r.id, r.matters])), { rac_park5: 'fun', rac_park12: 'fun', rac_main: 'main', rac_next: 'main' });
+});
+test('an app isn’t told by the diary either, and one that’s gone on for years can still be ended', async () => {
+  const s = await going(); await s.set({ days: [60, 60, 60, 90, 60, 180, 120] }); await s.call('breaks.set', { params: { id: 'brk_a' }, body: { revision: 0, kind: 'ill', from: MON, asks: addDays(MON, 1) } }); const app = { ...ada, via: 'app', scopes: ['rides:read'] } as never, seen = JSON.stringify((await s.call<{ sessions: object[] }>('plan.get', { query: { from: MON, to: addDays(MON, 13) } }, app)).sessions); assert.ok(seen.length > 100); assert.doesNotMatch(seen, /\bill\b|a cold|better/i);
+  await s.run("UPDATE fit_breaks SET day = '2024-01-01' WHERE id = 'brk_a'"); const { stretch } = await s.call<{ stretch: Stretch }>('breaks.set', { params: { id: 'brk_a' }, body: { revision: 1, kind: 'ill', from: '2024-01-01', to: addDays(MON, -1) } }); assert.equal(stretch.to, addDays(MON, -1)); assert.equal(stretch.asks, undefined);
+});

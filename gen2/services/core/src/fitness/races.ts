@@ -1,12 +1,12 @@
 // Races, and how they went. One that's still to come is also a planned activity in the diary, written in the same breath, and
 // there its name, day and time can be changed like anything else's: where the two say different things, the diary is right.
-import { Refused, type Actor, type ItemPatch, type Race } from '@inflite/contract';
+import { Refused, type Actor, type ItemPatch, type Matters, type Race } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { Stale, bytes, commit, contentOf, dataOf, explain, findAll, laid, patched, settled, sorted, toItem, type Entry, type Row, type Write } from '../store.ts';
 import { clip } from '../views/say.ts';
-import { DAY, dayAt, zoneOr } from '../views/when.ts';
+import { DAY, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from '../words.ts';
 import { reached, unsaid } from './alone.ts';
 import { shaOf } from './bytes.ts';
@@ -33,6 +33,12 @@ async function rowsOf(c: Asking, id: string | null, all: boolean): Promise<Joine
 /** All of theirs: what's to come first, soonest first, and then what's been, latest first. `from`: only from a day on. */
 export async function racesOf(c: Asking, o: { from?: string } = {}): Promise<Race[]> {
   const zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), all = (await rowsOf(c, null, false)).map((r) => raceOf(r, zone, false)).filter((r) => !o.from || r.day >= o.from).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.starts ?? '') < (b.starts ?? '') ? -1 : 1); return [...all.filter((r) => r.day >= today), ...all.filter((r) => r.day < today).reverse()];
+}
+/** The races the engines train for. */
+export const KINDS: ReadonlySet<string> = new Set(['sportive', 'race', 'tt']);
+/** How much each matters. For one that was never said, as it was before anybody was asked: the next ride is what the plan's built to, and anything else has its own day and no more (so a run every Saturday doesn't make every week an easy one). A ride well after it is what's next. */
+export function weighed(all: Race[], today: string): (Race & { matters: Matters })[] {
+  let last = ''; return [...all].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).map((r) => { const from = last < today && r.day >= today ? '' : last, matters = r.matters ?? (KINDS.has(r.kind) && (!from || daysFrom(from, r.day) >= 28) ? 'main' : 'fun'); if (matters === 'main') last = r.day; return { ...r, matters }; });
 }
 async function one(c: Asking, id: string): Promise<{ row: Joined; race: Race } | null> { const row = (await rowsOf(c, id, false)).find((r) => r.account === c.actor.account); return row ? { row, race: raceOf(row, zoneOr(c.actor.zone), true) } : null; }
 const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b)), no = (field: string, say: string) => new Refused('bad_request', say, { field });

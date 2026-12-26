@@ -16,7 +16,7 @@ import { breaksFor } from './breaks.ts';
 import { fitnessHome } from './home.ts';
 import { CHOSEN, added, byHand, dayOfItem, itemOf, keepWas, live, outingOf, placesFor, planId, putRows, rowFor, shapeOf, usualStart, workoutIn, workoutNow, type Kept, type Was } from './kept.ts';
 import { nightsOf } from './nights.ts';
-import { racesOf } from './races.ts';
+import { KINDS, racesOf, weighed } from './races.ts';
 import { sessionsOf } from './sessions.ts';
 import { chosenIn, withThese } from './settings.ts';
 import { tellChanged } from './tell.ts';
@@ -94,12 +94,10 @@ async function takenOf(c: Ctx, today: string, was: Was, n: Used, race: { item: s
   out.held.push(...out.rest.map((day) => ({ day, workout: null }))); return out;
 }
 interface Asked extends Taken { ask: PlanAsk; numbers: Used; race: { day: string; item: string | null } | null }
-/** The races the engines train for. */
-export const KINDS: ReadonlySet<string> = new Set(['sportive', 'race', 'tt']);
 async function askOf(c: Ctx, today: string, s: FitSettings, p: Person | null): Promise<Asked> {
-  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), nums = await numbersFor(c, me), numbers = await numbersOn(nums, today), races = await racesOf(c, { from: today });
+  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), nums = await numbersFor(c, me), numbers = await numbersOn(nums, today), races = weighed(await racesOf(c, { from: today }), today);
   // (one on the way, or for the fun of it, isn't what the plan's built to)
-  const race = races.find((r) => KINDS.has(r.kind) && (r.matters ?? 'main') === 'main') ?? null, breaks = await breaksFor(c, today), easing = races.filter((r) => r !== race && !r.result).flatMap((r) => easingInto(r, 45)).filter((b) => b.to! >= today && b.from <= addDays(today, AHEAD));
+  const race = races.find((r) => KINDS.has(r.kind) && r.matters === 'main') ?? null, breaks = await breaksFor(c, today), easing = races.filter((r) => r !== race && !r.result).flatMap((r) => easingInto(r, 45)).filter((b) => b.to! >= today && b.from <= addDays(today, AHEAD));
   const [taken, acts, nights, records, wet, checks] = await Promise.all([takenOf(c, today, p?.told.was ?? {}, numbers, race, p?.planned?.put ?? {}), doneOf(db, me, zone, today), nightsFor(c, today, s.nights), wentOf(db, me, today, nums), s.plan.is === 'none' ? [] : wetOf(c),
     db.prepare('SELECT day, sleep, legs, mood FROM fit_checks WHERE account = ?1 AND day BETWEEN ?2 AND ?3').bind(me, addDays(today, -14), today).all<{ day: string; sleep: number | null; legs: number | null; mood: number | null }>()]);
   // (a run or a triathlon isn't something the engines train for, only a day that's taken, with less in the days before it. And one that's in the diary as an outing is there once)

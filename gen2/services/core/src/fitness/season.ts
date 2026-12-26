@@ -1,7 +1,7 @@
 // The year they're in the middle of: how fit they've been week by week, where it's going, and what's in it. The sums are packages/fit's
 // (season.ts there). Here is what they're done from, what they come to in words, and what a change would do before anyone makes it.
 import { Refused, type FitSettings, type Race, type Season, type SeasonRace, type Stretch } from '@inflite/contract';
-import { LEVELS, seasonOf, taperOf, wallOf, type Load, type SeasonAsk } from '@inflite/fit';
+import { LEVELS, easyAfter, seasonOf, taperOf, wallOf, type Load, type SeasonAsk } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { cap, count, dateName, weekdayName } from '../views/say.ts';
@@ -9,7 +9,7 @@ import { addDays, dayAt, daysFrom, isDay, weekday, zoneOr } from '../views/when.
 import { breaksOf, broken, offNow, right } from './breaks.ts';
 import { daysOf, formOf, seriesOf, type Asking, type DayDone } from './form.ts';
 import { personOf } from './plan.ts';
-import { racesOf } from './races.ts';
+import { racesOf, weighed } from './races.ts';
 import { sessionsOf } from './sessions.ts';
 import { chosenIn } from './settings.ts';
 
@@ -21,10 +21,10 @@ interface Ground { today: string; from: string; to: string; settings: FitSetting
 /** All that the year's worked out from. */
 async function groundOf(c: Asking): Promise<Ground> {
   const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), from = month(today, -BACK), to = addDays(month(today, MONTHS - BACK), -1), since = addDays(today, -LATELY);
-  const [p, days, sessions, races, breaks, times, went] = await Promise.all([personOf(db, me), daysOf(c), sessionsOf(c, today, addDays(today, 15)), racesOf(c, { from }), breaksOf(c, from, to),
+  const [p, days, sessions, theyHave, breaks, times, went] = await Promise.all([personOf(db, me), daysOf(c), sessionsOf(c, today, addDays(today, 15)), racesOf(c, { from }), breaksOf(c, from, to),
     db.prepare('SELECT a.day, sum(a.seconds) / 60.0 AS minutes, sum(a.load) AS load FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day >= ?2 AND a.day <= ?3 AND i.deleted IS NULL GROUP BY a.day').bind(me, monday(from) < since ? monday(from) : since, today).all<{ day: string; minutes: number; load: number }>(),
     db.prepare("SELECT count(*) AS n, sum(state IN ('done', 'reduced')) AS did FROM fit_sessions WHERE account = ?1 AND day >= ?2 AND day < ?3 AND state IN ('done', 'reduced', 'skipped', 'missed')").bind(me, since, today).first<{ n: number; did: number }>()]);
-  const settings = p?.settings ?? chosenIn(null), series = seriesOf(days, today), morning = seriesOf(days as DayDone[], addDays(today, -1)).at(-1), guessed = !formOf(days, today, series), level = LEVELS[settings.level], known = !guessed && morning, by = new Map(times.results.map((t) => [t.day, t]));
+  const races = weighed(theyHave, today), settings = p?.settings ?? chosenIn(null), series = seriesOf(days, today), morning = seriesOf(days as DayDone[], addDays(today, -1)).at(-1), guessed = !formOf(days, today, series), level = LEVELS[settings.level], known = !guessed && morning, by = new Map(times.results.map((t) => [t.day, t]));
   const sum = (first: string, last: string) => { let load = 0, minutes = 0; for (const [d, t] of by) if (d >= first && d <= last) { load += t.load; minutes += t.minutes; } return { load, minutes }; }, long = Math.min(LATELY, days.length ? daysFrom(days[0]!.day, today) : 0), lately = sum(since, addDays(today, -1));
   // what's planned for the days the plan has got to. One with nothing on it is a day off, and what's been done today counts with what's left of it
   const plan: { [day: string]: number } = {}, end = p?.planned && settings.plan.is !== 'none' ? p.planned.end : today; for (let d = today; d <= end && d <= addDays(today, 14); d = addDays(d, 1)) if (d !== today || by.has(d)) plan[d] = by.get(d)?.load ?? 0; for (const s of sessions) if (s.state === 'planned') plan[s.day] = (plan[s.day] ?? 0) + s.is.load;
@@ -74,7 +74,7 @@ export const seasonViews: Pick<Handlers<'core', Env>, 'season.get' | 'season.try
     if (b.do === 'break') {
       right(b, g.today); const { do: _, ...stretch } = b, it: Stretch = { id: 'new', revision: 0, ...stretch }, all = [...g.breaks, it].sort((x, y) => x.from < y.from ? -1 : 1), then = yearOf(g, { ...g.ask, breaks: all.map((x) => broken(x, g.settings)) }, all), cost = -Math.min(0, ...moved(now, then)), long = b.to ? daysFrom(b.from, b.to) + 1 : 0, hit = main(then.races).find((r) => b.to && r.day >= b.from && r.day <= b.to);
       const nothing = broken(it, g.settings).share === 0, span = b.to ? b.from === b.to ? `on ${dateName(b.from, g.today)}` : `from ${b.from.slice(0, 7) === b.to.slice(0, 7) ? Number(b.from.slice(8)) : dateName(b.from, g.today)} to ${dateName(b.to, g.today)}` : 'until you’re better';
-      if (nothing && long >= 4) says.push(`Then easy days, back to all of it over ${inWords(Math.min(14, long), 'day')}`); const next = main(then.races).find((r) => r.day > (b.to ?? g.today)); if (next && cost <= 3) says.push(`The build to ${next.name} carries on after it`); if (cost > 3) says.push('Don’t try to make it up all at once: that’s when people get hurt');
+      if (nothing && easyAfter(long)) says.push(`Then ${inWords(easyAfter(long), 'easy day')}, and back into it from there`); const next = main(then.races).find((r) => r.day > (b.to ?? g.today)); if (next && cost <= 3) says.push(`The build to ${next.name} carries on after it`); if (cost > 3) says.push('Don’t try to make it up all at once: that’s when people get hurt');
       return { season: { ...then, title: hit ? `You’d miss ${hit.name}` : !main(now.races).length ? 'You’d soon have it back' : cost <= 3 ? 'You’d still make it' : cost <= 8 ? 'You’d feel it a little' : 'It would cost you', say: `${nothing ? 'Nothing at all' : 'Less than usual'} ${span}.` }, says };
     }
     // the day furthest from the others they have, and an hour at most

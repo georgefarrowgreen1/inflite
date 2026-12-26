@@ -8,8 +8,8 @@ import { DAY, MIN, addDays, dayAt, daysFrom, eachDay, weekday, windowOf, zoneOr 
 import { unsaid } from './alone.ts';
 import { daysOf, formOf, type Asking } from './form.ts';
 import { fitnessHome } from './home.ts';
-import { KINDS, replanned } from './plan.ts';
-import { racesOf } from './races.ts';
+import { replanned } from './plan.ts';
+import { KINDS, racesOf } from './races.ts';
 import { sessionsOf } from './sessions.ts';
 import { settingsOf } from './settings.ts';
 

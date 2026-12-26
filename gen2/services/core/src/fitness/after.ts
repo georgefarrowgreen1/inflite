@@ -7,7 +7,7 @@ import { DAY, addDays, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { SAID, bestName, mine } from './activities.ts';
 import { unbinned } from './alone.ts';
 import { daysOf, seriesOf, type Asking } from './form.ts';
-import { racesOf } from './races.ts';
+import { racesOf, weighed } from './races.ts';
 
 type After = AnswerOf<'fitness.after'>;
 /** "five minutes", as it's said in a sentence. */
@@ -27,7 +27,7 @@ export const afterViews: Pick<Handlers<'core', Env>, 'fitness.after'> = {
     const [best, races, did] = await Promise.all([bestOf(c, row.id, fit.day), racesOf(c, { from: today }),
       // (what the plan did in the hours after it came. One that's years old changed nothing)
       daysFrom(fit.day, today) > 2 ? null : db.prepare("SELECT id, item, say, did FROM journal WHERE space = ?1 AND account = ?1 AND by = 'rule' AND who = 'Your plan' AND at >= ?2 AND at < ?3 AND undoes IS NULL AND undone IS NULL ORDER BY at DESC, rowid DESC LIMIT 1").bind(me, row.created, row.created + DAY).first<{ id: string; item: string | null; say: string; did: string }>()]);
-    const race = races.find((r) => !r.result && (r.matters ?? 'main') === 'main');
+    const race = weighed(races, today).find((r) => !r.result && r.matters === 'main');
     return { gained: Math.round((now - was) * 10) / 10, fitness: Math.round(now), best, race: race ? { name: race.name, days: daysFrom(today, race.day) } : null, changed: did ? { say: did.say, journal: did.did === 'said' ? null : did.id, session: did.item } : null };
   },
 };

@@ -8,8 +8,8 @@ import { dayOf, wallOf } from './wall.ts';
 export type Matters = 'main' | 'some' | 'fun';
 export type RaceKind = 'sportive' | 'race' | 'tt' | 'run' | 'tri' | 'other';
 export interface SeasonRace { id: string; name: string; day: string; kind: RaceKind; matters?: Matters; /** how long it's likely to take */ minutes?: number }
-/** A stretch that isn't like the rest. `to` is its last day; without one it isn't over. `share`: how much of what they usually do they can do in it. */
-export interface Break { id: string; kind: 'away' | 'busy' | 'ill' | 'hurt'; from: string; to?: string; share: number }
+/** A stretch that isn't like the rest. `to` is its last day; without one it isn't over, and `asks` is when they're next asked. `share`: how much of what they usually do they can do in it. */
+export interface Break { id: string; kind: 'away' | 'busy' | 'ill' | 'hurt'; from: string; to?: string; asks?: string; share: number }
 export interface SeasonAsk { today: string; /** as the day begins */ fitness: number; fatigue: number; /** minutes they have, Monday first */ days: readonly number[]; mode: 'build' | 'hold';
   races: readonly SeasonRace[]; breaks: readonly Break[]; /** the load of each day that's planned already */ planned?: { [day: string]: number }; /** how the plan has its weeks, from each Monday */ phases?: { [monday: string]: Phase | null };
   /** how much of what's planned they do, of 1 */ kept?: number; /** what a week of theirs has come to lately, and an hour of it: some do more than the minutes they've said */ usual?: number; rate?: number; until: string }
@@ -39,7 +39,9 @@ export const raceLoad = (r: Pick<SeasonRace, 'kind' | 'minutes'>): number => { c
 const afterOf = (matters: Matters, load: number): number => matters === 'main' ? hold(Math.round(load / 40), 3, 10) : matters === 'some' ? 3 : 1;
 /** Nobody knows when an illness ends. Until it has: a few days more. An injury: a week. */
 const GUESS = { away: 0, busy: 0, ill: 2, hurt: 6 };
-export const lastOf = (b: Pick<Break, 'kind' | 'from' | 'to'>, today: string): string => b.to ?? (later(today, GUESS[b.kind]) > b.from ? later(today, GUESS[b.kind]) : later(b.from, GUESS[b.kind]));
+export const lastOf = (b: Pick<Break, 'kind' | 'from' | 'to' | 'asks'>, today: string): string => b.to ?? (b.asks && b.asks >= today ? b.asks : later(today, GUESS[b.kind]) > b.from ? later(today, GUESS[b.kind]) : later(b.from, GUESS[b.kind]));
+/** Days with nothing hard in them, once they're back from so many days of nothing. */
+export const easyAfter = (missed: number): number => missed >= 14 ? 7 : missed >= 7 ? 4 : missed >= 4 ? 2 : 0;
 /** After a stretch with next to nothing in it, how much of the usual to come back to, so many days after: from half, over as long again as it was, up to a fortnight. */
 export const backOf = (missed: number, since: number): number => { const over = hold(missed, 0, 14); return missed < 4 || since >= over ? 1 : .5 + .5 * since / over; };
 

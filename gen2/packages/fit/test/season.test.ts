@@ -51,3 +51,22 @@ test('no run goes much past the longest of the last month, and the same given ma
   // somebody who hasn't run in a month isn't sent out for an hour
   for (const s of plan({ acts: Array.from({ length: 42 }, (_, i) => act(-i - 1)) }).sessions) if (s.sport === 'run') assert.ok(s.is.minutes <= 40);
 });
+test('till they say they’re better, nothing hard is put back, however long that is', () => {
+  for (const [name, b] of [['a chest, a week in', { id: 'i', kind: 'ill', from: on(-7), share: 0, worse: true }], ['a cold nobody’s asked after since', { id: 'i', kind: 'ill', from: on(-5), asks: on(-3), share: 0 }], ['a knee, past its week', { id: 'h', kind: 'hurt', from: on(-9), asks: on(-2), share: 0, worse: true }]] as const) {
+    const p = plan({ breaks: [b] }); for (const s of p.sessions) assert.ok(!s.is.hard && !('worse' in b), `${name}: ${s.day} ${s.workout.name}`);
+  }
+  const asked = plan({ breaks: [{ id: 'i', kind: 'ill', from: TODAY, asks: on(1), share: 0 }] }); assert.ok(at(asked, 0).concat(at(asked, 1)).every((s) => !s.is.hard && s.is.minutes <= 30)); assert.ok(asked.sessions.some((s) => s.is.hard && s.day > on(5)), 'the rest of it is still there to look at'); 
+});
+test('a knee that changes how they move leaves nothing hard in its week, whatever it’s on', () => {
+  const p = plan({ breaks: [{ id: 'h', kind: 'hurt', from: TODAY, asks: on(6), share: .7, sports: ['run'], worse: true }] }); for (let d = 0; d <= 6; d++) for (const s of at(p, d)) assert.ok(s.sport !== 'run' && !s.is.hard, `${s.day} ${s.workout.name}`);
+});
+test('why a day’s easier never says they’re ill or hurt: it goes in the diary', () => {
+  for (const b of [{ kind: 'ill', worse: true }, { kind: 'ill', asks: on(1) }, { kind: 'ill', from: on(-5), to: on(-1), worse: true }, { kind: 'hurt', worse: true, sports: ['run'], asks: on(6) }, { kind: 'hurt', asks: on(2) }, { kind: 'hurt', from: on(-5), to: on(-1), worse: true }] as const) for (const s of plan({ breaks: [{ id: 'x', from: TODAY, share: 0, ...b }] }).sessions) assert.doesNotMatch(s.why, /\b(ill|cold|hurt|mend|settle|better)/i);
+});
+test('a programme keeps its own days when they’re busy or a race is near', () => {
+  const s10 = (breaks: fit.PlanBreak[]) => plan({ breaks }, { days: [0, 60, 0, 60, 0, 120, 90], plan: { is: 'programme', id: '10k', from: on(-14) } }), was = s10([]), days = (p: fit.PlanMade) => new Set(p.sessions.filter((s) => s.day <= on(10)).map((s) => s.day)); assert.ok(was.sessions.length > 6);
+  const eased = s10(fit.easingInto({ id: 'r', name: 'Spring 10K', day: on(11), matters: 'main' }, 45)); assert.deepEqual([...days(eased)], [...days(was)], 'shorter, and none of them gone'); assert.ok(eased.sessions.reduce((n, s) => n + s.is.minutes, 0) < was.sessions.reduce((n, s) => n + s.is.minutes, 0));
+});
+test('a few days away has as many easy days after it as it says', () => {
+  assert.deepEqual([1, 3, 4, 6, 7, 13, 14, 30].map(fit.easyAfter), [0, 0, 2, 2, 4, 4, 7, 7]); const p = plan({ breaks: [{ id: 'a', kind: 'away', from: on(1), to: on(5), share: 0 }] }); for (const d of [6, 7]) for (const s of at(p, d)) assert.ok(!s.is.hard && s.is.minutes <= 61, `${s.day} ${s.is.minutes}`);
+});

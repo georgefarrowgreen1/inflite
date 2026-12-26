@@ -7,7 +7,8 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { routes, type RouteSpec } from '@inflite/contract'; import { CallFailed, type Call } from '../src/call.ts'; import { memoryDb } from '../src/db.ts'; import { GREW, NEVER } from '../src/store.ts'; import { browser, core, person, until } from './core.ts'; import { z } from 'zod';
 
 interface Js { $ref?: string; properties?: Record<string, Js>; required?: string[]; items?: Js; additionalProperties?: Js | boolean; anyOf?: Js[]; oneOf?: Js[]; allOf?: Js[]; $defs?: Record<string, Js> }
-const BY = ['2.2', '2.3', '2.4'], file = (by: string) => new URL(`../../../tools/test/cases/answers-by-${by}.json`, import.meta.url);
+/** (and how many times each had grown by then, where any had) */
+const BY = ['2.2', '2.3', '2.4', '3.19'], THEN: Record<string, Partial<Record<string, number>>> = { '3.19': { 'money.get': 1, 'mail.addresses': 1, 'fitness.week': 1, 'fitness.get': 1, health: 1, 'weather.choices': 1, 'plans.list': 1 } }, file = (by: string) => new URL(`../../../tools/test/cases/answers-by-${by}.json`, import.meta.url);
 /** Everything an answer can say, by its path. One it needn't say ends in "?". */
 function says(s: Js, defs: Record<string, Js>, at = '', seen: string[] = []): string[] {
   if (s.$ref) return seen.includes(s.$ref) ? [] : says(defs[s.$ref.split('/').pop()!] ?? {}, defs, at, [...seen, s.$ref]);
@@ -25,7 +26,7 @@ else {
   for (const by of BY) test(`an answer that says more than ${by}’s did isn’t drawn from what that one kept`, () => {
     const was = JSON.parse(readFileSync(file(by), 'utf8')) as Record<string, string>, is = now(), late = Object.entries(was).flatMap(([n, p]) => { const o = is[n] ? owed(p.split(' '), is[n]) : []; return o.length ? [[n, o] as const] : []; });
     assert.ok(Object.keys(was).length > 30); if (by === '2.2') assert.ok(late.some(([n, o]) => n === 'money.get' && o.includes('.watching')) && late.some(([n]) => n === 'mail.addresses'), 'it finds the two there are');
-    for (const [n, o] of late) assert.ok(GREW[n as 'day.get'], `${n} says ${o.join(', ')}, which what’s kept from before doesn’t: it belongs in GREW, in store.ts`);
+    for (const [n, o] of late) assert.ok((GREW[n as 'day.get'] ?? 0) > (THEN[by]?.[n] ?? 0), `${n} says ${o.join(', ')}, which what’s kept from before doesn’t: it belongs in GREW, in store.ts`);
   });
   test('kept before it grew it’s passed over, and asked for; kept since, it’s there at once', async () => {
     const db = memoryDb(), server = core(), raw = { kept: [], plan: {} }; let away = false; const call = (async (n: string, a: never) => { if (away) throw new CallFailed('offline'); return n === 'money.get' ? raw : (server.call as (n: string, a: never) => unknown)(n, a); }) as unknown as Call;

@@ -4,7 +4,7 @@ import { dayOf, planOf, usedOn, workoutFromId, type PlanAsk } from '@inflite/fit
 import { seriesOf } from '../fitness/form.ts';
 import { shapeOf } from '../fitness/kept.ts';
 import { sourceOn } from '../fitness/nights.ts';
-import { AHEAD, BACK, KINDS, doneOf, wetOf } from '../fitness/plan.ts';
+import { AHEAD, BACK, doneOf, wetOf } from '../fitness/plan.ts'; import { KINDS } from '../fitness/races.ts';
 import { FITNESS } from '../fitness/home.ts';
 import { dataOf, type Row } from '../store.ts';
 import { dayName, listOf } from '../views/say.ts';

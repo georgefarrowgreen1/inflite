@@ -2,7 +2,7 @@
 // Days here are YYYY-MM-DD, the person's own. Turning them into the engines' midnights and back is done in here, with wall.ts, and nowhere else.
 import { DAY, PLANS, compose, dailyStress, fitness, flatten, ftpSeen, layOut, measure, rhythm2Plan, rhythmPlan, session, sparse, workoutById, workoutOf, type Act, type AnyWorkout, type By, type Feel, type Level, type Night, type NightRead, type Objective, type PlanDay, type Prescription, type Rhythm2Input, type Step, type StepKind, type Workout } from './gen1.js';
 import { SPIKE, calmed, longestRun, nightSeen, readyOf, runMetres } from './body.ts';
-import { backOf, lastOf, type Break } from './season.ts';
+import { backOf, easyAfter, lastOf, type Break } from './season.ts';
 import type { Sport } from './load.ts';
 import type { Used } from './numbers.ts';
 import { speedOf, timed } from './timed.ts';
@@ -137,25 +137,27 @@ function programme(a: Tidy, held: Held, id: Programmed, from: string): Run {
 /* ---- what gets in the way ---- */
 type Set1 = { workout: SessionWorkout | null; why: string };
 const between = (a: string, b: string) => Math.round((wallOf(b) - wallOf(a)) / DAY), keepIn = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-/** The days that being away, busy, ill or hurt changes, and the way back from each. What's cut is how long, before how hard: that's what keeps fitness (Hickson; Spiering and others). Coming back goes by days, as nobody can say how somebody's body is but them. */
+/** (What a session says for itself is in the diary, where others may read it. So being ill or hurt isn't in it: only that it's easier, for now.)
+ *  The days that being away, busy, ill or hurt changes, and the way back from each. What's cut is how long, before how hard: that's what keeps fitness (Hickson; Spiering and others). Coming back goes by days, as nobody can say how somebody's body is but them. */
 function round1(a: Tidy, run: Run, theirs: (day: string) => boolean): Map<string, Set1> {
   const out = new Map<string, Set1>(), { settings: s, numbers: n, today } = a, breaks = a.breaks ?? []; if (!breaks.length) return out;
   for (const [day, d] of run.days) {
     if (d.done || theirs(day) || day === a.race?.day) continue; const w = d.workout, is = w && measured(w, n); let to: SessionWorkout | null | undefined, why = '';
     const say = (workout: SessionWorkout | null, because: string) => { if (to !== undefined && (to === null || workout && measured(workout, n).load >= measured(to, n).load)) return; to = workout; why = because; };
     for (const b of breaks) {
-      const last = b.kind === 'hurt' && b.worse && !b.to ? later(today, 400) : lastOf(b, today), stops = (x: Sport) => !b.sports?.length || b.sports.includes(x), other = (['ride', 'run', 'swim'] as const).find((x) => !stops(x) && (x === 'ride' || s[x])); if (day < b.from) continue;
+      const body = b.kind === 'ill' || b.kind === 'hurt', /* (until they say they're better nobody else can, so nothing's put back before they do) */ last = body && !b.to && (b.asks ? b.asks < today : b.worse) ? later(today, 400) : lastOf(b, today), stops = (x: Sport) => !b.sports?.length || b.sports.includes(x), other = (['ride', 'run', 'swim'] as const).find((x) => !stops(x) && (x === 'ride' || s[x])); if (day < b.from) continue;
       if (day <= last) {
-        if (b.kind === 'ill') say(b.worse || !w ? null : gentle(w.sport, Math.min(30, is!.minutes), n), b.worse ? 'Rest, while you’re ill' : 'Short and easy, or nothing at all, while you’ve a cold');
+        if (b.kind === 'ill') say(b.worse || !w ? null : gentle(w.sport, Math.min(30, is!.minutes), n), b.worse ? 'Rest, for now' : 'Short and easy, for now');
         else if (b.kind === 'away') { if (b.share <= 0) say(null, 'You’re away'); else if (w && stops(w.sport)) say(other ? gentle(other, Math.min(40, is!.minutes), n) : null, 'What you can do while you’re away'); else if (w) say(fitted(w, Math.max(20, Math.floor(is!.minutes * b.share)), n) ?? gentle(w.sport, 30, n), 'Less, while you’re away'); }
-        else if (b.kind === 'busy') { const free = Math.floor(s.days[weekday(day)]! * b.share / 5) * 5; if (w && is!.minutes > free) say(free < 20 ? null : fitted(w, free, n) ?? gentle(w.sport, free, n), b.why ?? 'Shorter, as you’re busy'); }
-        else if (w && stops(w.sport)) say(b.worse ? other ? gentle(other, Math.min(45, is!.minutes), n) : null : gentle(w.sport, Math.max(20, Math.floor(is!.minutes * .6)), n), b.worse ? other ? 'Instead, while that mends' : 'Rest, while that mends' : 'Short and easy, while that settles');
+        else if (b.kind === 'busy') { if (b.why && a.settings.plan.is === 'programme' && ['taper', 'race'].includes(run.phase(monday(day)) ?? '')) continue; /* (a programme has weeks of its own, whatever time they've said they have, and eases into its end by itself) */ const free = a.settings.plan.is === 'programme' ? Math.max(20, Math.floor((is?.minutes ?? 0) * b.share / 5) * 5) : Math.floor(s.days[weekday(day)]! * b.share / 5) * 5; if (w && is!.minutes > free) say(free < 20 ? null : fitted(w, free, n) ?? gentle(w.sport, free, n), b.why ?? 'Shorter, as you’re busy'); }
+        else if (w && stops(w.sport)) say(b.worse ? other ? gentle(other, Math.min(45, is!.minutes), n) : null : gentle(w.sport, Math.max(20, Math.floor(is!.minutes * .6)), n), b.worse ? other ? 'Instead, for now' : 'Rest, for now' : 'Short and easy, for now');
+        else if (w && b.worse && is!.hard) say(gentle(w.sport, Math.min(60, is!.minutes), n), 'Easy, for now');
         continue;
       }
       const since = between(last, day), long = between(b.from, last) + 1; if (!w) continue;
-      if (b.kind === 'ill') { const back = b.worse ? keepIn(long, 3, 10) : keepIn(Math.ceil(long / 2), 2, 5); if (since <= back) say(gentle(w.sport, Math.min(is!.minutes, since * 2 <= back ? 30 : 45), n), 'Easy, on your way back from being ill'); }
-      else if (b.kind === 'hurt' && stops(w.sport)) { const back = b.worse ? 14 : 5; if (since <= back) say(gentle(w.sport, Math.max(20, Math.floor(Math.min(60, is!.minutes) * backOf(Math.max(4, back), since - 1))), n), 'Easy, and not far, on your way back'); }
-      else if (b.kind === 'away' && b.share < .3 && long >= 7 && since <= (long >= 14 ? 7 : 4) && is!.hard) say(gentle(w.sport, Math.min(60, is!.minutes), n), 'Easy, for your first days back');
+      if (b.kind === 'ill') { const back = b.worse ? keepIn(long, 3, 10) : keepIn(Math.ceil(long / 2), 2, 5); if (since <= back) say(gentle(w.sport, Math.min(is!.minutes, since * 2 <= back ? 30 : 45), n), 'Easy, on the way back'); }
+      else if (b.kind === 'hurt' && stops(w.sport)) { const back = b.worse ? 14 : 5; if (since <= back) say(gentle(w.sport, Math.max(20, Math.floor(Math.min(60, is!.minutes) * backOf(Math.max(4, back), since - 1))), n), 'Easy, and not far, on the way back'); }
+      else if (b.kind === 'away' && b.share < .3 && since <= easyAfter(long) && (is!.hard || is!.minutes > 60)) say(gentle(w.sport, Math.min(60, is!.minutes), n), 'Easy, for your first days back');
     }
     if (to !== undefined && JSON.stringify(to) !== JSON.stringify(w)) out.set(day, { workout: to, why });
   }

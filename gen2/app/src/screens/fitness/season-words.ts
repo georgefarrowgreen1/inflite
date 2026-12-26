@@ -42,8 +42,8 @@ function raceSaid(r: SeasonRace, first: boolean): string {
 }
 function breakSaid(b: Stretch, today: string): { title: string; detail: string } {
   const long = b.to ? daysFrom(b.from, b.to) + 1 : 0, on = b.from <= today;
-  if (b.kind === 'ill' || b.kind === 'hurt') return { title: `${nameOf(b)}, since ${dateName(b.from, today)}`, detail: b.to ? `Your plan goes round it until ${dateName(b.to, today)}` : 'Your plan’s waiting until you’re better' };
-  return { title: `${nameOf(b)}, for ${lastsSaid(long)}`, detail: on && b.to ? `Until ${dateName(b.to, today)}` : b.kind === 'away' && !b.share ? 'Nothing planned, and easy days when you’re back' : 'Shorter sessions while it lasts' };
+  if (b.kind === 'ill' || b.kind === 'hurt') return { title: `${nameOf(b)}, since ${dateName(b.from, today)}`, detail: 'Your plan goes round it until you’re better' };
+  return { title: `${nameOf(b)}, for ${lastsSaid(long)}`, detail: on && b.to ? `Until ${dateName(b.to, today)}` : b.kind === 'away' && !b.share ? long >= 4 ? 'Nothing planned, and easy days when you’re back' : 'Nothing planned' : 'Shorter sessions while it lasts' };
 }
 export interface Coming extends Omit<ComingRow, 'href' | 'onOpen'> { race?: SeasonRace; stretch?: Stretch }
 /** What's in the way or on the way, soonest first. */
@@ -73,8 +73,12 @@ export const hillsFor = (s: Pick<Planned, 'workout'>, n: Used): Height[] => hill
 const full = (say: string) => /[.!?]$/.test(say) ? say : `${say}.`;
 /** What there is to do today and why, as one thing: go hard, go easy, or rest. */
 export function answerOf(f: Pick<Fitness, 'today' | 'next' | 'numbers' | 'race'>, s: Planned | null, o: { zone: string; today: string; n: Used }): Answer {
-  const { off, ready } = f.today; if (f.race?.day === o.today) return { is: 'hard', word: 'Race day', why: 'The work’s done. Go and enjoy it.', what: f.race.name, hills: s ? hillsFor(s, o.n) : hillsOf([{ for: 20, hard: .5 }, { for: 50, hard: .95 }, { for: 10, hard: .4 }]) };
-  if (s) { const at = s.starts && timeAt(o.zone, s.starts); return { is: s.is.hard ? 'hard' : 'easy', word: s.is.hard ? 'Go hard' : 'Go easy', why: s.eased ? full(s.eased.say) : off && s.why ? full(s.why) : s.is.hard && ready ? full(ready.say) : s.why ? full(s.why) : ready ? full(ready.say) : undefined, what: `${s.workout.name}, ${minutesShort(s.is.minutes)}${at ? ` at ${at}` : ''}`, hills: hillsFor(s, o.n) }; }
+  const { off, ready } = f.today, bad = off?.kind === 'ill' || off?.kind === 'hurt' ? off : null;
+  // (they come before anything else there is today: a race, or one they put there themselves, which stays theirs and is left where it is)
+  if (bad && f.race?.day === o.today && (bad.kind === 'ill' || bad.worse)) return { is: 'rest', word: 'Rest', why: bad.kind === 'ill' ? 'Don’t race while you’re ill. There’ll be another one.' : 'Don’t race on it. There’ll be another one.', what: `Not ${f.race.name}, this time`, hills: hillsOf([]) };
+  if (bad && s && (s.is.hard || bad.worse && (!bad.sports?.length || bad.sports.includes(s.sport)))) return { is: 'rest', word: 'Rest', why: bad.kind === 'ill' ? 'Get better first.' : 'Let that mend first.', what: `${s.workout.name} can wait until you’re better`, hills: hillsOf([]) };
+  if (f.race?.day === o.today) return { is: 'hard', word: 'Race day', why: 'The work’s done. Go and enjoy it.', what: f.race.name, hills: s ? hillsFor(s, o.n) : hillsOf([{ for: 20, hard: .5 }, { for: 50, hard: .95 }, { for: 10, hard: .4 }]) };
+  if (s) { const at = s.starts && timeAt(o.zone, s.starts); return { is: s.is.hard ? 'hard' : 'easy', word: s.is.hard ? 'Go hard' : 'Go easy', why: s.eased ? full(s.eased.say) : bad ? bad.kind === 'ill' ? 'Short and gentle, only if you feel like it.' : 'Short and easy, and stop if it hurts.' : off && s.why ? full(s.why) : s.is.hard && ready ? full(ready.say) : s.why ? full(s.why) : ready ? full(ready.say) : undefined, what: `${s.workout.name}, ${minutesShort(s.is.minutes)}${at ? ` at ${at}` : ''}`, hills: hillsFor(s, o.n) }; }
   const next = f.next && daysFrom(o.today, f.next.day), back = off?.kind === 'ill' || off?.kind === 'hurt' ? 'Nothing planned until you’re better' : f.next && next ? next === 1 ? 'Nothing planned. Back on it tomorrow' : `Nothing planned. Back on it on ${next < 7 ? weekdayName(f.next.day) : dateName(f.next.day, o.today)}` : 'Nothing planned today';
   return { is: 'rest', word: 'Rest', why: off?.kind === 'ill' ? 'Get better first. Your plan waits for you.' : off?.kind === 'hurt' ? 'Let that mend. Your plan waits for you.' : off?.kind === 'away' ? 'You’re away. It’ll be here when you’re back.' : 'This is when the work turns into fitness.', what: back, hills: hillsOf([]) };
 }
@@ -106,7 +110,7 @@ export function costSaid(was: Season | undefined, now: Season | undefined): stri
 
 /* ---- ill, or hurt ---- */
 type New = Omit<Stretch, 'id' | 'revision'>;
-export interface Off { stretch: New; title: string; detail: string; care: string; /** what's pressed */ press: string }
+export interface Off { stretch: New; title: string; detail: string; care: string; /** nobody knows how long it'll be, so what it costs isn't said */ open?: true; /** what's pressed */ press: string }
 export type Part = 'knee' | 'ankle' | 'hip' | 'back' | 'shoulder' | 'neck' | 'other'; export type Bad = 'some' | 'moves' | 'stops';
 export const HURTS: { value: Part; label: string }[] = [{ value: 'knee', label: 'Knee' }, { value: 'ankle', label: 'Ankle' }, { value: 'hip', label: 'Hip' }, { value: 'back', label: 'Back' }, { value: 'shoulder', label: 'Shoulder' }, { value: 'neck', label: 'Neck' }, { value: 'other', label: 'Somewhere else' }];
 const LEG = ['knee', 'ankle', 'hip'];
@@ -117,26 +121,26 @@ export function hurtOf(p: Part, bad: Bad, today: string, s: Pick<FitSettings, 'r
   const name = p === 'other' ? undefined : HURTS.find((x) => x.value === p)!.label, its = stopsOf(p, s), ing = its?.name === 'run' ? 'running' : 'swimming', base = { kind: 'hurt' as const, from: today, ...(name ? { name } : {}) };
   // (a pain in the chest is somewhere else, to whoever's choosing)
   const chest = p === 'other' ? 'Call 999 for sudden chest pain. ' : '';
-  if (bad === 'stops') return { stretch: { ...base, worse: true }, title: 'Stop, and see somebody today', detail: 'Your plan’s on hold until you say you’re better.', press: 'Hold my plan', care: `${chest}NHS 111 can tell you where to go. ${p === 'back' ? 'Call 999 or go to A&E if it came after a serious accident, both your legs are numb or weak, you’ve lost feeling between them, or you can’t pee.' : p === 'neck' ? 'Call 999 or go to A&E if it came after a serious accident, or your arms or legs are numb or weak.' : 'Go to A&E if you heard a crack, it’s changed shape, or it’s numb or tingling.'}` };
+  if (bad === 'stops') return { stretch: { ...base, worse: true }, open: true, title: 'Stop, and see somebody today', detail: 'Your plan’s on hold until you say you’re better.', press: 'Hold my plan', care: `${chest}NHS 111 can tell you where to go. ${p === 'back' ? 'Call 999 or go to A&E if it came after a serious accident, both your legs are numb or weak, you’ve lost feeling between them, or you can’t pee.' : p === 'neck' ? 'Call 999 or go to A&E if it came after a serious accident, or your arms or legs are numb or weak.' : 'Go to A&E if you heard a crack, it’s changed shape, or it’s numb or tingling.'}` };
   const to = addDays(today, bad === 'some' ? 2 : 6), then = weekdayName(addDays(to, 1)), care = chest + (bad === 'moves' ? `See a physio or a doctor if it ${LEG.includes(p) ? 'swells, gives way or ' : ''}still hurts next ${then}.` : 'Stop if it gets worse as you go. See a physio or a doctor if it’s still there in two weeks.');
-  return { stretch: { ...base, to, ...(its ? { sports: its.sports } : {}), ...(bad === 'moves' ? { worse: true } : {}) }, press: 'Change my plan', care, ...(bad === 'some' ? { title: its ? `Short, easy ${its.name === 'run' ? 'runs' : 'swims'} until ${then}` : `Short and easy until ${then}`, detail: `${its ? 'Everything else stays. ' : ''}It asks you again on ${weekdayName(to)}.` } : { title: its ? `No ${ing} for a week` : 'No training for a week', detail: its ? 'Short, easy rides take its place, if they don’t hurt.' : 'Then easy days, on your way back.' }) };
+  return { stretch: { ...base, asks: to, ...(its ? { sports: its.sports } : {}), ...(bad === 'moves' ? { worse: true } : {}) }, press: 'Change my plan', care, ...(bad === 'some' ? { title: its ? `Short, easy ${its.name === 'run' ? 'runs' : 'swims'} until ${then}` : `Short and easy until ${then}`, detail: `${its ? 'Everything else stays. ' : ''}It asks you again on ${weekdayName(to)}.` } : { title: its ? `No ${ing} for a week` : 'No training for a week', detail: its ? `Short, easy rides take its place, if they don’t hurt. It asks you again on ${weekdayName(to)}.` : `It asks you again on ${weekdayName(to)}.` }) };
 }
 export type Ill = 'cold' | 'chest' | 'stomach';
 export const ILLS: { value: Ill; label: string }[] = [{ value: 'cold', label: 'Just a cold' }, { value: 'chest', label: 'Chest, or a fever' }, { value: 'stomach', label: 'My stomach' }];
 export function illOf(is: Ill, from: string, today: string): Off {
-  const base = { kind: 'ill' as const, from }, press = 'Change my plan'; if (is === 'cold') return { stretch: { ...base, to: addDays(today, 1) }, press, title: 'Two easy days, then see', detail: 'Short and gentle, only if you feel like it. The hard ones wait until you’re better.', care: 'If it goes to your chest, or you get a fever, stop altogether.' };
-  return is === 'chest' ? { stretch: { ...base, worse: true }, press, title: 'No training until it’s gone', detail: 'Then as many easy days as you were ill.', care: 'Call 999 for sudden chest pain, trouble breathing or coughing up blood. Ask your GP or 111 if you feel very unwell, or you’re no better after a week.' }
+  const base = { kind: 'ill' as const, from }, press = 'Change my plan'; if (is === 'cold') return { stretch: { ...base, asks: addDays(today, 1) }, press, title: 'Two easy days, then see', detail: 'Short and gentle, only if you feel like it. The hard ones wait until you’re better.', care: 'If it goes to your chest, or you get a fever, stop altogether, and say so here.' };
+  return is === 'chest' ? { stretch: { ...base, worse: true }, open: true, press, title: 'No training until it’s gone', detail: 'Then as many easy days as you were ill.', care: 'Call 999 for sudden chest pain, trouble breathing or coughing up blood. Ask your GP or 111 if you feel very unwell, or you’re no better after a week.' }
     : { stretch: { ...base, worse: true }, press, title: 'Rest until you’re eating again', detail: 'Then a few easy days. Drink more than you think you need.', care: 'Ask your GP or 111 if you can’t keep water down, or you’ve been sick for more than two days. Call 999 if there’s blood in it.' };
 }
-/** What Fitness's front page says of what they're in the middle of. `asks`: it's the last day of it, so they're asked how it is. */
-export function offSaid(b: Stretch, today: string): { title: string; detail?: string; asks: boolean; better: string; still?: string } | null {
-  if (b.kind !== 'ill' && b.kind !== 'hurt') return null; const asks = b.to === today, ill = b.kind === 'ill', since = b.from === today ? 'since today' : `since ${daysFrom(b.from, today) < 7 ? weekdayName(b.from) : dateName(b.from, today)}`, part = b.name?.toLowerCase();
-  return { asks, better: ill ? 'I’m better' : 'It’s better', title: asks ? ill ? 'How are you now?' : part ? `How’s your ${part} now?` : 'How is it now?' : ill ? `You’re ill, ${since}` : `${b.name ? `Your ${part}` : 'Something hurts'}, ${since}`, ...(asks ? { still: ill ? 'Still ill' : 'Still hurts' } : { detail: b.to ? `Your plan goes round it until ${dateName(b.to, today)}.` : 'Your plan waits until you’re better.' }) };
+/** What Fitness's front page says of what they're in the middle of. `asks`: it's the day for it, or past it, so they're asked how it is. `worse`: it could be, and there's a way to say so. */
+export function offSaid(b: Stretch, today: string): { title: string; detail?: string; asks: boolean; better: string; still?: string; worse?: true } | null {
+  if (b.kind !== 'ill' && b.kind !== 'hurt') return null; const asks = !!b.asks && b.asks <= today, ill = b.kind === 'ill', since = b.from === today ? 'since today' : `since ${daysFrom(b.from, today) < 7 ? weekdayName(b.from) : dateName(b.from, today)}`, part = b.name?.toLowerCase();
+  return { asks, ...(b.asks ? { worse: true as const } : {}), better: ill ? 'I’m better' : 'It’s better', title: asks ? ill ? 'How are you now?' : part ? `How’s your ${part} now?` : 'How is it now?' : ill ? `You’re ill, ${since}` : `${b.name ? `Your ${part}` : 'Something hurts'}, ${since}`, ...(asks ? { still: ill ? 'Still ill' : 'Still hurts' } : { detail: b.asks ? `Your plan goes round it. It asks you again on ${weekdayName(b.asks)}.` : 'Your plan waits until you’re better.' }) };
 }
 /** It's over: as of yesterday, or as if it never was if it only began today. */
-export const betterOf = (b: Stretch, today: string): New | null => { const { id: _, revision: __, ...was } = b; return b.from < today ? { ...was, to: addDays(today, -1) } : null; };
+export const betterOf = (b: Stretch, today: string): New | null => { const { id: _, revision: __, asks: ___, ...was } = b; return b.from < today ? { ...was, to: addDays(today, -1) } : null; };
 /** It isn't: a few days more. */
-export const stillOf = (b: Stretch, today: string): New => { const { id: _, revision: __, ...was } = b; return { ...was, to: addDays(today, b.kind === 'ill' ? 1 : b.worse ? 6 : 2) }; };
+export const stillOf = (b: Stretch, today: string): New => { const { id: _, revision: __, ...was } = b; return { ...was, asks: addDays(today, b.kind === 'ill' ? 1 : b.worse ? 6 : 2) }; };
 
 /* ---- one that's done ---- */
 type After = AnswerOf<'fitness.after'>;
