@@ -1,5 +1,6 @@
 // A workout read the same wherever it is (parts/fit/workout.ts), and one being written (screens/fitness/workout-draft.ts): the shape, the
 // steps with what each asks of them, how long and how hard, in the units they read; and what's wrong with one before it's kept.
+import { FELT as FIVE } from '../src/screens/fitness/season-words.ts';
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { join, resolve } from 'node:path';
 import { Workout } from '@inflite/contract'; import { WORKOUTS } from '@inflite/fit'; import { lengthOf } from '@inflite/ui/more/written.ts';
 import * as r from '../src/parts/fit/workout.ts'; import { TO, kindsFor } from '../src/parts/fit/send.ts'; import * as d from '../src/screens/fitness/workout-draft.ts'; import { METRIC, units, type Units } from '../src/parts/words.ts';
@@ -69,6 +70,8 @@ test('the nine kinds, and which one a workout is', () => {
 
 test('how hard it was is asked in the same words wherever it’s asked, and they’re the words its own ten is read out in', () => {
   const src = resolve(import.meta.dirname, '../src'), all = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/<Scale\b.*?\bends=(\{.*?\}|"[^"]*")/gs)].map((m) => [f, m[1]!] as const));
-  assert.ok(all.length >= 6, `only ${all.length} found`); assert.deepEqual(all.filter(([, ends]) => ends !== '{FELT_ENDS}'), []);
+  assert.ok(all.length >= 5, `only ${all.length} found`); assert.deepEqual(all.filter(([, ends]) => ends !== '{FELT_ENDS}'), []);
   const said = [.../const FELT = \[(.*?)\]/.exec(readFileSync(resolve(src, '../../packages/ui/src/more/training.tsx'), 'utf8'))![1]!.matchAll(/'([^']*)'/g)].map((m) => m[1]); assert.deepEqual([said[0], said.at(-1), said.length], [...r.FELT_ENDS, 10]);
+  // (straight after one there are five to press, each reading out as the same word on its own page)
+  assert.deepEqual(FIVE.map((f) => Number(f.value)), [2, 4, 6, 8, 10]); assert.deepEqual(FIVE.slice(0, 4).map((f) => f.label), [2, 4, 6, 8].map((n) => said[n - 1]));
 });

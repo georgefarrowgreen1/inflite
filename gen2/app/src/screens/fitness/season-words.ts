@@ -144,7 +144,7 @@ export const stillOf = (b: Stretch, today: string): New => { const { id: _, revi
 
 /* ---- one that's done ---- */
 type After = AnswerOf<'fitness.after'>;
-export const FELT = [{ value: '2', label: 'Easy' }, { value: '4', label: 'Fine' }, { value: '6', label: 'Solid' }, { value: '8', label: 'Hard' }, { value: '10', label: 'All out' }], feltAs = (n: number | null | undefined) => n ? String(Math.max(2, Math.ceil(n / 2) * 2)) : '';
+export const FELT = [{ value: '2', label: 'Easy' }, { value: '4', label: 'Steady' }, { value: '6', label: 'Hard' }, { value: '8', label: 'Very hard' }, { value: '10', label: 'All out' }], feltAs = (n: number | null | undefined) => n ? String(Math.max(2, Math.ceil(n / 2) * 2)) : '';
 export function gainSaid(a: After): { by: string; say: string } | null {
   const n = Math.round(a.gained); if (!a.fitness) return null; return { by: n > 0 ? `+${n}` : a.gained > 0 ? `+${a.gained}` : String(a.fitness), say: `${a.gained > 0 ? `Fitness is ${a.fitness}.` : 'Your fitness now.'}${a.race && a.race.days > 0 ? ` ${count(a.race.days, 'day')} to ${a.race.name}.` : ''}` };
 }
