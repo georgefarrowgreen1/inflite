@@ -1,7 +1,9 @@
 // The parts in ../src/more/ask.tsx that are drawn in an answer, in every state.
-import { Message, Stack } from '../src/index.ts'; import { AskRibbon, type RibbonDay } from '../src/more/ask.tsx';
+import { Message, Stack } from '../src/index.ts'; import { AskRibbon as Ribbon, type RibbonDay } from '../src/more/ask.tsx';
 import type { Views } from './all.ts';
 
+/** (its picture's put here by whoever shows it, as the lake's drawn elsewhere: without one it's plain) */
+const AskRibbon = (p: Parameters<typeof Ribbon>[0]) => <Ribbon src={(globalThis as { LAKE?: string }).LAKE} {...p} />;
 const SUN = { rise: 485, set: 955 }, hours = (mm: number[]) => mm.map((x, i) => ({ at: 360 + i * 60, tall: x / 3, say: `${String(6 + i).padStart(2, '0')}:00, ${x ? `${x} mm` : 'dry'}, 8°` }));
 const RAIN = hours([0, 0, 0, 0, 0, .4, 1.1, 2.2, 3, 2.4, 1.2, .3, 0, 0, 0, 0]), DRY = hours(Array(16).fill(0)), free = (from: number, to: number, title = '') => ({ from, to, title, is: 'free' as const }), busy = (from: number, to: number, title: string) => ({ from, to, title, is: 'busy' as const });
 const LONG = 'The annual general meeting of the allotment association', WEEK: RibbonDay[] = [['Mon', [free(630, 1080), busy(1080, 1140, ''), busy(1140, 1290, '')]], ['Tue', [free(480, 1050), busy(1050, 1110, ''), free(1110, 1320)]], ['Wed', [free(480, 1170), busy(1170, 1320, '')]], ['Thu', [busy(540, 600, ''), free(600, 1320)]], ['Fri', [free(480, 1320)]], ['Sat', [busy(480, 1320, '')]], ['Sun', [busy(540, 720, ''), free(720, 1320)]]].map(([name, blocks]) => ({ name, blocks, ...SUN }) as RibbonDay);
