@@ -6,7 +6,7 @@ import type { Ctx, Env } from './env.ts';
 import { fitnessHome } from './fitness/home.ts';
 import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
-import { undo } from './journal.ts';
+import { standing, undo } from './journal.ts';
 import { vote } from './items.ts';
 import { mayHave, reaches, within } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
@@ -225,9 +225,16 @@ async function forApp(c: Ctx, { own, now, state, did }: Heard): Promise<Plan> {
   const p = (await described(c, [own]))[0]!, { done: _, from: _from, run: _run, ...rest } = p, all = c.actor.spaces === undefined;
   return { ...rest, state, journal: [], was: [], results: now.theirs ? did.map((step) => ({ step, ok: true })) : (p.results ?? []).map(({ message, ...r }) => ({ ...r, ...(all && message ? { message } : {}) })), ...(now.done === null ? {} : { done: iso(now.done) }) };
 }
+/** Which of the steps that were done have been put back since, by an undo that couldn't do all of it or by the person, one at a time; and whether undoing it now would do nothing. */
+async function sinceOf(c: Ctx, { now, state, did }: Heard): Promise<Pick<Seen, 'back' | 'stuck'>> {
+  if (state !== 'done' && state !== 'part-done') return {}; const left = await standing(c, asPerson(c).actor, now.id), items = new Map((JSON.parse(now.results) as Result[]).flatMap((r) => r.ok && r.item ? [[r.step, r.item] as const] : []));
+  // (two steps can be of one thing, and are in the same order there)
+  const back = did.filter((s) => { const item = items.get(s), i = left.findIndex((e) => item !== undefined && e.item === item); return i >= 0 && left.splice(i, 1, { ...left[i]!, item: null })[0]!.back; });
+  return { ...(back.length ? { back } : {}), ...(left.length && !left.some((e) => e.can && !e.back) ? { stuck: true as const } : {}) };
+}
 async function seen(c: Ctx, id: string): Promise<Seen> {
   const h = await heard(c, id), { now, state, did, back } = h, shown = now.shown ?? h.own.shown, steps = state === 'proposed' ? JSON.parse(now.steps) as Step[] : [];
-  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
+  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h), ...await sinceOf(c, h) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
 }
 /** As the person whose app it is. What the app isn't given is still out of reach, so nothing's done with what it couldn't have put forward. */
 const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', fresh: false, scopes: '*' } });
