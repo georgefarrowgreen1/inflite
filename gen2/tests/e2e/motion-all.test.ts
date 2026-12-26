@@ -11,9 +11,9 @@ after(async () => { await b?.close(); await s?.stop(); });
 const go = async (path: string, width = 390, height = 844) => { await p.setViewportSize({ width, height }); await p.goto(path); await still(p); await p.evaluate(() => { stirs.length = 0; }); }, moves = () => p.evaluate(() => stirs), had = async (what: RegExp) => { await p.waitForTimeout(100); const all = await moves(); assert.ok(all.some((x) => what.test(x)), `${what} in ${all.join(', ')}`); };
 
 test('a sheet comes up as what’s behind it dims, and goes back down when it’s shut, in nobody’s way', { timeout: 60_000 }, async () => {
-  await go('/'); await p.waitForTimeout(600); const add = p.getByRole('button', { name: /^Add/ }).first(); await add.click(); await p.locator('dialog[open]').waitFor(); await had(/^i-up i-sheet /); await had(/^i-shows i-sheet::backdrop /);
+  await go('/'); await p.waitForTimeout(600); const add = p.getByRole('button', { name: /^Add/ }).first(); await add.click(); await p.locator('dialog[open]').waitFor(); await had(/^i-rises i-sheet /); await had(/^i-shows i-sheet::backdrop /);
   const seen = await p.evaluate(async () => { const d = document.querySelector('dialog[open]')!, words = d.querySelector('h2')!.textContent, top = Math.round(d.getBoundingClientRect().top); (d.querySelector('[aria-label="Close"]') as HTMLElement).click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const g = document.querySelector<HTMLElement>('.i-gone')!; return { open: !!document.querySelector('dialog'), same: g?.querySelector('h2')?.textContent === words, off: g?.inert && g.ariaHidden, near: Math.abs(g.firstElementChild!.getBoundingClientRect().top - top) < 45, under: document.elementFromPoint(195, 800)?.closest('.i-gone') }; });
+    const g = document.querySelector<HTMLElement>('.i-gone')!; return { open: !!document.querySelector('dialog'), same: g?.querySelector('h2')?.textContent === words, off: g?.inert && g.ariaHidden, near: Math.round(g.firstElementChild!.getBoundingClientRect().top) === top, under: document.elementFromPoint(195, 800)?.closest('.i-gone') }; });
   assert.deepEqual(seen, { open: false, same: true, off: 'true', near: true, under: null }); assert.equal(await add.evaluate((e) => e === document.activeElement), true, 'the cursor’s back where it was');
   await p.waitForFunction(() => !document.querySelector('.i-gone')); await add.click(); await p.locator('dialog[open]').waitFor(); assert.equal(await p.locator('.i-gone').count(), 0); await p.keyboard.press('Escape');
 });
@@ -26,6 +26,10 @@ test('a menu unfolds from its button, a message comes up, and a tab goes to the 
 test('what’s drawn is drawn from its start, once', { timeout: 60_000 }, async () => {
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto('/weather'); await still(p); const drawn = (await moves()).filter((x) => x.startsWith('i-draws')); assert.ok(drawn.length > 0, (await moves()).join(', '));
   const n = drawn.length; await p.waitForTimeout(700); assert.equal((await moves()).filter((x) => x.startsWith('i-draws')).length, n);
+});
+test('what’s further down waits to be seen, and is drawn then', { timeout: 60_000 }, async () => {
+  await go('/weather', 390, 500); await p.waitForTimeout(1500); const held = () => p.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'i-draws' && a.playState === 'paused').length), n = await held(); assert.ok(n > 0);
+  await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 300) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } }); await p.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'i-draws'));
 });
 test('what’s pressed gives, and none of it moves for someone who’s asked for less motion', { timeout: 60_000 }, async () => {
   await go('/library'); const place = p.locator('.i-dock a').nth(1), box = (await place.boundingBox())!; await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); await p.waitForTimeout(250); assert.equal(await place.evaluate((e) => getComputedStyle(e).scale), '0.97'); await p.mouse.move(195, 300); await p.mouse.up();

@@ -53,11 +53,25 @@ export function shrink(page: HTMLElement, set: () => void, drawn: () => void, li
 /** What was in it, for as long as it takes: only a picture, which nothing can press, read or put the cursor in. */
 let last: HTMLElement | undefined;
 goes.down = (sheet) => {
-  last?.remove(); const duration = parseFloat(token('--quick')) * 1000 || 0, { top, left, width, height } = sheet.getBoundingClientRect(), at = [...sheet.children].map((x) => x.scrollTop);
+  last?.remove(); const duration = long(), { top, left, width, height } = sheet.getBoundingClientRect(), at = [...sheet.children].map((x) => x.scrollTop);
   // (another one behind it, or opened by it, is over everything. And what's playing, or a page of its own, would start again)
   return () => {
     if (!duration || document.hidden || !height || document.querySelector('dialog[open]') || sheet.querySelector('iframe, video, audio')) return; const all = last = document.createElement('div'), it = document.createElement('div'); all.className = 'i-gone'; all.inert = true; all.ariaHidden = 'true'; it.className = 'i-sheet';
     Object.assign(it.style, { top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` }); while (sheet.firstChild) it.appendChild(sheet.firstChild); all.appendChild(it); document.body.appendChild(all); [...it.children].forEach((x, i) => { x.scrollTop = at[i]!; });
-    const done = () => all.remove(); all.animate({ opacity: [1, 0] }, { duration, fill: 'forwards' }).finished.then(done, done); it.animate({ translate: ['0 0', '0 40px'] }, { duration, easing: 'ease-in', fill: 'forwards' });
+    // (the words go first, as they do from a page that's going back into its line)
+    const done = () => all.remove(), r = `round ${token('--r-sheet')} ${token('--r-sheet')} 0 0`, how = { duration, fill: 'forwards' } as const; for (const x of it.children) x.animate({ opacity: [1, 0] }, { ...how, duration: duration / 2 }); all.animate({ opacity: [1, 0] }, { ...how, pseudoElement: '::before' });
+    it.animate({ clipPath: [`inset(0px 0px 0px 0px ${r})`, `inset(100% 0px 0px 0px ${r})`] }, { ...how, easing: 'ease-in' }).finished.then(done, done);
   };
 };
+
+/* ---- what's drawn, as it's seen ---- */
+if (globalThis.document && 'IntersectionObserver' in globalThis) {
+  const waiting = new Map<Element, Animation[]>(), seen = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) { seen.unobserve(target); waiting.get(target)?.forEach((a) => a.play()); waiting.delete(target); } }, { rootMargin: '0px 0px -60px' });
+  // (it's begun by the styles, so without this it's drawn whether or not anyone's there yet)
+  document.addEventListener('animationstart', (e) => {
+    const it = e.target as Element, by = it.parentElement; if (e.animationName !== 'i-draws' || !by || by.getBoundingClientRect().top < innerHeight - 60) return;
+    const mine = it.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'i-draws'); for (const a of mine) { a.pause(); a.currentTime = 0; } waiting.set(by, [...waiting.get(by) ?? [], ...mine]); seen.observe(by);
+  }, true);
+  // (an iPhone shows nothing as pressed until something listens for a touch)
+  document.addEventListener('touchstart', () => {}, { passive: true });
+}
