@@ -14942,6 +14942,9 @@
              "detail": {
               "type": "string"
              },
+             "area": {
+              "type": "string"
+             },
              "lat": {
               "type": "number"
              },
@@ -21205,6 +21208,153 @@
     "security": [
      {
       "session": []
+     }
+    ]
+   }
+  },
+  "/v2/fitness/routes": {
+   "get": {
+    "operationId": "fitness.routes",
+    "summary": "Routes to ride: the ones kept in InFlite, newest first, and Astra’s roads for riding indoors. How long each is and how much it climbs, and never where it goes",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "kept": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "title": {
+              "type": "string"
+             },
+             "distance": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "climb": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "by": {
+              "type": "string",
+              "enum": [
+               "road",
+               "quiet",
+               "gravel",
+               "mtb"
+              ]
+             },
+             "through": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "open": {
+              "type": "string",
+              "format": "uri"
+             }
+            },
+            "required": [
+             "id",
+             "title",
+             "distance",
+             "climb",
+             "through"
+            ]
+           }
+          },
+          "more": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "astra": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "title": {
+              "type": "string"
+             },
+             "like": {
+              "type": "string"
+             },
+             "distance": {
+              "type": "number"
+             },
+             "climb": {
+              "type": "number"
+             },
+             "open": {
+              "type": "string",
+              "format": "uri"
+             }
+            },
+            "required": [
+             "id",
+             "title",
+             "like",
+             "distance",
+             "climb"
+            ]
+           }
+          }
+         },
+         "required": [
+          "kept",
+          "more",
+          "astra"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "rides:read"
+      ]
      }
     ]
    }

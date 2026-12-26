@@ -58,7 +58,7 @@ export const named = (i: Item) => i.sealed ? 'a sealed note' : `“${plainly(i.t
 export interface Place { name: string; /** others can see what's there */ shared: boolean }
 const where = (p: Place) => p.shared ? `${plainly(p.name)}, where everyone in it can see it` : 'your own things, where only you can see it';
 /** What it's told by: whose clock, and the names of whoever they share things with. */
-export interface Clock { zone: string; /** the year it is, which goes without saying */ year: string; who?: (account: string) => string | undefined }
+export interface Clock { zone: string; /** the year it is, which goes without saying */ year: string; who?: (account: string) => string | undefined; /** what something that's in the same plan is called */ called?: (id: string) => string | undefined }
 const when = (i: Pick<Item, 'starts' | 'allDay'>, c: Clock) => { const said = whenOf(i, c.zone), year = (i.starts ? new Date(i.starts).toISOString() : i.allDay ?? '').slice(0, 4); return said && year !== c.year ? `${said} (${year})` : said; };
 const timeOf = (i: Item, c: Clock) => { const at = when(i, c), to = i.ends ? when({ starts: i.ends }, c) : i.allDayUntil ? when({ allDay: i.allDayUntil }, c) : ''; return at && to ? `${at} to ${to}` : at; };
 const day = (v: string, c: Clock) => when(v.length === 10 ? { allDay: v } : { starts: v }, c);
@@ -67,7 +67,9 @@ const IDS = new Set(['series', 'people', 'list', 'from', 'folder', 'route', 'pac
 const HIDDEN = '(not shown here)';
 /** What it would be, when that can be said in a few words. When it can't, that it isn't shown. */
 function valueOf(i: Item, key: string, v: unknown, c: Clock, room: Room): string {
+  if (key === 'route') { const its = c.called?.(String(v)); return its === undefined ? partly(HIDDEN) : `“${plainly(its)}”`; }
   if (IDS.has(key) && !(i.type === 'message' && key === 'from')) return partly(HIDDEN);
+  if (i.type === 'activity' && typeof v === 'number') { if (key === 'distance') return far(v); if (key === 'climb') return `${Math.round(v)} m`; }
   if (i.type === 'money' && key === 'held') return HELD_IN[v as keyof typeof HELD_IN] ?? partly(HIDDEN);
   if (typeof v === 'string') return /^\d{4}-\d\d-\d\d(T|$)/.test(v) && !Number.isNaN(Date.parse(v)) ? day(v, c) : lengthy(i, key) ? quote(wordsOf(v, i, key), room) : `“${plainly(v)}”`;
   if (i.type === 'money' && (key === 'amount' || key === 'cost')) return `${key === 'amount' && Number(v) > 0 ? '' : key === 'amount' ? 'minus ' : ''}${money(Number(v), i.data.currency)}`;
@@ -201,9 +203,15 @@ function partsOf(was: Item | null, now: Item): { key: string; name: string; v: u
 /** Said with as much as fits. */
 const fitted = (say: (room: Room) => string) => { for (const room of ROOMS) { short = !room.each; const all = say(room); if (all.length <= MOST) return all; } return clip(say(ROOMS.at(-1)!), MOST); };
 
+const OF_A_ROUTE = new Set(['kind', 'line', 'heights', 'distance', 'climb', 'by', 'made', 'through', 'ground', 'busy', 'turns', 'stops']);
+const far = (m: number) => `${Math.round(m / 100) / 10} km`;
+/** A route: how far, how high, and what's on the way. Where it goes is a line on a map, so that's always for looking at in InFlite. */
+const routeSaid = (i: Extract<Item, { type: 'document' }>, to: Place, room: Room) => { const d = i.data, by = [...new Set((d.through ?? []).flatMap((t) => t.label ? [`“${plainly(t.label, 60)}”`] : []))]; partly(''); return `Add the route ${named(i)} to ${where(to)}.${d.distance === undefined ? '' : ` It’s ${far(d.distance)}${d.climb === undefined ? '' : `, with ${Math.round(d.climb)} m of climbing`}.`}${by.length ? ` It goes ${by.length > 1 ? `from ${by[0]} by ${listOf(few(by.slice(1), room))}` : `from ${by[0]}`}.` : ''}`; };
 export const madeSaid = (now: Item, to: Place, c: Clock): string => fitted((room) => {
-  const at = timeOf(now, c), parts = partsOf(null, now).filter((x) => !wordless(now, x.key, x.v)).map(({ key, name, v }) => { const x = v === true ? '' : room.each ? valueOf(now, key, v, c, room) : Array.isArray(v) ? `(${count(v.length, 'line')})` : ''; return x ? `${name} ${x}` : name; }), links = partsOf(null, now).flatMap(({ key, v }) => besides(now, key, undefined, v, room));
-  return `Add the ${kindOf(now)} ${named(now)} to ${where(to)}.${at ? ` ${at}.` : ''}${parts.length || links.length || now.links.length ? ` With: ${[...parts, ...links, ...now.links.length ? [partly(`links to ${count(now.links.length, 'other thing')}`)] : []].join(', ')}.` : ''}`;
+  if (now.type === 'document' && now.data.kind === 'route' && !now.sealed && Object.keys(now.data).every((k) => OF_A_ROUTE.has(k)) && !now.links.length) return routeSaid(now, to, room);
+  // (a ride's route is said as its route)
+  const others = now.links.filter((l) => !(now.type === 'activity' && l === now.data.route && c.called?.(l) !== undefined)), at = timeOf(now, c), parts = partsOf(null, now).filter((x) => !wordless(now, x.key, x.v)).map(({ key, name, v }) => { const x = v === true ? '' : room.each ? valueOf(now, key, v, c, room) : Array.isArray(v) ? `(${count(v.length, 'line')})` : ''; return x ? `${name} ${x}` : name; }), links = partsOf(null, now).flatMap(({ key, v }) => besides(now, key, undefined, v, room));
+  return `Add the ${kindOf(now)} ${named(now)} to ${where(to)}.${at ? ` ${at}.` : ''}${parts.length || links.length || others.length ? ` With: ${[...parts, ...links, ...others.length ? [partly(`links to ${count(others.length, 'other thing')}`)] : []].join(', ')}.` : ''}`;
 });
 export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clock): string => fitted((room) => {
   const all: string[] = [], a = timeOf(was, c), b = timeOf(now, c);

@@ -42,4 +42,12 @@ export const LAPS: Record<string, string> = { ${Object.entries(laps()).map(([k, 
 export const CAFES: Record<number, string> = { ${Object.entries(meeting()).map(([k, n]) => `${k}: ${q(n)}`).join(', ')} };
 `;
 export const FILE = resolve(import.meta.dirname, '../app/src/screens/astra/courses-made.ts');
-if (import.meta.main) { writeFileSync(FILE, written()); console.log(`Wrote ${FILE}.`); }
+/** What each is called, for a service, which has no use for how it's drawn. */
+export const named = () => `// Made by tools/astra-courses.mjs from the engine's own roads, and not by hand.
+/** [name, what it's like, metres climbed], by course. How long each is: ./courses.js. */
+export const courseNames = {
+${Object.entries(made()).map(([k, [name, kind, climb]]) => `  ${k}: [${q(name)}, ${q(kind)}, ${climb}],`).join('\n')}
+};
+`;
+export const NAMES = resolve(import.meta.dirname, '../packages/astra/rules/course-names.js');
+if (import.meta.main) for (const [file, words] of [[FILE, written()], [NAMES, named()]]) { writeFileSync(file, words); console.log(`Wrote ${file}.`); }

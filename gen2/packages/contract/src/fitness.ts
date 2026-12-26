@@ -1,7 +1,7 @@
 // Fitness's part of the contract: its shapes, and its routes, which routes.ts takes in one line. What's done and what's
 // planned are ordinary `activity` items, in the Day and in search as any item is; here is what they're too small to say.
 import { z } from 'zod';
-import { Day, Id, Instant, Item, SpaceId, data } from './items.ts';
+import { Day, Id, Instant, Item, RouteBy, SpaceId, data } from './items.ts';
 import { route } from './route.ts';
 
 const O = z.object, S = z.string, none = O({ ok: z.literal(true) }), idP = O({ id: Id }), page = { cursor: S().max(200).optional(), limit: z.coerce.number().int().min(1).max(100).default(40) };
@@ -129,6 +129,9 @@ const outing = O({ id: SpaceId, item: Id }), Said = O({ words: z.array(O({ id: I
 
 export const fitnessRoutes = {
   'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers. If `home` isn’t `here`, your training is in the older InFlite and this is empty for that reason, not because nothing’s been done: read_training_week has it', query: O({ look: z.literal('1').optional().describe('only look: Fitness isn’t opened by this for someone who’s never opened it') }), output: Fitness }),
+  'fitness.routes': route({ method: 'GET', path: '/v2/fitness/routes', ...core, scope: by.rides, tool: 'list_routes', summary: 'Routes to ride: the ones kept in InFlite, newest first, and Astra’s roads for riding indoors. How long each is and how much it climbs, and never where it goes', query: O({ q: S().max(100).optional().describe('only those with this in their name, or in a place they go through') }),
+    output: O({ kept: z.array(O({ id: Id, title: S(), distance: z.number().nullable().describe('metres'), climb: z.number().nullable().describe('metres'), by: RouteBy.optional(), through: z.array(S()).describe('places it goes through that have a name'), open: z.url().optional().describe('its page, which has a GPX file of it') })), more: z.int().describe('how many more there are: ask with `q`'),
+      astra: z.array(O({ id: S(), title: S(), like: S(), distance: z.number(), climb: z.number(), open: z.url().optional().describe('begins a ride on it') })) }) }),
   'fitness.set': route({ method: 'PATCH', path: '/v2/fitness', ...core, summary: 'Change what the plan works from', body: O({ version: z.int(), settings: FitSettings.partial(), clear: z.literal(true).optional().describe('a plan that’s only just been made is being taken back: what it put today goes too, unless it’s been done, moved or changed') }), output: Fitness }),
   'fitness.week': route({ method: 'GET', path: '/v2/fitness/week', ...core, scope: by.rides, tool: 'read_training_week', summary: 'The training week: planned and done', query: O({ from: Asked }), output: O({ from: Day, plan: O({ name: S(), week: z.int().optional(), of: z.int().optional() }).nullable(), days: z.array(O({ date: Day, planned: z.array(Item), done: z.array(Item), sessions: z.array(Session).default([]) })), totals: O({ minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number() }),
     weeks: z.array(O({ from: Day, minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number(), count: z.int() })).default([]).describe('what was done in this week and the eleven before it, oldest first'),

@@ -15,6 +15,7 @@ import { planViews } from './plan.ts';
 import { progressViews } from './progress.ts';
 import { raceViews } from './races.ts';
 import { recordViews } from './records.ts';
+import { routeViews } from './routes.ts';
 import { sameViews } from './same.ts';
 import { sendViews } from './sends.ts';
 import { sessionViews } from './sessions.ts';
@@ -28,5 +29,5 @@ import { workoutViews } from './workouts.ts';
 
 export const fitnessViews = {
   ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...totalViews, ...sendViews, ...sourceViews, ...numberViews, ...nightViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet, newHere),
-  ...nowViews, ...weekViews,
+  ...nowViews, ...weekViews, ...routeViews,
 };

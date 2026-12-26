@@ -8,12 +8,13 @@ import { healthViews } from './health.ts';
 import { loops } from './loops.ts';
 import { placesOf, wayThrough } from './places.ts';
 import type { Riding } from './roads.ts';
+import { routeFrom, saidOf } from './said.ts';
 import { planOf, wayOf, type Found } from './way.ts';
 
 const CREDIT = '© OpenStreetMap contributors';
 type Asked = Pick<BodyOf<'routes.find'>, 'points' | 'loop' | 'again'> & Riding;
 /** `once`: the same place twice running is one place. An app that's been left open since 2.3 sends them. */
-async function find(c: Pick<Context<'routes.find' | 'routes.plan', Env>, 'env' | 'mine' | 'later'>, b: Asked, once = false): Promise<Found[]> {
+async function find(c: Pick<Context<'routes.find' | 'routes.plan' | 'routes.said', Env>, 'env' | 'mine' | 'later'>, b: Asked, once = false): Promise<Found[]> {
   if (b.loop && b.points.length > 1) throw new Refused('bad_request', 'A loop goes from one place. Take the others off, or ride through them instead.', { field: 'points' });
   const atlas = atlasOf(c.env), places = placesOf(b.points, once); if (!b.loop && places.length < 2) throw new Refused('bad_request', 'Add another place to ride to, or say how long a loop should be.', { field: 'points' });
   // (a count that can't be kept is no reason to turn anyone away)
@@ -26,6 +27,9 @@ async function find(c: Pick<Context<'routes.find' | 'routes.plan', Env>, 'env' |
 export const handlers: Handlers<'routes', Env> = {
   ...healthViews,
   async 'routes.find'(c) { return { ways: (await find(c, c.body)).map(wayOf), credit: c.env.CREDIT ?? CREDIT }; },
+  async 'routes.said'(c) {
+    const { points, keep, ...b } = c.body, ways = (await find(c, { ...b, points: points.map(({ lat, lon }) => ({ lat, lon })) })).map(wayOf), way = keep && ways[keep.pick]; return { ways: ways.map((w) => saidOf(w, b.by)), route: way ? routeFrom(way, points, b, keep.title) : null, credit: c.env.CREDIT ?? CREDIT };
+  },
   async 'routes.plan'(c) {
     const { points, loop, by } = c.body; for (const [i, p] of points.entries()) if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Refused('bad_request', 'That isn’t a place on the map.', { field: `points.${i}` });
     const [way] = await find(c, { points: loop ? points.slice(0, 1) : points, loop: loop && Math.round(loop), by, rough: false, again: 0 }, true); return { ...planOf(way!, by), credit: c.env.CREDIT ?? CREDIT };

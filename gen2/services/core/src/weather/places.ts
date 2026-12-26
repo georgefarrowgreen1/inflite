@@ -50,7 +50,7 @@ export async function find(env: Env, q: string, now: number, purse: Purse): Prom
   const word = q.trim().toLowerCase().slice(0, 100);
   return kept(env.DB, `place:${word}`, now, DAY, 6 * DAY, async () => {
     const j = await ask(env.DB, `${(env as WeatherEnv).PLACES_URL ?? 'https://geocoding-api.open-meteo.com'}/v1/search?${new URLSearchParams({ name: word, count: '10', language: 'en', format: 'json' })}`, purse, { again: 3000 });
-    return (Array.isArray(j.results) ? j.results as Record<string, unknown>[] : []).flatMap((p) => { const lat = num(p.latitude), lon = num(p.longitude); return typeof p.name !== 'string' || lat === null || lon === null ? [] : [{ label: p.name, detail: [...new Set([p.admin2, p.admin1, p.country].filter((x): x is string => typeof x === 'string' && x !== p.name))].slice(-2).join(', ') || undefined, lat, lon }]; });
+    return (Array.isArray(j.results) ? j.results as Record<string, unknown>[] : []).flatMap((p) => { const lat = num(p.latitude), lon = num(p.longitude); return typeof p.name !== 'string' || lat === null || lon === null ? [] : [{ label: p.name, detail: [...new Set([p.admin2, p.admin1, p.country].filter((x): x is string => typeof x === 'string' && x !== p.name))].slice(-2).join(', ') || undefined, ...(typeof p.admin2 === 'string' && p.admin2 ? { area: p.admin2 } : {}), lat, lon }]; });
   });
 }
 /** Home, then what's saved here, then what's saved only in the first generation, and how it is at each. */

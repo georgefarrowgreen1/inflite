@@ -2,6 +2,7 @@
 // connection ends. Core keeps them, and knows nothing of who's connected; identity knows that, and nothing of these.
 import { JOB_NAME, JOB_SAYS, JobAt, JobDays, Refused, allowed, may, type Access, type Actor, type RouteName, type Scope } from '@inflite/contract';
 import { z } from 'zod';
+import { Answer as WayAnswer, Ask as WayAsk, planned } from './ways.ts';
 import { grants } from './apps.ts';
 import { taken } from './assist.ts';
 import { asSystem, itself, perform, say, send, within } from './calls.ts';
@@ -62,13 +63,16 @@ export const jobs: Special = {
 const clientOf = async (w: World, account: string, access: string) => (await within(grants(w, account), 5e3).catch(() => [])).find((g) => g.access === access)?.clientId.slice(0, 500) ?? null;
 
 /* ---- an assistant's tools ---- */
-interface Work { title: string; say: string; input: z.ZodObject; output: z.ZodObject; scope: Scope; reads: boolean; as: RouteName; run(w: World, a: Actor, i: never): Promise<object> }
+interface Work { title: string; say: string; input: z.ZodObject; output: z.ZodObject; scope: Scope; /** it only looks, and is let in by the route it's `as` */ reads: boolean; as: RouteName; run(w: World, a: Actor, i: never): Promise<object> }
 const name = z.string().trim().min(1).max(JOB_NAME).describe('what it’s called: Plan my week'), Change = z.object({ id: z.string(), title: z.string(), what: z.enum(['added', 'changed', 'done', 'removed']) });
 /** Whether it can read Mail, or ever could: an email may have been written to have it say this. */
 const mailed = (a: Actor) => may(a, 'mail:read') || !!a.mailed;
 /** How they like things, for whoever's starting a job, asked for as the app itself: null when it isn't allowed that, and a job's no worse for not hearing it. */
 const likesFor = async (w: World, a: Actor): Promise<object | null> => allowed(a, 'day:read') ? await perform(w, 'likes.get', a, { params: {}, query: {}, body: undefined }).then((x) => x as object, () => null) : null;
 export const works: Record<string, Work> = {
+  plan_route: {
+    title: 'Plan a route', say: 'Plan a ride in the UK: a loop from somewhere, or through places. It says how far each way is, how much it climbs, how long it takes and what it’s like to ride, and keeps nothing', scope: 'rides:read', reads: true, as: 'routes.plan', input: WayAsk, output: WayAnswer, run: planned,
+  },
   suggest_job: {
     title: 'Suggest a job', say: 'Suggest something for you to do for them regularly, while they’re away. It’s nothing until they’ve read it and said yes, in InFlite', scope: 'plans:write', reads: false, as: 'jobs.suggest',
     input: z.strictObject({ name, say: z.string().trim().min(1).max(JOB_SAYS).describe('what to do, in words. They’ll read all of it, and can change it'), days: JobDays, at: JobAt }), output: z.object({ state: z.literal('waiting'), say: z.string(), open: z.url().describe('where they answer it, in InFlite: give them this') }),
@@ -95,5 +99,5 @@ export const works: Record<string, Work> = {
 };
 /** Does what a tool of these was asked. */
 export async function worked(w: World, a: Actor, tool: string, args: Record<string, unknown>): Promise<object> {
-  const t = works[tool]!; gate('plans.make', a); const i = taken(t.input, args); await limitTo(w.env, t.as, counted(a), 10); return t.run(w, a, i as never);
+  const t = works[tool]!; gate(t.reads ? t.as : 'plans.make', a); const i = taken(t.input, args); await limitTo(w.env, t.as, counted(a), 10); return t.run(w, a, i as never);
 }

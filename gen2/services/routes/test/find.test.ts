@@ -40,3 +40,10 @@ test('one search at a time, the rest in their turn, and one that never ends isn�
   await assert.rejects(inTurn(async () => { throw new Error('no'); }, () => {}), /no/); assert.equal(await one(1), 1, 'and one that fails leaves nothing in the way');
   c.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 }); void inTurn(() => new Promise(() => {}), () => {}); const next = inTurn(async () => 'mine', () => {}); let got = ''; void next.then((x) => { got = x; }); const pass = async (ms: number) => { for (let i = 0; i < ms; i += 500) { c.mock.timers.tick(500); await new Promise((ok) => setImmediate(ok)); } }; await pass(20e3); assert.equal(got, ''); await pass(6e3); assert.equal(got, 'mine');
 });
+const sys = { ...ada, via: 'system' as const };
+test('an assistant is told how each way is and not where it goes, and one that’s kept is a route like any other', async () => {
+  const points = [{ ...bath, label: 'Bath' }, { ...frome, label: 'Frome' }, { ...bath, label: 'Bath' }], body = { points, by: 'quiet' as const, rough: false, again: 0 }, said = await t.ok(sys, 'routes.said', { body }), { ways: [w] } = await t.ok(ada, 'routes.find', { body: { ...body, points: points.map(({ lat, lon }) => ({ lat, lon })) } });
+  assert.equal(said.route, null); const [x] = said.ways; assert.deepEqual([x!.distance, x!.climb, x!.through], [w!.distance, w!.climb, w!.through]); assert.ok(x!.minutes > 0 && x!.unpaved <= x!.distance && x!.busy <= x!.distance); assert.ok(!JSON.stringify(said).includes('line'));
+  const { route } = await t.ok(sys, 'routes.said', { body: { ...body, keep: { pick: 0 } } }), d = route!.data as { kind: string; line: string; through: { label: string }[]; made: string }; assert.match(route!.title, /^Loop from Bath, \d+ km$/); assert.deepEqual([d.kind, d.made, d.through.map((p) => p.label)], ['route', 'planned', ['Bath', 'Frome', 'Bath']]); assert.ok(d.line.length > 100);
+  assert.equal((await t.ok(sys, 'routes.said', { body: { ...body, keep: { pick: 2 } } })).route, null, 'there’s only one way');
+});
