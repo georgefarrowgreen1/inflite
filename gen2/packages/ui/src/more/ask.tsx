@@ -2,7 +2,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Orb } from '../base.tsx';
-import { AskSky } from './ask-sky.tsx';
 import { Typed } from './lakeside.tsx';
 
 type Kids = { children?: ComponentChildren };
@@ -43,14 +42,15 @@ export interface RibbonDay { name: string; rise: number; set: number; now?: numb
 /** A day as its light goes, from `from` to `to`, with the rain that's falling in it and what's in the way. One is tall, and says each hour as a finger, a pointer or the arrow keys come to it; several are a row each. */
 export function AskRibbon({ label, from, to, days, foot }: { label: string; from: number; to: number; days: RibbonDay[]; /** in words, until an hour's picked */ foot?: string }) {
   const one = days.length === 1 ? days[0]! : null, all = to - from, at = (m: number) => Math.min(100, Math.max(0, (m - from) / all * 100)), hours = one?.hours?.filter((h) => h.at >= from && h.at < to) ?? [], [on, pick] = useState<number | null>(null), hour = on === null ? undefined : hours[on], marks = Array.from({ length: Math.floor(all / 180) + 1 }, (_, i) => Math.ceil(from / 180) * 180 + i * 180).filter((m) => m <= to), clock = (m: number) => String(Math.floor(m / 60) % 24).padStart(2, '0');
-  return <div class="i-ribbon" data-one={!!one || undefined} role={hours.length ? 'group' : 'img'} aria-label={label}>
-    <div class="i-ribbon-days">{days.map((d) => <div key={d.name} class="i-ribbon-day">{!one && <b aria-hidden="true">{d.name}</b>}<div class="i-ribbon-light">
-      <AskSky d={d} hours={one ? hours : d.hours?.filter((h) => h.at >= from && h.at < to) ?? []} from={from} to={to} tall={!!one} on={hour} />
+  const light = (d: RibbonDay) => ({ '--rise': `${(d.rise - from) / all * 100}%`, '--set': `${(d.set - from) / all * 100}%`, '--hour': `${6000 / all}%` });
+  return <figure class="i-ribbon" data-one={!!one || undefined} role={hours.length ? 'group' : 'img'} aria-label={label}>
+    <div class="i-ribbon-days">{days.map((d) => <div key={d.name} class="i-ribbon-day">{!one && <b aria-hidden="true">{d.name}</b>}<div class="i-ribbon-light" style={light(d)}>
       {d.blocks?.map((b) => { const w = at(b.to) - at(b.from); return w > 0 && <span key={`${b.is}${b.from}`} data-is={b.is} style={{ insetInlineStart: `${at(b.from)}%`, width: `${w}%` }} aria-hidden="true">{one && b.title && <b>{b.title}</b>}</span>; })}
-      {!one && !!d.blocks?.length && d.now !== undefined && d.now > from && d.now < to && <em style={{ insetInlineStart: `${at(d.now)}%` }} aria-hidden="true" />}
+      {(one ? hours : d.hours?.filter((h) => h.at >= from && h.at < to) ?? []).map((h, i) => h.tall > 0 && <i key={h.at} data-on={(one && i === on) || undefined} style={{ insetInlineStart: `${at(h.at)}%`, width: `${6000 / all}%`, '--tall': h.tall }} aria-hidden="true" />)}
+      {d.now !== undefined && d.now > from && d.now < to && <em style={{ insetInlineStart: `${at(d.now)}%` }} aria-hidden="true" />}{hour && <u style={{ insetInlineStart: `${at(hour.at + 30)}%` }} aria-hidden="true" />}
       {hours.length > 0 && <input type="range" min={0} max={hours.length - 1} value={on ?? 0} aria-label="Hour" aria-valuetext={(hour ?? hours[0]!).say} onInput={(e) => pick(Number(e.currentTarget.value))} onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const box = e.currentTarget.getBoundingClientRect(), m = from + (e.clientX - box.left) / box.width * all, i = hours.findIndex((h) => m >= h.at && m < h.at + 60); if (i >= 0) pick(i); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') pick(null); }} onBlur={() => pick(null)} />}
     </div></div>)}</div>
     <div class="i-ribbon-clock" aria-hidden="true">{marks.map((m) => <span key={m} data-end={m === from ? 'from' : m === to ? 'to' : undefined} style={{ insetInlineStart: `${at(m)}%` }}>{clock(m)}</span>)}</div>
-    {(foot || hours.length > 0) && <p aria-hidden="true">{hour?.say ?? foot ?? ' '}</p>}
-  </div>;
+    {(foot || hours.length > 0) && <figcaption aria-hidden="true">{hour?.say ?? foot ?? ' '}</figcaption>}
+  </figure>;
 }

@@ -45,8 +45,6 @@
   --stars: radial-gradient(circle at 44% 9%, #ffffff99 .8px, transparent 1.4px), radial-gradient(circle at 74% 15%, #ffffffe5 .8px, transparent 1.4px), radial-gradient(circle at 69% 7%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 76% 24%, #ffffffb2 .8px, transparent 1.4px), radial-gradient(circle at 84% 12%, #ffffffcc .8px, transparent 1.4px), radial-gradient(circle at 93% 20%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 63% 29%, #ffffff66 .8px, transparent 1.4px), radial-gradient(circle at 90% 34%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 52% 31%, #ffffff4c .8px, transparent 1.4px);
   /* a day as its light goes, midnight to midnight: white stands on every one of them, and so does the sun on the last, which navy stands on */
   --light-night: #161d4c; --light-edge: #8a4a72; --light-day: #2b69b3; --light-sun: #ffd894;
-  /* (and the sky and the lake it's drawn on in an answer: nothing's written on these) */
-  --light-deep: #0c1138; --light-haze: #86b9e8; --light-glow: #f3a06e; --light-cloud: #50628f; --light-moon: #f4ecd6; --light-crest: #d4eeff; --light-water: #5fb0f0; --light-lake: #173f86;
   --scrim: #0a0c1899;
   --shade: 0 8px 24px -12px #00000055;
   --lift: 0 24px 60px -24px #00000080;
