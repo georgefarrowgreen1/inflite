@@ -21,7 +21,7 @@ before(async () => {
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 const open = async (to: string) => { await p.goto(to); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); };
-const pane = () => p.locator('#pane'), sheet = () => p.getByRole('dialog'), press = (name: string | RegExp, within = pane()) => within.getByRole('button', { name, exact: typeof name === 'string' }).click(), said = (t: string | RegExp) => p.getByText(t).first().waitFor(), gone = () => sheet().waitFor({ state: 'detached' });
+const pane = () => p.locator('#pane'), sheet = () => p.getByRole('dialog'), press = (name: string | RegExp, within = pane()) => within.getByRole('button', { name, exact: typeof name === 'string' }).click(), said = (t: string | RegExp) => p.getByText(t).first().waitFor(), gone = async () => { await sheet().waitFor({ state: 'detached' }); await p.locator('.i-gone').waitFor({ state: 'detached' }); };
 const under = (label: string) => pane().locator('div:has(> .i-lb)').filter({ has: p.getByRole('heading', { name: label, exact: true }) }).last().locator('.i-li').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ' | ')));
 /** What was pressed has gone, and the cursor's still in what it was pressed in. */
 const held = async (why: string) => { await p.waitForFunction(() => { return !!document.activeElement?.closest(document.querySelector('dialog[open]') ? 'dialog[open]' : '#pane, #main'); }, undefined, { timeout: 3000 }).catch(async () => assert.fail(`${why}, not on ${await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 200))}`)); };

@@ -4,11 +4,29 @@
 ::view-transition { pointer-events: none; }
 .i-pane[data-leaving] { view-transition-name: i-page; }
 ::view-transition-group(i-page), ::view-transition-old(i-page) { animation: none; } ::view-transition-group(i-page) { background: var(--surface); }
-:root[data-turn="place"] #main, :root:is([data-turn="on"], [data-turn="back"]) :is(#main:not(:has(> .i-week-page)), .i-week-page > :not(.i-week-head)), :root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) .i-pane > *, :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: i-turn var(--quick) var(--ease); }
-/* (the arrows that turn a week or a month stay where they are, for the next press) */
+:root[data-turn="place"] #main, :root:is([data-turn="on"], [data-turn="back"]) :is(#main:not(:has(> .i-week-page, .i-parts)), .i-week-page > :not(.i-week-head), :has(> .i-parts) > :not(.i-slim, .i-title, .i-parts)), :root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) .i-pane > *, :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: var(--turn, i-turn) var(--quick) var(--ease); }
+/* (the arrows that turn a week or a month, and a row of parts, stay where they are, for the next press) */
 :root:is([data-turn="on"], [data-turn="back"]) #main { overflow-x: clip; }
-:root[data-turn="on"] :is(#main, .i-week-page > :not(.i-week-head)) { animation-name: i-turn-on; }
-:root[data-turn="back"] :is(#main, .i-week-page > :not(.i-week-head)) { animation-name: i-turn-back; }
+:root[data-turn="on"] { --turn: i-turn-on; } :root[data-turn="back"] { --turn: i-turn-back; }
 @keyframes i-turn { from { opacity: .3; } }
 @keyframes i-turn-on { from { opacity: .3; translate: var(--s3); } }
 @keyframes i-turn-back { from { opacity: .3; translate: calc(-1 * var(--s3)); } }
+
+/* the same for the same thing, everywhere. A sheet comes up from the foot as what's behind it dims, solid as any page is, and goes back down (its own rising is in ../ui.css) */
+@keyframes i-shows { from { opacity: 0; } }
+.i-sheet::backdrop { animation: i-shows var(--calm); }
+.i-gone { position: fixed; inset: 0; z-index: 60; pointer-events: none; } .i-gone::before { content: ""; position: absolute; inset: 0; background: var(--scrim); } .i-gone > .i-sheet { position: absolute; margin: 0; max-width: none; max-height: none; display: flex; flex-direction: column; }
+.i-toast { animation: i-up var(--calm) var(--ease); }
+.i-ask-turn { animation: i-shows var(--calm); }
+/* what's opened unfolds from what was pressed, over it or under it */
+/* (a mask, as a sheet's is, so that a quick press isn't what's under it. The 40px are its shadow's) */
+@keyframes i-unfolds { from { mask: linear-gradient(var(--ink) 0 0) left -40px var(--side, top) -40px / calc(100% + 80px) 40px no-repeat; mask-clip: no-clip; } to { mask: linear-gradient(var(--ink) 0 0) left -40px var(--side, top) -40px / calc(100% + 80px) calc(100% + 80px) no-repeat; mask-clip: no-clip; } }
+.i-pop, .i-fold-in, .i-day-fold-in, .i-opens[open] > div { animation: i-unfolds var(--move) var(--ease); } .i-pop:is([style*="bottom"], [data-up]), .i-library-up { --side: bottom; }
+/* what's drawn is drawn from its start */
+@keyframes i-draws { from { clip-path: inset(-9px 100% -9px -9px); } to { clip-path: inset(-9px); } }
+.i-chart-plot > :is(svg, .i-chart-bars), .i-chart-spark, .i-chart-traces svg, .i-fitness-route svg, .i-outing-of svg, .i-ask-sky svg, .i-worth-glance svg, .i-worth-mark svg, .i-worth-glance > i, .i-worth-bar, .i-today-bars, .i-chart-mix li > i > i, .i-chart-meter > div > i { animation: i-draws var(--draw) var(--ease); } .i-chart-ground { animation: i-shows var(--draw); }
+/* what's pressed gives, as a button does; and what's chosen changes over, as a switch does */
+.i-round, .i-dock a, .i-parts a, .i-seg button, .i-worth-glance, .i-today-chip, .i-ask-try, .i-library-tool { transition: scale var(--quick) var(--ease), background-color var(--quick); }
+:is(.i-round, .i-dock a, .i-parts a, .i-seg button, .i-worth-glance, .i-today-chip, .i-ask-try, .i-library-tool):active { scale: .97; }
+.i-check { transition: background-color var(--quick), border-color var(--quick); }
+@media print { :root { --draw: 0s; } }
