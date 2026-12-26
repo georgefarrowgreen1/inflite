@@ -13,7 +13,7 @@ class Stmt { db: DatabaseSync; sql: string; v: V[]; constructor(db: DatabaseSync
 export function testDb(dir?: string): D1Database {
   const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys = ON');
   if (dir) for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) db.exec(readFileSync(join(dir, f), 'utf8'));
-  return { prepare: (s: string) => new Stmt(db, s), async batch(all: Stmt[]) { db.exec('BEGIN'); try { const r = all.map((s) => s._run()); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }, async exec(s: string) { db.exec(s); return { count: 1, duration: 0 }; }, withSession() { return this; } } as unknown as D1Database;
+  return { prepare: (s: string) => new Stmt(db, s), async batch(all: Stmt[]) { if (!all.length) throw new Error('D1_ERROR: No SQL statements detected.'); db.exec('BEGIN'); try { const r = all.map((s) => s._run()); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }, async exec(s: string) { db.exec(s); return { count: 1, duration: 0 }; }, withSession() { return this; } } as unknown as D1Database;
 }
 export const testActor = (o: Partial<Actor> = {}): Actor => ({ account: 'acc_test1', name: 'Ada', role: 'member', via: 'session', access: 'ses_1', scopes: '*', fresh: true, zone: 'Europe/London', ...o });
 type Args<N extends RouteName> = { params?: ParamsOf<N> | Record<string, unknown>; query?: unknown; body?: unknown; key?: string; raw?: BodyInit; headers?: Record<string, string>; origin?: string; agent?: string; place?: string };

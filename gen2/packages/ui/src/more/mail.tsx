@@ -4,16 +4,17 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
-import { bare, heightNow, safe, tidy, wordsOf } from './mail-html.ts';
+import { bare, heightNow, own, safe, tidy, wordsOf } from './mail-html.ts';
+import { useDark } from '../map/theme.ts';
 
 type Kids = { children?: ComponentChildren };
 
 /* ---- reading ---- */
 /** Someone else's letter. It's shown in a frame with no origin of its own, which can't reach this page, sign in as anyone or
- *  send anything; `images` lets it fetch its pictures. The words in `children` are shown instead if the frame can't be opened. */
+ *  send anything; `images` lets it fetch its pictures. One that's only someone's writing is on this page's own colours. The words in `children` are shown instead if the frame can't be opened. */
 export function LetterFrame({ html, images, label, children }: Kids & { html: string; images?: boolean; label: string }) {
-  const ref = useRef<HTMLIFrameElement>(null), [px, setPx] = useState(0), [lost, setLost] = useState(false), n = useRef(0), ready = useRef(false);
-  const show = () => ref.current?.contentWindow?.postMessage({ t: 'mail', html }, '*');
+  const ref = useRef<HTMLIFrameElement>(null), [px, setPx] = useState(0), [lost, setLost] = useState(false), n = useRef(0), ready = useRef(false), night = useDark(), mine = own(html), dark = mine ? night : undefined;
+  const show = () => ref.current?.contentWindow?.postMessage({ t: 'mail', html, dark }, '*');
   // (heard from before it's drawn: the frame says it's ready once, and on a busy page that's sooner than an effect)
   useLayoutEffect(() => {
     const hear = (e: MessageEvent<{ t?: unknown; px?: unknown } | null>) => {
@@ -21,10 +22,10 @@ export function LetterFrame({ html, images, label, children }: Kids & { html: st
       if (e.data.t === 'ready') { ready.current = true; setLost(false); show(); } else if (e.data.t === 'height') { const tall = e.data.px; setPx((was) => heightNow(was, tall, ++n.current)); }
     };
     addEventListener('message', hear); const late = setTimeout(() => { if (!ready.current) setLost(true); }, 6000); return () => { removeEventListener('message', hear); clearTimeout(late); };
-  }, [html]);
-  useEffect(() => { n.current = 0; if (ready.current) show(); }, [html]);
+  }, [html, dark]);
+  useEffect(() => { n.current = 0; if (ready.current) show(); }, [html, dark]);
   if (lost) return <>{children}</>;
-  return <div class="i-mail-frame" data-ready={px > 0 || undefined}><iframe key={images ? 'all' : 'none'} ref={ref} title={label} src={`/frame/mail${images ? '?images=1' : ''}`} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" style={{ height: `${px || 160}px` }} /></div>;
+  return <div class="i-mail-frame" data-own={mine || undefined} data-ready={px > 0 || undefined}><iframe key={images ? 'all' : 'none'} ref={ref} title={label} src={`/frame/mail${images ? '?images=1' : ''}`} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" style={{ height: `${px || 160}px` }} /></div>;
 }
 /** Words with an address in them. On a short line an address breaks after its @ or before a dot, never inside a word. */
 export const Address = ({ children }: { children: string }) => <>{children.split(/(?<=@)|(?=\.\w)/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>)}</>;

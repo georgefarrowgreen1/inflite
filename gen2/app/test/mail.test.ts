@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, claimed, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
-import { TALLEST, bare, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+import { TALLEST, bare, heightNow, linkTo, own, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@inflite.ai' };
 const letter = (o: Partial<Letter> = {}): Letter => ({ id: 'msg_1', from: maya, to: [ada], cc: [], at: '2026-12-21T10:00:00Z', html: null, text: 'Hello', images: 'none', files: [], state: 'received', ...o });
@@ -75,6 +75,10 @@ test('a letter as tall as its window doesn’t grow for ever', () => { let h = 0
 test('plain typing is told from a page with a look of its own', () => {
   for (const x of ['<p>Hello Maya,</p><p>See you at 09:30.</p>', '<div dir="ltr">Shall I bring dessert?<br><br>Tom</div>', 'Only words', '<div lang="en-GB"><span>One</span></div>']) assert.equal(bare(x), true, x);
   for (const x of ['<p style="color:#222">Hi</p>', '<p>See <a href="https://club.example/">this</a></p>', '<h1>January</h1>', '<img src="x">', '<table><tr><td>1</td></tr></table>', '<style>p{color:red}</style><p>Hi</p>']) assert.equal(bare(x), false, x);
+});
+test('someone’s own writing is on our page, and a page somebody designed is on its own', () => {
+  for (const x of ['<div dir="ltr">Yes, <b>see you then</b>. <a href="https://maps.example/">Here</a></div><div style="color:#888">Tom</div>', '<style>p.MsoNormal{margin:0;font-size:11pt}</style><p class="MsoNormal"><span style="color:black">Hi</span></p>', '<ul><li>One</li></ul>']) assert.equal(own(x), true, x);
+  for (const x of ['<table><tr><td>1</td></tr></table>', '<img alt="A">', '<div style="background-color:#fff">Hi</div>', '<style>.a{background:#fff}</style><p class="a">Hi</p>', '<p>Hi</p><center>Shop</center>']) assert.equal(own(x), false, x);
 });
 
 test('updates have a list of their own, which is a part of the inbox', () => {

@@ -1,6 +1,6 @@
 // A database that fails for a moment, and what's asked of it again.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { faultOf, reads, steady, steadied } from '../src/index.ts'; import { testDb } from '../src/testing.ts';
+import { faultOf, reads, steady, steadied, together } from '../src/index.ts'; import { testDb } from '../src/testing.ts';
 
 const D1 = (s: string) => new Error(`D1_ERROR: ${s}`), LOST = 'Network connection lost.', FULL = 'D1 DB is overloaded. Requests queued for too long.';
 /** A real one that fails in turn with each of these before it does as it's asked, and how often it was asked. */
@@ -26,6 +26,9 @@ test('nothing that writes is ever asked again', async () => {
   for (const sql of ["INSERT INTO notes VALUES ('c', 'x')", "UPDATE notes SET words = 'x'", 'DELETE FROM notes', "WITH n AS (SELECT 'c' AS id) INSERT INTO notes SELECT id, 'x' FROM n", "INSERT INTO notes VALUES ('d', 'x') RETURNING id"]) { const w = await shaky(LOST); await assert.rejects(steady(w.db).prepare(sql).run(), /connection lost/); assert.equal(w.asked.length, 1, sql); assert.equal(reads(sql), false); }
   const w = await shaky(LOST), d = steady(w.db); await assert.rejects(d.batch([d.prepare('SELECT 1'), d.prepare('DELETE FROM notes')]), /connection lost/); assert.equal(w.asked.length, 1); assert.equal((await d.prepare('SELECT count(*) AS n FROM notes').first('n')), 2);
   assert.ok(reads('\n  with a as (select 1) select * from a')); assert.ok(reads("SELECT replace(words, 'a', 'b') FROM notes")); assert.equal(reads('PRAGMA optimize'), false);
+});
+test('with nothing to change there’s nothing to ask: a database refuses an empty list', async () => {
+  const { db, asked } = await shaky(), d = steady(db); await assert.rejects(testDb().batch([]), /No SQL statements/); assert.deepEqual([await d.batch([]), await together(d, [null, false]), await together(db, [])], [[], [], []]); assert.equal(asked.length, 0);
 });
 test('what would only fail again isn’t asked again', async () => { for (const s of ['D1 DB exceeded its CPU time limit and was reset.', 'no such table: things', 'too many SQL variables']) { const w = await shaky(s); await assert.rejects(steady(w.db).prepare('SELECT 1').all()); assert.equal(w.asked.length, 1, s); } });
 test('when everything’s failing, only so many wait to ask again', async () => { const all = await Promise.all(Array.from({ length: 30 }, () => shaky(LOST, LOST, LOST))); await Promise.all(all.map((w) => assert.rejects(steady(w.db).prepare('SELECT 1').all()))); assert.equal(all.filter((w) => w.asked.length === 1).length, 10); });

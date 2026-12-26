@@ -58,3 +58,6 @@ export function heightNow(was: number, px: unknown, times: number): number { con
 /** Whether a letter has no look of its own: only lines and paragraphs, as someone's own typing comes out of most programs. Its
  *  words can then be shown like any others here. Anything more, a colour, a picture or a link, and it's shown as it was sent. */
 export const bare = (html: string): boolean => (html.match(/<[^>]*>/g) ?? []).every((t) => /^<\/?(?:p|div|br|span)(?:\s+(?:dir|lang)="[^"]*")*\s*\/?>$/i.test(t));
+/** Whether it's someone's own writing, though it has a link, a list or a grey signature in it, or the style sheet Outlook puts in
+ *  all of them: nothing in it is a page's, with a background, a table or pictures. It's then on InFlite's own page, dark or light. */
+export const own = (html: string): boolean => !/<style[^>]*>[^<]*(?:background|url\()/i.test(html) && (html.match(/<[^>]*>/g) ?? []).every((t) => /^<\/?(?:p|div|br|span|a|b|strong|i|em|u|s|ul|ol|li|blockquote|font|small|sub|sup|h[1-6]|hr|pre|code|style)\b/i.test(t) && !/background|bgcolor/i.test(t));

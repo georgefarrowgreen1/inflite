@@ -35,7 +35,8 @@ export function steady(db: D1Database): D1Database {
   let s = known.get(db); if (s) return s; const plain = (q: unknown) => (q instanceof Question ? q.is : q) as D1PreparedStatement;
   s = {
     prepare: (sql: string) => { const q = db.prepare(sql); return reads(sql) ? new Question(q) : q; },
-    batch: (all: unknown[]) => { const go = () => db.batch(all.map(plain)); return all.every((q) => q instanceof Question) ? again(go) : go(); },
+    // (it refuses none at all, and having nothing to change isn't a fault)
+    batch: (all: unknown[]) => { if (!all.length) return Promise.resolve([]); const go = () => db.batch(all.map(plain)); return all.every((q) => q instanceof Question) ? again(go) : go(); },
     exec: (sql: string) => db.exec(sql), dump: () => db.dump(), withSession: (at?: string) => db.withSession(at),
   } as unknown as D1Database; known.set(db, s); known.set(s, s); return s;
 }
