@@ -80,7 +80,7 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
   return { title: `${short[0]}${short.length > 1 ? ` and ${count(short.length - 1, 'other thing')}` : ''}`, said: plainly(p.said ?? p.title, 200), steps };
 }
 interface New { title: string; said?: string; asked?: string; steps: Step[]; by: Plan['by']; mark?: string; app?: string | null; app_name?: string | null; same?: string | null; theirs?: boolean }
-const COLUMNS = ['id', 'account', 'title', 'asked', 'steps', 'state', 'by', 'mark', 'created', 'updated', 'said', 'app', 'app_name', 'same', 'theirs'], put = (c: Ctx, id: string, p: New, where: string, ...more: (string | number)[]) => c.env.DB.prepare(`INSERT INTO plans (${COLUMNS.join(', ')}) SELECT ${COLUMNS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${where} ON CONFLICT DO NOTHING RETURNING *`)
+const COLUMNS = ['id', 'account', 'title', 'asked', 'steps', 'state', 'by', 'mark', 'created', 'updated', 'said', 'app', 'app_name', 'same', 'theirs'], /** the first number free for what `where` needs */ FREE = COLUMNS.length + 1, put = (c: Ctx, id: string, p: New, where: string, ...more: (string | number)[]) => c.env.DB.prepare(`INSERT INTO plans (${COLUMNS.join(', ')}) SELECT ${COLUMNS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${where} ON CONFLICT DO NOTHING RETURNING *`)
   .bind(id, c.actor.account, p.title.slice(0, 200), p.asked ?? null, JSON.stringify(p.steps), 'proposed', p.by, p.mark ?? null, +c.now, +c.now, p.said ?? null, p.app ?? null, p.app_name ?? null, p.same ?? null, p.theirs ? 1 : null, ...more);
 /** All of it has been put back, by the plan's own Undo or by each thing's. */
 const undone = (p: string) => `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`;
@@ -88,11 +88,11 @@ const undone = (p: string) => `(${p}.state = 'undone' OR ${p}.state IN ('done', 
 const lately = (n: number) => `SELECT p.id FROM (SELECT * FROM plans WHERE account = ?${n} AND app = ?${n + 1} AND same = ?${n + 2} AND created > ?${n + 3} ORDER BY rowid DESC LIMIT 1) p WHERE NOT ${undone('p')}`;
 /** Null when there's one like it already: the same mark, or the same from the same app within ten minutes. It's one statement, so two at one moment make one. */
 async function add(c: Ctx, p: New): Promise<PlanRow | null> {
-  const id = newId('pln'), row = await (p.app && p.same ? put(c, id, p, `NOT EXISTS (${lately(16)})`, c.actor.account, p.app, p.same, +c.now - AGAIN) : put(c, id, p, 'true')).first<PlanRow>(); if (row) c.touch(c.actor.account); return row;
+  const id = newId('pln'), row = await (p.app && p.same ? put(c, id, p, `NOT EXISTS (${lately(FREE)})`, c.actor.account, p.app, p.same, +c.now - AGAIN) : put(c, id, p, 'true')).first<PlanRow>(); if (row) c.touch(c.actor.account); return row;
 }
 /** A new plan in the place of one that waits. Null if that's been answered or changed by now: only one of those can happen to it. */
 async function replace(c: Ctx, old: PlanRow, p: New): Promise<PlanRow | null> {
-  const db = c.env.DB, id = newId('pln'), [made] = await db.batch<PlanRow>([put(c, id, p, "EXISTS (SELECT 1 FROM plans WHERE id = ?16 AND state = 'proposed' AND next IS NULL)", old.id),
+  const db = c.env.DB, id = newId('pln'), [made] = await db.batch<PlanRow>([put(c, id, p, `EXISTS (SELECT 1 FROM plans WHERE id = ?${FREE} AND state = 'proposed' AND next IS NULL)`, old.id),
     db.prepare("UPDATE plans SET state = 'dismissed', next = ?2, asked = NULL, updated = ?3 WHERE id = ?1 AND state = 'proposed' AND EXISTS (SELECT 1 FROM plans WHERE id = ?2)").bind(old.id, id, +c.now)]);
   const row = made!.results[0]; if (!row) return null; await forgotten(db, old.id).run(); c.touch(c.actor.account); return row;
 }
@@ -214,7 +214,7 @@ const does = (s: Step) => JSON.stringify(sorted([s.do, s.item, s.target, s.patch
 /** A step that's as it was keeps its id, and any other has a new one: an app is told which of its steps were done by their ids, and one that somebody changed isn't one of those. */
 const renamed = (was: Step[], now: Step[], theirs: boolean) => now.map((s) => { const o = was.find((x) => x.id === s.id); return o ? does(o) === does(s) ? s : { ...s, id: newId('stp') } : theirs ? { ...s, id: newId('stp') } : s; });
 
-export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | 'plans.undo' | 'plans.dismiss' | 'plans.one' | 'plans.yes' | 'plans.no' | 'plans.back'> = {
+export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.approve' | 'plans.undo' | 'plans.dismiss' | 'plans.one' | 'plans.yes' | 'plans.no' | 'plans.back'> = {
   async 'plans.make'(c) {
     const db = c.env.DB, p = c.body, app = isApp(c.actor), old = p.instead ? app ? await itsOwn(c, p.instead) : await one(c, p.instead) : null;
     /** The newest that took its place, to whoever's asking. */
@@ -245,6 +245,12 @@ export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | '
   },
   async 'plans.undo'(c) { session(c.actor); const row = await one(c, c.params.id); await unwind(c, row); return { plan: (await described(c, [await one(c, row.id)]))[0]! }; },
   async 'plans.dismiss'(c) { const row = await one(c, c.params.id); await dismissed(c, row.id); return { ok: true }; },
+  /** For someone looking back over what an app has done: a thing that's gone, or isn't theirs to see, isn't in the answer. */
+  async 'titles'(c) {
+    const db = c.env.DB, me = c.actor.account, { results: items } = await db.prepare('SELECT id, title, sealed FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND deleted IS NULL AND (space = ?2 OR space IN (SELECT space FROM members WHERE account = ?2))').bind(JSON.stringify(c.body.items), me).all<{ id: string; title: string; sealed: number }>();
+    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.state, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'state' | 'created'> & { top: string; back: number }>();
+    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: p.title, state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state })) };
+  },
   async 'plans.one'(c) { return seen(c, c.params.id); },
   async 'plans.yes'(c) {
     const { id, steps, how } = c.body, row = await itsOwn(c, id); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
