@@ -41,6 +41,8 @@ export function whoseIn(space: { members: { account: string; name: string }[] },
 export const MAIL_ASKS = 'It can read Mail, so it always asks first. An email could hold words meant to steer it.';
 /** What can be chosen of that: whether it may put changes forward at all, whether its own can be done at once, and if not, why. */
 export const actsIn = (r: Reach, asked: readonly Scope[]): { may: boolean; own: boolean; why?: string } => !asks(asked).length ? { may: false, own: false } : sees(r, 'mail') ? { may: true, own: false, why: MAIL_ASKS } : { may: true, own: true };
+/** Whether they can choose to say yes in the chat: only where InFlite knows whose app it is, as it takes the app's word for it. */
+export const chatIn = (r: Reach, asked: readonly Scope[], known: boolean): boolean => known && actsIn(r, asked).own;
 /** With that chosen. One that was let in without being let put anything forward is let from now on. */
 export const acting = (r: Reach, acts: Reach['acts'], asked: readonly Scope[]): Reach => ({ ...r, acts, scopes: [...new Set([...r.scopes, ...asks(asked)])] });
 
@@ -63,7 +65,7 @@ export function said(r: Reach, spaces: Shared[], at: { now: number; zone: string
   return {
     see: `${on.length ? cap(listOf(on.map(low))) : 'Nothing'}${too(late.map(low))}`,
     whose: `${all && !spaces.length ? 'Every space you’re in' : inThese.length ? listOf(['Yours', ...inThese.map((s) => s.name)]) : 'Only yours'}${too(inLate.map((s) => s.name))}`,
-    acts: !asks(r.scopes).length && r.scopes.length ? 'Can’t change anything' : r.acts === 'own' ? 'Does your own at once' : 'Asks you first',
+    acts: !asks(r.scopes).length && r.scopes.length ? 'Can’t change anything' : r.acts === 'own' ? 'Does your own at once' : r.acts === 'chat' ? 'Asks in the chat' : 'Asks you first',
     time: timeSaid(r.until, at),
     off: off.length === AREAS.length ? 'It can’t see anything.' : cannot.length ? `It can’t see ${listOf(cannot, 'or')}.` : 'It can see all of these, and every space you’re in.',
   };

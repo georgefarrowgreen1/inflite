@@ -2,10 +2,13 @@
 // no hello before it. The tools, and what they answer, are the older versions' own (./mcp.ts), which hands them in.
 // Whatever an app sends here, in its headers, what it says it can do or its answers, is only the app's word. Who's asking, and what they may do, is never read from it.
 import type { Actor } from '@inflite/contract';
+import { byForm, outcome, type Outcome } from './assist.ts';
+import { asSystem, send } from './calls.ts';
 import { SHOWS, offered, onCards, withCards } from './card-tools.ts';
 import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
 import { stopped } from './guard.ts';
+import type { Waits } from './mcp.ts';
 import { RELEASE } from './openapi.ts';
 
 export const NOW = '2026-07-28';
@@ -26,7 +29,41 @@ function canOf(v: Bag): ClientCapabilities {
 }
 
 /** What ./mcp.ts has for every version. */
-export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; everyones(): object[]; use(w: World, a: Actor, params: Bag): Promise<object | null> }
+export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; use(w: World, a: Actor, params: Bag, waits?: Waits, chat?: { answered: boolean; shut: boolean }): Promise<object | null> }
+
+/* ---- a yes, without leaving the chat ---- */
+/** Puts a change that waits to its person, once: by a form in the chat, where that's what they've chosen and it may be (`byForm`), and otherwise by a link to it in InFlite, which holds which
+ *  change it is and nothing else. The app then sends the same request again, which finds the same change (core's ten minutes), so nothing it has to bring back is needed or read. Its own word
+ *  for what they pressed is `answer`. For a link that's a yes to nothing: how the change stands is looked up. For a form it's one only if a form is what was sent, and all of it still holds. */
+const put = (w: World, a: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
+  const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null;
+  const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = (x: typeof s) => ({ out: outcome(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
+  if (answer !== undefined && s.shown) {
+    const got = answerOf(answer), may = s.shown === 'form' && byForm(s, a, can), steps = may && got.action === 'accept' ? ticked(got.content, s.plan!.steps) : null;
+    // (they may have had their forty for the hour, and then it still waits, and says so as anything does)
+    return steps?.length ? now(await send(w, 'plans.yes', as, { body: { id, how: 'form', steps } })) : unanswered(out, a, got.action === 'decline' || steps ? 'no' : got.action === 'cancel' ? 'shut' : 'nothing');
+  }
+  // (one its person has changed is theirs by now, and not what the app would be asking about)
+  if (!s.plan || s.shown) return null; const form = byForm(s, a, can), chat = !form && a.acts === 'ask' && byForm(s, { ...a, acts: 'chat' }, can); if (!form && !link && !chat) return null;
+  const { first } = await send(w, 'plans.shown', as, { body: { id, ...(form ? { how: 'form' } : link ? { how: 'link' } : {}), ...(chat ? { chat } : {}) } }); if (!first) return null;
+  return asking(form ? formOf(s.plan.steps) : { mode: 'url', message: `${s.plan.title}. It needs your yes in InFlite.`, url: out.open! });
+};
+/** What's put to them, in the shape the standard has for it. */
+export const asking = (params: object) => ({ asks: { resultType: 'input_required', inputRequests: { approve: { method: 'elicitation/create', params } } } });
+type Steps = { id: string; do: string; say: string }[];
+/** A box for each, ticked to begin with, in InFlite's own words for it. (None is `required`: a box that's unticked may come back as nothing at all) */
+function formOf(steps: Steps) {
+  const one = steps.length === 1;
+  return { mode: 'form', message: `Add ${one ? 'this' : 'these'} to InFlite? ${one ? 'It’s' : 'They’re'} only yours.`, requestedSchema: { type: 'object', properties: Object.fromEntries(steps.map((s, i) => [`s${i}`, { type: 'boolean', title: s.say, default: true }])) } };
+}
+const answerOf = (v: unknown): { action?: unknown; content?: unknown } => bag(bag(v)?.approve) ?? {};
+/** The steps that came back ticked. Null when there's anything in it that wasn't asked, or that isn't a tick: then none of it's taken for an answer. */
+function ticked(content: unknown, steps: Steps): string[] | null {
+  const c = bag(content), names = new Map(steps.map((s, i) => [`s${i}`, s.id])); return c && Object.entries(c).every(([k, v]) => names.has(k) && typeof v === 'boolean') ? [...names].flatMap(([k, id]) => c[k] === true ? [id] : []) : null;
+}
+/** It still waits. That's a mistake of the app's only if it was sent back as answered: closed, or turned down, it's an ordinary answer. (A no in the chat is only the app's word as well, so the change goes on waiting) */
+const unanswered = (out: Outcome, a: Actor, why: 'no' | 'shut' | 'nothing') => ({ out: { ...out, say: `${a.name} ${why === 'no' ? 'didn’t say yes in the chat' : 'hasn’t answered yet'}. It’s waiting in InFlite. Use check_change later.` }, ...(why === 'nothing' ? { wrong: true as const } : {}) });
+
 /** Whether it's this version that's being spoken, by what's in it or by its header. What says hello first is an older one. */
 export function isNow(m: unknown, header: string | null): boolean {
   const says = (x: unknown) => bag(bag(bag(x)?.params)?._meta)?.[VERSION] !== undefined; return Array.isArray(m) ? header === NOW || m.some(says) : bag(m)?.method !== 'initialize' && (header === NOW || says(m));
@@ -45,14 +82,18 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (!can) return no(400, -32602, `Say what you can do, in _meta, as ${CAN}.`);
   if (head('mcp-method') !== q.method) return unlike('Mcp-Method');
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
+  // (stopped, it’s still answered, as in the older versions: it hears by whom and nothing else of theirs, and each tool is refused at the gate)
+  if (a.held && !['server/discover', 'tools/list', 'tools/call'].includes(q.method)) return no(200, -32603, stopped(a));
   // (one that can show InFlite's cards says so each time. Without that, nothing here is any different)
-  const cards = offered(a, can), starts = (instructions: string) => ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions, ...KEPT });
-  // (stopped, it hears by whom and nothing else of theirs, and the tools are everyone's, as in the older ones. Each is refused at the gate, in words it can pass on)
-  if (a.held && q.method === 'server/discover') return starts(stopped(a)); if (a.held && q.method === 'tools/list') return ok({ tools: x.everyones(), ...KEPT }); if (a.held && q.method !== 'tools/call') return no(200, -32603, stopped(a));
+  const cards = offered(a, can);
   switch (q.method) {
-    case 'server/discover': return starts(await x.hello(w, a));
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions: await x.hello(w, a), ...KEPT });
     case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
-    case 'tools/call': { const got = await (cards ? onCards(w, a, params, x.use) : x.use(w, a, params)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
+    case 'tools/call': {
+      const c = canOf(can), back = params.inputResponses, chat = c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined;
+      // (a change that waits is put to its person once: on a card where there's one to show, and otherwise by a form or a link)
+      const got = await (cards ? onCards(w, a, params, (w, a, p) => x.use(w, a, p, undefined, chat)) : x.use(w, a, params, put(w, a, c, back), chat)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.');
+    }
     case 'resources/list': if (cards) return ok(listed(NOW)); break;
     case 'resources/read': if (cards) { const got = readOne(name, NOW); return got.error ? no(200, got.error.code, got.error.message) : ok(got.result); }
   }

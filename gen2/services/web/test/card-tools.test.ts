@@ -192,7 +192,7 @@ test('steps that aren’t in it, or none, keep nothing, and what doesn’t fit i
   const { change: id } = await put(t, [step('a', 'Milk')]); for (const args of [{ change: id, steps: [] }, { change: id }, { change: id, steps: ['z'] }, { change: id, steps: ['a', 'z'] }, { change: id, steps: ['a'], how: 'once' }, {}]) { const r = await t.use('card_yes', args); assert.equal(r.isError, true, JSON.stringify(args)); assert.equal(r.card, undefined); } assert.deepEqual(await t.titles(), []);
 }, CHAT));
 test('stopped, or let in to less, it can do none of it', async () => {
-  for (const [o, why] of [[{ held: 'person' }, stopped({ held: 'person', name: maya.name })], [{ scopes: ['day:read'] }, null], [{ leaving: true }, null]] as [Partial<Actor>, string | null][]) await both(async (t) => {
+  for (const [o, why] of [[{ held: 'person' }, stopped({ held: 'person', name: 'Maya' })], [{ held: 'owner' }, stopped({ held: 'owner', name: 'Maya' })], [{ scopes: ['day:read'] }, null], [{ leaving: true }, null]] as [Partial<Actor>, string | null][]) await both(async (t) => {
     const { change: id } = await put(t, [step('a', 'Milk')]); t.be({ ...CHAT, ...o }); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo']) { const r = await t.use(n, { change: id, ...(n === 'card_yes' ? { steps: ['a'] } : {}) }); assert.equal(r.isError, true, n); assert.equal(r.card, undefined); if (why) assert.equal(r.text, why); assert.doesNotMatch(r.text, /Milk/); } assert.deepEqual([await t.titles(), (await t.plan(id))!.state], [[], 'proposed']);
   }, CHAT)();
 });
