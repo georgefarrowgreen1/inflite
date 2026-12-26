@@ -1,8 +1,10 @@
 // A plan is steps that wait for a yes. Each is then done the way the person would have done it, so it's checked, told and
 // undone the same way; what can't be done says why, and the rest still is.
-import { Refused, mine, type Actor, type Item } from '@inflite/contract';
+import { Refused, cardMay, mine, type Actor, type Item } from '@inflite/contract';
 import { hashText, iso, newId, spaceOf, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { fitnessHome } from './fitness/home.ts';
+import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
 import { undo } from './journal.ts';
 import { vote } from './items.ts';
@@ -199,8 +201,8 @@ async function forApp(c: Ctx, { own, now, state, did }: Heard): Promise<Plan> {
   return { ...rest, state, journal: [], was: [], results: now.theirs ? did.map((step) => ({ step, ok: true })) : (p.results ?? []).map(({ message, ...r }) => ({ ...r, ...(all && message ? { message } : {}) })), ...(now.done === null ? {} : { done: iso(now.done) }) };
 }
 async function seen(c: Ctx, id: string): Promise<Seen> {
-  const h = await heard(c, id), { now, state, did } = h, shown = now.shown ?? h.own.shown;
-  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h) } : {}) };
+  const h = await heard(c, id), { now, state, did } = h, shown = now.shown ?? h.own.shown, steps = state === 'proposed' ? JSON.parse(now.steps) as Step[] : [];
+  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
 }
 /** As the person whose app it is. What the app isn't given is still out of reach, so nothing's done with what it couldn't have put forward. */
 const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', fresh: false, scopes: '*' } });
@@ -208,6 +210,13 @@ const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', 
 async function allOwn(c: Ctx, steps: Step[]): Promise<boolean> {
   const had = await findAll(c.env.DB, steps.flatMap((s) => s.target ?? [])); return mine({ steps } as unknown as Parameters<typeof mine>[0], new Map([...had].map(([id, r]) => [id, toItem(r, { ...c.actor, spaces: undefined })])), { mail: false });
 }
+const adds = (steps: Step[]) => steps.some((s) => s.do === 'create' && s.item?.type === 'activity');
+/** Whether a training plan of theirs would make way for a session these add. It's made round whatever they've put in the diary themselves, so enough of those would leave none of it. (While Fitness is in the older InFlite, whether one's running there can't be told from here: so it may be) */
+export async function makesWay(c: Ctx, steps: Step[]): Promise<boolean> {
+  if (!adds(steps)) return false; const db = c.env.DB, me = c.actor.account; return (await settingsOf(db, me)).settings.plan.is !== 'none' || (!!c.actor.gen1 && await fitnessHome(db, me) !== 'here');
+}
+/** What a yes on a card may never do, whatever the front door made of the rest. */
+export const notByCard = async (c: Ctx, steps: Step[]): Promise<boolean> => !cardMay(steps, c.actor.acts) || await makesWay(c, steps);
 const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v;
 /** What a step does, whatever it's called. */
 const does = (s: Step) => JSON.stringify(sorted([s.do, s.item, s.target, s.patch, s.draft, s.args]));
@@ -258,7 +267,7 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
   async 'plans.one'(c) { return seen(c, c.params.id); },
   async 'plans.yes'(c) {
     const { id, steps, how } = c.body, row = await itsOwn(c, id); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
-    if (row.state === 'proposed' && row.created >= +c.now - WAITS && (how !== 'form' || row.shown === 'form' && isNew(row)) && (how === 'card' || await allOwn(c, JSON.parse(row.steps) as Step[]))) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
+    if (row.state === 'proposed' && row.created >= +c.now - WAITS && (how !== 'form' || row.shown === 'form' && isNew(row)) && (how === 'card' ? !await notByCard(c, (JSON.parse(row.steps) as Step[]).filter((s) => !steps || steps.includes(s.id))) : await allOwn(c, JSON.parse(row.steps) as Step[]))) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
     return seen(c, id);
   },
   /** One statement keeps it, so that the same asked for twice at one moment is put to them once. */

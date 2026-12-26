@@ -12,6 +12,8 @@ test('a look outside packages/ui is found, and named by its line', () => {
   ] as const) { const f = screen(bad); assert.ok(f.some((x) => x.includes(what)), `${bad} → ${f}`); }
   assert.match(screen("const a = 1;\nconst c = '#1a2b3c';")[0]!, /^app\/src\/screens\/day\.tsx:2: /);
   assert.equal(lint({ 'app/src/x.css': '', 'services/web/src/y.css': '' }).length, 2);
+  // (the cards an assistant shows have one of their own, and only that one)
+  assert.deepEqual(lint({ 'services/web/cards/card.css': 'a { color: #fff; }' }), []); assert.equal(lint({ 'services/web/cards/day.css': '', 'app/services/web/cards/card.css': '', 'services/live/cards/card.css': '' }).length, 3);
   assert.ok(lint({ 'app/public/index.html': '<p style="color:red">' }).length);
 });
 test('what a screen really says is let through', () => {

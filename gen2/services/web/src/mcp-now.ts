@@ -4,8 +4,10 @@
 import type { Actor } from '@inflite/contract';
 import { byForm, outcome, type Outcome } from './assist.ts';
 import { asSystem, send } from './calls.ts';
+import { SHOWS, offered, onCards, withCards } from './card-tools.ts';
+import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
-import { STOPPED } from './guard.ts';
+import { stopped } from './guard.ts';
 import type { Waits } from './mcp.ts';
 import { RELEASE } from './openapi.ts';
 
@@ -80,12 +82,20 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (!can) return no(400, -32602, `Say what you can do, in _meta, as ${CAN}.`);
   if (head('mcp-method') !== q.method) return unlike('Mcp-Method');
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
-  // (stopped, it isn't told whose this is, or what it was allowed. A tool is refused at the gate, and says so in words the assistant can pass on)
-  if (a.held && q.method !== 'tools/call') return no(200, -32603, STOPPED);
+  // (stopped, it’s still answered, as in the older versions: it hears by whom and nothing else of theirs, and each tool is refused at the gate)
+  if (a.held && !['server/discover', 'tools/list', 'tools/call'].includes(q.method)) return no(200, -32603, stopped(a));
+  // (one that can show InFlite's cards says so each time. Without that, nothing here is any different)
+  const cards = offered(a, can);
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {} }, instructions: await x.hello(w, a), ...KEPT });
-    case 'tools/list': return ok({ tools: await x.list(w, a), ...KEPT });
-    case 'tools/call': { const c = canOf(can), back = params.inputResponses, got = await x.use(w, a, params, put(w, a, c, back), c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
-    default: return no(404, -32601, 'InFlite doesn’t have that method.');
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions: await x.hello(w, a), ...KEPT });
+    case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
+    case 'tools/call': {
+      const c = canOf(can), back = params.inputResponses, chat = c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined;
+      // (a change that waits is put to its person once: on a card where there's one to show, and otherwise by a form or a link)
+      const got = await (cards ? onCards(w, a, params, (w, a, p) => x.use(w, a, p, undefined, chat)) : x.use(w, a, params, put(w, a, c, back), chat)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.');
+    }
+    case 'resources/list': if (cards) return ok(listed(NOW)); break;
+    case 'resources/read': if (cards) { const got = readOne(name, NOW); return got.error ? no(200, got.error.code, got.error.message) : ok(got.result); }
   }
+  return no(404, -32601, 'InFlite doesn’t have that method.');
 }

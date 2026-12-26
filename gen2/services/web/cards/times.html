@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InFlite: times to ask about</title>
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+<main></main>
+<p id="told" class="out" role="status"></p>
+<script src="card.js"></script>
+<script>
+// Times to ask people about, each with a tick. It asks nobody: who's asked is chosen in InFlite, where the button goes.
+card('times', { knows: ['times', 'votes'], draw(c) {
+  if (c.card === 'votes') return c.state === 'open' ? { title: title(c.title), sub: c.of === 0 ? 'Nobody’s been asked yet.' : 'Asked. The others answer in InFlite.', acts: [opens()] } : { title: c.state === 'changed' ? 'Your vote' : title(c.title), sub: c.state === 'settled' ? 'A time’s been chosen.' : c.state === 'gone' ? 'It isn’t in InFlite any more.' : 'It’s been changed since.', acts: [opens()] };
+  const done = became(c, true); if (done) return done; const all = c.times, on = all.filter((t) => !left(t)), some_ = on.length < all.length, day = (t) => `${dated(dayOf(t.start))}, ${hm(t.start)}`, says = (t) => t.free === true ? 'You’re free' : t.free === false ? 'You have something then' : '';
+  // (the ones that were unticked are left out of a new vote first, and then that one's opened: at once, or not until it's pressed again)
+  const those = (list) => list.length === on.length && list.every((t) => on.some((o) => Date.parse(o.start) === Date.parse(t.start)));
+  const ask_ = !some_ || !calls() ? opens('Ask in InFlite', true, 'ask') : act('ask', 'Ask in InFlite', () => press('ask', 'card_times', { change: c.change, times: on.map((t) => t.id) }, {
+    doubt: 'these times are ready. Nobody’s been asked', own: those, judge: (a) => a.card !== 'times' || a.state !== 'waiting' || those(a.times) ? '' : a.change === c.change ? 'Nobody’s been asked. Try again, or open InFlite.' : changed(', and nobody’s been asked'), again: 'These times are ready. Nobody’s been asked. Press again to choose who.', then: (a) => { const url = a.card === 'times' && a.state === 'waiting' && safe(a.open); if (url) go('ask', url); return !!url; },
+  }), { first: true, wait: 'One moment…', no: on.length < 2, yes: true });
+  return { title: title(c.title), sub: on.length < 2 ? 'Tick at least two' : all.every((t) => t.free === true) ? `${all.length} times that suit you` : `${all.length} times to ask about`, rows: five(all, (t) => calls() ? el('li', {}, tick(t, day(t), says(t))) : line(null, day(t), says(t)), ' in InFlite'), acts: [ask_, sent() ? opens() : null] };
+} });
+</script>
+</body>
+</html>
