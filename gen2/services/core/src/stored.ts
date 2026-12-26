@@ -31,12 +31,13 @@ function loosed(db: D1Database, of: { keys: string[] } | { account: string }, no
   return [db.prepare(`INSERT INTO stored (key, account, size, mime, made, gone) SELECT k.value, '', 0, '', ?2, ?2 FROM ${from} k WHERE NOT ${named('k.value')} ON CONFLICT (key) DO UPDATE SET gone = coalesce(stored.gone, excluded.gone)`).bind(v, now),
     db.prepare(`UPDATE stored SET account = ${OWNER} WHERE key IN (SELECT value FROM ${from}) AND gone IS NULL AND NOT ${named('stored.key', 'stored.account')}`).bind(v)];
 }
+/** One that's in a Drive InFlite may still sign in to is put in Google's bin first (./drive.ts), however long that takes. */
+export const FOR_GOOGLE = "(place IS NOT NULL AND lost IS NULL AND EXISTS (SELECT 1 FROM drives d WHERE d.account = stored.holder AND d.state <> 'off'))";
 /** Deletes the bytes of those that are marked. What can't be deleted now stays marked, and the next tidying has it. `over`: and their rows, as nothing can be about to name them. */
 async function clear(env: Env, keys: string[], over = false): Promise<void> {
   const { results } = await env.DB.prepare('SELECT s.key FROM json_each(?1) k JOIN stored s ON s.key = k.value WHERE s.gone IS NOT NULL').bind(JSON.stringify(keys)).all<{ key: string }>(), gone = results.map((r) => r.key); if (!gone.length) return;
   try { await env.FILES.delete(gone); } catch (e) { broke('stored', e); return; }
-  // (one that's in a Drive InFlite's still signed in to is put in Google's bin first: ./drive.ts)
-  if (over) await env.DB.prepare("DELETE FROM stored WHERE gone IS NOT NULL AND key IN (SELECT value FROM json_each(?1)) AND NOT (place IS NOT NULL AND lost IS NULL AND EXISTS (SELECT 1 FROM drives d WHERE d.account = stored.holder AND d.state <> 'off'))").bind(JSON.stringify(gone)).run();
+  if (over) await env.DB.prepare(`DELETE FROM stored WHERE gone IS NOT NULL AND key IN (SELECT value FROM json_each(?1)) AND NOT ${FOR_GOOGLE}`).bind(JSON.stringify(gone)).run();
 }
 const lots = (keys: Iterable<string>) => { const all = [...new Set(keys)]; return Array.from({ length: Math.ceil(all.length / LOT) }, (_, i) => all.slice(i * LOT, (i + 1) * LOT)); };
 
@@ -108,7 +109,7 @@ export async function strays(env: Env, account: string, now: number): Promise<vo
   const db = env.DB, old = now - DAY, list = async (sql: string, ...v: unknown[]) => (await db.prepare(sql).bind(...v).all<{ key: string }>()).results.map((r) => r.key);
   // (what's only someone else's now, as they left the space it's in, stops counting against them)
   await letGo(env, await list(`SELECT key FROM stored WHERE account = ?1 AND gone IS NULL AND made <= ?2 AND NOT ${named('stored.key', '?1')} LIMIT ${LOT}`, account, old), now);
-  const due = await list(`SELECT key FROM stored WHERE gone <= ?1 LIMIT ${LOT}`, old); if (!due.length) return;
+  const due = await list(`SELECT key FROM stored WHERE gone <= ?1 ORDER BY ${FOR_GOOGLE} LIMIT ${LOT}`, old); if (!due.length) return;
   // (asked once more: nothing should have named one since. If something has it's wanted, as long as its bytes are still there: a row never says they are when they've gone)
   const wanted: string[] = []; for (const { key, place } of (await db.prepare(`SELECT s.key, s.place FROM json_each(?1) k JOIN stored s ON s.key = k.value WHERE ${named('s.key')}`).bind(JSON.stringify(due)).all<{ key: string; place: string | null }>()).results) if (place || await env.FILES.head(key)) wanted.push(key);
   if (wanted.length) await db.prepare(`UPDATE stored SET gone = NULL, account = ${OWNER} WHERE key IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(wanted)).run();

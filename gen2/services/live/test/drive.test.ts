@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import type { Actor, Call, ServiceBinding } from '@inflite/contract'; import { background, handle, handleRaw } from '@inflite/server';
 import drive from '../../../connectors/google-drive.ts'; import { pretendDrive } from '../../../connectors/test/pretend-drive.ts';
-import { handlers as coreHandlers } from '../../core/src/handlers.ts'; import { ada, maya } from '../../core/test/scene.ts'; import { shelf } from '../../core/test/shelf.ts';
+import { healthy } from '../../core/src/health.ts'; import { handlers as coreHandlers } from '../../core/src/handlers.ts'; import { ada, maya } from '../../core/test/scene.ts'; import { shelf } from '../../core/test/shelf.ts';
 import { handlers } from '../src/handlers.ts'; import { world } from './stand.ts';
 
 (crypto as { DigestStream?: unknown }).DigestStream ??= class extends WritableStream<Uint8Array> { digest: Promise<ArrayBuffer>; constructor(kind: string) { let done = (_: ArrayBuffer) => {}; const sum = createHash(kind.replace('-', '').toLowerCase()), p = new Promise<ArrayBuffer>((y) => { done = y; }); super({ write(b) { sum.update(b); }, close() { done(new Uint8Array(sum.digest()).buffer); } }); this.digest = p; } };
@@ -89,4 +89,60 @@ test('a picture in a note stays with the note; one that isn’t in any goes, onc
   await j.pass(); assert.deepEqual(g.names(), [], 'neither’s been long enough here to know'); await s.core.ok(ada, 'items.make', { body: { type: 'document', title: 'Boiler', space: 'me', data: { kind: 'note', body: `<p>This one</p><img src="/v2/files/${pic.id}" alt="">` } } } as never);
   // (core's clock is the real one)
   await s.env.DB.prepare('UPDATE stored SET made = made - 180000').run(); await s.env.DB.prepare('UPDATE drives SET after = after - 180000, at = at - 180000').run(); await w.pass(3 * 60e3); await j.pass(); assert.deepEqual(g.names(), ['Garden.png']); assert.equal((await j.room())!.here.count, 0); await j.set('all'); await w.pass(HOUR); await j.pass(); assert.deepEqual(g.names(), ['Garden.png']); assert.equal(await s.open(ada, pic.id), 'a picture'); assert.equal(await s.open(ada, loose.id), 'another'); assert.equal((await j.room())!.moving, undefined);
+});
+
+/* ---- never the last copy ---- */
+const done = (j: Awaited<ReturnType<typeof joined>>, id: string, file: { id: string; bytes: Uint8Array }, name: string) => j.row(id).then((r) => j.s.core.ok(background(ada, 'system'), 'drive.did', { body: { did: 'sent', key: r.key as string, file: file.id, md5: createHash('md5').update(file.bytes).digest('hex'), size: file.bytes.length, name, old: false } }));
+test('letting go while a file’s being checked: it isn’t left only in a Drive nobody can open', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); await j.pass(); const it = await s.up(ada, 'Big.txt', 'still here'), key = (await j.row(it.id)).key as string, real = s.env.FILES.get.bind(s.env.FILES); g.files.set('there', { id: 'there', name: 'Big.txt', mimeType: 'text/plain', parents: [], bytes: new TextEncoder().encode('still here'), trashed: false });
+  s.env.FILES.get = (async (k: string, o?: never) => { if (k === key && !o) await s.core.ok(background(ada, 'system'), 'drive.off'); return real(k, o); }) as never; assert.deepEqual(await done(j, it.id, g.files.get('there')!, 'Big.txt'), { ok: false }); s.env.FILES.get = real as never;
+  assert.equal((await j.row(it.id)).place, null); assert.equal(await s.open(ada, it.id), 'still here');
+});
+test('leaving while files are still going there: nothing shared is sent after what was there has come back', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Home.txt', 'for the house', { space: 'spc_home' }); await j.pass(); assert.equal(s.kept(), 0);
+  await s.core.ok(background(ada, 'system'), 'drive.leave'); assert.equal(s.kept(), 1); const { job } = await s.core.ok(background(ada, 'system'), 'drive.next'); assert.notEqual(job.do, 'send'); assert.deepEqual(await done(j, it.id, g.of('Home.txt')!, 'Home.txt'), { ok: false }); assert.equal(s.kept(), 1); assert.equal(await s.open(maya, it.id), 'for the house');
+});
+test('deleted there and then restored there: it comes out of the Bin here, and is never binned after them', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); const it = await s.up(ada, 'Will.txt', 'my will'), two = await s.up(ada, 'Lease.txt', 'a lease'); await j.pass(); const f = g.of('Will.txt')!, f2 = g.of('Lease.txt')!; g.trash(f.id); g.trash(f2.id); await w.pass(HOUR); await j.pass(); await assert.rejects(s.item(ada, it.id));
+  f.trashed = false; g.touch(f.id); await w.pass(HOUR); await j.pass(); assert.equal(await s.open(ada, it.id), 'my will');
+  // (one that had already gone from the Bin here stays theirs)
+  await s.core.ok(ada, 'bin.remove', { params: { id: two.id } } as never); f2.trashed = false; g.touch(f2.id); await w.pass(HOUR); await j.pass(); await s.tidy(33); await w.pass(HOUR); await j.pass(); assert.equal(f2.trashed, false); assert.equal((await s.all('SELECT 1 FROM stored WHERE place = ?1', f2.id)).length, 0);
+});
+test('what’s done there while it’s disconnected is known when it’s connected again', async () => {
+  const j = await joined({ page: 2 }), { s, g, w } = j; await j.connect(); const log = await s.up(ada, 'Log.txt', 'one'), gone = await s.up(ada, 'Gone.txt', 'gone'), same = await s.up(ada, 'Same.txt', 'same'), bin = await s.up(ada, 'Bin.txt', 'binned'); await j.pass();
+  await w.t.ok(ada, 'connections.end', { params: { id: ID }, query: { keep: '1' } }); g.edit(g.of('Log.txt')!.id, 'one two three'); g.erase(g.of('Gone.txt')!.id); g.trash(g.of('Bin.txt')!.id);
+  await j.connect(); await j.pass(); assert.equal(await s.open(ada, log.id), 'one two three'); assert.equal(await s.open(ada, same.id), 'same'); await assert.rejects(s.item(ada, bin.id)); assert.equal((await s.item(ada, gone.id)).title, 'Gone.txt', 'not being listed isn’t having gone');
+  await j.set('back'); await j.pass(); await w.pass(HOUR); await j.pass(); assert.equal(await s.open(ada, log.id), 'one two three', 'what they last put in it, not as much of it as there used to be'); await assert.rejects(s.item(ada, gone.id)); assert.equal((await j.state()).state, 'off', 'and it’s over');
+});
+test('a Drive that shows InFlite nothing at all isn’t one where everything’s been deleted', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); const it = await s.up(ada, 'Here.txt', 'here'); await j.pass(); await w.pass(HOUR); await j.pass(); const all = new Map(g.files); g.files.clear(); await j.set('back'); await j.pass(); assert.equal((await s.item(ada, it.id)).title, 'Here.txt'); assert.equal((await j.row(it.id)).lost, null);
+  for (const [k, v] of all) g.files.set(k, v); await s.env.DB.prepare('UPDATE stored SET wait = NULL').run(); await w.pass(7 * HOUR); await j.pass(); assert.equal(await s.open(ada, it.id), 'here'); assert.equal((await j.state()).state, 'off');
+});
+test('changed there a moment ago: it says so, rather than sending it cut short', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Fast.txt', 'short'); await j.pass(); g.edit(g.of('Fast.txt')!.id, 'a good deal longer'); const r = await s.core.raw(ada, 'file.get', { params: { id: it.id } }); assert.match(await r.text(), /just been changed in Google Drive/); await j.pass(); assert.equal(await s.open(ada, it.id), 'a good deal longer');
+});
+test('what somebody else put in it stays here: it may say where they were, or be a draft of theirs', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Ours.txt', 'from ada', { space: 'spc_home' }); await j.pass(); await s.up(maya, 'Ours.txt', 'from maya', { replaces: it.id }); await j.set('all'); await j.pass(); assert.ok(![...g.files.values()].some((f) => new TextDecoder().decode(f.bytes) === 'from maya')); assert.equal(await s.open(ada, it.id), 'from maya');
+});
+test('another Google account, with nothing in the first: new files go to the new one', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); await j.pass(); g.who = 'other@example.com'; assert.equal(await j.connect(), '/settings/storage?on=google-drive'); assert.deepEqual([(await j.room())!.state, (await j.room())!.who], ['on', 'other@example.com']); await s.up(ada, 'New.txt', 'new'); await j.pass(); assert.deepEqual(g.names(), ['New.txt']);
+});
+test('one they may not rename, or that Google won’t hand over, doesn’t sign it out or hold up the rest', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); const a = await s.up(ada, 'A.txt', 'a'), b = await s.up(ada, 'B.txt', 'bb'), c = await s.up(ada, 'C.txt', 'ccc'); await j.pass(); const fa = g.of('A.txt')!.id;
+  const no = (reason: string, on: (p: string, m: string) => boolean) => { const t = (p: string, m: string): Response | null => { if (!on(p, m)) return null; g.trouble.push(t); return new Response(JSON.stringify({ error: { code: 403, message: 'The user does not have sufficient permissions for this file.', errors: [{ reason }] } }), { status: 403 }); }; g.trouble.push(t); };
+  no('insufficientFilePermissions', (p, m) => p.endsWith(fa) && m === 'PATCH'); await s.alter(ada, a.id, { title: 'A2.txt' }); await s.alter(ada, b.id, { title: 'B2.txt' }); await w.pass(HOUR); await j.pass(); assert.equal((await j.state()).state, 'on'); assert.deepEqual(g.names(), ['A.txt', 'B2.txt', 'C.txt']); g.trouble.length = 0;
+  let asks = 0; const real = g.answer; g.answer = async (u, i) => u.includes(`${fa}?alt=media`) ? (asks++, new Response(JSON.stringify({ error: { code: 403, errors: [{ reason: 'cannotDownloadAbusiveFile' }] } }), { status: 403 })) : real(u, i);
+  await j.set('back'); await j.pass(); assert.equal(await s.open(ada, b.id), 'bb'); assert.equal(await s.open(ada, c.id), 'ccc'); assert.equal((await j.state()).state, 'on'); assert.match(await (await s.core.raw(ada, 'file.get', { params: { id: a.id } })).text(), /Try it in Google Drive/); const n = asks; await w.pass(60e3); await j.pass(); assert.ok(asks - n < 2, 'it isn’t asked for again and again');
+});
+test('an answer that’s lost once it’s all there: it’s asked about again, and not put there twice', async () => {
+  const j = await joined(), { s, g, w } = j; await j.connect(); await j.pass(); await s.up(ada, 'Once.txt', 'once'); const core = w.env.CORE as unknown as { call(c: Call): Promise<unknown> }, real = core.call; let lost = 0;
+  core.call = async (c) => { if (c.route === 'drive.did' && lost < 3) { lost++; throw new Error('gone quiet'); } return real(c); }; for (let i = 0; i < 6; i++) { await j.pass(); await s.env.DB.prepare('UPDATE stored SET wait = NULL').run(); await w.pass(HOUR); } core.call = real; await j.pass(); assert.ok(lost > 1); assert.equal([...g.files.values()].filter((f) => f.name === 'Once.txt').length, 1); assert.equal(s.kept(), 0);
+});
+test('signed out for a week with something waiting for Google’s bin: InFlite doesn’t say it’s unwell', async () => {
+  const j = await joined(), { s, g } = j; await j.connect(); const it = await s.up(ada, 'Old.txt', 'old'); await j.pass(); g.signOut(); await s.remove(ada, it.id); await s.tidy(31); await s.tidy(33); await s.env.DB.prepare('UPDATE stored SET gone = 1').run(); const h = await healthy(s.env as never, Date.now()); assert.ok(!(h.jobs ?? []).some((x) => /cleared/.test(x.say ?? '')), JSON.stringify(h.jobs));
+});
+test('a great many notes and files: finding what may go doesn’t take longer for it', async () => {
+  const j = await joined(), { s } = j; await j.connect(); await j.pass(); const db = s.env.DB, body = 'x'.repeat(3000), one = (await s.up(ada, 'P.png', 'p', { mime: 'image/png' })).id;
+  await db.prepare(`INSERT INTO items (id, space, owner, type, title, data, links, version, seq, created, updated, source) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < 2300) SELECT printf('itm_%020d', k.n), i.space, i.owner, 'document', 'n' || k.n, CASE WHEN k.n > 300 THEN json_set(i.data, '$.file', 'k' || k.n) ELSE json_object('kind', 'note', 'body', '<img src="/v2/files/' || printf('itm_%020d', k.n + 300) || '">${body}') END, '[]', 1, 1000 + k.n, 1, 1, i.source FROM k JOIN items i ON i.id = ?1`).bind(one).run(); await db.prepare("INSERT INTO stored (key, account, size, mime, made) SELECT json_extract(data, '$.file'), owner, 10, 'image/png', 1 FROM items WHERE title LIKE 'n%' AND json_extract(data, '$.file') IS NOT NULL").run();
+  const t = performance.now(), here = (await j.room())!.here.count, took = performance.now() - t; assert.equal(here, 1701, 'the three hundred in notes stay'); assert.ok(took < 1500, `${Math.round(took)} ms`);
 });

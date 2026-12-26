@@ -1,7 +1,7 @@
 // Reading a stored file, wherever its bytes are: here in R2, or in the Google Drive of whoever's it is. Nothing else
 // needs to know which. What's in Drive is read through live, which has the sign-in; this only ever has the bytes.
 import { Refused, type Actor, type Call, type ErrorCode } from '@inflite/contract';
-import { newId, rawCall } from '@inflite/server';
+import { ask, newId, rawCall } from '@inflite/server';
 import type { Env } from './env.ts';
 
 export interface Range { offset: number; length: number }
@@ -10,19 +10,23 @@ interface There { place: string; holder: string; size: number; md5: string; lost
 /** InFlite acting by itself for an account. */
 export const itself = (account: string): Actor => ({ account, name: 'InFlite', role: 'member', via: 'system', access: 'core', scopes: '*', fresh: false, zone: 'UTC' });
 const thereNow = (env: Env, key: string) => env.DB.prepare('SELECT place, holder, size, md5, lost FROM stored WHERE key = ?1 AND place IS NOT NULL').bind(key).first<There>();
-const LOST = 'That file was deleted in Google Drive, so it can’t be opened.';
+const LOST = 'That file isn’t in Google Drive any more, so it can’t be opened.';
 /** What to say when a Drive can't be read: `me` is who's asking, and it may not be theirs. */
 function shut(code: ErrorCode | undefined, mine: boolean): Refused {
   if (code === 'not_found') return new Refused('not_found', LOST);
+  if (code === 'cannot') return new Refused('cannot', 'Google won’t let InFlite open that file. Try it in Google Drive.');
   if (code === 'source_signed_out') return new Refused('source_signed_out', mine ? 'That file’s in your Google Drive, which InFlite isn’t signed in to. Sign in again in Settings, under Storage.' : 'That file’s in someone else’s Google Drive, which InFlite can’t open just now. Ask whoever added it to sign in again.');
   return new Refused('source_down', 'That file’s in Google Drive, which isn’t answering. Try again in a minute.');
 }
-/** Bytes from someone's Drive. */
-export async function fromDrive(env: Env, t: Pick<There, 'place' | 'holder'>, range?: Range, me = t.holder): Promise<ReadableStream<Uint8Array>> {
+/** Bytes from someone's Drive. What's there may have been changed since it was last looked at: then live is asked to look, and this says so rather than sending something else's length with it. */
+export async function fromDrive(env: Env, t: Pick<There, 'place' | 'holder' | 'size'>, range?: Range, me = t.holder): Promise<ReadableStream<Uint8Array>> {
   if (!t.holder || !env.LIVE) throw shut(t.holder ? 'source_down' : 'not_found', false);
   const call = rawCall({ route: 'drive.read', actor: itself(t.holder), params: {}, query: { file: t.place, ...range ? { from: range.offset, size: range.length } : {} }, body: undefined, request: newId('req'), origin: '' } as unknown as Call);
   const r = await env.LIVE.fetch(new Request('https://service/', { headers: { 'x-inflite-call': call } })).catch(() => null);
-  if (r?.ok && r.body) return r.body as ReadableStream<Uint8Array>;
+  if (r?.ok && r.body) {
+    const long = r.headers.get('x-whole'); if (!long || Number(long) === t.size) return r.body as ReadableStream<Uint8Array>;
+    r.body.cancel().catch(() => {}); await ask(env.LIVE, itself(t.holder), 'drive.tend').catch(() => {}); throw new Refused('busy', 'That file’s just been changed in Google Drive. Try again in a minute.', { retry: 60 });
+  }
   throw shut((await r?.json().catch(() => null) as { error?: { code?: ErrorCode } } | null | undefined)?.error?.code, t.holder === me);
 }
 /** What's kept under a key, or null when nothing is. */

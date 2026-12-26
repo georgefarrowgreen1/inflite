@@ -36,7 +36,7 @@ export function moveSaid(r: Pick<Room, 'used' | 'limit'>, d: Drive): { ask: stri
 /** Bringing them back: whether there's room, and what's said of it. */
 export function backSaid(r: Pick<Room, 'used' | 'limit'>, d: Drive): { fits: boolean; say: string } { const left = Math.max(0, r.limit - r.used), fits = d.size <= left; return { fits, say: fits ? `${sizeName(d.size)}. There’s room for them.` : `They’re ${sizeName(d.size)}, and there’s ${sizeName(left)} left here.` }; }
 /** What's still in InFlite once the rest has gone. */
-export function staysSaid(r: Pick<Room, 'used'>, d: Drive): string { const left = Math.max(0, r.used - d.here.size); return `${left ? `${sizeName(left)}: pictures in your notes, and files someone else has a copy of. ` : ''}Notes, your diary and everything else always stay here.`; }
+export function staysSaid(r: Pick<Room, 'used'>, d: Drive): string { const left = Math.max(0, r.used - d.here.size); return `${left ? `${sizeName(left)}: pictures in your notes, and files other people put in or have a copy of. ` : ''}Notes, your diary and everything else always stay here.`; }
 /** For its row in Settings. */
 export const roomSaid = (r: Room): string => r.drive?.state === 'on' ? `Google Drive, ${count(r.drive.count, 'file')}` : `${sizeName(r.used)} of ${sizeName(r.limit)}`;
 export const folderAt = (id: string) => `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;

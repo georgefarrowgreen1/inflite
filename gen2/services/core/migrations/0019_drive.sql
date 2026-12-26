@@ -5,7 +5,7 @@ ALTER TABLE stored ADD COLUMN holder TEXT;
 ALTER TABLE stored ADD COLUMN md5 TEXT;
 ALTER TABLE stored ADD COLUMN called TEXT;
 ALTER TABLE stored ADD COLUMN old INTEGER;
--- trashed: it's in Google's own bin. lost: it isn't there any more. spare: it has moved, and what was here is still to be deleted. wait: not tried again before this.
+-- trashed: when it was seen to be in Google's own bin. lost: when it was seen not to be there any more. spare: it has moved, and what was here is still to be deleted. wait: not tried again before this.
 ALTER TABLE stored ADD COLUMN trashed INTEGER;
 ALTER TABLE stored ADD COLUMN lost INTEGER;
 ALTER TABLE stored ADD COLUMN spare INTEGER;

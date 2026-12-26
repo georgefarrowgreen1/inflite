@@ -58,6 +58,8 @@ export class TryLater extends Error { seconds: number; constructor(seconds = 300
 export class NoRoom extends Error { constructor() { super('no room'); this.name = 'NoRoom'; } }
 /** A file kept there: its id, and what the service says is in it. */
 export interface InStore { file: string; md5: string; size: number }
+/** How a file there is now. */
+export interface Seen { file: string; gone?: boolean; trashed?: boolean; md5?: string; size?: number }
 /** Somewhere of a person's own that their files can be kept (services/live/src/store.ts). Each is one thing asked of it, and may be asked again. */
 export interface Store {
   /** a folder of InFlite's: the one there was, or a new one if that has gone */
@@ -67,6 +69,8 @@ export interface Store {
   /** how much of it is there now, or that it all is; null when it has forgotten that upload */
   send(o: { api: Api; to: string; from: number; size: number; bytes: Uint8Array<ArrayBuffer> }): Promise<{ at: number } | InStore | null>;
   at(o: { api: Api; to: string; size: number }): Promise<{ at: number } | InStore | null>;
+  /** what it is now; null when it isn't there, or can't be seen, which the service doesn't tell apart */
+  look(o: { api: Api; file: string }): Promise<Seen | null>;
   /** null: it isn't there */
   read(o: { api: Api; file: string; from?: number; size?: number }): Promise<Response | null>;
   /** gives it this name, takes it out of the bin, and moves it to `folder` if it's in `other`. False: it isn't there */
@@ -75,8 +79,8 @@ export interface Store {
   bin(o: { api: Api; file: string }): Promise<void>;
   /** all that's kept there, of anything; null when it won't say */
   room(o: { api: Api }): Promise<{ used: number; most: number | null } | null>;
-  /** what has changed since, by anyone's hand; with nothing to go from, only where to begin */
-  changes(o: { api: Api; since: string | null }): Promise<{ changes: { file: string; gone?: boolean; trashed?: boolean; md5?: string; size?: number }[]; next: string; more: boolean }>;
+  /** what has changed since, by anyone's hand; with nothing to go from, all that's there as it is now. One that isn't among those isn't said to have gone */
+  changes(o: { api: Api; since: string | null }): Promise<{ changes: Seen[]; next: string; more: boolean }>;
 }
 export interface Connector {
   id: string; name: string; kind: 'inflite' | 'calendar' | 'contacts' | 'mail' | 'rides' | 'health' | 'files' | 'other';

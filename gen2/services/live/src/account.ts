@@ -367,11 +367,11 @@ export class Account {
       if (!(e instanceof TryLater)) broke('who', e, { connector: c.id }); throw new Refused('source_down', `${callIt(c.name, true)} isn’t answering. Try again in a few minutes.`);
     } finally { stop.abort(); }
     // (whose Drive it may be is core's to say: it knows where their files are)
-    if (c.store) await this.spread((await asking(this.env.CORE, system(this.account), 'drive.on', { body: { who: who ?? c.name } })).touched);
+    if (c.store) { await this.halt(c.id); await this.spread((await asking(this.env.CORE, system(this.account), 'drive.on', { body: { who: who ?? c.name } })).touched); }
     await this.halt(c.id); const had = await rowOf(this.env, this.account, c.id);
     const same = !going(had) || c.many || (who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
     // (someone else's sign-in: what the last one gave isn't this one's)
-    if (!same) await this.clearAway(c, false);
+    if (!same) await this.clearAway(c, false, true);
     if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
     if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
     await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6)
@@ -419,6 +419,8 @@ export class Account {
   }
   private async finish(id: string) {
     const c = connectorFor(this.d, id), r = await rowOf(this.env, this.account, id); if (r?.state !== 'ending') return;
+    // (first nothing more can be put there: one that arrived after this looked would be left with no way to it)
+    if (c?.store) await this.spread((await asking(this.env.CORE, system(this.account), 'drive.off')).touched);
     if (c && r.secret) { const k = await this.open(r).catch(() => null); if (k?.tokens && !(c.store && (await holding(this.env, system(this.account)))?.count)) await this.letGo(c, k.tokens); await this.env.DB.prepare('UPDATE connections SET secret = NULL WHERE account = ?1 AND id = ?2').bind(this.account, id).run(); }
     await this.clearAway(c ?? { id, kind: 'other' }, !!r.keep);
     await this.env.DB.batch([
@@ -428,9 +430,9 @@ export class Account {
     // (files still there open again when it's connected again, so Google isn't told to forget InFlite)
     await this.log(id, 'removed', c?.store ? 'Disconnected' : r.keep ? 'Disconnected. What it gave stays here' : 'Disconnected, and what it gave removed');
   }
-  private async clearAway(c: Pick<Connector, 'id' | 'kind'>, keepData: boolean) {
+  private async clearAway(c: Pick<Connector, 'id' | 'kind'>, keepData: boolean, another = false) {
     this.forget(`whole:${c.id}`); this.forget(`begun:${c.id}`); this.forget(`marks:${c.id}`); this.forget(`off:${c.id}`); this.sql('DELETE FROM memo WHERE k LIKE ?', `hurt:${c.id}:%`);
-    if (c.id === STORE) { await this.spread((await asking(this.env.CORE, system(this.account), 'drive.off')).touched); this.forget(`going:${c.id}`); }
+    if (c.id === STORE) { if (!another) await this.spread((await asking(this.env.CORE, system(this.account), 'drive.off')).touched); this.forget(`going:${c.id}`); }
     const { touched } = await asking(this.env.CORE, system(this.account), 'source.end', { body: { connector: c.id, keep: keepData } });
     if (c.kind === 'mail' && this.env.MAIL) { if (keepData) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: (await rowOf(this.env, this.account, c.id))?.who ?? '', state: 'signed-out' } }); else touched.push(...(await asking(this.env.MAIL, system(this.account), 'mail.remove', { body: { mailbox: c.id } })).touched); }
     await this.spread(touched);

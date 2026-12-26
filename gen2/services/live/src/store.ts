@@ -23,8 +23,11 @@ export const holding = async (env: Env, actor: Actor) => (await asking(env.CORE,
 export async function readFrom(env: Env, d: Deps, actor: Actor, q: { file: string; from?: number; size?: number }): Promise<Response> {
   const c = connectorOf(d, STORE), token = (bad?: string) => inside(env, actor.account, 'access', STORE, bad);
   const api = apiFor({ env, deps: d, connector: c, actor, fields: {}, signal: new AbortController().signal, token, wait: 60 * 60e3, most: 2 ** 31, say: () => {}, mail: async () => {}, reads: () => {} });
-  try { const r = await c.store!.read({ api, ...q }); if (!r) throw new Refused('not_found'); return new Response(r.body, { headers: { 'content-type': 'application/octet-stream' } }); } catch (e) {
-    if (e instanceof Refused) throw e; if (e instanceof SignedOut) throw new Refused('source_signed_out'); if (!(e instanceof TryLater)) broke('store:read', e); throw new Refused('source_down', undefined, { retry: e instanceof TryLater ? Math.ceil(e.seconds) : 60 });
+  try { const r = await c.store!.read({ api, ...q }); if (!r) throw new Refused('not_found'); const long = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '')?.[1] ?? (r.status === 200 && !r.headers.get('content-encoding') ? r.headers.get('content-length') : null);
+    return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', ...long ? { 'x-whole': long } : {} } }); } catch (e) {
+    if (e instanceof Refused) throw e; if (e instanceof SignedOut) throw new Refused('source_signed_out'); if (!(e instanceof TryLater)) broke('store:read', e);
+    // (a no that'd be a no again: asking later won't change it)
+    const status = (e as { status?: number }).status ?? 0; if (status >= 400 && status < 500) throw new Refused('cannot'); throw new Refused('source_down', undefined, { retry: e instanceof TryLater ? Math.ceil(e.seconds) : 60 });
   }
 }
 /** A piece of a file, from core. */
@@ -43,7 +46,7 @@ async function send(h: Hands, job: { key: string; name: string; mime: string; si
     const got: { at: number } | InStore | null = await h.store.send({ api: h.api, to, from, size: job.size, bytes: await piece(h, job.key, from, size) });
     if (!got) { h.forget(); throw new TryLater(60, 'it forgot an upload'); } if (!whole(got) && got.at <= from && ++stuck === 3) throw new TryLater(300, 'it isn’t taking any more'); so = got;
   }
-  h.forget(); return so;
+  return so;
 }
 /** Sees to what's waiting. `more`: there's more to do, so again straight away. `end`: it's all back in InFlite, and the Drive's to be let go of. */
 export async function tend(h: Hands): Promise<{ more: boolean; /** seconds until there may be more */ in?: number; end?: true; sent: number; back: number }> {
@@ -60,19 +63,26 @@ export async function tend(h: Hands): Promise<{ more: boolean; /** seconds until
     };
     try {
       if (job.do === 'bin') { await store.bin({ api, file: job.file }); await core(h, 'drive.did', { did: 'binned', key: job.key }); }
-      else if (job.do === 'back') { if ((await core(h, 'drive.did', { did: 'back', key: job.key })).ok) sum.back++; }
+      else if (job.do === 'back') {
+        // (as it is there now, so that what's brought is what they last put in it. One that isn't there has gone only if InFlite can still see the folder it was in: Google says the same of a file it won't show)
+        const f = await store.look({ api, file: job.file }), gone = !f && !!n.folder && !!await store.look({ api, file: n.folder });
+        if (f || gone) await core(h, 'drive.told', { changes: [f ?? { file: job.file, gone: true }] }); if (gone) continue;
+        if (!f) await core(h, 'drive.did', { did: 'wait', key: job.key, seconds: 6 * HOUR }); else if ((await core(h, 'drive.did', { did: 'back', key: job.key })).ok) sum.back++;
+      }
       else if (job.do === 'put') { const to = await folders(job.old); await store.put({ api, file: job.file, name: job.name, folder: to, other: job.old ? folder : n.older }); await core(h, 'drive.did', { did: 'put', key: job.key, name: job.name, old: job.old }); }
       else {
-        const s = await send(h, job, await folders(job.old)), { ok } = await core(h, 'drive.did', { did: 'sent', key: job.key, file: s.file, md5: s.md5, size: s.size, name: job.name, old: job.old });
+        const s = await send(h, job, await folders(job.old)); h.stopped(); const { ok } = await core(h, 'drive.did', { did: 'sent', key: job.key, file: s.file, md5: s.md5, size: s.size, name: job.name, old: job.old });
         // (it isn't what's here, or isn't wanted any more: the one there goes, and never the one here)
-        if (ok) sum.sent++; else await store.bin({ api, file: s.file });
+        if (ok) sum.sent++; else await store.bin({ api, file: s.file }); h.forget();
       }
     } catch (e) {
       if (e instanceof Stopped || e instanceof SignedOut || e instanceof TryLater) throw e;
       if (e instanceof NoRoom) { h.forget(); await core(h, 'drive.told', { full: true }); await room(); return { more: false, ...sum }; }
       if (e instanceof Refused && e.code === 'source_signed_out') throw e; if (e instanceof Refused && ['source_down', 'busy', 'slow_down'].includes(e.code)) throw new TryLater(e.extra.retry ?? 120, 'core couldn’t');
       // (one that won't go doesn't keep the rest from going)
-      if (!(e instanceof Refused)) broke('store', e, { job: job.do }); h.forget(); looked = false; older = ''; await core(h, 'drive.did', { did: 'wait', key: job.key, seconds: e instanceof Refused ? 60 : 6 * HOUR });
+      if (!(e instanceof Refused)) broke('store', e, { job: job.do });
+      // (Google wouldn't have it: from the start next time. If it was core that didn't answer, what's there already is asked about again and not sent twice)
+      if (!(e instanceof Refused) && (e as { status?: number }).status) h.forget(); looked = false; older = ''; await core(h, 'drive.did', { did: 'wait', key: job.key, seconds: e instanceof Refused && e.code !== 'cannot' ? 60 : 6 * HOUR });
     }
     if (h.now() > until) return { more: true, ...sum };
   }

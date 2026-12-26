@@ -1,7 +1,7 @@
 // Someone's own Google Drive, as somewhere for InFlite to keep their files. It can see only what it puts there itself
 // (the drive.file scope): everything else in their Drive is out of its reach. What to keep there, and when, is core's to
 // say (services/core/src/drive.ts); this is only how each of those things is asked of Google.
-import { NoRoom, SignedOut, TryLater, connector, oauth, type Api, type InStore } from '@inflite/contract';
+import { NoRoom, SignedOut, TryLater, connector, oauth, type Api, type InStore, type Seen } from '@inflite/contract';
 import { json } from './lib/json.ts';
 
 interface File { id: string; size?: string; md5Checksum?: string; trashed?: boolean; parents?: string[] }
@@ -11,7 +11,7 @@ const kept = (f: File): InStore => { if (!f.id || !f.md5Checksum) throw new TryL
 async function no(r: Response): Promise<never> {
   const said = (await r.text().catch(() => '')).slice(0, 4000);
   if (/storageQuotaExceeded|teamDriveFileLimitExceeded|activeItemCreationLimitExceeded/.test(said)) throw new NoRoom();
-  if (r.status === 401 || r.status === 403 && /insufficient|authError|ACCESS_TOKEN_SCOPE/i.test(said)) throw new SignedOut();
+  if (r.status === 401 || r.status === 403 && /insufficient(?!FilePermissions)|authError|ACCESS_TOKEN_SCOPE/i.test(said)) throw new SignedOut();
   if (r.status >= 500 || r.status === 408 || r.status === 429 || r.status === 403 && /rate.?limit|quota/i.test(said)) throw new TryLater(r.status === 403 ? 120 : 300, `it answered ${r.status}`);
   throw Object.assign(new Error(`answered ${r.status}`), { status: r.status });
 }
@@ -20,7 +20,8 @@ async function sofar(r: Response): Promise<{ at: number } | InStore | null> {
   if (r.status === 308) { r.body?.cancel().catch(() => {}); return { at: Number(/^bytes=0-(\d+)$/.exec(r.headers.get('range') ?? '')?.[1] ?? -1) + 1 }; }
   if (r.ok) return kept(await r.json() as File); if (r.status === 404 || r.status === 410) { r.body?.cancel().catch(() => {}); return null; } return no(r);
 }
-const look = async (api: Api, file: string) => { const r = await json<File>(api, `${at(file)}?fields=id,trashed,parents`, { take: [404] }); return r.status === 404 ? null : r.body; };
+const look = async (api: Api, file: string) => { const r = await json<File>(api, `${at(file)}?fields=id,trashed,parents,md5Checksum,size`, { take: [404] }); return r.status === 404 ? null : r.body; };
+const now = (f: File): Seen => ({ file: f.id, ...f.trashed ? { trashed: true } : {}, ...f.md5Checksum ? { md5: f.md5Checksum, size: Number(f.size) } : {} }), ALL = 'all ';
 
 export default connector({
   id: 'google-drive', name: 'Google Drive', kind: 'files', gives: 'Keeps your files in your own Drive', label: 'Google Drive',
@@ -39,6 +40,7 @@ export default connector({
     },
     send: async ({ api, to, from, size, bytes }) => sofar(await api.fetch(to, { method: 'PUT', redirect: 'manual', headers: { 'content-range': `bytes ${from}-${from + bytes.byteLength - 1}/${size}` }, body: bytes })),
     at: async ({ api, to, size }) => sofar(await api.fetch(to, { method: 'PUT', redirect: 'manual', headers: { 'content-range': `bytes */${size}` } })),
+    async look({ api, file }) { const f = await look(api, file); return f && now(f); },
     async read({ api, file, from, size }) {
       const r = await api.fetch(`${at(file)}?alt=media`, { headers: from === undefined ? {} : { range: `bytes=${from}-${size === undefined ? '' : from + size - 1}` } });
       if (r.status === 404) { r.body?.cancel().catch(() => {}); return null; } if (!r.ok) return no(r);
@@ -54,12 +56,18 @@ export default connector({
     async bin({ api, file }) { await json(api, `${at(file)}?fields=id`, { method: 'PATCH', body: { trashed: true }, take: [404] }); },
     async room({ api }) { const q = (await json<{ storageQuota?: { limit?: string; usage?: string } }>(api, `${API}/about?fields=storageQuota(limit,usage)`)).body.storageQuota; return q?.usage === undefined ? null : { used: Number(q.usage), most: q.limit === undefined ? null : Number(q.limit) }; },
     async changes({ api, since }) {
-      const fresh = async () => ({ changes: [], next: (await json<{ startPageToken: string }>(api, `${API}/changes/startPageToken`)).body.startPageToken, more: false }); if (!since) return fresh();
+      // (nothing to go from: first where its list of changes has got to, then a page at a time all that InFlite has there, so that what was done while it wasn't looking is known)
+      const afresh = async () => ({ changes: [], next: `${ALL}${(await json<{ startPageToken: string }>(api, `${API}/changes/startPageToken`)).body.startPageToken} `, more: true }); if (!since) return afresh();
+      if (since.startsWith(ALL)) {
+        const [from = '', page = ''] = since.slice(ALL.length).split(' '), r = await json<{ files?: File[]; nextPageToken?: string }>(api, `${API}/files?pageSize=500&fields=nextPageToken,files(id,trashed,md5Checksum,size)${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, page ? { take: [400, 404, 410] } : {});
+        if (r.status >= 300) return { changes: [], next: `${ALL}${from} `, more: true }; const { files = [], nextPageToken: then } = r.body;
+        return { changes: files.filter((f) => f.md5Checksum).map(now), next: then ? `${ALL}${from} ${then}` : from, more: !!then };
+      }
       const { status, body: b } = await json<{ changes?: { fileId?: string; removed?: boolean; file?: File }[]; nextPageToken?: string; newStartPageToken?: string }>(api, `${API}/changes?pageToken=${encodeURIComponent(since)}&includeRemoved=true&pageSize=500&fields=nextPageToken,newStartPageToken,changes(fileId,removed,file(id,trashed,md5Checksum,size))`, { take: [400, 404, 410] });
-      // (it no longer knows that place in its list of changes: from now on, then)
-      if (status >= 300) return fresh();
+      // (it no longer knows that place in its list of changes)
+      if (status >= 300) return afresh();
       // (only the last that's said of each is so now)
-      const last = new Map((b.changes ?? []).flatMap((x) => x.fileId ? [[x.fileId, x.removed || !x.file ? { file: x.fileId, gone: true } : { file: x.fileId, ...x.file.trashed ? { trashed: true } : {}, ...x.file.md5Checksum ? { md5: x.file.md5Checksum, size: Number(x.file.size) } : {} }]] : []));
+      const last = new Map((b.changes ?? []).flatMap((x) => x.fileId ? [[x.fileId, x.removed || !x.file ? { file: x.fileId, gone: true } : now({ ...x.file, id: x.fileId })]] : []));
       return { changes: [...last.values()], next: b.nextPageToken ?? b.newStartPageToken ?? since, more: !!b.nextPageToken };
     },
   },

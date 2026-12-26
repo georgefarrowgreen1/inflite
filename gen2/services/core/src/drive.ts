@@ -4,6 +4,7 @@
 // not answering, a new file simply stays here. Who may open a file is decided here as it always was, wherever it is.
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { ask, type Handlers } from '@inflite/server';
+import { putBack } from './bin.ts';
 import { fromDrive, itself, md5Of } from './bytes.ts';
 import { broke, type Ctx, type Env } from './env.ts';
 import { roomFor, roomThere, type Drive } from './room.ts';
@@ -15,10 +16,12 @@ export const driveOf = (db: D1Database, account: string) => db.prepare('SELECT *
 /** Someone other than `who` has it too, as it is or as it was. (`+` keeps to the index on what's named: ./stored.ts) */
 const OTHERS = (who: string) => `(EXISTS (SELECT 1 FROM items i WHERE ${DOC} AND ${FILE} = +s.key AND +i.owner <> ${who}) OR EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND +i.owner <> ${who}))`;
 const THEIRS = `(EXISTS (SELECT 1 FROM items i WHERE ${DOC} AND ${FILE} = +s.key AND +i.owner = ?1) OR EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND +i.owner = ?1))`;
-/** The pictures in ?1's notes, which stay with the note. (Asked once for them all, not once a file: it names nothing outside itself) */
-const NOTED = `(SELECT json_extract(p.data, '$.file') FROM items n CROSS JOIN items p WHERE n.owner = ?1 AND n.type = 'document' AND n.deleted IS NULL AND instr(n.data, '/v2/files/itm_') AND p.owner = ?1 AND p.type = 'document' AND json_extract(p.data, '$.file') IS NOT NULL AND instr(n.data, '/v2/files/' || p.id))`;
-/** Those of ?1's that may go to their Drive: a file of theirs, that nobody else has a copy of, that isn't in a note, and that isn't just being brought from the older InFlite. */
-export const GOES = `s.account = ?1 AND s.gone IS NULL AND s.place IS NULL AND s.size > 0 AND ${THEIRS} AND NOT ${OTHERS('?1')} AND s.key NOT IN ${NOTED}
+/** The pictures in ?1's notes, which stay with the note. Each note is read once and the pictures it names are taken from it, so it's no slower for somebody with a great many of both. */
+const AT = '/v2/files/', upTo = (x: string, c: string) => `substr(${x}, 1, instr(${x} || '${c}', '${c}') - 1)`;
+const NOTED = `(WITH RECURSIVE r (rest) AS (SELECT substr(n.data, instr(n.data, '${AT}') + ${AT.length}) FROM items n WHERE n.owner = ?1 AND n.type = 'document' AND n.deleted IS NULL AND instr(n.data, '${AT}itm_') UNION ALL SELECT substr(rest, instr(rest, '${AT}') + ${AT.length}) FROM r WHERE instr(rest, '${AT}')),
+  ids (id) AS (SELECT DISTINCT ${upTo(upTo('substr(rest, 1, 64)', '\\'), '?')} FROM r) SELECT json_extract(p.data, '$.file') FROM ids CROSS JOIN items p ON p.id = ids.id WHERE p.owner = ?1 AND p.type = 'document' AND json_extract(p.data, '$.file') IS NOT NULL)`;
+/** Those of ?1's that may go to their Drive: a file of theirs, that they put here themselves (what somebody else did may say where they were, or be a draft of theirs), that nobody else has a copy of, that isn't in a note, and that isn't just being brought from the older InFlite. */
+export const GOES = `s.account = ?1 AND s.gone IS NULL AND s.place IS NULL AND s.size > 0 AND coalesce(s.who, '') IN ('', s.account) AND ${THEIRS} AND NOT ${OTHERS('?1')} AND s.key NOT IN ${NOTED}
   AND NOT EXISTS (SELECT 1 FROM carried c WHERE c.key = s.key AND json_extract(c.more, '$.fresh') IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM crossings x WHERE x.account = ?1 AND x.area = 'files' AND x.state IN ('copying', 'checked'))`;
 /** Those in ?1's Drive that InFlite still has. */
 const IN = 's.holder = ?1 AND s.place IS NOT NULL AND s.gone IS NULL AND s.lost IS NULL';
@@ -36,6 +39,7 @@ export async function bring(env: Env, key: string): Promise<boolean> {
   const db = env.DB, r = await db.prepare('SELECT place, holder, size, md5, mime FROM stored WHERE key = ?1 AND place IS NOT NULL AND gone IS NULL AND lost IS NULL').bind(key).first<{ place: string; holder: string; size: number; md5: string; mime: string }>(); if (!r) return false;
   await db.prepare('UPDATE stored SET spare = NULL WHERE key = ?1').bind(key).run(); const how = { httpMetadata: { contentType: r.mime } };
   if (!r.size) await env.FILES.put(key, new Uint8Array(0), how); else {
+    // (each piece says how long the whole is there: one that isn't as long as it was has been changed, and is looked at again first)
     const up = await env.FILES.createMultipartUpload(key, how), etags: string[] = [];
     try {
       for (let at = 0; at < r.size; at += PART) {
@@ -53,8 +57,10 @@ export async function bring(env: Env, key: string): Promise<boolean> {
 }
 /** Someone's leaving InFlite, and their Drive goes with them: what others have too is brought here first. What can't be in the time there is stays only in their Drive. */
 async function leaving(env: Env, account: string): Promise<void> {
-  const { results } = await env.DB.prepare(`SELECT s.key FROM stored s WHERE ${IN} AND (${OTHERS('?1')} OR EXISTS (SELECT 1 FROM items i JOIN members m ON m.space = i.space AND m.account <> ?1 WHERE ${DOC} AND ${FILE} = +s.key AND i.deleted IS NULL))`).bind(account).all<{ key: string }>(), until = Date.now() + 100e3;
-  for (const { key } of results) { if (Date.now() > until) break; await bring(env, key).catch((e: unknown) => { if (!(e instanceof Refused)) broke('drive:leaving', e); }); }
+  // (from here on nothing more goes there: if they stay after all, it has all come back and it's disconnected)
+  await env.DB.prepare("UPDATE drives SET state = 'back', many = NULL WHERE account = ?1 AND state = 'on'").bind(account).run();
+  const tried: string[] = [], until = Date.now() + 100e3, one = () => env.DB.prepare(`SELECT s.key FROM stored s WHERE ${IN} AND s.key NOT IN (SELECT value FROM json_each(?2)) AND (${OTHERS('?1')} OR EXISTS (SELECT 1 FROM items i JOIN members m ON m.space = i.space AND m.account <> ?1 WHERE ${DOC} AND ${FILE} = +s.key AND i.deleted IS NULL)) LIMIT 1`).bind(account, JSON.stringify(tried)).first<{ key: string }>();
+  for (let r; Date.now() < until && (r = await one());) { const { key } = r; tried.push(key); await bring(env, key).catch((e: unknown) => { if (!(e instanceof Refused)) broke('drive:leaving', e); }); }
 }
 /** For the batch that takes the rest of them. */
 export const driveGone = (db: D1Database, account: string): D1PreparedStatement[] => [db.prepare("UPDATE stored SET holder = '', lost = 1 WHERE holder = ?1 AND place IS NOT NULL").bind(account), db.prepare('DELETE FROM drives WHERE account = ?1').bind(account)];
@@ -71,7 +77,7 @@ async function next(c: Ctx, d: Drive): Promise<Job> {
   // what they've let go of for good here goes to Google's bin, where it can still be found for a while
   const bin = await one<{ key: string; place: string }>(`SELECT s.key, s.place FROM stored s WHERE s.holder = ?1 AND s.place IS NOT NULL AND s.gone IS NOT NULL AND s.lost IS NULL AND ${ready} LIMIT 1`); if (bin) return { do: 'bin', key: bin.key, file: bin.place };
   // what somebody else has too can't stay in this one's Drive; nor can anything, once they've asked for it all back
-  const back = await one<{ key: string }>(`SELECT s.key FROM stored s WHERE ${IN} AND ${ready} ${d.state === 'back' ? '' : `AND ${OTHERS('?1')}`} ORDER BY s.size LIMIT 1`); if (back) return { do: 'back', key: back.key };
+  const back = await one<{ key: string; place: string }>(`SELECT s.key, s.place FROM stored s WHERE ${IN} AND ${ready} ${d.state === 'back' ? '' : `AND ${OTHERS('?1')}`} ORDER BY s.size LIMIT 1`); if (back) return { do: 'back', key: back.key, file: back.place };
   if (d.state === 'back') return await one(`SELECT 1 AS x FROM stored s WHERE ${IN} AND ?2 LIMIT 1`) ? { do: 'none' } : { do: 'end' };
   const put = await one<{ key: string; place: string; name: string; old: number }>(`SELECT * FROM (SELECT s.key, s.place, s.called, coalesce(s.old, 0) AS was, coalesce(s.trashed, 0) AS trashed, ${NAME} AS name, ${OLD} AS old, ${USED} AS used FROM stored s WHERE ${IN} AND ${ready}) WHERE (name <> '' AND name <> called) OR old <> was OR (trashed AND (used OR old)) LIMIT 1`);
   if (put) return { do: 'put', key: put.key, file: put.place, name: named(put.name), old: !!put.old };
@@ -90,18 +96,25 @@ async function spared(env: Env, account: string, keys?: string[]) {
   const all = keys ?? (await env.DB.prepare('SELECT key FROM stored WHERE holder = ?1 AND place IS NOT NULL AND spare IS NOT NULL LIMIT 500').bind(account).all<{ key: string }>()).results.map((r) => r.key); if (!all.length) return;
   await env.FILES.delete(all); await env.DB.prepare('UPDATE stored SET spare = NULL WHERE place IS NOT NULL AND key IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(all)).run();
 }
-/** What has changed in their Drive, by their own hand: a file that went goes from here too, to the Bin; one with something else in it has it here as well. */
+/** What there is in their Drive now, or has changed: a file that went goes from here too, to the Bin, and comes back out if it does; one with something else in it has it here as well. */
 async function seen(c: Ctx, all: { file: string; gone?: boolean; trashed?: boolean; md5?: string; size?: number }[]): Promise<void> {
-  const db = c.env.DB, me = c.actor.account;
+  const db = c.env.DB, me = c.actor.account, now = +c.now, had = new Map<string, { key: string; place: string; md5: string; trashed: number | null; lost: number | null; gone: number | null }>();
+  for (const r of (await db.prepare('SELECT s.key, s.place, s.md5, s.trashed, s.lost, s.gone FROM json_each(?2) f CROSS JOIN stored s ON s.holder = ?1 AND s.place = f.value').bind(me, JSON.stringify(all.map((x) => x.file))).all<{ key: string; place: string; md5: string; trashed: number | null; lost: number | null; gone: number | null }>()).results) had.set(r.place, r);
   for (const x of all) {
-    const s = await db.prepare('SELECT key, size, md5, trashed FROM stored WHERE holder = ?1 AND place = ?2 AND gone IS NULL AND lost IS NULL').bind(me, x.file).first<{ key: string; size: number; md5: string; trashed: number | null }>(); if (!s) continue;
-    const rows = async () => (await db.prepare(`SELECT i.* FROM items i WHERE ${DOC} AND ${FILE} = ?1 AND i.deleted IS NULL`).bind(s.key).all<Row>()).results;
-    if (x.gone || x.trashed) {
-      if (!x.gone && s.trashed) continue;
+    const s = had.get(x.file); if (!s) continue; const away = x.gone || x.trashed;
+    const rows = async (which = 'i.deleted IS NULL') => (await db.prepare(`SELECT i.* FROM items i WHERE ${DOC} AND ${FILE} = ?1 AND ${which}`).bind(s.key).all<Row>()).results;
+    // (let go of here for good. One they'd put in Google's bin themselves and have taken out again is theirs to keep, so it isn't binned after them)
+    if (s.gone !== null) { if (s.trashed && !away) { await c.env.FILES.delete(s.key); await db.prepare('DELETE FROM stored WHERE key = ?1 AND gone IS NOT NULL').bind(s.key).run(); } continue; }
+    if (away) {
+      if (x.gone ? s.lost : s.trashed) continue;
       for (const r of await rows()) await erase(c, r, { say: `“${clip(r.title, 80)}” was deleted in Google Drive` });
-      await db.batch([db.prepare(`UPDATE stored SET ${x.gone ? 'lost' : 'trashed'} = 1 WHERE key = ?1`).bind(s.key), ...x.gone ? [db.prepare('DELETE FROM versions WHERE key = ?1').bind(s.key)] : []]); continue;
+      await db.batch([x.gone ? db.prepare('UPDATE stored SET lost = ?2 WHERE key = ?1').bind(s.key, now) : db.prepare('UPDATE stored SET trashed = ?2, lost = NULL WHERE key = ?1').bind(s.key, s.lost ?? now), ...x.gone ? [db.prepare('DELETE FROM versions WHERE key = ?1').bind(s.key)] : []]); continue;
     }
-    if (s.trashed) await db.prepare('UPDATE stored SET trashed = NULL WHERE key = ?1').bind(s.key).run();
+    // it's there. If it wasn't, whatever went to the Bin for that comes out of it, and what they'd put there themselves stays
+    const went = s.lost ?? s.trashed; if (went) {
+      await db.prepare('UPDATE stored SET trashed = NULL, lost = NULL WHERE key = ?1').bind(s.key).run();
+      for (const r of await rows(`i.deleted = ${Number(went)} AND i.gone IS NULL`)) await putBack(c, r, r, null).catch((e: unknown) => { if (!(e instanceof Refused)) broke('drive:back', e); });
+    }
     if (!x.md5 || x.size === undefined || x.md5 === s.md5) continue;
     await db.batch([db.prepare('UPDATE stored SET md5 = ?2, size = ?3 WHERE key = ?1').bind(s.key, x.md5, x.size), db.prepare('DELETE FROM inside WHERE key = ?1').bind(s.key)]);
     for (const r of await rows()) await write(c, r, { ...r, data: JSON.stringify({ ...dataOf<'document'>(r), size: x.size }) }, {}, `Changed “${clip(r.title, 80)}” in Google Drive`);
@@ -145,7 +158,8 @@ export const driveViews: Pick<Handlers<'core', Env>, 'drive.look' | 'drive.set' 
     // sent. It leaves here only if what's there is what's here, and it's still wanted
     const s = await db.prepare('SELECT size FROM stored WHERE key = ?1 AND account = ?2 AND gone IS NULL AND place IS NULL').bind(key, me).first<{ size: number }>();
     if (!s || d.state !== 'on' || s.size !== b.size || await md5Of(c.env, key) !== b.md5) { if (s) await db.prepare('UPDATE stored SET wait = ?2 WHERE key = ?1').bind(key, +c.now + HOUR).run(); return { ok: false }; }
-    const moved = await db.prepare('UPDATE stored SET place = ?3, holder = ?2, md5 = ?4, called = ?5, old = ?6, spare = 1, wait = NULL WHERE key = ?1 AND account = ?2 AND gone IS NULL AND place IS NULL RETURNING key').bind(key, me, b.file, b.md5, b.name, b.old ? 1 : 0).first(); if (!moved) return { ok: false };
+    // (asked again as it's written down: checking a large one takes a while, and they may have let go of their Drive meanwhile)
+    const moved = await db.prepare("UPDATE stored SET place = ?3, holder = ?2, md5 = ?4, called = ?5, old = ?6, spare = 1, wait = NULL WHERE key = ?1 AND account = ?2 AND gone IS NULL AND place IS NULL AND EXISTS (SELECT 1 FROM drives WHERE account = ?2 AND state = 'on' AND who = ?7) RETURNING key").bind(key, me, b.file, b.md5, b.name, b.old ? 1 : 0, d.who).first(); if (!moved) return { ok: false };
     await db.prepare('UPDATE drives SET used = used + ?2 WHERE account = ?1').bind(me, b.size).run(); await spared(c.env, me, [key]).catch((e: unknown) => broke('drive:spare', e)); c.touch(me); return { ok: true };
   },
   async 'drive.told'(c) {
