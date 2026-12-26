@@ -1,11 +1,12 @@
 // Recordings: kept as they came, read back before anyone's told they're kept, and given out again. One is read at a time in each Worker; the rest wait in line here.
-import { Refused, STREAMS, type Recording } from '@inflite/contract';
+import { Refused, STREAMS, type Actor, type Recording } from '@inflite/contract';
 import { fitFromActivity, fromStreams, gpxFromActivity, tcxFromActivity, toStreams, unpack, type Finished, type Lap, type Sport, type Streams, type Worked } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { Stale } from '../store.ts';
 import { headersFor } from '../views/files.ts';
 import { mine } from './activities.ts';
+import { uncounted } from './alone.ts';
 import { inAlready, recorded } from './arrive.ts';
 import { workedWith, type Fit, type Nums, type Src } from './work.ts';
 
@@ -66,8 +67,8 @@ export async function letGo(env: Env, keys: string[]): Promise<void> {
 export async function unnamed(env: Env, keys: string[], e: unknown): Promise<void> { if (e instanceof Stale || e instanceof Refused) await letGo(env, keys); }
 /** What was put in the store and never named, or was let go of and couldn't be deleted: for the tick, once a day. Says how many. */
 export async function tidyLoose(env: Env, now: number): Promise<number> { const { results } = await env.DB.prepare('SELECT key FROM fit_loose WHERE at <= ?1 ORDER BY at LIMIT 1000').bind(now - DAY).all<{ key: string }>(); await letGo(env, results.map((r) => r.key)); return results.length; }
-/** Bytes held for someone's recordings: what they were packed into. */
-export const roomUsed = async (db: D1Database, account: string) => await db.prepare('SELECT coalesce((SELECT sum(size + streams_size) FROM fit_activities WHERE account = ?1), 0) + coalesce((SELECT sum(size) FROM fit_sources WHERE account = ?1 AND size > 0), 0) AS n').bind(account).first<number>('n') ?? 0;
+/** Bytes held for someone's recordings: what they were packed into. `told`: who's being told, if it isn't to see what there's room for. An app that was given only some of their spaces hears of what it can reach. */
+export const roomUsed = async (db: D1Database, account: string, told?: Actor) => await db.prepare(`SELECT coalesce((SELECT sum(size + streams_size) FROM fit_activities WHERE account = ?1${told ? uncounted(told, 'fit_activities.item') : ''}), 0) + coalesce((SELECT sum(size) FROM fit_sources WHERE account = ?1 AND size > 0${told ? uncounted(told, 'fit_sources.item') : ''}), 0) AS n`).bind(account).first<number>('n') ?? 0;
 
 /* ---- reading ---- */
 export type Kind = 'fit' | 'gpx' | 'tcx' | 'streams';
