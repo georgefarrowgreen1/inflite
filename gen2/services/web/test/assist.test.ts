@@ -146,6 +146,10 @@ test('starting one, it’s told how they like things, if it may see their day; a
   await t.core.ok(maya, 'likes.set', { body: { before: '09:30', room: 15, clear: [] } }); await hired(t); const { likes } = await start(t); assert.deepEqual([likes.times.before, likes.times.room], ['09:30', 15]);
   t.be({ scopes: ['items:read', 'plans:write'] }); assert.equal((await start(t)).likes, null); t.be({ mailed: true }); await t.use('suggest_job', { ...WEEK, name: 'Pay everyone' }); assert.equal((await t.core.ok(maya, 'jobs.list')).jobs.find((j) => j.name === 'Pay everyone')!.by!.mailed, true);
 }));
+test('what it left it can’t keep an hour later, whether it found the times or not', clocked(async (t, on) => {
+  await hired(t); const { run } = await start(t), a = (await t.use('plan_times', { title: 'Next week', things: [{ title: 'Dentist', type: 'event', minutes: 45, from: '2027-01-05', to: '2027-01-08' }] })).out as any, b = (await t.use('add_task', { title: 'Milk' })).out as any; const ids = (await t.core.ok(maya, 'plans.list')).plans.map((p) => p.id); assert.equal(ids.length, 2, JSON.stringify([a, b]));
+  assert.equal(((await t.use('finish_job', { run })).out as any).left, 2); on(61 * 60e3); for (const plan of ids) await t.use('keep_plan', { plan }); assert.deepEqual((await t.core.ok(maya, 'plans.list')).plans.map((p) => p.state), ['proposed', 'proposed']);
+}));
 test('times it finds while it’s doing one are left by it', clocked(async (t) => {
   await hired(t); const { run } = await start(t); await t.use('plan_times', { title: 'Next week', things: [{ title: 'Dentist', type: 'event', minutes: 45, from: '2027-01-05', to: '2027-01-08' }] }); assert.deepEqual((await t.core.ok(maya, 'plans.list')).plans.map((p) => p.run), [run]);
 }));

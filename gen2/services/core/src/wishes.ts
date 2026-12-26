@@ -136,10 +136,10 @@ async function follow(c: Ctx, app: Actor, id: string): Promise<void> {
 
 export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 'plans.keep' | 'plans.week' | 'plans.clashes'> = {
   async 'plans.wish'(c) {
-    const db = c.env.DB, a = c.actor, app = isApp(a), { title } = c.body, things = c.body.things.map((t, i): Thing => ({ ...t, key: String(i + 1) })), by = { app: app ? a.access : null, app_name: app ? a.app?.slice(0, 80) ?? null : null, same: app ? await hashText(JSON.stringify(['wish', title, things])) : null, run: runOf(c, null) };
+    const db = c.env.DB, a = c.actor, app = isApp(a), { title } = c.body, things = c.body.things.map((t, i): Thing => ({ ...t, key: String(i + 1) })), by = { app: app ? a.access : null, app_name: app ? a.app?.slice(0, 80) ?? null : null, same: app ? await hashText(JSON.stringify(['wish', title, things])) : null, run: await runOf(c, null) };
     const again = async () => { const id = app ? await db.prepare(lately(1)).bind(a.account, a.access, by.same, +c.now - AGAIN).first<string>('id') : null; if (!id) return null; const r = await one(c, id); return shown(c, r.theirs ? await db.prepare('SELECT * FROM plans WHERE account = ?1 AND app = ?2 AND same = ?3 AND theirs IS NULL ORDER BY rowid DESC LIMIT 1').bind(a.account, a.access, by.same).first<PlanRow>() ?? r : r); };
     const had = await again(); if (had) return had;
-    if ((await db.prepare("SELECT count(*) AS n FROM plans WHERE account = ?1 AND state = 'proposed' AND created > ?2").bind(c.mine, +c.now - WAITS).first<number>('n') ?? 0) >= MOST) throw new Refused('cannot', 'Too many plans are waiting already. Approve or dismiss some first.');
+    if ((await db.prepare("SELECT count(*) AS n FROM plans WHERE account = ?1 AND app IS ?3 AND state = 'proposed' AND created > ?2").bind(c.mine, +c.now - WAITS, by.app).first<number>('n') ?? 0) >= MOST) throw new Refused('cannot', 'Too many plans are waiting already. Approve or dismiss some first.');
     const w = await work(c, a, things); if (!stepsOf(w).length) return { offers: forAll(w.offers), unseen: w.unseen, say: saying(a, w) };
     const row = await add(c, await planned(c, w, title, by)); if (row) { c.status(201); return shown(c, row); } const other = await again(); if (!other) throw new Refused('busy', undefined, { retry: 1 }); return other;
   },
@@ -151,7 +151,7 @@ export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 
     const since = async (): Promise<Worked> => { const now = await shown(c, old), o = now.offers[i]; if (!o?.times[0] || ms(o.times[0].start) !== at) throw new Refused('changed_elsewhere', CHANGED); return now; };
     if (old.next) return since(); if (!waits(c, old)) throw old.state === 'proposed' ? new Refused('cannot', 'That plan is over a week old. Ask again.') : new Refused('already_done', old.state === 'dismissed' ? 'That plan was dismissed.' : 'That plan has been done already.');
     if (time === w.offers[i]!.times[0]) return shown(c, old);
-    const run = runOf(c, old), held = (o: Offer) => o.times[0] ? [[o.key, o.times[0].start] as const] : [], still = new Map(w.offers.flatMap(held)), there = new Map(still).set(step, time.start); let now = await work(c, a, w.things, there);
+    const run = await runOf(c, old), held = (o: Offer) => o.times[0] ? [[o.key, o.times[0].start] as const] : [], still = new Map(w.offers.flatMap(held)), there = new Map(still).set(step, time.start); let now = await work(c, a, w.things, there);
     // (gone since it was offered: it's left where it was, and what's offered now is what there is)
     if (now.offers[i]!.times[0]?.start !== time.start) now = await work(c, a, w.things, still);
     // (what a person moves is another step, as in any plan they change: an app is told which of its own were done. One it moved itself is the same one)
