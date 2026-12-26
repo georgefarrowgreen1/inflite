@@ -23,7 +23,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gen2-checks-${{ github.workflow }}-${{ github.ref }}
+  # (one asked for by hand doesn't wait for the last)
+  group: gen2-checks-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 defaults:
   run:
