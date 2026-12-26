@@ -10,7 +10,7 @@ export * from './chat.tsx';
 export * from './library.tsx';
 export * from './mail.tsx';
 export * from './fitness.tsx';
-export * from './ask.tsx';
+export * from './ask.tsx'; export * from './likes.tsx';
 
 export * from './chart.tsx'; export * from './view.tsx';
 export * from './week.tsx'; export * from './find.tsx';

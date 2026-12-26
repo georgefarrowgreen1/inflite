@@ -20,7 +20,7 @@ test('how hard is seven even steps, each standing out more than the one before, 
   }
 });
 test('words can be read on everything they stand on, in both themes', () => {
-  for (const [ink, grounds] of [['ink', ['ground', 'surface', 'sunk', 'quiet', 'btn', 'chip', 'lime-tint']], ['mut', ['ground', 'surface', 'sunk', 'quiet', 'chip', 'lime-tint']], ['link', ['ground', 'surface']], ['bad', ['surface', 'ground', 'bad-tint']], ['late', ['surface']], ['good', ['surface', 'ground']], ['warn', ['surface', 'ground']], ['ground', ['ink']]] as const)
+  for (const [ink, grounds] of [['ink', ['ground', 'surface', 'sunk', 'quiet', 'btn', 'chip', 'lime-tint', 'warn-tint']], ['mut', ['ground', 'surface', 'sunk', 'quiet', 'chip', 'lime-tint']], ['link', ['ground', 'surface']], ['bad', ['surface', 'ground', 'bad-tint']], ['late', ['surface']], ['good', ['surface', 'ground']], ['warn', ['surface', 'ground']], ['ground', ['ink']]] as const)
     for (const g of grounds) for (const t of THEMES) { const n = contrast(token(ink)[t], token(g)[t]); assert.ok(n >= 4.5, `--${ink} on --${g}, ${t}: ${n.toFixed(2)}`); }
 });
 test('every light of the lake has its sky’s colour for round the page, on a phone', () => {

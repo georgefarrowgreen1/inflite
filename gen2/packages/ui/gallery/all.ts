@@ -24,6 +24,7 @@ import { views as today } from './today.tsx';
 import { views as lakeside } from './lakeside.tsx';
 import { views as worth } from './worth.tsx';
 import { views as ask } from './ask.tsx';
+import { views as likes } from './likes.tsx';
 
 export type Views = Record<string, ComponentType>;
-export const all: Record<string, Views> = { ground, chart, view, week, find, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb, today, lakeside, worth, ask };
+export const all: Record<string, Views> = { ground, chart, view, week, find, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb, today, lakeside, worth, ask, likes };
