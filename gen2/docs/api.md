@@ -475,6 +475,15 @@ Change what an app may reach. Less is at once; more is for someone who’s just 
 - Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string } }`
 - Answer: `{ access: Access }`
 
+### POST /v2/access/{id}/hold
+
+Pause an app, or let it go on. Letting it go on is for someone who’s just confirmed it’s them. `access.hold`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ on: boolean }`
+- Answer: `{ ok: true }`
+
 ### GET /v2/access/{id}/wanted
 
 What an app is asking to see, if it asked in the last ten minutes. `access.wanted`
@@ -539,6 +548,21 @@ Done with a report, with an answer if there is one. `report.close`
 - Sent in the address: `{ id: string }`
 - Sent in the body: `{ answer?: string }`
 - Answer: `{ ok: true }`
+
+### GET /v2/owner/assistants
+
+Which assistants people may connect, and how many people have one. `assistants.get`
+
+- Who: InFlite’s owner
+- Answer: `{ who: "anyone" | "checked" | "off", connected: whole number }`
+
+### PUT /v2/owner/assistants
+
+Choose which assistants people may connect. It holds for those connected already, from their next request, and none of them is lost. `assistants.set`
+
+- Who: InFlite’s owner. At most 30 a minute
+- Sent in the body: `{ who: "anyone" | "checked" | "off" }`
+- Answer: `{ who: "anyone" | "checked" | "off", connected: whole number }`
 
 ### GET /v2/owner/people
 
@@ -1001,6 +1025,72 @@ Not this one. `plans.dismiss`
 - Who: signed in
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
+
+### GET /v2/likes
+
+What the person likes: nothing before a time, room between things, times they keep clear, and lines in their own words. None of it allows anything. `likes.get`
+
+- Who: signed in, or `day:read`
+- Answer: `{ about: string, times: { before: string | null, room: whole number, clear: { days: whole number[], from: string, to: string }[] }, words: ({ id: string, say: string, by: "person" | "assistant", who?: string })[] }`
+- Ask’s tool: `read_likes`
+
+### PUT /v2/likes
+
+What InFlite checks itself: only what’s sent changes. `likes.set`
+
+- Who: signed in
+- Sent in the body: `{ before?: string | null, room?: whole number, clear?: { days: whole number[], from: string, to: string }[] }`
+- Answer: `{ ok: true }`
+
+### POST /v2/likes
+
+A line of your own. `likes.add`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ say: string }`
+- Answer: `{ id: string }`
+
+### PATCH /v2/likes/{id}
+
+Put a line another way. `likes.change`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ say: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/likes/{id}
+
+Take a line away. `likes.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/likes/waiting
+
+Lines an assistant suggested, which wait seven days for you. `likes.waiting`
+
+- Who: signed in
+- Answer: `{ waiting: { id: string, say: string, who: string, known: boolean, mailed: boolean, at: string }[] }`
+
+### POST /v2/likes/{id}/answer
+
+Remember what an assistant suggested, as it is or put another way, or don’t. `likes.answer`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ yes: boolean, say?: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/likes/suggest
+
+Suggest a line about how the person likes things: give them the link that comes back, as nothing is remembered until they open it and say yes there. `likes.suggest`
+
+- Who: signed in, or `plans:write`. At most 10 a minute
+- Sent in the body: `{ say: string }`
+- Answer: `{ open: string }`
+- Ask’s tool: `suggest_like`
 
 ### GET /v2/journal
 
@@ -3028,7 +3118,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 
 ## Shapes
 
-- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, passkey?: string, off?: boolean, site?: string, lately?: { say: string, n: whole number }[], reach?: Reach, asked?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], known?: boolean, first?: boolean }`
+- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, passkey?: string, off?: boolean, site?: string, lately?: { say: string, n: whole number }[], reach?: Reach, asked?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], known?: boolean, first?: boolean, paused?: { at: string, why: "you" | "mail" | "much", from?: string, changed?: boolean }, barred?: "off" | "checked" }`
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`

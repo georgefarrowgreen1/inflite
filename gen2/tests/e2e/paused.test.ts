@@ -1,0 +1,38 @@
+// An assistant that reads far too much, on the real Workers: it's stopped, its person lets it go on with a passkey, and whoever runs InFlite turns them all off and on again.
+//
+//   SHOTS=<folder> node --no-warnings --test tests/e2e/paused.test.ts     leaves the photographs there
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
+import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs';
+import { WIDE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
+
+let s: Stack, b: Browser, c: Scene, p: Page, it: { client: string; access_token: string; refresh_token: string }; const out = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'paused-')); mkdirSync(out, { recursive: true });
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b, { context: WIDE }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); it = await connected(); }, { timeout: 150_000 });
+after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
+const open = async (to: string) => { await p.goto(to); await still(p); }, pane = () => p.locator('#pane'), button = (name: string) => pane().getByRole('button', { name, exact: true }), fine = async (name: string) => { assert.deepEqual(await look(p, name, out), []); await p.setViewportSize(WIDE.viewport); };
+const CLAUDE = 'https://claude.ai/api/mcp/auth_callback', form = (o: Record<string, string>) => fetch(`${s.url}/oauth/token`, { method: 'POST', body: new URLSearchParams(o) }), theApp = async () => (await c.maya.ok('access.list', '/v2/access')).access.find((x) => x.kind === 'app')!;
+/** Claude, let in by Maya to read her day and her Mail, holding a token. */
+async function connected() {
+  const { client_id } = await (await fetch(`${s.url}/oauth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Claude', redirect_uris: [CLAUDE], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }) })).json() as { client_id: string }, resource = `${s.url}/mcp`, scopes = ['day:read', 'items:read', 'mail:read', 'plans:write'];
+  const request = new URLSearchParams({ response_type: 'code', client_id, redirect_uri: CLAUDE, state: 'st', code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', code_challenge_method: 'S256', resource, scope: scopes.join(' ') }).toString(), { url } = await c.maya.ok('app.allow', '/v2/apps/allow', { method: 'POST', body: { request, yes: true, scopes } });
+  const r = await form({ grant_type: 'authorization_code', client_id, redirect_uri: CLAUDE, code: new URL(url).searchParams.get('code')!, code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', resource }); assert.equal(r.status, 200, await r.clone().text()); return { client: client_id, ...await r.json() as { access_token: string; refresh_token: string } };
+}
+const use = async (name: string, args: object) => { const r = await (await fetch(`${s.url}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${it.access_token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json() as { result: { isError?: boolean; content: { text: string }[] } }; return { no: !!r.result.isError, text: r.result.content[0]!.text }; };
+const PAUSED = 'Maya Okafor has paused this in InFlite.', OFF = 'Whoever runs this InFlite has turned assistants off.', day = () => use('read_day', { from: c.today });
+
+test('she can pause it herself, and it hears so', { timeout: 90_000 }, async () => {
+  assert.equal((await day()).no, false); await open(`/settings/access/${(await theApp()).id}`); await button('Pause it').waitFor(); await fine('going'); await button('Pause it').click(); await pane().getByText('You paused it').waitFor(); assert.deepEqual(await day(), { no: true, text: PAUSED }); await fine('paused-by-her'); await button('Let it go on').click(); await button('Pause it').waitFor(); assert.equal((await day()).no, false);
+});
+test('the 61st email in an hour isn’t handed over, and her page says why', { timeout: 180_000 }, async () => {
+  const [mail] = (await c.maya.ok('mail.list', '/v2/mail/threads?box=inbox')).threads, one = () => use('read_mail', { id: mail!.id }); let n = 0; for (; n < 60; n++) { const r = await one(); assert.equal(r.no, false, `${n + 1}: ${r.text.slice(0, 200)}`); } assert.deepEqual(await one(), { no: true, text: PAUSED }); assert.deepEqual(await day(), { no: true, text: PAUSED }); assert.equal((await theApp()).paused?.why, 'mail');
+  await open(`/settings/access/${(await theApp()).id}`); await pane().getByText('It opened 60 emails in an hour').waitFor(); await pane().getByText(/^Paused at \d\d:\d\d$/).waitFor(); await pane().getByText('Nothing was changed').waitFor(); await fine('paused'); await open('/settings/assistants'); await pane().getByText('Paused', { exact: true }).waitFor(); await fine('assistants-paused');
+  await open(`/settings/access/${(await theApp()).id}`); await button('Let it go on').click(); await button('Pause it').waitFor(); assert.equal((await one()).no, false, 'its hour starts again');
+});
+test('whoever runs InFlite turns them off, and on again, and nobody has to connect again', { timeout: 120_000 }, async () => {
+  await open('/settings/assistants'); await pane().getByRole('link', { name: 'Which assistants are allowed' }).click(); await pane().getByText('One person has one connected').waitFor(); await fine('owner'); const pick = (name: string) => pane().getByRole('radio', { name }); await pick('None').click(); await p.waitForResponse((r) => r.url().endsWith('/v2/owner/assistants') && r.request().method() === 'GET').catch(() => {});
+  assert.deepEqual(await day(), { no: true, text: OFF }); const again = () => form({ grant_type: 'refresh_token', client_id: it.client, refresh_token: it.refresh_token }), no = await again(); assert.equal(no.status, 503); assert.equal((await no.json() as { error: string }).error, 'temporarily_unavailable');
+  await open(`/settings/access/${(await theApp()).id}`); await pane().getByText('Assistants are turned off').waitFor(); await fine('turned-off'); await open('/settings/assistants/everyone'); assert.ok(await pick('None').isChecked()); await pick('Only checked ones').click(); for (let i = 0; i < 60 && (await day()).no; i++) await new Promise((r) => { setTimeout(r, 100); }); assert.equal((await day()).no, false, 'Claude is a checked one, and carries on with what it had');
+  const yes = await again(); assert.equal(yes.status, 200); it = { ...it, ...await yes.json() as { access_token: string; refresh_token: string } }; assert.equal((await day()).no, false);
+});
+test('and nobody else is shown that page', { timeout: 60_000 }, async () => {
+  const q = await c.tom.device.page.context().newPage(); await q.goto(`${s.url}/settings/assistants/everyone`); await q.getByText('That setting isn’t here').first().waitFor(); await q.goto(`${s.url}/settings/assistants`); await q.getByText('Add one').first().waitFor(); assert.equal(await q.getByText('Which assistants are allowed').count(), 0); await q.close();
+});

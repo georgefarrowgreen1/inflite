@@ -31,6 +31,7 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
     // (one that ran out by itself takes what it did with it)
     db.prepare('DELETE FROM did WHERE at < ? OR access NOT IN (SELECT id FROM apps UNION ALL SELECT id FROM tokens)').bind(now - 30 * DAY), db.prepare('DELETE FROM did WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY access ORDER BY at DESC, id DESC) AS nth FROM did) WHERE nth > ?)').bind(KEPT),
     db.prepare('DELETE FROM letters WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM owner_log WHERE at < ?').bind(now - 365 * DAY),
+    db.prepare('DELETE FROM paces WHERE minute < ?').bind(Math.floor((now - DAY) / 60e3)),
     db.prepare('DELETE FROM senders WHERE day < ?').bind(day(now)), db.prepare("DELETE FROM settings WHERE k = 'salt' AND at < ?").bind(Date.parse(day(now))),
   ]);
   // (anyone going who didn't ask to, or not until later, was marked by the version before 2.1, for an older account that had gone. They're let back
