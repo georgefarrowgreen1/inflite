@@ -20,6 +20,7 @@
     "lint": "node tools/lint-design.mjs && node tools/lint-walls.mjs",
     "docs": "node tools/docs.mjs",
     "guides": "node tools/guides.mjs",
+    "cards": "node tools/cards.mjs",
     "test": "node --test --test-concurrency=4 \"packages/*/test/*.test.ts\" \"packages/*/test/**/*.test.mjs\" \"services/*/test/*.test.ts\" \"connectors/test/*.test.ts\" \"tools/test/*.test.ts\" \"app/test/*.test.ts\"",
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
     "ready": "node tools/ready.mjs",

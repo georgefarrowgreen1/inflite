@@ -2,7 +2,7 @@
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call, type NewItem } from '@inflite/contract'; import { handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared } from '../../core/test/scene.ts';
-import { RELEASE } from '../src/openapi.ts';
+import { stopped } from '../src/guard.ts'; import { RELEASE } from '../src/openapi.ts';
 import { OWN, stage } from './fake.ts';
 
 const NOW = '2027-01-04T09:00:00Z', MINUTE = 60e3, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' }), KEY = 'if2_tok12345';
@@ -59,10 +59,15 @@ test('one thing at a time, and nothing that isn’t a request', clocked(async ({
   const h = { 'mcp-protocol-version': V, 'mcp-method': 'tools/call', 'mcp-name': 'add_task' }, meta = { [`${META}protocolVersion`]: V, [`${META}clientCapabilities`]: {} }, one = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_task', arguments: { title: 'Milk' }, _meta: meta } };
   failed(await raw([one], h), 400, -32600); failed(await raw([one]), 400, -32600); failed(await raw([], h), 400, -32600); failed(await raw({ jsonrpc: '2.0', id: 1, result: {} }, h), 400, -32600); failed(await raw({ hello: 1 }, h), 400, -32600); failed(await raw('{', h), 400, -32700); assert.deepEqual(await raw({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { _meta: meta } }, h), { status: 202, body: null }); assert.deepEqual(await waiting(), []);
 }));
-test('one that’s been stopped is told that and by whom, and nothing else of whose it is', async () => {
-  const { ask, raw, be, use } = await talk(); be({ held: 'person' }); const r = (await ask('server/discover')).body.result; assert.equal(r.instructions, 'Maya has paused this in InFlite.'); assert.deepEqual(r.supportedVersions, ALL);
-  const all = (await ask('tools/list')).body.result.tools; assert.deepEqual(all, (await raw({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).body.result.tools); be({ held: 'person', scopes: [] }); assert.deepEqual((await ask('tools/list')).body.result.tools, all, 'whatever it was allowed'); const no = await use('add_task', { title: 'Milk' }); assert.equal(no.isError, true); assert.equal(no.content[0].text, 'Maya has paused this in InFlite.');
-  be({ held: 'owner' }); assert.equal((await ask('server/discover')).body.result.instructions, 'Whoever runs this InFlite has turned assistants off.');
+test('one that’s been stopped is still answered: told by whom, and nothing of what it was allowed', async () => {
+  const { ask, be, use } = await talk(), SEES: Partial<Actor>[] = [{ scopes: ['day:read'] }, { scopes: MAIL }], names = async () => (await ask('tools/list')).body.result.tools.map((t: { name: string }) => t.name) as string[];
+  for (const held of ['person', 'owner', 'unchecked'] as const) {
+    const why = stopped({ held, name: 'Maya' }), all: string[][] = []; for (const sees of SEES) {
+      be({ ...sees, held }); assert.equal((await ask('server/discover')).body.result.instructions, why); all.push(await names()); const r = await use('add_task', { title: 'Milk' }); assert.deepEqual([r.isError, r.content[0].text], [true, why]);
+      const card = await ask('resources/list', {}, { can: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } } }); assert.equal(card.body.result, undefined);
+    }
+    assert.deepEqual(all[0], all[1], 'the tools don’t say what it was allowed'); assert.ok(all[0]!.includes('add_task'));
+  }
 });
 
 /* ---- a yes in InFlite, without losing the chat ---- */

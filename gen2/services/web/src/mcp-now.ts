@@ -4,6 +4,8 @@
 import type { Actor } from '@inflite/contract';
 import { byForm, outcome, type Outcome } from './assist.ts';
 import { asSystem, send } from './calls.ts';
+import { SHOWS, offered, onCards, withCards } from './card-tools.ts';
+import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
 import { stopped } from './guard.ts';
 import type { Waits } from './mcp.ts';
@@ -81,17 +83,23 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (!can) return no(400, -32602, `Say what you can do, in _meta, as ${CAN}.`);
   if (head('mcp-method') !== q.method) return unlike('Mcp-Method');
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
-  // (stopped, `hello` and `list` say that and nothing of whose it is, and a tool is refused at the gate, in words it can pass on. There's nothing else for it)
+  // (stopped, it’s still answered, as in the older versions: it hears by whom and nothing else of theirs, and each tool is refused at the gate)
   if (a.held && !['server/discover', 'tools/list', 'tools/call'].includes(q.method)) return no(200, -32603, stopped(a));
+  // (one that can show InFlite's cards says so each time. Without that, it's told of none, and they're not there)
+  const cards = offered(a, can);
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, resources: {}, extensions: { [SKILLS]: {} } }, instructions: await x.hello(w, a), ...KEPT });
-    case 'tools/list': return ok({ tools: await x.list(w, a), ...KEPT });
-    case 'tools/call': { const c = canOf(can), back = params.inputResponses, got = await x.use(w, a, params, put(w, a, c, back), c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
-    // (the guides are the only things kept at an address, and they're listed as what they are)
-    case 'resources/list': return ok({ resources: [], ...KEPT });
-    case 'resources/read': { const words = wordsAt(params.uri); return words ? ok({ contents: [words], ...KEPT }) : no(200, -32602, 'There’s nothing at that address.'); }
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, resources: {}, extensions: { [SKILLS]: {}, ...(cards ? SHOWS.extensions : {}) } }, instructions: await x.hello(w, a), ...KEPT });
+    case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
+    case 'tools/call': {
+      const c = canOf(can), back = params.inputResponses, chat = c.elicitation?.url ? { answered: back !== undefined, shut: ['decline', 'cancel'].includes(String(bag(bag(back)?.approve)?.action)) } : undefined;
+      // (a change that waits is put to its person once: on a card where there's one to show, and otherwise by a form or a link)
+      const got = await (cards ? onCards(w, a, params, (w, a, p) => x.use(w, a, p, undefined, chat)) : x.use(w, a, params, put(w, a, c, back), chat)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.');
+    }
+    // (the guides are there for all of them, and are listed by themselves, as what they are)
+    case 'resources/list': return ok(cards ? listed(NOW) : { resources: [], ...KEPT });
+    case 'resources/read': { const words = wordsAt(name); if (words) return ok({ contents: [words], ...KEPT }); if (!cards) return no(200, -32602, 'There’s nothing at that address.'); const got = readOne(name, NOW); return got.error ? no(200, got.error.code, got.error.message) : ok(got.result); }
     case 'skills/list': return ok({ skills, ...KEPT });
     case 'skills/get': { const skill = skillAt(params.uri); return skill ? ok({ skill, ...KEPT }) : no(200, -32602, 'There’s no guide at that address.'); }
-    default: return no(404, -32601, 'InFlite doesn’t have that method.');
   }
+  return no(404, -32601, 'InFlite doesn’t have that method.');
 }
