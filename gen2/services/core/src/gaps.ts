@@ -3,6 +3,7 @@ import { Refused, may, type Actor } from '@inflite/contract';
 import { iso, ms, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { unsaid } from './fitness/alone.ts';
+import { likesOf, stretches } from './likes.ts';
 import { mayRead, visible } from './spaces.ts';
 import { dataOf, type Row } from './store.ts';
 import { whatsOn } from './views/busy.ts';
@@ -38,9 +39,10 @@ export const gapViews: Pick<Core, 'day.gaps'> = {
   async 'day.gaps'(c) {
     const { from, to, minutes, after, before } = c.query, n = daysFrom(from, to), wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field }); };
     if (n < 0) wrong('The last day comes before the first.', 'to'); if (n >= MOST) wrong(`Ask for ${MOST} days or fewer at a time.`, 'to'); if (after >= before) wrong('The end of the day has to come after its start.', 'before');
-    const db = c.env.DB, a = c.actor, zone = zoneOr(a.zone), now = +c.now, w = [...eachDay(from, addDays(to, 1))].map((d) => ({ from: Math.max(now, instantOn(zone, d, after)), to: instantOn(zone, d, before) })), first = startOf(zone, from), last = startOf(zone, addDays(to, 1));
+    // (what they like is their own: how early, how much room, and what's kept clear)
+    const db = c.env.DB, a = c.actor, zone = zoneOr(a.zone), now = +c.now, likes = await likesOf(db, a.account), room = likes.room * MIN, w = [...eachDay(from, addDays(to, 1))].map((d) => ({ from: Math.max(now, instantOn(zone, d, likes.before && likes.before > after ? likes.before : after)), to: instantOn(zone, d, before) })), first = startOf(zone, from), last = startOf(zone, addDays(to, 1));
     // (if any of it can't be read, nothing's said to be free. One that may know when they're busy is told of the times of all of it, and it only ever hears of the rest)
     const on = await taken(db, a.busy ? whole(a) : a, first, last);
-    return { gaps: gaps(on.map((o) => ({ at: o.from, until: o.to })), w, minutes * MIN).map((g) => ({ start: iso(g.start), end: iso(g.end) })) };
+    return { gaps: gaps([...on.map((o) => ({ at: o.from - room, until: o.to + room })), ...stretches(likes, zone, from, to).map(([at, until]) => ({ at, until }))], w, minutes * MIN).map((g) => ({ start: iso(g.start), end: iso(g.end) })) };
   },
 };

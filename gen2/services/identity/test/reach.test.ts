@@ -1,7 +1,7 @@
 // What each connection may reach: as it was before anyone could choose, as it's chosen, and changing it afterwards.
-import assert from 'node:assert/strict'; import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { join as join_ } from 'node:path'; import { DatabaseSync } from 'node:sqlite'; import { test, type TestContext } from 'node:test';
 import { DIRECT, Reach, ScopeName, allowed, routes, type Actor, type AnswerOf, type Area, type BodyOf, type RouteSpec, type Scope } from '@inflite/contract'; import { hashText } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
-import { reachOf, wider } from '../src/reach.ts'; import { sweep } from '../src/sweep.ts'; import { did, join, refused, resolved, who, world, type World } from './support/people.ts';
+import { reachOf, wider } from '../src/reach.ts'; import { sweep } from '../src/sweep.ts'; import { did, join, migrations, refused, resolved, who, world, type World } from './support/people.ts';
 const MIN = 60e3, HOUR = 60 * MIN, iso = (t: number) => new Date(t).toISOString(), system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false }), every = [...ScopeName.options];
 const GRANT = `if2g_${'k'.repeat(43)}`, base: Reach = { scopes: ['day:read', 'items:read'], spaces: [], acts: 'ask', until: null };
 type Set = BodyOf<'access.set'>;
@@ -15,6 +15,9 @@ async function letIn(o: { reach?: Partial<Reach>; asked?: Scope[]; old?: Scope[]
   const set = (body: Set, as = a) => w.t.call(as, 'access.set', { params: { id }, body }), now = () => resolved(w, { token: GRANT }), row = () => w.row<{ scopes: string; reach: string | null; asked: string | null; known: number | null }>('SELECT scopes, reach, asked, known FROM apps WHERE id = ?', id);
   return { w, p, a, stale, id, set, now, row, ok: async (body: Set, as = a) => (await did<{ access: { reach: Reach; first?: boolean } }>(set(body, as))).access, listed: async () => (await w.t.ok(a, 'access.list')).access.find((x) => x.id === id)! };
 }
+type Let = Awaited<ReturnType<typeof letIn>>;
+/** Connected again, under a name, with nothing of Mail's. Whether it's known to have read any. */
+async function back(s: Let, name: string, account = s.p.id) { const grant = `if2g_${`${name}${account}`.replace(/\W/g, 'q').padEnd(43, 'z')}`; await s.w.t.ok(system(account), 'app.grant', { body: { grant, name, scopes: ['day:read'], reach: { ...base, scopes: ['day:read'] }, asked: ['day:read', 'mail:read'] } }); return (await resolved(s.w, { token: grant }))!.mailed; }
 
 test('one from before keeps what it had', async () => {
   const s = await letIn({ old: ['items:read'] }), by = (await s.now())!; assert.deepEqual([by.scopes, by.acts, by.app, by.known, 'spaces' in by, 'held' in by], [['items:read', 'notes:read'], 'ask', 'Claude', false, false, false]);
@@ -68,6 +71,21 @@ test('one from before that could read Mail counts, before and after it’s first
 test('connected again under the same name, it’s still one that has read Mail; asking for Mail and not being given it isn’t reading it', async () => {
   const s = await letIn({ reach: { scopes: ['mail:read'] } }), again = async (name: string, account = s.p.id) => { const grant = `if2g_${`${name}${account}`.replace(/\W/g, 'q').padEnd(43, 'z')}`; await s.w.t.ok(system(account), 'app.grant', { body: { grant, name, scopes: ['day:read'], reach: { ...base, scopes: ['day:read'] }, asked: ['day:read', 'mail:read'] } }); return (await resolved(s.w, { token: grant }))!.mailed; };
   assert.equal(await again('Claude'), true); assert.equal(await again('Planner'), undefined); assert.equal(await again('Claude', (await join(s.w, 'Tom')).id), undefined, 'and it’s Maya’s, not Tom’s');
+});
+test('one that has read Mail is known to have when it’s ended and connected again, however it ended, until the account goes', async () => {
+  for (const [how, end] of [['ended', (s: Let) => s.w.t.ok(s.a, 'access.end', { params: { id: s.id } })], ['with everything else', (s: Let) => s.w.t.ok(s.stale, 'access.notme')], ['by itself', (s: Let) => s.w.db.prepare('DELETE FROM apps').run()]] as const) for (const gave of ['at once', 'at once, for an hour', 'later', 'for an hour'] as const) {
+    const s = await letIn({ reach: gave === 'at once' ? { scopes: ['mail:read'] } : gave === 'at once, for an hour' ? { more: { scopes: ['mail:read'], spaces: [], until: iso(Date.now() + HOUR) } } : {} }), names = async () => (await s.w.t.ok(system(s.p.id), 'identity.export') as { readMail: string[] }).readMail; if (gave === 'later') await s.ok({ scopes: ['mail:read'] }); if (gave === 'for an hour') await s.ok({ more: { scopes: ['mail:read'], spaces: [], until: iso(Date.now() + HOUR) } });
+    await end(s); assert.equal((await s.w.row<{ n: number }>('SELECT count(*) AS n FROM apps'))!.n, 0); assert.equal(await back(s, 'claude'), true, `${gave}, ${how}`); assert.equal(await back(s, 'Planner'), undefined); assert.equal(await back(s, 'Claude', (await join(s.w, 'Tom')).id), undefined); assert.deepEqual(await names(), ['Claude'], 'and it’s in the copy of everything');
+    await s.w.db.prepare('DELETE FROM accounts WHERE id = ?').bind(s.p.id).run(); assert.deepEqual((await s.w.db.prepare('SELECT * FROM read_mail').all()).results, []);
+  }
+  const never = await letIn(); await never.w.t.ok(never.a, 'access.end', { params: { id: never.id } }); assert.equal(await back(never, 'Claude'), undefined);
+  const more = await asker(); await did(more.want('mail')); await did(more.more({ what: 'mail', yes: true, hour: true })); await more.w.t.ok(more.a, 'access.end', { params: { id: more.id } }); assert.equal(await back(more, 'Claude'), true, 'given it when it asked');
+});
+test('those that could read Mail before any of this was written down are written down as it comes', () => {
+  const db = new DatabaseSync(':memory:'), all = readdirSync(migrations).filter((f) => f.endsWith('.sql')).sort(), run = (f: string) => db.exec(readFileSync(join_(migrations, f), 'utf8')); for (const f of all.filter((f) => f < '0014')) run(f);
+  const n = (db.prepare("SELECT count(*) AS n FROM pragma_table_info('accounts') WHERE \"notnull\" = 1 AND dflt_value IS NULL").get() as { n: number }).n; assert.ok(n > 0); db.exec('PRAGMA foreign_keys = OFF');
+  const put = db.prepare("INSERT INTO apps (id, hash, account, name, scopes, reach, created) VALUES (?, ?, 'acc_maya', ?, ?, ?, 1)"); put.run('a', 'a', 'Claude', '["day:read","mail:read"]', null); put.run('b', 'b', 'claude', '[]', JSON.stringify({ ...base, more: { scopes: ['mail:read'], spaces: [], until: iso(1000) } })); put.run('c', 'c', 'Planner', '[]', JSON.stringify(base));
+  for (const f of all.filter((f) => f.startsWith('0014'))) run(f); assert.deepEqual(db.prepare('SELECT id, mailed FROM apps ORDER BY id').all().map((r) => [r.id, r.mailed]), [['a', 1], ['b', 1], ['c', null]]); assert.deepEqual(db.prepare('SELECT account, name FROM read_mail').all().map((r) => [r.account, r.name]), [['acc_maya', 'Claude']]);
 });
 test('a session and a key of hers are never said to be an app that read Mail', async () => {
   const s = await letIn(), key = await s.w.t.ok(s.a, 'token.make', { body: { name: 'Script', scopes: ['mail:read'], days: 1 } }); assert.ok(!('mailed' in (await resolved(s.w, { token: key.token }))!)); assert.ok(!('mailed' in s.a));

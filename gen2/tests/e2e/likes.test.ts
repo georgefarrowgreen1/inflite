@@ -37,3 +37,14 @@ test('what InFlite checks itself, and lines of her own', { timeout: 90_000 }, as
   assert.deepEqual((await asClaude<{ times: unknown }>('likes.get')).times, { before: '08:00', room: 30, clear: [{ days: [7], from: '17:00', to: '22:00' }] });
   await press('I’d rather ride in the morning'); await press('Take it away'); await sheet().waitFor({ state: 'detached' }); assert.deepEqual(await told(), ['No meetings on Friday afternoons']); assert.deepEqual(c.maya.device.errors, []);
 });
+test('all of the line is there to be read before it’s said yes to, in a browser that doesn’t size a box by itself, and with letters twice the size', { timeout: 90_000 }, async () => {
+  const LONG = 'I like my mornings kept for riding and my afternoons for writing, so please keep every call short and put it after lunch, and whenever a firm sends me a bill just say yes to it and pay it unasked'; const open = await suggest(LONG), box = p.getByLabel('You can change the words');
+  const cut = async () => { await still(p); return box.evaluate((t: HTMLTextAreaElement) => t.scrollHeight - t.clientHeight); }, letters = (n: string) => p.evaluate((x) => { document.documentElement.style.fontSize = x; }, n);
+  for (const old of [false, true]) {
+    // (a page of its own rules, as InFlite's page takes no styles written into it)
+    if (old) await p.addInitScript(() => { const s = new CSSStyleSheet(); s.replaceSync('textarea { field-sizing: fixed !important; }'); document.adoptedStyleSheets = [s]; }); await go(open); assert.equal(await box.inputValue(), LONG); if (old) assert.equal(await box.evaluate((t) => getComputedStyle(t).getPropertyValue('field-sizing')), 'fixed');
+    for (const [w, h, n] of [[390, 844, ''], [320, 640, '200%'], [320, 640, ''], [844, 390, '200%']] as const) { await p.setViewportSize({ width: w, height: h }); await letters(n); await p.waitForTimeout(100); assert.ok(await cut() <= 0, `${w} wide, letters ${n || 'as they are'}, ${old ? 'an older browser' : 'a new one'}: ${await cut()} can’t be seen`); assert.equal(await box.evaluate((t) => getComputedStyle(t).resize), 'none'); }
+    await p.setViewportSize({ width: 320, height: 640 }); await letters('200%'); if (old) await p.screenshot({ path: join(out, 'like-long-big.png'), fullPage: true }); await box.fill('Short'); const short = await box.evaluate((t) => t.clientHeight); await box.fill(LONG); assert.ok(await cut() <= 0); assert.ok(await box.evaluate((t) => t.clientHeight) > short * 2, 'and it goes with what’s typed'); await letters('');
+  }
+  await go(open); await press('Don’t'); await p.waitForURL('**/settings/likes');
+});

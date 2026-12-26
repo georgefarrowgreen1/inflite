@@ -8958,7 +8958,7 @@
   "/v2/day/gaps": {
    "get": {
     "operationId": "day.gaps",
-    "summary": "Free time on a day or a run of days. What’s on all day isn’t in the way, and nor is anything you haven’t let this see, unless you let it know when you’re busy",
+    "summary": "Free time on a day or a run of days. What’s on all day isn’t in the way, and nor is anything you haven’t let this see, unless you let it know when you’re busy. It goes by how you like things: never earlier than you start, in time you keep clear, or closer to anything than you like",
     "tags": [
      "day"
     ],
@@ -13392,6 +13392,9 @@
              },
              "who": {
               "type": "string"
+             },
+             "known": {
+              "type": "boolean"
              }
             },
             "required": [
@@ -63838,7 +63841,7 @@
       "tokenUrl": "https://inflite.ai/oauth/token",
       "refreshUrl": "https://inflite.ai/oauth/token",
       "scopes": {
-       "day:read": "See your day",
+       "day:read": "See your day, and how you like things",
        "items:read": "Read your events, tasks and places",
        "notes:read": "Read your notes, lists and files",
        "people:read": "See the people you know",
