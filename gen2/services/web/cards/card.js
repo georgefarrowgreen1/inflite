@@ -124,7 +124,7 @@ function take(c, own) {
   now = c; id = plan || id; origin ||= c.origin; if (typeof c.zone === 'string') { zone = c.zone; try { new Intl.DateTimeFormat('en-GB', { timeZone: zone }); odd = false; } catch { odd = true; } } stuck = null; shut = false;
 }
 // (a press in the first moments after something else has come up was meant for what was there before; and one after that is by someone who's seen it)
-const SOON = 700;
+const SOON = 1000;
 main.addEventListener('click', (e) => { if (Date.now() - since < SOON) { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('button, input')) gate = false; }, true);
 
 /** A button. `wait` is what it says while it's waiting; `yes`: it keeps something. */

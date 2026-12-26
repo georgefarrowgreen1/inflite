@@ -2,6 +2,8 @@
 // no hello before it. The tools, and what they answer, are the older versions' own (./mcp.ts), which hands them in.
 // Whatever an app sends here, in its headers, what it says it can do or its answers, is only the app's word. Who's asking, and what they may do, is never read from it.
 import type { Actor } from '@inflite/contract';
+import { SHOWS, offered, onCards, withCards } from './card-tools.ts';
+import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
 import { STOPPED } from './guard.ts';
 import { RELEASE } from './openapi.ts';
@@ -45,10 +47,14 @@ export async function latest(w: World, r: Request, a: Actor, m: unknown, x: Tool
   if (about) { if (typeof name !== 'string') return no(400, -32602, `Say which one, as \`${about}\`.`); if (head('mcp-name') !== name) return unlike('Mcp-Name'); }
   // (stopped, it isn't told whose this is, or what it was allowed. A tool is refused at the gate, and says so in words the assistant can pass on)
   if (a.held && q.method !== 'tools/call') return no(200, -32603, STOPPED);
+  // (one that can show InFlite's cards says so each time. Without that, nothing here is any different)
+  const cards = offered(a, can);
   switch (q.method) {
-    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {} }, instructions: await x.hello(w, a), ...KEPT });
-    case 'tools/list': return ok({ tools: await x.list(w, a), ...KEPT });
-    case 'tools/call': { const got = await x.use(w, a, params); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
-    default: return no(404, -32601, 'InFlite doesn’t have that method.');
+    case 'server/discover': return ok({ supportedVersions: [NOW, ...x.older], capabilities: { tools: {}, ...(cards ? SHOWS : {}) }, instructions: await x.hello(w, a), ...KEPT });
+    case 'tools/list': { const all = await x.list(w, a); return ok({ tools: cards ? withCards(a, all) : all, ...KEPT }); }
+    case 'tools/call': { const got = await (cards ? onCards(w, a, params, x.use) : x.use(w, a, params)); return got ? ok(got) : no(200, -32602, 'There’s no tool with that name.'); }
+    case 'resources/list': if (cards) return ok(listed(NOW)); break;
+    case 'resources/read': if (cards) { const got = readOne(name, NOW); return got.error ? no(200, got.error.code, got.error.message) : ok(got.result); }
   }
+  return no(404, -32601, 'InFlite doesn’t have that method.');
 }

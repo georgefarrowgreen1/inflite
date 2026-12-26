@@ -439,3 +439,12 @@ test('the search for a dry time keeps to daylight, two hours’ notice and the d
   assert.equal(go(wetFrom(10, 13), '11:00', '12:00'), '09:00'); assert.equal(go(wetFrom(10, 13), '12:00', '13:00'), '13:00'); assert.equal(go(wetFrom(9, 16), '10:00', '11:00'), null, 'dark after four'); assert.equal(go(wetFrom(9, 13), '10:00', '11:00', [], t('11:30')), '13:30'); assert.equal(go(wetFrom(9, 13), '10:00', '11:00', [[t('13:00'), t('14:30')]]), '14:45');
   assert.equal(travel({ lat: 50.87, lon: .01 }, { lat: 50.87, lon: .011 }), null); assert.equal(travel({ lat: 50.87, lon: .01 }, { lat: 50.87, lon: .02 }), 15);
 });
+test('a planned session stays here, wherever else things of theirs are sent', async () => {
+  // (a yes on a card is enough to add one, which it wouldn't be if that put it anywhere else: ../../../packages/contract/src/yours.ts)
+  const env = envWith(), core = tester('core', handlers, env), me: Actor = { ...maya, gen1: { id: 'g1', cookie: 'c' } }, claude: Actor = { ...me, via: 'app', access: 'app_claude', app: 'Claude', scopes: ['plans:write', 'items:read'], acts: 'own' }, count = (t: string) => env.DB.prepare(`SELECT count(*) AS n FROM ${t}`).first<number>('n');
+  await env.DB.prepare("INSERT INTO fit_people (account, data, version, updated) VALUES (?1, '{\"strava\":true,\"stravaNotes\":true}', 1, 1)").bind(me.account).run();
+  const add = async (item: object) => { const { plan } = await core.ok(claude, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'create', say: 'x', item }] } as never }); assert.equal((await core.ok(background(claude, 'system'), 'plans.yes', { body: { id: plan.id, how: 'card' } })).state, 'done'); };
+  for (const home of [false, true]) { if (home) await env.DB.prepare("INSERT INTO homes (account, part, at, was) VALUES (?1, 'gen1-fitness', 1, '{}')").bind(me.account).run(); await add({ type: 'activity', title: `Ride ${home}`, starts: new Date(Date.now() + 864e5).toISOString(), data: { sport: 'ride', planned: true, minutes: 90, notes: 'Easy' } }); assert.deepEqual([await count('outbox'), await count('fit_sends'), await count('fit_shares')], [0, 0, 0], `home: ${home}`); }
+  // (as an event is, for one whose diary is still in the older InFlite: so the table would say)
+  await add({ type: 'event', title: 'Lunch', starts: new Date(Date.now() + 864e5).toISOString(), data: {} }); assert.equal(await count('outbox'), 1);
+});
