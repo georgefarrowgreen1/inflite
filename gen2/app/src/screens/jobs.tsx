@@ -1,13 +1,13 @@
 // Jobs: what an assistant does for someone while they're away. The list, one job, the page where every word of one is read before it's
 // theirs, and what one left for them to keep or not. The assistant keeps the clock and starts it: InFlite only holds the words and what came of them.
-import { useEffect, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { Asker, AppMark, Banner, Button, Card, CopyLine, Detail, Field, Glyph, Heed, Label, Line, ReachTick, Row, Rows, Select, Sheet, Stack, Text, Thing, say, type GlyphName } from '@inflite/ui';
 import { call, failed, online, refresh, useRoute } from '../data.ts';
 import { go, useTitle, type ScreenProps } from '../router.ts';
 import { approving, undoPlan } from '../parts/acts.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import type { Way } from '../parts/getting-in.ts';
-import { DAYS, STARTS, byLine, calledSaid, cameSaid, clockSaid, everySaid, halves, kept, lineFor, mayHave, missedSaid, ranSaid, standsSaid, whenSaid, type Job } from '../parts/jobs-said.ts';
+import { DAYS, STARTS, byLine, calledSaid, cameSaid, clockSaid, everySaid, halves, kept, leftOff, lineFor, mayHave, missedSaid, ranSaid, standsSaid, whenSaid, type Job } from '../parts/jobs-said.ts';
 import { glyphOf } from '../parts/kinds.ts';
 import { LiveOnly } from '../parts/not-kept.tsx';
 import { useNow } from '../parts/now.ts';
@@ -137,9 +137,9 @@ const glyphFor = (s: Step): GlyphName => s.do === 'create' && s.item ? glyphOf(s
 /** Which plans of a run's are still to be answered, and what each line of theirs is. A line whose time has gone can't be kept, so it isn't ticked. */
 const linesOf = (plans: Plan[], clock: { now: number; zone: string; today: string }) => plans.flatMap((p) => (p.steps as Step[]).map((s) => ({ id: `${p.id}/${s.id}`, about: onto(s) && `${onto(s)}`, step: s, over: gone(s, Date.parse(p.created), clock) })));
 function Left({ run: id }: { run: string }) {
-  const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), open = its?.filter((p) => p.state === 'proposed') ?? [], [off, leave] = useState<string[]>([]), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
-  const app = j?.app && r ? calledSaid(j.app) : its?.find((p) => p.from)?.from?.name, whose = app ?? 'The assistant', title = 'Left for you', lines = linesOf(open, clock), on = lines.filter((l) => !l.over && !off.includes(l.id)), lead = byLine({ name: j?.name, app }, r ?? (its?.[0] && { started: its[0].created }), clock), last = { href: j ? at(j.id) : LIST, said: j ? 'See this job' : 'See your jobs' };
-  useEffect(() => { leave([]); }, [id]);
+  const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), open = its?.filter((p) => p.state === 'proposed') ?? [], [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
+  const app = j?.app && r ? calledSaid(j.app) : its?.find((p) => p.from)?.from?.name, whose = app ?? 'The assistant', title = 'Left for you', lines = linesOf(open, clock), off = leftOff(lines, shown.current, unticked), on = lines.filter((l) => !l.over && !off.includes(l.id)), lead = byLine({ name: j?.name, app }, r ?? (its?.[0] && { started: its[0].created }), clock), last = { href: j ? at(j.id) : LIST, said: j ? 'See this job' : 'See your jobs' };
+  if (!shown.current && jobs.data && plans.data && (lines.length || !plans.stale)) shown.current = lines.map((l) => l.id);
   const renew = () => refresh((_, s) => s === 'core');
   // (each is done as any plan is, one after another. One with nothing kept in it is turned down whole, and what couldn't be done says why)
   const keep = () => run(async () => { const now = await approveAll(open, (p, s) => on.some((l) => l.id === `${p.id}/${s}`), approving, (e) => failed(e).message); for (const p of open) if (!on.some((l) => l.id.startsWith(`${p.id}/`))) await call('plans.dismiss', { params: { id: p.id } }); had(now); await renew(); }, undefined, 'keep');
@@ -151,7 +151,7 @@ function Left({ run: id }: { run: string }) {
   if (!r && !its?.length) return <Page title="Nothing’s here" lead="What a job leaves is kept for 30 days, and this may have been for somebody else." actions={<Button kind="go" wide href={LIST}>See your jobs</Button>} />;
   if (!open.length) return <Page title={title} lead={lead} actions={<Button kind="go" wide href={last.href}>{last.said}</Button>}><Stack><Text>{!r?.put ? 'It left nothing for you to answer.' : `You’ve answered ${r.put === 1 ? 'this' : 'these'}. You kept ${r.kept || 'none'}${r.kept ? ` of ${r.put}` : ''}.`}</Text>{note}</Stack></Page>;
   return <Page title={title} lead={lead}><Stack>
-    <Rows>{lines.map((l) => { const { title: label, detail } = halves(l.step.say); return <ReachTick key={l.id} tile glyph={glyphFor(l.step)} label={label} detail={l.over ? `${detail ? `${detail}. ` : ''}The time for this has gone` : detail} on={on.includes(l)} disabled={l.over || !!doing.busy} onChange={(x) => leave(kept(lines.filter((o) => !o.over), off, l.id, x))} />; })}</Rows>{note}
+    <Rows>{lines.map((l) => { const { title: label, detail } = halves(l.step.say); return <ReachTick key={l.id} tile glyph={glyphFor(l.step)} label={label} detail={l.over ? `${detail ? `${detail}. ` : ''}The time for this has gone` : detail} on={on.includes(l)} disabled={l.over || !!doing.busy} onChange={(x) => { shown.current = lines.map((o) => o.id); leave(kept(lines.filter((o) => !o.over), off, l.id, x)); }} />; })}</Rows>{note}
     <Stack gap={2}><Button kind="go" wide disabled={cut || !on.length} onClick={keep}>{doing.busy === 'keep' ? 'Keeping them' : `Keep ${on.length}`}</Button><Button wide disabled={cut} onClick={none}>Keep none</Button></Stack><Foot of={doing} />
     <Text size={2} tone="mut">{`InFlite wrote these lines itself, from what each would do. ${r?.note ? `The note is ${whose}’s own words.` : ''}`}</Text></Stack></Page>;
 }
