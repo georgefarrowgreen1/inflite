@@ -2,7 +2,7 @@
 import { Refused, listed, routes, type Reach, type RouteName, type RouteSpec } from '@inflite/contract';
 import { hashText, iso, newId, secret } from '@inflite/server';
 import { endBacks, HELD_BACKS } from './back.ts';
-import { DAY, type C } from './env.ts';
+import { DAY, KEPT, type C } from './env.ts';
 import { connected } from './gen1.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
 import { askedOf, changed, isOver, keptOf, readsMail, reachOf, wider } from './reach.ts';
@@ -62,7 +62,7 @@ export const access = {
   },
   async 'access.end'(c: C<'access.end'>) {
     const db = c.env.DB, a = c.actor.account, id = c.params.id; if (id === OLDER) return shutOlder(c, true);
-    const was = await db.prepare('SELECT device FROM sessions WHERE account = ? AND id = ?').bind(a, id).first<string>('device'), r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id)]);
+    const was = await db.prepare('SELECT device FROM sessions WHERE account = ? AND id = ?').bind(a, id).first<string>('device'), r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM did WHERE account = ? AND access = ?').bind(a, id)]);
     // (nor can it carry on from the older InFlite, until someone signs in there again)
     if (r[ENDED]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); else await db.batch([toRenew(db, a), endAsked(db, a), db.prepare('UPDATE accounts SET gen1_since = ? WHERE id = ?').bind(c.now.getTime(), a), noted(db, a, `Signed out ${was ?? 'a device'}`, c.place, c.now.getTime())]); c.touch(a, 'account'); return ok; }
     const gone = r[ENDED + 1]!.results[0] ?? r[ENDED + 2]!.results[0]; if (gone) { await noted(db, a, `Ended access for ${gone.name}`, c.place, c.now.getTime()).run(); c.touch(a, 'account'); return ok; }
@@ -114,8 +114,14 @@ export const access = {
   },
   /** Whose it is comes from what's kept of the app or token, never from who asks. */
   async 'access.used'(c: C<'access.used'>) {
-    const { access: id, route } = c.body; if (!Object.hasOwn(routes, route)) throw new Refused('bad_request');
-    await c.env.DB.prepare('INSERT INTO uses (account, access, day, route, n) SELECT account, id, ?2, ?3, 1 FROM (SELECT account, id FROM apps WHERE id = ?1 UNION ALL SELECT account, id FROM tokens WHERE id = ?1) WHERE true ON CONFLICT DO UPDATE SET n = n + 1').bind(id, iso(c.now.getTime()).slice(0, 10), route).run(); return ok;
+    const { access: id, route, about } = c.body, now = c.now.getTime(), whose = 'FROM (SELECT account, id FROM apps WHERE id = ?1 UNION ALL SELECT account, id FROM tokens WHERE id = ?1) WHERE true', db = c.env.DB; if (!Object.hasOwn(routes, route)) throw new Refused('bad_request');
+    await db.batch([db.prepare(`INSERT INTO uses (account, access, day, route, n) SELECT account, id, ?2, ?3, 1 ${whose} ON CONFLICT DO UPDATE SET n = n + 1`).bind(id, iso(now).slice(0, 10), route),
+      ...(didOf(route) === null ? [] : [db.prepare(`INSERT INTO did (account, access, at, route, about) SELECT account, id, ?2, ?3, ?4 ${whose}`).bind(id, now, route, JSON.stringify(about ?? {}))])]); return ok;
+  },
+  async 'access.done'(c: C<'access.done'>) {
+    const db = c.env.DB, a = c.actor.account, id = c.params.id; if (!await db.prepare('SELECT 1 AS x FROM apps WHERE account = ?1 AND id = ?2 UNION ALL SELECT 1 FROM tokens WHERE account = ?1 AND id = ?2').bind(a, id).first()) throw new Refused('not_found', 'That app isn’t here any more.');
+    const { results } = await db.prepare(`SELECT at, route, about FROM did WHERE account = ?1 AND access = ?2 AND at > ?3 ORDER BY at DESC, id DESC LIMIT ${KEPT}`).bind(a, id, c.now.getTime() - 30 * DAY).all<{ at: number; route: string; about: string }>();
+    return { did: results.map((r) => ({ at: iso(r.at), route: r.route, say: didOf(r.route) ?? 'Used InFlite', about: JSON.parse(r.about) as object })) };
   },
 };
 /** Only once there's a passkey that signs in here by itself, or they'd be shutting themselves out. */
@@ -146,7 +152,7 @@ async function onlyThis(c: C<'access.notme'>) {
   // (all of that as it was read, this sign-in too: another device may be doing the same)
   const same = (what: string, ids: string[]) => must(db, `SELECT 1 WHERE (SELECT COUNT(*) FROM ${what}) = json_array_length(?2) AND NOT EXISTS (SELECT 1 FROM ${what} AND id NOT IN (SELECT value FROM json_each(?2)))`, a.id, JSON.stringify(ids));
   const as = [must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2 AND passkey IS ?3', here.id, a.id, here.passkey), same('passkeys WHERE account = ?1', own.map((p) => p.id)), same("wraps WHERE account = ?1 AND kind <> 'device'", ways.map((w) => w.id))], r = await surely<{ id: string }>(db, [...as,
-    ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id),
+    ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM did WHERE account = ? RETURNING id').bind(a.id),
     db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), endAsked(db, a.id),
     ...(sure ? [...endBacks(db, a.id, now), db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND (who IN (?1, ?2, lower(?3)) OR who IN (SELECT known FROM names WHERE account = ?1))").bind(a.id, a.known, a.email ?? a.known)] : []),
     ...(copy ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),

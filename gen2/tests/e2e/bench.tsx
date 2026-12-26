@@ -5,7 +5,7 @@ import './hands.ts';
 import { render, type ComponentType } from 'preact'; import { useState } from 'preact/hooks';
 import { Button, Detail, Facts, FileButton, Frame, Label, Rows, Stack, Text, Title, say } from '@inflite/ui';
 import { CallFailed, useItem, useRoute, type Read } from '../../app/src/data.ts';
-import { act } from '../../app/src/parts/acts.tsx'; import { AddButton, AddSheet, type AddProps } from '../../app/src/parts/add.tsx';
+import { act } from '../../app/src/parts/acts.tsx'; import { DoneBy } from '../../app/src/parts/done-by.tsx'; import { AddButton, AddSheet, type AddProps } from '../../app/src/parts/add.tsx';
 import { ItemRow, ItemRows, MomentLine } from '../../app/src/parts/item.tsx'; import { detailOf } from '../../app/src/parts/kinds.ts'; import { useNow } from '../../app/src/parts/now.ts';
 import { FilePick, PeoplePick, PlacePick, TickRow, Uploads, useUploads } from '../../app/src/parts/pick.tsx';
 import { Failed, Gone, MissingSources, More, NeedsConnection, Older, Ready } from '../../app/src/parts/state.tsx';
@@ -29,6 +29,7 @@ const views = {
       <LookOnly item={item} /><Because item={item} /><Rows>{(r.data?.linked ?? []).map((x) => <ItemRow key={x.id} of={x} />)}</Rows>{r.data && <History entries={r.data.history} />}
       {open === 'change' && <AddSheet item={item} on={on} onClose={() => set('')} />}{open === 'move' && <MoveSheet item={item} onClose={() => set('')} />}</Detail>;
   },
+  done: ({ id }: Props) => <Stack><Title title="Claude" /><DoneBy id={id!} name="Claude" /></Stack>,
   add: ({ kind, day, space }: Props) => { const [open, set] = useState(true); return <Stack><Title title="Day" /><Button onClick={() => set(true)}>Open it</Button>{open && <AddSheet kind={kind} over={{ ...(day ? { day } : {}), ...(space ? { space } : {}) }} onClose={() => set(false)} />}</Stack>; },
   pick() {
     const [who, setWho] = useState<string[]>([]), [space, setSpace] = useState('me'), [place, setPlace] = useState(''), [file, setFile] = useState(''), [open, set] = useState(false), [ticks, tick] = useState<string[]>(['Tickets']);

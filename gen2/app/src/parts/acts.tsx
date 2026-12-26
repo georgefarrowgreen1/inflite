@@ -32,7 +32,9 @@ export async function approve(id: string, o: { steps?: string[]; quiet?: boolean
   } catch (e) { say(failed(e).message); return null; }
 }
 /** Puts back everything a plan did. */
-export async function undoPlan(id: string, o: { quiet?: boolean } = {}): Promise<Plan | null> { try { await load(() => import('./post.ts')); const { plan } = await call('plans.undo', { params: { id } }); await binDrafts(id, written(plan)); again(); if (!o.quiet) say('Put back'); return plan; } catch (e) { say(failed(e).message); return null; } }
+export async function undoing(id: string): Promise<Plan> { await load(() => import('./post.ts')); const { plan } = await call('plans.undo', { params: { id } }); await binDrafts(id, written(plan)); again(); return plan; }
+/** The same, and says so. Null when none of it could be. */
+export async function undoPlan(id: string, o: { quiet?: boolean } = {}): Promise<Plan | null> { try { const plan = await undoing(id); if (!o.quiet) say('Put back'); return plan; } catch (e) { say(failed(e).message); return null; } }
 /** Undoes one entry of the history, and says so. False: it couldn't be, and the reason has been said. */
 export async function putBack(journal: string): Promise<boolean> { let left: string[] = []; const ok = await items.undo(journal, (x) => { left = x; }); if (ok) { again(); say(left.length ? `Put back, except ${listOf(left.map((t) => `“${t}”`))}. ${left.length === 1 ? 'It’s' : 'They’ve'} been changed since.` : online.peek() ? 'Put back' : 'It’ll be put back when you’re online again'); } return ok; }
 /** Runs one action. `title` is what it's about, for the receipt. False: it wasn't done, and the reason has been said. */

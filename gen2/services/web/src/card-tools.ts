@@ -90,13 +90,13 @@ async function pressed(w: World, a: Actor, name: string, args: unknown) {
   if (name !== 'card_state' && s.plan?.id !== change) changed();
   else switch (name) {
     case 'card_yes': if (s.state !== 'proposed') break; if (!await here(w, a, s)) { shut = true; no('say yes to this'); break; }
-      try { s = await send(w, 'plans.yes', as, { body: { id: change, steps: 'steps' in q.data ? q.data.steps as string[] : [], how: 'card' } }); used(w, a, 'plans.make'); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await read(); changed(); break; }
+      try { s = await send(w, 'plans.yes', as, { body: { id: change, steps: 'steps' in q.data ? q.data.steps as string[] : [], how: 'card' } }); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await read(); changed(); break; }
       // (past what an app may do in an hour, none of it was tried)
-      if (s.state === 'proposed' && !s.plan?.results.length) { shut = true; no('say yes to this'); } break;
+      if (s.state !== 'proposed') used(w, a, 'plans.make', { ids: [change] }); else if (!s.plan?.results.length) { shut = true; no('say yes to this'); } break;
     // (the button isn't there when a yes here isn't enough, so that isn't her saying no)
     case 'card_no': if (s.state !== 'proposed') break; if (!await here(w, a, s)) no('answer this'); else s = await send(w, 'plans.no', as, { body: { id: change } }); break;
     case 'card_undo': if (s.state === 'proposed') { say = 'That hasn’t been done, so there’s nothing to undo.'; break; } if (s.state !== 'done' && s.state !== 'part-done') break; if (!undoes(a, s)) { no('undo that'); break; }
-      try { s = await send(w, 'plans.back', as, { body: { id: change } }); used(w, a, 'plans.make'); if (s.state !== 'undone') say = 'Some of it couldn’t be put back. Look in InFlite to see how it stands.'; } catch (e) { if (!(e instanceof Refused) || (e.code !== 'cannot' && e.code !== 'not_allowed')) throw e; say = e.message; s = await read(); } break;
+      try { s = await send(w, 'plans.back', as, { body: { id: change } }); used(w, a, 'journal.undo', { ids: [change] }); if (s.state !== 'undone') say = 'Some of it couldn’t be put back. Look in InFlite to see how it stands.'; } catch (e) { if (!(e instanceof Refused) || (e.code !== 'cannot' && e.code !== 'not_allowed')) throw e; say = e.message; s = await read(); } break;
     // card_move goes here (`plans.move`, with plan_times), and card_times (the vote's plan again by `instead`, with ask_people). Each asks `here` first, as card_yes does.
   }
   const id = s.plan?.id ?? change, out: Outcome = outcome(w, a, id, s); return { out: say ? { ...out, say: say === STALE ? `${say} ${out.say}` : say, open: openOf(w, id) } : out, card: await planCard(w, a, id, s, shut) };
