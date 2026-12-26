@@ -48,6 +48,10 @@ const shot = async (name: string, phone = false) => { const wrong = phone ? (awa
 // (SEE=1 goes on past what's wrong with how it looks, to have every photograph, and says all of it at the end)
 const SEE = !!process.env.SEE, faults: string[] = [];
 
+test('a loop asked for in Ask is looked for as the planner opens, and only once', opts(40_000), async () => {
+  await fresh('/fitness/routes/new?km=40&find=1'); await found(); assert.equal(asks.length, 1); assert.equal(asks[0]!.loop, 40_000); await fresh('/fitness/routes/new?km=40'); await p.waitForTimeout(700); assert.equal(asks.length, 0);
+});
+
 test('a loop: found, chosen from, looked at, others tried, called something, and kept', opts(150_000), async () => {
   await fresh(); assert.equal(await title().innerText(), 'Plan a route'); assert.deepEqual(await names(), ['Harlow Green']); assert.equal(await panel().getByLabel('How far, in kilometres').inputValue(), '30'); await shot('blank'); await panel().getByLabel('How far, in kilometres').fill('lots'); await panel().getByText('A number from 1 to 300.').waitFor(); await press('Find a loop'); assert.equal(asks.length, 0, 'nothing’s asked without how far');
   await panel().getByLabel('How far, in kilometres').fill('24'); await press('Find a loop'); await found(); assert.deepEqual(asks, [{ points: [{ lat: HOME.lat, lon: HOME.lon }], loop: 24_000, by: 'quiet', rough: false, again: 0 }]); await panel().getByText('Three ways round').waitFor(); assert.deepEqual(await panel().locator('.i-li').filter({ has: p.locator('.i-fitness-mark') }).locator('.i-open').allInnerTexts(), ['Recommended', 'Quieter roads', 'More hills']);

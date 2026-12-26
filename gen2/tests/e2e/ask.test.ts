@@ -20,10 +20,10 @@ const EXAMPLE = 'Plan Saturday around a long ride and dinner at seven';
 test('one request, three apps, and one tap puts it all back', { timeout: 90_000 }, async () => {
   const { tom } = c; await remove(tom, c.ids.supper); await tom.make({ type: 'person', title: 'Maya Okafor', data: { account: c.maya.account, emails: ['maya@okafor.example'] } });
   const drafts = async () => (await tom.ok('mail.list', '/v2/mail/threads?box=drafts')).threads, before = { ride: (await all(tom, 'activity')).length, task: (await all(tom, 'task')).length }; await open(t);
-  const said = await ask(t, EXAMPLE); assert.match(said, /Here’s a plan/); assert.match(said, /09:00 Long ride, 3 hours\. Dry until 14:00/); assert.match(said, /Remind you to book a table for two\./); assert.match(said, /Draft to Maya: “Dinner at seven on Saturday\?”/); assert.match(said, /Nothing happens until you approve\./); assert.equal((await all(tom, 'activity')).length, before.ride);
+  const said = await ask(t, EXAMPLE); assert.match(said, /Here’s a plan/); assert.match(said, /09:00 Long ride, 3 hours\. Dry until 14:00/); assert.match(said, /Remind you to book a table for two\./); assert.match(said, /Draft to Maya: “Dinner at seven on Saturday(?: \d+ \p{L}+)?\?”/u); assert.match(said, /Nothing happens until you approve\./); assert.equal((await all(tom, 'activity')).length, before.ride);
   assert.deepEqual(await look(t, 'plan', out), []); await press(t, 'Approve all 3'); await t.getByText('Done. Three things changed.').waitFor(); assert.match(await last(t).innerText(), /The ride and the reminder are in your calendar\. Maya’s message is a draft until you send it\./); await t.waitForFunction(() => document.activeElement?.classList.contains('i-ask-turn')); assert.deepEqual(await look(t, 'receipt', out), []);
   const ride = (await all(tom, 'activity')).find((i) => i.title === 'Long ride'); assert.equal(ride?.starts, instantOn(ZONE, SATURDAY, '09:00')); assert.ok(ride.because, 'the ride says why it’s there'); const [letter] = await until(drafts, (x) => x.length === 1); assert.equal(letter!.subject.length > 0, true);
-  await t.evaluate((id) => hands.router.go(`/mail/${id}`), letter!.id); await t.getByText('Dinner at seven on Saturday?').first().waitFor(); await t.goBack(); await press(t, 'Undo all'); await t.getByText('Everything it did has been put back.').waitFor();
+  await t.evaluate((id) => hands.router.go(`/mail/${id}`), letter!.id); await t.getByText(/^Dinner at seven on Saturday(?: \d+ \p{L}+)?\?$/u).first().waitFor(); await t.goBack(); await press(t, 'Undo all'); await t.getByText('Everything it did has been put back.').waitFor();
   assert.deepEqual({ ride: (await all(tom, 'activity')).length, task: (await all(tom, 'task')).length }, before); await until(drafts, (x) => !x.length);
 });
 
@@ -63,6 +63,12 @@ test('questions are answered from someone’s own records, with what they rest o
   assert.ok(!sent.some((x) => x.startsWith('/v2/search') && !/sky/.test(x)), 'only what’s searched for goes anywhere'); assert.ok(!sent.some((x) => /phone number|12 x 14|What time/.test(x)));
   assert.match(await ask(p, 'boiler'), /match/); assert.deepEqual(await look(p, 'answers', out), []); await last(p).getByRole('link', { name: 'Boiler warranty' }).click(); await p.locator('#pane').getByRole('heading', { name: 'Boiler warranty' }).first().waitFor(); await p.goBack(); await box(p).waitFor(); assert.equal(await p.locator('.i-msg[data-me]').count(), 6, 'the conversation’s still there');
   await box(p).fill('open weather'); await box(p).press('Enter'); await p.waitForURL('**/weather');
+});
+
+test('asked in everyday words: what to do, a choice pressed, and what’s nearest when nothing answers', { timeout: 60_000 }, async () => {
+  await open(p); assert.match(await ask(p, 'What should I do today?'), /First: |Nothing’s pressing/); assert.deepEqual(await look(p, 'should', out), []);
+  const said = await ask(p, 'remind me when I get home to feed the cat'); assert.match(said, /InFlite can’t tell when you get home, so it needs a time\./); assert.deepEqual(await look(p, 'once', out), []); await last(p).getByRole('button', { name: /^Tomorrow at 08:00/ }).click(); await last(p).getByText(/Remind you to feed the cat at 08:00/).waitFor();
+  assert.match(await ask(p, 'wether tomorow'), /weather tomorrow/); assert.deepEqual(await look(p, 'nearest', out), []); await last(p).getByRole('button', { name: /^weather tomorrow/ }).click(); await p.waitForFunction(() => !document.querySelector('.i-orb[data-busy]')); assert.doesNotMatch(await last(p).innerText(), /Nothing (?:here answers|matches)/);
 });
 
 test('two people with one name', { timeout: 40_000 }, async () => {

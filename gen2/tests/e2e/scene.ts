@@ -12,7 +12,9 @@ import type { Browser } from 'playwright'; import { Response as Said } from 'min
 import { device, join, mailed, type Device } from './people.ts'; import type { Stack } from './stack.ts';
 import { addDays, dayAt, instantOn, weekday } from '../../app/src/parts/words.ts';
 
-export const ZONE = 'Europe/London', SATURDAY = '2026-12-26', HOME = { label: 'Reading', lat: 51.45, lon: -0.97 };
+/** The Saturday that's meant by "Saturday": the next one, and a week off when today is one. */
+const nextSaturday = (today: string) => addDays(today, ((6 - weekday(today)) % 7 + 7) % 7 || 7);
+export const ZONE = 'Europe/London', SATURDAY = nextSaturday(dayAt('Europe/London', Date.now())), HOME = { label: 'Reading', lat: 51.45, lon: -0.97 };
 export interface Someone { name: string; account: string; cookie: string; device: Device; ok<N extends RouteName>(name: N, path: string, o?: { method?: string; body?: unknown }): Promise<AnswerOf<N>>; make(x: NewItem): Promise<Item>; file(name: string, mime: string, bytes: Uint8Array, to?: { space?: string; folder?: string }): Promise<Item> }
 export interface Ids {
   /** spaces */ home: string; club: string; /** people */ tomPerson: string; nan: string; dentist: string;

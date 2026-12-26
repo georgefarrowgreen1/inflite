@@ -3,7 +3,7 @@
 import { addDays, instantOn } from '../src/parts/words.ts';
 import { itsKind, nameIn, type Binned, type Gone } from '../src/parts/bin.ts';
 import { goneAt } from '../src/screens/ask/bin.ts';
-import { daysFromThings, fits, flat, type DayView, type Forecast, type Income, type Letter, type Listed, type Money, type Records, type Space } from '../src/screens/ask/records.ts';
+import { daysFromThings, fits, flat, type DayView, type Fit, type Forecast, type Income, type Letter, type Listed, type Money, type Records, type Space } from '../src/screens/ask/records.ts';
 import type { Clock } from '../src/screens/ask/when.ts';
 import type { Item } from '@inflite/contract';
 
@@ -49,7 +49,7 @@ const away = () => Object.assign(new Error('You’re offline.'), { code: 'offlin
 /** Nobody's dividends. */
 export const noIncome: Income = { got: [], coming: [], payers: [], year: { name: '2026–27', from: '2026-04-06', to: '2027-04-05', allowance: 50000, inside: 0, outside: 0 }, years: [], growth: null, stale: false, left: [], undated: [] };
 /** What Ask reads, made from the things above. `log` keeps the names of the reads it made. `money` and `income` are what core would say, and null when there's no connection and none was kept. */
-export function records(o: { things?: Item[]; offline?: boolean; clock?: Clock; account?: string; log?: string[]; money?: Partial<Money> | null; income?: Income | null; /** what's in the Bin, and what one says inside by its id */ gone?: Gone[]; says?: Record<string, string> } = {}): Records {
+export function records(o: { things?: Item[]; offline?: boolean; clock?: Clock; account?: string; log?: string[]; money?: Partial<Money> | null; income?: Income | null; /** what's in the Bin, and what one says inside by its id */ gone?: Gone[]; says?: Record<string, string>; fit?: Fit | null } = {}): Records {
   const all = o.things ?? things, c = o.clock ?? clock, saw = (s: string) => { o.log?.push(s); };
   return {
     clock: c, account: o.account ?? 'acc_maya', home: { label: 'Reading', lat: 51, lon: -1 }, offline: !!o.offline,
@@ -57,6 +57,7 @@ export function records(o: { things?: Item[]; offline?: boolean; clock?: Clock; 
     people: async () => people, spaces: async () => spaces, search: async (q) => { saw(`search:${q}`); return all.filter((i) => fits(q, i.title) > 0).map((i) => ({ id: i.id, type: i.type, title: i.title, space: i.space, source: i.source, updated: i.updated })); },
     money: async () => { saw('money'); if (o.money === null) throw away(); const cash = all.filter((i) => i.type === 'money'); return { due: cash.filter((i) => ['bill', 'subscription'].includes(i.data.kind) && !i.data.paid), subscriptions: cash.filter((i) => i.data.kind === 'subscription'), accounts: [{ name: 'Joint', balance: 218635, currency: 'GBP', asOf: at(on(-1), '12:00') }], investments: null, kept: cash.filter((i) => ['holding', 'watch', 'account', 'isa'].includes(i.data.kind)), watching: [], isa: null, ...o.money }; },
     income: async (year) => { saw(`income:${year ?? ''}`); if (o.income === null) throw away(); return o.income ?? noIncome; },
+    fit: async () => o.fit ?? null,
     week: async (from) => { saw(`week:${from}`); return { days: Array.from({ length: 7 }, (_, i) => { const date = addDays(from, i), of = all.filter((x) => x.type === 'activity' && x.starts?.startsWith(date)); return { date, planned: of.filter((x) => (x.data as { planned?: boolean }).planned), done: of.filter((x) => !(x.data as { planned?: boolean }).planned), sessions: [] }; }) }; },
     weather: async (s) => { saw(`weather:${s.label}`); return forecast(s.label); }, places: async (q) => /lisbon/i.test(q) ? [{ label: 'Lisbon', lat: 38.7, lon: -9.1 }] : [],
     unread: async () => ({ threads: [{ id: 'thr_1', subject: 'Dinner', from: 'Tom Reyes', address: 'tom@reyes.example', preview: '', at: at(TODAY, '09:00'), unread: true, count: 1, labels: [], files: 0, found: [] }], people: 1, updates: 0 }),

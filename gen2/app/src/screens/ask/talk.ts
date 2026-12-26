@@ -17,6 +17,7 @@ import { settle } from './invest.ts';
 import { facts, forget, memory, recall, remember } from './memory.ts';
 import { binAgain, putBack } from './back.ts';
 import { caughtUp, followed, gone, leaveOut } from './leave-out.ts';
+import { near } from './near.ts';
 import { propose, revised } from './planner.ts';
 import { best, fits, flat, owes, usedOf, type Answer, type Plan, type Step } from './records.ts';
 import { reads, type Reads } from './reads.ts';
@@ -52,7 +53,7 @@ export async function reopen(id: string): Promise<boolean> {
 const say = (text: string, more: Partial<Answer> = {}): Pick<Turn, 'answer'> => ({ answer: { say: text, used: [], ...more } });
 /** The one thing said to Ask that's kept anywhere else, said wherever it says that the rest isn't. */
 export const PLANS_KEPT = 'A plan is kept by InFlite as well. What you asked for goes from it once it’s done.';
-export const HELP: Answer = { say: 'Ask finds things, answers from your own records, and turns a request into a plan you approve. Try “what’s on tomorrow”, “when does the boiler warranty run out”, or “remind me to call Nan at four”.', detail: `It works on this device. What you type stays here, except the words it searches for. ${PLANS_KEPT}`, used: [] };
+export const HELP: Answer = { say: 'Ask finds things, answers from your own records, and turns a request into a plan you approve. Try “what should I do today”, “plan my week”, or “remind me to call Nan at four”.', detail: `It works on this device. What you type stays here, except the words it searches for. ${PLANS_KEPT}`, used: [] };
 export async function ask(text: string): Promise<void> {
   const asked = text.trim().slice(0, 2000); if (!asked) return; const id = newId('key'), at = Date.now(), before = talk.peek().turns; talk.value = { ...talk.peek(), turns: [...before, { id, asked, at, busy: 'looking' }] };
   try { patch(id, { busy: undefined, ...await reply(id, asked, before) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save();
@@ -64,10 +65,12 @@ const footOf = (r: Reads) => [r.offline ? 'From what this device has kept. You�
 async function reply(id: string, asked: string, before: Turn[]): Promise<Partial<Turn>> {
   const r = reads(), hived = await helpers(), i = await settle(understand(asked, r.clock, { was: last, hive: hived }), orInvested(asked, r.clock, last), r), open = before.findLast((t) => t.offer?.state === 'open'); if (i.kind !== 'yes' && i.kind !== 'no') last = i;
   const answered = (a: Answer): Partial<Turn> => ({ answer: a, foot: footOf(r) });
+  /** Nothing answers it, so what's nearest is offered beside saying so. */
+  const nearest = async (a: Answer, anyway = true): Promise<Partial<Turn>> => { if (a.used.length || a.choices) return answered(a); const choices = await near(asked, r, { hive: hived, anyway }); return answered(choices ? { ...a, choices, detail: a.detail ?? 'These are the nearest things Ask can do.' } : a); };
   // (Mail isn't there to open, or to be asked about, for whoever hasn't got it)
-  if ((i.kind === 'go' && /^\/mail(?:\/|$)/.test(i.href) || i.kind === 'ask' && i.about === 'mail') && !await mayMail()) return say(me.peek()?.role === 'guest' ? 'Mail is for members, so there’s none here to open.' : NO_MAIL);
+  if ((i.kind === 'go' && /^\/mail(?:\/|$)/.test(i.href) || i.kind === 'ask' && (i.about === 'mail' || i.about === 'write')) && !await mayMail()) return say(me.peek()?.role === 'guest' ? 'Mail is for members, so there’s none here to open.' : NO_MAIL);
   switch (i.kind) {
-    case 'go': go(i.href); return { ...say(`${i.label} is open.`), go: { label: `Open ${i.label}`, href: i.href } };
+    case 'go': go(i.href); return { ...say(i.say ?? `${i.label} is open.`), go: { label: `Open ${i.label}`, href: i.href } };
     case 'open': { const all = (await r.things()).filter((x) => x.title), hits = best(i.q, all, (x) => x.title), top = hits[0], sure = top && (hits.length === 1 || fits(i.q, top.title) - fits(i.q, hits[1]!.title) > .1); if (top && sure) { go(hrefOf(top)); return { answer: { say: `${top.title} is open.`, used: [usedOf(top, r.clock)] } }; } return hits.length ? answered({ say: `Which “${i.q}”?`, used: hits.slice(0, 6).map((x) => usedOf(x, r.clock)) }) : answered(await find(i.q, r)); }
     case 'undo': { const t = before.findLast((x) => x.offer?.state === 'done'); if (!t) return say('There’s nothing here to undo. Settings has everything that’s changed.', { next: { label: 'Open Changes', href: '/settings/changes' } }); const back = t.offer!.steps.some((s) => s.do === 'restore'); return say(await undoOffer(t.id) ? back ? 'It’s been undone.' : 'It’s been put back.' : back ? 'That couldn’t all be undone.' : 'That couldn’t be put back.'); }
     case 'fresh': startAfresh(); return {};
@@ -77,15 +80,16 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
     case 'remember': return keepFact(i.fact);
     case 'forget': { const m = await recall(); if (!i.q) return say('That can’t be undone, so it’s done where you can see what would go.', { next: { label: 'What Ask remembers', href: '/ask/memory' } }); if (m.state !== 'open') return m.state === 'off' ? say(m.why ?? 'That couldn’t be forgotten.') : { ...say('What Ask remembers is locked on this device. Open it with your passkey first.'), unlock: 'open' }; const hit = m.rows.filter((x) => fits(i.q, x.text) > 0); if (!hit.length) return say(`Nothing about “${i.q}” is remembered.`, { next: { label: 'What Ask remembers', href: '/ask/memory' } }); await forget(hit.map((x) => x.id)); return say(`Forgotten: ${hit.map((x) => `“${x.text}”`).join(', ')}.`); }
     case 'pay': { const hit = best(i.q, (await r.things()).filter((x) => x.type === 'money' && owes(x) && !x.data.paid), (x) => x.title); return answered({ say: `InFlite can’t pay anyone. ${hit[0] ? `Once you’ve paid it, say “I’ve paid ${hit[0].title}” and it’s marked off.` : 'It keeps track of what’s due and what’s been paid.'}`, used: hit.slice(0, 3).map((x) => usedOf(x, r.clock)), next: { label: 'Open Money', href: '/money' } }); }
-    case 'ask': return answered(await answer(i, r, { typed: asked, facts: await facts() }));
+    case 'ask': { const a = await answer(i, r, { typed: asked, facts: await facts() }); return a.none ? nearest(a) : answered(a); }
     case 'plan': {
       if (open?.offer && i.parts.length === 1) { const now = revised(open.offer, i.parts[0]!, r.clock); if (now) { if (now.steps.length === now.off.length) { await drop(open.id); return say('That was all of it, so the plan’s been thrown away.'); } const next = await offer({ ...open.offer, ...await without(open.offer, now.steps), off: now.off }); patchOffer(open.id, { state: 'gone' }); if (!open.offer.here) void call('plans.dismiss', { params: { id: open.offer.id } }).catch(() => {}); return { offer: next }; } }
-      const p = await propose(i, r, { typed: asked, facts: await facts(), id: newId, ...(await mayMail() ? {} : { noMail: me.peek()?.role === 'guest' ? 'guest' as const : 'off' as const }) }); if ('no' in p) return answered(p.no); const about = new Set(p.plan.steps.map((s) => s.target)); return { offer: await offer({ title: p.plan.title, steps: p.plan.steps, notes: p.plan.notes, on: p.plan.day, asked, from: (await r.things()).filter((x) => about.has(x.id)) }), foot: footOf(r) };
+      const p = await propose(i, r, { typed: asked, facts: await facts(), id: newId, ...(await mayMail() ? {} : { noMail: me.peek()?.role === 'guest' ? 'guest' as const : 'off' as const }) }); if ('no' in p) return p.no.none ? nearest(p.no) : answered(p.no); const about = new Set(p.plan.steps.map((s) => s.target)); return { offer: await offer({ title: p.plan.title, steps: p.plan.steps, notes: p.plan.notes, on: p.plan.day, asked, from: (await r.things()).filter((x) => about.has(x.id)) }), foot: footOf(r) };
     }
     case 'find': {
-      const all = await find(i.q, r); if (!i.question) return answered(all); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();
+      const all = await find(i.q, r); if (!i.question) return nearest(all, false); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();
       if (canWrite() && a.used.length) { stopping = new AbortController(); patch(id, { busy: 'reading' }); const said = await grounded(asked, a.used, stopping.signal).catch((e: unknown) => { if (r.offline) return ''; throw e; }); if (stopping.signal.aborted) return answered({ ...a, say: 'Stopped. This is what was found.' }); if (said !== null) return said ? { answer: { say: said, used: a.used }, foot: 'Put into words on this device, from what’s below. Check anything that matters.', model: true } : answered({ ...a, say: 'What’s here doesn’t answer that, and Ask won’t guess. This is the nearest.' }); }
-      return answered(a.used.length ? { ...a, say: `Ask can’t answer that from your records, but ${a.used.length === 1 ? 'this looks' : 'these look'} close.`, ...(e?.state === 'off' ? { next: { label: 'What a model would add', href: '/ask/device' } } : {}) } : { say: 'Nothing here answers that. Ask only knows what’s in your InFlite.', used: [] });
+      if (!a.used.length) return nearest({ say: 'Nothing here answers that. Ask only knows what’s in your InFlite.', used: [] });
+      return answered({ ...a, say: `Ask can’t answer that from your records, but ${a.used.length === 1 ? 'this looks' : 'these look'} close.`, ...(e?.state === 'off' ? { next: { label: 'What a model would add', href: '/ask/device' } } : {}) });
     }
   }
 }

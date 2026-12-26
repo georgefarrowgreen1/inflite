@@ -3,9 +3,12 @@
 // person typed is read this way. Nothing found in a record is, so a record can't ask for anything. Pure.
 import { MIN, addDays, dayAt, dayShort, daysFrom, instantOn } from '../../parts/words.ts';
 import { taxYear, taxYearOf } from '../money/earn.ts';
+import { everyday } from './everyday.ts';
 import { readWhen, tidy, type Clock, type When } from './when.ts';
 
-export type About = 'day' | 'next' | 'free' | 'thing' | 'with' | 'todo' | 'weather' | 'fitness' | 'money' | 'cost' | 'spent' | 'person' | 'birthdays' | 'expires' | 'list' | 'travel' | 'mail' | 'waiting' | 'why' | 'clock' | 'until' | 'removed' | Invested;
+export type About = 'day' | 'next' | 'free' | 'thing' | 'with' | 'todo' | 'weather' | 'fitness' | 'money' | 'cost' | 'spent' | 'person' | 'birthdays' | 'expires' | 'list' | 'travel' | 'mail' | 'waiting' | 'why' | 'clock' | 'until' | 'removed' | Judged | Invested;
+/** What takes looking at more than one thing to say: ./judge.ts. */
+export type Judged = 'should' | 'forgot' | 'unwell' | 'several' | 'outing' | 'ready' | 'fitter' | 'session' | 'both' | 'afford' | 'clocks' | 'leave' | 'write' | 'once';
 /** Of what someone has invested. */
 export type Invested = 'held' | 'dividends' | 'isa' | 'advice' | 'trade';
 /** What about it: its time, its place, who's coming, how long; or a person's number, address, email, birthday. */
@@ -19,10 +22,12 @@ export type Part =
   | { do: 'meal'; title: string; who: string[]; where?: string; when: When } | { do: 'move'; q: string; when: When; from?: When; by?: number } | { do: 'cancel'; q: string; when: When } | { do: 'done'; q: string; paid: boolean } | { do: 'rename'; q: string; title: string }
   | { do: 'put'; what: string[]; list: string } | { do: 'list'; title: string; lines: string[] } | { do: 'note'; text: string } | { do: 'message'; to: string[]; text: string; subject: string; way: 'mail' | 'any'; invite?: { title: string; when: When } }
   | { do: 'bill'; title: string; amount: number; currency: string; when: When } | { do: 'birthday'; who: string; when: When } | { do: 'trip'; title: string; place: string; when: When }
-  | { do: 'restore'; meant: Meant; /** the clause it was asked in */ text: string; all?: boolean; /** only the last so many to go */ last?: number };
+  | { do: 'restore'; meant: Meant; /** the clause it was asked in */ text: string; all?: boolean; /** only the last so many to go */ last?: number }
+  /* more than one thing at a time (./jobs.ts): what's loose put into a week, what to pack for a trip, a bill made into something to do */
+  | { do: 'week'; when: When } | { do: 'pack'; q?: string } | { do: 'owed'; q: string };
 export type Sport = 'ride' | 'run' | 'swim' | 'walk' | 'strength' | 'other';
 export type Intent =
-  | { kind: 'go'; href: string; label: string } | { kind: 'open'; q: string } | { kind: 'undo' } | { kind: 'fresh' } | { kind: 'yes' } | { kind: 'no' } | { kind: 'help' } | { kind: 'thanks' }
+  | { kind: 'go'; href: string; label: string; /** what's said of it, when it's more than that it's open */ say?: string } | { kind: 'open'; q: string } | { kind: 'undo' } | { kind: 'fresh' } | { kind: 'yes' } | { kind: 'no' } | { kind: 'help' } | { kind: 'thanks' }
   | { kind: 'memory' } | { kind: 'remember'; fact: string } | { kind: 'forget'; q: string } | { kind: 'sum'; say: string } | { kind: 'pay'; q: string }
   | Ask | { kind: 'plan'; parts: Part[]; day?: When } | { kind: 'wrong'; say: string } | { kind: 'find'; q: string; question: boolean };
 /** What the first generation's own rules add, once they've loaded: sums, and what sounds like something to remember. */
@@ -366,6 +371,8 @@ export function understand(raw: string, c: Clock, o: { was?: Intent; hive?: Help
   if ((m = /^forget (?:that |about |what i (?:said|told you) about )?(.+)$/i.exec(text)) && !/^(?:it|that)$/i.test(m[1]!)) return { kind: 'forget', q: /^(?:everything|all|all of it|everything about me)$/i.test(m[1]!) ? '' : m[1]!.replace(/[.\s]+$/, '') };
   if ((m = /^(?:remember|bear in mind|keep in mind)(?: that|:) (.+)$/is.exec(text) ?? /^remember (?!to\b|me\b|when\b)((?:my|i|we|our|that)\b.+)$/is.exec(text))) return { kind: 'remember', fact: curly(cap(m[1]!.trim().replace(/[.\s]+$/, ''))).slice(0, 280) };
   const sum = sumOf(t) ?? o.hive?.sum(text); if (sum) return { kind: 'sum', say: sum };
+  /* the everyday ways of asking for more than one thing's worth */
+  const daily = OPENS.test(text) && !/^find\b/i.test(text) ? null : everyday(text, c, { ask: (about, more = {}) => ({ kind: 'ask', about, when: { rest: '' }, ...more }), sport: sportOf, again: (s) => understand(s, c, o) }); if (daily) return daily.kind === 'ask' && daily.when.wrong ? { kind: 'wrong', say: daily.when.wrong } : daily;
   /* what's invested, when it says so itself */
   const after = o.was?.kind === 'ask' ? FOLLOWS.exec(text) : null, money = after || OPENS.test(text) ? null : investOf(text, c, o.was); if (money?.sure) return money.ask;
   /* going somewhere */

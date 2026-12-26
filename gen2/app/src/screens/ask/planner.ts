@@ -18,6 +18,7 @@ import { AHEAD, PARTS, best, clockOf, daysFromThings, firstName, fits, flat, kin
 import type { Clock, When } from './when.ts';
 import { isCash, owedAfter, paidPatch, type Cash } from '../money/sums.ts';
 import { weekOf } from './when.ts';
+import * as jobs from './jobs.ts';
 
 export interface Proposal { title: string; steps: Step[]; /** what's worth knowing before saying yes */ notes: string[]; day?: string }
 export type Planned = { plan: Proposal } | { no: Answer };
@@ -194,7 +195,7 @@ async function put({ r, m, notes }: Doing, p: Extract<Part, { do: 'put' }>): Pro
 async function step(d: Doing, p: Part, more = false): Promise<Made[]> {
   const { r, m, on } = d, c = r.clock, w = 'when' in p ? p.when : { rest: '' };
   switch (p.do) {
-    case 'session': return session(d, p); case 'meal': return mealPlan(d, p); case 'event': return event(d, p); case 'message': return message(d, p); case 'move': return move(d, p); case 'cancel': return cancel(d, p); case 'done': return done(d, p); case 'put': return put(d, p); case 'restore': return restore(d, p, more);
+    case 'session': return session(d, p); case 'meal': return mealPlan(d, p); case 'event': return event(d, p); case 'message': return message(d, p); case 'move': return move(d, p); case 'cancel': return cancel(d, p); case 'done': return done(d, p); case 'put': return put(d, p); case 'restore': return restore(d, p, more); case 'week': case 'pack': case 'owed': return job(d, p);
     case 'remind': { const time = w.time ?? (w.part ? PART_AT[w.part] : undefined), day = dayOf(w, c, time) ?? on, due = day && time ? instantOn(c.zone, day, time) : day; if (day && day < c.today) return no(`${cap(dayShort(day, c.today))} has gone already.`); if (w.note) d.notes.push(w.note); if (!due && /\bremind/i.test(m.typed)) d.notes.push('No day was said, so it’s a to-do and nothing will remind you. Say when and it will.'); return [add({ type: 'task', title: p.title, data: { ...(due ? { due } : {}), ...(due && time ? { alert: due } : {}), ...(w.repeat && due ? { repeat: w.repeat } : {}) } }, c, on)]; }
     case 'note': { const [first = '', ...rest] = p.text.split('\n'), title = first.length > 60 ? `${first.slice(0, 59)}…` : first, body = title === first ? rest.join('\n').trim() : p.text; d.notes.push('A note made here isn’t sealed. To seal one, write it in Library.'); return [add({ type: 'document', title, data: { kind: 'note', ...(body ? { body: bodyOf(body) } : {}) } }, c)]; }
     case 'list': return [add({ type: 'document', title: p.title, data: { kind: 'list', checks: checksOf(p.lines.join('\n'), check) } }, c)];
@@ -204,6 +205,12 @@ async function step(d: Doing, p: Part, more = false): Promise<Made[]> {
     case 'rename': { const { item: i } = await meant(r, p.q, m); await may(r, i); if (i.type === 'money' && !owes(i) && i.source === 'gen1-markets') return no(`${i.title} gets its name from the older InFlite, so it can’t be renamed until your investments have moved.`, [usedOf(i, c)]); return [swap(i, { title: p.title }, 'Rename', `“${i.title}” becomes “${p.title}”.`)]; }
   }
 }
+/** What a job can do with what's there: the very item it means, whatever else is called the same. */
+function handsOf(d: Doing): jobs.Hands {
+  const only = (i: Item): Records => ({ ...d.r, things: async () => (await d.r.things()).filter((x) => x.id === i.id || x.type !== i.type || flat(x.title) !== flat(i.title)) });
+  return { notes: d.notes, add: (item) => add(item, d.r.clock), move: async (i, day, time) => { try { return await move({ ...d, r: only(i) }, { do: 'move', q: i.title, when: { rest: '', day, ...(time ? { time } : {}) } }); } catch (e) { if (e instanceof Say) return []; throw e; } } };
+}
+async function job(d: Doing, p: Extract<Part, { do: 'week' | 'pack' | 'owed' }>): Promise<Made[]> { const h = handsOf(d), got = p.do === 'week' ? await jobs.week(d.r, p.when, h) : p.do === 'pack' ? await jobs.pack(d.r, p.q, h, check) : await jobs.owed(d.r, p.q, h); if ('no' in got) { d.notes.length = 0; throw new Say(got.no); } return got.steps; }
 const letters = 'abcdefghijklmnopqrst';
 /** What a plan's called afterwards, in the history and beside whatever it made. */
 const nameFor = (steps: Step[], day: string | undefined, c: Clock) => day ? `Plan for ${dated(day, c.today)}` : steps.length === 1 ? cap(steps[0]!.do === 'draft' ? `A message ${steps[0]!.say.split(':')[0]}` : steps[0]!.say.replace(/\.$/, '')).slice(0, 200) : `${count(steps.length, 'change')} you asked for`;
@@ -227,7 +234,7 @@ export async function propose(ask: Extract<Intent, { kind: 'plan' }>, r: Records
     const q = p.do === 'put' ? p.list : p.do === 'move' || p.do === 'cancel' || p.do === 'done' || p.do === 'rename' ? p.q : '', back = q ? out.find((s) => s.gone && fits(q, nameIn(s.gone)) > 0) : undefined; if (back && !(await r.things()).some((i) => i.title && fits(q, i.title) >= fits(q, nameIn(back.gone!)))) return no(`${goneIn(back.gone!)} isn’t back yet. Approve this first, then ask for the rest.`);
     const got = await step({ r: following(r, out), m, on, around: !!ask.day, notes }, p, ask.parts.length > 1); out.push(...got.filter((s) => !s.gone || !out.some((x) => x.target === s.target)));
   } catch (e) { if (!(e instanceof Say)) throw e; if (e.answer.choices) return { no: e.answer }; bad.push(e.answer); }
-  if (!out.length) return { no: bad[0] ? { ...bad[0], ...(notes.length ? { detail: notes.join(' ') } : {}) } : { say: 'There’s nothing to change.', detail: notes.join(' '), used: [], ...(on ? { next: { label: `Open ${dayShort(on, c.today)}`, href: `/day/${on}` } } : {}) } };
+  if (!out.length) return { no: bad[0] ? { ...bad[0], ...(notes.length ? { detail: notes.join(' ') } : {}) } : { ...(notes.length === 1 ? { say: notes[0]! } : { say: 'There’s nothing to change.', detail: notes.join(' ') }), used: [], ...(on ? { next: { label: `Open ${dayShort(on, c.today)}`, href: `/day/${on}` } } : {}) } };
   if (out.length > 20) return { no: { say: 'That’s more than 20 changes. Ask for some of them at a time.', used: [] } };
   // (on a day being planned, in the order it'll happen; then what's before it, then what's written)
   const place = (s: Made) => s.do === 'draft' ? 2 : on && s.when && /^\d\d:\d\d$/.test(s.when) ? 0 : 1; const inOrder = on ? inTurn([...out].sort((a, b) => place(a) - place(b) || (place(a) === 0 ? (a.when! < b.when! ? -1 : 1) : 0)), out) : out;

@@ -86,6 +86,8 @@ function Planner({ head, from, query, change, copy, ride, place }: { head: (end?
   useEffect(() => { if (busy && busy.of !== key) { stop.current?.abort(); stop.current = null; setBusy(null); } }, [key]);
   useEffect(() => { if (busy?.of === key || !next) return; const t = setTimeout(() => { void search('itself'); }, 350); return () => clearTimeout(t); }, [key, found, next, busy?.of]);
   const ask = () => { setTried(true); if (!key) { if (draft.places.length && draft.sort === 'loop') setTall('all'); return; } if (online.value) void search('asked'); };
+  // (come from Ask, where a loop of so many km was asked for: it's been asked for already)
+  useEffect(() => { if (query.find === '1' && !from && !found && key) ask(); }, []);
 
   /* -- it's left on this device whenever they go, and gone once it's kept -- */
   const done = useRef(false), touched = past.before.length > 0 || !!from || !was && !!found, of = change ? { change: change.id, ...(held ? { held } : {}) } : ride ? { for: ride.id } : {}, leaving = useRef<() => void>(() => {}); leaving.current = () => { if (!done.current && touched) void kept.set(DRAFT, draft.places.length ? { at: Date.now(), draft, found, ...of } satisfies Left : undefined).catch(() => {}); };
