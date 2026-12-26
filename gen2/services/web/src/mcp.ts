@@ -1,12 +1,13 @@
 // The Model Context Protocol, for assistants someone has allowed in: one address, no session of its own, and the same
 // routes, permissions and limits as everything else. A tool that changes things only ever puts a plan forward: see ./assist.ts.
-import { allowed, may, routes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
+import { Area, Refused, allowed, may, routes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
 import { z } from 'zod';
 import { used } from './apps.ts';
 import { Outcome, assist, assisted, atOnce, propose } from './assist.ts';
 import { asSystem, perform, refused, send } from './calls.ts';
 import type { World } from './env.ts';
-import { STOPPED, readUpTo } from './guard.ts';
+import { STOPPED, readUpTo, staying } from './guard.ts';
+import { BY_OTHERS, MOST, OTHERS, TOO_MUCH, about, lean } from './lean.ts';
 import { RELEASE, built, schema } from './openapi.ts';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -32,16 +33,29 @@ const allows = (a: Actor, t: Tool) => (!t.spec.scope || allowed(a, t.spec.scope)
 async function withMail(w: World, a: Actor, all: Tool[]) {
   if (!all.some((t) => t.spec.service === 'mail')) return all; const on = await send(w, 'mail.access', asSystem(a)).then((x) => x.on, () => false); return on ? all : all.filter((t) => t.spec.service !== 'mail');
 }
+/** Asking to see something that's off. It isn't a route of theirs, since it gives nothing and answers nothing: identity keeps that it was asked, and their person decides on InFlite's own page. Only an app has anyone to ask. */
+const MORE = { name: 'ask_for_more', title: 'Ask to see something that’s off', description: 'Ask to see something that’s off, such as Mail. It answers with a link to give the person: they decide there, for an hour or for good. Ask only when what they want needs it.', inputSchema: schema(z.object({ what: Area.describe('shared: what’s in the spaces they share. They choose which') }), 'input'), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } };
+async function askMore(w: World, a: Actor, args: unknown) {
+  const said = (text: string, isError?: true) => ({ content: [{ type: 'text', text }], ...(isError && { isError }) });
+  try {
+    if (a.held) throw new Refused('not_allowed', 'This app has been stopped in InFlite, so it can’t ask for anything for now.'); staying(a);
+    const what = Area.safeParse((args as { what?: unknown } | undefined)?.what).data; if (!what) throw new Refused('bad_request', `Ask for one of these: ${Area.options.join(', ')}.`);
+    const { open } = await send(w, 'access.want', asSystem(a), { body: { what } }); used(w, a, 'access.want'); return said(`${open}\n\nGive this link to the person. They decide in InFlite.`);
+  } catch (e) { return said(refused(e, w).message, true); }
+}
 async function use(w: World, a: Actor, params: Record<string, unknown>) {
+  if (params.name === MORE.name && a.via === 'app') return askMore(w, a, params.arguments);
   const name = String(params.name), t = tools.get(name), own = changes.get(name); if (!t && !own) return null;
   const args = params.arguments && typeof params.arguments === 'object' ? params.arguments as Record<string, unknown> : {};
   const pick = (s: Shape) => Object.fromEntries(Object.keys(s).filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
-  const answered = (body: unknown, more: object = {}) => ({ content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body, ...more });
+  const answered = (body: unknown, more: object = {}, first: string[] = []) => ({ content: [...first, JSON.stringify(body)].map((text) => ({ type: 'text', text })), structuredContent: body, ...more });
   try {
-    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps || name === 'undo_change') used(w, a, 'plans.make'); return answered(out, wrong ? { isError: true } : {}); }
-    if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); used(w, a, t.name); return answered({ ...out, plan }); }
-    const body = await perform(w, t.name, a, { params: pick(t.parts.params), query: pick(t.parts.query), body: t.spec.body ? pick(t.parts.body) : undefined }); used(w, a, t.name);
-    return answered(body);
+    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps) used(w, a, 'plans.make', { ids: [out.change] }); else if (name === 'undo_change' && !wrong) used(w, a, 'journal.undo', { ids: [out.change] }); return answered(out, wrong ? { isError: true } : {}); }
+    if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); used(w, a, t.name, { ids: [out.change] }); return answered({ ...out, plan }); }
+    const params = pick(t.parts.params), query = pick(t.parts.query), whole = await perform(w, t.name, a, { params, query, body: t.spec.body ? pick(t.parts.body) : undefined }), body = lean(t.name, whole);
+    // (what it isn't sent, it hasn't opened)
+    if (JSON.stringify(body).length > MOST) throw new Refused('too_big', TOO_MUCH);
+    used(w, a, t.name, about(t.name, { ...params, ...query }, whole)); return answered(body, {}, BY_OTHERS.has(t.name) ? [OTHERS] : []);
   } catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
 }
 /** What an app may be let see, a part at a time, in the words the person knows each by. */
@@ -59,7 +73,7 @@ async function answer(w: World, a: Actor, m: Ask) {
   switch (m.method) {
     case 'initialize': { const v = String(m.params?.protocolVersion ?? ''); return ok({ protocolVersion: VERSIONS.includes(v) ? v : VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'inflite', title: 'InFlite', version: RELEASE }, instructions: await hello(w, a) }); }
     case 'ping': return ok({});
-    case 'tools/list': return ok({ tools: (await withMail(w, a, [...tools.values()].filter((t) => allows(a, t)))).map((t) => t.about as object).concat(a.held ? [] : [...changes.values()].filter(({ t }) => allowed(a, t.scope)).map((t) => t.about)) });
+    case 'tools/list': return ok({ tools: (await withMail(w, a, [...tools.values()].filter((t) => allows(a, t)))).map((t) => t.about as object).concat(a.held ? [] : [...changes.values()].filter(({ t }) => allowed(a, t.scope)).map((t) => t.about), a.via === 'app' ? [MORE] : []) });
     case 'tools/call': { const r = await use(w, a, m.params ?? {}); return r ? ok(r) : failed(id, -32602, 'There’s no tool with that name.'); }
     default: return failed(id, -32601, 'InFlite doesn’t have that method.');
   }

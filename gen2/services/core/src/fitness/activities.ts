@@ -10,7 +10,7 @@ import { reaches, within } from '../spaces.ts';
 import { change, dataOf, findAll, journalled, toItem } from '../store.ts';
 import { quoted } from '../words.ts';
 import { distanceOf, lengthOf } from '../views/say.ts';
-import { aloneOf, outside, reached, unbinned, unsaid } from './alone.ts';
+import { aloneOf, outside, reached, unbinned, uncounted, unsaid } from './alone.ts';
 import { RIDE_ID, follow, fromSession, toSessions } from './arrive.ts';
 import { openStreams } from './bytes.ts';
 import { sentOf } from './sends.ts';
@@ -43,9 +43,9 @@ const whole = (n: number | null | undefined) => n ? Math.round(n) : undefined, M
 /** How each best is said: "20 min", "5 km". Those that aren't in it are only for the curve. */
 export const bestName = (kind: string, at: number): string | null => kind === 'distance' ? METRES[at] ?? (at < 1000 ? `${at} m` : `${at / 1000} km`) : LENGTHS.find(([s]) => s === at)?.[1] ?? null;
 export const SAID = JSON.stringify(LENGTHS.map(([s]) => s)), NAMED = (k: string, n: number) => `(${k}.kind = 'distance' OR ${k}.at IN (SELECT value FROM json_each(?${n})))`, /** For a best `b`, what's asked of those that beat it (or that it beats): more watts, or less time. Asked apart, each goes straight to them in the index */ KINDS = (ask: (than: '>' | '<') => string, beaten = false) => `CASE b.kind WHEN 'power' THEN ${ask(beaten ? '<' : '>')} WHEN 'distance' THEN ${ask(beaten ? '>' : '<')} END`;
-/** These as the list has them, with where each came from and what it was the best of. */
-export async function briefs(db: D1Database, me: string, rows: Listing[]): Promise<FitBrief[]> {
-  if (!rows.length) return []; const ids = JSON.stringify(rows.map((r) => r.item)), of = 'IN (SELECT value FROM json_each(?1))', others = (than: string) => `(SELECT 1 FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.value ${than} b.value AND ${unbinned('o.item')})`;
+/** These as the list has them, with where each came from and what it was the best of: of all that whoever's asking may be told of, as the records are. */
+export async function briefs(db: D1Database, who: Actor, rows: Listing[]): Promise<FitBrief[]> {
+  if (!rows.length) return []; const me = who.account, ids = JSON.stringify(rows.map((r) => r.item)), of = 'IN (SELECT value FROM json_each(?1))', others = (than: string) => `(SELECT 1 FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.value ${than} b.value AND ${unbinned('o.item')}${uncounted(who, 'o.item')})`;
   const [sources, bests] = await Promise.all([db.prepare(`SELECT item, source, said FROM fit_sources WHERE item ${of} ORDER BY at`).bind(ids).all<Pick<Src, 'item' | 'source' | 'said'>>(),
     // (a best is only news when there was one to beat)
     db.prepare(`SELECT b.item, b.kind, b.at FROM fit_bests b WHERE b.item ${of} AND ${NAMED('b', 3)} AND ${KINDS((than) => `EXISTS ${others(than)}`, true)} AND ${KINDS((than) => `NOT EXISTS ${others(than)}`)} ORDER BY b.kind, b.at`).bind(ids, me, SAID).all<{ item: string; kind: string; at: number }>()]);
@@ -81,10 +81,10 @@ async function reviewed(env: Env, f: Fit, workout: string | null): Promise<Revie
 const OURS = 'Fitness';
 async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
   const db = c.env.DB, me = c.actor.account, { row, fit: f, sources } = k, out = outside(c.actor), s = JSON.parse(f.sums) as Sum, used = usedOf(sources);
-  const [brief, session, shares, sent, same, places] = await Promise.all([briefs(db, me, [{ ...f, title: row.title, starts: row.starts, power: s.avgPwr ?? null, heart: s.avgHr ?? null, recorded: Number(!!(f.file || f.streams)) }]),
+  const [brief, session, shares, sent, same, places] = await Promise.all([briefs(db, c.actor, [{ ...f, title: row.title, starts: row.starts, power: s.avgPwr ?? null, heart: s.avgHr ?? null, recorded: Number(!!(f.file || f.streams)) }]),
     f.session ? db.prepare(`SELECT id, workout, given, state, went, revision FROM fit_sessions WHERE id = ?1 AND account = ?2${reached(c.actor, 'fit_sessions.id')}`).bind(f.session, me).first<{ id: string; workout: string; given: string | null; state: NonNullable<FitActivity['session']>['state']; went: string | null; revision: number }>() : null,
     sharesOf(db, me, f.item, within(c.actor, 's.space')), sentOf(db, f.item), likeIt(db, me, f, c.actor),
-    db.prepare(`SELECT b.kind, b.at, b.value, 1 + ${KINDS((than) => `(SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.value ${than} b.value AND ${unbinned('o.item')})`)} AS rank FROM fit_bests b WHERE b.item = ?1 AND ${NAMED('b', 3)} ORDER BY b.kind DESC, b.at`).bind(f.item, me, SAID).all<FitActivity['places'][number]>()]);
+    db.prepare(`SELECT b.kind, b.at, b.value, 1 + ${KINDS((than) => `(SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.value ${than} b.value AND ${unbinned('o.item')}${uncounted(c.actor, 'o.item')})`)} AS rank FROM fit_bests b WHERE b.item = ?1 AND ${NAMED('b', 3)} ORDER BY b.kind DESC, b.at`).bind(f.item, me, SAID).all<FitActivity['places'][number]>()]);
   const d = dataOf<'activity'>(row), asked = session?.given ?? session?.workout ?? null;
   return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device && f.device !== OURS ? f.device : undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x, c.actor.units), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),
     session: session ? { id: session.id, name: (JSON.parse(asked!) as Workout).name ?? '', state: session.state, went: session.went ? JSON.parse(session.went) as NonNullable<FitActivity['session']>['went'] : null, revision: session.revision, review: await reviewed(c.env, f, asked) } : null, shares, sent, alone: aloneOf(sources), same, places: places.results.map((p) => ({ ...p })) };
@@ -100,7 +100,7 @@ export const activityViews: Pick<Handlers<'core', Env>, 'fitness.activities' | '
     const where = `${and.join(' AND ')}${told}`, table = 'fit_activities a JOIN items i ON i.id = a.item', total = await db.prepare(`SELECT count(*) AS n FROM ${q ? table : 'fit_activities a'} WHERE ${where}`).bind(...bind).first<number>('n') ?? 0, by = SORT[sort], after = readCursor(cursor); let more = '';
     // (one read on from another order, or made up, begins again)
     if (after?.[0] === sort && after.length === 4 && after.slice(1, 3).every((v) => typeof v === 'number') && typeof after[3] === 'string') { bind.push(...after.slice(1)); const n = bind.length; more = ` AND (${by}, a.start, a.item) < (?${n - 2}, ?${n - 1}, ?${n})`; }
-    bind.push(limit + 1); const { results } = await db.prepare(`SELECT ${BRIEF}, ${by} AS "by" FROM ${table} WHERE ${where}${more} ORDER BY ${by} DESC, a.start DESC, a.item DESC LIMIT ?${bind.length}`).bind(...bind).all<Listing & { by: number }>(), page = results.slice(0, limit), last = page.at(-1), all = await briefs(db, c.actor.account, page);
+    bind.push(limit + 1); const { results } = await db.prepare(`SELECT ${BRIEF}, ${by} AS "by" FROM ${table} WHERE ${where}${more} ORDER BY ${by} DESC, a.start DESC, a.item DESC LIMIT ?${bind.length}`).bind(...bind).all<Listing & { by: number }>(), page = results.slice(0, limit), last = page.at(-1), all = await briefs(db, c.actor, page);
     return { activities: outside(c.actor) ? all.map((x) => ({ ...x, shape: undefined })) : all, next: results.length > limit && last ? cursorOf(sort, last.by, last.start, last.item) : null, count: total };
   },
   async 'fitness.activity'(c) { return whole1(c, await mine(c, c.params.id)); },
@@ -113,7 +113,8 @@ export const activityViews: Pick<Handlers<'core', Env>, 'fitness.activities' | '
     if (title !== undefined || Object.keys(data).length) journal = (await change(as, id, { version, ...(title === undefined ? {} : { title }), ...(Object.keys(data).length ? { data: data as never } : {}) })).journal;
     if ([effort, gear, session].some((v) => v !== undefined)) {
       const nums = await numbersFor(c, me); await steadily(async () => {
-        const now = await mine(c, id), f = now.fit, it = now.row.id, set = { ...(effort === undefined ? {} : { effort }), ...(gear === undefined ? {} : { gear }), ...(session === undefined || session === f.session ? {} : { session: null, apart: true }) }, said = [effort === undefined || effort === f.effort ? '' : effort === null ? 'how hard it was, to nothing said' : `how hard it was, to ${effort} out of 10`, gear === undefined || gear === f.gear ? '' : 'what you used', session === undefined || session === f.session ? '' : 'which session it was'].filter(Boolean); if (!said.length) return;
+        // (a session it wasn't let see is none, to an app, and stays as it is)
+        const now = await mine(c, id), f = now.fit, it = now.row.id, its = f.session && (c.actor.spaces === undefined || await db.prepare(`SELECT 1 FROM fit_sessions WHERE id = ?1${reached(c.actor, 'fit_sessions.id')}`).bind(f.session).first()) ? f.session : null, set = { ...(effort === undefined ? {} : { effort }), ...(gear === undefined ? {} : { gear }), ...(session === undefined || session === its ? {} : { session: null, apart: true }) }, said = [effort === undefined || effort === f.effort ? '' : effort === null ? 'how hard it was, to nothing said' : `how hard it was, to ${effort} out of 10`, gear === undefined || gear === f.gear ? '' : 'what you used', session === undefined || session === its ? '' : 'which session it was'].filter(Boolean); if (!said.length) return;
         const s = await settle(c, me, nums, { id: it, was: now.row, fit: f, sources: now.sources, still: true, set }), off = f.session && 'session' in set ? await fromSession(c, f.session, it) : { writes: [], also: [] }, on = session && 'session' in set ? await toSessions(c, me, [s], session) : { writes: [], also: [] }, e = { ...line(c, me, `Changed ${said.join(' and ')}: ${quoted(toItem(now.row, c.actor))}`, 'you', c.actor.name), item: it };
         await save(c, me, { nums, steps: [s], writes: [...off.writes, ...on.writes], also: [...off.also, ...on.also], entries: journal ? [] : journalled(db, [e]) }); journal ||= e.id;
       }, () => new Refused('busy', 'That’s changing just now. Try again in a moment.', { retry: 5 }));

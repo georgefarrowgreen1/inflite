@@ -475,6 +475,23 @@ Change what an app may reach. Less is at once; more is for someone who’s just 
 - Sent in the body: `{ scopes?: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces?: "all" | string[], acts?: "ask" | "own", until?: string | null, more?: { scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], spaces: string[], until: string } }`
 - Answer: `{ access: Access }`
 
+### GET /v2/access/{id}/wanted
+
+What an app is asking to see, if it asked in the last ten minutes. `access.wanted`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ name: string, what: "day" | "notes" | "people" | "training" | "mail" | "money" | "shared", known: boolean, reach: Reach }`
+
+### POST /v2/access/{id}/more
+
+Let an app see what it’s asking to, or don’t. Yes is for someone who’s just confirmed it’s them. `access.more`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ yes: false, what: "day" | "notes" | "people" | "training" | "mail" | "money" | "shared" } | { yes: true, what: "day" | "notes" | "people" | "training" | "mail" | "money" | "shared", spaces?: string[], hour: boolean }`
+- Answer: `{ ok: true }`
+
 ### POST /v2/access/not-me
 
 This wasn’t me: end every other sign-in, app, token and connection and, just after confirming it’s you, every other key. `access.notme`
@@ -2769,6 +2786,14 @@ Find ways to ride: through places, or a loop. `routes.find`
 
 ## The front door itself
 
+### GET /v2/access/{id}/did
+
+What an app or a token has opened and changed in the last thirty days, newest first. `access.did`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ did: { at: string, say: string, titles: string[], undo?: string }[] }`
+
 ### GET /v2/apps/ask
 
 What an outside app wants. `app.ask`
@@ -2865,6 +2890,8 @@ Never served by the front door: only services bound to each other can call these
 | `actor.of` | identity | An account acting in the background, for a connector or a rule |
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
 | `access.used` | identity | An app or a token asked for something: its name, for “What can get in”, and never what was in it |
+| `access.done` | identity | What an app or a token of theirs was given in the last thirty days, newest first |
+| `access.want` | identity | An app asks to see something that’s off. Which app is whoever’s asking, and never in what’s sent |
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.join` | identity | The same, once the front door has asked everyone |
 | `identity.help` | identity | Make the way in that `people.help` was asked for |
@@ -2938,6 +2965,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.marked` | mail | What it’s been told |
 | `mail.seen` | mail | What was read or put away in a connected mailbox |
 | `mail.stopping` | mail | Where to ask a sender to stop; not_found once that’s settled |
+| `mail.titles` | mail | What these conversations are about: only theirs, and only what’s still here |
 | `mail.stopped` | mail | What came of asking |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
@@ -2969,6 +2997,7 @@ Never served by the front door: only services bound to each other can call these
 | `keys.parted` | identity | `account` has blocked `other`, who can’t help them back in any more |
 | `people.parted` | core | These two aren’t friends any more, or one has blocked the other |
 | `people.apart` | core | Whether either of these two has blocked the other |
+| `titles` | core | What these things are called now, and how these plans stand: only theirs, and only what’s still here |
 | `photo.some` | core | Which of these people have a photo |
 | `routes.health` | routes | How the route planner is |
 | `status.owners` | status | The public halves of the owner’s passkeys, so that they can sign in to the status page when nothing else answers |

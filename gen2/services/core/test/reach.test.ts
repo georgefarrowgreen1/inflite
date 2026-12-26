@@ -174,6 +174,11 @@ async function moved(mode: 'do' | 'suggest'): Promise<S & { ride: string }> {
   const s = await scene(), day = ahead(1); s.id.clash = (await add(s.env, maya, { type: 'event', title: 'ZEBRA viewing', space: HOUSE, starts: at(day, '12:30'), ends: at(day, '13:30'), data: {} } as NewItem)).id; s.id.moved = (await add(s.env, maya, { type: 'activity', title: 'Evening spin', starts: at(day, '12:00'), ends: at(day, '13:00'), data: { sport: 'ride', planned: true, minutes: 60 } } as NewItem)).id;
   const out = await online(sky, async () => { await s.core.ok(maya, 'rules.set', { params: { id: 'ride-weather' }, body: { mode } }); return s.core.ok(background(maya, 'rule'), 'rules.run'); }); assert.ok(mode === 'do' ? out.did > 0 : out.suggested > 0, JSON.stringify(out)); return { ...s, ride: s.id.moved! };
 }
+/** Another ride of hers that's only hers, which only Strava knows of. */
+async function own1(s: S, k: string, h: number, power: number): Promise<void> {
+  s.id[k] = (await add(s.env, maya, { type: 'activity', title: 'Another ride', starts: new Date(T - h * H).toISOString(), ends: new Date(T - (h - 1) * H).toISOString(), data: { sport: 'ride', planned: false, done: true, minutes: 60, distance: 25000 } } as NewItem, {}, T - H)).id;
+  await s.run("INSERT OR REPLACE INTO fit_activities (item, account, start, day, sport, seconds, metres, climb, load, how, sums, worked, updated) VALUES (?1, ?2, ?3, ?4, 'ride', 3600, 25000, 300, 60, 'power', '{\"secs\":3600,\"moving\":3600}', 99, 1)", s.id[k], maya.account, T - h * H, dayOf(T - h * H)); await s.run("INSERT INTO fit_bests (item, kind, at, value, account, sport, day) VALUES (?1, 'power', 300, ?2, ?3, 'ride', ?4)", s.id[k], power, maya.account, dayOf(T - h * H)); await s.run("INSERT INTO fit_sources (account, source, ref, item, said, at) VALUES (?1, 'strava', 's1', ?2, '{}', 1)", maya.account, s.id[k]);
+}
 describe('nor through InFlite’s own notes', () => {
   for (const mode of ['do', 'suggest'] as const) test(mode, async () => {
     const s = await moved(mode), mine = async (who: Actor) => JSON.parse((await say(s, who, 'items.get', { params: { id: s.ride } })).text) as { item: { starts: string; because?: { title: string; text?: string } }; history: { say: string; why?: string; by: string }[] }, days = { query: { from: today, to: ahead(4) } };
@@ -202,9 +207,29 @@ test('something she took out of the household says nothing of having been there,
   const paid = await add(s.env, maya, { type: 'money', title: 'My phone', allDay: ago(28), data: { kind: 'payment', amount: -900, currency: 'GBP' } } as NewItem), kept = JSON.parse((await say(s, maya, 'money.past.keep', { params: { id: s.id.mybill }, body: { payments: [{ id: paid.id, on: ago(28) }] } })).text) as { journal: string }; assert.ok((await past(maya, 'mybill')).some((x) => x.id === kept.journal)); assert.ok(!(await past(limited, 'mybill')).some((x) => x.id === kept.journal)); assert.equal((await undo(limited, kept.journal)).code, 'not_allowed'); assert.equal((await undo(whole, kept.journal)).ok, true);
   const into = await change('mine', { version: 1, title: 'Our list' }); await change('mine', { version: 2, space: HOUSE }); assert.deepEqual([await undo(limited, into), await undo(whole, into)].map((r) => r.code), ['not_found', 'cannot']); const list = async (who: Actor) => (await say(s, who, 'journal.list', { query: { limit: 100 } })).text; assert.ok((await list(maya)).includes('Our list')); assert.ok(!(await list(narrowed['the same, by hand'])).includes('Our list'));
 });
-test('a recording of a ride that’s kept in the household by now isn’t said to be that ride', async () => {
+test('a recording of a ride that’s kept in the household by now is a ride by itself, and that one stays as it was', async () => {
   const s = await scene(), send = async (who: Actor) => { const r = await say(s, who, 'fitness.add', { query: { name: 'a.gpx' }, raw: gpx }), { added, already } = JSON.parse(r.text.slice(r.text.indexOf('{'))) as { added: string[]; already: string[] }; return { added, already }; };
-  const { added } = await send(limited); assert.equal(added.length, 1); assert.deepEqual(await send(limited), { added: [], already: added }); await s.run('UPDATE items SET space = ?1 WHERE id = ?2', HOUSE, added[0]); assert.deepEqual([await send(limited), await send(whole)], [{ added: [], already: [] }, { added: [], already: added }]);
+  const { added } = await send(limited); assert.equal(added.length, 1); assert.deepEqual(await send(limited), { added: [], already: added }); await s.run('UPDATE items SET space = ?1 WHERE id = ?2', HOUSE, added[0]); const was = await house(s), again = await send(limited); assert.equal(again.added.length, 1); assert.notEqual(again.added[0], added[0]); assert.deepEqual(await send(limited), { added: [], already: again.added }); assert.equal(await house(s), was); assert.deepEqual(await send(whole), { added: [], already: added });
+  // (kept there too in its turn, it's the same again)
+  await s.run('UPDATE items SET space = ?1 WHERE id = ?2', HOUSE, again.added[0]); const third = await send(limited); assert.equal(third.added.length, 1); assert.deepEqual(await send(limited), { added: [], already: third.added });
+});
+test('a birthday she said yes to being told of doesn’t say whose it is, if they’re only in the household', async () => {
+  const s = await scene(); await s.core.ok(maya, 'rules.set', { params: { id: 'birthdays' }, body: { mode: 'suggest' } }); await online(sky, () => s.core.ok(background(maya, 'rule'), 'rules.run')); const plan = (await s.db.prepare("SELECT id, title FROM plans WHERE title LIKE '%birthday%'").first<{ id: string; title: string }>())!; assert.match(plan.title, /ZEBRA plumber’s birthday is on /);
+  await s.core.ok(maya, 'plans.approve', { params: { id: plan.id }, body: {} }); const made = (await s.db.prepare("SELECT id FROM items WHERE title = 'Wish ZEBRA plumber a happy birthday'").first<string>('id'))!, because = async (who: Actor) => (JSON.parse((await say(s, who, 'items.get', { params: { id: made } })).text) as { item: { because: { title: string; text?: string } } }).item.because;
+  for (const who of [maya, whole]) assert.equal((await because(who)).title, plan.title); for (const [n, who] of Object.entries(narrowed)) { const b = await because(who); assert.deepEqual([b.title, b.text], ['InFlite changed this', undefined], n); }
+  // (what the task's called is hers: she said yes to it, in her own space. With that put another way, and less its link, which is only an id, there's nothing left of them)
+  await s.run("UPDATE items SET title = 'Ring them', links = '[]' WHERE id = ?1", made); for (const name of ['items.list', 'day.get']) assert.equal((await told(s, name, narrowed)).wrong.join('\n'), '', name);
+});
+test('only what’s known to name nobody is said of what a rule did', async () => {
+  const s = await scene(), title = async (t: string, by = 'rule') => { await s.run("UPDATE items SET because = json_object('title', ?2, 'by', ?3, 'at', ?4, 'journal', 'jrn_x', 'undo', json('false'), 'v', 1) WHERE id = ?1", s.id.asked, t, by, new Date(T).toISOString()); const of = async (who: Actor) => (JSON.parse((await say(s, who, 'items.get', { params: { id: s.id.asked } })).text) as { item: { because: { title: string } } }).item.because.title; assert.equal(await of(maya), t); return of(limited); };
+  for (const t of ['Moved from 12:00', 'Set off at 09:05', 'From your mail', 'A ride you usually do', 'Added by your plan']) assert.equal(await title(t), t);
+  for (const t of ['Was Hills with Tom', 'Set off at 09:05 for “Lunch with Tom”', 'Moved from 12:00 for Tom', 'Tom: From your mail', 'Moved from 12:00\nTom', 'Tom’s birthday is today', '']) assert.equal(await title(t), 'InFlite changed this', t); assert.equal(await title('From your mail', 'connector'), 'InFlite changed this');
+});
+test('a ride’s best, its rank and the records are of the same rides', async () => {
+  const s = await scene(), of = async (who: Actor) => { const records = JSON.parse((await say(s, who, 'fitness.records', { query: {} })).text) as { bests: { at: number; id: string }[] }, best = records.bests.find((b) => b.at === 300)!.id, ride = (JSON.parse((await say(s, who, 'fitness.activity', { params: { id: best } })).text)) as { records: string[]; places: { at: number; rank: number }[] }; return [best, ride.records.includes('Best 5 min'), ride.places.find((p) => p.at === 300)!.rank]; };
+  await s.run("UPDATE fit_bests SET value = 310 WHERE item = ?1", s.id.own); assert.deepEqual(await of(maya), [s.id.done, true, 1]); for (const who of [limited, alone]) assert.deepEqual(await of(who), [s.id.own, true, 1]);
+  // (one that only Strava knows of is kept from an app too, and so isn't counted)
+  await own1(s, 'strava', 70, 330); assert.deepEqual(await of(limited), [s.id.own, true, 1]); await s.run("UPDATE fit_sources SET source = 'wahoo' WHERE source = 'strava'"); assert.deepEqual(await of(limited), [s.id.strava, true, 1]);
 });
 test('a plan InFlite makes for her is made of all she has, whoever’s change it was that asked for it', async () => {
   const s = await scene(); await s.run("DELETE FROM fit_races WHERE id = 'rac_myrace'"); await s.run('UPDATE items SET deleted = 1, gone = 1 WHERE id = ?1', s.id.myrace); await online(sky, async () => { const { version } = await s.core.ok(maya, 'fitness.get'); await s.core.ok(maya, 'fitness.set', { body: { version, settings: { days: [60, 60, 60, 60, 60, 120, 90], plan: { is: 'rhythm', since: today } } } }); });
@@ -232,10 +257,23 @@ const READS: Record<string, [number, string]> = {
   'pays.ts': [1, 'whether a payment’s owner may change its bill, which says nothing of whoever’s asking'], 'fitness/shares.ts': [11, 'of spaces from `visible`, or of her own as she shows something there on her own screens'],
   'stored.ts': [1, 'which kept answers to forget when something’s gone for good'], 'leave.ts': [3, 'her own copy of everything, and her leaving: neither is a route an app can call'], 'households.ts': [10, 'the spaces themselves, which no app can call'],
 };
+/** And where her rides, their bests and her sessions are read without asking what an app was let have: nearly all by whose they are, which isn't the same thing. (Carrying them over from before isn't here: no app can ask for that.) */
+const RIDES: Record<string, [number, string]> = {
+  'fitness/activities.ts': [1, 'of rides that were found by then: what beat them is asked for with `uncounted`'], 'fitness/bests.ts': [1, 'which lengths there are at all: what’s best at each is asked for with `unsaid`'], 'fitness/sessions.ts': [1, 'one by its id, which is then only answered with if it’s in reach'],
+  'fitness/arrive.ts': [6, 'what’s being written, by ids that were found by then, and how many rides there’s room for'], 'fitness/kept.ts': [3, 'guards on what’s being written, by id'], 'fitness/races.ts': [1, 'whether what a race is said to have been is a ride: no app can say so'],
+  'fitness/plan.ts': [4, 'the plan, which is made of all she has, whoever asks'], 'fitness/work.ts': [4, 'her numbers worked out again, of all she has, and guards on that'], 'fitness/numbers.ts': [1, 'the rides to work out again when a number’s changed, which no app can do'],
+  'fitness/sources.ts': [1, 'her connections’ own page, which no app can call'], 'fitness/shares.ts': [7, 'what’s shown in a space, which no app can call'], 'fitness/leave.ts': [5, 'her own copy of everything, and her leaving'], 'fitness/bytes.ts': [1, 'which files are still wanted'],
+  'fitness/same.ts': [1, 'a connection that’s ended'], 'fitness/sends.ts': [2, 'what’s to be sent on to her other services, on the clock'], 'fitness/tell.ts': [3, 'what she’s told herself of a ride that’s just come'], 'fitness/tick.ts': [1, 'on the clock'], 'fitness/usual.ts': [1, 'a rule of hers, on the clock'], 'stored.ts': [1, 'when a ride began, as it’s put back'],
+};
+/** How many lines of each file have this in them, and not that. */
+const lines = (has: RegExp, less: RegExp): Record<string, number> => { const src = new URL('../src/', import.meta.url).pathname, found: Record<string, number> = {}; for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' })) if (f.endsWith('.ts')) for (const line of readFileSync(join(src, f), 'utf8').split('\n')) if (has.test(line) && !less.test(line)) found[f] = (found[f] ?? 0) + 1; return found; };
+const counts = (of: Record<string, [number, string]>) => Object.fromEntries(Object.entries(of).map(([f, [n]]) => [f, n]));
+test('so are her rides and sessions', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(lines(/\b(FROM|JOIN) fit_(bests|activities|sessions)\b/, /\b(reached|unsaid|uncounted|reaches)\(/)).filter(([f]) => !f.startsWith('carry/'))), counts(RIDES));
+  for (const n of ['fitness.sources', 'fitness.sources.again', 'fitness.number.set', 'races.set', 'share.board', 'share.set', 'fitness.send'] as const) assert.ok(n in routes && !('scope' in (routes as any)[n] && (routes as any)[n].scope), n);
+});
 test('members is read in one place, or for a reason', () => {
-  const src = new URL('../src/', import.meta.url).pathname, found: Record<string, number> = {};
-  for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' })) if (f.endsWith('.ts')) for (const line of readFileSync(join(src, f), 'utf8').split('\n')) if (/\b(FROM|JOIN) members\b/.test(line) && !/\$\{(within|given)\(\w*(\.\w+)*, '(\w+\.)?space'\)\}/.test(line)) found[f] = (found[f] ?? 0) + 1;
-  assert.deepEqual(found, Object.fromEntries(Object.entries(READS).map(([f, [n]]) => [f, n])));
+  assert.deepEqual(lines(/\b(FROM|JOIN) members\b/, /\$\{(within|given)\(\w*(\.\w+)*, '(\w+\.)?space'\)\}/), counts(READS));
   // (and no route that's said here to be out of an app's reach has been put in it)
   for (const n of ['spaces.list', 'spaces.make', 'share.kudos', 'share.say', 'share.board', 'account.export', 'plans.list', 'journal.list', 'rules.list', 'fitness.set', 'plan.preview'] as const) if (n in routes) assert.ok(!('scope' in (routes as any)[n] && (routes as any)[n].scope), n);
 });

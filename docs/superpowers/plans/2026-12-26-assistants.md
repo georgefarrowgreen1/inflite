@@ -382,10 +382,10 @@ The page shows InFlite's own words for each step, who asked, Approve and Don't, 
 ```ts
 // services/web/src/assist.ts
 export const byForm: (plan: Plan, access: { known: boolean; reach: Reach }, can: ClientCapabilities) => boolean;
-// true only if `mine` holds for every step, known, no mail in reach, acts is 'chat', and can.elicitation.form is there
+// true only if every step is a `create` that `mine` allows, known, no mail in reach, acts is 'chat', and can.elicitation.form is there
 ```
 
-`Reach.acts` gains `'chat'`, between `'ask'` and `'own'`. `wider` counts it as more than `ask` and less than `own`, so choosing it needs a passkey. It's refused with `mail:read` or an app that isn't `known`, as `own` is with Mail. An older release doesn't know the word and reads it as `ask`. Exact words: `Ask me in the chat`, `For small things of my own. The rest is in InFlite`. The done page offers `Next time, say yes in the chat?` once, for the first plan that `byForm` would have allowed but for `acts`.
+`Reach.acts` gains `'chat'`, between `'ask'` and `'own'`. `wider` counts it as more than `ask` and less than `own`, so choosing it needs a passkey. It's refused with `mail:read` or an app that isn't `known`, as `own` is with Mail. An older release doesn't know the word and reads it as `ask`. Exact words: `Ask me in the chat`, `For new things of my own. Anything else is in InFlite`. The done page offers `Next time, say yes in the chat?` once, for the first plan that `byForm` would have allowed but for `acts`.
 
 When `byForm` is true, the answer is `input_required` with `method: 'elicitation/create'`, `mode: 'form'`. The message is `Add these to InFlite? They're only yours.` There's one boolean for each step, named `s0` to `s4`, `default: true`, with the step's own words as its title. Otherwise it's Task 9's link, and then `waiting`.
 

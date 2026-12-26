@@ -1,9 +1,9 @@
 // What an assistant may reach, in words, and what comes of changing it. Pure. What holds it to this is the server: here it's only said and asked for.
-import type { AnswerOf, Reach, Scope } from '@inflite/contract';
+import type { AnswerOf, Area as Asked, Reach, Scope } from '@inflite/contract';
 import { along, areas } from '@inflite/client/scopes.ts';
 import { movedSaid } from './coming-back.ts';
 import type { Way } from './getting-in.ts';
-import { DAY, MIN, cap, count, dayAt, dayShort, listOf } from './words.ts';
+import { DAY, MIN, cap, count, dayAt, dayShort, listOf, timeAt } from './words.ts';
 
 export type AreaId = (typeof areas)[number][0];
 export interface Area { id: AreaId; label: string; scopes: readonly Scope[] }
@@ -86,6 +86,22 @@ export function cameSaid(w: Pick<Way, 'reach'>): string {
   const r = w.reach; if (!r) return ''; const on = AREAS.filter((a) => has(r.scopes, a)).map((a) => a.id === 'day' ? 'your day' : a.label.toLowerCase()), acts = !asks(r.scopes).length ? 'can’t change anything' : r.acts === 'own' ? 'changes your own things at once' : 'asks before it changes anything';
   return `It can see ${on.includes('your day') ? 'your day' : on.length ? listOf(on) : 'nothing yet'}, and ${acts}.`;
 }
+
+/* ---- one that's asking for more ---- */
+const NAMED: Record<Asked, string> = { day: 'your day and tasks', notes: 'your notes', people: 'your people', training: 'your training', mail: 'Mail', money: 'Money', shared: 'something shared' };
+/** What's asked, and what each answer comes to. While something else is on for an hour, what's added goes off with it. */
+export function moreSaid(q: { name: string; what: Asked; reach: Reach }, spaces: Shared[], { now, zone }: { now: number; zone: string }): { title: string; heed?: string; hour: string; after: string; ends?: string } {
+  const m = q.reach.more, till = m && Date.parse(m.until) > now ? m.until : null, on = till ? [...AREAS.filter((a) => has(m!.scopes, a)).map((a) => NAMED[a.id]), ...spaces.filter((s) => m!.spaces.includes(s.id)).map((s) => s.name)] : [], name = NAMED[q.what], many = ['notes', 'people', 'day'].includes(q.what);
+  const then = till ? `It can see ${on.length ? listOf(on) : 'something else'} until ${timeAt(zone, till)}, and this would go off then too.` : q.what === 'mail' ? 'After an hour it can’t open Mail any more.' : `After an hour ${many ? 'they’re' : 'it’s'} off again by ${many ? 'themselves' : 'itself'}.`;
+  return {
+    title: `Let ${q.name} see ${name}?`, ...(q.what === 'mail' && { heed: 'While it can read Mail, it asks before every change. An email could hold words meant to steer it.' }), hour: till ? `Until ${timeAt(zone, till)}` : 'For an hour',
+    after: `${then} ${q.what === 'mail' ? 'It keeps asking first until you say it needn’t. ' : q.what === 'shared' ? 'It still asks before it changes anything shared. ' : ''}Letting it see more uses your passkey.`,
+    ...(q.reach.until !== null && { ends: `All it has ends ${((d) => d === 'today' || d === 'tomorrow' ? d : `on ${d}`)(dayShort(dayAt(zone, q.reach.until), dayAt(zone, now)))}, unless you change how long it lasts.` }),
+  };
+}
+/** What was said to it, once it has been. `till`: when it goes off again, if it does. */
+export const answeredSaid = (name: string, what: Asked, yes: boolean, till: string | null): { title: string; lead: string } => yes ? { title: `${name} can see ${NAMED[what]}`, lead: `${till ? `Until ${till}` : 'Until you end it'}. You can go back to ${name}.` }
+  : { title: 'Nothing’s changed', lead: `${name} can’t see ${what === 'shared' ? 'anything more that’s shared' : NAMED[what]}, and can’t ask for that again for a day. You can go back to it.` };
 
 type Given = AnswerOf<'day.get'>; type Moment = Given['days'][number]['moments'][number];
 /** The day as it is, and whether each thing in it is in the day the assistant's given. */

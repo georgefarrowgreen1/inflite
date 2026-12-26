@@ -174,6 +174,11 @@ async function once(c: Ctx, today: string, clear?: true): Promise<{ changed: str
 const keptNear = async (db: D1Database, me: string, today: string, was: Was): Promise<Set<string>> => { const ids = Object.keys(was); if (!ids.length) return new Set(); return new Set((await db.prepare("SELECT id FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND (all_day >= ?2 OR starts >= ?3 OR deleted >= ?3)").bind(JSON.stringify(ids), addDays(today, -1), Date.parse(`${addDays(today, -2)}T00:00:00Z`)).all<{ id: string }>()).results.map((r) => r.id)); };
 
 /* ---- seeing it ---- */
+/** What a week's for, to whoever's asking. A rhythm eases off for the eighteen days before a race, so to an app that can't see one there it says nothing of the week: it'd be told of a race, and about when. (A programme's weeks are laid out with no race in mind.) */
+async function phaseFor(c: Ctx, p: Person | null, today: string): Promise<(from: string) => Phase> {
+  const of = new Map((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), told = (from: string) => of.get(from) ?? null; if (c.actor.spaces === undefined || p?.settings.plan.is === 'programme') return told;
+  const races = await racesOf(c, { from: today }); return (from) => { const is = told(from); return (is === 'taper' || is === 'race') && !races.some((r) => { const away = daysFrom(from, r.day); return away >= 0 && away < 18; }) ? null : is; };
+}
 /** What a plan comes to, in a line: how long a week, when it's easier, and how it ends. */
 function expects(s: FitSettings, made: PlanMade, race: PlanAsk['race'], today: string, minutes: (from: string) => number): string {
   if (s.plan.is === 'none') return 'No plan. Your activities stay, and what’s planned from tomorrow goes.'; const each = made.weeks.map((w) => ({ ...w, minutes: minutes(w.from) })), whole = each.filter((w) => w.from >= today || w.from === each[0]?.from && weekday(today) === 1), lasts = s.plan.is === 'programme';
@@ -188,8 +193,8 @@ export const planViews: Pick<Views, 'plan.get' | 'plan.preview'> = {
   async 'plan.get'(c) {
     // (no more than 120 days are answered for, however many are asked)
     const { from } = c.query, last = addDays(from, 120), to = c.query.to < last ? c.query.to : last, db = c.env.DB, me = c.actor.account, now = +c.now, [sessions, p, { results }] = await Promise.all([sessionsOf(c, from, to), personOf(db, me),
-      db.prepare("SELECT at, say FROM journal WHERE space = ?1 AND at > ?2 AND by = 'rule' AND who = ?3 AND undoes IS NULL AND undone IS NULL ORDER BY at DESC, rowid DESC LIMIT 20").bind(me, now - 14 * DAY, WHO).all<{ at: number; say: string }>()]), phase = new Map((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), weeks: OutputOf<'plan.get'>['weeks'] = [];
-    for (let m = addDays(from, 1 - weekday(from)); m < to; m = addDays(m, 7)) weeks.push({ from: m, phase: phase.get(m) ?? null }); return { sessions, weeks, changed: results.map((r) => ({ at: iso(r.at), say: c.actor.spaces === undefined ? r.say : CHANGED })) };
+      db.prepare("SELECT at, say FROM journal WHERE space = ?1 AND at > ?2 AND by = 'rule' AND who = ?3 AND undoes IS NULL AND undone IS NULL ORDER BY at DESC, rowid DESC LIMIT 20").bind(me, now - 14 * DAY, WHO).all<{ at: number; say: string }>()]), phase = await phaseFor(c, p, dayAt(zoneOr(c.actor.zone), now)), weeks: OutputOf<'plan.get'>['weeks'] = [];
+    for (let m = addDays(from, 1 - weekday(from)); m < to; m = addDays(m, 7)) weeks.push({ from: m, phase: phase(m) }); return { sessions, weeks, changed: results.map((r) => ({ at: iso(r.at), say: c.actor.spaces === undefined ? r.say : CHANGED })) };
   },
   async 'plan.preview'(c) {
     const today = dayAt(zoneOr(c.actor.zone), +c.now), zone = zoneOr(c.actor.zone), p = await personOf(c.env.DB, c.actor.account), s = withThese(p?.settings ?? chosenIn(null), c.body.settings, today), a = await askOf(c, today, s, p), made = planOf(a.ask), weeks = new Map(made.weeks.map((w) => [w.from, { ...w, minutes: 0, load: 0 }]));
