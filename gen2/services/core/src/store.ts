@@ -42,9 +42,11 @@ export const dataOf = <T extends ItemType = ItemType>(r: Pick<Row, 'data'>) => J
 export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[];
 /** A ride InFlite put there itself, by a plan or as one they usually do: its notes are why it did. */
 export const itsOwn = (r: Pick<Row, 'id' | 'type'>) => r.type === 'activity' && /^itm_(fit|usual)-/.test(r.id);
-/** What changed something, to an app that was given only some of their spaces: what InFlite says of it is no more than what it did, and a plan is called nothing, as the rest can name what's in the others. */
+/** All that a rule may be heard to say by an app that was given only some of their spaces: these name nobody and nothing. Any other may (a birthday's says whose), so a new one isn't told until it's put here. */
+const NAMELESS = /^(?:(?:Moved from|Set off at) \d\d:\d\d|From your mail|A ride you usually do|Added by your plan)$/;
+/** What changed something, to the same: what InFlite says of it is no more than what it did, and a plan is called nothing, as the rest can name what's in the others. */
 function held(b: NonNullable<Item['because']>): NonNullable<Item['because']> {
-  if (b.by === 'member') return b; const { text: _, ...rest } = b; return b.by === 'ask' ? { ...rest, title: 'Ask changed this' } : b.by === 'token' ? { ...rest, title: 'One of your apps changed this' } : rest;
+  if (b.by === 'member') return b; const { text: _, ...rest } = b; return { ...rest, title: b.by === 'ask' ? 'Ask changed this' : b.by === 'token' ? 'One of your apps changed this' : b.by === 'rule' && NAMELESS.test(b.title) ? b.title : 'InFlite changed this' };
 }
 /** What it holds, to the same: not InFlite's reasons, nor who someone is here or which other records are theirs, as they may only be in the others. */
 function heldBack(r: Row, d: ItemData[ItemType], actor: Actor): ItemData[ItemType] {
