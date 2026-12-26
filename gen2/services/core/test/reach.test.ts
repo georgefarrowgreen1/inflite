@@ -13,7 +13,7 @@ import { market } from '../../../tools/older/prices.mjs';
 const T = Date.now(), H = 3600e3, D = 24 * H, dayOf = (t: number) => new Date(t).toISOString().slice(0, 10), today = dayOf(T), ahead = (n: number) => dayOf(T + n * D), ago = (n: number) => dayOf(T - n * D), soon = at(ahead(2), '12:00'), later = at(ahead(2), '13:00');
 const HOUSE = 'spc_ZEBRA', CLUB = 'spc_club';
 const maya = testActor({ account: 'acc_maya', name: 'Maya', home }), tom = testActor({ account: 'acc_tom', name: 'Tom ZEBRA' });
-const ALL = ['day:read', 'items:read', 'items:write', 'people:read', 'plans:write', 'rides:read', 'rides:write', 'health:write', 'weather:read', 'money:read'] as const;
+const ALL = ['day:read', 'items:read', 'notes:read', 'items:write', 'people:read', 'plans:write', 'rides:read', 'rides:write', 'health:write', 'weather:read', 'money:read'] as const;
 /** An assistant of Maya's that may read all there is, everywhere she is; one that was only given the club; and one that was given no shared space. */
 const whole = testActor({ account: 'acc_maya', name: 'Maya', home, via: 'app', access: 'app_1', app: 'Helper', scopes: [...ALL], fresh: false }), limited: Actor = { ...whole, spaces: [CLUB] }, alone: Actor = { ...whole, spaces: [] };
 /** Anything of the household's: its words, its id and its things' ids, which have ZEBRA in them too, and whoever's only in it. */
