@@ -46,6 +46,9 @@ test('a new version of InFlite leaves Astra and kept maps where they are', async
   const w = worker((p) => new Response(p)); for (const n of ['inflite2-app-0', 'inflite2-app-1', 'inflite2-astra', 'inflite-maps', 'inflite2-hive']) await caches.open(n); await w.tell('install'); await w.tell('activate'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-app-1', 'inflite2-app-two', 'inflite2-astra', 'inflite2-hive']);
   assert.ok(!w.asked.some((p) => p.startsWith(A)), 'nor does it fetch any of it');
 });
+test('the page that lets an app in is never one that was kept, unless there’s no connection', async () => {
+  let up = true; const w = await settled((p) => { if (!up) throw new TypeError('no connection'); return html(`net ${p}`); }); assert.equal(await w.open('/settings'), OURS); assert.equal(await w.open('/apps/allow?client_id=x'), 'net /apps/allow'); up = false; assert.equal(await w.open('/apps/allow?client_id=x'), OURS);
+});
 test('what draws a map comes from the maps that were kept, then from InFlite', async () => {
   const w = worker((p) => new Response(`net ${p}`)), f = '/assets/radar-abcd1234/vendor/maplibre-gl.mjs'; assert.equal(await w.get(f), `net ${f}`); assert.deepEqual([...had.keys()], []); await (await caches.open('inflite-maps')).put(f, new Response('kept')); assert.equal(await w.get(f), 'kept'); assert.equal(await w.get('/assets/radar-ffff0000/worker.mjs'), 'net /assets/radar-ffff0000/worker.mjs');
   assert.equal(await w.get('/assets/other/x.js'), null, 'anything else is the browser’s to fetch'); assert.equal(await w.get('/v2/files/x'), null);

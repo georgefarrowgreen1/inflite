@@ -108,6 +108,8 @@ export const allow: Special = {
   'app.allow': async (w, a, i) => {
     const { api, r, wants, known, name } = await asked(w, a, i.body.request), { spaces, acts, until } = i.body;
     if (!i.body.yes) return { url: need(w).deniedTo(r) };
+    // (a page a device had kept from an earlier release says nothing of this: it had every tick on already, and no words for what's new. What was agreed to there isn't known)
+    if (!acts) throw new Refused('cannot', 'InFlite has a new version, and this page is from the one before. Close it, and start again from the app.');
     const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
     if (acts !== 'ask' && agreed.includes('mail:read')) throw new Refused('cannot', 'It can read Mail, so it always asks first. An email could hold words meant to steer it.', { field: 'acts' });

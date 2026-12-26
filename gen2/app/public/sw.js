@@ -118,6 +118,8 @@ self.addEventListener('fetch', (e) => {
   if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
   if (r.mode === 'navigate') {
     if (/\.\w{1,12}$/.test(u.pathname)) return;
+    // (what lets an app in is never a page that was kept: it has to be the one that goes with what InFlite would do now)
+    if (u.pathname === '/apps/allow') { e.respondWith(fetch(r).catch(() => opened(e))); return; }
     e.respondWith(opened(e)); return;
   }
   if (ASTRA.test(u.pathname) || RADAR.test(u.pathname)) { e.respondWith(from(ASTRA.test(u.pathname) ? ASTRAS : 'inflite-maps', u.pathname, r)); return; }
