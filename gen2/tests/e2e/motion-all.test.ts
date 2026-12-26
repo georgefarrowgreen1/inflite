@@ -2,6 +2,7 @@
 // what was pressed, what's drawn is drawn from its start, and what's pressed gives. That none of it's in anyone's way is held here too.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { still } from '../../tools/shots.mjs';
 import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+import type {} from './hands.ts';
 declare global { var stirs: string[] }
 
 let s: Stack, b: Browser, c: Scene, p: Page;
@@ -28,7 +29,7 @@ test('what’s drawn is drawn from its start, once', { timeout: 60_000 }, async 
   const n = drawn.length; await p.waitForTimeout(700); assert.equal((await moves()).filter((x) => x.startsWith('i-draws')).length, n);
 });
 test('what’s further down waits to be seen, and is drawn then', { timeout: 60_000 }, async () => {
-  await go('/weather', 390, 500); await p.waitForTimeout(1500); const held = () => p.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'i-draws' && a.playState === 'paused').length), n = await held(); assert.ok(n > 0);
+  await go('/library', 390, 500); await p.waitForFunction(() => !!hands.router.way.move); await p.evaluate(() => hands.router.go('/weather')); await still(p); await p.waitForTimeout(1500); const held = () => p.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'i-draws' && a.playState === 'paused').length), n = await held(); assert.ok(n > 0);
   await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 300) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } }); await p.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'i-draws'));
 });
 test('what’s pressed gives, and none of it moves for someone who’s asked for less motion', { timeout: 60_000 }, async () => {

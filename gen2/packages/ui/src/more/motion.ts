@@ -67,11 +67,12 @@ goes.down = (sheet) => {
 /* ---- what's drawn, as it's seen ---- */
 if (globalThis.document && 'IntersectionObserver' in globalThis) {
   const waiting = new Map<Element, Animation[]>(), seen = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) { seen.unobserve(target); waiting.get(target)?.forEach((a) => a.play()); waiting.delete(target); } }, { rootMargin: '0px 0px -60px' });
-  // (it's begun by the styles, so without this it's drawn whether or not anyone's there yet)
-  document.addEventListener('animationstart', (e) => {
-    const it = e.target as Element, by = it.parentElement; if (e.animationName !== 'i-draws' || !by || by.getBoundingClientRect().top < innerHeight - 60) return;
+  const hold = (it: Element) => {
+    const by = it.parentElement; if (!by || by.getBoundingClientRect().top < innerHeight - 60) return;
     const mine = it.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'i-draws'); for (const a of mine) { a.pause(); a.currentTime = 0; } waiting.set(by, [...waiting.get(by) ?? [], ...mine]); seen.observe(by);
-  }, true);
+  };
+  // (it's begun by the styles, so without this it's drawn whether or not anyone's there yet. Some may have begun before this was here)
+  document.addEventListener('animationstart', (e) => { if (e.animationName === 'i-draws') hold(e.target as Element); }, true); for (const a of document.getAnimations()) if ((a as CSSAnimation).animationName === 'i-draws') hold((a.effect as KeyframeEffect).target!);
   // (an iPhone shows nothing as pressed until something listens for a touch)
   document.addEventListener('touchstart', () => {}, { passive: true });
 }
