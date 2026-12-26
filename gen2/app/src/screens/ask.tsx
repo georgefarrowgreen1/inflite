@@ -2,7 +2,7 @@
 // of: a place to go, an answer from someone's own records (./ask/answers.ts), a plan that waits for a yes
 // (./ask/planner.ts), or what was found. Nothing here sends what was typed anywhere but Search and the plan itself.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskThread, AskTry, AskTurn, Banner, Button, Card, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
+import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskThread, AskTry, AskTurn, Banner, Button, Card, Empty, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
 import { call, confirmThen, failed, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { asks } from '../parts/asks.ts';
@@ -74,7 +74,7 @@ function Voice({ onHeard }: { onHeard: (words: string) => void }) {
 const offerOf = (p: Plan): Offer => ({ id: p.id, here: false, title: p.title, steps: (p.state === 'proposed' ? p.steps : p.steps.filter((s) => p.results.some((r) => r.step === s.id && r.ok))) as Step[], notes: [], made: Date.parse(p.created), off: [], asked: p.asked ?? '', state: p.state === 'proposed' ? 'open' : p.state === 'done' || p.state === 'part-done' ? 'done' : p.state === 'undone' ? 'undone' : 'gone', ...(p.state === 'proposed' ? {} : { plan: p }) });
 function OnePlan({ id }: { id: string }) {
   const r = useRoute('plans.list', {}, { hold: true }), p = r.data && planAt(r.data.plans, id), [dropped, gone] = useState<{ from?: string } | null>(null);
-  if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" why="That plan isn’t here any more. If it was made for somebody else, only they can open it." />;
+  if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Empty title="That plan isn’t here any more" action={<Button href="/ask">Go to Ask</Button>}>If it was made for somebody else, only they can open it.</Empty>;
   if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><GoBack to={dropped?.from} /><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
   // (another in its place is a page of its own: what was switched off in the one before says nothing about this one)
   return <PlanHere key={p.id} of={p} all={r.data.plans} since={p.id !== id} again={r.refresh} onDropped={() => gone({ from: p.from?.name })} />;
