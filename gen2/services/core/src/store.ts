@@ -16,6 +16,7 @@ import { alertsOf, keepAlerts, onlyOwn } from './own-alerts.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
 import { swapped, taken } from './stored.ts';
 import { tidied } from './views/pool.ts';
+import { hasVote, isApp, settledOn, tally } from './votes.ts';
 import { addDays, dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
@@ -31,7 +32,7 @@ export interface Row {
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
 export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** the app that asked for it, by its name, which only the person whose app it is ever sees */ app?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
-export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
+export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** goes in with it, or neither does */ also?: D1PreparedStatement[]; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number; /** it was `who`'s own until then, and only they can have it back as it was */ own?: true };
 
 /** Something a service brought: there's nothing here to put back, so it's removed, not undone. An item and the journal both ask this. */
@@ -55,11 +56,13 @@ export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
   if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
   const some = actor.spaces !== undefined, data = r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r); if (some && because) because = held(because);
+  // (nor is an app ever told who said yes to a time, nor that somebody has)
+  const votes = isApp(actor) && hasVote(r); if (votes) because = undefined;
   // (its id at the source may name an account or somebody's address there, so it's only for whoever brought it)
   return {
     id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null || r.owner !== actor.account ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
-    links: linksOf(r), data: some ? heldBack(r, data, actor) : data, ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
+    links: linksOf(r), data: votes ? tally(data as ItemData['event'], actor.account) : some ? heldBack(r, data, actor) : data, ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
 }
 const ITEM_GONE = 'That isn’t here any more.', onlyTheirs = async (db: D1Database, id: string) => !!await db.prepare(`SELECT ${alone('?1')} AS n`).bind(id).first<number>('n');
@@ -267,6 +270,7 @@ const fixed = (c: Ctx, r: Row) => new Refused('cannot', whyFixed({ source: r.sou
 function yours(c: Ctx, was: Row | null, now: Row, why: Why): void {
   if (byOf(c.actor) !== 'token' && why.by !== 'token') return; const of = (r: Row | null, k: string) => JSON.stringify(r && (JSON.parse(r.data) as Record<string, unknown>)[k]) ?? 'null';
   if (now.type === 'document' && of(was, 'sealed') !== of(now, 'sealed')) throw new Refused('cannot', 'Only you can seal a note, or change what a sealed one says. Do that in InFlite.', { field: 'data.sealed' });
+  if (now.type === 'event' && byOf(c.actor) === 'token' && settledOn(was) !== settledOn(now)) throw new Refused('cannot', 'Only you can settle a vote. Do that in InFlite.', { field: 'data.poll' });
   for (const k of ['account', 'same']) if (now.type === 'person' && of(was, k) !== of(now, k)) throw new Refused('cannot', 'Only you can say who someone is here.', { field: `data.${k}` });
 }
 
@@ -294,7 +298,7 @@ export async function make(c: Ctx, input: SendItem, x: Extra = {}): Promise<Done
 export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promise<Done[]> {
   const named = inputs.flatMap((i) => i.id ? [i.id] : []); if (new Set(named).size !== named.length) throw new Refused('bad_request', 'Two of those have the same id.', { field: 'id' });
   for (let turn = 0; ; turn++) {
-    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [], also: D1PreparedStatement[] = [], edits = new Map<string, boolean>();
+    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [], also: D1PreparedStatement[] = [...x.also ?? []], edits = new Map<string, boolean>();
     for (const input of inputs) {
       const old = input.id ? had.get(input.id) : undefined;
       if (old) {
