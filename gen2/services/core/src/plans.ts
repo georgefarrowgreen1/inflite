@@ -8,6 +8,7 @@ import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
 import { standing, undo } from './journal.ts';
 import { vote } from './items.ts';
+import { KEEP_CLEAR, inKeptClear, likesOf } from './likes.ts';
 import { mayHave, reaches, within, visible } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { changedSaid, draftSaid, madeSaid, plainly, removedSaid, shortSaid, voteSaid, wholly, type Place } from './told.ts';
@@ -232,9 +233,16 @@ async function sinceOf(c: Ctx, { now, state, did }: Heard): Promise<Pick<Seen, '
   const back = did.filter((s) => { const item = items.get(s), i = left.findIndex((e) => item !== undefined && e.item === item); return i >= 0 && left.splice(i, 1, { ...left[i]!, item: null })[0]!.back; });
   return { ...(back.length ? { back } : {}), ...(left.length && !left.some((e) => e.can && !e.back) ? { stuck: true as const } : {}) };
 }
+/** What's said when something these add, or give another time, is at a time they like to keep clear. It's done all the same. (The front door tells only an app that may read what they like) */
+async function heed(c: Ctx, steps: Step[]): Promise<{ heed?: string }> {
+  const moved = steps.filter((s) => s.do === 'create' ? s.item!.starts : s.do === 'change' ? s.patch!.starts ?? s.patch!.ends : s.do === 'move-session'); if (!moved.length) return {};
+  const likes = await likesOf(c.env.DB, c.actor.account), had = await findAll(c.env.DB, moved.flatMap((s) => s.target ?? [])), at = (x: unknown) => typeof x === 'string' ? Date.parse(x) : null;
+  // (moved, it's as long as it was)
+  return moved.some((s) => { const r = had.get(s.target ?? ''), to = s.do === 'create' ? s.item! : s.do === 'change' ? s.patch! : { starts: s.args!.starts, ends: undefined }, starts = at(to.starts) ?? r?.starts ?? null, ends = at(to.ends) ?? (starts !== null && r?.starts != null && r.ends !== null ? starts + r.ends - r.starts : null); return starts !== null && inKeptClear(likes, c.actor.zone, starts, ends); }) ? { heed: KEEP_CLEAR } : {};
+}
 async function seen(c: Ctx, id: string): Promise<Seen> {
-  const h = await heard(c, id), { now, state, did, back } = h, shown = now.shown ?? h.own.shown, steps = state === 'proposed' ? JSON.parse(now.steps) as Step[] : [];
-  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h), ...await sinceOf(c, h) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
+  const h = await heard(c, id), { now, state, did, back } = h, shown = now.shown ?? h.own.shown, all = JSON.parse(now.steps) as Step[], steps = state === 'proposed' ? all : [], stands = state === 'done' || state === 'part-done' ? all.filter((s) => did.includes(s.id) && !back.includes(s.id)) : steps;
+  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h), ...await sinceOf(c, h), ...await heed(c, stands) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
 }
 /** As the person whose app it is. What the app isn't given is still out of reach, so nothing's done with what it couldn't have put forward. */
 const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', fresh: false, scopes: '*' } });
