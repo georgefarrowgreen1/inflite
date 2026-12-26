@@ -11,7 +11,7 @@ import { taken, whole, type Taken } from './gaps.ts';
 import type { Step } from './gone.ts';
 import { AGAIN, CHANGED, MOST, WAITS, add, allOwn, asPerson, carry, heard, isApp, itsOwn, lately, line, notByCard, one, plans, renamed, replace, described, forApp, seen, told, type New, type PlanRow } from './plans.ts';
 import { dataOf, findAll } from './store.ts';
-import { times, type Offer as Found, type Wish } from './times.ts';
+import { times, type Likes, type Offer as Found, type Wish } from './times.ts';
 import { dateName, count, listOf, weekdayName } from './views/say.ts';
 import { DAY, MIN, addDays, dayAt, daysFrom, startOf, zoneOr } from './views/when.ts';
 import { forecast } from './views/weather.ts';
@@ -20,8 +20,8 @@ import { homeOf, keysHere } from './weather/places.ts';
 type Core = Handlers<'core', Env>; type Worked = Awaited<ReturnType<Core['plans.wish']>>; type Offer = Worked['offers'][number]; type Kept = Awaited<ReturnType<Core['plans.keep']>>; type Clash = AnswerOf<'plans.clashes'>['clashes'][number];
 /** What was asked for. `around` is what it was asked to be near, which for something that had to go elsewhere since is when it was. */
 type Thing = BodyOf<'plans.wish'>['things'][number] & { key: string };
-/** As it's kept beside the plan. `rest`: the plan of what didn't fit when this one was kept, and `lost` what that was. */
-interface Wishes { things: Thing[]; offers: (Offer & Pick<Found, 'also'>)[]; unseen: boolean; rest?: string; lost?: Offer[] }
+/** As it's kept beside the plan. `rest`: the plan of what wasn't added when this one was kept, and `lost` what that was. `tried`: what was said yes to, as it was found to be at that moment, until all that follows from it is done. */
+interface Wishes { things: Thing[]; offers: (Offer & Pick<Found, 'also'>)[]; unseen: boolean; rest?: string; lost?: Offer[]; tried?: Pick<Wishes, 'things' | 'offers' | 'unseen'> }
 
 const wishesOf = (r: PlanRow): Wishes => JSON.parse(r.wishes!) as Wishes;
 /** Without what's only for the person's page: that one time was wrong in two ways is no more than it could work out, but it isn't said. */
@@ -31,11 +31,14 @@ const forAll = (all: Wishes['offers']): Offer[] => all.map(({ also: _, ...o }) =
 /** Whether there may be more in their days than it can see. It goes by what it was given, and never by what's there: that there's nothing in a space it can't see isn't for it to know. */
 const partly = (a: Actor) => !a.busy && (a.spaces !== undefined || !may(a, 'day:read') && !may(a, 'items:read') || !may(a, 'rides:read'));
 const OUT = new Set(['ride', 'run', 'walk']);
+/** What anyone's likes are taken to be by one that can't read theirs: without their day, it would hear of them only in what's refused. */
+const USUAL: Likes = { before: null, room: 15, clear: [] };
 const tidy = (s: string) => s.normalize('NFC').trim().toLowerCase();
 /** Times for them all, as `a` may see the days. `at`: when something is already, where it stays if it can. */
 async function work(c: Pick<Ctx, 'env' | 'now' | 'later'>, a: Actor, things: Thing[], at = new Map<string, string>()): Promise<Wishes> {
-  const { env } = c, now = +c.now, zone = zoneOr(a.zone), from = things.map((t) => t.from).sort()[0]!, to = things.map((t) => t.to).sort().at(-1)!, out = (t: Thing) => t.outdoors ?? (t.type === 'activity' && OUT.has(t.sport ?? '')), home = await homeOf(env, a, now);
-  const [on, likes, places, sky] = await Promise.all([taken(env.DB, a.busy ? whole(a) : a, startOf(zone, addDays(from, -2)), startOf(zone, addDays(to, 3))), likesOf(env.DB, a.account), may(a, 'items:read') ? keysHere(env, a) : [], home && things.some(out) ? forecast(env, home, now, purseFor(a, true), { later: c.later }).catch(() => null) : null]);
+  const { env } = c, now = +c.now, zone = zoneOr(a.zone), from = things.map((t) => t.from).sort()[0]!, to = things.map((t) => t.to).sort().at(-1)!, out = (t: Thing) => t.outdoors ?? (t.type === 'activity' && OUT.has(t.sport ?? '')), home = may(a, 'weather:read') ? await homeOf(env, a, now) : null;
+  // (where they live comes with the weather, as it does in `me.get`. Without that nothing here goes by it, or guesses at a place and the time it takes to get there would find it)
+  const [on, likes, places, sky] = await Promise.all([taken(env.DB, a.busy ? whole(a) : a, startOf(zone, addDays(from, -2)), startOf(zone, addDays(to, 3))), may(a, 'day:read') ? likesOf(env.DB, a.account) : USUAL, may(a, 'items:read') ? keysHere(env, a).then((all) => all.filter((p) => home || p.key !== 'home')) : [], home && things.some(out) ? forecast(env, home, now, purseFor(a, true), { later: c.later }).catch(() => null) : null]);
   /** Where it is, if that's home or a place of theirs it can see: undefined when it doesn't say, and null when nobody can tell. */
   const spot = (where?: string) => { if (where === undefined) return undefined; const w = tidy(where); return home && (w === 'home' || w === tidy(home.label)) ? home : places.find((p) => p.key === where || tidy(p.label) === w) ?? null; };
   const wishes = things.map((t): Wish => { const held = at.get(t.key), around = held ?? t.around; return { key: t.key, minutes: t.minutes, from: t.from, to: t.to, ...(around === undefined ? {} : { around: iso(ms(around)) }), ...(out(t) ? { out: true } : {}), ...(t.where === undefined ? {} : { at: spot(t.where) ?? null }), ...(held ? { held: true as const } : {}) }; });
@@ -103,12 +106,32 @@ async function hidden(c: Ctx, row: PlanRow, app: Actor, but: string[] = []): Pro
 const nameOf = async (c: Ctx, space: string) => await c.env.DB.prepare('SELECT name FROM spaces WHERE id = ?1').bind(space).first<string>('name') ?? '';
 const YOURS: Record<string, string> = { ride: 'Your ride', run: 'Your run', walk: 'Your walk', swim: 'Your swim', row: 'Your row', strength: 'Your strength session', other: 'Your session' };
 /** Tells the person what the app said nothing of, as it can't see it. A locked phone may show this, so it says which space and never what. */
-async function warn(c: Ctx, row: PlanRow, app: Actor, results: { step: string; ok: boolean; item?: string }[]): Promise<void> {
+async function warn(c: Ctx, row: PlanRow, app: Actor, results: Done[]): Promise<void> {
   const done = new Map(results.flatMap((r) => r.ok ? [[r.step, r.item] as const] : [])), into = (await hidden(c, row, app, [...done.values()].flatMap((i) => i ?? []))).filter((x) => !x.seen && done.has(x.step.id)), x = into[0], zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now);
   // (it's asked for whether or not there's anything, so that the answer takes no longer when there is)
   const space = await nameOf(c, x?.on.r.space ?? ''); if (!x) return;
   const item = x.step.item, day = dayAt(zone, x.from), what = item?.type === 'activity' ? YOURS[(item.data as { sport?: string }).sport ?? 'other'] ?? YOURS.other! : `“${(item?.title ?? 'Something').slice(0, 60)}”`, n = daysFrom(today, day), id = done.get(x.step.id);
   c.tell({ account: c.actor.account, title: `${what} on ${weekdayName(day)}${n < 7 ? '' : ` ${dateName(day, today)}`} runs into something ${space ? `at ${space.slice(0, 40)}` : 'else of yours'}.`, body: `${app.app ?? 'The app'} can’t see that, and isn’t told.${into.length > 1 ? ` ${count(into.length - 1, 'other thing')} it added ${into.length > 2 ? 'run' : 'runs'} into something too.` : ''}`, url: id ? `/item/${id}` : `/ask/plan/${row.id}`, tag: `plan-${row.id}`, kind: 'reminder' });
+}
+
+/** What was added, by the step that added it. A plan has that written once it's done, so for one that stopped before then it's worked out from what's there: null while it may still be going on. */
+async function added(c: Ctx, row: PlanRow): Promise<Done[] | null> {
+  const db = c.env.DB, had = JSON.parse(row.results) as Done[]; if (had.length) return had; if (Date.now() - row.updated < 30e3) return null;
+  const { results: made } = await db.prepare("SELECT item FROM journal WHERE plan = ?1 AND account = ?2 AND did = 'made' AND undoes IS NULL").bind(row.id, row.account).all<{ item: string }>(), there = [...(await findAll(db, made.map((m) => m.item))).values()];
+  const all = (JSON.parse(row.steps) as Step[]).flatMap((s): Done[] => { const i = s.item!, k = there.findIndex((r) => r.type === i.type && r.title === i.title && (r.type === 'task' ? dataOf<'task'>(r).due === (i.data as { due?: string }).due : r.starts === ms(i.starts!))); return k < 0 ? [] : [{ step: s.id, ok: true, item: there.splice(k, 1)[0]!.id }]; });
+  if (all.length) await db.prepare("UPDATE plans SET results = ?2 WHERE id = ?1 AND results = '[]'").bind(row.id, JSON.stringify(all)).run(); return all;
+}
+interface Done { step: string; ok: boolean; item?: string }
+/** All that follows from a yes, once what fits has been added: a plan of the rest, and a word to the person where something runs into what the app can't see. Each is written down as it's done, so that if it stops on the way, the next time it's asked goes on from there. */
+async function follow(c: Ctx, app: Actor, id: string): Promise<void> {
+  const db = c.env.DB, row = await itsOwn(c, id); let w = wishesOf(row); const { tried } = w; if (!tried || row.once === null || (row.state !== 'done' && row.state !== 'part-done')) return;
+  const done = await added(c, row); if (!done) return; const over = new Set(done.map((r) => r.step)), kept = (next: Wishes) => { w = next; return db.prepare('UPDATE plans SET wishes = ?2 WHERE id = ?1').bind(id, JSON.stringify(w)).run(); };
+  if (!w.lost) {
+    // (one of them for a plan, whoever gets here first)
+    const at = tried.things.flatMap((t, i) => over.has(t.key) ? [] : [i]), left: Wishes = { things: at.map((i) => tried.things[i]!), offers: at.map((i) => tried.offers[i]!), unseen: tried.unseen }, mark = `rest:${id}`;
+    const again = stepsOf(left).length ? (await add(c, { ...await planned(c, left, row.said ?? row.title, { ...row, same: null }), mark }))?.id ?? await db.prepare('SELECT id FROM plans WHERE account = ?1 AND mark = ?2').bind(row.account, mark).first<string>('id') : null; await kept({ ...w, lost: forAll(left.offers), ...(again ? { rest: again } : {}) });
+  }
+  try { await warn(c, row, app, done); const { tried: _, ...rest } = w; await kept(rest); } catch (e) { broke('plans.keep', e); }
 }
 
 export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 'plans.keep' | 'plans.week' | 'plans.clashes'> = {
@@ -150,7 +173,7 @@ export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 
     const as = theApp(c), a = as.actor, rest = async (of: string) => { const r = await itsOwn(c, of); return { rest: await forApp(c, await heard(c, r.id)), offers: forAll(wishesOf(r).offers) }; };
     return inTurn(c, async (): Promise<Kept> => {
       const row = await itsOwn(c, id), w = wishesOf(row); if (row.next) throw new Refused('changed_elsewhere', CHANGED);
-      const after = async (): Promise<Kept> => { const now = await itsOwn(c, id), k = wishesOf(now), s = await seen(c, id); return { ...s, ...(k.rest ? { rest: await forApp(c, await heard(c, k.rest)) } : {}), ...(k.lost ? { offers: k.lost } : {}) }; }; if (!waits(c, row)) return after();
+      const after = async (): Promise<Kept> => { await follow(c, a, id); const now = await itsOwn(c, id), k = wishesOf(now), s = await seen(c, id); return { ...s, ...(k.rest ? { rest: await forApp(c, await heard(c, k.rest)) } : {}), ...(k.lost?.length ? { offers: k.lost } : {}) }; }; if (!waits(c, row)) return after();
       const steps = JSON.parse(row.steps) as Step[], chosen = steps.filter((s) => !only || only.includes(s.id)); if (!chosen.length || (only && chosen.length !== new Set(only).size)) throw new Refused('bad_request', 'Choose steps from this plan.', { field: 'steps' }); if (how === 'once' && !await allOwn(c, chosen)) return seen(c, id); if (how === 'card' && await notByCard(c, row, chosen)) return seen(c, id);
       const at = new Map(w.offers.flatMap((o) => o.times[0] ? [[o.key, o.times[0].start] as const] : [])), picked = new Set(chosen.map((s) => s.id)), now = await work(c, a, w.things.filter((t) => picked.has(t.key)), at), fits = new Set(now.offers.filter((o) => o.times[0] && ms(o.times[0].start) === ms(at.get(o.key)!)).map((o) => o.key));
       // (when it was is what it's said to have been moved from)
@@ -159,17 +182,16 @@ export const wishes: Pick<Core, 'plans.wish' | 'plans.move' | 'plans.checked' | 
         const every = left(picked.size === w.things.length ? now : await work(c, a, w.things, at), () => true); if (!stepsOf(lost).length) return { ...await seen(c, id), offers: forAll(lost.offers) };
         const next = await replace(c, row, await planned(c, every, called, row)); if (!next) return after(); return { ...await seen(c, id), ...await rest(next.id), offers: forAll(lost.offers) };
       }
-      try { if (!await carry(asPerson(c), row, [...fits], how === 'once' ? 1 : 2)) return seen(c, id); } catch (e) { if (e instanceof Refused && e.code === 'already_done') return after(); throw e; }
-      if (lost.things.length) {
-        const again = stepsOf(lost).length ? await add(c, await planned(c, lost, called, { ...row, same: null })) : null;
-        await c.env.DB.prepare('UPDATE plans SET wishes = ?2 WHERE id = ?1').bind(id, JSON.stringify({ ...w, lost: forAll(lost.offers), ...(again ? { rest: again.id } : {}) } satisfies Wishes)).run();
-      }
-      const done = await one(c, id); await warn(c, done, a, JSON.parse(done.results) as { step: string; ok: boolean; item?: string }[]).catch((e: unknown) => broke('plans.keep', e)); return after();
+      // (written down before anything's added, so that nothing that follows is lost if it stops on the way. If it does, what was added is in their days all the same, and that's what's answered)
+      const put = (x: Wishes) => c.env.DB.prepare('UPDATE plans SET wishes = ?2 WHERE id = ?1').bind(id, JSON.stringify(x)).run(); await put({ ...w, tried: left(now, () => true) });
+      let wrong: unknown; try { await carry(asPerson(c), row, [...fits], how === 'once' ? 1 : 2); } catch (e) { if (e instanceof Refused && e.code === 'already_done') return after(); wrong = e; }
+      if ((await itsOwn(c, id)).state === 'proposed') { await put(w); if (wrong) throw wrong; return seen(c, id); }
+      if (wrong) broke('plans.keep', wrong); return after();
     });
   },
   async 'plans.week'(c) { const h = await heard(c, c.params.id), r = h.own; if (!r.wishes) throw new Refused('not_found', 'InFlite didn’t choose the times in that plan.'); const w = wishesOf(r); return { title: r.said ?? r.title, unseen: w.unseen || partly(c.actor), from: w.things.map((t) => t.from).sort()[0]!, to: w.things.map((t) => t.to).sort().at(-1)!, offers: forAll(w.offers), ...(w.rest ? { rest: w.rest } : {}) }; },
   async 'plans.clashes'(c) {
     const row = await one(c, c.body.id), may = c.body.apps.find((x) => x.id === row.app), scopes = may?.scopes ?? [], spaces = may ? may.spaces : []; if (!row.app || !waits(c, row)) return { clashes: [] }; const { spaces: _, ...person } = c.actor, app: Actor = { ...person, via: 'app', access: row.app, scopes, ...(spaces ? { spaces } : {}) };
-    const all = await hidden(c, row, app); return { clashes: await Promise.all(all.map(async (x): Promise<Clash> => ({ step: x.step.id, space: await nameOf(c, x.on.r.space), title: x.on.r.title, start: iso(x.on.from), ...(x.seen ? { seen: true as const } : {}) }))) };
+    const all = await hidden(c, row, app); return { clashes: await Promise.all(all.map(async (x): Promise<Clash> => ({ step: x.step.id, space: await nameOf(c, x.on.r.space), title: x.on.r.title, start: iso(x.on.from), ...(x.seen ? { seen: true as const, ...(x.on.r.created > row.created ? { since: true as const } : {}) } : {}) }))) };
   },
 };

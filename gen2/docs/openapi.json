@@ -13264,6 +13264,10 @@
              "seen": {
               "type": "boolean",
               "const": true
+             },
+             "since": {
+              "type": "boolean",
+              "const": true
              }
             },
             "required": [

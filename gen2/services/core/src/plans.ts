@@ -156,7 +156,8 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   finally {
     results.sort((a, b) => steps.findIndex((s) => s.id === a.step) - steps.findIndex((s) => s.id === b.step));
     // (if none of it could be done, it's still there to try again)
-    const state = results.length && results.every((r) => r.ok) && chosen.length === steps.length ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
+    // (one that stopped on the way has no word of the rest of it, so it isn't done)
+    const state = results.length === steps.length && results.every((r) => r.ok) ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
     // (what they typed was for the plan to be read against. Once it's done, or turned down, it's done with)
     await db.prepare("UPDATE plans SET state = ?2, results = ?3, updated = ?4, asked = CASE ?2 WHEN 'proposed' THEN asked END, done = CASE ?2 WHEN 'proposed' THEN NULL ELSE done END, once = CASE ?2 WHEN 'proposed' THEN NULL ELSE once END, own = CASE ?2 WHEN 'proposed' THEN NULL ELSE own END WHERE id = ?1").bind(row.id, state, JSON.stringify(results), +c.now).run();
     if (state !== 'proposed') await forgotten(db, row.id).run();

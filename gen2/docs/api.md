@@ -3020,7 +3020,7 @@ What a plan an app put forward runs into, for the person alone: the app isn’t 
 
 - Who: signed in. At most 60 a minute
 - Sent in the address: `{ id: string }`
-- Answer: `{ clashes: { step: string, space: string, title: string, start: string, seen?: true }[] }`
+- Answer: `{ clashes: { step: string, space: string, title: string, start: string, seen?: true, since?: true }[] }`
 
 ### POST /v2/jobs/{id}/give
 

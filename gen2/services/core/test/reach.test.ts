@@ -288,7 +288,7 @@ const READS: Record<string, [number, string]> = {
   'bin.ts': [1, 'who removed something that’s in a space from `visible`'], 'items.ts': [1, 'who to tell, once it’s been found and may be changed'], 'own-alerts.ts': [1, 'whose alerts go on with a row that’s being written'], 'store.ts': [3, 'a guard on what’s being written, and whose something is as it’s moved'], 'astra/events.ts': [1, 'a guard on an event for a space `roleIn` has said yes to'],
   'pays.ts': [1, 'whether a payment’s owner may change its bill, which says nothing of whoever’s asking'], 'fitness/shares.ts': [11, 'of spaces from `visible`, or of her own as she shows something there on her own screens'],
   'plans.ts': [1, 'what things an app opened are called now, for the person looking back over it, which no app can call'],
-  'stored.ts': [1, 'which kept answers to forget when something’s gone for good'], 'plans.ts': [1, 'the names of what an app has opened, for her own page: no app can ask for them'], 'leave.ts': [3, 'her own copy of everything, and her leaving: neither is a route an app can call'], 'households.ts': [10, 'the spaces themselves, which no app can call'],
+  'stored.ts': [1, 'which kept answers to forget when something’s gone for good'], 'leave.ts': [3, 'her own copy of everything, and her leaving: neither is a route an app can call'], 'households.ts': [10, 'the spaces themselves, which no app can call'],
 };
 /** And where her rides, their bests and her sessions are read without asking what an app was let have: nearly all by whose they are, which isn't the same thing. (Carrying them over from before isn't here: no app can ask for that.) */
 const RIDES: Record<string, [number, string]> = {
