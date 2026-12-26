@@ -47,7 +47,7 @@ export const itsOwn = (r: Pick<Row, 'id' | 'type'>) => r.type === 'activity' && 
 const NAMELESS = /^(?:(?:Moved from|Set off at) \d\d:\d\d|From your mail|A ride you usually do|Added by your plan)$/;
 /** What changed something, to the same: what InFlite says of it is no more than what it did, and a plan is called nothing, as the rest can name what's in the others. */
 function held(b: NonNullable<Item['because']>): NonNullable<Item['because']> {
-  if (b.by === 'member') return b; const { text: _, ...rest } = b; return { ...rest, title: b.by === 'ask' ? 'Ask changed this' : b.by === 'token' ? 'One of your apps changed this' : b.by === 'rule' && NAMELESS.test(b.title) ? b.title : 'InFlite changed this' };
+  if (b.by === 'member') return b; const { text: _, other: __, ...rest } = b; return { ...rest, title: b.by === 'ask' ? 'Ask changed this' : b.by === 'token' ? 'One of your apps changed this' : b.by === 'rule' && NAMELESS.test(b.title) ? b.title : 'InFlite changed this' };
 }
 /** What it holds, to the same: not InFlite's reasons, nor who someone is here or which other records are theirs, as they may only be in the others. */
 function heldBack(r: Row, d: ItemData[ItemType], actor: Actor): ItemData[ItemType] {
@@ -56,7 +56,7 @@ function heldBack(r: Row, d: ItemData[ItemType], actor: Actor): ItemData[ItemTyp
 }
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
-  if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
+  if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed'), ...(who && who !== actor.account && b.by !== 'member' ? { other: true } : {}) }; }
   const some = actor.spaces !== undefined, data = r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r); if (some && because) because = held(because);
   // (nor is an app ever told who said yes to a time, nor that somebody has)
   const votes = isApp(actor) && hasVote(r); if (votes) because = undefined;
@@ -213,7 +213,7 @@ export function explain(c: Ctx, did: 'made' | 'changed' | 'removed', was: Row | 
   const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes, app: why.app ?? null };
   const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null),
     alone = why.among && isShared(now.space) ? why.text : undefined;
-  now.because = title && !undoes ? JSON.stringify({ title: clean(alone ?? title).slice(0, 200), ...(why.text && !alone ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
+  now.because = title && !undoes ? JSON.stringify({ title: clean(alone ?? title).slice(0, 200), ...(why.text && !alone ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'member' || by === 'connector' ? {} : { who: c.actor.account }), ...(own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
   return e;
 }
 /** Where a new private item belongs while both generations run. What Gen 1 has no idea of lives only here. */

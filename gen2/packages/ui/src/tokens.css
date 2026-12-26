@@ -52,6 +52,8 @@
   --lift: 0 24px 60px -24px #00000080;
 
   /* people and apps: white passes 4.5:1 on every one, and each stands out from a card 3:1 or better, in both themes (test/look-tokens.test.ts) */
+  /* the marks of other companies' apps, in their own colours */
+  --logo-claude: #d97757; --logo-gemini: #1b6ef3; --logo-openai: light-dark(#000000, #ffffff); --on-logo-openai: light-dark(#ffffff, #000000);
   --hue-navy: light-dark(#2e3a70, #5f6fc1); --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
   --hue-violet: light-dark(#5a4fe0, #6b61ec); --hue-amber: #9d6700; --hue-slate: #6b7180; --hue-green: #177f47;
   --app-weather: linear-gradient(#5aa9ff, #2b69de);

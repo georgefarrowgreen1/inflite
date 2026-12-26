@@ -24,10 +24,12 @@ interface Wrote { title: string; options: { id: string; starts: number; ends: nu
 const wrote = (r: Row): Wrote => ({ title: r.title, options: (dataOf<'event'>(r).poll?.options ?? []).map((o) => ({ id: o.id, starts: ms(o.starts), ends: o.ends ? ms(o.ends) : null })) });
 const same = (a: Wrote, b: Wrote) => { const of = (w: Wrote) => JSON.stringify([w.title, [...w.options].sort((x, y) => x.id < y.id ? -1 : 1)]); return of(a) === of(b); };
 
+/** Whether any of a vote's times has gone, so that nobody's asked about it. */
+export const past = (options: readonly { starts: string }[], now: Date) => options.some((o) => ms(o.starts) <= +now);
 /** The vote a plan makes, with a name of its own, and the line that says what the app wrote, which goes in with it. `own` is the app's last plan for it, and
  *  not what somebody made of that: if they changed its words, those are theirs, and it's as changed as it would be afterwards. */
 export function asking(c: Ctx, item: NewItem, app: string, own: Step): { item: NewItem; also: D1PreparedStatement[] } {
-  if ((item.space ?? 'me') === 'me') throw new Refused('cannot', 'Choose who to ask first.');
+  if ((item.space ?? 'me') === 'me') throw new Refused('cannot', 'Choose who to ask first.'); if (item.type === 'event' && past(item.data.poll?.options ?? [], c.now)) throw new Refused('cannot', 'One of those times has gone.');
   const id = item.id ?? newId('itm'); return { item: { ...item, id }, also: [c.env.DB.prepare('INSERT INTO asks (item, account, app, wrote, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(id, c.actor.account, app, JSON.stringify(wrote(laid(c, own.item!, id, c.actor.account))), +c.now)] };
 }
 
@@ -44,7 +46,7 @@ const NOT = { changed: 'It’s been changed since it was asked, so read it in In
 /** The one a step would settle, and the time it would be: only while it's as the app wrote it. */
 export async function toSettle(c: Ctx, change: string, option: unknown): Promise<{ title: string; starts: string }> {
   const app = isApp(c.actor), v = await voteOf(c, change, app ? c.actor.access : undefined); if (v.at <= +c.now - HEARD && app) throw new Refused('not_found', GONE); if (v.state !== 'open') throw new Refused('cannot', NOT[v.state]);
-  const o = v.wrote.options.find((x) => x.id === option); if (!o) throw new Refused('bad_request', 'That time isn’t one of the choices.', { field: 'steps.0.args.option' }); return { title: v.wrote.title, starts: iso(o.starts) };
+  const o = v.wrote.options.find((x) => x.id === option); if (!o) throw new Refused('bad_request', 'That time isn’t one of the choices.', { field: 'steps.0.args.option' }); if (o.starts <= +c.now) throw new Refused('cannot', 'That time has gone, so it can’t be settled on.'); return { title: v.wrote.title, starts: iso(o.starts) };
 }
 
 export const asks: Pick<Core, 'asks.of'> = {

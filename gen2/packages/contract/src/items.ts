@@ -52,7 +52,7 @@ export type ItemData = { [T in ItemType]: z.infer<(typeof data)[T]> };
 export const prefixOf = (t: ItemType) => ({ person: 'per', place: 'plc' } as Partial<Record<ItemType, string>>)[t] ?? 'itm';
 
 /** Who or what put it where it is, and how to put it back. */
-export const Because = z.object({ title: text(200), text: text(500).optional(), by: z.enum(['you', 'member', 'rule', 'ask', 'connector', 'token']), at: Instant, journal: Id.optional(), undo: z.boolean().default(false) });
+export const Because = z.object({ title: text(200), text: text(500).optional(), by: z.enum(['you', 'member', 'rule', 'ask', 'connector', 'token']), at: Instant, journal: Id.optional(), undo: z.boolean().default(false), other: z.boolean().optional().describe('it was somebody else’s rule, plan or app, and not one of whoever’s reading') });
 const envelope = {
   id: Id, title: text(500), space: SpaceId, owner: Id,
   source: text(40).describe("the connector it came from; 'inflite' if it was made here"), ref: text(400).optional().describe('its id at the source, told only to whoever it’s from'),

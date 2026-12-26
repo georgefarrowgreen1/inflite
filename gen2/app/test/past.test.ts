@@ -18,6 +18,7 @@ test('somebody else’s app is never said to be yours', () => {
   const said = (title: string, by: 'token' | 'ask' | 'rule' | 'member', whose?: string) => changedSaid({ title, text: 'Ask everyone in Home', by, at: at('06:30'), undo: true }, 'Europe/London', now, whose);
   assert.equal(said('Ask about “Lunch”', 'token', 'Maya'), 'An app Maya uses wrote this, and Maya asked you at 06:30.'); assert.equal(said('Settle “Lunch”', 'token', 'Maya'), 'Settle “Lunch” Ask everyone in Home. An app someone here uses did this at 06:30.');
   for (const by of ['token', 'ask', 'rule'] as const) assert.doesNotMatch(said('Moved', by, 'Maya'), /you/i); assert.equal(said('Moved', 'token'), 'Moved. Ask everyone in Home. Something you let in did this at 06:30.'); assert.equal(said('Moved to 19:00', 'member', 'Maya'), said('Moved to 19:00', 'member'));
+  assert.equal(changedSaid({ title: 'Moved', by: 'token', other: true, at: at('06:30'), undo: true }, 'Europe/London', now), 'Moved. An app someone here uses did this at 06:30.', 'not even to whoever’s it is');
 });
 test('what was changed is news for a week, and never when it was you', () => {
   const news = (days: number, by: 'rule' | 'you' = 'rule') => stillNews({ title: 'Moved from Sunday', by, at: new Date(now - days * 864e5).toISOString(), undo: true }, now); assert.equal(news(0), true); assert.equal(news(6.9), true); assert.equal(news(7), false); assert.equal(news(1, 'you'), false); assert.equal(stillNews(undefined, now), false);

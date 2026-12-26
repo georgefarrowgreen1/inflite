@@ -243,6 +243,13 @@ test('/mcp and /oauth/token answer at both, and never redirect', async () => {
   }
 });
 
+test('one that gives six addresses at once, as Gemini does, gets in at the one it asked with, and isn’t taken for Gemini by its name', async () => {
+  // (Google's address there is anybody's who has a project of Google's, by what's after the last stroke, so it can never be one that's known)
+  const f = app(), six = ['', '-sandbox', '-staging'].flatMap((x) => ['r', 'a'].map((k) => `https://oauth-redirect${x}.googleusercontent.com/${k}/user_bound_1`)), client = await f.register({ client_name: 'Gemini', redirect_uris: six, token_endpoint_auth_method: undefined });
+  assert.ok(client); const q = f.request(client, { redirect_uri: six[0]! }), asked = await (await f.s.go(new Request(`${OWN}/v2/apps/ask?request=${encodeURIComponent(q)}`, { headers: f.s.as('good') }))).json() as { name: string; to: string; known: boolean };
+  assert.deepEqual([asked.name, asked.to, asked.known], ['Gemini', 'oauth-redirect.googleusercontent.com', false]); const url = new URL((await (await f.allow(q, ['day:read'])).json() as { url: string }).url); assert.equal(url.origin + url.pathname, six[0]); assert.ok(url.searchParams.get('code'));
+});
+
 /* ---- what they're used for ---- */
 const uses = (s: Stage) => s.asked.filter((a) => a.name === 'access.used').map((a) => a.call);
 test('what’s used is counted by route and holds no words', async () => {

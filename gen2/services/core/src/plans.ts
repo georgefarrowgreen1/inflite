@@ -3,7 +3,7 @@
 import { Refused, cardMay, mine, prefixOf, yours, type Actor, type Item } from '@inflite/contract';
 import { hashText, iso, newId, spaceOf, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
-import { ASKS, asking, isVote, namesOf, toSettle, voteOf } from './asks.ts';
+import { ASKS, asking, isVote, namesOf, past, toSettle, voteOf } from './asks.ts';
 import { fitnessHome } from './fitness/home.ts';
 import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
@@ -99,7 +99,7 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     if (s.do === 'create') { whose(s.item!.type, s.item!.data); const r = laid(c, s.item!, s.item!.id ?? 'itm_new', spaceOf(c.actor, s.item!.space ?? 'me')), to = await place(r.space); if (s.item!.id) rows.set(s.item!.id, r); const i = item(r);
       // (what's put to other people is all on the page where she chooses who, so there's no more to it than that page has)
       if (i.type === 'event' && i.data.poll && isApp(c.actor) && p.steps.length > 1) return wrong('Put a vote forward by itself, with nothing else in the plan.', 'item');
-      if (i.type === 'event' && i.data.poll && isApp(c.actor) && !(onlyVotes(i) && clearly(s.item!.title))) return wrong(VOTES, 'item'); if (isVote(p.steps)) { put(() => onlyVotes(i) ? askSaid(i, to, clock) : madeSaid(i, to, clock), shortSaid.ask(i), { item: s.item, ...namesOf(s) }); continue; } put(() => madeSaid(i, to, clock), shortSaid.made(i, to), { item: s.item }); continue; }
+      if (i.type === 'event' && i.data.poll && isApp(c.actor) && !(onlyVotes(i) && clearly(s.item!.title))) return wrong(VOTES, 'item'); if (i.type === 'event' && i.data.poll && isApp(c.actor) && past(i.data.poll.options, c.now)) return wrong('One of those times has gone. Put forward only times that are still to come.', 'item.data.poll'); if (isVote(p.steps)) { put(() => onlyVotes(i) ? askSaid(i, to, clock) : madeSaid(i, to, clock), shortSaid.ask(i), { item: s.item, ...namesOf(s) }); continue; } put(() => madeSaid(i, to, clock), shortSaid.made(i, to), { item: s.item }); continue; }
     if (s.do === 'settle' && isPlan(s.target)) { const v = await toSettle(c, s.target!, s.args!.option); put(() => settleSaid(v.title, v.starts, clock), shortSaid.settle(v.title), { target: s.target, args: { option: s.args!.option, starts: v.starts } }); continue; }
     const id = s.target!, was = rows.has(id) ? rows.get(id)! : await find(db, c.actor, id); if (!was) return wrong('An earlier step removes that.', 'target');
     whose(was.type, s.patch?.data); const from = await place(was.space), version = s.do === 'change' ? s.patch!.version : isApp(c.actor) && typeof s.args?.version === 'number' ? s.args.version : was.version; if (version !== was.version) throw new Refused('changed_elsewhere', undefined, { current: was.version });

@@ -4,11 +4,14 @@ import { useId, useRef, useState } from 'preact/hooks';
 import { Button, Tile } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Open } from '../open.tsx';
+import { LOGOS } from './logos.ts';
 
 type Kids = { children?: ComponentChildren };
-const HUES: Record<string, string> = { Claude: 'navy', ChatGPT: 'teal' }, LETTERS: Record<string, string> = { ChatGPT: 'G' };
-/** An app that isn't InFlite's: a letter on a square, as a person's is on a circle. Its own mark is never drawn, and one InFlite can't check (`known`) has no colour either, as its name is only what it calls itself. */
-export const AppMark = ({ name, known, large }: { name: string; known?: boolean; large?: boolean }) => <span class="i-reach-mark" data-size={large ? 'large' : undefined} data-hue={known ? HUES[name] : undefined} aria-hidden="true">{(known && LETTERS[name]) || ([...name.trim()][0] ?? '?').toUpperCase()}</span>;
+/** An app that isn't InFlite's, on a square, as a person's is on a circle: its own logo when it's one InFlite has checked (`known`). Any other has a letter and no colour, as its name is only what it calls itself, and it could call itself Claude. */
+export function AppMark({ name, known, large }: { name: string; known?: boolean; large?: boolean }) {
+  const logo = known && Object.hasOwn(LOGOS, name) ? LOGOS[name] : undefined;
+  return <span class="i-reach-mark" data-size={large ? 'large' : undefined} data-logo={logo && name} aria-hidden="true">{logo ? <svg viewBox="0 0 24 24"><path d={logo} /></svg> : ([...name.trim()][0] ?? '?').toUpperCase()}</span>;
+}
 /** For Welcome's `hello`: the same title, beside the mark of whatever's asking. */
 export const Asker = ({ name, known, title }: { name: string; known?: boolean; title: string }) => <><AppMark name={name} known={known} large /><span aria-hidden="true">{title}</span></>;
 /** Something InFlite has looked at, under the title. */

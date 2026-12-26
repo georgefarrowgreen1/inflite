@@ -14,7 +14,7 @@ import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
-import { answered, isApp } from './votes.ts';
+import { answered, isApp, unanswered } from './votes.ts';
 import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, matters, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
@@ -45,7 +45,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';
   // (a source repeating what it was told isn't a change)
-  if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
+  // (nor, to whoever takes back a vote they put to people, is somebody answering it)
+  const was = e.after ? JSON.parse(e.after) as Row : null, asked = (r: Row) => contentOf(e.did === 'made' ? unanswered(r) : r); if (row.version !== e.version && !(was && asked(was) === asked(row))) return 'It’s been changed since.';
   // (a price alert is put back by whoever's it is, and only while it's as this left it)
   if (row.type === 'money' && e.before && e.after) { const after = JSON.parse(e.after) as Row, own = (r: Row) => JSON.stringify(alertsOf(r).filter((a) => a.id === me)); if (onlyAlerts(JSON.parse(e.before) as Row, after)) { if (e.account !== me) return 'It’s someone else’s price alert.'; if (own(after) !== own(row)) return 'It’s been changed since.'; } }
   // (what a rule put here from mail is InFlite’s own doing, and can be taken out again, and so is what they've said of it here, as that it's paid: nothing at the source changes)
