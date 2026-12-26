@@ -45,7 +45,7 @@ They follow Claude's rules for cards: five lines at most, two buttons at most, i
 
 **What a yes on a card can do.** InFlite can't prove a person pressed the button, and only has the app's word for it. So it works only if the person has chosen "Asks in the chat" or "Does your own at once" for that assistant, and all of this is true: the app is a checked one, it can't read Mail, it isn't doing a job, and every change is the person's own, with Undo and nobody else in it. With "Asks you first", or if any of it isn't true, the same button says "Approve in InFlite" and opens the page.
 
-A yes with a list in front of them can cover more than an assistant may do unasked: up to 20 things rather than five, and planned sessions such as a ride. What an assistant does **at once** keeps the first generation's narrower rule.
+An app that wasn't honest could press its own button. So a card's yes can do only what would be harmless if it did: **adding** up to 20 new things of the person's own, planned sessions such as a ride among them, and otherwise what "at once" allows. It never takes anything away, and it counts towards the same forty an hour. More than that opens InFlite.
 
 The tool behind the button is marked as the card's own, which assistants must hide from their model. That's a help and not what we rely on: the choice above is what the person agreed to, knowing that InFlite takes the app's word.
 
@@ -68,9 +68,13 @@ The assistant says what it would like: a few things, how long each takes, and wh
 
 At most 20 things, over at most 14 days.
 
+**When it doesn't go to plan, it says so.** Something with no time that works is on the card with the reason. If the day has changed by the time someone says yes, what still fits is kept and the rest is offered again as a new plan. While the assistant can't see everything, the card says "None clash with what Claude can see", and never just "None of them clash".
+
 **Busy times only.** An assistant that sees "only yours" could plan over lunch at home. So there's one more choice under Whose: **Know when I'm busy. Times only, never what or who with.** It starts off. The first time it matters, the assistant can ask for it, like anything else that's off. With it off, a plan says "I can't see your shared spaces, so check these against them."
 
-Even then, InFlite itself can see that something in a shared space is on. **It tells the person and not the assistant:** its own page says so before they approve, and after a yes in the chat it sends them a notice, "Your ride on Tuesday runs into something at Home." The card and the tool answer exactly as if there were nothing, so a clash can't be used to find out what's hidden.
+Even then, InFlite itself can see that something in a shared space is on. **It tells the person and not the assistant:** its own page says so before they approve, and after a yes in the chat it sends them a notice, "Your ride on Tuesday runs into something at Home." The card and the tool answer exactly as if there were nothing, so a clash can't be used to find out what's hidden. The page leaves the ride ticked for the same reason: what's approved is the person's choice, and not InFlite's hint.
+
+One thing does show. If someone has let InFlite move their rides by itself, it still goes round what's in a shared space, so an assistant could guess that something was there. It isn't told what, and that page says so.
 
 ## 3. How I like things
 
@@ -100,8 +104,12 @@ A job is a name, a time, and what to do in the person's own words. "Plan my week
 **Claude runs it, not InFlite.** Claude's [scheduled tasks](https://claude.com/docs/cowork/scheduled-tasks) can use connectors, on paid plans. Adding a job gives one sentence to say to Claude, or to paste into a new task. No way was found for InFlite to wake Claude when something happens, so jobs go by the clock.
 
 1. Claude says it's starting the job. InFlite gives it the words, how the person likes things, what's changed since last time, and what they kept.
-2. Until it says it's finished, or an hour passes, **everything that connection does waits**, even if it may do their own things at once.
+2. From then **everything that connection does waits**, even if it may do their own things at once. It goes on waiting for an hour after it says it's finished, or two hours after it started if it never does. So words planted somewhere can't have it finish early and carry on with nobody there. Someone who chats with it in that hour gets a yes to press.
 3. InFlite puts it all on one page, **Left for you**: each thing with a tick, one button, and the assistant's note, marked as its own words. They're told once. If there's nothing, they aren't told.
+
+**The words of a job matter,** because they're given to the assistant every time as the person's own. When an assistant suggests one, the page shows all of its words, says who wrote them, and lets them be changed. If that assistant can read Mail, it says they could have come from an email. Giving a job to another assistant shows them again, with what that one can see.
+
+What's changed since last time is a list of things and what happened to them. It never has who did it, or anything about a vote.
 
 A job can't see more than its assistant can. If one that should have run hasn't after two hours, its page says so. They're told only after two in a row.
 

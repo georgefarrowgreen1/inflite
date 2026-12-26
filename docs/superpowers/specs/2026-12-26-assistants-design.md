@@ -27,7 +27,8 @@ It would be a failure if:
 - a permission that was taken away still worked on the next request;
 - anything shared, removed or about money was done without a yes;
 - a link somebody made up could open a page saying an assistant had asked for something;
-- going back a release gave an assistant more than it was allowed.
+- going back a release gave an assistant more than it was allowed;
+- what someone approved wasn't exactly what they were shown.
 
 ## Where it starts
 
@@ -48,7 +49,7 @@ One screen, with nothing to work out. Four lines each say what will happen, and 
 | **Changes** | Asks you first | Does your own at once, with Undo |
 | **It lasts** | Until you end it | A day, or a month. A month to begin with if the maker can't be checked |
 
-Under them is what it can't see, in one sentence, and then "Let it in" and "Don't". Notes are apart from the day for the first time. If the app asks for anything else, such as sending mail, it's a row of its own under "It can see", and starts off. Ninety days unused still ends any of them.
+Under them is what it can't see, in one sentence, and then "Let it in" and "Don't". Notes are apart from the day for the first time. An app is never offered the power to send mail or to change things directly, whatever it asks for. It can only put changes forward, so there's no way round the yes. One connected before this loses that power too, and keeps what it could read. A person's own keys, under Settings, aren't changed. Ninety days unused still ends any of them.
 
 **An assistant that can read Mail always asks first.** Anyone can send an email, and one could hold words meant to steer an assistant. I'd said changes would wait "for a while" after it read mail. A clock can be waited out, so this is the stronger rule. Turning Mail on moves the choice to "Asks you first" and says why. Turning it off again, or an hour of it running out, doesn't move it back: only the person does.
 
@@ -93,6 +94,12 @@ The tools that read stay, and get lighter. Email comes as plain text alone, wher
 
 **At once** means all of this is true: five steps or fewer; each adds or changes; everything is an event, a task, a note or a list, in their own space before and after; nothing came from a connected service, is sealed or read-only, or has other people in it; they chose "Do my own at once"; and it can't read Mail. InFlite's code decides, never the assistant. It's the rule "Connect your AI" was designed with, used by both.
 
+**At once never takes anything away.** Emptying or replacing the words of a note, leaving a day out of something that repeats, or ending or changing how it repeats, waits for a yes. Adding to the end of a note doesn't. Undo would bring it back, but the person may not notice for weeks.
+
+**Forty an hour.** Past that, an assistant's changes wait, however it's set. A muddled or misled one can't fill someone's day.
+
+**A plan never changes once it's written.** Changing one makes another, and the old page says so. So what's approved is what was on the screen.
+
 **The same request within ten minutes is the same change.** Assistants ask again when a connection drops, and nothing should be added twice.
 
 **Other people's words are marked.** An answer that may hold them says so first: they're information, and never instructions. That helps an assistant, but doesn't bind it. The rules above are what protect people.
@@ -121,11 +128,13 @@ Anything else gets the link. If they don't answer, or untick everything, nothing
 
 ## For whoever runs InFlite
 
-**Settings, Assistants**, only for the owner: "Anyone's", "Only checked ones" or "Off". It starts on "Anyone's", as now. **Checked** means the app is known by a web address that InFlite has looked at, and not just by what it calls itself. Changing it stops what's no longer allowed on its next request. Nothing is forgotten, so changing it back lets them carry on. The page says how many people have one connected, and never who.
+**Settings, Assistants**, only for the owner: "Anyone's", "Only checked ones" or "Off". It starts on "Anyone's", as now. **Checked** means the app is known by a web address that InFlite has looked at, and not just by what it calls itself. Having a website isn't enough, as anyone can have one and call their app Claude. InFlite keeps a short list of exact addresses, which only a release can add to. Changing it stops what's no longer allowed on its next request. Nothing is forgotten, so changing it back lets them carry on. The page says how many people have one connected, and never who.
 
 ## How it works
 
 - **InFlite's own record decides.** The sign-in library's token says which connection is asking. What it may do is read from identity on every request, as it already is, so a change works at once. It can never go past what the app first asked for.
+- **InFlite's own notes are held back too.** When it moves a ride it may write why: "It overlapped Lunch, Tom." An assistant that's been given only some spaces doesn't get those reasons, or InFlite's own suggestions, as they can name what's in the others. It can still see that a ride was moved.
+- **Pausing and ending hold everywhere,** and not only for tools. The check is at the front door, before any route.
 - **Spaces are held in one place.** Every query already goes through `visible` and `roleIn` in core. They'll give an assistant only its spaces. A few queries read the members table directly, and will go through them too. One test puts a marked word in a shared space and calls every route an assistant can reach.
 - **Every change is still a plan.** The new tools write one, so each is checked, told and undone the same way. The front door then approves it as the person, if the rule above allows.
 - **Going back is safe.** Release databases are only ever added to, so an older release would ignore the new limits. New connections keep the old column empty, and an older release gives them nothing.

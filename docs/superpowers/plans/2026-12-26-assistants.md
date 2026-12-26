@@ -29,6 +29,8 @@
 - Tom opens the approval link that was made for Maya (Task 9).
 - A made-up link says an assistant asked for Mail when it didn't (Task 4a).
 - An app answers its own form, for something shared (Task 9a).
+- An app uses `/v2` in place of a tool, to change something or to go on while it's paused (Tasks 1 and 10).
+- An app asks for something else while the person is reading the page (Task 4a).
 
 ---
 
@@ -48,8 +50,8 @@
 ### Task 1: What each connection may reach
 
 **Files:**
-- Create: `services/identity/migrations/0011_reach.sql`, `services/identity/src/reach.ts`
-- Modify: `packages/contract/src/actor.ts`, `packages/contract/src/route.ts`, `packages/contract/src/routes.ts`, `services/identity/src/access.ts`, `services/identity/src/store.ts` (`byToken`), `services/web/src/apps.ts`, `services/web/src/guard.ts`, `packages/server/src/handle.ts`
+- Create: `services/identity/migrations/0011_reach.sql`, `services/identity/src/reach.ts`, `services/web/src/known.ts`
+- Modify: `services/web/src/mcp.ts`, `services/web/src/openapi.ts`, `tools/docs.mjs`, `packages/contract/src/actor.ts`, `packages/contract/src/route.ts`, `packages/contract/src/routes.ts`, `services/identity/src/access.ts`, `services/identity/src/store.ts` (`byToken`), `services/web/src/apps.ts`, `services/web/src/guard.ts`, `packages/server/src/handle.ts`
 - Test: `services/identity/test/reach.test.ts`, `services/web/test/apps.test.ts`
 
 **Interfaces — Produces:**
@@ -75,12 +77,15 @@ Access gains: reach: Reach.optional(), asked: ScopeName[].optional(), known: boo
 `0011_reach.sql`: `ALTER TABLE apps ADD COLUMN reach TEXT; … asked TEXT; … known INTEGER; ALTER TABLE tokens ADD COLUMN reach TEXT;`
 
 - `reachOf`: with no `reach`, it's the old row's scopes, plus `notes:read` if it has `items:read`; every space; `ask`; no end.
-- Every new app and token writes `reach`, and `'[]'` in `scopes`. That is what makes going back safe.
+- Every new app and token writes `reach`, and `'[]'` in `scopes`. So does `access.set` on an old one, which first copies `scopes` to `asked` if that's empty. That is what makes going back safe.
+- `export const DIRECT = ['items:write', 'mail:send', 'rides:write', 'health:write'] as const` in `actor.ts`. `app.ask` leaves them out of what it offers, and `reachOf` leaves them out of every app's scopes, old or new. A token someone made keeps them. A person's own app that used them hears `This app can put changes forward, and you approve them.`
+- `known` is true only when the client's id is in `KNOWN` in `known.ts`: exact addresses, each with its name. A client's own document or website doesn't make it known. It starts with what Step 1 finds for Claude, or empty.
+- A list of scopes is flattened in `usual` in `apps.ts`, the tool list in `mcp.ts`, the security in `openapi.ts` and `tools/docs.mjs`. The cast at `services/identity/src/access.ts:26` goes, so that the types find any other.
 - `appActor` takes scopes from identity alone. The library's token says only which connection it is.
 - `items.get`, `search` and `items.list` take `['items:read', 'notes:read']`; `READ.document` becomes `notes:read`, and `mayWrite` treats it as it does `items:read`.
 - `access.set`: apps only. A scope that isn't in `asked` is refused with `cannot`. If `wider` and not `fresh`, it throws `confirm`. `acts: 'own'` with `mail:read` is refused; adding `mail:read` sets `acts` to `ask`, for an hour or for good, and nothing but the person sets it back.
 
-- [ ] **Step 1:** Find out if Claude is a checked app: on staging, connect the owner's Claude and read `known` from `app.ask`. Write it under "Found out".
+- [ ] **Step 1:** Find out if Claude is a checked app: on staging, connect the owner's Claude and read its client id. If it's an address of Claude's own, put it in `KNOWN`. If it registers a new id each time, it can't be known: stop and tell the owner, as release 3's form and the second generation's cards rest on this. Write it under "Found out".
 - [ ] **Step 2: Write the failing tests:**
 
 ```ts
@@ -92,6 +97,9 @@ test('it ends when it said it would', …)           // until passed -> byToken 
 test('Mail means it always asks', …)               // own + mail:read -> 'cannot'; adding mail:read to 'own' -> acts 'ask'
 test('an hour is an hour', …)                      // more until now + 1h: seen at 59 min, refused at 61; acts is still 'ask' after
 test('no app can change its own reach', …)         // via 'app' on access.set -> 'not_allowed'
+test('no app changes anything directly', …)        // for every route that isn't GET, with an app that asked for every scope, new and old: 'not_allowed', but for plans.make and routes.plan. A token still can
+test('going back after less gives less', …)        // an old row with mail:read; access.set without it -> SELECT scopes is '[]'
+test('a website doesn’t make it known', …)         // https://claude.example.com/client.json, called Claude -> known false
 ```
 
 - [ ] **Step 3:** Run `node --test services/identity/test/reach.test.ts services/web/test/apps.test.ts`. Expected: FAIL.
@@ -101,10 +109,12 @@ test('no app can change its own reach', …)         // via 'app' on access.set 
 ### Task 2: Only the spaces it was given
 
 **Files:**
-- Modify: `services/core/src/spaces.ts`, and the direct reads of `members` in `fitness/week.ts`, `views/riding.ts`, `views/money.ts`, `views/past.ts`, `views/people.ts`, `journal.ts`, `households.ts`, `bin.ts`, `plans.ts`
+- Modify: `services/core/src/spaces.ts`, and the direct reads of `members` in `fitness/week.ts`, `views/riding.ts`, `views/money.ts`, `views/past.ts`, `views/people.ts`, `journal.ts`, `households.ts`, `bin.ts`, `plans.ts`, `photos.ts` (`SEEN`), `astra/events.ts`, `astra/together.ts` (`circle` takes the actor), and `store.ts` (`toItem`), `views/day.ts` (`offersFor`)
 - Test: `services/core/test/reach.test.ts`
 
 **Interfaces — Produces:** `visible` and `roleIn` keep their signatures and hold to `actor.spaces`. New: `export const within = (a: Actor, column: string) => string` gives ` AND <column> IN (…)` for queries that join `members`, and nothing for an actor without `spaces`. Ids are checked against `/^spc_[\w-]+$/` before they go in.
+
+For an actor with `spaces`: a `because` that's by `rule` keeps its title and loses its `text`; `journal.list` does the same; and `offersFor` gives none. That covers ones stored before this. The person still sees them all.
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -114,7 +124,9 @@ for (const [name, r] of Object.entries(routes)) if (r.scope && r.service === 'co
   test(`${name}: nothing from a space it wasn’t given`, async () => assert.ok(!JSON.stringify(await ask(limited, name)).includes('ZEBRA')));
 test('nor can it be named, linked to, or searched for', …)   // ?space=, items.get by id, linked, search 'ZEBRA' -> not_found or empty
 test('nor written to', …)                                    // plans.make with item.space the household -> refused
-test('members is read in one place', …)                      // grep src for 'FROM members WHERE account' outside spaces.ts: each file calls within()
+test('nor who’s in it', …)                                   // the same loop, for the account id of Tom, who’s only in the household, and photo.get of his -> not_found
+test('nor through InFlite’s own notes', …)                   // rules.run first, with Maya’s ride over ZEBRA in the household, on do and on suggest; then the same loop
+test('members is read in one place', …)                      // every /\b(FROM|JOIN) members\b/ in src is in the test’s own list, with why it’s safe
 ```
 
 `ask` fills each route's required parameters from one table in the test, and the test fails if a route isn't in it. So a new route can't be forgotten.
@@ -135,8 +147,8 @@ test('members is read in one place', …)                      // grep src for '
 ### Task 4: The pages
 
 **Files:**
-- Create: `app/src/parts/reach.tsx` (the four lines and the sheet each opens, used by both pages), `app/src/parts/add-to.ts`, `app/src/screens/settings/assistants-mine.tsx` (`/settings/assistants`, where it starts), `app/src/screens/assistant.tsx` (`/settings/access/:id`), `app/src/screens/sees.tsx` (`/settings/access/:id/sees`)
-- Modify: `app/src/screens/allow.tsx`, `app/src/screens/access.tsx`, `app/src/screens/settings/tools.tsx`, `app/src/router.ts`, `packages/client/src/scopes.ts`
+- Create: `app/src/parts/reach.tsx` (the four lines and the sheet each opens, used by both pages), `app/src/parts/reach-said.ts`, `app/src/parts/add-to.ts`, `app/src/screens/settings/assistants-mine.tsx` (`/settings/assistants`, where it starts), `app/src/screens/assistant.tsx` (`/settings/access/:id`), `app/src/screens/sees.tsx` (`/settings/access/:id/sees`)
+- Modify: `app/src/screens/allow.tsx`, `app/src/screens/access.tsx`, `app/src/screens/settings/tools.tsx`, `app/src/router.ts`, `app/src/shell.tsx` (every new screen needs both), `packages/client/src/scopes.ts`, `packages/contract/src/routes.ts`, `services/web/src/apps.ts`
 - Test: `app/test/reach.test.ts`, `tests/e2e/ends.test.ts`
 
 **Interfaces — Produces:**
@@ -146,6 +158,7 @@ test('members is read in one place', …)                      // grep src for '
 export const areas = [['day', 'Day and tasks', ['day:read', 'items:read', 'weather:read']], ['notes', 'Notes', ['notes:read']], ['people', 'People', ['people:read']],
   ['training', 'Training', ['rides:read']], ['mail', 'Mail', ['mail:read']], ['money', 'Money', ['money:read']]] as const;
 export const along = ['plans:write'] as const;   // goes with any of them, if it was asked for: `acts` says what that may do
+// app/src/parts/reach-said.ts. Not in scopes.ts: the build writes that file out as JSON, and a function would be lost
 export const said: (r: Reach, spaces: { id: string; name: string }[]) => { see: string; whose: string; acts: string; time: string; off: string };   // the four lines, and what it can't see
 export const start: (asked: Scope[], known: boolean, now: number) => Reach;  // no mail or money, spaces [], acts 'ask', until null or 30 days
 // app/src/parts/add-to.ts
@@ -160,7 +173,7 @@ The start page reads `access.list` again when it's looked at again. An app that 
 
 Exact words, from the mock-up: `It can see`, `Whose`, `Changes`, `It lasts`, `Only yours`, `Asks you first`, `Does your own at once`, `Until you end it`, `It can’t see Mail, Money or anything shared.`, `Ask me first`, `Do my own at once`, `Each has an Undo. Anything shared still waits for you`, `Whatever you choose, it can’t remove anything or send a message without your yes.`, `It can read Mail, so it always asks first. An email could hold words meant to steer it.`, `It can see every space you’re in, as it could before. Choose which.`
 
-- [ ] **Step 1: Write the failing tests:** `toClaude('https://inflite.ai')` ends `connectorUrl=https%3A%2F%2Finflite.ai%2Fmcp`; `said` for the start, for everything on, for nothing on, and for one shared space of two; at 390 × 844, Let it in is on the first screen (e2e); `access.sees` holds no word from a hidden space, and another person's connection is `not_found`; `start` leaves out Mail and Money, and everything not in an area; an unchecked app starts at 30 days; ticking Mail sets `ask` and disables the other; a scope outside the areas is a row that starts off; with nothing ticked, Let it in is disabled.
+- [ ] **Step 1: Write the failing tests:** `toClaude('https://inflite.ai')` ends `connectorUrl=https%3A%2F%2Finflite.ai%2Fmcp`; `said` for the start, for everything on, for nothing on, and for one shared space of two; at 390 × 844, on the built page, the four lines have their words and Let it in is on the first screen (e2e); `access.sees` holds no word from a hidden space, and another person's connection is `not_found`; `start` leaves out Mail and Money, and everything not in an area; an unchecked app starts at 30 days; ticking Mail sets `ask` and disables the other; an app that asks to send mail is offered nothing of the kind; with nothing ticked, Let it in is disabled.
 - [ ] **Step 2:** Run `node --test app/test/reach.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write the pages. Less is sent as it's tapped. More goes through `confirmThen`, and the tick goes back if they stop.
 - [ ] **Step 4:** Run it, `npm run lint` and `node --test tests/e2e/ends.test.ts`. Expected: PASS. Commit: `Choose what an assistant sees, and change your mind`.
@@ -177,12 +190,14 @@ Exact words, from the mock-up: `It can see`, `Whose`, `Changes`, `It lasts`, `On
 export const Area = z.enum(['day', 'notes', 'people', 'training', 'mail', 'money', 'shared']);
 'access.want': POST /internal/access/want  identity  { what: Area } -> { open: url }        // from the app itself: keeps { what, at }
 'access.wanted': GET /v2/access/{id}/wanted  identity, member -> { name: string, what: Area }   // asked in the last ten minutes, else not_found
-'access.more': POST /v2/access/{id}/more  identity, member  { yes: false } | { yes: true, spaces?: string[], hour: boolean } -> none   // yes needs fresh
+'access.more': POST /v2/access/{id}/more  identity, member  { yes: false, what: Area } | { yes: true, what: Area, spaces?: string[], hour: boolean } -> none   // yes needs fresh; `what` is what the page showed
 ```
 
 MCP tool `ask_for_more`, input `{ what: Area }`, answers with the link and `Give this link to the person. They decide in InFlite.` It changes nothing it can see by itself.
 
-- [ ] **Step 1: Write the failing tests:** `/ask/more/<id>` with nothing asked, or asked 11 minutes ago, says `Nothing’s asking`; an area the app never asked for when it connected is `cannot`; one that's on already gives no link; after No, the same area gives no link for 24 hours, and another still does; `shared` with no space chosen is refused; the tool's answer names no space; Tom opens Maya's link and gets `Nothing’s asking`.
+`access.more` is refused with `changed_elsewhere` if `what` isn't what the app is asking for now, and the page then shows the new question from the start.
+
+- [ ] **Step 1: Write the failing tests:** `/ask/more/<id>` with nothing asked, or asked 11 minutes ago, says `Nothing’s asking`; an area the app never asked for when it connected is `cannot`; one that's on already gives no link; after No, the same area gives no link for 24 hours, and another still does; `shared` with no space chosen is refused; the tool's answer names no space; Maya opens the page for training, the app asks for mail, and her yes gives neither; Tom opens Maya's link and gets `Nothing’s asking`.
 - [ ] **Step 2:** Run both files. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `An assistant can ask for more, and you decide for how long`.
 
@@ -201,9 +216,9 @@ If "Connect your AI" has been built, `mine.ts` is there: go to Step 5.
 export const mine: (p: Plan, was: Map<string, Item>, o: { mail: boolean }) => boolean;
 ```
 
-True only if: not `mail`; one to five steps; each is `create` or `change`; the type is `event`, `task`, or `document` of kind `note` or `list`; `space` is `me` in the item, in `was` and in the patch; `was` is there, with `source` `inflite`, not `readonly` and not `sealed`; and neither the data nor the patch has `people`, `poll`, `account` or `sealed`. Anything it doesn't know is false.
+True only if: not `mail`; one to five steps; each is `create` or `change`; the type is `event`, `task`, or `document` of kind `note` or `list`; `space` is `me` in the item, in `was` and in the patch; `was` is there, with `source` `inflite`, not `readonly` and not `sealed`; and neither the data nor the patch has `people`, `poll`, `account` or `sealed`. A patch may not have `except` or `repeat`. It may have `notes`, `text` or `checks` only if what was there is still there whole, at the start. Anything it doesn't know is false.
 
-- [ ] **Step 1: Write the failing tests:** one for each condition, each with a plan that breaks only that one. Also: a private event moved to a shared space; one on a connected calendar; a repeat with `except` on their own event is allowed.
+- [ ] **Step 1: Write the failing tests:** one for each condition, each with a plan that breaks only that one. Also: a private event moved to a shared space; one on a connected calendar; emptying a note, replacing half of it, and taking away a tick each wait; adding a line at its end doesn't; `except`, `repeat.until` and `repeat: null` wait.
 - [ ] **Step 2:** Run `node --test packages/contract/test/mine.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write it. **Step 4:** Run it. Expected: PASS.
 - [ ] **Step 5:** Commit: `One rule says what's done at once`.
@@ -211,15 +226,17 @@ True only if: not `mail`; one to five steps; each is `create` or `change`; the t
 ### Task 6: The tools
 
 **Files:**
-- Create: `services/web/src/assist.ts` (the tools), `services/core/migrations/0011_plans_app.sql` (`ALTER TABLE plans ADD COLUMN app TEXT; … same TEXT; … once INTEGER`), `services/core/src/gaps.ts`
-- Modify: `services/web/src/mcp.ts`, `services/core/src/plans.ts`, `packages/contract/src/routes.ts`, `services/core/src/store.ts` (`Why` gains `app`)
+- Create: `services/web/src/assist.ts` (the tools), `services/core/migrations/0011_plans_app.sql` (`ALTER TABLE plans ADD COLUMN app TEXT; … app_name TEXT; … same TEXT; … once INTEGER; … own INTEGER; … shown TEXT; … next TEXT; … done INTEGER`), `services/core/src/gaps.ts`
+- Modify: `services/web/src/mcp.ts`, `services/core/src/plans.ts`, `packages/contract/src/routes.ts`, `services/core/src/store.ts` (`Why` gains `app`), `app/src/screens/ask.tsx` (`change`)
 - Test: `services/web/test/assist.test.ts`, `services/core/test/people-and-plans.test.ts`, `services/core/test/gaps.test.ts`
 
 **Interfaces — Consumes:** `Reach.acts` on the actor (Task 1), `mine` (Task 5). **Produces:**
 
 ```ts
 // core
-'plans.one':  GET /internal/plans/{id}   -> { plan: Plan }        // only where plans.app is actor.access
+'plans.one':  GET /internal/plans/{id}   -> { plan: Plan }        // only where plans.app is actor.access; follows `next` to the newest
+Plan gains done: Instant.optional()
+'plans.make' body gains instead: Id.optional()                    // the person's session, or the app whose plan it is
 'day.gaps':   GET /v2/day/gaps  scope day:read, tool find_free_time  { from: Day, to: Day, minutes: 15..720, after?: HHMM = '08:00', before?: HHMM = '20:00' } -> { gaps: { start: Instant, end: Instant }[] }
 export const gaps: (busy: { at: number; until: number }[], w: { from: number; to: number }[], ms: number) => { start: number; end: number }[];
 // web
@@ -237,11 +254,13 @@ export const assist: Record<string, { title: string; say: string; input: z.ZodTy
 | `draft_message` | `to[]`, `subject?`, `text`, `via: 'mail' or 'chat'` |
 | `check_change`, `undo_change` | `change` |
 
-- Each tool that changes calls `plans.make`. If `a.acts === 'own'`, `can('mail:read')` is false and `mine` is true, it then calls `plans.approve` as the person's own session actor. If that's refused or part done, the outcome is as it came back. `propose_plan` goes the same way.
+- Each tool that changes calls `plans.make`. If `a.acts === 'own'`, `can('mail:read')` is false and `mine` is true, it then calls `plans.approve` with `{ ...a, via: 'session', scopes: '*' }`, which keeps `app` and `access`. Core sets `once` only when `actor.app` is there and `actor.access` is the plan's `app`. If that's refused or part done, the outcome is as it came back. `propose_plan` goes the same way.
 - `plans.make` keeps `app` and `same`: SHA-256 of the title and steps, less their ids. The insert is one statement that adds nothing if that app has the same one from the last ten minutes. It then gives back that plan, unless it's been undone since: then it's a new one.
+- At most 40 steps an hour for each `app`, counted from its plans with `once` set: 1 for at once, and 2 for a yes on a form (Task 9a) or a card. Only 1 can be undone with `undo_change`. The one that goes past it waits.
+- **A plan never changes.** `instead` makes a new one with the old one's `app`, `app_name`, `same`, and later its `wishes` and `run`; the old one is `dismissed`, with `next` its id. `ask.tsx` uses it in place of making and then dismissing. Approving the old one is `changed_elsewhere`, and the page shows the new one to be read. `check_change` follows `next`, so leaving a step out isn't heard as `declined`.
 - `space` is an id or a name, matched only among those it was given. No match is `bad_request`, naming the ones there are.
 - `undo_change` only for a plan with `app` its own and `once` set, which is when it was done at once.
-- `why.app` is the app's name, and `journal.list` gives it only to the person whose account it was.
+- `why.app` is the plan's `app_name`, as core can't ask identity, and `journal.list` gives it only to the person whose account it was.
 - `mcp.ts`: `outputSchema` on these tools alone; `destructiveHint: true` for `change_item`, `remove_item` and `undo_change`. `instructions` names each area that's off and `/settings/access/{id}`.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -252,6 +271,9 @@ test('anything else waits', …)                    // acts ask; a shared space;
 test('asked twice, added once', …)                // two at the same moment, and one 9 min later -> one task, the same change; 11 min later, or after an undo -> another
 test('one can’t see or undo another’s', …)        // check_change, undo_change with another app's plan -> not_found
 test('nor undo what the person approved', …)      // -> not_allowed
+test('what’s approved is what was shown', …)      // a page open on the old plan, changed since -> changed_elsewhere, and nothing done
+test('one step left out is still a yes', …)       // Maya unticks one of three: check_change says part-done, never declined
+test('forty an hour', …)                          // the 41st waits; an hour on, it’s at once again
 test('history names it to the person alone', …)   // Maya: 'Claude, for you'; Tom, in the shared space: 'Maya'
 test('gaps', …)                                   // back to back, overlapping, all-day (not busy), over midnight, the hour the clocks go forward
 ```
@@ -262,14 +284,14 @@ test('gaps', …)                                   // back to back, overlapping
 
 ### Task 6a: Several changes, one yes
 
-**Files:** Modify `packages/contract/src/routes.ts`, `services/core/src/plans.ts`, `app/src/screens/ask.tsx` (`OnePlan`). Test: `services/core/test/people-and-plans.test.ts`, `app/test/approve.test.ts`, `tests/e2e/make-plan.test.ts`.
+**Files:** Modify `packages/contract/src/routes.ts`, `services/core/src/plans.ts`, `app/src/screens/ask.tsx` (`OnePlan`). Test: `services/core/test/people-and-plans.test.ts`, `app/test/approve.test.ts`, `tests/e2e/ask.test.ts`.
 
-**Interfaces — Consumes:** `plans.app` (Task 6), `mine` (Task 5), `plans.approve` with `steps`, which is there now. **Produces:** `Plan` gains `from: { id: string, name: string }.optional()`; `plans.approve` output gains `yeses: int.optional()`, how many of that app's plans this person has approved that `mine` says are all their own.
+**Interfaces — Consumes:** `plans.app` (Task 6), `mine` (Task 5), `plans.approve` with `steps`, which is there now. **Produces:** `Plan` gains `from: { id: string, name: string }.optional()`; `plans.approve` output gains `yeses: int.optional()`: that app's plans with `own = 1` and no `once`. `own` is set as a plan is approved, before its steps run, because `mine` needs each thing as it was.
 
 - The page ticks every step of the plan in the link. Other waiting plans with the same `from.id` are under `Also waiting, from earlier`, unticked. The button counts what's ticked, and approves each plan with its ticked steps, one after another. What couldn't be done says why, and the rest still is.
 - When `yeses` is exactly 3, the connection is on `ask` and can't read Mail, the done page offers `Shall it do your own things at once?` Yes is `access.set` with a passkey. Being exactly 3 is what makes it once.
 
-- [ ] **Step 1: Write the failing tests:** nothing from earlier is ticked; two of three ticked leaves the third waiting; another assistant's plan isn't listed; `yeses` counts neither a shared one, nor one done at once, nor another app's; no offer at 2 or 4, or with Mail on.
+- [ ] **Step 1: Write the failing tests:** nothing from earlier is ticked; three plans of one step, two ticked, leaves the third waiting; two of three steps of one plan ticked does those two, and the third is over; another assistant's plan isn't listed; `yeses` counts neither a shared one, nor one done at once, nor another app's; no offer at 2 or 4, or with Mail on.
 - [ ] **Step 2:** Run them. Expected: FAIL. **Step 3:** Write it. **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `Approve several changes together`.
 
@@ -327,7 +349,7 @@ Shapes are from [`schema/2026-07-28/schema.ts`](https://github.com/modelcontextp
 
 ### Task 9: The link
 
-**Files:** Modify `services/web/src/mcp-now.ts`, `services/web/src/assist.ts`, `app/src/screens/ask.tsx` (a waiting plan opened from a link). Test: `services/web/test/mcp-now.test.ts`, `tests/e2e/make-plan.test.ts`.
+**Files:** Modify `services/web/src/mcp-now.ts`, `services/web/src/assist.ts`, `app/src/screens/ask.tsx` (a waiting plan opened from a link), `services/core/src/plans.ts`. Test: `services/web/test/mcp-now.test.ts`, `tests/e2e/ask.test.ts`.
 
 A change that waits, from an assistant whose `clientCapabilities.elicitation.url` is there, answers:
 
@@ -337,7 +359,7 @@ A change that waits, from an assistant whose `clientCapabilities.elicitation.url
 
 `ask_for_more` answers the same way, with the link from `access.want`.
 
-There's no `requestState`. The assistant sends the same request again, and Task 6's ten-minute rule finds the same change. So nothing it sends is trusted. When `inputResponses` is there: approved gives the outcome; dismissed gives `declined`; still waiting gives `isError` with `Maya hasn’t answered yet. It’s waiting in InFlite. Use check_change later.` The link is never sent twice.
+There's no `requestState`. The assistant sends the same request again, and Task 6's ten-minute rule finds the same change. So nothing it sends is trusted. When `inputResponses` is there: approved gives the outcome; dismissed gives `declined`; still waiting gives `isError` with `Maya hasn’t answered yet. It’s waiting in InFlite. Use check_change later.` The link is never sent twice: `plans.shown`, an internal route for the plan's own app, sets `shown` to `link` or `form` once, and says whether it was the first.
 
 The page shows InFlite's own words for each step, who asked, Approve and Don't, then `Done. You can go back to Claude.`
 
@@ -361,7 +383,7 @@ export const byForm: (plan: Plan, access: { known: boolean; reach: Reach }, can:
 
 When `byForm` is true, the answer is `input_required` with `method: 'elicitation/create'`, `mode: 'form'`. The message is `Add these to InFlite? They're only yours.` There's one boolean for each step, named `s0` to `s4`, `default: true`, with the step's own words as its title. Otherwise it's Task 9's link, and then `waiting`.
 
-The answer is checked again from the start, with the plan and the connection as they are then. `accept` approves the steps that are exactly `true`. `decline`, `cancel`, no steps, a name that wasn't sent, or a value that isn't a boolean approves nothing. The form is sent once for each plan.
+The answer is checked again from the start, with the plan and the connection as they are then. `accept` approves the steps that are exactly `true`. `decline`, `cancel`, no steps, a name that wasn't sent, or a value that isn't a boolean approves nothing. The form is sent once for each plan, and an answer counts only if the plan's `shown` is `form`.
 
 - [ ] **Step 1: Write the failing tests:** two own steps get a form, and `s1: false` keeps only the first; a shared step, six steps, a removal, Mail on, an app that isn't known, and `acts: 'ask'` each get the link instead; `accept` sent for a plan that got the link approves nothing; Mail turned on between the form and the answer approves nothing; `s9: true` and `s0: "true"` approve nothing; the same answer twice adds one thing; choosing it without a passkey is refused; Mail turned on moves it to `ask`; the offer comes once, and not with Mail on.
 - [ ] **Step 2:** Run both files. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run them. Expected: PASS.
@@ -370,8 +392,8 @@ The answer is checked again from the start, with the plan and the connection as 
 ### Task 10: Pausing, and the owner's page
 
 **Files:**
-- Create: `services/identity/migrations/0014_held.sql` (`ALTER TABLE apps ADD COLUMN held INTEGER;`), `app/src/screens/settings/assistants.tsx`
-- Modify: `services/identity/src/access.ts`, `services/web/src/apps.ts`, `services/web/src/mcp.ts`, `packages/contract/src/routes.ts`, `app/src/screens/assistant.tsx`, `app/src/router.ts`
+- Create: `services/identity/migrations/0014_held.sql` (`ALTER TABLE apps ADD COLUMN held INTEGER;`), `app/src/screens/settings/assistants.tsx` (`/settings/assistants/everyone`, linked from `/settings/assistants` for the owner)
+- Modify: `services/identity/src/access.ts`, `services/web/src/apps.ts`, `services/web/src/guard.ts` (`gate`), `services/web/src/mcp.ts`, `packages/contract/src/routes.ts`, `app/src/screens/assistant.tsx`, `app/src/router.ts`, `app/src/shell.tsx`
 - Test: `services/identity/test/reach.test.ts`, `services/web/test/owner.test.ts`
 
 **Interfaces — Produces:**
@@ -382,10 +404,11 @@ The answer is checked again from the start, with the plan and the connection as 
 ```
 
 - `access.used` counts `did` for the last hour as it adds: over 60 of `mail.thread`, or over 600 of anything, sets `held` and tells the person `Claude is paused`, `It opened 60 emails in an hour. Let it go on, or end it.`
+- `who` is kept in identity's `settings` table. `gate` refuses every route for an actor with `held`, so `/v2` stops too.
 - Held, or not allowed by the owner: `/mcp` still answers. Every tool gives `isError` and says `Maya has paused this in InFlite.` or `Whoever runs this InFlite has turned assistants off.`
 - `checked` needs `known`. `off` and `checked` also refuse at `app.ask`. `off` refuses at `/oauth/register` and gives `temporarily_unavailable` on refresh, so nothing is lost.
 
-- [ ] **Step 1: Write the failing tests:** the 61st email pauses it and tells her once; the next call reads nothing; letting it go on needs a passkey and starts the hour again; `off` stops a held token's next request and `anyone` brings it back without connecting again; `checked` leaves a checked one alone; a member can't read or set it; the answer names nobody.
+- [ ] **Step 1: Write the failing tests:** the 61st email pauses it and tells her once; the next call reads nothing, by a tool or by `GET /v2/mail/threads/{id}`; letting it go on needs a passkey and starts the hour again; `off` stops a held token's next request and `anyone` brings it back without connecting again; `checked` leaves a checked one alone; a member can't read or set it; the answer names nobody.
 - [ ] **Step 2:** Run both. Expected: FAIL. **Step 3:** Write it, then `npm run docs`. **Step 4:** Run both. Expected: PASS.
 - [ ] **Step 5:** Commit: `An assistant that reads too much is paused, and the owner decides which may connect`.
 - [ ] **Step 6:** Release 3, as in Task 4 Step 6.
