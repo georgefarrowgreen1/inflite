@@ -71,7 +71,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     return {
       items, bin, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, app, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
-      plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
+      plans: (await all<{ steps: string; results: string; wishes: string | null }>('SELECT id, title, asked, steps, state, results, wishes, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown, wishes: p.wishes === null ? undefined : JSON.parse(p.wishes) as unknown })),
       // (whom they've blocked, and never who's blocked them)
       friends: await all('SELECT other, friends, blocked, at FROM ties WHERE account = ?1 ORDER BY other'),
       ...await more(all), money: await savings(all), jobs: await jobsOut(all), likes: await likesOut(all),

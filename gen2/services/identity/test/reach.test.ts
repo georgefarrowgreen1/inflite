@@ -101,7 +101,7 @@ test('no app can change its own reach, and nobody somebody else’s', async () =
   const t = await s.w.t.ok(s.a, 'token.make', { body: { name: 'Script', scopes: ['day:read'], days: 1 } }); for (const id of [t.id, s.a.access, 'app_nobody']) assert.equal(await refused(s.w.t.call(s.a, 'access.set', { params: { id }, body: { scopes: [] } })), 'not_found', id);
 });
 /** What an app may ask for that isn't a GET: each only puts something forward, or works something out. */
-const PUTS_FORWARD = ['likes.suggest', 'plans.make', 'routes.plan'];
+const PUTS_FORWARD = ['likes.suggest', 'plans.make', 'plans.move', 'plans.wish', 'routes.plan'];
 test('no app is let change anything directly, new or old, whatever it asked for; a token still is', async () => {
   const fresh = await letIn({ reach: { scopes: every, spaces: 'all' }, asked: every }), old = await letIn({ old: every }), writes = (Object.entries(routes) as unknown as [string, RouteSpec][]).filter(([, r]) => r.method !== 'GET' && r.scope), may = (a: Actor) => writes.filter(([, r]) => allowed(a, r.scope!)).map(([n]) => n);
   for (const s of [fresh, old]) assert.deepEqual(may((await s.now())!).sort(), PUTS_FORWARD); assert.ok(writes.length > 30); const t = await fresh.w.t.ok(fresh.a, 'token.make', { body: { name: 'Script', scopes: every, days: 1 } }); assert.equal(may((await resolved(fresh.w, { token: t.token }))!).length, writes.length);
@@ -288,4 +288,9 @@ test('it can hear what’s been said to what it asked, and hearing asks nothing'
   on(9 * MIN); assert.deepEqual(await hear('mail'), { open, state: 'waiting' }); on(MIN); assert.equal(await refused(s.wanted()), 'not_found', 'and it’s no newer for it'); await did(s.want('mail')); await did(s.more({ yes: false, what: 'mail' })); assert.equal((await hear('mail')).state, 'no'); assert.equal(await refused(s.wanted()), 'not_found'); assert.equal(await refused(s.want('mail')), 'cannot');
   await did(s.want('training')); await did(s.more({ yes: true, what: 'training', hour: true })); assert.equal((await hear('training')).state, 'on'); for (const what of ['people', 'money'] as const) assert.equal(await refused(s.want(what, s.app, true)), 'cannot', 'nor what it never asked for');
   await did(s.want('shared')); await did(s.more({ yes: true, what: 'shared', hour: true, spaces: ['spc_home'] })); assert.deepEqual(await hear('shared'), { open, state: 'on' }, 'some of them is a yes, and it isn’t told which');
+});
+test('knowing when they’re busy is off until it’s turned on, needs a passkey, and stays as it is when something else is changed', async () => {
+  const s = await letIn({ reach: { scopes: ['day:read', 'plans:write'] } }); assert.ok(!('busy' in (await s.now())!)); assert.equal(await refused(s.set({ busy: true }, s.stale)), 'confirm'); assert.ok(!('busy' in (await s.now())!));
+  assert.equal((await s.ok({ busy: true })).reach.busy, true); assert.equal((await s.now())!.busy, true); for (const more of [{ acts: 'own' }, { scopes: ['day:read', 'items:read', 'plans:write'] }, { spaces: ['spc_home'] }] as Partial<Reach>[]) { await s.ok(more); assert.equal((await s.now())!.busy, true, JSON.stringify(more)); }
+  assert.equal((await s.ok({ busy: false }, s.stale)).reach.busy, undefined, 'less is at once'); assert.ok(!('busy' in (await s.now())!)); await s.ok({ acts: 'ask' }); assert.ok(!('busy' in (await s.now())!)); assert.equal(wider(base, { ...base, busy: true }), true); assert.equal(wider({ ...base, busy: true }, base), false);
 });

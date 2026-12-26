@@ -1,20 +1,22 @@
 // What an assistant adds and changes things with. Each tool writes a plan and nothing more, so all of it is checked, told and
 // undone the one way. InFlite then does it at once, if it's theirs alone and they've said it may, or it waits for their yes.
-import { Day, Instant, Refused, mayActNow, type AnswerOf, type Actor, type Item, type NewItem, type Plan as PlanShape, type Scope } from '@inflite/contract';
+import { Day, Instant, Plan as PlanOut, Refused, TimeOffer, mayActNow, type AnswerOf, type Actor, type Item, type NewItem, type Scope } from '@inflite/contract';
 import { z } from 'zod';
-import { asSystem, perform, send } from './calls.ts';
+import { asItself, asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import type { ClientCapabilities } from './mcp-now.ts';
 import { withJob } from './jobs.ts';
-type Plan = z.infer<typeof PlanShape>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
+type Plan = z.infer<typeof PlanOut>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
 export const Outcome = z.object({
   state: z.enum(['done', 'waiting', 'declined', 'undone', 'part-done', 'expired']), change: z.string().describe('its id, for check_change and undo_change'), say: z.string().describe('what happened, to tell them'),
   item: z.string().optional().describe('the thing it added or changed'), open: z.url().optional().describe('where they answer it, in InFlite: give them this'),
 });
 export type Outcome = z.infer<typeof Outcome>;
-interface Tool { title: string; say: string; input: z.ZodType; scope: Scope | readonly Scope[]; steps?: (a: Actor, input: never, was?: Item) => Draft[]; destroys: boolean }
+/** And of a plan whose times InFlite chose, which are checked again as it's kept. */
+const Kept = Outcome.extend({ rest: PlanOut.optional().describe('a new plan of what didn’t fit any more, at new times. It waits'), offers: z.array(TimeOffer).optional().describe('what didn’t fit any more, and the times it could have') });
+interface Tool { title: string; say: string; input: z.ZodType; scope: Scope | readonly Scope[]; steps?: (a: Actor, input: never, was?: Item) => Draft[]; destroys: boolean; /** what it answers with, when that's more than an outcome */ output?: z.ZodType }
 
 /* ---- what each takes ---- */
 const title = z.string().trim().min(1).max(500), notes = z.string().max(20000), where = z.string().max(300), id = z.string().min(1).max(120), change = z.string().min(1).max(120).describe('`change`, from the answer when it was asked for'), starts = Instant.describe('with its offset, as 2027-01-05T12:00:00+00:00'), version = z.int().min(1).describe('the `version` it had when you read it');
@@ -79,6 +81,10 @@ export const assist: Record<string, Tool> = {
     title: 'Draft a message', say: 'Write an email or a chat message for them. It waits in InFlite as a draft, and only they can send it', scope: 'plans:write', destroys: false,
     input: z.strictObject({ to: z.array(z.string().trim().min(1).max(320)).min(1).max(20), subject: z.string().max(500).optional(), text: z.string().min(1).max(20000), via: z.enum(['mail', 'chat']) }), steps: (_a, i: { to: string[]; subject?: string; text: string; via: 'mail' | 'chat' }) => step({ do: 'draft', draft: { to: i.to, ...only({ subject: i.subject }), text: i.text, via: i.via } }),
   },
+  keep_plan: {
+    title: 'Keep a plan', say: 'Do a plan from plan_times, or some of its steps, once they’ve said yes to you. Its times are checked again first: what still fits is done, and the rest comes back as a new plan', scope: 'plans:write', destroys: false, output: Kept,
+    input: z.strictObject({ plan: z.string().min(1).max(120).describe('its id'), steps: z.array(z.string().min(1).max(40)).min(1).max(20).optional().describe('only these') }),
+  },
   check_change: { title: 'See what came of a change', say: 'Whether a change you put forward has been approved, and what was done', scope: 'plans:write', destroys: false, input: z.strictObject({ change }) },
   undo_change: { title: 'Undo a change', say: 'Put back something you did at once. What they approved themselves, only they can undo', scope: 'plans:write', destroys: true, input: z.strictObject({ change }) },
 };
@@ -109,6 +115,14 @@ export async function propose(w: World, who: Actor, body: unknown): Promise<{ ou
   else if (atOnce(a)) try { s = await send(w, 'plans.yes', asSystem(a), { body: { id: plan.id, how: 'once' } }); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await send(w, 'plans.one', asSystem(a), ask); }
   return { out: outcome(w, a, plan.id, s ?? { state: plan.state, once: 0, did: [], plan }), plan: s?.plan ?? plan };
 }
+/** Keeps a plan InFlite found the times for. By itself an app does only what it may do at once. Anything else waits, as it would have. */
+async function keep(w: World, a: Actor, { plan, steps }: { plan: string; steps?: string[] }): Promise<z.infer<typeof Kept>> {
+  await limitTo(w.env, 'plans.make', counted(a), 30); if (!atOnce(a)) return outcome(w, a, plan, await send(w, 'plans.one', asSystem(a), { params: { id: plan } }));
+  const { rest, offers, ...s } = await send(w, 'plans.keep', asItself(a), { body: { id: plan, ...(steps ? { steps } : {}), how: 'once' } }), out = outcome(w, a, plan, s); if (!offers?.length) return out;
+  const n = s.did.length, all = n + offers.length, none = offers.filter((o) => !o.times.length).map((o) => `“${o.title}”`), more = rest ? ' There are new times for it in `rest`, which waits for a yes.' : '';
+  const say = `${n ? `${n} of the ${all} fit, and ${n === 1 ? 'it’s' : 'they’re'} done. ${offers.length === 1 ? 'One doesn’t' : `${offers.length} don’t`} fit any more.` : 'None of it fits any more, so nothing’s been added.'}${more}${none.length ? ` There’s no time now for ${new Intl.ListFormat('en-GB').format(none)}.` : ''}${n ? ' undo_change puts back what was done.' : ''}`;
+  return { ...out, say, offers, ...(rest ? { rest, open: openOf(w, rest.id) } : {}) };
+}
 /** The id of a space they've let it into, by that or by its name. What else there is, it isn't told. */
 async function spaceOf(w: World, a: Actor, said: string): Promise<string> {
   if (said === 'me') return said; const all = (await send(w, 'spaces.list', asSystem(a))).spaces, name = (s: string) => s.normalize('NFC').trim().toLowerCase(), one = all.find((s) => s.id === said), called = all.filter((s) => name(s.name) === name(said)); if (one) return one.id; if (called.length === 1) return called[0]!.id;
@@ -123,6 +137,7 @@ export function taken(input: z.ZodType, args: Record<string, unknown>): unknown 
 export async function assisted(w: World, a: Actor, name: string, args: Record<string, unknown>): Promise<{ out: Outcome; wrong?: true }> {
   // (what's stopped, or was never allowed to put a change forward, does none of this: these have no route of their own to be held at)
   const t = assist[name]!; gate('plans.make', a); const said = taken(t.input, args);
+  if (name === 'keep_plan') return { out: await keep(w, await withJob(w, a), said as { plan: string; steps?: string[] }) };
   if (!t.steps) {
     const { change: of } = said as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); const s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }), out = outcome(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
     const no = (say: string) => ({ out: { ...out, say, open: openOf(w, of) }, wrong: true as const }); if (s.state !== 'done' && s.state !== 'part-done') return no('That hasn’t been done, so there’s nothing to undo.');
