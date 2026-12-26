@@ -21,10 +21,12 @@ import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer,
 import { followed } from './ask/leave-out.ts';
 import { mixed, ownLines, type Own } from './ask/own.ts';
 import { reads } from './ask/reads.ts';
-import { approveAll, earlier, mayChat, mayOffer, receipts, standing, type Came } from './ask/together.ts';
+import { approveAll, earlier, mayChat, mayOffer, planAt, receipts, standing, type Came } from './ask/together.ts';
 import { Shown } from './ask/shown.tsx';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
+import { AskPeople, WroteBy } from './ask-people.tsx';
+import { isVote } from './ask/votes.ts';
 
 const PAGES = { earlier: ['Earlier', EarlierPage], memory: ['What Ask remembers', MemoryPage], device: ['On this device', DevicePage] } as const;
 export default function Ask(p: ScreenProps) { return p.pane ? <Behind plans={useWaiting() ?? []} /> : <Asking {...p} />; }
@@ -33,9 +35,9 @@ function Asking({ params }: ScreenProps) {
   // (what's waiting, and what was asked before, are beside it on a wide screen. What's
   // come of this conversation doesn't count, so that nothing moves while it goes on)
   const waits = useWaiting(), was = past.value, own = new Set([params.plan, ...talk.value.turns.map((t) => t.offer?.id)]), some = !!waits?.some((p) => !own.has(p.id)) || (Array.isArray(was) && was.some((p) => p.id !== talk.value.id)); useEffect(() => { void lookBack(); }, []); useBeside(params.id === 'earlier' ? null : some ? '/ask/earlier' : !waits || was === null ? undefined : null);
-  const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', name = page ? PAGES[page][0] : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
+  const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', vote = params.plan && waits ? planAt(waits, params.plan) : undefined, asks = vote && isVote(vote) ? vote : undefined, name = page ? PAGES[page][0] : asks ? 'Ask people?' : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
   const sections: MenuItem[] = [{ label: 'Ask', href: '/ask', on: !page }, ...(talk.value.turns.length ? [{ label: 'New conversation', onPick: () => { startAfresh(); go('/ask'); } }] : []), ...(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((p) => ({ label: PAGES[p][0], href: `/ask/${p}`, on: p === page }))];
-  return <><Title title={name} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
+  return <><Title title={name} detail={asks && <WroteBy of={asks} />} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
 }
 
 /* ---- a conversation ---- */
@@ -76,7 +78,8 @@ const offerOf = (p: Plan): Offer => ({ id: p.id, here: false, title: p.title, st
 function OnePlan({ id }: { id: string }) {
   const r = useRoute('plans.list', {}, { hold: true }), [came, had] = useState<Came[]>([]), p = r.data && standing(r.data.plans, came, id), [dropped, gone] = useState<{ from?: string } | null>(null), [hers, made] = useState('');
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Empty title="That plan isn’t here any more" action={<Button href="/ask">Go to Ask</Button>}>If it was made for somebody else, only they can open it.</Empty>;
-  if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><GoBack to={dropped?.from} /><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
+  if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone" asked><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><GoBack to={dropped?.from} /><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
+  if (isVote(p)) return <AskPeople key={id} of={p} since={p.id !== id && p.state === 'proposed'} again={r.refresh} onDropped={() => gone({ from: p.from?.name })} />;
   // (another in its place is a page of its own: what was switched off in the one before says nothing about this one)
   return <PlanHere key={p.id} of={p} all={r.data.plans} since={p.id !== id && p.id !== hers} onMade={made} came={came} onCame={had} again={r.refresh} onDropped={() => gone({ from: p.from?.name })} />;
 }

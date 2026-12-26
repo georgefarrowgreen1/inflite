@@ -41,6 +41,8 @@ const seen = (s: string) => s.replace(UNSEEN, (_, join: string | undefined, line
 export const inLines = (s: string) => s.normalize('NFC').split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/).map((l) => seen(l).replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 /** On one line, with nothing hidden in it. */
 export const oneLine = (s: string, max: number) => clip(seen(s), max);
+/** Whether all of it can be seen, on one line and the way round it reads. */
+export const clearly = (s: string) => s.replace(UNSEEN, (_, join: string | undefined) => join ?? '') === s;
 /** Someone else's words, safe to set in a sentence: on one line, the way it reads, nothing hidden, and with no quotation marks of ours in them. */
 export const plainly = (s: string, max = 80) => clip(s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : partly(''))).replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', '’'), max);
 /** The first and last words two pieces of writing don't share: how many come before, and how many after. */
@@ -217,8 +219,12 @@ export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clo
   return all.length ? `Change ${named(was)}: ${listOf(all)}.` : `Leave ${named(was)} as it is.`;
 });
 export const removedSaid = (i: Item, from: Place) => `Remove ${named(i)}${from.shared ? ` from ${plainly(from.name)}, for everyone in it` : ''}.`;
+/** A vote with nothing to it but its times. In their own things there's nobody to ask, so it says that's still to choose. */
+export const onlyVotes = (i: Item) => i.type === 'event' && !!i.data.poll && Object.keys(i.data).every((k) => k === 'poll' || (i.data as Record<string, unknown>)[k] === undefined) && !i.data.poll.settled && !i.links.length && !i.starts && !i.ends && !i.allDay && !i.sealed;
+export const askSaid = (i: Item, to: Place, c: Clock) => fitted((room) => `Ask ${to.shared ? `everyone in ${plainly(to.name)} ` : ''}which of these suit them, for ${named(i)}${room.each ? `: ${valueOf(i, 'poll', (i.data as ItemData['event']).poll, c, room)}` : ''}.${to.shared ? '' : ' You choose who’s asked.'}`);
+export const settleSaid = (title: string, starts: string, c: Clock) => `Settle “${plainly(title || 'Untitled')}” on ${when({ starts }, c)}. It goes in everyone’s day.`;
 export const voteSaid = (i: Item, starts: string, yes: boolean, c: Clock) => `Say ${when({ starts }, c)} ${yes ? 'suits you' : 'doesn’t suit you'}, for ${named(i)}.`;
 /** (In the shape the app's own drafts are said, so that who it's to is read the same way.) */
 export const draftSaid = (d: { to: string[]; subject?: string; text: string }) => { const to = d.to.slice(0, 5).map((x) => plainly(x, 100)); return `to ${listOf([...to, ...d.to.length > 5 ? [count(d.to.length - 5, 'other')] : []]) || 'nobody yet'}: “${plainly([d.subject, d.text].filter(Boolean).join('. '), 300)}”`; };
 /** A few words for the whole step, for a plan's name. */
-export const shortSaid = { made: (i: Item, to: Place) => `Add ${named(i)}${to.shared ? ` to ${plainly(to.name)}` : ''}`, changed: (was: Item, now: Item, to: Place) => was.space === now.space ? `Change ${named(was)}` : to.shared ? `Share ${named(was)} with ${plainly(to.name)}` : `Move ${named(was)} to your own things`, removed: (i: Item) => `Remove ${named(i)}`, vote: (i: Item) => `Answer the vote on ${named(i)}`, draft: (to: string[]) => `Write to ${plainly(to[0] ?? 'someone')}${to.length > 1 ? ` and ${count(to.length - 1, 'other')}` : ''}` };
+export const shortSaid = { made: (i: Item, to: Place) => `Add ${named(i)}${to.shared ? ` to ${plainly(to.name)}` : ''}`, changed: (was: Item, now: Item, to: Place) => was.space === now.space ? `Change ${named(was)}` : to.shared ? `Share ${named(was)} with ${plainly(to.name)}` : `Move ${named(was)} to your own things`, removed: (i: Item) => `Remove ${named(i)}`, vote: (i: Item) => `Answer the vote on ${named(i)}`, ask: (i: Item) => `Ask about ${named(i)}`, settle: (title: string) => `Settle “${plainly(title || 'Untitled')}”`, draft: (to: string[]) => `Write to ${plainly(to[0] ?? 'someone')}${to.length > 1 ? ` and ${count(to.length - 1, 'other')}` : ''}` };

@@ -29,7 +29,7 @@ export const Halted = ({ glyph, title, children }: Kids & { glyph: GlyphName; ti
 export const Onward = ({ children }: Kids) => <>{children}<Glyph name="next" /></>;
 
 /** A line that's ticked wherever it's pressed, with what it's of before it. */
-export function ReachTick({ glyph, tile, label, detail, on, disabled, onChange }: { glyph?: GlyphName; /** as a thing's drawn in a list, for one that's to be kept or not */ tile?: boolean; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+export function ReachTick({ glyph, tile, label, detail, on, disabled, onChange }: { glyph?: GlyphName; /** it's on a square, as a page's own rows have it */ tile?: boolean; label: string; detail?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   const id = useId(); return <label class="i-li i-reach-pick">{glyph && (tile ? <Tile glyph={glyph} /> : <Glyph name={glyph} />)}<span class="i-li-b"><b>{label}</b>{detail && <small id={id}>{detail}</small>}</span><input type="checkbox" class="i-check" aria-label={label} aria-describedby={detail ? id : undefined} checked={on} disabled={disabled} onChange={(e) => { const el = e.currentTarget, to = el.checked; el.checked = on; onChange(to); }} /></label>;
 }
 /** One of a few, each with a line that says what it means. */

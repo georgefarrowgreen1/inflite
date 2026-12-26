@@ -193,3 +193,17 @@ test('it’s noted, for once she’s said yes in InFlite, that this could have b
   const post = await make({ type: 'task', title: 'Post', data: {} }), id = of(await use('change_item', { id: post.id, version: 1, title: 'Letters' }))?.change; await use('change_item', { id: post.id, version: 1, title: 'Letters' }, { can: LINK }); assert.equal((await core.ok(maya, 'plans.approve', { params: { id } })).chat, undefined, 'a change to what’s there');
   assert.equal(await yes('E', { elicitation: { form: {} } }), true); assert.equal(await yes('F'), undefined, 'once');
 }));
+
+/* ---- a vote, which asks other people ---- */
+const TIMES = [{ start: '2027-01-09T12:30:00Z' }, { start: '2027-01-10T13:00:00Z' }];
+test('a vote is never asked on a form, and by the link it’s told only how many, whatever they’ve chosen', async () => {
+  for (const acts of ['ask', 'chat', 'own'] as const) await clocked(async ({ use, core, waiting }) => {
+    const args = { title: 'Lunch together', times: TIMES, who: ['Tom'] }; assert.equal((await use('ask_people', args, { can: { elicitation: {} } })).resultType, 'complete', 'one that can only show a form gets nothing to press');
+    const q = asked(await use('ask_people', args, { can: LINK })), [p] = await waiting(); assert.deepEqual([q.mode, q.url], ['url', `${OWN}/ask/plan/${p!.id}`]); assert.doesNotMatch(JSON.stringify(q), /Tom|Home/);
+    assert.equal(of(await use('ask_people', args, { can: LINK, answer: ticks({ s0: true }) })).state, 'waiting', 'an answer to a form that was never shown');
+    const next = (await core.ok(maya, 'plans.make', { body: { title: p!.title, instead: p!.id, steps: [{ ...p!.steps[0]!, item: { ...p!.steps[0]!.item!, space: 'spc_home' } }] } })).plan, item = (await core.ok(maya, 'plans.approve', { params: { id: next.id } })).plan.results[0]!.item!; await core.ok(tom, 'items.vote', { params: { id: item }, body: { option: '2', yes: true } });
+    const back = await use('ask_people', args, { can: LINK, answer: said('accept') }), out = back.structuredContent; assert.deepEqual([back.resultType, out.state, out.vote.times.map((t: { yes: number }) => t.yes), out.vote.of, out.item], ['complete', 'done', [0, 1], 1, undefined]); assert.doesNotMatch(JSON.stringify(back), /itm_|spc_|acc_|Tom/);
+    // (and settling it is hers as well)
+    const settle = asked(await use('settle_vote', { change: p!.id, option: '2' }, { can: LINK })); assert.equal(settle.mode, 'url'); assert.equal((await core.ok(maya, 'items.get', { params: { id: item } })).item.starts, undefined);
+  }, { acts })();
+});

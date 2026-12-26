@@ -2,7 +2,7 @@
 // no hello before it. The tools, and what they answer, are the older versions' own (./mcp.ts), which hands them in.
 // Whatever an app sends here, in its headers, what it says it can do or its answers, is only the app's word. Who's asking, and what they may do, is never read from it.
 import type { Actor } from '@inflite/contract';
-import { byForm, outcome, type Outcome } from './assist.ts';
+import { byForm, came, type Outcome } from './assist.ts';
 import { asSystem, send } from './calls.ts';
 import { SHOWS, offered, onCards, withCards } from './card-tools.ts';
 import { listed, readOne } from './cards.ts';
@@ -41,12 +41,12 @@ export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Pr
  *  for what they pressed is `answer`. For a link that's a yes to nothing: how the change stands is looked up. For a form it's one only if a form is what was sent, and all of it still holds. */
 const put = (w: World, who: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
   const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null; const a = await withJob(w, who);
-  const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = (x: typeof s) => ({ out: outcome(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
+  const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = async (x: typeof s) => ({ out: await came(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
   // (an answer is to the one it was asked about, by name. What's here may have taken that one's place since)
   const of = s.plan?.id ?? id; if (answer !== undefined && s.shown) {
     const got = answerOf(answer, of), may = s.shown === 'form' && byForm(s, a, can), steps = may && got.action === 'accept' ? ticked(got.content, s.plan!.steps) : null;
     // (they may have had their forty for the hour, and then it still waits, and says so as anything does)
-    return steps?.length ? now(await send(w, 'plans.yes', as, { body: { id: of, how: 'form', steps } })) : unanswered(out, a, got.action === 'decline' || steps ? 'no' : got.action === 'cancel' ? 'shut' : 'nothing');
+    return steps?.length ? await now(await send(w, 'plans.yes', as, { body: { id: of, how: 'form', steps } })) : unanswered(out, a, got.action === 'decline' || steps ? 'no' : got.action === 'cancel' ? 'shut' : 'nothing');
   }
   // (one its person has changed is theirs by now, and not what the app would be asking about)
   if (!s.plan || s.shown) return null; const form = byForm(s, a, can), chat = !form && a.acts === 'ask' && byForm(s, { ...a, acts: 'chat' }, can); if (!form && !link && !chat) return null;

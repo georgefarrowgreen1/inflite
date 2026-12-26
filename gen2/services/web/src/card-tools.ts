@@ -4,7 +4,7 @@
 import { Refused, allowed, cardMay, may, mayActNow, yours, type Actor, type AnswerOf, type Item } from '@inflite/contract';
 import type { z } from 'zod';
 import { used } from './apps.ts';
-import { keepIt, openOf, outcome, type Outcome } from './assist.ts';
+import { came, keepIt, openOf, outcome, type Outcome } from './assist.ts';
 import { asItself, asSystem, refused, say as log, send } from './calls.ts';
 import { ASKS, CARDS, DayCard, HersCard, WeekCard, YesCard, canShow, cardFor, type Card } from './cards.ts';
 import type { World } from './env.ts';
@@ -139,7 +139,7 @@ async function pressed(w: World, a: Actor, name: string, args: unknown) {
       try { const moved = await send(w, 'plans.move', a, { params: { id: change }, body: { step: x.step, start: x.start } }); if (moved.plan && moved.plan.id !== change) await used(w, a, 'plans.move', { ids: [moved.plan.id] }); s = await read(); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await read(); changed(); } break;
     // card_times goes here (the vote's plan again by `instead`, with ask_people). It asks nobody.
   }
-  const id = s.plan?.id ?? change, out: Outcome = went ?? outcome(w, a, id, s); return { out: say ? { ...out, say: say === STALE ? `${say} ${out.say}` : say, open: openOf(w, id) } : out, card: await planCard(w, a, id, s, shut) };
+  const id = s.plan?.id ?? change, out: Outcome = went ?? await came(w, a, id, s); return { out: say ? { ...out, say: say === STALE ? `${say} ${out.say}` : say, open: openOf(w, id) } : out, card: await planCard(w, a, id, s, shut) };
 }
 /** Runs a tool for an app that can show cards. The text is what it would have been, for the model; the card is beside it. `use` is every app's own (./mcp.ts), and has no form to show here: a card is asked on, or a form is, and never both. */
 export async function onCards(w: World, who: Actor, params: Bag, use: (w: World, a: Actor, params: Bag) => Promise<object | null>): Promise<object | null> {

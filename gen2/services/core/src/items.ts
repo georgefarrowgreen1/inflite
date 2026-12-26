@@ -3,7 +3,7 @@ import { cursorOf, ms, readCursor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { said, unsaid } from './fitness/alone.ts';
 import { history } from './journal.ts';
-import { brief, canEdit, change, dataOf, find, findAll, linksOf, make, namedIn, remove, toItem, typesFor, visible, whenOf, write, type Row } from './store.ts';
+import { brief, canEdit, change, dataOf, find, findAll, linksOf, make, namedIn, remove, toItem, typesFor, visible, whenOf, write, type Done, type Row, type Why } from './store.ts';
 import { dayAt, zoneOr } from './views/when.ts';
 import { weatherFor } from './views/weather.ts';
 type Core = Handlers<'core', Env>;
@@ -35,6 +35,27 @@ export async function vote(c: Ctx, id: string, option: string, yes: boolean, pla
     catch (e) { if (turn < 4 && e instanceof Refused && e.code === 'changed_elsewhere') continue; throw e; }
   }
 }
+/** Settles a vote on one of its times, which puts it in everyone's day, and tells the others. `version`: only as it was when they looked. `starts`: whatever
+ *  has been answered since, and only if that time is still when it was, and it's `still` what they were shown. */
+export async function settle(c: Ctx, id: string, option: string, o: { version?: number; starts?: string; still?: (r: Row) => boolean }, why: Why = {}): Promise<Done> {
+  const db = c.env.DB;
+  for (let turn = 0; ; turn++) {
+    const row = await find(db, c.actor, id), poll = eventOf(row), at = o.starts === undefined ? picked(poll, option) : poll.options.find((x) => x.id === option);
+    if (!await canEdit(db, c.actor, row.space)) throw new Refused('not_allowed', 'Someone who can change this space has to settle it.');
+    if (o.version !== undefined && row.version !== o.version) throw new Refused('changed_elsewhere', undefined, { current: row.version });
+    if (poll.settled) throw new Refused('already_done', 'This has been settled already.');
+    if (!at || (o.starts !== undefined && ms(o.starts) !== ms(at.starts)) || (o.still && !o.still(row))) throw new Refused('changed_elsewhere', undefined, { current: row.version });
+    const when = whenOf({ starts: at.starts }, c.actor.zone), d = dataOf<'event'>(row); let done: Done;
+    try { done = await write(c, row, { ...row, starts: ms(at.starts), ends: at.ends ? ms(at.ends) : null, all_day: null, all_day_until: null, data: JSON.stringify({ ...d, poll: { ...poll, settled: at.id } }) }, { ...why, say: `Settled “${row.title}” for ${when}` }); }
+    // (somebody may answer at the same moment, and that's no reason not to)
+    catch (e) { if (o.version === undefined && turn < 12 && e instanceof Refused && e.code === 'changed_elsewhere') continue; throw e; }
+    if (row.space !== c.actor.account) {
+      const { results } = await db.prepare('SELECT account FROM members WHERE space = ?1 AND account <> ?2').bind(row.space, c.actor.account).all<{ account: string }>();
+      for (const m of results) c.tell({ account: m.account, title: row.title, body: `${c.actor.name} settled it: ${when}`, url: `/item/${row.id}`, tag: `item-${row.id}`, kind: 'space' });
+    }
+    return done;
+  }
+}
 const LIKE_OURS = /^(itm|per|plc)_[0-9a-hjkmnp-tv-z]{20}$/;
 export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'items.change' | 'items.remove' | 'items.vote' | 'items.settle'> = {
   async 'items.list'(c) {
@@ -60,16 +81,5 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
   async 'items.change'(c) { const { item, journal } = await change(c, c.params.id, c.body); return { item, journal }; },
   async 'items.remove'(c) { const { journal, count } = await remove(c, c.params.id, c.query.version, {}, c.query.all); return { journal, count: count ?? 1 }; },
   async 'items.vote'(c) { return { item: (await vote(c, c.params.id, c.body.option, c.body.yes)).item }; },
-  async 'items.settle'(c) {
-    const db = c.env.DB, row = await find(db, c.actor, c.params.id), poll = eventOf(row), o = picked(poll, c.body.option);
-    if (!await canEdit(db, c.actor, row.space)) throw new Refused('not_allowed', 'Someone who can change this space has to settle it.');
-    if (row.version !== c.body.version) throw new Refused('changed_elsewhere', undefined, { current: row.version });
-    if (poll.settled) throw new Refused('already_done', 'This has been settled already.');
-    const when = whenOf({ starts: o.starts }, c.actor.zone), d = dataOf<'event'>(row), { item, journal } = await write(c, row, { ...row, starts: ms(o.starts), ends: o.ends ? ms(o.ends) : null, all_day: null, all_day_until: null, data: JSON.stringify({ ...d, poll: { ...poll, settled: o.id } }) }, { say: `Settled “${row.title}” for ${when}` });
-    if (row.space !== c.mine) {
-      const { results } = await db.prepare('SELECT account FROM members WHERE space = ?1 AND account <> ?2').bind(row.space, c.actor.account).all<{ account: string }>();
-      for (const m of results) c.tell({ account: m.account, title: row.title, body: `${c.actor.name} settled it: ${when}`, url: `/item/${row.id}`, tag: `item-${row.id}`, kind: 'space' });
-    }
-    return { item, journal };
-  },
+  async 'items.settle'(c) { const { item, journal } = await settle(c, c.params.id, c.body.option, { version: c.body.version }); return { item, journal }; },
 };

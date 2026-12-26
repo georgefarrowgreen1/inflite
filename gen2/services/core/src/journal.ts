@@ -14,6 +14,7 @@ import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
+import { answered, isApp } from './votes.ts';
 import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, matters, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
@@ -66,8 +67,10 @@ const elsewhere = (actor: Actor, e: Kept) => actor.spaces !== undefined && !!e.b
 async function shown(db: D1Database, actor: Actor, every: Kept[], now: number): Promise<Shown[]> {
   if (!every.length) return [];
   const rows = await findAll(db, every.flatMap((e) => e.item ? [e.item] : [])), some = actor.spaces !== undefined;
+  // (nor is somebody's answer to a vote anything an app hears of)
+  const none = isApp(actor) ? every.filter((e) => !answered(e, e.item ? rows.get(e.item) : undefined)) : every;
   // (and a line that's only words isn't one it can have, nor any about what's in one of those now)
-  const all = some ? every.filter((e) => { const r = e.item ? rows.get(e.item) : undefined; return e.did !== 'said' && (!r || reaches(actor, r.space)); }) : every;
+  const all = some ? none.filter((e) => { const r = e.item ? rows.get(e.item) : undefined; return e.did !== 'said' && (!r || reaches(actor, r.space)); }) : none;
   const { results } = await db.prepare(`SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${within(actor, 'space')}`).bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
   return all.map((e) => {
     const row = e.item ? rows.get(e.item) : undefined, why = e.undone ? null : elsewhere(actor, e) ? ONLY_YOU : stopped(e, row, (s) => edits.has(s), now, actor.account);
@@ -146,6 +149,7 @@ export function broughtIn(c: Ctx, r: Reading, made: Row[]): D1PreparedStatement[
 export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: Shown; item: Item | null; left?: string[] }> {
   const db = c.env.DB, e = await db.prepare('SELECT * FROM journal WHERE id = ?1').bind(id).first<Kept>();
   if (!e || !(await visible(db, c.actor)).includes(e.space) || !readable(c.actor, e)) throw new Refused('not_found');
+  if (isApp(c.actor) && answered(e, e.item ? (await findAll(db, [e.item])).get(e.item) : undefined)) throw new Refused('not_found');
   if (e.undone) throw new Refused('already_done', 'That’s been undone already.');
   // (what was done together, or moved from one space to another, can be of things an app wasn't given)
   if (c.actor.spaces !== undefined && (many(e) || movedIn(e) || elsewhere(c.actor, e))) throw new Refused('not_allowed', ONLY_YOU);

@@ -286,6 +286,7 @@ test('what it was given goes into a query as it is only when it’s ids, and oth
 });
 /** Where who's in a space is read without `within`, how many lines of it, and why nothing gets out that way. */
 const READS: Record<string, [number, string]> = {
+  'asks.ts': [1, 'who else was asked in a vote it wrote and she put there, of which it’s told only how many'],
   'spaces.ts': [1, 'roleIn itself, which has turned away what wasn’t given by then'], 'views/people.ts': [1, 'of spaces from `visible`'], 'views/library.ts': [1, 'of spaces from `visible`'], 'views/versions.ts': [1, 'of spaces from `visible`'],
   'bin.ts': [1, 'who removed something that’s in a space from `visible`'], 'items.ts': [1, 'who to tell, once it’s been found and may be changed'], 'own-alerts.ts': [1, 'whose alerts go on with a row that’s being written'], 'store.ts': [3, 'a guard on what’s being written, and whose something is as it’s moved'], 'astra/events.ts': [1, 'a guard on an event for a space `roleIn` has said yes to'],
   'plans.ts': [1, 'what the things an app has opened are called, and people beside whom she’s in a space, for its person looking back: only the front door asks, and never for an app'],

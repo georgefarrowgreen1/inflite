@@ -16,8 +16,8 @@ export function AskThread({ label, last, children }: Kids & { label: string; las
   return <div class="i-thread i-ask-thread" ref={box} role="log" aria-label={label}>{children}<div class="i-ask-foot" ref={foot} /></div>;
 }
 /** One answer. When `now` changes its buttons have gone with what they did, so the cursor comes here, by the time that's seen, and it's read out. */
-export function AskTurn({ now = '', label, children }: Kids & { now?: string; label: string }) {
-  const box = useRef<HTMLDivElement>(null), was = useRef(now);
+export function AskTurn({ now = '', label, asked, children }: Kids & { now?: string; label: string; /** it's drawn because of what was just pressed, so it's read out from the start */ asked?: boolean }) {
+  const box = useRef<HTMLDivElement>(null), was = useRef(asked ? null : now);
   useLayoutEffect(() => { if (was.current === now) return; was.current = now; const at = document.activeElement; if (!at || at === document.body || box.current?.contains(at)) box.current?.focus({ preventScroll: true }); }, [now]);
   return <div class="i-ask-turn" ref={box} tabIndex={-1} role="group" aria-label={label}>{children}</div>;
 }
@@ -28,6 +28,8 @@ export const AskHead = ({ children }: Kids) => <div class="i-ask-head">{children
 /** What could be asked, typed out one after another. Pressed, it's that one that's asked. */
 export function AskTry({ lines, onAsk }: { lines: string[]; onAsk: (line: string) => void }) { const [line, set] = useState(lines[0] ?? ''); return <button type="button" class="i-ask-try" onClick={() => onAsk(line)}><span class="i-sr">Ask: {line}</span><Typed lines={lines} onLine={set} /></button>; }
 /** Holds the box at the foot, with what scrolls behind it hidden rather than showing through beside the dock. */
+/** What's to be asked of other people, as they'll see it: what it is, the question, and each time on a line of its own. */
+export const AskTimes = ({ title, times, children }: { title: string; times: string[]; children?: ComponentChildren }) => <section class="i-card i-ask-times"><h2>{title}</h2>{children && <p>{children}</p>}<ul role="list">{times.map((t) => <li key={t}>{t}</li>)}</ul></section>;
 export const AskBox = ({ children }: Kids) => <div class="i-ask-box">{children}</div>;
 
 /** What Ask says back: its first sentence is the answer, in large, and whatever else there is comes under it, quietly. */

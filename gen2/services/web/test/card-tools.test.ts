@@ -44,7 +44,7 @@ test('an app that says it can show cards is offered them, and one that doesn’t
 });
 test('each tool that has a card says which, and the ones for a card alone say that they are', both(async ({ ask }) => {
   const all = (await ask('tools/list')).body.result.tools as { name: string; outputSchema?: unknown; inputSchema: { required?: string[] }; _meta?: { ui: { resourceUri?: string; visibility?: string[] } } }[], of = (n: string) => all.find((x) => x.name === n)!;
-  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['keep_plan', 'week'], ['plan_times', 'week'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
+  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['keep_plan', 'week'], ['plan_times', 'week'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes'], ['settle_vote', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
   // (what it answers with is a card, and an app that checks an answer against what was said of it would refuse that)
   for (const x of all) if (x._meta?.ui.resourceUri) { assert.equal(x.outputSchema, undefined, x.name); assert.equal(x._meta.ui.visibility, undefined); }
   assert.deepEqual(all.filter((x) => x._meta?.ui.visibility).map((x) => x.name), ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move']); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move']) assert.deepEqual(of(n)._meta, { ui: { visibility: ['app'] } }); assert.deepEqual(of('card_yes').inputSchema.required, ['change', 'steps']); assert.equal(of('read_item')._meta, undefined); assert.ok(of('check_change').outputSchema);
@@ -229,6 +229,17 @@ test('while a job’s on, a card’s own button keeps nothing, and puts nothing 
   const front = { ...claude, via: 'system' as const }, { id } = await t.core.ok(front, 'jobs.suggest', { body: { name: 'Plan my week', say: 'Plan it.', days: [7], at: '18:00', client: null, mailed: false } }); await t.core.ok(maya, 'jobs.answer', { params: { id }, body: { yes: true } });
   const one = await put(t, [step('a', 'Milk')]), two = await put(t, [step('a', 'Eggs')]); assert.equal(two.card.here, true); assert.equal((await t.use('card_yes', { change: one.change, steps: ['a'] })).card.state, 'done'); const n = t.yeses(); await t.core.ok(front, 'jobs.start', { body: { name: 'Plan my week', scopes: [] } });
   const r = await t.use('card_yes', { change: two.change, steps: ['a'] }); assert.deepEqual([r.card.here, r.card.state, t.yeses()], [false, 'waiting', n]); await t.use('card_undo', { change: one.change }); assert.deepEqual(await t.titles(), ['Milk']);
+}, CHAT));
+
+/* ---- a vote, which asks other people ---- */
+test('no button on a card asks anyone, or settles what they were asked, and none says who', both(async (t) => {
+  const { use, core, items } = t, change = (await use('ask_people', { title: 'Lunch together', times: [{ start: '2027-01-09T12:30:00Z' }, { start: '2027-01-10T13:00:00Z' }] })).out.change as string;
+  // (put in a space by the app itself, and in none, it's hers to say yes to all the same)
+  const home = (await put(t, [step('1', 'Supper', { type: 'event', space: 'spc_home', data: { poll: { options: [{ id: '1', starts: '2027-01-09T12:30:00Z' }, { id: '2', starts: '2027-01-10T13:00:00Z' }] } } })])).change;
+  for (const id of [change, home]) { const r = await use('card_yes', { change: id, steps: ['1'] }); assert.equal(r.out.state, 'waiting'); assert.match(r.out.say, /^Only Maya can say yes to this/); } assert.deepEqual(await items(), []);
+  await core.ok(maya, 'plans.approve', { params: { id: home } }); const [asked] = await items(); await core.ok(tom, 'items.vote', { params: { id: asked!.id }, body: { option: '1', yes: true } });
+  const now = await use('card_state', { change: home }); assert.deepEqual([now.out.state, now.out.item, now.out.vote.times.map((x: { yes: number }) => x.yes)], ['done', undefined, [1, 0]]); assert.doesNotMatch(now.text + JSON.stringify(now.card), /acc_|Tom/);
+  const settle = (await use('settle_vote', { change: home, option: '1' })).out.change as string; assert.match((await use('card_yes', { change: settle, steps: ['1'] })).out.say, /^Only Maya can say yes to this/); assert.equal((await items())[0]!.starts, undefined);
 }, CHAT));
 
 /* ---- after some of it's been put back ---- */

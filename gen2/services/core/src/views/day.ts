@@ -9,7 +9,7 @@ import { gone, type Step } from '../gone.ts';
 import { unsaid } from '../fitness/alone.ts';
 import { onceEach } from '../fitness/week.ts';
 import { textOf } from '../html.ts';
-import { findAll, toItem, type Row } from '../store.ts';
+import { dataOf, findAll, toItem, type Row } from '../store.ts';
 import { typesFor, visible, within } from '../spaces.ts';
 import { cap, clip, count, dayName, distanceOf, firstLine, heightOf, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
 import { owedAfter, type Payer } from './shares.ts';
@@ -195,12 +195,13 @@ function birthdayLine(r: Row, i: ItemOf<'person'>, day: string, look: Look): Mom
   return { ...rest, slot: 'all-day', title: `${possessive(i.title)} birthday`, ...(b.turns ? { detail: `Turns ${b.turns}` } : {}), past: day < look.today, actions: [] };
 }
 function pollLines(r: Row, i: ItemOf<'event'>, day: string, w: Window, look: Look): Moment[] {
-  const all = i.data.poll!.options.map((o) => ({ ...o, at: at(o.starts) })).filter((o) => o.at > look.now).sort((a, b) => a.at - b.at); if (!all.length) return [];
-  const mine = look.actor.account, times = all.map((o) => ({ day: dayAt(look.zone, o.at), time: timeAt(look.zone, o.at) })), voted = i.data.poll!.options.some((o) => o.yes.includes(mine)), b = base(r, i, look, day, false), title = i.title.replace(/\?*$/, '?'), out: Moment[] = [];
+  // (read as it's kept: an app's copy of it says how many, and not who, which here is only counted)
+  const poll = dataOf<'event'>(r).poll!, all = poll.options.map((o) => ({ ...o, at: at(o.starts) })).filter((o) => o.at > look.now).sort((a, b) => a.at - b.at); if (!all.length) return [];
+  const mine = look.actor.account, times = all.map((o) => ({ day: dayAt(look.zone, o.at), time: timeAt(look.zone, o.at) })), voted = poll.options.some((o) => o.yes.includes(mine)), b = base(r, i, look, day, false), title = i.title.replace(/\?*$/, '?'), out: Moment[] = [];
   if (day === look.today && !voted) out.push({ ...b, slot: 'to-do', title: `Vote: ${i.title}`, detail: cap(timesOf(times.slice(0, 4), look.today)) + (times.length > 4 ? ` and ${count(times.length - 4, 'more time')}` : ''), past: false, actions: [] });
   for (const o of all) if (o.at >= w.from && o.at < w.to) {
     const yes = o.yes.includes(mine), n = o.yes.length;
-    out.push({ ...b, id: `${i.id}@${day}#${o.id}`, slot: 'timed', at: iso(o.at), ...(o.ends ? { until: o.ends } : {}), title, detail: `One of ${count(i.data.poll!.options.length, 'time')} to vote on. ${n ? `${yes ? n === 1 ? 'Only you have' : `You and ${count(n - 1, 'other')} have` : `${count(n, 'person', 'people')} ${n === 1 ? 'has' : 'have'}`} said yes.` : 'No one has said yes yet.'}`, past: false,
+    out.push({ ...b, id: `${i.id}@${day}#${o.id}`, slot: 'timed', at: iso(o.at), ...(o.ends ? { until: o.ends } : {}), title, detail: `One of ${count(poll.options.length, 'time')} to vote on. ${n ? `${yes ? n === 1 ? 'Only you have' : `You and ${count(n - 1, 'other')} have` : `${count(n, 'person', 'people')} ${n === 1 ? 'has' : 'have'}`} said yes.` : 'No one has said yes yet.'}`, past: false,
       actions: [{ kind: 'vote', label: yes ? 'I can’t' : 'I can', route: 'items.vote', params: { id: i.id }, body: { option: o.id, yes: !yes } }, ...(canChange(r, look) && n ? [{ kind: 'approve' as const, label: 'Settle on this', route: 'items.settle', params: { id: i.id }, body: { option: o.id, version: i.version } }] : [])] });
   }
   return out;

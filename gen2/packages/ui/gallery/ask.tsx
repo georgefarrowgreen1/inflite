@@ -1,5 +1,5 @@
 // The parts in ../src/more/ask.tsx that are drawn in an answer, in every state.
-import { Message, Stack } from '../src/index.ts'; import { AskRibbon as Ribbon, type RibbonDay } from '../src/more/ask.tsx';
+import { Message, Stack } from '../src/index.ts'; import { AskRibbon as Ribbon, AskTimes, type RibbonDay } from '../src/more/ask.tsx';
 import type { Views } from './all.ts';
 
 /** (its picture's put here by whoever shows it, as the lake's drawn elsewhere: without one it's plain) */
@@ -16,4 +16,5 @@ export const views: Views = {
   free: () => <Stack><Message who="Ask">You’re free 10:30 to 18:00.</Message><AskRibbon label="Your day" from={420} to={1380} days={[{ name: 'Today', ...SUN, now: 610, blocks: [free(630, 1080, '10:30 to 18:00'), busy(1080, 1140, 'Yoga'), busy(1140, 1290, LONG)] }]} /></Stack>,
   wets: () => <AskRibbon label="Rain this week" from={360} to={1320} days={['Today', 'Sun', 'Mon', 'Tue'].map((name, i) => ({ name, ...SUN, ...(i ? {} : { now: 610 }), hours: hours([[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1.4, .8, 0, 0, 0], Array(16).fill(0), [0, .4, .9, 1.6, .7, .3, 0, 0, 0, 0, .5, 0, 0, 0, 0, 0], [1, 2, 3, 2.6, 2.2, 1, .4, 0, 0, 0, 0, 0, 0, 0, 0, 0]][i] as number[]) }))} />,
   week: () => <AskRibbon label="Your week" from={420} to={1380} days={WEEK} />,
+  times: () => <Stack><AskTimes title="Lunch together" times={['Saturday 2 January, 12:30', 'Sunday 3 January, 12:30 to 14:00']}>Which of these suit you?</AskTimes><AskTimes title={LONG} times={['Tomorrow, 18:30 to 01:00 the next day']} /></Stack>,
 };
