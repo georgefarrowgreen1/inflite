@@ -6,7 +6,7 @@ import { Button, Heed, ReachLine, ReachPick, ReachTick, Row, Rows, Sheet, Text, 
 import { me, useRoute, type CallFailed } from '../data.ts';
 import { Trouble } from './doing.tsx';
 import type { Space } from './kinds.ts';
-import { MAIL_ASKS, acting, actsIn, lasting, lengthOf, offered, said, sees, spaced, ticked, whoseIn, type AreaId } from './reach-said.ts';
+import { MAIL_ASKS, acting, actsIn, called, lasting, lengthOf, offered, said, sees, spaced, ticked, whoseIn, type AreaId } from './reach-said.ts';
 import { Failed, NeedsConnection } from './state.tsx';
 
 export const AREA_GLYPH: Record<AreaId, GlyphName> = { day: 'sun', notes: 'note', people: 'people', training: 'bike', mail: 'mail', money: 'money' };
@@ -15,13 +15,13 @@ export const sharedOf = (all: Space[] | undefined): Space[] => (all ?? []).filte
 export function useShared() { const r = useRoute('spaces.list', {}); return { of: r, spaces: sharedOf(r.data?.spaces) }; }
 
 type Which = 'see' | 'whose' | 'acts' | 'time';
-interface Given { of: Reach; /** the most it can be given */ asked: Scope[]; spaces: ReturnType<typeof useShared>; now: number; zone: string; onChange: (next: Reach) => void; /** what went wrong with the last change, said in the sheet it was made in */ error?: CallFailed | null }
+interface Given { of: Reach; /** the most it can be given */ asked: Scope[]; spaces: ReturnType<typeof useShared>; now: number; zone: string; onChange: (next: Reach) => void; /** what went wrong with the last change, said in the sheet it was made in, or under the lines once that's shut */ error?: CallFailed | null }
 export function ReachLines({ onOpen, ...p }: Given & { onOpen?: () => void }) {
   const [open, set] = useState<Which | null>(null), s = said(p.of, p.spaces.spaces, p), to = (w: Which) => () => { onOpen?.(); set(w); }, shut = () => set(null);
   return <><Rows>
     <ReachLine glyph="eye" label="It can see" value={s.see} onOpen={to('see')} /><ReachLine glyph="people" label="Whose" value={p.spaces.of.data || p.of.spaces !== 'all' && !p.of.spaces.length ? s.whose : 'Yours, and some that’s shared'} onOpen={to('whose')} />
     <ReachLine glyph="edit" label="Changes" value={s.acts} onOpen={to('acts')} /><ReachLine glyph="clock" label="It lasts" value={s.time} onOpen={to('time')} /></Rows>
-    {open === 'see' ? <See {...p} onClose={shut} /> : open === 'whose' ? <Whose {...p} onClose={shut} /> : open === 'acts' ? <Acts {...p} onClose={shut} /> : open && <Lasts {...p} onClose={shut} />}</>;
+    {open === 'see' ? <See {...p} onClose={shut} /> : open === 'whose' ? <Whose {...p} onClose={shut} /> : open === 'acts' ? <Acts {...p} onClose={shut} /> : open && <Lasts {...p} onClose={shut} />}{!open && <Trouble of={p.error ?? null} />}</>;
 }
 type OfSheet = Given & { onClose: () => void };
 const Foot = ({ onClose }: { onClose: () => void }) => <Button kind="go" wide onClick={onClose}>Done</Button>;
@@ -30,7 +30,7 @@ const Wrong = ({ error }: Pick<Given, 'error'>) => <><Trouble of={error ?? null}
 function See({ of: r, asked, onChange, onClose, error }: OfSheet) {
   const all = offered(asked);
   return <Sheet title="What it can see" onClose={onClose} footer={<Foot onClose={onClose} />}>
-    {all.length ? <Rows>{all.map((a) => <ReachTick key={a.id} glyph={AREA_GLYPH[a.id]} label={a.label} detail={r.more?.scopes.some((s) => a.scopes.includes(s)) ? 'For an hour' : undefined} on={sees(r, a.id)} onChange={(on) => onChange(ticked(r, a.id, on, asked))} />)}</Rows> : <Text>It didn’t ask to see anything.</Text>}
+    {all.length ? <Rows>{all.map((a) => <ReachTick key={a.id} glyph={AREA_GLYPH[a.id]} label={called(a, asked)} detail={r.more?.scopes.some((s) => a.scopes.includes(s)) ? 'For an hour' : undefined} on={sees(r, a.id)} onChange={(on) => onChange(ticked(r, a.id, on, asked))} />)}</Rows> : <Text>It didn’t ask to see anything.</Text>}
     {sees(r, 'mail') && <Heed>{MAIL_ASKS}</Heed>}{all.length > 0 && all.length < Object.keys(AREA_GLYPH).length && <Text size={2} tone="mut">It can only be given what it asked for when it was connected.</Text>}<Wrong error={error} /></Sheet>;
 }
 function Whose({ of: r, spaces: { of, spaces }, onChange, onClose, error }: OfSheet) {

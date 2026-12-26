@@ -6,7 +6,7 @@ import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type Ite
 import { gen1Json, hashText, iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { unsaid } from '../fitness/alone.ts';
-import { within } from '../spaces.ts';
+import { within, written } from '../spaces.ts';
 import { brief, change, make, mayRead, toItem, typesFor, visible, type Row } from '../store.ts';
 import { cap, dayName, distanceOf } from './say.ts';
 import { around, sharedRow, shelved, tripDays } from './library.ts';
@@ -139,7 +139,7 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
     const spaces = await visible(db, c.actor), ids = [...new Set([...s.ids, ...s.rows.flatMap((r) => JSON.parse(r.links) as string[])])], person = itemOf(s, c.actor, now);
     const [plans, common, tied] = await Promise.all([plansWith(db, c.actor, now, s.ids), s.account ? db.prepare(`SELECT space FROM members WHERE account = ?1${within(c.actor, 'space')}`).bind(s.account).all<{ space: string }>() : null,
       db.prepare(`SELECT DISTINCT i.* FROM items i LEFT JOIN links l ON l.item = i.id WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (l.other IN (SELECT value FROM json_each(?3)) OR i.id IN (SELECT value FROM json_each(?3)))${unsaid(c.actor, 'i.id')} ORDER BY i.updated DESC LIMIT 100`).bind(JSON.stringify(spaces), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'person')), JSON.stringify(ids)).all<Row>()]);
-    const both = (common?.results ?? []).map((x) => x.space).filter((x) => spaces.includes(x)), theirs = both.length ? (await db.prepare("SELECT * FROM items WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('document', 'trip') AND type IN (SELECT value FROM json_each(?2)) ORDER BY updated DESC LIMIT 20").bind(JSON.stringify(both), JSON.stringify(typesFor(c.actor))).all<Row>()).results : [];
+    const both = (common?.results ?? []).map((x) => x.space).filter((x) => spaces.includes(x)), theirs = both.length ? (await db.prepare(`SELECT * FROM items WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('document', 'trip') AND type IN (SELECT value FROM json_each(?2))${written(c.actor, 'items.id')} ORDER BY updated DESC LIMIT 20`).bind(JSON.stringify(both), JSON.stringify(typesFor(c.actor))).all<Row>()).results : [];
     const planned = new Set(plans.map((p) => p.r.id)), kept = [...new Map([...theirs, ...tied.results.filter((r) => r.type === 'document' || r.type === 'trip' || r.type === 'task')].filter((r) => !planned.has(r.id)).map((r) => [r.id, r])).values()].slice(0, 30), a = await around(db, c.actor, kept, now);
     const row = (r: Row) => brief(toItem(r, c.actor), zoneOr(c.actor.zone), c.actor.units);
     return {
@@ -169,6 +169,6 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
 /** "Shared with you": the trips, notes and lists in the spaces you share, the ones touched last first. */
 async function sharedWithYou(db: D1Database, actor: Actor, now: number): Promise<Brief[]> {
   const spaces = (await visible(db, actor)).slice(1); if (!spaces.length) return [];
-  const { results } = await db.prepare("SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('trip', 'document') AND NOT EXISTS (SELECT 1 FROM items f WHERE f.id = json_extract(i.data, '$.folder') AND f.deleted IS NULL AND f.space = i.space) ORDER BY updated DESC LIMIT 30").bind(JSON.stringify(spaces)).all<Row>();
+  const { results } = await db.prepare(`SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('trip', 'document')${written(actor, 'i.id') || " AND NOT EXISTS (SELECT 1 FROM items f WHERE f.id = json_extract(i.data, '$.folder') AND f.deleted IS NULL AND f.space = i.space)"} ORDER BY updated DESC LIMIT 30`).bind(JSON.stringify(spaces)).all<Row>();
   const a = await around(db, actor, results, now); return results.map((r) => sharedRow(r, actor, a, now));
 }

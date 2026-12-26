@@ -47,10 +47,17 @@ export function wider(was: Reach, now: Reach): boolean {
   if (!now.more || !beyond(now.more)) return false;
   return !was.more || later(now.more.until, was.more.until) || less(less(now.more.scopes, had.scopes), was.more.scopes).length > 0 || !!had.spaces && less(less(now.more.spaces, had.spaces), was.more.spaces).length > 0;
 }
+type Some = Pick<Reach, 'scopes'> & { spaces: string[] };
+/** All that's ever been for an hour, kept beside the rest (`once`) for as long as the app's here: a page can be left open past the hour, with what was on for it still in its list. */
+export function onceOf(row: Kept): Some { const r = (row.reach === null ? null : parsed<Record<string, unknown>>(row.reach)) ?? {}, all = [r.once, r.more].map((x) => (x ?? {}) as Record<string, unknown>); return { scopes: [...new Set(all.flatMap((x) => scopesIn(x.scopes, 'app')))], spaces: [...new Set(all.flatMap((x) => spacesIn(x.spaces)))] }; }
+/** What's written down for it. */
+export const written = (to: Reach, row: Kept): string => { const { scopes, spaces } = onceOf(row); return JSON.stringify({ ...to, ...(scopes.length + spaces.length ? { once: { scopes, spaces } } : {}) }); };
 /** What it comes to with that changed, from what's kept. The page has what's on for the hour in its list, so what's sent back of that stays for the hour, and what isn't goes with the
- *  rest. To make it last, `more` is sent as well, without it. */
-export function changed(was: Reach, to: Partial<Reach>, now: number): Reach {
-  const hour = to.more ? { ...to.more, until: iso(Math.min(Date.parse(to.more.until), now + HOUR)) } : was.more, held = to.more ? undefined : was.more, still = <T>(all: T[], those: 'all' | T[] | undefined) => those === undefined || those === 'all' || to.more ? all : all.filter((x) => those.includes(x));
+ *  rest. It says which those were (`hour`), and if it doesn't, anything that was ever for one (`once`) is taken to be: none of it's kept past its hour, though that's over by now. What
+ *  lasts already goes on lasting. To make it last, `more` is sent as well, without it. */
+export function changed(was: Reach, to: Partial<Reach> & { hour?: Some }, now: number, once?: Some): Reach {
+  const hour = to.more ? { ...to.more, until: iso(Math.min(Date.parse(to.more.until), now + HOUR)) } : was.more, said = to.hour ?? once;
+  const held = to.more ? undefined : { scopes: less([...was.more?.scopes ?? [], ...said?.scopes ?? []], was.scopes), spaces: was.spaces === 'all' ? [] : less([...was.more?.spaces ?? [], ...said?.spaces ?? []], was.spaces) }, still = <T>(all: T[], those: 'all' | T[] | undefined) => those === undefined || those === 'all' || to.more ? all : all.filter((x) => those.includes(x));
   return tidy({
     scopes: to.scopes ? less(to.scopes, held?.scopes) : was.scopes, spaces: to.spaces === undefined || to.spaces === 'all' ? to.spaces ?? was.spaces : less(to.spaces, held?.spaces),
     acts: to.acts ?? was.acts, until: to.until === undefined ? was.until : to.until, more: hour && { scopes: still(hour.scopes, to.scopes), spaces: still(hour.spaces, to.spaces), until: hour.until },

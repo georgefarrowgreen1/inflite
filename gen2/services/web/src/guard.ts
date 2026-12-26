@@ -43,6 +43,8 @@ export function staying(a: Actor | null): void { if (a?.leaving) throw new Refus
 export const stopped = (a: Pick<Actor, 'held' | 'name'>) => a.held === 'owner' ? 'Whoever runs this InFlite has turned assistants off.' : a.held === 'unchecked' ? 'Whoever runs this InFlite only allows assistants it can check.' : `${a.name} has paused this in InFlite.`;
 /** What an app hears that would change something itself. */
 export const FORWARD = 'This app can put changes forward, and you approve them.';
+/** What's only about files, which are no part of what an app gets: whatever it was given, for it there's no such thing. */
+export const FILES: ReadonlySet<RouteName> = new Set<RouteName>(['file.get', 'file.versions', 'file.version', 'files.room']);
 /** Whether this person, session or key may call this at all. The service checks again. */
 export function gate(n: RouteName, a: Actor | null): void {
   const r = specOf(n);
@@ -50,6 +52,7 @@ export function gate(n: RouteName, a: Actor | null): void {
   if (a?.via === 'app') {
     // (stopped, it gets nothing at all, by a tool or by any other way, not even what anyone may see)
     if (a.held) throw new Refused('not_allowed', stopped(a));
+    if (FILES.has(n)) throw new Refused('not_found');
     // (nor has it any business with what's for signing in and the like, which needs no key and so asks for none)
     if (r.method !== 'GET' && !r.scope) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
     if (r.scope && listed(r.scope).every((s) => DIRECT.includes(s))) throw new Refused('not_allowed', FORWARD);

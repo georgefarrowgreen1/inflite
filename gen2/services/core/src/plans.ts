@@ -6,7 +6,7 @@ import type { Ctx, Env } from './env.ts';
 import { gone, type Step } from './gone.ts';
 import { undo } from './journal.ts';
 import { vote } from './items.ts';
-import { reaches, within } from './spaces.ts';
+import { mayHave, reaches, within } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { changedSaid, draftSaid, madeSaid, plainly, removedSaid, shortSaid, voteSaid, type Place } from './told.ts';
 import { count } from './views/say.ts';
@@ -37,7 +37,7 @@ const one = async (c: Ctx, id: string) => { const r = await c.env.DB.prepare('SE
 /** Checks a plan makes sense before anyone is asked to approve it, and notes which version of a thing it's about to remove. */
 async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
   if (new Set(steps.map((s) => s.id)).size !== steps.length) throw new Refused('bad_request', 'Two steps have the same id.', { field: 'steps' });
-  const out: Step[] = [], ids = steps.flatMap((s) => s.do === 'create' && s.item?.id ? [s.item.id] : []), had = await findAll(c.env.DB, ids), taken = (id: string) => { const r = had.get(id); return !!r && reaches(c.actor, r.space); };
+  const out: Step[] = [], ids = steps.flatMap((s) => s.do === 'create' && s.item?.id ? [s.item.id] : []), had = await findAll(c.env.DB, ids), taken = (id: string) => { const r = had.get(id); return !!r && reaches(c.actor, r.space) && mayHave(c.actor, r); };
   // (whether there's something with that id in a space an app wasn't given isn't for it to hear: it's as if there were nothing, and the step can't be done when the time comes)
   for (const [i, s] of steps.entries()) {
     const wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field: `steps.${i}.${field}` }); };
@@ -178,10 +178,10 @@ async function line(c: Ctx, row: PlanRow): Promise<PlanRow[]> {
 }
 /** One this app put forward, as it put it. Anyone else's, and one its person has changed, are as if they weren't there. */
 async function itsOwn(c: Ctx, id: string): Promise<PlanRow> { const r = await c.env.DB.prepare('SELECT * FROM plans WHERE id = ?1 AND account = ?2 AND app = ?3 AND theirs IS NULL').bind(id, c.actor.account, c.actor.access).first<PlanRow>(); if (!r) throw new Refused('not_found', GONE_PLAN); return r; }
-/** Whether everything a plan names is somewhere it's still given. */
+/** Whether everything a plan names is something it's still given, and somewhere it is. */
 async function inSight(c: Ctx, row: PlanRow): Promise<boolean> {
-  if (c.actor.spaces === undefined) return true; const steps = JSON.parse(row.steps) as Step[], had = await findAll(c.env.DB, steps.flatMap((s) => s.target ?? [])), fine = (space?: string) => space === undefined || reaches(c.actor, spaceOf(c.actor, space));
-  return steps.every((s) => fine(s.item?.space) && fine(s.patch?.space) && (!s.target || fine(had.get(s.target)?.space)));
+  const steps = JSON.parse(row.steps) as Step[], had = await findAll(c.env.DB, steps.flatMap((s) => s.target ?? [])), fine = (space?: string) => space === undefined || reaches(c.actor, spaceOf(c.actor, space)), its = (r?: Row) => !r || fine(r.space) && mayHave(c.actor, r);
+  return steps.every((s) => fine(s.item?.space) && fine(s.patch?.space) && (!s.target || its(had.get(s.target))));
 }
 interface Heard { /** the last that's in the app's own words */ own: PlanRow; now: PlanRow; state: Plan['state']; did: string[] }
 /** How one stands, to the app: as the newest made in its place has it, and of what a person changed only that. */
