@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Item, Plan, mine, yours } from '../src/index.ts';
 
 type Was = Record<string, unknown>; type Step = Record<string, unknown>; type O = Parameters<typeof yours>[2];
-const at = '2026-12-26T09:00:00Z', OK: O = { mail: false, known: true, acts: 'own', waits: false, trains: false };
+const at = '2026-12-26T09:00:00Z', OK: O = { mail: false, known: true, acts: 'own', waits: false, trains: false, whole: true };
 const plan = (steps: Step[]) => ({ id: 'pln_1', title: 'Add “Milk”', said: 'Milk', state: 'proposed', journal: [], results: [], created: at, by: 'app', steps: steps.map((s, i) => ({ id: `s${i + 1}`, say: 'Add the to-do “Milk”.', said: 'Milk', ...s })) }) as unknown as Parameters<typeof yours>[0];
 const lunch = (n: number, more: Was = {}) => ({ id: `itm_${n}`, type: 'event', title: 'Lunch', space: 'me', owner: 'acc_maya', source: 'inflite', sealed: false, links: [], version: 3, created: at, updated: at, starts: '2026-12-29T12:00:00Z', ends: '2026-12-29T13:00:00Z', data: {}, ...more });
 const all = new Map(Array.from({ length: 9 }, (_, i) => [`itm_${i}`, lunch(i) as unknown as Item]));
@@ -22,6 +22,9 @@ test('only for a checked app, which can’t read Mail, isn’t on a job, and has
 });
 test('a session of theirs only while no training plan would make way for it', () => {
   for (const trains of [true, undefined, null, 0] as unknown as boolean[]) { assert.equal(ok([add(ride)], { trains }), false, String(trains)); assert.equal(ok([add(milk), add(ride)], { trains }), false); assert.equal(ok([add(milk), late(1)], { trains }), true, 'nothing else waits for that'); }
+});
+test('only when everything it would do has been said whole', () => {
+  for (const whole of [false, undefined, null, 1] as unknown as boolean[]) for (const acts of ['chat', 'own'] as const) assert.equal(ok([add(milk)], { whole, acts }), false, `${acts} ${String(whole)}`);
 });
 test('one that asks in the chat may add with that yes, and change nothing that’s there already', () => {
   const chat = { acts: 'chat' } as const, todo = new Map([['itm_1', lunch(1, { type: 'task', title: 'Post', starts: undefined, ends: undefined, data: {} }) as unknown as Item], ['itm_2', lunch(2) as unknown as Item], ['itm_3', lunch(3, { type: 'document', title: 'Plans', starts: undefined, ends: undefined, data: { kind: 'note', body: '<p>One</p>' } }) as unknown as Item]]), of = (n: number, patch: Step): Step => ({ do: 'change', target: `itm_${n}`, patch: { version: 3, ...patch } });
