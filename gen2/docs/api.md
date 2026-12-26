@@ -1035,6 +1035,16 @@ Find times that work for several new things together, as a plan that waits for a
 - Answer: `{ plan?: Plan, offers: ({ key: string, title: string, times: { start: string, end: string, leave?: string, sky?: string }[], moved?: "busy" | "far" | "wet" | "dark" | "likes", none?: "full" | "wet" | "far" | "dark" | "never", unchecked?: ("weather" | "travel" | "dark")[] })[], unseen: boolean, say: string }`
 - Ask’s tool: `plan_times`
 
+### GET /v2/items/{id}/better
+
+Whether something that’s planned is at a good time, and when would be better: dry and light if it’s outdoors, clear of what else is on, and as they like things. `items.better`
+
+- Who: signed in, or `day:read`, or `items:read`. At most 60 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ to?: string }`
+- Answer: `{ id: string, title: string, now: { start: string, end: string }, fine: boolean, times: { start: string, end: string, leave?: string, sky?: string }[], moved?: "busy" | "far" | "wet" | "dark" | "likes", none?: "full" | "wet" | "far" | "dark" | "never", unchecked?: ("weather" | "travel" | "dark")[], unseen: boolean, say: string }`
+- Ask’s tool: `find_better_time`
+
 ### POST /v2/plans/{id}/move
 
 Move one thing in a plan to another of the times on offer. It’s a new plan in place of that one, and the rest are worked out again. `plans.move`
@@ -1125,6 +1135,15 @@ Every change: who, why, and the way back. `journal.list`
 - Who: signed in
 - Sent in the query: `{ item?: string, space?: "me" | string, cursor?: string, limit?: whole number }`
 - Answer: `{ entries: Entry[], next: string | null }`
+
+### GET /v2/changes
+
+What’s been added, changed or removed lately, newest first, and by whom. Each thing is there once, as it was last changed. `changes.list`
+
+- Who: signed in, or `items:read`, or `notes:read`, or `rides:read`
+- Sent in the query: `{ since?: string }`
+- Answer: `{ since: string, changes: ({ at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who?: string, say: string, item?: string, type?: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title?: string, gone?: true, times?: whole number })[], more: whole number }`
+- Ask’s tool: `whats_new`
 
 ### POST /v2/journal/{id}/undo
 
@@ -1372,11 +1391,12 @@ Your bests. `fitness.records`
 
 ### GET /v2/fitness/years/{year}
 
-A year of it. `fitness.year`
+A year of training: how much, month by month, the longest, the biggest week and the best twenty minutes, beside the year before. `fitness.year`
 
 - Who: signed in, or `rides:read`
 - Sent in the address: `{ year: whole number }`
 - Answer: `{ year: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null, sofar: boolean, lastYear: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null }`
+- Ask’s tool: `read_training_year`
 
 ### GET /v2/fitness/totals
 
@@ -1507,6 +1527,7 @@ Workouts: the library, and your own. `workouts.list`
 - Who: signed in, or `rides:read`
 - Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", q?: string }`
 - Answer: `{ workouts: ({ id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[], is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, mine: boolean })[] }`
+- Ask’s tool: `list_workouts`
 
 ### GET /v2/fitness/workouts/{id}
 

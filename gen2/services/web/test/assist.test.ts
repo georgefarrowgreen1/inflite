@@ -139,7 +139,8 @@ test('it’s told what each of these does and answers with, and no other tool sa
 test('it’s told what’s off for it, and where that’s changed', async () => {
   const t = await talk(), hello = async () => (await t.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).result.instructions as string; t.s.answers['mail.access'] = () => ({ on: true });
   const own = await hello(); assert.match(own, /Off for you: people, training, Money and Mail\./); assert.ok(own.includes(`${OWN}/settings/access/app_claude`)); assert.match(own, /done at once/); t.s.answers['mail.access'] = () => ({ on: false }); assert.match(await hello(), /Off for you: people, training and Money\./, 'nobody’s told of Mail who hasn’t got it');
-  t.be({ acts: 'ask', scopes: ['day:read', 'items:read', 'notes:read', 'people:read', 'rides:read', 'money:read', 'mail:read'], spaces: ['spc_home'] }); const all = await hello(); assert.doesNotMatch(all, /Off for you|at once|add_event|Home/); assert.match(all, /may not see everything/);
+  t.be({ acts: 'ask', scopes: ['day:read', 'items:read', 'notes:read', 'people:read', 'rides:read', 'money:read', 'mail:read'], spaces: ['spc_home'] }); const all = await hello(); assert.doesNotMatch(all, /Off for you|at once|add_event|Home/); assert.match(all, /own things, and what’s in their household\. You may not see everything/);
+  t.be({ spaces: [] }); assert.match(await hello(), /own things, and nothing that’s shared\. You may not see everything/); t.be({ spaces: ['spc_nobodys'] }); assert.doesNotMatch(await hello(), /spc_nobodys|household|group/);
 });
 test('a note’s words: more on the end leaves the rest as it was made', () => {
   assert.equal(paper(' One\r\n\r\nTwo '), '<p>One</p><p><br></p><p>Two</p>'); const was = '<p>Cake for <b>15</b></p><ul><li>Jam &amp; tea</li></ul>';

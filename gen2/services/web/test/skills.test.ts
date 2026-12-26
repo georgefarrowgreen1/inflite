@@ -4,7 +4,7 @@ import { ScopeName, type Actor } from '@inflite/contract'; import { testActor } 
 import { made } from '../../../tools/guides.mjs';
 import { OWN, stage } from './fake.ts';
 
-const KEY = 'if2_tok12345', V = '2026-07-28', META = 'io.modelcontextprotocol/', NAMES = ['plan-week', 'find-a-time', 'do-a-job'], uri = (n: string) => `skill://${n}/SKILL.md`;
+const KEY = 'if2_tok12345', V = '2026-07-28', META = 'io.modelcontextprotocol/', NAMES = ['plan-week', 'find-a-time', 'plan-a-ride', 'do-a-job'], uri = (n: string) => `skill://${n}/SKILL.md`;
 const maya: Actor = { ...testActor({ account: 'acc_maya', name: 'Maya' }), via: 'app', access: 'app_1', app: 'Claude', acts: 'ask', known: true, scopes: ['day:read', 'plans:write'], fresh: false }, tom: Actor = { ...maya, account: 'acc_tom', name: 'Tom', access: 'app_2', scopes: ['notes:read', 'plans:write'], spaces: ['spc_home'] };
 type Skill = { uri: string; frontmatter: { name: string; description: string }; resources: { uri: string; digest: string; size: number }[] };
 function talk(who: Partial<Actor> = {}) {

@@ -29,7 +29,7 @@ test('an assistant finds its own way in: 401, the resource, the server, register
   const g = s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { grant: string; reach: Reach }; assert.match(g.grant, /^if2g_/); assert.deepEqual(g.reach.scopes, ['day:read'], 'only what was agreed to');
   const code = back.searchParams.get('code')!; assert.equal((await swap(client, code, { code_verifier: 'x'.repeat(50) })).status, 400, 'a code alone is no use');
   const again = new URL((await (await allow(q, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, t = await (await swap(client, again)).json() as { access_token: string; scope: string }; assert.equal(t.scope, 'day:read');
-  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'find_free_time', 'read_likes', 'ask_for_more']);
+  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'find_free_time', 'find_better_time', 'read_likes', 'ask_for_more']);
   assert.equal((await swap(client, again)).status, 400, 'a code works once');
 });
 test('an app’s name is asked about as it’ll be listed: one line, with nothing unseen in it, and inside its quotes', async () => {
@@ -93,20 +93,20 @@ test('what it may do is what identity says now, not what its token was made with
   may({ scopes: '*' }); assert.equal(await get('/v2/money'), 403, 'an app that may do everything is no app of ours');
 });
 test('either permission is enough for what holds both kinds, and each tool’s offered for either', async () => {
-  const { s, say } = talker({ scopes: ['notes:read'] }), tools = ((await say(call('tools/list'))).body!.result!.tools as { name: string }[]).map((x) => x.name); assert.deepEqual(tools.sort(), ['read_item', 'search']);
+  const { s, say } = talker({ scopes: ['notes:read'] }), tools = ((await say(call('tools/list'))).body!.result!.tools as { name: string }[]).map((x) => x.name); assert.deepEqual(tools.sort(), ['read_item', 'search', 'whats_new']);
   const get = async (p: string) => (await s.go(p, { headers: { authorization: 'Bearer if2_tok12345' } })).status; assert.deepEqual([await get('/v2/items'), await get('/v2/files/itm_1/versions'), await get('/v2/bin')], [200, 200, 403]); s.people['if2_tok12345']!.scopes = ['items:read']; assert.deepEqual([await get('/v2/items'), await get('/v2/files/itm_1/versions'), await get('/v2/room')], [200, 403, 403]);
 });
 /** Everything an app can ever reach, by what it needs for it. Each only shows something, puts something forward (`plans.make`, `likes.suggest`, and `plans.wish` and `plans.move`, which find its times) or works something out (`routes.plan`). A new route with a
  *  permission fails the test below until it's been thought about and put here: a GET is no promise that nothing changes, as one that opens a stream has shown. */
 const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   nothing: ['invite.look', 'weather.find', 'health'],
-  'day:read': ['me.get', 'day.get', 'day.gaps', 'likes.get'],
-  'items:read': ['items.list', 'items.get', 'library.get', 'search', 'bin.list'],
-  'notes:read': ['items.list', 'items.get', 'library.get', 'search'],
+  'day:read': ['me.get', 'day.get', 'day.gaps', 'items.better', 'likes.get'],
+  'items:read': ['items.list', 'items.get', 'items.better', 'changes.list', 'library.get', 'search', 'bin.list'],
+  'notes:read': ['items.list', 'items.get', 'changes.list', 'library.get', 'search'],
   'people:read': ['people.list', 'people.get', 'photo.list', 'photo.get'],
   'plans:write': ['plans.make', 'plans.wish', 'plans.move', 'likes.suggest'],
   'weather:read': ['weather.get', 'weather.places', 'weather.warnings', 'weather.more', 'weather.record'],
-  'rides:read': ['left.look', 'fitness.get', 'fitness.routes', 'fitness.week', 'fitness.activities', 'fitness.activity', 'fitness.progress', 'fitness.records', 'fitness.year', 'fitness.totals', 'fitness.figures', 'fitness.nights', 'fitness.numbers', 'plan.get', 'session.get', 'workouts.list', 'workouts.get', 'races.list', 'races.get',
+  'rides:read': ['left.look', 'changes.list', 'fitness.get', 'fitness.routes', 'fitness.week', 'fitness.activities', 'fitness.activity', 'fitness.progress', 'fitness.records', 'fitness.year', 'fitness.totals', 'fitness.figures', 'fitness.nights', 'fitness.numbers', 'plan.get', 'session.get', 'workouts.list', 'workouts.get', 'races.list', 'races.get',
     'gear.list', 'share.list', 'astra.home', 'astra.kept', 'astra.road', 'astra.board', 'astra.ghost', 'astra.events', 'astra.event', 'astra.riding', 'astra.next', 'routes.plan'],
   'money:read': ['money.get', 'money.company', 'money.chart', 'money.worth', 'money.income', 'money.find', 'money.news', 'money.regular', 'money.past'],
   'mail:read': ['mail.list', 'mail.thread', 'mail.letter', 'mail.original', 'mail.file'],

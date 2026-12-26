@@ -15,7 +15,7 @@ export async function device(b: Browser, s: Stack, o: { prf?: boolean; path?: st
     const cdp = await context.newCDPSession(page); await cdp.send('WebAuthn.enable'); const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: can } }); return { cdp, id: authenticatorId };
   };
   const tab = async (at = path) => {
-    const page = await context.newPage(); page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket connection/.test(m.text())) errors.push(m.text()); });
+    const page = await context.newPage(); page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket connection|^Blocked attempt to show a 'beforeunload'/.test(m.text())) errors.push(m.text()); });
     keys.set(page, await passkeys(page)); await page.goto(at); await page.waitForFunction(() => !!globalThis.hands && hands.data.state.value !== 'opening'); return page;
   };
   return { context, page: await tab(), errors, tab, keys, passkeys, close: () => context.close() };
