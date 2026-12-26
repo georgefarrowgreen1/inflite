@@ -104,25 +104,33 @@ async function alter(c: Ctx, o: One, to: { workout?: Workout; day: string; start
   const also: D1PreparedStatement[] = []; if (same) { const e = { ...line(c, c.actor.account, `Kept ${quoted(toItem(item, c.actor))} as it is`, byOf(c.actor), c.actor.name), item: item.id }; journal = e.id; also.push(...journalled(c.env.DB, [e])); }
   await put(c, writes, [{ now: { ...r, day: to.day, sport: workout.sport, workout: JSON.stringify(workout), why, eased: null, held: 1, placed: now.version, state: 'planned', given: to.day === today ? JSON.stringify(workout) : null, went: again ? null : r.went, activity: again ? null : r.activity, revision: r.revision + 1, updated: +c.now }, was: r.revision }], { ...(changed ? { was: [o.was, added(o.was, r.id, old)] } : {}), also }); return journal;
 }
-const lastSaid = async (c: Ctx, id: string) => await c.env.DB.prepare('SELECT id FROM journal WHERE item = ?1 ORDER BY at DESC, rowid DESC LIMIT 1').bind(id).first<string>('id') ?? `jrn_${crypto.randomUUID().replaceAll('-', '')}`;
+export const lastSaid = async (c: Ctx, id: string) => await c.env.DB.prepare('SELECT id FROM journal WHERE item = ?1 ORDER BY at DESC, rowid DESC LIMIT 1').bind(id).first<string>('id') ?? `jrn_${crypto.randomUUID().replaceAll('-', '')}`;
+
+/** What putting one in comes to: the workout itself, when it would be, and the one still to do that it would take the place of. */
+interface Asked { day: string; starts?: string; workout: string | Workout }
+async function lookFor(c: Asking, { day, starts, workout: asked }: Asked): Promise<{ n: Used; workout: Workout; when: number | null; there: Session | undefined }> {
+  const zone = zoneOr(c.actor.zone), s = placeOf(c, zone, day, starts), [by, { settings }] = await Promise.all([numbersBy(c), settingsOf(c.env.DB, c.actor.account)]), n = await by(day), workout = await workoutFor(c, asked, n); return { n, workout, when: s ?? usualStart(settings.at, day, zone), there: (await sessionsOf(c, day, addDays(day, 1))).find((x) => x.sport === workout.sport && x.state === 'planned') };
+}
+/** The same, for whoever's only asking what it would be. */
+export async function sessionFor(c: Asking, a: Asked) { const { n, workout, when, there } = await lookFor(c, a), at = a.starts === undefined && there?.starts ? there.starts : when === null ? null : iso(when); return { workout, is: measured(workout, n), ftp: n.ftp, there: there ?? null, starts: at }; }
+/** One session a day and sport: where there's one still to do, whoever put it there, it's that one that changes. The plan isn't made round it yet: that's for whoever asked. */
+export async function addSession(c: Ctx, b: Asked & { id?: string }): Promise<{ at: string; journal: string }> {
+  const db = c.env.DB, me = c.actor.account, { id, day, starts, workout: asked } = b, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now); let journal = '', at = '';
+  if (id && !id.startsWith('itm_')) throw new Refused('bad_request', 'That id should start with itm_.', { field: 'id' });
+  await steadily(async () => {
+    if (id) { const had = (await findAll(db, [id])).get(id), row = had && reaches(c.actor, had.space) && await db.prepare('SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first(); if (had && !row) throw new Refused('bad_request', 'That id is taken.', { field: 'id' }); if (had) { at = id; journal = await lastSaid(c, id); return; } }
+    const { n, workout, when, there } = await lookFor(c, { day, starts, workout: asked });
+    if (there) { at = there.id; journal = await alter(c, await oneOf(c, there.id), { workout, day, starts: starts === undefined && there.starts ? ms(there.starts) : when, chosen: true }); return; }
+    const spot = id ? { id, old: null } : (await placesFor(db, me, [{ day, sport: workout.sport }]))[0]!, now = itemOf({ ...blank(c, spot.id), version: (spot.old?.version ?? 0) + 1 }, { workout, day, starts: when, why: CHOSEN, numbers: n }), entry = explain(c, 'made', null, now, sayMade(toItem(now, c.actor))), json = JSON.stringify(workout); at = now.id; journal = entry.id;
+    await put(c, [{ was: spot.old, now, entry }], [{ now: rowFor(c, { id: now.id, day, sport: workout.sport, by: 'you', workout: json, why: CHOSEN, held: 1, placed: now.version, given: day === today ? json : null }), was: null }],
+      // (two at once may both have found the day free)
+      { first: [db.prepare(`INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND f.day = ?2 AND f.sport = ?3 AND f.state = 'planned' AND i.deleted IS NULL${reached(c.actor, 'f.id')})`).bind(me, day, workout.sport)] });
+  }, waits); return { at, journal };
+}
 
 export const sessionViews: Pick<Views, 'session.get' | 'session.add' | 'session.change' | 'session.went'> = {
   async 'session.get'(c) { const o = await oneOf(c, c.params.id), session = await seen(c, o); return { session, best: await bestTime(c, session), instead: insteadOf(session, o.item, o.was, o.n, o.today) }; },
-  /** One session a day and sport: where there's one still to do, whoever put it there, it's that one that changes. */
-  async 'session.add'(c) {
-    const db = c.env.DB, me = c.actor.account, { id, day, starts, workout: asked } = c.body, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now); let journal = '', at = '';
-    if (id && !id.startsWith('itm_')) throw new Refused('bad_request', 'That id should start with itm_.', { field: 'id' });
-    await steadily(async () => {
-      if (id) { const had = (await findAll(db, [id])).get(id), row = had && reaches(c.actor, had.space) && await db.prepare('SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first(); if (had && !row) throw new Refused('bad_request', 'That id is taken.', { field: 'id' }); if (had) { at = id; journal = await lastSaid(c, id); return; } }
-      const s = placeOf(c, zone, day, starts), [by, { settings }] = await Promise.all([numbersBy(c), settingsOf(db, me)]), n = await by(day), workout = await workoutFor(c, asked, n), when = s ?? usualStart(settings.at, day, zone), there = (await sessionsOf(c, day, addDays(day, 1))).find((x) => x.sport === workout.sport && x.state === 'planned');
-      if (there) { at = there.id; journal = await alter(c, await oneOf(c, there.id), { workout, day, starts: starts === undefined && there.starts ? ms(there.starts) : when, chosen: true }); return; }
-      const spot = id ? { id, old: null } : (await placesFor(db, me, [{ day, sport: workout.sport }]))[0]!, now = itemOf({ ...blank(c, spot.id), version: (spot.old?.version ?? 0) + 1 }, { workout, day, starts: when, why: CHOSEN, numbers: n }), entry = explain(c, 'made', null, now, sayMade(toItem(now, c.actor))), json = JSON.stringify(workout); at = now.id; journal = entry.id;
-      await put(c, [{ was: spot.old, now, entry }], [{ now: rowFor(c, { id: now.id, day, sport: workout.sport, by: 'you', workout: json, why: CHOSEN, held: 1, placed: now.version, given: day === today ? json : null }), was: null }],
-        // (two at once may both have found the day free)
-        { first: [db.prepare(`INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND f.day = ?2 AND f.sport = ?3 AND f.state = 'planned' AND i.deleted IS NULL${reached(c.actor, 'f.id')})`).bind(me, day, workout.sport)] });
-    }, waits);
-    await replanned(c, today); return { session: await seen(c, await oneOf(c, at)), journal };
-  },
+  async 'session.add'(c) { const { at, journal } = await addSession(c, c.body); await replanned(c, dayAt(zoneOr(c.actor.zone), +c.now)); return { session: await seen(c, await oneOf(c, at)), journal }; },
   async 'session.change'(c) {
     const { version, workout, day, starts, free } = c.body, id = c.params.id; let journal = '', before!: One;
     await steadily(async () => {

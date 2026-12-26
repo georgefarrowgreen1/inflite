@@ -60654,7 +60654,8 @@
        "draft",
        "move-session",
        "rsvp",
-       "settle"
+       "settle",
+       "training"
       ]
      },
      "when": {
@@ -60710,6 +60711,360 @@
        "to",
        "text",
        "via"
+      ]
+     },
+     "training": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "session"
+         },
+         "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "starts": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "workout": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+             },
+             "sport": {
+              "type": "string",
+              "enum": [
+               "ride",
+               "run",
+               "swim",
+               "walk",
+               "row",
+               "strength",
+               "other"
+              ]
+             },
+             "kind": {
+              "type": "string",
+              "maxLength": 30
+             },
+             "name": {
+              "type": "string",
+              "maxLength": 60
+             },
+             "about": {
+              "type": "string",
+              "maxLength": 500
+             },
+             "steps": {
+              "maxItems": 300,
+              "type": "array",
+              "items": {
+               "anyOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "kind": {
+                   "type": "string",
+                   "enum": [
+                    "warmup",
+                    "work",
+                    "steady",
+                    "rest",
+                    "cooldown",
+                    "free"
+                   ]
+                  },
+                  "secs": {
+                   "type": "integer",
+                   "minimum": 1,
+                   "maximum": 86400
+                  },
+                  "metres": {
+                   "type": "number",
+                   "minimum": 1,
+                   "maximum": 1000000
+                  },
+                  "from": {
+                   "type": "number",
+                   "minimum": 0,
+                   "maximum": 5
+                  },
+                  "to": {
+                   "type": "number",
+                   "minimum": 0,
+                   "maximum": 5
+                  },
+                  "cad": {
+                   "type": "array",
+                   "prefixItems": [
+                    {
+                     "type": "integer",
+                     "minimum": 20,
+                     "maximum": 250
+                    },
+                    {
+                     "type": "integer",
+                     "minimum": 20,
+                     "maximum": 250
+                    }
+                   ],
+                   "items": false,
+                   "minItems": 2,
+                   "maxItems": 2
+                  },
+                  "name": {
+                   "type": "string",
+                   "maxLength": 40
+                  },
+                  "note": {
+                   "type": "string",
+                   "maxLength": 100
+                  }
+                 },
+                 "required": [
+                  "kind",
+                  "from"
+                 ]
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "repeat": {
+                   "type": "integer",
+                   "minimum": 1,
+                   "maximum": 100
+                  },
+                  "steps": {
+                   "maxItems": 300,
+                   "type": "array",
+                   "items": {
+                    "type": "object",
+                    "properties": {
+                     "kind": {
+                      "type": "string",
+                      "enum": [
+                       "warmup",
+                       "work",
+                       "steady",
+                       "rest",
+                       "cooldown",
+                       "free"
+                      ]
+                     },
+                     "secs": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 86400
+                     },
+                     "metres": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000000
+                     },
+                     "from": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 5
+                     },
+                     "to": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 5
+                     },
+                     "cad": {
+                      "type": "array",
+                      "prefixItems": [
+                       {
+                        "type": "integer",
+                        "minimum": 20,
+                        "maximum": 250
+                       },
+                       {
+                        "type": "integer",
+                        "minimum": 20,
+                        "maximum": 250
+                       }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                     },
+                     "name": {
+                      "type": "string",
+                      "maxLength": 40
+                     },
+                     "note": {
+                      "type": "string",
+                      "maxLength": 100
+                     }
+                    },
+                    "required": [
+                     "kind",
+                     "from"
+                    ]
+                   }
+                  }
+                 },
+                 "required": [
+                  "repeat",
+                  "steps"
+                 ]
+                }
+               ]
+              }
+             }
+            },
+            "required": [
+             "id",
+             "sport",
+             "kind",
+             "name",
+             "about",
+             "steps"
+            ]
+           }
+          ]
+         }
+        },
+        "required": [
+         "what",
+         "day",
+         "workout"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "went"
+         },
+         "completion": {
+          "type": "string",
+          "enum": [
+           "completed",
+           "reduced",
+           "skipped"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "none",
+           "fatigue",
+           "traffic",
+           "time",
+           "equipment",
+           "other"
+          ]
+         },
+         "effort": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+         }
+        },
+        "required": [
+         "what",
+         "completion",
+         "reason",
+         "effort"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "number"
+         },
+         "name": {
+          "type": "string",
+          "enum": [
+           "ftp",
+           "heart",
+           "max",
+           "rest",
+           "weight",
+           "height",
+           "run",
+           "swim"
+          ]
+         },
+         "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+         },
+         "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         }
+        },
+        "required": [
+         "what",
+         "name",
+         "value",
+         "day"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "settings"
+         },
+         "days": {
+          "minItems": 7,
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 480
+          }
+         },
+         "aim": {
+          "type": "string",
+          "enum": [
+           "balanced",
+           "endurance",
+           "threshold",
+           "topend"
+          ]
+         },
+         "level": {
+          "type": "string",
+          "enum": [
+           "none",
+           "some",
+           "regular",
+           "lots"
+          ]
+         }
+        },
+        "required": [
+         "what"
+        ]
+       }
       ]
      },
      "args": {
@@ -60880,7 +61235,8 @@
        "draft",
        "move-session",
        "rsvp",
-       "settle"
+       "settle",
+       "training"
       ]
      },
      "when": {
@@ -60936,6 +61292,360 @@
        "to",
        "text",
        "via"
+      ]
+     },
+     "training": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "session"
+         },
+         "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "starts": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "workout": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+             },
+             "sport": {
+              "type": "string",
+              "enum": [
+               "ride",
+               "run",
+               "swim",
+               "walk",
+               "row",
+               "strength",
+               "other"
+              ]
+             },
+             "kind": {
+              "type": "string",
+              "maxLength": 30
+             },
+             "name": {
+              "type": "string",
+              "maxLength": 60
+             },
+             "about": {
+              "type": "string",
+              "maxLength": 500
+             },
+             "steps": {
+              "maxItems": 300,
+              "type": "array",
+              "items": {
+               "anyOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "kind": {
+                   "type": "string",
+                   "enum": [
+                    "warmup",
+                    "work",
+                    "steady",
+                    "rest",
+                    "cooldown",
+                    "free"
+                   ]
+                  },
+                  "secs": {
+                   "type": "integer",
+                   "minimum": 1,
+                   "maximum": 86400
+                  },
+                  "metres": {
+                   "type": "number",
+                   "minimum": 1,
+                   "maximum": 1000000
+                  },
+                  "from": {
+                   "type": "number",
+                   "minimum": 0,
+                   "maximum": 5
+                  },
+                  "to": {
+                   "type": "number",
+                   "minimum": 0,
+                   "maximum": 5
+                  },
+                  "cad": {
+                   "type": "array",
+                   "prefixItems": [
+                    {
+                     "type": "integer",
+                     "minimum": 20,
+                     "maximum": 250
+                    },
+                    {
+                     "type": "integer",
+                     "minimum": 20,
+                     "maximum": 250
+                    }
+                   ],
+                   "items": false,
+                   "minItems": 2,
+                   "maxItems": 2
+                  },
+                  "name": {
+                   "type": "string",
+                   "maxLength": 40
+                  },
+                  "note": {
+                   "type": "string",
+                   "maxLength": 100
+                  }
+                 },
+                 "required": [
+                  "kind",
+                  "from"
+                 ]
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "repeat": {
+                   "type": "integer",
+                   "minimum": 1,
+                   "maximum": 100
+                  },
+                  "steps": {
+                   "maxItems": 300,
+                   "type": "array",
+                   "items": {
+                    "type": "object",
+                    "properties": {
+                     "kind": {
+                      "type": "string",
+                      "enum": [
+                       "warmup",
+                       "work",
+                       "steady",
+                       "rest",
+                       "cooldown",
+                       "free"
+                      ]
+                     },
+                     "secs": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 86400
+                     },
+                     "metres": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000000
+                     },
+                     "from": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 5
+                     },
+                     "to": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 5
+                     },
+                     "cad": {
+                      "type": "array",
+                      "prefixItems": [
+                       {
+                        "type": "integer",
+                        "minimum": 20,
+                        "maximum": 250
+                       },
+                       {
+                        "type": "integer",
+                        "minimum": 20,
+                        "maximum": 250
+                       }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                     },
+                     "name": {
+                      "type": "string",
+                      "maxLength": 40
+                     },
+                     "note": {
+                      "type": "string",
+                      "maxLength": 100
+                     }
+                    },
+                    "required": [
+                     "kind",
+                     "from"
+                    ]
+                   }
+                  }
+                 },
+                 "required": [
+                  "repeat",
+                  "steps"
+                 ]
+                }
+               ]
+              }
+             }
+            },
+            "required": [
+             "id",
+             "sport",
+             "kind",
+             "name",
+             "about",
+             "steps"
+            ]
+           }
+          ]
+         }
+        },
+        "required": [
+         "what",
+         "day",
+         "workout"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "went"
+         },
+         "completion": {
+          "type": "string",
+          "enum": [
+           "completed",
+           "reduced",
+           "skipped"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "none",
+           "fatigue",
+           "traffic",
+           "time",
+           "equipment",
+           "other"
+          ]
+         },
+         "effort": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+         }
+        },
+        "required": [
+         "what",
+         "completion",
+         "reason",
+         "effort"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "number"
+         },
+         "name": {
+          "type": "string",
+          "enum": [
+           "ftp",
+           "heart",
+           "max",
+           "rest",
+           "weight",
+           "height",
+           "run",
+           "swim"
+          ]
+         },
+         "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+         },
+         "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         }
+        },
+        "required": [
+         "what",
+         "name",
+         "value",
+         "day"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "settings"
+         },
+         "days": {
+          "minItems": 7,
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 480
+          }
+         },
+         "aim": {
+          "type": "string",
+          "enum": [
+           "balanced",
+           "endurance",
+           "threshold",
+           "topend"
+          ]
+         },
+         "level": {
+          "type": "string",
+          "enum": [
+           "none",
+           "some",
+           "regular",
+           "lots"
+          ]
+         }
+        },
+        "required": [
+         "what"
+        ]
+       }
       ]
      },
      "args": {

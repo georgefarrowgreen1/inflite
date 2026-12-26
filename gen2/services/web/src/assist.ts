@@ -7,6 +7,7 @@ import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import type { ClientCapabilities } from './mcp-now.ts';
 import { withJob } from './jobs.ts';
+import { Ground, HowItWent, Sessions, ground, howItWent, sessions } from './trains.ts';
 import { Keep, kept } from './ways.ts';
 type Plan = z.infer<typeof PlanOut>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
@@ -85,6 +86,12 @@ export const assist: Record<string, Tool> = {
     title: 'Keep a route', say: 'Keep one of the ways plan_route found, asked for the same way, and plan a ride on it if they’ve said when. Once they say yes it’s in their routes, with a GPX file to send to a bike computer', scope: 'plans:write', too: 'rides:read', destroys: false, input: Keep,
     steps: async (a, i: z.infer<typeof Keep>, _was, w) => (await kept(w, a, i)).map((s) => ({ ...s, say: '' })),
   },
+  set_sessions: {
+    title: 'Set training sessions', say: 'Put sessions in their training plan: one InFlite has, or one you’ve written, with its intervals and how hard each is. One session takes the place of another of that sport that’s still to do that day, so this is how to replace or change one. Send all of a week’s together. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: Sessions,
+    steps: (_a, i: z.infer<typeof Sessions>) => sessions(i),
+  },
+  how_it_went: { title: 'Say how a session went', say: 'Say how a session of theirs went, from what they’ve told you: done, cut short or skipped, why, and how hard it felt. Their plan goes by it. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: HowItWent, steps: (_a, i: z.infer<typeof HowItWent>) => howItWent(i) },
+  change_training: { title: 'Change what training goes by', say: 'Change their FTP, weight or heart rates from today, or what their plan goes by: how long they have on each day, what it leans towards and how much they train. Read what they are first, with read_fitness. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: Ground, steps: (a, i: z.infer<typeof Ground>, _was, w) => ground(w, a, i) },
   change_item: {
     title: 'Change something', say: 'Change what something’s called, when or where it is, its notes, or whether it’s done. Read it first. For a note, `notes` is all of its words: put more on the end and nothing’s taken away', scope: 'plans:write', destroys: true,
     input: z.strictObject({ id, version, title: title.optional(), starts: starts.optional(), ends: Instant.optional(), day: Day.optional().describe('to be on all day, in place of a time'), due: due.optional(), where: where.optional(), notes: z.string().max(100000).optional(), done: z.boolean().optional() }), steps: changed,
@@ -165,10 +172,16 @@ async function spaceOf(w: World, a: Actor, said: string): Promise<string> {
   if (said === 'me') return said; const all = (await send(w, 'spaces.list', asSystem(a))).spaces, name = (s: string) => s.normalize('NFC').trim().toLowerCase(), one = all.find((s) => s.id === said), called = all.filter((s) => name(s.name) === name(said)); if (one) return one.id; if (called.length === 1) return called[0]!.id;
   const shared = all.filter((s) => s.id !== 'me'), list = new Intl.ListFormat('en-GB').format((called.length ? called : shared).map((s) => called.length ? `${s.name} (${s.id})` : s.name)); return wrong(called.length ? `There’s more than one called that. Give the id of the one you mean: ${list}.` : `There’s no space called that.${list ? ` There’s ${list}.` : ''} Leave it out for ${a.name}’s own things.`, 'space');
 }
+type Issue = z.core.$ZodIssue;
+/** Where one of several ways of saying a thing was meant, what's wrong with that one: the way it's the right sort of thing for, and nearest to. */
+function sharpest(i: Issue): Issue {
+  if (i.code !== 'invalid_union') return i; const inside = i.errors.filter((all) => all.length && !(all[0]!.code === 'invalid_type' && !all[0]!.path.length)).sort((x, y) => x.length - y.length)[0]; if (!inside) return i;
+  const x = sharpest(inside[0]!); return { ...x, path: [...i.path, ...x.path] } as Issue;
+}
 /** What a tool was given, or a refusal that says which part of it is wrong, and never what it held. */
 export function taken(input: z.ZodType, args: Record<string, unknown>): unknown {
-  const r = input.safeParse(args); if (r.success) return r.data; const i = r.error.issues[0]!;
-  throw i.code === 'unrecognized_keys' ? new Refused('bad_request', `This takes only ${Object.keys((input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', undefined, { field: String(i.path[0] ?? '') || undefined });
+  const r = input.safeParse(args); if (r.success) return r.data; const i = sharpest(r.error.issues[0]!);
+  throw i.code === 'unrecognized_keys' && !i.path.length ? new Refused('bad_request', `This takes only ${Object.keys((input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', i.code === 'custom' && !i.message.startsWith('Invalid') ? i.message : undefined, { field: i.path.map(String).join('.').slice(0, 100) || undefined });
 }
 /** Does what a tool of these was asked. `wrong`: it was refused, and the outcome says where the person can do it. */
 export async function assisted(w: World, a: Actor, name: string, args: Record<string, unknown>): Promise<{ out: Outcome; wrong?: true }> {

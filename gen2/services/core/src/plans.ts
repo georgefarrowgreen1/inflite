@@ -13,7 +13,9 @@ import { KEEP_CLEAR, inKeptClear, likesOf } from './likes.ts';
 import { mayHave, reaches, within, visible } from './spaces.ts';
 import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { askSaid, changedSaid, clearly, draftSaid, madeSaid, onlyVotes, plainly, removedSaid, settleSaid, shortSaid, voteSaid, wholly, type Place } from './told.ts';
+import { roundThem, saidOf, stale, train, trains } from './training.ts';
 import { count } from './views/say.ts';
+import { dayAt, zoneOr } from './views/when.ts';
 type Core = Handlers<'core', Env>;
 type Plan = Awaited<ReturnType<Core['plans.make']>>['plan'];
 type Seen = Awaited<ReturnType<Core['plans.one']>>;
@@ -72,6 +74,7 @@ async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
     if (s.do === 'change' && !s.patch) wrong('A step that changes something needs the change.', 'patch');
     // (only a person's own device can seal something, and sealing takes away every plan that says what it was)
     if ((s.do === 'create' && (s.item!.sealed || 'sealed' in s.item!.data)) || (s.do === 'change' && s.patch!.data && 'sealed' in s.patch!.data)) throw new Refused('cannot', 'A plan can’t seal anything. Do that yourself, in InFlite.', { field: `steps.${i}` });
+    if (s.do === 'training') { out.push(await trains(c, s, out).catch((e) => { throw e instanceof Refused && e.code === 'bad_request' && e.extra.field ? new Refused(e.code, e.message, { ...e.extra, field: `steps.${i}.training.${e.extra.field}` }) : e; })); continue; }
     if (!TARGETED.has(s.do)) { out.push(s); continue; }
     if (!s.target) wrong('That step needs something to act on.', 'target');
     // (a step may act on something an earlier step makes, which isn't here yet)
@@ -95,6 +98,7 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     const wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field: `steps.${i}.${field}` }); }, base = { id: s.id, do: s.do, said: plainly(s.said ?? s.say, 300) || undefined };
     const put = (line: () => string, name: string, more: Partial<Step>) => { const [say, all] = wholly(line); whole &&= all; steps.push({ ...base, say, ...more }); short.push(name); };
     if (s.do === 'draft') { put(() => draftSaid(s.draft!), shortSaid.draft(s.draft!.to), { when: 'Draft', draft: s.draft }); continue; }
+    if (s.do === 'training') { put(() => saidOf(s, clock, dayAt(zoneOr(c.actor.zone), +c.now)), shortSaid.training(s.training!, s.args ?? {}), { target: s.target, training: s.training, args: s.args }); continue; }
     const whose = (type: string, data?: object) => { if (type === 'person' && data && ('account' in data || 'same' in data)) wrong('Only you can say who someone is here.', s.do === 'create' ? 'item.data' : 'patch.data'); };
     if (s.do === 'create') { whose(s.item!.type, s.item!.data); const r = laid(c, s.item!, s.item!.id ?? 'itm_new', spaceOf(c.actor, s.item!.space ?? 'me')), to = await place(r.space); if (s.item!.id) rows.set(s.item!.id, r); const i = item(r);
       // (what's put to other people is all on the page where she chooses who, so there's no more to it than that page has)
@@ -161,6 +165,7 @@ async function take(c: Ctx, s: Step, plan: PlanRow, left: Map<string, Left>): Pr
     case 'rsvp': return done((await vote(c, s.target!, String(s.args!.option), s.args?.yes !== false, plan.id, typeof s.args?.starts === 'string' ? s.args.starts : undefined)).item);
     // (whatever's been answered since: only the time has to be when it was. Which vote that is isn't said, as the app was only ever told what it asked)
     case 'settle': { const by = isPlan(s.target) ? await voteOf(c, s.target!) : null, id = by ? by.row?.id : s.target!, { option, starts, title, space, ends } = s.args!; if (!id) throw new Refused('not_found', 'That isn’t here any more.'); const { item } = await settle(c, id, String(option), { starts: String(starts), still: by?.still ?? ((r) => JSON.stringify(asIs(c, r, option)) === JSON.stringify({ title, space, ...(ends ? { ends } : {}) })) }, why); return by ? done() : done(item); }
+    case 'training': { const item = await train(c, s, why); return { step: s.id, ok: true, ...(item ? { item } : {}) }; }
     // (nothing is ever sent from here: it opens as a draft, and the person sends it)
     case 'draft': return done(undefined, 'Ready for you to read and send.');
   }
@@ -192,15 +197,17 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   // (one day of a repeat is moved by adding it where it goes and taking it off where it was. It's taken off first, so that it's never there twice)
   const from = (s: Step) => s.do === 'create' ? chosen.find((x) => x.do === 'change' && x.target === (s.item!.data as { series?: string }).series && x.patch?.data && 'except' in x.patch.data && steps.indexOf(x) > steps.indexOf(s)) : undefined, moved = new Map(chosen.flatMap((s) => { const x = from(s); return x ? [[s, x] as const] : []; }));
   const inOrder = steps.filter((s) => !moved.has(s)).flatMap((s) => [s, ...[...moved].flatMap(([to, x]) => x === s ? [to] : [])]);
+  const old = await stale(c, chosen);
   try { for (const s of inOrder) {
     const on = s.do === 'create' ? s.item?.id : s.target, skip = (why = 'An earlier step on it wasn’t done.') => { if (on && !off.has(on)) off.set(on, s.do === 'create' ? 'What it’s for wasn’t added.' : why); }; if (!chosen.includes(s)) { skip('It follows on from a step that was left out. Make the plan again without that one.'); continue; }
     try {
       const pair = moved.get(s), not = pair && results.find((r) => r.step === pair.id && !r.ok), to = [...moved].find(([, x]) => x === s)?.[0]; if (not) throw new Refused('cannot', not.message);
       // (nor is it taken off for a day that's gone)
       if (to && gone(to, row.created, +c.now, c.actor.zone)) throw new Refused('cannot', GONE);
-      if (on && off.has(on)) throw new Refused('cannot', off.get(on)); results.push(await take(c, s, row, left)); } catch (e) { skip(); results.push({ step: s.id, ok: false, message: say(e) }); }
+      if (on && off.has(on)) throw new Refused('cannot', off.get(on)); if (old.has(s.id)) throw new Refused('changed_elsewhere'); results.push(await take(c, s, row, left)); } catch (e) { skip(); results.push({ step: s.id, ok: false, message: say(e) }); }
   } }
   finally {
+    await roundThem(c, chosen.filter((s) => results.some((r) => r.step === s.id && r.ok))).catch(() => {});
     results.sort((a, b) => steps.findIndex((s) => s.id === a.step) - steps.findIndex((s) => s.id === b.step));
     // (if none of it could be done, it's still there to try again)
     // (one that stopped on the way has no word of the rest of it, so it isn't done)
@@ -267,7 +274,7 @@ async function sinceOf(c: Ctx, { now, state, did }: Heard): Promise<Pick<Seen, '
 }
 /** What's said when something these add, or give another time, is at a time they like to keep clear. It's done all the same. (The front door tells only an app that may read what they like) */
 async function heed(c: Ctx, steps: Step[]): Promise<{ heed?: string }> {
-  const moved = steps.filter((s) => s.do === 'create' ? s.item!.starts : s.do === 'change' ? s.patch!.starts ?? s.patch!.ends : s.do === 'move-session'); if (!moved.length) return {};
+  const moved = steps.filter((s) => s.do === 'create' ? s.item!.starts : s.do === 'change' ? s.patch!.starts ?? s.patch!.ends : s.do === 'move-session' || s.training?.what === 'session' && s.args?.starts); if (!moved.length) return {};
   const likes = await likesOf(c.env.DB, c.actor.account), had = await findAll(c.env.DB, moved.flatMap((s) => s.target ?? [])), at = (x: unknown) => typeof x === 'string' ? Date.parse(x) : null;
   // (moved, it's as long as it was)
   return moved.some((s) => { const r = had.get(s.target ?? ''), to = s.do === 'create' ? s.item! : s.do === 'change' ? s.patch! : { starts: s.args!.starts, ends: undefined }, starts = at(to.starts) ?? r?.starts ?? null, ends = at(to.ends) ?? (starts !== null && r?.starts != null && r.ends !== null ? starts + r.ends - r.starts : null); return starts !== null && inKeptClear(likes, c.actor.zone, starts, ends); }) ? { heed: KEEP_CLEAR } : {};
@@ -298,7 +305,7 @@ export async function notByCard(c: Ctx, row: PlanRow, steps: Step[]): Promise<bo
 const timeless = (c: Ctx, s: Omit<Step, 'id'>, title: string) => { const d = s.patch?.data as { done?: unknown } | undefined; return title || s.say || s.do !== 'change' || typeof d?.done !== 'string' || Math.abs(Date.parse(d.done) - +c.now) > 60e3 ? s : { ...s, patch: { ...s.patch, data: { ...d, done: true } } }; };
 const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v;
 /** What a step does, whatever it's called. */
-const does = (s: Step) => JSON.stringify(sorted([s.do, s.item, s.target, s.patch, s.draft, s.args]));
+const does = (s: Step) => JSON.stringify(sorted([s.do, s.item, s.target, s.patch, s.draft, s.args, ...(s.training ? [s.training] : [])]));
 /** A step that's as it was keeps its id, and any other has a new one: an app is told which of its steps were done by their ids, and one that somebody changed isn't one of those. */
 const renamed = (was: Step[], now: Step[], theirs: boolean) => now.map((s) => { const o = was.find((x) => x.id === s.id); return o ? does(o) === does(s) ? s : { ...s, id: newId('stp') } : theirs ? { ...s, id: newId('stp') } : s; });
 

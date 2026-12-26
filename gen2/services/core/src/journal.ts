@@ -3,7 +3,8 @@
 import { Refused, type Actor, type Item, type ItemType, placeOf } from '@inflite/contract';
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
-import { movedIn, numberBack } from './fitness/numbers.ts';
+import { movedIn as numberIn, numberBack } from './fitness/numbers.ts';
+import { settingsBack, settingsIn } from './fitness/settings.ts';
 import { isFolder, removeAll } from './folders.ts';
 import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
@@ -27,6 +28,8 @@ export const KEPT = 30 * 864e5;
 export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string; /** payments it put down as what settled a bill. With an item, the bill's own, that's all it did */ pays?: Pay[] }
 interface Its { id: string; title: string }
 const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null && !movedIn(e);
+/** One about a number of theirs, or what their training plan goes by, which each have their own way back. */
+const movedIn = (e: Kept) => numberIn(e) ?? settingsIn(e);
 /** Where what's found in someone's mail comes from: ours, and the older InFlite's. */
 const READ = new Set(['mail', 'gen1-day']);
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
@@ -155,7 +158,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   // (what was done together, or moved from one space to another, can be of things an app wasn't given)
   if (c.actor.spaces !== undefined && (many(e) || movedIn(e) || elsewhere(c.actor, e))) throw new Refused('not_allowed', ONLY_YOU);
   if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
-  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await numberBack(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
+  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await (numberIn(e) ? numberBack : settingsBack)(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !reaches(c.actor, row.space)) throw new Refused('not_found'); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);

@@ -66,6 +66,14 @@ export const SessionState = z.enum(['planned', 'done', 'reduced', 'skipped', 'mi
 export type SessionState = z.infer<typeof SessionState>;
 export const Went = O({ completion: z.enum(['completed', 'reduced', 'skipped']), reason: z.enum(['none', 'fatigue', 'traffic', 'time', 'equipment', 'other']), effort: z.int().min(0).max(10), marks: z.array(O({ from: z.int(), to: z.int(), step: z.int() })).max(60).optional().describe('stretches matched to steps by hand') });
 export type Went = z.infer<typeof Went>;
+/** Something about someone's training that a plan would change. The session a `went` is about is the step's `target`. */
+export const Training = z.discriminatedUnion('what', [
+  O({ what: z.literal('session'), day: Day, starts: Instant.optional().describe('left out: the time they usually start'), workout: z.union([S().min(1).max(80).describe('one that’s kept, by its id'), Workout]) }).describe('a session of its own. It takes the place of one of that sport that’s still to do that day'),
+  O({ what: z.literal('went'), completion: Went.shape.completion, reason: Went.shape.reason, effort: Went.shape.effort }).describe('how a session went'),
+  O({ what: z.literal('number'), name: NumberName, value: z.number().min(0).max(2000), day: Day }).describe('a number, from a day on'),
+  O({ what: z.literal('settings'), days: FitSettings.shape.days.optional(), aim: FitSettings.shape.aim.optional(), level: FitSettings.shape.level.optional() }).describe('what their plan goes by'),
+]);
+export type Training = z.infer<typeof Training>;
 export const Session = O({ id: Id, version: z.int(), day: Day, starts: Instant.nullable(), sport: Sport, workout: Workout, is: Measured, why: S(), eased: O({ was: S(), say: S() }).nullable(), held: z.boolean().describe('moved or chosen by hand: the plan leaves it where it is'), by: z.enum(['plan', 'you', 'rule']), state: SessionState, activity: Id.nullable(), went: Went.nullable(), revision: z.int(), light: z.literal(true).optional().describe('past the plan’s first week, and likely to change') });
 export type Session = z.infer<typeof Session>;
 

@@ -8,6 +8,7 @@ type When = { starts?: string | null; ends?: string | null; allDay?: string | nu
 /** When what a step puts on a day is over. Null: it's on no day, or one that's gone by doesn't matter, as what repeats comes round again and what's owed is still owed. */
 function overAt(s: Step, zone: string): number | null {
   const end = (d: string) => d.length > 10 ? Date.parse(d) : startOf(zone, addDays(d, 1)), of = (w: When, minutes = 0) => w.ends ? end(w.ends) : w.starts ? end(w.starts) + minutes * MIN : w.allDay ? end(w.allDayUntil ?? w.allDay) : null;
+  if (s.do === 'training') return s.training?.what === 'session' ? s.training.starts ? end(s.training.starts) + Number(s.args?.minutes ?? 0) * MIN : end(s.training.day) : null;
   if (s.do === 'move-session') return end(String(s.args?.starts)); if (s.do === 'settle') return typeof s.args?.starts === 'string' ? end(s.args.starts) : null; const on = s.do === 'create' ? s.item : s.do === 'change' ? s.patch : undefined, data = (on?.data ?? {}) as { due?: string | null; repeat?: unknown; minutes?: number }; if (!on || data.repeat || (s.do === 'create' && s.item!.type === 'money')) return null;
   // (a vote is over with the last of its times)
   const votes = s.do === 'create' && s.item!.type === 'event' && !s.item!.starts && !s.item!.allDay ? s.item!.data.poll?.options : undefined; if (votes?.length) return Math.max(...votes.map((o) => end(o.ends ?? o.starts)));

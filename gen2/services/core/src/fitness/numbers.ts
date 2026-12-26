@@ -14,13 +14,13 @@ import { known, numbersFor, save, settle, steadily, workOut, wroteOf, type Known
 
 const clock = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 /** What each is called, what it usually lies between, and what's done again when it changes: which activities (none: no load goes by it), and what to call them. */
-const NUMBERS: Record<NumberName, { name: string; from: number; to: number; say: (v: number) => string; of?: string; what?: string }> = {
+export const NUMBERS: Record<NumberName, { name: string; from: number; to: number; say: (v: number) => string; of?: string; what?: string }> = {
   ftp: { name: 'FTP', from: 50, to: 600, say: (v) => `${v}`, of: "a.sport IN ('ride', 'row') AND (a.how = 'power' OR json_extract(a.sums, '$.np') > 0 OR json_extract(a.sums, '$.avgPwr') > 0)", what: 'ride' },
   heart: { name: 'threshold heart rate', from: 80, to: 230, say: String, of: "(a.how = 'heart' OR json_extract(a.sums, '$.avgHr') > 0)", what: 'activity' },
   max: { name: 'highest heart rate', from: 90, to: 240, say: String }, rest: { name: 'resting heart rate', from: 25, to: 120, say: String }, weight: { name: 'weight', from: 25, to: 250, say: String }, height: { name: 'height', from: 100, to: 235, say: String },
   run: { name: 'threshold pace', from: 120, to: 900, say: clock, of: "a.sport = 'run' AND a.metres > 0", what: 'run' }, swim: { name: 'swimming pace', from: 40, to: 300, say: clock, of: "a.sport = 'swim' AND a.metres > 0", what: 'swim' },
 };
-const UNIT: Record<NumberName, string> = { ftp: ' W', heart: '', max: '', rest: '', weight: ' kg', height: ' cm', run: ' a km', swim: ' for 100 m' }, many = (n: number, what: string) => count(n, what, what === 'activity' ? 'activities' : undefined);
+export const UNIT: Record<NumberName, string> = { ftp: ' W', heart: '', max: '', rest: '', weight: ' kg', height: ' cm', run: ' a km', swim: ' for 100 m' }, many = (n: number, what: string) => count(n, what, what === 'activity' ? 'activities' : undefined);
 /** A run's five, as shares of threshold pace: slower than the second is all the first. */
 const PACES = [1.4, 1.2, 1.1, 1, .95];
 /** Where each zone begins. Nothing for a number they haven't said: a zone nobody can place isn't a guess to show. */
@@ -96,12 +96,16 @@ export async function numberBack(c: Ctx, e: Pick<Entry, 'id' | 'account' | 'did'
   await setTo(c, { what: m.what, day: m.day, was: m.now, now: m.was?.value ?? null }, m.was?.how ?? 'you', e.id);
 }
 
+/** One as it's kept, or why it can't be. */
+export function checkNumber<V extends number | null>(what: NumberName, v: V, day: string, today: string): V {
+  const n = NUMBERS[what], value = v === null ? null : what === 'weight' || what === 'run' ? Math.round(v * 10) / 10 : Math.round(v);
+  if (value !== null && (value < n.from || value > n.to)) throw new Refused('bad_request', `${n.name.charAt(0).toUpperCase()}${n.name.slice(1)} is usually between ${n.say(n.from)} and ${n.say(n.to)}${UNIT[what]}.`, { field: 'value' });
+  if (day > today) throw new Refused('cannot', 'That day hasn’t come yet. Choose today, or one before it.', { field: 'day' }); return value as V;
+}
 export const numberViews: Pick<Handlers<'core', Env>, 'fitness.numbers' | 'fitness.number.set'> = {
   async 'fitness.numbers'(c) { return answer(c); },
   async 'fitness.number.set'(c) {
-    const { what, day } = c.params, n = NUMBERS[what], v = c.body.value, value = v === null ? null : what === 'weight' || what === 'run' ? Math.round(v * 10) / 10 : Math.round(v);
-    if (value !== null && (value < n.from || value > n.to)) throw new Refused('bad_request', `${n.name.charAt(0).toUpperCase()}${n.name.slice(1)} is usually between ${n.say(n.from)} and ${n.say(n.to)}${UNIT[what]}.`, { field: 'value' });
-    if (day > dayAt(zoneOr(c.actor.zone), +c.now)) throw new Refused('cannot', 'That day hasn’t come yet. Choose today, or one before it.', { field: 'day' });
+    const { what, day } = c.params, value = checkNumber(what, c.body.value, day, dayAt(zoneOr(c.actor.zone), +c.now));
     const put = await setTo(c, { what, day, now: value }, 'you'); return { ...await answer(c), ...put };
   },
 };

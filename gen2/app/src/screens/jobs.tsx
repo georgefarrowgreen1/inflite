@@ -135,7 +135,7 @@ function Say({ of, onClose, onDone, doing, off }: { of: Job; onClose: () => void
 }
 
 /* ---- what one left ---- */
-const DOES: Partial<Record<Step['do'], GlyphName>> = { remove: 'bin', draft: 'mail', 'move-session': 'fitness', rsvp: 'check', change: 'edit' };
+const DOES: Partial<Record<Step['do'], GlyphName>> = { remove: 'bin', draft: 'mail', 'move-session': 'fitness', training: 'fitness', rsvp: 'check', change: 'edit' };
 const glyphFor = (s: Step): GlyphName => s.do === 'create' && s.item ? glyphOf(s.item as Parameters<typeof glyphOf>[0]) : DOES[s.do] ?? 'edit';
 /** Which plans of a run's are still to be answered, and what each line of theirs is. A line whose time has gone can't be kept, so it isn't ticked. */
 const linesOf = (plans: Plan[], clock: { now: number; zone: string; today: string }) => plans.flatMap((p) => (p.steps as Step[]).map((s) => ({ id: `${p.id}/${s.id}`, about: onto(s) && `${onto(s)}`, step: s, over: gone(s, Date.parse(p.created), clock) })));

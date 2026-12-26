@@ -3,9 +3,10 @@
 // it that's set, changed or taken off, and where it would go. What the app said of it is kept beside this, as the app's words.
 import type { Item, ItemData, ItemType } from '@inflite/contract';
 import { asWritten, linksOf, picturesOf, textOf } from './html.ts';
-import { DAYS, clip as clipped, count, listOf, money } from './views/say.ts';
+import { DAYS, clip as clipped, count, lengthOf, listOf, money } from './views/say.ts';
 import { whenOf } from './words.ts';
 
+type Trains = import('@inflite/contract').Training; type Shape = import('@inflite/contract').Workout;
 /** As long as it may be. */
 const MOST = 1000;
 /** How much of it is said: how many of each sort of thing, and how much of a note's words. The first that fits is used, and in the
@@ -235,4 +236,25 @@ export const voteSaid = (i: Item, starts: string, yes: boolean, c: Clock) => `Sa
 /** (In the shape the app's own drafts are said, so that who it's to is read the same way.) */
 export const draftSaid = (d: { to: string[]; subject?: string; text: string }) => { const to = d.to.slice(0, 5).map((x) => plainly(x, 100)); return `to ${listOf([...to, ...d.to.length > 5 ? [count(d.to.length - 5, 'other')] : []]) || 'nobody yet'}: “${plainly([d.subject, d.text].filter(Boolean).join('. '), 300)}”`; };
 /** A few words for the whole step, for a plan's name. */
-export const shortSaid = { made: (i: Item, to: Place) => `Add ${named(i)}${to.shared ? ` to ${plainly(to.name)}` : ''}`, changed: (was: Item, now: Item, to: Place) => was.space === now.space ? `Change ${named(was)}` : to.shared ? `Share ${named(was)} with ${plainly(to.name)}` : `Move ${named(was)} to your own things`, removed: (i: Item) => `Remove ${named(i)}`, vote: (i: Item) => `Answer the vote on ${named(i)}`, ask: (i: Item) => `Ask about ${named(i)}`, settle: (title: string) => `Settle “${plainly(title || 'Untitled')}”`, draft: (to: string[]) => `Write to ${plainly(to[0] ?? 'someone')}${to.length > 1 ? ` and ${count(to.length - 1, 'other')}` : ''}` };
+export const shortSaid = { training: (t: Trains, args: Record<string, unknown>) => t.what === 'session' ? `Put in “${plainly((t.workout as Shape).name)}”` : t.what === 'went' ? `Say how “${plainly(String(args.name))}” went` : t.what === 'number' ? `Change your ${NAME[t.name]}` : 'Change what your training goes by', made: (i: Item, to: Place) => `Add ${named(i)}${to.shared ? ` to ${plainly(to.name)}` : ''}`, changed: (was: Item, now: Item, to: Place) => was.space === now.space ? `Change ${named(was)}` : to.shared ? `Share ${named(was)} with ${plainly(to.name)}` : `Move ${named(was)} to your own things`, removed: (i: Item) => `Remove ${named(i)}`, vote: (i: Item) => `Answer the vote on ${named(i)}`, ask: (i: Item) => `Ask about ${named(i)}`, settle: (title: string) => `Settle “${plainly(title || 'Untitled')}”`, draft: (to: string[]) => `Write to ${plainly(to[0] ?? 'someone')}${to.length > 1 ? ` and ${count(to.length - 1, 'other')}` : ''}` };
+
+/* ---- training ---- */
+const lasts = (secs: number) => { const m = Math.floor(secs / 60), s = secs % 60; return !s ? lengthOf(m) : m ? `${m} min ${s} s` : `${s} s`; };
+/** A step's effort is a share of threshold, and for a ride with an FTP that's so many watts as well. */
+const EASY: Partial<Record<string, string>> = { warmup: ' to warm up', cooldown: ' to cool down', rest: ' easy' };
+function stepsSaid(all: Shape['steps'], ftp: number | null, room: Room): string {
+  const pc = (n: number) => `${Math.round(n * 100)}%`, watts = (n: number) => String(Math.round(n * ftp!)), one = (s: Exclude<Shape['steps'][number], { repeat: number }>) => `${s.metres ? far(s.metres) : lasts(s.secs ?? 60)}${EASY[s.kind] ?? ''}${s.kind === 'free' ? ' as they like' : s.to === undefined || s.to === s.from ? ` at ${pc(s.from)}${ftp ? ` (${watts(s.from)} W)` : ''}` : `, ${pc(s.from)} to ${pc(s.to)}${ftp ? ` (${watts(s.from)} to ${watts(s.to)} W)` : ''}`}${s.cad ? `, ${s.cad[0]} to ${s.cad[1]} rpm` : ''}${[s.name, s.note].flatMap((x) => x ? [` “${plainly(x)}”`] : []).join('')}`;
+  return few(all.map((s) => 'repeat' in s ? `${s.repeat} times (${few(s.steps.map(one), room).join(', then ')})` : one(s)), room).join('; ');
+}
+const AIM = { balanced: 'All-round', endurance: 'Long days', threshold: 'Steady and strong', topend: 'Short and hard' }, LEVEL = { none: 'Hardly at all', some: 'Once or twice a week', regular: 'Most weeks', lots: 'A lot' }, WENT = { completed: 'done', reduced: 'done in part', skipped: 'skipped' };
+const WHY = { none: '', fatigue: 'tiredness', traffic: 'traffic', time: 'not enough time', equipment: 'the equipment', other: 'another reason' }, time = (m: number) => m ? lengthOf(m) : 'none';
+const NUMBER: Record<Extract<Trains, { what: 'number' }>['name'], (v: number) => string> = (() => { const pace = (of: string) => (v: number) => `${Math.floor(Math.round(v) / 60)}:${String(Math.round(v) % 60).padStart(2, '0')} ${of}`; return { ftp: (v) => `${v} W`, heart: String, max: String, rest: String, weight: (v) => `${v} kg`, height: (v) => `${v} cm`, run: pace('a km'), swim: pace('for 100 m') }; })();
+const NAME: Record<Extract<Trains, { what: 'number' }>['name'], string> = { ftp: 'FTP', heart: 'threshold heart rate', max: 'highest heart rate', rest: 'resting heart rate', weight: 'weight', height: 'height', run: 'threshold pace', swim: 'swimming pace' };
+/** What a step about their training does. `args` is what core worked out as it was put forward. */
+export const trainingSaid = (t: Trains, args: Record<string, unknown>, c: Clock, today: string): string => fitted((room) => {
+  if (t.what === 'session') { const w = t.workout as Shape, over = args.over as { name: string } | null, starts = args.starts as string | null; return `${over ? `Put “${plainly(w.name)}” in place of “${plainly(over.name)}”` : `Add “${plainly(w.name)}” to your training`} on ${starts ? day(starts, c) : day(t.day, c)}. It’s ${lengthOf(Number(args.minutes))}${args.hard ? ', and hard' : ''}, with a load of ${args.load}: ${stepsSaid(w.steps, w.sport === 'ride' ? args.ftp as number | null : null, room)}.${w.about ? ` It says ${quote(w.about.replace(/\.$/, ''), room)}.` : ''}`; }
+  if (t.what === 'went') return `Say “${plainly(String(args.name))}” on ${day(String(args.day), c)} was ${WENT[t.completion]}${WHY[t.reason] && `, because of ${WHY[t.reason]}`}${t.completion === 'skipped' ? '' : t.effort ? `, at ${t.effort} out of 10 for effort` : ', without saying how hard it was'}.`;
+  if (t.what === 'number') { const say = NUMBER[t.name], was = args.was as number | null; return `${was === null ? `Set your ${NAME[t.name]} to ${say(t.value)}` : `Change your ${NAME[t.name]} from ${say(was)} to ${say(t.value)}`}, from ${t.day === today ? 'today' : day(t.day, c)}.${t.name === 'ftp' || t.name === 'heart' || t.name === 'run' || t.name === 'swim' ? ' What you’ve done since is worked out again.' : ''}`; }
+  const was = args.was as { days?: number[]; aim?: keyof typeof AIM; level?: keyof typeof LEVEL }, days = t.days?.flatMap((m, i) => m === was.days![i] ? [] : [`${DAYS[i]} from ${time(was.days![i]!)} to ${time(m)}`]);
+  return `Change what your training plan goes by, and make it again. ${[days?.length && `Time to train: ${listOf(days)}.`, t.aim && `What it leans towards: from “${AIM[was.aim!]}” to “${AIM[t.aim]}”.`, t.level && `How much you train now: from “${LEVEL[was.level!]}” to “${LEVEL[t.level]}”.`].filter(Boolean).join(' ')}`;
+});
