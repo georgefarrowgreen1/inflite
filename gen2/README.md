@@ -94,6 +94,7 @@ A release builds them all first, then gives the databases what’s new, then sen
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.
+- [Assistants](docs/assistants.md): what one may do, whose it is, and how to shut it off.
 - [The status page](docs/status.md): sending it, which nothing else does, and whose it is.
 - [Moving across](docs/moving-across.md): what must be true before an old address may send people here.
 

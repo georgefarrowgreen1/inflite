@@ -3,7 +3,7 @@ import { Instant } from './items.ts';
 import type { UnitsKept } from './routes.ts';
 /** What a token or an outside app may do. A session may do everything its role allows. Routes with no scope take a session only. */
 export const scopes = {
-  'day:read': 'See your day', 'items:read': 'Read your events, tasks and places', 'notes:read': 'Read your notes, lists and files', 'items:write': 'Add, change and remove them, each with an undo',
+  'day:read': 'See your day, and how you like things', 'items:read': 'Read your events, tasks and places', 'notes:read': 'Read your notes, lists and files', 'items:write': 'Add, change and remove them, each with an undo',
   'people:read': 'See the people you know', 'mail:read': 'Read your mail', 'mail:send': 'Send mail as you', 'plans:write': 'Propose plans, which you still approve here',
   'rides:read': 'See your rides and training plan', 'rides:write': 'Save rides', 'health:write': 'Add health readings', 'weather:read': 'See the weather at your places', 'money:read': 'See your bills and balances',
 } as const;

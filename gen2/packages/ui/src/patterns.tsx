@@ -1,5 +1,6 @@
 // The shared patterns (person, receipt, sheet), and the frame they sit in. The other two, a moment and a plan, are in cards.tsx: all of this file is in the first
 // load, so it has only what the frame draws with, and what goes with that.
+import { goes } from './goes.ts';
 import type { ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -59,9 +60,9 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
     const d = ref.current, was = from.current ?? []; if (!d || !open) return; const it = { d, was }; up.push(it); if (!d.open) d.showModal();
     // (a browser shuts it by itself at a second Escape, or a second Back, without asking. It's put back, and asked for as ever.)
     const shut = () => { if (d.isConnected && !d.open) { d.showModal(); ask.current(); } };
-    d.addEventListener('close', shut); tidy.current = () => { d.removeEventListener('close', shut); if (d.open) d.close();
+    d.addEventListener('close', shut); tidy.current = () => { d.removeEventListener('close', shut); const gone = d.open && goes.down?.(d); if (d.open) d.close();
       // (back to what opened it: a browser forgets, when something in the sheet took the cursor as it opened)
-      queueMicrotask(() => { up.splice(up.indexOf(it), 1); const on = document.activeElement; if (!on || on === document.body) was.find((x) => x.isConnected && !x.matches(':disabled') && x.getClientRects().length)?.focus(); }); };
+      queueMicrotask(() => { up.splice(up.indexOf(it), 1); if (gone && !d.isConnected) gone(); const on = document.activeElement; if (!on || on === document.body) was.find((x) => x.isConnected && !x.matches(':disabled') && x.getClientRects().length)?.focus(); }); };
   }, [open]);
   // (as it goes, not after: an effect's own tidying waits for the next paint, and a key pressed before then would be nobody's)
   useLayoutEffect(() => () => { tidy.current?.(); tidy.current = undefined; }, [open]);

@@ -2,11 +2,11 @@
 // page where a line an assistant suggested is remembered or not, which is the only place it can be.
 import { useState } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
-import { Asker, Button, Detail, Field, Glyph, Grid, Heed, Label, Line, Row, Rows, Select, Sheet, Stack, Text, Thing, say } from '@inflite/ui';
+import { Asker, Button, Detail, Field, Glyph, Grid, Heed, Label, Line, Row, Rows, Select, Sheet, Stack, Text, Thing, Whole, say } from '@inflite/ui';
 import { call, online, refresh, useRoute } from '../data.ts';
 import { go, useTitle, type ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
-import { DAYS, beforeSaid, clearSaid, heedSaid, onceSaid, roomSaid, suggestedSaid, type LikeTimes, type Waits } from '../parts/likes.ts';
+import { DAYS, beforeSaid, byOf, clearSaid, heedSaid, onceSaid, roomSaid, suggestedSaid, type LikeTimes, type Waits } from '../parts/likes.ts';
 import { LiveOnly } from '../parts/not-kept.tsx';
 import { useNow } from '../parts/now.ts';
 import { Page } from '../parts/page.tsx';
@@ -27,7 +27,7 @@ function Mine() {
       <Thing glyph="pause" title="Room between things" end={<><b>{roomSaid(times.room)}</b><Go /></>} onOpen={() => set('room')} />
       {/* (one that's short is at the end of its line, as the others are, and more are under it) */}
       {times.clear.length === 1 && onceSaid(times.clear[0]!).length < 18 ? <Thing glyph="sun" title="Keep clear" end={<><b>{onceSaid(times.clear[0]!)}</b><Go /></>} onOpen={() => set('clear')} /> : <Thing wrap glyph="sun" title="Keep clear" detail={clearSaid(times.clear)} end={<Go />} onOpen={() => set('clear')} />}</Rows></div>
-    <div><Label>In your words</Label><Stack gap={3}>{words.length > 0 ? <Rows>{words.map((w) => <Row key={w.id} wrap title={w.say} detail={w.by === 'person' ? 'You wrote it' : `${w.who ?? 'An assistant'} suggested it, and you said yes`} end={<Go />} onOpen={() => set(w)} />)}</Rows> : <Text tone="mut">Nothing yet. Say anything you’d tell someone who was planning your week.</Text>}<Button kind="go" wide onClick={() => set('add')}>Add one</Button></Stack></div>
+    <div><Label>In your words</Label><Stack gap={3}>{words.length > 0 ? <Rows>{words.map((w) => <Row key={w.id} wrap title={w.say} detail={w.by === 'person' ? 'You wrote it' : `${byOf(w)} suggested it, and you said yes`} end={<Go />} onOpen={() => set(w)} />)}</Rows> : <Text tone="mut">Nothing yet. Say anything you’d tell someone who was planning your week.</Text>}<Button kind="go" wide onClick={() => set('add')}>Add one</Button></Stack></div>
     <Text size={2} tone="mut">These say what you like. They never let an assistant do more. That’s in <a href="/settings/access">What can get in</a>.</Text>
     {open === 'before' ? <Before of={times} onClose={shut} /> : open === 'room' ? <Room of={times} onClose={shut} /> : open === 'clear' ? <Clear of={times} onClose={shut} /> : open === 'add' ? <Write onClose={shut} /> : open && <Write of={open} onClose={shut} />}
   </Stack>}</Ready></Detail>;
@@ -78,7 +78,7 @@ function Asked({ of: w }: { of: Waits }) {
   const [words, set] = useState(w.say), doing = useDoing(), { now, zone } = useNow(), heed = heedSaid(w), off = !!doing.busy || !online.value;
   const answer = (yes: boolean) => void doing.run(async () => { await call('likes.answer', { params: { id: w.id }, body: yes ? { yes, say: words } : { yes } }); go(LIST, { replace: true }); say(yes ? 'Remembered' : 'It won’t be suggested again'); void again(); }, yes ? 'yes' : 'no');
   return <Page title={ASKS} hello={<Asker name={w.who} title={ASKS} />} lead={suggestedSaid(w, zone, now)}><Stack>
-    {heed && <Heed>{heed}</Heed>}<Field label="You can change the words" rows={2} maxLength={LONG} value={words} onInput={set} />
+    {heed && <Heed>{heed}</Heed>}<Whole><Field label="You can change the words" rows={2} maxLength={LONG} value={words} onInput={set} /></Whole>
     <Stack gap={2}><Button kind="go" wide disabled={off || !words.trim()} onClick={() => answer(true)}>{doing.busy === 'yes' ? 'Remembering it' : 'Remember it'}</Button><Button wide disabled={off} onClick={() => answer(false)}>Don’t</Button></Stack>
     <Trouble of={doing.error} /><NeedsConnection>Answering needs a connection.</NeedsConnection><Text size={2} tone="mut">Every assistant you let in will be told this, now and later. It’s in How I like things, where you can change it or take it away.</Text></Stack></Page>;
 }

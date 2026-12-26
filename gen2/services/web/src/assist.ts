@@ -35,12 +35,12 @@ const only = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).fi
 const escaped = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Plain writing as a note keeps it, a line to a paragraph. */
 export const paper = (text: string) => text.replace(/\r\n?/g, '\n').trim().split('\n').map((l) => l.trim() ? `<p>${escaped(l.trim())}</p>` : '<p><br></p>').join('');
-const TAG = /<\/?(?:p|div|br|ul|ol|li|h[1-3]|blockquote|pre|b|strong|i|em|u|s|a|code)\b[^>]*>/i, words = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, k: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': '’' })[k] ?? '').replace(/\s+/g, '');
+const TAG = /<\/?(?:p|div|br|ul|ol|li|h[1-3]|blockquote|pre|b|strong|i|em|u|s|a|code)\b[^>]*>/i, words = (html: string) => html.replace(/<\/?(?:p|div|br|ul|ol|li|h[1-3]|blockquote|pre)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, k: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': '’' })[k] ?? '').replace(/\s+/g, ' ').trim();
 /** A note with these words in place of its own. Where all it said is still there and first, what's new goes on the end and the rest is left as it was made, which takes nothing away. */
 export function rewritten(body: string, text: string): string {
   if (body.includes('<') && text.startsWith(body)) { const more = text.slice(body.length); return !more.trim() ? body : body + (TAG.test(more) ? more : paper(more)); }
-  const had = words(body); let at = 0, n = 0; for (; at < text.length && n < had.length; at++) { if (/\s/.test(text[at]!)) continue; if (text[at] !== had[n]) { n = -1; break; } n++; }
-  const more = text.slice(at); if (n === had.length && (!more || !had || /^\s/.test(more))) return more.trim() ? body + paper(more) : body;
+  // (how much space there is between two words is nothing, and whether there is any isn't)
+  const had = words(body), first = new RegExp(`^\\s*${had.split(' ').map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('\\s+')}`).exec(text), more = text.slice(first?.[0].length ?? 0); if (first && (!more || !had || /^\s/.test(more))) return more.trim() ? body + paper(more) : body;
   return body.includes('<') && TAG.test(text) ? text : paper(text);
 }
 
@@ -93,10 +93,12 @@ export const assist: Record<string, Tool> = {
 const STATE = { proposed: 'waiting', done: 'done', 'part-done': 'part-done', undone: 'undone', dismissed: 'declined', expired: 'expired' } as const satisfies Record<Seen['state'], Outcome['state']>;
 export const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
 /** What an app is told of its own change, in InFlite's words. If its person changed it since, that's how it stands and no more: `plan` isn't there. */
-export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan'>): Outcome {
-  const state = STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
+export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'plan'>): Outcome {
+  const back = s.back ?? [], state = back.length && s.state === 'done' ? 'part-done' : STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item && !back.includes(r.step) ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
   const not = results.filter((r) => !r.ok).map((r) => `${steps.find((x) => x.id === r.step)?.say ?? 'One step'} ${r.message ?? 'It couldn’t be done.'}`).join(' ');
-  const say = state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
+  // (once some of it's been put back: which, and what of the rest wasn't, and why)
+  const left = did.filter((x) => !back.includes(x.id) && x.do !== 'draft').map((x) => `${x.say} ${/^Not put back\. (.*)$/s.exec(results.find((r) => r.step === x.id)?.message ?? '')?.[1] ?? ''}`.trim()).join(' '), were = did.filter((x) => back.includes(x.id)).map((x) => x.say).join(' ');
+  const say = back.length ? `Part of it has been put back.${were ? ` This has: ${were}` : ''}${left ? ` This hasn’t: ${left}` : ''}${not ? ` This was never done: ${not}` : ''}` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
     : state === 'part-done' ? `Part of it was done.${told ? ` ${told}` : ''}${not ? ` This wasn’t: ${not}` : ''}` : drafts ? `It’s ready for ${who} to read and send. Nothing’s been sent.` : `${s.once === 1 ? 'Done.' : `${who} said yes, and it’s done.`}${told ? ` ${told}` : ''}${s.once === 1 ? ' undo_change puts it back.' : ''}`;
   return { state, change, say, ...(items.length === 1 && state !== 'undone' ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
 }
