@@ -1,6 +1,6 @@
 # Connect your AI (InFlite 3.1.0)
 
-Asked for on 24 December 2026. Not approved yet: the owner reads this first. It takes the place of the trial with Claude's scheduled tasks, written the same day.
+Asked for on 24 December 2026. Not approved yet: the owner reads this first. **InFlite has since gone past 3.1.0, so it takes the next number when it’s built.** It’s best built after release 2 of [Assistants](2026-12-26-assistants-design.md), whose tools and rule it uses. It takes the place of the trial with Claude's scheduled tasks, written the same day.
 
 ## Why
 
