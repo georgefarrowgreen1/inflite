@@ -2768,6 +2768,15 @@ What an outside app wants. `app.ask`
 - Sent in the query: `{ request: string }`
 - Answer: `{ name: string, site: string | null, scopes: ("day:read" | "items:read" | "notes:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], to?: string, local?: boolean, known?: boolean }`
 
+### GET /v2/access/{id}/sees
+
+A day as one of your apps would be given it now, so that you can see what it sees. `access.sees`
+
+- Who: signed in. At most 60 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ day: string }`
+- Answer: `{ days: DayView[], now: string, missing: Missing[] }`
+
 ### POST /v2/apps/allow
 
 Let an outside app in, or don’t. `app.allow`
