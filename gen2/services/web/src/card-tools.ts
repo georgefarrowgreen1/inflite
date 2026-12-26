@@ -37,14 +37,15 @@ export const withCards = (a: Actor, all: object[]): object[] => [...all.map((t) 
 /* ---- whether a yes here is enough ---- */
 /** Whether this app may do anything now without InFlite's own page. (The one place for it here: `mayActNow` in the contract takes it over, with `waits` below, once there are jobs) */
 const mayNow = (a: Actor) => a.via === 'app' && !a.held && !may(a, 'mail:read');
-const enough = (a: Actor, p: Plan, was: Map<string, Item>) => mayNow(a) && yours(p, was, { mail: may(a, 'mail:read'), known: a.known === true, acts: a.acts ?? 'ask', waits: false });
+const enough = (a: Actor, p: Plan, was: Map<string, Item>, trains = true) => mayNow(a) && yours(p, was, { mail: may(a, 'mail:read'), known: a.known === true, acts: a.acts ?? 'ask', waits: false, trains });
 /** The least there could be to say yes to. If this isn't enough for, nothing is, whatever's in it. */
 const LEAST = { steps: [{ id: '1', do: 'create', say: '', item: { type: 'task', title: 'x', space: 'me', data: {} } }] } as unknown as Plan, could = (a: Actor) => enough(a, LEAST, new Map());
 const thing = (w: World, as: Actor, id: string): Promise<Item | null> => send(w, 'items.get', as, { params: { id } }).then((x) => x.item, () => null);
-/** Whether a yes on a card is enough for this one, now: each thing it would change is read again, as its person has it. One that can't be read is one that isn't known. */
+/** Whether a yes on a card is enough for this one, now: each thing it would change is read again, as its person has it. One that can't be read is one that isn't known.
+ *  (One that can't see training isn't to know of a plan there. So for that one a session is always InFlite's own to say yes to, with a plan or without) */
 async function here(w: World, a: Actor, s: Seen): Promise<boolean> {
   if (s.state !== 'proposed' || !s.plan || !could(a)) return false; const ids = [...new Set(s.plan.steps.flatMap((x) => x.target ?? []))]; if (ids.length > 5) return false;
-  const all = await Promise.all(ids.map((id) => thing(w, asSystem(a), id))); return enough(a, s.plan, new Map(all.flatMap((i) => i ? [[i.id, i] as const] : [])));
+  const all = await Promise.all(ids.map((id) => thing(w, asSystem(a), id))); return enough(a, s.plan, new Map(all.flatMap((i) => i ? [[i.id, i] as const] : [])), !may(a, 'rides:read') || s.trains !== false);
 }
 const undoes = (a: Actor, s: Seen) => (s.state === 'done' || s.state === 'part-done') && !!s.plan && s.once > 0 && could(a);
 
@@ -63,18 +64,18 @@ function dayCard(w: World, a: Actor, { days }: Pick<AnswerOf<'day.get'>, 'days'>
 }
 
 const KINDS = { event: 'event', task: 'task', document: 'note', activity: 'activity' } as const;
-/** What a card shows of a new thing by itself, or that says nothing anybody would want to know first. Anything else that's in it is said in InFlite's own words: nobody's asked to keep what they haven't been shown. */
-const PLAIN = new Set(['kind', 'due', 'sport', 'planned', 'minutes', 'indoor']);
+/** What a card draws of a new thing, besides its name and when it is. Anything else that's in it is said in InFlite's own words: nobody's asked to keep what they haven't been shown. */
+const PLAIN = new Set(['due', 'planned']);
 function made(s: Step, zone: string) {
-  const i = s.item!, kind = KINDS[i.type as keyof typeof KINDS], d = i.data as Bag; if (!kind) return null; const due = typeof d.due === 'string' ? d.due : undefined, rest = Object.entries(d).some(([k, v]) => !PLAIN.has(k) && v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length));
-  return { id: s.id, title: i.title, kind, ...only({ at: i.starts, until: i.ends ?? (i.starts && typeof d.minutes === 'number' ? new Date(Date.parse(i.starts) + d.minutes * 60e3).toISOString() : undefined), day: i.allDay, due: due && dayIn(zone, due), about: rest || i.allDayUntil || i.links?.length || (due && due.length > 10) || (i.space ?? 'me') !== 'me' ? s.say : undefined }) };
+  const i = s.item!, kind = KINDS[i.type as keyof typeof KINDS], d = i.data as Bag; if (!kind) return null; const due = typeof d.due === 'string' ? d.due : undefined, rest = Object.entries(d).some(([k, v]) => !PLAIN.has(k) && !(k === 'kind' && v === 'note') && v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length));
+  return { id: s.id, title: i.title, kind, ...only({ at: i.starts, until: i.ends, day: i.allDay, due: due && dayIn(zone, due), about: rest || i.allDayUntil || i.links?.length || (due && due.length > 10) || (i.space ?? 'me') !== 'me' ? s.say : undefined }) };
 }
 /** A plan as it stands, on a card. What a thing is called now is read as the app, so it's told no name that it couldn't have read; without one, InFlite's words for the step are enough. `shut`: a yes was just tried here, and it's InFlite's own to give. */
 async function planCard(w: World, a: Actor, change: string, s: Seen, shut?: boolean) {
   const state = outcome(w, a, change, s).state, p = s.plan; if (!p) return fit(w, HersCard, { card: 'hers', origin: w.own, open: openOf(w, change), state });
   const reads = allowed(a, ['items:read', 'notes:read']), ids = [...new Set(p.steps.flatMap((x) => x.target ?? []))], [yes, names] = await Promise.all([shut ? false : here(w, a, s), Promise.all(reads ? ids.map((id) => thing(w, a, id)) : [])]);
   const steps = p.steps.map((x) => { const it = x.do === 'create' ? made(x, a.zone) : null; if (it) return it; const name = x.do === 'create' ? x.item!.title : names.find((i) => i?.id === x.target)?.title; return { id: x.id, kind: 'change', ...(name ? { title: name, about: x.say } : { title: x.say.slice(0, 500), ...(x.say.length > 500 ? { about: x.say } : {}) }) }; });
-  return fit(w, YesCard, { card: 'yes', origin: w.own, open: openOf(w, change), zone: a.zone, app: a.app?.slice(0, 80) || 'the assistant', change, state, here: yes, ...(state === 'waiting' && may(a, 'mail:read') ? { mail: true } : {}), undo: undoes(a, s), kept: s.did.length, ...only({ done: s.done }), steps });
+  return fit(w, YesCard, { card: 'yes', origin: w.own, open: openOf(w, change), zone: a.zone, app: a.app?.slice(0, 80) || 'the assistant', change, state, here: yes, ...(state === 'waiting' && may(a, 'mail:read') ? { mail: true } : state === 'waiting' && !yes && a.acts !== 'own' && could(a) && p.steps.some((x) => x.do === 'change') ? { already: true } : {}), undo: undoes(a, s), kept: s.did.length, ...only({ done: s.done }), steps });
 }
 
 /* ---- what its buttons do ---- */

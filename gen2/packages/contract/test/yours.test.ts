@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Item, Plan, mine, yours } from '../src/index.ts';
 
 type Was = Record<string, unknown>; type Step = Record<string, unknown>; type O = Parameters<typeof yours>[2];
-const at = '2026-12-26T09:00:00Z', OK: O = { mail: false, known: true, acts: 'chat', waits: false };
+const at = '2026-12-26T09:00:00Z', OK: O = { mail: false, known: true, acts: 'own', waits: false, trains: false };
 const plan = (steps: Step[]) => ({ id: 'pln_1', title: 'Add “Milk”', said: 'Milk', state: 'proposed', journal: [], results: [], created: at, by: 'app', steps: steps.map((s, i) => ({ id: `s${i + 1}`, say: 'Add the to-do “Milk”.', said: 'Milk', ...s })) }) as unknown as Parameters<typeof yours>[0];
 const lunch = (n: number, more: Was = {}) => ({ id: `itm_${n}`, type: 'event', title: 'Lunch', space: 'me', owner: 'acc_maya', source: 'inflite', sealed: false, links: [], version: 3, created: at, updated: at, starts: '2026-12-29T12:00:00Z', ends: '2026-12-29T13:00:00Z', data: {}, ...more });
 const all = new Map(Array.from({ length: 9 }, (_, i) => [`itm_${i}`, lunch(i) as unknown as Item]));
@@ -19,6 +19,14 @@ test('only for a checked app, which can’t read Mail, isn’t on a job, and has
   for (const no of [{ mail: true }, { known: false }, { acts: 'ask' }, { waits: true }] as Partial<O>[]) assert.equal(ok(p, no), false, JSON.stringify(no));
   // (and what isn't said, or isn't one of those, is no)
   for (const no of [{ mail: undefined }, { known: undefined }, { acts: undefined }, { waits: undefined }, { acts: 'all' }, { acts: 'constructor' }, { known: 1 }, { waits: 0 }, { mail: null }]) assert.equal(ok(p, no as unknown as Partial<O>), false, JSON.stringify(no)); assert.equal(yours(plan(p), all, undefined as unknown as O), false);
+});
+test('a session of theirs only while no training plan would make way for it', () => {
+  for (const trains of [true, undefined, null, 0] as unknown as boolean[]) { assert.equal(ok([add(ride)], { trains }), false, String(trains)); assert.equal(ok([add(milk), add(ride)], { trains }), false); assert.equal(ok([add(milk), late(1)], { trains }), true, 'nothing else waits for that'); }
+});
+test('one that asks in the chat may add with that yes, and change nothing that’s there already', () => {
+  const chat = { acts: 'chat' } as const, todo = new Map([['itm_1', lunch(1, { type: 'task', title: 'Post', starts: undefined, ends: undefined, data: {} }) as unknown as Item], ['itm_2', lunch(2) as unknown as Item], ['itm_3', lunch(3, { type: 'document', title: 'Plans', starts: undefined, ends: undefined, data: { kind: 'note', body: '<p>One</p>' } }) as unknown as Item]]), of = (n: number, patch: Step): Step => ({ do: 'change', target: `itm_${n}`, patch: { version: 3, ...patch } });
+  assert.equal(ok(many(20, (i) => add(i ? milk : ride)), chat), true);
+  for (const [what, s] of Object.entries({ 'a tick': of(1, { data: { done: at } }), 'a move': of(2, { starts: '2026-12-29T14:00:00Z' }), 'a rename': of(2, { title: 'Late lunch' }), 'a note’s new words': of(3, { data: { body: '<p>One</p><p>Two</p>' } }) })) { assert.equal(ok([s], { acts: 'own' }, todo), true, what); assert.equal(ok([s], chat, todo), false, what); assert.equal(ok([add(milk), s, add(milk)], { acts: 'own' }, todo), true, what); assert.equal(ok([add(milk), s, add(milk)], chat, todo), false, `${what}, among new things`); }
 });
 test('twenty new things and no more, of which five may be changes', () => {
   assert.deepEqual([0, 1, 20, 21].map((n) => ok(many(n, () => add(milk)))), [false, true, true, false]);

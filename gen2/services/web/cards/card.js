@@ -17,7 +17,7 @@ addEventListener('message', (e) => {
   if (m.id !== undefined) { post({ id: m.id, ...(m.method === 'ping' || m.method === 'ui/resource-teardown' ? { result: {} } : { error: { code: -32601, message: 'This card doesn’t do that.' } }) }); return; }
   const p = m.params && typeof m.params === 'object' ? m.params : {};
   if (m.method === 'ui/notifications/tool-result') first(p);
-  else if (m.method === 'ui/notifications/tool-input' || m.method === 'ui/notifications/tool-input-partial') hold();
+  else if (m.method === 'ui/notifications/tool-input' || m.method === 'ui/notifications/tool-input-partial') { hold(); if (!now && m.method === 'ui/notifications/tool-input' && p.arguments && typeof p.arguments.change === 'string') id = p.arguments.change; }
   else if (m.method === 'ui/notifications/tool-cancelled') { if (!now) { stuck = { title: 'This was stopped', sub: 'Ask again if you still want it.' }; draw(true); } }
   else if (m.method === 'ui/notifications/host-context-changed') { context(p); draw(); }
 });
@@ -99,7 +99,7 @@ const left = (x) => off.has(x.id);
 /** Whenever the words send someone to InFlite, there's a button that goes there. */
 const sent = () => /InFlite/.test(note);
 /** What was last on show to be ticked, `gate`: it isn't what's there now, and nobody's pressed anything since; `added`: some of it is new; `since`: when something else last came up in its place; and how many were kept before the rest was (`sooner`). */
-let last = null, gate = false, added = false, since = 0, sooner = 0;
+let last = null, gate = false, added = false, since = -Infinity, sooner = 0;
 const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b), said_ = (x) => [x.title ?? x.start, x.kind, x.about], shown = (x) => [x.id, said_(x), x.start, x.at, x.until, x.day, x.due];
 /** Whether something in a newer plan is still ticked: only what was, under the same words. What was unticked never is again, whichever of its words or its number it's kept; nor is what's new. (`own`: it's only what was ticked, so its number may be another's old one.) */
 const still = (x, was, own) => { const it = was.find((y) => y.id === x.id && alike(said_(y), said_(x))); return it ? !left(it) : was.some((y) => !left(y) && alike(said_(y), said_(x))) && (own || !was.some((y) => left(y) && (y.id === x.id || alike(said_(y), said_(x))))); };
@@ -117,15 +117,15 @@ function take(c, own) {
   if (now && now.rest && c.change === now.rest.change && c.state !== 'waiting') sooner += now.kept;
   if (list && list.length) {
     const was = last, differs = was && (was.id !== plan || !alike(was.list.map(shown), list.map(shown))); added = false;
-    if (differs) { const asked_ = !!own && own(list, was.list, c), not = list.filter((x) => !still(x, was.list, asked_)); added = not.some((x) => !was.list.some((y) => left(y) && (y.id === x.id || alike(said_(y), said_(x))))); off = new Set(not.map((x) => x.id)); if (open) gate = !asked_; if (gate || rest) since = Date.now(); }
+    if (differs) { const asked_ = !!own && own(list, was.list, c), not = list.filter((x) => !still(x, was.list, asked_)); added = not.some((x) => !was.list.some((y) => left(y) && (y.id === x.id || alike(said_(y), said_(x))))); off = new Set(not.map((x) => x.id)); if (open) gate = !asked_; if (gate || rest) since = performance.now(); }
     last = { id: plan, list };
   }
-  if (!open || !list) gate = false; if (now && now.state !== c.state) since = Date.now();
+  if (!open || !list) gate = false; if (now && now.state !== c.state) since = performance.now();
   now = c; id = plan || id; origin ||= c.origin; if (typeof c.zone === 'string') { zone = c.zone; try { new Intl.DateTimeFormat('en-GB', { timeZone: zone }); odd = false; } catch { odd = true; } } stuck = null; shut = false;
 }
 // (a press in the first moments after something else has come up was meant for what was there before; and one after that is by someone who's seen it)
 const SOON = 1000;
-main.addEventListener('click', (e) => { if (Date.now() - since < SOON) { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('button, input')) gate = false; }, true);
+main.addEventListener('click', (e) => { if (performance.now() - since < SOON) { e.preventDefault(); e.stopPropagation(); } else if (e.target.closest('button, input')) gate = false; }, true);
 
 /** A button. `wait` is what it says while it's waiting; `yes`: it keeps something. */
 const act = (k, t, go, { first, wait, no, yes } = {}) => ({ k, t, go, first, wait, no, yes });
@@ -144,7 +144,7 @@ function view() {
   if (!now) return { title: 'InFlite', sub: 'One moment…' };
   if (now.card === 'ended') return { title: 'This connection has ended', sub: 'Nothing here can be kept now. What you kept before is still in your day.', acts: [opens(now.guess ? undefined : 'Connect again in InFlite')] };
   if (now.card === 'hers') return hers(now);
-  try { const v = spec.draw(now); return shut ? { ...v, acts: [opens()] } : !gate ? v : { ...v, acts: (v.acts ?? []).map((a) => a && a.yes ? act('seen', 'Got it', () => { note = ''; since = Date.now(); draw(); }, { first: true }) : a) }; } catch { return { title: 'This card can’t show that', sub: 'It’s in InFlite.', acts: [opens()] }; }
+  try { const v = spec.draw(now); return shut ? { ...v, acts: [opens()] } : !gate ? v : { ...v, acts: (v.acts ?? []).map((a) => a && a.yes ? act('seen', 'Got it', () => { note = ''; since = performance.now(); draw(); }, { first: true }) : a) }; } catch { return { title: 'This card can’t show that', sub: 'It’s in InFlite.', acts: [opens()] }; }
 }
 let drawn = null;
 /** Draws it all again if anything on it has changed, and leaves the keyboard where it was. `aloud`: something happened, so it's said as well. */
@@ -262,11 +262,11 @@ function keep(c, change, all, t) {
     // (what doesn't fit any more is offered again, and the card says so: it's no more than what was ticked)
     own: (list, was, a) => !!a.rest && list.every((x) => was.some((y) => !left(y) && y.title === x.title)),
     judge: (a) => a.state === 'done' || a.state === 'part-done' ? (!a.kept || a.rest || a.kept >= n ? '' : `${n - a.kept === 1 ? 'One wasn’t' : `${n - a.kept} weren’t`} kept. InFlite says why.`)
-      : a.state !== 'waiting' ? '' : a.change !== change ? changed(', so nothing was kept') : a.here ? 'Nothing was kept. Try again, or open InFlite.' : 'Nothing was kept here. Approve it in InFlite.',
+      : a.state !== 'waiting' ? '' : a.change !== change ? changed(', so nothing was kept') : a.here ? 'Nothing’s been kept so far. Try again, or open InFlite.' : 'Nothing was kept here. Approve it in InFlite.',
   }), { first: true, wait: 'Keeping…', no: !n, yes: true });
 }
 const never = (c, one) => act('no', one ? 'Not this' : 'Not these', () => press('no', 'card_no', { change: c.change }, { doubt: one ? 'this is still waiting' : 'these are still waiting', judge: (a) => a.state === 'waiting' ? 'It’s still waiting. Try again, or open InFlite.' : '' }), { wait: 'One moment…' });
-const byMail = (c, n) => c.mail ? `${cut(c.app, 40)} can read Mail, so ${n === 1 ? 'this is' : 'these are'} approved in InFlite` : `${n === 1 ? 'This is' : 'These are'} approved in InFlite`;
+const byMail = (c, n) => c.already ? `${n === 1 ? 'This changes something you have already, so it’s' : 'These change something you have already, so they’re'} approved in InFlite` : c.mail ? `${cut(c.app, 40)} can read Mail, so ${n === 1 ? 'this is' : 'these are'} approved in InFlite` : `${n === 1 ? 'This is' : 'These are'} approved in InFlite`;
 
 /** When a step is, in words: “On your list, for Friday”, “Sunday, 16:00 to 17:00”. */
 const MOST = 240, stepped = (s) => s.about ? cut(s.about, full ? 1000 : MOST) : s.kind === 'task' ? `On your list${s.due ? `, for ${named(s.due)}` : ''}` : s.kind === 'note' ? 'A note' : s.at ? `${start(named(dayOf(s.at)))}, ${span(s.at, s.until)}` : s.day ? `${start(named(s.day))}, all day` : '';

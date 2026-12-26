@@ -65,7 +65,7 @@ const STATE = z.enum(['waiting', 'done', 'part-done', 'declined', 'undone', 'exp
 const plan = {
   ...ours, app: words(80).describe('the assistant’s name, as the person sees it: the plan’s app_name'), change: Id.describe('the plan’s id: the newest by `next`'),
   state: STATE,
-  here: z.boolean().describe('whether a yes on the card would be enough: `yours`, worked out now. False: its button opens InFlite'), mail: z.literal(true).optional().describe('it isn’t, because the assistant can read Mail'),
+  here: z.boolean().describe('whether a yes on the card would be enough: `yours`, worked out now. False: its button opens InFlite'), mail: z.literal(true).optional().describe('it isn’t, because the assistant can read Mail'), already: z.literal(true).optional().describe('it isn’t, because some of it changes what’s there already, and this assistant asks in the chat'),
   undo: z.boolean().describe('whether card_undo would work now: `once` is 1 or 2, and `yours` could still be true'),
   kept: z.int().min(0).max(20).describe('how many of its steps were done: plans.one’s `did`'), done: Instant.optional().describe('when: Plan.done'),
 };
@@ -76,7 +76,7 @@ export const YesCard = z.strictObject({
     id: words(40).describe('Step.id: what card_yes is sent'), title: words(500).describe('the new thing’s own title: Step.item.title; or, for a change to something, what it’s called now'),
     kind: z.enum(['event', 'task', 'note', 'activity', 'change']).describe('what it adds: Step.item.type, a document being a note. `change` for a step that isn’t `create`'),
     at: Instant.optional().describe('when it starts: Step.item.data.start'), until: Instant.optional().describe('when it ends'), day: Day.optional().describe('for something that’s all day'), due: Day.optional().describe('for a task: Step.item.data.due'),
-    about: words(1000).optional().describe('InFlite’s own words for the step, Step.say: for a `change`, and for a new thing with more to it than a card shows, such as a repeat or notes. Never the assistant’s (Step.said)'),
+    about: words(1000).optional().describe('InFlite’s own words for the step, Step.say: for a `change`, and for a new thing with anything in it that the card doesn’t draw, such as a repeat, a reminder, notes or a kind of sport. Never the assistant’s (Step.said)'),
   })).min(1).max(20).describe('Plan.steps'),
 }).refine(own, OWN);
 export type YesCard = z.infer<typeof YesCard>;
