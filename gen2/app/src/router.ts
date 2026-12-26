@@ -13,7 +13,7 @@ import type { Place } from '@inflite/ui';
 import { ALONE, NAME, elsewhere } from './alone.ts';
 import { load } from './load.ts';
 
-export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'assistant' | 'sees' | 'likes' | 'more' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
+export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'assistant' | 'sees' | 'likes' | 'more' | 'checked' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
 export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
 export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }
@@ -46,7 +46,7 @@ export const ways: Way[] = [
   { at: '/space/:id', screen: 'space', title: 'Space', place: 'library' },
   // (a line an assistant suggested remembering: a page by itself, as it's come to from the assistant)
   { at: '/ask/like/:like', screen: 'likes', title: 'Remember this?', bare: true },
-  { at: '/ask', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/plan/:plan', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/:id', screen: 'ask', title: 'Ask', place: 'ask' },
+  { at: '/ask', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/plan/:plan', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/checked/:id', screen: 'checked', title: 'What was checked', beside: '/ask' }, { at: '/ask/:id', screen: 'ask', title: 'Ask', place: 'ask' },
   { at: '/weather', screen: 'weather', title: 'Weather', wide: true, open: true }, { at: '/weather/day/:day', screen: 'weather', title: 'Day', beside: '/weather', own: true, open: true }, { at: '/weather/map', screen: 'weather', title: 'Rain map', beside: '/weather', own: true, open: true, params: { map: 'yes' } }, { at: '/weather/*rest', screen: 'weather', title: 'Weather', wide: true, open: true },
   { at: '/fitness', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/fitness/record', screen: 'record', title: 'Record', whole: true },
   // (`is`: which of Fitness's own screens, by the name screens/fitness.tsx has for it. An address never says where anyone is: it stays in the browser's history)

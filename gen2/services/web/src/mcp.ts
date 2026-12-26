@@ -3,7 +3,7 @@
 import { Area, Refused, allowed, may, routes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
 import { z } from 'zod';
 import { used } from './apps.ts';
-import { Outcome, assist, assisted, atOnce, propose } from './assist.ts';
+import { Outcome, assist, assisted, atOnce, openOf, propose } from './assist.ts';
 import { asSystem, perform, refused, send } from './calls.ts';
 import type { World } from './env.ts';
 import { readUpTo, staying, stopped } from './guard.ts';
@@ -21,7 +21,7 @@ export const tools = new Map<string, Tool>((Object.entries(routes) as [RouteName
 }));
 
 /** The ones that put one change forward, or say how it went. These alone say what they'll answer with: the rest would be longer than all they answer. */
-const changes = new Map(Object.entries(assist).map(([name, t]) => [name, { t, about: { name, title: t.title, description: `${t.say}.`, inputSchema: schema(t.input, 'input'), outputSchema: schema(Outcome, 'output'), annotations: { readOnlyHint: name === 'check_change', destructiveHint: t.destroys, idempotentHint: !t.steps, openWorldHint: false } } }]));
+const changes = new Map(Object.entries(assist).map(([name, t]) => [name, { t, about: { name, title: t.title, description: `${t.say}.`, inputSchema: schema(t.input, 'input'), outputSchema: schema(t.output ?? Outcome, 'output'), annotations: { readOnlyHint: name === 'check_change', destructiveHint: t.destroys, idempotentHint: !t.steps, openWorldHint: false } } }]));
 
 type Id = string | number; interface Ask { jsonrpc: '2.0'; id?: Id; method: string; params?: Record<string, unknown> }
 const failed = (id: Id | null, code: number, message: string) => ({ jsonrpc: '2.0' as const, id, error: { code, message } });
@@ -50,11 +50,13 @@ async function use(w: World, a: Actor, params: Record<string, unknown>) {
   const pick = (s: Shape) => Object.fromEntries(Object.keys(s).filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
   const answered = (body: unknown, more: object = {}, first: string[] = []) => ({ content: [...first, JSON.stringify(body)].map((text) => ({ type: 'text', text })), structuredContent: body, ...more });
   try {
-    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps) await used(w, a, 'plans.make', { ids: [out.change] }); else if (name === 'undo_change' && !wrong) await used(w, a, 'journal.undo', { ids: [out.change] }); return answered(out, wrong ? { isError: true } : {}); }
+    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps || name === 'keep_plan') { await used(w, a, 'plans.make', { ids: [out.change] }); const { rest } = out as { rest?: { id: string } }; if (rest && out.state !== 'waiting') await used(w, a, 'plans.make', { ids: [rest.id] }); } else if (name === 'undo_change' && !wrong) await used(w, a, 'journal.undo', { ids: [out.change] }); return answered(out, wrong ? { isError: true } : {}); }
     if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); await used(w, a, t.name, { ids: [out.change] }); return answered({ ...out, plan }); }
     const params = pick(t.parts.params), query = pick(t.parts.query), whole = await perform(w, t.name, a, { params, query, body: t.spec.body ? pick(t.parts.body) : undefined }), body = lean(t.name, whole);
     // (what it isn't sent, it hasn't opened)
     if (JSON.stringify(body).length > MOST) throw new Refused('too_big', TOO_MUCH);
+    // (times found are a change put forward, and it's told where they'd answer it, as with any other)
+    const p = t.name === 'plans.wish' ? (whole as { plan?: { id: string } }).plan : undefined; if (p) { await used(w, a, 'plans.make', { ids: [p.id] }); return answered({ ...whole as object, open: openOf(w, p.id) }); }
     await used(w, a, t.name, about(t.name, { ...params, ...query }, whole)); return answered(body, {}, BY_OTHERS.has(t.name) ? [OTHERS] : []);
   } catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
 }

@@ -23,6 +23,7 @@ export const Reach = z.object({
   scopes: z.array(ScopeName), spaces: z.union([z.literal('all'), z.array(z.string().max(80)).max(100)]).describe('shared ones; their own is always in'),
   acts: z.enum(['ask', 'own']).describe('ask: every change waits for them. own: a change to their own things may be done at once'), until: Instant.nullable().describe('null: until they end it'),
   more: z.object({ scopes: z.array(ScopeName), spaces: z.array(z.string().max(80)).max(100), until: Instant }).optional().describe('for an hour'),
+  busy: z.boolean().optional().describe('it may know when they’re busy with what it can’t see: the times alone, never what or who with. Left out: it may not'),
 });
 export type Reach = z.infer<typeof Reach>;
 /** Which assistants may be connected here, and go on being: whoever runs InFlite says. checked: only those let in at an address InFlite has looked at. */
@@ -47,6 +48,8 @@ export interface Actor {
   app?: string;
   /** for an app: what it may do without asking first */
   acts?: Reach['acts'];
+  /** for an app: it may know when its person's busy with what it can't see, and never what with */
+  busy?: true;
   /** for an app: it was let in at an address InFlite has looked at, so it's who it says it is */
   known?: boolean;
   /** for an app: it has been able to read Mail at some time, whether or not it can now. What it says could have come from an email */

@@ -62,7 +62,7 @@ export function said(r: Reach, spaces: Shared[], at: { now: number; zone: string
   const cannot = [...off.map((a) => a.id === 'mail' || a.id === 'money' ? a.label : a.id === 'day' ? 'your day' : low(a)), ...(all || spaces.length && !out.length ? [] : [!inThese.length && !inLate.length ? 'anything shared' : `anything in ${listOf(out.map((s) => s.name), 'or')}`])];
   return {
     see: `${on.length ? cap(listOf(on.map(low))) : 'Nothing'}${too(late.map(low))}`,
-    whose: `${all && !spaces.length ? 'Every space you’re in' : inThese.length ? listOf(['Yours', ...inThese.map((s) => s.name)]) : 'Only yours'}${too(inLate.map((s) => s.name))}`,
+    whose: `${all && !spaces.length ? 'Every space you’re in' : inThese.length ? listOf(['Yours', ...inThese.map((s) => s.name)]) : 'Only yours'}${too(inLate.map((s) => s.name))}${r.busy ? '. Knows when you’re busy' : ''}`,
     acts: !asks(r.scopes).length && r.scopes.length ? 'Can’t change anything' : r.acts === 'own' ? 'Does your own at once' : 'Asks you first',
     time: timeSaid(r.until, at),
     off: off.length === AREAS.length ? 'It can’t see anything.' : cannot.length ? `It can’t see ${listOf(cannot, 'or')}.` : 'It can see all of these, and every space you’re in.',

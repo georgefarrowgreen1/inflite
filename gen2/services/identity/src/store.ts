@@ -138,7 +138,7 @@ export async function byToken(env: Env, token: string, now: number): Promise<{ a
   // (one that's stopped has nothing, as well as saying so: a front door from before doesn't look)
   // (nobody's own token is ever stopped like this: only what others made)
   const no = own ? null : barred(allowsOf(f.s_allows), f.s_known), held = no === 'off' ? 'owner' as const : no ? 'unchecked' as const : !own && f.s_held ? 'person' as const : undefined, spaces = held ? [] : r.spaces;
-  return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: held ? [] : r.scopes, fresh: false, ...(spaces === 'all' ? {} : { spaces }), ...(own ? {} : { app: f.s_name!, acts: r.acts, known: !!f.s_known, ...(hasReadMail({ scopes: f.s_scopes, reach: f.s_reach, mailed: f.s_mailed ?? null }) ? { mailed: true as const } : {}), ...(held ? { held } : {}) }) }), account: f };
+  return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: held ? [] : r.scopes, fresh: false, ...(spaces === 'all' ? {} : { spaces }), ...(own ? {} : { app: f.s_name!, acts: r.acts, known: !!f.s_known, ...(hasReadMail({ scopes: f.s_scopes, reach: f.s_reach, mailed: f.s_mailed ?? null }) ? { mailed: true as const } : {}), ...(r.busy && !held ? { busy: true as const } : {}), ...(held ? { held } : {}) }) }), account: f };
 }
 
 /** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, a recovery key that gets nobody in any more, or someone who
