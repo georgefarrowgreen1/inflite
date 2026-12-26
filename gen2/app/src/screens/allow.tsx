@@ -51,6 +51,6 @@ function LetIn({ of: a, request, onNo }: { of: AnswerOf<'app.ask'>; request: str
     actions={<><Button kind="go" wide disabled={!some || !!doing.busy} onClick={yes}>{doing.busy ? 'Letting it in' : 'Let it in'}</Button><Button wide disabled={!!doing.busy} onClick={never}>Don’t</Button></>}>
     {/* (where it's sent back to says who'd get in, and nothing of who began it: someone else may have sent them here, so that's said of every one) */}
     {a.known ? <Checked>{`Checked: this is from ${from ?? a.to}. Go on only if you’ve just started this yourself.`}</Checked> : <Heed>{`InFlite can’t check who made this. “${a.name}” is only what it calls itself, so go on only if you’ve just started this yourself.${from && from !== a.to ? ` Its address is ${from}.` : ''}`}</Heed>}
-    <ReachLines of={r} asked={a.scopes} spaces={spaces} now={opened} zone={zone} onChange={set} />
+    <ReachLines of={r} asked={a.scopes} known={!!a.known} spaces={spaces} now={opened} zone={zone} onChange={set} />
     <CannotSee off={said(r, spaces.spaces, { now: opened, zone }).off}>{some ? 'You can change any of this later.' : 'Choose at least one thing it can see.'}</CannotSee><Trouble of={doing.error} /><NeedsConnection /></Page>;
 }

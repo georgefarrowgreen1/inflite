@@ -108,6 +108,7 @@ export const allow: Special = {
     const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
     if (acts !== 'ask' && agreed.includes('mail:read')) throw new Refused('cannot', 'It can read Mail, so it always asks first. An email could hold words meant to steer it.', { field: 'acts' });
+    if (acts === 'chat' && !known) throw new Refused('cannot', 'InFlite can’t check who made it, so it can’t take its word for your yes. It asks you in InFlite.', { field: 'acts' });
     if (until !== null && Date.parse(until) <= Date.now()) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'until' });
     // (the scopes are in `reach` alone. An identity from before would keep only what's beside it, and for good, in every space: so there it's given nothing)
     const before = (await grants(w, a.account)).filter((g) => g.clientId === r.clientId && g.resource === r.resource);

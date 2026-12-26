@@ -49,3 +49,4 @@ declare module '*/doors.mjs' {
   export const ZONE: string; export const HOMES: Record<'live' | 'next', string>; export const DOORS: Table; export const PRACTICE: Table; export const THEIRS: Record<'live' | 'next', Record<string, string>>; export const ORDER: string[];
   export function tableOf(site: At): Table; export function stepsOf(site: At): string[]; export function routesOf(site: At, step: string): Required<Laid>[]; export function whose(site: At, url: string, laid: (string | Laid)[]): string | null;
 }
+declare module '*/cards.mjs' { export function made(): Promise<string> }

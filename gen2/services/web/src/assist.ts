@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
+import type { ClientCapabilities } from './mcp-now.ts';
 type Plan = z.infer<typeof PlanShape>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
 export const Outcome = z.object({
@@ -100,18 +101,18 @@ export const assist: Record<string, Tool> = {
 /* ---- what came of it ---- */
 const STATE = { proposed: 'waiting', done: 'done', 'part-done': 'part-done', undone: 'undone', dismissed: 'declined', expired: 'expired' } as const satisfies Record<Seen['state'], Outcome['state']>;
 const isAsk = (s: Step[]) => s.length === 1 && s[0]!.do === 'create' && s[0]!.item?.type === 'event' && !!s[0]!.item.data.poll;
-const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
+export const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
 /** What an app is told of its own change, in InFlite's words. If its person changed it since, that's how it stands and no more: `plan` isn't there. */
-export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan'>): Outcome {
+export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan' | 'vote'>): Outcome {
   const state = STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
   const not = results.filter((r) => !r.ok).map((r) => `${steps.find((x) => x.id === r.step)?.say ?? 'One step'} ${r.message ?? 'It couldn’t be done.'}`).join(' ');
   const say = state === 'waiting' && isAsk(steps) && !not ? `Nobody’s been asked yet. ${who} chooses who, and says yes, in InFlite.` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
     : state === 'part-done' ? `Part of it was done.${told ? ` ${told}` : ''}${not ? ` This wasn’t: ${not}` : ''}` : drafts ? `It’s ready for ${who} to read and send. Nothing’s been sent.` : `${s.once === 1 ? 'Done.' : `${who} said yes, and it’s done.`}${told ? ` ${told}` : ''}${s.once === 1 ? ' undo_change puts it back.' : ''}`;
-  return { state, change, say, ...(items.length === 1 && state !== 'undone' ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
+  return { state, change, say, ...(items.length === 1 && state !== 'undone' && !s.vote ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
 }
 
 /** The same, and for a vote that's been put to people, what's come of it. Where it is, and what's been made of it, is never said: only its page is given. */
-async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan' | 'vote'>): Promise<Outcome> {
+export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'plan' | 'vote'>): Promise<Outcome> {
   if (!s.vote) return outcome(w, a, change, s); const vote = await send(w, 'asks.of', asSystem(a), { params: { id: change } }), who = a.name, others = vote.of === 1 ? 'one other person has' : `${vote.of} others have`;
   const say = vote.state === 'changed' ? `${who} said yes, and it’s been changed since you wrote it. What it says now is only in InFlite.` : vote.state === 'gone' ? `${who} said yes, but it isn’t there any more.` : `${who} said yes, and ${others} been asked.${vote.state === 'settled' ? ' It’s been settled since.' : ''} \`vote\` has how many of them can come to each time. InFlite never says who.`;
   return { state: 'done', change, say, open: openOf(w, change), vote };
@@ -119,6 +120,9 @@ async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 
 
 /** Whether they've said this one may do their own things at once. One that can read Mail never may: anybody can send an email, and it could hold words meant to steer it. */
 export const atOnce = (a: Actor) => a.via === 'app' && a.acts === 'own' && !a.held && !may(a, 'mail:read');
+/** Whether they may say yes to it in the chat itself, by a form. InFlite has only the app's word that a person pressed anything, so it's for a few new things of their own and never for changing what's there, from an
+ *  app that's known, that can't read Mail, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
+export const byForm = (s: Pick<Seen, 'own' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && !!s.plan?.steps.every((x) => x.do === 'create') && a.via === 'app' && a.known === true && !a.held && a.acts === 'chat' && !may(a, 'mail:read') && !!can.elicitation?.form;
 /** Puts a plan forward, and does it if it may be. What's theirs alone, and how much is too much, is core's to say: it looks at each thing as it is at that moment. */
 export async function propose(w: World, a: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
   const { plan } = await perform(w, 'plans.make', a, { params: {}, query: {}, body }) as { plan: Plan }, ask = { params: { id: plan.id } }; let s: Seen | undefined;

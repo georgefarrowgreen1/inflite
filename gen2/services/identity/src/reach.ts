@@ -5,10 +5,11 @@ import { iso } from '@inflite/server';
 import { HOUR } from './env.ts';
 import { parsed } from './store.ts';
 
-export interface Kept { scopes: string; reach: string | null }
+/** `known`: an app InFlite knows for what it is */
+export interface Kept { scopes: string; reach: string | null; known?: number | null }
 type Kind = 'app' | 'token';
 /** From the least to the most. Anything else that's kept, from a release that knows more, is the least. */
-const ACTS: readonly Reach['acts'][] = ['ask', 'own'];
+const ACTS: readonly Reach['acts'][] = ['ask', 'chat', 'own'];
 const list = (v: unknown): unknown[] => Array.isArray(v) ? [...new Set(v)] : [], less = <T>(all: readonly T[], those: readonly T[] | undefined): T[] => those ? all.filter((x) => !those.includes(x)) : [...all];
 const scopesIn = (v: unknown, kind: Kind): Scope[] => { const all = list(v).flatMap((s) => ScopeName.safeParse(s).data ?? []); return kind === 'app' ? indirect(all) : all; };
 const spacesIn = (v: unknown) => list(v).filter((s): s is string => typeof s === 'string' && /^spc_[\w-]{1,80}$/.test(s)).slice(0, 100);
@@ -29,7 +30,9 @@ export const hasReadMail = (row: Kept & { mailed: number | null }) => !!row.mail
 /** As it's kept: what's only for an hour is apart, in `more`. */
 export function keptOf(row: Kept, now: number, kind: Kind): Reach {
   if (row.reach === null) return before(row.scopes, kind);
-  const r = parsed<object>(row.reach); return tidy(r && typeof r === 'object' ? r : {}, now, kind);
+  const raw = parsed<object>(row.reach), r = tidy(raw && typeof raw === 'object' ? raw : {}, now, kind);
+  // (a yes in the chat is only the app's word for it, so it's for one that's known, for as long as it is)
+  return r.acts === 'chat' && !row.known ? { ...r, acts: 'ask' } : r;
 }
 /** As it is now: what it may reach for the hour is in with the rest, and named in `more` for as long as it lasts. */
 export function reachOf(row: Kept, now: number, kind: Kind): Reach {

@@ -83,6 +83,8 @@ test('a vote it can see is in its day as it’s in hers', clocked(async (s) => {
 /* ---- asking ---- */
 test('it waits for Maya whatever’s been allowed, and asks nobody until she chooses who', clocked(async (s) => {
   const p = await s.ask(); assert.equal(p.steps[0].say, 'Ask which of these suit them, for “Lunch together”: Sat 9 Jan, 12:30 or Sun 10 Jan, 13:00 to Sun 10 Jan, 15:00. You choose who’s asked.'); assert.equal(p.title, 'Ask about “Lunch together”');
+  // (even one that says a form was shown for it. And none of these may be asked for by such a yes at all)
+  await s.core.ok(claude, 'plans.shown', { body: { id: p.id, how: 'form', chat: true } }); assert.equal((await s.core.ok(claude, 'plans.one', { params: { id: p.id } })).own, false);
   for (const how of ['once', 'form', 'card']) assert.equal((await s.core.ok(claude, 'plans.yes', { body: { id: p.id, how } })).state, 'proposed', how); const tried = await s.yes(p.id); assert.deepEqual([tried.state, tried.results[0].ok, tried.results[0].message], ['proposed', false, 'Choose who to ask first.']); assert.equal((await s.refused(claude, 'asks.of', { params: { id: p.id } })).code, 'not_found');
   const done = await s.choose(p); assert.equal(done.steps[0].say, 'Ask everyone in Home which of these suit them, for “Lunch together”: Sat 9 Jan, 12:30 or Sun 10 Jan, 13:00 to Sun 10 Jan, 15:00.'); const seen = await s.core.ok(claude, 'plans.one', { params: { id: p.id } }); assert.deepEqual([seen.vote, seen.plan], [true, undefined]); assert.doesNotMatch(JSON.stringify(seen), /Home|spc_|itm_/);
 }));
