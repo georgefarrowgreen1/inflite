@@ -120,9 +120,9 @@ When a change has to wait, InFlite can hand the assistant a link to that change.
 
 This needs the [July 2026 version of the standard](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx), and an assistant that says it can open links. [Claude can](https://claude.com/docs/connectors/building/elicitation), and allows about 90 seconds. With any other assistant, or after that, the change waits in InFlite as it does now, and `check_change` says how it went. InFlite will speak the new version and the three it speaks today, at the same address.
 
-**For small things of their own, the yes can be in the chat itself.** Claude can [show a short form](https://claude.com/docs/connectors/building/elicitation) that InFlite fills in: each change with a tick, and a button to send it. InFlite only has the app's word that a person pressed it, so it counts only when all of this is true:
+**For new things of their own, the yes can be in the chat itself.** Claude can [show a short form](https://claude.com/docs/connectors/building/elicitation) that InFlite fills in: each change with a tick, and a button to send it. InFlite only has the app's word that a person pressed it, so it counts only when all of this is true:
 
-- every change is one that could be done at once: their own, five or fewer, adding or changing, with nobody else in it;
+- every one of them is something new that could be added at once: their own, five or fewer, with nobody else in it. Changing something that's already there, a tick included, always needs a yes in InFlite, as a change that wasn't theirs would be easier to miss;
 - the app is a checked one, and can't read Mail;
 - the person has chosen "Asks in the chat" for that assistant. It's a third choice under **Changes**, between "Asks you first" and "Does your own at once", and arrives with release 3. Nobody starts on it. "Asks you first" goes on meaning a yes in InFlite, every time. The first time a change could have been asked in the chat, the page that approves it offers this once.
 
