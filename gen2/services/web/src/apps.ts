@@ -7,6 +7,7 @@ import { asSystem, itself, say, send } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
 import { FORWARD, readUpTo } from './guard.ts';
 import { knownAs } from './known.ts';
+import type { About } from './lean.ts';
 
 export const ALLOW = '/apps/allow', TOKEN = '/oauth/token', REGISTER = '/oauth/register', DAY = 86400;
 interface Props { grant: string }
@@ -55,9 +56,9 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
   return null;
 }
 
-/** An app or a token was given what it asked for. Which route it was is counted, so that whoever let it in can see what it's used for: never what was in it, and nothing waits for it. */
-export function used(w: World, a: Actor | null, route: RouteName) {
-  if (a?.via === 'app' || a?.via === 'token') w.wait(send(w, 'access.used', asSystem(a), { body: { access: a.access, route } }).catch((e) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code })));
+/** An app or a token was given what it asked for. Which route it was is counted, with which things those were, so that whoever let it in can see what it's used for: never what was in it, and nothing waits for it. */
+export function used(w: World, a: Actor | null, route: RouteName, what: About = {}) {
+  if (a?.via === 'app' || a?.via === 'token') w.wait(send(w, 'access.used', asSystem(a), { body: { access: a.access, route, ...(Object.keys(what).length ? { about: what } : {}) } }).catch((e) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code })));
 }
 
 /** What an app calls itself, on one line, with nothing in it that can't be seen or that ends the quotes it's shown in: the same where it's asked about as in the list after. */

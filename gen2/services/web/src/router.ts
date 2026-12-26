@@ -9,8 +9,10 @@ import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
 import { SESSION, addressOf, bearerOf, cookieOf, counted, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
+import { did } from './did.ts';
 import { finish } from './headers.ts';
 import { health } from './health.ts';
+import { about } from './lean.ts';
 import { mcp } from './mcp.ts';
 import { aloneAt, old, oursOf } from './old.ts';
 import { openapi, served } from './openapi.ts';
@@ -86,7 +88,7 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   input.body = await bodyOf(r, name);
   // (a Worker stops where it is once whoever asked has gone, so what changes something is waited for: a connection that drops never leaves it half done)
   const doing = name === 'signin.gen1' ? current(w, r, a, input) : name === 'signin.gen1.look' ? lookThere(w, r, a, input) : perform(w, name, a, input); if (spec.method !== 'GET') w.wait(doing.catch(() => {})); const b = await doing;
-  used(w, a, name);
+  used(w, a, name, b instanceof Response ? {} : about(name, Object.assign({}, input.params, input.query), b));
   return b instanceof Response ? b : Response.json(b, { status: w.status });
 }
 /** Gen 1's own cookie, if this browser has one: read for these two alone, handed to identity once, and it goes nowhere else. */
@@ -108,7 +110,7 @@ async function lookThere(w: World, r: Request, a: Actor | null, given: Input) {
 
 /* ---- everything ---- */
 const placeOf = (cf: { city?: string; country?: string } | undefined) => { if (!cf?.country) return undefined; let c = cf.country; try { c = new Intl.DisplayNames('en-GB', { type: 'region' }).of(c) ?? c; } catch { /* Tor and the like have codes that aren't countries */ } return (cf.city ? `${cf.city}, ${c}` : c).slice(0, 100); };
-const special: Special = handing({ ...across, ...allow, ...owner, ...run, ...health });
+const special: Special = handing({ ...across, ...allow, ...owner, ...run, ...health, ...did });
 export function world(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, own: string, o: OAuth | null, r?: Request): World {
   const cf = (r as { cf?: { city?: string; country?: string } } | undefined)?.cf;
   return { env, own, request: newId('req'), ip: r ? addressOf(r) : 'itself', agent: (r?.headers.get('user-agent') ?? '').slice(0, 300), place: placeOf(cf), oauth: o, special, cookies: [], status: 200, wait: (p) => ctx.waitUntil(p) };
