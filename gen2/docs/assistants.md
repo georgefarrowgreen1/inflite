@@ -32,4 +32,6 @@ What one may do is kept in `apps.reach`, which a release from before 3.17.1 does
 - **One from before that nobody has touched** goes on as it did then, changes that wait and all.
 - **Keys and iPhone passes made since** (Widgets and sharing) do nothing there. Make new ones.
 
-Sent forward once more, they’re all as they were set. Find what the older release left behind: anyone who deleted their account meanwhile has rows in `jobs`, `runs`, `likes` and `like_times` that it didn’t know to take.
+A vote waiting to be settled can’t be there, so before going back: `UPDATE plans SET state = 'dismissed' WHERE state = 'proposed' AND steps LIKE '%"do":"settle"%'`.
+
+Sent forward once more, they’re all as they were set. Find what the older release left behind: anyone who deleted their account meanwhile has rows in `jobs`, `runs`, `likes`, `like_times` and `asks` that it didn’t know to take.

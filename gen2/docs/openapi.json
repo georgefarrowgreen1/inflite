@@ -56694,8 +56694,7 @@
                "required": [
                 "id",
                 "starts",
-                "yes",
-                "mine"
+                "yes"
                ]
               }
              },

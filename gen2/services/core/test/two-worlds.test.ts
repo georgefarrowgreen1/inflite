@@ -172,8 +172,8 @@ describe('writing, the same with the household as without it, which is as it was
 /** What does say that something's there, as otherwise it'd be put in its place. No app can hear any of it, as it writes only by a plan (web's guard.ts), and a plan says none of it. */
 test('what can’t be put in the place of something', async () => {
   const [a, b] = [await world(true), await world(false)], who = given([CLUB]), ask = (w: World, route: string, args: Args) => hears(w, who, route, args), made = { body: { type: 'task', title: 'Kit', id: id('inTask'), data: {} } }, paid = on('bill', { payments: [{ id: id('phone56'), on: ago(56) }] });
-  // (an id can only be one thing's, and whoever asks for this one had it already)
-  assert.match(await ask(a, 'items.make', made), /That id is taken/); assert.match(await ask(b, 'items.make', made), /"title": "Kit"/);
+  // (an app's or a script's own id is refused before it's looked for unless it's one that InFlite could have made, so this one says nothing of what's there. One that is, and is taken, is said to be: whoever asks for it had it already)
+  assert.equal(await ask(a, 'items.make', made), await ask(b, 'items.make', made)); assert.match(await ask(a, 'items.make', made), /An id is itm_/);
   // (and a day of a bill's can only be paid once, or it'd be paid twice when she next looks)
   assert.match(await ask(a, 'money.past.keep', paid), /One of those days has a payment already/); assert.match(await ask(b, 'money.past.keep', paid), /"kept": 1/);
   // (and a session of hers that a ride kept there was goes on being that one's: another ride that day is only another ride)

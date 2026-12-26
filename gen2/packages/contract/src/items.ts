@@ -16,7 +16,7 @@ const text = (max: number) => z.string().max(max);
 export const Repeat = z.object({ every: z.enum(['day', 'week', 'month', 'year']), interval: z.int().min(1).max(99).default(1), on: z.array(z.int().min(1).max(7)).max(7).optional().describe('ISO weekdays, Monday is 1; only with every: week'), until: Day.optional().describe('the last day it may fall on, included'), count: z.int().min(1).max(999).optional(), day: z.int().min(1).max(31).optional().describe('the day of the month it’s meant for, when a short month has moved it; with every: month or year') });
 export const Poll = z.object({ options: z.array(z.object({ id: z.string().max(40), starts: Instant, ends: Instant.optional(), yes: z.array(Id).max(200).default([]) })).min(2).max(8), settled: z.string().max(40).optional() });
 /** The same vote, as an app is told of it: how many said yes to each, and never who. */
-export const Counted = Poll.extend({ options: z.array(Poll.shape.options.element.extend({ yes: z.int().min(0).describe('how many can come'), mine: z.boolean().describe('whether it suits whoever’s app it is') })).min(2).max(8) });
+export const Counted = Poll.extend({ options: z.array(Poll.shape.options.element.extend({ yes: z.int().min(0).describe('how many can come'), mine: z.boolean().optional().describe('whether it suits whoever’s app it is') })).min(2).max(8) });
 const Lat = z.number().min(-90).max(90), Lon = z.number().min(-180).max(180);
 /* a route's, which the planner answers in the same shapes: each ends where the next begins, or with the route */
 export const RouteBy = z.enum(['road', 'quiet', 'gravel', 'mtb']);

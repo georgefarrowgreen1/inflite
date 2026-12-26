@@ -359,7 +359,7 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
     if (row.state === 'proposed' && row.created >= +c.now - WAITS) {
       const all = JSON.parse(row.steps) as Step[], chosen = all.filter((s) => !steps || steps.includes(s.id));
       // (what's put to other people is only ever for a yes in InFlite. A form or a card counts only where that's how it was put to them. When none of it was chosen, `carry` says so and does nothing)
-      const may = await anyAsked(c, all) ? false : how === 'card' ? row.shown === 'card' && (!chosen.length || !await notByCard(c, row, chosen)) : (how !== 'form' || row.shown === 'form' && isNew(row) && saidWhole(row)) && await allOwn(c, all);
+      const may = await anyAsked(c, all) ? false : how === 'card' ? row.shown === 'card' && (!chosen.length || !await notByCard(c, row, chosen)) : (how !== 'form' || c.actor.acts === 'chat' && c.actor.known === true && !c.actor.held && row.shown === 'form' && isNew(row) && saidWhole(row)) && await allOwn(c, all);
       if (may) try { await carry(asPerson(c), row, steps, how === 'once' ? 1 : 2); } catch (e) { if (!(e instanceof Refused) || e.code !== 'already_done') throw e; }
     }
     return seen(c, id);

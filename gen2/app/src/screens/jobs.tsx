@@ -16,7 +16,10 @@ import { useShared } from '../parts/reach.tsx';
 import { said } from '../parts/reach-said.ts';
 import { Gone, NeedsConnection } from '../parts/state.tsx';
 import { count } from '../parts/words.ts';
+import { UNSURE, clashSaid } from '../parts/checked-said.ts';
+import { useClashes } from './ask/clashes.ts';
 import { approveAll, type Came } from './ask/together.ts';
+import { isVote } from './ask/votes.ts';
 import { gone, onto } from './ask/leave-out.ts';
 import type { Plan, Step } from './ask/records.ts';
 
@@ -137,7 +140,7 @@ const glyphFor = (s: Step): GlyphName => s.do === 'create' && s.item ? glyphOf(s
 /** Which plans of a run's are still to be answered, and what each line of theirs is. A line whose time has gone can't be kept, so it isn't ticked. */
 const linesOf = (plans: Plan[], clock: { now: number; zone: string; today: string }) => plans.flatMap((p) => (p.steps as Step[]).map((s) => ({ id: `${p.id}/${s.id}`, about: onto(s) && `${onto(s)}`, step: s, over: gone(s, Date.parse(p.created), clock) })));
 function Left({ run: id }: { run: string }) {
-  const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), open = its?.filter((p) => p.state === 'proposed') ?? [], [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
+  const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), left = its?.filter((p) => p.state === 'proposed') ?? [], /** who one of these is put to is chosen on its own page */ votes = left.filter(isVote), open = left.filter((p) => !isVote(p)), hidden = useClashes(open.filter((p) => p.from)), [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
   const app = j?.app && r ? calledSaid(j.app) : its?.find((p) => p.from)?.from?.name, whose = app ?? 'The assistant', title = 'Left for you', lines = linesOf(open, clock), off = leftOff(lines, shown.current, unticked), on = lines.filter((l) => !l.over && !off.includes(l.id)), lead = byLine({ name: j?.name, app }, r ?? (its?.[0] && { started: its[0].created }), clock), last = { href: j ? at(j.id) : LIST, said: j ? 'See this job' : 'See your jobs' };
   if (!shown.current && jobs.data && plans.data && (lines.length || !plans.stale)) shown.current = lines.map((l) => l.id);
   const renew = () => refresh((_, s) => s === 'core');
@@ -145,13 +148,17 @@ function Left({ run: id }: { run: string }) {
   const keep = () => run(async () => { const now = await approveAll(open, (p, s) => on.some((l) => l.id === `${p.id}/${s}`), approving, (e) => failed(e).message); for (const p of open) if (!on.some((l) => l.id.startsWith(`${p.id}/`))) await call('plans.dismiss', { params: { id: p.id } }); had(now); await renew(); }, undefined, 'keep');
   const none = () => run(async () => { for (const p of open) await call('plans.dismiss', { params: { id: p.id } }); had([]); await renew(); }, undefined, 'none');
   const back = () => run(async () => { for (const c of came ?? []) if (c.plan) await undoPlan(c.id, { quiet: true }); had([]); await renew(); }, () => say('Put back'), 'back');
+  const asks = votes.length > 0 && <div><Label>{votes.length === 1 ? 'A vote to look at' : 'Votes to look at'}</Label><Rows>{votes.map((p) => <Thing key={p.id} wrap glyph="people" title={p.steps[0]!.say} detail="You choose who’s asked" end={<Next />} href={`/ask/plan/${p.id}`} />)}</Rows></div>;
+  // (what one of these runs into that the assistant can't see, said while it's ticked)
+  const into = open.flatMap((p) => (hidden.of[p.id] ?? []).flatMap((x) => on.some((l) => l.id === `${p.id}/${x.step}`) ? [<Heed key={`${p.id}/${x.step}/${x.start}`}>{clashSaid(x, p.steps, p.from!.name, clock)}</Heed>] : []));
   const note = r?.note && <Card title={`${whose}’s note`}>{`“${r.note}”`}</Card>;
-  if (came) { const did = came.reduce((n, c) => n + (c.plan?.results.filter((x) => x.ok).length ?? 0), 0), not = came.flatMap((c) => c.wrong); return <Page title={did ? `Kept ${did}` : 'Nothing was kept'} lead={did ? 'They’re done, and in InFlite now.' : 'Nothing has changed.'} actions={<><Button kind="go" wide href="/">Open Today</Button>{did > 0 && <Button wide disabled={cut} onClick={back}>{doing.busy === 'back' ? 'Putting it back' : 'Undo'}</Button>}<Button wide href={last.href}>{last.said}</Button></>}><Stack>{not.length > 0 && <Banner tone="bad">{not.map((x) => <span key={x}>{x}<br /></span>)}</Banner>}<Foot of={doing} /></Stack></Page>; }
+  if (came) { const did = came.reduce((n, c) => n + (c.plan?.results.filter((x) => x.ok).length ?? 0), 0), not = came.flatMap((c) => c.wrong); return <Page title={did ? `Kept ${did}` : 'Nothing was kept'} lead={did ? 'They’re done, and in InFlite now.' : 'Nothing has changed.'} actions={<><Button kind="go" wide href="/">Open Today</Button>{did > 0 && <Button wide disabled={cut} onClick={back}>{doing.busy === 'back' ? 'Putting it back' : 'Undo'}</Button>}<Button wide href={last.href}>{last.said}</Button></>}><Stack>{not.length > 0 && <Banner tone="bad">{not.map((x) => <span key={x}>{x}<br /></span>)}</Banner>}{asks}<Foot of={doing} /></Stack></Page>; }
   if (!jobs.data || !plans.data) return <Page title={title}>{jobs.data ? <LiveOnly of={plans} what="What was left" lines={3}>{() => null}</LiveOnly> : <LiveOnly of={jobs} what="What was left" lines={3}>{() => null}</LiveOnly>}</Page>;
   if (!r && !its?.length) return <Page title="Nothing’s here" lead="What a job leaves is kept for 30 days, and this may have been for somebody else." actions={<Button kind="go" wide href={LIST}>See your jobs</Button>} />;
+  if (!open.length && asks) return <Page title={title} lead={lead}><Stack>{asks}{note}</Stack></Page>;
   if (!open.length) return <Page title={title} lead={lead} actions={<Button kind="go" wide href={last.href}>{last.said}</Button>}><Stack><Text>{!r?.put ? 'It left nothing for you to answer.' : `You’ve answered ${r.put === 1 ? 'this' : 'these'}. You kept ${r.kept || 'none'}${r.kept ? ` of ${r.put}` : ''}.`}</Text>{note}</Stack></Page>;
-  return <Page title={title} lead={lead}><Stack>
-    <Rows>{lines.map((l) => { const { title: label, detail } = halves(l.step.say); return <ReachTick key={l.id} tile glyph={glyphFor(l.step)} label={label} detail={l.over ? `${detail ? `${detail}. ` : ''}The time for this has gone` : detail} on={on.includes(l)} disabled={l.over || !!doing.busy} onChange={(x) => { shown.current = lines.map((o) => o.id); leave(kept(lines.filter((o) => !o.over), off, l.id, x)); }} />; })}</Rows>{note}
+  return <Page title={title} lead={lead}><Stack>{into}{hidden.unsure && <Heed>{UNSURE}</Heed>}
+    <Rows>{lines.map((l) => { const { title: label, detail } = halves(l.step.say); return <ReachTick key={l.id} tile glyph={glyphFor(l.step)} label={label} detail={l.over ? `${detail ? `${detail}. ` : ''}The time for this has gone` : detail} on={on.includes(l)} disabled={l.over || !!doing.busy} onChange={(x) => { shown.current = lines.map((o) => o.id); leave(kept(lines.filter((o) => !o.over), off, l.id, x)); }} />; })}</Rows>{asks}{note}
     <Stack gap={2}><Button kind="go" wide disabled={cut || !on.length} onClick={keep}>{doing.busy === 'keep' ? 'Keeping them' : `Keep ${on.length}`}</Button><Button wide disabled={cut} onClick={none}>Keep none</Button></Stack><Foot of={doing} />
     <Text size={2} tone="mut">{`InFlite wrote these lines itself, from what each would do. ${r?.note ? `The note is ${whose}’s own words.` : ''}`}</Text></Stack></Page>;
 }
