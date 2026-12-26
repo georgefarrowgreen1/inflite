@@ -1,6 +1,6 @@
 // What an assistant adds and changes things with. Each tool writes a plan and nothing more, so all of it is checked, told and
 // undone the one way. InFlite then does it at once, if it's theirs alone and they've said it may, or it waits for their yes.
-import { Asked, Day, Instant, Plan as PlanOut, Refused, TimeOffer, mayActNow, type AnswerOf, type Actor, type Item, type NewItem, type Scope } from '@inflite/contract';
+import { Asked, Day, Instant, Plan as PlanOut, Refused, TimeOffer, may, mayActNow, type AnswerOf, type Actor, type Item, type NewItem, type Scope } from '@inflite/contract';
 import { z } from 'zod';
 import { asItself, asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
@@ -110,18 +110,18 @@ const STATE = { proposed: 'waiting', done: 'done', 'part-done': 'part-done', und
 const isAsk = (s: Step[]) => s.length === 1 && s[0]!.do === 'create' && s[0]!.item?.type === 'event' && !!s[0]!.item.data.poll;
 export const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
 /** What an app is told of its own change, in InFlite's words. If its person changed it since, that's how it stands and no more: `plan` isn't there. */
-export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'plan' | 'vote'>): Outcome {
+export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'heed' | 'plan' | 'vote'>): Outcome {
   const back = s.back ?? [], state = back.length && s.state === 'done' ? 'part-done' : STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item && !back.includes(r.step) ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name;
   const not = results.filter((r) => !r.ok).map((r) => `${steps.find((x) => x.id === r.step)?.say ?? 'One step'} ${r.message ?? 'It couldn’t be done.'}`).join(' ');
   // (once some of it's been put back: which, and what of the rest wasn't, and why)
   const left = did.filter((x) => !back.includes(x.id) && x.do !== 'draft').map((x) => `${x.say} ${/^Not put back\. (.*)$/s.exec(results.find((r) => r.step === x.id)?.message ?? '')?.[1] ?? ''}`.trim()).join(' '), were = did.filter((x) => back.includes(x.id)).map((x) => x.say).join(' ');
   const say = back.length ? `Part of it has been put back.${were ? ` This has: ${were}` : ''}${left ? ` This hasn’t: ${left}` : ''}${not ? ` This was never done: ${not}` : ''}` : state === 'waiting' && isAsk(steps) && !not ? `Nobody’s been asked yet. ${who} chooses who, and says yes, in InFlite.` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
     : state === 'part-done' ? `Part of it was done.${told ? ` ${told}` : ''}${not ? ` This wasn’t: ${not}` : ''}` : drafts ? `It’s ready for ${who} to read and send. Nothing’s been sent.` : `${s.once === 1 ? 'Done.' : `${who} said yes, and it’s done.`}${told ? ` ${told}` : ''}${s.once === 1 ? ' undo_change puts it back.' : ''}`;
-  return { state, change, say, ...(items.length === 1 && state !== 'undone' && !s.vote ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
+  return { state, change, say: s.heed && may(a, 'day:read') ? `${say} ${s.heed}` : say, ...(items.length === 1 && state !== 'undone' && !s.vote ? { item: items[0] } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
 }
 
 /** The same, and for a vote that's been put to people, what's come of it. Where it is, and what's been made of it, is never said: only its page is given. */
-export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'plan' | 'vote'>): Promise<Outcome> {
+export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'heed' | 'plan' | 'vote'>): Promise<Outcome> {
   if (!s.vote) return outcome(w, a, change, s); const vote = await send(w, 'asks.of', asSystem(a), { params: { id: change } }), who = a.name, others = vote.of === 1 ? 'one other person has' : `${vote.of} others have`;
   const say = vote.state === 'changed' ? `${who} said yes, and it’s been changed since you wrote it. What it says now is only in InFlite.` : vote.state === 'gone' ? `${who} said yes, but it isn’t there any more.` : `${who} said yes, and ${others} been asked.${vote.state === 'settled' ? ' It’s been settled since.' : ''} \`vote\` has how many of them can come to each time. InFlite never says who.`;
   return { state: 'done', change, say, open: openOf(w, change), vote };
@@ -139,6 +139,8 @@ export async function propose(w: World, who: Actor, body: unknown): Promise<{ ou
   const { plan } = await perform(w, 'plans.make', a, { params: {}, query: {}, body }) as { plan: Plan }, ask = { params: { id: plan.id } }; let s: Seen | undefined;
   if (plan.state !== 'proposed') s = await send(w, 'plans.one', asSystem(a), ask);
   else if (atOnce(a)) try { s = await send(w, 'plans.yes', asSystem(a), { body: { id: plan.id, how: 'once' } }); } catch (e) { if ((e as Refused).code !== 'changed_elsewhere') throw e; s = await send(w, 'plans.one', asSystem(a), ask); }
+  // (whether it's at a time they keep clear is for core to say)
+  else if (plan.steps.some((x) => x.item?.starts ?? x.patch?.starts ?? x.patch?.ends ?? x.args?.starts)) s = await send(w, 'plans.one', asSystem(a), ask);
   return { out: await came(w, a, plan.id, s ?? { state: plan.state, once: 0, did: [], plan }), plan: s?.plan ?? plan };
 }
 /** Keeps a plan InFlite found the times for. By itself an app does only what it may do at once. Anything else waits, as it would have. */
