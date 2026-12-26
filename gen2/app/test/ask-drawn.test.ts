@@ -25,10 +25,10 @@ const DENTIST = { id: 'itm_d', type: 'event', title: 'Dentist', space: 'me', own
 const move = (p: object = {}, s: object = {}): Partial<Step> => ({ do: 'change', target: 'itm_d', say: 'Change “Dentist”: change when it is, from Thu 24 Dec, 09:30 to Thu 24 Dec, 10:00 to Tue 29 Dec, 14:00 to Tue 29 Dec, 14:30.', patch: { version: 3, starts: at(DAY, '14:00'), ends: at(DAY, '14:30'), ...p }, ...s }), here = (i: object = {}): Partial<Known> => ({ now: () => ({ ...DENTIST, ...i }) as Item });
 
 test('a new route is its line, how far and how high, in the units they read', () => {
-  const d = must(route()); assert.equal(d.of.picture?.is, 'way'); assert.deepEqual([d.of.title, d.of.detail, d.whole, d.say], ['Mill to ford', undefined, true, undefined]); assert.deepEqual(d.of.figures, [{ value: '22', unit: 'km', name: 'Distance' }, { value: '207', unit: 'm', name: 'Climbing' }]);
+  const d = must(route()); assert.equal(d.of.picture?.is, 'way'); assert.deepEqual([d.of.title, d.of.detail, d.whole, d.say], ['Mill to ford', 'New route', true, undefined]); assert.deepEqual(d.of.figures, [{ value: '22', unit: 'km', name: 'Distance' }, { value: '207', unit: 'm', name: 'Climbing' }]);
   units.value = { ...METRIC, distance: 'mi' }; assert.deepEqual(must(route()).of.figures!.map((f) => `${f.value} ${f.unit}`), ['14 miles', '679 ft']);
   // (where it goes by name isn't something a line shows)
-  const by = must(route({ through: [{ lat: 1, lon: 1, label: 'The mill' }, { lat: 1, lon: 1 }, { lat: 1, lon: 1, label: 'The ford' }], stops: [{ lat: 1, lon: 1, kind: 'cafe', label: 'Tea room', at: 3 }] })); assert.equal(by.of.detail, 'From “The mill” by “The ford”. Stops at “Tea room”'); assert.equal(by.whole, true);
+  const by = must(route({ through: [{ lat: 1, lon: 1, label: 'The mill' }, { lat: 1, lon: 1 }, { lat: 1, lon: 1, label: 'The ford' }], stops: [{ lat: 1, lon: 1, kind: 'cafe', label: 'Tea room', at: 3 }] })); assert.equal(by.of.detail, 'New route. From “The mill” by “The ford”. Stops at “Tea room”'); assert.equal(by.whole, true);
   for (const line of [undefined, '', '!!', encode([[54, 1]])]) assert.equal(draw(route({ line })), null, 'a line that can’t be drawn leaves its words');
 });
 test('a planned ride says when it is, and names its route without drawing it twice', () => {

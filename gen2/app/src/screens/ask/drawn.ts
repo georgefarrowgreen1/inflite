@@ -74,7 +74,7 @@ function newOne(s: Step, k: Known): Made | null {
     const d = i.data, line = d.kind === 'route' ? lineOf(d) : []; if (line.length < 2) return null;
     const names = (all: { label?: string }[] = []) => [...new Set(all.flatMap((x) => x.label ? [quoted(rest, x.label)] : []))], by = names(d.through), stops = names(d.stops);
     rest.push(...envelope(i), ...besides(d, SHOWN.route), ...inside(d.through, SHOWN.through), ...inside(d.stops, SHOWN.stops), ...(i.starts || i.ends || i.allDay || i.allDayUntil ? ['starts'] : []));
-    return { title, detail: [by.length && `From ${by[0]}${by.length > 1 ? ` by ${listOf(by.slice(1))}` : ''}`, stops.length && `Stops at ${listOf(stops)}`].filter(Boolean).join('. ') || undefined, picture: { is: 'way', line, title }, figures: far(d), rest };
+    return { title, detail: ['New route', by.length && `From ${by[0]}${by.length > 1 ? ` by ${listOf(by.slice(1))}` : ''}`, stops.length && `Stops at ${listOf(stops)}`].filter(Boolean).join('. '), picture: { is: 'way', line, title }, figures: far(d), rest };
   }
   if (i.type === 'task') {
     const { due, alert } = i.data, day = due && (due.length > 10 ? dayAt(c.zone, due) : due), time = due && due.length > 10 ? timeAt(c.zone, due) : undefined; if (i.starts || i.ends || i.allDay || i.allDayUntil) rest.push('starts'); if (alert && alert !== due) rest.push('alert');

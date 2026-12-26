@@ -25,6 +25,8 @@
 .i-plan ol:has(> [data-drawn]) { gap: 0; } .i-plan:has([data-drawn]) > b { font-size: var(--t2); color: var(--mut); }
 .i-plan li[data-drawn] { display: block; position: relative; padding-block: var(--s4); } .i-plan ol:has(> [data-drawn]) > li + li { border-block-start: 1px solid var(--hair); } .i-plan ol:has(> [data-drawn]) > li:not([data-drawn]) { padding-block: var(--s3); } .i-plan ol:last-of-type > li[data-drawn]:last-child { padding-block-end: var(--s1); }
 .i-plan li[data-drawn] > .i-check { position: absolute; z-index: 1; inset-block-start: var(--s4); inset-inline-end: 0; } .i-plan li[data-drawn] > .i-check + div :is(.i-drawn-h, .i-drawn:not(:has(.i-drawn-h))), .i-plan li[data-drawn] > .i-check + div:not(:has(.i-drawn)) { padding-inline-end: calc(24px + var(--s4)); }
+/* (the first, with no title over it, begins where the title would have) */
+.i-plan > ol:first-child > li[data-drawn]:first-child { padding-block-start: 0; } .i-plan > ol:first-child > li[data-drawn]:first-child > .i-check { inset-block-start: 0; }
 /* (left out: struck through and faded, and its words still dark enough to read) */
 .i-plan li[data-off] .i-drawn-h > div > b, .i-plan li[data-off] > div:not(:has(.i-drawn)) { text-decoration: line-through; } .i-plan li[data-off] :is(.i-drawn-h b, .i-drawn-date b, .i-drawn-fig dd, .i-drawn-to b) { color: var(--mut); } .i-plan li[data-off] :is(.i-drawn-pic > :not(.i-drawn-to, .i-drawn-week, .i-chart-whole), .i-drawn-week i, .i-chart-steps, .i-chart-key i, .i-drawn-to .i-glyph) { opacity: .4; }
 
