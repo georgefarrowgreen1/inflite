@@ -29,7 +29,7 @@ test('an assistant finds its own way in: 401, the resource, the server, register
   const g = s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { grant: string; reach: Reach }; assert.match(g.grant, /^if2g_/); assert.deepEqual(g.reach.scopes, ['day:read'], 'only what was agreed to');
   const code = back.searchParams.get('code')!; assert.equal((await swap(client, code, { code_verifier: 'x'.repeat(50) })).status, 400, 'a code alone is no use');
   const again = new URL((await (await allow(q, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, t = await (await swap(client, again)).json() as { access_token: string; scope: string }; assert.equal(t.scope, 'day:read');
-  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day']);
+  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'find_free_time']);
   assert.equal((await swap(client, again)).status, 400, 'a code works once');
 });
 test('an app’s name is asked about as it’ll be listed: one line, with nothing unseen in it, and inside its quotes', async () => {
@@ -299,6 +299,9 @@ test('a tool that can’t says why; a mistake in the protocol is told apart', as
 });
 test('no tool changes anything but by proposing', async () => {
   const { tools } = await import('../src/mcp.ts'); assert.deepEqual([...tools].filter(([, t]) => t.spec.method !== 'GET').map(([n]) => n), ['propose_plan']);
+  // (the ones for one change have no route of their own. Whatever they're asked, all that's asked of core is to put it forward, and for a yes only where it may give one)
+  const { assist } = await import('../src/assist.ts'), args: Record<string, object> = { add_event: { title: 'X', day: '2027-01-05' }, add_task: { title: 'X' }, add_note: { title: 'X', text: 'x' }, change_item: { id: 'itm_abc1', version: 1, title: 'X' }, remove_item: { id: 'itm_abc1', version: 1 }, draft_message: { to: ['tom@post.example'], text: 'x', via: 'mail' }, check_change: { change: 'pln_abc1' }, undo_change: { change: 'pln_abc1' } }; assert.deepEqual(Object.keys(args), Object.keys(assist));
+  const { s, say } = talker(); for (const [name, a] of Object.entries(args)) await say(call('tools/call', { name, arguments: a })); const asked = s.asked.filter((a) => a.service === 'core'); assert.deepEqual([...new Set(asked.map((a) => a.name))].sort(), ['items.get', 'plans.make', 'plans.one']); assert.ok(asked.filter((a) => a.name === 'plans.make').length === 6 && asked.filter((a) => a.name === 'plans.make').every((a) => a.call.actor!.via === 'token'));
 });
 test('an assistant isn’t offered what isn’t built yet, and one that asks for it anyway is told so, never given all of it as if it were', async () => {
   const { s, say } = talker({ scopes: ['mail:read'], role: 'member' }), tools = (await say(call('tools/list'))).body!.result!.tools as { name: string; inputSchema: { properties: object } }[], has = Object.keys(tools.find((t) => t.name === 'list_mail')!.inputSchema.properties);

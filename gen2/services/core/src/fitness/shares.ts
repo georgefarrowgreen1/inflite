@@ -55,9 +55,9 @@ const put = (db: D1Database, d: Done, me: string, words: string, s: Shown, now: 
 const stopped = (me: string, item: string, space: string) => `unshared:${me}:${item}:${space}`;
 
 /** Where an activity is shared, for the page of whoever's it is. */
-export async function sharesOf(db: D1Database, me: string, item: string): Promise<FitActivity['shares']> {
+export async function sharesOf(db: D1Database, me: string, item: string, given = ''): Promise<FitActivity['shares']> {
   const n = (t: string) => `(SELECT count(*) FROM ${t} x WHERE x.item = s.item AND x.space = s.space AND x.account NOT ${IN(3)})`;
-  return (await db.prepare(`SELECT s.space, p.name, ${n('fit_kudos')} AS kudos, ${n('fit_words')} AS words, s.words AS said, s.shown FROM fit_shares s JOIN spaces p ON p.id = s.space WHERE s.item = ?1 AND s.account = ?2 ORDER BY s.at, s.space`).bind(item, me, await apart(db, me)).all<Omit<FitActivity['shares'][number], 'drawn'> & { shown: string }>()).results.map(({ shown, ...s }) => ({ ...s, drawn: wanted(shown) }));
+  return (await db.prepare(`SELECT s.space, p.name, ${n('fit_kudos')} AS kudos, ${n('fit_words')} AS words, s.words AS said, s.shown FROM fit_shares s JOIN spaces p ON p.id = s.space WHERE s.item = ?1 AND s.account = ?2${given} ORDER BY s.at, s.space`).bind(item, me, await apart(db, me)).all<Omit<FitActivity['shares'][number], 'drawn'> & { shown: string }>()).results.map(({ shown, ...s }) => ({ ...s, drawn: wanted(shown) }));
 }
 /** Brings what spaces see of these into step with what each is now, and tells everyone there, who may have to drop one that's gone to the Bin or show one that's back. */
 export async function reshown(c: Ctx, ids: string[]): Promise<void> {

@@ -6,6 +6,7 @@ import { chunks, hashText, iso, ms, newId, together, type Handlers } from '@infl
 import { nameOf } from '../apply.ts';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { said as line } from '../journal.ts';
+import { reached, said } from './alone.ts';
 import { contentOf, dataOf, explain, findAll, journalled, linksOf, sorted, toItem, visible, type Entry, type Row, type Write } from '../store.ts';
 import { count, dateName } from '../views/say.ts';
 import { dayAt, instantOn, zoneOr } from '../views/when.ts';
@@ -81,7 +82,7 @@ const fresh = (a: { source: string; ref: string }, account: string, item: string
 const chipOf = (a: Arrival) => a.older || a.source === 'inflite' ? null : nameOf(a.source);
 /** Items the ids name that this person may see, of what someone said of their own ride: one that isn't theirs is left out, and never the ride. */
 async function checked(c: Ctx, own: NonNullable<Arrival['own']>): Promise<{ gear?: string; session?: string; route?: string }> {
-  const db = c.env.DB, me = c.actor.account, [gear, session, route] = await Promise.all([own.gear ? db.prepare('SELECT id FROM fit_gear WHERE id = ?1 AND account = ?2').bind(own.gear, me).first<string>('id') : null, own.session ? db.prepare('SELECT id FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(own.session, me).first<string>('id') : null, own.route ? db.prepare("SELECT id FROM items WHERE id = ?1 AND type = 'document' AND deleted IS NULL AND space IN (SELECT value FROM json_each(?2))").bind(own.route, JSON.stringify(await visible(db, c.actor))).first<string>('id') : null]);
+  const db = c.env.DB, me = c.actor.account, [gear, session, route] = await Promise.all([own.gear ? db.prepare('SELECT id FROM fit_gear WHERE id = ?1 AND account = ?2').bind(own.gear, me).first<string>('id') : null, own.session ? db.prepare(`SELECT id FROM fit_sessions WHERE id = ?1 AND account = ?2${reached(c.actor, 'fit_sessions.id')}`).bind(own.session, me).first<string>('id') : null, own.route ? db.prepare("SELECT id FROM items WHERE id = ?1 AND type = 'document' AND deleted IS NULL AND space IN (SELECT value FROM json_each(?2))").bind(own.route, JSON.stringify(await visible(db, c.actor))).first<string>('id') : null]);
   return { ...(gear ? { gear } : {}), ...(session ? { session } : {}), ...(route ? { route } : {}) };
 }
 /** The bike or the shoes someone always uses for it, when that's one and not several. */
@@ -354,6 +355,8 @@ export const arriveViews: Pick<Handlers<'core', Env>, 'fitness.add'> = {
     if (id && !id.endsWith(`-${(await shaOf(new TextEncoder().encode(c.actor.account))).slice(0, 12)}`)) throw new Refused('signed_out'); if (id && await c.env.DB.prepare('SELECT 1 FROM items WHERE id = ?1 AND owner <> ?2').bind(id, c.actor.account).first()) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
     const all = await bodyOf(c.raw), { came } = await inTurn(async () => recorded(c, { source: 'inflite', ref: start ? `i${start}` : '', recording: { bytes: await all(), kind: 'zip', name }, own: { ...q, by, ...(id ? { id } : {}) } }, {}));
     const of = (...how: Arrived['how'][]) => [...new Set(came.flatMap((x) => x.id && how.includes(x.how) ? [x.id] : []))], added = of('new');
-    return { added, already: of('joined', 'changed', 'same', 'removed').filter((x) => !added.includes(x)), unread: came.flatMap((x) => x.how === 'unread' ? [{ name: x.name || name, say: x.say ?? NOT_ONE }] : []), kept: came.find((x) => x.kept)?.kept ?? null };
+    const had = of('joined', 'changed', 'same', 'removed').filter((x) => !added.includes(x));
+    // (one that's kept in a space an app wasn't given is there already all the same, but which it is isn't said)
+    return { added, already: c.actor.spaces === undefined ? had : await said(c.env.DB, c.actor, had), unread: came.flatMap((x) => x.how === 'unread' ? [{ name: x.name || name, say: x.say ?? NOT_ONE }] : []), kept: came.find((x) => x.kept)?.kept ?? null };
   },
 };

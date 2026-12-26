@@ -30,7 +30,7 @@ export interface Row {
 }
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
-export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
+export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** the app that asked for it, by its name, which only the person whose app it is ever sees */ app?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
 export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number; /** it was `who`'s own until then, and only they can have it back as it was */ own?: true };
 
@@ -40,14 +40,26 @@ export const cameIn = (by: By, did: Entry['did']) => by === 'connector' && did =
 /* ---- reading ---- */
 export const dataOf = <T extends ItemType = ItemType>(r: Pick<Row, 'data'>) => JSON.parse(r.data) as ItemData[T];
 export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[];
+/** A ride InFlite put there itself, by a plan or as one they usually do: its notes are why it did. */
+export const itsOwn = (r: Pick<Row, 'id' | 'type'>) => r.type === 'activity' && /^itm_(fit|usual)-/.test(r.id);
+/** What changed something, to an app that was given only some of their spaces: what InFlite says of it is no more than what it did, and a plan is called nothing, as the rest can name what's in the others. */
+function held(b: NonNullable<Item['because']>): NonNullable<Item['because']> {
+  if (b.by === 'member') return b; const { text: _, ...rest } = b; return b.by === 'ask' ? { ...rest, title: 'Ask changed this' } : b.by === 'token' ? { ...rest, title: 'One of your apps changed this' } : rest;
+}
+/** What it holds, to the same: not InFlite's reasons, nor who someone is here or which other records are theirs, as they may only be in the others. */
+function heldBack(r: Row, d: ItemData[ItemType], actor: Actor): ItemData[ItemType] {
+  if (itsOwn(r)) { const { notes: _, ...rest } = d as ItemData['activity']; return rest; }
+  if (r.type === 'person') { const { account, same: _, ...rest } = d as ItemData['person']; return account === actor.account ? { ...rest, account } : rest; } return d;
+}
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
   if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
+  const some = actor.spaces !== undefined, data = r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r); if (some && because) because = held(because);
   // (its id at the source may name an account or somebody's address there, so it's only for whoever brought it)
   return {
     id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null || r.owner !== actor.account ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
-    links: linksOf(r), data: r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
+    links: linksOf(r), data: some ? heldBack(r, data, actor) : data, ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
 }
 const ITEM_GONE = 'That isn’t here any more.', onlyTheirs = async (db: D1Database, id: string) => !!await db.prepare(`SELECT ${alone('?1')} AS n`).bind(id).first<number>('n');
@@ -120,7 +132,7 @@ export function sensible(c: Ctx, was: Row | null, now: Row): Row {
 }
 
 /* ---- writing ---- */
-export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null }
+export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null; app?: string | null }
 export interface Write {
   was: Row | null; now: Row; entry?: Entry;
   /** tell the source: `now.source`'s connector has this to do */
@@ -138,7 +150,7 @@ export function namedIn(type: ItemType, data: unknown): string[] {
   return all;
 }
 const COLS = ['id', 'type', 'title', 'space', 'owner', 'source', 'ref', 'sealed', 'readonly', 'starts', 'ends', 'all_day', 'all_day_until', 'repeats', 'links', 'data', 'because', 'mark', 'chip', 'version', 'seq', 'created', 'updated', 'deleted', 'gone'] as const;
-const JCOLS = ['id', 'at', 'account', 'space', 'item', 'by', 'who', 'why', 'say', 'did', 'before', 'after', 'version', 'plan', 'undoes'] as const;
+const JCOLS = ['id', 'at', 'account', 'space', 'item', 'by', 'who', 'why', 'say', 'did', 'before', 'after', 'version', 'plan', 'undoes', 'app'] as const;
 const nest = (o: Record<string, unknown>, raw: Record<string, string | null>) => `{${[...Object.entries(o).filter(([k]) => !(k in raw)).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v ?? null)}`), ...Object.entries(raw).map(([k, v]) => `${JSON.stringify(k)}:${v ?? 'null'}`)].join()}}`;
 const DUE = 'json_extract(w.value, ';
 const atOnce = async (db: D1Database, all: D1PreparedStatement[]) => { try { return await together(db, all); } catch (e) { if (/CHECK constraint failed: stale|UNIQUE constraint failed: (items|came)\./.test(String((e as Error).message))) throw new Stale(); throw e; } };
@@ -193,7 +205,7 @@ const VERB = { made: 'added', changed: 'changed', removed: 'removed' } as const;
 export function explain(c: Ctx, did: 'made' | 'changed' | 'removed', was: Row | null, now: Row, say: string, why: Why = {}, undoes: string | null = null): Entry {
   const by = why.by ?? byOf(c.actor), who = why.who ?? c.actor.name, id = newId('jrn');
   // (an item leaving a shared space is news to the people in it, so that's where it's told)
-  const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes };
+  const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes, app: why.app ?? null };
   const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null),
     alone = why.among && isShared(now.space) ? why.text : undefined;
   now.because = title && !undoes ? JSON.stringify({ title: clean(alone ?? title).slice(0, 200), ...(why.text && !alone ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;

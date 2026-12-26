@@ -66,8 +66,8 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     const items = await each('deleted IS NULL'), bin = await each(IN_BIN, +c.now - KEPT, blanks());
     return {
       items, bin, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
-      history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
-      plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
+      history: await all('SELECT id, at, space, item, by, who, app, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
+      plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, app_name AS app, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
       // (whom they've blocked, and never who's blocked them)
       friends: await all('SELECT other, friends, blocked, at FROM ties WHERE account = ?1 ORDER BY other'),
       ...await more(all), money: await savings(all),
@@ -87,7 +87,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       ...rides.also, ...roads.also, db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
       db.prepare('DELETE FROM ties WHERE account = ?1 OR other = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)
-      db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, why = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
+      db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', app = NULL, before = NULL, after = NULL, why = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
       db.prepare(`UPDATE items SET data = ${unvoted('data')} WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
