@@ -1,7 +1,7 @@
 // The one place that says who may see what only Strava knows of: nobody but whose it is, on their own screens. And of what someone has done, all
 // that an app may see if it was given only some of their spaces, as an activity can be kept in one of the others. It imports nothing that imports it, so anything may ask it.
 import type { Actor } from '@inflite/contract';
-import { inReach } from '../spaces.ts';
+import { inReach, written } from '../spaces.ts';
 import type { Src } from './work.ts';
 
 /** The service whose agreement lets nobody but whoever did it see what only it knows of. If that changes, it changes here. */
@@ -14,8 +14,8 @@ export const alone = (item: string) => `(EXISTS (SELECT 1 FROM fit_sources f WHE
 export const aloneOf = (sources: Pick<Src, 'source'>[]) => sources.length > 0 && sources.every((s) => s.source === SECRET);
 /** The end of a WHERE that goes by whose something is and not by where it's kept: nothing that's in a space whoever's asking wasn't given. */
 export const reached = (a: Actor, item: string) => a.spaces === undefined ? '' : ` AND EXISTS (SELECT 1 FROM items y WHERE y.id = ${item}${inReach(a, 'y.space')})`;
-/** The end of a question's WHERE: whoever isn't the person themselves gets none of those, nor of what's out of their reach. */
-export const unsaid = (a: Actor, item: string) => `${outside(a) ? ` AND NOT ${alone(item)}` : ''}${reached(a, item)}`;
+/** The end of a question's WHERE: whoever isn't the person themselves gets none of those, nor of what's out of their reach, and an app no file. */
+export const unsaid = (a: Actor, item: string) => `${outside(a) ? ` AND NOT ${alone(item)}` : ''}${reached(a, item)}${written(a, item)}`;
 /** The same, of the rides one's set beside to say it was their best, or their third. An app that was given everything has always had all of them counted, so for it there's no end. */
 export const uncounted = (a: Actor, item: string) => a.spaces === undefined ? '' : unsaid(a, item);
 /** The same end, for what isn't in the Bin. It's asked of the few that are, by an index with nothing else in it, and not of each one's own row. */

@@ -16,10 +16,10 @@ export function useDoing(): Doing {
   } };
 }
 /** For a switch or a choice: what's chosen shows at once, the latest is what's kept however quickly it's changed, and it goes back if it couldn't be. */
-export function useLatest<T>(save: (v: T) => Promise<unknown>): { shown: T | null; error: CallFailed | null; put(v: T): void } {
+export function useLatest<T>(save: (v: T) => Promise<unknown>): { shown: T | null; error: CallFailed | null; put(v: T): void; /** what went wrong has been seen */ clear(): void } {
   const [shown, show] = useState<{ v: T } | null>(null), [error, fail] = useState<CallFailed | null>(null), next = useRef<{ v: T } | null>(null), going = useRef(false);
   const run = async () => { if (going.current) return; going.current = true; try { while (next.current) { const { v } = next.current; next.current = null; await save(v); } } catch (e) { next.current = null; fail(failed(e)); } finally { going.current = false; show(null); } };
-  return { shown: shown && shown.v, error, put(v) { next.current = { v }; show({ v }); fail(null); void run(); } };
+  return { shown: shown && shown.v, error, clear: () => fail(null), put(v) { next.current = { v }; show({ v }); fail(null); void run(); } };
 }
 /** Whether this device has no connection. One call that's lost says there's none, and signed out nothing else asks and finds there is: so if the device thinks it has one, they can try. */
 export const cut = (): boolean => !online.value && !navigator.onLine;

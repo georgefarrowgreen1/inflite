@@ -64,6 +64,8 @@ export async function borrow(env: Env, me: string, keys: string[], now: number):
 
 export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
   async 'files.room'(c) {
+    // (an app has no files, so there's no room for it to hear of)
+    if (c.actor.via === 'app') throw new Refused('not_found');
     const db = c.env.DB, me = c.actor.account, its = inReach(c.actor, 'i.space'); await known(c.env, { account: me });
     const [taken, coming, files, largest] = await db.batch<Record<string, unknown>>([
       db.prepare(sums(its)).bind(me),

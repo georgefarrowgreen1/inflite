@@ -9,6 +9,7 @@ import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
 import { stopped } from './guard.ts';
 import type { Waits } from './mcp.ts';
+import { withJob } from './jobs.ts';
 import { RELEASE } from './openapi.ts';
 import { SKILLS, skillAt, skills, wordsAt } from './skills.ts';
 
@@ -38,8 +39,8 @@ export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Pr
 /** Puts a change that waits to its person, once: by a form in the chat, where that's what they've chosen and it may be (`byForm`), and otherwise by a link to it in InFlite, which holds which
  *  change it is and nothing else. The app then sends the same request again, which finds the same change (core's ten minutes), so nothing it has to bring back is needed or read. Its own word
  *  for what they pressed is `answer`. For a link that's a yes to nothing: how the change stands is looked up. For a form it's one only if a form is what was sent, and all of it still holds. */
-const put = (w: World, a: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
-  const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null;
+const put = (w: World, who: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
+  const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null; const a = await withJob(w, who);
   const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = (x: typeof s) => ({ out: outcome(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
   // (an answer is to the one it was asked about, by name. What's here may have taken that one's place since)
   const of = s.plan?.id ?? id; if (answer !== undefined && s.shown) {

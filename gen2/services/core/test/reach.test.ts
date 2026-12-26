@@ -20,7 +20,7 @@ const whole = testActor({ account: 'acc_maya', name: 'Maya', home, via: 'app', a
 const HIDDEN = /ZEBRA|acc_tom/;
 const where = (s: string) => { const i = s.search(HIDDEN); return s.slice(Math.max(0, i - 160), i + 60); };
 
-class Files { all = new Map<string, string | Uint8Array>([['files/house', 'ZEBRA'], ['files/housewas', 'ZEBRA'], ['photos/tom', 'ZEBRA'], ['photos/ada', 'ADA']]); up: string[] = [];
+class Files { all = new Map<string, string | Uint8Array>([['files/house', 'ZEBRA'], ['files/housewas', 'ZEBRA'], ['files/otter', 'OTTER'], ['files/otterwas', 'OTTER'], ['photos/tom', 'ZEBRA'], ['photos/ada', 'ADA']]); up: string[] = [];
   async head(k: string) { const b = this.all.get(k); return b === undefined ? null : { size: b.length, etag: 'e', httpEtag: '"e"' }; }
   async get(k: string) { const b = this.all.get(k); return b === undefined ? null : { size: b.length, body: new Blob([b as string]).stream() }; }
   async createMultipartUpload(k: string) { return { uploadId: `u:${k}` }; }
@@ -53,6 +53,11 @@ async function scene() {
   await run("INSERT INTO stored (key, account, who, size, mime, made) VALUES ('files/housewas', ?1, ?1, 5, 'text/plain', 1)", me); await run("INSERT INTO versions (id, item, key, at) VALUES ('ver_was', ?1, 'files/housewas', ?2)", id.file, T);
   await house('binned', { type: 'document', title: 'ZEBRA in the Bin', data: { kind: 'note', body: '' } }); await core.ok(maya, 'items.remove', { params: { id: id.binned }, query: { version: 1 } });
   for (const [a, k] of [['acc_tom', 'tom'], ['acc_ada', 'ada']]) await run('INSERT INTO photos (account, key, v, at) VALUES (?1, ?2, ?3, 1)', a, `photos/${k}`, k === 'tom' ? 'ZEBRA' : 'v1');
+  /* and what's hers, or the club's, that's a file, a folder or a route, with a note or two that are in one or say so */
+  await own('pdf', { type: 'document', title: 'OTTER lease.pdf', data: { kind: 'file', file: 'files/otter', mime: 'text/plain', size: 5, expires: ahead(3) }, links: [id.cperson] }, { file: true }); await own('drawer', { type: 'document', title: 'OTTER drawer', data: { kind: 'folder' } }); await own('loop', { type: 'document', title: 'OTTER loop', data: { kind: 'route', by: 'road', distance: 40000, climb: 300 } });
+  await club('cpdf', { type: 'document', title: 'OTTER fixtures', data: { kind: 'folder' } }); await own('kept', { type: 'document', title: 'Kept note', data: { kind: 'note', body: '<p>Kept</p>', folder: id.drawer }, links: [id.pdf] }); await own('meet', { type: 'event', title: 'Sign the lease', ...when, data: {}, links: [id.pdf] }); await own('away', { type: 'trip', title: 'Whitby', ...when, data: { parts: [{ id: 'p1', kind: 'train', title: 'Train', starts: soon, ticket: id.pdf }] } });
+  await own('loopride', { type: 'activity', title: 'Round the lanes', ...when, data: { sport: 'ride', planned: true, route: id.loop } }); await run('INSERT INTO pins (account, item, at) VALUES (?1, ?2, 1), (?1, ?3, 2)', me, id.pdf, id.kept); await run("INSERT INTO stored (key, account, who, size, mime, made) VALUES ('files/otterwas', ?1, ?1, 5, 'text/plain', 1)", me); await run("INSERT INTO versions (id, item, key, at) VALUES ('ver_otter', ?1, 'files/otterwas', ?2)", id.pdf, T);
+  await own('oldloop', { type: 'document', title: 'OTTER old loop', data: { kind: 'route', by: 'road' } }); await core.ok(maya, 'items.remove', { params: { id: id.oldloop }, query: { version: 1 } }); await own('olddrawer', { type: 'document', title: 'OTTER old drawer', data: { kind: 'folder' } }); await own('went', { type: 'document', title: 'Went with it', data: { kind: 'note', body: '', folder: id.olddrawer } }); await core.ok(maya, 'items.remove', { params: { id: id.olddrawer }, query: { version: 1, all: '1' } });
   /* Fitness and Astra are here */
   for (const a of ['acc_maya', 'acc_tom', 'acc_ada']) { await run("INSERT INTO homes (account, part, at) VALUES (?1, 'gen1-fitness', 1)", a); await run("INSERT INTO crossings (account, area, state, started, switched) VALUES (?1, 'astra', 'on', 1, 1)", a); }
   // (three she's done: one kept in the household, one of her own that's shown to the household, and one that's only hers)
@@ -118,9 +123,33 @@ describe('nothing from a space it wasn’t given', () => { for (const name of re
 }); });
 test('one that was given everything finds all that she does, and one that was given the club finds the club’s', async () => {
   const s = await stage(), text = async (who: Actor, name: string) => { const all: string[] = []; for (const a of asked(s, name)) { const r = await say(s, who, name, a); all.push(r.ok ? r.text : r.code); } return all.join('\n'); };
-  for (const name of ['day.get', 'items.list', 'items.get', 'people.list', 'library.get', 'search', 'file.get', 'fitness.week', 'races.list', 'astra.events', 'money.get', 'money.past', 'photo.get']) assert.ok(HIDDEN.test(await text(whole, name)), name);
+  for (const name of ['day.get', 'items.list', 'items.get', 'people.list', 'library.get', 'search', 'fitness.week', 'races.list', 'astra.events', 'money.get', 'money.past', 'photo.get']) assert.ok(HIDDEN.test(await text(whole, name)), name);
   for (const [name, has] of Object.entries({ 'day.get': 'Club dinner', 'items.list': 'Club kit', 'people.list': 'Club captain', 'library.get': 'Club rules', 'astra.events': 'Club cup', 'money.get': 'Club fees', 'photo.list': 'acc_ada', 'weather.get': 'Lewes' })) assert.ok((await text(limited, name)).includes(has), name);
   assert.ok(!(await text(alone, 'items.list')).includes('Club kit')); assert.ok((await text(alone, 'items.list')).includes('My list')); assert.ok((await text(alone, 'races.list')).includes('My race'));
+});
+
+/* Files and photos aren't part of what an assistant gets. Of what's in her Library it has her notes and lists, whatever it was given, and nothing says there's more. */
+const OTTERS: Record<string, (s: S) => Args[]> = {
+  'items.list': (s) => [{ query: { limit: 100 } }, { query: { type: 'document', limit: 100 } }, ...['pdf', 'drawer', 'loop', 'kept', 'cperson'].map((k) => ({ query: { link: s.id[k], limit: 100 } }))], 'items.get': its('pdf', 'drawer', 'loop', 'cpdf', 'kept', 'meet', 'away', 'loopride', 'cperson'), 'people.get': its('cperson'), search: of({ q: 'OTTER' }, { q: 'otter lease' }),
+  'library.get': (s) => [{}, ...['note', 'list', 'file', 'route', 'trip'].map((kind) => ({ query: { kind } })), { query: { folder: s.id.drawer } }, { query: { space: CLUB } }].map((q) => ({ query: {}, ...q })), 'file.get': its('pdf'), 'file.versions': its('pdf'), 'file.version': (s) => [{ params: { id: s.id.pdf, version: 'ver_otter' } }], 'files.room': () => [{}], 'bin.list': of({}, { q: 'OTTER' }, { kind: 'file' }, { kind: 'route' }, { q: 'went' }),
+};
+describe('no assistant gets a file, or hears there is one', () => {
+  const key: Actor = { ...whole, via: 'token' }; for (const name of reads) test(name, async () => {
+    const s = await stage(), all = async (who: Actor) => (await Promise.all([...asked(s, name), ...OTTERS[name]?.(s) ?? []].map((a) => say(s, who, name, a)))).map((r) => r.text).join('\n'); for (const who of [whole, limited, { ...whole, scopes: ['notes:read'] } as Actor]) { const t = await all(who); assert.ok(!/OTTER|files\/otter/.test(t), t.slice(Math.max(0, t.search(/OTTER/) - 200), t.search(/OTTER/) + 60)); }
+    for (const who of [maya, key]) assert.equal(/OTTER/.test(await all(who)), name in OTTERS || name === 'people.list', `${who.via}: her own screens and keys are as they were`);
+  });
+  test('it’s as if it had never been', async () => {
+    const s = await stage(), get = async (name: string, args: Args, who = whole) => { const got = await say(s, who, name, args), r = { ...got, text: got.text.replace(/,"request":"\w+"/, '') }; return { ...r, body: r.text.startsWith('{') ? JSON.parse(r.text) : null }; }, nowhere = { params: { id: 'doc_nowhere' } };
+    for (const k of ['pdf', 'drawer', 'loop', 'cpdf']) for (const name of ['items.get', 'file.get', 'file.versions']) assert.equal((await get(name, { params: { id: s.id[k] } })).text, (await get(name, nowhere)).text, `${name} ${k}`);
+    assert.equal((await get('file.version', { params: { id: s.id.pdf, version: 'ver_otter' } })).text, (await get('file.version', { params: { id: 'doc_nowhere', version: 'ver_otter' } })).text); assert.equal((await get('files.room', {})).code, 'not_found');
+    assert.deepEqual((await get('items.get', { params: { id: s.id.kept } })).body.linked, []); assert.deepEqual((await get('items.get', { params: { id: s.id.meet } })).body.linked, []); assert.deepEqual((await get('library.get', { query: { kind: 'file' } })).body, { items: [], next: null, pinned: [] });
+    const bin = (await get('bin.list', { query: {} })).body; assert.deepEqual(bin.kinds.map((x: { kind: string }) => x.kind).filter((k: string) => k !== 'note'), []); const plan = (id: string) => get('plans.make', step({ do: 'remove', target: id })); assert.deepEqual([await plan(s.id.pdf!), await plan(s.id.loop!)], [await plan('doc_nowhere'), await plan('doc_nowhere')]);
+    const make = (id: string) => get('plans.make', step({ do: 'create', item: task({ id }) })); assert.equal((await make(s.id.pdf!)).ok, true, 'nor is its id taken');
+  });
+  test('and a note is where it can be found, though it’s in a folder, or went into the Bin with one', async () => {
+    const s = await stage(), titles = async (name: string, query: object, who: Actor) => { const b = JSON.parse((await say(s, who, name, { query })).text); return (b.items as { title: string }[]).map((x) => x.title); };
+    assert.ok((await titles('library.get', {}, whole)).includes('Kept note')); assert.ok(!(await titles('library.get', {}, maya)).includes('Kept note')); const gone = JSON.parse((await say(s, whole, 'bin.list', { query: {} })).text).items as { title: string; folder?: string }[]; assert.equal(gone.find((x) => x.title === 'Went with it')!.folder, undefined); assert.ok(!(await titles('bin.list', {}, maya)).includes('Went with it'));
+  });
 });
 
 test('nor can it be named, linked to, or searched for', async () => {
@@ -137,12 +166,15 @@ test('nor can it be named, linked to, or searched for', async () => {
 type Ask = (x: (k: string) => string, s: S) => Args; const MADE: Record<string, string> = { space: 'spc_nowhere', tom: 'acc_nobody' };
 const step = (o: object) => ({ body: { title: 'P', steps: [{ id: 's1', when: '', say: 'x', ...o }] } }), task = (o = {}) => ({ type: 'task', title: 'Kit', data: {}, ...o }), id = (k: string, more = {}): Ask => (x) => ({ params: { id: x(k) }, ...more }), went = { completion: 'completed', reason: 'none', effort: 5, revision: 0 };
 const gpx = `<gpx version="1.1" creator="x"><trk><trkseg>${Array.from({ length: 40 }, (_, i) => `<trkpt lat="${50.8 + i * .002}" lon="0.01"><ele>10</ele><time>${new Date(T - 90 * H + i * 60e3).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+/** (an app's own id for a new thing is never used, so whether something has it is nothing to one that was given everything either) */
+const OWN_ID: Ask = (x) => step({ do: 'create', item: task({ id: x('event2') }) });
 const WRITES: Record<string, Ask[] | string> = {
   'items.make': [(x) => ({ body: task({ space: x('space') }) })], 'items.change': [id('event', { body: { version: 1, title: 'No' } }), (x, s) => ({ params: { id: s.id.mine }, body: { version: s.v, space: x('space') } }), (x, s) => ({ params: { id: s.id.myfolder }, body: { version: s.v, data: { folder: x('folder') } } })],
   'items.remove': [id('task', { query: { version: 1 } })], 'items.pin': [id('note', { body: { on: true } }), id('trip', { body: { on: false } })], 'file.start': [(x) => ({ body: { name: 'a.txt', size: 8, mime: 'text/plain', space: x('space') } }), (x) => ({ body: { name: 'a.txt', size: 8, mime: 'text/plain', folder: x('folder') } }), (x) => ({ body: { name: 'a.txt', size: 8, mime: 'text/plain', replaces: x('file') } })],
   'file.part': [(x) => ({ params: { id: x('upload'), n: 1 }, raw: 'x'.repeat(8), headers: { 'content-length': '8' } })], 'file.finish': [id('upload', { body: { etags: ['a'] } })], 'file.back': [(x) => ({ params: { id: x('file'), version: 'ver_was' } })], 'file.copy': [id('file', { body: {} }), (x) => ({ params: { id: x('file') }, body: { space: 'me' } })],
   'likes.suggest': 'it names nothing: a few words, for her alone to answer', 'bin.restore': [id('binned')], 'journal.undo': [id('entry')], 'fitness.move': [id('ride', { body: { starts: later } })], 'fitness.night': OWN, 'fitness.check': OWN, 'money.plan': OWN, 'astra.keep': OWN, 'astra.road.keep': OWN, 'astra.road.drop': OWN, 'astra.time': OWN, 'astra.time.share': OWN, 'astra.time.drop': OWN, 'session.add': 'it names nothing but its own id',
-  'plans.make': [(x) => step({ do: 'create', item: task({ space: x('space') }) }), (x) => step({ do: 'change', target: x('event'), patch: { version: 1, title: 'No' } }), (x) => step({ do: 'remove', target: x('task') }), (x) => step({ do: 'move-session', target: x('ride'), args: { starts: later } }), (x) => step({ do: 'rsvp', target: x('event'), args: { option: 'a' } }), (x) => step({ do: 'create', item: task({ id: x('event2') }) }), (x, s) => step({ do: 'change', target: s.id.mine, patch: { version: s.v, space: x('space') } })],
+  'plans.wish': 'only ever hers. A place it names is looked for in what it can see, which two-worlds.test.ts and wishes.test.ts ask', 'plans.move': OWN,
+  'plans.make': [(x) => step({ do: 'create', item: task({ space: x('space') }) }), (x) => step({ do: 'change', target: x('event'), patch: { version: 1, title: 'No' } }), (x) => step({ do: 'remove', target: x('task') }), (x) => step({ do: 'move-session', target: x('ride'), args: { starts: later } }), (x) => step({ do: 'rsvp', target: x('event'), args: { option: 'a' } }), OWN_ID, (x, s) => step({ do: 'change', target: s.id.mine, patch: { version: s.v, space: x('space') } })],
   'fitness.add': [(x) => ({ query: { name: 'a.gpx', session: x('ses') }, raw: gpx })], 'fitness.change': [id('done', { body: { version: 1, title: 'No' } }), (x, s) => ({ params: { id: s.id.own }, body: { version: s.v, session: x('ses') } })],
   'session.change': [id('ses', { body: { version: 1, day: ahead(3) } })], 'session.went': [id('ses', { body: went })],
   'astra.event.make': [(x) => ({ body: { title: 'Loop', kind: 'group', course: 'lake', starts: soon, space: x('space') } }), (x) => ({ body: { title: 'Loop', kind: 'group', course: 'lake', starts: soon, people: [x('tom')] } })],
@@ -151,6 +183,8 @@ const WRITES: Record<string, Ask[] | string> = {
 };
 /** What says the same to one that was given everything, too: it always works, or leaves out what isn't there. */
 const SAME = new Set(['items.pin', 'fitness.add', 'astra.event.leave']);
+/** And those that name a file or a folder, which only a key of hers hears any different of: for an app there are none anywhere. */
+const FILED = new Set(['items.change', 'file.start', 'file.back', 'file.copy']);
 const writes: string[] = Object.entries(routes).filter(([, r]) => 'scope' in r && r.scope && r.service === 'core' && r.method !== 'GET').map(([n]) => n);
 /** Everything that's the household's, and how it is. */
 const house = async (s: S) => JSON.stringify(await Promise.all(['SELECT id, version, title, space, deleted, data FROM items WHERE space = ?1', "SELECT * FROM astra_entries WHERE event = 'ast_ZEBRA' AND ?1 <> ''", 'SELECT * FROM astra_events WHERE space = ?1', 'SELECT * FROM astra_bases WHERE space = ?1', "SELECT * FROM fit_sessions WHERE why LIKE '%ZEBRA%' AND by = 'you' AND ?1 <> ''", 'SELECT * FROM fit_shares WHERE space = ?1', 'SELECT * FROM uploads WHERE space = ?1', 'SELECT * FROM pins WHERE item LIKE ?1 OR 1'].map(async (q) => (await s.db.prepare(q).bind(HOUSE).all()).results)));
@@ -163,7 +197,7 @@ describe('nor written to, nor does what it’s told say whether there’s such a
       // (what it was asked with may be said back to it, and nothing else)
       const given = [...JSON.stringify(args).matchAll(/"([^"]*)"/g)].map((m) => m[1]!).filter((x) => HIDDEN.test(x)), rest = given.reduce((t, x) => t.replaceAll(`"${x}"`, '""'), a.text); assert.ok(!HIDDEN.test(rest), where(rest)); }
     assert.equal(await house(s), was, 'nothing of the household’s is any different');
-    if (!SAME.has(name)) for (const ask of all) { const other = { ...whole, access: 'app_2' }, args = await own(ask, there), a = await say(s, other, name, args), b = await say(s, other, name, await own(ask, nowhere)); // (another connection, as the same plan again from the first would be the first’s)
+    if (!SAME.has(name)) for (const ask of all) if (ask !== OWN_ID) { const other: Actor = { ...whole, access: 'app_2', via: FILED.has(name) ? 'token' : 'app' }, args = await own(ask, there), a = await say(s, other, name, args), b = await say(s, other, name, await own(ask, nowhere)); // (another connection, as the same plan again from the first would be the first’s)
       assert.notEqual(bare(a), bare(b), `one given everything hears the same of either: ${bare(a)} ${JSON.stringify(args)}`); }
   });
 });
@@ -254,6 +288,7 @@ test('what it was given goes into a query as it is only when it’s ids, and oth
 const READS: Record<string, [number, string]> = {
   'spaces.ts': [1, 'roleIn itself, which has turned away what wasn’t given by then'], 'views/people.ts': [1, 'of spaces from `visible`'], 'views/library.ts': [1, 'of spaces from `visible`'], 'views/versions.ts': [1, 'of spaces from `visible`'],
   'bin.ts': [1, 'who removed something that’s in a space from `visible`'], 'items.ts': [1, 'who to tell, once it’s been found and may be changed'], 'own-alerts.ts': [1, 'whose alerts go on with a row that’s being written'], 'store.ts': [3, 'a guard on what’s being written, and whose something is as it’s moved'], 'astra/events.ts': [1, 'a guard on an event for a space `roleIn` has said yes to'],
+  'plans.ts': [1, 'what the things an app has opened are called, for its person looking back: only the front door asks, and never for an app'],
   'pays.ts': [1, 'whether a payment’s owner may change its bill, which says nothing of whoever’s asking'], 'fitness/shares.ts': [11, 'of spaces from `visible`, or of her own as she shows something there on her own screens'],
   'stored.ts': [1, 'which kept answers to forget when something’s gone for good'], 'leave.ts': [3, 'her own copy of everything, and her leaving: neither is a route an app can call'], 'households.ts': [10, 'the spaces themselves, which no app can call'],
 };

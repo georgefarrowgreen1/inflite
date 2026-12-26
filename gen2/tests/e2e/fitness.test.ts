@@ -15,7 +15,7 @@ type Session = Extract<Item, { type: 'activity' }>;
 const open = async (page: Page, path: string) => { await page.evaluate((to) => hands.router.go(to), path); await still(page); };
 const get = async (id: string, who: Someone = c.maya) => (await who.ok('items.get', `/v2/items/${id}`)).item as Session;
 async function until<T>(f: () => Promise<T>, good: (x: T) => boolean, ms = 8000): Promise<T> { let x = await f(); for (const end = Date.now() + ms; Date.now() < end && !good(x);) { await new Promise((r) => setTimeout(r, 60)); x = await f(); } assert.ok(good(x), `it stayed as ${JSON.stringify(x)?.slice(0, 400)}`); return x; }
-const sheet = (page = p) => page.getByRole('dialog'), field = (label: string) => sheet().getByLabel(label, { exact: true }), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = () => sheet().waitFor({ state: 'detached' }), main = (page = p) => page.getByRole('main');
+const sheet = (page = p) => page.getByRole('dialog'), field = (label: string) => sheet().getByLabel(label, { exact: true }), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = async () => { await sheet().waitFor({ state: 'detached' }); await p.locator('.i-gone').waitFor({ state: 'detached' }); }, main = (page = p) => page.getByRole('main');
 /** The week a day is in, as an address. */
 const at = (day: string) => { const f = mondayOf(day); return f === mondayOf(c.today) ? '/fitness' : `/fitness?from=${f}`; }, plan = (title: string, day: string, data: object = {}, more: object = {}) => c.maya.make({ type: 'activity', title, starts: `${day}T09:00:00.000Z`, data: { sport: 'ride', planned: true, done: false, minutes: 60, ...data }, ...more } as never) as Promise<Session>;
 

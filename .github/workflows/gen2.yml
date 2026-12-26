@@ -87,12 +87,16 @@ jobs:
           done
 
   unit:
-    name: Unit tests
+    name: Unit tests, part ${{ matrix.part }} of 3
     runs-on: ubuntu-24.04
     container: &browser
       image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
       options: --init --ipc=host
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - *checkout
       - *accounts
@@ -101,18 +105,18 @@ jobs:
       - &mail1
         name: The first generation's Mail, to compare ours with
         run: npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
-      - run: npm test
+      - run: npm test -- --test-shard=${{ matrix.part }}/3
         working-directory: gen2
 
   browser:
-    name: End to end, part ${{ matrix.part }} of 5
+    name: End to end, part ${{ matrix.part }} of 9
     runs-on: ubuntu-24.04
     container: *browser
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - *checkout
       - *accounts
@@ -120,7 +124,7 @@ jobs:
       - *packages
       - name: Every Worker and a real browser
         working-directory: gen2
-        run: node --test --test-concurrency=1 --test-shard=${{ matrix.part }}/5 "tests/e2e/*.test.ts"
+        run: node --test --test-concurrency=1 --test-shard=${{ matrix.part }}/9 "tests/e2e/*.test.ts"
 
   both:
     name: Both generations together

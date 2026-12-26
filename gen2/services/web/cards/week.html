@@ -16,7 +16,7 @@ const NONE = { full: 'No free time that’s long enough', wet: 'No dry, light ti
 const GONE = { busy: 'Something’s been added at that time since', far: 'There isn’t time to get there any more', wet: 'It’s going to rain then', dark: 'It would be dark', likes: 'You keep that time clear' };
 let open = '';
 const same = (a, b) => Date.parse(a) === Date.parse(b), its = (t) => (t.times || []).find((x) => same(x.start, t.start)) || {};
-const about = (t) => lines(cut(its(t).sky), its(t).leave && `Leave at ${hm(its(t).leave)}`, (t.unchecked || []).includes('weather') && 'Too far ahead for the weather', (t.unchecked || []).includes('travel') && 'Travel wasn’t checked', (t.unchecked || []).includes('dark') && 'It may be dark then');
+const about = (t) => lines(cut(t.about, 400), cut(its(t).sky), its(t).leave && `Leave at ${hm(its(t).leave)}`, (t.unchecked || []).includes('weather') && 'Too far ahead for the weather', (t.unchecked || []).includes('travel') && 'Travel wasn’t checked', (t.unchecked || []).includes('dark') && 'It may be dark then');
 const inline = (t, again) => t.start ? line([short(dayOf(t.start)), hm(t.start)], title(t.title), left(t) ? 'Left out' : lines(again && 'A new time', about(t)), null, left(t) ? 'off' : '') : line(['No time'], title(t.title), NONE[t.none] || 'No time was found');
 function clash(c, n) { const it = n === 1 ? 'It doesn’t clash' : c.unseen ? 'None clash' : 'None of them clash'; return c.unseen ? `${it} with what ${cut(c.app, 40)} can see.` : `${it}.`; }
 /** One of the new things, with its tick and the other times it could be. */
@@ -59,7 +59,7 @@ card('week', { modes: ['inline', 'fullscreen'], draw(c) {
   const yes_ = !n ? opens() : keep(c, change, fit, only ? `Keep ${weekday(dayOf(only.start))}` : all.length > 1 && n === 1 && !left(fit[0]) ? 'Keep 1' : undefined);
   return {
     title: rest ? `Kept ${c.kept}` : full ? title(c.title) : `${title(c.title)}, checked`,
-    sub: full ? lines('New things are green', n < all.length ? found : clash(c, n), n && !c.here && c.mail && byMail(c, n)) : rest ? lines(all.length === 1 ? 'One doesn’t fit any more' : `${all.length} don’t fit any more`, n && !was && (n === 1 ? 'This is a new time' : 'These are new times')) : n && !c.here && c.mail ? lines(found, byMail(c, n)) : found,
+    sub: full ? lines('New things are green', n < all.length ? found : clash(c, n), n && !c.here && (c.mail || c.long) && byMail(c, n)) : rest ? lines(all.length === 1 ? 'One doesn’t fit any more' : `${all.length} don’t fit any more`, n && !was && (n === 1 ? 'This is a new time' : 'These are new times')) : n && !c.here && (c.mail || c.long) ? lines(found, byMail(c, n)) : found,
     ...(full ? { days: days(c, change, all) } : { rows }), acts: [yes_, sent() ? opens() : full ? null : act('closer', 'Look closer', () => closer('closer'), { wait: 'Opening…' })],
   };
 } });

@@ -150,6 +150,7 @@ test('anything else gets the link, and what’s answered to that is a yes to not
   const post = await make({ type: 'task', title: 'Post', data: {} }); let n = 0; const link = async (name: string, args: object, why: string, can: object = LINK) => { assert.equal(asked(await use(name, args, { can })).mode, 'url', why); be(); const r = await use(name, args, { can: LINK, answer: ticks({ s0: true, s1: true }) }); assert.deepEqual([r.isError, of(r).state], [true, 'waiting'], why); };
   await link('add_task', bins, 'shared'); await link('propose_plan', several(own('a', 'Milk'), own('b', 'Bags', { space: 'spc_home' })), 'one of two is shared'); await link('propose_plan', several(...Array.from({ length: 6 }, (_, i) => own(String(i), `T${i}`))), 'six'); await link('remove_item', { id: post.id, version: 1 }, 'removing'); await link('add_note', { title: 'Car', text: 'and a long way to go '.repeat(80) }, 'its words are cut'); await link('propose_plan', several(own('a', 'Milk'), own('b', 'Eggs', { data: { notes: 'and a long way to go '.repeat(80) } })), 'one’s words are cut');
   for (const [more, why] of [[{ scopes: MAIL }, 'can read Mail'], [{ known: false }, 'isn’t known'], [{ known: undefined }, 'isn’t said to be known'], [{ acts: 'ask' }, 'asks in InFlite'], [{ acts: undefined }, 'nothing chosen'], [{ via: 'token' }, 'a key']] as [Partial<Actor>, string][]) { be(more); await link('add_task', { title: `Own ${n++}` }, why); }
+  be(); await link('propose_plan', several(own('a', 'Tea'), own('b', 'Plans', { type: 'document', data: { kind: 'note', body: `<p>${'word '.repeat(80)}</p>` } })), 'its words were cut');
   await link('add_task', { title: 'Pens' }, 'can’t show a form', { elicitation: { url: {} } }); assert.deepEqual(await titles(), ['Post']);
 }));
 test('the answer’s looked at from the start, with the app and the change as they are by then', chats(async ({ use, be, titles }) => {
@@ -171,6 +172,12 @@ test('only a tick that was asked for is one, and one thing that’s wrong spoils
 }));
 test('the same answer twice adds one thing, at one moment or later', chats(async ({ use, titles }, on) => {
   const milk = { title: 'Milk' }, yes = { can: LINK, answer: ticks({ s0: true }) }; asked(await use('add_task', milk, { can: LINK })); on(4 * MINUTE); const all = await Promise.all([1, 2, 3].map(() => use('add_task', milk, yes))); for (const r of [...all, await use('add_task', milk, yes), await use('add_task', milk, { can: LINK })]) assert.deepEqual([r.resultType, of(r).state, of(r).change], ['complete', 'done', of(all[0]).change]); assert.deepEqual(await titles(), ['Milk']);
+}));
+test('a job started after the form was shown: its answer keeps nothing, and while the job’s on nothing’s asked by one', chats(async ({ use, core, titles }) => {
+  const front = { ...claude, via: 'system' as const }, { id } = await core.ok(front, 'jobs.suggest', { body: { name: 'Plan my week', say: 'Plan it.', days: [7], at: '18:00', client: null, mailed: false } }); await core.ok(maya, 'jobs.answer', { params: { id }, body: { yes: true } });
+  assert.equal(asked(await use('add_task', { title: 'Milk' }, { can: LINK })).mode, 'form'); assert.equal((await use('start_job', { name: 'Plan my week' })).isError, undefined);
+  const r = await use('add_task', { title: 'Milk' }, { can: LINK, answer: ticks({ s0: true }) }); assert.equal(r.resultType, 'complete'); assert.equal(of(r).state, 'waiting'); assert.deepEqual(await titles(), []);
+  const q = await use('add_task', { title: 'Eggs' }, { can: LINK }); if (q.resultType === 'input_required') assert.equal(asked(q).mode, 'url'); assert.deepEqual(await titles(), []);
 }));
 test('an answer to a form that was never sent approves nothing, in this version or an older one', chats(async ({ use, raw, titles, core }) => {
   assert.equal(asked(await use('add_task', { title: 'Milk' }, { can: LINK, answer: ticks({ s0: true }) })).mode, 'form', 'it’s asked, as if nothing had been said'); assert.equal(of(await use('add_task', { title: 'Eggs' })).state, 'waiting');

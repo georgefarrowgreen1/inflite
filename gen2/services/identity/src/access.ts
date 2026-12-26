@@ -6,7 +6,7 @@ import { DAY, KEPT, type C } from './env.ts';
 import { connected } from './gen1.ts';
 import { ALLOWS, allowsOf, heldOf, mayConnect, paced, pacedOut } from './holds.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
-import { askedOf, changed, hasReadMail, isOver, keptOf, readsMail, reachOf, wider } from './reach.ts';
+import { askedOf, changed, hasReadMail, isOver, keptOf, onceOf, readBy, readsMail, reachOf, wider, written } from './reach.ts';
 import { VIA } from './recover.ts';
 import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
 import { accountOf, dropCookie, endAsked, endSessions, must, noted, OPENS, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
@@ -27,7 +27,8 @@ export const UNKNOWN = 'InFlite can’t check who made it, so it can’t take it
 const FEW = 5;
 /** What an app or a token has done, in a few words, by the name of the route or by what it takes. (null: a step of something that's counted by its end) */
 const DID: Record<string, string | null> = {
-  'day.get': 'Read your day', 'day.gaps': 'Looked for free time', 'me.get': 'Read who you are', search: 'Searched', 'file.get': 'Opened a file', 'file.version': 'Opened a file', 'file.start': null, 'file.part': null, 'file.finish': 'Added a file', 'journal.undo': 'Undid a change', 'access.want': 'Asked to see more', 'fitness.week': 'Read your training', 'routes.plan': 'Planned a route', 'mail.attach': null,
+  'day.get': 'Read your day', 'day.gaps': 'Looked for free time', 'plans.wish': 'Looked for free time', 'me.get': 'Read who you are', search: 'Searched', 'file.get': 'Opened a file', 'file.version': 'Opened a file', 'file.start': null, 'file.part': null, 'file.finish': 'Added a file', 'journal.undo': 'Undid a change', 'access.want': 'Asked to see more', 'fitness.week': 'Read your training', 'routes.plan': 'Planned a route', 'mail.attach': null,
+  'jobs.suggest': 'Suggested a job', 'jobs.start': 'Started a job', 'jobs.finish': 'Finished a job',
   'items:read': 'Read your things', 'notes:read': 'Read your notes and files', 'items:write': 'Changed your things', 'people:read': 'Read about your people', 'mail:read': 'Read your mail', 'mail:send': 'Sent mail as you', 'likes.get': 'Read how you like things', 'likes.suggest': 'Suggested something to remember', 'plans:write': 'Proposed a plan', 'rides:read': 'Read your rides', 'rides:write': 'Saved a ride', 'health:write': 'Added health readings', 'weather:read': 'Read your weather', 'money:read': 'Read your money',
 };
 const specOf = (route: string): RouteSpec | undefined => Object.hasOwn(routes, route) ? routes[route as RouteName] : undefined;
@@ -42,7 +43,7 @@ function latelyOf(uses: Use[], id: string): { lately?: { say: string; n: number 
 /** An app, as it's listed. */
 function appOf(s: App, uses: Use[], now: number, here: string, who: Allows): Way {
   const reach = reachOf(s, now, 'app');
-  return { id: s.id, kind: 'app', name: s.name, scopes: reach.scopes, ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === here, reach, asked: askedOf(s), known: !!s.known, ...(s.reach === null ? { first: true } : {}), ...heldOf(s, who) };
+  return { id: s.id, kind: 'app', name: s.name, scopes: reach.scopes, ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === here, reach, asked: askedOf(s), /* (left out for one from before that was noted) */ ...(s.known === null ? {} : { known: !!s.known }), ...(s.reach === null ? { first: true } : {}), ...heldOf(s, who) };
 }
 export const access = {
   async 'access.list'(c: C<'access.list'>) {
@@ -82,12 +83,12 @@ export const access = {
       // (the front door's sign-in library lets go of an app for good the first time it's refused, so nothing said here would let it in again)
       if (isOver(was.until, now)) throw new Refused('cannot', 'Its time is up. To let it in again, connect it again from the app.');
       if ([...b.scopes ?? [], ...b.more?.scopes ?? []].some((s) => !asked.includes(s))) throw new Refused('cannot', 'It never asked for that. To give it more, connect it again from the app.', { field: 'scopes' });
-      const to = changed(was, b, now); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
+      const to = changed(was, b, now, onceOf(row)); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
       if (b.acts === 'chat' && !row.known) throw new Refused('cannot', UNKNOWN, { field: 'acts' });
       if (!c.actor.fresh && wider(was, to)) throw new Refused('confirm');
       // (that it could read Mail is never forgotten: it may still say something it read there)
-      const mailed = hasReadMail(row) || readsMail([...to.scopes, ...to.more?.scopes ?? []]);
-      if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]', mailed = CASE WHEN ?7 THEN 1 ELSE mailed END WHERE account = ?1 AND id = ?2 AND reach IS ?5 AND scopes = ?6 RETURNING id").bind(a, id, JSON.stringify(to), JSON.stringify(asked), row.reach, row.scopes, Number(mailed)).first()) continue;
+      const mailed = hasReadMail(row) || readsMail([...to.scopes, ...to.more?.scopes ?? []]); if (mailed) await readBy(db, a, row.name).run();
+      if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]', mailed = CASE WHEN ?7 THEN 1 ELSE mailed END WHERE account = ?1 AND id = ?2 AND reach IS ?5 AND scopes = ?6 RETURNING id").bind(a, id, written(to, row), JSON.stringify(asked), row.reach, row.scopes, Number(mailed)).first()) continue;
       if (JSON.stringify(to) !== JSON.stringify(was)) { await noted(db, a, `Changed what ${row.name} may reach`, c.place, now, 'reach').run(); c.touch(a, 'account'); }
       return { access: appOf((await find()) ?? { ...row, reach: JSON.stringify(to) }, (await db.prepare(LATELY).bind(a, lately(now)).all<Use>()).results, now, c.actor.access, allowsOf(await db.prepare(ALLOWS).first<string>('v'))) };
     }
@@ -115,9 +116,9 @@ export const access = {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), id = newId('app'), name = plain(b.name) || 'An app', now = c.now.getTime(); if (b.grant.length < 32) throw new Refused('bad_request'); await mayConnect(db, !!b.known);
     // (as they chose, put in order. Said nothing of, it's what it was let do, and nothing of anyone else's)
     const reach = changed({ scopes: [], spaces: [], acts: 'ask', until: null }, b.reach ?? { scopes: b.scopes }, now), asked = askedOf({ scopes: '[]', reach: '', asked: JSON.stringify([...b.asked ?? [], ...reach.scopes]) }); if (reach.acts === 'chat' && !b.known) reach.acts = 'ask';
-    // (one that's connected again is a new row here, and still what it was: another of theirs by that name that had read Mail says so for it)
-    const mailed = readsMail(reach.scopes) || (await db.prepare('SELECT scopes, reach, mailed FROM apps WHERE account = ? AND name = ?').bind(a.id, name).all<App>()).results.some(hasReadMail);
-    await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, reach, asked, known, created, site, mailed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, '[]', JSON.stringify(reach), JSON.stringify(asked), Number(!!b.known), now, b.site ?? null, mailed ? 1 : null), noted(db, a.id, b.known ? `Let ${name} in` : `Let in an app that calls itself “${name}”`, c.place, now)]);
+    // (one that's connected again is a new row here, and still what it was: any by that name that has read their Mail, whether or not it's still let in, says so for it)
+    const mailed = readsMail([...reach.scopes, ...reach.more?.scopes ?? []]) || !!await db.prepare('SELECT 1 FROM read_mail WHERE account = ? AND name = ?').bind(a.id, name).first() || (await db.prepare('SELECT scopes, reach, mailed FROM apps WHERE account = ? AND name = ?').bind(a.id, name).all<App>()).results.some(hasReadMail);
+    await db.batch([...(mailed ? [readBy(db, a.id, name)] : []), db.prepare('INSERT INTO apps (id, hash, account, name, scopes, reach, asked, known, created, site, mailed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, '[]', JSON.stringify(reach), JSON.stringify(asked), Number(!!b.known), now, b.site ?? null, mailed ? 1 : null), noted(db, a.id, b.known ? `Let ${name} in` : `Let in an app that calls itself “${name}”`, c.place, now)]);
     warn(c, a.id, 'An app was let in', `${b.known ? name : `An app that calls itself “${name}”`} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
   },
   /** Whose it is comes from what's kept of the app or token, never from who asks. `held`: it's paused by now, by this or by anything else, so it isn't given what it asked for. */

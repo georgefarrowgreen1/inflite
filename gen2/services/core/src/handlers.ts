@@ -11,6 +11,7 @@ import { healthViews } from './health.ts';
 import { homeViews } from './homes.ts';
 import { households } from './households.ts';
 import { items } from './items.ts';
+import { jobs } from './jobs.ts';
 import { journal } from './journal.ts';
 import { leave } from './leave.ts';
 import { leftViews } from './left.ts';
@@ -19,6 +20,7 @@ import { olderViews } from './older-left.ts';
 import { photoViews } from './photos.ts';
 import { pinViews } from './pins.ts';
 import { plans } from './plans.ts';
+import { wishes } from './wishes.ts';
 import { roomViews } from './room.ts';
 import { rules } from './rules.ts';
 import { sync } from './sync.ts';
@@ -46,7 +48,7 @@ import { choiceViews } from './weather/choices.ts';
 import { moreViews } from './weather/more.ts';
 import { weatherNoticeViews } from './weather/notices.ts';
 /** Every route core answers. The type is the check that none is missing. */
-export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...journal, ...rules, ...likes, ...outside, ...leave, ...dayViews, ...gapViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews,
+export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...jobs, ...wishes, ...journal, ...rules, ...likes, ...outside, ...leave, ...dayViews, ...gapViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews,
   ...homeViews, ...carryViews, ...versionViews, ...binViews, ...pinViews, ...roomViews, ...photoViews, ...ridingViews, ...moreViews, ...choiceViews, ...weatherNoticeViews, ...healthViews,
   ...investViews, ...incomeViews, ...findViews, ...planViews, ...pastViews, ...watchViews, ...tallyViews, ...tieViews,
   ...astraViews, ...astraNewViews, ...alongViews, ...leftViews, ...olderViews };

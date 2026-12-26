@@ -13,13 +13,13 @@ import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
 import { forgotten, readInside, wordsInside } from './inside.ts';
 import { alertsOf, keepAlerts, onlyOwn } from './own-alerts.ts';
-import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
+import { canEdit, mayHave, mayWrite, visible } from './spaces.ts';
 import { swapped, taken } from './stored.ts';
 import { tidied } from './views/pool.ts';
 import { addDays, dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
-export { visible, canEdit, mayRead, mayWrite, typesFor } from './spaces.ts';
+export { visible, canEdit, mayRead, mayWrite, mayHave, typesFor } from './spaces.ts';
 
 /** An item as it's kept. `links` and `data` are JSON. */
 export interface Row {
@@ -68,7 +68,7 @@ const ITEM_GONE = 'That isn’t here any more.', onlyTheirs = async (db: D1Datab
 /** One item this person may see. Someone else's, a removed one and one that never was all read the same. */
 export async function find(db: D1Database, actor: Actor, id: string, o: { gone?: boolean } = {}): Promise<Row> {
   const r = await db.prepare('SELECT * FROM items WHERE id = ?1').bind(id).first<Row>();
-  if (!r || (r.deleted !== null && !o.gone) || !mayRead(actor, r.type) || !(await visible(db, actor)).includes(r.space)) throw new Refused('not_found', ITEM_GONE);
+  if (!r || (r.deleted !== null && !o.gone) || !mayHave(actor, r) || !(await visible(db, actor)).includes(r.space)) throw new Refused('not_found', ITEM_GONE);
   if (r.type === 'activity' && outside(actor) && await onlyTheirs(db, id)) throw new Refused('not_found', ITEM_GONE);
   return r;
 }

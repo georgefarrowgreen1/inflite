@@ -32,11 +32,15 @@ const SWIPES = 'GestureEvent' in globalThis;
 function lineTo(path: string, by?: Element | null) {
   const on = by?.closest('#main') && by.closest('a, button'), all = [...(on ? [on] : []), ...document.querySelectorAll(`#main a[href="${CSS.escape(path)}"]`)]; for (const a of all) { const r = lineOf(a); if (r) return r; } return null;
 }
+/** Another part of the same place, that has a row of them, is to the side it's on in that. */
+function sideOf(is: Move | null, was: string, next: string): Move | null {
+  if (is !== 'place') return is; const all = [...document.querySelectorAll('.i-parts a')].map((a) => a.getAttribute('href')!.split('?')[0]), [a, b] = [was, next].map((x) => all.indexOf(x.split('?')[0])) as [number, number]; return a < 0 || b < 0 ? is : b > a ? 'on' : 'back';
+}
 function move(was: Where, next: Where, set: () => void, after: (first?: boolean) => void, popped?: PopStateEvent): boolean {
   settle(); const by = nth() - n, mine = performance.now() - when < 700;
   // (nothing moves under a sheet, or round something that's being typed in. And what the browser has already moved isn't moved twice)
   if (popped && (popped.hasUAVisualTransition || SWIPES && !mine) || document.hidden || document.querySelector('dialog[open]') || document.activeElement?.matches(FIELD)) return false;
-  const is = moveOf(was, next, by, room(), dayAt(Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now())), page = () => document.getElementById('pane'); if (!is) return false;
+  const is = sideOf(moveOf(was, next, by, room(), dayAt(Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now())), was.under, next.under), page = () => document.getElementById('pane'); if (!is) return false;
   if (is === 'shrink') { const p = page(); return !!p && shrink(p, set, () => { after(true); requestAnimationFrame(() => requestAnimationFrame(() => after())); }, () => lineTo(was.path)); }
   const from = is === 'grow' ? lineTo(next.path, mine ? pressed : null) : null;
   // (once it's drawn, which is as soon as this is done. It's put where it goes before it's seen)

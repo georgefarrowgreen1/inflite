@@ -32,7 +32,7 @@ function Question({ id, of: q, other, onOther, onNone, onDone }: { id: string; o
     try { await confirmThen(() => call('access.more', { params: { id }, body })); onDone(body.yes, body.yes && body.hour ? timeAt(zone, q.reach.more && Date.parse(q.reach.more.until) > Date.now() ? q.reach.more.until : Date.now() + 36e5) : null); }
     catch (e) { const f = failed(e); if (f.code === 'changed_elsewhere') onOther(); else if (f.code === 'not_found') onNone(f); else throw e; }
   }, name), yes = (hour: boolean) => put({ yes: true, what: q.what, hour, ...(shared && { spaces: picked }) }, hour ? 'hour' : 'end'), off = !!doing.busy || shared && !picked.length;
-  return <Page title={s.title} hello={<Asker name={q.name} title={s.title} />} lead={other ? 'It’s asking for this now, and not what was here before.' : 'It asked for this just now.'}
+  return <Page title={s.title} hello={<Asker name={q.name} known={q.known} title={s.title} />} lead={other ? 'It’s asking for this now, and not what was here before.' : 'It asked for this just now.'}
     actions={<><Button kind="go" wide disabled={off} onClick={() => yes(true)}>{doing.busy === 'hour' ? 'Letting it' : s.hour}</Button><Button wide disabled={off} onClick={() => yes(false)}>{doing.busy === 'end' ? 'Letting it' : 'Until I end it'}</Button><Button kind="plain" wide disabled={!!doing.busy} onClick={() => put({ yes: false, what: q.what }, 'no')}>Not now</Button></>}
     links={<Text size={2} tone="mut">{[s.after, s.ends].filter(Boolean).join(' ')}</Text>}>
     <Stack>{not && <Heed>{`${not} Anything you let it see goes to whoever made it.`}</Heed>}{s.heed && <Heed>{s.heed}</Heed>}
