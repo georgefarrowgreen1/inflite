@@ -377,6 +377,8 @@ export class Account {
     await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6)
       ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
       .bind(this.account, c.id, kept.fields || kept.tokens ? await this.lockUp(c.id, kept) : null, keyHash, who, now, going(had) && same ? 1 : 0).run();
+    // (one that began with the last sign-in, while this was being done, ends here, and what it was part way through sending isn't gone on with in somebody else's)
+    if (c.store) { await this.halt(c.id); if (!same) this.forget(`going:${c.id}`); }
     this.tokens.delete(c.id); this.forget(`begun:${c.id}`); this.forget(`quiet:${c.id}`); await this.log(c.id, 'connected', 'Connected');
     if (c.pull || c.push || c.store) this.timer(`sync:${c.id}`, now); this.noteConnections();
   }
@@ -554,7 +556,7 @@ export class Account {
       if (c.push) { sent = await this.pushOut(c, actor, api, h, stopped); if (sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, sent).run(); await this.log(id, 'changed', `Changed ${sent === 1 ? 'one thing' : `${sent} things`} there`, sent); } }
       if (!full) { if (sent) this.noteConnections(); return; }
       if (c.store) {
-        const k = `going:${id}`, r = await tend({ env: this.env, actor: system(this.account), store: c.store, api, now: () => this.d.now(), stopped, touched: (t) => { h.touched.push(...t); }, flush: () => this.flush(h), recall: () => this.recall(k), remember: (v) => this.remember(k, v), forget: () => this.forget(k), since: row.cursor, got: async (v) => { await this.env.DB.prepare('UPDATE connections SET cursor = ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, v).run(); } });
+        const k = `going:${id}`, r = await tend({ env: this.env, actor: system(this.account), store: c.store, api, now: () => this.d.now(), stopped, touched: (t) => { h.touched.push(...t); }, flush: () => this.flush(h), recall: () => this.recall(k), remember: (v) => this.remember(k, v), forget: () => this.forget(k), who: row.who ?? c.name, since: row.cursor, got: async (v) => { await this.env.DB.prepare('UPDATE connections SET cursor = ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, v).run(); } });
         if (r.sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, r.sent).run(); await this.log(id, 'changed', `Moved ${r.sent === 1 ? 'one file' : `${r.sent} files`} there`, r.sent); }
         if (r.back) await this.log(id, 'read', `Brought ${r.back === 1 ? 'one file' : `${r.back} files`} back`, r.back); more = r.more; soon = r.in ?? 0; stopped();
         // (nothing of theirs is only there now, so it's let go of, as they asked)

@@ -1,7 +1,7 @@
 // Keeping someone's files in their own Google Drive. Core says what's to be done, one thing at a time, and holds the
 // files until each has been checked there; this carries them. A file goes in pieces, and where it had got to is written
 // down after each, so that a large one stopped part way goes on from there.
-import { NoRoom, Refused, SignedOut, TryLater, type Actor, type AnswerOf, type Api, type BodyOf, type InStore, type Store, type Touched } from '@inflite/contract';
+import { NoRoom, Refused, SignedOut, TryLater, type Actor, type AnswerOf, type Api, type BodyOf, type InStore, type Seen, type Store, type Touched } from '@inflite/contract';
 import { newId, rawCall } from '@inflite/server';
 import { Stopped, apiFor } from './runtime.ts';
 import { connectorOf } from './connections.ts';
@@ -13,21 +13,31 @@ const PIECE = 8 * 1024 ** 2, LONG = 3 * 60e3, FOLDER = 'InFlite', OLDER = 'Earli
 export interface Hands {
   env: Env; actor: Actor; store: Store; api: Api; now(): number; stopped(): void; touched(t: Touched[]): void; /** tells their screens so far */ flush(): Promise<void>;
   /** where a file had got to, kept over a restart */ recall(): string | undefined; remember(v: string): void; forget(): void;
-  /** where its list of changes had got to */ since: string | null; got(cursor: string): Promise<void>;
+  /** whose Drive this run is signed in to */ who: string; /** where its list of changes had got to */ since: string | null; got(cursor: string): Promise<void>;
 }
 interface Going { key: string; to: string; size: number }
 async function core<N extends 'drive.next' | 'drive.did' | 'drive.told'>(h: Hands, name: N, body?: BodyOf<N>): Promise<AnswerOf<N>> { const r = await asking(h.env.CORE, h.actor, name, { body }); if (r.touched.length) { h.touched(r.touched); await h.flush(); } return r.body; }
 /** The Drive their files are in, or null. */
 export const holding = async (env: Env, actor: Actor) => (await asking(env.CORE, actor, 'files.room')).body.drive ?? null;
+const handFor = (env: Env, d: Deps, actor: Actor) => {
+  const c = connectorOf(d, STORE), token = (bad?: string) => inside(env, actor.account, 'access', STORE, bad);
+  return { c, api: apiFor({ env, deps: d, connector: c, actor, fields: {}, signal: new AbortController().signal, token, wait: 60 * 60e3, most: 2 ** 31, say: () => {}, mail: async () => {}, reads: () => {} }) };
+};
+/** What one of their files there is now, for core. Nothing: it isn't there, or can't be seen. */
+export async function lookAt(env: Env, d: Deps, actor: Actor, file: string): Promise<{ now?: Seen }> {
+  const { c, api } = handFor(env, d, actor); try { const now = await c.store!.look({ api, file }); return now ? { now } : {}; } catch (e) { if (e instanceof Refused) throw e; throw new Refused(e instanceof SignedOut ? 'source_signed_out' : 'source_down'); }
+}
 /** The bytes of a file in someone's Drive, for core, which has already looked at who may have them. */
 export async function readFrom(env: Env, d: Deps, actor: Actor, q: { file: string; from?: number; size?: number }): Promise<Response> {
-  const c = connectorOf(d, STORE), token = (bad?: string) => inside(env, actor.account, 'access', STORE, bad);
-  const api = apiFor({ env, deps: d, connector: c, actor, fields: {}, signal: new AbortController().signal, token, wait: 60 * 60e3, most: 2 ** 31, say: () => {}, mail: async () => {}, reads: () => {} });
+  const { c, api } = handFor(env, d, actor);
   try { const r = await c.store!.read({ api, ...q }); if (!r) throw new Refused('not_found'); const long = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '')?.[1] ?? (r.status === 200 && !r.headers.get('content-encoding') ? r.headers.get('content-length') : null);
     return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', ...long ? { 'x-whole': long } : {} } }); } catch (e) {
     if (e instanceof Refused) throw e; if (e instanceof SignedOut) throw new Refused('source_signed_out'); if (!(e instanceof TryLater)) broke('store:read', e);
     // (a no that'd be a no again: asking later won't change it)
-    const status = (e as { status?: number }).status ?? 0; if (status >= 400 && status < 500) throw new Refused('cannot'); throw new Refused('source_down', undefined, { retry: e instanceof TryLater ? Math.ceil(e.seconds) : 60 });
+    const status = (e as { status?: number }).status ?? 0;
+    // (there's no such piece of it now: it's shorter than it was, which core sees by its length)
+    if (status === 416) return new Response(' ', { headers: { 'x-whole': '0' } });
+    if (status >= 400 && status < 500) throw new Refused('cannot'); throw new Refused('source_down', undefined, { retry: e instanceof TryLater ? Math.ceil(e.seconds) : 60 });
   }
 }
 /** A piece of a file, from core. */
@@ -39,7 +49,10 @@ async function piece(h: Hands, key: string, from: number, size: number): Promise
 const whole = (x: { at: number } | InStore | null): x is InStore => !!x && 'file' in x;
 async function send(h: Hands, job: { key: string; name: string; mime: string; size: number }, folder: string): Promise<InStore> {
   const was = h.recall(), had = was ? JSON.parse(was) as Going : null; let to = '', so: { at: number } | InStore | null = null;
-  if (had?.key === job.key && had.size === job.size) { so = await h.store.at({ api: h.api, to: had.to, size: job.size }); to = had.to; }
+  if (had?.key === job.key && had.size === job.size) { so = await h.store.at({ api: h.api, to: had.to, size: job.size }); to = had.to;
+    // (finished a while ago, and never said to be: they may have deleted it or changed it there since, and then it isn't this file any more)
+    if (whole(so)) { const now = await h.store.look({ api: h.api, file: so.file }); if (!now || now.trashed || now.md5 !== so.md5 || now.size !== so.size) so = null; }
+  }
   if (!so) { h.forget(); to = await h.store.begin({ api: h.api, folder, name: job.name, mime: job.mime, size: job.size }); so = { at: 0 }; h.remember(JSON.stringify({ key: job.key, to, size: job.size } satisfies Going)); }
   for (let stuck = 0; !whole(so);) {
     h.stopped(); const from: number = so.at, size = Math.min(PIECE, job.size - from); if (size <= 0) throw new TryLater(300, 'it has it all, and won’t say so');
@@ -71,7 +84,7 @@ export async function tend(h: Hands): Promise<{ more: boolean; /** seconds until
       }
       else if (job.do === 'put') { const to = await folders(job.old); await store.put({ api, file: job.file, name: job.name, folder: to, other: job.old ? folder : n.older }); await core(h, 'drive.did', { did: 'put', key: job.key, name: job.name, old: job.old }); }
       else {
-        const s = await send(h, job, await folders(job.old)); h.stopped(); const { ok } = await core(h, 'drive.did', { did: 'sent', key: job.key, file: s.file, md5: s.md5, size: s.size, name: job.name, old: job.old });
+        const s = await send(h, job, await folders(job.old)); h.stopped(); const { ok } = await core(h, 'drive.did', { did: 'sent', key: job.key, file: s.file, md5: s.md5, size: s.size, who: h.who, name: job.name, old: job.old });
         // (it isn't what's here, or isn't wanted any more: the one there goes, and never the one here)
         if (ok) sum.sent++; else await store.bin({ api, file: s.file }); h.forget();
       }

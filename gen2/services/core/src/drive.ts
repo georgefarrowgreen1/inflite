@@ -56,11 +56,15 @@ export async function bring(env: Env, key: string): Promise<boolean> {
   if (await db.prepare('SELECT 1 AS x FROM stored WHERE key = ?1 AND place IS NULL AND gone IS NULL').bind(key).first()) return true; await env.FILES.delete(key); return false;
 }
 /** Someone's leaving InFlite, and their Drive goes with them: what others have too is brought here first. What can't be in the time there is stays only in their Drive. */
-async function leaving(env: Env, account: string): Promise<void> {
+async function leaving(c: Ctx): Promise<void> {
+  const env = c.env, account = c.actor.account;
   // (from here on nothing more goes there: if they stay after all, it has all come back and it's disconnected)
   await env.DB.prepare("UPDATE drives SET state = 'back', many = NULL WHERE account = ?1 AND state = 'on'").bind(account).run();
-  const tried: string[] = [], until = Date.now() + 100e3, one = () => env.DB.prepare(`SELECT s.key FROM stored s WHERE ${IN} AND s.key NOT IN (SELECT value FROM json_each(?2)) AND (${OTHERS('?1')} OR EXISTS (SELECT 1 FROM items i JOIN members m ON m.space = i.space AND m.account <> ?1 WHERE ${DOC} AND ${FILE} = +s.key AND i.deleted IS NULL)) LIMIT 1`).bind(account, JSON.stringify(tried)).first<{ key: string }>();
-  for (let r; Date.now() < until && (r = await one());) { const { key } = r; tried.push(key); await bring(env, key).catch((e: unknown) => { if (!(e instanceof Refused)) broke('drive:leaving', e); }); }
+  const tried: string[] = [], until = Date.now() + 100e3, one = () => env.DB.prepare(`SELECT s.key, s.place FROM stored s WHERE ${IN} AND s.key NOT IN (SELECT value FROM json_each(?2)) AND (${OTHERS('?1')} OR EXISTS (SELECT 1 FROM items i JOIN members m ON m.space = i.space AND m.account <> ?1 WHERE ${DOC} AND ${FILE} = +s.key AND i.deleted IS NULL)) LIMIT 1`).bind(account, JSON.stringify(tried)).first<{ key: string; place: string }>();
+  for (let r; Date.now() < until && (r = await one());) { const { key, place: file } = r; tried.push(key);
+    // (as they last left it there. Twice, as they may be changing it at that moment)
+    for (let i = 0; i < 2; i++) try { const { now } = env.LIVE ? (await ask(env.LIVE, itself(account), 'drive.now', { query: { file } })).body : {}; if (now) await seen(c, [now]); if (await bring(env, key)) break; } catch (e) { if (!(e instanceof Refused)) broke('drive:leaving', e); }
+  }
 }
 /** For the batch that takes the rest of them. */
 export const driveGone = (db: D1Database, account: string): D1PreparedStatement[] => [db.prepare("UPDATE stored SET holder = '', lost = 1 WHERE holder = ?1 AND place IS NOT NULL").bind(account), db.prepare('DELETE FROM drives WHERE account = ?1').bind(account)];
@@ -107,8 +111,9 @@ async function seen(c: Ctx, all: { file: string; gone?: boolean; trashed?: boole
     if (s.gone !== null) { if (s.trashed && !away) { await c.env.FILES.delete(s.key); await db.prepare('DELETE FROM stored WHERE key = ?1 AND gone IS NOT NULL').bind(s.key).run(); } continue; }
     if (away) {
       if (x.gone ? s.lost : s.trashed) continue;
-      for (const r of await rows()) await erase(c, r, { say: `“${clip(r.title, 80)}” was deleted in Google Drive` });
-      await db.batch([x.gone ? db.prepare('UPDATE stored SET lost = ?2 WHERE key = ?1').bind(s.key, now) : db.prepare('UPDATE stored SET trashed = ?2, lost = NULL WHERE key = ?1').bind(s.key, s.lost ?? now), ...x.gone ? [db.prepare('DELETE FROM versions WHERE key = ?1').bind(s.key)] : []]); continue;
+      const here = await rows(), when = here.length ? now : s.lost ?? s.trashed ?? now;
+      for (const r of here) await erase(c, r, { say: `“${clip(r.title, 80)}” was deleted in Google Drive` });
+      await db.batch([x.gone ? db.prepare('UPDATE stored SET lost = ?2 WHERE key = ?1').bind(s.key, when) : db.prepare('UPDATE stored SET trashed = ?2, lost = NULL WHERE key = ?1').bind(s.key, when), ...x.gone ? [db.prepare('DELETE FROM versions WHERE key = ?1').bind(s.key)] : []]); continue;
     }
     // it's there. If it wasn't, whatever went to the Bin for that comes out of it, and what they'd put there themselves stays
     const went = s.lost ?? s.trashed; if (went) {
@@ -159,7 +164,7 @@ export const driveViews: Pick<Handlers<'core', Env>, 'drive.look' | 'drive.set' 
     const s = await db.prepare('SELECT size FROM stored WHERE key = ?1 AND account = ?2 AND gone IS NULL AND place IS NULL').bind(key, me).first<{ size: number }>();
     if (!s || d.state !== 'on' || s.size !== b.size || await md5Of(c.env, key) !== b.md5) { if (s) await db.prepare('UPDATE stored SET wait = ?2 WHERE key = ?1').bind(key, +c.now + HOUR).run(); return { ok: false }; }
     // (asked again as it's written down: checking a large one takes a while, and they may have let go of their Drive meanwhile)
-    const moved = await db.prepare("UPDATE stored SET place = ?3, holder = ?2, md5 = ?4, called = ?5, old = ?6, spare = 1, wait = NULL WHERE key = ?1 AND account = ?2 AND gone IS NULL AND place IS NULL AND EXISTS (SELECT 1 FROM drives WHERE account = ?2 AND state = 'on' AND who = ?7) RETURNING key").bind(key, me, b.file, b.md5, b.name, b.old ? 1 : 0, d.who).first(); if (!moved) return { ok: false };
+    const moved = await db.prepare("UPDATE stored SET place = ?3, holder = ?2, md5 = ?4, called = ?5, old = ?6, spare = 1, wait = NULL WHERE key = ?1 AND account = ?2 AND gone IS NULL AND place IS NULL AND EXISTS (SELECT 1 FROM drives WHERE account = ?2 AND state = 'on' AND who = ?7) RETURNING key").bind(key, me, b.file, b.md5, b.name, b.old ? 1 : 0, b.who).first(); if (!moved) return { ok: false };
     await db.prepare('UPDATE drives SET used = used + ?2 WHERE account = ?1').bind(me, b.size).run(); await spared(c.env, me, [key]).catch((e: unknown) => broke('drive:spare', e)); c.touch(me); return { ok: true };
   },
   async 'drive.told'(c) {
@@ -170,5 +175,5 @@ export const driveViews: Pick<Handlers<'core', Env>, 'drive.look' | 'drive.set' 
     if (b.full !== undefined) { await db.prepare('UPDATE drives SET full = ?2 WHERE account = ?1').bind(me, b.full ? +c.now + 6 * HOUR : null).run(); if (!!d.full !== b.full) c.touch(me); }
     if (b.changes?.length) await seen(c, b.changes); return { ok: true };
   },
-  async 'drive.leave'(c) { await leaving(c.env, c.actor.account); return { ok: true }; },
+  async 'drive.leave'(c) { await leaving(c); return { ok: true }; },
 };

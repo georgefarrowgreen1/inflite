@@ -19,7 +19,7 @@ import { olderViews } from './older-left.ts';
 import { remember, vapid, type Sub } from './push.ts';
 import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
-import { STORE, readFrom } from './store.ts';
+import { STORE, lookAt, readFrom } from './store.ts';
 import { tellAll } from './tell.ts';
 import { actorOf, broke, byScreen, inside, type Deps, type Env } from './types.ts';
 
@@ -84,6 +84,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   'push.also': async (c) => { const r = await c.env.DB.prepare('UPDATE devices SET also = ?3 WHERE account = ?1 AND hash = ?2 AND only IS NULL').bind(c.mine, c.body.id, c.body.also ? 1 : null).run(); if (!r.meta.changes) throw new Refused('not_found', 'That device isn’t here any more.'); return ok; },
 
   'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell.map((t) => ({ ...t, kind: t.kind ?? 'account' })), { now: d.now() }); return ok; },
+  'drive.now': (c) => lookAt(c.env, d, c.actor, c.query.file),
   'drive.read': (c) => readFrom(c.env, d, c.actor, c.query),
   'drive.tend': async (c) => { await inside(c.env, c.mine, 'nudge', `sync:${STORE}`); return ok; },
   'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },

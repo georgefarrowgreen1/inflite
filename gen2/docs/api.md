@@ -3168,6 +3168,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.titles` | mail | What these conversations are about: only theirs, and only what’s still here |
 | `mail.stopped` | mail | What came of asking |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
+| `drive.now` | live | What a file in their Google Drive is now. Nothing: it isn’t there, or can’t be seen |
 | `drive.read` | live | A file in their Google Drive, or a piece of it |
 | `drive.tend` | live | There’s something to do with their Drive |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
