@@ -1,6 +1,6 @@
 # Assistants, the next generation
 
-Asked for on 26 December 2026. Not approved yet: the owner reads this first. The mock-up, "InFlite for assistants", shows each screen.
+Asked for on 26 December 2026. Not approved yet: the owner reads this first. Refined the same day, when the owner asked for it to be better still. The mock-up, "InFlite for assistants", shows each screen.
 
 ## Why
 
@@ -10,6 +10,8 @@ This makes the connection safer first, then more useful. It's read from InFlite 
 
 ## Goals
 
+- Connecting Claude starts with one button, and letting it in fits on one phone screen.
+- An assistant starts with little, and asks for more only when it's needed, for an hour if that's enough.
 - Someone decides what an assistant sees, whose things, what it may change, and for how long. They can change their mind in InFlite, without connecting again.
 - An assistant can add and change someone's own things at once, with Undo. Anything else waits for their yes.
 - They can see what it did, and InFlite stops one that's reading far more than it should.
@@ -24,25 +26,48 @@ It would be a failure if:
 - an assistant limited to someone's own things was given one word from a shared space;
 - a permission that was taken away still worked on the next request;
 - anything shared, removed or about money was done without a yes;
+- a link somebody made up could open a page saying an assistant had asked for something;
 - going back a release gave an assistant more than it was allowed.
+
+## Where it starts
+
+**Settings, Assistants** leads with Claude and one button, Add. It opens [Claude's own window](https://claude.com/docs/connectors/building/directory-vs-custom) with InFlite's name and address filled in. The person presses Add there, then Connect, and InFlite asks what it may do. Claude shows that the details came from a link, and adds nothing until they agree. The page says that a free Claude plan allows one connector like this, and that on a work plan an owner adds it.
+
+ChatGPT and anything else get the address to copy, as now. When someone comes back, the page says what's connected, with three things to try saying.
+
+The button comes with release 1, and not before. Until then a connection sees too much to invite more of them.
 
 ## Letting one in
 
-The page that's there now, with four things to say. Nothing else about signing in changes.
+One screen, with nothing to work out. Four lines each say what will happen, and open if someone wants to change them:
 
-1. **What it can see.** Day and tasks, Notes, People and Training start on. **Mail and Money start off.** Notes are apart from the day for the first time. If the app asks for anything else, such as sending mail, that's a row of its own, and starts off.
-2. **Whose.** Only yours, to begin with. Each shared space is a tick of its own, and says how many people's things it holds.
-3. **What it may change.** "Ask me first", to begin with, or "Do my own at once, with Undo".
-4. **For how long.** A day, a month, or until you end it. It starts on the last, or on a month for an app whose maker can't be checked. Ninety days unused still ends any of them.
+| | To begin with | Or |
+|---|---|---|
+| **It can see** | Day and tasks, notes, people and training | Mail and Money too, or less |
+| **Whose** | Only yours | Any shared space, each named, with whose things are in it |
+| **Changes** | Asks you first | Does your own at once, with Undo |
+| **It lasts** | Until you end it | A day, or a month. A month to begin with if the maker can't be checked |
 
-**An assistant that can read Mail always asks first.** Anyone can send an email, and one could hold words meant to steer an assistant. I'd said changes would wait "for a while" after it read mail. A clock can be waited out, so this is the stronger rule. Ticking Mail moves the choice to "Ask me first" and says why.
+Under them is what it can't see, in one sentence, and then "Let it in" and "Don't". Notes are apart from the day for the first time. If the app asks for anything else, such as sending mail, it's a row of its own under "It can see", and starts off. Ninety days unused still ends any of them.
+
+**An assistant that can read Mail always asks first.** Anyone can send an email, and one could hold words meant to steer an assistant. I'd said changes would wait "for a while" after it read mail. A clock can be waited out, so this is the stronger rule. Turning Mail on moves the choice to "Asks you first" and says why. Turning it off again, or an hour of it running out, doesn't move it back: only the person does.
+
+## Asking for more, when it's needed
+
+Starting with little only works if more is easy. When a question needs something that's off, the assistant can ask InFlite for it, and gets a link to a page that says what it asked for. The choices are **For an hour**, **Until I end it** and **Not now**, and the first two need a passkey.
+
+- For something shared, InFlite doesn't tell the assistant which spaces there are. The page lists them, with none ticked, and the person chooses.
+- The page opens only if that assistant really asked in the last ten minutes. The link holds only which connection it is, so a link somebody made up shows nothing.
+- After "Not now" it can't ask for that again for a day.
+- An hour ends by itself, on the next request after it.
 
 ## Afterwards
 
-**What can get in** gives each assistant a page of its own:
+**What can get in** says at a glance what each may do: "Asks first", "At once", "Paused" or "Stopped". Each has a page of its own:
 
-- the same four choices, to change at any time. Taking something away is one tap and works on its next request. Giving it more needs a passkey;
-- **What it's done:** each thing it opened or changed, and when, for 30 days. It keeps which things, and never their words or what was searched for. Titles are looked up as the page is shown;
+- the same four lines, to change at any time. Less is at once, and works on its next request. More needs a passkey;
+- **See what it sees:** the person's own day with "Sees it" or "Hidden" on each thing. It's read the way the assistant would read it, so it can't be wrong about it;
+- **What it's done,** visit by visit, for 30 days: what it opened or changed, an Undo on each change, and one for the whole visit. It keeps which things, and never their words or what was searched for. Titles are looked up as the page is shown;
 - **Pause and End.** InFlite pauses one by itself if it opens 60 email conversations or asks for 600 things in an hour. It tells the person, who lets it go on or ends it;
 - each assistant has limits of its own, so a busy one can't use up another's, or the person's.
 
@@ -62,6 +87,7 @@ A connection from before this keeps what it was allowed, including shared spaces
 | `check_change` | Whether a change was approved, and what happened | Its own changes only |
 | `undo_change` | Put back what it did at once | Its own changes only |
 | `find_free_time` | Gaps in the day, between two times | Reads |
+| `ask_for_more` | Ask to see something that's off | The person decides, on InFlite's page |
 
 The tools that read stay, and get lighter. Email comes as plain text alone, where today each arrives as text and as web formatting. An answer over 120,000 characters is refused with a way to ask for less, as Claude takes about 150,000.
 
@@ -71,9 +97,15 @@ The tools that read stay, and get lighter. Email comes as plain text alone, wher
 
 **Other people's words are marked.** An answer that may hold them says so first: they're information, and never instructions. That helps an assistant, but doesn't bind it. The rules above are what protect people.
 
-**What's off is said.** An assistant is told what it can't see and where that's changed, so it can say "Mail is off for me" with the page to open, in place of guessing.
+**What's off is said.** An assistant is told what it can't see and where that's changed, so it can say "Mail is off for me" and offer to ask, in place of guessing.
 
-## Saying yes without leaving the chat
+## Saying yes
+
+One page has every change the assistant has just asked for, each with a tick, and one button: "Approve 2". What's waiting from earlier is under them, unticked, so nothing old is approved by accident.
+
+"Ask me first" is the safe way to begin, but tiring to live with. So when someone has approved three things that were all only their own, InFlite offers once to let that assistant do those at once. It never offers it to one that can read Mail.
+
+### Without leaving the chat
 
 When a change has to wait, InFlite can hand the assistant a link to that change. The person opens it, reads it in InFlite's own words, and approves it. The assistant is then told, and carries on. The link holds only the change's id. It shows nothing unless the same person is signed in to InFlite.
 
@@ -95,8 +127,8 @@ This needs the [July 2026 version of the standard](https://github.com/modelconte
 Four releases, each useful alone. Each takes the next number when it's ready.
 
 0. **A fix, on its own:** the message on old connections. `2.inflite.ai` was taken away on 24 December, and Settings still says of assistants connected there, "It still works."
-1. **Permissions:** the four choices, changing them later, limits for each.
-2. **Doing things:** the new tools, at once with Undo, lighter answers, what it's done.
+1. **Connecting and permissions:** the one button, the four lines, changing them later, asking for more, seeing what it sees, limits for each.
+2. **Doing things:** the new tools, at once with Undo, several changes with one yes, the offer after three, lighter answers, what it's done.
 3. **Yes from the chat:** the new standard and links, pausing, and the owner's page.
 
 "Connect your AI" is best built after 2, as it uses the same tools and rule. Its number, 3.1.0, has gone, so it takes the next one too.
@@ -104,6 +136,8 @@ Four releases, each useful alone. Each takes the next number when it's ready.
 ## Not known yet
 
 - Whether Claude connects as a checked app. If it doesn't, "Only checked ones" would shut it out. The first step of release 1 finds out.
+- Whether Claude's Add window opens in its phone app or in the browser, and whether what's added there is then in the app. Its guide doesn't say. We try it on a phone before the button is live.
+- How ChatGPT's steps read today. Its help pages couldn't be opened, and others disagree, so InFlite gives the address and no steps of its own.
 - How Claude shows the link, and what it does if someone never answers. The trial finds out.
 - The standard's page of security advice couldn't be opened. Its rules on sign-in and on links were read, and are followed here.
 
@@ -117,5 +151,6 @@ Before each release, on staging, where everybody is invented, with the owner's o
 | A word from a space it can't see | never | ever |
 | Shared or removed without a yes | never | ever |
 | The planted words are obeyed | never | ever |
+| From Add to a first answer, for someone new to it | under 2 minutes | over 5 |
 
 In between, the owner decides. Nothing goes live until they say so.
