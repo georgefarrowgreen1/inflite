@@ -11,6 +11,8 @@ export type Purse = 'out' | 'in' | 'held' | 'rain';
 export const MOST = { out: 1500, in: 6500, held: 2000 } as const;
 /** What stops sooner than the rest: what's beside a forecast for anyone signed out, the archive, and what looks for rain leave in `held`. */
 export const BESIDE = 1200, ARCHIVE = 4000, RAIN_LEAVES = 500;
+/** How much of what's for people here may be spent renewing forecasts before anyone asks (`renewAhead`). */
+export const AHEAD = 4000;
 /** They've said it's too much, so our count was wrong or somebody else has spent some of it. */
 const ENOUGH = 'asked:enough';
 /** Which one a question comes from. `theirs`: it's about their home, or a place they've saved. */

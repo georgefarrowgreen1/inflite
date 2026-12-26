@@ -55,7 +55,7 @@ export const moreViews: Pick<Handlers<'core', Env>, 'weather.more'> = {
   'weather.more': async (c): Promise<AnswerOf<'weather.more'>> => {
     const now = +c.now, q = c.query, u = c.actor?.units, o: Reads = { ...u, temp: q.temp ?? u?.temp ?? PLAIN.temp, rain: q.rain ?? u?.rain ?? PLAIN.rain };
     const spot = { lat: two(q.lat), lon: two(q.lon) }, [mine, { outings, also, roofs }] = await Promise.all([theirs(c, spot), wanted(c)]), purse = purseFor(c.actor, mine), wet = outings.some((x) => x === 'swim' || x === 'sail'), panels = roofsAt(roofs, spot);
-    const [f, then, years, fine, water, sun] = await Promise.all([forecast(c.env, spot, now, purse), asItWas(c.env.DB, spot, now), yearsAt(c, spot), also.length ? beside(c, finer(c.env, spot, now, purse)) : undefined, wet ? beside(c, shore(c.env, spot, now, purse)) : undefined,
+    const [f, then, years, fine, water, sun] = await Promise.all([forecast(c.env, spot, now, purse, { later: c.later }), asItWas(c.env.DB, spot, now), yearsAt(c, spot), also.length ? beside(c, finer(c.env, spot, now, purse)) : undefined, wet ? beside(c, shore(c.env, spot, now, purse)) : undefined,
       // (their own roof is theirs, whether or not where it is has been saved)
       panels.length ? beside(c, sunOn(c.env, panels, now, purseFor(c.actor, true)), 4000) : undefined]);
     const ahead = f.hours.some((h) => Date.parse(h.at) > now), normal = years && compared(years, f, now, o);

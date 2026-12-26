@@ -49,7 +49,7 @@ export async function weatherFor(env: Env, actor: Actor, when: number, spot?: { 
 export async function find(env: Env, q: string, now: number, purse: Purse): Promise<AnswerOf<'weather.find'>['places']> {
   const word = q.trim().toLowerCase().slice(0, 100);
   return kept(env.DB, `place:${word}`, now, DAY, 6 * DAY, async () => {
-    const j = await ask(env.DB, `${(env as WeatherEnv).PLACES_URL ?? 'https://geocoding-api.open-meteo.com'}/v1/search?${new URLSearchParams({ name: word, count: '10', language: 'en', format: 'json' })}`, purse);
+    const j = await ask(env.DB, `${(env as WeatherEnv).PLACES_URL ?? 'https://geocoding-api.open-meteo.com'}/v1/search?${new URLSearchParams({ name: word, count: '10', language: 'en', format: 'json' })}`, purse, { again: 3000 });
     return (Array.isArray(j.results) ? j.results as Record<string, unknown>[] : []).flatMap((p) => { const lat = num(p.latitude), lon = num(p.longitude); return typeof p.name !== 'string' || lat === null || lon === null ? [] : [{ label: p.name, detail: [...new Set([p.admin2, p.admin1, p.country].filter((x): x is string => typeof x === 'string' && x !== p.name))].slice(-2).join(', ') || undefined, lat, lon }]; });
   });
 }
@@ -60,6 +60,6 @@ export async function placesOf(c: Context<'weather.places', Env>): Promise<Answe
   all.push(...await savedHere(c.env.DB, c.actor));
   for (const s of await firsts(c.env, c.actor, now).catch(() => [])) if (!same(s) && !all.some((x) => x.id && apart(x, s) < 2)) all.push(s);
   // (more than a screenful are named, but not each asked about)
-  const how = async (s: Spot, i: number) => { if (i >= 12) return null; const f = await beside(c, forecast(c.env, s, now, purseFor(c.actor, true)), 4000); if (!f) return null; const d = f.days.find((x) => x.date === dayAt(f.zone, now)), at = atNow(f, now).now; return d ? { temp: at.temp, sky: at.sky, label: at.label, high: d.high, low: d.low } : null; };
+  const how = async (s: Spot, i: number) => { if (i >= 12) return null; const f = await beside(c, forecast(c.env, s, now, purseFor(c.actor, true), { later: c.later }), 4000); if (!f) return null; const d = f.days.find((x) => x.date === dayAt(f.zone, now)), at = atNow(f, now).now; return d ? { temp: at.temp, sky: at.sky, label: at.label, high: d.high, low: d.low } : null; };
   return { places: await Promise.all(all.map(async (s, i) => ({ ...s, now: await how(s, i) }))) };
 }

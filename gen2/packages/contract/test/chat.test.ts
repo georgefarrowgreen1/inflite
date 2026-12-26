@@ -33,7 +33,7 @@ test('a message of the most there may be fits what a request may hold, and so do
 });
 test('the status page’s own table is no part of what the front door serves', () => {
   for (const [n, r] of Object.entries(statusRoutes) as [string, RouteSpec][]) { assert.equal(r.service, 'status', n); assert.ok(!r.path.startsWith('/v2/') && !r.path.startsWith('/internal/'), n); assert.ok(r.access === 'public' || r.access === 'owner', n); assert.ok(!Object.hasOwn(routes, n), n); if (r.access === 'owner') assert.match(r.path, /^\/owner\//, n); }
-  assert.deepEqual(Object.entries(routes).filter(([, r]) => (r.service as string) === 'status').map(([n]) => n), ['status.owners']);
+  assert.deepEqual(Object.entries(routes).filter(([, r]) => (r.service as string) === 'status').map(([n]) => n), ['status.owners', 'status.out']);
 });
 test('what’s told with a word from Chat, and what’s said of someone typing, get through to live', () => {
   const b = routes['live.tell'].body.parse({ touched: [{ space: 'acc_1', kind: 'chat', soon: { chat: 'cht_1', who: 'acc_2', typing: true } }], tell: [{ account: 'acc_1', title: 'Maya', body: 'Sent you a message', url: '/chats/cht_1', kind: 'chat', chat: 'cht_1' }] });

@@ -1,8 +1,8 @@
 import { mock, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts';
-import { atNow, hourAt, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
-import { addDays, dayAt } from '../src/views/when.ts';
+import { atNow, hourAt, oldSince, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
+import { dayViews } from '../src/views/day.ts'; import { addDays, dayAt } from '../src/views/when.ts'; import { renewAhead } from '../src/weather/forecast.ts';
 import { alert, box, feeds } from './feeds.ts';
 import { forecast } from './purse.ts';
 import { ada, add, at, envWith, gen1, home, maya, meteo, online } from './scene.ts';
@@ -45,13 +45,54 @@ test('a day’s strip: what’s left of today, and all of tomorrow', () => {
   const f = made([]), t = (day: string) => Date.parse(at(day, '00:00')); assert.equal(strip(f, t(D), t('2026-12-18'), now)!.hours[0]!.time, '08:00'); assert.equal(strip(f, t(D), t('2026-12-18'), Date.parse(at(D, '22:15')))!.hours.length, 12);
   assert.equal(strip(f, t('2026-12-18'), t('2026-12-19'), now)!.hours.length, 24); assert.equal(strip(f, t('2026-12-28'), t('2026-12-29'), now), null);
 });
-test('kept for half an hour, and what was kept still does while the source is down', async () => {
+test('kept for half an hour, and what was kept still does for a day while the source is down', async () => {
   const env = envWith(); let up = true;
   await online((u) => up ? sky()(u) : undefined, async (asked) => {
     const t = Date.now(); await forecast(env, home, t); await forecast(env, { lat: 50.874, lon: .012 }, t + 20 * 60e3); assert.equal(asked.length, 1, 'a spot a few hundred metres away is the same forecast');
-    assert.doesNotMatch(asked[0]!, /Ada|acc_|50\.874/); up = false; assert.ok((await forecast(env, home, t + 45 * 60e3)).hours.length); assert.equal(asked.length, 2); await assert.rejects(forecast(env, home, t + 9 * 36e5), /isn’t answering/);
+    assert.doesNotMatch(asked[0]!, /Ada|acc_|50\.874/); up = false; assert.ok((await forecast(env, home, t + 45 * 60e3)).hours.length); assert.equal(asked.length, 3, 'and asked once more'); assert.ok((await forecast(env, home, t + 20 * 36e5)).hours.length); await assert.rejects(forecast(env, home, t + 25 * 36e5), /isn’t answering/);
   });
   await online(() => ({ hourly: { time: ['<script>', null] } }), async () => { await assert.rejects(forecast(envWith(), home), /isn’t answering/); });
+});
+/** A forecast that's `age` ms old by now, and the answers people get from then on. */
+async function aged(age: number, env = envWith()) { await online(sky(), async () => { await forecast(env, home, Date.now() - age); }); return env; }
+const MIN = 60e3, H = 36e5, slowly = (ms: number, a: unknown) => new Promise<Response>((ok) => { setTimeout(() => ok(Response.json(a)), ms); });
+/** As `online`, with answers that take their time, and what stops being waited for. */
+async function slow<T>(answer: (n: number) => Promise<Response>, run: (asked: string[]) => Promise<T>): Promise<T> {
+  const real = globalThis.fetch, asked: string[] = []; globalThis.fetch = ((u: string | URL | Request, o?: RequestInit) => { const url = new URL(u instanceof Request ? u.url : String(u)); if (url.pathname !== '/v1/forecast' || url.searchParams.has('models')) return Promise.resolve(new Response('no', { status: 503 })); asked.push(url.href); return Promise.race([answer(asked.length), new Promise<Response>((_, no) => o?.signal?.addEventListener('abort', () => no(new Error('aborted'))))]); }) as typeof fetch;
+  try { return await run(asked); } finally { globalThis.fetch = real; }
+}
+const whole = () => meteo('Europe/London', addDays(today(), -1), 17), main = (asked: string[]) => asked.filter((u) => u.includes('minutely_15'));
+test('somebody looking has what’s kept at once, and it’s renewed behind them, once however many look', async () => {
+  const env = await aged(50 * MIN), w = core(env); await slow(() => slowly(400, whole()), async (asked) => {
+    const t = Date.now(), a = await w.ok(ada, 'weather.get'); assert.ok(Date.now() - t < 350, 'nobody waits for it'); assert.ok(Date.now() - Date.parse(a.updated) > 49 * MIN); await w.ok(ada, 'weather.get'); await w.settled(); assert.equal(asked.length, 1);
+    assert.ok(Date.now() - Date.parse((await w.ok(ada, 'weather.get')).updated) < MIN, 'and the next has the new one'); await w.settled(); assert.equal(asked.length, 1);
+  });
+});
+test('one that’s hours old waits a moment for a new one, and still does if none comes; InFlite itself doesn’t go by it', async () => {
+  const env = await aged(5 * H), w = core(env); await slow(() => slowly(50, whole()), async () => { assert.ok(Date.now() - Date.parse((await w.ok(ada, 'weather.get')).updated) < MIN); });
+  const down = await aged(20 * H), a = await online(() => undefined, () => core(down).ok(ada, 'weather.get')); assert.ok(a.hours.length > 24); assert.ok(oldSince({ updated: Date.parse(a.updated) } as never, Date.now())); assert.equal(oldSince({ updated: Date.now() - 2 * H } as never, Date.now()), undefined);
+  await online(() => undefined, async () => { const { days } = await tester('core', dayViews as unknown as Handlers<'core', Env>, down).ok(ada, 'day.get', { query: { from: today() } }); assert.equal(days[0]!.weather!.old, a.updated, 'and the day says how old it is'); });
+});
+test('no answer in three seconds is asked for once more, and the first to come will do; a refusal isn’t asked again', async () => {
+  await slow((n) => n === 1 ? new Promise(() => {}) : slowly(20, whole()), async (asked) => { const t = Date.now(); assert.ok((await forecast(envWith(), home)).hours.length); const took = Date.now() - t; assert.ok(took > 2900 && took < 4500, String(took)); assert.equal(asked.length, 2); });
+  await slow((n) => n === 1 ? Promise.resolve(new Response('no', { status: 502 })) : slowly(20, whole()), async (asked) => { assert.ok((await forecast(envWith(), home)).hours.length); assert.equal(asked.length, 2); });
+  await slow(() => Promise.resolve(new Response('no', { status: 400 })), async (asked) => { await assert.rejects(forecast(envWith(), home), /isn’t answering/); assert.equal(asked.length, 1); });
+});
+test('where people look is renewed before they ask, by day there and within its share, and a source that’s down is asked once', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-17T13:40:00Z') });
+  try {
+    const env = envWith(), w = core(env), ahead = () => renewAhead(env, Date.now()), on = (m: number) => mock.timers.setTime(Date.now() + m * MIN), j = meteo('Europe/London', '2026-12-16', 17);
+    await online((u) => u.pathname === '/v1/forecast' && !u.searchParams.has('models') ? j : undefined, async (asked) => {
+      await core(env).ok(null, 'weather.get', { query: { lat: 40, lon: -74 } }); await w.ok(ada, 'weather.get'); await w.settled(); const n = () => main(asked).length; assert.equal(n(), 2);
+      assert.deepEqual(await ahead(), { renewed: 0, left: 0 }, 'it’s fresh'); on(29); assert.deepEqual(await ahead(), { renewed: 1, left: 0 }, 'where a stranger looked isn’t kept up'); assert.equal(n(), 3); on(10); await w.ok(ada, 'weather.get'); await w.settled(); assert.equal(n(), 3, 'nobody asks for it but InFlite');
+      const { results } = await env.DB.prepare("SELECT key FROM cache WHERE key LIKE 'looked:%'").all<{ key: string }>(); assert.deepEqual(results.map((r) => r.key), ['looked:50.85,0.00'], 'to a few kilometres, and never whose');
+      await env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2').bind('asked:2026-12-17:in', '4000', Date.now() + 864e5).run(); on(30); assert.deepEqual(await ahead(), { renewed: 0, left: 1 }, 'the rest is for people'); assert.equal(n(), 3);
+      mock.timers.setTime(Date.parse('2026-12-18T02:00:00Z')); assert.deepEqual(await ahead(), { renewed: 0, left: 0 }, 'in the night'); mock.timers.setTime(Date.parse('2026-12-18T06:00:00Z')); assert.deepEqual(await ahead(), { renewed: 1, left: 0 });
+      mock.timers.setTime(Date.parse('2026-12-20T12:00:00Z')); assert.deepEqual(await ahead(), { renewed: 0, left: 0 }, 'nor once nobody’s looked for two days');
+    });
+    for (const lat of [10, 20, 30]) await env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, 1, ?2)').bind(`looked:${lat}.00,5.00`, Date.now() + 864e5).run();
+    await online(() => undefined, async (asked) => { assert.deepEqual(await ahead(), { renewed: 0, left: 3 }); assert.equal(asked.length, 1); });
+  } finally { mock.timers.reset(); }
 });
 test('now and the hour it’s in say one thing, whenever it’s looked at', async () => {
   const env = envWith(), get = () => core(env).ok(ada, 'weather.get');

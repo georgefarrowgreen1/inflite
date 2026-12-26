@@ -12,7 +12,7 @@ import { tidy } from './leave.ts';
 import { canEdit, change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
 import { busy, whatsOn, type On } from './views/busy.ts';
 import { cap, clip, dateName, lengthOf, possessive, weekdayName } from './views/say.ts';
-import { forecast, homeOf, outdoors, type Forecast } from './views/weather.ts';
+import { forecast, homeOf, oldSince, outdoors, type Forecast } from './views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, instantOn, nextBirthday, timeAt, zoneOr } from './views/when.ts';
 type Core = Handlers<'core', Env>; type Rule = Awaited<ReturnType<Core['rules.list']>>['rules'][number]; export type Mode = Rule['mode'];
 
@@ -85,7 +85,7 @@ async function rides(a: Around, mode: Mode): Promise<Ran> {
     // (one that's on as they ride with someone is that ride: it isn't InFlite's to move, for rain or anything else)
     const on = whatsOn(a, r.id, starts - DAY, starts + DAY); if (on.some((o) => o.r.type === 'activity' && o.r.readonly && o.from < ends && o.to > starts)) continue;
     // (one it's over says more than one it's only close to)
-    const these = on.filter((o) => inTheWay(r, o)), clash = clashOf(ride, these, 0) ?? clashOf(ride, these), f = await forecast(c.env, at, now, 'held'), sky = outdoors(f.hours, starts, ends, c.actor.units), wet = sky?.rain ? sky.say : null; if (!wet && !clash) continue;
+    const these = on.filter((o) => inTheWay(r, o)), clash = clashOf(ride, these, 0) ?? clashOf(ride, these), f = await forecast(c.env, at, now, 'held'), known = !oldSince(f, now), sky = outdoors(f.hours, starts, ends, c.actor.units), wet = known && sky?.rain ? sky.say : null; if (!wet && !clash) continue;
     const to = drier(f, starts, ends, { zone, now, busy: [...busy(a, r.id, starts - DAY, starts + DAY), ...held] }); if (to === null || to === starts) continue;
     // (the next one that needs a dry time doesn't take this one's)
     held.push([to, to + ends - starts]);

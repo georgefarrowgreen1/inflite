@@ -22,7 +22,7 @@ export default {
     if (at.cron === '*/10 * * * *') {
       const w = world(env, ctx, own, o), now = async (what: string, go: () => Promise<unknown>) => { try { await go(); } catch (e) { say(what, { code: (e as { code?: string }).code ?? 'broken' }); } };
       // (what identity has to say at a time of its own goes out with the answer, as with any call. None of them waits for another. What was still only in the first generation is kept for the tools, which take an old answer for a bad one)
-      await Promise.all([now('due', async () => { for (const l of (await send(w, 'identity.due', itself('acc_inflite'))).letters ?? []) post(w, l); }), now('check', () => check(w)), now('ties', () => ties(w)), now('older', () => keepOlder(w))]); return;
+      await Promise.all([now('due', async () => { for (const l of (await send(w, 'identity.due', itself('acc_inflite'))).letters ?? []) post(w, l); }), now('check', () => check(w)), now('ties', () => ties(w)), now('older', () => keepOlder(w)), now('weather', () => send(w, 'weather.ahead', itself('acc_inflite')))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
     const [gone, apps] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env).then(() => ranOut(world(env, ctx, own, o))) : null, handOver(world(env, ctx, own, o))]);

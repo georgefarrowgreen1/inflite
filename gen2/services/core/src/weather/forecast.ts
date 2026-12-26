@@ -1,11 +1,12 @@
 // The forecast for a place, and what's beside it: how far the models agree, the air and the sea. Open-Meteo's, asked by the
 // server and kept for half an hour for each place (to a few kilometres), so that a day, an item, a rule and the weather
-// screen all tell one story.
+// screen all tell one story. After that it's still what someone sees at once, and it's renewed behind them; and where people
+// live and what they've saved is renewed before they ask (`renewAhead`).
 import { Refused, type AnswerOf, type UnitsKept } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
 import { DAY, HOUR, MIN, dayAt, isZone, timeAt } from '../views/when.ts';
-import { BESIDE, take, turnedAway, type Purse } from './budget.ts';
+import { AHEAD, BESIDE, count, take, turnedAway, type Purse } from './budget.ts';
 import { FALLS, QUARTER, sayRain, what } from './say.ts';
 import { pressed } from './units.ts';
 
@@ -17,19 +18,34 @@ export type WeatherEnv = Env & { FORECAST_URL?: string; PLACES_URL?: string; AIR
 export const CREDIT = 'Weather by Open-Meteo.com';
 
 /* ---- keeping ---- */
-/** Kept for `fresh` ms. After that it's asked for again, but what was kept will still do, for `stale` ms, while the source is down. */
-export async function kept<T>(db: D1Database, key: string, now: number, fresh: number, stale: number, get: () => Promise<T>): Promise<T> {
+type Later = (p: Promise<unknown>) => void;
+const keep = (db: D1Database, key: string, v: unknown, now: number, lasts: number) => db.batch([db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, until = ?3').bind(key, JSON.stringify(v), now + lasts), db.prepare('DELETE FROM cache WHERE until < ?1').bind(now)]);
+/** Kept for `fresh` ms. After that it's asked for again, but what was kept will still do, for `stale` ms, while the source is down. `behind`: somebody's waiting, so what's kept is
+ *  given at once while it's no older than `young`, and renewed after they've been answered, by one of them at a time; older than that, the new one has PATIENCE to come in first. */
+export async function kept<T>(db: D1Database, key: string, now: number, fresh: number, stale: number, get: () => Promise<T>, behind?: { young: number; later: Later }): Promise<T> {
   const had = await db.prepare('SELECT value, until FROM cache WHERE key = ?1 AND until > ?2').bind(key, now).first<{ value: string; until: number }>();
   if (had && had.until - stale > now) return JSON.parse(had.value) as T;
-  let v: T; try { v = await get(); } catch (e) { if (had) return JSON.parse(had.value) as T; throw e; }
-  await db.batch([db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, until = ?3').bind(key, JSON.stringify(v), now + fresh + stale), db.prepare('DELETE FROM cache WHERE until < ?1').bind(now)]);
-  return v;
+  const renew = async () => { const v = await get(); await keep(db, key, v, now, fresh + stale); return v; };
+  if (had && behind) {
+    const old = JSON.parse(had.value) as T; if (now - (had.until - fresh - stale) > behind.young) return await beside(behind, renew(), PATIENCE) ?? old;
+    behind.later((async () => { if (await count(db, `renewing:${key}:${Math.floor(now / MIN)}`, 1, 1, now + 2 * MIN) !== null) await renew(); })().catch(() => { /* the next to look asks again */ })); return old;
+  }
+  try { return await renew(); } catch (e) { if (had) return JSON.parse(had.value) as T; throw e; }
 }
+/** How long someone waits for a newer forecast than one that's kept, and how long the source has to answer before it's asked once more, in ms. */
+const PATIENCE = 3500, AGAIN = 3000;
+const wait = (ms: number) => new Promise<undefined>((ok) => { setTimeout(ok, ms, undefined); });
 /** Asks, and spends from `purse` for it. `cost` is what it counts as there: one for each ten figures and each fortnight, the two multiplied, rounded up.
- *  `none`: a 400 is its way of saying that it has nothing for that spot. `most`: it can wait, and stops once this much of the day's has gone. `wait`: how long it's given, in ms. */
-export async function ask(db: D1Database, url: string, purse: Purse, { cost = 1, none = false, most = Infinity, wait = 8000 } = {}): Promise<Record<string, unknown>> {
+ *  `none`: a 400 is its way of saying that it has nothing for that spot. `most`: it can wait, and stops once this much of the day's has gone. `again`: with no answer by then, in ms, or a bad one,
+ *  it's asked once more, which costs as much again, and whichever comes first will do. `wait`: how long there is for all of it, in ms. */
+export async function ask(db: D1Database, url: string, purse: Purse, { cost = 1, none = false, most = Infinity, again = 0, wait: whole = 8000 } = {}): Promise<Record<string, unknown>> {
   if (!await take(db, purse, cost, { most })) throw new Refused('source_down', 'The forecast isn’t answering just now. Try again later.');
-  try { const r = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(wait) }); if (r.status === 429) await turnedAway(db); if (none && r.status === 400) return {}; if (r.ok) { const j = await r.json(); if (j && typeof j === 'object') return j as Record<string, unknown>; } } catch { /* said below */ }
+  // (null: nothing came, which another try may mend. 'no': it won't be any different the next time)
+  type Said = Record<string, unknown> | null | 'no'; const over = new AbortController(), signal = AbortSignal.any([over.signal, AbortSignal.timeout(whole)]);
+  const once = async (): Promise<Said> => { try { const r = await fetch(url, { headers: { accept: 'application/json' }, signal }); if (r.status === 429) await turnedAway(db); if (none && r.status === 400) return {}; if (!r.ok) return r.status < 500 ? 'no' : null; const j: unknown = await r.json(); return j && typeof j === 'object' ? j as Record<string, unknown> : null; } catch { return null; } };
+  const first = once(); let said: Said | undefined = again ? await Promise.race([first, wait(again)]) : await first;
+  if (again && !said) { if (said === null) await wait(200); const both = [first, ...await take(db, purse, cost, { most }) ? [once()] : []]; let left = both.length; said = await new Promise<Said>((ok) => { for (const p of both) void p.then((x) => { if (x || !--left) ok(x); }); }); }
+  over.abort(); if (said && said !== 'no') return said;
   throw new Refused('source_down', 'The forecast isn’t answering. Try again in a few minutes.');
 }
 
@@ -133,10 +149,30 @@ export async function asItWas(db: D1Database, spot: { lat: number; lon: number }
   const cell = cellOf(spot), keys = [12, 24, 36].map((h) => halfDay(cell, now - h * HOUR)), { results } = await db.prepare('SELECT value FROM cache WHERE key IN (SELECT value FROM json_each(?1)) AND until > ?2').bind(JSON.stringify(keys), now).all<{ value: string }>();
   const off = (t: Then) => Math.abs(now - t.at - DAY); return results.map((r) => JSON.parse(r.value) as Then).filter((t) => off(t) <= 12 * HOUR).sort((a, b) => off(a) - off(b))[0] ?? null;
 }
-/** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. `like`: where what's usually wrong is taken from, when it isn't there. */
-export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse, like = spot): Promise<Forecast> {
-  const cell = cellOf(spot), { lat, lon } = cell, [f, wrong] = await Promise.all([kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), usuallyWrong(env.DB, like, now)]);
+/** Fresh for half an hour, and what's kept will do for a day while the source is down. Up to three hours old it's shown at once; past that it's old, and whoever shows it says so. */
+const FRESH = 30 * MIN, STALE = DAY; export const OLD = 3 * HOUR;
+type Cell = ReturnType<typeof cellOf>; const keptAt = ({ lat, lon }: Cell) => `wx3:${lat},${lon}`;
+async function fetched(env: Env, cell: Cell, now: number, purse: Purse, o: { again?: number; most?: number }): Promise<Forecast> {
+  const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${cell.lat}&longitude=${cell.lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5, ...o }), now); await keepAsWas(env.DB, cell, f); return f;
+}
+/** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. `like`: where what's usually wrong is taken from, when it isn't there.
+ *  `later`: somebody's waiting for it, so what's kept is given at once and renewed after them. Without it, it's InFlite deciding something by itself, which waits for a fresh one. */
+export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse, { like = spot, later }: { like?: { lat: number; lon: number }; later?: Later | undefined } = {}): Promise<Forecast> {
+  const cell = cellOf(spot); if (later && purse === 'held') later(lookedAt(env.DB, cell, now));
+  const [f, wrong] = await Promise.all([kept(env.DB, keptAt(cell), now, FRESH, STALE, () => fetched(env, cell, now, purse, { again: AGAIN }), later && { young: OLD, later }), usuallyWrong(env.DB, like, now)]);
   return byQuarter(wrong ? corrected(f, wrong, now) : f, now);
+}
+/** When it was worked out, if that's long enough ago to say so. */
+export const oldSince = (f: Forecast, now: number) => now - f.updated > OLD ? iso(f.updated) : undefined;
+/** Somebody's home, or a place they've saved, was looked at: it's renewed ahead for two days after. Which place it is, to a few kilometres, and never whose. */
+const lookedAt = (db: D1Database, { lat, lon }: Cell, now: number): Promise<unknown> => db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, 1, ?2) ON CONFLICT (key) DO UPDATE SET until = ?2 WHERE until < ?3').bind(`looked:${lat},${lon}`, now + 2 * DAY, now + 2 * DAY - 6 * HOUR).run().catch((e: unknown) => broke('weather:looked', e));
+/** Every ten minutes: renews what's about to be out of date where people have been looking, so that nobody waits for it. Not in the night there, nor past its share of the day's allowance, and it stops at the first that can't be had. */
+export async function renewAhead(env: Env, now: number): Promise<{ renewed: number; left: number }> {
+  const { results } = await env.DB.prepare("SELECT substr(l.key, 8) AS cell, w.until AS until, w.value ->> 'zone' AS zone FROM cache l LEFT JOIN cache w ON w.key = 'wx3:' || substr(l.key, 8) WHERE l.key >= 'looked:' AND l.key < 'looked;' AND l.until > ?1 ORDER BY w.until LIMIT 100").bind(now).all<{ cell: string; until: number | null; zone: string | null }>();
+  const due = results.filter((r) => { const hour = r.zone && Number(timeAt(r.zone, now).slice(0, 2)); return (r.until ?? 0) - STALE - 2 * MIN <= now && !(typeof hour === 'number' && (hour < 5 || hour > 22)); }); let renewed = 0;
+  const one = async ({ cell }: { cell: string }) => { const [lat, lon] = cell.split(',') as [string, string], at = { lat, lon }; try { await keep(env.DB, keptAt(at), await fetched(env, at, now, 'in', { most: AHEAD }), now, FRESH + STALE); renewed++; return true; } catch (e) { if (!(e instanceof Refused)) broke('weather:ahead', e); return false; } };
+  // (the first goes alone, so that a source that's down is asked once and not of everywhere)
+  for (let i = 0, n = 1; i < due.length; i += n, n = 4) if (!(await Promise.all(due.slice(i, i + n).map(one))).every(Boolean)) break; return { renewed, left: due.length - renewed };
 }
 /** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
  *  clock is in a later hour, and then it's what that hour says. Rain that's still to come this hour is said to be coming. */

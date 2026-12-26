@@ -7,7 +7,7 @@ import { addDays } from '../views/when.ts';
 import { unbinned, unsaid } from './alone.ts';
 
 /** What a question about someone's own training needs of a call. */
-export type Asking = Pick<Ctx, 'env' | 'actor' | 'now'>;
+export type Asking = Pick<Ctx, 'env' | 'actor' | 'now'> & Partial<Pick<Ctx, 'later'>>;
 /** `guessed`: how many had only their time to go by. */
 export interface DayDone { day: string; load: number; count: number; guessed: number }
 const WEEKS = 42, FEW = 6;

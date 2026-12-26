@@ -18,18 +18,19 @@ export function touching(all: readonly Pick<Incident, 'started' | 'ended'>[], fr
 export function dayAnswer(d: Day, those: readonly Incident[], from: number, to: number, today: boolean, brief = false): { say: string; mark: 'trouble' | 'some' | 'fine' | 'unknown' } {
   if (!d.n && !those.length) return { mark: 'unknown', say: today ? 'It hasn’t been looked at yet today' : 'It wasn’t looked at that day' };
   const ms = touching(those, from, to); if (ms) return { mark: 'trouble', say: those.some((x) => x.kind === 'auto') || d.down ? `Not working for ${lasted(ms)}` : `Something was wrong for ${lasted(ms)}` };
-  if (d.down) return { mark: 'trouble', say: `Not working for about ${lasted(d.down * 5 * MIN)}` }; if (d.state === 'slow' || d.slow >= 6) return { mark: 'some', say: `Slow for about ${lasted(d.slow * 5 * MIN)}` };
-  return brief ? { mark: 'some', say: 'It missed a look or two' } : { mark: 'fine', say: today ? 'Nothing’s gone wrong today' : 'Nothing went wrong' };
+  // (those that failed one at a time, with it working between them: nothing real came of it)
+  if (d.down && d.slow < 6) return { mark: d.state === 'fine' ? 'fine' : 'some', say: `It worked, but for ${d.down === 1 ? 'one missed look' : `${d.down} missed looks`}` }; if (d.state === 'slow' || d.slow >= 6) return { mark: 'some', say: `Slow for about ${lasted(d.slow * 5 * MIN)}` };
+  return brief ? { mark: 'fine', say: 'It worked, but for a missed look or two' } : { mark: 'fine', say: today ? 'Nothing’s gone wrong today' : 'Nothing went wrong' };
 }
 /** A day by the quarter of an hour, each as bad as the worst of it. One with no look in it, or still to come, is null. */
 export const byQuarter = (looks: Looks, from: number, to: number) => Array.from({ length: Math.round((to - from) / QUARTER) }, (_, i) => { const at = from + i * QUARTER, of = new Set(looks.filter((l) => l.at >= at && l.at < at + QUARTER).map((l) => l.state)); return { at, state: (of.has('down') ? 'down' : of.has('slow') ? 'slow' : of.has('fine') ? 'fine' : null) as DayStand['state'] }; });
-/** "Not working from 14:00 to 14:30. Slow from 16:15 to 16:30." */
-export function quartersSaid(all: ReturnType<typeof byQuarter>): string {
+/** "Not working from 14:00 to 14:30. Slow from 16:15 to 16:30." `lone`: nothing real came of what failed, so it's only "Missed a look". */
+export function quartersSaid(all: ReturnType<typeof byQuarter>, lone = false): string {
   const say = (state: 'down' | 'slow') => { const runs: [number, number][] = []; for (const q of all) if (q.state === state) { const last = runs.at(-1); if (last && last[1] === q.at) last[1] = q.at + QUARTER; else runs.push([q.at, q.at + QUARTER]); } return runs.map(([a, b]) => `from ${timeAt(a)} to ${timeAt(b)}`); };
-  const down = say('down'), slow = say('slow'); return [down.length && `Not working ${listed(down)}.`, slow.length && `Slow ${listed(slow)}.`].filter(Boolean).join(' ') || 'Nothing wrong in any of them.';
+  const down = say('down'), slow = say('slow'); return [down.length && `${lone ? 'Missed a look' : 'Not working'} ${listed(down)}.`, slow.length && `Slow ${listed(slow)}.`].filter(Boolean).join(' ') || 'Nothing wrong in any of them.';
 }
 export function day(s: Story, p: Part, date: string, looks: Looks, versions: Awaited<ReturnType<typeof versionsIn>>, seen: Seen): string {
-  const { now } = s, today = dayOf(now), { from, to } = spanOf(date), d = s.days!.get(p.id)!.find((x) => x.day === date)!, those = s.incidents.filter((x) => x.real && x.parts.includes(p.id) && x.started < to && (x.ended ?? now) >= from), quarters = byQuarter(looks, from, to), said = quartersSaid(quarters), brief = !d.down && !those.length && quarters.some((q) => q.state === 'down') && !s.incidents.some((x) => !x.real && x.parts.includes(p.id) && x.started < to && (x.ended ?? now) >= from);
+  const { now } = s, today = dayOf(now), { from, to } = spanOf(date), d = s.days!.get(p.id)!.find((x) => x.day === date)!, those = s.incidents.filter((x) => x.real && x.parts.includes(p.id) && x.started < to && (x.ended ?? now) >= from), quarters = byQuarter(looks, from, to), said = quartersSaid(quarters, !those.length), brief = !d.down && !those.length && quarters.some((q) => q.state === 'down') && !s.incidents.some((x) => !x.real && x.parts.includes(p.id) && x.started < to && (x.ended ?? now) >= from);
   const all = lastDays(now), before = dayFrom(date, -1), after = dayFrom(date, 1), title = wholeDay(date, today), is = dayAnswer(d, those, from, Math.min(to, now), date === today, brief), other = (day: string) => all.includes(day) ? { day: shortDay(day, today), href: `/${p.id}/${day}` } : undefined;
   return whole({ ...seen, title: `${p.name}, ${title}: InFlite status`, now }, <>
     <StandTitle quiet title={`${p.name}, ${title}`} back={{ label: p.name, href: `/${p.id}` }} />

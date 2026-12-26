@@ -18,8 +18,9 @@ export const spanOf = (day: string): { from: number; to: number } => ({ from: be
 export type DayState = 'fine' | 'slow' | 'down';
 /** n: the looks counted that day; slow, down: how many of them were, less those in what the owner says wasn't a real problem. state: null when there were none, which is never fine. */
 export interface Day { day: string; n: number; slow: number; down: number; state: DayState | null }
-/** `down`: half an hour of failed looks, or half of them. `slow`: briefly down, or slow for half an hour, or something real touched it. */
-export function dayState(d: Pick<Day, 'n' | 'slow' | 'down'>, touched = false): DayState | null { return !d.n ? null : d.down >= 6 || d.down * 2 >= d.n ? 'down' : d.down > 0 || d.slow >= 6 || touched ? 'slow' : 'fine'; }
+/** `down`: something real touched it, and that came to half an hour of failed looks, or half of them. `slow`: something real touched it, or it came to half an hour of either. What's real begins with two failed looks in a row (./incidents.ts): one
+ *  that failed by itself is only in the percentage. */
+export function dayState(d: Pick<Day, 'n' | 'slow' | 'down'>, touched = false): DayState | null { return !d.n ? null : touched && (d.down >= 6 || d.down * 2 >= d.n) ? 'down' : touched || d.down >= 6 || d.slow >= 6 ? 'slow' : 'fine'; }
 /** How much of the time it worked, in hundredths of a percent or tenths. Never rounded up, so 100 is only when nothing failed. Null: it hasn't been looked at. */
 export function uptime(days: readonly Pick<Day, 'n' | 'down'>[]): number | null {
   let n = 0, down = 0; for (const d of days) { n += d.n; down += d.down; } if (!n) return null;

@@ -9,7 +9,7 @@ import { suggest } from '../plans.ts';
 import { commit, dataOf, explain, findAll, type Row } from '../store.ts';
 import { busy } from '../views/busy.ts';
 import { dayName } from '../views/say.ts';
-import { forecast, homeOf } from '../views/weather.ts';
+import { forecast, homeOf, oldSince } from '../views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, instantOn, startOf, timeAt, wallAt, weekday, zoneOr } from '../views/when.ts';
 import { ask, kept, type WeatherEnv } from '../weather/forecast.ts';
 import { itemOf, putRows, rowFor, shapeOf, usualId } from './kept.ts';
@@ -55,7 +55,7 @@ export async function usualRide(c: Ctx, mode: 'do' | 'suggest'): Promise<{ did: 
   const none = { did: 0, suggested: 0 }, on1 = (day: string) => dayName(day, today).replace(/^[A-Z]/, 'on $&'), db = c.env.DB, me = c.actor.account, now = +c.now, zone = zoneOr(c.actor.zone), today = dayAt(zone, now), p = await personOf(db, me); if (p?.planned?.day !== today || p.due !== null) return none;
   const { results } = await db.prepare("SELECT a.start, a.day, coalesce(json_extract(a.sums, '$.secs'), a.seconds) AS secs FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.sport = 'ride' AND a.indoor = 0 AND a.day >= ?2 AND a.day < ?3 AND i.deleted IS NULL").bind(me, addDays(today, -BACK), today).all<{ start: number; day: string; secs: number | null }>(); if (results.length < FEW) return none;
   const home = await homeOf(c.env, c.actor, now); if (!home) return none; const past = await pastWet(c, home, today), usual = usualOf(results.map((r) => ({ day: r.day, mins: Math.floor(wallAt(zone, r.start) % DAY / MIN), secs: r.secs || null })), today, past).filter((u) => u.mode); if (!usual.length) return none;
-  let f; try { f = await forecast(c.env, home, now, 'held'); } catch { return none; } const end = addDays(today, 4), from = startOf(zone, today), to = startOf(zone, end);
+  let f; try { f = await forecast(c.env, home, now, 'held'); } catch { return none; } if (oldSince(f, now)) return none; const end = addDays(today, 4), from = startOf(zone, today), to = startOf(zone, end);
   const [sessions, races, { results: rows }] = await Promise.all([sessionsOf(c, today, end), racesOf(c, { from: today }), db.prepare("SELECT * FROM items WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('event', 'activity') AND (repeats = 1 OR starts >= ?2 AND starts < ?3 OR all_day >= ?4 AND all_day < ?5)").bind(JSON.stringify(await visible(db, c.actor)), from - 2 * DAY, to, today, end).all<Row>()]);
   // (a session, a race, a ride with someone, or a day they've made a rest day: none of them is a day for this)
   const outings = rows.flatMap((r) => { if (r.type !== 'activity') return []; const d = dataOf<'activity'>(r); return d.planned || r.owner === me ? [r.starts !== null ? dayAt(zone, r.starts) : r.all_day!] : []; }), taken = new Set([...sessions.map((s) => s.day), ...races.map((r) => r.day), ...p.planned.rest, ...outings]), on = busy({ rows, zone }, null, from, to);
