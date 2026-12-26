@@ -112,6 +112,16 @@ test('stopped, it gets nothing: by a tool, by asking the API, or what anyone may
   }
 });
 
+test('one busy assistant doesn’t stop another, or the person', async () => {
+  const { s, whole } = app(), busy = await whole(), other = await whole(), ping = async (t: string) => (await rpc(s, t, call('ping'))).status; for (let i = 0; i < 120; i++) assert.equal(await ping(busy.access_token), 200, String(i));
+  const r = await rpc(s, busy.access_token, call('ping')); assert.equal(await codeOf(r), 'slow_down'); assert.ok(Number(r.headers.get('retry-after')) > 0); assert.equal(await ping(other.access_token), 200); assert.equal((await s.go('/v2/day?from=2026-12-21', { headers: s.as('good') })).status, 200);
+});
+test('and so it is with each route: an app’s, a token’s and the person’s own are counted apart', async () => {
+  const { s, whole } = app(), n = 'routes.plan', most = (routes[n] as unknown as RouteSpec).limit!, scopes = ['day:read', 'items:read'], one = await whole({ resource: `${OWN}/v2` }, scopes), two = await whole({ resource: `${OWN}/v2` }, scopes); for (const [k, a] of Object.entries(s.people)) if (a?.via === 'app') s.people[k] = { ...a, scopes: ALL };
+  for (const id of ['tok_a', 'tok_b']) s.people[`if2_${id}12345`] = testActor({ via: 'token', access: id, scopes: ALL, fresh: false }); const as = (t: string) => ({ authorization: `Bearer ${t}` }), go = async (headers: Record<string, string>) => (await s.go(requestFor(n, { headers }))).status;
+  for (let i = 0; i < most; i++) assert.equal(await go(as(one.access_token)), 200); assert.equal(await go(as(one.access_token)), 429); assert.equal(await go(as(two.access_token)), 200); for (let i = 0; i < most; i++) assert.equal(await go(as('if2_tok_a12345')), 200); assert.equal(await go(as('if2_tok_a12345')), 429); assert.equal(await go(as('if2_tok_b12345')), 200); assert.equal(await go(s.as('good')), 200);
+});
+
 /* ---- who's who ---- */
 const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
 test('an app’s known by exactly where it’s sent back to, and called what InFlite calls it', async () => {

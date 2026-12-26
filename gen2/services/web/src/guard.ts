@@ -78,10 +78,12 @@ async function under(l: Limiter | undefined, key: string, most: number) {
 }
 export const limitAll = (env: Env, ip: string) => under(env.RATE, `all:${ip}`, 1200);
 export const limitTo = (env: Env, what: string, who: string, most: number) => under(binding(env, most), `${what}:${who}`, most);
+/** Whose count a request goes in: an app's and a token's are each their own, so that a busy one uses up neither another's nor its person's. */
+export const counted = (a: Actor) => a.via === 'app' || a.via === 'token' ? `${a.account}/${a.access}` : a.account;
 export function limitRoute(w: World, n: RouteName, a: Actor | null, params: unknown) {
   const most = specOf(n).limit; if (!most) return Promise.resolve();
   // (a service sends for many people from one address, so its limit is each connection's)
-  return limitTo(w.env, n, a?.account ?? (fromOutside(n) ? `${w.ip}/${(params as { id?: string }).id ?? ''}` : w.ip), most);
+  return limitTo(w.env, n, a ? counted(a) : (fromOutside(n) ? `${w.ip}/${(params as { id?: string }).id ?? ''}` : w.ip), most);
 }
 /** Where a request is from, for limits. One IPv6 home is a /64. */
 export function addressOf(r: Request): string {
