@@ -53,6 +53,10 @@ export interface Actor {
   mailed?: true;
   /** for an app: it's been stopped for now, by its person (or for reading far too much), by whoever runs InFlite, or as one InFlite can't check where only those it can are allowed. The front door gives it nothing */
   held?: 'person' | 'owner' | 'unchecked';
+  /** for an app: it's doing a job with nobody there, or lately was, so everything it does waits. The front door asks core each time. Left out, nobody has asked, and that counts as waiting */
+  waits?: boolean;
+  /** and the run of that job, until it's finished: it only says which run a plan was left by */
+  job?: string;
   /** the units they read, once they've chosen */
   units?: UnitsKept;
   /** they've asked for the account to be deleted, and it hasn't been yet */
@@ -71,3 +75,6 @@ export const may = (a: Actor, s: Scope) => a.scopes === '*' || a.scopes.includes
 export const allowed = (a: Actor, s: Scope | readonly Scope[]) => listed(s).some((x) => may(a, x));
 /** A route's `scope` as a list, whichever way it's written. */
 export const listed = (s: Scope | readonly Scope[] | undefined): readonly Scope[] => s === undefined ? [] : typeof s === 'string' ? [s] : s;
+/** The one check of whether an app may do anything with no yes in InFlite: at once, by a form, or by a card. Never while a job of its runs or lately did, while it's stopped, or when it can read Mail,
+ *  as anybody can send an email and it could hold words meant to steer it. Each of those three asks this first, and then its own. */
+export const mayActNow = (a: Actor) => a.via === 'app' && !a.held && a.waits === false && !may(a, 'mail:read');

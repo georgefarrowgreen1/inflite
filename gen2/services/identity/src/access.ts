@@ -28,6 +28,7 @@ const FEW = 5;
 /** What an app or a token has done, in a few words, by the name of the route or by what it takes. (null: a step of something that's counted by its end) */
 const DID: Record<string, string | null> = {
   'day.get': 'Read your day', 'day.gaps': 'Looked for free time', 'me.get': 'Read who you are', search: 'Searched', 'file.get': 'Opened a file', 'file.version': 'Opened a file', 'file.start': null, 'file.part': null, 'file.finish': 'Added a file', 'journal.undo': 'Undid a change', 'access.want': 'Asked to see more', 'fitness.week': 'Read your training', 'routes.plan': 'Planned a route', 'mail.attach': null,
+  'jobs.suggest': 'Suggested a job', 'jobs.start': 'Started a job', 'jobs.finish': 'Finished a job',
   'items:read': 'Read your things', 'notes:read': 'Read your notes and files', 'items:write': 'Changed your things', 'people:read': 'Read about your people', 'mail:read': 'Read your mail', 'mail:send': 'Sent mail as you', 'likes.get': 'Read how you like things', 'likes.suggest': 'Suggested something to remember', 'plans:write': 'Proposed a plan', 'rides:read': 'Read your rides', 'rides:write': 'Saved a ride', 'health:write': 'Added health readings', 'weather:read': 'Read your weather', 'money:read': 'Read your money',
 };
 const specOf = (route: string): RouteSpec | undefined => Object.hasOwn(routes, route) ? routes[route as RouteName] : undefined;

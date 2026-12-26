@@ -37604,6 +37604,1022 @@
     ]
    }
   },
+  "/v2/jobs": {
+   "get": {
+    "operationId": "jobs.list",
+    "summary": "What your assistants do while you’re away",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "jobs": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+             },
+             "say": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+             },
+             "days": {
+              "minItems": 1,
+              "maxItems": 7,
+              "type": "array",
+              "items": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 7
+              }
+             },
+             "at": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+             },
+             "zone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+             },
+             "made": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "waiting",
+               "on",
+               "stopped"
+              ]
+             },
+             "app": {
+              "anyOf": [
+               {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string",
+                  "maxLength": 200
+                 },
+                 "name": {
+                  "type": "string",
+                  "maxLength": 80
+                 },
+                 "known": {
+                  "type": "boolean"
+                 }
+                },
+                "required": [
+                 "id",
+                 "name",
+                 "known"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "back": {
+              "type": "boolean"
+             },
+             "by": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string",
+                "maxLength": 80
+               },
+               "known": {
+                "type": "boolean"
+               },
+               "mailed": {
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "name",
+               "known",
+               "mailed"
+              ]
+             },
+             "missed": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "runs": {
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                "started": {
+                 "type": "string",
+                 "format": "date-time",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "ended": {
+                 "anyOf": [
+                  {
+                   "type": "string",
+                   "format": "date-time",
+                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                   "type": "null"
+                  }
+                 ]
+                },
+                "put": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "kept": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "note": {
+                 "type": "string",
+                 "maxLength": 500
+                }
+               },
+               "required": [
+                "id",
+                "started",
+                "ended",
+                "put",
+                "kept"
+               ]
+              }
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "say",
+             "days",
+             "at",
+             "zone",
+             "made",
+             "state",
+             "app",
+             "back",
+             "runs"
+            ]
+           }
+          }
+         },
+         "required": [
+          "jobs"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/jobs/{id}": {
+   "put": {
+    "operationId": "jobs.set",
+    "summary": "Write a job, or change one. A new one does nothing until it’s given to an assistant",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "days": {
+          "minItems": 1,
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 7
+          }
+         },
+         "at": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+         }
+        },
+        "required": [
+         "name",
+         "say",
+         "days",
+         "at"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "job": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "name": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 60
+            },
+            "say": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 1000
+            },
+            "days": {
+             "minItems": 1,
+             "maxItems": 7,
+             "type": "array",
+             "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+             }
+            },
+            "at": {
+             "type": "string",
+             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "zone": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 64
+            },
+            "made": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "waiting",
+              "on",
+              "stopped"
+             ]
+            },
+            "app": {
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "maxLength": 200
+                },
+                "name": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "known": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "id",
+                "name",
+                "known"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "back": {
+             "type": "boolean"
+            },
+            "by": {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "known": {
+               "type": "boolean"
+              },
+              "mailed": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "name",
+              "known",
+              "mailed"
+             ]
+            },
+            "missed": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "runs": {
+             "maxItems": 10,
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "started": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+               },
+               "ended": {
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                 },
+                 {
+                  "type": "null"
+                 }
+                ]
+               },
+               "put": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "kept": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "note": {
+                "type": "string",
+                "maxLength": 500
+               }
+              },
+              "required": [
+               "id",
+               "started",
+               "ended",
+               "put",
+               "kept"
+              ]
+             }
+            }
+           },
+           "required": [
+            "id",
+            "name",
+            "say",
+            "days",
+            "at",
+            "zone",
+            "made",
+            "state",
+            "app",
+            "back",
+            "runs"
+           ]
+          }
+         },
+         "required": [
+          "job"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
+   },
+   "delete": {
+    "operationId": "jobs.end",
+    "summary": "Stop a job, and take it off the list",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/jobs/{id}/answer": {
+   "post": {
+    "operationId": "jobs.answer",
+    "summary": "Say yes or no to a job an assistant suggested",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "yes": {
+          "type": "boolean"
+         },
+         "say": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         }
+        },
+        "required": [
+         "yes"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "job": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+              },
+              "name": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 60
+              },
+              "say": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 1000
+              },
+              "days": {
+               "minItems": 1,
+               "maxItems": 7,
+               "type": "array",
+               "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+               }
+              },
+              "at": {
+               "type": "string",
+               "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              "zone": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 64
+              },
+              "made": {
+               "type": "string",
+               "format": "date-time",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "state": {
+               "type": "string",
+               "enum": [
+                "waiting",
+                "on",
+                "stopped"
+               ]
+              },
+              "app": {
+               "anyOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "string",
+                   "maxLength": 200
+                  },
+                  "name": {
+                   "type": "string",
+                   "maxLength": 80
+                  },
+                  "known": {
+                   "type": "boolean"
+                  }
+                 },
+                 "required": [
+                  "id",
+                  "name",
+                  "known"
+                 ]
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "back": {
+               "type": "boolean"
+              },
+              "by": {
+               "type": "object",
+               "properties": {
+                "name": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "known": {
+                 "type": "boolean"
+                },
+                "mailed": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "name",
+                "known",
+                "mailed"
+               ]
+              },
+              "missed": {
+               "type": "string",
+               "format": "date-time",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "runs": {
+               "maxItems": 10,
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                 },
+                 "started": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                 },
+                 "ended": {
+                  "anyOf": [
+                   {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                   },
+                   {
+                    "type": "null"
+                   }
+                  ]
+                 },
+                 "put": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                 },
+                 "kept": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                 },
+                 "note": {
+                  "type": "string",
+                  "maxLength": 500
+                 }
+                },
+                "required": [
+                 "id",
+                 "started",
+                 "ended",
+                 "put",
+                 "kept"
+                ]
+               }
+              }
+             },
+             "required": [
+              "id",
+              "name",
+              "say",
+              "days",
+              "at",
+              "zone",
+              "made",
+              "state",
+              "app",
+              "back",
+              "runs"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "job"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
+   }
+  },
+  "/v2/jobs/{id}/give": {
+   "post": {
+    "operationId": "jobs.give",
+    "summary": "Give a job to one of your assistants",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "access": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "access"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "job": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "name": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 60
+            },
+            "say": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 1000
+            },
+            "days": {
+             "minItems": 1,
+             "maxItems": 7,
+             "type": "array",
+             "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+             }
+            },
+            "at": {
+             "type": "string",
+             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "zone": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 64
+            },
+            "made": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "waiting",
+              "on",
+              "stopped"
+             ]
+            },
+            "app": {
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "maxLength": 200
+                },
+                "name": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "known": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "id",
+                "name",
+                "known"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "back": {
+             "type": "boolean"
+            },
+            "by": {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "known": {
+               "type": "boolean"
+              },
+              "mailed": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "name",
+              "known",
+              "mailed"
+             ]
+            },
+            "missed": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "runs": {
+             "maxItems": 10,
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "started": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+               },
+               "ended": {
+                "anyOf": [
+                 {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                 },
+                 {
+                  "type": "null"
+                 }
+                ]
+               },
+               "put": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "kept": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "note": {
+                "type": "string",
+                "maxLength": 500
+               }
+              },
+              "required": [
+               "id",
+               "started",
+               "ended",
+               "put",
+               "kept"
+              ]
+             }
+            }
+           },
+           "required": [
+            "id",
+            "name",
+            "say",
+            "days",
+            "at",
+            "zone",
+            "made",
+            "state",
+            "app",
+            "back",
+            "runs"
+           ]
+          }
+         },
+         "required": [
+          "job"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
+   }
+  },
   "/v2/astra": {
    "get": {
     "operationId": "astra.home",
@@ -58855,6 +59871,10 @@
       "type": "string",
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "run": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
      },
      "was": {
       "default": [],

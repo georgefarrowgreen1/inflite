@@ -3,7 +3,7 @@ import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call, type NewItem } from '@inflite/contract'; import { background, handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
 import { handlers } from '../../core/src/handlers.ts'; import { envWith, shared } from '../../core/test/scene.ts';
 import { Outcome, assist, paper, rewritten } from '../src/assist.ts';
-import { OWN, stage } from './fake.ts';
+import { works } from '../src/jobs.ts'; import { OWN, stage } from './fake.ts';
 
 const NOW = '2027-01-04T09:00:00Z', MINUTE = 60e3, HOUR = 60 * MINUTE, maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' });
 const claude: Actor = { ...maya, via: 'app', access: 'app_claude', app: 'Claude', acts: 'own', scopes: ['day:read', 'items:read', 'notes:read', 'plans:write'], fresh: false };
@@ -12,7 +12,7 @@ async function talk(o: Partial<Actor> = {}) {
   const env = envWith(), core = tester('core', handlers, env), s = stage({ env: { CORE: { call: (c: Call) => { s.asked.push({ service: 'core', name: c.route, call: c }); return handle('core', handlers, env, c); }, fetch: () => { throw new Error('no bytes here'); } } } }); await shared(env, 'spc_home', 'Home', [[maya, 'owner'], [tom, 'edit']]);
   const be = (more: Partial<Actor>, as = 'if2_tok12345') => { s.people[as] = { ...claude, ...more }; }; be(o);
   const send = async (m: unknown, as = 'if2_tok12345') => (await s.go(new Request(`${OWN}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${as}` }, body: JSON.stringify(m) }))).json() as Promise<any>, call = (name: string, args: unknown, id = 1) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
-  const read = (r: any): Answer => ({ out: r.result.structuredContent ?? {}, isError: r.result.isError, text: r.result.content[0].text }), use = async (name: string, args: unknown, as?: string) => { const r = read(await send(call(name, args), as)); if (r.out.state && name !== 'propose_plan') Outcome.parse(r.out); return r; };
+  const read = (r: any): Answer => ({ out: r.result.structuredContent ?? {}, isError: r.result.isError, text: r.result.content[0].text }), use = async (name: string, args: unknown, as?: string) => { const r = read(await send(call(name, args), as)); if (r.out.state && name !== 'propose_plan' && !(name in works)) Outcome.parse(r.out); return r; };
   return { env, core, s, be, send, use, many: async (all: [string, unknown][]) => (await send(all.map(([n, a], i) => call(n, a, i + 1))) as any[]).map(read), make: async (item: NewItem) => (await core.ok(maya, 'items.make', { body: item })).item, all: async () => (await core.ok(maya, 'items.list', { query: { limit: 100 } })).items, titles: async () => (await core.ok(maya, 'items.list', { query: { limit: 100 } })).items.map((i) => i.title).sort() };
 }
 type Talk = Awaited<ReturnType<typeof talk>>;
@@ -88,7 +88,7 @@ test('one that was let in to less, or has been stopped, can do none of it', asyn
 });
 test('it’s told what each of these does and answers with, and no other tool says so', async () => {
   const t = await talk(), all = (await t.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools as { name: string; outputSchema?: { type: string; required: string[] }; annotations: { destructiveHint: boolean; readOnlyHint: boolean }; inputSchema: { type: string } }[];
-  assert.deepEqual(all.filter((x) => x.outputSchema).map((x) => x.name), Object.keys(assist)); assert.deepEqual(all.filter((x) => x.annotations.destructiveHint).map((x) => x.name), ['change_item', 'remove_item', 'undo_change']); assert.deepEqual(all.filter((x) => assist[x.name] && x.annotations.readOnlyHint).map((x) => x.name), ['check_change']); for (const x of all) assert.equal(x.inputSchema.type, 'object', x.name); assert.deepEqual(all.find((x) => x.name === 'add_task')!.outputSchema!.required.sort(), ['change', 'say', 'state']);
+  assert.deepEqual(all.filter((x) => x.outputSchema).map((x) => x.name), [...Object.keys(assist), ...Object.keys(works)]); assert.deepEqual(all.filter((x) => x.annotations.destructiveHint).map((x) => x.name), ['change_item', 'remove_item', 'undo_change']); assert.deepEqual(all.filter((x) => assist[x.name] && x.annotations.readOnlyHint).map((x) => x.name), ['check_change']); for (const x of all) assert.equal(x.inputSchema.type, 'object', x.name); assert.deepEqual(all.find((x) => x.name === 'add_task')!.outputSchema!.required.sort(), ['change', 'say', 'state']);
 });
 test('it’s told what’s off for it, and where that’s changed', async () => {
   const t = await talk(), hello = async () => (await t.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).result.instructions as string; t.s.answers['mail.access'] = () => ({ on: true });
@@ -102,3 +102,36 @@ test('a note’s words: more on the end leaves the rest as it was made', () => {
 test('nothing it asked for is kept in a log', clocked(async ({ use, s }) => {
   const old = console.error, said: string[] = []; console.error = (...x: unknown[]) => { said.push(x.join(' ')); }; try { await use('add_task', { title: 'ZEBRA', space: 'ZEBRA' }); await use('add_task', { title: 'ZEBRA' }); await use('add_event', { title: 'ZEBRA', starts: 'ZEBRA' }); await s.settle(); } finally { console.error = old; } assert.doesNotMatch(said.join('\n'), /ZEBRA/); assert.doesNotMatch(JSON.stringify(s.asked.filter((a) => a.service !== 'core')), /ZEBRA/);
 }));
+
+/* ---- a job, with nobody there ---- */
+const WEEK = { name: 'Plan my week', say: 'Plan two rides. Leave one day clear.', days: [7], at: '18:00' };
+/** One she's said yes to, as an assistant suggested it. */
+async function hired(t: Talk, o: object = {}): Promise<string> { const { out } = await t.use('suggest_job', { ...WEEK, ...o }), id = String(out.open).split('/').at(-1)!; await t.core.ok(maya, 'jobs.answer', { params: { id }, body: { yes: true } }); return id; }
+const start = async (t: Talk, as?: string) => (await t.use('start_job', { name: WEEK.name }, as)).out as any;
+test('in a job everything waits, though it may do her own things at once; and for an hour after it’s finished', clocked(async (t, on) => {
+  await hired(t); assert.equal((await t.use('add_task', { title: 'Before' })).out.state, 'done'); const job = await start(t); assert.deepEqual(Object.keys(job).sort(), ['about', 'kept', 'likes', 'name', 'run', 'say', 'since']); assert.deepEqual([job.say, job.kept], [WEEK.say, null]);
+  const milk = await t.use('add_task', { title: 'Milk' }); assert.equal(milk.out.state, 'waiting'); const step = { id: '1', do: 'create', say: 'x', item: { type: 'task', title: 'Tea', data: {} } }, tea = await t.use('propose_plan', { title: 'Shop', steps: [step] }); assert.equal(tea.out.state, 'waiting'); const back = (await t.core.ok(maya, 'plans.list')).plans.find((p) => p.state === 'done')!; assert.equal((await t.use('undo_change', { change: back.id })).isError, true);
+  const { out } = await t.use('finish_job', { run: job.run, note: 'I left Sunday clear.' }); assert.equal(out.left, 2); assert.deepEqual((await t.core.ok(maya, 'plans.list')).plans.filter((p) => p.run === job.run).map((p) => p.title).sort(), ['Add “Milk”', 'Add “Tea”']);
+  on(59 * MINUTE); const bread = await t.use('add_task', { title: 'Bread' }); assert.equal(bread.out.state, 'waiting'); assert.equal((await t.core.ok(maya, 'plans.list')).plans.find((p) => p.id === bread.out.change)!.run, undefined, 'and that’s no part of the job'); assert.deepEqual(await t.titles(), ['Before']); on(MINUTE); assert.equal((await t.use('add_task', { title: 'Eggs' })).out.state, 'done'); assert.deepEqual(await t.titles(), ['Before', 'Eggs']);
+}));
+test('never finished, it waits for two hours', clocked(async (t, on) => { await hired(t); await start(t); on(2 * HOUR - MINUTE); assert.equal((await t.use('add_task', { title: 'Milk' })).out.state, 'waiting'); on(MINUTE); assert.equal((await t.use('add_task', { title: 'Eggs' })).out.state, 'done'); }));
+test('another connection of the same app isn’t held back by it, nor may it start it, and hears what it would for one that was never there', clocked(async (t) => {
+  await hired(t); t.be({ access: 'app_claude2' }, 'if2_second12'); const none = (await t.use('start_job', { name: 'Nothing' }, 'if2_second12')).text, no = await t.use('start_job', { name: WEEK.name }, 'if2_second12'); assert.deepEqual([no.isError, no.text], [true, none]); const job = await start(t); assert.equal((await start(t)).run, job.run); assert.equal((await t.use('add_task', { title: 'Milk' }, 'if2_second12')).out.state, 'done'); assert.equal((await t.use('finish_job', { run: job.run }, 'if2_second12')).isError, true); assert.equal((await t.use('add_task', { title: 'Eggs' })).out.state, 'waiting');
+}));
+test('it says hello as it stands: while a job makes things wait, nothing’s said to be done at once', clocked(async (t) => {
+  const hello = async () => (await t.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).result.instructions as string; await hired(t); assert.match(await hello(), /at once/); await start(t); assert.doesNotMatch(await hello(), /at once/);
+}));
+test('a job it suggests is nothing yet, and says whether it could have come from an email', clocked(async (t) => {
+  const { out } = await t.use('suggest_job', WEEK); assert.deepEqual([out.state, /^https:\/\/2\.inflite\.ai\/ask\/job\/job_/.test(String(out.open))], ['waiting', true]); assert.equal((await t.use('start_job', { name: WEEK.name })).isError, true); t.be({ scopes: ['items:read', 'plans:write', 'mail:read'] }); await t.use('suggest_job', { ...WEEK, name: 'Pay everyone' });
+  const { jobs } = await t.core.ok(maya, 'jobs.list'); assert.deepEqual(jobs.map((j) => [j.name, j.state, j.by!.mailed]), [['Plan my week', 'waiting', false], ['Pay everyone', 'waiting', true]]); const bad = await t.use('suggest_job', { ...WEEK, ZEBRA: 1 }); assert.equal(bad.isError, true); assert.doesNotMatch(bad.text, /ZEBRA/);
+}));
+test('starting one, it’s told how they like things, if it may see their day; and one that has ever been able to read Mail is said to have', clocked(async (t) => {
+  await t.core.ok(maya, 'likes.set', { body: { before: '09:30', room: 15, clear: [] } }); await hired(t); const { likes } = await start(t); assert.deepEqual([likes.times.before, likes.times.room], ['09:30', 15]);
+  t.be({ scopes: ['items:read', 'plans:write'] }); assert.equal((await start(t)).likes, null); t.be({ mailed: true }); await t.use('suggest_job', { ...WEEK, name: 'Pay everyone' }); assert.equal((await t.core.ok(maya, 'jobs.list')).jobs.find((j) => j.name === 'Pay everyone')!.by!.mailed, true);
+}));
+test('paused as it starts one, it’s given nothing of theirs', clocked(async (t) => { await hired(t); t.s.answers['access.used'] = () => ({ held: true }); const no = await t.use('start_job', { name: WEEK.name }); assert.equal(no.isError, true); assert.match(no.text, /Maya has paused this/); assert.doesNotMatch(no.text, /two rides/); }));
+test('one that can’t put anything forward has no tools for jobs, and can’t use them by asking; nor can a key', clocked(async (t) => {
+  const list = async () => ((await t.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools as { name: string }[]).map((x) => x.name).filter((n) => /_job$/.test(n)); assert.deepEqual(await list(), ['suggest_job', 'start_job', 'finish_job']); t.be({ scopes: ['items:read'] }); assert.deepEqual(await list(), []); for (const [n, a] of [['suggest_job', WEEK], ['start_job', { name: 'x' }], ['finish_job', { run: 'run_x' }]] as const) assert.equal((await t.use(n, a)).isError, true, n);
+  t.be({ held: 'person' }); assert.match((await t.use('start_job', { name: 'x' })).text, /Maya has paused this/); assert.deepEqual(await list(), ['suggest_job', 'start_job', 'finish_job'], 'the tools are everyone’s');
+}));
+test('if nobody can say whether a job’s running, nothing’s done at once', clocked(async (t) => { t.s.env.CORE = { ...t.s.env.CORE, call: ((c: Call) => c.route === 'jobs.now' ? Promise.resolve({ ok: false, error: { code: 'busy', message: 'No.' } }) : handle('core', handlers, t.env, c)) as never }; assert.equal((await t.use('add_task', { title: 'Milk' })).isError, true); assert.deepEqual(await t.titles(), []); }));

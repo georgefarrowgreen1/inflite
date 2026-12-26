@@ -1,4 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { routes, type RouteName, type RouteSpec } from '@inflite/contract';
 import { addressOf, caller, CallFailed, factOf, newId } from '../src/call.ts'; import { live } from '../src/live.ts'; import { rest, until } from './core.ts';
 const answers = (...all: (Response | Error)[]) => { const sent: { url: string; init: RequestInit & { headers: Record<string, string> } }[] = []; const reached: boolean[] = []; return { sent, reached, call: caller({ fetch: async (url, init) => { sent.push({ url, init: init as never }); const a = all.shift()!; if (a instanceof Error) throw a; return a; }, reached: (y) => { reached.push(y); } }) }; };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
@@ -6,6 +7,9 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 test('an address carries its parts, safely', () => {
   assert.equal(addressOf('items.get', { params: { id: 'itm_a/b' } }), '/v2/items/itm_a%2Fb'); assert.match(addressOf('day.get', { query: { from: '2026-12-21', to: undefined } }), /^\/v2\/day\?from=2026-12-21$/);
   assert.equal(factOf('day.get').service, 'core'); assert.throws(() => factOf('actor.resolve'), /No route/, 'a service’s own routes aren’t the browser’s');
+});
+test('every route is known here as the contract has it', () => {
+  for (const [n, r] of Object.entries(routes) as [RouteName, RouteSpec][]) if (r.access !== 'internal' && r.path.startsWith('/v2/')) assert.deepEqual(factOf(n), { method: r.method, path: r.path, service: r.service, open: r.access === 'public', raw: r.raw }, n);
 });
 test('a dropped connection is tried again with the same key', async () => {
   const a = answers(new TypeError('gone'), json({ ok: true })); await a.call('journal.undo', { params: { id: 'jrn_1' } }); assert.equal(a.sent.length, 2); assert.ok(a.sent[0]!.init.headers['idempotency-key']); assert.equal(a.sent[0]!.init.headers['idempotency-key'], a.sent[1]!.init.headers['idempotency-key']); assert.deepEqual(a.reached, [true]);

@@ -24,8 +24,8 @@ const known = new Map<string, Fact>();
 export function factOf(name: RouteName): Fact {
   let f = known.get(name); if (f) return f;
   const line = lines[name]; if (!line) throw new Error(`No route ${name}`);
-  const [method, path, service, ...more] = line.split(' ') as [string, string, Fact['service'], ...string[]];
-  known.set(name, f = { method, path, service, open: more.includes('open'), raw: more.includes('in') ? 'in' : more.includes('out') ? 'out' : undefined }); return f;
+  const [method, path, ...more] = line.split(' ') as [string, ...string[]];
+  known.set(name, f = { method, path: `/v2/${path}`, service: more.find((x) => !/^(open|in|out)$/.test(x)) as Fact['service'] ?? 'core', open: more.includes('open'), raw: more.includes('in') ? 'in' : more.includes('out') ? 'out' : undefined }); return f;
 }
 /** A route's address: for a link to a file, or a stream. */
 export function addressOf<N extends RouteName>(name: N, ...[ask]: Args<N>): string {
