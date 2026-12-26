@@ -20,6 +20,9 @@ test('a vote by itself, its times and who it’s for', () => {
   assert.equal(isVote(plan()), true); assert.equal(isVote(plan({ data: {} })), false); assert.equal(isVote({ steps: [...plan().steps, ...plan().steps] }), false); assert.equal(isVote({ steps: [{ id: '1', do: 'settle', say: '', target: 'pln_a', args: { option: '1' } }] }), false);
   assert.deepEqual(asked(plan({}, { args: { who: ['Tom', 3] } }), { zone: 'Europe/London', today: '2026-12-30' }), { title: 'Lunch', times: ['Saturday 2 January, 12:30', 'Sunday 3 January, 12:30 to 14:00'], space: 'me', who: ['Tom'] });
 });
+test('one with anything in it that page doesn’t show isn’t given that page', () => {
+  const { poll } = (plan().steps[0]!.item as { data: { poll: object } }).data; for (const o of [{ data: { poll, notes: 'x' } }, { data: { poll, location: 'x' } }, { data: { poll, zone: 'Asia/Tokyo' } }, { links: ['itm_a'] }, { starts: '2027-01-02T12:30:00Z' }, { allDay: '2027-01-02' }, { sealed: true }]) assert.equal(isVote(plan(o)), false, JSON.stringify(o)); assert.equal(isVote(plan({ space: 'spc_home', links: [], sealed: false, data: { poll, notes: undefined } })), true);
+});
 test('it’s never ticked beside something else that waits', () => { const other = { ...plan({ data: {} }), id: 'pln_b' }, vote = { ...plan(), id: 'pln_c' }; assert.deepEqual(earlier([plan(), other, vote], plan()).map((p) => p.id), ['pln_b']); });
 test('it’s over with the last of its times, and settling with the one it’s for', () => {
   const c = (now: string) => ({ now: Date.parse(now), zone: 'Europe/London', today: now.slice(0, 10) }) as never, made = Date.parse('2026-12-30T00:00:00Z'), vote = plan().steps[0]!, settle = { id: '1', do: 'settle', say: '', target: 'pln_a', args: { option: '1', starts: '2027-01-02T12:30:00Z' } } as never;

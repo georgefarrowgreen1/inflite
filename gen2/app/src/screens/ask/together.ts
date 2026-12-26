@@ -11,11 +11,11 @@ export const earlier = (plans: readonly Plan[], p: Plan): Plan[] => p.from ? pla
 /** What came of one of them. `wrong`: what couldn't be done, and why. */
 export interface Came { id: string; from?: string; plan?: Plan; yeses?: number; /** it's the first that could have been said yes to in the chat */ chat?: true; wrong: string[] }
 /** Approves each with what's ticked in it, one after another. One that can't be done stops none of the rest, and one with nothing ticked goes on waiting. */
-export async function approveAll(of: readonly Plan[], ticked: (p: Plan, step: string) => boolean, one: (id: string, steps?: string[]) => Promise<{ plan: Plan; yeses?: number; chat?: true }>, why = (e: unknown) => (e as Error).message): Promise<Came[]> {
+export async function approveAll(of: readonly Plan[], ticked: (p: Plan, step: string) => boolean, one: (id: string, steps?: string[], mark?: string) => Promise<{ plan: Plan; yeses?: number; chat?: true }>, why = (e: unknown) => (e as Error).message): Promise<Came[]> {
   const out: Came[] = [];
   for (const p of of) {
     const steps = p.steps.map((s) => s.id).filter((s) => ticked(p, s)), from = p.from ? { from: p.from.id } : {}; if (!steps.length) continue;
-    try { const { plan, yeses, chat } = await one(p.id, steps.length < p.steps.length ? steps : undefined); out.push({ id: p.id, ...from, plan, ...(yeses ? { yeses } : {}), ...(chat ? { chat } : {}), wrong: plan.results.filter((r) => !r.ok).map((r) => `${p.steps.find((s) => s.id === r.step)?.say ?? p.title} ${r.message ?? 'It couldn’t be done.'}`) }); }
+    try { const { plan, yeses, chat } = await one(p.id, steps.length < p.steps.length ? steps : undefined, p.mark); out.push({ id: p.id, ...from, plan, ...(yeses ? { yeses } : {}), ...(chat ? { chat } : {}), wrong: plan.results.filter((r) => !r.ok).map((r) => `${p.steps.find((s) => s.id === r.step)?.say ?? p.title} ${r.message ?? 'It couldn’t be done.'}`) }); }
     catch (e) { out.push({ id: p.id, ...from, wrong: [`${p.title}: ${why(e)}`] }); }
   }
   return out;

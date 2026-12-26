@@ -16,8 +16,8 @@ export function AskThread({ label, last, children }: Kids & { label: string; las
   return <div class="i-thread i-ask-thread" ref={box} role="log" aria-label={label}>{children}<div class="i-ask-foot" ref={foot} /></div>;
 }
 /** One answer. When `now` changes its buttons have gone with what they did, so the cursor comes here, by the time that's seen, and it's read out. */
-export function AskTurn({ now = '', label, children }: Kids & { now?: string; label: string }) {
-  const box = useRef<HTMLDivElement>(null), was = useRef(now);
+export function AskTurn({ now = '', label, asked, children }: Kids & { now?: string; label: string; /** it's drawn because of what was just pressed, so it's read out from the start */ asked?: boolean }) {
+  const box = useRef<HTMLDivElement>(null), was = useRef(asked ? null : now);
   useLayoutEffect(() => { if (was.current === now) return; was.current = now; const at = document.activeElement; if (!at || at === document.body || box.current?.contains(at)) box.current?.focus({ preventScroll: true }); }, [now]);
   return <div class="i-ask-turn" ref={box} tabIndex={-1} role="group" aria-label={label}>{children}</div>;
 }

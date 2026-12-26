@@ -5,8 +5,9 @@ import { count, listOf, sameName, whenName } from '../../parts/words.ts';
 import type { Plan } from './records.ts';
 import type { Clock } from './when.ts';
 
-/** A plan that puts a vote to people, and does nothing else (services/core/src/asks.ts has the same). */
-export const isVote = (p: Pick<Plan, 'steps'>): boolean => { const s = p.steps[0], i = s?.do === 'create' ? s.item : undefined; return p.steps.length === 1 && i?.type === 'event' && !!i.data.poll && !i.data.poll.settled; };
+const HAS = new Set(['type', 'id', 'title', 'space', 'data']), bare = (v: unknown) => v === undefined || v === null || v === false || (Array.isArray(v) && !v.length);
+/** A plan that puts a vote to people, and does nothing else. Its page shows a name and times, so one with any more than that isn't one of these, and is said in full on the ordinary page. */
+export const isVote = (p: Pick<Plan, 'steps'>): boolean => { const s = p.steps[0], i = s?.do === 'create' ? s.item : undefined; return p.steps.length === 1 && i?.type === 'event' && !!i.data.poll && !i.data.poll.settled && Object.entries(i).every(([k, v]) => HAS.has(k) || bare(v)) && Object.entries(i.data).every(([k, v]) => k === 'poll' || bare(v)); };
 /** What it would ask, each time as it's said everywhere else here. */
 export function asked(p: Pick<Plan, 'steps'>, c: Pick<Clock, 'zone' | 'today'>): { title: string; times: string[]; space: string; who: string[] } {
   const s = p.steps[0]!, i = s.item!, poll = i.type === 'event' ? i.data.poll : undefined, who = s.args?.who; return { title: i.title, times: (poll?.options ?? []).map((o) => whenName(o, c.zone, c.today)), space: i.space ?? 'me', who: Array.isArray(who) ? who.filter((x): x is string => typeof x === 'string') : [] };

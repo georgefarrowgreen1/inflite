@@ -115,6 +115,24 @@ describe('what it hears of one it wrote', () => {
   test('for thirty days', clocked(async (s, on) => { const { change } = await s.asked(); on(30 * DAY - 1); assert.equal((await s.of(change)).state, 'open'); assert.ok((await s.core.ok(maya, 'plans.list')).plans.some((p: any) => p.was.includes(change)), 'and its link still leads somewhere'); on(DAY); assert.equal((await s.refused(claude, 'asks.of', { params: { id: change } })).code, 'not_found'); }));
 });
 
+/* ---- what she says yes to ---- */
+describe('she’s asked about exactly what goes to them', () => {
+  test('whoever she chose, and never whoever was chosen on another page', clocked(async (s) => {
+    const p = await s.ask(), choose = (space: string) => s.core.call(maya, 'plans.make', { body: { title: p.title, instead: p.id, steps: [{ ...p.steps[0], item: { ...p.steps[0].item, space } }] } }), first = await choose('spc_all'); assert.equal(first.ok, true);
+    const next = await choose('spc_two'); assert.deepEqual([next.ok, next.error?.code], [false, 'changed_elsewhere']); assert.equal((await choose('spc_all')).body.plan.id, first.body.plan.id); assert.deepEqual((await s.core.ok(maya, 'items.list', { query: { type: 'event' } })).items, []);
+  }));
+  test('nor the app’s new words for the ones on her page', clocked(async (s) => {
+    const p = await s.ask(); await s.core.ok(claude, 'plans.make', { body: { title: 'x', instead: p.id, steps: [{ id: '1', do: 'create', say: '', item: { ...lunch('spc_all'), title: 'ZEBRA' } }] } });
+    assert.equal((await s.refused(maya, 'plans.make', { body: { title: p.title, instead: p.id, steps: [{ ...p.steps[0], item: { ...p.steps[0].item, space: 'spc_two' } }] } })).code, 'changed_elsewhere'); assert.equal((await s.refused(maya, 'plans.approve', { params: { id: p.id } })).code, 'changed_elsewhere'); assert.deepEqual((await s.core.ok(maya, 'items.list', { query: { type: 'event' } })).items, []);
+  }));
+  test('a vote with more in it than its title and times isn’t taken, however it’s put forward', clocked(async (s) => {
+    const poll = { options }, more: object[] = [{ data: { poll, notes: 'ZEBRA' } }, { data: { poll, location: 'ZEBRA' } }, { data: { poll, zone: 'Asia/Tokyo' } }, { data: { poll, alerts: [10] } }, { starts: SAT }, { allDay: '2027-01-09' }, { data: { poll: { options, settled: '1' } } }, { title: 'nothi\u202egnihton' }], plain = { id: '2', do: 'create', say: '', item: { type: 'task', title: 'Post', data: {} } };
+    const link = (await s.core.ok(maya, 'items.make', { body: { type: 'document', title: 'N', data: { kind: 'note', body: 'x' } } })).item.id; more.push({ links: [link] });
+    for (const as of [claude, blind, key]) for (const [i, x] of more.entries()) for (const rest of [[], [plain]]) { const e = await s.refused(as, 'plans.make', { body: { title: `x${i}`, steps: [{ id: '1', do: 'create', say: '', item: lunch(as === blind ? undefined : 'spc_all', x) }, ...rest] } }); assert.equal(e.code, 'bad_request', JSON.stringify(x)); assert.doesNotMatch(JSON.stringify(e), /ZEBRA/); }
+    const p = await s.ask(); assert.equal((await s.refused(claude, 'plans.make', { body: { title: 'x', instead: p.id, steps: [{ id: '1', do: 'create', say: '', item: lunch(undefined, { data: { poll, notes: 'ZEBRA' } }) }] } })).code, 'bad_request'); assert.equal((await s.choose(p)).state, 'done');
+  }));
+});
+
 /* ---- settling ---- */
 describe('settling', () => {
   const settle = (s: S, change: string, option = '1', as: Actor = claude) => s.make(as, { do: 'settle', target: change, args: { option } });
@@ -137,6 +155,12 @@ describe('settling', () => {
     // (nor is one put forward for what's not there to settle, and why says nothing of what it's become)
     for (const [x, code] of [[a, 'cannot'], [b, 'cannot'], [c, 'cannot']] as const) { const e = await s.refused(claude, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'settle', say: '', target: x.change, args: { option: '1' } }] } }); assert.equal(e.code, code); assert.doesNotMatch(JSON.stringify(e), /Tom|Fri|itm_/); }
     const d = await s.asked(); assert.equal((await s.refused(claude, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'settle', say: '', target: d.change, args: { option: '9' } }] } })).code, 'bad_request'); assert.equal((await s.refused(other, 'plans.make', { body: { title: 'x', steps: [{ id: '1', do: 'settle', say: '', target: d.change, args: { option: '1' } }] } })).code, 'not_found');
+  }));
+  test('nor if anything she was shown has been changed: its name, when it ends or who’s in it', clocked(async (s) => {
+    const other = 'It’s been changed since this was suggested.', change = (id: string, patch: object) => s.core.ok(maya, 'items.change', { params: { id }, body: { version: 1, ...patch } }), longer = { data: { poll: { options: [{ ...options[0], ends: '2027-01-11T12:30:00.000Z' }, options[1]] } } };
+    for (const patch of [{ title: 'ZEBRA' }, longer, { space: 'spc_all' }]) for (const direct of [false, true]) {
+      const { change: id, item } = await s.asked('spc_two'), p = await settle(s, direct ? item : id); await change(item, patch); const r = await s.yes(p.id); assert.deepEqual([r.state, r.results[0].message], ['proposed', other], JSON.stringify([patch, direct])); assert.equal((await s.item(item)).data.poll.settled, undefined); if (direct) continue;
+      const e = await s.refused(claude, 'plans.make', { body: { title: `y${item}`, steps: [{ id: '1', do: 'settle', say: '', target: id, args: { option: '2' } }] } }); assert.equal(e.code, 'cannot'); assert.doesNotMatch(JSON.stringify(e), /ZEBRA|Home/); }
   }));
   test('not once the time’s gone', clocked(async (s, on) => { const { change } = await s.asked(), p = await settle(s, change); on(5.5 * DAY); const late = await s.yes(p.id); assert.match(late.results[0].message, /^The time for this has gone/); }));
   test('only by someone who can change the space, and in InFlite as it was', clocked(async (s) => {

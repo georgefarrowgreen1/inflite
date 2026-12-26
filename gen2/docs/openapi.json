@@ -12407,6 +12407,10 @@
           "items": {
            "type": "string"
           }
+         },
+         "mark": {
+          "type": "string",
+          "maxLength": 64
          }
         }
        }
@@ -58918,6 +58922,10 @@
        "type": "string",
        "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
       }
+     },
+     "mark": {
+      "type": "string",
+      "maxLength": 64
      }
     },
     "required": [

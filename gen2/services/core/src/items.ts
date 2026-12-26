@@ -36,15 +36,15 @@ export async function vote(c: Ctx, id: string, option: string, yes: boolean, pla
   }
 }
 /** Settles a vote on one of its times, which puts it in everyone's day, and tells the others. `version`: only as it was when they looked. `starts`: whatever
- *  has been answered or changed since, and only if that time is still when it was. */
-export async function settle(c: Ctx, id: string, option: string, o: { version?: number; starts?: string }, why: Why = {}): Promise<Done> {
+ *  has been answered since, and only if that time is still when it was, and it's `still` what they were shown. */
+export async function settle(c: Ctx, id: string, option: string, o: { version?: number; starts?: string; still?: (r: Row) => boolean }, why: Why = {}): Promise<Done> {
   const db = c.env.DB;
   for (let turn = 0; ; turn++) {
     const row = await find(db, c.actor, id), poll = eventOf(row), at = o.starts === undefined ? picked(poll, option) : poll.options.find((x) => x.id === option);
     if (!await canEdit(db, c.actor, row.space)) throw new Refused('not_allowed', 'Someone who can change this space has to settle it.');
     if (o.version !== undefined && row.version !== o.version) throw new Refused('changed_elsewhere', undefined, { current: row.version });
     if (poll.settled) throw new Refused('already_done', 'This has been settled already.');
-    if (!at || (o.starts !== undefined && ms(o.starts) !== ms(at.starts))) throw new Refused('changed_elsewhere', undefined, { current: row.version });
+    if (!at || (o.starts !== undefined && ms(o.starts) !== ms(at.starts)) || (o.still && !o.still(row))) throw new Refused('changed_elsewhere', undefined, { current: row.version });
     const when = whenOf({ starts: at.starts }, c.actor.zone), d = dataOf<'event'>(row); let done: Done;
     try { done = await write(c, row, { ...row, starts: ms(at.starts), ends: at.ends ? ms(at.ends) : null, all_day: null, all_day_until: null, data: JSON.stringify({ ...d, poll: { ...poll, settled: at.id } }) }, { ...why, say: `Settled “${row.title}” for ${when}` }); }
     // (somebody may answer at the same moment, and that's no reason not to)

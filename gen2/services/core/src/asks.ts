@@ -31,14 +31,14 @@ export function asking(c: Ctx, item: NewItem, app: string, own: Step): { item: N
   const id = item.id ?? newId('itm'); return { item: { ...item, id }, also: [c.env.DB.prepare('INSERT INTO asks (item, account, app, wrote, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(id, c.actor.account, app, JSON.stringify(wrote(laid(c, own.item!, id, c.actor.account))), +c.now)] };
 }
 
-interface Vote { state: Asked['state']; wrote: Wrote; /** what it's become: only for whoever's it is */ row?: Row; at: number }
+interface Vote { state: Asked['state']; wrote: Wrote; /** whether something is still that vote, as it was asked and with the same people */ still: (r: Row) => boolean; /** what it's become: only for whoever's it is */ row?: Row; at: number }
 /** One of these by the change that made it. `app`: for that app, by its access, and only as it put it. Without one it's for the person. Where it is doesn't matter, as the app wrote what it's told. */
 export async function voteOf(c: Ctx, change: string, app?: string): Promise<Vote> {
   const db = c.env.DB, no = () => new Refused('not_found', GONE), r = await db.prepare(`WITH RECURSIVE l (id, next, results) AS (SELECT id, next, results FROM plans WHERE id = ?1 AND account = ?2${app === undefined ? ' AND ?3 IS NULL' : ' AND app = ?3 AND theirs IS NULL'} UNION SELECT p.id, p.next, p.results FROM l JOIN plans p ON p.id = l.next AND p.account = ?2)
-    SELECT a.item, a.wrote, a.at FROM l JOIN asks a ON a.item = json_extract(l.results, '$[0].item') AND a.account = ?2 WHERE l.next IS NULL`).bind(change, c.actor.account, app ?? null).first<{ item: string; wrote: string; at: number }>(); if (!r) throw no();
-  const row = (await findAll(db, [r.item])).get(r.item), w = JSON.parse(r.wrote) as Wrote, of = { wrote: w, at: r.at };
+    SELECT a.item, a.wrote, a.at, (SELECT json_extract(p.steps, '$[0].item.space') FROM plans p WHERE p.id = l.id) AS space FROM l JOIN asks a ON a.item = json_extract(l.results, '$[0].item') AND a.account = ?2 WHERE l.next IS NULL`).bind(change, c.actor.account, app ?? null).first<{ item: string; wrote: string; at: number; space: string | null }>(); if (!r) throw no();
+  const row = (await findAll(db, [r.item])).get(r.item), w = JSON.parse(r.wrote) as Wrote, still = (x: Row) => x.space === r.space && same(w, wrote(x)), of = { wrote: w, at: r.at, still };
   if (!row || row.deleted !== null || !(await visible(db, anywhere(c).actor)).includes(row.space)) return { ...of, state: 'gone' };
-  return { ...of, row, state: !same(w, wrote(row)) ? 'changed' : dataOf<'event'>(row).poll!.settled ? 'settled' : 'open' };
+  return { ...of, row, state: !still(row) ? 'changed' : dataOf<'event'>(row).poll!.settled ? 'settled' : 'open' };
 }
 const NOT = { changed: 'It’s been changed since it was asked, so read it in InFlite.', settled: 'It’s been settled already.', gone: 'It isn’t there to settle any more.' };
 /** The one a step would settle, and the time it would be: only while it's as the app wrote it. */

@@ -77,7 +77,7 @@ const offerOf = (p: Plan): Offer => ({ id: p.id, here: false, title: p.title, st
 function OnePlan({ id }: { id: string }) {
   const r = useRoute('plans.list', {}, { hold: true }), p = r.data && planAt(r.data.plans, id), [dropped, gone] = useState<{ from?: string } | null>(null);
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Empty title="That plan isn’t here any more" action={<Button href="/ask">Go to Ask</Button>}>If it was made for somebody else, only they can open it.</Empty>;
-  if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><GoBack to={dropped?.from} /><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
+  if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone" asked><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><GoBack to={dropped?.from} /><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
   if (isVote(p)) return <AskPeople key={id} of={p} since={p.id !== id && p.state === 'proposed'} again={r.refresh} onDropped={() => gone({ from: p.from?.name })} />;
   // (another in its place is a page of its own: what was switched off in the one before says nothing about this one)
   return <PlanHere key={p.id} of={p} all={r.data.plans} since={p.id !== id} again={r.refresh} onDropped={() => gone({ from: p.from?.name })} />;

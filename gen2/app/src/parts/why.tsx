@@ -1,18 +1,20 @@
 // Why something is where it is, and everything that's happened to it, each with the way back.
 import { useState } from 'preact/hooks';
+import { me } from '../data.ts';
 import { Button, Changed, Label, Row, Rows } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { putBack } from './acts.tsx';
 import type { Entry } from './kinds.ts';
+import { useNames } from './names.ts';
 import { useNow } from './now.ts';
 import { changedSaid, entrySaid, stillNews } from './said.ts';
 import { useWhyNot } from './where.tsx';
 
 /** The line on an item that a rule, Ask, another person or a connection put where it is, for a week: after that it's only in its History. Nothing when it was you. */
-export function Because({ item, onUndone }: { item: Pick<Item, 'because' | 'space' | 'readonly'>; onUndone?: () => void }) {
-  const { zone, now } = useNow(), b = item.because, fixed = useWhyNot(b?.by === 'rule' ? { space: item.space } : item), [busy, set] = useState(false); if (!stillNews(b, now)) return null;
+export function Because({ item, onUndone }: { item: Pick<Item, 'because' | 'space' | 'readonly'> & Partial<Pick<Item, 'owner'>>; onUndone?: () => void }) {
+  const { zone, now } = useNow(), { of } = useNames(), b = item.because, whose = item.owner && item.owner !== me.value?.account ? of(item.owner) : undefined, fixed = useWhyNot(b?.by === 'rule' ? { space: item.space } : item), [busy, set] = useState(false); if (!stillNews(b, now)) return null;
   const undo = async () => { if (busy) return; set(true); if (await putBack(b.journal!)) onUndone?.(); set(false); };
-  return <Changed onUndo={b.undo && b.journal && !fixed ? () => { void undo(); } : undefined}>{changedSaid(b, zone, now)}</Changed>;
+  return <Changed onUndo={b.undo && b.journal && !fixed ? () => { void undo(); } : undefined}>{changedSaid(b, zone, now, whose)}</Changed>;
 }
 /** Every change, newest first: who, when and why, with Undo where there's a way back. `few` shows that many to begin with. */
 export function History({ entries, label = 'History', few = 4, onUndone }: { entries: Entry[]; label?: string | null; few?: number; onUndone?: () => void }) {

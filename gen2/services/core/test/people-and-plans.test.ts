@@ -1,4 +1,4 @@
-import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
+import test, { mock } from 'node:test'; import assert from 'node:assert/strict'; import { readFile, readdir } from 'node:fs/promises';
 import type { Actor, Item, ItemOf, NewItem } from '@inflite/contract';
 import { background } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../src/handlers.ts';
@@ -134,7 +134,7 @@ const proposes = async (core: ReturnType<typeof stage>['core'], steps: unknown[]
 test('what an app puts forward is said by what it would do, and the app’s words are only the app’s', async () => {
   const { core, make } = await homely(), secret = await make(ada, note('Salary letter', '<p>£61,000</p>')), plan = await proposes(core, [{ id: 'a', do: 'change', say: 'Add “Buy milk” to your to-dos', when: 'Today', target: secret.id, patch: { version: 1, space: 'spc_home' } }, { id: 'b', do: 'create', say: 'Nothing much', item: { type: 'task', title: 'Milk', data: {} } }]);
   assert.equal(plan.title, 'Share “Salary letter” with Home and 1 other thing'); assert.equal(plan.said, 'Remind you to buy milk'); assert.equal(plan.by, 'app'); assert.deepEqual(plan.steps.map((s) => [s.say, s.said, s.when]), [['Change “Salary letter”: move it from your own things to Home, where everyone in it can see it.', 'Add ‘Buy milk’ to your to-dos', undefined], ['Add the to-do “Milk” to your own things, where only you can see it.', 'Nothing much', undefined]]);
-  assert.deepEqual((await core.ok(ada, 'plans.list')).plans[0], plan); const gone = await proposes(core, [{ id: 'a', do: 'remove', say: 'Add eggs', target: secret.id, args: { version: 7, note: 'x' }, draft: { to: ['x@post.example'], text: 'x', via: 'mail' } }]); assert.deepEqual([gone.title, gone.steps], ['Remove “Salary letter”', [{ id: 'a', do: 'remove', say: 'Remove “Salary letter”.', said: 'Add eggs', target: secret.id, args: { version: 1 } }]]);
+  const { mark, ...seen } = (await core.ok(ada, 'plans.list')).plans[0]!; assert.deepEqual(seen, plan); assert.ok(mark); const gone = await proposes(core, [{ id: 'a', do: 'remove', say: 'Add eggs', target: secret.id, args: { version: 7, note: 'x' }, draft: { to: ['x@post.example'], text: 'x', via: 'mail' } }]); assert.deepEqual([gone.title, gone.steps], ['Remove “Salary letter”', [{ id: 'a', do: 'remove', say: 'Remove “Salary letter”.', said: 'Add eggs', target: secret.id, args: { version: 1 } }]]);
 });
 test('everything a step touches is named: what’s set, what’s cleared, where it goes and when', () => on21st(async () => {
   const { core, make } = await homely(), say = async (step: object, who = app) => (await proposes(core, [{ id: 'a', say: 'x', ...step }], 'T', who)).steps[0]!.say, n = await make(ada, note('Plans', '<p>Ring the bank</p>')), e = await make(ada, lunch), p = await make(ada, { type: 'person', title: 'Nan', data: { phones: ['07700 900123'], address: '1 High Street' } }), session = await make(ada, ride('10:00')), film = await make(maya, { type: 'event', title: 'Film', space: 'spc_home', data: { poll: { options: [{ id: 'a', starts: '2026-12-28T19:00:00Z' }, { id: 'b', starts: '2026-12-29T19:00:00Z' }] } } });
@@ -339,10 +339,24 @@ test('what’s approved is what was shown: changed since, the old one does nothi
   const old = await put(), change = (title: string, instead = old.id) => core.ok(maya, 'plans.make', { body: { title: 'x', instead, steps: [{ ...old.steps[0]!, item: { ...old.steps[0]!.item, title } }] } }).then((r) => r.plan), oat = await change('Oat milk');
   assert.equal(await code(core.ok(maya, 'plans.approve', { params: { id: old.id } })), 'changed_elsewhere'); for (const how of ['once', 'card'] as const) assert.equal(await code(yes(old.id, { how })), 'changed_elsewhere'); assert.deepEqual(await titles(), []);
   const { plans } = await core.ok(maya, 'plans.list'); assert.deepEqual(plans.map((p) => [p.id, p.was, p.by, p.said, p.title]), [[oat.id, [old.id], 'app', 'Shopping', 'Add “Oat milk”']]); assert.equal((await look(old.id)).state, 'proposed', 'it isn’t heard as a no');
-  // (the same twice makes one, and what comes of it is the newest)
-  const two = await Promise.all([change('Rye', oat.id), change('Rye', oat.id)]); assert.equal(two[0].id, two[1].id); assert.equal((await change('Tea')).id, two[0].id); const now = (await core.ok(maya, 'plans.list')).plans; assert.deepEqual(now.map((p) => [p.id, p.was]), [[two[0].id, [oat.id, old.id]]]);
+  // (the same twice makes one. Anything else made of what's been replaced is refused, and never answered with what took its place)
+  const two = await Promise.all([change('Rye', oat.id), change('Rye', oat.id)]); assert.equal(two[0].id, two[1].id); assert.equal(await code(change('Tea')), 'changed_elsewhere'); const now = (await core.ok(maya, 'plans.list')).plans; assert.deepEqual(now.map((p) => [p.id, p.was]), [[two[0].id, [oat.id, old.id]]]);
   await core.ok(maya, 'plans.approve', { params: { id: two[0].id } }); assert.deepEqual(await titles(), ['Rye']); assert.equal(await code(change('Late', two[0].id)), 'already_done');
 }));
+test('a yes says exactly what was seen, and never does for what took its place', clocked(async ({ core, put, titles }) => {
+  const make = (who: Actor, title: string, instead: string, item = milk({ title })) => core.ok(who, 'plans.make', { body: { title: 'x', instead, steps: [item] } }).then((r) => r.plan), marked = async (id: string) => (await core.ok(maya, 'plans.list')).plans.find((p) => p.id === id)!.mark!, yes = (id: string, mark?: string) => core.ok(maya, 'plans.approve', { params: { id }, body: mark === undefined ? {} : { mark } });
+  // (the app puts another in its place while she's looking at the first)
+  const first = await put([milk({ title: 'Bread' })]), saw = await marked(first.id); assert.equal((first as { mark?: string }).mark, undefined, 'it’s for her page, and no app is given it'); const swapped = await make(claude, 'Gin', first.id);
+  assert.equal(await code(yes(first.id, saw)), 'changed_elsewhere'); assert.equal(await code(make(maya, 'Rolls', first.id)), 'changed_elsewhere'); assert.equal(await code(yes(swapped.id, saw)), 'changed_elsewhere', 'nor does what she saw do for the new one'); assert.deepEqual(await titles(), []);
+  assert.notEqual(await marked(swapped.id), saw); await yes(swapped.id, await marked(swapped.id)); assert.deepEqual(await titles(), ['Gin']);
+  // (her own page may send the same again when its answer was lost. From another page, or with anything else in it, it's not that)
+  const b = await put([milk({ title: 'Eggs' })]), one = await make(maya, 'Duck eggs', b.id); assert.equal((await make(maya, 'Duck eggs', b.id)).id, one.id); assert.equal(await code(make(maya, 'Goose eggs', b.id)), 'changed_elsewhere'); assert.equal(await code(make(maya, 'Duck eggs', b.id, milk({ title: 'Duck eggs', space: 'spc_home' }))), 'changed_elsewhere');
+  // (and what an app put there is never taken for hers, though it says the same)
+  const d = await put([milk({ title: 'Tea' })]); await make(claude, 'Black tea', d.id); assert.equal(await code(make(maya, 'Black tea', d.id)), 'changed_elsewhere'); assert.deepEqual(await titles(), ['Gin']);
+}));
+test('nothing ever rewrites a plan where it is, so its id is to what it always said', async () => {
+  for (const f of (await readdir(new URL('../src', import.meta.url), { recursive: true })).filter((x) => x.endsWith('.ts'))) for (const [, set] of (await readFile(new URL(`../src/${f}`, import.meta.url), 'utf8')).matchAll(/UPDATE plans SET ([^]*?)(?: WHERE |[`"])/g)) assert.doesNotMatch(set!, /\b(?:steps|title|said) =/, f);
+});
 test('a plan being changed as it’s approved is one or the other, and never both', clocked(async ({ core, put, titles }) => {
   for (let i = 0; i < 6; i++) {
     const old = await put([milk({ title: `Old ${i}` })]), change = () => core.call(maya, 'plans.make', { body: { title: 'x', instead: old.id, steps: [{ ...old.steps[0]!, item: { ...old.steps[0]!.item, title: `New ${i}` } }] } }), approve = () => core.call(maya, 'plans.approve', { params: { id: old.id } }), [made, done] = i % 2 ? await Promise.all([change(), approve()]) : await Promise.all([approve(), change()]).then(([d, m]) => [m, d] as const);

@@ -31,6 +31,8 @@ const KINDS: Partial<Record<ItemType, string>> = { event: 'event', task: 'to-do'
 const kindOf = (i: Item) => KINDS[i.type] ?? (i.type === 'money' && i.data.kind === 'holding' ? 'investment' : i.type === 'money' && i.data.kind === 'watch' ? 'investment you follow' : i.type === 'money' && i.data.kind === 'isa' ? 'ISA payment' : i.type === 'person' && i.data.kind === 'business' ? 'business' : i.type === 'person' ? 'person' : (i.data as { kind: string }).kind);
 /** What can't be seen: breaks between lines first, then letters with no shape. (An emoji's own joins, first of all, stay.) */
 const UNSEEN = /((?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})|(?<=\p{Emoji})\ufe0f)|([\p{Cc}\p{Zl}\p{Zp}]+)|[\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
+/** Whether all of it can be seen, on one line and the way round it reads. */
+export const clearly = (s: string) => s.replace(UNSEEN, (_, join: string | undefined) => join ?? '') === s;
 /** Someone else's words, safe to set in a sentence: on one line, the way it reads, nothing hidden, and with no quotation marks of ours in them. */
 export const plainly = (s: string, max = 80) => clip(s.replace(UNSEEN, (_, join: string | undefined, line: string | undefined) => join ?? (line ? ' ' : '')).replaceAll('“', '‘').replaceAll('”', '’').replaceAll('"', '’'), max);
 /** The first and last words two pieces of writing don't share: how many come before, and how many after. */
@@ -208,7 +210,7 @@ export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clo
 });
 export const removedSaid = (i: Item, from: Place) => `Remove ${named(i)}${from.shared ? ` from ${plainly(from.name)}, for everyone in it` : ''}.`;
 /** A vote with nothing to it but its times. In their own things there's nobody to ask, so it says that's still to choose. */
-export const onlyVotes = (i: Item) => i.type === 'event' && !!i.data.poll && Object.keys(i.data).every((k) => k === 'poll' || (i.data as Record<string, unknown>)[k] === undefined) && !i.links.length && !i.starts && !i.allDay;
+export const onlyVotes = (i: Item) => i.type === 'event' && !!i.data.poll && Object.keys(i.data).every((k) => k === 'poll' || (i.data as Record<string, unknown>)[k] === undefined) && !i.data.poll.settled && !i.links.length && !i.starts && !i.ends && !i.allDay && !i.sealed;
 export const askSaid = (i: Item, to: Place, c: Clock) => fitted((room) => `Ask ${to.shared ? `everyone in ${plainly(to.name)} ` : ''}which of these suit them, for ${named(i)}${room.each ? `: ${valueOf(i, 'poll', (i.data as ItemData['event']).poll, c, room)}` : ''}.${to.shared ? '' : ' You choose who’s asked.'}`);
 export const settleSaid = (title: string, starts: string, c: Clock) => `Settle “${plainly(title || 'Untitled')}” on ${when({ starts }, c)}. It goes in everyone’s day.`;
 export const voteSaid = (i: Item, starts: string, yes: boolean, c: Clock) => `Say ${when({ starts }, c)} ${yes ? 'suits you' : 'doesn’t suit you'}, for ${named(i)}.`;
