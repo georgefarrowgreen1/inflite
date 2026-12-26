@@ -2,7 +2,7 @@
 // no hello before it. The tools, and what they answer, are the older versions' own (./mcp.ts), which hands them in.
 // Whatever an app sends here, in its headers, what it says it can do or its answers, is only the app's word. Who's asking, and what they may do, is never read from it.
 import type { Actor } from '@inflite/contract';
-import { outcome, type Outcome } from './assist.ts';
+import { byForm, outcome, type Outcome } from './assist.ts';
 import { asSystem, send } from './calls.ts';
 import type { World } from './env.ts';
 import { STOPPED } from './guard.ts';
@@ -30,23 +30,37 @@ function canOf(v: Bag): ClientCapabilities {
 export interface Tools { older: readonly string[]; hello(w: World, a: Actor): Promise<string>; list(w: World, a: Actor): Promise<object[]>; use(w: World, a: Actor, params: Bag, waits?: Waits, chat?: { answered: boolean; shut: boolean }): Promise<object | null> }
 
 /* ---- a yes, without leaving the chat ---- */
-/** Puts a change that waits to its person: a link to it in InFlite, where they say yes or no. The link holds which change it is, and nothing else. It's given once. The app then sends the
- *  same request again, which finds the same change (core's ten minutes), so all that's asked of it is that. Its own word for what they pressed is `answer`, and it's a yes to nothing: how
- *  the change stands is looked up. */
+/** Puts a change that waits to its person, once: by a form in the chat, where that's what they've chosen and it may be (`byForm`), and otherwise by a link to it in InFlite, which holds which
+ *  change it is and nothing else. The app then sends the same request again, which finds the same change (core's ten minutes), so nothing it has to bring back is needed or read. Its own word
+ *  for what they pressed is `answer`. For a link that's a yes to nothing: how the change stands is looked up. For a form it's one only if a form is what was sent, and all of it still holds. */
 const put = (w: World, a: Actor, can: ClientCapabilities, answer: unknown): Waits => async (out: Outcome) => {
-  const link = !!can.elicitation?.url; if (!link && answer === undefined) return null;
-  const s = await send(w, 'plans.one', asSystem(a), { params: { id: out.change } }); if (s.state !== 'proposed') return { out: outcome(w, a, out.change, s), plan: s.plan };
-  if (answer !== undefined && s.shown) return unanswered(out, a, answer);
+  const link = !!can.elicitation?.url; if (!can.elicitation && answer === undefined) return null;
+  const id = out.change, as = asSystem(a), s = await send(w, 'plans.one', as, { params: { id } }), now = (x: typeof s) => ({ out: outcome(w, a, id, x), plan: x.plan }); if (s.state !== 'proposed') return now(s);
+  if (answer !== undefined && s.shown) {
+    const got = answerOf(answer), may = s.shown === 'form' && byForm(s, a, can), steps = may && got.action === 'accept' ? ticked(got.content, s.plan!.steps) : null;
+    // (they may have had their forty for the hour, and then it still waits, and says so as anything does)
+    return steps?.length ? now(await send(w, 'plans.yes', as, { body: { id, how: 'form', steps } })) : unanswered(out, a, got.action === 'decline' || steps ? 'no' : got.action === 'cancel' ? 'shut' : 'nothing');
+  }
   // (one its person has changed is theirs by now, and not what the app would be asking about)
-  if (!link || !s.plan || s.shown || !(await send(w, 'plans.shown', asSystem(a), { body: { id: out.change, how: 'link' } })).first) return null;
-  return asking({ mode: 'url', message: `${s.plan.title}. It needs your yes in InFlite.`, url: out.open! });
+  if (!s.plan || s.shown) return null; const form = byForm(s, a, can), chat = !form && a.acts === 'ask' && byForm(s, { ...a, acts: 'chat' }, can); if (!form && !link && !chat) return null;
+  const { first } = await send(w, 'plans.shown', as, { body: { id, ...(form ? { how: 'form' } : link ? { how: 'link' } : {}), ...(chat ? { chat } : {}) } }); if (!first) return null;
+  return asking(form ? formOf(s.plan.steps) : { mode: 'url', message: `${s.plan.title}. It needs your yes in InFlite.`, url: out.open! });
 };
 /** What's put to them, in the shape the standard has for it. */
 export const asking = (params: object) => ({ asks: { resultType: 'input_required', inputRequests: { approve: { method: 'elicitation/create', params } } } });
-/** It still waits. That's a mistake of the app's only if it was sent back as answered: one that was closed is an ordinary answer. */
-function unanswered(out: Outcome, a: Actor, answer: unknown) {
-  const did = bag(bag(answer)?.approve)?.action; return { out: { ...out, say: `${a.name} hasn’t answered yet. It’s waiting in InFlite. Use check_change later.` }, ...(did === 'decline' || did === 'cancel' ? {} : { wrong: true as const }) };
+type Steps = { id: string; do: string; say: string }[];
+/** A box for each, ticked to begin with, in InFlite's own words for it. (None is `required`: a box that's unticked may come back as nothing at all) */
+function formOf(steps: Steps) {
+  const one = steps.length === 1;
+  return { mode: 'form', message: `Add ${one ? 'this' : 'these'} to InFlite? ${one ? 'It’s' : 'They’re'} only yours.`, requestedSchema: { type: 'object', properties: Object.fromEntries(steps.map((s, i) => [`s${i}`, { type: 'boolean', title: s.say, default: true }])) } };
 }
+const answerOf = (v: unknown): { action?: unknown; content?: unknown } => bag(bag(v)?.approve) ?? {};
+/** The steps that came back ticked. Null when there's anything in it that wasn't asked, or that isn't a tick: then none of it's taken for an answer. */
+function ticked(content: unknown, steps: Steps): string[] | null {
+  const c = bag(content), names = new Map(steps.map((s, i) => [`s${i}`, s.id])); return c && Object.entries(c).every(([k, v]) => names.has(k) && typeof v === 'boolean') ? [...names].flatMap(([k, id]) => c[k] === true ? [id] : []) : null;
+}
+/** It still waits. That's a mistake of the app's only if it was sent back as answered: closed, or turned down, it's an ordinary answer. (A no in the chat is only the app's word as well, so the change goes on waiting) */
+const unanswered = (out: Outcome, a: Actor, why: 'no' | 'shut' | 'nothing') => ({ out: { ...out, say: `${a.name} ${why === 'no' ? 'didn’t say yes in the chat' : 'hasn’t answered yet'}. It’s waiting in InFlite. Use check_change later.` }, ...(why === 'nothing' ? { wrong: true as const } : {}) });
 
 /** Whether it's this version that's being spoken, by what's in it or by its header. What says hello first is an older one. */
 export function isNow(m: unknown, header: string | null): boolean {

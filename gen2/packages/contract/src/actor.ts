@@ -21,7 +21,7 @@ export type Area = z.infer<typeof Area>;
 /** What a connection may reach: what sort of thing, whose, what it may do without asking, and until when. */
 export const Reach = z.object({
   scopes: z.array(ScopeName), spaces: z.union([z.literal('all'), z.array(z.string().max(80)).max(100)]).describe('shared ones; their own is always in'),
-  acts: z.enum(['ask', 'own']).describe('ask: every change waits for them. own: a change to their own things may be done at once'), until: Instant.nullable().describe('null: until they end it'),
+  acts: z.enum(['ask', 'chat', 'own']).describe('ask: every change waits for them in InFlite. chat: a few new things of their own may be said yes to in the app, and only one InFlite knows may be let. own: that may be done at once'), until: Instant.nullable().describe('null: until they end it'),
   more: z.object({ scopes: z.array(ScopeName), spaces: z.array(z.string().max(80)).max(100), until: Instant }).optional().describe('for an hour'),
 });
 export type Reach = z.infer<typeof Reach>;

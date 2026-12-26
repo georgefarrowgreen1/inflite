@@ -6,7 +6,7 @@ import { Button, Heed, ReachLine, ReachPick, ReachTick, Row, Rows, Sheet, Text, 
 import { me, useRoute, type CallFailed } from '../data.ts';
 import { Trouble } from './doing.tsx';
 import type { Space } from './kinds.ts';
-import { MAIL_ASKS, acting, actsIn, lasting, lengthOf, offered, said, sees, spaced, ticked, whoseIn, type AreaId } from './reach-said.ts';
+import { MAIL_ASKS, acting, actsIn, chatIn, lasting, lengthOf, offered, said, sees, spaced, ticked, whoseIn, type AreaId } from './reach-said.ts';
 import { Failed, NeedsConnection } from './state.tsx';
 
 export const AREA_GLYPH: Record<AreaId, GlyphName> = { day: 'sun', notes: 'note', people: 'people', training: 'bike', mail: 'mail', money: 'money' };
@@ -15,7 +15,7 @@ export const sharedOf = (all: Space[] | undefined): Space[] => (all ?? []).filte
 export function useShared() { const r = useRoute('spaces.list', {}); return { of: r, spaces: sharedOf(r.data?.spaces) }; }
 
 type Which = 'see' | 'whose' | 'acts' | 'time';
-interface Given { of: Reach; /** the most it can be given */ asked: Scope[]; spaces: ReturnType<typeof useShared>; now: number; zone: string; onChange: (next: Reach) => void; /** what went wrong with the last change, said in the sheet it was made in */ error?: CallFailed | null }
+interface Given { of: Reach; /** the most it can be given */ asked: Scope[]; /** InFlite knows whose app it is */ known?: boolean; spaces: ReturnType<typeof useShared>; now: number; zone: string; onChange: (next: Reach) => void; /** what went wrong with the last change, said in the sheet it was made in */ error?: CallFailed | null }
 export function ReachLines({ onOpen, ...p }: Given & { onOpen?: () => void }) {
   const [open, set] = useState<Which | null>(null), s = said(p.of, p.spaces.spaces, p), to = (w: Which) => () => { onOpen?.(); set(w); }, shut = () => set(null);
   return <><Rows>
@@ -40,11 +40,11 @@ function Whose({ of: r, spaces: { of, spaces }, onChange, onClose, error }: OfSh
     {!of.data ? of.error && !of.waiting ? <Failed error={of.error} what="Your spaces" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={2} label="Opening your spaces" /> : <Rows><Row title="Yours" end="Always" />{spaces.map((s) => <ReachTick key={s.id} label={s.name} detail={`${whoseIn(s, mine)}${r.more?.spaces.includes(s.id) ? '. For an hour' : ''}`} on={on(s.id)} onChange={(v) => onChange(spaced(r, s.id, v, spaces))} />)}</Rows>}
     {all && of.data && <Text size={2} tone="mut">It would see any space you join later, too. Once you press Done, it’s only these.</Text>}{of.data && !spaces.length && <Text size={2} tone="mut">You don’t share a space with anyone yet.</Text>}<Wrong error={error} /></Sheet>;
 }
-function Acts({ of: r, asked, onChange, onClose, error }: OfSheet) {
+function Acts({ of: r, asked, known = false, onChange, onClose, error }: OfSheet) {
   const { may, own, why } = actsIn(r, asked), can = asked.length > 0 && r.scopes.some((s) => s === 'plans:write');
   return <Sheet title="Changes" onClose={onClose} footer={<Foot onClose={onClose} />}>
-    {may ? <><ReachPick label="Changes" value={can ? r.acts : undefined} onChange={(id) => onChange(acting(r, id === 'own' ? 'own' : 'ask', asked))} options={[{ id: 'ask', label: 'Ask me first', detail: 'Every change waits for your yes' }, { id: 'own', label: 'Do my own at once', detail: 'Each has an Undo. Anything shared still waits for you', disabled: !own }]} />
-      {why && <Heed>{why}</Heed>}<Text size={2} tone="mut">Whatever you choose, it can’t remove anything or send a message without your yes.</Text></> : <Text>It didn’t ask to change anything, so it can’t.</Text>}<Wrong error={error} /></Sheet>;
+    {may ? <><ReachPick label="Changes" value={can ? r.acts : undefined} onChange={(id) => onChange(acting(r, id === 'own' || id === 'chat' ? id : 'ask', asked))} options={[{ id: 'ask', label: 'Ask me first', detail: 'Every change waits for your yes' }, ...(known ? [{ id: 'chat', label: 'Ask me in the chat', detail: 'For new things of my own. Anything else is in InFlite', disabled: !chatIn(r, asked, known) }] : []), { id: 'own', label: 'Do my own at once', detail: 'Each has an Undo. Anything shared still waits for you', disabled: !own }]} />
+      {why && <Heed>{why}</Heed>}{r.acts === 'chat' && <Text size={2} tone="mut">InFlite takes the app’s word that it was you who said yes there.</Text>}<Text size={2} tone="mut">Whatever you choose, it can’t remove anything or send a message without your yes.</Text></> : <Text>It didn’t ask to change anything, so it can’t.</Text>}<Wrong error={error} /></Sheet>;
 }
 function Lasts({ of: r, now, zone, onChange, onClose, error }: OfSheet) {
   const all = lasting(now), is = lengthOf(r.until, now), own = is ? [] : [{ id: 'now', label: said(r, [], { now, zone }).time }];

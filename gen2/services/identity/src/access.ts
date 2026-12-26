@@ -20,6 +20,8 @@ interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: st
 const OLDER = 'gen1';
 /** Said when someone would let one that can read Mail do things without asking. */
 const ASKS = 'It can read Mail, so it always asks first. An email could hold words meant to steer it.';
+/** And when they'd say yes in the chat of one that could be anybody's. */
+export const UNKNOWN = 'InFlite can’t check who made it, so it can’t take its word for your yes. It asks you in InFlite.';
 /** How many lines of one kind are listed. */
 const FEW = 5;
 /** What an app or a token has done, in a few words, by the name of the route or by what it takes. (null: a step of something that's counted by its end) */
@@ -80,6 +82,7 @@ export const access = {
       if (isOver(was.until, now)) throw new Refused('cannot', 'Its time is up. To let it in again, connect it again from the app.');
       if ([...b.scopes ?? [], ...b.more?.scopes ?? []].some((s) => !asked.includes(s))) throw new Refused('cannot', 'It never asked for that. To give it more, connect it again from the app.', { field: 'scopes' });
       const to = changed(was, b, now); if (b.acts && b.acts !== 'ask' && (readsMail(to.scopes) || readsMail(to.more?.scopes ?? []))) throw new Refused('cannot', ASKS, { field: 'acts' });
+      if (b.acts === 'chat' && !row.known) throw new Refused('cannot', UNKNOWN, { field: 'acts' });
       if (!c.actor.fresh && wider(was, to)) throw new Refused('confirm');
       if (!await db.prepare("UPDATE apps SET reach = ?3, asked = ?4, scopes = '[]' WHERE account = ?1 AND id = ?2 AND reach IS ?5 AND scopes = ?6 RETURNING id").bind(a, id, JSON.stringify(to), JSON.stringify(asked), row.reach, row.scopes).first()) continue;
       if (JSON.stringify(to) !== JSON.stringify(was)) { await noted(db, a, `Changed what ${row.name} may reach`, c.place, now, 'reach').run(); c.touch(a, 'account'); }
@@ -108,7 +111,7 @@ export const access = {
   async 'app.grant'(c: C<'app.grant'>) {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), id = newId('app'), name = plain(b.name) || 'An app', now = c.now.getTime(); if (b.grant.length < 32) throw new Refused('bad_request');
     // (as they chose, put in order. Said nothing of, it's what it was let do, and nothing of anyone else's)
-    const reach = changed({ scopes: [], spaces: [], acts: 'ask', until: null }, b.reach ?? { scopes: b.scopes }, now), asked = askedOf({ scopes: '[]', reach: '', asked: JSON.stringify([...b.asked ?? [], ...reach.scopes]) });
+    const reach = changed({ scopes: [], spaces: [], acts: 'ask', until: null }, b.reach ?? { scopes: b.scopes }, now), asked = askedOf({ scopes: '[]', reach: '', asked: JSON.stringify([...b.asked ?? [], ...reach.scopes]) }); if (reach.acts === 'chat' && !b.known) reach.acts = 'ask';
     await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, reach, asked, known, created, site) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, '[]', JSON.stringify(reach), JSON.stringify(asked), Number(!!b.known), now, b.site ?? null), noted(db, a.id, b.known ? `Let ${name} in` : `Let in an app that calls itself “${name}”`, c.place, now)]);
     warn(c, a.id, 'An app was let in', `${b.known ? name : `An app that calls itself “${name}”`} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
   },

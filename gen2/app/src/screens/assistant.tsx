@@ -29,7 +29,7 @@ function One({ of: w, reach }: { of: Way; reach: Reach }) {
   return <Detail title={w.name} lead={w.used ? usedSaid({ ...w, here: false }, now, zone) : 'Not used yet'}><Stack>{not && <Heed>{`${not} Anything you let it see goes to whoever made it.`}</Heed>}
     {moved || over ? <><Text>{moved ? 'This was connected at an address InFlite no longer has, so it can’t reach you. Add it again, then end this one.' : 'Its time is up, so it can’t see or change anything. If you still want it, add it again, then end this one.'}</Text>{again}</>
       : <>{reach.spaces === 'all' && <Heed>It can see every space you’re in, as it could before. Choose which.</Heed>}
-        <ReachLines of={shown} asked={w.asked ?? reach.scopes} spaces={spaces} now={now} zone={zone} onChange={put.put} error={put.error} />
+        <ReachLines of={shown} asked={w.asked ?? reach.scopes} known={!!w.known} spaces={spaces} now={now} zone={zone} onChange={put.put} error={put.error} />
         <Rows><Thing glyph="eye" wrap title={`See what ${w.name} sees`} detail="Your day, as it gets it" end={<Onward />} href={`/settings/access/${encodeURIComponent(w.id)}/sees`} /></Rows>
         <Text size={2} tone="mut">Less is at once. More needs your passkey.</Text></>}
     {did && <Text size={2} tone="mut">{`In the last 30 days: ${did.charAt(0).toLowerCase()}${did.slice(1)}.`}</Text>}<NeedsConnection>Changing this needs a connection.</NeedsConnection>

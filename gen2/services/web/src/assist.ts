@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
+import type { ClientCapabilities } from './mcp-now.ts';
 type Plan = z.infer<typeof PlanShape>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
 export const Outcome = z.object({
@@ -95,6 +96,9 @@ export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state
 
 /** Whether they've said this one may do their own things at once. One that can read Mail never may: anybody can send an email, and it could hold words meant to steer it. */
 export const atOnce = (a: Actor) => a.via === 'app' && a.acts === 'own' && !a.held && !may(a, 'mail:read');
+/** Whether they may say yes to it in the chat itself, by a form. InFlite has only the app's word that a person pressed anything, so it's for a few new things of their own and never for changing what's there, from an
+ *  app that's known, that can't read Mail, and that they've chosen this for. It's asked before the form's sent, and again from the start when it comes back: as the change and the app are then. */
+export const byForm = (s: Pick<Seen, 'own' | 'plan'>, a: Actor, can: ClientCapabilities): boolean => s.own === true && !!s.plan?.steps.every((x) => x.do === 'create') && a.via === 'app' && a.known === true && !a.held && a.acts === 'chat' && !may(a, 'mail:read') && !!can.elicitation?.form;
 /** Puts a plan forward, and does it if it may be. What's theirs alone, and how much is too much, is core's to say: it looks at each thing as it is at that moment. */
 export async function propose(w: World, a: Actor, body: unknown): Promise<{ out: Outcome; plan: Plan }> {
   const { plan } = await perform(w, 'plans.make', a, { params: {}, query: {}, body }) as { plan: Plan }, ask = { params: { id: plan.id } }; let s: Seen | undefined;

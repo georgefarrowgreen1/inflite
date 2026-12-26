@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { indirect, scopes, type Area, type Reach, type Scope } from '@inflite/contract'; import { along, areas } from '@inflite/client/scopes.ts';
 import { toClaude } from '../src/parts/add-to.ts';
-import { answeredSaid, moreSaid, MAIL_ASKS, actsIn, came, cameSaid, enough, lasting, newest, offered, said, seesOnly, spaced, standing, start, ticked, unchecked, whoseIn } from '../src/parts/reach-said.ts';
+import { answeredSaid, moreSaid, MAIL_ASKS, acting, actsIn, came, cameSaid, chatIn, enough, lasting, newest, offered, said, seesOnly, spaced, standing, start, ticked, unchecked, whoseIn } from '../src/parts/reach-said.ts';
 
 const now = Date.parse('2026-12-26T14:05:00Z'), iso = (ms: number) => new Date(now + ms).toISOString(), DAY = 864e5, ALL = Object.keys(scopes) as Scope[], USUAL = indirect(ALL);
 const HOME = { id: 'spc_home', name: 'Home' }, CLUB = { id: 'spc_club', name: 'Sunday club' }, both = [HOME, CLUB], at = { now, zone: 'Europe/London' };
@@ -73,4 +73,7 @@ test('one that asks for more says what, for how long, and what each answer comes
   const both = q('training', { more: { scopes: ['mail:read'], spaces: ['spc_home'], until: '2026-12-26T15:05:00Z' } }); assert.equal(both.hour, 'Until 15:05'); assert.match(both.after, /^It can see Mail and Home until 15:05, and this would go off then too\./);
   assert.equal(q('training', { more: { scopes: ['mail:read'], spaces: [], until: '2026-12-26T14:19:00Z' } }).hour, 'For an hour', 'that one’s over'); assert.equal(q('mail', { until: '2027-01-25T12:00:00Z' }).ends, 'All it has ends on 25 January, unless you change how long it lasts.');
   assert.deepEqual(answeredSaid('Claude', 'mail', true, '15:20'), { title: 'Claude can see Mail', lead: 'Until 15:20. You can go back to Claude.' }); assert.match(answeredSaid('Claude', 'shared', false, null).lead, /can’t see anything more that’s shared, and can’t ask for that again for a day/);
+});
+test('a yes in the chat can be chosen only for one that’s known and can’t read Mail, and is said as it is', () => {
+  const r = reach({ acts: 'chat' }); assert.equal(said(r, []).acts, 'Asks in the chat'); assert.deepEqual([chatIn(r, USUAL, true), chatIn(r, USUAL, false), chatIn(r, ['day:read'], true), chatIn(ticked(r, 'mail', true, USUAL), USUAL, true)], [true, false, false, false]); assert.equal(ticked(r, 'mail', true, USUAL).acts, 'ask'); assert.equal(acting(reach({}), 'chat', USUAL).acts, 'chat'); assert.equal(standing({ kind: 'app', site: 'https://inflite.ai', reach: r }, 'inflite.ai', now), 'Asks first'); assert.match(cameSaid({ reach: r }), /asks before it changes anything/);
 });

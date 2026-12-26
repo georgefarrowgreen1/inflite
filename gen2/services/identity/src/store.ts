@@ -132,7 +132,7 @@ export async function byToken(env: Env, token: string, now: number): Promise<{ a
   const own = token.startsWith('if2_'), table = own ? 'tokens' : 'apps'; if (token.length < 20) return null;
   const f = await env.DB.prepare(`SELECT a.*, t.id AS s_id, t.scopes AS s_scopes, t.reach AS s_reach, t.used AS s_used${own ? '' : ', t.name AS s_name, t.known AS s_known, t.held AS s_held'} FROM ${table} t JOIN accounts a ON a.id = t.account WHERE t.hash = ?1 AND a.gone IS NULL${own ? ' AND t.expires > ?2 AND (t.session IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = t.session AND s.account = t.account AND s.seen > ?3 AND s.created > ?4))' : ''}`)
     .bind(...own ? [await hashText(token), now, now - IDLE, now - LONGEST] : [await hashText(token)]).first<Account & { s_id: string; s_scopes: string; s_reach: string | null; s_used: number | null; s_name?: string; s_known?: number | null; s_held?: number | null }>();
-  if (!f) return null; const r = reachOf({ scopes: f.s_scopes, reach: f.s_reach }, now, own ? 'token' : 'app'); if (isOver(r.until, now)) return null;
+  if (!f) return null; const r = reachOf({ scopes: f.s_scopes, reach: f.s_reach, known: f.s_known }, now, own ? 'token' : 'app'); if (isOver(r.until, now)) return null;
   if (now - (f.s_used ?? 0) > HOUR) await env.DB.prepare(`UPDATE ${table} SET used = ? WHERE id = ?`).bind(now, f.s_id).run();
   // (one that's stopped has nothing, as well as saying so: a front door from before doesn't look)
   const held = !!f.s_held, spaces = held ? [] : r.spaces;
