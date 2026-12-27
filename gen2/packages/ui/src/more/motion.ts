@@ -70,6 +70,36 @@ goes.down = (sheet) => {
   };
 };
 
+/* ---- a sheet, pulled down with a thumb ---- */
+const pulls = new WeakSet<HTMLElement>();
+/** Whether something under the finger has a use for it: what scrolls and isn't at its top, what's typed in, a map, or whatever is dragged itself. */
+function taken(on: Element, sheet: HTMLElement): boolean {
+  if (on.closest('input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]:not([contenteditable="false"])')) return true;
+  for (let x: Element | null = on; x && x !== sheet; x = x.parentElement) { if (x.scrollTop > 0) return true; const how = getComputedStyle(x); if (how.touchAction === 'none' || how.flexDirection === 'column-reverse' && x.scrollHeight > x.clientHeight) return true; }
+  return false;
+}
+/** From its top, or from anywhere in it while there's nothing above to scroll back to. Far enough or quick enough and it's shut, just as Close shuts it; if not, or if it won't be, it goes back up. */
+goes.up = (sheet, typed) => {
+  if (pulls.has(sheet)) return; pulls.add(sheet); let from: { x: number; y: number; at: number } | null = null, by = 0;
+  const back = () => { sheet.style.transition = 'translate var(--quick) var(--ease)'; sheet.style.translate = ''; };
+  sheet.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]!, on = e.target as Element; if (by) back(); by = 0; from = null; if (e.touches.length > 1 || on.closest('dialog') !== sheet || /* (looked at closer, a finger moves the page about) */ (visualViewport?.scale ?? 1) > 1.01) return;
+    // (words that would go with it: only its top will do then, so that nobody loses them by scrolling back up)
+    if (!on.closest('.i-sheet > header') && (typed(sheet) || taken(on, sheet))) return; from = { x: t.clientX, y: t.clientY, at: e.timeStamp };
+  }, { passive: true });
+  // (settled by the first move: once a browser has begun to scroll it can't be asked not to)
+  sheet.addEventListener('touchmove', (e) => {
+    if (!from) return; const t = e.touches[0]!, x = t.clientX - from.x, y = t.clientY - from.y; if (!by && !x && !y) return; if (!by && y <= Math.abs(x)) { from = null; return; }
+    if (e.cancelable) e.preventDefault(); by = Math.max(1, y); sheet.style.transition = 'none'; sheet.style.translate = `0 ${by}px`;
+  }, { passive: false });
+  const end = (e: TouchEvent) => {
+    if (!from || !by) return; const quick = by / Math.max(1, e.timeStamp - from.at) > .5, far = e.type === 'touchend' && (by > Math.min(120, sheet.offsetHeight / 3) || by > 30 && quick); from = null; by = 0; if (!far) { back(); return; }
+    // (it goes on down from where it was let go)
+    sheet.dispatchEvent(new Event('cancel', { cancelable: true })); setTimeout(back, 80);
+  };
+  sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
+};
+
 /* ---- what's drawn, as it's seen ---- */
 if (globalThis.document && 'IntersectionObserver' in globalThis) {
   const waiting = new Map<Element, Animation[]>(), seen = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) { seen.unobserve(target); waiting.get(target)?.forEach((a) => a.play()); waiting.delete(target); } }, { rootMargin: '0px 0px -60px' });

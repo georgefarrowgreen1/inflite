@@ -4,7 +4,7 @@ import { goes } from './goes.ts';
 import type { ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Button, Orb, RoundButton, Tile } from './base.tsx';
+import { Avatar, Button, Orb, RoundButton, Tile, typedHere } from './base.tsx';
 import { Glyph, type GlyphName } from './glyphs.tsx';
 import { Open, Shut } from './open.tsx';
 
@@ -57,7 +57,7 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
   const ref = useRef<HTMLDialogElement>(null), id = useId(), tidy = useRef<() => void>(undefined);
   const ask = useRef(onClose), from = useRef<HTMLElement[] | undefined>(undefined); ask.current = onClose; if (!open) from.current = undefined; else from.current ??= cursorAt();
   useEffect(() => {
-    const d = ref.current, was = from.current ?? []; if (!d || !open) return; const it = { d, was }; up.push(it); if (!d.open) d.showModal();
+    const d = ref.current, was = from.current ?? []; if (!d || !open) return; const it = { d, was }; up.push(it); if (!d.open) d.showModal(); goes.up?.(d, typedHere);
     // (a browser shuts it by itself at a second Escape, or a second Back, without asking. It's put back, and asked for as ever.)
     const shut = () => { if (d.isConnected && !d.open) { d.showModal(); ask.current(); } };
     d.addEventListener('close', shut); tidy.current = () => { d.removeEventListener('close', shut); const gone = d.open && goes.down?.(d); if (d.open) d.close();

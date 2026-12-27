@@ -69,7 +69,7 @@ export const Prose = ({ html, children }: Kids & { html?: string }) => html === 
 const typed = new WeakSet<Element>();
 export const typedIn = (e: { currentTarget: Element }): void => { typed.add(e.currentTarget); };
 /** Whether what someone's typed here would go with the page. A field that's written down as it's typed has `data-kept`. */
-export const typedHere = (): boolean => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="search"], [data-kept]), textarea:not([data-kept])')].some((x) => typed.has(x) && !!x.value.trim());
+export const typedHere = (at: Document | HTMLElement = document): boolean => [...at.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="search"], [data-kept]), textarea:not([data-kept])')].some((x) => typed.has(x) && !!x.value.trim());
 interface FieldBase { label: string; hint?: string; error?: string; hideLabel?: boolean }
 export interface FieldProps extends FieldBase { value: string; onInput: (v: string) => void; type?: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel'; placeholder?: string; rows?: number; autoComplete?: string; required?: boolean; maxLength?: number; inputMode?: 'text' | 'numeric' | 'decimal' | 'email' | 'url' | 'search'; min?: string; max?: string; step?: string; autoFocus?: boolean; onEnter?: () => void; /** they've gone on from it, so what isn't right can be said */ onBlur?: () => void; disabled?: boolean; name?: string }
 export function Field({ label, hint, error, hideLabel, value, onInput, rows, onEnter, type = 'text', ...rest }: FieldProps) {

@@ -1,0 +1,33 @@
+/* a page of settings: what each is set to, and what opens it */
+.i-option { min-height: 54px; }
+.i-option > .i-li-b { flex: 1 1 auto; overflow-wrap: anywhere; }
+.i-option > .i-glyph { width: 15px; height: 15px; color: var(--mut); flex: none; pointer-events: none; }
+.i-option-value { flex: 0 1 auto; max-width: 62%; text-align: end; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.i-option-value[data-bad] { color: var(--bad); font-weight: 600; }
+.i-option-mark { display: inline-flex; align-items: center; gap: 4px; flex: 1 0 auto; margin-inline-start: -4px; font-size: var(--t2); font-weight: 600; color: var(--ink); pointer-events: none; }
+.i-option-mark .i-glyph { width: 15px; height: 15px; color: var(--warn); stroke-width: 2.6; }
+.i-option:has(> .i-option-mark) > .i-li-b { flex: 0 1 auto; }
+.i-option[data-big] { min-height: 84px; }
+.i-option[data-big] .i-open { font-size: var(--t5); letter-spacing: -.02em; line-height: 1.2; }
+.i-option[data-big] p { margin-top: 3px; }
+/* (few words fit on a line: what it's set to goes under what it is) */
+@container (max-width: 13rem) { .i-option { flex-wrap: wrap; } .i-option > .i-li-b { flex: 1 1 70%; } .i-option-value { order: 1; flex: 1 0 100%; max-width: 100%; text-align: start; white-space: normal; } }
+
+.i-option-page { display: grid; gap: var(--s5); }
+.i-option-page > .i-stack { align-content: start; }
+.i-option-back { display: none; } @media (min-width: 1080px) { .i-option-back { display: block; } }
+.i-option-foot { position: sticky; bottom: 0; z-index: 2; align-self: end; }
+.i-option-foot .i-btn { min-height: 50px; font-size: var(--t3); }
+.i-option-page:has(> .i-option-foot) { min-height: calc(100dvh - 10rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } @media (min-width: 700px) { .i-option-page:has(> .i-option-foot) { min-height: 0; } }
+
+.i-option-one { gap: 7px; }
+.i-option-one .i-seg button[aria-checked="true"] { background: var(--light-sun); color: var(--light-night); box-shadow: none; }
+.i-option-away .i-btn { color: var(--bad); }
+
+.i-before { display: flex; align-items: center; cursor: text; overflow: hidden; min-height: 50px; }
+.i-before:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
+.i-before[data-wrong] { border-color: var(--bad); }
+.i-before > span { position: relative; flex: 0 1 auto; min-width: 2px; overflow: hidden; }
+.i-before i { display: block; font-style: normal; visibility: hidden; white-space: pre; padding-inline-end: 2px; }
+.i-before input { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+.i-before b { flex: none; font-weight: 400; color: var(--mut); }

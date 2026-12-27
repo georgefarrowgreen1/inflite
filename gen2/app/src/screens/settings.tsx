@@ -25,7 +25,8 @@ import { Bring } from './settings/bring.tsx';
 import { Chats, useChats } from './settings/chats.tsx';
 import { Changes, Delete, Export, Shortcuts, deleting } from './settings/data.tsx';
 import { First } from './settings/first.tsx';
-import { Mail, useMail } from './settings/mail.tsx';
+import { Mail, Senders, Who, useMail } from './settings/mail.tsx';
+import { Addresses } from './settings/mail-addresses.tsx';
 import { Moved, useMoved } from './settings/moved.tsx';
 import { Fitness, useFitness } from './settings/fitness.tsx';
 import { NewKey } from './settings/new-key.tsx';
@@ -47,7 +48,7 @@ const Iphone: Section = () => { const phone = usePhone(); return phone ? <phone.
 const SECTIONS: Record<string, { title: string; of: Section | null; lead?: string; only?: (who: Me) => boolean; own?: boolean }> = {
   you: { title: 'You', of: You }, look: { title: 'Look', of: Look }, notifications: { title: 'Notifications', of: Notifications }, rules: { title: 'Rules', of: Rules, lead: 'A rule never works over the top of you: it says what it did and why, and you can undo it.' },
   chats: { title: 'Chats', of: Chats }, spaces: { title: 'Spaces', of: Spaces, lead: 'Anything you put in a space is shared with everyone in it. Everything else is only yours.' }, invitations: { title: 'Invitations', of: Invitations, lead: 'InFlite is joined by invitation. Each one’s a link that works once.' },
-  moved: { title: 'From the older InFlite', of: Moved, own: true }, bring: { title: 'From the older InFlite', of: Bring, own: true }, storage: { title: 'Storage', of: Storage }, mail: { title: 'Mail', of: Mail, only: (who) => who.role !== 'guest' }, running: { title: 'How InFlite is running', of: Running, only: owner },
+  moved: { title: 'From the older InFlite', of: Moved, own: true }, bring: { title: 'From the older InFlite', of: Bring, own: true }, storage: { title: 'Storage', of: Storage }, mail: { title: 'Mail', of: Mail, only: (who) => who.role !== 'guest' }, 'mail/addresses': { title: 'Addresses', of: Addresses, only: (who) => who.role !== 'guest' }, 'mail/senders': { title: 'Senders you’ve sorted', of: Senders, only: (who) => who.role !== 'guest' }, 'mail/who': { title: 'Who can use Mail', of: Who, only: owner }, running: { title: 'How InFlite is running', of: Running, only: owner },
   people: { title: 'People', of: People, only: owner, own: true }, 'people/first': { title: 'The older InFlite', of: First, only: owner },
   fitness: { title: 'Fitness', of: Fitness, only: (who) => who.role !== 'guest' },
   recovery: { title: 'Ways back in', of: Recovery, lead: 'If you lose this device, any of these brings back everything, including old messages. Have at least two. InFlite can’t open your account for you.' },

@@ -16,6 +16,9 @@
 @keyframes i-shows { from { opacity: 0; } }
 .i-sheet::backdrop { animation: i-shows var(--calm); }
 .i-gone { position: fixed; inset: 0; z-index: 60; pointer-events: none; } .i-gone::before { content: ""; position: absolute; inset: 0; background: var(--scrim); } .i-gone > .i-sheet { position: absolute; margin: 0; max-width: none; max-height: none; display: flex; flex-direction: column; }
+/* (it can be pulled down with a thumb, where it's at the foot of the screen, and says so) */
+@media (pointer: coarse) { .i-sheet::before { content: ""; position: absolute; top: 7px; left: 50%; translate: -50%; width: 38px; height: 5px; border-radius: 3px; background: var(--dry); pointer-events: none; } }
+@media (min-width: 700px) { .i-sheet::before { display: none; } }
 .i-toast { animation: i-up var(--calm) var(--ease); }
 .i-ask-turn { animation: i-shows var(--calm); }
 /* what's opened unfolds from what was pressed, over it or under it */
