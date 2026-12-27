@@ -96,13 +96,12 @@ let youModule;
 async function you() {
   if (!youModule) {
     const cards = 'data:text/javascript,' + encodeURIComponent('export const G = {}; export const esc = s => String(s ?? "");');
-    const logo = 'data:text/javascript,export const logos=[],logoPreference=()=>"porcelain",setLogo=()=>{};';
     const wallpaper = 'data:text/javascript,' + encodeURIComponent(
       'export const previewWallpaper=()=>{}, wallpaperPreference=()=>"plain", setWallpaper=()=>{}, bubbleColours=[], wallpaperColour=()=>"midnight", setWallpaperColour=()=>{};');
     const source = readFileSync(resolve(publicDir, 'you.js'), 'utf8')
       .replace('"/settings-index.js"', JSON.stringify(pathToFileURL(resolve(publicDir,'settings-index.js')).href))
       .replace('"/settings-panel.js"', JSON.stringify('data:text/javascript,'+encodeURIComponent('export const panelHTML=()=>"", bindPanel=()=>{};')))
-      .replace('"/roof/wallpaper.js"', JSON.stringify(wallpaper)).replace('"/roof/logo.js"', JSON.stringify(logo)).replace('"/cards.js"', JSON.stringify(cards)).replace('import("/mailnotify.js")', 'globalThis.loadMailNotifications()');
+      .replace('"/roof/wallpaper.js"', JSON.stringify(wallpaper)).replace('"/cards.js"', JSON.stringify(cards)).replace('import("/mailnotify.js")', 'globalThis.loadMailNotifications()');
     youModule = import('data:text/javascript,' + encodeURIComponent(source));
   }
   return youModule;

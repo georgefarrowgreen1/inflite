@@ -2766,63 +2766,6 @@ test('day/night lens follows System, taps, drags and failed saves without duplic
   } finally { await ctx.close(); }
 });
 
-for (const width of [320, 1440]) test(`the InFlite icon is chosen, themed and kept on this device at ${width}px`, async () => {
-  const {page,ctx,errors} = await open({width,scheme:'light',initialPath:'/#settings',waitForDay:false});
-  try {
-    const owner = fixture('session').user.id, writes = [], failed = [];
-    page.on('response', r => { if (new URL(r.url()).pathname.startsWith('/logo/') && !r.ok()) failed.push(r.url()); });
-    const pref = {appearance:'auto',palette:'inflite',glass:true,glassStrength:55};
-    await page.route('**/account/api/account/appearance', route => route.fulfill({json:{signedIn:true,id:owner,...pref}}));
-    await page.route('**/account/api/account/prefs', route => {
-      const patch = route.request().postDataJSON();
-      writes.push(patch); Object.assign(pref,patch);
-      return route.fulfill({json:{id:owner,prefs:pref}});
-    });
-    const drawn = () => page.evaluate(() => {
-      const probe = document.createElement('img'); probe.src = '/icon.svg'; document.body.append(probe);
-      const content = getComputedStyle(probe).content; probe.remove();
-      return [/\/logo\/[\w-]+\.svg/.exec(content)?.[0], document.querySelector('link[rel=icon]').getAttribute('href'),
-        document.querySelector('link[rel=apple-touch-icon]').getAttribute('href')];
-    });
-    assert.deepEqual(await drawn(), ['/logo/porcelain-light.svg','/logo/porcelain-light.svg','/logo/porcelain-180.png']);
-    await page.getByRole('searchbox',{name:'Search settings'}).fill('icon');
-    await page.locator('[data-setting=appearance]').click();
-    const icons = page.getByRole('group',{name:/InFlite icon/});
-    assert.equal(await icons.getByRole('radio',{name:'Porcelain'}).isChecked(),true);
-    await icons.getByRole('radio',{name:'Petal'}).check();
-    assert.deepEqual(await drawn(), ['/logo/petal-light.svg','/logo/petal-light.svg','/logo/petal-180.png']);
-    await icons.getByRole('radio',{name:'Daybreak'}).check();
-    await icons.scrollIntoViewIfNeeded();
-    await save(page, `logo-light-${width}`);
-    // System follows the device, and a chosen mode wins over it.
-    await page.emulateMedia({colorScheme:'dark'});
-    await page.waitForFunction(() => document.querySelector('link[rel=icon]').getAttribute('href') === '/logo/daybreak-dark.svg');
-    assert.deepEqual(await drawn(), ['/logo/daybreak-dark.svg','/logo/daybreak-dark.svg','/logo/daybreak-180.png']);
-    await save(page, `logo-dark-${width}`);
-    await page.getByRole('radio',{name:'Light',exact:true}).click();
-    await page.waitForFunction(() => InFliteAppearance.snapshot().appearance === 'light');
-    assert.deepEqual(await drawn(), ['/logo/daybreak-light.svg','/logo/daybreak-light.svg','/logo/daybreak-180.png']);
-    assert.deepEqual(writes,[{appearance:'light'}],'the icon is never sent to the account');
-    const boxes = await icons.locator('label').evaluateAll(n => n.map(x => [x.offsetWidth,x.offsetHeight]));
-    assert.ok(boxes.every(([w,h]) => w >= 44 && h >= 44));
-    // Another tab's choice is taken up here, in the open panel too.
-    await page.evaluate(() => {
-      localStorage.setItem('inflite:logo','petal');
-      dispatchEvent(new StorageEvent('storage',{key:'inflite:logo',newValue:'petal',storageArea:localStorage}));
-    });
-    assert.equal(await icons.getByRole('radio',{name:'Petal'}).isChecked(),true);
-    // (the session says System again, on a dark device)
-    await page.reload();
-    await page.waitForFunction(() => document.querySelector('link[rel=icon]').getAttribute('href') === '/logo/petal-dark.svg');
-    assert.equal((await drawn())[0], '/logo/petal-dark.svg');
-    // An unknown saved value is the default.
-    await page.evaluate(() => localStorage.setItem('inflite:logo','url(bad)'));
-    await page.reload();
-    await page.waitForFunction(() => document.querySelector('link[rel=icon]').getAttribute('href') === '/logo/porcelain-dark.svg');
-    assert.deepEqual(failed,[]); assert.deepEqual(errors,[]);
-  } finally { await ctx.close(); }
-});
-
 for (const width of [320, 390, 1440]) test(`unified settings search and appearance at ${width}px`, async () => {
   const {page, ctx, errors} = await open({width,initialPath:'/#settings',waitForDay:false});
   try {

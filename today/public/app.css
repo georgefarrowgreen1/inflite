@@ -2292,7 +2292,7 @@ dialog[data-sheet=settings-appearance] .ifs-btn { min-width: 44px; min-height: 4
 .appearance-picker .ifl-glyph { position: absolute; right: 0; pointer-events: none; color: var(--ifl-muted); }
 .appearance-picker :is(.ifl-glyph, svg) { width: 15px; height: 15px; }
 .appearance-picker select:focus-visible, .settings-range input:focus-visible { outline: 2px solid var(--ifl-accent-ink); }
-.appearance-choice + .appearance-choice, .logo-choice, .logo-choice + .appearance-choice { border-top: 1px solid var(--ifl-line); }
+.appearance-choice + .appearance-choice, .orb-colours + .appearance-choice { border-top: 1px solid var(--ifl-line); }
 .settings-appearance .orb-colours { padding-bottom: 12px; }
 .orb-colours legend { padding: 5px 0 6px; }
 .orb-swatches { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
@@ -2313,22 +2313,6 @@ dialog[data-sheet=settings-appearance] .ifs-btn { min-width: 44px; min-height: 4
 .orb-swatches input:checked + .orb-swatch { outline: 2px solid var(--ifl-text); outline-offset: 3px; }
 .orb-swatches input:checked ~ span:last-child { color: var(--ifl-text); font-weight: 650; }
 .orb-swatches input:focus-visible ~ span:last-child { text-decoration: underline 2px; text-underline-offset: 3px; }
-.settings-appearance .logo-choice { padding-bottom: 12px; }
-.logo-choice legend { display: contents; font-size: 1rem; font-weight: 500; }
-.logo-choice legend small { display: block; margin-top: 2px; color: var(--ifl-muted); font-size: .8125rem; font-weight: 500; }
-.logo-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 8px; }
-.logo-tiles label {
-  position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; padding: 6px 0;
-  color: var(--ifl-muted); font-size: .8125rem; line-height: 1.25; cursor: pointer;
-}
-.logo-tiles input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-.logo-tile { display: block; width: 60px; aspect-ratio: 1; border-radius: 14px; background: center / cover; box-shadow: 0 0 0 1px var(--ifl-line); }
-.logo-tile[data-logo-tile=porcelain] { background-image: var(--logo-porcelain); }
-.logo-tile[data-logo-tile=daybreak] { background-image: var(--logo-daybreak); }
-.logo-tile[data-logo-tile=petal] { background-image: var(--logo-petal); }
-.logo-tiles input:checked + .logo-tile { outline: 2px solid var(--ifl-text); outline-offset: 3px; }
-.logo-tiles input:checked ~ span:last-child { color: var(--ifl-text); font-weight: 650; }
-.logo-tiles input:focus-visible ~ span:last-child { text-decoration: underline 2px; text-underline-offset: 3px; }
 .settings-range > div { display: flex; justify-content: space-between; align-items: baseline; }
 .settings-range output { color: var(--ifl-text); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .settings-range input {
@@ -2341,8 +2325,7 @@ dialog[data-sheet=settings-appearance] .ifs-btn { min-width: 44px; min-height: 4
 .settings-range input::-moz-range-thumb { width: 22px; height: 22px; border: 1px solid #0003; border-radius: 50%; background: white; box-shadow: 0 1px 3px #0003; }
 @media (forced-colors: active) {
   .orb-swatch, .appearance-mode [role=radio][aria-checked=true] { border: 1px solid ButtonText; }
-  .logo-tile { forced-color-adjust: none; }
-  :is(.orb-swatches, .logo-tiles) input:checked + span { outline-color: Highlight; }
+  .orb-swatches input:checked + .orb-swatch { outline-color: Highlight; }
   .settings-range input { appearance: auto; }
 }
 
@@ -2497,16 +2480,3 @@ dialog.ifl-sheet[data-sheet=workspace-apps] { --ifl-lens-filter: url("#ifl-syste
 #you [data-alerts]:not(:empty) + .row { border-top:1px solid var(--line); }
 .ifl-toast[data-app=settings].has-act { padding:6px 7px 6px 16px; gap:12px; }
 .ifl-toast[data-app=settings].has-act .ifm-note-tx { flex:1 1 auto; min-width:0; }
-
-/* InFlite's icon, as chosen in Appearance (roof/logo.js), wherever the shell draws it. The way in keeps its own mark. */
-:root {
-  --logo-porcelain: url("/logo/porcelain-light.svg"); --logo-daybreak: url("/logo/daybreak-light.svg"); --logo-petal: url("/logo/petal-light.svg");
-  --ifl-logo: var(--logo-porcelain);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme=light]) { --logo-porcelain: url("/logo/porcelain-dark.svg"); --logo-daybreak: url("/logo/daybreak-dark.svg"); --logo-petal: url("/logo/petal-dark.svg"); }
-}
-:root[data-theme=dark] { --logo-porcelain: url("/logo/porcelain-dark.svg"); --logo-daybreak: url("/logo/daybreak-dark.svg"); --logo-petal: url("/logo/petal-dark.svg"); }
-:root[data-logo=daybreak] { --ifl-logo: var(--logo-daybreak); }
-:root[data-logo=petal] { --ifl-logo: var(--logo-petal); }
-img:is([src="/icon.svg"], [src="/inflite.svg"], [data-app=today], .ifl-own-mark):not(.ifl-in *) { content: var(--ifl-logo); }

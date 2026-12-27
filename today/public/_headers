@@ -50,8 +50,6 @@
   Cache-Control: no-cache
 /roof/*
   Cache-Control: no-cache
-/logo/*
-  Cache-Control: no-cache
 /pdf/*
   Cache-Control: no-cache
 /*

@@ -23,7 +23,6 @@
 //   signout), or its sheet (notify-weather, notify-mail), once drawn (drawYou's promise)
 //   openWxNotify(root, ctx) → the Weather Notifications sheet
 import { previewWallpaper, wallpaperPreference, setWallpaper, bubbleColours, wallpaperColour, setWallpaperColour } from "/roof/wallpaper.js";
-import { logos, logoPreference, setLogo } from "/roof/logo.js";
 import { esc, G } from "/cards.js";
 
 import { APPS as settingApps, APPEARANCE_TERMS, panels, editorRoute, appFields } from "/settings-index.js";
@@ -154,7 +153,7 @@ function paint(root, ctx) {
   const sec = (id, title, body, foot = "", icons = false) => body ? `<section class="you-sec" id="${id}">${title ? `<h2 class="you-h">${esc(title)}</h2>` : ""}<div class="group glass${icons ? " icons" : ""}">${body}</div>${foot ? `<p class="you-foot">${foot}</p>` : ""}</section>` : "";
   const tx = (b, small) => `<span class="tx"><b>${esc(b)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span>`;
   const ic = (k, tone) => `<span class="ic ${tone}" aria-hidden="true">${GL[k]}</span>`;
-  const appIc = (app) => { const src = typeof ctx.icon === "function" ? ctx.icon(app) : ""; return `<span class="ic app" aria-hidden="true">${src ? `<img${app === "today" ? ' class="ifl-own-mark"' : ""} src="${esc(src)}" alt="" width="32" height="32">` : ""}</span>`; };
+  const appIc = (app) => { const src = typeof ctx.icon === "function" ? ctx.icon(app) : ""; return `<span class="ic app" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="" width="32" height="32">` : ""}</span>`; };
   const row = (k, b, small, end = "", lead = "") => `<div class="row" data-k="${k}">${lead}${tx(b, small)}${end}</div>`;
   const go = (attrs, b, small, val = "", lead = "") => `<button class="row go" type="button" ${attrs}>${lead}${tx(b, small)}${val ? `<span class="val">${esc(val)}</span>` : ""}<span class="chev">${G.chev}</span></button>`;
   const sw = (attrs, b, small, on, aria, extra = "", lead = "") => `<label class="row"${extra}>${lead}${tx(b, small)}<input type="checkbox" class="switch" role="switch" ${attrs} ${on ? "checked" : ""} aria-label="${esc(aria)}"></label>`;
@@ -259,7 +258,7 @@ function paint(root, ctx) {
       go('id="youOut"', "Sign out", "On this device")
     ].join(""))],
     ["personalise", "Appearance & Today", "Colours, Liquid Glass and your daily view", "sun",
-      sec("youPersonal", "", [link("appearance","Appearance","Theme, palette, icon, Orbs wallpaper and Liquid Glass"),
+      sec("youPersonal", "", [link("appearance","Appearance","Theme, palette, Orbs wallpaper and Liquid Glass"),
         to("units","Units & region","Manage measurement defaults"),
         ctx.life ? link("customise","Customise Today","Sections and card order") : ""].join("")) + FOLDERS.rules],
     ["notifications", "Notifications", "Quiet hours, morning briefing and alerts", "bell",
@@ -628,8 +627,6 @@ function appearance(ctx) {
   listeners.signal.addEventListener("abort",cancelPreview,{once:true});
   let syncWallpaperControls;
   window.addEventListener("inflite:wallpaper-storage", () => syncWallpaperControls?.(), {signal:listeners.signal});
-  let syncLogo;
-  window.addEventListener("inflite:logo-storage", () => syncLogo?.(), {signal:listeners.signal});
   const active = () => current(ctx) && !h.closed;
   async function load() {
     body.replaceChildren(ui.skeleton("rows",3));
@@ -726,16 +723,6 @@ function appearance(ctx) {
       setWallpaper(wallpaper.value);
       syncWallpaperControls();
     };
-    const logo = el("fieldset",{class:"logo-choice"},el("legend",{},"InFlite icon",el("small",{text:"On this device"})));
-    const tiles = el("div",{class:"logo-tiles"});
-    for (const [value,name] of logos) {
-      const radio = el("input",{type:"radio",name:"inflite-logo",value});
-      radio.onchange = () => { if (radio.checked) setLogo(value); };
-      tiles.append(el("label",{},radio,el("span",{class:"logo-tile","data-logo-tile":value,"aria-hidden":"true"}),el("span",{text:name})));
-    }
-    logo.append(tiles);
-    syncLogo = () => { for (const radio of tiles.querySelectorAll("input")) radio.checked = radio.value === logoPreference(); };
-    syncLogo();
     const palette = select("Colour palette",Object.entries(theme.palettes).map(([id,p])=>[id,p.name]));
     palette.onchange = () => save("palette",palette.value);
     const glass = ui.sw(pref.glass,on=>save("glass",on),{label:"Liquid Glass"});
@@ -770,7 +757,7 @@ function appearance(ctx) {
     syncAccountControls();
     form.append(mode,
       el("div",{class:"appearance-options"},
-        choice("Wallpaper",wallpaper,"On this device"),colours,logo,
+        choice("Wallpaper",wallpaper,"On this device"),colours,
         choice("Colour palette",palette),
         el("label",{class:"appearance-choice"},"Liquid Glass",glass),range));
     body.replaceChildren(form,status);
