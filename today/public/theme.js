@@ -23,6 +23,11 @@ try {
     for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute("content", t === "dark" ? "#101210" : "#f8f9f6");
   }
 } catch (_) {}
+// (and the icon chosen on this device, before it's first drawn: roof/logo.js keeps it)
+try {
+  const logo = localStorage.getItem("inflite:logo");
+  if (["daybreak", "petal"].includes(logo)) document.documentElement.dataset.logo = logo;
+} catch (_) {}
 document.documentElement.classList.add("boot");
 // A slow request stays a neutral loading state. Retry belongs to a failed
 // request; app.js owns that timeout and hides Retry when a new attempt starts.

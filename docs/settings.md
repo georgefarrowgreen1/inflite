@@ -25,6 +25,8 @@ Use JSON null to remove an override. A default change leaves explicit overrides 
 
 Open **Appearance & Today → Appearance**, or search for “night mode”. Tap the sun or moon, drag the lens or use the arrow keys. Choose **System** to keep following the device. Changes use the existing account preference for all connected apps. The wallpaper stays local to this device.
 
+The InFlite icon (Porcelain, Daybreak or Petal, each with a light and a dark version in `today/public/logo/`) is also local to this device. `roof/logo.js` keeps the choice and `app.css` draws the mark from it. Public pages, email, notifications, the web manifest and the shared sign-in screen keep the original mark.
+
 The shared control is generated in `you.js` and `app.css` from the companion repository's `.tools/inflite/day-night.js` and `.tools/inflite/day-night.css`. Run `node .tools/day-night.mjs` there and refresh shell assets here. The browser test named `day/night lens` covers mode changes, drag cancellation, saving and recovery.
 
 ## Offline behaviour
