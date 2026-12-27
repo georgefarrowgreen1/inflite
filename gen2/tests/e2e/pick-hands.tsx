@@ -4,7 +4,7 @@ import './hands.ts';
 import { render } from 'preact';
 import { FilePick } from '../../app/src/parts/pick.tsx';
 
-interface Asked { several?: boolean; most?: number; kinds?: string[]; own?: boolean; reads?: boolean; space?: string }
+interface Asked { accept?: string; several?: boolean; most?: number; kinds?: string[]; own?: boolean; reads?: boolean; space?: string }
 const at = document.body.appendChild(document.createElement('div')), close = () => render(null, at);
 function choosing({ several, ...asked }: Asked) { globalThis.chose = null; const given = (all: { title: string }[]) => { globalThis.chose = all.map((x) => x.title); close(); }; close(); render(several ? <FilePick {...asked} several={given} onClose={close} /> : <FilePick {...asked} onPick={(f) => given([f])} onClose={close} />, at); }
 declare global { var choosing: (asked: Asked) => void; var chose: string[] | null }

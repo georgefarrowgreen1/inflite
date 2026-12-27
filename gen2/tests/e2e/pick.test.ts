@@ -5,7 +5,7 @@ import type { Browser, Page } from 'playwright'; import { launch } from '../../t
 import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts'; import type {} from './pick-hands.tsx';
 
 let s: Stack, b: Browser, c: Scene, p: Page; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'pick-'));
-before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/pick-hands.tsx', outside }), launch()]); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); }, { timeout: 120_000 });
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/pick-hands.tsx', outside }), launch()]); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); await p.waitForFunction(() => typeof choosing === 'function'); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
 const sheet = () => p.getByRole('dialog'), press = (name: string) => sheet().getByRole('button', { name, exact: true }).click(), gone = async () => { await sheet().waitFor({ state: 'detached' }); await p.locator('.i-gone').waitFor({ state: 'detached' }); }, given = () => p.evaluate(() => chose), find = () => sheet().getByRole('searchbox'); // (its label's id is the app's too, as the two are drawn apart here)
@@ -34,6 +34,14 @@ test('several: ticked, put up and given together, and only as much as there’s 
 test('only of a kind, and only what’s in the Library', { timeout: 60_000 }, async () => {
   await ask({ kinds: ['.fit', '.gpx'] }); await sheet().getByText('There are no .fit or .gpx files in your Library yet.').waitFor(); assert.equal(await sheet().locator('input[type=file]').getAttribute('accept'), '.fit,.gpx'); assert.deepEqual(await look(p, 'none-of-a-kind', out), []); await put(file('Hill photo.png')); await sheet().getByText('Choose .fit or .gpx files.').waitFor(); await put(file('Hill repeats.FIT')); await gone(); assert.deepEqual(await given(), ['Hill repeats.FIT']);
   await ask({ kinds: ['.fit'], own: false }); await sheet().getByText('From your Library').waitFor(); await sheet().getByText('Hill repeats.FIT').waitFor(); assert.equal(await sheet().locator('input[type=file]').count(), 0); assert.equal(await sheet().getByText('Boiler warranty').count(), 0); await press('Close'); await gone();
+});
+test('on a phone or a tablet every file can be seen, as it hides the kinds it hasn’t heard of, and the wrong sort is still said', { timeout: 60_000 }, async () => {
+  const touch = (n: number) => p.evaluate((n) => { Object.defineProperty(navigator, 'maxTouchPoints', { value: n, configurable: true }); }, n), accept = () => sheet().locator('input[type=file]').getAttribute('accept'); await touch(5);
+  try {
+    await ask({ kinds: ['.fit', '.gpx'] }); assert.equal(await accept(), null); await put(file('Rota.zip')); await sheet().getByText('Choose .fit or .gpx files.').waitFor(); await put(file('Morning ride.gpx')); await gone(); assert.deepEqual(await given(), ['Morning ride.gpx']);
+    // (photos and films it does know)
+    await ask({ accept: 'image/*,video/*' }); assert.equal(await accept(), 'image/*,video/*'); await press('Close'); await gone();
+  } finally { await touch(0); }
 });
 test('with no connection: what’s known is there, and one that has to be read here says it needs a connection', { timeout: 60_000 }, async () => {
   await ask({}); await sheet().getByText('Boiler warranty', { exact: true }).waitFor(); await press('Close'); await gone(); await c.maya.device.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
