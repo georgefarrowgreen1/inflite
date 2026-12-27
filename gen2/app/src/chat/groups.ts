@@ -25,7 +25,7 @@ export interface Groups {
   /** Whom to seal something to in a chat now, or why not. */ toward(chat: string): Promise<Toward | Trouble>;
   /** Whether whoever wrote this was in the group then. */ was(chat: string, at: string, by: InIt): Promise<boolean>;
   /** Something said in a group says which list it was sealed for. One that isn't the list here is looked into. */ says(s: Said, list: ListSaid | undefined): Promise<void>;
-  /** This device's list, for making the next one. Null: it isn't right, so nothing's to be made from it. */ list(chat: string): Promise<GroupList | null>; /** The same, when all that's wrong is one person whom nobody added: the list without them, so that they can be taken out. */ without(chat: string, account: string): Promise<GroupList | null>; /** once whatever's come in has been seen to */ settled(): Promise<void>;
+  /** This device's list, for making the next one. Null: it isn't right, so nothing's to be made from it. */ list(chat: string): Promise<GroupList | null>; /** The same, when all that's wrong is one person whom nobody added: the list without them, so that they can be taken out. */ without(chat: string, account: string): Promise<GroupList | null>; /** Everything's looked at again, with keys this device didn't have before: a list that wouldn't open may now. */ afresh(): Promise<void>; /** once whatever's come in has been seen to */ settled(): Promise<void>;
 }
 interface Span { after: string; all: InIt[] }
 const AGAIN = 20e3, RIGHT: Who = { state: 'right', unknown: [] }, LOOKING: Who = { state: 'looking', unknown: [] }, first = (name: string) => name.trim().split(/\s+/)[0] || 'They';
@@ -160,6 +160,7 @@ export function groups(d: GroupsDeps): Groups {
       });
     },
     async check(account, on) { await start(); await one(async () => { await d.kept.change<Keys>('keys', (was) => was && trust.checked(was, account, on, Date.now())); anew = true; await tidy(); }); },
+    async afresh() { await start(); all = true; spans.clear(); found.clear(); soon(); await settled(); },
     async again(chat) { await start(); found.delete(chat); await into(chat); },
     seconds: (to) => Object.fromEntries(Object.entries(to).flatMap(([a, key]) => { const p = a === at ? undefined : people.get(a); return p?.kem && p.key === key ? [[a, p.kem]] : []; })),
     async toward(chat) {

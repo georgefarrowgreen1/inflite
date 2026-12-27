@@ -1,7 +1,7 @@
 // This device's own copies of account keys: the one in use, and any that somebody has started again without, for as long as InFlite keeps
 // its half of them. And what's sent to bring an earlier one back. It's given what it needs, so it can be tested without a browser;
 // ../session.ts gives it the real thing, and packages/crypto/docs/keys.md says why it's so.
-import { joinText, joinWas, openKeys, openTo, proveOpened, type NewWrap, type Sealed } from '@inflite/crypto';
+import { joinText, joinWas, openKeys, openTo, proveOpened, secondOf, type NewWrap, type Sealed } from '@inflite/crypto';
 import type { Key } from './renew.ts';
 
 /** One, locked to a private key that this browser won't give up. */
@@ -26,7 +26,7 @@ export async function tidy(c: Copies, who: Stands): Promise<void> {
 }
 
 /** With both open: the present key once it opens what the earlier one does, and what's sent to say so. */
-export async function joined(now: Key, then: Key): Promise<{ next: Key; body: { epoch: number; was: Sealed; proofs: { now: string; then: string } } }> {
-  const was = await joinWas(now, then), text = await joinText(then.epoch, now.epoch, was, now.sealed.find((s) => s.name === 'was') ?? null), [a, b] = await Promise.all([openKeys(now.ak, now.sealed), openKeys(then.ak, then.sealed)]);
-  return { next: { ...now, sealed: [...now.sealed.filter((s) => s.name !== 'was'), was] }, body: { epoch: then.epoch, was, proofs: { now: await proveOpened(a.sign, text), then: await proveOpened(b.sign, text) } } };
+export async function joined(now: Key, then: Key): Promise<{ next: Key; body: { epoch: number; was: Sealed; kem?: string; proofs: { now: string; then: string } } }> {
+  const was = await joinWas(now, then), [a, b] = await Promise.all([openKeys(now.ak, now.sealed), openKeys(then.ak, then.sealed)]), kem = b.second ? await secondOf(b.second.seed) : undefined, text = await joinText(then.epoch, now.epoch, was, now.sealed.find((s) => s.name === 'was') ?? null, kem);
+  return { next: { ...now, sealed: [...now.sealed.filter((s) => s.name !== 'was'), was] }, body: { epoch: then.epoch, was, ...(kem ? { kem } : {}), proofs: { now: await proveOpened(a.sign, text), then: await proveOpened(b.sign, text) } } };
 }

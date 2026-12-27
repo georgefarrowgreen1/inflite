@@ -8,7 +8,7 @@ const got = (w: World, a: Actor) => w.t.ok(a, 'keys.get');
 /** What a device with the key open sends, and the recovery key it showed first. */
 async function renewal(w: World, a: Actor, p: Pick<Person, 'ak' | 'passkey' | 'on'>, others = false): Promise<{ next: Renewed; code: string; all: Renewal; body: Renewal & { proof: string }; signed(x: Partial<Renewal>): Promise<Renewal & { proof: string }> }> {
   const { epoch, sealed } = await got(w, a), next = await renewKeys(p.ak, epoch, sealed), { sign } = await openKeys(p.ak, sealed), { code } = await newRecoveryKey();
-  const all: Renewal = { from: epoch, others, keys: next.keys, chat: next.chat, sealed: next.sealed, wraps: [await wrapPasskey(next.ak, next.epoch, p.passkey, await p.on.prf(p.passkey)), await wrapRecovery(next.ak, next.epoch, code)] };
+  const all: Renewal = { from: epoch, others, keys: next.keys, chat: next.chat, ...(next.kem ? { kem: next.kem } : {}), sealed: next.sealed, wraps: [await wrapPasskey(next.ak, next.epoch, p.passkey, await p.on.prf(p.passkey)), await wrapRecovery(next.ak, next.epoch, code)] };
   const signed = async (x: Partial<Renewal>) => { const y = { ...all, ...x }; return { ...y, proof: await proveOpened(sign, await renewalText(y)) }; }; return { next, code, all, body: await signed({}), signed };
 }
 const replace = (w: World, a: Actor, body: object) => w.t.call(a, 'keys.replace', { body: body as never });

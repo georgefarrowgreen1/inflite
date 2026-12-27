@@ -122,7 +122,7 @@ async function start(): Promise<void> {
     // (it goes on by itself when the key's opened, and stops if that's taken away: another device has put a new one in its place)
     let was = key; waits.push(session.keyState.subscribe((k) => { if (!still() || k === was || !k) return; was = k; queueMicrotask(() => { if (still()) void start(); }); }));
     if (key !== 'open') return settle(key === 'none' ? 'unset' : 'locked');
-    let keys = pairs(session, false); await keys; const renew = async () => { const next = await pairs(session, true); keys = Promise.resolve(next); }; const db = await chatsHere.open(account); if (!still()) return;
+    let is = session.keyIs.peek(), keys = pairs(session, false); await keys; const renew = async () => { const next = await pairs(session, true); keys = Promise.resolve(next); }; const db = await chatsHere.open(account); if (!still()) return;
     const n = clears(db, seen); waits.push(() => { n.stop(); if (told === n) told = null; }); await n.ready; if (!still()) return; told = n;
     const h = chatHere({
       db, account, call, lock, me: () => keys, renew, homeIs, live: onLive, missed: onMissed, online, seen, face: faceOf, ended: () => { void signedInStill().catch(() => {}); },
@@ -132,6 +132,8 @@ async function start(): Promise<void> {
     if (where === 'gen1') { waits.push(() => h.stop()); const b = await load.quietly(() => import('./back.ts')); if (still()) waits.push(b.begin({ ...both, still: () => still() && home.peek() === 'gen1' })); return; }
     void load.quietly(() => import('./bring.ts')).then((b) => { if (still()) waits.push(b.begin({ ...both, renew, sparing, old: b.oldHere(), was: async () => (await kept.get<{ id: string }>('chat'))?.id, moved: async () => (await call('moves.list')).moves.some((m) => m.id === 'chat' && m.state === 'moved') })); }, () => {});
     waits.push(onFlush(() => h.flush())); at.value = h;
+    // (another account key, or a second one put beside it, while this was open: `keyState` stays as it was)
+    waits.push(session.keyIs.subscribe((k) => { if (!still() || k === is || session.keyState.peek() !== 'open') return; is = k; void pairs(session, false).then((next) => { if (!still()) return; keys = Promise.resolve(next); return h.rekeyed(); }).catch(() => {}); }));
   } catch { if (still()) settle(online.peek() ? 'away' : 'offline'); }
 }
 // (only who it is and where chats live: nothing else that changes about them is a reason to begin again)

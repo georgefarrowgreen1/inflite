@@ -26,12 +26,15 @@ export async function lockChat(ak: Uint8Array, epoch: number, chat: JsonWebKey):
 /** On a device that has opened the account key: the pairs back from their locked copies. `chat` is the one conversations use, which is
  *  `box` unless an older one was brought across; `chatJwk` is for Gen 1's own client. `chatShut`: there's an older one that won't open,
  *  which shuts nothing else. It can be brought again. */
-export async function openKeys(ak: Uint8Array, sealed: Sealed[]): Promise<Opened & { chat: CryptoKeyPair; chatJwk: PrivateJwk; chatShut: boolean; second: Second | null }> {
+export async function openKeys(ak: Uint8Array, sealed: Sealed[]): Promise<Opened & { chat: CryptoKeyPair; chatJwk: PrivateJwk; chatShut: boolean; second: Second | null; /** there is one and it won't open: that shuts nothing else either */ secondShut: boolean }> {
   type Inside = { ecdh?: JsonWebKey; ecdsa?: JsonWebKey; kem?: string; late?: boolean }; const find = async (name: SecretName) => { const s = sealed.find((x) => x.name === name); return s ? json<Inside>(await openSecret(ak, s)) : null; };
-  const [box, sign, second, older] = await Promise.all([find('box'), find('sign'), find('kem').then((o): Second | null => o?.kem ? { seed: seedOf(unb64u(o.kem)), late: !!o.late } : null), find('chat').then(async (o) => { if (!o) return null; const j = privateJwk(o.ecdh ?? {}); return { j, pair: await importPair(j, ECDH) }; }).catch((e: unknown) => { if (e instanceof LockError) return 'shut' as const; throw e; })]); check(box?.ecdh && sign?.ecdsa, 'missing');
+  const [box, sign, second, older] = await Promise.all([find('box'), find('sign'), find('kem').then((o): Second | null => o?.kem ? { seed: seedOf(unb64u(o.kem)), late: !!o.late } : null).catch((e: unknown) => { if (e instanceof LockError) return 'shut' as const; throw e; }), find('chat').then(async (o) => { if (!o) return null; const j = privateJwk(o.ecdh ?? {}); return { j, pair: await importPair(j, ECDH) }; }).catch((e: unknown) => { if (e instanceof LockError) return 'shut' as const; throw e; })]); check(box?.ecdh && sign?.ecdsa, 'missing');
   const ecdh = privateJwk(box.ecdh), ecdsa = privateJwk(sign.ecdsa), [b, s] = await Promise.all([importPair(ecdh, ECDH), importPair(ecdsa, ECDSA)]), brought = older && older !== 'shut' ? older : null;
-  return { keys: { box: fromJwk(ecdh), sign: fromJwk(ecdsa) }, box: b, sign: s, chat: brought?.pair ?? b, chatJwk: brought?.j ?? ecdh, chatShut: older === 'shut', second };
+  return { keys: { box: fromJwk(ecdh), sign: fromJwk(ecdsa) }, box: b, sign: s, chat: brought?.pair ?? b, chatJwk: brought?.j ?? ecdh, chatShut: older === 'shut', second: second === 'shut' ? null : second, secondShut: second === 'shut' };
 }
+
+/** What's signed (with `proveOpened`) to put the first second key there: so it's only ever made by a device that has the account key open, and only for the account it's for. */
+export const secondText = async (s: Pick<Sealed, 'iv' | 'box' | 'epoch'>, pub: string): Promise<string> => `kem:${s.epoch}:${b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', context('inflite2/second/1', s.epoch, s.iv, s.box, pub))))}`;
 
 const said = (what: string) => context('inflite2/opened/1', what);
 /** Signs `what` to show the account key was opened here. For `recover.passkey`, `what` is the recovery's id: use something the server chose, so an old signature is no use again. */

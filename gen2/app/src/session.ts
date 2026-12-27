@@ -24,7 +24,7 @@
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
-import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecond, lockSecret, mineOf, newAccountKey, newKeys, newPart, newRecoveryKey, newSeed, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, secondOf, wrapPasskey, wrapRecovery, wrapTo, type Note, type Sealed, type Seed, type Wrap } from '@inflite/crypto';
+import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecond, secondText, lockSecret, mineOf, newAccountKey, newKeys, newPart, newRecoveryKey, newSeed, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, secondOf, wrapPasskey, wrapRecovery, wrapTo, type Note, type Sealed, type Seed, type Wrap } from '@inflite/crypto';
 import { CallFailed, call, confirmThen, failed, flush, half, items, kept, load, lock, me, newId, online, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { home } from './chat/home.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
@@ -104,20 +104,26 @@ effect(() => {
 });
 const copyOf = async (k: Key): Promise<Here> => { const { key: pub, privateKey } = await oneTimePair(); return { wrap: await wrapTo(k.ak, k.epoch, 'device', newId('key'), pub), privateKey, sealed: k.sealed }; };
 /** The second key (packages/crypto/docs/keys.md, “The second lock”), put beside an account key that was there before there was one, by whichever of their devices opens it first. */
-const adding = new WeakMap<Uint8Array, Promise<Key>>();
-function seconded(k: Key): Promise<Key> {
-  const kem = (all: Sealed[]) => all.find((s) => s.name === 'kem'); if (kem(k.sealed)) return Promise.resolve(k); const had = adding.get(k.ak); if (had) return had;
-  const mine = stay, go = (async () => {
-    const now = await call('keys.get'); if (now.epoch !== k.epoch) return k; let s = kem(now.sealed);
-    if (!s) { const made = await lockSecond(k.ak, k.epoch, true), { name: _, ...body } = made.sealed; try { await call('keys.seal', { params: { name: 'kem' }, body: { ...body, pub: made.pub } }); s = made.sealed; } catch (e) { if (failed(e).code !== 'changed_elsewhere') throw e; s = kem((await call('keys.get')).sealed); if (!s) throw e; } }
-    // (nothing else that's new is taken in here: `fresher` has more to do about that)
-    const at = key?.ak === k.ak ? key : k, n = await checked(at.ak, at.epoch, [...at.sealed.filter((x) => x.name !== 'kem'), s]); await keep(n, mine); return n;
-  })(); adding.set(k.ak, go); go.catch(() => adding.delete(k.ak)); return go;
+const kemOf = (all: Sealed[]) => all.find((s) => s.name === 'kem'), adding = new WeakMap<Uint8Array, Promise<Sealed | null>>();
+async function seconded(k: Key): Promise<Key> {
+  if (kemOf(k.sealed)) return k; const mine = stay; let go = adding.get(k.ak);
+  if (!go) { go = (async () => {
+    const now = await call('keys.get'); if (now.epoch !== k.epoch) return null; const there = kemOf(now.sealed); if (there) return there;
+    const { sealed, pub } = await lockSecond(k.ak, k.epoch, true), proof = await proveOpened((await openKeys(k.ak, k.sealed)).sign, await secondText(sealed, pub)), { name: _, ...body } = sealed;
+    // (somebody else is here now)
+    if (mine !== stay) return null; try { await call('keys.seal', { params: { name: 'kem' }, body: { ...body, pub, proof } }); return sealed; } catch (e) { if (failed(e).code !== 'changed_elsewhere') throw e; const s = kemOf((await call('keys.get')).sealed); if (!s) throw e; return s; }
+  })(); adding.set(k.ak, go); go.catch(() => adding.delete(k.ak)); }
+  // (nothing else that's new is taken in here: `fresher` has more to do about that)
+  const s = await go, at = key?.ak === k.ak ? key : k; if (!s || kemOf(at.sealed)) return at; const n = await checked(at.ak, at.epoch, [...at.sealed, s]); await keep(n, mine); return n;
 }
+/** Which account key's open here, and which second key goes with it: Chat takes the ones it uses again when either's another (chat/index.ts). */
+export const keyIs = signal('');
 /** It's open. What they'd left here, if somebody else has been in since, opens with it (parts/left-unsent-here.ts). */
-const isOpen = (k: Key) => { key = k; keyState.value = 'open'; renewSoon(); if (!k.sealed.some((s) => s.name === 'kem')) void seconded(k).catch(() => {}); const who = me.peek()?.account; if (who) void load.quietly(() => import('./parts/left-unsent-here.ts')).then((m) => m.keyOpen(who, k)).catch(() => {}); };
+const isOpen = (k: Key) => { key = k; keyState.value = 'open'; keyIs.value = `${k.epoch} ${kemOf(k.sealed)?.box ?? ''}`; renewSoon(); if (!kemOf(k.sealed)) void seconded(k).catch(() => {}); const who = me.peek()?.account; if (who) void load.quietly(() => import('./parts/left-unsent-here.ts')).then((m) => m.keyOpen(who, k)).catch(() => {}); };
 /** Kept for as long as someone's signed in here, locked to a private key that can't be taken out of this browser. */
 async function keep(k: Key, mine: number) {
+  // (one that was read before the second key was put beside it, and is kept after, doesn't put that away)
+  const had = key?.ak === k.ak && !kemOf(k.sealed) ? kemOf(key.sealed) : undefined; if (had) k = { ...k, sealed: [...k.sealed, had] };
   const here = await copyOf(k);
   // (they've gone meanwhile: it's never the next person's)
   if (mine !== stay) return; await kept.set('device', here); if (mine !== stay) return; isOpen(k);
@@ -467,8 +473,10 @@ const allEarlier = async (): Promise<Kept[]> => { const { earlier, others } = aw
 async function firstOf(all: Kept[]): Promise<Kept | undefined> { for (const e of all) if (await heldThen(e)) return e; return all[0]; }
 const theEarlier = async (all?: Kept[]): Promise<Kept> => { const e = await firstOf(all ?? await allEarlier()); if (!e) throw no('Your earlier key isn’t here any more.', 'earlier'); return e; };
 const keepThen = async (k: Key, mine: number) => { const here = await copyOf(k); if (mine !== stay) return; await putBy(kept, here); if (mine === stay) then = k; };
-/** The earlier key, if this device has it open. */
-async function heldThen(e: Kept): Promise<Key | null> { if (then?.epoch === e.epoch) return then; const h = await earlierCopy(kept, e.epoch), k = h ? await openCopy(h) : null; if (k) then = k; return k; }
+/** The earlier key, if this device has it open. What it locks is as InFlite has it, since another device may have put more beside it than was here: a second key, that others have locked things to. */
+async function heldThen(e: Kept): Promise<Key | null> {
+  const h = then?.epoch === e.epoch ? null : await earlierCopy(kept, e.epoch), k = h === null ? then : h ? await openCopy(h) : null; if (!k) return null; return then = await checked(k.ak, k.epoch, e.sealed).catch(() => k);
+}
 export interface EarlierKey { epoch: number; until: string; /** what could open it: a recovery key that was written down, a passkey */ recovery: boolean; passkey: boolean; /** it's open on this device */ open: boolean }
 /** The key they had before somebody started again, for as long as it's kept. With none of the three it's one that nobody here can use: whoever's it was has been put out. */
 export async function earlierKey(): Promise<EarlierKey | null> {
@@ -532,7 +540,7 @@ export async function renewAll(): Promise<void> {
     if (!on()) return; if (all && r.done.length) { late.value = [...new Set([...late.peek(), ...r.done])]; await kept.set('late', late.peek()); } if (!r.left && !waiting.peek()) await kept.set('renewed', k.epoch); if (r.done.length) await items.fetch(); renewing.value = r.left ? { left: r.left } : null;
   };
   try { if (navigator.locks) await navigator.locks.request('inflite:reseal', { ifAvailable: true }, async (l) => { if (l) await go(); }); else await go(); }
-  catch { if (renewing.peek()) renewing.value = { ...renewing.peek()!, stopped: true }; } finally { busy = false; }
+  catch { if (renewing.peek()) renewing.value = { ...renewing.peek()!, stopped: true }; } finally { busy = false; /* (something was put beside the key meanwhile, and that ended this) */ if (key && key !== k) renewSoon(); }
 }
 /** They've looked at them. */
 export const seenLate = async () => { late.value = []; await kept.set('late', undefined); };

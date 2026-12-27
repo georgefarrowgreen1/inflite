@@ -1,10 +1,12 @@
 // Replacing the account key as a device does it, against the real identity and core services: stopped after every step and begun
 // again, two devices at once, a device that was ended, and everything that was sealed before.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { lockNote, newRecoveryKey, noteEpoch, openKeys, openNote, openPasskey, openRecovery, openTo, openWas, wrapTo, wrapPasskey } from '@inflite/crypto'; import type { Actor } from '@inflite/contract'; import { newId } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
+import { mineOf, lockNote, newRecoveryKey, noteEpoch, openKeys, openNote, openPasskey, openRecovery, openTo, openWas, wrapTo, wrapPasskey } from '@inflite/crypto'; import type { Actor } from '@inflite/contract'; import { newId } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import { handlers as coreHandlers } from '../../services/core/src/handlers.ts'; import { envWith } from '../../services/core/test/scene.ts'; import { join, signIn, trust, who, world, type Person, type World } from '../../services/identity/test/support/people.ts';
 import { openWithKey, renewNotes, renewal, type Key, type Notes } from '../src/parts/renew.ts';
 
+/** Something locked to who they were before, with the keys the new one kept. */
+const openAs = async (x: Parameters<typeof openTo>[0], k: Key) => { const was = await openWas(k.ak, k.sealed), pair = was.box[0]!; return openTo(x, pair.privateKey, { key: (await mineOf(pair)).key, kems: was.kem }); };
 type Core = ReturnType<typeof tester<'core', object>>;
 const place = async () => { const w = world(), core = tester('core', coreHandlers as never, envWith() as never) as unknown as Core, p = await join(w), a = await who(w, p); return { w, core, p, a, key: { ak: p.ak, epoch: 1, sealed: p.keys.sealed } as Key }; };
 /** Writes a sealed note with a key, whoever's it is. */
@@ -51,7 +53,7 @@ test('what won’t open is left as it is, and stops nothing else', async () => {
 });
 test('conversations, those who chose this person, and the passkeys on other devices, afterwards', async () => {
   const { w, p, a, key } = await place(), tom = await join(w, 'Tom'), x = await trust(w, tom, p), { code } = await newRecoveryKey(), other = await who(w, { cookie: (await signIn(w, p.on)).cookieValue }), { next, body } = await renewal(key, await passkeyOf(p), code, false); await w.t.ok(a, 'keys.replace', { body });
-  const now = await openKeys(next.ak, next.sealed); assert.deepEqual(now.chatJwk, (await openKeys(key.ak, key.sealed)).chatJwk, 'the same Chat key'); assert.deepEqual(await openTo(x, (await openWas(next.ak, next.sealed)).box[0]!.privateKey), tom.ak, 'he can still be helped');
+  const now = await openKeys(next.ak, next.sealed); assert.deepEqual(now.chatJwk, (await openKeys(key.ak, key.sealed)).chatJwk, 'the same Chat key'); assert.deepEqual(await openAs(x, next), tom.ak, 'he can still be helped');
   // (another device, still signed in: its passkey does if it's the same one; if not, the recovery key does once, and then its own passkey has a copy)
   assert.equal((await w.t.ok(other, 'me.get')).epoch, 2); const { wraps } = await w.t.ok(other, 'keys.get'), ak = await openRecovery(wraps.find((y) => y.kind === 'recovery')!, code); assert.deepEqual(ak, next.ak); const start = await w.t.ok(other, 'passkey.start'), c = await tom.on.make(start.options), id = c.id as string, wrap = await wrapPasskey(ak, 2, id, await tom.on.prf(id)); await w.t.ok(other, 'passkey.finish', { body: { ceremony: start.ceremony, credential: c, wrap } }); assert.equal((await w.t.ok(other, 'keys.get')).wraps.length, 3);
   const again = await wrapTo(next.ak, 2, 'trusted', tom.id, tom.keys.keys.box); await w.t.ok(a, 'keys.wrap', { params: { id: again.id }, body: again }); assert.equal((await w.t.ok(a, 'me.get')).has.trusted, 1);

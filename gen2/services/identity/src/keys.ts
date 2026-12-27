@@ -1,6 +1,6 @@
 // Passkeys, and the locked copies of the account key. Nothing here can open one.
 import { Refused } from '@inflite/contract';
-import { checkOpened, renewalText } from '@inflite/crypto';
+import { checkOpened, renewalText, secondText } from '@inflite/crypto';
 import { begin, checkBox, checkKem, checkKeys, checkSealed, checkWrap, fits, LATE, pubOf, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { asideAt, cleared, helpedBy, openFor, putAside, shutFor, startAgain, tellOpen } from './earlier.ts';
 import type { C, Env } from './env.ts';
@@ -111,7 +111,7 @@ export const keys = {
     if (name === 'box' || name === 'sign') { if (b.pub !== a[name]) throw new Refused('cannot', 'That isn’t the key this account has.', { field: 'pub' }); }
     else if (name === 'chat') { if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkBox(b.pub, 'pub'); }
     // (the first stays for as long as the account key does: what's locked to it couldn't be opened with another)
-    else if (name === 'kem') { if (had) throw new Refused('changed_elsewhere', LATE); if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkKem(b.pub, 'pub'); }
+    else if (name === 'kem') { if (had) throw new Refused('changed_elsewhere', LATE); if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkKem(b.pub, 'pub'); if (!b.proof || !await checkOpened(a.sign!, await secondText(b, b.pub), b.proof)) throw new Refused('not_allowed', 'Your account key hasn’t been opened on this device.', { field: 'proof' }); }
     // (Ask's first is kept by whichever device gets here first; anything else is for someone who's just shown it's them)
     if (!await sure(db, [must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, b.epoch), !had && must(db, 'SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM sealed WHERE account = ?1 AND name = ?2)', a.id, name), saveSealed(db, a.id, { ...b, name }, b.pub ?? null)])) throw new Refused('changed_elsewhere', LATE);
     c.touch(a.id, 'account'); return ok;
@@ -163,8 +163,8 @@ export const keys = {
     await checkKeys(b.keys, b.sealed); if ([a, o].some((k) => k && (b.keys.box === k.box || b.keys.sign === k.sign))) throw new Refused('bad_request', 'That’s the key you have.', { field: 'keys' }); checkSealed(b.sealed, to);
     for (const w of b.wraps) checkWrap(w, to, ['passkey', 'recovery']); await owned(db, a.id, b.wraps.filter((w) => w.kind === 'passkey').map((w) => w.for));
     const had = o?.sealed ?? (await db.prepare('SELECT name, pub FROM sealed WHERE account = ?').bind(a.id).all<{ name: string; pub: string | null }>()).results, chat = had.find((s) => s.name === 'chat')?.pub ?? (o ?? a).box, names = new Set<string>(b.sealed.map((s) => s.name));
-    // (nothing they have is lost on the way: not their conversations, not what Ask remembers, not what older notes are locked with)
-    if (b.chat !== chat || !['chat', 'was', ...had.map((s) => s.name)].every((n) => names.has(n))) throw new Refused('cannot', 'Some of what your key opens would be left behind, so nothing’s changed.', { field: 'sealed' });
+    // (nothing they have is lost on the way: not their conversations, not their second key, not what Ask remembers, not what older notes are locked with)
+    if (b.chat !== chat || (had.find((s) => s.name === 'kem')?.pub ?? undefined) !== b.kem || !['chat', 'was', ...had.map((s) => s.name)].every((n) => names.has(n))) throw new Refused('cannot', 'Some of what your key opens would be left behind, so nothing’s changed.', { field: 'sealed' });
     // (what others locked to the key that's going aside was locked to whoever made it. What they had locked to the earlier one opens again)
     const all = await helpedBy(db, a.id), theirs = all.filter((x) => o ? x.shut === o.epoch : x.shut === null), wrong = o ? all.filter((x) => x.shut === null) : [], says = b.others ? `${a.name} replaced a key someone else may have had` : o ? `${a.name} can help you back in again` : `${a.name} has a new key`;
     const held = "kind = 'trusted' AND whose = ?1 AND shut IS NULL", other = `EXISTS (SELECT 1 FROM wraps w WHERE w.account = wraps.account AND NOT (w.kind = 'trusted' AND w.whose = ?1) AND ${OPENS})`;

@@ -59,7 +59,7 @@ export const ChatAsk = O({ id: AskId, who: ChatPerson, at: Instant, dir: z.enum(
 export type ChatAsk = z.infer<typeof ChatAsk>;
 export const ChatNotices = O({ marks: z.boolean().describe('someone’s mark on what you said'), asks: z.boolean(), names: z.boolean().describe('who it’s from, on the notice itself') });
 /** You, in Chat, and what you've chosen there. */
-export const ChatMe = O({ account: Id, name: S(), handle: S().optional(), key: ChatKey.nullable(), second: z.literal(true).optional().describe('they have a second key, so a device without it is behind'), receipts: z.boolean(), about: z.boolean().describe('whether friends see when you were last here'), typing: z.boolean(), notices: ChatNotices });
+export const ChatMe = O({ account: Id, name: S(), handle: S().optional(), key: ChatKey.nullable(), kem: ChatSecond.optional().describe('their second key, as others are given it: a device with another is behind'), receipts: z.boolean(), about: z.boolean().describe('whether friends see when you were last here'), typing: z.boolean(), notices: ChatNotices });
 export type ChatMe = z.infer<typeof ChatMe>;
 
 /* ---- kept for oneself: the keys someone trusts, each group's list, and what they were writing ---- */

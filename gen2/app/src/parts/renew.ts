@@ -11,7 +11,7 @@ export async function openWithKey(k: Key, sealed: string, id: string): Promise<N
  *  present key, when this is an earlier one that takes its place back. */
 export async function renewal(k: Key, passkey: { id: string; prf: Uint8Array } | null, code: string, others: boolean, over?: number): Promise<{ next: Key; body: Renewal & { proof: string; over?: true } }> {
   const [{ sign }, n] = await Promise.all([openKeys(k.ak, k.sealed), renewKeys(k.ak, k.epoch, k.sealed, (over ?? k.epoch) + 1)]);
-  const all: Renewal = { from: k.epoch, others, keys: n.keys, chat: n.chat, sealed: n.sealed, wraps: await Promise.all([...(passkey ? [wrapPasskey(n.ak, n.epoch, passkey.id, passkey.prf)] : []), wrapRecovery(n.ak, n.epoch, code)]) };
+  const all: Renewal = { from: k.epoch, others, keys: n.keys, chat: n.chat, ...(n.kem ? { kem: n.kem } : {}), sealed: n.sealed, wraps: await Promise.all([...(passkey ? [wrapPasskey(n.ak, n.epoch, passkey.id, passkey.prf)] : []), wrapRecovery(n.ak, n.epoch, code)]) };
   return { next: { ak: n.ak, epoch: n.epoch, sealed: n.sealed }, body: { ...all, ...(over ? { over: true as const } : {}), proof: await proveOpened(sign, await renewalText(all)) } };
 }
 

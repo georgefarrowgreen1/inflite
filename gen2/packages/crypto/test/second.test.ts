@@ -8,6 +8,9 @@ interface Whose { jwk: JsonWebKey; key: string; seed: string }
 interface Vectors { all: { seed: string; pub: string; ct: string; secret: string; bent: string }[]; wrap: Whose & { ak: string; wrap: Parameters<typeof openTo>[0] }; said: { at: About; says: string; body: string; ada: Whose & { wrap: string }; tom: Whose & { wrap: string } }; draft: { name: string; version: number; says: string; box: string } }
 const wrong = { code: 'wrong_key' }, V = JSON.parse(readFileSync(new URL('./second-vectors.json', import.meta.url), 'utf8')) as Vectors, { all } = V;
 const pairOf = (x: Whose) => importPair(x.jwk as Parameters<typeof importPair>[0], ECDH);
+test('a second key that won’t open shuts nothing else', async () => {
+  const ak = newAccountKey(), k = await newKeys(ak, 1), odd = (await lockSecond(newAccountKey(), 1, true)).sealed, all = [...k.sealed.filter((s) => s.name !== 'kem'), odd], o = await openKeys(ak, all); assert.equal(o.second, null); assert.equal(o.secondShut, true); assert.equal(o.keys.box, k.keys.box); assert.equal((await openKeys(ak, k.sealed)).secondShut, false);
+});
 test('what another program made from the page opens: a copy of the account key, a message to each of two, and a draft', async () => {
   const w = V.wrap; assert.equal(b64u(await openTo(w.wrap, (await pairOf(w)).privateKey, { key: w.key, kems: [unb64u(w.seed)] })), w.ak);
   const { said: s, draft: d } = V, [ada, tom] = await Promise.all([s.ada, s.tom].map(async (x) => mineOf(await pairOf(x), [unb64u(x.seed)]))); assert.equal(ada!.key, s.ada.key);

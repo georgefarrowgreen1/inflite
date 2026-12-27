@@ -3,7 +3,7 @@
 export { LockError, type LockCode } from './bytes.ts';
 export { PRF_SALT, newAccountKey, openPasskey, openRecovery, openTo, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Wrap } from './wraps.ts';
 export { newRecoveryKey, recoveryHint, recoveryProof } from './recovery.ts';
-export { checkOpened, lockChat, lockSecond, lockSecret, newKeys, openKeys, openSecret, proveOpened, type Opened, type Sealed, type Second, type SecretName } from './keys.ts';
+export { checkOpened, lockChat, lockSecond, secondText, lockSecret, newKeys, openKeys, openSecret, proveOpened, type Opened, type Sealed, type Second, type SecretName } from './keys.ts';
 export { oneTimePair, type PrivateJwk, type PublicJwk } from './pairs.ts';
 export { checkSecond, newSeed, secondOf, type Seed } from './second.ts';
 export { lockNote, openNote, type Note } from './notes.ts';

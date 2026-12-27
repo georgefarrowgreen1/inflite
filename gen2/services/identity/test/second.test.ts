@@ -2,13 +2,13 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { testActor } from '@inflite/server/testing.ts';
 import { b64u } from '@inflite/crypto/bytes.ts';
-import { lockSecond, newSeed, oneTimePair, openKeys, openTo, openWas, proveOpened, renewKeys, renewalText, secondOf, wrapPasskey, wrapRecovery, newRecoveryKey, wrapTo, type Renewal, type Sealed } from '@inflite/crypto';
+import { lockSecond, newSeed, oneTimePair, openKeys, openTo, openWas, proveOpened, renewKeys, renewalText, secondOf, secondText, wrapPasskey, wrapRecovery, newRecoveryKey, wrapTo, type Renewal, type Sealed } from '@inflite/crypto';
 import { asking, answered, boxOf, did, join, trust, who, world, type Person, type World } from './support/people.ts';
 
 const code = (r: { ok: boolean; error?: { code: string } }) => r.ok ? 'fine' : r.error!.code, itself = testActor({ account: 'acc_inflite', via: 'system', access: '', fresh: false });
 /** As an account from before there was one has it. */
 const older = async (w: World, p: Person) => { await w.db.prepare("DELETE FROM sealed WHERE account = ? AND name = 'kem'").bind(p.id).run(); return { ...p, keys: { ...p.keys, sealed: p.keys.sealed.filter((s) => s.name !== 'kem') } }; };
-const put = async (p: Person) => { const { sealed: { name: _, ...body }, pub } = await lockSecond(p.ak, 1, true); return { ...body, pub }; };
+const put = async (p: Person) => { const { sealed: { name: _, ...body }, pub } = await lockSecond(p.ak, 1, true); const { sign } = await openKeys(p.ak, p.keys.sealed); return { ...body, pub, proof: await proveOpened(sign, await secondText(body, pub)) }; };
 
 test('an account from before is given one once, by whichever device is first, with nobody asked to confirm', async () => {
   const w = world(), p = await older(w, await join(w)), a = { ...await who(w, p), fresh: false }, t = await who(w, await join(w, 'Tom')), of = async () => (await w.t.ok(t, 'keys.of', { params: { account: p.id } })).keys.kem; assert.equal(await of(), undefined);
@@ -16,6 +16,17 @@ test('an account from before is given one once, by whichever device is first, wi
   assert.equal(code(await seal(none)), 'bad_request'); assert.equal(code(await seal({ ...one, pub: one.pub.slice(4) })), 'bad_request'); const big = new Uint8Array(1184).fill(255); assert.equal(code(await seal({ ...one, pub: b64u(big) })), 'bad_request'); assert.equal(await of(), undefined);
   assert.equal(code(await seal(one)), 'fine'); assert.equal(await of(), one.pub); assert.equal(code(await seal(two)), 'changed_elsewhere'); assert.equal(code(await seal(two, { ...a, fresh: true } as never)), 'changed_elsewhere', 'however lately they confirmed'); assert.equal(await of(), one.pub);
   const got = await w.t.ok(a, 'keys.get'); assert.equal(await secondOf((await openKeys(p.ak, got.sealed as Sealed[])).second!.seed), one.pub);
+});
+test('only a device that has the account key open can put one there, and only on the account it’s for', async () => {
+  const w = world(), p = await older(w, await join(w)), q = await older(w, await join(w, 'Tom')), a = await who(w, p), seal = async (body: object) => code(await w.t.call(a, 'keys.seal', { params: { name: 'kem' }, body: body as never })), good = await put(p), { proof: _, ...unsigned } = good;
+  assert.equal(await seal(unsigned), 'not_allowed'); assert.equal(await seal(await put(q)), 'not_allowed', 'somebody else’s, from a page they’ve since signed in at'); assert.equal(await seal({ ...good, pub: (await put(p)).pub }), 'not_allowed'); assert.equal(await seal({ ...good, box: (await put(p)).box }), 'not_allowed');
+  assert.equal((await w.t.ok(a, 'keys.get')).sealed.some((s) => s.name === 'kem'), false); assert.equal(await seal(good), 'fine');
+});
+test('a new account key made without the second one another device has just put there is refused, and nothing changes', async () => {
+  const w = world(), p = await older(w, await join(w)), a = await who(w, p), next = await renewKeys(p.ak, 1, p.keys.sealed), { sign } = await openKeys(p.ak, p.keys.sealed), { code: words } = await newRecoveryKey(), had = await put(p); await w.t.ok(a, 'keys.seal', { params: { name: 'kem' }, body: had });
+  const all: Renewal = { from: 1, others: false, keys: next.keys, chat: next.chat, sealed: next.sealed, wraps: [await wrapPasskey(next.ak, 2, p.passkey, await p.on.prf(p.passkey)), await wrapRecovery(next.ak, 2, words)] }, send = async (x: Renewal) => code(await w.t.call(a, 'keys.replace', { body: { ...x, proof: await proveOpened(sign, await renewalText(x)) } }));
+  assert.equal(next.kem, undefined); assert.equal(await send(all), 'cannot'); assert.equal((await w.t.ok(a, 'keys.get')).epoch, 1);
+  const again = await renewKeys(p.ak, 1, (await w.t.ok(a, 'keys.get')).sealed as Sealed[]); assert.equal(again.kem, had.pub); assert.equal(await send({ ...all, keys: again.keys, kem: again.kem!, sealed: again.sealed, wraps: [await wrapPasskey(again.ak, 2, p.passkey, await p.on.prf(p.passkey))] }), 'fine');
 });
 test('two devices at once: one of them is taken', async () => {
   const w = world(), p = await older(w, await join(w)), a = await who(w, p), all = await Promise.all([put(p), put(p), put(p)]), r = await Promise.all(all.map((body) => w.t.call(a, 'keys.seal', { params: { name: 'kem' }, body }))); assert.deepEqual(r.map(code).sort(), ['changed_elsewhere', 'changed_elsewhere', 'fine']);
@@ -40,7 +51,7 @@ test('someone they trust holds a copy under both, and hands it on under both', a
 });
 test('a new account key brings a new second one, signed for, and one that’s left out or isn’t sealed is refused', async () => {
   const w = world(), p = await join(w), a = await who(w, p), next = await renewKeys(p.ak, 1, p.keys.sealed), { sign } = await openKeys(p.ak, p.keys.sealed), { code: words } = await newRecoveryKey();
-  const all: Renewal = { from: 1, others: false, keys: next.keys, chat: next.chat, sealed: next.sealed, wraps: [await wrapPasskey(next.ak, 2, p.passkey, await p.on.prf(p.passkey)), await wrapRecovery(next.ak, 2, words)] }, { kem: _, ...two } = next.keys, bare = next.sealed.filter((s) => s.name !== 'kem');
+  const all: Renewal = { from: 1, others: false, keys: next.keys, chat: next.chat, ...(next.kem ? { kem: next.kem } : {}), sealed: next.sealed, wraps: [await wrapPasskey(next.ak, 2, p.passkey, await p.on.prf(p.passkey)), await wrapRecovery(next.ak, 2, words)] }, { kem: _, ...two } = next.keys, bare = next.sealed.filter((s) => s.name !== 'kem');
   const send = async (x: Partial<Renewal>, sent: Partial<Renewal> = {}) => { const y = { ...all, ...x }; return code(await w.t.call(a, 'keys.replace', { body: { ...y, proof: await proveOpened(sign, await renewalText(y)), ...sent } as never })); };
   assert.equal(await send({ keys: two }), 'bad_request'); assert.equal(await send({ sealed: bare }), 'bad_request'); assert.equal(await send({ keys: two, sealed: bare }), 'cannot', 'as a page from before would send it'); assert.equal(await send({}, { keys: { ...next.keys, kem: await secondOf(newSeed()) } }), 'not_allowed', 'one that wasn’t signed for');
   assert.equal(await send({}), 'fine'); assert.equal((await w.t.ok(a, 'keys.of', { params: { account: p.id } })).keys.kem, next.keys.kem); const now = (await w.t.ok(a, 'keys.get')).sealed as Sealed[]; assert.deepEqual(await Promise.all((await openWas(next.ak, now)).kem.map(secondOf)), [p.keys.keys.kem]);

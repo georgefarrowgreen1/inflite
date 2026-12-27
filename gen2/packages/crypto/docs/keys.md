@@ -59,6 +59,7 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/unsent-file/1` | a piece of a file they hadn't sent from there |
 | `inflite2/chat/1` | everything said in Chat, its files, and what's kept there for oneself |
 | `inflite2/chat/2` | a message's key, locked to someone with the second lock |
+| `inflite2/second/1` | what's signed to put the second key beside an AK that had none |
 | `inflite2/self/1` | the second secret of what's locked to oneself |
 | `inflite2/chat-list/1` | what a message in a group says of the list it was sealed for |
 | `inflite2/chat-safety/1` | the sixty digits |
@@ -96,7 +97,9 @@ open what had been copied years before. So what's locked to somebody's P-256 key
 
 An account's second key is `kem`, 64 random bytes: the seed `d ‖ z` that FIPS 203's `ML-KEM.KeyGen_internal` makes both halves from. The public
 half, `KEM`, is 1184 bytes. An AK made since there was one has it from the start. Any other is given one by whichever of the person's devices has the key open first, and
-it's marked `late`: a P-256 copy of that AK may have been passed on before. The server takes the first and never another for the same AK.
+it's marked `late`: a P-256 copy of that AK may have been passed on before. It goes there with `proveOpened`'s
+signature over `kem:` ‖ epoch ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/second/1", epoch, iv, box, KEM)`)), so only a device that has the AK open can put one there, and only on that account.
+The server takes the first and never another for the same AK. One that won't open shuts nothing else.
 Something locked to a device once only, as it signs in or asks to be let back in, uses a pair of each kind that the device makes and throws away.
 
 `Encaps(KEM)` gives `ct`, 1088 bytes, and `K`, 32 bytes. `Decaps` of `ct` gives `K`, or for another key's something else, with no sign of
@@ -224,7 +227,8 @@ For when someone else may have it. A device with the AK open does it, and nothin
 - `proof` is the signature (below) by the **old** `sign` over the text `renew:` ‖ from ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/renew/1",
   from, keys.box, keys.sign, chat, others, number of sealed, …, number of wraps, …)`)), where `others` is 1 or 0; each sealed
   secret, in the order of their names, adds name, iv, box, epoch; each wrap, in the order of their ids, adds id, kind, for, alg,
-  salt, iv, box, epoch, proof, with an empty string for what it hasn't got. With a second key, `kem` and its public half come last.
+  salt, iv, box, epoch, proof, with an empty string for what it hasn't got. With a second key, `kem` and the new one's public half come last, and then `was` and the old one's, if it had one.
+  The server refuses it if that isn't the one it has: another device may have put it there since, and what's locked to it would never open again. It's the same for `join`.
 - Afterwards each sealed note is opened with the AK for its own epoch (bytes 1–4), from `was` when it's an older one, and locked
   again with the new one. Until that's done both open. A device goes on doing it whenever it has the key open, so it can stop anywhere.
 - A device that holds an older AK than the account's epoch seals nothing with it, and forgets it, unless that one has been put
@@ -244,7 +248,7 @@ count as a way back for them.
 earlier Chat key, its `box`, and every `box` in its own `was`; and the earlier `ask`, with any in its own `was`. `sealed` changes in
 nothing else. Then older notes, messages and helpers' wraps open as they do after a replacement, and notes are locked again in the
 same way. `proofs.now` and `proofs.then` are signatures (above) by the present and the earlier `sign` over one text, `join:` ‖ then ‖
-`:` ‖ now ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/join/1", then, now, was.iv, was.box, from.iv, from.box)`)). `then` and `now` are the two
+`:` ‖ now ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/join/1", then, now, was.iv, was.box, from.iv, from.box)`)), with the public half of the earlier key's second key after them when it has one. `then` and `now` are the two
 epochs, `was` is the new one, and `from` the one it's made from, with two empty strings if there was none. The server checks `from` is
 what it has, so nothing that was put there meanwhile is lost. What was put aside then goes, its recovery key with it.
 

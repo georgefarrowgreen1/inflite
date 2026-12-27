@@ -3,7 +3,7 @@
 import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { ChatJoin, ChatMe, ChatRow, LiveNote, Said, SendBody } from '@inflite/contract';
-import { gen1, safety, safetyGen1, sealSaid, type InIt, type Mine } from '@inflite/crypto';
+import { gen1, safety, safetyGen1, sealSaid, secondOf, type InIt, type Mine } from '@inflite/crypto';
 import type { Body, Draft, Found, MarkTo, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
 import type { Home } from './home.ts';
 import { groups, type Groups } from './groups.ts';
@@ -38,12 +38,14 @@ export function chatHere(d: HereDeps) {
   // (what couldn't be opened, or sent, may be now)
   let told = () => {}; const g: Groups = groups({ ...own, db: whole, me, kept, look: follow.look, older: follow.older, told: () => told() }), open = opener({ db: whole, account, me, groups: g }), send = sender({ ...own, me, groups: g, open, look: follow.look, older: follow.older, media: files });
   const show = shown({ ...own, open, wire: follow, kept, trust: { changed: g.changed, checked: g.checked, who: g.who }, going: send.going, face: d.face, short: inShort, links: linksIn }); told = () => { send.told(); show.again(); };
+  /** There are keys here that there weren't: what wouldn't open may, and which list a group has. */
+  const took = async () => { await g.afresh(); told(); };
   /** Whether the key InFlite gives others for this person is one of theirs. (Another device may have brought one across that this one hasn't got yet: it looks, once for each, before it says.) */
-  const right = signal(true); let sure = '', second = false; const mineIs = async () => {
+  const right = signal(true); let sure = '', second = ''; const mineIs = async () => {
     const m = await db.get('meta', 'me') as { v: ChatMe } | undefined; if (!m) return; const is = async () => (await me()).some((k) => trust.mineIsRight(k.key, m.v.key)); let ok = await is();
-    if (!ok && d.renew && sure !== m.v.key) { sure = m.v.key ?? ''; await d.renew().catch(() => { sure = ''; }); ok = await is(); if (ok) told(); } right.value = ok;
-    // (what's locked to them takes their second key too now, which another of their devices made)
-    if (ok && m.v.second && !second && d.renew && !(await me())[0]?.kems?.length) { second = true; await d.renew().then(() => told(), () => { second = false; }); }
+    if (!ok && d.renew && sure !== m.v.key) { sure = m.v.key ?? ''; await d.renew().catch(() => { sure = ''; }); ok = await is(); if (ok) await took(); } right.value = ok;
+    // (what's locked to them takes the second key InFlite gives others. One that isn't this device's was made on another, and it looks, once for each)
+    const kem = m.v.kem, had = (await me())[0]?.kems?.[0]; if (ok && kem && kem !== second && d.renew && (!had || await secondOf(had) !== kem)) { second = kem; await d.renew().then(took, () => { second = ''; }); }
   };
   const offs = [db.heard((w) => { if (w.some((x) => x.in === 'meta' && 'put' in x && x.put.k === 'me')) void mineIs().catch(() => {}); })];
   const start = (async () => { await g.start(); await mineIs(); if (!d.reads) await send.start(); })(); start.catch(() => {});
@@ -100,6 +102,7 @@ export function chatHere(d: HereDeps) {
 
   return {
     db, wire: follow, media: files, kept, groups: g, open, send, shown: show, start, look, search: (q: string, chat?: string): Promise<Found[]> => search(q, chat),
+    /** This person's keys are others now, or more. */ async rekeyed() { await start; await took(); await mineIs(); },
     right: right as ReadonlySignal<boolean>, warned: g.warned, readBy, photo,
     /** Whatever can go goes, for a while: before signing out, when what's left would be lost. */
     async flush(ms = 8000) { await start; await kept.flush().catch(() => {}); send.told(); for (let i = 0; online.peek() && i < ms / 100 && (await db.all('out')).some((o) => !o.trouble && !(o.next && o.next > (now ?? Date.now)())); i++) await rest(100); },

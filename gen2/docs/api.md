@@ -323,7 +323,7 @@ Keep something only your devices can open: the Chat key, Ask’s memory key. `ke
 
 - Who: signed in
 - Sent in the address: `{ name: "chat" | "ask" | "sign" | "box" | "kem" }`
-- Sent in the body: `{ iv: string, box: string, epoch: whole number, pub?: string }`
+- Sent in the body: `{ iv: string, box: string, epoch: whole number, pub?: string, proof?: string }`
 - Answer: `{ ok: true }`
 
 ### POST /v2/keys
@@ -339,7 +339,7 @@ Set up the account key on an account that has none. `keys.start`
 A new account key in place of one someone else may have. Every other locked copy goes. `keys.replace`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
-- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string, kem?: string }, chat: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
+- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string, kem?: string }, chat: string, kem?: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/keys/earlier
@@ -354,7 +354,7 @@ The locked copies of the account key you had before you started again, while the
 Bring your earlier account key back beside the one you have, so that what it locked opens again. `keys.join`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
-- Sent in the body: `{ epoch: whole number, was: Sealed, proofs: { now: string, then: string } }`
+- Sent in the body: `{ epoch: whole number, was: Sealed, kem?: string, proofs: { now: string, then: string } }`
 - Answer: `{ ok: true }`
 
 ### PUT /v2/keys/wraps/{id}
@@ -3307,7 +3307,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean, other?: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
 - **ChatAsk**: `{ id: string, who: ChatPerson, at: string, dir: "in" | "out" }`
-- **ChatMe**: `{ account: string, name: string, handle?: string, key: string | null, second?: true, receipts: boolean, about: boolean, typing: boolean, notices: { marks: boolean, asks: boolean, names: boolean } }`
+- **ChatMe**: `{ account: string, name: string, handle?: string, key: string | null, kem?: string, receipts: boolean, about: boolean, typing: boolean, notices: { marks: boolean, asks: boolean, names: boolean } }`
 - **ChatPerson**: `{ account: string, name: string, handle?: string, key: string | null, kem?: string, seen?: string, came: boolean, gen1?: string }`
 - **ChatRow**: `{ id: string, kind: "pair" | "group", name?: string, picture?: string, runs?: string, list: whole number, people: { account: string, joined: string, read?: string, readOn?: string, got?: string }[], fade?: 1 | 7 | 30, ended: boolean, left?: string, was?: string, mine: { read: string, unread: whole number, again: boolean, pinned: boolean, quiet?: string | "always", only?: "named" | "none" }, last?: string }`
 - **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number, many?: boolean }`

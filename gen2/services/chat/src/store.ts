@@ -98,7 +98,7 @@ const ids = (all: string[] | null) => all && JSON.stringify(all), list = (n: num
 const NOTICES = { marks: false, asks: true, names: true };
 export const noticesOf = (p: Pick<PersonRow, 'notices'>): ChatMe['notices'] => ({ ...NOTICES, ...parsed<Partial<ChatMe['notices']>>(p.notices, {}) });
 export const personOf = (db: D1Database, account: string) => db.prepare('SELECT * FROM people WHERE account = ?1').bind(account).first<PersonRow>();
-export const showMe = (p: PersonRow): ChatMe => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.key && p.kem ? { second: true as const } : {}), receipts: !!p.receipts, about: !!p.about, typing: !!p.typing, notices: noticesOf(p) });
+export const showMe = (p: PersonRow): ChatMe => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.key && p.kem ? { kem: p.kem } : {}), receipts: !!p.receipts, about: !!p.about, typing: !!p.typing, notices: noticesOf(p) });
 /** These people as this one may see them: when they were last here only between two who can chat and both allow it, to the minute. */
 export async function peopleFor(db: D1Database, me: string, accounts: string[]): Promise<ChatPerson[]> {
   if (!accounts.length) return [];
