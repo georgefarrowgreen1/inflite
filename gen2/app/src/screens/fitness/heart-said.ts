@@ -9,6 +9,8 @@ export function beatPoints(d: Pick<Heart, 'beats'>): ReadPoint[] {
   const by = new Map(d.beats.map((b) => [b[0], b])); return Array.from({ length: 96 }, (_, q) => { const b = by.get(q); return { at: `${clock(q)} to ${clock(q + 1)}`, value: b ? b[3] : null, said: !b ? 'No reading' : whole(b[2]) === whole(b[4]) ? `${whole(b[3])} a minute` : `${whole(b[3])} a minute, from ${whole(b[2])} to ${whole(b[4])}`, tick: q % 24 === 0 ? clock(q) : undefined }; });
 }
 export const daySaid = (d: Pick<Heart, 'beats'>): string => { if (!d.beats.length) return ''; const low = d.beats.reduce((a, b) => Math.min(a, b[2]), 999), high = d.beats.reduce((a, b) => Math.max(a, b[4]), 0); return `From ${whole(low)} to ${whole(high)} beats a minute.`; };
+/** How variable it was, when it was last read that day. */
+export const hrvSaid = (all: Heart['hrv']): string => { const last = all.at(-1); return last ? `Variability was last ${whole(last[1])} ms, at ${String(Math.floor(last[0] / 60)).padStart(2, '0')}:${String(last[0] % 60).padStart(2, '0')}.` : ''; };
 export interface HeartRow { name: string; value: string; detail: string; is: 'usual' | 'off' | 'new' }
 /** The three that say most, each against what's usual for them. How fast it beat asleep and at rest are better low, and variability is better high: so only one way is out of the ordinary in a way that matters. */
 export function heartRows(d: Pick<Heart, 'night' | 'usual'>): HeartRow[] {
