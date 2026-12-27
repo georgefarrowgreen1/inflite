@@ -2,7 +2,8 @@
 
 Everything only a person's own devices may open is locked with what's here. Another client can be written from this page;
 `test/vectors.json` has a fixed example of each format to check it against, made from this page by a separate program, and
-`test/chat-vectors.json` one of each of [Chat's](#chat), by `tools/chat-vectors.mjs`. The formats never change in place: a new one
+`test/chat-vectors.json` one of each of [Chat's](#chat), by `tools/chat-vectors.mjs`. `test/second-vectors.json` has those of [the second
+lock](#the-second-lock), made from this page in Python with OpenSSL's ML-KEM (`tools/second-vectors.py`). The formats never change in place: a new one
 gets a new label, and the old one still opens.
 
 ## In one picture
@@ -13,7 +14,8 @@ recovery key ───────────┤ each opens a wrap:   ┌─ bo
 this device's own key ──┤ a locked copy of ──▶ AK ─┤ sign  shows the AK was opened (ECDSA P-256)
 someone you trust ──────┘ the account key          ├─ chat  an older Chat key, if it was brought across later
                                                    ├─ ask   Ask's key
-                                                   ├─ was   the AKs and box keys before this one
+                                                   ├─ kem   the second key (ML-KEM-768)
+                                                   ├─ was   the AKs, box keys and second keys before this one
                                                    └─ sealed notes
 ```
 
@@ -43,6 +45,7 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 |---|---|
 | `inflite2/wrap` | wraps of the AK, followed by the algorithm's own label |
 | `inflite2/prf/1`, `inflite2/recovery/1`, `inflite2/p256/1` | the algorithm (`alg`) of a wrap |
+| `inflite2/p256+mlkem768/1` | the same, for a wrap with [the second lock](#the-second-lock) |
 | `inflite2/secret/1` | sealed secrets |
 | `inflite2/note/1` | sealed notes |
 | `inflite2/recovery-hint/1`, `inflite2/recovery-proof/1` | what the server may know about a recovery key |
@@ -55,6 +58,8 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/unsent/1` | what someone hadn't sent from a browser somebody else has signed in to since |
 | `inflite2/unsent-file/1` | a piece of a file they hadn't sent from there |
 | `inflite2/chat/1` | everything said in Chat, its files, and what's kept there for oneself |
+| `inflite2/chat/2` | a message's key, locked to someone with the second lock |
+| `inflite2/self/1` | the second secret of what's locked to oneself |
 | `inflite2/chat-list/1` | what a message in a group says of the list it was sealed for |
 | `inflite2/chat-safety/1` | the sixty digits |
 | `inflight/prf/v1`, `inflight/passkey-vault/v1`, `inflight/vault/v1`, and those under [Gen 1's Chat](#gen-1s-chat) | Gen 1's. Not length-prefixed: plain UTF-8 |
@@ -72,6 +77,7 @@ A wrap is JSON: `{ id, kind, for, alg, salt, iv, box, epoch }`, and `created` on
 | `recovery` | `inflite2/recovery/1` | the recovery key's hint | `utf8` of the key's 26 characters | 16 random bytes |
 | `device` | `inflite2/p256/1` | the device's id | Z (below) | the ephemeral public half, 65 bytes |
 | `trusted` | `inflite2/p256/1` | whoever is to open it: that account's id | Z (below) | the ephemeral public half, 65 bytes |
+| `device`, `trusted` | `inflite2/p256+mlkem768/1` | as above | [below](#the-second-lock) | below |
 
 **PRF input.** `prf.eval.first` = SHA-256(`utf8("inflight/prf/v1")`) =
 `3414d923df9fe9b2cf209dc0e883e3a1acd258bc24a75ca7d104a7c4f32befd0` (hex; `PRF_SALT`). It's Gen 1's, so one prompt gives one result that opens both generations' locks; the
@@ -80,6 +86,36 @@ HKDF contexts keep the keys made from it apart.
 **P-256.** The locker makes a new ephemeral pair for every wrap. `Z` = ECDH(ephemeral private, recipient public), the
 32-byte x coordinate. The opener computes ECDH(its private, `salt` read as a public half). The ephemeral private half is
 thrown away at once.
+
+## The second lock
+
+Everything above that's locked with a shared secret, a passkey's, a recovery key's or the AK is AES-256, which a quantum computer isn't
+known to help with enough to matter. P-256 is another thing: a large enough one could work out a private half from the public one, and
+open what had been copied years before. So what's locked to somebody's P-256 key is locked to an ML-KEM-768 key (FIPS 203) of theirs too, and
+**takes both to open**. It's never weaker than P-256 alone, whatever may be found out about ML-KEM or about the library it's from.
+
+An account's second key is `kem`, 64 random bytes: the seed `d ‖ z` that FIPS 203's `ML-KEM.KeyGen_internal` makes both halves from. The public
+half, `KEM`, is 1184 bytes. An AK made since there was one has it from the start. Any other is given one by whichever of the person's devices has the key open first, and
+it's marked `late`: a P-256 copy of that AK may have been passed on before. The server takes the first and never another for the same AK.
+Something locked to a device once only, as it signs in or asks to be let back in, uses a pair of each kind that the device makes and throws away.
+
+`Encaps(KEM)` gives `ct`, 1088 bytes, and `K`, 32 bytes. `Decaps` of `ct` gives `K`, or for another key's something else, with no sign of
+it: it's then the lock that doesn't open.
+
+**A wrap of the AK.** `salt = E ‖ ct`, 1153 bytes, `E` being the ephemeral public half. `ikm = Z ‖ K`, 64 bytes. With `B` the recipient's
+P-256 public half, b64u: `c = ctx("inflite2/wrap", "inflite2/p256+mlkem768/1", kind, for, epoch, B)`, and `(iv, box) = LOCK(ikm, SHA-256(salt), c, AK)`.
+
+**A message's key**, in Chat: [below](#something-said).
+
+Not everybody has one yet, so each copy is locked with what its reader has. A message in a group is safe from this only once everybody in it does.
+
+What this doesn't do:
+
+- **The words and digits people compare are of the P-256 key.** So is what a code on a screen carries. The second key is what the server says it is. A server that lied about it could stop
+  something opening, or be left with P-256 alone to break, which is where everybody was before. It couldn't read anything by it.
+- **Signatures are P-256 still**, and so are most passkeys. Breaking those takes a quantum computer at the time, and not later with what was copied now, so they can wait for what
+  browsers and passkey makers do.
+- **What was locked before stays locked as it was**, wherever somebody has a copy.
 
 ## The recovery key
 
@@ -103,7 +139,7 @@ character and any two swapped.
 
 ## Sealed secrets
 
-`{ name, iv, box, epoch }`, `name` one of `box`, `sign`, `chat`, `ask`, `was`.
+`{ name, iv, box, epoch }`, `name` one of `box`, `sign`, `chat`, `ask`, `kem`, `was`.
 `c = ctx("inflite2/secret/1", name, epoch)`, `(iv, box) = LOCK(AK, zero32, c, plain)`.
 
 | name | plain |
@@ -112,7 +148,8 @@ character and any two swapped.
 | `chat` | the same, for a Chat key that isn't `box`: Gen 1's, brought across after `box` was made, or the one in use before the AK was replaced. When it's there, conversations use it; `box` still opens wraps. If it won't open, the rest still do |
 | `sign` | `utf8` of `{"ecdsa": <private JWK>}` |
 | `ask` | 32 random bytes |
-| `was` | `utf8` of `{"ak": {"1": b64u(32), …}, "box": [<private JWK>, …], "ask"?: [b64u(32), …]}`: every AK before this one by its epoch, and every `box` before this one, newest first. `ask` is only there after an earlier AK was [brought back](#starting-again-and-bringing-the-earlier-key-back): Ask's keys from before, newest first |
+| `kem` | `utf8` of `{"kem": b64u(64), "late"?: true}`: [the second key](#the-second-lock). The server keeps its public half beside it |
+| `was` | `utf8` of `{"ak": {"1": b64u(32), …}, "box": [<private JWK>, …], "ask"?: [b64u(32), …], "kem"?: [b64u(64), …]}`: every AK before this one by its epoch, and every `box` before this one, newest first. `ask` is only there after an earlier AK was [brought back](#starting-again-and-bringing-the-earlier-key-back): Ask's keys from before, newest first. `kem` is every second key before this one, newest first |
 
 ## Sealed notes
 
@@ -180,14 +217,14 @@ key pinned already. They're longer than the two because a public key stays as it
 
 For when someone else may have it. A device with the AK open does it, and nothing else can:
 
-- A new AK at the next epoch, with new `box` and `sign`. `chat` is the Chat key in use, locked again, so conversations go on
+- A new AK at the next epoch, with new `box`, `sign` and `kem`. `chat` is the Chat key in use, locked again, so conversations go on
   and no friend sees a new key. `ask` is locked again too. `was` holds the AK and `box` being replaced, and all before them.
 - **The new AK is never locked with an old one**, or with anything an old one opens. It has new wraps only: the passkey that
   was just used, and a new recovery key. Every other wrap goes. Other devices open it with their passkey or the recovery key.
 - `proof` is the signature (below) by the **old** `sign` over the text `renew:` ‖ from ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/renew/1",
   from, keys.box, keys.sign, chat, others, number of sealed, …, number of wraps, …)`)), where `others` is 1 or 0; each sealed
   secret, in the order of their names, adds name, iv, box, epoch; each wrap, in the order of their ids, adds id, kind, for, alg,
-  salt, iv, box, epoch, proof, with an empty string for what it hasn't got.
+  salt, iv, box, epoch, proof, with an empty string for what it hasn't got. With a second key, `kem` and its public half come last.
 - Afterwards each sealed note is opened with the AK for its own epoch (bytes 1–4), from `was` when it's an older one, and locked
   again with the new one. Until that's done both open. A device goes on doing it whenever it has the key open, so it can stop anywhere.
 - A device that holds an older AK than the account's epoch seals nothing with it, and forgets it, unless that one has been put
@@ -286,6 +323,11 @@ more, the id of the message it's on.
 - For each person, the writer too: `Z` = ECDH(their two keys), `salt` = 16 random bytes,
   `c = ctx("inflite2/chat/1", "wrap", parts…, A, B, b64u(SHA-256(iv ‖ box of the body)))`, `(iv, box) = LOCK(Z, salt, c, k)`, and
   `wrap = b64u(salt ‖ iv ‖ box)`, 76 bytes.
+- For someone who has [a second key](#the-second-lock), `(ct, K) = Encaps(KEM)`, `h = b64u(SHA-256(ct))`, `ikm = Z ‖ K`,
+  `c = ctx("inflite2/chat/2", "wrap", parts…, A, B, b64u(SHA-256(iv ‖ box of the body)), h)`, `(iv, box) = LOCK(ikm, salt, c, k)`, and
+  `wrap = b64u(2 ‖ ct ‖ salt ‖ iv ‖ box)`, 1165 bytes, the 2 being one byte. A device may use one `ct` and `K` again for the same reader for as long as it's
+  open: `salt` is new every time, and so is the key made from it.
+- For the writer, when they have one, nothing has to be sent: `K = HKDF(kem, zero32, ctx("inflite2/self/1"), 32)`, `h` is `self`, and `wrap = b64u(3 ‖ salt ‖ iv ‖ box)`, 77 bytes.
 
 | `kind` | | `id` | `n` |
 |---|---|---|---|
@@ -310,7 +352,8 @@ plain)`, and what's kept is `iv ‖ box`. `plain = u32(n) ‖ bytes ‖ zeros`, 
 
 The keys someone trusts (`keys`), each group's list (`list:` and the chat's id) and drafts (`draft:` and the chat's id): a body and
 one wrap, as above, with `parts` = `"kept", "me", name, version` and `A = B`, their own Chat key. It's kept as b64u of the wrap's 76
-bytes ‖ the body's. `version` is the one it will be: one more than the one it's made from.
+bytes ‖ the body's; or, for a draft, of the 77 with the second lock. (`keys` and `list:` stay as they were: they're public halves and accounts' names, and a page
+from before would put its own in place of one it couldn't open.) `version` is the one it will be: one more than the one it's made from.
 
 ### The sixty digits
 
@@ -350,7 +393,7 @@ The service says who's in a group, and a device doesn't take its word for it.
 
 ### What holds
 
-- Only the devices of people in a chat read its messages, files, reactions and drafts.
+- Only the devices of people in a chat read its messages, files, reactions and drafts. Once they all have a second key, that's so for whoever keeps a copy until there's a quantum computer too.
 - The service can't change a message, move it to another chat, pass it off as someone else's or as another kind, put a mark on another
   message, or give people different bodies. Nor can anyone else in the group.
 - Someone new can't read what came before, nor someone who's been taken out what comes after, even if the service lists them again.

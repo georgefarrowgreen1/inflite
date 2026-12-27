@@ -227,7 +227,8 @@ export const across: Special = {
   },
   // (the account's own key is their Chat key, until an older one is brought)
   'keys.start': async (w, a, i) => { const r = await send(w, 'keys.start', a, { body: i.body, key: w.key }); await inChat(w, a.account); return r; },
-  'keys.seal': async (w, a, i) => { const r = await send(w, 'keys.seal', a, { params: i.params, body: i.body, key: w.key }); if (i.params.name === 'chat') await inChat(w, a.account); return r; },
+  'keys.replace': async (w, a, i) => { const r = await send(w, 'keys.replace', a, { body: i.body, key: w.key }); await inChat(w, a.account); return r; },
+  'keys.seal': async (w, a, i) => { const r = await send(w, 'keys.seal', a, { params: i.params, body: i.body, key: w.key }); if (i.params.name === 'chat' || i.params.name === 'kem') await inChat(w, a.account); return r; },
   'chat.start': async (w, a) => {
     // (someone whose chats were waiting under their older account has friends core hasn't heard of)
     if (Date.now() - (given.get(a.account) ?? 0) > 10 * 60e3 && await known(w, a.account)) w.wait(telling(w, a));

@@ -19,7 +19,7 @@ test('each has the address and way of asking that no other has, and inside ones 
 });
 test('a wrap for each person: one to fifty, by their id', () => {
   const some = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`acc_${i}`, 'box']));
-  assert.ok(Wraps.safeParse(some(1)).success && Wraps.safeParse(some(GROUP_MOST)).success); assert.ok(!Wraps.safeParse({}).success && !Wraps.safeParse(some(GROUP_MOST + 1)).success); assert.ok(!Wraps.safeParse({ Maya: 'box' }).success && !Wraps.safeParse({ acc_1: 'b'.repeat(121) }).success && !Wraps.safeParse({ acc_1: '' }).success);
+  assert.ok(Wraps.safeParse(some(1)).success && Wraps.safeParse(some(GROUP_MOST)).success); assert.ok(!Wraps.safeParse({}).success && !Wraps.safeParse(some(GROUP_MOST + 1)).success); assert.ok(!Wraps.safeParse({ Maya: 'box' }).success && !Wraps.safeParse({ acc_1: 'b'.repeat(1601) }).success && !Wraps.safeParse({ acc_1: '' }).success); assert.ok(Wraps.safeParse({ acc_1: 'b'.repeat(1554) }).success, 'one with the second lock');
   assert.ok(Wraps.safeParse({ 'old_6f1c2d9e-0a1b-4c3d-8e5f-0123456789ab': 'box' }).success, 'and someone who hasn’t come across');
 });
 test('who to ask is said one way, and a mark is one thing or the other', () => {

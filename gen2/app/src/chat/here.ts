@@ -39,9 +39,11 @@ export function chatHere(d: HereDeps) {
   let told = () => {}; const g: Groups = groups({ ...own, db: whole, me, kept, look: follow.look, older: follow.older, told: () => told() }), open = opener({ db: whole, account, me, groups: g }), send = sender({ ...own, me, groups: g, open, look: follow.look, older: follow.older, media: files });
   const show = shown({ ...own, open, wire: follow, kept, trust: { changed: g.changed, checked: g.checked, who: g.who }, going: send.going, face: d.face, short: inShort, links: linksIn }); told = () => { send.told(); show.again(); };
   /** Whether the key InFlite gives others for this person is one of theirs. (Another device may have brought one across that this one hasn't got yet: it looks, once for each, before it says.) */
-  const right = signal(true); let sure = ''; const mineIs = async () => {
+  const right = signal(true); let sure = '', second = false; const mineIs = async () => {
     const m = await db.get('meta', 'me') as { v: ChatMe } | undefined; if (!m) return; const is = async () => (await me()).some((k) => trust.mineIsRight(k.key, m.v.key)); let ok = await is();
     if (!ok && d.renew && sure !== m.v.key) { sure = m.v.key ?? ''; await d.renew().catch(() => { sure = ''; }); ok = await is(); if (ok) told(); } right.value = ok;
+    // (what's locked to them takes their second key too now, which another of their devices made)
+    if (ok && m.v.second && !second && d.renew && !(await me())[0]?.kems?.length) { second = true; await d.renew().then(() => told(), () => { second = false; }); }
   };
   const offs = [db.heard((w) => { if (w.some((x) => x.in === 'meta' && 'put' in x && x.put.k === 'me')) void mineIs().catch(() => {}); })];
   const start = (async () => { await g.start(); await mineIs(); if (!d.reads) await send.start(); })(); start.catch(() => {});
@@ -56,7 +58,7 @@ export function chatHere(d: HereDeps) {
     const p = g.person(a), name = first(p?.name); if (!p?.key) throw cannot(p ? `${name} hasn’t set up a key for messages yet, so they can’t be in a group with you until they have.` : 'Only people you chat with can be in it.');
     if (g.changed(a)) throw cannot(`${name}’s key has changed. Check that it’s them first.`); return { account: a, key: trust.opens(g.keys.peek(), a, null)[0]! };
   }
-  const join = async (chat: string, id: string, n: number, all: InIt[], what: { add?: string[]; out?: string[] }): Promise<ChatJoin> => ({ id, n, ...await sealSaid((await me())[0]!, { kind: 'join', chat, id, n }, { v: 1, n, ...what, all }, Object.fromEntries(all.map((p) => [p.account, p.key]))) });
+  const join = async (chat: string, id: string, n: number, all: InIt[], what: { add?: string[]; out?: string[] }): Promise<ChatJoin> => ({ id, n, ...await sealSaid((await me())[0]!, { kind: 'join', chat, id, n }, { v: 1, n, ...what, all }, Object.fromEntries(all.map((p) => [p.account, p.key])), g.seconds(Object.fromEntries(all.map((p) => [p.account, p.key])))) });
   /** The next list, made of the one there is. If somebody else's change came first, it's made again of theirs. */
   async function change(chat: string, to: (all: InIt[]) => { all: InIt[]; add?: string[]; out?: string[] } | null, ask: (j: ChatJoin) => Promise<unknown>, /** somebody nobody added, who's to go */ odd?: string): Promise<void> {
     for (let i = 0; ; i++) {

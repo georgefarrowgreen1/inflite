@@ -72,17 +72,17 @@ export const meViews: Views<'chat.start' | 'chat.set' | 'chat.enter'> = {
     const told = b.gen1 ? await arrive(db, b.gen1, me, now) : null, came = told !== null, gen1 = b.gen1 && !await db.prepare('SELECT 1 AS x FROM people WHERE gen1 = ?1 AND account <> ?2').bind(b.gen1, me).first() ? b.gen1 : null; heard(c, told ?? []);
     for (let i = 0; i < 4; i++) {
       const was = await personOf(db, me), given = b.handle?.trim() || null, free = given && !was?.handle ? !!await db.prepare(`SELECT 1 AS x WHERE ${FREE}`).bind(me, given).first() : false;
-      const is = { name: b.name, key: b.key ?? was?.key ?? null, handle: was?.handle ?? (free ? given : null), gen1: was?.gen1 ?? gen1 };
-      if (!was) { const r = await db.prepare('INSERT INTO people (account, name, handle, "key", gen1, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING').bind(me, is.name, is.handle, is.key, is.gen1, now).run(); if (r.meta.changes) { heard(c, [me]); return { changed: true }; } continue; }
-      if ((['name', 'key', 'handle', 'gen1'] as const).every((k) => is[k] === was[k])) return { changed: came };
+      const is = { name: b.name, key: b.key ?? was?.key ?? null, kem: b.key ? b.kem ?? null : was?.kem ?? null, handle: was?.handle ?? (free ? given : null), gen1: was?.gen1 ?? gen1 };
+      if (!was) { const r = await db.prepare('INSERT INTO people (account, name, handle, "key", gen1, made, kem) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT DO NOTHING').bind(me, is.name, is.handle, is.key, is.gen1, now, is.kem).run(); if (r.meta.changes) { heard(c, [me]); return { changed: true }; } continue; }
+      if ((['name', 'key', 'kem', 'handle', 'gen1'] as const).every((k) => is[k] === was[k])) return { changed: came };
       // Another key in place of one that people have: it's a change to the list of each group they're in, which is taken once somebody's agreed to it.
       // And what's waiting to go to them was locked for the one before, so whoever wrote it is asked.
       const other = !!was.key && is.key !== was.key, around = await peopleAround(db, me);
       const groups = other && been ? (await db.prepare("SELECT c.id, c.list FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND m.left IS NULL AND c.kind = 'group' ORDER BY c.id").bind(me).all<{ id: string; list: number }>()).results : [];
       const waiting = other ? (await db.prepare(`SELECT l.id, l.chat, l."by", c.kind FROM later l JOIN chats c ON c.id = l.chat WHERE l."by" <> ?1 AND l.stuck IS NULL AND EXISTS (SELECT 1 FROM json_each(l.wraps) w WHERE w.key = ?1) ORDER BY l.id`).bind(me).all<{ id: string; chat: string; by: string; kind: 'pair' | 'group' }>()).results : [], writers = [...new Set(waiting.map((l) => l.by))];
       const ok = await sure(db, [
-        must(db, 'SELECT 1 FROM people WHERE account = ?1 AND name = ?2 AND "key" IS ?3 AND handle IS ?4 AND gen1 IS ?5', me, was.name, was.key, was.handle, was.gen1), is.handle ? must(db, `SELECT 1 WHERE ${FREE}`, me, is.handle) : null,
-        db.prepare('UPDATE people SET name = ?2, "key" = ?3, handle = ?4, gen1 = ?5 WHERE account = ?1').bind(me, is.name, is.key, is.handle, is.gen1), ...spread(db, 'me', '', null, { accounts: [me] }), ...(around.length ? spread(db, 'person', me, null, { accounts: around }) : []),
+        must(db, 'SELECT 1 FROM people WHERE account = ?1 AND name = ?2 AND "key" IS ?3 AND handle IS ?4 AND gen1 IS ?5 AND kem IS ?6', me, was.name, was.key, was.handle, was.gen1, was.kem), is.handle ? must(db, `SELECT 1 WHERE ${FREE}`, me, is.handle) : null,
+        db.prepare('UPDATE people SET name = ?2, "key" = ?3, handle = ?4, gen1 = ?5, kem = ?6 WHERE account = ?1').bind(me, is.name, is.key, is.handle, is.gen1, is.kem), ...spread(db, 'me', '', null, { accounts: [me] }), ...(around.length ? spread(db, 'person', me, null, { accounts: around }) : []),
         ...rekeyed(db, me, groups, now),
         waiting.length ? db.prepare("UPDATE later SET stuck = 'keys' WHERE id IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(waiting.map((l) => l.id))) : null, ...writers.flatMap((w) => spread(db, 'later', waiting.filter((l) => l.by === w).map((l) => l.id), null, { accounts: [w] })),
       ]);

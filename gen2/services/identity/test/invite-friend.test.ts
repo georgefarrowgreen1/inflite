@@ -22,7 +22,7 @@ test('whoever opens an invitation isn’t told it’s a friend’s, nor whose ac
 });
 
 test('someone’s Chat key is the one conversations use: an older one once it’s been brought, and otherwise the account’s own', async () => {
-  const w = world(), p = await join(w), a = await who(w, p), had = await chat(w, p.id); assert.deepEqual(had, { key: p.keys.keys.box, name: 'Maya', handle: 'x', gen1: a.gen1!.id });
+  const w = world(), p = await join(w), a = await who(w, p), had = await chat(w, p.id); assert.deepEqual(had, { key: p.keys.keys.box, kem: p.keys.keys.kem, name: 'Maya', handle: 'x', gen1: a.gen1!.id });
   const { sealed: { name: _, ...rest }, pub } = await lockChat(p.ak, 1, await older()); await w.t.ok(a, 'keys.seal', { params: { name: 'chat' }, body: { ...rest, pub } }); assert.notEqual(pub, had.key); assert.equal((await chat(w, p.id)).key, pub);
   await w.t.ok(a, 'me.change', { body: { name: 'Maya Okafor' } }); assert.equal((await chat(w, p.id)).name, 'Maya Okafor');
 });
@@ -32,7 +32,7 @@ test('someone from the older InFlite who hasn’t a key here yet has none to giv
 test('the older InFlite not answering, or taking its time, keeps nobody out of Chat', async () => {
   const w = world(), p = await join(w); w.gen1.down = true; const down = await chat(w, p.id); assert.equal(down.key, p.keys.keys.box); assert.equal('handle' in down, false);
   let free = () => {}; const slow = world(), q = await join(slow), answers = slow.gen1.fetch; slow.gen1.fetch = async (...x) => { await new Promise<void>((ok) => { free = ok; }); return answers(...x); }; const t = Date.now(), r = await chat(slow, q.id); free(); assert.equal('handle' in r, false); assert.ok(Date.now() - t < 4000);
-  const none = world({ gen1: false }), n = await join(none); assert.deepEqual(await chat(none, n.id), { key: n.keys.keys.box, name: 'Maya' });
+  const none = world({ gen1: false }), n = await join(none); assert.deepEqual(await chat(none, n.id), { key: n.keys.keys.box, kem: n.keys.keys.kem, name: 'Maya' });
 });
 test('only the front door can ask, and nobody who’s gone is given', async () => {
   const w = world(), p = await join(w), a = await who(w, p), ask = (actor: typeof a, account: string) => refused(w.t.call(actor, 'keys.chat', { params: { account } })); assert.equal(await ask(a, p.id), 'not_found', 'not even for oneself'); assert.equal(await ask(web('acc_nobody'), 'acc_nobody'), 'not_found');

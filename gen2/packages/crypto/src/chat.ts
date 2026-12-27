@@ -3,8 +3,11 @@
 // people's devices is a message somebody reports: its own key comes with the report (openShown), and opens nothing else.
 import { LockError, b64u, check, context, hkdf, join, json, lock, random, readU32, u32, unb64u, unlock, utf8, type Bytes } from './bytes.ts';
 import { ECDH, importPublic, rawPublic, shared } from './pairs.ts';
+import { CT, bothFrom, bothSelf, bothTo, type Seed } from './second.ts';
 
 const FORMAT = 'inflite2/chat/1', IV = 12, SALT = 16, TAG = 16, WRAP = SALT + IV + 32 + TAG;
+/** Wraps with the second lock begin with one of these: to somebody else, with what ML-KEM sends, or to oneself. */
+const SECOND = 'inflite2/chat/2', TO = 2, SELF = 3;
 /** `later`: said to go at a time to come, so it can't be passed off as said now. `join`: a group's own list. */
 export type Kind = 'said' | 'mark' | 'later' | 'join';
 /** What it is and where it belongs, all of it bound in: a lock moved anywhere else doesn't open. `n`: 0, then one more for each edit; for a list, its own number.
@@ -12,8 +15,8 @@ export type Kind = 'said' | 'mark' | 'later' | 'join';
  *  `on`: the message a mark's on, so that a yes can't be moved to something else that was asked. */
 export type About = { kind: Exclude<Kind, 'mark'>; chat: string; id: string; n: number } | { kind: 'mark'; chat: string; id: string; n: number; on: string };
 /** One of this person's Chat keys. They may have had others before it (openWas), and what was said then opens only with those. */
-export interface Mine { key: string; pair: CryptoKeyPair }
-export const mineOf = async (pair: CryptoKeyPair): Promise<Mine> => ({ key: b64u(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer)), pair });
+export interface Mine { key: string; pair: CryptoKeyPair; /** their second keys, the one in use first. None: this device hasn't got one yet */ kems?: Seed[] }
+export const mineOf = async (pair: CryptoKeyPair, kems: Seed[] = []): Promise<Mine> => ({ key: b64u(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer)), pair, ...(kems.length ? { kems } : {}) });
 
 type Parts = (string | number)[];
 function partsOf(a: About): Parts { check(a.chat && a.id && Number.isSafeInteger(a.n) && a.n >= 0 && (a.kind !== 'mark' || a.on)); return [a.kind, a.chat, a.id, a.n, ...a.kind === 'mark' ? [a.on] : []]; }
@@ -34,16 +37,37 @@ function between(mine: CryptoKey, key: string): Promise<CryptoKey> {
   let all = made.get(mine); if (!all) made.set(mine, all = new Map()); let p = all.get(key); if (p) return p; const had = all;
   p = (async () => hkdf(await shared(mine, await importPublic(key, ECDH))))(); had.set(key, p); p.catch(() => had.delete(key)); return p;
 }
+// The same with the second lock, each once for as long as the page is open. What ML-KEM sends is made once for each person and goes with every wrap, so that any one of them can be opened by itself; each wrap still has
+// a salt of its own, and so a key of its own.
+const once = new WeakMap<object, Map<string, Promise<unknown>>>(), MOST_ONCE = 2000;
+function onceFor<T>(of: object, id: string, go: () => Promise<T>): Promise<T> { let all = once.get(of); if (!all) once.set(of, all = new Map()); const had = all.get(id) as Promise<T> | undefined; if (had) return had; if (all.size >= MOST_ONCE) all.clear(); const p = go(), a = all; a.set(id, p); p.catch(() => a.delete(id)); return p; }
+const toThem = (me: Mine, key: string, kem: string) => onceFor(me.pair.privateKey, `to ${key} ${kem}`, async () => { const { ct, secret } = await bothTo(me.pair.privateKey, key, kem); return { ct, h: await sha256(ct), k: await hkdf(secret) }; });
+const fromThem = (m: Mine, from: string, seed: Seed, ct: Bytes, h: string) => onceFor(seed, `from ${m.key} ${from} ${h}`, async () => hkdf(await bothFrom(m.pair.privateKey, from, seed, ct)));
+const toSelf = (m: Mine, seed: Seed) => onceFor(seed, `self ${m.key}`, async () => hkdf(await bothSelf(m.pair.privateKey, m.key, seed)));
 /** One body under a key of its own, and that key locked to each of these. The wrap holds the body's hash too, so nobody who has the key can put another body in its place. */
-async function sealFor(me: Mine, parts: Parts, plain: Bytes, to: Record<string, string>): Promise<{ body: Bytes; wraps: Record<string, Bytes> }> {
+async function sealFor(me: Mine, parts: Parts, plain: Bytes, to: Record<string, string>, seconds: Record<string, string> = {}, alone = false): Promise<{ body: Bytes; wraps: Record<string, Bytes> }> {
   const k = random(32), { iv, box } = await lock(k, null, context(FORMAT, 'body', ...parts, me.key), plain), body = join(iv, box), hash = await sha256(body);
   return { body, wraps: Object.fromEntries(await Promise.all(Object.entries(to).map(async ([who, key]) => {
-    const salt = random(SALT), w = await lock(await between(me.pair.privateKey, key), salt, context(FORMAT, 'wrap', ...parts, me.key, key, hash), k); return [who, join(salt, w.iv, w.box)] as const;
+    const salt = random(SALT), seed = me.kems?.[0], kem = own(seconds, who);
+    if (seed && key === me.key && !alone) { const w = await lock(await toSelf(me, seed), salt, context(SECOND, 'wrap', ...parts, key, key, hash, 'self'), k); return [who, join(Uint8Array.of(SELF), salt, w.iv, w.box)] as const; }
+    if (kem && key !== me.key) { const { ct, h, k: z } = await toThem(me, key, kem), w = await lock(z, salt, context(SECOND, 'wrap', ...parts, me.key, key, hash, h), k); return [who, join(Uint8Array.of(TO), ct, salt, w.iv, w.box)] as const; }
+    const w = await lock(await between(me.pair.privateKey, key), salt, context(FORMAT, 'wrap', ...parts, me.key, key, hash), k); return [who, join(salt, w.iv, w.box)] as const;
   }))) };
 }
 const openBody = <T>(k: Bytes, parts: Parts, from: string, body: Bytes): Promise<T> => { check(k.length === 32, 'wrong_key'); return unlock(k, null, context(FORMAT, 'body', ...parts, from), body.subarray(0, IV), body.subarray(IV)).then(readBack<T>); };
 async function openFor<T>(mine: Mine[], parts: Parts, from: string, body: Bytes, wrap: Bytes): Promise<{ what: T; k: string }> {
-  check(wrap.length === WRAP, 'wrong_key'); const hash = await sha256(body);
+  const self = wrap.length === WRAP + 1 && wrap[0] === SELF, both = wrap.length === WRAP + 1 + CT && wrap[0] === TO; check(self || both || wrap.length === WRAP, 'wrong_key'); const hash = await sha256(body);
+  if (self || both) {
+    const ct = both ? wrap.slice(1, 1 + CT) : null, h = ct ? await sha256(ct) : 'self', w = wrap.subarray(1 + (ct ? CT : 0));
+    // (without a second key of their own this device is only behind: it isn't said to be somebody else's)
+    check(mine.some((m) => m.kems?.length), 'wrong_key');
+    for (const m of mine) for (const seed of self && m.key !== from ? [] : m.kems ?? []) {
+      let k: Bytes; try { k = await unlock(await (ct ? fromThem(m, from, seed, ct, h) : toSelf(m, seed)), w.slice(0, SALT), context(SECOND, 'wrap', ...parts, from, m.key, hash, h), w.subarray(SALT, SALT + IV), w.subarray(SALT + IV)); }
+      catch (e) { if (e instanceof LockError && e.code === 'wrong_key') continue; throw e; }
+      return { what: await openBody<T>(k, parts, from, body), k: b64u(k) };
+    }
+    throw new LockError('wrong_key');
+  }
   for (const m of mine) {
     let k: Bytes; try { k = await unlock(await between(m.pair.privateKey, from), wrap.slice(0, SALT), context(FORMAT, 'wrap', ...parts, from, m.key, hash), wrap.subarray(SALT, SALT + IV), wrap.subarray(SALT + IV)); }
     catch (e) { if (e instanceof LockError && e.code === 'wrong_key') continue; throw e; }
@@ -55,10 +79,10 @@ async function openFor<T>(mine: Mine[], parts: Parts, from: string, body: Bytes,
 // (a list is sent under its own number. One that said a far higher one inside would have every change after it passed over)
 const numbered = (a: About, what: unknown) => a.kind !== 'join' || (what as { n?: unknown }).n === a.n;
 /** Locks something to everyone in `to`: by account, the key of theirs that this device trusts. The writer has to be among them, or they couldn't read their own
- *  words, except for the list of someone who's leaving. `key`, `body` and `wraps` are what the contract takes. */
-export async function sealSaid(me: Mine, a: About, what: object, to: Record<string, string>): Promise<{ key: string; body: string; wraps: Record<string, string> }> {
+ *  words, except for the list of someone who's leaving. `seconds`: the second keys of those who have one, by account, and what's locked to them takes both to open. `key`, `body` and `wraps` are what the contract takes. */
+export async function sealSaid(me: Mine, a: About, what: object, to: Record<string, string>, seconds?: Record<string, string>): Promise<{ key: string; body: string; wraps: Record<string, string> }> {
   const keys = Object.values(to); check(keys.length && (a.kind === 'join' || keys.includes(me.key)), 'missing'); check(numbered(a, what));
-  const { body, wraps } = await sealFor(me, partsOf(a), written(what, MOST[a.kind], 'That’s too long to send in one.'), to); return { key: me.key, body: b64u(body), wraps: Object.fromEntries(Object.entries(wraps).map(([who, w]) => [who, b64u(w)])) };
+  const { body, wraps } = await sealFor(me, partsOf(a), written(what, MOST[a.kind], 'That’s too long to send in one.'), to, seconds); return { key: me.key, body: b64u(body), wraps: Object.fromEntries(Object.entries(wraps).map(([who, w]) => [who, b64u(w)])) };
 }
 /** `from` is the writer's key, and has to be one this device trusts for whoever it's said to be from: what opens was written by whoever has that key, and nothing more is known.
  *  `k` opens this one body and no other: it goes only in a report of it. */
@@ -72,14 +96,17 @@ export const openShown = async <T>(a: About, from: string, k: string, body: stri
 /** The most each may be, locked, as the contract has it. Anything else (what's waiting to go, on this device) may be as long as a message. */
 const room = (name: string) => name === 'keys' ? 128 * 1024 : name.startsWith('list:') ? 16 * 1024 : name.startsWith('draft:') ? 32 * 1024 : MOST.said + WRAP;
 const kept = (name: string, version: number): Parts => { check(name && Number.isSafeInteger(version) && version >= 0); return ['kept', 'me', name, version]; };
+/** Whose keys they trust and who's in a group: public keys and names of accounts, and nothing that was said. These stay as they were, since a page that's been open since before the second lock would put its own in place of one it couldn't open. */
+const PLAIN = (name: string) => name === 'keys' || name.startsWith('list:');
 /** Locks something to this person alone: the keys they trust, a group's list, a draft. `version` is the one it will be, one more than the one it's made from. */
 export async function sealKept(me: Mine, name: string, version: number, what: object): Promise<string> {
-  const { body, wraps } = await sealFor(me, kept(name, version), written(what, room(name) - WRAP, 'There’s too much here to keep.'), { me: me.key }); return b64u(join(wraps.me!, body));
+  const { body, wraps } = await sealFor(me, kept(name, version), written(what, room(name) - WRAP, 'There’s too much here to keep.'), { me: me.key }, {}, PLAIN(name)); return b64u(join(wraps.me!, body));
 }
 /** With whichever of their keys it was locked with. */
 export async function openKept<T>(mine: Mine[], name: string, version: number, box: string): Promise<T> {
-  const b = unb64u(box, 'wrong_key'), parts = kept(name, version), wrap = b.subarray(0, WRAP), body = b.subarray(WRAP);
-  for (const m of mine) try { return (await openFor<T>([m], parts, m.key, body, wrap)).what; } catch (e) { if (!(e instanceof LockError && e.code === 'wrong_key')) throw e; }
+  const b = unb64u(box, 'wrong_key'), parts = kept(name, version);
+  // (one from before may begin with any byte, so what begins like the newer kind is tried as either)
+  for (const n of b[0] === SELF ? [WRAP + 1, WRAP] : [WRAP]) for (const m of mine) try { return (await openFor<T>([m], parts, m.key, b.subarray(n), b.subarray(0, n))).what; } catch (e) { if (!(e instanceof LockError && e.code === 'wrong_key')) throw e; }
   throw new LockError('wrong_key');
 }
 

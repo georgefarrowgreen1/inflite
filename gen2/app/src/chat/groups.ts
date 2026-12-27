@@ -14,13 +14,14 @@ export interface GroupsDeps {
   /** a key was agreed to, or a list taken: what couldn't be opened or sent may be now */ told?(): void;
 }
 /** Whom something's sealed to, by account. `n`: in a group, the number of its list. */
-export interface Toward { to: Record<string, string>; n?: number; list?: ListSaid }
+export interface Toward { to: Record<string, string>; /** the second keys of those who have one */ seconds: Record<string, string>; n?: number; list?: ListSaid }
 export type Who = { state: 'right' | 'looking' | 'wrong'; unknown: string[] };
 export interface Groups {
   /** Reads what's here. Everything else may be asked at any time, and waits for it. */ start(): Promise<void>; stop(): void;
   keys: ReadonlySignal<Keys>; changed(account: string): boolean; checked(account: string): boolean; who(chat: string): Who; /** those whose keys aren't what they were */ warned: ReadonlySignal<string[]>;
   row(chat: string): ChatRow | undefined; person(account: string): ChatPerson | undefined;
   /** The one InFlite shows for them, or the one it had shown when they looked, from now on. */ agree(account: string, key?: string): Promise<void>; check(account: string, on: boolean): Promise<void>; /** Asks InFlite again. Settles when it's known. */ again(chat: string): Promise<void>;
+  /** The second keys of these, of those who have one that goes with the key that's trusted for them. */ seconds(to: Record<string, string>): Record<string, string>;
   /** Whom to seal something to in a chat now, or why not. */ toward(chat: string): Promise<Toward | Trouble>;
   /** Whether whoever wrote this was in the group then. */ was(chat: string, at: string, by: InIt): Promise<boolean>;
   /** Something said in a group says which list it was sealed for. One that isn't the list here is looked into. */ says(s: Said, list: ListSaid | undefined): Promise<void>;
@@ -160,13 +161,14 @@ export function groups(d: GroupsDeps): Groups {
     },
     async check(account, on) { await start(); await one(async () => { await d.kept.change<Keys>('keys', (was) => was && trust.checked(was, account, on, Date.now())); anew = true; await tidy(); }); },
     async again(chat) { await start(); found.delete(chat); await into(chat); },
+    seconds: (to) => Object.fromEntries(Object.entries(to).flatMap(([a, key]) => { const p = a === at ? undefined : people.get(a); return p?.kem && p.key === key ? [[a, p.kem]] : []; })),
     async toward(chat) {
       await settled(); for (let i = 0; i < 2 && self.who(chat).state === 'looking'; i++) { await into(chat).catch(() => {}); await settled(); } const c = chats.get(chat), m = await mine(); if (!c || c.left || c.ended) return { why: 'no', said: c?.left ? 'You’re not in this group any more.' : 'You can’t chat with them now.' };
       const l = c.kind === 'group' ? lists.get(chat) : null; if (c.kind === 'group' && (!l || self.who(chat).state !== 'right')) return { why: 'who' };
       const none = c.people.find((p) => p.account !== at && !keyOf.peek().get(p.account)); if (none) return notInYet(people.get(none.account)); if (c.people.some((p) => p.account !== at && isNew(p.account))) return { why: 'key' };
-      const theirs = (a: string) => trust.opens(keys.peek(), a, null)[0]!; if (!l) return { to: Object.fromEntries([[at, m[0]!.key], ...c.people.flatMap((p) => p.account === at ? [] : [[p.account, theirs(p.account)]])]) };
+      const theirs = (a: string) => trust.opens(keys.peek(), a, null)[0]!; const whole = (to: Record<string, string>) => ({ to, seconds: self.seconds(to) }); if (!l) return whole(Object.fromEntries([[at, m[0]!.key], ...c.people.flatMap((p) => p.account === at ? [] : [[p.account, theirs(p.account)]])]));
       if (l.n !== c.list) return { why: 'who' }; if (l.all.some((p) => p.key !== (p.account === at ? m[0]!.key : theirs(p.account)))) return { why: 'key' };
-      return { to: Object.fromEntries(l.all.map((p) => [p.account, p.key])), n: l.n, list: { n: l.n, h: await listHash(chat, l.n, l.all.map((p) => p.key)) } };
+      return { ...whole(Object.fromEntries(l.all.map((p) => [p.account, p.key]))), n: l.n, list: { n: l.n, h: await listHash(chat, l.n, l.all.map((p) => p.key)) } };
     },
     async was(chat, place, by) {
       await start(); if (by.account === at) return true; let s = spans.get(chat); if (!s) { s = built(chat); spans.set(chat, s); s.catch(() => spans.delete(chat)); } const at_ = (await s).findLast((x) => x.after < place) ?? (await s)[0]!;

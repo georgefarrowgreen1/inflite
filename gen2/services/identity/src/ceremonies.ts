@@ -1,6 +1,8 @@
 // What a passkey was asked for, kept for five minutes and good once; and the checks on what a device locked for us.
 import { Refused, type BodyOf } from '@inflite/contract';
+import { LockError } from '@inflite/crypto/bytes.ts';
 import { ECDH, ECDSA, importPublic } from '@inflite/crypto/pairs.ts';
+import { checkSecond } from '@inflite/crypto/second.ts';
 import { hashText, newId, secret } from '@inflite/server';
 import { homeOf, MIN, type Any } from './env.ts';
 import { OPENS, parsed, type WrapOut } from './store.ts';
@@ -30,7 +32,7 @@ export const LATE = 'Your keys changed on another device. Open InFlite again to 
 export function checkWrap(w: NewWrap, epoch: number, kinds: WrapOut['kind'][]): NewWrap {
   if (!kinds.includes(w.kind)) throw bad(w.kind === 'password' ? 'A password can’t open your account key. Use a passkey or a recovery key.' : 'That kind of key can’t be used here.', 'wrap');
   if (w.epoch !== epoch) throw new Refused('changed_elsewhere', LATE, { current: epoch });
-  if (!/^[\w.:-]{1,80}$/.test(w.id) || !w.for || !w.box || w.box.length > 2000 || (w.salt?.length ?? 0) > 400 || (w.iv?.length ?? 0) > 64 || (w.kind === 'recovery') !== !!w.proof || (w.proof && w.proof.length < 32)) throw bad('That locked key isn’t right.', 'wrap');
+  if (!/^[\w.:-]{1,80}$/.test(w.id) || !w.for || !w.box || w.box.length > 2000 || (w.salt?.length ?? 0) > (w.kind === 'device' || w.kind === 'trusted' ? 1600 : 400) || (w.iv?.length ?? 0) > 64 || (w.kind === 'recovery') !== !!w.proof || (w.proof && w.proof.length < 32)) throw bad('That locked key isn’t right.', 'wrap');
   return w;
 }
 export function checkSealed(all: NewSealed[], epoch: number): NewSealed[] {
@@ -40,7 +42,14 @@ export function checkSealed(all: NewSealed[], epoch: number): NewSealed[] {
 export function fits(s: { iv: string; box: string; epoch: number }, epoch: number, most = 8000) {
   if (s.epoch !== epoch) throw new Refused('changed_elsewhere', LATE, { current: epoch }); if (!s.iv || s.iv.length > 64 || !s.box || s.box.length > most) throw bad('That locked key isn’t right.', 'sealed');
 }
-export async function checkKeys(k: { box: string; sign: string }) { try { await Promise.all([importPublic(k.box, ECDH), importPublic(k.sign, ECDSA)]); } catch { throw bad('Those public keys aren’t right.', 'keys'); } }
+export async function checkKeys(k: { box: string; sign: string; kem?: string }, sealed: NewSealed[]) {
+  if (!!k.kem !== sealed.some((s) => s.name === 'kem')) throw bad('Those public keys aren’t right.', 'keys'); if (k.kem) await checkKem(k.kem, 'keys');
+  try { await Promise.all([importPublic(k.box, ECDH), importPublic(k.sign, ECDSA)]); } catch { throw bad('Those public keys aren’t right.', 'keys'); }
+}
+/** One that nobody could lock anything to would stop whoever tried. */
+export async function checkKem(kem: string, field = 'kem') { try { await checkSecond(kem); } catch (e) { if (!(e instanceof LockError)) throw e; throw bad('That public key isn’t right.', field); } }
+/** The public half that goes beside each of these, where it has one. */
+export const pubOf = (name: string, k: { box: string; sign: string; kem?: string }, chat: string | null = null) => name === 'box' ? k.box : name === 'sign' ? k.sign : name === 'kem' ? k.kem ?? null : name === 'chat' ? chat : null;
 export async function checkBox(key: string, field = 'key') { try { await importPublic(key, ECDH); } catch { throw bad('That public key isn’t right.', field); } }
 /** One of each kind for each thing it's for: a new one takes the old one's place. There's one recovery key. `pub`: a trusted
  *  person's key, as it is now. With another way to open the key, a copy kept only because it was the last one can go. (Not a trusted person's: that one may open again) */

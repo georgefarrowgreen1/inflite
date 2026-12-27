@@ -94,7 +94,7 @@ test('each thing kept fits in the room the contract gives it, and no further', a
 /* ---- their keys ---- */
 test('what was said to an earlier key of theirs opens with it, and one opened account key gives them all', async () => {
   const ak = newAccountKey(), k = await newKeys(ak, 1), before = await mineOf(k.box), s = await sealSaid(tom, at, says, { acc_maya: before.key, acc_tom: tom.key }), r = await renewKeys(ak, 1, k.sealed);
-  const there = await openKeys(r.ak, r.sealed), was = await openWas(r.ak, r.sealed), mine = await Promise.all([there.box, ...was.box].map(mineOf)); assert.equal(mine[0]!.key, r.keys.box); assert.notEqual(mine[0]!.key, before.key);
+  const there = await openKeys(r.ak, r.sealed), was = await openWas(r.ak, r.sealed), mine = await Promise.all([there.box, ...was.box].map((p) => mineOf(p))); assert.equal(mine[0]!.key, r.keys.box); assert.notEqual(mine[0]!.key, before.key);
   assert.deepEqual((await openSaid(mine, at, tom.key, s.body, s.wraps.acc_maya!)).what, says); assert.equal((await mineOf(there.chat)).key, r.chat, 'and the one conversations use stays as it was');
 });
 test('sixty digits are the same for both, and change with either key', async () => {

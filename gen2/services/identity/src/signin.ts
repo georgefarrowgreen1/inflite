@@ -1,7 +1,7 @@
 // The ways in: an invitation, a passkey, the first generation's own sign-in, and a phone that's already in.
 import { Refused } from '@inflite/contract';
 import { b64u, faultOf, hashText, iso, newId, same, secret } from '@inflite/server';
-import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWrap, take } from './ceremonies.ts';
+import { begin, checkBox, checkKeys, checkKem, checkSealed, checkWrap, pubOf, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
 import { firstIsNext, toRenew } from './keys.ts';
@@ -104,7 +104,7 @@ export const join = {
   },
   async 'join.finish'(c: C<'join.finish'>) {
     const b = c.body, db = c.env.DB, { data: d, expected } = await take<Joining>(c, b.ceremony, ['join']), p = await checkMade(b.credential, expected), now = c.now.getTime();
-    await checkKeys(b.keys); checkSealed(b.sealed, 1); for (const w of b.wraps) checkWrap(w, 1, ['passkey', 'recovery', 'device']);
+    await checkKeys(b.keys, b.sealed); checkSealed(b.sealed, 1); for (const w of b.wraps) checkWrap(w, 1, ['passkey', 'recovery', 'device']);
     if (b.wraps.some((w) => w.kind === 'passkey' && w.for !== p.id) || !b.wraps.some((w) => w.kind !== 'device')) throw new Refused('bad_request', 'Your account key has to be locked with your passkey or a recovery key.', { field: 'wraps' });
     const i = await db.prepare(`SELECT * FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`).bind(d.invite, now).first<InviteRow>(); if (!i) throw new Refused('not_found', NO_INVITE);
     const zone = zoned(b.zone), gen1 = connected(c.env) ? crypto.randomUUID() : null, a = d.account;
@@ -114,7 +114,7 @@ export const join = {
         must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now),
         db.prepare('INSERT INTO accounts (id, name, known, role, email, zone, epoch, box, sign, gen1, gen1_made, gen1_wanted, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8, ?9, ?10, ?10, ?11)').bind(a, d.name, knownAs(d.name), i.role, i.email, zone, b.keys.box, b.keys.sign, gen1, Number(!!gen1), now),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, created, used) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)').bind(p.id, a, p.key, p.alg, p.count, p.rp, plain(b.device) || null, now),
-        ...(await Promise.all(b.wraps.map((w) => saveWrap(db, a, w, now)))).flat(), ...b.sealed.map((s) => saveSealed(db, a, s, s.name === 'box' ? b.keys.box : s.name === 'sign' ? b.keys.sign : null)),
+        ...(await Promise.all(b.wraps.map((w) => saveWrap(db, a, w, now)))).flat(), ...b.sealed.map((s) => saveSealed(db, a, s, pubOf(s.name, b.keys))),
         db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, a, i.id), newTips(db, a, now), ...made.statements,
       ]);
       if (!done) throw new Refused('not_found', NO_INVITE);
@@ -211,7 +211,7 @@ export async function afterEnding(c: Any, a: Account) { if (a.gen1 && connected(
 export const ENDED = 2;
 
 /* ---- with a phone ---- */
-interface Qr { id: string; secret: string; device: string; place: string | null; key: string; number: string; numbers: string; state: 'waiting' | 'seen' | 'approved' | 'refused' | 'done'; account: string | null; lone: number; wrap: string | null; expires: number }
+interface Qr { id: string; secret: string; device: string; place: string | null; key: string; kem: string | null; number: string; numbers: string; state: 'waiting' | 'seen' | 'approved' | 'refused' | 'done'; account: string | null; lone: number; wrap: string | null; expires: number }
 const NOT_QR = 'That code has run out. Make a new one on the other device.';
 const draw = (n: number) => { const most = 65536 - 65536 % n; for (;;) { const x = crypto.getRandomValues(new Uint16Array(1))[0]!; if (x < most) return x % n; } };
 /** Asked for by the phone. The first account to open the code is the only one that can answer it. */
@@ -221,13 +221,13 @@ async function asked(c: Any, id: string, account: string) {
 }
 export const phone = {
   async 'signin.qr.start'(c: C<'signin.qr.start'>) {
-    await checkBox(c.body.key); const id = newId('qr'), s = secret(), expires = c.now.getTime() + 3 * MIN, all = new Set<string>(); while (all.size < 3) all.add(String(10 + draw(90)));
+    await checkBox(c.body.key); if (c.body.kem) await checkKem(c.body.kem); const id = newId('qr'), s = secret(), expires = c.now.getTime() + 3 * MIN, all = new Set<string>(); while (all.size < 3) all.add(String(10 + draw(90)));
     const numbers = [...all], number = numbers[draw(3)]!;
-    await c.env.DB.prepare('INSERT INTO qr (id, secret, device, place, key, number, numbers, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(s), plain(c.body.device) || 'A device', c.place, c.body.key, number, JSON.stringify(numbers), expires).run();
+    await c.env.DB.prepare('INSERT INTO qr (id, secret, device, place, key, number, numbers, expires, kem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(s), plain(c.body.device) || 'A device', c.place, c.body.key, number, JSON.stringify(numbers), expires, c.body.kem ?? null).run();
     // (the key's in the part of the address no server sees, so the phone can tell if what it's told here is another)
     return { id, secret: s, url: `${homeOf(c.env, c.origin)}/qr/${id}#${c.body.key}`, number, expires: iso(expires) };
   },
-  async 'signin.qr.look'(c: C<'signin.qr.look'>) { const q = await asked(c, c.params.id, c.actor.account); return { device: q.device, where: q.place, numbers: parsed<string[]>(q.numbers)!, key: q.key, expires: iso(q.expires) }; },
+  async 'signin.qr.look'(c: C<'signin.qr.look'>) { const q = await asked(c, c.params.id, c.actor.account); return { device: q.device, where: q.place, numbers: parsed<string[]>(q.numbers)!, key: q.key, ...(q.kem ? { kem: q.kem } : {}), expires: iso(q.expires) }; },
   async 'signin.qr.answer'(c: C<'signin.qr.answer'>) {
     const db = c.env.DB, q = await asked(c, c.params.id, c.actor.account), right = c.body.yes && !!c.body.number && same(c.body.number, q.number);
     const settle = (state: 'approved' | 'refused', wrap: string | null = null) => db.prepare("UPDATE qr SET state = ?2, wrap = ?3, lone = COALESCE((SELECT lone FROM sessions WHERE id = ?4), 0) WHERE id = ?1 AND state = 'seen'").bind(q.id, state, wrap, c.actor.access).run();

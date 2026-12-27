@@ -11,13 +11,15 @@ const id = (p: string) => S().regex(new RegExp(`^${p}_[A-Za-z0-9_-]{1,80}$`)), l
 export const ChatId = id('cht'), MsgId = id('msg'), MarkId = id('mrk'), ChatFileId = id('cfl'), AskId = id('ask');
 /** Someone's public Chat key: 65 bytes. The one brought from the first generation, or `box` (docs/keys.md). */
 export const ChatKey = S().regex(/^[A-Za-z0-9_-]{87}$/);
+/** The public half of their second key, ML-KEM-768's: 1,184 bytes. */
+export const ChatSecond = S().regex(/^[A-Za-z0-9_-]{1579}$/);
 /** The most people in a group, the one who made it included. */
 export const GROUP_MOST = 50;
 /** How long anything said is kept, for everyone: this many days after it was sent it goes, from InFlite and from every device. The one place it's said: services/chat goes by it as it is, and the app by way of
  *  packages/client/src/facts.ts. */
 export const CHAT_DAYS = 30;
 /** The key to one body, locked to each person who may open it: exactly who's in the chat now, the writer too. */
-export const Wraps = z.record(Id, locked(120)).refine((w) => { const n = Object.keys(w).length; return n > 0 && n <= GROUP_MOST; }, 'one for each person, and at most 50');
+export const Wraps = z.record(Id, locked(1600)).refine((w) => { const n = Object.keys(w).length; return n > 0 && n <= GROUP_MOST; }, 'one for each person, and at most 50');
 export const SealedBody = locked(64_000), SealedMark = locked(4_000);
 /** A group's own list of who's in it, sealed by whoever changes it: `n` is one more than the list there is now. */
 export const ChatJoin = O({ id: MsgId, n: z.int().min(1), key: ChatKey, body: SealedBody, wraps: Wraps });
@@ -27,7 +29,7 @@ export const FadeDays = z.literal([1, 7, 30]).describe('days after it’s been r
 export const ChatHome = z.enum(['gen1', 'here']);
 
 /* ---- what comes out. A `body` and a `wrap` are plain letters there: the first generation's are JSON ---- */
-export const ChatPerson = O({ account: Id, name: S(), handle: S().optional(), key: ChatKey.nullable(), seen: Instant.optional(), came: z.boolean().describe('false: still only in the older InFlite'), gen1: S().optional().describe('their first-generation id, when they had one') });
+export const ChatPerson = O({ account: Id, name: S(), handle: S().optional(), key: ChatKey.nullable(), kem: ChatSecond.optional().describe('their second key, once they have one: what’s locked to them then takes both'), seen: Instant.optional(), came: z.boolean().describe('false: still only in the older InFlite'), gen1: S().optional().describe('their first-generation id, when they had one') });
 export type ChatPerson = z.infer<typeof ChatPerson>;
 export const ChatMine = O({ read: Instant.describe('up to here'), unread: z.int(), again: z.boolean().describe('marked unread'), pinned: z.boolean(), quiet: z.union([Instant, z.literal('always')]).optional(), only: z.enum(['named', 'none']).optional() });
 export const ChatRow = O({
@@ -57,7 +59,7 @@ export const ChatAsk = O({ id: AskId, who: ChatPerson, at: Instant, dir: z.enum(
 export type ChatAsk = z.infer<typeof ChatAsk>;
 export const ChatNotices = O({ marks: z.boolean().describe('someone’s mark on what you said'), asks: z.boolean(), names: z.boolean().describe('who it’s from, on the notice itself') });
 /** You, in Chat, and what you've chosen there. */
-export const ChatMe = O({ account: Id, name: S(), handle: S().optional(), key: ChatKey.nullable(), receipts: z.boolean(), about: z.boolean().describe('whether friends see when you were last here'), typing: z.boolean(), notices: ChatNotices });
+export const ChatMe = O({ account: Id, name: S(), handle: S().optional(), key: ChatKey.nullable(), second: z.literal(true).optional().describe('they have a second key, so a device without it is behind'), receipts: z.boolean(), about: z.boolean().describe('whether friends see when you were last here'), typing: z.boolean(), notices: ChatNotices });
 export type ChatMe = z.infer<typeof ChatMe>;
 
 /* ---- kept for oneself: the keys someone trusts, each group's list, and what they were writing ---- */
@@ -126,7 +128,7 @@ export const chatRoutes = {
   'chat.held': route({ method: 'PUT', path: '/v2/chats/bring/held', service: chat, access: a, limit: 30, summary: 'What this device still had of the older Chat, sealed as it was. Up to a megabyte at a time', body: O({ said: z.array(HeldSaid).max(200).default([]), marks: z.array(HeldMark).max(200).default([]) }), output: O({ kept: z.int(), had: z.int(), turned: z.array(O({ id: S(), why: z.enum(['between', 'big', 'future', 'other']).describe('not between people who chat, over 70 KB, dated ahead, or other words under an id that’s here') })) }) }),
 
   // …and what only the front door and live ask of it
-  'chat.enter': route({ method: 'PUT', path: '/internal/chat/enter', service: chat, access: 'internal', summary: 'Someone’s name and Chat key, as identity has them', body: O({ name: S(), key: ChatKey.nullable(), handle: S().optional(), gen1: S().optional() }), output: O({ changed: z.boolean() }) }),
+  'chat.enter': route({ method: 'PUT', path: '/internal/chat/enter', service: chat, access: 'internal', summary: 'Someone’s name and Chat key, as identity has them', body: O({ name: S(), key: ChatKey.nullable(), kem: ChatSecond.optional(), handle: S().optional(), gen1: S().optional() }), output: O({ changed: z.boolean() }) }),
   'chat.pair': route({ method: 'POST', path: '/internal/chat/pair', service: chat, access: 'internal', summary: 'These two can chat: one invited the other', body: O({ other: Id, again: z.boolean().optional().describe('it was accepted before: if they’ve parted since, they stay parted') }), output: O({ chat: ChatId }) }),
   'chat.knows': route({ method: 'GET', path: '/internal/chat/knows/{account}', service: chat, access: 'internal', summary: 'Whether this person may see that one’s photo', params: O({ account: Id }), output: O({ yes: z.boolean() }) }),
   'chat.known': route({ method: 'GET', path: '/internal/chat/known', service: chat, access: 'internal', summary: 'Everyone whose photo this person may see', output: O({ accounts: z.array(Id) }) }),

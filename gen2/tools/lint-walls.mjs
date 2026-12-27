@@ -8,7 +8,7 @@ const all = ['@inflite/contract', '@inflite/server', '@inflite/server/service.ts
 export const imports = {
   'packages/contract': ['zod'],
   'packages/server': ['@inflite/contract', 'cloudflare:workers'],
-  'packages/crypto': ['@inflite/contract', '@noble/hashes/', 'type zod'],
+  'packages/crypto': ['@inflite/contract', '@noble/hashes/', '@noble/post-quantum/ml-kem.js', 'type zod'],
   'packages/client': ['@inflite/contract', '@preact/signals'],
   // (served to the browser as it is, so it can ask only for its own files and for addresses. The app loads it the same way, never by name)
   'packages/hive': ['/assets/hive-local/'],

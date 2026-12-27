@@ -24,7 +24,7 @@
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
-import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type Note, type Sealed, type Wrap } from '@inflite/crypto';
+import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecond, lockSecret, mineOf, newAccountKey, newKeys, newPart, newRecoveryKey, newSeed, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, secondOf, wrapPasskey, wrapRecovery, wrapTo, type Note, type Sealed, type Seed, type Wrap } from '@inflite/crypto';
 import { CallFailed, call, confirmThen, failed, flush, half, items, kept, load, lock, me, newId, online, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { home } from './chat/home.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
@@ -103,8 +103,19 @@ effect(() => {
   if (had && !waits) { forgetThen(); if (key && !replaced(key.epoch)) void fresher(key, true).catch(() => {}); }
 });
 const copyOf = async (k: Key): Promise<Here> => { const { key: pub, privateKey } = await oneTimePair(); return { wrap: await wrapTo(k.ak, k.epoch, 'device', newId('key'), pub), privateKey, sealed: k.sealed }; };
+/** The second key (packages/crypto/docs/keys.md, “The second lock”), put beside an account key that was there before there was one, by whichever of their devices opens it first. */
+const adding = new WeakMap<Uint8Array, Promise<Key>>();
+function seconded(k: Key): Promise<Key> {
+  const kem = (all: Sealed[]) => all.find((s) => s.name === 'kem'); if (kem(k.sealed)) return Promise.resolve(k); const had = adding.get(k.ak); if (had) return had;
+  const mine = stay, go = (async () => {
+    const now = await call('keys.get'); if (now.epoch !== k.epoch) return k; let s = kem(now.sealed);
+    if (!s) { const made = await lockSecond(k.ak, k.epoch, true), { name: _, ...body } = made.sealed; try { await call('keys.seal', { params: { name: 'kem' }, body: { ...body, pub: made.pub } }); s = made.sealed; } catch (e) { if (failed(e).code !== 'changed_elsewhere') throw e; s = kem((await call('keys.get')).sealed); if (!s) throw e; } }
+    // (nothing else that's new is taken in here: `fresher` has more to do about that)
+    const at = key?.ak === k.ak ? key : k, n = await checked(at.ak, at.epoch, [...at.sealed.filter((x) => x.name !== 'kem'), s]); await keep(n, mine); return n;
+  })(); adding.set(k.ak, go); go.catch(() => adding.delete(k.ak)); return go;
+}
 /** It's open. What they'd left here, if somebody else has been in since, opens with it (parts/left-unsent-here.ts). */
-const isOpen = (k: Key) => { key = k; keyState.value = 'open'; renewSoon(); const who = me.peek()?.account; if (who) void load.quietly(() => import('./parts/left-unsent-here.ts')).then((m) => m.keyOpen(who, k)).catch(() => {}); };
+const isOpen = (k: Key) => { key = k; keyState.value = 'open'; renewSoon(); if (!k.sealed.some((s) => s.name === 'kem')) void seconded(k).catch(() => {}); const who = me.peek()?.account; if (who) void load.quietly(() => import('./parts/left-unsent-here.ts')).then((m) => m.keyOpen(who, k)).catch(() => {}); };
 /** Kept for as long as someone's signed in here, locked to a private key that can't be taken out of this browser. */
 async function keep(k: Key, mine: number) {
   const here = await copyOf(k);
@@ -265,11 +276,11 @@ async function until<T extends { state: string }>(ask: () => Promise<T>, waiting
 }
 /** Sign in here with a device that's already in. Show `url` as a QR code, and `number`, which is picked out on the phone. */
 export async function askPhone(told: (state: string) => void = () => {}): Promise<{ url: string; number: string; expires: string; done: Promise<Entered>; stop(): void }> {
-  const pair = await oneTimePair(), q = await call('signin.qr.start', { body: { device: deviceName(), key: pair.key } }), stop = new AbortController();
+  const pair = await oneTimePair(), seed = newSeed(), q = await call('signin.qr.start', { body: { device: deviceName(), key: pair.key, kem: await secondOf(seed) } }), stop = new AbortController();
   const done = plainly((async () => {
     const r = await until(() => call('signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } }), ['waiting', 'seen'], told, stop.signal);
     if (r.state !== 'approved' || !r.me) throw no(r.state === 'refused' ? 'The phone said no. Start again if that wasn’t meant.' : RAN_OUT);
-    const w = r.wrap, sealed = r.sealed ?? []; let k: Key | null = null; if (w && w.kind === 'device' && w.for === q.id) try { k = await checked(await openTo(w, pair.privateKey), w.epoch, sealed); } catch (e) { if (!(e instanceof LockError)) throw e; }
+    const w = r.wrap, sealed = r.sealed ?? []; let k: Key | null = null; if (w && w.kind === 'device' && w.for === q.id) try { k = await checked(await openTo(w, pair.privateKey, { key: pair.key, kems: [seed] }), w.epoch, sealed); } catch (e) { if (!(e instanceof LockError)) throw e; }
     return entered(r.me, sealed, k);
   })()); done.catch(() => {});
   return { url: q.url, number: q.number, expires: q.expires, done, stop: () => stop.abort() };
@@ -281,7 +292,7 @@ export async function lookQr(id: string, key: string) {
 /** On the phone: the number that's on the other screen, or null to say no. */
 export async function answerQr(id: string, key: string, number: string | null): Promise<void> {
   if (number === null) { await confirmThen(() => call('signin.qr.answer', { params: { id }, body: { yes: false } })); return; }
-  await plainly(confirmThen(async () => { await lookQr(id, key); const k = await held(); return call('signin.qr.answer', { params: { id }, body: { yes: true, number, wrap: k ? await wrapTo(k.ak, k.epoch, 'device', id, key) : undefined } }); }));
+  await plainly(confirmThen(async () => { const { kem } = await lookQr(id, key), k = await held(); return call('signin.qr.answer', { params: { id }, body: { yes: true, number, wrap: k ? await wrapTo(k.ak, k.epoch, 'device', id, key, kem) : undefined } }); }));
 }
 
 /* ---- back in ---- */
@@ -307,7 +318,7 @@ const letGo = (id: string) => asks((s) => { const r = s.get('now') as IDBRequest
 /** Every tab goes on with the one that's kept: the first part any of them is given stays, and what's over in one is over in all. */
 const addToAsking = (id: string, more: Partial<Asking>) => asks<Asking>((s, give) => { const r = s.get('now') as IDBRequest<Asking | undefined>; r.onsuccess = () => { const had = r.result; if (had?.id !== id) return; const now = { ...had, ...more, ...(had.part ? { part: had.part } : {}) }; s.put(now, 'now'); give(now); }; });
 /** Kept on this device, since it can take a day. The private half can't be taken out of this browser. */
-interface Asking { id: string; secret: string; name: string; helper?: string; key: string; privateKey: CryptoKey; nonce: string; part?: string; expires: string }
+interface Asking { id: string; secret: string; name: string; helper?: string; key: string; privateKey: CryptoKey; /** its second key. None: it was asked before there was one */ seed?: Seed; nonce: string; part?: string; expires: string }
 /** Who said yes, and whose account it opens: for whoever's asking to check before they go on. */
 export interface LetIn { by: string; whose: NonNullable<AnswerOf<'recover.wait'>['whose']> | null }
 export interface AskingNow {
@@ -316,7 +327,7 @@ export interface AskingNow {
 }
 /** Asks the people `name` trusts, or only those of them called `helper`. This device's key is settled, unseen, before theirs says anything (packages/crypto/docs/keys.md, “The two words”). */
 export async function askForHelp(name: string, helper?: string, instead?: { id: string; secret: string; wrong?: boolean }): Promise<AskingNow> {
-  const pair = await oneTimePair(), nonce = newPart(), r = await call('recover.start', { body: { account: name, by: 'trusted', commit: await askCommit(pair.key, nonce), ...(helper ? { helper } : {}), ...(instead ? { instead } : {}) } }), a: Asking = { id: r.id, secret: r.secret, name, helper, ...pair, nonce, expires: r.expires }; return follow(a, await keepAsking(a));
+  const pair = await oneTimePair(), nonce = newPart(), r = await call('recover.start', { body: { account: name, by: 'trusted', commit: await askCommit(pair.key, nonce), ...(helper ? { helper } : {}), ...(instead ? { instead } : {}) } }), a: Asking = { id: r.id, secret: r.secret, name, helper, ...pair, seed: newSeed(), nonce, expires: r.expires }; return follow(a, await keepAsking(a));
 }
 /** The one this browser was asking for when it was last here, if it's still going on. */
 export async function askedBefore(): Promise<AskingNow | null> { const a = await keptAsking(); return a && follow(a); }
@@ -327,7 +338,7 @@ async function follow(a: Asking, isKept = true): Promise<AskingNow> {
   const stop = new AbortController(), words = signal<string | null>(null), by = signal<string | null>(null), from = signal<string | null>(null), expires = signal(a.expires), wordsNow = async () => { if (a.part) words.value = await askWords(a.key, a.nonce, a.part); }, over = () => letGo(a.id); let ready: Key | null = null; await wordsNow();
   const add = async (more: Partial<Asking>) => { const now = isKept ? await addToAsking(a.id, more).catch(() => undefined) : { ...a, ...more }; if (!now) throw no(RAN_OUT); Object.assign(a, now); };
   // (the key's only shown once there's a part, and only the first part is ever taken)
-  const ask = () => call('recover.wait', { params: { id: a.id }, body: { secret: a.secret, ...(a.part ? { key: a.key, nonce: a.nonce } : {}) } });
+  const ask = async () => call('recover.wait', { params: { id: a.id }, body: { secret: a.secret, ...(a.part ? { key: a.key, nonce: a.nonce, ...(a.seed ? { kem: await secondOf(a.seed) } : {}) } : {}) } });
   const look = async () => {
     let r = await ask(); if (r.by) by.value = r.by; if (r.state === 'answered' && r.part && !a.part) { await add({ part: r.part }); r = await ask(); await wordsNow(); }
     from.value = r.state === 'held' ? r.from ?? null : null; if (r.expires && r.expires !== a.expires) { await add({ expires: r.expires }); expires.value = a.expires; } return r;
@@ -336,7 +347,7 @@ async function follow(a: Asking, isKept = true): Promise<AskingNow> {
   const done = plainly((async () => {
     const r = await until(look, ['waiting', 'answered', 'held'], () => {}, stop.signal, (r) => r.state === 'held' ? 30e3 : 2000); if (stop.signal.aborted) throw no(STOPPED);
     if (r.state !== 'ready' || !r.wrap || r.wrap.for !== a.id) { await over(); throw no(r.state === 'refused' ? 'Someone said no, or it was stopped from one of your devices. Call the person you trust, then start again.' : RAN_OUT); }
-    ready = await checked(await openTo(r.wrap, a.privateKey), r.wrap.epoch, r.sealed ?? []); return { by: r.by ?? '', whose: r.whose ?? null };
+    ready = await checked(await openTo(r.wrap, a.privateKey, { key: a.key, kems: a.seed ? [a.seed] : [] }), r.wrap.epoch, r.sealed ?? []); return { by: r.by ?? '', whose: r.whose ?? null };
   })()); done.catch(() => {});
   return { name: a.name, helper: a.helper, by, words, from, expires, done, enter, instead: (wrong) => askForHelp(a.name, a.helper, { id: a.id, secret: a.secret, ...(wrong ? { wrong } : {}) }), stop: () => { stop.abort(); void over(); }, leave: () => stop.abort() };
 }
@@ -358,16 +369,17 @@ export async function answerThem(account: string): Promise<void> {
 /** Lets them back in, if one of those asking has the words they've said. Gives when they can get in, or null for now. Their key passes through and isn't kept. */
 export async function helpThem(account: string, said: string): Promise<string | null> {
   const h = await helping(); if (h?.account !== account) throw no('Start again on this device, and ask them for their new words.'); const words = said.trim().toLowerCase().split(/[\s,]+/).filter((w) => w !== 'and').join(' ');
-  const now = (await call('recover.asks')).asks.find((x) => x.account === account)?.requests ?? []; let it: { id: string; key: string } | null = null;
-  for (const r of now) if (r.key && r.nonce && Object.hasOwn(h.held, r.id) && await keptTo(h.held[r.id]!, r.key, r.nonce) && await askWords(r.key, r.nonce, h.part) === words) it = { id: r.id, key: r.key };
-  if (!it) throw no(now.length ? 'Those aren’t the two words on their screen. Ask them to read them again, or to start again.' : 'They aren’t asking any more. Ask them to start again.', 'code'); const { id, key: theirKey } = it;
+  const now = (await call('recover.asks')).asks.find((x) => x.account === account)?.requests ?? []; let it: { id: string; key: string; kem?: string } | null = null;
+  for (const r of now) if (r.key && r.nonce && Object.hasOwn(h.held, r.id) && await keptTo(h.held[r.id]!, r.key, r.nonce) && await askWords(r.key, r.nonce, h.part) === words) it = { id: r.id, key: r.key, kem: r.kem };
+  if (!it) throw no(now.length ? 'Those aren’t the two words on their screen. Ask them to read them again, or to start again.' : 'They aren’t asking any more. Ask them to start again.', 'code'); const { id, key: theirKey, kem } = it;
   const { from } = await plainly(confirmThen(async () => {
-    const k = await opened(), theirs = await openTheirs(k, h.wrap); try { return await call('recover.help', { params: { id }, body: { yes: true, account, code: words, wrap: await wrapTo(theirs, h.wrap.epoch, 'device', id, theirKey) } }); } finally { theirs.fill(0); }
+    const k = await opened(), theirs = await openTheirs(k, h.wrap); try { return await call('recover.help', { params: { id }, body: { yes: true, account, code: words, wrap: await wrapTo(theirs, h.wrap.epoch, 'device', id, theirKey, kem) } }); } finally { theirs.fill(0); }
   })); await kept.set('helping', undefined); return from;
 }
 /** What was locked for this person, with the key they have now or one they had when it was. */
+const secondsOf = (now: { second: { seed: Seed } | null }, before: { kem: Seed[] }): Seed[] => [...(now.second ? [now.second.seed] : []), ...before.kem];
 async function openTheirs(k: Key, w: Wrap): Promise<Uint8Array> {
-  const now = await openKeys(k.ak, k.sealed), before = await openWas(k.ak, k.sealed); let why: unknown; for (const b of [now.box, ...before.box]) try { return await openTo(w, b.privateKey); } catch (e) { why = e; }
+  k = await seconded(k).catch(() => k); const now = await openKeys(k.ak, k.sealed), before = await openWas(k.ak, k.sealed), kems = secondsOf(now, before); let why: unknown; for (const b of [now.box, ...before.box]) try { return await openTo(w, b.privateKey, { key: (await mineOf(b)).key, kems }); } catch (e) { why = e; }
   const n = await fresher(k).catch(() => null); if (n) return openTheirs(n, w); throw why;
 }
 /** It isn't them. */
@@ -392,9 +404,9 @@ export async function newRecovery(): Promise<{ code: string; save(): Promise<voi
 }
 /** Someone's public key, and whether it's surely theirs: `known` when Chat has had the same one for them all along. If not, the two of
  *  them compare `words` with what myWords() gives on the other's screen. It can differ honestly, as after a new account key. */
-export async function keyOf(account: string): Promise<{ name: string; box: string; words: string; known: boolean }> {
+export async function keyOf(account: string): Promise<{ name: string; box: string; kem?: string; words: string; known: boolean }> {
   const them = await call('keys.of', { params: { account }, query: me.peek()?.has.gen1 ? { chat: 'yes' } : {} }).catch((e: unknown) => { if (failed(e).code !== 'source_down') throw e; return call('keys.of', { params: { account } }); });
-  return { name: them.name, box: them.keys.box, words: await plainly(keyWords(account, them.keys.box)), known: await chatKnows(account, them).catch(() => false) };
+  return { name: them.name, box: them.keys.box, kem: them.keys.kem, words: await plainly(keyWords(account, them.keys.box)), known: await chatKnows(account, them).catch(() => false) };
 }
 /** Here, Chat says whether it's the key it trusts for them. The older Chat's client never gives out a key, but it does give the number two people compare, which is made from both. */
 async function chatKnows(account: string, { name, chat: handle, keys: { box } }: AnswerOf<'keys.of'>): Promise<boolean> {
@@ -406,9 +418,12 @@ async function chatKnows(account: string, { name, chat: handle, keys: { box } }:
 /** The six words for this person's own key, worked out from the key itself. */
 export const myWords = () => plainly((async () => { const k = await opened(); return keyWords(me.peek()!.account, (await openKeys(k.ak, k.sealed)).keys.box); })());
 /** Someone who can let this person back in. `box` is the very key that's been checked (keyOf), so that nothing else can be put in its place. */
-export async function trust(account: string, box: string): Promise<void> {
-  const k = await opened(); await plainly(confirmThen(async () => { const wrap = await wrapTo(k.ak, k.epoch, 'trusted', account, box); return call('keys.wrap', { params: { id: wrap.id }, body: wrap }); }));
+export async function trust(account: string, { box, kem }: { box: string; kem?: string }): Promise<void> {
+  const k = await opened(); await plainly(confirmThen(async () => { const wrap = await wrapTo(k.ak, k.epoch, 'trusted', account, box, kem); return call('keys.wrap', { params: { id: wrap.id }, body: wrap }); }));
 }
+
+/** Whether their account key is from before the second lock, so that a copy which was passed on then had only the first. A new one is the way to be rid of that. */
+export const isOlderKey = async (): Promise<boolean> => { let k = await held(); if (!k) return false; k = await seconded(k).catch(() => k!); return !!(await openKeys(k.ak, k.sealed)).second?.late; };
 
 /* ---- a new account key ---- */
 /** A new account key, for when someone else may have had this one (`others`). Show `code`, the new recovery key, first: it's worth nothing until
@@ -523,10 +538,14 @@ export async function renewAll(): Promise<void> {
 export const seenLate = async () => { late.value = []; await kept.set('late', undefined); };
 
 /* ---- what the account key is for ---- */
+/** How long Chat waits for a second key to be made, the once. */
+const SECOND_IN = 5000;
 /** The account's own key pairs, and the Chat key as the first generation's client takes it. Never store these. */
 export const account = (anew = false) => plainly((async () => {
   const mine = stay; let k = await opened(); if (anew) { const now = await call('keys.get'); /* (what's here isn't what's used now, and saying it was would be taken as there being nothing newer) */ if (now.epoch !== k.epoch) throw no(NOT_OPEN, 'key'); k = await checked(k.ak, k.epoch, now.sealed); await keep(k, mine); }
-  return { epoch: k.epoch, ...await openKeys(k.ak, k.sealed), was: (await openWas(k.ak, k.sealed)).box };
+  // (Chat opens with it from the start where it can. When that can't be asked now it opens all the same)
+  k = await Promise.race([seconded(k), pause(SECOND_IN).then(() => k)]).catch(() => k);
+  const now = await openKeys(k.ak, k.sealed), before = await openWas(k.ak, k.sealed); return { epoch: k.epoch, ...now, was: before.box, kems: secondsOf(now, before) };
 })());
 /** 32 bytes that only this person's devices have, for what Ask remembers. Made the first time it's wanted. */
 export async function askKey(): Promise<Uint8Array> {

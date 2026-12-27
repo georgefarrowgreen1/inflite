@@ -22,6 +22,8 @@ const rowOf = (env: Env, account: string) => env.DB.prepare('SELECT handle, pub,
 
 /** The public half of the Chat key: the one brought across, or kept when the account key was replaced, and `box` otherwise. */
 export const chatPub = async (env: Env, a: Pick<Account, 'id' | 'box'>) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
+/** The public half of their second key, which goes beside either. Null: no device of theirs has made one yet. */
+export const secondPub = (env: Env, account: string) => env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'kem'").bind(account).first<string>('pub');
 /** The same for anyone, so that someone who hasn't come yet is known in Chat by the key their friends already have. */
 export const chatKeyOf = async (env: Env, a: Pick<Account, 'id' | 'box'>) => await chatPub(env, a) ?? (await rowOf(env, a.id))?.pub ?? null;
 export const handleKept = async (env: Env, account: string) => (await rowOf(env, account))?.handle ?? null;

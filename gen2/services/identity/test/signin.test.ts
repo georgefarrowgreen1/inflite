@@ -11,7 +11,7 @@ const MIN = 60e3, DAY = 864e5, code = (r: Awaited<ReturnType<World['t']['call']>
 test('signs in on a new browser with the same passkey, and gets the locked keys', async () => {
   for (const alg of [-7, -257] as const) {
     const w = world(), p = await join(w, 'Maya', { alg, on: new Authenticator({ counts: true }) }), r = await signIn(w, p.on), out = await did<{ me: { account: string; fresh: boolean }; wraps: unknown[]; sealed: unknown[] }>(Promise.resolve(r));
-    assert.equal(out.me.account, p.id); assert.equal(out.me.fresh, true); assert.equal(out.wraps.length, 2); assert.equal(out.sealed.length, 2); assert.notEqual(r.cookieValue, p.cookie);
+    assert.equal(out.me.account, p.id); assert.equal(out.me.fresh, true); assert.equal(out.wraps.length, 2); assert.equal(out.sealed.length, 3); assert.notEqual(r.cookieValue, p.cookie);
     assert.equal((await who(w, { cookie: r.cookieValue })).account, p.id); assert.equal((await who(w, p)).account, p.id, 'the first one’s still in'); assert.ok(r.ok && r.tell!.some((t) => t.account === p.id && t.title === 'New sign-in'));
     assert.ok((await signIn(w, p.on)).ok, 'and its count goes on');
   }
@@ -129,7 +129,7 @@ test('a phone lets another screen in: seen, the right number, and the key locked
   assert.equal(await refused(w.t.call({ ...a, fresh: false }, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true, number: q.number } })), 'confirm');
   await w.t.ok(a, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true, number: q.number, wrap: await wrapFor(p, q.id, l.key) } });
   const both = await Promise.all([1, 2].map(() => w.t.call(null, 'signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } }))), inn = both.filter((r) => r.ok && cookieOf(r)); assert.equal(inn.length, 1, 'once');
-  const out = await did<{ me: { account: string; fresh: boolean }; wrap: NewWrap; sealed: unknown[] }>(Promise.resolve(inn[0]!)); assert.equal(out.me.account, p.id); assert.equal(out.me.fresh, false, 'nobody’s shown a passkey there'); assert.deepEqual(await openTo(out.wrap, q.pair.privateKey), p.ak); assert.equal(out.sealed.length, 2);
+  const out = await did<{ me: { account: string; fresh: boolean }; wrap: NewWrap; sealed: unknown[] }>(Promise.resolve(inn[0]!)); assert.equal(out.me.account, p.id); assert.equal(out.me.fresh, false, 'nobody’s shown a passkey there'); assert.deepEqual(await openTo(out.wrap, q.pair.privateKey), p.ak); assert.equal(out.sealed.length, 3);
   assert.equal((await who(w, { cookie: cookieOf(inn[0]!) })).account, p.id); assert.deepEqual(await q.wait(), { state: 'expired' }); assert.equal((await w.row<{ wrap: null }>('SELECT wrap FROM qr'))!.wrap, null);
 });
 test('the wrong number, a no, someone else, the wrong secret, or too late: nobody’s let in', async () => {

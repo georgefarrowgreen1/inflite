@@ -101,7 +101,7 @@ Begin joining: passkey options. `join.start`
 Finish joining with the new passkey and the locked account key. `join.finish`
 
 - Who: anyone. At most 10 a minute
-- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], keys: { box: string, sign: string }, sealed: Sealed[], zone: string, device: string }`
+- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], keys: { box: string, sign: string, kem?: string }, sealed: Sealed[], zone: string, device: string }`
 - Answer: `{ me: Me }`
 
 ### POST /v2/signin/start
@@ -140,7 +140,7 @@ Whose InFlite account this browser is already signed in to. Nobody is signed in 
 Sign in here using a phone. `signin.qr.start`
 
 - Who: anyone. At most 10 a minute
-- Sent in the body: `{ device: string, key: string }`
+- Sent in the body: `{ device: string, key: string, kem?: string }`
 - Answer: `{ id: string, secret: string, url: string, number: string, expires: string }`
 
 ### POST /v2/signin/qr/{id}/wait
@@ -158,7 +158,7 @@ What’s asking to sign in. `signin.qr.look`
 
 - Who: signed in
 - Sent in the address: `{ id: string }`
-- Answer: `{ device: string, where: string | null, numbers: string[], key: string, expires: string }`
+- Answer: `{ device: string, where: string | null, numbers: string[], key: string, kem?: string, expires: string }`
 
 ### POST /v2/signin/qr/{id}/answer
 
@@ -322,7 +322,7 @@ Your public keys and the locked copies of your account key. `keys.get`
 Keep something only your devices can open: the Chat key, Ask’s memory key. `keys.seal`
 
 - Who: signed in
-- Sent in the address: `{ name: "chat" | "ask" | "sign" | "box" }`
+- Sent in the address: `{ name: "chat" | "ask" | "sign" | "box" | "kem" }`
 - Sent in the body: `{ iv: string, box: string, epoch: whole number, pub?: string }`
 - Answer: `{ ok: true }`
 
@@ -331,7 +331,7 @@ Keep something only your devices can open: the Chat key, Ask’s memory key. `ke
 Set up the account key on an account that has none. `keys.start`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
-- Sent in the body: `{ again?: true, keys: { box: string, sign: string }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], sealed: Sealed[] }`
+- Sent in the body: `{ again?: true, keys: { box: string, sign: string, kem?: string }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], sealed: Sealed[] }`
 - Answer: `{ ok: true }`
 
 ### POST /v2/keys/replace
@@ -339,7 +339,7 @@ Set up the account key on an account that has none. `keys.start`
 A new account key in place of one someone else may have. Every other locked copy goes. `keys.replace`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
-- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string }, chat: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
+- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string, kem?: string }, chat: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/keys/earlier
@@ -381,7 +381,7 @@ Someone’s public keys, to seal something for them. `keys.of`
 - Who: signed in
 - Sent in the address: `{ account: string }`
 - Sent in the query: `{ chat?: "yes" }`
-- Answer: `{ account: string, name: string, keys: { box: string, sign: string }, chat?: string }`
+- Answer: `{ account: string, name: string, keys: { box: string, sign: string, kem?: string }, chat?: string }`
 
 ### POST /v2/recover/start
 
@@ -397,7 +397,7 @@ Has the person you trust helped?. `recover.wait`
 
 - Who: anyone. At most 60 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ secret: string, key?: string, nonce?: string }`
+- Sent in the body: `{ secret: string, key?: string, nonce?: string, kem?: string }`
 - Answer: `{ state: "waiting" | "answered" | "held" | "ready" | "refused" | "expired", part?: string, by?: string, from?: string, expires?: string, whose?: { account: string, name: string, email: string | null, joined: string, spaces?: string[] }, wrap?: Wrap, sealed?: Sealed[] }`
 
 ### GET /v2/recover/asks
@@ -406,7 +406,7 @@ People asking you to help them back in: one of each, however many times they’v
 
 - Who: signed in
 - Sent in the query: `{ waiting?: "yes" }`
-- Answer: `{ asks: ({ account: string, name: string, was?: string, email: string | null, since: string, taken: boolean, requests: { id: string, commit: string, key?: string, nonce?: string, expires: string }[] })[] }`
+- Answer: `{ asks: ({ account: string, name: string, was?: string, email: string | null, since: string, taken: boolean, requests: { id: string, commit: string, key?: string, nonce?: string, kem?: string, expires: string }[] })[] }`
 
 ### POST /v2/recover/answer
 
@@ -3307,8 +3307,8 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean, other?: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
 - **ChatAsk**: `{ id: string, who: ChatPerson, at: string, dir: "in" | "out" }`
-- **ChatMe**: `{ account: string, name: string, handle?: string, key: string | null, receipts: boolean, about: boolean, typing: boolean, notices: { marks: boolean, asks: boolean, names: boolean } }`
-- **ChatPerson**: `{ account: string, name: string, handle?: string, key: string | null, seen?: string, came: boolean, gen1?: string }`
+- **ChatMe**: `{ account: string, name: string, handle?: string, key: string | null, second?: true, receipts: boolean, about: boolean, typing: boolean, notices: { marks: boolean, asks: boolean, names: boolean } }`
+- **ChatPerson**: `{ account: string, name: string, handle?: string, key: string | null, kem?: string, seen?: string, came: boolean, gen1?: string }`
 - **ChatRow**: `{ id: string, kind: "pair" | "group", name?: string, picture?: string, runs?: string, list: whole number, people: { account: string, joined: string, read?: string, readOn?: string, got?: string }[], fade?: 1 | 7 | 30, ended: boolean, left?: string, was?: string, mine: { read: string, unread: whole number, again: boolean, pinned: boolean, quiet?: string | "always", only?: "named" | "none" }, last?: string }`
 - **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number, many?: boolean }`
 - **DayView**: `{ date: string, zone: string, weather: { place: string, hours: Hour[], say: string, day?: { sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", high: number, low: number, sunrise?: string, sunset?: string }, old?: string } | null, moments: Moment[] }`
@@ -3331,7 +3331,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`
 - **Rule**: `{ id: string, label: string, detail: string, mode: "do" | "suggest" | "quiet", last?: string }`
 - **Said**: `{ id: string, chat: string, by: string, at: string, form: 1 | 2 | 3, key?: string, n: whole number, body?: string, wrap?: string, edited?: string, back?: true, fade?: 1 | 7 | 30, readOn?: string, named?: string[], was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, note?: { is: "joined" | "left" | "out" | "key" | "named" | "fades", who?: string[], name?: string, days?: 1 | 7 | 30 | null, n?: whole number }, files: { id: string, size: whole number, once: boolean, opened: string[], gone: boolean }[] }`
-- **Sealed**: `{ name: "chat" | "ask" | "sign" | "box" | "was", iv: string, box: string, epoch: whole number }`
+- **Sealed**: `{ name: "chat" | "ask" | "sign" | "box" | "was" | "kem", iv: string, box: string, epoch: whole number }`
 - **Space**: `{ id: "me" | string, name: string, kind: "private" | "household" | "group", role: "owner" | "edit" | "view", members: Member[], version: whole number, created: string }`
 - **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp" | "settle" | "training", when?: string, say: string, said?: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, training?: { what: "session", day: string, starts?: string, workout: string | { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] } } | { what: "went", completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number } | { what: "number", name: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, day: string } | { what: "settings", days?: whole number[], aim?: "balanced" | "endurance" | "threshold" | "topend", level?: "none" | "some" | "regular" | "lots" }, args?: { [name]: anything } }`
 - **Wrap**: `{ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, created: string, left?: true }`

@@ -8,7 +8,7 @@ after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) r
 const fine = async (p: Page, name: string) => assert.deepEqual(await look(p, name, out), []), press = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: true }).click();
 const sealed = (p: Page) => p.evaluate(async () => (await hands.data.call('items.list', { query: { type: 'document' } })).items.map((i) => ({ id: i.id, sealed: (i.data as { sealed: string }).sealed })));
 const read = (p: Page) => p.evaluate(async () => { const all = (await hands.data.call('items.list', { query: { type: 'document' } })).items; return (await Promise.all(all.map(async (i) => (await hands.session.openSealed(i)).title))).sort(); });
-const trust = (p: Page, account: string) => p.evaluate(async (a) => hands.session.trust(a, (await hands.session.keyOf(a)).box), account), asksKey = (p: Page) => p.evaluate(async () => [...await hands.session.askKey()].join());
+const trust = (p: Page, account: string) => p.evaluate(async (a) => hands.session.trust(a, await hands.session.keyOf(a)), account), asksKey = (p: Page) => p.evaluate(async () => [...await hands.session.askKey()].join());
 async function until<T>(f: () => Promise<T>, good: (x: T) => boolean): Promise<T> { let x = await f(); for (let i = 0; i < 150 && !good(x); i++) { await new Promise((r) => setTimeout(r, 100)); x = await f(); } assert.ok(good(x), `it stayed as ${JSON.stringify(x)?.slice(0, 300)}`); return x; }
 
 test('two devices with one key, sealed notes, and people who trust each other', { timeout: 90_000 }, async () => {

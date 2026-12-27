@@ -43,8 +43,8 @@ const saidIn = (b: Body) => plain(!b.t && !b.files?.length && b.card ? SHARED[b.
 interface Here { wrap: NewWrap; privateKey: CryptoKey; sealed: Sealed[] }
 /** This person's Chat keys on this device, the one in use first. */
 async function keysOf(here: Here): Promise<Mine[]> {
-  const ak = await openTo(here.wrap, here.privateKey), { chat, box } = await openKeys(ak, here.sealed), was = await openWas(ak, here.sealed).then((w) => w.box, () => []);
-  const all = await Promise.all([chat, box, ...was].map(mineOf)); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
+  const ak = await openTo(here.wrap, here.privateKey), { chat, box, second } = await openKeys(ak, here.sealed), was = await openWas(ak, here.sealed).catch(() => ({ box: [], kem: [] })), kems = [...(second ? [second.seed] : []), ...was.kem];
+  const all = await Promise.all([chat, box, ...was.box].map((p) => mineOf(p, kems))); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
 }
 /** What the chat's notice says with the words in it: those it's about, oldest first, and how many there were when they aren't all here; or, when it's for something said to this person by name, only
  *  that. Null: it can't be told. */

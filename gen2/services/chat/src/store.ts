@@ -46,7 +46,7 @@ export const gated = (all: Handlers<'chat', Env>): Handlers<'chat', Env> => Obje
 }])) as unknown as Handlers<'chat', Env>;
 
 /* ---- rows ---- */
-export interface PersonRow { account: string; name: string; handle: string | null; key: string | null; gen1: string | null; receipts: number; hid: number | null; about: number; typing: number; notices: string; seen: number | null; seq: number; floor: number; made: number }
+export interface PersonRow { account: string; name: string; handle: string | null; key: string | null; kem: string | null; gen1: string | null; receipts: number; hid: number | null; about: number; typing: number; notices: string; seen: number | null; seq: number; floor: number; made: number }
 export interface ChatRec { id: string; kind: 'pair' | 'group'; pair: string | null; name: string | null; picture: string | null; runs: string | null; list: number; fade: 1 | 7 | 30 | null; fade_by: string | null; was: string | null; made: number; last: number; ended: number | null }
 export interface MemberRow { chat: string; account: string; joined: number; left: number | null; read: number; read_on: number | null; got: number; pinned: number | null; quiet: number | null; only: 'named' | 'none' | null; again: number; here: number | null; told: number | null; owed: number | null; held: number; name: string | null }
 export interface SaidRow { id: string; chat: string; by: string; at: number; form: 1 | 2 | 3; key: string | null; n: number; body: string | null; size: number; hash: string; edited: number | null; back: number | null; fade: 1 | 7 | 30 | null; named: string | null; answered: string | null; was: string | null; note: string | null }
@@ -98,12 +98,12 @@ const ids = (all: string[] | null) => all && JSON.stringify(all), list = (n: num
 const NOTICES = { marks: false, asks: true, names: true };
 export const noticesOf = (p: Pick<PersonRow, 'notices'>): ChatMe['notices'] => ({ ...NOTICES, ...parsed<Partial<ChatMe['notices']>>(p.notices, {}) });
 export const personOf = (db: D1Database, account: string) => db.prepare('SELECT * FROM people WHERE account = ?1').bind(account).first<PersonRow>();
-export const showMe = (p: PersonRow): ChatMe => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, receipts: !!p.receipts, about: !!p.about, typing: !!p.typing, notices: noticesOf(p) });
+export const showMe = (p: PersonRow): ChatMe => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.key && p.kem ? { second: true as const } : {}), receipts: !!p.receipts, about: !!p.about, typing: !!p.typing, notices: noticesOf(p) });
 /** These people as this one may see them: when they were last here only between two who can chat and both allow it, to the minute. */
 export async function peopleFor(db: D1Database, me: string, accounts: string[]): Promise<ChatPerson[]> {
   if (!accounts.length) return [];
   const { results } = await db.prepare(`SELECT p.*, p.about AND (SELECT m.about FROM people m WHERE m.account = ?1) AND ${canChat('?1', 'p.account')} AS shows FROM people p WHERE p.account IN (SELECT value FROM json_each(?2)) ORDER BY p.account`).bind(me, JSON.stringify(accounts)).all<PersonRow & { shows: number }>();
-  return results.map((p) => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.shows && p.seen ? { seen: iso(Math.floor(p.seen / MIN) * MIN) } : {}), came: !isOld(p.account) && !(p.gen1 && p.seen === null), ...(p.gen1 ? { gen1: p.gen1 } : {}) }));
+  return results.map((p) => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.key && p.kem ? { kem: p.kem } : {}), ...(p.shows && p.seen ? { seen: iso(Math.floor(p.seen / MIN) * MIN) } : {}), came: !isOld(p.account) && !(p.gen1 && p.seen === null), ...(p.gen1 ? { gen1: p.gen1 } : {}) }));
 }
 /** Everyone whose name they need: in a chat while they were, or who wrote something there that they still have, or asked either way. (Someone who's come back
  *  into a group has only the latest time they joined, so when each was there doesn't say whose messages the other has.) */

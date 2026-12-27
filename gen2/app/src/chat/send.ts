@@ -99,7 +99,7 @@ export function sender(d: SendDeps): Sender {
   const last = new Map<string, { for: string; req: { key: string; body: string; wraps: Record<string, string> } }>();
   async function sealed(o: Out & { box: string }, a: About, what: Body | Mark, to: Toward) {
     const key = JSON.stringify([a, o.box, to.to, to.list]), had = last.get(o.turn); if (had?.for === key) return { ...had.req, ...(to.n === undefined ? {} : { list: to.n }) };
-    const req = await sealSaid((await d.me())[0]!, a, a.kind === 'mark' || !to.list ? what : { ...what, list: to.list }, to.to); last.set(o.turn, { for: key, req }); return { ...req, ...(to.n === undefined ? {} : { list: to.n }) };
+    const req = await sealSaid((await d.me())[0]!, a, a.kind === 'mark' || !to.list ? what : { ...what, list: to.list }, to.to, to.seconds); last.set(o.turn, { for: key, req }); return { ...req, ...(to.n === undefined ? {} : { list: to.n }) };
   }
   /** It's setting off: from here on it may have got there, whatever's heard. Null: it was changed or thrown away meanwhile. */
   const off = async (o: Out): Promise<Out | null> => quick(async () => { const at = await db.get('out', o.turn); if (!at || JSON.stringify(at) !== JSON.stringify(o)) return null; const { trouble: _, next: __, ...rest } = at, to = { ...rest, tries: at.tries + 1 } as Out; await write([{ in: 'out', put: to }]); return to; });
@@ -268,7 +268,7 @@ export function sender(d: SendDeps): Sender {
   async function lockAgain(l: LaterRow): Promise<void> {
     const c = d.groups.row(l.chat), soon = () => Date.parse(l.due) < now() + 9e4; if (!c || c.left || c.ended || soon() || l.stuck && l.stuck !== 'keys' || !l.stuck && c.kind === 'pair' || (await of(l.id)).length) return;
     const what = await d.open.later(l); if (!what || !l.stuck && what.list?.n === c.list) return; const to = await d.groups.toward(l.chat); if ('why' in to) return;
-    const x = await sealSaid((await d.me())[0]!, { kind: 'later', chat: l.chat, id: l.id, n: 0 }, { ...what, ...(to.list ? { list: to.list } : {}) }, to.to);
+    const x = await sealSaid((await d.me())[0]!, { kind: 'later', chat: l.chat, id: l.id, n: 0 }, { ...what, ...(to.list ? { list: to.list } : {}) }, to.to, to.seconds);
     await alone(async () => {
       // (that may have waited. If it's been changed since, it's looked at again as it is now; and if who's there has, InFlite doesn't take this, and it's locked again once that's known here)
       const at = await db.get('later', l.id); if (!at || at.version !== l.version || at.stuck !== l.stuck || !rightFor(to) || soon() || (await of(l.id)).length) return;

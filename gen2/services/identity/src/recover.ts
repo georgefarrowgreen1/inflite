@@ -8,7 +8,7 @@ import { Refused, type BodyOf } from '@inflite/contract';
 import { askWords, checkOpened, keptTo } from '@inflite/crypto';
 import { hashText, iso, newId, same, secret } from '@inflite/server';
 import { stopMine } from './back.ts';
-import { begin, checkBox, checkWrap, saveWrap, take } from './ceremonies.ts';
+import { begin, checkBox, checkKem, checkWrap, saveWrap, take } from './ceremonies.ts';
 import { asideAt, type Aside } from './earlier.ts';
 import { DAY, HOUR, MIN, type Any, type C } from './env.ts';
 import { enter } from './signin.ts';
@@ -16,7 +16,7 @@ import { accountOf, knownAs, lockedOf, must, noted, notice, parsed, plain, PROVE
 import { checkMade, toMake } from './webauthn.ts';
 
 interface Recovery {
-  id: string; secret: string; by: 'recovery' | 'trusted'; who: string | null; account: string | null; no: string; place: string | null; hash: string | null; part: string | null; key: string | null; nonce: string | null; helper: string | null; wrap: string | null; via: string | null;
+  id: string; secret: string; by: 'recovery' | 'trusted'; who: string | null; account: string | null; no: string; place: string | null; hash: string | null; part: string | null; key: string | null; nonce: string | null; kem: string | null; helper: string | null; wrap: string | null; via: string | null;
   helping: string | null; state: 'waiting' | 'answered' | 'ready' | 'refused' | 'done'; opened: number; helped: number | null; ready: number; created: number; seen: number; expires: number;
 }
 const LONG = 15 * MIN, HOLD = DAY, IN_USE = 7 * DAY, MOST = 50, ok = { ok: true as const }, OVER = 'That’s run out. Start again.', NOT_ASKING = 'They aren’t asking any more.';
@@ -47,7 +47,7 @@ const rests = async (c: Any, r: Recovery) => !!await c.env.DB.prepare(`SELECT 1 
 async function ready(c: Any, id: string, given: string): Promise<Recovery & { account: string }> { const r = await mine(c, id, given); if (r?.state !== 'ready' || !r.account || r.ready > c.now.getTime() || !await rests(c, r)) throw new Refused('not_found', OVER); return r as Recovery & { account: string }; }
 /** The earlier key it rests on, when it isn't the present one. */
 async function earlierOf(c: Any, r: { id: string; account: string }): Promise<Aside | null> { const epoch = await c.env.DB.prepare(`SELECT o.epoch FROM recoveries r, ${ASIDE} AND r.id = ?`).bind(r.id).first<number>('epoch'); return epoch === null ? null : asideAt(c.env.DB, r.account, epoch, c.now.getTime()); }
-type Ask = Pick<Recovery, 'id' | 'hash' | 'key' | 'nonce' | 'part' | 'expires' | 'place' | 'state'> & { mine: number };
+type Ask = Pick<Recovery, 'id' | 'hash' | 'key' | 'nonce' | 'kem' | 'part' | 'expires' | 'place' | 'state'> & { mine: number };
 interface Chose { account: string; name: string; was: string | null; email: string | null; epoch: number; w_id: string; since: number }
 /** How many of the last hour's, this one too, are for them, whatever came of each. Counted no further than matters. */
 const TOLD = 3, reached = (which: string) => `(SELECT COUNT(*) FROM (SELECT 1 FROM recoveries x WHERE x.by = 'trusted' AND x.created > ?2 - ${HOUR} AND ${which} LIMIT ${TOLD + 1}))`;
@@ -56,7 +56,7 @@ const ASKED = `r.by = 'trusted' AND r.state IN ('waiting', 'answered') AND r.exp
 const choseMe = async (c: Any, helper: string, account: string | null = null) => (await c.env.DB.prepare(`SELECT a.id AS account, a.name, ${theirs('a')} AS email, a.epoch, w.id AS w_id, w.created AS since, (SELECT ${WAS} FROM recoveries r WHERE ${ASKED} ORDER BY r.created DESC LIMIT 1) AS was FROM wraps w JOIN accounts a ON a.id = w.account JOIN accounts h ON h.id = w.whose WHERE w.kind = 'trusted' AND w.shut IS NULL AND w.whose = ?1 AND a.gone IS NULL AND (?2 IS NULL OR a.id = ?2)
   AND EXISTS (SELECT 1 FROM recoveries r WHERE ${ASKED}) ORDER BY w.created, a.id LIMIT 50`).bind(helper, account, c.now.getTime()).all<Chose>()).results;
 /** What's been asked in one person's name, those looked at most lately first: whoever's really there is looking. */
-const asksFor = async (c: Any, helper: string, account: string, waiting = false) => (await c.env.DB.prepare(`SELECT r.id, r.hash, r.key, r.nonce, r.part, r.expires, r.place, r.state, r.state = 'waiting' OR (r.helper = ?1 AND r.account = ?2) AS mine FROM recoveries r JOIN accounts a ON a.id = ?2 JOIN accounts h ON h.id = ?1
+const asksFor = async (c: Any, helper: string, account: string, waiting = false) => (await c.env.DB.prepare(`SELECT r.id, r.hash, r.key, r.nonce, r.kem, r.part, r.expires, r.place, r.state, r.state = 'waiting' OR (r.helper = ?1 AND r.account = ?2) AS mine FROM recoveries r JOIN accounts a ON a.id = ?2 JOIN accounts h ON h.id = ?1
   WHERE ${ASKED} AND (r.state = 'waiting' OR (?4 = 0 AND r.account = ?2)) ORDER BY mine DESC, r.state = 'answered' DESC, r.seen DESC LIMIT ${MOST}`).bind(helper, account, c.now.getTime(), Number(waiting)).all<Ask>()).results;
 
 /** A key somebody started again without, by the recovery key that opens it. */
@@ -108,8 +108,8 @@ export const recover = {
     if (now - r.seen > 10e3) await db.prepare('UPDATE recoveries SET seen = ? WHERE id = ?').bind(now, r.id).run(); const expires = iso(r.expires);
     if (r.state === 'answered') {
       if (b.key && b.nonce && !r.key) {
-        if (!await keptTo(r.hash!, b.key, b.nonce)) throw new Refused('bad_request', 'That isn’t what this device started with.', { field: 'key' }); await checkBox(b.key);
-        await db.prepare("UPDATE recoveries SET key = ?2, nonce = ?3 WHERE id = ?1 AND state = 'answered' AND key IS NULL").bind(r.id, b.key, b.nonce).run(); c.touch(r.helper!, 'account');
+        if (!await keptTo(r.hash!, b.key, b.nonce)) throw new Refused('bad_request', 'That isn’t what this device started with.', { field: 'key' }); await checkBox(b.key); if (b.kem) await checkKem(b.kem);
+        await db.prepare("UPDATE recoveries SET key = ?2, nonce = ?3, kem = ?4 WHERE id = ?1 AND state = 'answered' AND key IS NULL").bind(r.id, b.key, b.nonce, b.kem ?? null).run(); c.touch(r.helper!, 'account');
       }
       // (anyone can ask in a name. Until the words are said they're told no more of whoever's helping than they gave)
       const h = await accountOf(db, r.helper!); return { state: 'answered', part: r.part!, by: asGiven(h.name, r.helping), expires };
@@ -122,7 +122,7 @@ export const recover = {
   async 'recover.asks'(c: C<'recover.asks'>) {
     return { asks: await Promise.all((await choseMe(c, c.actor.account)).map(async (a) => {
       const all = await asksFor(c, c.actor.account, a.account, !!c.query.waiting), own = all.filter((r) => r.mine);
-      return { account: a.account, name: a.name, ...(a.was ? { was: a.was } : {}), email: a.email, since: iso(a.since), taken: !own.length, requests: own.map((r) => ({ id: r.id, commit: r.hash!, expires: iso(r.expires), ...(r.key && r.nonce ? { key: r.key, nonce: r.nonce } : {}) })) };
+      return { account: a.account, name: a.name, ...(a.was ? { was: a.was } : {}), email: a.email, since: iso(a.since), taken: !own.length, requests: own.map((r) => ({ id: r.id, commit: r.hash!, expires: iso(r.expires), ...(r.key && r.nonce ? { key: r.key, nonce: r.nonce, ...(r.kem ? { kem: r.kem } : {}) } : {}) })) };
     })) };
   },
   /** The helper's part, for what their device already had the hashes of. Each request takes one, and only one, so any they answered before are over. */

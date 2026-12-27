@@ -620,6 +620,12 @@
             "type": "string",
             "maxLength": 200000,
             "pattern": "^[A-Za-z0-9_-]*$"
+           },
+           "kem": {
+            "type": "string",
+            "minLength": 1579,
+            "maxLength": 1579,
+            "pattern": "^[A-Za-z0-9_-]*$"
            }
           },
           "required": [
@@ -628,7 +634,7 @@
           ]
          },
          "sealed": {
-          "maxItems": 5,
+          "maxItems": 6,
           "type": "array",
           "items": {
            "$ref": "#/components/schemas/SealedSent"
@@ -1032,6 +1038,12 @@
           "type": "string",
           "maxLength": 200000,
           "pattern": "^[A-Za-z0-9_-]*$"
+         },
+         "kem": {
+          "type": "string",
+          "minLength": 1579,
+          "maxLength": 1579,
+          "pattern": "^[A-Za-z0-9_-]*$"
          }
         },
         "required": [
@@ -1226,6 +1238,12 @@
           "key": {
            "type": "string",
            "maxLength": 200000,
+           "pattern": "^[A-Za-z0-9_-]*$"
+          },
+          "kem": {
+           "type": "string",
+           "minLength": 1579,
+           "maxLength": 1579,
            "pattern": "^[A-Za-z0-9_-]*$"
           },
           "expires": {
@@ -3269,6 +3287,12 @@
             "type": "string",
             "maxLength": 200000,
             "pattern": "^[A-Za-z0-9_-]*$"
+           },
+           "kem": {
+            "type": "string",
+            "minLength": 1579,
+            "maxLength": 1579,
+            "pattern": "^[A-Za-z0-9_-]*$"
            }
           },
           "required": [
@@ -3346,7 +3370,7 @@
           }
          },
          "sealed": {
-          "maxItems": 5,
+          "maxItems": 6,
           "type": "array",
           "items": {
            "$ref": "#/components/schemas/SealedSent"
@@ -3412,7 +3436,8 @@
         "chat",
         "ask",
         "sign",
-        "box"
+        "box",
+        "kem"
        ]
       }
      },
@@ -3528,6 +3553,12 @@
             "type": "string",
             "maxLength": 200000,
             "pattern": "^[A-Za-z0-9_-]*$"
+           },
+           "kem": {
+            "type": "string",
+            "minLength": 1579,
+            "maxLength": 1579,
+            "pattern": "^[A-Za-z0-9_-]*$"
            }
           },
           "required": [
@@ -3544,7 +3575,7 @@
           "type": "boolean"
          },
          "sealed": {
-          "maxItems": 5,
+          "maxItems": 6,
           "type": "array",
           "items": {
            "$ref": "#/components/schemas/SealedSent"
@@ -4142,6 +4173,12 @@
              "type": "string",
              "maxLength": 200000,
              "pattern": "^[A-Za-z0-9_-]*$"
+            },
+            "kem": {
+             "type": "string",
+             "minLength": 1579,
+             "maxLength": 1579,
+             "pattern": "^[A-Za-z0-9_-]*$"
             }
            },
            "required": [
@@ -4335,6 +4372,12 @@
           "type": "string",
           "maxLength": 43,
           "pattern": "^[A-Za-z0-9_-]*$"
+         },
+         "kem": {
+          "type": "string",
+          "minLength": 1579,
+          "maxLength": 1579,
+          "pattern": "^[A-Za-z0-9_-]*$"
          }
         },
         "required": [
@@ -4522,6 +4565,12 @@
                 "nonce": {
                  "type": "string",
                  "maxLength": 200000,
+                 "pattern": "^[A-Za-z0-9_-]*$"
+                },
+                "kem": {
+                 "type": "string",
+                 "minLength": 1579,
+                 "maxLength": 1579,
                  "pattern": "^[A-Za-z0-9_-]*$"
                 },
                 "expires": {
@@ -54495,7 +54544,7 @@
           },
           "additionalProperties": {
            "type": "string",
-           "maxLength": 120,
+           "maxLength": 1600,
            "pattern": "^[A-Za-z0-9_-]+$"
           }
          },
@@ -54623,7 +54672,7 @@
           },
           "additionalProperties": {
            "type": "string",
-           "maxLength": 120,
+           "maxLength": 1600,
            "pattern": "^[A-Za-z0-9_-]+$"
           }
          },
@@ -54870,7 +54919,7 @@
             },
             "additionalProperties": {
              "type": "string",
-             "maxLength": 120,
+             "maxLength": 1600,
              "pattern": "^[A-Za-z0-9_-]+$"
             }
            },
@@ -55513,7 +55562,7 @@
           },
           "additionalProperties": {
            "type": "string",
-           "maxLength": 120,
+           "maxLength": 1600,
            "pattern": "^[A-Za-z0-9_-]+$"
           }
          },
@@ -57453,7 +57502,8 @@
        "ask",
        "sign",
        "box",
-       "was"
+       "was",
+       "kem"
       ]
      },
      "iv": {
@@ -57895,7 +57945,8 @@
        "ask",
        "sign",
        "box",
-       "was"
+       "was",
+       "kem"
       ]
      },
      "iv": {
@@ -66171,6 +66222,10 @@
        }
       ]
      },
+     "second": {
+      "type": "boolean",
+      "const": true
+     },
      "receipts": {
       "type": "boolean"
      },
@@ -66379,6 +66434,10 @@
         "type": "null"
        }
       ]
+     },
+     "kem": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1579}$"
      },
      "seen": {
       "type": "string",
@@ -66829,7 +66888,7 @@
       },
       "additionalProperties": {
        "type": "string",
-       "maxLength": 120,
+       "maxLength": 1600,
        "pattern": "^[A-Za-z0-9_-]+$"
       }
      }

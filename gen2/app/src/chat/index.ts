@@ -106,7 +106,7 @@ const at = signal<Here | null>(null), /** what there is to say while there's non
 type Session = typeof import('../session.ts');
 /** Their Chat keys, the one in use first. (What was locked with one they had before the account key was replaced still opens, where that's been kept.) */
 async function pairs(session: Session, anew: boolean): Promise<Pair[]> {
-  const { chat, box, was } = await session.account(anew), all = await Promise.all([chat, box, ...was].map(mineOf)); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
+  const { chat, box, was, kems } = await session.account(anew), all = await Promise.all([chat, box, ...was].map((p) => mineOf(p, kems))); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
 }
 let turn = 0, tries = 0, later_: ReturnType<typeof setTimeout> | undefined, waits: (() => void)[] = [], /** what takes a chat's notices away */ told: Clears | null = null;
 function stop() { turn++; clearTimeout(later_); for (const f of waits.splice(0)) f(); const h = at.peek(); at.value = null; h?.stop(); }

@@ -1,6 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { askCommit, askWords, checkOpened, gen1, joinText, joinWas, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, noteEpoch, oneTimePair, openKeys, openNote, openSecret, openTo, openWas, proveOpened, renewKeys, renewalText, wrapTo, type Renewal, type Sealed } from '../src/index.ts';
 import { WORDS, words } from '../src/words.ts'; import { shared } from '../src/pairs.ts'; import { NewItem, Sealed as SealedShape, routes } from '@inflite/contract'; import { b, flip, un, v, why } from './lib.ts';
+/** The two that are worked out as the keys open. The second's isn't (second.test.ts): it takes a library that's only fetched when it's needed. */
+const twoOf = ({ box, sign }: { box: string; sign: string }) => ({ box, sign });
 const ak = un(v.ak), shut = why('wrong_key', v.ak);
 
 test('opens the keys another client sealed, and they work', async () => {
@@ -9,10 +11,10 @@ test('opens the keys another client sealed, and they work', async () => {
   assert.ok(await checkOpened(v.keys.sign, v.opened.text, v.opened.sig)); assert.equal(k.chat.privateKey.extractable, false);
 });
 test('new keys come back the same on another device', async () => {
-  const k = await newKeys(ak, 1); for (const s of k.sealed) assert.deepEqual(SealedShape.parse(s), s); assert.deepEqual(k.sealed.map((s) => s.name), ['box', 'sign']);
+  const k = await newKeys(ak, 1); for (const s of k.sealed) assert.deepEqual(SealedShape.parse(s), s); assert.deepEqual(k.sealed.map((s) => s.name), ['box', 'sign', 'kem']);
   assert.ok(routes['keys.start'].body!.parse({ keys: k.keys, sealed: k.sealed, wraps: [await wrapTo(ak, 1, 'device', 'dev_1', k.keys.box)] }));
   for (const p of [k.box.privateKey, k.sign.privateKey]) { assert.equal(p.extractable, false); }
-  const there = await openKeys(ak, k.sealed), other = await newKeys(newAccountKey(), 1); assert.deepEqual(there.keys, k.keys); assert.notEqual(other.keys.box, k.keys.box);
+  const there = await openKeys(ak, k.sealed), other = await newKeys(newAccountKey(), 1); assert.deepEqual(there.keys, twoOf(k.keys)); assert.notEqual(other.keys.box, k.keys.box);
   assert.deepEqual(await shared(there.chat.privateKey, other.box.publicKey), await shared(other.box.privateKey, k.box.publicKey));
   assert.deepEqual(await openTo(await wrapTo(ak, 1, 'trusted', 'acc_tom', other.keys.box), other.box.privateKey), ak);
 });
@@ -26,7 +28,7 @@ test('a secret opens only as what it is, for its epoch, unchanged, with this acc
 });
 test('an older Chat key brought across later is the one conversations use; box still opens wraps', async () => {
   const k = await newKeys(ak, 1), old = await openKeys(ak, v.sealed), { sealed, pub } = await lockChat(ak, 1, old.chatJwk); assert.equal(pub, v.keys.box); assert.equal(sealed.name, 'chat');
-  const both = await openKeys(ak, [...k.sealed, sealed]); assert.deepEqual(both.keys, k.keys); assert.deepEqual(both.chatJwk, old.chatJwk);
+  const both = await openKeys(ak, [...k.sealed, sealed]); assert.deepEqual(both.keys, twoOf(k.keys)); assert.deepEqual(both.chatJwk, old.chatJwk);
   assert.deepEqual(await shared(both.chat.privateKey, k.box.publicKey), await shared(k.box.privateKey, old.box.publicKey));
   assert.equal((await newKeys(ak, 1, old.chatJwk)).keys.box, v.keys.box); await assert.rejects(newKeys(ak, 1, { kty: 'EC', crv: 'P-256', x: old.chatJwk.x, y: old.chatJwk.y }), why('invalid'), 'a public half alone'); await assert.rejects(newKeys(ak, 1, { ...old.chatJwk, crv: 'P-384' }), why('invalid'));
 });
@@ -66,14 +68,14 @@ test('six words for a key, the same wherever they’re worked out, and others fo
   const { account, box, say } = v.keyWords, other = (await oneTimePair()).key; assert.equal(await keyWords(account, box), say); assert.equal(say.split(' ').length, 6); assert.notEqual(await keyWords(account, other), say); assert.notEqual(await keyWords('acc_ada', box), say); await assert.rejects(keyWords(account, 'AAAA'), why('invalid'));
 });
 test('a Chat key that won’t open shuts nothing else, and can be brought again', async () => {
-  const k = await newKeys(ak, 1), junk = { name: 'chat' as const, iv: b(new Uint8Array(12)), box: b(new Uint8Array(64)), epoch: 1 }, got = await openKeys(ak, [...k.sealed, junk]); assert.deepEqual(got.keys, k.keys); assert.equal(got.chatShut, true); assert.equal((await openKeys(ak, k.sealed)).chatShut, false);
+  const k = await newKeys(ak, 1), junk = { name: 'chat' as const, iv: b(new Uint8Array(12)), box: b(new Uint8Array(64)), epoch: 1 }, got = await openKeys(ak, [...k.sealed, junk]); assert.deepEqual(got.keys, twoOf(k.keys)); assert.equal(got.chatShut, true); assert.equal((await openKeys(ak, k.sealed)).chatShut, false);
   const old = await openKeys(ak, v.sealed), { sealed } = await lockChat(ak, 1, old.chatJwk), again = await openKeys(ak, [...k.sealed, sealed]); assert.deepEqual([again.chatShut, again.chatJwk], [false, old.chatJwk]); await assert.rejects(renewKeys(ak, 1, [...k.sealed, junk]), why('missing'), 'and no conversation’s left behind when the key’s replaced');
 });
 
 test('a new account key: the old one opens none of it, and it opens all that the old one did', async () => {
   const k = await newKeys(ak, 1), ask = new Uint8Array(32).fill(7), first = [...k.sealed, await lockSecret(ak, 1, 'ask', ask)], friend = newAccountKey(), theirs = await wrapTo(friend, 1, 'trusted', 'acc_maya', k.keys.box), note = await lockNote(ak, 1, { id: 'doc_1', title: 'T', body: 'B' });
   const two = await renewKeys(ak, 1, first), three = await renewKeys(two.ak, 2, two.sealed); assert.equal(three.epoch, 3);
-  for (const [n, was] of [[two, first], [three, two.sealed]] as const) { const now = await openKeys(n.ak, n.sealed); assert.deepEqual(now.keys, n.keys); assert.notEqual(now.keys.box, k.keys.box); assert.deepEqual(now.chatJwk, (await openKeys(ak, first)).chatJwk); assert.equal(n.chat, k.keys.box, 'conversations keep their key'); assert.deepEqual([...await openSecret(n.ak, n.sealed.find((s) => s.name === 'ask')!)], [...ask]); for (const s of n.sealed) await assert.rejects(openSecret(was === first ? ak : two.ak, s), shut, s.name); }
+  for (const [n, was] of [[two, first], [three, two.sealed]] as const) { const now = await openKeys(n.ak, n.sealed); assert.deepEqual(now.keys, twoOf(n.keys)); assert.notEqual(now.keys.box, k.keys.box); assert.deepEqual(now.chatJwk, (await openKeys(ak, first)).chatJwk); assert.equal(n.chat, k.keys.box, 'conversations keep their key'); assert.deepEqual([...await openSecret(n.ak, n.sealed.find((s) => s.name === 'ask')!)], [...ask]); for (const s of n.sealed) await assert.rejects(openSecret(was === first ? ak : two.ak, s), shut, s.name); }
   const w = await openWas(three.ak, three.sealed); assert.deepEqual([w.ak(1), w.ak(2), w.ak(3)], [new Uint8Array(ak), new Uint8Array(two.ak), undefined]); assert.equal(noteEpoch(note), 1); assert.equal((await openNote(w.ak(noteEpoch(note))!, note, 'doc_1')).body, 'B'); assert.equal(w.box.length, 2); assert.deepEqual(await openTo(theirs, w.box[1]!.privateKey), friend, 'what a friend had locked to the first');
   const none = await openWas(ak, first); assert.equal(none.ak(1), undefined); assert.deepEqual(none.box, []); assert.throws(() => noteEpoch('AQ'), shut);
 });

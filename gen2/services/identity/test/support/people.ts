@@ -2,7 +2,7 @@
 // someone really signed in: `const w = world(), maya = await join(w, 'Maya'), actor = await who(w, maya)`.
 import { fileURLToPath } from 'node:url';
 import type { Actor, Reply } from '@inflite/contract';
-import { askCommit, askWords, keptTo, newAccountKey, newKeys, newPart, newRecoveryKey, oneTimePair, openTo, wrapPasskey, wrapRecovery, wrapTo } from '@inflite/crypto';
+import { askCommit, askWords, keptTo, newAccountKey, newKeys, newPart, newRecoveryKey, oneTimePair, openTo, wrapPasskey, wrapRecovery, wrapTo, newSeed, openKeys, secondOf } from '@inflite/crypto';
 import { hashText, newId, secret } from '@inflite/server';
 import { testDb, tester } from '@inflite/server/testing.ts';
 import type { Env } from '../../src/env.ts';
@@ -17,6 +17,8 @@ export function world(o: { gen1?: false | NonNullable<Env['GEN1']>; owner?: stri
   const stand = new Gen1(), env: Env = { DB: testDb(migrations), KEEP_KEY: 'keep-key-for-tests-0123456789abcdef', RP_ID: 'inflite.ai', ORIGINS: 'https://2.inflite.ai', OWNER_GEN1: o.owner, ...(o.gen1 === false ? {} : { GEN1: o.gen1 ?? stand, GEN2_KEY }) };
   return { env, db: env.DB, gen1: stand, t: tester('identity', handlers, env), row: <T = Record<string, unknown>>(sql: string, ...v: unknown[]) => env.DB.prepare(sql).bind(...v).first<T>() };
 }
+/** The two public halves that an account's row has. The second key's is with what's sealed (second.test.ts). */
+export const twoOf = ({ box, sign }: { box: string; sign: string }) => ({ box, sign });
 export const cookieOf = (r: Reply) => { const l = r.ok && r.cookie?.find((x) => x.startsWith('__Host-inflite=')); return l ? l.slice(15).split(';')[0]! : ''; };
 export async function did<T = unknown>(p: Promise<Reply>): Promise<T> { const r = await p; if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`); return r.body as T; }
 /** The code it was refused with. Not being refused fails the test. */
@@ -57,19 +59,21 @@ export async function carryOn(w: World, a: Theirs, cookie = [...a.cookies][0]!) 
 /* ---- helping someone back in, each side doing what its device does ---- */
 export type Asker = Awaited<ReturnType<typeof asking>>;
 export async function asking(w: World, account: string, /** who they say they're asking */ helper?: string, /** one of theirs that this takes the place of */ instead?: { id: string; secret: string }, /** as someone else answered that */ wrong = true) {
-  const pair = await oneTimePair(), nonce = newPart(), commit = await askCommit(pair.key, nonce), r = await w.t.call(null, 'recover.start', { body: { account, by: 'trusted', commit, ...(helper ? { helper } : {}), ...(instead ? { instead: { id: instead.id, secret: instead.secret, ...(wrong ? { wrong } : {}) } } : {}) } }), s = await did<{ id: string; secret: string }>(Promise.resolve(r)); let part = '';
-  const wait = (shown = false) => w.t.ok(null, 'recover.wait', { params: { id: s.id }, body: { secret: s.secret, ...(shown ? { key: pair.key, nonce } : {}) } });
-  return { ...s, pair, nonce, commit, r, wait, /** takes the helper's part, shows its own, and gives the words on its screen */ async words() { const a = await wait(); if (a.state !== 'answered') throw new Error(a.state); part ||= a.part!; await wait(true); return askWords(pair.key, nonce, part); } };
+  const pair = await oneTimePair(), seed = newSeed(), kem = await secondOf(seed), nonce = newPart(), commit = await askCommit(pair.key, nonce), r = await w.t.call(null, 'recover.start', { body: { account, by: 'trusted', commit, ...(helper ? { helper } : {}), ...(instead ? { instead: { id: instead.id, secret: instead.secret, ...(wrong ? { wrong } : {}) } } : {}) } }), s = await did<{ id: string; secret: string }>(Promise.resolve(r)); let part = '';
+  const wait = (shown = false) => w.t.ok(null, 'recover.wait', { params: { id: s.id }, body: { secret: s.secret, ...(shown ? { key: pair.key, nonce, kem } : {}) } });
+  return { ...s, pair, /** both of what it's opened with */ box: { key: pair.key, kems: [seed] }, nonce, commit, r, wait, /** takes the helper's part, shows its own, and gives the words on its screen */ async words() { const a = await wait(); if (a.state !== 'answered') throw new Error(a.state); part ||= a.part!; await wait(true); return askWords(pair.key, nonce, part); } };
 }
+/** What somebody's device opens with beside their private key. */
+export const boxOf = async (p: Pick<Person, 'ak' | 'keys'>) => ({ key: p.keys.keys.box, kems: [(await openKeys(p.ak, p.keys.sealed)).second!.seed] });
 /** One person chooses another. */
-export async function trust(w: World, p: Person, h: Person) { const x = await wrapTo(p.ak, 1, 'trusted', h.id, h.keys.keys.box); await w.t.ok(await who(w, p), 'keys.wrap', { params: { id: x.id }, body: x }); return x; }
+export async function trust(w: World, p: Person, h: Person) { const x = await wrapTo(p.ak, 1, 'trusted', h.id, h.keys.keys.box, h.keys.keys.kem); await w.t.ok(await who(w, p), 'keys.wrap', { params: { id: x.id }, body: x }); return x; }
 /** The helper presses that they're talking to them. */
 export async function answered(w: World, h: Person, account: string) {
   const a = await who(w, h), { asks } = await w.t.ok(a, 'recover.asks', { query: { waiting: 'yes' } }), ask = asks.find((x) => x.account === account); if (!ask) throw new Error('nobody’s asking'); const part = newPart(), r = await w.t.ok(a, 'recover.answer', { body: { account, ids: ask.requests.map((x) => x.id), part } });
-  const held = new Map(ask.requests.map((x) => [x.id, x.commit])), ak = await openTo(r.wrap, h.keys.box.privateKey);
+  const held = new Map(ask.requests.map((x) => [x.id, x.commit])), ak = await openTo(r.wrap, h.keys.box.privateKey, await boxOf(h));
   /** Finds the request with those words, among the ones it held before it gave its part. */
   const find = async (said: string) => { const now = (await w.t.ok(a, 'recover.asks')).asks.find((x) => x.account === account); for (const x of now?.requests ?? []) if (x.key && x.nonce && held.has(x.id) && await keptTo(held.get(x.id)!, x.key, x.nonce) && await askWords(x.key, x.nonce, part) === said) return x; return null; };
-  return { a, ask, part, wrap: r.wrap, ak, find, help: async (said: string, o: Record<string, unknown> = {}) => { const x = await find(said); if (!x) throw new Error('no request has those words'); return w.t.call(a, 'recover.help', { params: { id: x.id }, body: { yes: true, account, code: said, wrap: await wrapTo(ak, r.wrap.epoch, 'device', x.id, x.key!), ...o } }); } };
+  return { a, ask, part, wrap: r.wrap, ak, find, help: async (said: string, o: Record<string, unknown> = {}) => { const x = await find(said); if (!x) throw new Error('no request has those words'); return w.t.call(a, 'recover.help', { params: { id: x.id }, body: { yes: true, account, code: said, wrap: await wrapTo(ak, r.wrap.epoch, 'device', x.id, x.key!, x.kem), ...o } }); } };
 }
 /** All of it, up to the helper's yes. */
 export async function helped(w: World, h: Person, p: Person, name = p.name) { const s = await asking(w, name), on = await answered(w, h, p.id); await did(on.help(await s.words())); return s; }
