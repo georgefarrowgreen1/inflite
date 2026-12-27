@@ -1,0 +1,10 @@
+/* Which icon InFlite has: its picture, and its name under it. */
+.i-icon-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); padding: var(--s3); border-radius: var(--r-card); background: var(--surface); }
+.i-icon-pick button { display: grid; justify-items: center; gap: var(--s2); padding: var(--s2) 0; border: 0; border-radius: var(--s3); background: none; color: var(--mut); font: inherit; font-size: var(--t2); cursor: pointer; }
+.i-icon-pick img { width: 64px; height: 64px; border-radius: var(--s4); box-shadow: 0 0 0 1px var(--line); }
+.i-icon-pick button[aria-checked="true"] { color: var(--ink); font-weight: var(--bold); } .i-icon-pick button[aria-checked="true"] img { outline: 2px solid var(--ink); outline-offset: 3px; }
+.i-icon-pick button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.i-icon-pick img[data-in="dark"], :root[data-theme="dark"] .i-icon-pick img[data-in="light"] { display: none; } :root[data-theme="dark"] .i-icon-pick img[data-in="dark"] { display: block; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .i-icon-pick img[data-in="light"] { display: none; } :root:not([data-theme="light"]) .i-icon-pick img[data-in="dark"] { display: block; } }
+:is(.i-pane, .i-sheet) .i-icon-pick { background: var(--ground); }
+@media (forced-colors: active) { .i-icon-pick button[aria-checked="true"] img { outline-color: Highlight; } }

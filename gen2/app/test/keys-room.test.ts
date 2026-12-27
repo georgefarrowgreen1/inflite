@@ -7,7 +7,7 @@ const written = HTML.match(/<meta name="viewport" content="([^"]*)"/)![1]!, SHOR
 /** What the page asks of a browser once theme.js has run in it. */
 const asked = (iphone: boolean, theme: string | null = null) => {
   const view = { content: written }, root = { dataset: {} as Record<string, string> };
-  runInNewContext(read('theme.js'), { localStorage: { getItem: () => { if (theme === 'off') throw new Error('storage is off'); return theme; } }, CSS: { supports: (k: string, v: string) => iphone && k === '-webkit-touch-callout' && v === 'none' }, document: { documentElement: root, querySelector: (q: string) => q === 'meta[name=viewport]' ? view : null } });
+  runInNewContext(read('theme.js'), { localStorage: { getItem: () => { if (theme === 'off') throw new Error('storage is off'); return theme; } }, CSS: { supports: (k: string, v: string) => iphone && k === '-webkit-touch-callout' && v === 'none' }, document: { documentElement: root, querySelector: (q: string) => q === 'meta[name=viewport]' ? view : q.startsWith('[rel=') ? {} : null }, matchMedia: () => ({ matches: false }), MutationObserver: class { observe() {} } });
   return view.content;
 };
 test('an iPhone is never asked to make the page shorter for its keyboard', () => {

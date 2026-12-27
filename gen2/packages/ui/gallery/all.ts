@@ -29,6 +29,7 @@ import { views as likes } from './likes.tsx';
 import { views as store } from './store.tsx';
 import { views as drawn } from './drawn.tsx';
 import { views as season } from './season.tsx';
+import { views as iconPick } from './icon-pick.tsx';
 
 export type Views = Record<string, ComponentType>;
-export const all: Record<string, Views> = { ground, chart, view, week, find, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb, today, lakeside, worth, ask, reach, likes, store, drawn, season };
+export const all: Record<string, Views> = { ground, chart, view, week, find, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb, today, lakeside, worth, ask, reach, likes, store, drawn, season, iconPick };
