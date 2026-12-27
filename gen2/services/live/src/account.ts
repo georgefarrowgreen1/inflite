@@ -1,7 +1,7 @@
 // One of these for each account: its open streams, its connections, and one clock for whatever is due next. All that
 // happens to a connection happens here, in one place at a time, so a sync, a pause and a new sign-in can't cross.
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
-import { Refused, SignedOut, TryLater, callIt, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Pull, type Touched } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, callIt, type Actor, type Api, type BodyOf, type Connector, type Given, type LiveNote, type Mark, type MoveId, type Pull, type Takes, type Touched } from '@inflite/contract';
 import { background, hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
 import { apply, applyNights, fitnessHere, type Applied } from './apply.ts';
 import { endRiding, heedRiding } from './astra.ts';
@@ -26,14 +26,15 @@ import { Stopped, apiFor, bytes } from './runtime.ts';
 import { publicUrl } from './safe.ts';
 import { enqueue, tellAll } from './tell.ts';
 import { STORE, holding, tend } from './store.ts';
-import { AWAY, actorOf, asking, backoff, broke, isAway, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
+import { AWAY, actorOf, asking, backoff, broke, isAway, setting, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'startAll', 'goOn', 'notNow', 'peek', 'answer', 'goBack', 'stir', 'mornings', 'access', 'depart', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'rang', 'give', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'startAll', 'goOn', 'notNow', 'peek', 'answer', 'goBack', 'stir', 'mornings', 'access', 'depart', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
 type State = Pick<DurableObjectState, 'getWebSockets' | 'acceptWebSocket'> & { storage: Pick<DurableObjectStorage, 'sql' | 'setAlarm' | 'deleteAlarm' | 'deleteAll'> };
+type Asked = BodyOf<'connections.give'>['what'];
 interface Kept { fields?: Record<string, string>; tokens?: Tokens }
 interface Run { id: string; full: boolean; stop: AbortController; done: Promise<void>; /** when it's read next if this never ends */ again?: number }
 interface Seat { access: string; since: number }
@@ -315,7 +316,7 @@ export class Account {
       if (!r && !here.has(c.id) && c.kind === 'inflite' && c.signIn.how === 'none' && !c.soon && actor.gen1) { await this.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(this.account, c.id, now).run(); r = await rowOf(this.env, this.account, c.id) ?? undefined; }
       if (r?.state === 'ending') this.sooner(`end:${c.id}`, now);
       if (!live(r ?? null) || !c.pull && !c.push && !c.store) continue;
-      const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (this.recall(`off:${c.id}`)) this.sooner(name, now); else if (actor.gen1 && this.recall(`out:${c.id}`)) { this.forget(`out:${c.id}`); this.sooner(name, now); } else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
+      const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (this.recall(`off:${c.id}`)) this.sooner(name, now); else if (actor.gen1 && this.recall(`out:${c.id}`)) { this.forget(`out:${c.id}`); this.sooner(name, now); } else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(this.env, c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
     }
     this.sooner('rules', now + 30e3); if (this.due('tidy') === undefined) this.timer('tidy', now + DAY * this.d.random());
     if (this.recall('devices')) for (const t of ['alerts', 'morning', 'prices']) if (this.due(t) === undefined) this.timer(t, now);
@@ -360,8 +361,8 @@ export class Account {
   private async mailed(c: Connector, actor: Actor) { if (c.kind === 'mail' && !await mayMail(this.env, actor)) throw new Refused('not_allowed', NO_MAIL); }
   private async connect(c: Connector, actor: Actor, kept: Kept, keyHash: string | null = null, called?: string) {
     await this.mailed(c, actor);
-    const now = this.d.now(), stop = new AbortController(), h = haul(); let who: string | null = null;
-    if (c.who) try { const w = await within(c.who({ api: this.door(c, { ...actor, via: 'connector' }, kept, stop.signal, h, async (bad) => { if (bad) throw new SignedOut(); return kept.tokens!.access; }) }), 45e3); if (w === undefined) throw new TryLater(); who = (called?.trim() || w).slice(0, 320) || null; } catch (e) {
+    const now = this.d.now(), stop = new AbortController(), h = haul(); let who: string | null = null, there: string | null = null;
+    if (c.who) try { const w = await within(c.who({ api: this.door(c, { ...actor, via: 'connector' }, kept, stop.signal, h, async (bad) => { if (bad) throw new SignedOut(); return kept.tokens!.access; }) }), 45e3); if (w === undefined) throw new TryLater(); if (typeof w !== 'string') there = w.there.slice(0, 100) || null; who = (called?.trim() || (typeof w === 'string' ? w : w.name)).slice(0, 320) || null; } catch (e) {
       if (e instanceof Refused && e.code !== 'source_signed_out') throw e;
       if (e instanceof SignedOut || e instanceof Refused) throw new Refused('cannot', c.signIn.how === 'fields' ? `${callIt(c.name, true)} didn’t accept that. Check it and try again.` : `${callIt(c.name, true)} didn’t let InFlite in. Try again.`);
       if (!(e instanceof TryLater)) broke('who', e, { connector: c.id }); throw new Refused('source_down', `${callIt(c.name, true)} isn’t answering. Try again in a few minutes.`);
@@ -369,14 +370,15 @@ export class Account {
     // (whose Drive it may be is core's to say: it knows where their files are)
     if (c.store) { await this.halt(c.id); await this.spread((await asking(this.env.CORE, system(this.account), 'drive.on', { body: { who: who ?? c.name } })).touched); }
     await this.halt(c.id); const had = await rowOf(this.env, this.account, c.id);
-    const same = !going(had) || c.many || (who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
+    const same = !going(had) || c.many || (there && had.there ? had.there === there : who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
     // (someone else's sign-in: what the last one gave isn't this one's)
     if (!same) await this.clearAway(c, false, true);
     if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
     if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
-    await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6)
-      ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
-      .bind(this.account, c.id, kept.fields || kept.tokens ? await this.lockUp(c.id, kept) : null, keyHash, who, now, going(had) && same ? 1 : 0).run();
+    const takes = c.takes?.(kept.tokens?.scope);
+    await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made, there, takes) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6, ?8, ?9)
+      ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, there = ?8, takes = ?9, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
+      .bind(this.account, c.id, kept.fields || kept.tokens ? await this.lockUp(c.id, kept) : null, keyHash, who, now, going(had) && same ? 1 : 0, there, takes?.length ? JSON.stringify(takes) : null).run();
     // (one that began with the last sign-in, while this was being done, ends here, and what it was part way through sending isn't gone on with in somebody else's)
     if (c.store) { await this.halt(c.id); if (!same) this.forget(`going:${c.id}`); }
     this.tokens.delete(c.id); this.forget(`begun:${c.id}`); this.forget(`quiet:${c.id}`); await this.log(c.id, 'connected', 'Connected');
@@ -426,7 +428,7 @@ export class Account {
     if (c && r.secret) { const k = await this.open(r).catch(() => null); if (k?.tokens && !(c.store && (await holding(this.env, system(this.account)))?.count)) await this.letGo(c, k.tokens); await this.env.DB.prepare('UPDATE connections SET secret = NULL WHERE account = ?1 AND id = ?2').bind(this.account, id).run(); }
     await this.clearAway(c ?? { id, kind: 'other' }, !!r.keep);
     await this.env.DB.batch([
-      this.env.DB.prepare("UPDATE connections SET state = 'off', who = NULL, cursor = NULL, note = NULL, fails = 0, read = 0, changed = 0, last = NULL WHERE account = ?1 AND id = ?2").bind(this.account, id),
+      this.env.DB.prepare("UPDATE connections SET state = 'off', who = NULL, there = NULL, takes = NULL, cursor = NULL, note = NULL, fails = 0, read = 0, changed = 0, last = NULL WHERE account = ?1 AND id = ?2").bind(this.account, id),
       this.env.DB.prepare('DELETE FROM log WHERE account = ?1 AND connection = ?2').bind(this.account, id),
     ]);
     // (files still there open again when it's connected again, so Google isn't told to forget InFlite)
@@ -567,7 +569,7 @@ export class Account {
       if (part && !more) { const r = await settled(this.hands(signal), actor, c, api); if (r) { sum.removed += r.removed; h.touched.push(...r.touched); } }
       stopped();
     } catch (e) { if (signal.aborted || e instanceof Stopped) return; await this.failed(c, row, e, full); return; } finally { await this.flush(h); }
-    const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : soon ? now + soon * 1000 : now + this.pace(here ? 60 : every(c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
+    const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : soon ? now + soon * 1000 : now + this.pace(here ? 60 : every(this.env, c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
     await this.env.DB.prepare("UPDATE connections SET state = 'on', fails = 0, note = ?3, last = ?4, next = ?5, read = read + ?6 WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')").bind(this.account, id, note, now, Math.round(next), count).run();
     if (signal.aborted) return;
     this.next(id, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); if (c.record || c.upload) this.sooner('rides', now + 1000); }
@@ -656,6 +658,31 @@ export class Account {
       if (stop.signal.aborted || e instanceof Stopped) return null; if (!(e instanceof SignedOut) && !(e instanceof Refused && e.code === 'source_signed_out')) throw e; await this.failed(c, row, e, true); return null;
     } finally { this.runs.delete(r); done(); await this.flush(h); }
   }
+  /** A service says it has something new: read it now, or as soon as what's going on with it is done. (It may say so several times over of one ride, so there's a moment for them all to come) */
+  rang(id: string) { if (this.removing || !this.account) return; this.sooner(`sync:${id}`, this.d.now() + 5000); }
+  /** Puts a workout or a route there, while they wait. */
+  async give(actor: Actor, id: string, what: Asked): Promise<void> {
+    const c = connectorOf(this.d, id), row = await rowOf(this.env, this.account, id), name = callIt(c.name, true); if (!c.give || !going(row)) throw new Refused('cannot', `${name} isn’t connected.`);
+    if (row.state === 'signed-out') throw new Refused('source_signed_out', `Sign in to ${callIt(c.name)} again first.`); if (row.paused) throw new Refused('cannot', `${name} is paused. Start it again first.`);
+    if (!(JSON.parse(row.takes ?? '[]') as Takes[]).includes(what.kind)) throw new Refused('not_allowed', `${name} hasn’t said InFlite may send it ${what.kind}s. Connect it again to allow that.`);
+    const given = await this.ready(actor, what), h = haul(), stop = new AbortController(); let done!: () => void; const r: Run = { id, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
+    try {
+      if (await within(c.give({ what: given, api: this.door(c, actor, await this.open(row), stop.signal, h) }).then(() => true), 50e3) === undefined) throw new TryLater();
+      await this.log(id, 'changed', `Sent “${(given.kind === 'route' ? given.title : given.workout.name).slice(0, 100)}”`, 1); await this.env.DB.prepare('UPDATE connections SET changed = changed + 1 WHERE account = ?1 AND id = ?2').bind(this.account, id).run(); this.noteConnections();
+    } catch (e) {
+      if (stop.signal.aborted || e instanceof Stopped) throw new Refused('cannot', `${name} was disconnected or paused.`);
+      if (e instanceof SignedOut) { await this.failed(c, row, e, true); throw new Refused('source_signed_out', `Sign in to ${callIt(c.name)} again first.`); } if (e instanceof Refused) throw e;
+      if (!(e instanceof TryLater)) broke('give', e, { connector: id }); throw new Refused('source_down', `${name} can’t take it just now. Try again in a few minutes.`);
+    } finally { stop.abort(); this.runs.delete(r); done(); }
+  }
+  /** What someone asked to send, with what a service needs to make sense of it. */
+  private async ready(actor: Actor, what: Asked): Promise<Given> {
+    if (what.kind === 'route') { let file: Uint8Array; try { file = Uint8Array.from(atob(what.file), (x) => x.charCodeAt(0)); } catch { throw new Refused('bad_request', 'That isn’t a route’s file.'); } if (new TextDecoder('latin1').decode(file.subarray(8, 12)) !== '.FIT') throw new Refused('bad_request', 'That isn’t a route’s file.'); return { ...what, file }; }
+    const now = this.d.now(), today = dayThere(actor.zone, now), day = what.day && what.day > today ? what.day : today, starts = what.starts && Date.parse(what.starts) > now ? what.starts : day === today ? iso(now) : `${day}T12:00:00.000Z`;
+    // (without them its own are used, so not being told is no reason not to send it)
+    const n = await asking(this.env.CORE, actor, 'fitness.numbers').then((x) => x.body.entries, () => []), latest = (k: 'ftp' | 'run') => n.filter((x) => x.what === k && x.day <= today).sort((a, b) => a.day < b.day ? 1 : -1)[0]?.value;
+    return { kind: 'workout', workout: what.workout, day, starts, ftp: latest('ftp'), run: latest('run') };
+  }
   /** Something a service sent. */
   async receive(id: string, body: unknown) {
     const c = connectorOf(this.d, id), row = await rowOf(this.env, this.account, id); if (!c.receive || !going(row)) throw new Refused('not_found');
@@ -711,7 +738,8 @@ export class Account {
 }
 
 const haul = (): Haul => ({ touched: [], tell: [], received: [], mail: 0, hurt: 0, later: 0 });
-const every = (c: Connector) => Math.max(1, c.every ?? (c.kind === 'inflite' ? 5 : 30));
+/** (one that says when it has something new is only looked at now and then, in case that was missed) */
+const every = (env: Env, c: Connector) => c.rings && setting(env, c.rings.word) ? 360 : Math.max(1, c.every ?? (c.kind === 'inflite' ? 5 : 30));
 const seat = (s: WebSocket): Seat => (s.deserializeAttachment() as Seat | null) ?? { access: '', since: 0 };
 function shut(s: WebSocket, code: number, why: string) { try { s.close(code, why); } catch { /* already closed */ } }
 /** Waits, but only so long. */

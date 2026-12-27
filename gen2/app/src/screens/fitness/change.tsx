@@ -90,8 +90,8 @@ function Along({ of, onClose }: { of: Of; onClose: () => void }) {
 }
 /** (made with a file for a bike computer, so it's fetched when it's asked for) */
 function Sending({ of, onClose }: { of: Of; onClose: () => void }) {
-  const [Send, set] = useState<ComponentType<{ id: string; workout: Session['workout']; day?: string; onClose: () => void }> | null>(null); useEffect(() => { let on = true; void load(() => import('../../parts/fit/send.tsx')).then((m) => { if (on) set(() => m.SendWorkout); }, () => { if (on) onClose(); }); return () => { on = false; }; }, []);
-  return Send ? <Send id={of.id} workout={of.workout} day={of.day} onClose={onClose} /> : <Sheet title="Send it" onClose={onClose}><Waiting lines={4} /></Sheet>;
+  const [Send, set] = useState<ComponentType<{ id: string; workout: Session['workout']; day?: string; starts?: string; onClose: () => void }> | null>(null); useEffect(() => { let on = true; void load(() => import('../../parts/fit/send.tsx')).then((m) => { if (on) set(() => m.SendWorkout); }, () => { if (on) onClose(); }); return () => { on = false; }; }, []);
+  return Send ? <Send id={of.id} workout={of.workout} day={of.day} starts={of.starts ?? undefined} onClose={onClose} /> : <Sheet title="Send it" onClose={onClose}><Waiting lines={4} /></Sheet>;
 }
 function EndIt({ onClose }: { onClose: () => void }) {
   const d = useDoing(); return <Sheet title="End this plan?" onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="go" disabled={!!d.busy || !online.value} onClick={() => { void d.run(endPlan).then((r) => { if (r.ok) onClose(); }); }}>{d.busy ? 'Ending it' : 'End this plan'}</Button></>}><Stack><Text>Your activities stay. What’s planned from tomorrow goes.</Text><NeedsConnection>Ending it needs a connection.</NeedsConnection><Trouble of={d.error} /></Stack></Sheet>;

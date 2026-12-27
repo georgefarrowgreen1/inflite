@@ -21,7 +21,7 @@ import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
 import { STORE, lookAt, readFrom } from './store.ts';
 import { tellAll } from './tell.ts';
-import { actorOf, broke, byScreen, inside, type Deps, type Env } from './types.ts';
+import { actorOf, broke, byScreen, inside, setting, type Deps, type Env } from './types.ts';
 
 const ok = { ok: true } as const, SENT = 10 * 1024 * 1024;
 /** Back on the page they left from, Connections or Storage, which says how it went: `on` or `not`, and which. */
@@ -60,7 +60,14 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   },
   'connections.end': async (c) => { await inside(c.env, c.mine, 'stop', c.params.id, !!c.query.keep); return ok; },
   'connections.log': async (c) => { const x = connectorOf(d, c.params.id); if (!offered(x, c.actor, await rowOf(c.env, c.mine, x.id) ?? undefined)) throw new Refused('not_found'); return { log: await readLog(c.env, c.mine, x.id) }; },
+  'connections.give': async (c) => { await inside(c.env, c.mine, 'give', c.actor, c.params.id, c.body.what); return ok; },
   'connections.send': async (c) => {
+    // (a service that rings for everyone at one address, with one word. What it says is only that there's something: it's asked what)
+    const rings = d.connectors.find((x) => x.id === c.params.id)?.rings; if (rings) {
+      const said = rings.read(await sent(c)), word = setting(c.env, rings.word); if (!word || !said || await hashText(said.word) !== await hashText(word)) throw new Refused('signed_out', 'InFlite doesn’t know who that’s from.');
+      const { results } = await c.env.DB.prepare("SELECT account FROM connections WHERE id = ?1 AND there = ?2 AND paused = 0 AND state IN ('on', 'failing') LIMIT 20").bind(c.params.id, said.there).all<{ account: string }>();
+      await Promise.all(results.map((r) => inside(c.env, r.account, 'rang', c.params.id))); return ok;
+    }
     // (the key says whose it is. A wrong one and a connection that isn't there answer alike)
     const key = /^Bearer\s+(ifk_[\w-]{20,100})$/i.exec(c.headers.authorization ?? '')?.[1], row = key ? await c.env.DB.prepare('SELECT account FROM connections WHERE key_hash = ?1 AND id = ?2').bind(await hashText(key), c.params.id).first<{ account: string }>() : null;
     if (!row) throw new Refused('signed_out', 'That key isn’t right. Make a new one in InFlite’s settings, under Connections.');

@@ -3,12 +3,12 @@
 // sync schedule, Day entries, search results and Ask's tools. (connectors/index.ts gives them all to live, as
 // `connectors: Connector[]`, in the order they're shown.)
 import type { Item, ItemData, ItemType, NewItem } from './items.ts';
-import type { Detail, Night, Recording, Sport } from './fitness.ts';
+import type { Detail, Night, Recording, Sport, Workout } from './fitness.ts';
 
 export type SignIn =
   | { how: 'none' }
   /** OAuth 2 with PKCE where the service has it. `id` and `secret` name settings of the live Worker, never the values. */
-  | { how: 'oauth'; authorize: string; token: string; revoke?: string; scopes: string[]; id: string; secret: string; extra?: Record<string, string>; pkce?: boolean }
+  | { how: 'oauth'; authorize: string; token: string; revoke?: string; /** `revoke` is asked with DELETE and the person's own sign-in, not told a token */ letsGo?: 'delete'; scopes: string[]; id: string; secret: string; extra?: Record<string, string>; pkce?: boolean }
   | { how: 'fields'; fields: { id: string; label: string; type: 'text' | 'email' | 'password' | 'url'; hint?: string; /** may be left empty */ optional?: boolean }[] }
   /** InFlite makes a key; the service sends to /v2/in/{id} with it. */
   | { how: 'key' };
@@ -82,6 +82,10 @@ export interface Store {
   /** what has changed since, by anyone's hand; with nothing to go from, all that's there as it is now. One that isn't among those isn't said to have gone */
   changes(o: { api: Api; since: string | null }): Promise<{ changes: Seen[]; next: string; more: boolean }>;
 }
+/** What a service can be handed to have ready on someone's device. `start` is where a route begins, and `file` its FIT course. */
+export type Takes = 'workout' | 'route';
+export type Given = { kind: 'workout'; workout: Workout; /** when it's for */ starts: string; day: string; /** what its steps are shares of: watts, or seconds a kilometre */ ftp?: number; run?: number }
+  | { kind: 'route'; id: string; title: string; start: { lat: number; lon: number }; distance: number; climb?: number; file: Uint8Array };
 export interface Connector {
   id: string; name: string; kind: 'inflite' | 'calendar' | 'contacts' | 'mail' | 'rides' | 'health' | 'files' | 'other';
   /** one line for the Connections page */
@@ -91,6 +95,8 @@ export interface Connector {
   signIn: SignIn; reads: ItemType[]; writes?: ItemType[];
   /** hosts it may reach; anything else is refused. `*.example.com` is any address under it; `*` is any public one, for an address the person types */
   hosts: string[];
+  /** those of them that only hand out files, by addresses of their own: the person's sign-in isn't sent there */
+  unsigned?: string[];
   /** more than one may be connected at once, each with an id of its own: `calendar-link~` and eight hex characters */
   many?: true;
   /** what it reads goes by whether their Fitness is here (`fitness`, above) */
@@ -104,7 +110,9 @@ export interface Connector {
   /** set while a service still has to approve InFlite: shown as coming, not connectable */
   soon?: string;
   /** who signed in, for the Connections page; also proves the sign-in works */
-  who?(o: { api: Api }): Promise<string>;
+  who?(o: { api: Api }): Promise<string | { name: string; /** the service's own id for them */ there: string }>;
+  /** It says when it has something new, at /v2/in/{id}. `word` names a setting of live's: what it has to say each time to be believed. Only that there's something is taken from it: what it is gets asked for */
+  rings?: { word: string; read(body: unknown): { word: string; there: string } | null };
   pull?(o: { since: string | null; api: Api }): Promise<Pull>;
   /** what it has of someone's money, counted afresh, for one that can be moved from */
   tally?(o: { api: Api }): Promise<Tally>;
@@ -118,6 +126,10 @@ export interface Connector {
   record?(o: { ref: string; /** when its list said it began */ starts?: string; api: Api }): Promise<{ bytes: Uint8Array; kind: Recording; name?: string } | null>;
   /** hands over a recording made or added here. Sent twice, it's there once */
   upload?(o: { bytes: Uint8Array; kind: 'fit' | 'gpx' | 'tcx'; id: string; title: string; sport: Sport; indoor: boolean; notes?: string; api: Api }): Promise<{ ref: string; had?: boolean }>;
+  /** what they've let InFlite put there, by the scopes they agreed to (or undefined, if it didn't say) */
+  takes?(scope: string | undefined): Takes[];
+  /** puts one there. Given twice, it's there once, as it was the last time */
+  give?(o: { what: Given; api: Api }): Promise<void>;
   /** something the service sent, for `key` connectors and webhooks */
   receive?(o: { body: unknown; api: Api }): Promise<Pull>;
 }

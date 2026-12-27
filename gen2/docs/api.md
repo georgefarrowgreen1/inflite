@@ -2780,6 +2780,15 @@ Disconnect, and delete its data. `connections.end`
 - Sent in the query: `{ keep?: "0" | "1" }`
 - Answer: `{ ok: true }`
 
+### POST /v2/connections/{id}/give
+
+Send a workout or a route straight to it. `connections.give`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ what: { kind: "workout", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, day?: string, starts?: string } | { kind: "route", id: string, title: string, start: { lat: number, lon: number }, distance: number, climb?: number, file: string } }`
+- Answer: `{ ok: true }`
+
 ### GET /v2/connections/{id}/log
 
 What it has read and changed. `connections.log`
@@ -3310,7 +3319,7 @@ At https://status.inflite.ai. How InFlite is, asked from outside it, and open to
 - **ChatMe**: `{ account: string, name: string, handle?: string, key: string | null, kem?: string, receipts: boolean, about: boolean, typing: boolean, notices: { marks: boolean, asks: boolean, names: boolean } }`
 - **ChatPerson**: `{ account: string, name: string, handle?: string, key: string | null, kem?: string, seen?: string, came: boolean, gen1?: string }`
 - **ChatRow**: `{ id: string, kind: "pair" | "group", name?: string, picture?: string, runs?: string, list: whole number, people: { account: string, joined: string, read?: string, readOn?: string, got?: string }[], fade?: 1 | 7 | 30, ended: boolean, left?: string, was?: string, mine: { read: string, unread: whole number, again: boolean, pinned: boolean, quiet?: string | "always", only?: "named" | "none" }, last?: string }`
-- **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number, many?: boolean }`
+- **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number, many?: boolean, takes?: ("workout" | "route")[] }`
 - **DayView**: `{ date: string, zone: string, weather: { place: string, hours: Hour[], say: string, day?: { sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", high: number, low: number, sunrise?: string, sunset?: string }, old?: string } | null, moments: Moment[] }`
 - **Entry**: `{ id: string, at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who: string, why?: string, say: string, item?: string, space: "me" | string, plan?: string, undo: "can" | "done" | "cannot", reason?: string }`
 - **Hour**: `{ time: string, at: string, temp: number, rain: boolean, mm: number, chance?: number, wind: number, gust?: number, dir?: number, feels?: number, uv?: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string }`

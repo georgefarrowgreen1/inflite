@@ -29,7 +29,7 @@ export function apiFor(o: Door): Api {
   const check = async (host: string) => { if (listed(host, c.hosts)) return; if (!any) throw new Refused('cannot', `${callIt(c.name, true)} tried to reach somewhere it isn’t allowed to.`); await checkHost(deps, host); };
   const go = async (url: string, init: RequestInit, token?: string): Promise<Response> => {
     try {
-      return await reach(deps, url, init, { check: (u) => check(u.hostname), together: (a, b) => listed(a.hostname, c.hosts) && listed(b.hostname, c.hosts), signal, wait: o.wait, most: o.most, sign: token ? (u, h) => { if (listed(u.hostname, c.hosts)) h.set('authorization', `Bearer ${token}`); } : undefined });
+      return await reach(deps, url, init, { check: (u) => check(u.hostname), together: (a, b) => listed(a.hostname, c.hosts) && listed(b.hostname, c.hosts), signal, wait: o.wait, most: o.most, sign: token ? (u, h) => { if (listed(u.hostname, c.hosts) && !listed(u.hostname, c.unsigned ?? [])) h.set('authorization', `Bearer ${token}`); } : undefined });
     } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${callIt(c.name, true)} isn’t answering`); }
   };
   const api: Api = {

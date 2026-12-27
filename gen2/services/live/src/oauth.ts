@@ -45,4 +45,11 @@ const client = (env: Env, s: OAuth) => ({ client_id: setting(env, s.id), client_
 export const exchange = async (env: Env, d: Deps, s: OAuth, code: string, verifier: string, back: string) => tokens(d, await post(d, s.token, { grant_type: 'authorization_code', code, redirect_uri: back, ...client(env, s), code_verifier: s.pkce === false ? undefined : verifier }));
 export const renew = async (env: Env, d: Deps, s: OAuth, refresh: string) => tokens(d, await post(d, s.token, { grant_type: 'refresh_token', refresh_token: refresh, ...client(env, s) }), refresh);
 /** Tells the service to forget InFlite. It may not answer; the connection ends here all the same. */
-export async function revoke(env: Env, d: Deps, s: OAuth, t: Tokens) { if (s.revoke) await post(d, s.revoke, { token: t.refresh ?? t.access, ...client(env, s) }).then((r) => r.body?.cancel()).catch(() => {}); }
+export async function revoke(env: Env, d: Deps, s: OAuth, t: Tokens) {
+  if (s.revoke && s.letsGo === 'delete') try {
+    // (it goes by the sign-in itself, which may have run out since it was last used)
+    const now = t.until && t.until - 60e3 < d.now() && t.refresh ? await renew(env, d, s, t.refresh) : t, host = new URL(s.revoke).host;
+    await (await reach(d, s.revoke, { method: 'DELETE', headers: { authorization: `Bearer ${now.access}`, accept: 'application/json' }, redirect: 'manual' }, { check: (u) => { if (u.host !== host) throw new Error('elsewhere'); }, wait: 15000, most: 256 * 1024 })).body?.cancel(); return;
+  } catch { return; }
+  if (s.revoke) await post(d, s.revoke, { token: t.refresh ?? t.access, ...client(env, s) }).then((r) => r.body?.cancel()).catch(() => {});
+}

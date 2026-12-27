@@ -107,6 +107,7 @@ The first time, queues, databases and secrets come before the first release: a W
 | `OWNER_GEN1` | identity | The owner’s first-generation account id. [Going live](docs/going-live.md) says how to find it. |
 | `HUB_KEY` | web | Optional. With it the first generation’s apps believe where a request came from, but only while their own Workers hold the same one. Today they hold none. |
 | `GOOGLE_ID`, `GOOGLE_SECRET` | live | Keeping files in someone’s own Google Drive. With `GOOGLE_WIDE` set to anything as well, Google Calendar, Contacts and Gmail, whose permissions Google has to review first. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://inflite.ai/v2/connections/<id>/back`. |
+| `WAHOO_WORD` | live | What Wahoo says to be believed when it tells InFlite, at `/v2/in/wahoo`, that someone has a new ride. Without it, rides are looked for every half hour. |
 | `APNS_KEY_ID`, `APNS_KEY` | live | Notifications in the iPhone app. |
 
 Staging needs `KEEP_KEY`, in the same three, and a `GEN2_KEY` of its own, shared with what stands in for the first generation there (below), not with the real one. The iPhone app’s name, `APPLE_APP`, isn’t a secret: it’s in web’s and live’s `wrangler.jsonc`.

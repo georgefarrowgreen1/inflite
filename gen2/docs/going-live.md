@@ -60,6 +60,7 @@ Then the secrets, each with `npx wrangler secret put NAME --env=""` in the servi
 | `KEEP_KEY` | identity, mail, live | A new one in each. **Never change one**: what it locked can’t be opened again. Keep them in your password manager |
 | `OWNER_GEN1` | identity | Your account id in the first generation (below) |
 | `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://inflite.ai/v2/connections/<id>/back`. Google’s two are for Drive, where `<id>` is `google-drive`; its Calendar, Contacts and Gmail wait for `GOOGLE_WIDE` too, set once Google has reviewed those permissions. Strava takes one callback domain: `inflite.ai` |
+| `WAHOO_WORD` | live | Optional. The word Wahoo says when someone has a new ride, so that it’s read within seconds: any long random text, the same here and in the app’s settings at Wahoo, whose webhook address is `https://inflite.ai/v2/in/wahoo`. Without it, Wahoo is looked at every half hour |
 
 **Finding your account id.** This only reads. It lists the first generation’s oldest accounts: copy the `id` beside your own name, exactly.
 
