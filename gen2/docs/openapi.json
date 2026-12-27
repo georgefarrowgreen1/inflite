@@ -3577,10 +3577,18 @@
           "pattern": "^[A-Za-z0-9_-]*$"
          },
          "kem": {
-          "type": "string",
-          "minLength": 1579,
-          "maxLength": 1579,
-          "pattern": "^[A-Za-z0-9_-]*$"
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1579,
+            "maxLength": 1579,
+            "pattern": "^[A-Za-z0-9_-]*$"
+           },
+           {
+            "type": "string",
+            "const": "lost"
+           }
+          ]
          },
          "others": {
           "type": "boolean"
@@ -3890,10 +3898,18 @@
           "$ref": "#/components/schemas/SealedSent"
          },
          "kem": {
-          "type": "string",
-          "minLength": 1579,
-          "maxLength": 1579,
-          "pattern": "^[A-Za-z0-9_-]*$"
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1579,
+            "maxLength": 1579,
+            "pattern": "^[A-Za-z0-9_-]*$"
+           },
+           {
+            "type": "string",
+            "const": "lost"
+           }
+          ]
          },
          "proofs": {
           "type": "object",

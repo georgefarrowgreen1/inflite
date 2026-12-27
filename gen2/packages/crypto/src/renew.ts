@@ -2,7 +2,7 @@
 // one would have both. The old ones do go under the new, so that what they locked still opens on this person's devices.
 import type { NewWrap } from './wraps.ts';
 import { accountKey, b64u, check, context, epochOf, json, readU32, unb64u, utf8, type Bytes } from './bytes.ts';
-import { lockChat, lockSecret, newKeys, openKeys, openSecret, type Sealed } from './keys.ts';
+import { lockChat, lockSecret, newKeys, openKeys, openSecret, type Sealed, type Second } from './keys.ts';
 import { ECDH, importPair, privateJwk, type PrivateJwk } from './pairs.ts';
 import { secondOf, seedOf, type Seed } from './second.ts';
 import { newAccountKey } from './wraps.ts';
@@ -20,7 +20,10 @@ export async function openWas(ak: Uint8Array, sealed: Sealed[]): Promise<Was> {
 /** Which account key a sealed note takes. */
 export const noteEpoch = (sealed: string): number => { const b = unb64u(sealed.slice(0, 8), 'wrong_key'); check(b.length === 6, 'wrong_key'); return readU32(b, 1); };
 
-export interface Renewed { ak: Uint8Array; epoch: number; keys: { box: string; sign: string; kem: string }; /** the public half of the Chat key, which stays as it was */ chat: string; /** the public half of the second key that went with the old one, which is in `was` now */ kem?: string; sealed: Sealed[] }
+/** What's said of a second key that won't open, in place of its public half: nobody can carry it, and it's no reason to keep an account key that somebody else has. */
+const LOST = 'lost';
+export const carried = async (k: { second: Second | null; secondShut: boolean }): Promise<{ kem?: string }> => k.second ? { kem: await secondOf(k.second.seed) } : k.secondShut ? { kem: LOST } : {};
+export interface Renewed { ak: Uint8Array; epoch: number; keys: { box: string; sign: string; kem: string }; /** the public half of the Chat key, which stays as it was */ chat: string; /** the public half of the second key that went with the old one, which is in `was` now. `LOST`: there was one, and it won't open */ kem?: string; sealed: Sealed[] }
 /** The next account key, with `box` and `sign` to go with it. The Chat key and Ask's are the same ones, locked again. `to`: its number, when that isn't
  *  the next one: an earlier key's takes the one after whichever is in use, so that no number is ever two keys'. */
 export async function renewKeys(ak: Uint8Array, epoch: number, sealed: Sealed[], to = epoch + 1): Promise<Renewed> {
@@ -29,7 +32,7 @@ export async function renewKeys(ak: Uint8Array, epoch: number, sealed: Sealed[],
   const was = await lockSecret(next, to, 'was', utf8(JSON.stringify({ ...b, ak: { ...b.ak, [epoch]: b64u(accountKey(ak)) }, box: [privateJwk(mine), ...b.box], ...(old.second || b.kem ? { kem: [...(old.second ? [b64u(old.second.seed)] : []), ...(b.kem ?? [])] } : {}) } satisfies Before)));
   // (one that won't open never held anything: Ask starts with a new one)
   const kept = ask && await openSecret(ak, ask).then((bytes) => lockSecret(next, to, 'ask', bytes), () => lockSecret(next, to, 'ask', newAccountKey()));
-  return { ak: next, epoch: to, keys: k.keys, chat: chat.pub, ...(old.second ? { kem: await secondOf(old.second.seed) } : {}), sealed: [...k.sealed, chat.sealed, was, ...(kept ? [kept] : [])] };
+  return { ak: next, epoch: to, keys: k.keys, chat: chat.pub, ...await carried(old), sealed: [...k.sealed, chat.sealed, was, ...(kept ? [kept] : [])] };
 }
 
 export interface Renewal { from: number; keys: { box: string; sign: string; kem?: string }; chat: string; kem?: string; others: boolean; sealed: Sealed[]; wraps: NewWrap[] }

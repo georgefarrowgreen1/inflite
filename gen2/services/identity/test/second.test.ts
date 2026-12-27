@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { testActor } from '@inflite/server/testing.ts';
 import { b64u } from '@inflite/crypto/bytes.ts';
-import { lockSecond, newSeed, oneTimePair, openKeys, openTo, openWas, proveOpened, renewKeys, renewalText, secondOf, secondText, wrapPasskey, wrapRecovery, newRecoveryKey, wrapTo, type Renewal, type Sealed } from '@inflite/crypto';
+import { lockSecond, newAccountKey, newSeed, oneTimePair, openKeys, openTo, openWas, proveOpened, renewKeys, renewalText, secondOf, secondText, wrapPasskey, wrapRecovery, newRecoveryKey, wrapTo, type Renewal, type Sealed } from '@inflite/crypto';
 import { asking, answered, boxOf, did, join, trust, who, world, type Person, type World } from './support/people.ts';
 
 const code = (r: { ok: boolean; error?: { code: string } }) => r.ok ? 'fine' : r.error!.code, itself = testActor({ account: 'acc_inflite', via: 'system', access: '', fresh: false });
@@ -27,6 +27,14 @@ test('a new account key made without the second one another device has just put 
   const all: Renewal = { from: 1, others: false, keys: next.keys, chat: next.chat, sealed: next.sealed, wraps: [await wrapPasskey(next.ak, 2, p.passkey, await p.on.prf(p.passkey)), await wrapRecovery(next.ak, 2, words)] }, send = async (x: Renewal) => code(await w.t.call(a, 'keys.replace', { body: { ...x, proof: await proveOpened(sign, await renewalText(x)) } }));
   assert.equal(next.kem, undefined); assert.equal(await send(all), 'cannot'); assert.equal((await w.t.ok(a, 'keys.get')).epoch, 1);
   const again = await renewKeys(p.ak, 1, (await w.t.ok(a, 'keys.get')).sealed as Sealed[]); assert.equal(again.kem, had.pub); assert.equal(await send({ ...all, keys: again.keys, kem: again.kem!, sealed: again.sealed, wraps: [await wrapPasskey(again.ak, 2, p.passkey, await p.on.prf(p.passkey))] }), 'fine');
+});
+test('a second key that’s wrong, put there by somebody else who had the account key, is no way to keep theirs from being replaced', async () => {
+  const w = world(); for (const [n, name] of ['one that won’t open', 'one with another’s public half'].entries()) {
+    const p = await older(w, await join(w, `Maya ${n}`)), a = { ...await who(w, p), fresh: true }, { sign } = await openKeys(p.ak, p.keys.sealed), { sealed: { name: _, ...body } } = await lockSecond(n ? p.ak : newAccountKey(), 1, true), pub = await secondOf(newSeed()); await w.t.ok(a, 'keys.seal', { params: { name: 'kem' }, body: { ...body, pub, proof: await proveOpened(sign, await secondText(body, pub)) } });
+    const had = (await w.t.ok(a, 'keys.get')).sealed as Sealed[], next = await renewKeys(p.ak, 1, had); if (n) assert.notEqual(next.kem, pub); else assert.equal(next.kem, 'lost');
+    const all: Renewal = { from: 1, others: true, keys: next.keys, chat: next.chat, kem: next.kem!, sealed: next.sealed, wraps: [await wrapPasskey(next.ak, 2, p.passkey, await p.on.prf(p.passkey))] }, { kem: _k, ...quiet } = all, send = async (x: Renewal) => code(await w.t.call(a, 'keys.replace', { body: { ...x, proof: await proveOpened(sign, await renewalText(x)) } as never }));
+    assert.equal(await send(quiet), 'cannot', name); assert.equal(await send(all), 'fine', name);
+  }
 });
 test('two devices at once: one of them is taken', async () => {
   const w = world(), p = await older(w, await join(w)), a = await who(w, p), all = await Promise.all([put(p), put(p), put(p)]), r = await Promise.all(all.map((body) => w.t.call(a, 'keys.seal', { params: { name: 'kem' }, body }))); assert.deepEqual(r.map(code).sort(), ['changed_elsewhere', 'changed_elsewhere', 'fine']);

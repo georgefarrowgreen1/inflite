@@ -339,7 +339,7 @@ Set up the account key on an account that has none. `keys.start`
 A new account key in place of one someone else may have. Every other locked copy goes. `keys.replace`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
-- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string, kem?: string }, chat: string, kem?: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
+- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string, kem?: string }, chat: string, kem?: string | "lost", others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/keys/earlier
@@ -354,7 +354,7 @@ The locked copies of the account key you had before you started again, while the
 Bring your earlier account key back beside the one you have, so that what it locked opens again. `keys.join`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
-- Sent in the body: `{ epoch: whole number, was: Sealed, kem?: string, proofs: { now: string, then: string } }`
+- Sent in the body: `{ epoch: whole number, was: Sealed, kem?: string | "lost", proofs: { now: string, then: string } }`
 - Answer: `{ ok: true }`
 
 ### PUT /v2/keys/wraps/{id}

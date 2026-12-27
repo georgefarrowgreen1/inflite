@@ -94,7 +94,7 @@ export const earlier: Pick<Handlers<'identity', Env>, 'keys.earlier' | 'keys.joi
     if (b.was.name !== 'was') throw new Refused('bad_request', 'That locked key isn’t right.', { field: 'was' }); fits(b.was, a.epoch, 64000);
     const from = await db.prepare("SELECT iv, box FROM sealed WHERE account = ? AND name = 'was'").bind(a.id).first<{ iv: string; box: string }>(), text = await joinText(o.epoch, a.epoch, b.was, from, b.kem);
     // (made from an older copy of the earlier one, or by a page from before there were second keys, it would leave that behind, and what's locked to it)
-    if ((o.sealed.find((s) => s.name === 'kem')?.pub ?? undefined) !== b.kem) throw new Refused('cannot', 'Some of what your earlier key opens would be left behind, so nothing’s changed. Close InFlite, open it again, and then try.', { field: 'kem' });
+    if (o.sealed.some((s) => s.name === 'kem') !== !!b.kem) throw new Refused('cannot', 'Some of what your earlier key opens would be left behind, so nothing’s changed. Close InFlite, open it again, and then try.', { field: 'kem' });
     if (!await checkOpened(a.sign!, text, b.proofs.now) || !await checkOpened(o.sign, text, b.proofs.then)) throw new Refused('not_allowed', 'Both of your keys have to be open on this device, just as they are now. Try again.', { field: 'proofs' });
     const again = (await helpedBy(db, a.id)).filter((x) => x.shut === o.epoch).map((x) => x.account);
     if (!await sure(db, [

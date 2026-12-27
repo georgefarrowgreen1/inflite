@@ -228,7 +228,8 @@ For when someone else may have it. A device with the AK open does it, and nothin
   from, keys.box, keys.sign, chat, others, number of sealed, …, number of wraps, …)`)), where `others` is 1 or 0; each sealed
   secret, in the order of their names, adds name, iv, box, epoch; each wrap, in the order of their ids, adds id, kind, for, alg,
   salt, iv, box, epoch, proof, with an empty string for what it hasn't got. With a second key, `kem` and the new one's public half come last, and then `was` and the old one's, if it had one.
-  The server refuses it if that isn't the one it has: another device may have put it there since, and what's locked to it would never open again. It's the same for `join`.
+  The server
+  refuses it if there's one that isn't said: another device may have put it there since, and what's locked to it would never open again. One that won't open is said to be `lost`, and doesn't stop anything. It's the same for `join`.
 - Afterwards each sealed note is opened with the AK for its own epoch (bytes 1–4), from `was` when it's an older one, and locked
   again with the new one. Until that's done both open. A device goes on doing it whenever it has the key open, so it can stop anywhere.
 - A device that holds an older AK than the account's epoch seals nothing with it, and forgets it, unless that one has been put

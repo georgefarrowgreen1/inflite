@@ -8,7 +8,7 @@ export { oneTimePair, type PrivateJwk, type PublicJwk } from './pairs.ts';
 export { checkSecond, newSeed, secondOf, type Seed } from './second.ts';
 export { lockNote, openNote, type Note } from './notes.ts';
 export { PIECE_MORE, lockPiece, lockUnsent, openPiece, openUnsent, type Piece, type Unsent } from './unsent.ts';
-export { joinText, joinWas, noteEpoch, openWas, renewKeys, renewalText, type Held, type Renewal, type Renewed, type Was } from './renew.ts';
+export { carried, joinText, joinWas, noteEpoch, openWas, renewKeys, renewalText, type Held, type Renewal, type Renewed, type Was } from './renew.ts';
 export { askCommit, askWords, keptTo, keyWords, newPart } from './words.ts';
 export { gen1, type Vault } from './gen1.ts';
 export { listAgrees, listHash, mineOf, openFile, openKept, openSaid, openShown, safety, sameList, sealFile, sealKept, sealSaid, takeBare, takeList, type About, type InIt, type Kind, type List, type Listed, type Mine, type Taken, type Trusts } from './chat.ts';

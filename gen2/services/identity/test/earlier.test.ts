@@ -1,6 +1,6 @@
 // Starting again with a new account key when nothing opens the one there is, and the earlier one: kept, brought back beside the new one, or put in its place.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { joinText, joinWas, lockNote, lockSecret, newAccountKey, newKeys, newRecoveryKey, openKeys, openNote, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, renewKeys, renewalText, secondOf, wrapPasskey, wrapRecovery, wrapTo, type Held, type Renewal, type Sealed } from '@inflite/crypto'; import type { Actor, Reply } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { carried, joinText, joinWas, lockNote, lockSecret, newAccountKey, newKeys, newRecoveryKey, openKeys, openNote, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, renewKeys, renewalText, wrapPasskey, wrapRecovery, wrapTo, type Held, type Renewal, type Sealed } from '@inflite/crypto'; import type { Actor, Reply } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { sweep } from '../src/sweep.ts'; import { Authenticator } from './support/authenticator.ts'; import { ago, DAY, help, nowOn, owner, parts, says, told, use } from './support/owner.ts';
 import { asking, confirm, cookieOf, did, join, refused, signIn, trust, who, world, type Person, type World, twoOf } from './support/people.ts';
 
@@ -27,7 +27,7 @@ async function anew(w: World, h: Here) {
 const start = (w: World, a: Actor, body: object) => w.t.call(a, 'keys.start', { body: body as never });
 /** The device that has both open. */
 async function joining(now: Held, then: Held, o: { now?: CryptoKeyPair; then?: CryptoKeyPair } = {}) {
-  const was = await joinWas(now, then), [a, b] = await Promise.all([openKeys(now.ak, now.sealed), openKeys(then.ak, then.sealed)]), kem = b.second ? { kem: await secondOf(b.second.seed) } : {}, text = await joinText(then.epoch, now.epoch, was, now.sealed.find((s) => s.name === 'was') ?? null, kem.kem);
+  const was = await joinWas(now, then), [a, b] = await Promise.all([openKeys(now.ak, now.sealed), openKeys(then.ak, then.sealed)]), kem = await carried(b), text = await joinText(then.epoch, now.epoch, was, now.sealed.find((s) => s.name === 'was') ?? null, kem.kem);
   return { epoch: then.epoch, was, ...kem, proofs: { now: await proveOpened(o.now ?? a.sign, text), then: await proveOpened(o.then ?? b.sign, text) } };
 }
 const bring = (w: World, a: Actor, body: object) => w.t.call(a, 'keys.join', { body: body as never });

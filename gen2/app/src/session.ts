@@ -475,7 +475,8 @@ const theEarlier = async (all?: Kept[]): Promise<Kept> => { const e = await firs
 const keepThen = async (k: Key, mine: number) => { const here = await copyOf(k); if (mine !== stay) return; await putBy(kept, here); if (mine === stay) then = k; };
 /** The earlier key, if this device has it open. What it locks is as InFlite has it, since another device may have put more beside it than was here: a second key, that others have locked things to. */
 async function heldThen(e: Kept): Promise<Key | null> {
-  const h = then?.epoch === e.epoch ? null : await earlierCopy(kept, e.epoch), k = h === null ? then : h ? await openCopy(h) : null; if (!k) return null; return then = await checked(k.ak, k.epoch, e.sealed).catch(() => k);
+  const h = then?.epoch === e.epoch ? null : await earlierCopy(kept, e.epoch), k = h === null ? then : h ? await openCopy(h) : null; if (!k) return null;
+  const mine = stay, now = await checked(k.ak, k.epoch, e.sealed).catch(() => k); /* (it was let go of meanwhile, which leaves nothing in it) */ if (mine !== stay || !k.ak.some(Boolean)) return null; return then = now;
 }
 export interface EarlierKey { epoch: number; until: string; /** what could open it: a recovery key that was written down, a passkey */ recovery: boolean; passkey: boolean; /** it's open on this device */ open: boolean }
 /** The key they had before somebody started again, for as long as it's kept. With none of the three it's one that nobody here can use: whoever's it was has been put out. */
