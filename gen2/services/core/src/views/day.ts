@@ -124,7 +124,11 @@ function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w:
   return { ...b, ...where, title: long && !told ? `${i.title}, ${long}` : i.title, ...(detail ? { detail } : {}), session: { sport: d.sport, indoor: !!d.indoor }, ...doing(r, look), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
 }
 /** For a session with no time yet: how much of the day is dry. */
-function dryPart(hours: Hours, day: string, look: Look) { const from = Math.max(look.now, instantOn(look.zone, day, '07:00')), to = instantOn(look.zone, day, '20:00'); return from < to ? outdoors(hours, from, from + HOUR, look.actor.units) : null; }
+function dryPart(hours: Hours, day: string, look: Look) {
+  const from = Math.max(look.now, instantOn(look.zone, day, '07:00')), to = instantOn(look.zone, day, '20:00'); if (from >= to) return null;
+  // (dry all through: how warm it is is of the day, and not of seven in the morning)
+  const all = outdoors(hours, from, to, look.actor.units); return all && !all.rain ? all : outdoors(hours, from, from + HOUR, look.actor.units);
+}
 /** On the day itself. (A day that's looked at before it comes, or after, isn't today) */
 const onTheDay = (word: 'Due' | 'Comes' | 'Renews', day: string, look: Look) => day === look.today ? `${word} today` : word;
 /** (Money that's to come in comes, as Money itself has it. `is`: which of the two it does) */

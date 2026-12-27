@@ -44,7 +44,8 @@ export function outdoors(hours: Hour[], starts: number, ends: number, o?: Said |
   const over = (h: Hour) => { const t = Date.parse(h.at); return t < ends && t + HOUR > starts; }, mine = hours.filter(over); if (!mine.length || Date.parse(mine[0]!.at) > starts) return null;
   const wet = mine.find((h) => h.rain);
   if (wet) { const w = what(mine), t = Date.parse(wet.at); return { rain: true, say: t <= starts ? `Expect ${w}` : `${cap(w)} from ${wet.time}` }; }
-  const next = hours.find((h) => h.rain && Date.parse(h.at) >= ends);
+  // (only while it's still the day it ends on: by itself, "until 05:00" is never tomorrow's)
+  const night = (h: Hour) => Date.parse(h.at) - Number(h.time.slice(0, 2)) * HOUR, last = night(mine[mine.length - 1]!), next = hours.find((h) => h.rain && Date.parse(h.at) >= ends && night(h) - last < 12 * HOUR);
   return { rain: false, say: next ? `Dry until ${next.time}` : `Dry, ${warmth(mine.reduce((n, h) => n + h.temp, 0) / mine.length, o ?? METRIC)}${Math.max(...mine.map((h) => h.gust ?? 0)) >= 45 ? ' and windy' : ''}` };
 }
 /** A day's own strip: what's left of today, and at least the next twelve hours; all of any other day.

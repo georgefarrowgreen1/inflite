@@ -35,6 +35,8 @@ test('what the weather means for a ride', () => {
   const t = (s: string) => Date.parse(at(D, s)), h = made([17, 18]).hours;
   assert.equal(outdoors(h, t('17:30'), t('18:45'))?.say, 'Expect rain'); assert.equal(outdoors(h, t('16:30'), t('18:00'))?.say, 'Rain from 17:00'); assert.equal(outdoors(h, t('12:30'), t('13:45'))?.say, 'Dry until 17:00');
   assert.equal(outdoors(h, t('19:00'), t('20:00'))?.say, 'Dry, 9°'); assert.equal(outdoors(made([], { gust: 50 }).hours, t('10:00'), t('11:00'))?.say, 'Dry, 9° and windy');
+  const next = made([17]).hours; assert.ok(next.some((x) => Date.parse(x.at) >= t('00:00') + 864e5 && !x.rain)); const wet = next.map((x) => ({ ...x, rain: Date.parse(x.at) === t('05:00') + 864e5 }));
+  assert.equal(outdoors(wet, t('07:00'), t('08:00'))?.say, 'Dry, 9°', 'rain that only comes the day after isn’t “until 05:00”'); assert.equal(outdoors(wet, t('22:00'), t('02:00') + 864e5)?.say, 'Dry until 05:00', 'unless it goes on into that day');
   assert.equal(outdoors(h, t('10:00') + 30 * 864e5, t('11:00') + 30 * 864e5), null, 'past the end of the forecast nothing is claimed');
 });
 test('hours follow the clocks when they change', () => {

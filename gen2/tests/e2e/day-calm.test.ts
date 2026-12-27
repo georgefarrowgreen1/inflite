@@ -81,6 +81,13 @@ test('only the picture that’s needed is fetched, and rain stands still for who
   const seen: string[] = [], hear = (r: import('playwright').Request) => { if (/\/assets\/lake-/.test(r.url())) seen.push(r.url()); }; p.on('request', hear); await open('/people'); await p.evaluate(() => hands.data.kept.set('day.view', 'day')); /* (it opens on whichever was looked at last) */ await time('21:30'); await p.emulateMedia({ reducedMotion: 'reduce' }); await open('/'); await now().getByRole('img', { name: /rain/i }).waitFor(); const fall = now().locator('.i-today-rain'); await fall.waitFor({ state: 'attached' }); assert.ok(await fall.evaluate((e) => e.getAnimations().every((a) => a.playState !== 'running')));
   p.off('request', hear); assert.ok(new Set(seen).size <= 1, seen.join(' ')); await p.emulateMedia({ reducedMotion: 'no-preference' }); await fine('day-rain'); await time('14:10');
 });
+test('a ride for any time today is what the picture’s about, and it isn’t called a day with nothing planned', { timeout: 60_000 }, async () => {
+  const { id } = await c.maya.make({ type: 'activity', title: 'Long endurance ride', allDay: c.today, data: { sport: 'ride', planned: true, minutes: 180 } } as never), only = async (r: import('playwright').Route) => { const a = await r.fetch().catch(() => null); if (!a?.ok()) return r.abort(); const j = await a.json() as { days: { date: string; moments: { item?: string }[] }[] }; for (const d of j.days) if (d.date === c.today) d.moments = d.moments.filter((m) => m.item === id); return r.fulfill({ response: a, json: j }); };
+  await p.route(/\/v2\/day\?/, only); try {
+    await time('00:12'); await p.setViewportSize(SIZES.phone); await open('/'); await now().getByText('Long endurance ride', { exact: true }).waitFor(); await now().getByText(/^3 hours, at any time today\./).waitFor(); await now().getByRole('link', { name: 'Ride', exact: true }).waitFor();
+    assert.equal(await now().getByText('Nothing planned').count(), 0); assert.equal(await row('Long endurance ride').count(), 0, 'and it isn’t there twice'); await fine('any-time');
+  } finally { await p.unroute(/\/v2\/day\?/, only); await take(id); }
+});
 test('today opened from a week has its own address, and it’s still weeks they look at', { timeout: 60_000 }, async () => {
   await open('/week'); await p.evaluate((to) => hands.router.go(to), `/day/${c.today}`); await p.waitForURL((u) => u.pathname === '/'); await now().waitFor(); await p.evaluate(() => hands.router.go('/people')); await still(p); await p.evaluate(() => hands.router.go('/')); await p.waitForURL((u) => u.pathname === '/week');
   // (choosing Day is choosing it)

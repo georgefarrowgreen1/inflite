@@ -78,12 +78,23 @@ export function nowOf(p: Parts, a: Around): Now {
   if (a.new_) return { is: 'new', title: 'Your day starts here', says: `Add an event or a to-do${a.connects ? ', or connect a calendar you already use and it’ll be here too' : ''}.`, go: { does: 'add', label: 'Add something' }, ...(a.connects ? { or: { does: 'connect', label: 'Connect a calendar' } } : {}) };
   // nothing more has a time
   const must = p.todo.filter((m) => rank(m, a.today) <= 1).length, still = must ? `${count(p.todo.length, 'thing')} still to do.` : '', evening = now >= Date.parse(instantOn(zone, a.today, '18:00'));
+  // but what's on today at no set time is still what it's for: a session first, for as long as there's time for it, and then what lasts all day
+  const any = p.none.filter((m) => isPlan(m) && m.type !== 'money'), sessions = any.filter((m) => m.session), left = minutes(Date.parse(instantOn(zone, addDays(a.today, 1), '00:00')) - now), could_ = sessions.find((m) => (lasts(m) ?? 0) <= left), whole = any.find((m) => !m.session);
+  if (could_) return untimed(could_, a, evening);
+  if (whole && !evening) return { is: 'none', m: whole, title: called(whole), says: ['All day today.', still, skySaid(a.weather)].filter(Boolean).join(' '), go: way(whole), or: tell(whole, a) };
   if (p.was.some((m) => isPlan(m) && (m.slot === 'timed' || !!m.at) && m.type !== 'money') || evening) {
-    const ahead = tomorrowSaid(a), title = evening && !must ? 'That’s everything today' : 'Nothing more planned'; return { is: 'over', title, says: [still, ahead].filter(Boolean).join(' ') || 'The rest of the day’s free.', ...(evening ? {} : { go: { does: 'add', label: 'Add something' } }), or: { does: 'tomorrow', label: 'See tomorrow' } };
+    const ahead = tomorrowSaid(a), title = evening && !must && !sessions.length ? 'That’s everything today' : 'Nothing more planned'; return { is: 'over', title, says: [still, ahead].filter(Boolean).join(' ') || 'The rest of the day’s free.', ...(evening ? {} : { go: { does: 'add', label: 'Add something' } }), or: { does: 'tomorrow', label: 'See tomorrow' } };
   }
   return { is: 'none', title: 'Nothing planned', says: [still, skySaid(a.weather)].filter(Boolean).join(' ') || 'The day’s free.', go: { does: 'add', label: 'Add something' } };
 }
 const start_ = (m: Moment, a: Around): Do => ({ does: m.session!.indoor && m.session!.sport === 'ride' && a.astra ? 'ride' : 'record', label: m.session!.sport === 'ride' ? 'Ride' : 'Start' });
+/** How long a session is, from what core puts after its name: "75 min", "3 hours", "2 h 30". Minutes, or nothing when it isn't said. */
+const lasts = (m: Moment): number | undefined => { const said = / ?, ([^,]*\d[^,]*)$/.exec(m.title)?.[1]; if (!said) return; const h = /(\d+(?:\.\d+)?)\s*(?:h\b|hours?)/.exec(said), min = /(\d+)\s*min/.exec(said) ?? /h(?:ours?)?\s*(\d+)\b/.exec(said); return h || min ? Number(h?.[1] ?? 0) * 60 + Number(min?.[1] ?? 0) : undefined; };
+/** A session that's for today, whenever suits. What the weather means for it is in core's own words, where it has said. */
+function untimed(m: Moment, a: Around, evening: boolean): Now {
+  const { detail } = saysOf(m), long = saysOf({ ...m, detail: undefined }).detail, when = evening ? 'if there’s still time today' : 'at any time today', sky = m.session!.indoor ? '' : /^(Dry|Rain|Snow|Expect)\b/.test(m.detail ?? '') ? `${m.detail!.replace(/\.$/, '')}.` : skySaid(a.weather);
+  return { is: 'ride', m, title: called(m), says: [`${long && detail ? `${cap(long)}, ${when}` : cap(when)}.`, sky].filter(Boolean).join(' '), go: sortOf(m) || m.session!.indoor && m.session!.sport === 'ride' ? start_(m, a) : { does: 'open', label: 'Open it' } };
+}
 function task(m: Moment, a: Around): Now {
   const away = minutes(start(m) - a.now), gone = start(m) <= a.now; return { is: 'task', m, title: m.title, says: gone ? `It was for ${begins(m, a.zone)}.` : `To do at ${begins(m, a.zone)}, in ${spell(away)}.`, ...(m.actions.some((x) => x.kind === 'done') ? { go: { does: 'tick', label: 'Done' }, ...(m.yours ? { or: { does: 'later', label: '15 minutes later' } } : {}) } : { go: { does: 'open', label: 'Open it' } }) };
 }
