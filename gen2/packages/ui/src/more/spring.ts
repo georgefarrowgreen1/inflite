@@ -12,3 +12,7 @@ export const spring = (): string => is ??= globalThis.CSS?.supports?.('transitio
 export function speedOf(been: { at: number; to: number }[], now: number): number {
   const late = been.filter((x) => now - x.at < 90), a = late[0], b = late[late.length - 1]; return a && b && b.at - a.at > 8 ? (b.to - a.to) / (b.at - a.at) : 0;
 }
+/** How far a finger has to take a row before letting go does anything: a third of it, and never so little that it could be a slip. */
+export const farEnough = (by: number, width: number): boolean => Math.abs(by) >= Math.max(80, width / 3);
+/** Which way a finger's going, once it's gone far enough to tell: along the row, or down the page. */
+export const wayOf = (x: number, y: number): 'along' | 'down' | null => Math.abs(x) > 10 && Math.abs(x) > Math.abs(y) * 1.2 ? 'along' : Math.abs(y) > 10 ? 'down' : null;

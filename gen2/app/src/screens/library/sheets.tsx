@@ -73,6 +73,8 @@ export function removeThese(of: Item[], { tops, inside }: Going): boolean {
   const n = of.length + inside.length, one = of.length === 1 ? of[0]! : null, name = one && (one.sealed ? 'The sealed note' : `“${one.title || 'Untitled'}”`);
   say(bad || removedSaid(!name ? count(n, 'thing') : inside.length ? `${name} and ${count(inside.length, 'thing')}` : name, n), gone.length ? undoAll(gone) : undefined); return !bad;
 }
+/** One of them by its id, from a line that was taken aside. */
+export async function binThis(id: string): Promise<void> { const all = await items.all((i) => i.id === id); if (all.length) removeThese(all, await goingOf(all)); else say('It isn’t here any more.'); }
 /** Removes only the folders. What was straight in one goes where that was, so that nothing's lost sight of. */
 async function onlyFolders(of: Item[], { inside }: Going): Promise<void> {
   const ids = new Set(of.map((i) => i.id)), folders = await items.all(isFolder) as Doc[], all: Change[] = [], into = (i: Item) => above(folders, folderOf(i)).filter((f) => !ids.has(f.id) && f.space === i.space).at(-1)?.id ?? null;

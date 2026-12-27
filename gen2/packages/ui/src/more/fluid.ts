@@ -1,14 +1,14 @@
 // What makes InFlite move as if it had some weight: a list closes up over what's left it and makes room for what's come, what was waited for comes up where
 // the grey was, and whatever's been let go of goes on at the speed it had. It's for what's on the screen only, nobody waits for it, and there's none of it
 // for someone who's asked for less motion. A screen does nothing for it: it's told by Preact when something's about to be drawn.
-import { options } from 'preact'; import { spring } from './spring.ts';
+import { options } from 'preact'; import { spring, sprung } from './spring.ts';
 
 /* ---- lists ---- */
 /** Where everything in a list was, from the list's own top. */
 interface Was { list: HTMLElement; tall: number; kids: Element[]; tops: number[] }
 const LISTS = '.i-ls, .i-today-part > ul', MOST = 60, LONG = 380;
 let typed = -1e9;
-const wants = () => !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches && performance.now() - typed > 400;
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wants = () => !document.hidden && !still() && performance.now() - typed > 400;
 function had(): Was[] {
   const all: Was[] = []; for (const list of document.querySelectorAll<HTMLElement>(LISTS)) {
     // (one that's put in order by hand moves by itself)
@@ -38,12 +38,67 @@ function grey(): HTMLElement[] {
   const now = performance.now(), all: HTMLElement[] = []; for (const g of document.querySelectorAll('.i-skel:first-child')) { const by = g.parentElement!, at = since.get(by); if (at === undefined) since.set(by, now); else if (now - at > 220 && by.parentElement) all.push(by); } return all;
 }
 
+/* ---- which one's chosen ---- */
+/** The light behind whichever of a row is chosen goes along to the next one, whether it's the same row still or the next page's own. */
+const ROWS = '.i-dock, .i-side, .i-parts, .i-seg', CHOSEN = ':scope > :is([aria-current], [aria-checked="true"])', keyOf = (row: Element) => row.className + (row.ariaLabel ?? '') + row.children.length;
+type Lit = Map<string, { on: Element; at: DOMRect }>;
+function lit(): Lit { const all: Lit = new Map(); for (const row of document.querySelectorAll(ROWS)) { const on = row.querySelector(CHOSEN), at = on?.getBoundingClientRect(); if (on && at?.width) all.set(keyOf(row), { on, at }); } return all; }
+function glide(was: Lit): void {
+  if (was.size) for (const [key, { on, at }] of lit()) {
+    const from = was.get(key); if (!from || from.on === on || Math.abs(from.at.left - at.left) + Math.abs(from.at.top - at.top) < 2) continue;
+    on.animate({ translate: [`${from.at.left - at.left}px ${from.at.top - at.top}px`, '0 0'], width: [`${from.at.width}px`, `${at.width}px`], height: [`${from.at.height}px`, `${at.height}px`] }, { duration: LONG, easing: spring(), pseudoElement: '::before', id: 'i-glide' });
+  }
+}
+
+/* ---- numbers ---- */
+/** The figures a screen's about. The new one's there from the start, for whoever reads it: what goes is only a picture of the last. */
+const FIGURES = '.i-worth-head > b, .i-worth-tag > b, .i-worth-glance > b, .i-drawn-fig dd, .i-season-figs dd, .i-season-would dd, .i-weather-now b, .i-drawn-to b';
+/** What a figure comes to, as far as its size goes: 1,204.50 is more than 1,190. Null when there's none in it. */
+export const sizeOf = (text: string): number | null => { const m = /[-−]?\d[\d,]*(?:\.\d+)?/.exec(text); return m ? Number(m[0].replace('−', '-').replaceAll(',', '')) : null; };
+const figures = () => [...document.querySelectorAll<HTMLElement>(FIGURES)].map((e) => [e, e.textContent ?? ''] as const);
+function roll(all: ReturnType<typeof figures>): void {
+  for (const [e, was] of all) {
+    const is = e.textContent ?? ''; if (is === was || !e.isConnected) continue; const a = sizeOf(was), b = sizeOf(is); if (a === null || b === null || a === b) continue; const by = b > a ? 1 : -1, how = { duration: LONG, easing: spring(), id: 'i-glide' };
+    e.dataset.was = was; e.animate({ translate: [`0 ${.5 * by}em`, '0 0'] }, how); e.animate({ opacity: [0, 1] }, { duration: 200, id: 'i-glide' });
+    e.animate({ translate: [`0 ${-.5 * by}em`, `0 ${-1.1 * by}em`], opacity: [1, 0] }, { ...how, duration: 200, pseudoElement: '::after' }).finished.catch(() => {}).then(() => { if (e.dataset.was === was) delete e.dataset.was; });
+  }
+}
+
+/* ---- charts ---- */
+const LINES = ':is(.i-chart-plot, .i-chart-traces) svg path, .i-chart-spark path, .i-worth-hills path', PART = /([MLHVZ])([^MLHVZ]*)/g;
+const cornersOf = (d: string) => [...d.matchAll(PART)].map((m) => ({ by: m[1]!, at: (m[2]!.match(/-?[\d.]+/g) ?? []).map(Number) }));
+/** One line on its way to being another, at `t` from 0 to 1, whether or not they've as many corners. Null for one that isn't only straight pieces. */
+export function between(from: string, to: string): ((t: number) => string) | null {
+  if (!from || !to || /[^MLHVZ\d\s,.e-]/.test(from + to)) return null; const a = cornersOf(from).filter((x) => x.at.length === 2), b = cornersOf(to), n = b.filter((x) => x.at.length === 2).length; if (a.length < 2 || n < 2 || n > 1500 || b.some((x) => x.by === 'H' || x.by === 'V')) return null;
+  let k = 0; const all = b.map((x) => { if (x.at.length !== 2) return { ...x, was: x.at }; const f = k++ / (n - 1) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(f)), p = a[i]!.at, q = a[i + 1]!.at; return { ...x, was: [0, 1].map((j) => p[j]! + (q[j]! - p[j]!) * (f - i)) }; });
+  return (t) => t >= 1 ? to : all.map((x) => x.by + x.at.map((v, j) => (x.was[j]! + (v - x.was[j]!) * t).toFixed(2)).join(' ')).join('');
+}
+const drawing = new WeakMap<Element, number>(), linesNow = () => [...document.querySelectorAll(LINES)].map((e) => [e, e.getAttribute('d') ?? ''] as const);
+function reshape(all: ReturnType<typeof linesNow>): void {
+  for (const [e, was] of all) {
+    const to = e.getAttribute('d') ?? ''; if (to === was || !e.isConnected) continue; const way = between(was, to); if (!way) continue; const mine = (drawing.get(e) ?? 0) + 1, from = performance.now(); drawing.set(e, mine); e.setAttribute('d', way(0));
+    // (drawn again meanwhile, it's for whoever drew it last)
+    let last = way(0); const step = () => { if (drawing.get(e) !== mine || e.getAttribute('d') !== last) return; const t = (performance.now() - from) / LONG; last = t >= 1 ? to : way(sprung(t)); e.setAttribute('d', last); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  }
+}
+
+/* ---- the places, at the foot of a phone ---- */
+/** They make themselves small while someone's reading down a page, and come back as soon as they go up it, or anywhere else. Not where something stands on them. */
+function dock(): void {
+  let was = 0, turned = 0; const full = () => document.querySelector('.i-dock')?.removeAttribute('data-small');
+  addEventListener('scroll', () => {
+    const el = document.querySelector<HTMLElement>('.i-dock'); if (!el) return; const y = Math.min(Math.max(0, scrollY), document.documentElement.scrollHeight - innerHeight), by = y - was; was = y; if (!by) return; if (Math.sign(by) !== Math.sign(turned)) turned = 0; turned += by;
+    if (y < 40 || turned < -12) { full(); return; } if (turned > 40 && !still() && !el.matches(':focus-within') && !document.querySelector('#main :is(.i-ask-box, .i-say-dock, .i-library-tools, .i-library-bar)')) el.dataset.small = '';
+  }, { passive: true });
+  addEventListener('focusin', (e) => { if ((e.target as Element).closest?.('.i-dock')) full(); }); addEventListener('popstate', full);
+}
+
 /** From here on. (A file that's only wanted for what it does is left out of the build, so it's asked) */
 export function flows(): void {
-  if (!('animate' in Element.prototype)) return;
-  document.addEventListener('input', () => { typed = performance.now(); }, true);
+  if (!('animate' in Element.prototype)) return; dock();
+  document.addEventListener('input', (e) => { if (!(e.target as Element).matches('[type="checkbox"], [type="radio"], [type="range"]')) typed = performance.now(); }, true);
   options.debounceRendering = (draw) => queueMicrotask(() => {
-    if (!wants()) return draw(); const lists = had(), greys = grey().map((g) => [g, g.parentElement!] as const); draw(); for (const l of lists) settle(l);
+    if (!wants()) return draw(); const lists = had(), greys = grey().map((g) => [g, g.parentElement!] as const), light = lit(), says = figures(), lines = linesNow(); draw(); for (const l of lists) settle(l); glide(light); roll(says); reshape(lines);
     for (const [g, by] of greys) if (!g.isConnected && by.isConnected) by.animate({ opacity: [.35, 1] }, { duration: 240, easing: 'ease-out' });
     // (what's just gone grey is looked at from now)
     grey();

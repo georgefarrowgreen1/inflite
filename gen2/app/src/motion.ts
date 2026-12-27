@@ -2,6 +2,7 @@
 // another place is a much quieter thing, and another day or a wider look at them goes a little to one side. Beside its list on a wide screen nothing moves:
 // what's open is only what's in its column now. How each looks is @inflite/ui's (more/motion.ts).
 import { grow, lineOf, room, settle, shrink, turn, type Turn } from '@inflite/ui/more/motion.ts';
+import { load } from './load.ts';
 import { dayAt } from './parts/words.ts';
 import { at, look, way, type ScreenName, type Where } from './router.ts';
 
@@ -55,4 +56,5 @@ export function ahead(fetchIt: (screen: ScreenName) => unknown): void {
   document.addEventListener('pointerdown', (e) => {
     const to = (e.target as Element).closest?.('a[href^="/"]:not([target], [download])')?.getAttribute('href'); if (!to || !navigator.onLine) return; const w = look(to); for (const x of [w.list, w.pane]) if (x && x.screen !== 'chat') void fetchIt(x.screen);
   }, { passive: true, capture: true });
+  void load.quietly(() => import('./parts/aside.ts')).then((m) => m.asides()).catch(() => {});
 }

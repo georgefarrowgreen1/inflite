@@ -5,7 +5,7 @@ import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
 import { bare, heightNow, own, safe, tidy, wordsOf } from './mail-html.ts';
-import { useDark } from '../map/theme.ts'; import { speedOf } from './spring.ts';
+import { useDark } from '../map/theme.ts'; import { farEnough, speedOf, wayOf } from './spring.ts';
 
 type Kids = { children?: ComponentChildren };
 
@@ -51,10 +51,7 @@ export const Mark = ({ glyph, label, children, warn }: Kids & { glyph: GlyphName
 export const RowEnd = ({ time, dateTime, children }: Kids & { time: string; dateTime: string }) => <span class="i-mail-end"><time dateTime={dateTime}>{time}</time>{children && <span>{children}</span>}</span>;
 /** What letting go there does. */
 export interface Aside { glyph: GlyphName; label: string; onDo: () => void }
-/** How far a finger has to take a row before letting go does anything: a third of it, and never so little that it could be a slip. */
-export const farEnough = (by: number, width: number): boolean => Math.abs(by) >= Math.max(80, width / 3);
-/** Which way a finger's going, once it's gone far enough to tell: along the row, or down the page. */
-export const wayOf = (x: number, y: number): 'along' | 'down' | null => Math.abs(x) > 10 && Math.abs(x) > Math.abs(y) * 1.2 ? 'along' : Math.abs(y) > 10 ? 'down' : null;
+export { farEnough, wayOf };
 /** A row that a finger can take sideways, to the right for `right` and to the left for `left`. What's uncovered says what letting go does, and short of
  *  that it goes back. Going down the page is left to the browser. It's a short cut: whatever it does is in the row's own menu too. */
 export function Swipe({ right, left, children }: Kids & { right?: Aside; left?: Aside }) {
