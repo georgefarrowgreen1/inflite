@@ -1,6 +1,6 @@
 // Being ill, hurt or away, said in a press or two: each a sheet that says what it would do to the plan before it's done, and when it's somebody else's to look at.
-import { useState } from 'preact/hooks';
-import { Button, Card, Choice, Field, Line, Outcome, Picks, Season as Picture, Sheet, Stack, Text } from '@inflite/ui';
+import type { ComponentChildren } from 'preact'; import { useState } from 'preact/hooks';
+import { Button, Card, Choice, Field, Line, Outcome, Picks, RoundButton, Season as Picture, Sheet, Stack, Text } from '@inflite/ui';
 import type { FitSettings, Stretch } from '@inflite/contract';
 import { online } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection } from '../../parts/state.tsx'; import { addDays, dateName } from '../../parts/words.ts';
 import { breakId, dropBreak, setBreak, useSeason, useTry } from './reads.ts';
@@ -26,10 +26,10 @@ export function IllSheet({ had, onClose }: { had?: Stretch; onClose: () => void 
 }
 
 /** On the front page: a way to say so, and once it's said, a way to say it's over. They're asked how it is when it's time, until they say. */
-export function HowItIs({ off, settings }: { off: Stretch | null; settings: Pick<FitSettings, 'run' | 'swim'> }) {
+export function HowItIs({ off, settings, first }: { off: Stretch | null; settings: Pick<FitSettings, 'run' | 'swim'>; /** what else there is to press, before these in their row */ first?: ComponentChildren }) {
   const { today } = useNow(), [sheet, open] = useState<'ill' | 'hurt' | null>(null), d = useDoing(), said = off && offSaid(off, today), sheets = sheet === 'ill' ? <IllSheet had={said && off ? off : undefined} onClose={() => open(null)} /> : sheet === 'hurt' && <HurtSheet was={said && off ? off : undefined} settings={settings} onClose={() => open(null)} />;
-  if (off && said) { const over = betterOf(off, today); return <><Card title={said.title} actions={<><Button kind={said.asks ? 'sun' : undefined} disabled={!!d.busy || !online.value} onClick={() => { void d.run(() => over ? setBreak(over, off, 'Good. Easy days first') : dropBreak(off, 'Good')); }}>{said.better}</Button>{said.still && <Button disabled={!!d.busy || !online.value} onClick={() => { void d.run(() => setBreak(stillOf(off, today), off, 'A few days more, then')); }}>{said.still}</Button>}{said.worse && <Button disabled={!!d.busy || !online.value} onClick={() => open(off.kind === 'ill' ? 'ill' : 'hurt')}>It’s got worse</Button>}</>}>{(said.detail || d.error) && <Stack gap={2}>{said.detail && <Text>{said.detail}</Text>}<Trouble of={d.error} /></Stack>}</Card>{sheets}</>; }
-  return <><Line gap={2}><Button onClick={() => open('ill')}>I’m ill</Button><Button onClick={() => open('hurt')}>Something hurts</Button></Line>{sheets}</>;
+  if (off && said) { const over = betterOf(off, today); return <>{first && <Line gap={2}>{first}</Line>}<Card title={said.title} actions={<><Button kind={said.asks ? 'sun' : undefined} disabled={!!d.busy || !online.value} onClick={() => { void d.run(() => over ? setBreak(over, off, 'Good. Easy days first') : dropBreak(off, 'Good')); }}>{said.better}</Button>{said.still && <Button disabled={!!d.busy || !online.value} onClick={() => { void d.run(() => setBreak(stillOf(off, today), off, 'A few days more, then')); }}>{said.still}</Button>}{said.worse && <Button disabled={!!d.busy || !online.value} onClick={() => open(off.kind === 'ill' ? 'ill' : 'hurt')}>It’s got worse</Button>}</>}>{(said.detail || d.error) && <Stack gap={2}>{said.detail && <Text>{said.detail}</Text>}<Trouble of={d.error} /></Stack>}</Card>{sheets}</>; }
+  return <><Line gap={2}>{first}<RoundButton glyph="ill" label="I’m ill" popup="dialog" onClick={() => open('ill')} /><RoundButton glyph="plaster" label="Something hurts" popup="dialog" onClick={() => open('hurt')} /></Line>{sheets}</>;
 }
 
 /** Time away, or a busy stretch: a new one, or one that's changed. */

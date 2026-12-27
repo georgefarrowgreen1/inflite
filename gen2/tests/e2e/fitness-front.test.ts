@@ -96,7 +96,7 @@ const STATES: [name: string, path: string, says: Says, words: (string | RegExp)[
   ['session-strength', `/fitness/session/${one('strong', '2026-12-23', strength, { minutes: 20, load: 12, intensity: 0, hard: false }).id}`, usual([...all, one('strong', '2026-12-23', strength, { minutes: 20, load: 12, intensity: 0, hard: false })]), ['Heavy strength', 'Step by step']],
 ];
 for (const [name, path, over, words] of STATES) test(`${name}: what it says, and how it looks`, { timeout: 60_000 }, async () => {
-  const x = await pretend(b, m, path, over); try { for (const w of words) await x.p.getByText(w).first().waitFor(); if (!words.length) await x.p.waitForTimeout(400); assert.deepEqual((await look(x.p, `state-${name}`, out, { big: true })).filter((w) => words.length || !/still loading/.test(w)), []); assert.deepEqual(x.errors, []); } finally { await x.close(); }
+  const x = await pretend(b, m, path, over); try { for (const w of words) await x.p.getByText(w).or(x.p.getByRole('button', { name: w })).first().waitFor(); if (!words.length) await x.p.waitForTimeout(400); assert.deepEqual((await look(x.p, `state-${name}`, out, { big: true })).filter((w) => words.length || !/still loading/.test(w)), []); assert.deepEqual(x.errors, []); } finally { await x.close(); }
 });
 test('how she is and how it felt are told, and what the plan does about it is said', { timeout: 60_000 }, async () => {
   const x = await pretend(b, m, '/fitness', { ...says({}, { ...bare, session: today }), 'fitness.check': { ready: fitness.today.ready, changed: 'Today’s an hour easy now, instead of threshold.' } }); try {

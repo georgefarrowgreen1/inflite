@@ -1,13 +1,13 @@
 // Fitness's front page: today first, and large; how they are; the week; then form, the next race, what was done lately and what brings it all in.
 import type { ComponentType } from 'preact';
 import { useState } from 'preact/hooks';
-import { Banner, Beside, Button, Card, Checklist, Choice, Figure, Figures, Fold, Label, Line, Progress, ReadChart, Row, Rows, Stack, Text, Waiting, WeekStrip, minutesSaid, say, type Step } from '@inflite/ui';
+import { Banner, Beside, Button, Card, Checklist, Choice, Figure, Figures, Fold, Label, Line, Progress, ReadChart, RoundButton, Row, Rows, Stack, Text, Waiting, WeekStrip, minutesSaid, say, type Step } from '@inflite/ui';
 import type { AnswerOf, Check, FitBrief, Fitness } from '@inflite/contract';
 import { changes, me, online } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
 import { linksOf, offeredTo } from '../../parts/getting-in.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { addDays, cap, count, dateName, dayName, daysFrom, listOf, weekdayName } from '../../parts/words.ts';
-import { DoneRow, Start, ofLine, whenSize } from './bits.tsx'; import { TheAnswer, TheDone, WhatItMoves, Why } from './answer.tsx'; import { Asked, type Ask } from './change.tsx'; import { HowItIs } from './off.tsx'; import { tell, useFitness, useForm, useLately, useSources, useTraining } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
-import { asNow, comingSaid, formSaid, lateOf, linesOf, load, mondayOf, nextSaid, nightSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums, type Line as Entry } from './week.ts';
+import { DoneRow, Start, ofLine, whenSize } from './bits.tsx'; import { canSend, TheAnswer, TheDone, WhatItMoves, Why } from './answer.tsx'; import { Asked, type Ask } from './change.tsx'; import { HowItIs } from './off.tsx'; import { tell, useFitness, useForm, useLately, useSources, useTraining } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
+import { asNow, comingSaid, formSaid, lateOf, linesOf, load, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums, type Line as Entry } from './week.ts';
 
 type Connections = AnswerOf<'connections.list'>['connections'];
 const Overview: ComponentType<ScreenProps> = () => {
@@ -16,11 +16,12 @@ const Overview: ComponentType<ScreenProps> = () => {
   if (!d) return <Stack gap={4}><Top on="today" />{f.error && !f.waiting ? <Failed error={f.error} what="Your training" onRetry={() => { void f.refresh(); }} /> : <Beside side={<><Waiting lines={4} label="Loading your form" /><Waiting lines={3} label="Loading what you did lately" /></>}><Waiting lines={5} label="Loading today" /><Waiting lines={4} label="Loading your week" /></Beside>}</Stack>;
   // (nothing connected, planned or recorded: the ways to begin are the whole of the page. They stay until something's come in, each ticked once it's done)
   const on = all ? trainers(all).on.length > 0 : false, week = w.data ? linesOf(w.data, zone, today, changes.value) : [], done = lately.data && lateOf(lately.data.activities, week, zone, Infinity), late = done?.slice(0, 3), began = d.count > 0 || !!late?.length, plain = d.settings.plan.is === 'none', own = week.find((x) => x.date === today)?.lines.filter((l) => l.state === 'ahead' && !l.it) ?? [], nothing = !began && plain && !on && !d.next && !d.today.session && !own.length, coming = all && comingSaid(all, d.count, d.waiting), stopped = all ? stoppedOf(all) : [];
+  const t = todayOf(d), send = t.is === 'session' && t.session && canSend(d, t.session, { zone, today }) ? <RoundButton glyph="computer" label={sendSaid(all ?? [])} popup="dialog" onClick={() => open({ is: 'send', of: t.session! })} /> : null, how = f.data!.today.day === today && (began || !plain);
   const begin = !began && <Begin from={all} on={on} plan={!plain} ready={(!!all || !!sources.error) && !lately.waiting && !w.waiting} />;
   return <Stack gap={4}><Top on="today" detail={detail} /><Older of={f} /><Left /><Offered />
     {stopped.map((s) => <Banner key={s.id} action={<Button href={`/settings/connections/${s.id}`}>{s.todo}</Button>}>{s.say}</Banner>)}{coming && <Banner>{coming}</Banner>}
     {nothing ? begin : <Beside side={<><Form f={d} today={today} /><NextRace race={d.race} today={today} /><Lately of={lately} all={late} /><Sources of={all} /></>}>
-      <Stack gap={4}><Today f={d} own={own} done={done} sources={all} open={open} />{begin}{f.data!.today.day === today && <>{began || !plain ? <HowItIs off={d.today.off} settings={d.settings} /> : null}<HowYouAre f={d} /><WhatItMoves s={todayOf(d).is === 'session' ? d.today.session : null} ahead={[...w.data?.days.flatMap((x) => x.sessions) ?? [], ...d.next ? [d.next] : []]} /></>}
+      <Stack gap={4}><Today f={d} own={own} done={done} open={open} />{begin}{how ? <HowItIs off={d.today.off} settings={d.settings} first={send} /> : send && <Line gap={2}>{send}</Line>}{f.data!.today.day === today && <><HowYouAre f={d} /><WhatItMoves s={t.is === 'session' ? d.today.session : null} ahead={[...w.data?.days.flatMap((x) => x.sessions) ?? [], ...d.next ? [d.next] : []]} /></>}
         <TheWeek w={w} race={d.race} today={today} /></Stack></Beside>}
     <Asked ask={ask} onClose={() => open(null)} /></Stack>;
 };
@@ -35,14 +36,14 @@ function Begin({ from, on, plan, ready }: { from?: Connections; on: boolean; pla
 }
 
 /* ---- today ---- */
-function Today({ f, own, done, sources, open }: { f: Fitness; /** what they put in today themselves, and haven't done */ own: Entry[]; done?: FitBrief[]; sources?: Connections; open: (a: Ask) => void }) {
+function Today({ f, own, done, open }: { f: Fitness; /** what they put in today themselves, and haven't done */ own: Entry[]; done?: FitBrief[]; open: (a: Ask) => void }) {
   const { zone, today } = useNow(), t = todayOf(f), said = nextSaid(f.next, today);
-  if (t.is === 'session') return <TheAnswer f={f} s={t.session} sends={sources ?? []} open={open} />;
+  if (t.is === 'session') return <TheAnswer f={f} s={t.session} open={open} />;
   if (t.is === 'done') { const a = done?.find((x) => x.id === t.at); return a ? <TheDone key={a.id} a={a} s={t.session} f={f} said={said} /> : <section><Label>Today</Label><Card title={`${t.session?.workout.name ?? 'Today’s activity'}, done`}>{[t.session?.state === 'reduced' && 'You cut it short.', !t.at && 'Nothing was recorded for it.', said].filter(Boolean).join(' ')}</Card></section>; }
-  if (f.race?.day === today) return <TheAnswer f={f} s={null} sends={[]} open={open} />;
+  if (f.race?.day === today) return <TheAnswer f={f} s={null} open={open} />;
   if (t.is === 'skipped') return <section><Label>Today</Label><Card title={<Text as="span" size={5} strong>{`${t.session.workout.name}, skipped`}</Text>}>{said || 'What’s next is up to you.'}</Card></section>;
   if (own.length) return <section><Label>Today</Label><Stack gap={2}>{own.map(ofLine).map((s, i) => <Card key={s.id} title={<Text as="span" size={5} strong>{s.workout.name}</Text>} href={`/fitness/session/${s.id}`} actions={<Start of={s} quiet={i > 0} />}><Text strong>{whenSize(s, zone)}</Text></Card>)}</Stack></section>;
-  if (t.is === 'rest' || f.today.off) return <TheAnswer f={f} s={null} sends={[]} open={open} />;
+  if (t.is === 'rest' || f.today.off) return <TheAnswer f={f} s={null} open={open} />;
   return <section><Label>Today</Label><Card title={<Text as="span" size={5} strong>Nothing planned today</Text>} actions={<><Button kind="go" href="/fitness/plan/new">Make a plan</Button><Button href="/fitness/workouts">Choose a workout</Button></>}>{said || 'InFlite can make a plan that fits your week, and change it as you go.'}</Card></section>;
 }
 

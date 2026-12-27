@@ -20,6 +20,7 @@ const paths = {
   locate: '<path d="m20 4-7 16-2.5-6.5L4 11z"/>', larger: '<path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/>', minus: '<path d="M5 12h14"/>', up: '<path d="m7 11 5-5 5 5M12 6v12"/>', fell: '<path d="m7 13 5 5 5-5M12 18V6"/>',
   record: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2" stroke-width="4.4"/>', bike: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l3.5-6.5h6L18 16M9.5 9.5 12 16l3.5-6.5L14.5 6.5H17M8 7h3M9.5 9.5 8.7 7"/>', shoes: '<path d="M3 8.5v7.3c0 .9.6 1.7 1.5 1.7h15c1 0 1.5-.7 1.5-1.6 0-1.7-1.2-2.7-2.9-3.1-2.5-.6-4.3-1.9-5.6-4.3L11.5 7 9.8 8.2C7.5 9.8 5 9.9 3 8.5zM3 14.5h17.7M12.7 9.3l-1.9 1.2M14.5 11.3l-1.7 1.3"/>', lap: '<path d="M4.2 15.5A8.5 8.5 0 1 1 8 19.5M4 19.5v-4h4M12 7.5V12l3 2"/>', flag: '<path d="M6 21V4M6 5c3.5-2 7 2 12 0v9c-5 2-8.5-2-12 0"/>',
   heart: '<path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z"/>', doctor: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>',
+  computer: '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M12 13V7M9.5 9.5 12 7l2.5 2.5M10 17.5h4"/>', ill: '<path d="M13.5 13V5.5a2.5 2.5 0 0 0-5 0V13a4.3 4.3 0 1 0 5 0zM11 16.8V9.5M17 5h2.5M17 8.5h2.5M17 12h2.5"/>', plaster: '<path d="M4 15 15 4a3.5 3.5 0 0 1 5 5L9 20a3.5 3.5 0 0 1-5-5zM7.5 11.5l5 5M11.5 7.5l5 5M12 12h.01"/>',
 } as const;
 export type GlyphName = keyof typeof paths;
 /** `label` names it for a screen reader; leave it out when words beside it already do. */
