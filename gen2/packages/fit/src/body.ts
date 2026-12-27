@@ -9,18 +9,20 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
 const on = (day: number, n: number) => { const d = new Date(day); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 
 /* ---- the night ---- */
-export interface NightSeen extends NightRead { /** one reading is out of its usual and nothing else agrees with it: worth showing, and not worth changing a day for */ odd: 'hrv' | 'rest' | null }
+export interface NightSeen extends NightRead { /** one reading is out of its usual and nothing else agrees with it: worth showing, and not worth changing a day for */ odd: 'hrv' | 'rest' | null; /** how much faster than usual it beat as they slept, where that's what says it's up and their resting heart rate doesn't */ over: number | null }
 /** How many of the last seven nights it takes to say how the week has been, and how many before them to know what's usual. */
-const WEEK = 4, USUAL = 14, LONG = 60;
+const WEEK = 4, USUAL = 14, LONG = 60, /** beats a minute that somebody's nights differ by for no reason at all */ NOISE = 4;
 /** A night against what's usual for them. Heart rate variability is read by its logarithm, as it's skewed, and a week of it against the sixty days before (half a spread is the least that means something: Plews, Buchheit). A single night's says little by itself, and nor does a single raised resting heart rate: it takes two things that agree. */
 export function nightSeen(well: By<Night> | null | undefined, day: number): NightSeen | null {
   const n = nightOf(well, day); if (!n) return null;
   const logs = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => well?.[on(day, from + i)]?.hrv).filter((v): v is number => v != null && v > 0).map(Math.log);
   // (without its worst night too: one that's far out would carry a week by itself)
   const week = logs(-6, 1), rest = [...week].sort((a, b) => a - b).slice(1), base = logs(-6 - LONG, -6), known = base.length >= USUAL, m = known ? mean(base) : 0, sd = known ? Math.max(.05, spread(base, m)) : 0, w = week.length ? mean(week) : 0;
-  const trendLow = known && week.length >= WEEK && w < m - .5 * sd && mean(rest) < m - .25 * sd && week.filter((v) => v < m).length > week.length / 2, under = n.hrv != null && n.hrv > 0 && (well![day]!.hrv_lo ? n.hrvLow : n.hrvLow && known && Math.log(n.hrv) < m - Math.max(.1, sd)), signs = [under, n.rhrUp, n.short || n.debt, trendLow].filter(Boolean).length, alone = signs === 1;
-  const odd = alone && under ? 'hrv' : alone && n.rhrUp ? 'rest' : null;
-  return { ...n, trendLow, hrvLow: under, ...(odd ? { hrvLow: false, rhrUp: false, said: null } : {}), green: (n.green || n.hrvLow && !under && !n.rhrUp && !n.short && !n.debt && ((n.sleep ?? 0) >= 7 * 3600 || (n.score ?? 0) >= 75)) && !trendLow && !odd, odd };
+  // (a resting heart rate for today isn't known until later in it, and how fast it beat overnight is by the morning)
+  const its = well![day]!.asleep, nights = Array.from({ length: LONG }, (_, i) => well?.[on(day, -i - 1)]?.asleep).filter((v): v is number => v != null && v > 0), more = its && nights.length >= USUAL ? its - mean(nights) : 0, fast = more > Math.max(NOISE, 1.5 * spread(nights)), up = n.rhrUp || fast, over = fast && !n.rhrUp ? Math.round(more) : null;
+  const trendLow = known && week.length >= WEEK && w < m - .5 * sd && mean(rest) < m - .25 * sd && week.filter((v) => v < m).length > week.length / 2, under = n.hrv != null && n.hrv > 0 && (well![day]!.hrv_lo ? n.hrvLow : n.hrvLow && known && Math.log(n.hrv) < m - Math.max(.1, sd)), signs = [under, up, n.short || n.debt, trendLow].filter(Boolean).length, alone = signs === 1;
+  const odd = alone && under ? 'hrv' : alone && up ? 'rest' : null;
+  return { ...n, trendLow, hrvLow: under, rhrUp: up, over, ...(odd ? { hrvLow: false, rhrUp: false, over: null, said: null } : {}), green: (n.green || n.hrvLow && !under && !up && !n.short && !n.debt && ((n.sleep ?? 0) >= 7 * 3600 || (n.score ?? 0) >= 75)) && !trendLow && !odd && !up, odd };
 }
 /** The nights as 1.0's engines are to have them. They take one odd reading for a bad night, and one bad night for a bad week: so one that's alone isn't there, and one that isn't is only as low as the bottom of what's usual. */
 export function calmed(well: By<Night>, day: number): By<Night> {

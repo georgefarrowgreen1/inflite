@@ -213,7 +213,7 @@ export function adaptiveMove(ready: Ready | null, days: readonly Pick<PlanDay, '
 /** How they said they were that morning: 0 bad, 1 so-so, 2 good. */
 export interface Feel { sleep?: number | null; legs?: number | null; mood?: number | null }
 /** A night as a watch had it: `sleep` in seconds. */
-export interface Night { hrv?: number | null; hrv_lo?: number | null; hrv_hi?: number | null; rhr?: number | null; sleep?: number | null; score?: number | null }
+export interface Night { hrv?: number | null; hrv_lo?: number | null; hrv_hi?: number | null; rhr?: number | null; sleep?: number | null; score?: number | null; /** how fast their heart beat as they slept (body.ts) */ asleep?: number | null }
 /** A night read against their usual. */
 export interface NightRead { hrv: number | null; rhr: number | null; sleep: number | null; score: number | null; lo: number | null; hi: number | null; rb: number | null; trend: number | null; base: { m: number; sd: number } | null;
   hrvLow: boolean; rhrUp: boolean; short: boolean; trendLow: boolean; debt: boolean; green: boolean; said: string | null }

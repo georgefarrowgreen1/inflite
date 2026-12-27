@@ -700,6 +700,8 @@ export class Account {
           a.added += n.added; a.changed += n.changed;
         }
       }
+      // (while their Fitness is in the older InFlite there's nowhere for this, and it's sent again anyway)
+      if (p.heart?.length) { stopped(); try { h.touched.push(...(await asking(this.env.CORE, actor, 'fitness.heart.apply', { body: { connector: id, days: p.heart } })).touched); } catch (e) { if (!(e instanceof Refused && ['cannot', 'not_found'].includes(e.code))) throw e; } }
       const count = a.added + a.changed + a.removed; if (a.hurt && a.hurt === p.items.length) throw new Refused('bad_request', 'InFlite couldn’t read that.');
       await this.env.DB.prepare("UPDATE connections SET last = ?3, read = read + ?4, fails = 0, note = NULL, state = CASE WHEN state = 'failing' THEN 'on' ELSE state END WHERE account = ?1 AND id = ?2").bind(this.account, id, this.d.now(), count).run();
       if (count) { await this.log(id, 'read', counted(a), count); this.sooner('rules', this.d.now() + 10e3); this.noteConnections(); }

@@ -18984,6 +18984,11 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "asleep": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
                 }
                },
                "required": [
@@ -21138,6 +21143,11 @@
                  "maximum": 9007199254740991
                 },
                 "score": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "asleep": {
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
@@ -29081,6 +29091,11 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+             },
+             "asleep": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
              }
             },
             "required": [
@@ -29107,6 +29122,20 @@
              "maxItems": 2
             },
             "rest": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number"
+              },
+              {
+               "type": "number"
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2
+            },
+            "asleep": {
              "type": "array",
              "prefixItems": [
               {
@@ -29251,6 +29280,11 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "asleep": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
               }
              },
              "required": [
@@ -29281,6 +29315,327 @@
      },
      {
       "token": []
+     }
+    ]
+   }
+  },
+  "/v2/fitness/heart/{day}": {
+   "get": {
+    "operationId": "fitness.heart",
+    "summary": "Your heart through a day",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "name": "day",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "day": {
+           "type": "string",
+           "format": "date",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "beats": {
+           "maxItems": 96,
+           "type": "array",
+           "items": {
+            "type": "array",
+            "prefixItems": [
+             {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 95
+             },
+             {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+             },
+             {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 260
+             },
+             {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 260
+             },
+             {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 260
+             }
+            ],
+            "items": false,
+            "minItems": 5,
+            "maxItems": 5
+           }
+          },
+          "hrv": {
+           "maxItems": 1440,
+           "type": "array",
+           "items": {
+            "type": "array",
+            "prefixItems": [
+             {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1439
+             },
+             {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 400
+             }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+           }
+          },
+          "night": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "day": {
+               "type": "string",
+               "format": "date",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "source": {
+               "type": "string",
+               "maxLength": 40
+              },
+              "hrv": {
+               "type": "number"
+              },
+              "low": {
+               "type": "number"
+              },
+              "high": {
+               "type": "number"
+              },
+              "rest": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "minutes": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "score": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "asleep": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "day",
+              "source"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "why": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "what": {
+              "type": "string",
+              "enum": [
+               "sleep",
+               "hrv",
+               "rest",
+               "week"
+              ]
+             },
+             "now": {
+              "type": "number"
+             },
+             "low": {
+              "type": "number"
+             },
+             "high": {
+              "type": "number"
+             },
+             "ok": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "what",
+             "now",
+             "low",
+             "high",
+             "ok"
+            ]
+           }
+          },
+          "usual": {
+           "type": "object",
+           "properties": {
+            "hrv": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number"
+              },
+              {
+               "type": "number"
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2
+            },
+            "rest": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number"
+              },
+              {
+               "type": "number"
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2
+            },
+            "asleep": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number"
+              },
+              {
+               "type": "number"
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2
+            }
+           }
+          },
+          "first": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "last": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "day",
+          "beats",
+          "hrv",
+          "night",
+          "why",
+          "usual",
+          "first",
+          "last"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/fitness/heart": {
+   "delete": {
+    "operationId": "fitness.heart.forget",
+    "summary": "Take away every reading of your heart through the day",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
      }
     ]
    }

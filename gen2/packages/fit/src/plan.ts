@@ -18,7 +18,7 @@ export interface PlanSettings { /** minutes, Monday first. What a rhythm goes by
 export interface PlanBreak extends Break { sports?: readonly Sport[]; worse?: boolean; /** what a day it shortens says */ why?: string }
 export interface PlanAsk {
   today: string; settings: PlanSettings; numbers: Used; acts: readonly Act[];
-  /** how they said they were, by day */ checks: { [day: string]: Feel | undefined }; nights: readonly { day: string; hrv?: number; low?: number; high?: number; rest?: number; minutes?: number; score?: number }[]; wet: readonly string[];
+  /** how they said they were, by day */ checks: { [day: string]: Feel | undefined }; nights: readonly { day: string; hrv?: number; low?: number; high?: number; rest?: number; minutes?: number; score?: number; asleep?: number }[]; wet: readonly string[];
   /** days that aren't the plan's to choose: moved, chosen or taken out by hand, or agreed with someone. Null is a rest day */ held: readonly { day: string; workout: SessionWorkout | null }[];
   race?: { day: string; kind: 'sportive' | 'race' | 'tt'; name: string }; /** away, busy, ill or hurt */ breaks?: readonly PlanBreak[]; /** what was asked on each day, and how it went */ records: readonly Prescription[];
   /** the plan as it was, to say what changed */ before?: readonly Pick<PlannedSession, 'day' | 'sport' | 'workout'>[] }
@@ -67,7 +67,7 @@ const gentle = (sport: Sport, minutes: number, n: Used): SessionWorkout | null =
 const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]!, time = (minutes: number) => minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
 function reasons(check: Feel | undefined, night: NightRead | null): string {
   const asleep = night?.sleep ? Math.round(night.sleep / 60) : 0, out = [asleep && night!.short && asleep < 360 ? `you slept ${time(asleep)}` : check?.sleep === 0 || night?.short ? 'you slept badly' : night?.debt ? 'you’ve had some short nights' : '', check?.legs === 0 ? 'your legs are heavy' : '', check?.mood === 0 ? 'you’re not feeling good' : '',
-    night?.hrvLow ? 'your heart rate variability is low' : night?.trendLow ? 'your heart rate variability has been low this week' : '', night?.rhrUp ? 'your resting heart rate is up' : ''].filter(Boolean); return out.length ? list(out) : 'you’ve been tired lately';
+    night?.hrvLow ? 'your heart rate variability is low' : night?.trendLow ? 'your heart rate variability has been low this week' : '', night?.rhrUp ? 'over' in night && night.over ? 'your heart beat faster than usual as you slept' : 'your resting heart rate is up' : ''].filter(Boolean); return out.length ? list(out) : 'you’ve been tired lately';
 }
 /** Whether how they are says today shouldn't be hard. By how tired they are from training the engines go already, so it takes something about this morning, and more than one odd reading. */
 function low({ tsb, ctl }: Run, check: Feel | undefined, night: NightRead | null): boolean { const now = readyOf(tsb, ctl, check, night).v; return now < 58 && (readyOf(tsb, ctl).v - now >= 12 || !!check && [check.sleep, check.legs, check.mood].includes(0)); }
@@ -84,7 +84,7 @@ function tidy(ask: PlanAsk): Tidy {
   const by = <T>(rows: readonly T[], at: (r: T) => string) => rows.map((r) => [`${at(r)} ${JSON.stringify(r)}`, r] as const).sort((a, b) => order(a[0], b[0])).map((x) => x[1]), s = ask.settings, takes = (a: Act) => a.sport === 'ride' || a.sport === 'run' && s.run || a.sport === 'swim' && s.swim || (a.sum?.tss ?? 0) >= 40;
   // (a walk today doesn't take the day a ride was for, so it counts from tomorrow. And nothing's been done yet that a watch dates later than today)
   const acts = by(ask.acts, (a) => String(a.start).padStart(15, '0')).filter((a) => { const day = dayOf(a.start); return day < ask.today || day === ask.today && (s.plan.is === 'programme' || takes(a)); }).map((a) => ({ ...a, start: here(a.start) }));
-  return { ...ask, acts, held: by(ask.held, (h) => h.day), records: by(ask.records, (r) => r.day), well: Object.fromEntries(by(ask.nights, (n) => n.day).map((n) => [key(n.day), { hrv: n.hrv ?? null, hrv_lo: n.low ?? null, hrv_hi: n.high ?? null, rhr: n.rest ?? null, sleep: n.minutes ? n.minutes * 60 : null, score: n.score ?? null }])) };
+  return { ...ask, acts, held: by(ask.held, (h) => h.day), records: by(ask.records, (r) => r.day), well: Object.fromEntries(by(ask.nights, (n) => n.day).map((n) => [key(n.day), { hrv: n.hrv ?? null, hrv_lo: n.low ?? null, hrv_hi: n.high ?? null, rhr: n.rest ?? null, sleep: n.minutes ? n.minutes * 60 : null, score: n.score ?? null, asleep: n.asleep ?? null }])) };
 }
 const FAMILY: { [kind: string]: AnyWorkout['family'] } = { 'VO₂ max': 'vo2', Anaerobic: 'sprint', Sprint: 'sprint', Durability: 'durable', Recovery: 'recovery' };
 /** All of a day of theirs as one, for the newer engine, which takes any workout. */

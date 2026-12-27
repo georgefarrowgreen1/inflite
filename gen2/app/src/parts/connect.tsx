@@ -1,12 +1,12 @@
 // Connecting a service, by whichever way it signs in. For joining and settings.
 import { useState } from 'preact/hooks';
-import { Button, CopyBox, Field, Label, Stack, Steps, Text } from '@inflite/ui';
+import { Button, CopyBox, Field, Fold, Label, Stack, Steps, Text } from '@inflite/ui';
 import { callIt } from '@inflite/contract/whence.ts';
 import { call, confirmThen, load, refresh } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Connection } from './getting-in.ts';
 import { inApp, usePhone } from './in-app.ts';
-import { NeedsConnection } from './state.tsx';
+import { healthPrompt } from './health-prompt.ts'; import { NeedsConnection } from './state.tsx';
 
 /** `onDone`: it's connected, and as which one, where there can be several of it. A service that's signed in to at its own address leaves here, and comes back to /settings/connections. */
 export function Connect({ of: c, again, called, onDone, main = true }: { of: Connection; /** which one it's for, where there can be several: "School terms" */ called?: string; /** it's been connected before: "Sign in again" */ again?: boolean; onDone: (id?: string) => void; /** whether its button is this screen's lime one */ main?: boolean }) {
@@ -29,8 +29,11 @@ export function Connect({ of: c, again, called, onDone, main = true }: { of: Con
 }
 /** The key a service sends with: shown once, with where it goes. */
 function KeyShown({ id, name, value, onDone }: { id: string; name: string; value: string; onDone: () => void }) {
-  return <Stack><Text>{`Your key for ${name} is ready. It’s only shown now, so copy it before you go.`}</Text>
-    <CopyBox label="Send to this address" value={`${location.origin}/v2/in/${id}`} /><CopyBox label="With this as the Authorization header" value={`Bearer ${value}`} hint="Anyone who has it can add readings to your account, and nothing else." />
-    {id === 'apple-health' && <div><Label>In the Shortcuts app on your iPhone</Label><Steps>{['Make a new shortcut. Add “Find Health Samples” for your sleep, your resting heart rate and your heart rate variability.', 'Add “Get Contents of URL” with the address above. Set its method to POST and its request body to JSON.', 'Add a header called Authorization, with the text above as its value.', 'In the body, add “sleep”, “rhr” and “hrv”, each with what the shortcut found.', 'Run it each morning with an automation. InFlite shows last night in your day.']}</Steps></div>}
+  const [hand, byHand] = useState(false);
+  const to = `${location.origin}/v2/in/${id}`, key = `Bearer ${value}`, itself = <><CopyBox label="Send to this address" value={to} /><CopyBox label="With this as the Authorization header" value={key} hint="Anyone who has it can add readings to your account, and nothing else." /></>;
+  return <Stack><Text>{`Your key for ${name} is ready. It’s only shown now, so ${id === 'apple-health' ? 'set the shortcut up' : 'copy it'} before you go.`}</Text>
+    {id !== 'apple-health' ? itself : <><CopyBox label="Ask Shortcuts to make it" value={healthPrompt(to, key)} hint="It has your key in it, which can add readings to your account and nothing else." />
+      <Steps>{['Copy that. On your iPhone, open Shortcuts, start a new shortcut, and paste it where it asks you to describe one.', 'Run it once, and allow it to read your Health data and to send it to InFlite.', 'Then have it run by itself: in Automation, choose App, then an app you open often, and Run Immediately. Your iPhone only lets Health be read while it’s unlocked, so that’s a better time than the middle of the night.', 'Look in Fitness, Progress, Heart. Your readings are there within a minute.']}</Steps>
+      <Fold label="If your iPhone can’t make one from words" open={hand} onToggle={byHand}><Stack gap={3}><Text size={2}>That takes iOS 27 and Apple Intelligence, on an iPhone 15 Pro or later. On any other, make it yourself: it’s the same steps, one action at a time.</Text>{itself}</Stack></Fold></>}
     <Button kind="go" wide onClick={onDone}>I’ve copied it</Button></Stack>;
 }

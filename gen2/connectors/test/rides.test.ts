@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'; import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { connector, Detail, Night, SignedOut, Streams, TryLater, type Connector, type Found, type ItemOf } from '@inflite/contract';
 import { byId, connectors } from '../index.ts';
-import appleHealth, { secondsOf } from '../apple-health.ts'; import calendarLink from '../calendar-link.ts'; import garmin from '../garmin.ts'; import strava from '../strava.ts'; import wahoo from '../wahoo.ts';
+import appleHealth, { secondsOf, wallIn } from '../apple-health.ts'; import calendarLink from '../calendar-link.ts'; import garmin from '../garmin.ts'; import strava from '../strava.ts'; import wahoo from '../wahoo.ts';
 import { fake, later, refuses, signedOut, sound, sync, type World } from './fake.ts';
 
 const NOW = Date.parse('2026-12-21T09:00:00Z'), DAY = 864e5, d = (f: Found | undefined) => f!.data as ItemOf<'activity'>['data'];
@@ -152,4 +152,17 @@ test('the list: every one there is, each saying what it does in plain words', ()
     assert.equal(byId[c.id], c); assert.equal(connector(c), c); assert.match(c.gives, /^[^!“”]+[^.!]$/, c.id); if (c.soon) assert.match(c.soon, /^[A-Z].*\.$/); assert.ok(c.pull || c.receive || c.store, c.id); assert.equal(!!c.receive, c.signIn.how === 'key'); assert.equal(!!c.writes?.length, !!c.writes?.length && !!c.push);
     if (c.signIn.how === 'oauth') { for (const u of [c.signIn.authorize, c.signIn.token]) assert.match(u, /^https:/); assert.match(c.signIn.id, /^[A-Z]+_ID$/); assert.match(c.signIn.secret, /^[A-Z]+_SECRET$/); assert.ok(!c.hosts.includes('*')); } if (c.kind === 'inflite') assert.deepEqual([c.signIn.how, c.hosts], ['none', []]); if (c.kind === 'mail') assert.ok(c.send);
   }
+});
+
+test('Apple Health through the day: lists of values with lists of times beside them, as Shortcuts writes them', async () => {
+  const now = '2026-12-21T13:20:00Z', send = (body: unknown, at = now, zone = 'Europe/London') => appleHealth.receive!({ body, api: fake({ now: at, zone }) }), wall = (s: string, zone = 'Europe/London') => { const t = wallIn(s, zone); return t === null ? null : new Date(t).toISOString().slice(0, 16); };
+  for (const s of ['2026-07-02T13:05:00Z', '2026-07-02T14:05:00+01:00', '2026-07-02T14:05:00+0100', '2026-07-02 14:05:00 +0100', '2026-07-02T14:05:00', '2 Jul 2026 at 14:05', '2 July 2026, 14:05', 'Jul 2, 2026 at 2:05\u202fPM', '02/07/2026, 14:05', '2 Jul 2026 at 2:05 pm']) assert.equal(wall(s), '2026-07-02T14:05', s); assert.equal(wall('Jul 2, 2026 at 12:05 AM'), '2026-07-02T00:05'); for (const s of ['', 'yesterday', '14:05', '2 Foo 2026 at 14:05', '99/99/2026 14:05']) assert.equal(wall(s), null, s);
+  const p = await send({ heart: '52\n54\n61 count/min\n999', heart_at: '2026-12-21T02:01:00Z\n2026-12-21T02:09:00Z\n2026-12-21T02:16:00Z\n2026-12-21T03:00:00Z', hrv: ['48.26', '31'], hrv_at: ['21 Dec 2026 at 02:10', '20 Dec 2026 at 15:00'], rhr: '49\n51', rhr_at: '2026-12-20T09:00:00Z\n2026-12-21T09:00:00Z',
+    sleep: 'Core\nDeep\nAwake\nCore\nIn Bed', sleep_at: '2026-12-20T23:00:00Z\n2026-12-21T01:00:00Z\n2026-12-21T02:00:00Z\n2026-12-21T02:15:00Z\n2026-12-20T22:00:00Z', sleep_to: '2026-12-21T01:30:00Z\n2026-12-21T02:00:00Z\n2026-12-21T02:15:00Z\n2026-12-21T06:00:00Z\n2026-12-21T07:00:00Z' });
+  assert.deepEqual(p.heart, [{ day: '2026-12-20', beats: [], hrv: [[900, 31]] }, { day: '2026-12-21', beats: [[8, 2, 52, 53, 54], [9, 1, 61, 61, 61]], hrv: [[130, 48.3]] }]); assert.deepEqual([...p.nights!].sort((a, b) => a.day < b.day ? -1 : 1), [{ day: '2026-12-20', source: 'apple-health', rest: 49 }, { day: '2026-12-21', source: 'apple-health', rest: 51, minutes: 405 }], 'an hour two of them have is slept once, and lying awake isn’t sleep'); assert.deepEqual(p.items, []);
+  // half a night isn't one yet
+  const early = await send({ sleep: 'Core', sleep_at: '2026-12-20T23:00:00Z', sleep_to: '2026-12-21T02:00:00Z', heart: [{ value: 50, date: '2026-12-21T02:00:00Z' }] }, '2026-12-21T03:00:00Z'); assert.equal(early.nights, undefined); assert.equal(early.heart!.length, 1);
+  await assert.rejects(send({ heart: '52\n54', heart_at: '2026-12-21T02:01:00Z' }), /nothing in that/i, 'which was when would be a guess'); await assert.rejects(send({ heart: '52', heart_at: '2027-02-01T02:01:00Z' }), /nothing in that/i);
+  // sent as it always was, it's read as it always was
+  assert.deepEqual((await send({ sleep: '7 hr 12 min', rhr: 48, hrv: '60\n62' })).nights, [{ day: '2026-12-21', source: 'apple-health', hrv: 61, rest: 48, minutes: 432 }]);
 });

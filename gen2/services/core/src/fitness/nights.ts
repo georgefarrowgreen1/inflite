@@ -11,12 +11,12 @@ import { outside } from './alone.ts';
 import { again, daysOf, formOf, planDue, type Asking } from './form.ts';
 import { settingsOf } from './settings.ts';
 
-interface Kept { day: string; source: string; hrv: number | null; hrv_low: number | null; hrv_high: number | null; rest: number | null; minutes: number | null; score: number | null }
+interface Kept { day: string; source: string; hrv: number | null; hrv_low: number | null; hrv_high: number | null; rest: number | null; minutes: number | null; score: number | null; asleep: number | null }
 const YOU = 'you', LATELY = 14, /** (sixty days to know what's usual, before the week that's read against them) */ BACK = 67, ORDER = ['garmin', 'apple-health'], LONGEST = 1100, AHEAD = 'That day hasn’t come yet. Choose today, or one before it.';
 const rank = (s: string) => ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length;
-const nightFrom = (r: Kept): Night => ({ day: r.day, source: r.source, ...Object.fromEntries(([['hrv', r.hrv], ['low', r.hrv_low], ['high', r.hrv_high], ['rest', r.rest], ['minutes', r.minutes], ['score', r.score]] as const).filter(([, v]) => v !== null)) });
+const nightFrom = (r: Kept): Night => ({ day: r.day, source: r.source, ...Object.fromEntries(([['hrv', r.hrv], ['low', r.hrv_low], ['high', r.hrv_high], ['rest', r.rest], ['minutes', r.minutes], ['score', r.score], ['asleep', r.asleep]] as const).filter(([, v]) => v !== null)) });
 const checkOf = async (c: Asking, day: string) => await c.env.DB.prepare('SELECT sleep, legs, mood FROM fit_checks WHERE account = ?1 AND day = ?2').bind(c.actor.account, day).first<Check>();
-const COLS = 'day, source, hrv, hrv_low, hrv_high, rest, minutes, score';
+const COLS = 'day, source, hrv, hrv_low, hrv_high, rest, minutes, score, asleep';
 
 /** Where their nights are taken from by a day: the one with the most of the last fourteen, which it then stays with for as long as that has any. What they write in themselves is only that when nothing else has one: it stands for its own day whatever this is (`on`). `all`: which had one on which day, oldest first. */
 export function sourceOn(all: { day: string; source: string }[], day: string): string | null {
@@ -31,8 +31,8 @@ export async function nightsOf(c: Asking, from: string, to: string, chosen?: Fit
   const [{ results: rows }, { results: when }] = await Promise.all([db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND day BETWEEN ?2 AND ?3 ORDER BY day`).bind(me, addDays(from, -BACK), to).all<Kept>(), is === 'auto' ? db.prepare('SELECT day, source FROM fit_nights WHERE account = ?1 AND day <= ?2 ORDER BY day').bind(me, to).all<{ day: string; source: string }>() : { results: [] }]);
   const source = is === 'auto' ? sourceOn(when, to) : is, its = new Map(rows.flatMap((r) => r.source === source ? [[r.day, r]] : [])), typed = new Map(rows.flatMap((r) => r.source === YOU ? [[r.day, r]] : []));
   // (what they wrote in themselves stands for its day, over a watch's)
-  const on = (day: string): Night | null => { const a = its.get(day), b = typed.get(day); if (!b || a === b) return a ? nightFrom(a) : b ? nightFrom(b) : null; return nightFrom({ ...b, hrv: b.hrv ?? a?.hrv ?? null, hrv_low: b.hrv === null ? a?.hrv_low ?? null : null, hrv_high: b.hrv === null ? a?.hrv_high ?? null : null, rest: b.rest ?? a?.rest ?? null, minutes: b.minutes ?? a?.minutes ?? null, score: b.minutes === null ? a?.score ?? null : null }); };
-  const asNight = (r: Pick<Night, 'hrv' | 'low' | 'high' | 'rest' | 'minutes' | 'score'>) => ({ hrv: r.hrv ?? null, hrv_lo: r.low ?? null, hrv_hi: r.high ?? null, rhr: r.rest ?? null, sleep: r.minutes === undefined ? null : r.minutes * 60, score: r.score ?? null });
+  const on = (day: string): Night | null => { const a = its.get(day), b = typed.get(day); if (!b || a === b) return a ? nightFrom(a) : b ? nightFrom(b) : null; return nightFrom({ ...b, hrv: b.hrv ?? a?.hrv ?? null, hrv_low: b.hrv === null ? a?.hrv_low ?? null : null, hrv_high: b.hrv === null ? a?.hrv_high ?? null : null, rest: b.rest ?? a?.rest ?? null, minutes: b.minutes ?? a?.minutes ?? null, score: b.minutes === null ? a?.score ?? null : null, asleep: a?.asleep ?? null }); };
+  const asNight = (r: Pick<Night, 'hrv' | 'low' | 'high' | 'rest' | 'minutes' | 'score' | 'asleep'>) => ({ hrv: r.hrv ?? null, hrv_lo: r.low ?? null, hrv_hi: r.high ?? null, rhr: r.rest ?? null, sleep: r.minutes === undefined ? null : r.minutes * 60, score: r.score ?? null, asleep: r.asleep ?? null });
   // (a heart rate variability they wrote in isn't measured as the watch's is, so it's never read against it)
   const well = Object.fromEntries([...new Set([...its.keys(), ...typed.keys()])].map((d) => { const { hrv, ...rest } = on(d)!; return [wallOf(d), asNight(source !== YOU && typed.get(d)?.hrv != null ? rest : { ...rest, hrv })]; }));
   const spread = (xs: number[]): [number, number] | null => { if (xs.length < 7) return null; const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); return [m - sd, m + sd]; };
@@ -47,7 +47,7 @@ export async function nightsOf(c: Asking, from: string, to: string, chosen?: Fit
     usual(day) {
       const last = [...its.values()].filter((r) => r.day <= day && r.day > addDays(day, -30)), own = last.findLast((r) => r.hrv_low && r.hrv_high);
       const range = (all: (number | null)[]): [number, number] | undefined => { const xs = all.filter((v): v is number => !!v); if (xs.length < 7) return; const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); return [Math.round(m - sd), Math.round(m + sd)]; };
-      const hrv: [number, number] | undefined = own ? [Math.round(own.hrv_low!), Math.round(own.hrv_high!)] : range(last.map((r) => r.hrv)), rest = range(last.map((r) => r.rest)); return { ...(hrv ? { hrv } : {}), ...(rest ? { rest } : {}) };
+      const hrv: [number, number] | undefined = own ? [Math.round(own.hrv_low!), Math.round(own.hrv_high!)] : range(last.map((r) => r.hrv)), rest = range(last.map((r) => r.rest)), asleep = range(last.map((r) => r.asleep)); return { ...(hrv ? { hrv } : {}), ...(rest ? { rest } : {}), ...(asleep ? { asleep } : {}) };
     },
   };
 }
@@ -56,7 +56,7 @@ type Ready = Fitness['today']['ready'];
 /** How ready they are, out of 100, and the one or two things that most say so. Null with nothing at all to go by. */
 export function readySaid(form: Pick<Form, 'form' | 'fitness'> | null, check: Check | null, n: NightSeen | null): Ready {
   if (form === null && !check && !n) return null; const tsb = form ? formFor(form.form, form.fitness) : 0, r = readyOf(form?.form ?? 0, form?.fitness, check, n), well = check?.sleep === 2;
-  const bad = [n?.hrvLow && 'your heart rate variability is under its usual', n?.rhrUp && `your resting heart rate is ${Math.round(n.rhr! - n.rb!)} over its usual`, !n?.hrvLow && n?.trendLow && 'your heart rate variability has been low all week', !well && n?.short && (n.sleep && n.sleep < 6 * 3600 ? `you slept ${lengthOf(n.sleep / 60)}` : 'you didn’t sleep well'), !well && !n?.short && n?.debt && 'you’ve had three short nights',
+  const bad = [n?.hrvLow && 'your heart rate variability is under its usual', n?.rhrUp && (n.over ? `your heart beat ${n.over} faster than usual as you slept` : `your resting heart rate is ${Math.round(n.rhr! - n.rb!)} over its usual`), !n?.hrvLow && n?.trendLow && 'your heart rate variability has been low all week', !well && n?.short && (n.sleep && n.sleep < 6 * 3600 ? `you slept ${lengthOf(n.sleep / 60)}` : 'you didn’t sleep well'), !well && !n?.short && n?.debt && 'you’ve had three short nights',
     check?.sleep === 0 && !n?.short && 'you slept badly', check?.legs === 0 && 'your legs are heavy', check?.mood === 0 && 'you’re not feeling up to much', tsb <= -25 ? 'you’ve done far more than usual lately' : tsb <= -5 && 'you’ve done more than usual lately'];
   const good = [n?.green ? 'you slept well' : well && 'you slept well', check?.legs === 2 && 'your legs are good', tsb >= 5 && 'you’re rested', check?.mood === 2 && 'you’re in good spirits'];
   const say = (all: (string | false | undefined | null)[]) => all.filter((x): x is string => !!x).slice(0, 2), why = r.tone === 'good' ? [...say(good), ...say(bad)].slice(0, 2) : say(bad).length ? say(bad) : say(good); return { score: r.v, word: r.word, say: why.length ? `${cap(listOf(why))}.` : 'Much as you usually are.' };
@@ -72,13 +72,13 @@ export function nightIn(r: Pick<Row, 'title' | 'data' | 'ref'>) {
   return { day: r.ref!.slice(6), hrv: of(/Heart rate variability ([\d.]+)/), rest: of(/Resting heart rate (\d+)/), minutes };
 }
 const put = (db: D1Database, me: string, rows: Kept[], now: number) => db.prepare(`INSERT INTO fit_nights (account, ${COLS}, at) SELECT ?1, ${COLS.split(', ').map((k) => `json_extract(w.value, '$.${k}')`).join(', ')}, ?3 FROM json_each(?2) w WHERE true ON CONFLICT (account, day, source) DO UPDATE SET ${COLS.split(', ').slice(2).map((k) => `${k} = excluded.${k}`).join(', ')}, at = excluded.at`).bind(me, JSON.stringify(rows), now);
-const FIGURES = ['hrv', 'hrv_low', 'hrv_high', 'rest', 'minutes', 'score'] as const, same = (a: Kept, b: Kept) => FIGURES.every((k) => a[k] === b[k]);
+const FIGURES = ['hrv', 'hrv_low', 'hrv_high', 'rest', 'minutes', 'score', 'asleep'] as const, same = (a: Kept, b: Kept) => FIGURES.every((k) => a[k] === b[k]);
 
 /** Nights somewhere gave: a figure it doesn't say stays as it was. */
 export async function keepNights(c: Ctx, connector: string, nights: Night[]): Promise<{ added: number; changed: number }> {
   const db = c.env.DB, me = c.actor.account, came = new Map<string, Kept>(); if (connector === YOU || !nights.length) return { added: 0, changed: 0 };
   const { results } = await db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND source = ?2 AND day IN (SELECT value FROM json_each(?3))`).bind(me, connector, JSON.stringify([...new Set(nights.map((n) => n.day))])).all<Kept>(), had = new Map(results.map((r) => [r.day, r]));
-  for (const n of nights) { const was = came.get(n.day) ?? had.get(n.day), low = n.low ?? was?.hrv_low ?? null, high = n.high ?? was?.hrv_high ?? null; came.set(n.day, { day: n.day, source: connector, hrv: n.hrv ?? was?.hrv ?? null, hrv_low: low, hrv_high: high, rest: n.rest ?? was?.rest ?? null, minutes: n.minutes ?? was?.minutes ?? null, score: n.score ?? was?.score ?? null }); }
+  for (const n of nights) { const was = came.get(n.day) ?? had.get(n.day), low = n.low ?? was?.hrv_low ?? null, high = n.high ?? was?.hrv_high ?? null; came.set(n.day, { day: n.day, source: connector, hrv: n.hrv ?? was?.hrv ?? null, hrv_low: low, hrv_high: high, rest: n.rest ?? was?.rest ?? null, minutes: n.minutes ?? was?.minutes ?? null, score: n.score ?? was?.score ?? null, asleep: n.asleep ?? was?.asleep ?? null }); }
   const news = [...came.values()].filter((n) => FIGURES.some((k) => n[k] !== null) && !(had.has(n.day) && same(had.get(n.day)!, n))), added = news.filter((n) => !had.has(n.day)).length;
   if (news.length) { await together(db, [put(db, me, news, +c.now), planDue(db, me, +c.now)]); c.touch(me, 'fitness'); } return { added, changed: news.length - added };
 }
@@ -90,7 +90,7 @@ export const nightViews: Pick<Handlers<'core', Env>, 'fitness.nights' | 'fitness
   async 'fitness.night'(c) {
     const db = c.env.DB, me = c.actor.account, { day } = c.params, b = c.body, today = dayAt(zoneOr(c.actor.zone), +c.now); if (day > today) throw new Refused('cannot', AHEAD, { field: 'day' });
     if (b && b.hrv === undefined && b.rest === undefined && b.minutes === undefined) throw new Refused('bad_request', 'Write in how long you slept, your resting heart rate or your heart rate variability.');
-    const had = await db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND day = ?2 AND source = ?3`).bind(me, day, YOU).first<Kept>(), now: Kept | null = b && { day, source: YOU, hrv: b.hrv ?? null, hrv_low: null, hrv_high: null, rest: b.rest ?? null, minutes: b.minutes ?? null, score: null };
+    const had = await db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND day = ?2 AND source = ?3`).bind(me, day, YOU).first<Kept>(), now: Kept | null = b && { day, source: YOU, hrv: b.hrv ?? null, hrv_low: null, hrv_high: null, rest: b.rest ?? null, minutes: b.minutes ?? null, score: null, asleep: null };
     if (now ? !had || !same(had, now) : had) { await together(db, [now ? put(db, me, [now], +c.now) : db.prepare('DELETE FROM fit_nights WHERE account = ?1 AND day = ?2 AND source = ?3').bind(me, day, YOU), planDue(db, me, +c.now)]); c.touch(me, 'fitness'); if (day === today) await again(c, today); }
     // (a key that may only write is told of nothing but what it wrote)
     if (outside(c.actor) && !may(c.actor, 'rides:read')) return { night: now && nightFrom(now) }; return { night: (await nightsOf(c, day, day)).on(day) };

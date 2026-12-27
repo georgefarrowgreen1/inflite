@@ -10,7 +10,7 @@ import { byteViews } from './bytes.ts';
 import { gearViews } from './gear.ts';
 import { goalViews } from './goals.ts';
 import { onceHere } from './home.ts';
-import { nightViews } from './nights.ts';
+import { heartViews } from './heart.ts'; import { nightViews } from './nights.ts';
 import { nowViews } from './now.ts';
 import { numberViews } from './numbers.ts';
 import { planViews } from './plan.ts';
@@ -31,6 +31,6 @@ import { weekViews } from './week.ts';
 import { workoutViews } from './workouts.ts';
 
 export const fitnessViews = {
-  ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...totalViews, ...sendViews, ...sourceViews, ...numberViews, ...nightViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...breakViews, ...seasonViews, ...afterViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet, newHere),
+  ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...totalViews, ...sendViews, ...sourceViews, ...numberViews, ...nightViews, ...heartViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...breakViews, ...seasonViews, ...afterViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet, newHere),
   ...nowViews, ...weekViews, ...routeViews,
 };

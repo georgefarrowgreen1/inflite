@@ -1,9 +1,9 @@
 // Apple Health stays on the iPhone, so the iPhone sends it: a Shortcut posts last night's sleep, resting heart rate and
-// heart rate variability, and any workouts, to an address only it knows. It's read as Shortcuts writes it, loosely.
-import { connector, key, Refused, type Found, type Night } from '@inflite/contract';
+// heart rate variability, their heart through the day, and any workouts, to an address only it knows. It's read as Shortcuts writes it, loosely.
+import { connector, key, Refused, type Found, type HeartDay, type Night } from '@inflite/contract';
 import { done, only, type Sport } from './lib/rides.ts';
 import { clip, hash } from './lib/text.ts';
-import { addDays, dayIn, isDay } from './lib/time.ts';
+import { addDays, dayIn, dayOf, isDay, wallAt } from './lib/time.ts';
 
 type Loose = Record<string, unknown>;
 const thing = (v: unknown): v is Loose => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -39,6 +39,40 @@ function night(b: Loose, zone: string, now: Date): Night | null {
   return { day, source: 'apple-health', ...only({ hrv, rest, minutes }) };
 }
 
+
+/* ---- readings with when they were taken: a list of values and a list of times beside it, as that's what Shortcuts gives without going through them one by one ---- */
+const MIN = 6e4, MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** When something was, by their own clock: "2026-12-27T14:05:00Z", or as the iPhone writes a date for people, which is by its clock already: "27 Dec 2026 at 14:05", "Dec 27, 2026 at 2:05 PM", "27/12/2026, 14:05". */
+export function wallIn(v: unknown, zone: string): number | null {
+  const s = String(v ?? '').replace(/[\u202f\u00a0]/g, ' ').trim(), iso = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(s); if (iso) { const own = /(?:Z|[+-]\d\d:?\d\d)$/i.test(s), t = when(own ? s : `${s.replace(' ', 'T')}Z`); return Number.isNaN(t) ? null : own ? wallAt(zone, t) : t; }
+  const [, d, m, y] = /(\d{1,2})[ /.-]+([a-z]{3,}|\d{1,2})[ /.,-]+(\d{4})/i.exec(s) ?? (([, m2, d2, y2]) => [, d2, m2, y2])(/([a-z]{3,})[ .]+(\d{1,2}),? +(\d{4})/i.exec(s) ?? []), clock = /(\d{1,2}):(\d\d)(?::(\d\d))?(?: *([ap])\.?m)?/i.exec(s); if (!d || !m || !y || !clock) return null;
+  const month = /\d/.test(m) ? Number(m) - 1 : MONTHS.indexOf(m.slice(0, 3).toLowerCase()), hour = Number(clock[1]) % (clock[4] ? 12 : 24) + (clock[4]?.toLowerCase() === 'p' ? 12 : 0); return month < 0 || month > 11 || +d > 31 ? null : Date.UTC(+y, month, +d, hour, Number(clock[2]), Number(clock[3] ?? 0));
+}
+/** Each value with when it was. Empty where the times aren't there, or there aren't as many: which was when would be a guess. */
+function timed(b: Loose, name: string, zone: string): { at: number; v: unknown }[] {
+  const all = b[name], ats = values(b[`${name}_at`]), vs = values(all), one = (v: unknown, at: unknown) => { const t = wallIn(at, zone); return t === null ? [] : [{ at: t, v }]; };
+  if (Array.isArray(all) && all.some(thing)) return all.filter(thing).flatMap((x) => one(x.value ?? x.qty ?? x.v, x.at ?? x.date ?? x.start ?? x.startDate));
+  return ats.length && ats.length === vs.length ? vs.flatMap((v, i) => one(v, ats[i])) : [];
+}
+/** Their heart through each day there's something of, in quarters of an hour. */
+export function heartIn(b: Loose, zone: string, now: Date): HeartDay[] {
+  const today = dayIn(zone, +now), end = wallAt(zone, +now) + 5 * MIN, days = new Map<string, { beats: Map<number, number[]>; hrv: Map<number, number> }>(), of = (at: number) => { const day = dayOf(at); if (at > end || day < addDays(today, -31)) return null; if (!days.has(day)) days.set(day, { beats: new Map(), hrv: new Map() }); return { in: days.get(day)!, minute: Math.floor(at % 864e5 / MIN) }; };
+  for (const { at, v } of timed(b, 'heart', zone)) { const n = number(v), d = n >= 25 && n <= 240 && of(at); if (d) { const q = Math.floor(d.minute / 15); d.in.beats.set(q, [...d.in.beats.get(q) ?? [], n]); } }
+  for (const { at, v } of timed(b, 'hrv', zone)) { const n = number(v), d = n >= 5 && n <= 300 && of(at); if (d) d.in.hrv.set(d.minute, Math.round(n * 10) / 10); }
+  const one = (n: number) => Math.round(n * 10) / 10; return [...days].sort(([a], [c]) => a < c ? -1 : 1).map(([day, d]) => ({ day, beats: [...d.beats].sort((x, y) => x[0] - y[0]).map(([q, all]): HeartDay['beats'][number] => [q, all.length, one(all.reduce((x, y) => Math.min(x, y))), one(all.reduce((x, y) => x + y) / all.length), one(all.reduce((x, y) => Math.max(x, y)))]), hrv: [...d.hrv].sort((x, y) => x[0] - y[0]) }));
+}
+/** Nights out of readings that say when they were. Two watches and a phone may each have sent the same hours, so an hour's only slept once; and one that may not be over yet is left till it is. */
+function nightsIn(b: Loose, zone: string, now: Date): Night[] {
+  const clock = wallAt(zone, +now), today = dayOf(clock), out = new Map<string, { rest?: number; spans: [number, number][] }>(), of = (day: string) => { if (!out.has(day)) out.set(day, { spans: [] }); return out.get(day)!; };
+  const starts = values(b.sleep_at), ends = values(b.sleep_to), stages = values(b.sleep), known = stages.length === starts.length;
+  if (starts.length === ends.length) starts.forEach((x, i) => { const a = wallIn(x, zone), z = wallIn(ends[i], zone); if (a === null || z === null || z <= a || z - a > 864e5 || known && /bed|awake/i.test(String(stages[i]))) return; const hour = Math.floor(a % 864e5 / 36e5), day = hour >= 18 ? addDays(dayOf(a), 1) : hour < 12 ? dayOf(a) : null; if (day && day <= today) of(day).spans.push([a, z]); });
+  for (const { at, v } of timed(b, 'rhr', zone)) { const n = number(v); if (n >= 25 && n <= 130 && dayOf(at) <= today) of(dayOf(at)).rest = Math.round(n); }
+  return [...out].flatMap(([day, { rest, spans }]) => {
+    let slept = 0, to = 0; for (const [a, z] of spans.sort((x, y) => x[0] - y[0])) { slept += Math.max(0, z - Math.max(a, to)); to = Math.max(to, z); } const over = day < today || clock % 864e5 >= 5 * 36e5 && clock - to >= 45 * MIN, minutes = over && slept >= 10 * MIN && slept <= 864e5 ? Math.round(slept / MIN) : undefined;
+    return day < addDays(today, -31) || rest === undefined && minutes === undefined ? [] : [{ day, source: 'apple-health', ...only({ rest, minutes }) }];
+  });
+}
+
 /** The same night as InFlite kept it before Fitness was here, word for word: one that's in the diary already is that one. (fitness/nights.ts, in core, reads it back out of them) */
 function inDiary(b: Loose, day: string): Found | null {
   const mean = (v: unknown, low: number, high: number) => { const all = values(v).map(number).filter((n) => n >= low && n <= high); return all.length ? Math.round(all.reduce((x, n) => x + n, 0) / all.length) : undefined; };
@@ -51,7 +85,9 @@ export default connector({
   id: 'apple-health', name: 'Apple Health', kind: 'health', gives: 'Sleep, heart rate and workouts, sent by a Shortcut', label: 'Apple Health', signIn: key(), reads: ['activity'], hosts: [],
   async receive({ body, api }) {
     let b = body; if (typeof b === 'string') try { b = JSON.parse(b); } catch { b = null; } if (!thing(b)) throw new Refused('bad_request', 'Apple Health sends a list of names and values. Set the Shortcut’s Request Body to JSON.');
-    const inner = thing(b.data) ? b.data : b, all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], slept = night(inner, api.zone, api.now), was = slept && inDiary(inner, slept.day), items = (await Promise.all(all.map(workout))).flat();
-    if (!items.length && !slept) throw new Refused('bad_request', 'There was nothing in that InFlite could read. It looks for sleep, rhr, hrv and workouts.'); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(slept ? { nights: [slept] } : {}), ...(was ? { diary: [was] } : {}), cursor: null };
+    const inner = thing(b.data) ? b.data : b, all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], items = (await Promise.all(all.map(workout))).flat(), heart = heartIn(inner, api.zone, api.now), some = nightsIn(inner, api.zone, api.now);
+    // (what says when it was is read by that, and what doesn't is last night's. How variable a heart was at tea time says nothing of the night)
+    const plain = { ...inner, ...(inner.sleep_at === undefined ? {} : { sleep: undefined }), ...(inner.rhr_at === undefined ? {} : { rhr: undefined }), ...(inner.hrv_at === undefined ? {} : { hrv: undefined }) }, slept = night(plain, api.zone, api.now), nights = [...slept ? [slept] : [], ...some], was = slept ? inDiary(plain, slept.day) : null, others = some.flatMap((n) => inDiary({ sleep: n.minutes && `${n.minutes} min`, rhr: n.rest }, n.day) ?? []);
+    if (!items.length && !nights.length && !heart.length) throw new Refused('bad_request', 'There was nothing in that InFlite could read. It looks for sleep, rhr, hrv, heart and workouts.'); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(nights.length ? { nights } : {}), ...(heart.length ? { heart } : {}), ...(was || others.length ? { diary: [...others, ...(was ? [was] : [])] } : {}), cursor: null };
   },
 });
