@@ -4,7 +4,7 @@ export const healthPrompt = (to: string, key: string): string => `Make a shortcu
 
 1. Find my Health samples from the last 24 hours, latest first: Heart Rate (up to 2000), Heart Rate Variability, Resting Heart Rate and Sleep.
 
-2. From each, make a list of the values and a list of the start dates, one on each line. Write dates as ISO 8601 with the time. For Sleep, list the end dates too.
+2. From each, make a list of the values and a list of the start dates, one on each line. Write each date with its time, like 2026-12-27T14:05:00Z (ISO 8601, with Include Time on). For Sleep, list the end dates too.
 
 3. Get Contents of URL
 ${to}

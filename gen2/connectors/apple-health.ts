@@ -7,8 +7,8 @@ import { addDays, dayIn, dayOf, isDay, wallAt } from './lib/time.ts';
 
 type Loose = Record<string, unknown>;
 const thing = (v: unknown): v is Loose => !!v && typeof v === 'object' && !Array.isArray(v);
-/** Every value there: a list's, or one a line. */
-const values = (v: unknown): unknown[] => Array.isArray(v) ? v.flatMap(values) : typeof v === 'string' ? v.split(/[\n;]+/).map((x) => x.trim()).filter(Boolean) : v === undefined || v === null ? [] : [v];
+/** Every value there: a list's, or one a line. (A shortcut that was made for them may have the new line written out, as a backslash and an n) */
+const values = (v: unknown): unknown[] => Array.isArray(v) ? v.flatMap(values) : typeof v === 'string' ? v.split(/\r?\n|\\n|;/).map((x) => x.trim()).filter(Boolean) : v === undefined || v === null ? [] : [v];
 const number = (v: unknown) => typeof v === 'number' ? v : Number(/-?\d+(?:\.\d+)?/.exec(String(v).replace(/,(?=\d{3}\b)/g, ''))?.[0] ?? NaN);
 /** "7 hr 12 min", "1:03:00", 25920, "25920 s". A bare number under 24 is hours, under a day of minutes minutes, or else seconds. */
 export function secondsOf(all: unknown[]): number | undefined {
@@ -48,9 +48,15 @@ export function wallIn(v: unknown, zone: string): number | null {
   const [, d, m, y] = /(\d{1,2})[ /.-]+([a-z]{3,}|\d{1,2})[ /.,-]+(\d{4})/i.exec(s) ?? (([, m2, d2, y2]) => [, d2, m2, y2])(/([a-z]{3,})[ .]+(\d{1,2}),? +(\d{4})/i.exec(s) ?? []), clock = /(\d{1,2}):(\d\d)(?::(\d\d))?(?: *([ap])\.?m)?/i.exec(s); if (!d || !m || !y || !clock) return null;
   const month = /\d/.test(m) ? Number(m) - 1 : MONTHS.indexOf(m.slice(0, 3).toLowerCase()), hour = Number(clock[1]) % (clock[4] ? 12 : 24) + (clock[4]?.toLowerCase() === 'p' ? 12 : 0); return month < 0 || month > 11 || +d > 31 ? null : Date.UTC(+y, month, +d, hour, Number(clock[2]), Number(clock[3] ?? 0));
 }
+/** One date, or one with its time, wherever it is among others. */
+const EACH = /\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?: ?(?:Z|[+-]\d\d:?\d\d))?)?|(?:\d{1,2}[ /.-]+(?:[a-z]{3,}|\d{1,2})[ /.,-]+\d{4}|[a-z]{3,}[ .]+\d{1,2},? +\d{4})(?:(?:,| at)? +\d{1,2}:\d\d(?::\d\d)?(?: *[ap]\.?m\b\.?)?)?/gi;
+/** Every time there, also when they've been put one after another on a line. */
+const times = (v: unknown): unknown[] => values(v).flatMap((x) => { const all = typeof x === 'string' ? x.match(EACH) : null; return all && all.length > 1 ? [...all] : [x]; });
+/** The values that go with `n` times: one a line, or all on one when there are as many of them there. */
+function among(v: unknown, n: number): unknown[] { const all = values(v), [one] = all; if (all.length !== 1 || n < 2 || typeof one !== 'string') return all; return [one.split(/\s*,\s*/), one.match(/\d+(?:\.\d+)?/g) ?? []].find((x) => x.length === n) ?? all; }
 /** Each value with when it was. Empty where the times aren't there, or there aren't as many: which was when would be a guess. */
-function timed(b: Loose, name: string, zone: string): { at: number; v: unknown }[] {
-  const all = b[name], ats = values(b[`${name}_at`]), vs = values(all), one = (v: unknown, at: unknown) => { const t = wallIn(at, zone); return t === null ? [] : [{ at: t, v }]; };
+function timed(b: Loose, name: string, zone: string, when = wallIn): { at: number; v: unknown }[] {
+  const all = b[name], ats = times(b[`${name}_at`]), vs = among(all, ats.length), one = (v: unknown, at: unknown) => { const t = when(at, zone); return t === null ? [] : [{ at: t, v }]; };
   if (Array.isArray(all) && all.some(thing)) return all.filter(thing).flatMap((x) => one(x.value ?? x.qty ?? x.v, x.at ?? x.date ?? x.start ?? x.startDate));
   return ats.length && ats.length === vs.length ? vs.flatMap((v, i) => one(v, ats[i])) : [];
 }
@@ -64,13 +70,24 @@ export function heartIn(b: Loose, zone: string, now: Date): HeartDay[] {
 /** Nights out of readings that say when they were. Two watches and a phone may each have sent the same hours, so an hour's only slept once; and one that may not be over yet is left till it is. */
 function nightsIn(b: Loose, zone: string, now: Date): Night[] {
   const clock = wallAt(zone, +now), today = dayOf(clock), out = new Map<string, { rest?: number; spans: [number, number][] }>(), of = (day: string) => { if (!out.has(day)) out.set(day, { spans: [] }); return out.get(day)!; };
-  const starts = values(b.sleep_at), ends = values(b.sleep_to), stages = values(b.sleep), known = stages.length === starts.length;
+  const starts = times(b.sleep_at), ends = times(b.sleep_to), stages = among(b.sleep, starts.length), known = stages.length === starts.length;
   if (starts.length === ends.length) starts.forEach((x, i) => { const a = wallIn(x, zone), z = wallIn(ends[i], zone); if (a === null || z === null || z <= a || z - a > 864e5 || known && /bed|awake/i.test(String(stages[i]))) return; const hour = Math.floor(a % 864e5 / 36e5), day = hour >= 18 ? addDays(dayOf(a), 1) : hour < 12 ? dayOf(a) : null; if (day && day <= today) of(day).spans.push([a, z]); });
-  for (const { at, v } of timed(b, 'rhr', zone)) { const n = number(v); if (n >= 25 && n <= 130 && dayOf(at) <= today) of(dayOf(at)).rest = Math.round(n); }
+  for (const { at, v } of timed(b, 'rhr', zone, (x, z) => wallIn(x, z) ?? wallIn(`${String(x ?? '').trim()} 12:00`, z))) { const n = number(v); if (n >= 25 && n <= 130 && dayOf(at) <= today) of(dayOf(at)).rest = Math.round(n); }
   return [...out].flatMap(([day, { rest, spans }]) => {
     let slept = 0, to = 0; for (const [a, z] of spans.sort((x, y) => x[0] - y[0])) { slept += Math.max(0, z - Math.max(a, to)); to = Math.max(to, z); } const over = day < today || clock % 864e5 >= 5 * 36e5 && clock - to >= 45 * MIN, minutes = over && slept >= 10 * MIN && slept <= 864e5 ? Math.round(slept / MIN) : undefined;
     return day < addDays(today, -31) || rest === undefined && minutes === undefined ? [] : [{ day, source: 'apple-health', ...only({ rest, minutes }) }];
   });
+}
+
+/** Why none of it could be read, for whoever's looking at what their shortcut was told. How a date's written is shown with none of its numbers. */
+function whyNot(b: Loose, zone: string): string {
+  const all = ['heart', 'hrv', 'rhr', 'sleep'].filter((n) => b[n] !== undefined || b[`${n}_at`] !== undefined), none = (n: string) => !values(b[n]).length && !values(b[`${n}_at`]).length; if (!all.length) return 'It looks for sleep, rhr, hrv, heart and workouts.';
+  if (all.every(none)) return 'All of it came empty. In the Health app, let Shortcuts read your heart rate, heart rate variability, resting heart rate and sleep.';
+  return all.map((n) => {
+    if (none(n)) return `${n} is empty.`; const at = times(b[`${n}_at`]), v = among(b[n], at.length); if (!at.length) return `${n} has no dates.`; if (!v.length) return `${n} has dates but no values.`;
+    if (at.every((x) => wallIn(x, zone) === null)) return at.some((x) => wallIn(`${String(x)} 12:00`, zone) !== null) ? `${n} has dates with no time.` : `${n} has dates written like “${clip(at[0], 40).replace(/\d/g, '0')}”.`;
+    if (n !== 'sleep' && v.length !== at.length) return `${n} has ${v.length} ${v.length === 1 ? 'value' : 'values'} and ${at.length} ${at.length === 1 ? 'date' : 'dates'}.`; if (n === 'sleep' && times(b.sleep_to).length !== at.length) return `sleep has ${at.length} starts and ${times(b.sleep_to).length} ends.`; return `${n} has nothing to keep.`;
+  }).join(' ');
 }
 
 /** The same night as InFlite kept it before Fitness was here, word for word: one that's in the diary already is that one. (fitness/nights.ts, in core, reads it back out of them) */
@@ -88,6 +105,6 @@ export default connector({
     const inner = thing(b.data) ? b.data : b, all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], items = (await Promise.all(all.map(workout))).flat(), heart = heartIn(inner, api.zone, api.now), some = nightsIn(inner, api.zone, api.now);
     // (what says when it was is read by that, and what doesn't is last night's. How variable a heart was at tea time says nothing of the night)
     const plain = { ...inner, ...(inner.sleep_at === undefined ? {} : { sleep: undefined }), ...(inner.rhr_at === undefined ? {} : { rhr: undefined }), ...(inner.hrv_at === undefined ? {} : { hrv: undefined }) }, slept = night(plain, api.zone, api.now), nights = [...slept ? [slept] : [], ...some], was = slept ? inDiary(plain, slept.day) : null, others = some.flatMap((n) => inDiary({ sleep: n.minutes && `${n.minutes} min`, rhr: n.rest }, n.day) ?? []);
-    if (!items.length && !nights.length && !heart.length) throw new Refused('bad_request', 'There was nothing in that InFlite could read. It looks for sleep, rhr, hrv, heart and workouts.'); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(nights.length ? { nights } : {}), ...(heart.length ? { heart } : {}), ...(was || others.length ? { diary: [...others, ...(was ? [was] : [])] } : {}), cursor: null };
+    if (!items.length && !nights.length && !heart.length) throw new Refused('bad_request', `There was nothing in that InFlite could read. ${whyNot(inner, api.zone)}`); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(nights.length ? { nights } : {}), ...(heart.length ? { heart } : {}), ...(was || others.length ? { diary: [...others, ...(was ? [was] : [])] } : {}), cursor: null };
   },
 });
