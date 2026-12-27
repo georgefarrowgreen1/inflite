@@ -420,9 +420,13 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-banner > :first-child:not(:only-child) { flex: 1 1 11rem; }
 .i-list > main > .i-banner { margin-bottom: var(--s3); }
 .i-banner[data-tone="bad"] { background: var(--bad-tint); color: var(--bad); }
-.i-skel { border-radius: var(--r-card); background: var(--sunk); height: 72px; animation: i-wait 1.4s ease-in-out infinite alternate; }
-@keyframes i-wait { to { opacity: .5; } }
-@media (prefers-reduced-motion: reduce) { .i-skel { animation: none; } }
+.i-skel { height: 62px; border-bottom: 1px solid var(--hair); background: linear-gradient(var(--sunk) 0 0) 14px 17px / 42% 11px no-repeat, linear-gradient(var(--sunk) 0 0) 14px 37px / 66% 9px no-repeat; }
+.i-skel:nth-child(even) { background-size: 56% 11px, 38% 9px; } .i-skel:nth-child(3n) { background-size: 34% 11px, 52% 9px; } .i-skel:last-child { border-bottom: 0; }
+/* the shape of the list that's coming. Most of what's waited for is here sooner than this is seen, so that nothing flashes grey on the way */
+.i-stack:has(> .i-skel) { gap: 0; border-radius: var(--r-card); background: var(--surface); overflow: clip; animation: i-wait-late .2s .2s backwards; } :is(.i-pane, .i-sheet) .i-stack:has(> .i-skel) { background: var(--ground); }
+.i-skel { animation: i-wait 1s ease-in-out infinite alternate; }
+@keyframes i-wait { to { opacity: .45; } } @keyframes i-wait-late { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .i-skel { animation: none; } .i-stack:has(> .i-skel) { animation-duration: 0s; } }
 
 /* welcome: joining and signing in */
 .i-about { width: var(--tap); height: var(--tap); display: grid; place-items: center; margin: -6px calc((24px - var(--tap)) / 2); color: var(--mut); font-size: var(--t1); font-weight: var(--bold); } .i-about span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); }

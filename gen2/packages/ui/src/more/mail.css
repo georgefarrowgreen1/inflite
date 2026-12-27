@@ -30,7 +30,7 @@
 .i-mail-swipe > .i-li { border-radius: inherit; transition: transform var(--quick); }
 .i-mail-swipe:not(:last-child) > .i-li { border-bottom: 1px solid var(--hair); }
 .i-mail-swipe[data-going] { overflow: clip; user-select: none; -webkit-user-select: none; }
-.i-mail-swipe[data-going] > .i-li { background: var(--row); transform: translateX(var(--by)); transition: none; }
+.i-mail-swipe[data-going] > .i-li { background: var(--row); transform: translateX(var(--by)); transition: none; } .i-mail-swipe[data-off] > .i-li { transition: transform .15s ease-out; }
 .i-mail-under { position: absolute; inset: 0; border-radius: inherit; display: flex; align-items: center; gap: var(--s2); padding-inline: var(--s4); background: var(--btn); color: var(--ink); font-size: var(--t2); font-weight: var(--bold); }
 .i-mail-under[data-side="left"] { flex-direction: row-reverse; }
 .i-mail-under[data-on] { background: var(--lime); color: var(--on-lime); }

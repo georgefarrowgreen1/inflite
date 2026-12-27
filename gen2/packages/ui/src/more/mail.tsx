@@ -5,7 +5,7 @@ import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
 import { bare, heightNow, own, safe, tidy, wordsOf } from './mail-html.ts';
-import { useDark } from '../map/theme.ts';
+import { useDark } from '../map/theme.ts'; import { speedOf } from './spring.ts';
 
 type Kids = { children?: ComponentChildren };
 
@@ -58,15 +58,21 @@ export const wayOf = (x: number, y: number): 'along' | 'down' | null => Math.abs
 /** A row that a finger can take sideways, to the right for `right` and to the left for `left`. What's uncovered says what letting go does, and short of
  *  that it goes back. Going down the page is left to the browser. It's a short cut: whatever it does is in the row's own menu too. */
 export function Swipe({ right, left, children }: Kids & { right?: Aside; left?: Aside }) {
-  const box = useRef<HTMLDivElement>(null), from = useRef<{ id: number; x: number; y: number; along: boolean } | null>(null), slid = useRef(false), [by, set] = useState(0), is = by > 0 ? right : by < 0 ? left : undefined, on = farEnough(by, box.current?.offsetWidth ?? 0);
-  const start = (e: PointerEvent) => { slid.current = false; if (e.pointerType === 'touch' && e.isPrimary && (right || left)) from.current = { id: e.pointerId, x: e.clientX, y: e.clientY, along: false }; };
+  const box = useRef<HTMLDivElement>(null), from = useRef<{ id: number; x: number; y: number; along: boolean; been: { at: number; to: number }[] } | null>(null), slid = useRef(false), [by, set] = useState(0), [off, go] = useState(false), is = by > 0 ? right : by < 0 ? left : undefined, on = farEnough(by, box.current?.offsetWidth ?? 0);
+  const start = (e: PointerEvent) => { slid.current = false; if (e.pointerType === 'touch' && e.isPrimary && (right || left)) from.current = { id: e.pointerId, x: e.clientX, y: e.clientY, along: false, been: [] }; };
   const move = (e: PointerEvent) => {
     const f = from.current; if (!f || e.pointerId !== f.id) return; const x = e.clientX - f.x, way = f.along ? 'along' : wayOf(x, e.clientY - f.y); if (way === 'down') { from.current = null; return; } if (!way) return;
-    if (!f.along) { f.along = slid.current = true; box.current?.setPointerCapture(e.pointerId); } set((x > 0 ? right : left) ? x : 0);
+    if (!f.along) { f.along = slid.current = true; box.current?.setPointerCapture(e.pointerId); } f.been.push({ at: e.timeStamp, to: x }); if (f.been.length > 12) f.been.shift(); set((x > 0 ? right : left) ? x : 0);
   };
-  const end = (e: PointerEvent, letGo: boolean) => { const f = from.current; if (!f || e.pointerId !== f.id) return; from.current = null; set(0); if (letGo && f.along && farEnough(e.clientX - f.x, box.current?.offsetWidth ?? 0)) (e.clientX > f.x ? right : left)?.onDo(); };
+  const end = (e: PointerEvent, letGo: boolean) => {
+    const f = from.current; if (!f || e.pointerId !== f.id) return; from.current = null; const x = e.clientX - f.x, wide = box.current?.offsetWidth ?? 0, its = x > 0 ? right : left, speed = speedOf(f.been, e.timeStamp) * Math.sign(x);
+    // (thrown is as good as far enough, and thrown back is a change of mind)
+    if (!letGo || !f.along || !its || speed < -.3 || !(farEnough(x, wide) || Math.abs(x) > 40 && speed > .6)) { set(0); return; }
+    // (it goes the rest of the way, and what's left closes up over it. One that stays comes back)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { set(0); its.onDo(); return; } go(true); set(Math.sign(x) * wide); setTimeout(() => { its.onDo(); go(false); set(0); }, 150);
+  };
   // (a press that was the end of taking it sideways doesn't open it. One by a key or a screen reader has no finger behind it, and always does)
-  return <div class="i-mail-swipe" ref={box} data-going={by ? true : undefined} style={by ? { '--by': `${by}px` } : undefined} onPointerDown={start} onPointerMove={move} onPointerUp={(e) => end(e, true)} onPointerCancel={(e) => end(e, false)} onClickCapture={(e) => { const was = slid.current; slid.current = false; if (was && e.detail) { e.preventDefault(); e.stopPropagation(); } }}>
+  return <div class="i-mail-swipe" ref={box} data-going={by ? true : undefined} data-off={off || undefined} style={by ? { '--by': `${by}px` } : undefined} onPointerDown={start} onPointerMove={move} onPointerUp={(e) => end(e, true)} onPointerCancel={(e) => end(e, false)} onClickCapture={(e) => { const was = slid.current; slid.current = false; if (was && e.detail) { e.preventDefault(); e.stopPropagation(); } }}>
     {is && <span class="i-mail-under" data-on={on || undefined} data-side={by > 0 ? 'right' : 'left'} aria-hidden="true"><Glyph name={is.glyph} />{is.label}</span>}{children}</div>;
 }
 /** What can be done with the open item, beside its Back button. */
