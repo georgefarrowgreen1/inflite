@@ -7,7 +7,7 @@ import { useDated } from './going.tsx'; import { beatPoints, daySaid, heartRows,
 
 export default function Heart() {
   useTitle('Heart'); const { today } = useNow(), [day, go] = useState(today), of = useDated('fitness.heart', `heart ${day}`, { params: { day } }), [sure, ask] = useState(false);
-  return <Detail title="Heart"><Stack gap={5}><Ready of={of} what="Your heart" lines={6} empty={(d) => !d.first && !heartRows(d).length} none={<Empty title="Nothing from your heart yet" action={<Button kind="go" href="/settings/connections/apple-health">Set it up</Button>}>Your iPhone can send what your watch reads, all through the day. InFlite learns what’s usual for you, and eases a hard session when your heart says you need it.</Empty>}>{(d) => <Shown d={d} day={day} today={today} go={go} />}</Ready>
+  return <Detail title="Heart"><Stack gap={5}><Ready of={of} what="Your heart" lines={6} empty={(d) => !d.first && !heartRows(d).length} none={<Empty title="Nothing from your heart yet" action={<Button href="/settings/connections/apple-health">Set it up</Button>}>Your iPhone can send what your watch reads, all through the day. InFlite learns what’s usual for you, and eases a hard session when your heart says you need it.</Empty>}>{(d) => <Shown d={d} day={day} today={today} go={go} />}</Ready>
     {of.data?.first && <Line><Button kind="plain" disabled={!online.value} onClick={() => ask(true)}>Take these readings away</Button></Line>}
     {sure && <Forget onClose={() => ask(false)} />}</Stack></Detail>;
 }
