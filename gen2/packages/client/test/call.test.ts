@@ -76,3 +76,8 @@ test('a stream that never opens and never says so is given up on, what was misse
   // (stopped while it's opening: nothing is tried again)
   l.stop(); l.start(); assert.equal(made.length, 4); l.stop(); wanted = false; t.mock.timers.tick(120_000); assert.deepEqual([made.length, caught], [4, 2]);
 });
+test('nothing’s sent down a line that’s closing: it’s given up on, and another’s opened', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); t.mock.method(Math, 'random', () => 0); const made: { onopen?: () => void; close(): void; send(x: string): void; readyState: number }[] = [], sent: string[] = [];
+  const l = live({ open: () => { const w = { close() {}, send: (x: string) => { sent.push(x); }, readyState: 1 }; made.push(w); return w as never; }, heard() {}, catchUp() {}, wanted: () => true });
+  l.start(); made[0]!.onopen!(); t.mock.timers.tick(30e3); assert.deepEqual(sent, ['ping']); made[0]!.readyState = 2; t.mock.timers.tick(30e3); assert.equal(sent.length, 1); t.mock.timers.tick(1000); assert.equal(made.length, 2); l.stop();
+});
