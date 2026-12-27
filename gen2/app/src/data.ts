@@ -166,6 +166,8 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('online', () => { shop.reached(true); void shop.flush(); stream.start(); });
 addEventListener('offline', () => { shop.reached(false); stream.stop(); });
+// (a browser that was never told it had no connection doesn't say when it's back, and the stream's next try may be a minute off)
+addEventListener('pointerdown', () => { if (!online.peek()) stream.start(); });
 /** Signed in, here or in another tab: `me` says who. */
 me.subscribe((who) => {
   // (gone, if only to make way for somebody else who's found to be here. What was said to them, and its Undo, go too)
