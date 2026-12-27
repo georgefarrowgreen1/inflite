@@ -1,0 +1,112 @@
+name: InFlite for iPhone checks
+# Makes the app and its extensions for the simulator, runs the Swift tests, opens the app and takes its picture.
+# Nothing is signed, and nothing leaves the machine but that picture.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - gen2/ios/**
+      - gen2/tools/ios-look.mjs
+      - gen2/packages/ui/src/tokens.css
+      - .github/workflows/gen2-ios.yml
+  push:
+    branches: [claude/inflite, claude/bold-ritchie-6o91je]
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: gen2-ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  simulator:
+    name: ${{ matrix.scheme }} on the simulator
+    # (it has every Xcode 26 up to 26.3, and is picked up sooner than macos-26)
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scheme: InFlite
+            config: LiveDebug
+          - scheme: InFlite Next
+            config: StagingDebug
+    env:
+      SCHEME: ${{ matrix.scheme }}
+      CONFIG: ${{ matrix.config }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Choose an Xcode with the iOS 26 SDK
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
+          export DEVELOPER_DIR="$newest/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26[.]'
+      - name: The app’s colours are the design system’s
+        working-directory: gen2
+        run: node tools/ios-look.mjs --check
+      - name: Make the project
+        working-directory: gen2/ios
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+          xcodebuild -list -project InFlite.xcodeproj
+      - name: Choose an iPhone
+        run: |
+          xcrun simctl list devices available --json | node -e '
+            const all = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const runtimes = Object.keys(all).filter((k) => /iOS-26-/.test(k)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).reverse();
+            const phone = runtimes.flatMap((k) => all[k]).find((d) => /^iPhone/.test(d.name));
+            if (!phone) throw new Error("There is no iPhone with iOS 26 here.");
+            console.error(phone.name); console.log("PHONE=" + phone.udid);
+          ' >> "$GITHUB_ENV"
+      - name: Build the app, its extensions and the tests
+        working-directory: gen2/ios
+        run: |
+          if ! xcodebuild build-for-testing -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath "$RUNNER_TEMP/made" \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u || true
+            tail -30 "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+          grep -E "gen2/ios/.*warning:" "$RUNNER_TEMP/build.log" | sort -u || true
+      - name: Swift tests
+        working-directory: gen2/ios
+        run: |
+          xcodebuild test-without-building -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath "$RUNNER_TEMP/made" \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Open it, and see that it stays open
+        run: |
+          app="$RUNNER_TEMP/made/Build/Products/$CONFIG-iphonesimulator/InFlite.app"
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          ls "$app/PlugIns"
+          xcrun simctl boot "$PHONE" || true
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" "$app"
+          xcrun simctl launch "$PHONE" "$id"
+          sleep 20
+          mkdir -p "$RUNNER_TEMP/pictures"
+          xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/pictures/$CONFIG.png"
+          xcrun simctl spawn "$PHONE" launchctl list | grep -F "$id"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: iphone-${{ matrix.config }}
+          path: |
+            ${{ runner.temp }}/pictures
+            ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 14

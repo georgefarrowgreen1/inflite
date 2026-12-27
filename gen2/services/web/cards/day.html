@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InFlite: your day</title>
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+<main></main>
+<p id="told" class="out" role="status"></p>
+<script src="card.js"></script>
+<script>
+// A day, or a few: up to five things, when to leave, and the weather. Nothing on it changes anything, so it's never asked again.
+card('day', { asks: false, draw(c) {
+  const several = c.to && c.to !== c.date, total = c.things.length + (c.more > 0 ? c.more : 0), shown = total > 5 ? c.things.slice(0, 4) : c.things, rows = [];
+  const when = (x) => { const day = several && (x.day || (x.at && dayOf(x.at))); return [day && short(day), x.todo ? 'To do' : x.at ? hm(x.at) : 'All day'].filter(Boolean); };
+  // (what's to do on one day shares a line)
+  const todo = several ? [] : shown.filter((x) => x.todo);
+  for (const x of shown) if (!todo.includes(x)) rows.push(line(when(x), title(x.title), lines(x.leave && `Leave by ${hm(x.leave)}`, cut(x.about) || (!x.leave && x.at && x.until ? lasts(x.at, x.until) : ''))));
+  if (todo.length) rows.push(line(['To do'], todo.map((x) => title(x.title)).join(', ')));
+  if (total > shown.length) rows.push(el('li', { class: 'more' }, `${total - shown.length} more in InFlite`));
+  return { title: several ? `${dated(c.date)} to ${whole(c.to)}` : whole(c.date), sub: lines(cut(c.sky, 200)) || (total ? '' : 'Nothing planned'), rows, acts: [opens()] };
+} });
+</script>
+</body>
+</html>

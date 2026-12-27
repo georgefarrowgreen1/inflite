@@ -1,0 +1,32 @@
+/* amounts: what's understood goes under the field, in a line that's always there, so that nothing under it moves as the first figure is typed */
+.i-amount :is(.i-in, .i-hint) { font-variant-numeric: tabular-nums; }
+.i-amount .i-in::placeholder { color: var(--mut); opacity: 1; }
+.i-amount .i-field:not(:has(.i-hint, .i-err))::after { content: "\200b"; font-size: var(--t2); }
+
+/* a number a step at a time. It has room for its widest number up to 99, so that the buttons stay under the finger */
+.i-step { display: inline-grid; justify-items: start; max-width: 100%; }
+.i-li .i-step { justify-items: end; }
+.i-step-in { display: flex; align-items: center; max-width: 100%; background: var(--btn); border-radius: var(--r-pill); }
+:is(.i-card, .i-li, .i-sheet) .i-step-in { background: var(--quiet); }
+:is(.i-pane, .i-sheet) :is(.i-card, .i-ls) .i-step-in { background: var(--surface); }
+.i-step .i-round { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.i-step [aria-disabled="true"] { opacity: .4; cursor: default; }
+.i-step-n { min-width: 0; padding-inline: var(--s1); display: grid; align-items: center; justify-items: center; min-height: var(--tap); font-size: var(--t4); font-weight: var(--bold); font-variant-numeric: tabular-nums; color: var(--ink); text-align: center; cursor: text; border-radius: var(--s3); }
+.i-step-n > span { grid-area: 1 / 1; }
+/* (a hair wider than its words, as the gap before a unit is a hair wider than a space) */
+.i-step-most { visibility: hidden; padding-inline: 2px; min-width: calc(var(--tap) - 2 * var(--s1)); }
+/* (the unit goes under the number where there's no room for both) */
+.i-step-now { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: .28em; }
+.i-step-now:has([data-close]) { column-gap: 0; }
+/* (the field is exactly as wide as what's in it: the same words, unseen, are what give it its size) */
+.i-step-as { position: relative; display: grid; align-items: center; min-height: var(--tap); min-width: 1ch; white-space: pre; }
+.i-step-as > span { visibility: hidden; }
+.i-step-now input { position: absolute; inset: 0 -3px; width: calc(100% + 6px); padding: 0; border: 0; background: none; text-align: center; font: inherit; letter-spacing: inherit; font-variant-numeric: inherit; color: inherit; outline: none; }
+.i-step-n:focus-within { outline: 3px solid var(--focus); outline-offset: -2px; }
+.i-step .i-step-note { font-size: var(--t1); color: var(--bad); }
+.i-step-note:not(:empty) { margin-block: var(--s1); }
+/* (in a row with no room for both, it goes under the words) */
+.i-li:has(.i-step) { flex-wrap: wrap; }
+.i-li:has(.i-step) .i-li-b { flex: 1 1 min(5.5rem, 60%); }
+.i-li:has(.i-step) .i-li-end { margin-inline-start: auto; max-width: 100%; }
+@media (forced-colors: active) { .i-step-in { border: 1px solid; } .i-step .i-round { border: 0; } }

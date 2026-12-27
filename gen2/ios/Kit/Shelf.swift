@@ -1,0 +1,43 @@
+import Foundation
+
+/// An answer that’s kept, when it came, and whose it is.
+struct Kept<Value: Codable>: Codable {
+  let value: Value
+  let at: Date
+  let account: String
+}
+
+/// Small files the app and its extensions share. They can be read once the phone has been unlocked since it started.
+struct Shelf {
+  /// Nil when there’s no App Group, as in an unsigned build. Then nothing is kept, and nothing breaks.
+  let folder: URL?
+
+  init(folder: URL? = nil) { self.folder = folder ?? Shelf.shared }
+
+  private static let shared: URL? = {
+    guard !Settings.group.isEmpty else { return nil }
+    return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Settings.group)?.appendingPathComponent("InFlite", isDirectory: true)
+  }()
+
+  private func place(_ name: String) -> URL? { folder?.appendingPathComponent("\(name).json") }
+
+  func read<V: Codable>(_ name: String, as: V.Type) -> Kept<V>? {
+    guard let at = place(name), let data = try? Data(contentsOf: at) else { return nil }
+    return try? JSONDecoder.inflite.decode(Kept<V>.self, from: data)
+  }
+
+  /// Kept only if that account’s pass is still held: an answer that was on its way when someone signed out isn’t.
+  func keep<V: Codable>(_ value: V, as name: String, account: String, vault: Vault) {
+    guard vault.pass?.account == account, let folder, let at = place(name) else { return }
+    guard let data = try? JSONEncoder.inflite.encode(Kept(value: value, at: Date(), account: account)) else { return }
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try? data.write(to: at, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    if vault.pass?.account != account { try? FileManager.default.removeItem(at: at) }
+  }
+
+  /// Everything, and anything shared that was waiting.
+  func clear() {
+    guard let folder else { return }
+    try? FileManager.default.removeItem(at: folder)
+  }
+}

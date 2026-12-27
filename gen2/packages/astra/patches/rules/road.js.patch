@@ -1,0 +1,11 @@
+# Each name is given to others, as it was only the server’s own. Nothing else.
+diff --git a/rules/road.js b/rules/road.js
+--- a/rules/road.js
++++ b/rules/road.js
+@@ -1,4 +1,5 @@
++// A private road of someone's own, before it's kept: a shape from where it starts, and nothing that says where that is.
+ export const maxRoadBytes = 4 * 1024 * 1024;
+-function valid(road) {
++export function valid(road) {
+   if (!road || !Array.isArray(road.line) || typeof road.flat !== "boolean" ||
+       Object.keys(road).some(k => !["line", "flat", "surface"].includes(k)) ||

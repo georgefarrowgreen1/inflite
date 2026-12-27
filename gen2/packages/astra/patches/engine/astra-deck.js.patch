@@ -1,0 +1,48 @@
+# Events are found and joined on a page of their own, so they aren’t a part of the deck. The line of speed is blue, so that it’s seen on white too.
+diff --git a/engine/astra-deck.js b/engine/astra-deck.js
+--- a/engine/astra-deck.js
++++ b/engine/astra-deck.js
+@@ -131,7 +131,7 @@ export function junctionHeading(metric){
+   return {el,update};
+ }
+-export function deck({book,offline,launch,btn,far,current,events,board}){
++export function deck({book,launch,btn,far,current,board}){
+   const week=challenge(),won=book.weeks[week.week],awards=unlocks(book);
+-  const links=h("div.ax-links",{role:"group","aria-label":"Ride challenges and events"});
++  const links=h("div.ax-links",{role:"group","aria-label":"Ride challenges"});
+   const body=h("div.ax-body",{id:"ax-deck-panel"});
+   const deck=h("section.ax-deck",{},links,body);
+@@ -141,5 +141,5 @@ export function deck({book,offline,launch,btn,far,current,events,board}){
+   const races=()=>h("div",{},h("div.ax-poster",{},h("small",{},"THIS WEEK"),h("strong",{},titleOf(week.key)),
+     h("span",{},far(distanceOf(week.key))+" · "+(won?"Medal earned":"Community challenge")),
+-    btn("Select ride",()=>launch(week.key)),!offline&&btn("Leaderboard",()=>board(week.key))),
++    btn("Select ride",()=>launch(week.key)),btn("Leaderboard",()=>board(week.key))),
+     h("h4",{},"Stage tours"),tours.map(([name,keys])=>{
+       const n=keys.filter(key=>!!score(key)).length;
+@@ -148,5 +148,5 @@ export function deck({book,offline,launch,btn,far,current,events,board}){
+   const peaks=()=>h("div",{},h("h4",{},"Signature climbs"),summits.map(s=>h("div.ax-mountain",{},
+     jump(s.key,far(s.length)+" · "+(s.grade*100).toFixed(1)+"% · "+s.peak.toLocaleString("en-GB")+" m"),
+-    !offline&&btn("Times",()=>board(s.key)))));
++    btn("Times",()=>board(s.key)))));
+   const grand=()=>{
+     const rounds=book.tour||[],next=rounds.length,club=id=>id?teams[id]:book.club?.name||teams[0];
+@@ -186,7 +186,6 @@ export function deck({book,offline,launch,btn,far,current,events,board}){
+     book.peaks.length>0&&h("p",{},book.peaks.map(key=>titleOf(key)||key).join(" · ")),
+     h("h4",{},"Course medals · "+Object.keys(book.records).length+" / "+courseList().length),
+-    courseList().sort(([a],[b])=>Number(!!score(b))-Number(!!score(a))).map(([k])=>h("div.ax-mountain",{},jump(k),!offline&&btn("Times",()=>board(k)))));
+-  const tabs=[["Grand Tour",grand,"medal"],["Climbs",peaks,"mountain"],["Tours",races,"ride"],["Passport",passport,"bookmark"],["Events",events,"calendar"]];
+-  if(offline)tabs.pop();
++    courseList().sort(([a],[b])=>Number(!!score(b))-Number(!!score(a))).map(([k])=>h("div.ax-mountain",{},jump(k),btn("Times",()=>board(k)))));
++  const tabs=[["Grand Tour",grand,"medal"],["Climbs",peaks,"mountain"],["Tours",races,"ride"],["Passport",passport,"bookmark"]];
+   let selected=-1;
+   tabs.forEach(([label,render,glyph],i)=>{
+@@ -783,7 +782,7 @@ export function speedTrace(points,peak){
+   bins.forEach(([a,b],x)=>{p.lineTo(x,b);p.lineTo(x,a);});
+   c.lineJoin="round";
+-  path(c,p,"#79f3d1",4);
++  path(c,p,"#5a8bff",4);
+   p.lineTo(width-6,height);p.lineTo(6,height);p.closePath();
+-  path(c,p,gradient(c,0,0,0,height,"#64efcc66","#64efcc00"));
++  path(c,p,gradient(c,0,0,0,height,"#5a8bff40","#5a8bff00"));
+   disc(c,peak[0]/Math.max(1,last)*(width-12)+6,height-10-peak[4]/Math.max(1,peak[4])*(height-30),7,"#ffae78");
+   return canvas;

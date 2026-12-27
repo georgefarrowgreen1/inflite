@@ -1,0 +1,11 @@
+// InFlite Next, on staging. It can be on the same phone as the live app, and shares nothing with it.
+#include "Base.xcconfig"
+
+// The owner may change this before the first upload to Apple, and never after.
+INFLITE_BUNDLE_ID = ai.inflite.app.next
+INFLITE_NAME = InFlite Next
+INFLITE_SITE_HOST = 2-next.inflite.ai
+// The host passkeys belong to: the same as identity's RP_ID.
+INFLITE_PASSKEY_HOST = 2-next.inflite.ai
+INFLITE_SCHEME = inflite-next
+INFLITE_STAGING = YES

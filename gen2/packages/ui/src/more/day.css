@@ -1,0 +1,57 @@
+/* the day, an item, a trip and a space: a month to pick from, days that go on both ways, and a file's own preview */
+.i-day-month { width: calc(100% + var(--s3) * 2); margin-inline: calc(var(--s3) * -1); border-collapse: collapse; table-layout: fixed; }
+.i-day-month th { font-size: var(--t1); font-weight: 600; color: var(--mut); padding-block: var(--s1); text-align: center; }
+.i-day-month td { padding: 0; }
+.i-day-month a { display: grid; justify-items: center; align-content: center; gap: var(--s1); min-height: 50px; border-radius: var(--r-field); color: var(--ink); text-decoration: none; }
+.i-day-month a:hover { background: var(--quiet); }
+.i-day-month b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.i-day-month [data-out] b { color: var(--mut); }
+.i-day-month [aria-current] { background: var(--lime-tint); } .i-day-month [aria-current] b { font-weight: 700; }
+.i-day-month [data-on] { outline: 2px solid var(--ink); outline-offset: -2px; }
+.i-day-month a:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+.i-day-month i { display: flex; gap: 3px; height: 5px; }
+.i-day-month u { width: 5px; height: 5px; border-radius: 50%; background: var(--mut); }
+
+/* (the browser's own holding still would add to ours) */
+.i-day-all { overflow-anchor: none; position: relative; }
+.i-day-from { position: relative; }
+.i-day-from[data-held] { min-height: 100dvh; }
+.i-day-before { position: absolute; z-index: 6; inset-inline-start: 0; inset-block-start: 0; }
+.i-day-before:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.i-day-note { color: var(--mut); font-size: var(--t2); padding: 0 var(--s1) var(--s2); }
+/* (one day after another: apart from the last, whatever that ended with, and as near its own) */
+div:has(> :is(.i-moment, .i-day-note)) + div > .i-day-note:first-child { padding-block-start: var(--s4); } div:has(> :is(.i-moment, .i-day-note)) + div > .i-day-note:first-child:has(+ .i-moment) { padding-block-end: 0; }
+.i-day-links[data-apart] { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } .i-day-links[data-apart] a { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); }
+.i-day-links a, .i-day-said a { color: inherit; text-decoration-color: var(--mut); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.i-day-said { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
+.i-day-said[data-quiet] { color: var(--mut); font-size: var(--t2); }
+.i-day-pic { display: block; max-width: 100%; max-height: 70dvh; height: auto; border-radius: var(--r-field); background: var(--quiet); }
+.i-day-pic[data-opens] { cursor: zoom-in; }
+.i-day-pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.i-day-pages > p { flex: 1 1 11rem; margin: 0; }
+.i-day-pages > .i-acts { flex: 1 1 100%; margin: 0; }
+.i-day-play { display: block; width: 100%; max-height: 70dvh; border-radius: var(--r-field); }
+.i-day-lost { color: var(--mut); font-size: var(--t2); }
+@media (forced-colors: active) { .i-day-month u { background: CanvasText; } .i-day-month [aria-current] { border: 1px solid CanvasText; } }
+
+/* what's folded away of a day: a quiet line, pressed anywhere along it, with the way it opens at its end */
+.i-day-fold-h { position: relative; color: var(--mut); font-size: var(--t2); }
+.i-day-fold-h button { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: var(--tap); padding: var(--s2) var(--s1); border-radius: var(--s2); text-align: start; }
+.i-day-fold-h button::after { content: ""; position: absolute; inset: 0; border-radius: var(--s2); }
+.i-day-fold-h button:focus-visible { outline: none; } .i-day-fold-h button:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -2px; }
+.i-day-fold-h .i-glyph { flex: none; width: 18px; height: 18px; color: var(--mut); transition: rotate var(--quick) var(--ease); }
+.i-day-fold-h [aria-expanded="true"] .i-glyph { rotate: 180deg; }
+@media (hover: hover) { .i-day-fold-h:hover { color: var(--ink); } }
+/* (a day by its name, and what's on it under that) */
+.i-day-fold-h[data-titled] { padding-block: var(--s2); }
+.i-day-fold-h h2 { font: inherit; } .i-day-fold-h h2 button { color: var(--ink); font-weight: var(--bold); font-size: var(--t3); padding-block: 0; min-height: 28px; }
+.i-day-fold-h > p { padding-inline: var(--s1) calc(18px + var(--s3)); overflow-wrap: anywhere; }
+.i-day-fold-in > .i-moment:first-child { padding-block-start: 0; }
+.i-day > .i-lb:has(+ .i-day-note) { padding-block-end: var(--s1); }
+/* (after a day, and apart from it) */
+.i-day + .i-ls { margin-block: var(--s4) var(--s2); }
+@media print {
+  .i-day-fold-in[hidden] { display: block; content-visibility: visible; }
+  .i-day-fold-h:not([data-titled]), .i-day-fold-h > p, .i-day-fold-h .i-glyph { display: none; }
+}

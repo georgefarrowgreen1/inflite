@@ -1,0 +1,369 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+/// InFlite itself: the page, filling the screen.
+struct WebScreen: View {
+  @ObservedObject var web: Web
+
+  var body: some View {
+    ZStack {
+      Look.ground.ignoresSafeArea()
+      WebHold(web: web)
+        .ignoresSafeArea()
+        .accessibilityHidden(web.state != .up)
+      switch web.state {
+      case .opening: ProgressView().accessibilityLabel("Opening InFlite")
+      case .trouble(let why): OfflineScreen(why: why) { web.again() }
+      case .up: EmptyView()
+      }
+    }
+  }
+}
+
+private struct WebHold: UIViewRepresentable {
+  let web: Web
+
+  func makeUIView(context: Context) -> WKWebView {
+    web.begin()
+    return web.view
+  }
+  func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/// The web view, and what it may do. There’s one for as long as the app runs.
+@MainActor final class Web: NSObject, ObservableObject {
+  enum Trouble: Equatable { case offline, broken }
+  enum State: Equatable {
+    case opening
+    case up
+    case trouble(Trouble)
+  }
+
+  static let shared = Web()
+
+  @Published private(set) var state: State = .opening
+  private(set) lazy var view: WKWebView = make()
+  private let bridge = Bridge()
+  private let downloads = Downloads()
+  /// The page has spoken since it was loaded, so it hears what it’s told.
+  private(set) var listening = false
+  /// iOS ended the page’s process while nobody was looking.
+  private var gone = false
+  private var ends: [Date] = []
+  private var begun = false
+  /// Where to go once there’s a page, or after trying again.
+  private var next: URL?
+  private var loads = 0
+
+  // MARK: - Opening
+
+  func begin() {
+    guard !begun else { return }
+    begun = true
+    Look.use(Look.chosen)
+    load(next ?? Settings.site)
+  }
+
+  func again() { load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site) }
+
+  /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
+  func open(_ url: URL) {
+    guard let page = AppLink.page(for: url), let parts = URLComponents(url: page, resolvingAgainstBaseURL: true) else { return }
+    guard begun else {
+      next = page
+      return
+    }
+    if listening, state == .up { tell(.go(AppLink.rest(of: parts))) } else { load(page) }
+  }
+
+  /// The return from signing in to another service, which isn’t a page anyone else can open.
+  func comeBack(_ url: URL) {
+    guard WebRules.isOurs(url) else { return }
+    load(url)
+  }
+
+  /// The app has come to the front.
+  func front() {
+    guard begun else { return }
+    Look.use(Look.chosen)
+    if gone || state == .trouble(.offline) { again() }
+  }
+
+  private func load(_ url: URL) {
+    gone = false
+    next = url
+    // (said again, it would be a change while SwiftUI is still drawing the first one)
+    if state != .up, state != .opening { state = .opening }
+    view.load(URLRequest(url: url))
+  }
+
+  /// A file for a window the app hasn’t got: asked for by itself, as there’s nothing here for it to take the place of.
+  private func save(_ request: URLRequest) {
+    view.startDownload(using: request) { [downloads] download in downloads.take(download) }
+  }
+
+  // MARK: - Telling the page
+
+  /// Only when the page showing is our own. What it’s told is handed over as a value, never written into code.
+  func tell(_ what: FromApp) {
+    guard listening, state == .up, let at = view.url, WebRules.isOurs(at) else { return }
+    view.callAsyncJavaScript(
+      "window.dispatchEvent(new CustomEvent('inflite:native', { detail })); return true;", arguments: ["detail": what.words], in: nil, in: .page,
+      completionHandler: nil)
+  }
+
+  func heard() { listening = true }
+
+  // MARK: - Making it
+
+  private func make() -> WKWebView {
+    let c = WKWebViewConfiguration()
+    c.websiteDataStore = .default()
+    // (what lets a service worker run, so the page opens with no connection)
+    c.limitsNavigationsToAppBoundDomains = true
+    c.applicationNameForUserAgent = "InFliteApp/\(Settings.version)"
+    c.allowsInlineMediaPlayback = true
+    c.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "inflite")
+
+    let v = WKWebView(frame: .zero, configuration: c)
+    v.navigationDelegate = self
+    v.uiDelegate = self
+    v.allowsBackForwardNavigationGestures = true
+    v.isInspectable = Settings.staging
+    v.scrollView.contentInsetAdjustmentBehavior = .never
+    v.isOpaque = false
+    let ground = UIColor(Look.ground)
+    v.backgroundColor = ground
+    v.scrollView.backgroundColor = ground
+    v.underPageBackgroundColor = ground
+    #if DEBUG
+      checkHeard()
+    #endif
+    return v
+  }
+
+  #if DEBUG
+    /// WebKit silently ignores a delegate’s method whose name it doesn’t know, and links and downloads would then do
+    /// whatever they liked. The automatic checks open the app, so they’d find it.
+    private func checkHeard() {
+      for name in [
+        "webView:decidePolicyForNavigationAction:decisionHandler:", "webView:decidePolicyForNavigationResponse:decisionHandler:",
+        "webView:navigationAction:didBecomeDownload:", "webView:navigationResponse:didBecomeDownload:", "webView:didCommitNavigation:",
+        "webView:didFailProvisionalNavigation:withError:", "webViewWebContentProcessDidTerminate:",
+        "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:",
+        "webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:",
+        "webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:",
+        "webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:",
+        "webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:",
+      ] { precondition(responds(to: NSSelectorFromString(name)), "The web view won’t hear \(name)") }
+    }
+  #endif
+}
+
+// MARK: - Where it goes
+
+extension Web: WKNavigationDelegate {
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    let frame: WebRules.Frame
+    if let target = action.targetFrame { frame = target.isMainFrame ? .main : .inside } else { frame = .newWindow }
+    let url = action.request.url
+    switch WebRules.where(url, frame: frame, download: action.shouldPerformDownload, tapped: action.navigationType == .linkActivated) {
+    case .load: return .allow
+    case .save:
+      if frame != .newWindow || action.shouldPerformDownload { return .download }
+      save(action.request)
+    case .loadHere:
+      if let url { load(url) }
+    case .outside:
+      if let url { Screen.openOutside(url) }
+    case .refuse: break
+    }
+    return .cancel
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+    let http = response.response as? HTTPURLResponse
+    let kind = http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
+    switch WebRules.answer(
+      response.response.url, main: response.isForMainFrame, status: http?.statusCode ?? 200, shows: response.canShowMIMEType,
+      attached: kind.hasPrefix("attachment"))
+    {
+    case .show: return .allow
+    case .save:
+      // (a page that was opened only to give a file has nothing to show behind it)
+      if response.isForMainFrame, state != .up { failed(.broken) }
+      return .download
+    case .stop:
+      if response.isForMainFrame { failed(.broken) }
+    case .trouble: failed(.broken)
+    }
+    return .cancel
+  }
+
+  func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { downloads.take(download) }
+  func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { downloads.take(download) }
+
+  func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    listening = false
+    gone = false
+    next = nil
+    state = .up
+    bridge.pageGone()
+    watch()
+  }
+
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    let e = error as NSError
+    // (stopped on purpose: another page was asked for, or it became a download)
+    if e.domain == NSURLErrorDomain, e.code == NSURLErrorCancelled { return }
+    if e.domain == "WebKitErrorDomain", e.code == 102 { return }
+    failed(e.domain == NSURLErrorDomain && Self.noConnection.contains(e.code) ? .offline : .broken)
+  }
+
+  private static let noConnection: Set<Int> = [
+    NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorTimedOut, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
+    NSURLErrorDNSLookupFailed, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff, NSURLErrorCallIsActive,
+  ]
+
+  /// With a page already up, it stays, and the person is told. With none, there’s a screen that says so.
+  private func failed(_ why: Trouble) {
+    guard state == .up else {
+      state = .trouble(why)
+      return
+    }
+    next = nil
+    Screen.say("That didn’t open", why == .offline ? "Check your connection and try again." : "Wait a moment, then try again.")
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    listening = false
+    gone = true
+    bridge.pageGone()
+    ends = ends.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
+    next = webView.url.flatMap(AppLink.page(for:))
+    state = .opening
+    // (over and over: stop, and let the person say when)
+    if ends.count > 3 {
+      state = .trouble(.broken)
+    } else if UIApplication.shared.applicationState == .active {
+      again()
+    }
+  }
+
+  /// The page came but its own files didn’t, as when the connection goes halfway: it would stay blank. One that’s only
+  /// slow is looked at again.
+  private func watch() {
+    loads += 1
+    look(loads)
+  }
+
+  private func look(_ mine: Int) {
+    Task { [weak self] in
+      try? await Task.sleep(nanoseconds: 15_000_000_000)
+      guard let self, self.loads == mine, self.state == .up, !self.listening else { return }
+      self.view.callAsyncJavaScript(
+        "const app = document.getElementById('app'); return !app || app.childElementCount ? 'full' : document.readyState === 'complete' ? 'empty' : 'slow';",
+        arguments: [:], in: nil, in: .page
+      ) { [weak self] answer in
+        guard let self, self.loads == mine, self.state == .up, case .success(let found) = answer else { return }
+        switch found as? String {
+        case "empty": self.state = .trouble(.broken)
+        case "slow": self.look(mine)
+        default: break
+        }
+      }
+    }
+  }
+}
+
+// MARK: - What it shows
+
+extension Web: WKUIDelegate {
+  /// There’s only ever one window. (Where a new one was meant to go was decided above; this is for one that got past.)
+  func webView(
+    _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+  ) -> WKWebView? { nil }
+
+  func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+    _ = await Screen.ask(message, cancel: false)
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+    await Screen.ask(message, cancel: true) != nil
+  }
+
+  func webView(
+    _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo
+  ) async -> String? { await Screen.ask(prompt, cancel: true, field: defaultText ?? "") }
+
+  /// The camera and the microphone, for our own page only. iOS still asks the person.
+  func webView(
+    _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType
+  ) async -> WKPermissionDecision {
+    BridgeOrigin.allows(mainFrame: true, scheme: origin.protocol, host: origin.host, port: origin.port, site: Settings.host) ? .grant : .deny
+  }
+}
+
+// MARK: - The screen
+
+/// Where the app shows anything of its own over the page.
+@MainActor enum Screen {
+  static var window: UIWindow? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    return scene?.keyWindow ?? scene?.windows.first
+  }
+
+  private static var top: UIViewController? {
+    var at = window?.rootViewController
+    while let over = at?.presentedViewController, !over.isBeingDismissed { at = over }
+    return at
+  }
+
+  @discardableResult static func show(_ what: UIViewController) -> Bool {
+    guard let top else { return false }
+    top.present(what, animated: true)
+    return true
+  }
+
+  static func openOutside(_ url: URL) { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
+
+  static func openSettings() {
+    if let url = URL(string: UIApplication.openSettingsURLString) { openOutside(url) }
+  }
+
+  static func say(_ title: String, _ more: String) {
+    let a = UIAlertController(title: title, message: more, preferredStyle: .alert)
+    a.addAction(UIAlertAction(title: "OK", style: .default))
+    show(a)
+  }
+
+  /// Nil if they said no. With a field, what was typed; without one, nothing much.
+  static func ask(_ message: String, cancel: Bool, field: String? = nil) async -> String? {
+    await withCheckedContinuation { next in
+      let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+      if let field { a.addTextField { $0.text = field } }
+      if cancel { a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in next.resume(returning: nil) }) }
+      a.addAction(UIAlertAction(title: "OK", style: .default) { [weak a] _ in next.resume(returning: a?.textFields?.first?.text ?? "") })
+      // (the page waits for an answer, so it always gets one)
+      if !show(a) { next.resume(returning: nil) }
+    }
+  }
+}
+
+extension Look {
+  private static let kept = "look"
+
+  /// What the page last said: light, dark, or as the phone is.
+  static var chosen: PageLook { PageLook(rawValue: UserDefaults.standard.string(forKey: kept) ?? "") ?? .auto }
+
+  /// Behind the page, the status bar, and what iOS draws for it, such as the keyboard.
+  @MainActor static func use(_ look: PageLook) {
+    UserDefaults.standard.set(look.rawValue, forKey: kept)
+    let style: UIUserInterfaceStyle = look == .light ? .light : look == .dark ? .dark : .unspecified
+    for scene in UIApplication.shared.connectedScenes {
+      (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+    }
+  }
+}

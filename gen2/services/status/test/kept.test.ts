@@ -1,0 +1,62 @@
+// What the clock, the page and the owner's side all lean on: what's kept comes back as it was, a day is a day in London, and who'd be told is who is.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { join } from 'node:path';
+import { testDb } from '@inflite/server/testing.ts'; import type { StatusPart } from '@inflite/contract'; import { browser } from '../../live/test/stand.ts';
+import { DAY, HOUR, MIN, type Env } from '../src/env.ts'; import { shown } from '../src/list.ts';
+import { dayFrom, dayOf, dayState, daysOf, lastDays, spanOf, uptime } from '../src/days.ts'; import { add, begin, covered, incidentOf, incidentsSince, looksAt, must, partsIn, seen, STATES, sure, versionsIn, works, type Incident } from '../src/save.ts';
+import { say, toShow, type Note } from '../src/tell.ts'; import { FOR, forNote, keyOf, lockSub, openSub, stop, unfirst } from '../src/subs.ts';
+
+const NOW = Date.parse('2027-03-14T14:10:00Z'), env = () => ({ DB: testDb(join(import.meta.dirname, '../migrations')), KEEP_KEY: 'k'.repeat(40), OWN: 'https://status2.inflite.ai', WATCHES: 'https://2.inflite.ai' }) as unknown as Env;
+const put = (db: D1Database, table: string, ...rows: object[]) => db.batch(rows.map((r) => db.prepare(`INSERT INTO ${table} (${Object.keys(r).join(', ')}) VALUES (${Object.keys(r).map((_, i) => `?${i + 1}`).join(', ')})`).bind(...Object.values(r))));
+const open = (id: string, parts: StatusPart[], started = NOW - 8 * MIN): Pick<Incident, 'id' | 'kind' | 'title' | 'parts' | 'started'> => ({ id, kind: 'auto', title: 'Chat isn’t working', parts, started }), n = async (db: D1Database, table: string) => (await db.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>('n'))!;
+
+test('a part as it was last seen, but for one that’s no longer looked at', async () => {
+  const { DB } = env(); assert.deepEqual(await seen(DB), []); await put(DB, 'parts', ...STATES.map((_, i) => ({ part: shown[i]!.id, state: i, ms: i * 100, why: null, at: NOW, bad: i, good: 0 })), { part: 'gone', state: 2, ms: null, why: null, at: NOW, bad: 9, good: 0 });
+  const all = await seen(DB); assert.deepEqual(new Map(all.map((s) => [s.part, s.state])), new Map(STATES.map((s, i) => [shown[i]!.id, s]))); assert.deepEqual(all.find((s) => s.state === 'down'), { part: shown[2]!.id, state: 'down', ms: 200, why: null, at: NOW, bad: 2, good: 0 }); assert.deepEqual(partsIn('["chat","gone","x-strava"]'), ['chat', 'x-strava']);
+});
+test('an incident and all that’s been said of it, newest first; and one that’s open however old', async () => {
+  const { DB } = env(), said = (at: number, kind: 'spotted' | 'looking' | 'over', own = false) => ({ at, kind, words: `${kind} at ${at}`, own });
+  await sure(DB, [...begin(DB, open('i_a', ['chat', 'mail']), said(NOW - 8 * MIN, 'spotted')), add(DB, 'i_a', said(NOW, 'looking', true)), add(DB, 'i_a', said(NOW, 'over', true)), ...begin(DB, open('i_old', ['live'], NOW - 200 * DAY), said(NOW - 200 * DAY, 'spotted')), ...begin(DB, open('i_past', ['live'], NOW - 100 * DAY), said(NOW - 100 * DAY, 'spotted')), DB.prepare("UPDATE incidents SET ended = started + 1 WHERE id = 'i_past'")]);
+  assert.deepEqual((await incidentsSince(DB, NOW - 90 * DAY)).map((x) => x.id), ['i_a', 'i_old']); const x = (await incidentOf(DB, 'i_a'))!; assert.deepEqual({ ...x, updates: x.updates.map((u) => [u.kind, u.own]) }, { ...open('i_a', ['chat', 'mail']), ended: null, real: true, updates: [['over', true], ['looking', true], ['spotted', false]] }, 'two in the same instant: the later one first'); assert.equal(await incidentOf(DB, 'i_b'), null);
+});
+test('a batch is all of it or none, and says when what it relied on has changed', async () => {
+  const { DB } = env(), first = { at: NOW, kind: 'spotted', words: 'Two looks failed', own: false } as const, note: Note = { title: 'Chat isn’t working', body: 'Since 14:02', at: '/i/i_a', tag: 'i_a', parts: ['chat'] }, all = (id: string) => [must(DB, 'SELECT 1 FROM parts WHERE part = ?1 AND at = ?2', 'chat', NOW - MIN), ...begin(DB, open(id, ['chat']), first), ...say(DB, id, note, NOW)];
+  assert.equal(await sure(DB, all('i_a')), false); assert.deepEqual([await n(DB, 'incidents'), await n(DB, 'updates'), await n(DB, 'tell')], [0, 0, 0]); await put(DB, 'parts', { part: 'chat', state: 2, at: NOW - MIN });
+  assert.equal(await sure(DB, all('i_a')), true); assert.deepEqual([await n(DB, 'incidents'), await n(DB, 'updates'), await n(DB, 'tell'), await n(DB, 'guard')], [1, 1, 3, 0]); await assert.rejects(sure(DB, all('i_a')), /UNIQUE/, 'anything else that goes wrong is an error');
+  await DB.batch(say(DB, 'i_a', { ...note, title: 'Again' }, NOW + MIN)); const { results } = await DB.prepare('SELECT way, note, tries, next, after FROM tell').all<{ way: string; note: string }>(); assert.equal(results.length, 3); for (const r of results) assert.deepEqual({ ...r, note: JSON.parse(r.note) as Note, way: '' }, { way: '', note, tries: 0, next: NOW, after: null });
+  assert.deepEqual(toShow({ OWN: 'https://status2.inflite.ai' }, note), { title: 'Chat isn’t working', body: 'Since 14:02', tag: 'i_a', url: 'https://status2.inflite.ai/i/i_a' });
+});
+test('planned work: soonest first, not once it’s over or called off, and what it covers', async () => {
+  const { DB } = env(), w = (id: string, starts: number, ends: number, parts: string[] = [], cancelled: number | null = null) => ({ id, title: 'Moving house', words: null, parts: JSON.stringify(parts), starts, ends, cancelled });
+  await put(DB, 'works', w('later', NOW + DAY, NOW + DAY + HOUR), w('now', NOW - HOUR, NOW + HOUR, ['chat']), w('over', NOW - DAY, NOW), w('off', NOW, NOW + HOUR, [], NOW)); const all = await works(DB, NOW); assert.deepEqual(all.map((x) => x.id), ['now', 'later']); assert.deepEqual(all[0], { id: 'now', title: 'Moving house', words: null, parts: ['chat'], starts: NOW - HOUR, ends: NOW + HOUR });
+  assert.deepEqual([covered(all, 'chat', NOW), covered(all, 'mail', NOW), covered(all, 'chat', NOW + HOUR), covered(all, 'mail', NOW + DAY)], [true, false, false, true], 'none named is all of them');
+  await put(DB, 'works', w('gone', NOW, NOW + HOUR, ['gone'])); assert.deepEqual((await works(DB, NOW)).map((x) => x.id), ['now', 'later'], 'and what’s no longer looked at isn’t none named');
+});
+test('one part’s looks, and what went out, between two times', async () => {
+  const { DB } = env(); await put(DB, 'checks', ...[0, 5, 10].map((m) => ({ part: 'chat', at: NOW + m * MIN, state: m ? 2 : 0, ms: m ? null : 80, counted: 1 })), { part: 'mail', at: NOW, state: 0, ms: 1, counted: 1 }); await put(DB, 'versions', { version: '2.2.1', at: NOW }, { version: '2.2.2', at: NOW + DAY });
+  assert.deepEqual(await looksAt(DB, 'chat', NOW, NOW + 10 * MIN), [{ at: NOW, state: 'fine', ms: 80 }, { at: NOW + 5 * MIN, state: 'down', ms: null }]); assert.deepEqual(await versionsIn(DB, NOW, NOW + DAY), [{ version: '2.2.1', at: NOW }]);
+});
+test('a day is London’s: an hour short in March and long in October, and none’s missed or said twice', () => {
+  assert.equal(dayOf(Date.parse('2027-06-30T23:30:00Z')), '2027-07-01'); assert.equal(dayOf(Date.parse('2027-01-01T23:30:00Z')), '2027-01-01'); const long = (day: string) => { const { from, to } = spanOf(day); assert.equal(dayOf(from), day); assert.equal(dayOf(to - 1), day); assert.notEqual(dayOf(from - 1), day); assert.notEqual(dayOf(to), day); return (to - from) / HOUR; };
+  assert.deepEqual(['2027-03-27', '2027-03-28', '2027-03-29', '2027-10-30', '2027-10-31', '2027-11-01', '2028-02-29'].map(long), [24, 23, 24, 24, 25, 24, 24]);
+  for (const at of ['2027-03-28T23:30:00Z', '2027-10-31T00:30:00Z', '2027-10-31T23:59:59Z', '2028-01-01T00:00:00Z']) { const all = lastDays(Date.parse(at)); assert.equal(all.length, 90); assert.equal(new Set(all).size, 90); assert.equal(all.at(-1), dayOf(Date.parse(at))); assert.deepEqual(all, [...all].sort()); } assert.equal(dayFrom('2028-03-01', -1), '2028-02-29');
+});
+test('a day’s bar, and how much of the time it worked, never said better than it was', () => {
+  const bar = (n: number, slow: number, down: number, touched = false) => dayState({ n, slow, down }, touched); assert.deepEqual([bar(288, 0, 0), bar(288, 5, 0), bar(288, 6, 0), bar(288, 0, 1), bar(288, 0, 5), bar(288, 0, 6), bar(288, 0, 6, true), bar(4, 0, 2, true), bar(288, 0, 0, true), bar(0, 0, 0), bar(0, 0, 0, true)], ['fine', 'fine', 'slow', 'fine', 'fine', 'slow', 'down', 'down', 'slow', null, null]);
+  const up = (down: number, n = 25920) => uptime([{ n: n - 100, down }, { n: 100, down: 0 }]); assert.deepEqual([up(0), up(1), up(5), up(26), up(27), up(300)], [100, 99.99, 99.98, 99.8, 99.8, 98.8]); assert.equal(uptime([{ n: 1e6, down: 1 }]), 99.99, 'not 100 while anything failed'); assert.equal(uptime([]), null); assert.equal(uptime([{ n: 0, down: 0 }]), null); assert.equal(uptime([{ n: 3, down: 3 }]), 0);
+});
+test('ninety days of every part: empty where it wasn’t looked at, never fine with something real in it, and as they were once it’s put back', async () => {
+  const { DB } = env(), today = dayOf(NOW), last = dayFrom(today, -1); await put(DB, 'days', { part: 'chat', day: today, n: 170, slow: 0, down: 7 }, { part: 'chat', day: last, n: 288, slow: 0, down: 0 }, { part: 'mail', day: last, n: 288, slow: 0, down: 0 }, { part: 'chat', day: dayFrom(today, -90), n: 288, slow: 0, down: 288 });
+  await sure(DB, begin(DB, open('i_a', ['chat'], NOW - 16 * HOUR), { at: NOW, kind: 'spotted', words: 'Chat isn’t answering', own: false })); await put(DB, 'counted', { incident: 'i_a', part: 'chat', day: today, down: 7 });
+  const get = async () => { const all = await daysOf(DB, await incidentsSince(DB, NOW - 90 * DAY), NOW), of = (p: StatusPart) => all.get(p)!; assert.equal(all.size, shown.length); for (const d of all.values()) assert.equal(d.length, 90); return { chat: of('chat').slice(-3), mail: of('mail').slice(-2), up: uptime(of('chat')) }; }, was = await get();
+  assert.deepEqual(was.chat.map((d) => d.state), [null, 'slow', 'down'], 'and yesterday it had begun'); assert.deepEqual(was.mail, [{ day: last, n: 288, slow: 0, down: 0, state: 'fine' }, { day: today, n: 0, slow: 0, down: 0, state: null }]); assert.equal(was.up, 98.4);
+  const real = (v: number) => DB.prepare('UPDATE incidents SET real = ?1').bind(v).run(); await real(0); const without = await get(); assert.deepEqual(without.chat.map((d) => d.state), [null, 'fine', 'fine']); assert.equal(without.up, 100); await real(1); assert.deepEqual(await get(), was);
+});
+test('a browser is kept locked, by a hash of where it is; anyone’s can be let go of, and the owner’s made anyone’s', async () => {
+  const e = env(), b = (await browser()).sub, row = await lockSub(e, b); assert.ok(!JSON.stringify(row).includes('googleapis') && !row.sub.includes(b.keys.auth)); assert.deepEqual(await openSub(e, row), { endpoint: b.endpoint, ...b.keys }); await assert.rejects(openSub(e, { ...row, hash: 'another' }));
+  await put(e.DB, 'subs', { ...row, own: 1, made: NOW }); await unfirst(e, b.endpoint); assert.equal(await e.DB.prepare('SELECT own FROM subs').first('own'), 0); await stop(e, 'https://fcm.googleapis.com/another'); assert.equal(await n(e.DB, 'subs'), 1); await stop(e, b.endpoint); assert.equal(await n(e.DB, 'subs'), 0); assert.equal(await keyOf(e), await keyOf(e)); assert.match(await keyOf(e), /^B[\w-]{86}$/);
+});
+test('who’d be told is who is: by the parts they chose, planned work only if they asked, and the owner always', async () => {
+  const { DB } = env(), sub = (hash: string, parts: string[], works = 1, own = 0) => ({ hash, sub: 'k1', parts: JSON.stringify(parts), works, own, made: NOW }); await put(DB, 'subs', sub('all', []), sub('chat', ['chat', 'x-strava']), sub('mail', ['mail'], 0), sub('quiet', [], 0), sub('owner', ['mail'], 0, 1));
+  const who = async (parts: StatusPart[], planned?: true) => { const about = { parts, ...(planned && { works: planned }) }, { results } = await DB.prepare(`SELECT hash FROM subs WHERE ${FOR} ORDER BY hash`).bind(...forNote(about)).all<{ hash: string }>(); return results.map((r) => r.hash); };
+  assert.deepEqual(await who(['chat']), ['all', 'chat', 'quiet']); assert.deepEqual(await who(['mail', 'x-strava']), ['all', 'chat', 'mail', 'quiet']); assert.deepEqual(await who(['live']), ['all', 'quiet']); assert.deepEqual(await who([]), ['all', 'chat', 'mail', 'quiet'], 'nothing named is everything'); assert.deepEqual(await who(['chat'], true), ['all', 'chat']); assert.deepEqual(await who([], true), ['all', 'chat']);
+});

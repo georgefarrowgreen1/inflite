@@ -1,0 +1,13 @@
+// What the live app and staging share. An xcconfig file takes two slashes for a comment, so only hosts are written in
+// these files, never whole addresses.
+
+INFLITE_VERSION = 2.0.1
+INFLITE_BUILD = 1
+MARKETING_VERSION = $(INFLITE_VERSION)
+CURRENT_PROJECT_VERSION = $(INFLITE_BUILD)
+
+// The owner's Apple team id. It's empty here, and filled in by Team.xcconfig or the release workflow.
+INFLITE_TEAM_ID =
+DEVELOPMENT_TEAM = $(INFLITE_TEAM_ID)
+
+#include? "Team.xcconfig"

@@ -1,0 +1,86 @@
+/* how something stands: a shape and a word, and the answer a page opens with */
+.i-state { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--t2); color: var(--mut); }
+.i-state .i-glyph { width: 16px; height: 16px; align-self: center; }
+.i-state:is([data-state="fine"], [data-state="over"]) .i-glyph { color: var(--good); }
+.i-state[data-state="slow"] { color: var(--warn); font-weight: 600; } .i-state:is([data-state="down"], [data-state="on"]) { color: var(--bad); font-weight: 600; }
+/* (with words so large that one wouldn’t fit beside its mark, the mark is above them) */
+.i-verdict { color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.i-verdict > span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
+.i-verdict[data-state="fine"] > span { background: var(--lime-tint); }
+.i-verdict:is([data-state="trouble"], [data-state="down"]) > span { background: var(--bad-tint); color: var(--bad); }
+.i-verdict[data-state="some"] > span { background: color-mix(in srgb, var(--warn) 18%, var(--surface)); color: var(--warn); }
+.i-verdict > div { flex: 1 1 9rem; min-width: 0; }
+.i-verdict h2 { font-size: var(--t5); letter-spacing: -.02em; font-weight: 700; line-height: 1.15; }
+.i-verdict p { margin-top: 2px; color: var(--mut); font-size: var(--t2); }
+
+/* the days before: never told by colour alone, so a bad one is shorter, or cut in two, and one nobody looked at is a dot */
+.i-days { display: flex; align-items: flex-end; gap: 2px; width: 100%; height: 28px; }
+.i-days i { flex: 1; height: 100%; border-radius: 2px; background: color-mix(in oklab, var(--good) 45%, var(--dry)); }
+.i-days i[data-state="slow"] { height: 66%; background: var(--warn); }
+.i-days i[data-state="down"] { background: linear-gradient(var(--bad) 0 38%, transparent 38% 58%, var(--bad) 58%); }
+.i-days i[data-state="none"] { background: radial-gradient(circle, var(--mut) 1.2px, transparent 1.7px); }
+.i-days[data-all] { gap: 1px; height: 44px; }
+.i-days-ends { display: flex; justify-content: space-between; gap: var(--s3); font-size: var(--t1); color: var(--mut); }
+.i-days:not([data-all]) i:nth-last-child(n+31), .i-days-ends > [data-more] { display: none; }
+@media (min-width: 700px) { .i-days:not([data-all]) i:nth-last-child(n+31), .i-days-ends > [data-more] { display: block; } .i-days-ends > [data-fewer] { display: none; } }
+.i-squares { --month: min(var(--t1), 5vw); /* (a square is only so wide, however large the letters) */ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: var(--t2); font-variant-numeric: tabular-nums; }
+.i-squares [aria-hidden] { display: grid; }
+.i-squares small { font-size: var(--month); color: var(--mut); line-height: 1.2; } .i-squares > a small { color: inherit; } /* (what was wrong that day is behind it) */
+.i-squares > :is(a, span) { min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--s2); color: var(--ink); text-decoration: none; overflow-wrap: normal; }
+.i-squares > a { background: color-mix(in oklab, var(--good) 14%, var(--surface)); }
+.i-squares > a[data-state="slow"] { background: color-mix(in oklab, var(--warn) 24%, var(--surface)); } .i-squares > a[data-state="down"] { background: var(--bad-tint); font-weight: var(--bold); }
+.i-squares > span[data-state="none"] { color: var(--mut); }
+.i-squares .i-glyph { width: 15px; height: 15px; } .i-squares [data-state="slow"] .i-glyph { color: var(--warn); } .i-squares [data-state="down"] .i-glyph { color: var(--bad); }
+
+.i-days-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--t2); color: var(--mut); } .i-days-key li { display: inline-flex; align-items: center; gap: 6px; }
+.i-days-key .i-glyph { width: 15px; height: 15px; } .i-days-key [data-state="slow"] .i-glyph { color: var(--warn); } .i-days-key [data-state="down"] .i-glyph { color: var(--bad); }
+
+/* (as the strip draws them) */
+.i-days-key .i-days { width: 5px; height: 16px; } .i-days-key .i-days i { flex: none; width: 5px; }
+.i-days-key > [data-more] { display: none; } @media (min-width: 700px) { .i-days-key > [data-more] { display: inline-flex; } }
+/* (with large letters each of the two breaks inside itself, and they stay side by side) */
+.i-days-turn { display: flex; justify-content: space-between; gap: var(--s2); } .i-days-turn .i-btn { flex: 0 1 auto; min-width: 0; margin-inline: calc(-1 * var(--s2)); } .i-days-turn [data-next] { margin-inline-start: auto; } .i-days-turn .i-glyph { flex: none; }
+
+/* one thing that's looked at, on a line of its own */
+.i-stand-rows { background: var(--surface); border-radius: var(--r-card); }
+.i-stand-row { position: relative; display: grid; gap: var(--s2); padding: var(--s3) 14px 14px; }
+.i-stand-row + .i-stand-row { border-block-start: 1px solid var(--hair); }
+.i-stand-row > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s3); }
+.i-stand-row .i-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--s3); }
+.i-stand-row .i-open:focus-visible { outline: none; } .i-stand-row .i-open:focus-visible::after { outline-offset: -3px; }
+
+/* what's been said of it, newest first */
+.i-updates { display: grid; gap: var(--s4); }
+.i-updates > li { display: grid; gap: 2px; } .i-updates b { color: var(--ink); font-weight: var(--bold); }
+.i-updates p:first-child { font-size: var(--t2); color: var(--mut); } .i-updates p + p { color: var(--ink); white-space: pre-line; } :is(.i-updates p + p, .i-stand .i-card p) { max-width: 68ch; }
+.i-updates-latest { display: grid; gap: var(--s1); }
+.i-opens > summary { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); cursor: pointer; list-style: none; border-radius: var(--s2); font-size: var(--t2); font-weight: var(--bold); }
+.i-opens > summary::-webkit-details-marker { display: none; }
+.i-opens > summary .i-glyph { width: 18px; height: 18px; color: var(--mut); rotate: -90deg; transition: rotate var(--quick) var(--ease); } .i-opens[open] > summary .i-glyph { rotate: 0deg; }
+.i-opens > div { padding-block: var(--s1) var(--s2); }
+
+/* a page by itself: the mark, the answer, and what's behind it */
+.i-stand { --title: min(var(--t6), 10.5vw); /* (as any title: larger letters never push a long word off the screen) */ max-width: 760px; min-height: 100dvh; margin: 0 auto; padding: calc(env(safe-area-inset-top) + var(--s4)) max(var(--s4), env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--s6)) max(var(--s4), env(safe-area-inset-left)); display: flex; flex-direction: column; gap: var(--s5); }
+.i-stand > header > :is(h1, a) { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: var(--t4); font-weight: var(--bold); letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+.i-stand > header img { width: 32px; height: 32px; border-radius: 9px; }
+.i-stand > main { outline: none; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); flex: 1; }
+.i-stand > footer { display: grid; gap: var(--s4); padding-block-start: var(--s5); border-block-start: 1px solid var(--line); }
+.i-stand .i-lb { padding-inline: 0; }
+.i-stand .i-card h3 { font-size: var(--t4); font-weight: var(--bold); letter-spacing: -.01em; }
+/* (a card that opens does so wherever it's pressed, but for what has a press of its own) */
+.i-stand .i-card { position: relative; } .i-stand .i-card .i-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); }
+.i-stand .i-card .i-open:focus-visible { outline: none; } .i-stand .i-card .i-open:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
+.i-stand .i-card :is(.i-opens, .i-btn) { position: relative; z-index: 1; }
+.i-stand-title { display: grid; gap: var(--s2); } .i-stand-title h1 { font-size: var(--title); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.i-stand-title > .i-btn { justify-self: start; margin-inline-start: calc(-1 * var(--s2)); } .i-stand-title[data-quiet] { gap: 0; } .i-stand-title[data-quiet] h1 { font-size: var(--t4); letter-spacing: -.01em; line-height: 1.3; }
+.i-stand-answer { padding-block: var(--s2); } .i-stand-title[data-quiet] + .i-stand-answer { padding-block-start: 0; }
+.i-sample { background: var(--ground); padding: var(--s3); border-radius: var(--r-field); }
+.i-stand-answer .i-verdict { gap: var(--s4); } .i-stand-answer .i-verdict h2 { font-size: var(--title); letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; } .i-stand-answer .i-verdict p { font-size: var(--t3); margin-top: 5px; }
+.i-stand-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); } .i-stand-cols > * { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
+@media (min-width: 700px) { .i-stand { padding-block-start: var(--s6); gap: var(--s6); } .i-stand-answer .i-verdict > span { width: 64px; height: 64px; } .i-stand-answer .i-verdict h2 { font-size: var(--t7); } }
+@media (min-width: 1080px) { .i-stand { max-width: 1080px; } .i-stand-cols { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--s7); } }
+/* (without its script a button would do nothing, and a chart that can't be moved along isn't a slider) */
+html:not([data-script]) :is(.i-scripted, .i-stand .i-chart-plot input) { display: none; }
+/* (what's from earlier is still worth reading, but it's no longer known to be so) */
+html[data-kept] .i-stand :is(.i-verdict > span, .i-state) { background: none; color: var(--mut); } html[data-kept] .i-stand :is(.i-verdict > span, .i-state) .i-glyph { color: var(--mut); }
+@media (forced-colors: active) { .i-days i { forced-color-adjust: none; background: CanvasText; } .i-days i[data-state="none"] { background: radial-gradient(circle, CanvasText 1.2px, transparent 1.7px); } .i-days i[data-state="down"] { background: linear-gradient(CanvasText 0 38%, transparent 38% 58%, CanvasText 58%); } .i-squares > a { border: 1px solid; } }

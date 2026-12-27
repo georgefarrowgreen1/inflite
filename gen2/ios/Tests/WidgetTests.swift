@@ -1,0 +1,119 @@
+import XCTest
+
+final class WidgetTests: XCTestCase {
+  private func at(_ text: String) -> Date { Date(inflite: text)! }
+
+  // The shape GET /v2/day answers in, with more in it than a widget reads.
+  private let dayText = #"""
+    {"now":"2026-12-21T09:00:00Z","missing":[],"days":[
+      {"date":"2026-12-21","zone":"Europe/London","weather":null,"moments":[
+        {"id":"itm_trip@2026-12-21","item":"itm_trip","type":"trip","slot":"all-day","title":"Lisbon","source":"inflite","space":"me","actions":[],"past":false},
+        {"id":"itm_bread","item":"itm_bread","type":"task","slot":"to-do","title":"Buy bread","source":"inflite","space":"me","actions":[],"past":false},
+        {"id":"itm_done","item":"itm_done","type":"task","slot":"timed","at":"2026-12-21T23:00:00Z","title":"Done early","source":"inflite","space":"me","actions":[],"past":true},
+        {"id":"itm_call","item":"itm_call","type":"event","slot":"timed","at":"2026-12-21T14:00:00.000Z","title":"Call","source":"inflite","space":"me","actions":[],"past":false},
+        {"id":"itm_swim@2026-12-21","item":"itm_swim","type":"event","slot":"timed","at":"2026-12-21T10:00:00Z","until":"2026-12-21T11:00:00Z","title":"Swim","source":"inflite","space":"me","actions":[],"past":false}]},
+      {"date":"2026-12-22","zone":"Europe/London","weather":null,"moments":[
+        {"id":"itm_later","item":"itm_later","type":"event","slot":"timed","at":"2026-12-22T09:00:00Z","title":"Dentist","source":"inflite","space":"me","actions":[],"past":false}]}]}
+    """#
+  private let weatherText = #"""
+    {"place":"Home","lat":51.5,"lon":-0.1,"zone":"Europe/London","say":"Dry until noon.","now":{"temp":7.6,"feels":5,"wind":10,"sky":"part","label":"Bright spells"},
+     "hours":[{"time":"09:00","at":"2026-12-21T09:00:00Z","temp":7,"rain":false,"mm":0,"wind":10,"sky":"part","label":"Bright spells"},
+              {"time":"10:00","at":"2026-12-21T10:00:00Z","temp":-0.6,"rain":true,"mm":1,"wind":10,"sky":"rain","label":"Rain"}],
+     "days":[{"date":"2026-12-21","high":9.4,"low":-2.5,"mm":1,"wind":10,"sky":"rain","say":""}],"updated":"2026-12-21T09:10:00Z","credit":""}
+    """#
+
+  private func kept<V: Codable>(_ text: String, as type: V.Type, at: String = "2026-12-21T09:20:00Z") throws -> Kept<V> {
+    Kept(value: try JSONDecoder.inflite.decode(type, from: Data(text.utf8)), at: self.at(at), account: "acc_ada")
+  }
+
+  // MARK: The day
+
+  func testTimedThingsComeFirstAndWhatsOverIsntThere() throws {
+    let day = try kept(dayText, as: DayAnswer.self)
+    let plan = try XCTUnwrap(WidgetAnswers.plan(day, at: at("2026-12-21T09:20:00Z")))
+    XCTAssertEqual(plan.rows.map(\.title), ["Swim", "Call", "Lisbon", "Buy bread"])
+    XCTAssertEqual(plan.rows.map(\.time), ["10:00", "14:00", nil, nil])
+    XCTAssertEqual(plan.rows.map(\.path), ["/item/itm_swim?on=2026-12-21", "/item/itm_call", "/trip/itm_trip", "/item/itm_bread"])
+    XCTAssertNil(plan.from)
+    // (still on, then over; and one with no end is over once it's begun)
+    XCTAssertEqual(WidgetAnswers.plan(day, at: at("2026-12-21T10:59:00Z"))?.rows.first?.title, "Swim")
+    XCTAssertEqual(WidgetAnswers.plan(day, at: at("2026-12-21T11:00:00Z"))?.rows.first?.title, "Call")
+    XCTAssertEqual(WidgetAnswers.plan(day, at: at("2026-12-21T14:00:00Z"))?.rows.first?.title, "Lisbon")
+  }
+
+  func testTheNextDayTakesOverAtMidnight() throws {
+    let day = try kept(dayText, as: DayAnswer.self)
+    XCTAssertEqual(WidgetAnswers.plan(day, at: at("2026-12-21T20:00:00Z"))?.tomorrow?.title, "Dentist")
+    let next = try XCTUnwrap(WidgetAnswers.plan(day, at: at("2026-12-22T00:00:00Z")))
+    XCTAssertEqual(next.rows.map(\.title), ["Dentist"])
+    XCTAssertNil(next.tomorrow)
+    XCTAssertEqual(next.from, "From Monday")
+    let last = try XCTUnwrap(WidgetAnswers.plan(day, at: at("2026-12-22T12:00:00Z")))
+    XCTAssertEqual(last.rows, [])
+    // (nothing's known about the day after)
+    XCTAssertNil(WidgetAnswers.plan(day, at: at("2026-12-23T09:00:00Z")))
+  }
+
+  func testItSaysHowOldItIs() throws {
+    let day = try kept(dayText, as: DayAnswer.self)
+    XCTAssertNil(WidgetAnswers.plan(day, at: at("2026-12-21T12:19:00Z"))?.from)
+    XCTAssertEqual(WidgetAnswers.plan(day, at: at("2026-12-21T12:20:00Z"))?.from, "From 9:20")
+  }
+
+  func testItMovesOnByItself() throws {
+    let day = try kept(dayText, as: DayAnswer.self)
+    XCTAssertEqual(WidgetAnswers.turns(day, after: at("2026-12-21T09:20:00Z")).map(\.inflite), [
+      "2026-12-21T09:20:00Z", "2026-12-21T11:00:00Z", "2026-12-21T12:20:00Z", "2026-12-21T14:00:00Z", "2026-12-21T23:00:00Z", "2026-12-22T00:00:00Z", "2026-12-22T09:00:00Z",
+    ])
+  }
+
+  func testTheDaysAskedForAreWhereThePersonIs() {
+    let now = at("2026-12-21T12:30:00Z")
+    XCTAssertEqual(WidgetAnswers.days(from: now, zone: TimeZone(identifier: "Europe/London")!), ["from": "2026-12-21", "to": "2026-12-23"])
+    XCTAssertEqual(WidgetAnswers.days(from: now, zone: TimeZone(identifier: "Pacific/Auckland")!), ["from": "2026-12-22", "to": "2026-12-24"])
+  }
+
+  // MARK: The weather
+
+  func testTheWeatherNowAndAnHourOn() throws {
+    let sky = try kept(weatherText, as: WeatherAnswer.self)
+    let now = try XCTUnwrap(WidgetAnswers.plan(sky, at: at("2026-12-21T09:20:00Z"), fahrenheit: false))
+    XCTAssertEqual(now, SkyPlan(temp: "8°", label: "Bright spells", symbol: "cloud.sun.fill", high: "9°", low: "−3°", say: "Dry until noon.", place: "Home", from: nil))
+    let later = try XCTUnwrap(WidgetAnswers.plan(sky, at: at("2026-12-21T10:00:00Z"), fahrenheit: true))
+    XCTAssertEqual(later.temp, "31°")
+    XCTAssertEqual(later.symbol, "cloud.rain.fill")
+    XCTAssertNil(later.say)
+    XCTAssertNil(WidgetAnswers.plan(sky, at: at("2026-12-21T11:00:00Z"), fahrenheit: false))
+    XCTAssertEqual(WidgetAnswers.turns(sky, after: at("2026-12-21T09:20:00Z")).map(\.inflite), ["2026-12-21T09:20:00Z", "2026-12-21T10:00:00Z", "2026-12-21T12:20:00Z"])
+  }
+
+  func testDegrees() {
+    XCTAssertEqual(WidgetAnswers.degrees(-0.4, fahrenheit: false), "0°")
+    XCTAssertEqual(WidgetAnswers.degrees(-3, fahrenheit: false), "−3°")
+    XCTAssertEqual(WidgetAnswers.degrees(20, fahrenheit: true), "68°")
+  }
+
+  // MARK: Asking
+
+  func testWhatWasKeptIsShownWithNoConnectionAndOnlyToWhoItsFor() async throws {
+    let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("widgets-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let shelf = Shelf(folder: folder), vault = MemoryVault(), body = weatherText
+    func ask(_ answer: @escaping (URLRequest) -> (Int, String)?) async -> WidgetAnswer<WeatherAnswer> {
+      await WidgetAnswers.weather(fahrenheit: false, api: Api(vault: vault, shelf: shelf, session: PretendSite.session(answer), site: PretendSite.url), shelf: shelf, vault: vault)
+    }
+    guard case .noPass = await ask({ _ in (200, body) }) else { return XCTFail("asked without a pass") }
+    XCTAssertEqual(PretendSite.asked, [])
+
+    vault.keep(Pass(account: "acc_ada", id: "tok_1", token: "if2_test", expires: Date().addingTimeInterval(86400)))
+    guard case .nothing = await ask({ _ in nil }) else { return XCTFail("there was nothing to show") }
+    guard case .kept = await ask({ _ in (200, body) }) else { return XCTFail("the answer wasn’t used") }
+    XCTAssertEqual(PretendSite.asked, ["GET /v2/weather?temp=c"])
+    guard case .kept(let old) = await ask({ _ in nil }) else { return XCTFail("the last answer wasn’t kept") }
+    XCTAssertEqual(old.value.place, "Home")
+    guard case .refused(422) = await ask({ _ in (422, #"{"error":{"code":"cannot","message":"Choose a place to see its weather.","request":"r"}}"#) }) else { return XCTFail("no place wasn’t noticed") }
+
+    vault.keep(Pass(account: "acc_tom", id: "tok_2", token: "if2_other", expires: Date().addingTimeInterval(86400)))
+    guard case .nothing = await ask({ _ in nil }) else { return XCTFail("someone else’s answer was shown") }
+  }
+}

@@ -1,0 +1,117 @@
+import SwiftUI
+import UIKit
+import UserNotifications
+import WidgetKit
+
+@main struct InFliteApp: App {
+  @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+  @Environment(\.scenePhase) private var phase
+
+  var body: some Scene {
+    WindowGroup {
+      WebScreen(web: Web.shared)
+        .onOpenURL { delegate.open($0) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+          if let url = activity.webpageURL { delegate.open(url) }
+        }
+    }
+    .onChange(of: phase) { _, now in
+      switch now {
+      case .active: delegate.front()
+      case .background:
+        RideRecorder.shared.settle()
+        WidgetCenter.shared.reloadAllTimelines()
+      default: break
+      }
+    }
+  }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+  private let ear = NoticeEar()
+  private var last: (url: URL, at: Date)?
+  private var checked = Date.distantPast
+
+  func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    UNUserNotificationCenter.current().delegate = ear
+    #if DEBUG
+      // (iOS silently ignores one whose name it doesn’t know)
+      precondition(ear.responds(to: NSSelectorFromString("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:")))
+      precondition(ear.responds(to: NSSelectorFromString("userNotificationCenter:willPresentNotification:withCompletionHandler:")))
+    #endif
+    firstOpening()
+    NotificationCenter.default.addObserver(forName: Here.changed, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.settle(changed: true) }
+    }
+    HealthHands.shared.begin()
+    RideRecorder.shared.begin()
+    Downloads.tidy()
+    settle()
+    return true
+  }
+
+  func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+    AppNotices.shared.registered(token)
+    Task { await Bridge.sayIfChanged() }
+  }
+
+  func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    AppNotices.shared.notRegistered()
+  }
+
+  func applicationWillTerminate(_ application: UIApplication) { RideRecorder.shared.settle() }
+
+  /// iOS can say the same link twice, in two ways.
+  func open(_ url: URL) {
+    if let last, last.url == url, last.at.timeIntervalSinceNow > -1 { return }
+    last = (url, Date())
+    Web.shared.open(url)
+  }
+
+  func front() {
+    firstOpening()
+    // (an extension may have found the pass gone, and it can’t tell the app)
+    settle()
+    RideRecorder.shared.front()
+    Web.shared.front()
+    Task {
+      await stillSignedIn()
+      await Sharing.sendWaiting()
+      await Bridge.sayIfChanged()
+      Bridge.offerShares()
+    }
+  }
+
+  /// Only with the phone unlocked. Before that iOS can’t say whether this is the first time, and what’s held would be lost.
+  private func firstOpening() {
+    if UIApplication.shared.isProtectedDataAvailable { Here.firstOpening() }
+  }
+
+  /// Whether a pass was held when this was last looked at.
+  private static let held = "pass.held"
+
+  /// Puts right whatever depends on being signed in. `changed`: something held here has just been kept or forgotten.
+  private func settle(changed: Bool = false) {
+    let holds = Keychain().pass != nil, notes = UserDefaults.standard
+    if UIApplication.shared.isProtectedDataAvailable {
+      if !holds {
+        HealthHands.shared.turnOff()
+        // (signed out, perhaps from another device: nothing of theirs stays where the next person could see it)
+        if changed || notes.bool(forKey: Self.held) {
+          AppNotices.shared.clear()
+          Downloads.tidy()
+        }
+      }
+      notes.set(holds, forKey: Self.held)
+      AppNotices.shared.settle()
+    }
+    Task { await Bridge.sayIfChanged() }
+  }
+
+  /// Whether the pass has been taken away since, by signing this iPhone out from another device. Api forgets it here if so.
+  private func stillSignedIn() async {
+    guard checked.timeIntervalSinceNow < -15 * 60 else { return }
+    struct Anyone: Decodable {}
+    if (try? await Api().get("/v2/me", as: Anyone.self)) != nil { checked = Date() }
+  }
+}

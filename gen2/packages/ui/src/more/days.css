@@ -1,0 +1,4 @@
+/* a day's to-dos, among its lines: as far from the one before as any line is */
+:is(.i-moment, .i-now) + .i-checks { margin-block-start: var(--s3); }
+/* (one that isn't ticked, such as a vote, has its words in line with those that are) */
+.i-checks ul:has(.i-check) .i-checks-in:not(:has(> .i-check)) { padding-inline-start: calc(24px + var(--s3)); }

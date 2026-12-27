@@ -1,0 +1,54 @@
+// The front door: the only one of the services with an address. Everything it's bound to is listed here, once for the live site and once for staging.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-web",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // an outside app's own address is fetched as the internet sees it, never as something inside this account
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // (no line for each request: it would hold the whole address, and an invitation’s code can be in one)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "workers_dev": false, "preview_urls": false,
+  // No address of its own: inflite.ai, and any other of its, is laid and taken back by tools/switch.mjs, never by a release. (2.inflite.ai, which it had first, was taken away on 24 December 2026)
+  "routes": [],
+  // (the app is built into ./public first, so a deploy can never carry an old one)
+  "build": { "command": "node ../../tools/build.mjs" },
+  // Every request comes through the Worker: files are sent with its headers, and never by themselves.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  "services": [
+    { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "CORE", "service": "inflite2-core" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "CHAT", "service": "inflite2-chat" }, { "binding": "LIVE", "service": "inflite2-live" }, { "binding": "ROUTES", "service": "inflite2-routes" },
+    // the status page, only to be told the owner's public keys. (It's sent by itself, and has to be there before this is)
+    { "binding": "STATUS", "service": "inflite2-status", "entrypoint": "Inside" },
+    // the first generation, while both run
+    { "binding": "GEN1", "service": "inflite-apps" }
+  ],
+  // outside apps' sign-ins. (Made on the first deploy, as every store in these files is)
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  // the most requests a minute, counted where Cloudflare serves them
+  "ratelimits": [
+    { "name": "RATE", "namespace_id": "4200", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4202", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RATE_30", "namespace_id": "4203", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4204", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // STATUS_ORIGIN: the status page's own address. APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
+  // ALSO: the other addresses it answers at, comma separated, whether or not they're laid yet. ALONE: those of them that are one app by itself. ORIGIN is always this InFlite's.
+  // HOME: where it is for people, one of ALSO, for as long as that's given to it (tools/switch.mjs, home): what's sent to people leads there by itself, and to ORIGIN before and after. SEND_ON: how many days after that ORIGIN sends people on to it by itself; empty, never
+  "vars": { "ORIGIN": "https://inflite.ai", "HOME": "https://inflite.ai", "ALSO": "https://weather.inflite.ai", "ALONE": "https://weather.inflite.ai=weather", "SEND_ON": "", "STATUS_ORIGIN": "https://status.inflite.ai", "APPLE_APP": "" },
+  // (HUB_KEY is optional: the first generation believes where a request came from only while its own Workers hold the same one, and today they hold none)
+  "secrets": { "required": ["GEN2_KEY"] },
+  "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
+
+  // Staging: its own of everything, and nothing of the live site's. What stands in for the first generation is tools/older, which is sent before these are.
+  "env": { "next": {
+    "name": "inflite2-next-web", "workers_dev": false, "preview_urls": false,
+    "routes": [{ "pattern": "2-next.inflite.ai", "custom_domain": true }],
+    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "CHAT", "service": "inflite2-next-chat" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }, { "binding": "STATUS", "service": "inflite2-next-status", "entrypoint": "Inside" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+    "ratelimits": [
+      { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },
+      { "name": "RATE_30", "namespace_id": "4303", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4304", "simple": { "limit": 120, "period": 60 } }
+    ],
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "HOME": "https://1.2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai,https://1-weather.2-next.inflite.ai", "ALONE": "https://1-weather.2-next.inflite.ai=weather", "SEND_ON": "7", "STATUS_ORIGIN": "https://status.2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
+    "secrets": { "required": ["GEN2_KEY"] },
+    "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] }
+  } }
+}

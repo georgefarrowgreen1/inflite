@@ -1,0 +1,16 @@
+# Its reader is found at the address the host gives (`files.js`).
+diff --git a/engine/roof/route-files.js b/engine/roof/route-files.js
+--- a/engine/roof/route-files.js
++++ b/engine/roof/route-files.js
+@@ -1,3 +1,4 @@
+ // GPX routes are reviewed locally; only the explicit native Plan save persists them.
++import { files } from "../files.js";
+ import { cleanRoute, MAX_POINTS } from "../routes-geometry.js";
+ const MAX_ROUTE_BYTES = 5 * 1024 * 1024, MAX_ACTIVITY_BYTES = 25 * 1024 * 1024;
+@@ -43,5 +44,5 @@ async function validateRoute(input, fw) {
+   let worker, timer;
+   try {
+-    worker = await fw.lazy(() => new Worker(new URL("../reader.js", import.meta.url), { type: "module" }));
++    worker = await fw.lazy(() => new Worker(files.reader, { type: "module" }));
+     return await new Promise((resolve, reject) => {
+       worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.r);

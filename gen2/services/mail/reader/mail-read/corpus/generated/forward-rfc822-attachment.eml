@@ -1,0 +1,25 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: forward-rfc822-attachment
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+attached
+--b1
+Content-Type: message/rfc822
+Content-Disposition: attachment; filename=orig.eml
+
+From: Bob <bob@example.com>
+To: Ann <ann@example.com>, Team: c@example.com, d@example.com;
+Cc: e@example.com
+Subject: The original
+Date: Mon, 30 Jun 2003 09:00:00 +0000
+
+Original body
+
+--b1--

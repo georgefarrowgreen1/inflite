@@ -1,0 +1,194 @@
+/* What's different about Astra here: InFlite 2's tokens under the names its engine uses. css/astra.css is the engine's own look and is never changed by hand (tools/bring-astra.mjs);
+   this comes after it, so between equals this one is what's drawn. Two kinds of screen, treated differently:
+   - what's drawn over the road is Astra's own, see-through, and sized to be read from a bike. It's left as it was, but for its focus ring;
+   - what's either side of a ride (setup, the garage, a pause, the finish, choosing a road) is InFlite, as Astra's home is: its paper, its font, its seven sizes, solid panels, the
+     road's picture in one card with its name over it, and one lime button to a screen. */
+
+/* what's drawn over the road is always dark, whatever the device is, and each light-dark() here and in the tokens follows. What's either side of a ride is light or dark as the rest of InFlite is */
+:is(dialog.rr:not(.as-studio), dialog.al-theatre, dialog.aj-scout, dialog.as-friend-countdown) { color-scheme: dark; }
+dialog.rr.as-studio, dialog.as-route-browser { color-scheme: inherit; }
+/* (one ring, wherever the keyboard is. The engine had nineteen, some of them more particular than anything that could be said here) */
+:is(dialog.rr, dialog.al-theatre, dialog.aj-scout, dialog.as-route-browser, dialog.as-friend-countdown) :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--focus) !important; outline-offset: 2px !important; }
+/* (in a list that's cut off at its edges, the ring is inside. What's inside a box that's drawn as the field gives its ring to the box) */
+:is(.as-route-filters, .as-route-results, .as-timed-options, .as-nav, .as-garage-tabs, .ag-views) button:focus-visible, .as-studio :is(.as-disclose, .as-status, summary):focus-visible { outline-offset: -3px !important; border-radius: var(--r-field); }
+.as-route-search input:focus-visible, .as-route-row .as-route-change:focus-visible { outline: 0 !important; }
+:is(.as-route-search:focus-within, .rr.as-studio .as-route-row:has(.as-route-change:focus-visible), .rr.as-studio .as-climb-chart:has(input:focus-visible)) { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* (a passing note was one line, cut off where the room ran out: on a phone, what a trainer's now doing was the half that went) */
+.al-hud.al-glass.al-sheeted .rh-pulse { border-radius: 24px; } .al-hud.al-glass.al-sheeted .rh-pulse .rh-tx { white-space: normal; line-height: 1.2; }
+/* (the sheet of controls was always half the screen, most of it empty and over the rider: it's as tall as what's in it, and half at most. alpine.js measures it) */
+@media (max-width: 880px) { .rr .al-hud.al-glass .al-sheet:not([data-snap="full"]) { height: min(var(--al-sheet-half, 50%), 50%); }
+  .al-hud.al-glass.al-sheeted:not(.al-sheet-full) > :not(.rh-bar, .al-road, .al-load, .al-names, .rh-pulses, .al-sheet, .al-scrim) { --base: calc(min(var(--al-sheet-half, 50%), 50%) + 10px); } }
+/* (once the route's map is open its button says “Close map”, where there's room to. That's its name then, so its other one goes) */
+@media (min-width: 880px) and (min-height: 521px) { .al-reading .al-map .rh-sr { display: none; } }
+
+/* what's chosen or pressed over the road, and what's theirs on it, is the lime that Ride is */
+.rr .al-hud, .rr .al-hud.al-glass { --pearl: var(--lime); --ink: var(--on-lime); }
+.rr .al-hud.al-glass .al-actions :is(.al-pause, button:is([aria-pressed="true"], [aria-expanded="true"])) { box-shadow: none; }
+dialog.rr .al-hud.al-glass .al-heading svg { color: var(--lime); background: color-mix(in srgb, var(--lime) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 40%, transparent); }
+.rr .al-hud.al-glass .al-turn button.ac-road[aria-pressed="true"] { background: color-mix(in srgb, var(--lime) 18%, transparent); box-shadow: inset 0 0 0 1.5px var(--lime); }
+.rr .al-hud.al-glass .al-turn button.ac-road[aria-pressed="true"] :is(.ac-slope, .ac-length, .al-outlook) { color: var(--lime); }
+.rr .al-hud.al-glass .al-turn button.ac-road:not([data-slope="hill"], [data-slope="steep"]) { --ridge: var(--lime); }
+/* (a road looked over before it's ridden) */
+dialog.aj-scout { background: var(--navy); color: var(--on-navy); font-family: var(--font); } .aj-scout :is(header, footer) { background: color-mix(in srgb, var(--navy) 90%, transparent); border-color: transparent; } .aj-scout input { accent-color: var(--lime); }
+.aj-scout button { background: color-mix(in srgb, var(--on-navy) 18%, transparent); color: var(--on-navy); } .aj-scout footer button { background: var(--lime); color: var(--on-lime); }
+/* (while there's nobody to watch yet: the picture Astra's home has, not a drawing) */
+.as-lobby > .as-backdrop { display: none; } .al-theatre .as-lobby::before { background: linear-gradient(color-mix(in srgb, var(--navy) 80%, transparent), transparent 24%); }
+.al-theatre.as-waiting > header button { background: color-mix(in srgb, var(--navy) 88%, transparent); border-color: transparent; color: var(--on-navy); }
+.al-theatre .as-lobby { background: var(--navy) var(--astra-coast, none) 50% 30% / cover; } .al-theatre .as-lobby > div { background: var(--navy); border-color: transparent; border-radius: var(--r-sheet); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.as-lobby .as-signal { color: var(--lime); background: color-mix(in srgb, var(--lime) 14%, transparent); border-color: transparent; box-shadow: none; } .as-lobby p { color: var(--on-navy-mut); }
+
+/* ---- setup, the garage, a pause and the finish ---- */
+dialog.rr.as-studio {
+  --rr-paper: var(--ground); --rr-surface: var(--surface); --rr-ink: var(--ink); --rr-soft: var(--mut); --rr-line: var(--line); --rr-hot: var(--ink);
+  --field: var(--ground); --wash: var(--quiet); --as-sun: var(--warn); --rr-card: var(--quiet);
+  --as-glass: var(--surface); --as-raised: var(--quiet); --as-edge: var(--line); --as-blur: none; --as-lit: 0 0 #0000; --as-lift: 0 0 #0000; --as-depth: 0 0 #0000;
+  --as-mint: var(--lime); --as-mint-lit: 0 0 #0000; --as-radius: var(--r-card); --pill-bg: var(--btn); --pill-shadow: 0 0 #0000;
+  background: var(--ground); color: var(--ink); font-family: var(--font);
+}
+/* a page of InFlite's, and no picture behind it: it fills the screen, and what's on it is as wide as a page is */
+dialog.rr.as-studio:has(.al-options, .as-finish) { inset: 0 0 calc(0px - var(--fix-gap, 0px)); margin: 0; width: auto; max-width: none; height: auto; max-height: none; border-radius: 0; --gutter: max(var(--s4), calc((100vw - 1180px) / 2)); }
+@media (max-width: 550px) { :root dialog.rr.as-studio:modal { border-radius: 0; } .rr.as-studio .rr-body[data-phase] .al-options[data-guide] .al-course { display: none; } }
+.rr.as-studio > .as-backdrop, .rr.as-studio::before, .rr.as-studio .rr-foot::before { display: none; }
+dialog.rr.as-studio::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rr.as-studio :is(.rr-bar, .rr-foot) { color: var(--ink); background: var(--ground); }
+/* (its title is as any page's is. That it's Astra was said on the way in) */
+.rr.as-studio .as-brand > img, .rr.as-studio .as-brand .rr-eyebrow { display: none; }
+.rr.as-studio .rr-bar h2 { font-weight: 700; letter-spacing: -.03em; }
+.rr.as-studio .rr-bar button { background: var(--btn); color: var(--ink); }
+.rr.as-studio .rr-foot button:not(.rr-main, .rr-danger) { background: var(--btn); color: var(--ink); }
+/* its four parts, as InFlite's own tabs are */
+.rr.as-studio :is(.as-nav, .as-garage-tabs, .ag-views), .rr.as-studio .rr-panel .ag-views.as-pilled { --pill-bg: var(--surface); --pill-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
+.rr.as-studio :is(.as-nav, .as-garage-tabs, .ag-views) button[aria-pressed="true"], .rr.as-studio .rr-panel .ag-views [aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: none; }
+/* (what goes by under them as it's scrolled doesn't show at their corners) */
+.rr.as-studio.as-studio .rr-body .al-options > .as-nav { box-shadow: 0 -6px 0 6px var(--ground); }
+/* (a button on the paper is a white one, as a card is) */
+.rr.as-studio .as-links > button { background: var(--surface); color: var(--ink); }
+/* the road, as Astra's home has it: its picture, with its name over the dark foot of it, which is as tall as the words are */
+.rr.as-studio .al-course > .al-tour, .rr.as-studio .as-report .al-tour, .rr.as-studio [data-phase] .al-course > .al-tour {
+  isolation: isolate; overflow: hidden; align-items: flex-end; min-height: clamp(168px, 25dvh, 260px); padding: var(--s5) var(--s4) var(--s4) var(--s5); border-radius: var(--r-sheet);
+  background: var(--navy) var(--astra-coast, none) 50% 38% / cover; color: var(--on-navy);
+}
+.rr.as-studio .al-tour::after, .rr.as-studio .rr-body[data-phase] .al-course > .al-tour::after { content: none; }
+.rr.as-studio .al-tour .as-place { position: relative; isolation: isolate; text-shadow: none; }
+.rr.as-studio .al-tour .as-place::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--s7)) -100vw calc(-1 * var(--s5)) calc(-1 * var(--s5)); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 64%, transparent) var(--s7), var(--navy)); pointer-events: none; }
+.rr.as-studio .al-tour .as-place :is(small, span), .rr.as-studio .as-report .as-place > span { color: var(--on-navy-mut); font-weight: 500; }
+.rr.as-studio .al-tour .as-place small { letter-spacing: 0; text-transform: none; }
+.rr.as-studio .al-tour .as-place h3 { color: var(--on-navy); font-weight: 700; letter-spacing: -.03em; }
+.rr.as-studio .al-tour button:nth-child(n) { z-index: 1; background: color-mix(in srgb, var(--on-navy) 18%, transparent); color: var(--on-navy); }
+/* (in one column the road and its map are the Ride part's alone: the garage, the devices and the display open at what they're for. The map takes no more than a third of the screen, for whoever opens it) */
+@media (max-width: 739.98px), (max-width: 879.98px) and (min-height: 550.02px) {
+  .rr.as-studio .rr-body[data-phase] .al-options:not([data-area="Ride"]) > .rr-panel.al-course { display: none; }
+  .rr.as-studio .rr-body .al-route-atlas.al-atlas.al-atlas { height: clamp(196px, 32dvh, 280px); }
+}
+/* (over the garage, the devices and the display it's a line of where they are, not the thing to look at) */
+.rr.as-studio :is([data-area="Garage"], [data-area="Devices"], [data-area="Display"]) .al-course > .al-tour { min-height: 0; padding-block: var(--s4); background-position: 50% 46%; }
+/* the one lime button. What it does changes (Ride, Next, Resume, Save ride); that it's the way on doesn't */
+.rr.as-studio .rr-foot button.rr-main, .rr.as-studio .rr-foot button.rr-main:not(:disabled):hover, .al-theatre .as-lobby button:last-child { background: var(--lime); color: var(--on-lime); box-shadow: none; }
+.rr.as-studio .rr-foot .rr-danger { background: var(--bad-tint); color: var(--bad); box-shadow: none; }
+.rr.as-studio .rr-body button.rr-danger { color: var(--mut); text-shadow: none; }
+.rr.as-studio .rr-body button.rr-danger:hover { color: var(--bad); }
+/* (a switch that's on is green, as each of InFlite 2's is) */
+.rr.as-studio .rr-body .al-remember input[type="checkbox"] { background: var(--dry); outline: 1px solid var(--line); outline-offset: -1px; }
+.rr.as-studio .rr-body .al-remember input[type="checkbox"]:checked { background: var(--good); }
+.rr.as-studio .al-remember input:checked::after { background: #fff; }
+/* (what's under the pointer is a little lighter. The engine drew a ring round it, which here means the keyboard) */
+@media (hover: hover) {
+  .rr.as-studio :is(button, select):hover:not(:disabled), .rr.as-studio :is(.ax-deck, .ax-meet, .ax-board) button:not(:disabled):hover, .as-route-browser button:hover { box-shadow: none; }
+  .rr.as-studio :is(button, select):hover:not(:disabled), .as-route-browser button:hover, dialog.as-friend-countdown button:hover { filter: brightness(1.12); }
+}
+/* (one question is as tall as it is, not as the screen) */
+@media (min-width: 551px) { dialog.rr.as-studio:has([data-phase="discard"]) { height: fit-content; border-radius: var(--r-sheet); } }
+/* solid all through: no pane, no light along its edge, no colour of its own */
+.rr.as-studio .rr-body :is(.as-speed, .al-survey, .aj-desk, .as-report > .as-stats), .rr.as-studio .al-route-atlas .al-map-tools, .as-pause-card { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* (a pane of glass is what's placed inside it is placed against, and it's still that when it's solid) */
+.rr.as-studio .rr-body :is(.rr-panel:not(.al-course, .as-report), .as-status, .as-pace, .al-anywhere, .as-nav), .rr.as-studio .as-report > .as-stats, .rr.as-studio .as-review-grid > .as-map, .rr.as-studio .as-group > .as-export, .as-pause-card { contain: layout; }
+.rr.as-studio .rr-body :is(.rr-panel:not(.al-course, .as-report), .as-pace, .al-anywhere) :is(.rr-panel, .as-status, .as-pace, .al-anywhere) { contain: none; }
+.rr.as-studio .rr-panel .as-speed { background: var(--ground); }
+.rr.as-studio .rr-body :is(.as-speed, .aj-desk), .as-pause-card { border-color: var(--line); box-shadow: none; }
+.rr.as-studio .rr-body .as-nav, .rr.as-studio .as-garage-tabs, .rr.as-studio .ag-views { background: var(--sunk); }
+.rr.as-studio .rr-body .rr-field :is(input, select), .rr.as-studio .rr-body .al-anywhere select { background-color: var(--field); border: 1px solid var(--line); border-radius: var(--r-field); box-shadow: none; }
+.rr.as-studio .rr-body .as-choice select { background-color: transparent; border: 0; }
+.rr.as-studio .aj-desk { --aj-accent: var(--ink); --aj-soft: var(--mut); color: var(--ink); }
+.rr.as-studio .aj-desk button, .rr.as-studio .aj-year select { color: var(--ink); } .rr.as-studio .aj-head small { color: var(--mut); letter-spacing: 0; text-transform: none; }
+.rr.as-studio :is(.aj-note, .aj-stamps div, .ac-tour) { background: var(--ground); color: var(--ink); } .rr.as-studio .aj-days span { background: linear-gradient(to top, var(--lime) var(--days), var(--sunk) var(--days)); color: var(--ink); }
+.rr.as-studio :is(.al-course, .al-review) > .aj-note { background: var(--surface); border-color: transparent; color: var(--ink); } .rr.as-studio :is(.al-course, .al-review) > .aj-note small { color: var(--mut); }
+.rr.as-studio .aj-tabs, .rr.as-studio .al-tour button.as-favorite[aria-pressed="true"] { background: var(--ground); }
+.rr.as-studio .aj-tabs button[aria-expanded="true"], .rr.as-studio .aj-go { background: var(--ink); color: var(--ground); box-shadow: none; }
+.rr.as-studio .ax-poster button:first-of-type { background: var(--on-navy); color: var(--navy); box-shadow: none; }
+.rr.as-studio :is(.al-survey span, .as-speed button) { color: var(--link); }
+.as-pause-head b { color: var(--mut); letter-spacing: 0; text-transform: none; font-weight: var(--bold); } .as-pause-time { color: var(--ink); text-shadow: none; }
+.rr.as-studio .as-speed, .rr.as-studio :is(.al-survey, .al-survey b) { color: var(--ink); } .rr.as-studio [data-phase="discard"] p { color: var(--mut); font-size: var(--t3); }
+.rr.as-studio .al-course > :is(.ax-leg, .ax-ghost, small) { color: var(--mut); text-shadow: none; } .rr.as-studio .al-lock-note { color: var(--mut); }
+.rr.as-studio .al-summary { text-shadow: none; } .rr.as-studio .al-summary svg { color: var(--ink); } .rr.as-studio .al-summary span { color: var(--mut); border-color: var(--line); }
+/* (the figures under the road's picture are a card of their own) */
+.rr.as-studio :is(.as-report, .al-course) > .al-tour + .as-stats, .rr.as-studio .al-course > .al-tour + :is(.al-route-atlas, .al-explore) { margin-block-start: var(--s3); }
+.rr.as-studio .al-tour button.as-favorite[aria-pressed="true"] { color: var(--link); }
+.as-pause-head small, .rr.as-studio .as-speed > small { color: var(--mut); }
+
+/* (an event, its results, a course's times, tours and the podium: each says a font of its own. Every result is there to be read, not in a box that only a pointer can move) */
+.rr.as-studio :is(.ax-deck, .ax-meet, .ax-board) { --ax-glint: 0 0 #0000; font-family: var(--font); }
+.rr.as-studio .ax-tour summary { font-family: var(--font); }
+.rr.as-studio .ax-meet .ax-results { max-height: none; }
+.rr.as-studio dialog.ax-board { background: var(--surface); border-color: var(--line); border-radius: var(--r-sheet); box-shadow: var(--lift); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rr.as-studio .ax-board::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* (the roads at a junction, chosen from before setting off) */
+.rr.as-studio .al-course > .al-explore, .rr.as-studio .al-route-atlas.al-atlas { background: var(--surface); border: 0; box-shadow: none; } .rr.as-studio .al-first { color: var(--ink); } .rr.as-studio .al-key { color: var(--mut); }
+.rr.as-studio button.ac-road { --ridge: var(--good); background: var(--ground); border-color: transparent; color: var(--ink); } .rr.as-studio button.ac-road[data-slope="hill"] { --ridge: var(--warn); } .rr.as-studio button.ac-road[data-slope="steep"] { --ridge: var(--bad); }
+.rr.as-studio button.ac-road[aria-pressed="true"] { --ridge: var(--ground); background: var(--ink); border-color: transparent; color: var(--ground); }
+.rr.as-studio .ac-road .ac-slope { flex-wrap: wrap; } .rr.as-studio .al-first > span { color: var(--mut); }
+@media (max-width: 365px) { .rr.as-studio :is(.rr-bar .as-keep, button.ac-road) { font-size: var(--t1); } .rr.as-studio .as-route-row { gap: var(--s2); } .rr.as-studio .as-route-row > span { flex: 1 0 var(--tap); } .rr.as-studio .rr-body .as-route-row .as-favorite { margin: 0; } .rr.as-studio .al-first:has(> .ac-road:nth-child(6)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rr.as-studio .al-first:has(> .ac-road:nth-child(6)) > b { grid-column: auto; } }
+
+/* ---- choosing a road, and a friend about to set off ---- */
+/* (it has an --ink and a --line of its own, so InFlite's are what's round it) */
+dialog.as-route-browser {
+  --ink: inherit; --line: inherit; --muted: var(--mut); --mint: var(--ink); --fill: var(--quiet); --edge: var(--line); --pill-bg: var(--btn); --pill-shadow: 0 0 #0000;
+  background: var(--surface); border-color: var(--line); border-radius: var(--r-sheet); box-shadow: var(--lift); -webkit-backdrop-filter: none; backdrop-filter: none; font-family: var(--font);
+}
+dialog.as-route-browser::backdrop, dialog.as-friend-countdown::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.as-route-search, .as-route-filters.as-pilled { background: var(--ground); --pill-bg: var(--btn); --pill-shadow: 0 0 #0000; }
+.as-route-results .as-route-choice[aria-current="true"], .as-timed-options .as-timed-option[data-recommended="true"] { background: var(--btn); }
+.as-route-choice[aria-current="true"] .as-route-mark { color: var(--ground); }
+.as-route-region { color: var(--mut); }
+dialog.as-friend-countdown { background: var(--surface); color: var(--ink); border-color: var(--line); border-radius: var(--r-sheet); box-shadow: var(--lift); font-family: var(--font); }
+dialog.as-friend-countdown .as-join-number { color: var(--ink); }
+dialog.as-friend-countdown button { background: var(--btn); border-color: transparent; border-radius: var(--r-pill); }
+@media (max-width: 610px) { dialog.as-route-browser { border-radius: var(--r-sheet) var(--r-sheet) 0 0; } }
+@media (max-height: 490px) { dialog.as-route-browser { border-radius: 0; } }
+
+/* ---- the words either side of a ride: seven sizes, whatever the engine had ---- */
+/* (said over whatever it said, since its own are by width, by height and by how deep they are. A field is never under 16px: an iPhone would zoom in) */
+:is(.as-studio, .as-route-browser) :is(select, input:not([type="range"], [type="checkbox"])) { font-size: max(16px, var(--t3)) !important; }
+/* (the ones the engine has at these sizes already, but in pixels, which don't grow with someone's own letters. Said for nothing, so whatever's said below about one goes first) */
+:where(.as-studio) :where(.rr-field > span, .as-route-row small, .as-disclose small, .ag-rotate span, .ag-builds-title, .ag-tailor small, .ag-locker span, .as-ready dd, .as-devices small, .as-companion small, .al-lock-alerts small) { font-size: var(--t1) !important; }
+:where(.as-studio) :where(.ag-views button, .as-garage-tabs button, .ag-builds strong, .ag-tailor > summary, .al-rack button, .ag-tailor button, .ag-locker button, .ax-club > summary, .ax-club button, .al-remember, .al-volume, .al-volume > span, .as-ready button, .as-ready dt, .as-devices > p, .as-devices summary, .ax-graphics button) { font-size: var(--t2) !important; }
+:where(.as-studio) :where(.ag-locker strong) { font-size: var(--t3) !important; }
+.as-studio :is(.rr-eyebrow, .al-map-tools button, .as-place small, .aj-head small, .aj-days span, .aj-days b, .ax-poster small, .ax-row b, .ax-tour summary span, .al-key span, .al-distance-scale, .al-survey :is(b, span), .al-measures .rr-field span, .ae-credit, .al-lock-note, .as-ready summary small, .al-fit > small),
+.as-studio :is(.ag-data dt, .ag-builds small, .ag-hero h3 small, .as-status small, .ac-road :is(.ac-slope, .ac-length, .ac-slope *, .ac-length *), .as-stats dt, .as-speed > small, .as-speed > small button, figcaption span, .ax-links span, .as-nav button), .al-theatre.as-waiting > header :is(b, button), .as-pause-head b, .as-route-region, .as-route-filters button, .as-timed-option small, .as-route-stats { font-size: var(--t1) !important; }
+.as-studio :is(.as-place p, .as-place > span, .ag-data dd, .as-guide > p, .rr-foot button, .as-links button, .as-links button span), .as-friend-countdown :is(p, button) { font-size: var(--t2) !important; }
+.as-studio :is(.as-status > span, .as-basics .as-route-row > span, .as-route-change > span, .as-disclose > span, .as-choice > span, .as-speed > div > :is(b, span), .as-ready summary, .as-stats dd small, .ac-metrics strong), .al-theatre .as-lobby :is(p, button) { font-size: var(--t3) !important; }
+.as-studio :is(.rr-panel h3, .al-anywhere > b, .aj-head strong, .ac-summary > strong, .ax-stats b), .as-route-copy strong, .as-timed-option strong { font-size: var(--t4) !important; }
+.as-studio :is(.ax-poster strong, .ax-board > .ax-links b, .ax-step b, .al-map-tools button:is(:first-of-type, :last-of-type)), .as-friend-countdown h3 { font-size: var(--t5) !important; }
+.as-studio :is(.rr-bar h2, .as-guide > h3, .as-place h3, .as-stats dd b, .as-pause-time), .as-route-top h2, .al-theatre .as-lobby h2 { font-size: var(--t6) !important; }
+.al-theatre .as-lobby, .al-theatre.as-waiting > header { font-family: var(--font); }
+.as-studio :is(.al-distance-scale, .ax-tour, .ac-road, .ac-road *, .ac-turn, .ac-turn *) { font-family: var(--font) !important; }
+@media (max-width: 550px) { .as-studio :is(.rr-bar h2, .as-stats dd b) { font-size: var(--t5) !important; } }
+@media (min-width: 880px) { dialog.as-studio .as-place h3 { font-size: var(--t7) !important; } }
+/* (with big words the parts of setting up go on to a second row, not over one another; the way to change it goes under the road's name, and the name stays whole) */
+.rr.as-studio .rr-body .as-nav, .rr.as-studio .ag-views { display: flex; flex-wrap: wrap; } .rr.as-studio :is(.as-nav, .ag-views) button { flex: 1 1 0; min-width: min-content; }
+.rr.as-studio .al-volume { flex-wrap: wrap; } .rr.as-studio .al-volume input { min-width: 6rem; } @media (max-width: 550px) { .rr.as-studio .ag-builds { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); } }
+.rr.as-studio .as-route-row { flex-wrap: wrap; } .rr.as-studio .as-route-row > span { min-width: min-content; } .rr.as-studio .rr-body .as-route-row .as-route-change { margin-inline-start: auto; }
+/* (what's set side by side is put on a second row once the words have no room there: a choice is never cut off that could be under its name, and no word breaks in the middle) */
+.rr.as-studio .rr-body .as-choice.rr-field { display: flex; flex-wrap: wrap; } .rr.as-studio .rr-body .as-choice.rr-field > span { flex: 0 0 auto; max-width: 100%; } .rr.as-studio .rr-body .as-basics label.rr-field.as-choice select { flex: 1 1 8rem; min-width: 0; }
+.rr.as-studio .ag-data, .rr.as-studio .al-measures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr)); } .rr.as-studio .al-measures { align-items: end; }
+.rr.as-studio .ag-shop .al-rack { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+.rr.as-studio .ax-graphics > .rr-field { display: flex; flex-wrap: wrap; } .rr.as-studio .ax-graphics > .rr-field > span { flex: 999 1 0; min-width: min-content; } .rr.as-studio .ax-graphics > .rr-field select { flex: 1 1 58%; min-width: min(100%, 8.5rem); }
+.rr.as-studio :is(.ag-shop .rr-field, .as-ready summary, .as-ready dl > div) { overflow-wrap: break-word; } .rr.as-studio .as-ready summary { flex-wrap: wrap; } .rr.as-studio .as-links { flex-wrap: wrap; } .rr.as-studio .as-links button { min-width: min-content; padding-inline: var(--s3); }
+.as-studio .al-garage .ag-builds button small { white-space: normal; }
+.rr.as-studio .rr-body .rr-sensor > span { overflow-wrap: break-word; }
+@media (max-width: 550px) { .rr.as-studio .rr-body .rr-button-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); } }
+:where(.as-studio) :where(.rr-sensor small, .rr-sensor > b, .rr-sensor > .as-disconnect, .rr-button-row b, .rr-button-head span, .al-course > small) { font-size: var(--t1) !important; } :where(.as-studio) :where(.rr-buttons > button, .rr-buttons button) { font-size: var(--t2) !important; } :where(.as-studio) :where(.rr-body .rr-sensor) { font-size: var(--t3) !important; }
+.rr.as-studio .ag-data { overflow: hidden; } .rr.as-studio .ag-data div { border-inline-start: 1px solid var(--line); margin-inline-start: -1px; } .rr.as-studio .al-map-tools button { white-space: nowrap; }
+.rr.as-studio .al-survey > div:first-child { flex-wrap: wrap; line-height: 1.4; } .rr.as-studio .al-survey > div:first-child > :is(b, span) { max-width: 100%; }
+/* (the map's own buttons and its scale were white, on a strip that's white by day) */
+.rr.as-studio .al-route-atlas .al-map-tools button { background: var(--btn); color: var(--ink); } .rr.as-studio .al-route-atlas .al-map-tools button:hover { background: var(--quiet); } .rr.as-studio .al-route-atlas .al-distance-scale { color: var(--mut); } .rr.as-studio .al-route-atlas .al-map-tools button:is(:first-of-type, :last-of-type) { font-size: var(--t4) !important; line-height: 1; padding-block: 0; }

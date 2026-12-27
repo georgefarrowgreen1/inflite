@@ -1,0 +1,8 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: html only
+Content-Type: text/html; charset=utf-8
+
+<!-- hidden --><p>See <a href="https://example.com/x?y=1">the link</a> and <a href='mailto:a@b'>mail</a></p><ul><li> one<li>two</ul><hr><table><tr><td>cell</td></tr></table>

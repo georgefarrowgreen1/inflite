@@ -1,0 +1,30 @@
+/* a route's places: a list in order, each as its pin is on the map */
+.i-route-places { display: grid; grid-template-columns: minmax(0, 1fr); } .i-route-places:focus { outline: none; }
+.i-route-place { position: relative; background: var(--surface); border-radius: inherit; } .i-pane .i-route-place { background: var(--ground); }
+[role="list"] > .i-route-place:first-child { border-start-start-radius: var(--r-card); border-start-end-radius: var(--r-card); } .i-route-place > .i-li:last-child { border-bottom: 1px solid var(--hair); } .i-route-places > :is(.i-li, .i-route-add):nth-last-child(2), .i-route-places > [role="list"]:nth-last-child(2) > :last-child > .i-li { border-bottom: 0; }
+.i-route-place[data-held] { z-index: 3; box-shadow: var(--lift); border-radius: var(--r-field); } .i-route-place[data-held] > .i-li { border-color: transparent; }
+.i-route-place > .i-li { padding-inline-end: 6px; } .i-route-place .i-li-end { gap: 0; } .i-route-place .i-li-end:has(.i-pop) { z-index: 30; }
+.i-route-place .i-li-end .i-round { color: var(--mut); background: none; } .i-route-grip { touch-action: none; } .i-route-grip .i-round { cursor: grab; } .i-route-place[data-held] .i-round { cursor: grabbing; }
+.i-route-pin { flex: none; min-width: max(28px, 1.75rem); height: max(28px, 1.75rem); padding: 0 6px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--ink); color: var(--ground); font-size: var(--t1); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.i-route-pin[data-start] { background: var(--good); color: var(--surface); } .i-route-pin[data-wrong][data-wrong] { background: var(--bad); color: var(--surface); } .i-route-pin .i-glyph { width: 16px; height: 16px; } .i-route-wrong { color: var(--bad); }
+.i-route-add { padding: 12px 14px; border-bottom: 1px solid var(--hair); }
+
+/* the wind along it: each part as wide as it's long */
+.i-route-wind { margin: 0; } .i-route-wind > div { display: flex; gap: 2px; }
+.i-route-wind > div > span { flex: var(--w) 1 0; min-width: 3px; height: 2.25rem; border-radius: var(--s2); container-type: inline-size; background: var(--dry); } .i-route-wind [data-is="against"] { background: color-mix(in srgb, var(--warn) 34%, var(--surface)); } .i-route-wind [data-is="behind"] { background: color-mix(in srgb, var(--good) 30%, var(--surface)); }
+.i-route-wind span > span { height: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; font-size: var(--t1); white-space: nowrap; } .i-route-wind b { font-weight: 600; } .i-route-wind svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: calc(1.6px + var(--hard) * 1.8px); stroke-linecap: round; stroke-linejoin: round; }
+@container (max-width: 5.2rem) { .i-route-wind b { display: none; } } @container (max-width: 18px) { .i-route-wind svg { display: none; } }
+
+/* when to set off */
+.i-route-start { display: grid; grid-template-columns: minmax(0, 1fr); } .i-route-start > div:first-child { display: flex; flex-wrap: wrap; gap: 0 var(--s3); align-items: baseline; justify-content: space-between; } .i-route-start label { font-size: var(--t2); font-weight: 600; } .i-route-start output { font-size: var(--t5); font-weight: var(--bold); font-variant-numeric: tabular-nums; }
+.i-route-slide { position: relative; } .i-route-slide input { display: block; width: 100%; margin: 0; height: var(--tap); accent-color: var(--ink); touch-action: pan-y; cursor: grab; } .i-route-slide input:active { cursor: grabbing; } .i-route-slide input:disabled { cursor: default; }
+/* (a slider's thumb is as far in from each end as half of itself, and so is what's marked on it) */
+.i-route-slide > i { position: absolute; bottom: 4px; left: calc(8px + var(--m) * (100% - 16px)); width: 8px; height: 8px; translate: -50% 0; rotate: 45deg; border-radius: 2px; background: var(--rain); pointer-events: none; }
+.i-route-start > div:nth-child(3) { display: flex; justify-content: space-between; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) { .i-route-pin, .i-route-wind > div > span { border: 1px solid CanvasText; } .i-route-slide > i { forced-color-adjust: none; background: Highlight; } }
+
+/* a map that's planned on: what can't be pressed yet looks it, and what's there without a map keeps off the edge of a phone */
+.i-map-tools .i-round:disabled { opacity: .4; cursor: default; }
+.i-map-place > .i-map-ask { padding: var(--s3) var(--s4); } @media (min-width: 700px) { .i-map-place > .i-map-ask { padding: 0; } }
+/* (and a card too tall for its map is read by scrolling it, not cut off at the top) */
+.i-map:not([data-still]) .i-map-foot { max-height: calc(100% - var(--under, 0px) - var(--s2) - var(--s3)); } .i-map:not([data-still]) .i-map-card { min-height: 0; overflow-y: auto; }

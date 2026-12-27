@@ -1,0 +1,21 @@
+[package]
+name = "road-map"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+# What turns OpenStreetMap's map of the UK into InFlite's own road map. It isn't part of anything that's sent: only what it makes is.
+[[bin]]
+name = "road-map"
+path = "src/main.rs"
+
+[dependencies]
+osmpbf = "0.3"
+flate2 = "1"
+rayon = "1"
+
+[profile.release]
+debug = false
+lto = "thin"
+
+[workspace]

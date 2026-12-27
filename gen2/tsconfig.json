@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "ESNext", "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "@cloudflare/workers-types"],
+    "jsx": "react-jsx", "jsxImportSource": "preact",
+    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true, "resolveJsonModule": true,
+    "noEmit": true, "skipLibCheck": true, "forceConsistentCasingInFileNames": true
+  },
+  "include": ["packages", "services", "connectors", "app", "tools", "tests"],
+  "exclude": ["**/node_modules", "**/dist", "**/.wrangler"]
+}

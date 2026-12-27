@@ -1,0 +1,757 @@
+{
+ "note": "What read.js stores that changed with postal-mime 2.7.6 → 4.2.1, on the 390-message corpus. Each change is put down to the release that made it: read.js was run with every postal-mime release from 2.7.6 to 4.2.1 over the corpus, and each (message, field) that differs between 2.7.6 and 4.2.1 is listed under the releases at which it changed. Fields are read.js's (attachments.* per attachment).",
+ "neutralised": "postal-mime 3.0.0's breaking changes to the message's own headers are undone in read.js (asBefore): header values with their whitespace runs collapsed, \"Subject :\" read as Subject (RFC 5322 §4.5 obsolete syntax allows space before the colon), the last of a duplicated header taken (subject, from, message-id, in-reply-to, references, date) and To/Cc/Reply-To listed last header first, as 2.7.6 did. Without it these 12 would change too: date-duplicate (date), from-duplicate (from), header-space-before-colon (subject, from), ids-duplicate (messageId), ids-messy (references), rfc2047-adjacent and subject-whitespace (subject whitespace), subject-duplicate (subject), to-duplicate-headers (to order), malformed/019 (date), regressions/header-name-blanks-before-colon (from), postal-mime/bounce (authResults whitespace).",
+ "messagesChanged": 178,
+ "pairs": 463,
+ "groups": {
+  "4.0.4": {
+   "versions": [
+    "4.0.4"
+   ],
+   "cause": "4.0.4: stop decoding the CRLF before a multipart boundary as part content",
+   "decision": "kept: RFC 2046 §5.1.1 says the line break before a delimiter belongs to the delimiter. Each part's text and each attachment loses the line break before the next boundary (one \\n fewer per part, so blank lines between joined parts and forwarded blocks shrink by one). As a side effect, a stray \\n no longer pairs with the odd last byte of a UTF-16 part (utf16-dangling-byte, thirdparty/005: U+FFFD or nothing where 2.7.6 made a spurious character). The Rust reader does the same.",
+   "fields": {
+    "text": [
+     "generated/alternative-text-only-in-mixed.eml",
+     "generated/attachments-2231.eml",
+     "generated/boundary-with-spaces.eml",
+     "generated/calendar-invite.eml",
+     "generated/delivery-report.eml",
+     "generated/forward-inline-rfc822.eml",
+     "generated/forward-rfc822-attachment.eml",
+     "generated/forward-rfc822-long-subject.eml",
+     "generated/forward-rfc822-no-date.eml",
+     "generated/many-attachments.eml",
+     "generated/nested-mixed-alt-related.eml",
+     "generated/preamble-epilogue.eml",
+     "generated/truncated-mid-base64.eml",
+     "generated/truncated-mid-part-headers.eml",
+     "generated/truncated-no-close.eml",
+     "mail-parser/eml/issues/107-image-first.eml",
+     "mail-parser/eml/issues/109-charset-quoted.eml",
+     "mail-parser/eml/issues/109-charset.eml",
+     "mail-parser/eml/issues/109-http-equiv-quot.eml",
+     "mail-parser/eml/issues/109-http-equiv.eml",
+     "mail-parser/eml/issues/109.eml",
+     "mail-parser/eml/issues/127.eml",
+     "mail-parser/eml/issues/156-fallback.eml",
+     "mail-parser/eml/issues/156-suffix.eml",
+     "mail-parser/eml/issues/156.eml",
+     "mail-parser/eml/issues/67-alternative.eml",
+     "mail-parser/eml/issues/70.eml",
+     "mail-parser/eml/legacy/003.eml",
+     "mail-parser/eml/legacy/008.eml",
+     "mail-parser/eml/legacy/014.eml",
+     "mail-parser/eml/legacy/015.eml",
+     "mail-parser/eml/legacy/016.eml",
+     "mail-parser/eml/legacy/017.eml",
+     "mail-parser/eml/legacy/018.eml",
+     "mail-parser/eml/legacy/019.eml",
+     "mail-parser/eml/legacy/021.eml",
+     "mail-parser/eml/legacy/023.eml",
+     "mail-parser/eml/legacy/026.eml",
+     "mail-parser/eml/legacy/028.eml",
+     "mail-parser/eml/legacy/030.eml",
+     "mail-parser/eml/legacy/031.eml",
+     "mail-parser/eml/legacy/032.eml",
+     "mail-parser/eml/legacy/035.eml",
+     "mail-parser/eml/legacy/037.eml",
+     "mail-parser/eml/legacy/041.eml",
+     "mail-parser/eml/legacy/042.eml",
+     "mail-parser/eml/legacy/043.eml",
+     "mail-parser/eml/legacy/044.eml",
+     "mail-parser/eml/legacy/045.eml",
+     "mail-parser/eml/legacy/047.eml",
+     "mail-parser/eml/legacy/048.eml",
+     "mail-parser/eml/legacy/051.eml",
+     "mail-parser/eml/malformed/008.eml",
+     "mail-parser/eml/malformed/009.eml",
+     "mail-parser/eml/malformed/011.eml",
+     "mail-parser/eml/malformed/013.eml",
+     "mail-parser/eml/malformed/014.eml",
+     "mail-parser/eml/malformed/015.eml",
+     "mail-parser/eml/malformed/016.eml",
+     "mail-parser/eml/malformed/022.eml",
+     "mail-parser/eml/regressions/alternative-dropped-footer.eml",
+     "mail-parser/eml/regressions/alternative-named-html.eml",
+     "mail-parser/eml/regressions/alternative-nested-dropped.eml",
+     "mail-parser/eml/regressions/alternative-related-image.eml",
+     "mail-parser/eml/regressions/decoding-accessors.eml",
+     "mail-parser/eml/regressions/delimiter-rule.eml",
+     "mail-parser/eml/regressions/inline-text-with-filename.eml",
+     "mail-parser/eml/regressions/inner-multipart-closed-by-outer.eml",
+     "mail-parser/eml/regressions/mixed-calendar.eml",
+     "mail-parser/eml/regressions/mixed-disposition.eml",
+     "mail-parser/eml/regressions/mixed-image-attachment.eml",
+     "mail-parser/eml/regressions/mixed-image-inline.eml",
+     "mail-parser/eml/regressions/mixed-image.eml",
+     "mail-parser/eml/regressions/mixed-message-inline.eml",
+     "mail-parser/eml/regressions/mixed-message.eml",
+     "mail-parser/eml/regressions/mixed-pdf-inline.eml",
+     "mail-parser/eml/regressions/mixed-pdf.eml",
+     "mail-parser/eml/regressions/mixed-text-image-html.eml",
+     "mail-parser/eml/regressions/multipart-basic.eml",
+     "mail-parser/eml/regressions/nested-inline-message.eml",
+     "mail-parser/eml/regressions/nested-multipart-depth.eml",
+     "mail-parser/eml/regressions/part-without-blank-line.eml",
+     "mail-parser/eml/regressions/related-cid-inline-image.eml",
+     "mail-parser/eml/regressions/utf16-dangling-byte.eml",
+     "mail-parser/eml/regressions/utf7-terminators.eml",
+     "mail-parser/eml/rfc/000.eml",
+     "mail-parser/eml/rfc/002.eml",
+     "mail-parser/eml/rfc/003.eml",
+     "mail-parser/eml/rfc/004.eml",
+     "mail-parser/eml/rfc/005.eml",
+     "mail-parser/eml/rfc/006.eml",
+     "mail-parser/eml/rfc/007.eml",
+     "mail-parser/eml/rfc/008.eml",
+     "mail-parser/eml/rfc/009.eml",
+     "mail-parser/eml/thirdparty/001.eml",
+     "mail-parser/eml/thirdparty/003.eml",
+     "mail-parser/eml/thirdparty/004.eml",
+     "mail-parser/eml/thirdparty/005.eml",
+     "mail-parser/eml/thirdparty/006.eml",
+     "mail-parser/eml/thirdparty/007.eml",
+     "mail-parser/eml/thirdparty/008.eml",
+     "mail-parser/eml/thirdparty/009.eml",
+     "mail-parser/eml/thirdparty/010.eml",
+     "mail-parser/eml/thirdparty/012.eml",
+     "mail-parser/eml/thirdparty/013.eml",
+     "mail-parser/eml/thirdparty/014.eml",
+     "mail-parser/eml/thirdparty/015.eml",
+     "mail-parser/eml/thirdparty/017.eml",
+     "mail-parser/eml/thirdparty/019.eml",
+     "postal-mime/arf.eml",
+     "postal-mime/bounce.eml",
+     "postal-mime/mixed.eml"
+    ],
+    "html": [
+     "generated/alternative-text-only-in-mixed.eml",
+     "generated/forward-inline-rfc822-html.eml",
+     "generated/nested-mixed-alt-related.eml",
+     "mail-parser/eml/issues/107-image-first.eml",
+     "mail-parser/eml/issues/109-charset-quoted.eml",
+     "mail-parser/eml/issues/109-charset.eml",
+     "mail-parser/eml/issues/109-http-equiv-quot.eml",
+     "mail-parser/eml/issues/109-http-equiv.eml",
+     "mail-parser/eml/issues/109.eml",
+     "mail-parser/eml/issues/127.eml",
+     "mail-parser/eml/issues/70.eml",
+     "mail-parser/eml/issues/73.eml",
+     "mail-parser/eml/legacy/003.eml",
+     "mail-parser/eml/legacy/014.eml",
+     "mail-parser/eml/legacy/015.eml",
+     "mail-parser/eml/legacy/018.eml",
+     "mail-parser/eml/legacy/019.eml",
+     "mail-parser/eml/legacy/021.eml",
+     "mail-parser/eml/legacy/024.eml",
+     "mail-parser/eml/legacy/025.eml",
+     "mail-parser/eml/legacy/028.eml",
+     "mail-parser/eml/legacy/032.eml",
+     "mail-parser/eml/legacy/035.eml",
+     "mail-parser/eml/legacy/039.eml",
+     "mail-parser/eml/legacy/043.eml",
+     "mail-parser/eml/legacy/050.eml",
+     "mail-parser/eml/regressions/alternative-attachment-disposition.eml",
+     "mail-parser/eml/regressions/alternative-dropped-footer.eml",
+     "mail-parser/eml/regressions/alternative-named-html.eml",
+     "mail-parser/eml/regressions/alternative-nested-dropped.eml",
+     "mail-parser/eml/regressions/alternative-related-image.eml",
+     "mail-parser/eml/regressions/mixed-text-image-html.eml",
+     "mail-parser/eml/regressions/multipart-basic.eml",
+     "mail-parser/eml/regressions/related-cid-image-no-disposition.eml",
+     "mail-parser/eml/regressions/related-cid-inline-image.eml",
+     "mail-parser/eml/regressions/related-disposition.eml",
+     "mail-parser/eml/rfc/006.eml",
+     "mail-parser/eml/rfc/007.eml",
+     "mail-parser/eml/rfc/009.eml",
+     "mail-parser/eml/thirdparty/006.eml",
+     "mail-parser/eml/thirdparty/008.eml",
+     "mail-parser/eml/thirdparty/011.eml",
+     "mail-parser/eml/thirdparty/012.eml",
+     "mail-parser/eml/thirdparty/013.eml",
+     "mail-parser/eml/thirdparty/014.eml",
+     "mail-parser/eml/thirdparty/016.eml",
+     "mail-parser/eml/thirdparty/017.eml",
+     "mail-parser/eml/thirdparty/018.eml",
+     "mail-parser/eml/thirdparty/019.eml",
+     "postal-mime/calendar-event.eml",
+     "postal-mime/mixed.eml"
+    ],
+    "attachments.size": [
+     "generated/many-attachments.eml",
+     "mail-parser/eml/issues/70.eml",
+     "mail-parser/eml/malformed/015.eml",
+     "mail-parser/eml/malformed/022.eml",
+     "mail-parser/eml/regressions/alternative-attachment-disposition.eml",
+     "mail-parser/eml/regressions/alternative-dropped-footer.eml",
+     "mail-parser/eml/regressions/alternative-related-image.eml",
+     "mail-parser/eml/regressions/decode-problems.eml",
+     "mail-parser/eml/regressions/fold-after-parameter-equals.eml",
+     "mail-parser/eml/regressions/mixed-disposition.eml",
+     "mail-parser/eml/regressions/mixed-image-attachment.eml",
+     "mail-parser/eml/regressions/mixed-image-inline.eml",
+     "mail-parser/eml/regressions/mixed-image.eml",
+     "mail-parser/eml/regressions/mixed-pdf-inline.eml",
+     "mail-parser/eml/regressions/mixed-pdf.eml",
+     "mail-parser/eml/regressions/mixed-text-image-html.eml",
+     "mail-parser/eml/regressions/related-disposition.eml",
+     "mail-parser/eml/rfc/000.eml",
+     "mail-parser/eml/rfc/001.eml",
+     "mail-parser/eml/rfc/003.eml",
+     "mail-parser/eml/rfc/007.eml",
+     "mail-parser/eml/thirdparty/006.eml",
+     "mail-parser/eml/thirdparty/007.eml",
+     "mail-parser/eml/thirdparty/008.eml",
+     "mail-parser/eml/thirdparty/009.eml",
+     "mail-parser/eml/thirdparty/012.eml",
+     "mail-parser/eml/thirdparty/013.eml",
+     "mail-parser/eml/thirdparty/015.eml",
+     "postal-mime/arf.eml",
+     "postal-mime/mimetorture.eml"
+    ],
+    "attachments.content": [
+     "generated/many-attachments.eml",
+     "mail-parser/eml/issues/70.eml",
+     "mail-parser/eml/malformed/015.eml",
+     "mail-parser/eml/malformed/022.eml",
+     "mail-parser/eml/regressions/alternative-attachment-disposition.eml",
+     "mail-parser/eml/regressions/alternative-dropped-footer.eml",
+     "mail-parser/eml/regressions/alternative-related-image.eml",
+     "mail-parser/eml/regressions/decode-problems.eml",
+     "mail-parser/eml/regressions/fold-after-parameter-equals.eml",
+     "mail-parser/eml/regressions/mixed-disposition.eml",
+     "mail-parser/eml/regressions/mixed-image-attachment.eml",
+     "mail-parser/eml/regressions/mixed-image-inline.eml",
+     "mail-parser/eml/regressions/mixed-image.eml",
+     "mail-parser/eml/regressions/mixed-pdf-inline.eml",
+     "mail-parser/eml/regressions/mixed-pdf.eml",
+     "mail-parser/eml/regressions/mixed-text-image-html.eml",
+     "mail-parser/eml/regressions/related-disposition.eml",
+     "mail-parser/eml/rfc/000.eml",
+     "mail-parser/eml/rfc/001.eml",
+     "mail-parser/eml/rfc/003.eml",
+     "mail-parser/eml/rfc/007.eml",
+     "mail-parser/eml/thirdparty/006.eml",
+     "mail-parser/eml/thirdparty/007.eml",
+     "mail-parser/eml/thirdparty/008.eml",
+     "mail-parser/eml/thirdparty/009.eml",
+     "mail-parser/eml/thirdparty/012.eml",
+     "mail-parser/eml/thirdparty/013.eml",
+     "mail-parser/eml/thirdparty/015.eml",
+     "postal-mime/arf.eml",
+     "postal-mime/mimetorture.eml"
+    ],
+    "snippet": [
+     "mail-parser/eml/regressions/utf16-dangling-byte.eml",
+     "mail-parser/eml/thirdparty/005.eml"
+    ]
+   }
+  },
+  "3.0.0": {
+   "versions": [
+    "3.0.0"
+   ],
+   "cause": "3.0.0: resolve non-WHATWG charset labels; unfold headers per RFC 5322; duplicated headers first-wins (also for a part's own Content-Type)",
+   "decision": "kept, except where neutralised in read.js (see neutralised): forward-rfc822-bad-date no longer throws (2.7.6 threw RangeError on the inline forward's bad Date, so the message couldn't be read); RFC 2231 filenames decoded (attachments-2231 \"long name.txt\", readme-example); base64 junk after padding no longer corrupts the end (body-base64-junk \"Hello world!!\", thirdparty/002); a part with two Content-Types takes the first (ctype-duplicate, malformed/007, 020, 021: RFC 2045 says nothing; Python's email takes the first too).",
+   "fields": {
+    "attachments.filename": [
+     "generated/attachments-2231.eml",
+     "mail-parser/eml/regressions/readme-example.eml"
+    ],
+    "text": [
+     "generated/body-base64-junk.eml",
+     "generated/ctype-duplicate.eml",
+     "mail-parser/eml/malformed/007.eml",
+     "mail-parser/eml/malformed/020.eml",
+     "mail-parser/eml/malformed/021.eml"
+    ],
+    "snippet": [
+     "generated/body-base64-junk.eml",
+     "generated/ctype-duplicate.eml",
+     "generated/forward-rfc822-bad-date.eml",
+     "mail-parser/eml/malformed/007.eml",
+     "mail-parser/eml/malformed/020.eml",
+     "mail-parser/eml/malformed/021.eml",
+     "mail-parser/eml/thirdparty/002.eml"
+    ],
+    "html": [
+     "generated/ctype-duplicate.eml",
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "error": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "subject": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "references": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "from": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "to": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "cc": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "replyTo": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "messageId": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "ownId": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "inReplyTo": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "date": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "unsub": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "unsubPost": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "bulk": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "fromName": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "authResults": [
+     "generated/forward-rfc822-bad-date.eml"
+    ],
+    "attachments.count": [
+     "generated/forward-rfc822-bad-date.eml"
+    ]
+   }
+  },
+  "4.0.4,4.0.5": {
+   "versions": [
+    "4.0.4",
+    "4.0.5"
+   ],
+   "cause": "4.0.4 (as above) and 4.0.5: hand attachment bytes through as sent; keep the line endings of 7bit, 8bit and binary parts",
+   "decision": "kept: attachment bytes are now the bytes sent (CRLF kept, no LF added), as mail-parser gives them. decode-problems and unopened-multiparts: text as 4.0.4 and the charset rule of 4.0.5 below.",
+   "fields": {
+    "attachments.size": [
+     "generated/attachments-2231.eml",
+     "generated/delivery-report.eml",
+     "generated/forward-rfc822-attachment.eml",
+     "mail-parser/eml/legacy/016.eml",
+     "mail-parser/eml/legacy/017.eml",
+     "mail-parser/eml/legacy/023.eml",
+     "mail-parser/eml/legacy/026.eml",
+     "mail-parser/eml/legacy/048.eml",
+     "postal-mime/bounce.eml"
+    ],
+    "attachments.content": [
+     "generated/attachments-2231.eml",
+     "generated/delivery-report.eml",
+     "generated/forward-rfc822-attachment.eml",
+     "mail-parser/eml/legacy/016.eml",
+     "mail-parser/eml/legacy/017.eml",
+     "mail-parser/eml/legacy/023.eml",
+     "mail-parser/eml/legacy/026.eml",
+     "mail-parser/eml/legacy/048.eml",
+     "postal-mime/bounce.eml"
+    ],
+    "text": [
+     "mail-parser/eml/regressions/decode-problems.eml",
+     "mail-parser/eml/regressions/unopened-multiparts.eml"
+    ]
+   }
+  },
+  "4.0.5": {
+   "versions": [
+    "4.0.5"
+   ],
+   "cause": "4.0.5: read legacy mail the lax way (raw 8-bit in headers), unfold format=flowed quoted paragraphs as RFC 3676 reads them, delete the trailing white space of quoted-printable lines, read a multipart without a boundary parameter as plain text, read text without a usable charset as UTF-8 or windows-1252, normalize text to LF, hand attachment bytes through as sent",
+   "decision": "kept: raw 8-bit header text is read as windows-1252/UTF-8, so names and subjects with raw 8-bit bytes come out right (header-8bit-latin1 \"café\", legacy names \"Jürgen\") instead of U+FFFD; inside an encoded word (=?iso-8859-1?Q?Fr<0xF6>sche?=, forbidden by RFC 2047 §5) it is still wrong, but differently (\"FrÃ¶sche\" for \"Frï¿½sche\"). body-flowed: \">quoted >more\" unfolds to \">quoted more\" (RFC 3676 §4.5). body-qp-invalid: \"= \" then line break is a soft break (RFC 2045 §6.7 rule 3). boundary-missing-param, malformed/017: a multipart without a usable boundary parameter is shown as its text, as Python's email does, instead of nothing. legacy/022, legacy/052: CRLF in text becomes LF; text without a charset decodes as UTF-8, else windows-1252. rfc822-nested-12: the attachment bytes as sent.",
+   "fields": {
+    "text": [
+     "generated/body-flowed.eml",
+     "generated/body-qp-invalid.eml",
+     "generated/boundary-missing-param.eml",
+     "mail-parser/eml/legacy/022.eml",
+     "mail-parser/eml/legacy/052.eml",
+     "mail-parser/eml/malformed/017.eml"
+    ],
+    "snippet": [
+     "generated/body-qp-invalid.eml",
+     "generated/boundary-missing-param.eml",
+     "mail-parser/eml/legacy/052.eml",
+     "mail-parser/eml/malformed/017.eml",
+     "mail-parser/eml/regressions/decode-problems.eml",
+     "mail-parser/eml/regressions/unopened-multiparts.eml"
+    ],
+    "subject": [
+     "generated/header-8bit-latin1.eml",
+     "mail-parser/eml/legacy/009.eml",
+     "mail-parser/eml/legacy/010.eml",
+     "mail-parser/eml/legacy/015.eml",
+     "mail-parser/eml/legacy/016.eml",
+     "mail-parser/eml/legacy/018.eml",
+     "mail-parser/eml/legacy/020.eml",
+     "mail-parser/eml/legacy/022.eml",
+     "mail-parser/eml/legacy/023.eml",
+     "mail-parser/eml/legacy/024.eml",
+     "mail-parser/eml/legacy/025.eml",
+     "mail-parser/eml/legacy/026.eml",
+     "mail-parser/eml/legacy/027.eml",
+     "mail-parser/eml/legacy/050.eml",
+     "mail-parser/eml/legacy/051.eml",
+     "mail-parser/eml/legacy/052.eml"
+    ],
+    "from": [
+     "generated/header-8bit-latin1.eml"
+    ],
+    "fromName": [
+     "generated/header-8bit-latin1.eml"
+    ],
+    "attachments.size": [
+     "generated/rfc822-nested-12.eml"
+    ],
+    "attachments.content": [
+     "generated/rfc822-nested-12.eml"
+    ],
+    "to": [
+     "mail-parser/eml/legacy/009.eml",
+     "mail-parser/eml/legacy/010.eml",
+     "mail-parser/eml/legacy/015.eml",
+     "mail-parser/eml/legacy/016.eml",
+     "mail-parser/eml/legacy/017.eml",
+     "mail-parser/eml/legacy/018.eml",
+     "mail-parser/eml/legacy/020.eml",
+     "mail-parser/eml/legacy/022.eml",
+     "mail-parser/eml/legacy/023.eml",
+     "mail-parser/eml/legacy/024.eml",
+     "mail-parser/eml/legacy/025.eml",
+     "mail-parser/eml/legacy/026.eml",
+     "mail-parser/eml/legacy/027.eml",
+     "mail-parser/eml/legacy/050.eml",
+     "mail-parser/eml/legacy/051.eml",
+     "mail-parser/eml/legacy/052.eml"
+    ],
+    "attachments.filename": [
+     "mail-parser/eml/legacy/016.eml",
+     "mail-parser/eml/legacy/023.eml",
+     "mail-parser/eml/legacy/026.eml"
+    ]
+   }
+  },
+  "4.1.1": {
+   "versions": [
+    "4.1.1"
+   ],
+   "cause": "4.1.1: match the Content-Transfer-Encoding token whole (x-base64 decodes nothing); match a boundary line against the outermost open boundary first",
+   "decision": "kept: cte-x-base64 shows the body undecoded, as RFC 2045 §6.4 says for an unknown encoding (and as the Rust reader does). malformed/005: boundary \"a----\" nested in \"a--\" (\"--a----\" is the outer one's close delimiter): the outer closes, so the inner text is gone; the input breaks RFC 2046 §5.1.1.",
+   "fields": {
+    "text": [
+     "generated/cte-x-base64.eml"
+    ],
+    "snippet": [
+     "generated/cte-x-base64.eml",
+     "mail-parser/eml/malformed/005.eml"
+    ]
+   }
+  },
+  "3.0.0,4.0.4": {
+   "versions": [
+    "3.0.0",
+    "4.0.4"
+   ],
+   "cause": "3.0.0 and 4.0.4 (above)",
+   "decision": "kept: readme-example's UTF-16 part reads as text (\"ℌ𝔢𝔩𝔭 𝔪𝔢…\") instead of mojibake; mimetorture: the forwarded header block postal-mime renders now keeps a subject's runs of whitespace (\"No filename?  No problem!\", as sent); malformed/020, 021, thirdparty/002, forward-rfc822-bad-date: both changes.",
+   "fields": {
+    "text": [
+     "generated/forward-rfc822-bad-date.eml",
+     "mail-parser/eml/regressions/readme-example.eml",
+     "mail-parser/eml/thirdparty/002.eml",
+     "postal-mime/mimetorture.eml"
+    ],
+    "html": [
+     "mail-parser/eml/malformed/020.eml",
+     "mail-parser/eml/malformed/021.eml",
+     "mail-parser/eml/regressions/readme-example.eml",
+     "postal-mime/mimetorture.eml"
+    ]
+   }
+  },
+  "4.0.4,4.1.4": {
+   "versions": [
+    "4.0.4",
+    "4.1.4"
+   ],
+   "cause": "4.0.4 and 4.1.4 (above)",
+   "decision": "kept: as both.",
+   "fields": {
+    "text": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ]
+   }
+  },
+  "4.1.4": {
+   "versions": [
+    "4.1.4"
+   ],
+   "cause": "4.1.4: end the header block at the first line that is neither a field nor a fold; keep a base64 or quoted-printable message/rfc822 part as an attachment",
+   "decision": "kept: a line in the headers that isn't \"name: value\" (\"Fr om:\", \"Fr\\0om:\", \"F\\fom:\", \"Sub ject:\", no colon at all, an 8-bit name, a message that starts with garbage) now ends the header block and everything after it is body, as Python's email reads it; 2.7.6 skipped such a line and went on taking the lines after it as headers (header-no-colon's From and header-views' Reply-To were taken; now they're body text and the sender falls back to the envelope). That is the safer reading of smuggled header names. A message/rfc822 part sent base64 or quoted-printable (RFC 2046 §5.2.1 allows only 7bit, 8bit, binary) is kept as a message/rfc822 attachment instead of being inlined as a forward (6 messages: one attachment more, text without the forward).",
+   "fields": {
+    "snippet": [
+     "generated/forward-rfc822-base64.eml",
+     "generated/garbage-binary.eml",
+     "generated/header-no-colon.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/garbage-line-before-fold.eml",
+     "mail-parser/eml/regressions/header-block-edge-cases.eml",
+     "mail-parser/eml/regressions/header-name-form-feed.eml",
+     "mail-parser/eml/regressions/header-name-nul.eml",
+     "mail-parser/eml/regressions/header-name-smuggled-subject.eml",
+     "mail-parser/eml/regressions/header-name-space.eml",
+     "mail-parser/eml/regressions/header-views.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml",
+     "mail-parser/maildir/msg1.eml",
+     "mail-parser/maildir/msg2.eml",
+     "mail-parser/maildir/msg3.eml",
+     "mail-parser/maildir/msg4.eml",
+     "mail-parser/maildir/msg5.eml",
+     "mail-parser/maildir/msg6.eml"
+    ],
+    "attachments.count": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.id": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.filename": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.type": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.size": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.contentId": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.disposition": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.method": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "attachments.content": [
+     "generated/forward-rfc822-base64.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/nested-encoded-message.eml"
+    ],
+    "text": [
+     "generated/garbage-binary.eml",
+     "generated/header-no-colon.eml",
+     "mail-parser/eml/malformed/023.eml",
+     "mail-parser/eml/regressions/doubly-encoded-message.eml",
+     "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+     "mail-parser/eml/regressions/encoded-message-without-header.eml",
+     "mail-parser/eml/regressions/garbage-line-before-fold.eml",
+     "mail-parser/eml/regressions/header-block-edge-cases.eml",
+     "mail-parser/eml/regressions/header-name-form-feed.eml",
+     "mail-parser/eml/regressions/header-name-nul.eml",
+     "mail-parser/eml/regressions/header-name-smuggled-subject.eml",
+     "mail-parser/eml/regressions/header-name-space.eml",
+     "mail-parser/eml/regressions/header-views.eml",
+     "mail-parser/maildir/msg1.eml",
+     "mail-parser/maildir/msg2.eml",
+     "mail-parser/maildir/msg3.eml",
+     "mail-parser/maildir/msg4.eml",
+     "mail-parser/maildir/msg5.eml",
+     "mail-parser/maildir/msg6.eml"
+    ],
+    "from": [
+     "generated/header-no-colon.eml"
+    ],
+    "replyTo": [
+     "mail-parser/eml/regressions/header-views.eml"
+    ]
+   }
+  },
+  "4.0.8": {
+   "versions": [
+    "4.0.8"
+   ],
+   "cause": "4.0.8: count a header line for at least 64 bytes (against maxHeadersSize)",
+   "decision": "kept: headers-exactly-64k (65,536 bytes of header text, 65,540 with line breaks) is now over the 64 KB limit and throws, so it goes to the couldn't-read path in js mode; in shadow mode (the default) the Rust reader's reading is kept. The limit is there to bound the work.",
+   "fields": {
+    "subject": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "references": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "from": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "to": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "cc": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "replyTo": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "messageId": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "ownId": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "inReplyTo": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "date": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "text": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "html": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "snippet": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "unsub": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "unsubPost": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "bulk": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "fromName": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "authResults": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "attachments.count": [
+     "generated/headers-exactly-64k.eml"
+    ],
+    "error": [
+     "generated/headers-exactly-64k.eml"
+    ]
+   }
+  },
+  "4.0.1": {
+   "versions": [
+    "4.0.1"
+   ],
+   "cause": "4.0.1: port the address parser fixes from Nodemailer",
+   "decision": "kept: to-malformed (\"<c@d, e@f>\" and an unterminated quote): invalid per RFC 5322 §3.4; still garbage, differently (4 addresses either way).",
+   "fields": {
+    "to": [
+     "generated/to-malformed.eml"
+    ]
+   }
+  },
+  "4.0.4,4.1.1": {
+   "versions": [
+    "4.0.4",
+    "4.1.1"
+   ],
+   "cause": "4.0.4 and 4.1.1 (above)",
+   "decision": "kept: malformed/005, malformed/019: as both.",
+   "fields": {
+    "text": [
+     "mail-parser/eml/malformed/005.eml"
+    ],
+    "html": [
+     "mail-parser/eml/malformed/019.eml"
+    ]
+   }
+  },
+  "4.1.1,4.1.4": {
+   "versions": [
+    "4.1.1",
+    "4.1.4"
+   ],
+   "cause": "4.1.1 and 4.1.4 (above)",
+   "decision": "kept: malformed/019: as both.",
+   "fields": {
+    "text": [
+     "mail-parser/eml/malformed/019.eml"
+    ],
+    "snippet": [
+     "mail-parser/eml/malformed/019.eml"
+    ]
+   }
+  },
+  "4.0.0": {
+   "versions": [
+    "4.0.0"
+   ],
+   "cause": "4.0.0: the TypeScript rewrite (no change to output listed)",
+   "decision": "kept: empty-nested-message, empty-nested-message-in-multipart: one \\n more in text for an empty nested message. Whitespace only.",
+   "fields": {
+    "text": [
+     "mail-parser/eml/regressions/empty-nested-message-in-multipart.eml",
+     "mail-parser/eml/regressions/empty-nested-message.eml"
+    ]
+   }
+  }
+ }
+}

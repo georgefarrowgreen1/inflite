@@ -1,0 +1,50 @@
+name: InFlite's road map
+# Makes InFlite's own road map of the UK from OpenStreetMap's, and keeps it as a release of this repository, roads-<the day of the map>. Nothing uses a new one until
+# gen2/services/routes/roads.json names it (its address and its checksum), which `node tools/roads.mjs --take` does. © OpenStreetMap contributors, ODbL.
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/roads]
+    paths: [gen2/services/routes/map/**, .github/workflows/gen2-roads.yml]
+permissions:
+  contents: read
+concurrency:
+  group: gen2-roads
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write # to keep what's made as a release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test and build what makes it
+        working-directory: gen2/services/routes/map
+        run: cargo test --release --locked && cargo build --release --locked
+      - name: The roads, how high they are, and how much is on them
+        run: |
+          mkdir -p "$RUNNER_TEMP/heights" && cd "$RUNNER_TEMP"
+          curl -sSfL --retry 5 --retry-all-errors -o uk.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf & roads=$!
+          curl -sSfL --retry 5 -o counts.zip https://storage.googleapis.com/dft-statistics/road-traffic/downloads/data-gov-uk/dft_traffic_counts_aadf.zip & counts=$!
+          # (a square of sea has no heights)
+          for lat in $(seq 49 60); do for lon in W009 W008 W007 W006 W005 W004 W003 W002 W001 E000 E001; do echo "N$lat/N$lat$lon"; done; done |
+            xargs -P 8 -I{} sh -c 'curl -sf --retry 3 -o "heights/$(basename {}).hgt.gz" "https://s3.amazonaws.com/elevation-tiles-prod/skadi/{}.hgt.gz" || rm -f "heights/$(basename {}).hgt.gz"'
+          wait $roads; wait $counts; unzip -oq counts.zip; ls -la; test "$(ls heights | wc -l)" -ge 100
+      - name: Make the map
+        run: |
+          cd "$RUNNER_TEMP" && /usr/bin/time -v "$GITHUB_WORKSPACE/gen2/services/routes/map/target/release/road-map" uk.osm.pbf roads --heights heights --traffic dft_traffic_counts_aadf.csv 2>&1 | grep -vE "^\s+(Average|Page size|Signals|Swaps|Socket|File system)"
+          head -c 600 roads/map.json; echo; ls roads | wc -l; du -sh roads
+          tar -C roads --sort=name --owner=0 --group=0 --mtime=@0 -cf - . | pigz -9n > roads.tar.gz; ls -la roads.tar.gz; sha256sum roads.tar.gz
+      - name: Keep it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP" && name="roads-$(date -u -r uk.osm.pbf +%Y-%m-%d)-${GITHUB_SHA::7}"
+          gh release create "$name" roads.tar.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "InFlite's road map, $name" --notes "InFlite's own road map of the UK, made by gen2/services/routes/map. It contains information from OpenStreetMap (© OpenStreetMap contributors), made available here under the Open Database Licence: https://opendatacommons.org/licenses/odbl/1-0/. Traffic counts: Department for Transport, Open Government Licence v3.0. Heights: Mapzen terrain tiles, https://github.com/tilezen/joerd/blob/master/docs/attribution.md."
+          echo "$name"

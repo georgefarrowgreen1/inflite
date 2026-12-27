@@ -1,0 +1,85 @@
+name: Send InFlite for iPhone to TestFlight
+# Started by hand, and needs no Mac. It does nothing until the owner has made the environment `inflite2-app-store`,
+# with a reviewer, and put these in it (gen2/docs/going-live.md, "The iPhone app"):
+#   variables  INFLITE_TEAM_ID, APP_STORE_KEY_ID, APP_STORE_ISSUER
+#   a secret   APP_STORE_KEY, the text of the .p8 file
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [InFlite Next, InFlite]
+        default: InFlite Next
+permissions:
+  contents: read
+concurrency:
+  group: gen2-ios-release
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  checks:
+    uses: ./.github/workflows/gen2-ios.yml
+  send:
+    name: Send ${{ inputs.app }}
+    needs: checks
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: inflite2-app-store
+    env:
+      SCHEME: ${{ inputs.app }}
+      CONFIG: ${{ inputs.app == 'InFlite' && 'LiveRelease' || 'StagingRelease' }}
+      TEAM: ${{ vars.INFLITE_TEAM_ID }}
+      KEY_ID: ${{ vars.APP_STORE_KEY_ID }}
+      ISSUER: ${{ vars.APP_STORE_ISSUER }}
+      # Apple takes each number once, and only ever a higher one.
+      BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - name: Is everything it needs here?
+        id: set
+        env:
+          HAS_KEY: ${{ secrets.APP_STORE_KEY != '' }}
+        run: |
+          missing=""
+          [[ "$TEAM" =~ ^[A-Z0-9]{10}$ ]] || missing="$missing INFLITE_TEAM_ID"
+          [ -n "$KEY_ID" ] || missing="$missing APP_STORE_KEY_ID"
+          [ -n "$ISSUER" ] || missing="$missing APP_STORE_ISSUER"
+          [ "$HAS_KEY" = true ] || missing="$missing APP_STORE_KEY"
+          if [ -n "$missing" ]; then echo "::warning::Nothing was sent. Still to be set in the environment inflite2-app-store:$missing"; exit 0; fi
+          if [ "$SCHEME" = InFlite ] && [ "$GITHUB_REF" != refs/heads/claude/inflite ]; then echo "::error::The live app is only sent from claude/inflite."; exit 1; fi
+          echo "all=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.set.outputs.all
+        with:
+          persist-credentials: false
+      - name: Make the project
+        if: steps.set.outputs.all
+        working-directory: gen2/ios
+        run: |
+          newest=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          printf 'INFLITE_TEAM_ID = %s\nINFLITE_BUILD = %s\n' "$TEAM" "$BUILD" > Config/Team.xcconfig
+          brew install --quiet xcodegen
+          xcodegen generate
+      - name: Sign it and send it
+        if: steps.set.outputs.all
+        working-directory: gen2/ios
+        env:
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$APP_STORE_KEY" > "$key")
+          unset APP_STORE_KEY
+          apple=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild archive -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/InFlite.xcarchive" "${apple[@]}"
+          plist="$RUNNER_TEMP/send.plist"
+          /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' -c 'Add :destination string upload' \
+            -c 'Add :signingStyle string automatic' -c "Add :teamID string $TEAM" \
+            -c 'Add :manageAppVersionAndBuildNumber bool false' "$plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/InFlite.xcarchive" -exportOptionsPlist "$plist" \
+            -exportPath "$RUNNER_TEMP/sent" "${apple[@]}"
+          echo "Sent $SCHEME, build $BUILD. App Store Connect shows it under TestFlight in a few minutes." >> "$GITHUB_STEP_SUMMARY"

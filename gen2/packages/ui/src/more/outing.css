@@ -1,0 +1,18 @@
+/* what people have shared, and what's been said of it */
+.i-outing { background: var(--surface); border-radius: var(--r-card); padding: 14px; display: grid; gap: var(--s3); container-type: inline-size; } .i-pane .i-outing { background: var(--ground); }
+.i-outing header { display: flex; align-items: center; gap: var(--s3); } .i-outing header p { min-width: 0; font-size: var(--t2); color: var(--mut); } .i-outing header :is(b, span) { display: block; overflow-wrap: anywhere; } .i-outing header b { color: var(--ink); font-size: var(--t3); font-weight: var(--bold); }
+.i-outing-of { display: grid; gap: var(--s3) var(--s4); align-items: start; } .i-outing-of > * { min-width: 0; }
+.i-outing-of h3 { font-size: var(--t5); line-height: 1.2; letter-spacing: -.01em; font-weight: var(--bold); overflow-wrap: anywhere; } .i-outing-of h3 + p { margin-top: var(--s1); white-space: pre-line; overflow-wrap: anywhere; }
+.i-outing-of[data-drawn] { grid-template-columns: minmax(0, 1fr) 6.5rem; } .i-outing-of figure { grid-column: 2; grid-row: 1 / span 2; background: var(--quiet); border-radius: var(--r-field); padding: 10px; }
+.i-outing-of svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; } .i-outing-of path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.i-outing dl { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-self: end; } .i-outing dl div { display: flex; flex-direction: column-reverse; } .i-outing dt { color: var(--mut); font-size: var(--t1); } .i-outing dd { font-size: var(--t4); font-weight: var(--bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.i-outing-foot { color: var(--mut); font-size: var(--t2); overflow-wrap: anywhere; } .i-outing-does { display: flex; flex-wrap: wrap; gap: var(--s2); } .i-outing-does .i-btn { min-height: 38px; padding: 6px 14px; font-weight: 600; font-variant-numeric: tabular-nums; } @media (pointer: coarse) { .i-outing-does .i-btn { min-height: var(--tap); } }
+.i-outing-does .i-btn:not([data-kind], [aria-pressed="true"]) { background: var(--quiet); } .i-pane .i-outing-does .i-btn:not([data-kind], [aria-pressed="true"]) { background: var(--surface); }
+/* (words twice the size in a narrow place: the line goes over what's said of it) */
+@container (max-width: 17rem) { .i-outing-of[data-drawn] { grid-template-columns: minmax(0, 1fr); } .i-outing-of figure { grid-column: 1; grid-row: auto; max-width: 6.5rem; } }
+
+.i-outing-said { display: grid; gap: var(--s4); margin: 0; padding: 0; list-style: none; } .i-outing-said li { display: flex; gap: var(--s3); align-items: flex-start; } .i-outing-said li > div { flex: 1; min-width: 0; }
+.i-outing-said p { white-space: pre-line; overflow-wrap: anywhere; } .i-outing-said p:first-child { display: flex; flex-wrap: wrap; gap: 0 var(--s2); align-items: baseline; font-size: var(--t2); color: var(--mut); } .i-outing-said p:first-child b { color: var(--ink); font-weight: var(--bold); }
+
+.i-outing-two { display: grid; gap: var(--s5); align-items: start; } .i-outing-two > div { display: grid; gap: var(--s4); align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; } .i-outing-two > div:empty { display: none; }
+@media (min-width: 1080px) { .i-outing-two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--s6); } .i-outing-two > :first-child { grid-column: 2; grid-row: 1; } .i-outing-two > :last-child { grid-column: 1; grid-row: 1; } .i-outing-two > :first-child:empty + div { grid-column: 1 / -1; } }

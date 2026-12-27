@@ -1,0 +1,66 @@
+# A ride’s socket is handed to it; it no longer works out where one is. The best times are only read: sharing one is on the times page. The second screen’s own parts can be had by name (`phone.js`).
+diff --git a/engine/astra-club.js b/engine/astra-club.js
+--- a/engine/astra-club.js
++++ b/engine/astra-club.js
+@@ -1,7 +1,6 @@
+ import {h,svg,icon} from "./ui.js";
+-import {hudBar,pulses} from "./ride-hud.js";
+-import {continentRegions,continentRoutes} from "./astra-continent.js";
+-import {alpineBackdrop,courseList,islandFeature,distanceOf,duration,titleOf} from "./astra-deck.js";
+-import {drawMap,cafes} from "./alpine-land.js";
++import {pulses} from "./ride-hud.js";
++import {duration,titleOf} from "./astra-deck.js";
++import {cafes} from "./alpine-land.js";
+ import {summits} from "./astra-expeditions.js";
+ import {climbLabel} from "./astra-expeditions.js";
+@@ -10,8 +9,9 @@ import {roadGap,lineClear,airflow,clamp,at,travel,roads,fork,left,IMPORTED,roadP
+ import {earthLabels} from "./astra-earth-data.js";
+ 
+-import {formats,formatName,venueOf,eligibleCourse,eventLength,raceCalls} from "./astra-race-rules.js";
+-import {championshipView,finishReview} from "./astra-racing.js";
++import {formatName,venueOf,eventLength,raceCalls} from "./astra-race-rules.js";
+ export {standings,teamTimes} from "./astra-racing.js";
+-export function rideStream(owner,active,connect=rideTransport()){
++// Only active riders get a socket, and it has the same life wherever it comes from.
++// Without one, or while only watching, the snapshots alone carry on.
++export function rideStream(owner,active,connect){
+   if(!connect)return;
+   const poses=new Map();
+@@ -134,16 +134,14 @@ const field=(name,node)=>h("label.rr-field",{},h("span",{},name),node);
+ const options=items=>h("select",{},items.map(([value,label])=>h("option",{value},label)));
+ const issue=(node,e)=>node.textContent=e.message||"Reconnect and try again.";
+-export function timesBoard(host,api,course,record,pick){
++export function timesBoard(host,api,course,pick){
+   const scores=h("div"),status=h("small",{role:"status"}),dialog=h("dialog.ax-board");
+-  const scope=options([["friends","Mutual friends"],["public","Fitness + community"]]);
+   const period=options([["all","All time"],["week","This week"]]);
+   let revision=0;
+-  async function load(op,params={}){
++  async function load(){
+     const n=++revision;status.textContent="Loading…";
+     try{
+-      if(op==="share"||op==="remove")await api(op,{course,...params});
+       const {times}=await api("board",{course,week:period.value==="week"});
+       if(!dialog.open||revision!==n)return;
+-      status.textContent=times.length?"Rider-reported times · includes simulated efforts":"No shared times yet.";
++      status.textContent=times.length?"Times as each rider’s device reported them · includes simulated efforts":"No times shared with you yet.";
+       scores.replaceChildren(...times.map((r,i)=>button([h("b",{},(i+1)+" · "+(r.mine?"You":r.name)),h("span",{},duration(r.seconds)),h("span",{},"Race →")],async()=>{
+         try{const ghost=await api("ghost",{id:r.id,course});if(dialog.open){dialog.close();pick(ghost);}}
+@@ -154,12 +152,5 @@ export function timesBoard(host,api,course,record,pick){
+   period.onchange=()=>load();
+   dialog.append(h("div.ax-links",{},h("b",{},titleOf(course)),button("Close",()=>dialog.close())),
+-    field("Times",period),status,scores,
+-    ...(record?[h("h4",{},"Personal best · "+duration(record.seconds)),field("Share with",scope),
+-      h("small",{},"Share your name, time and virtual distance splits for others to race. Replaces your previous time."),
+-      button("Share ghost",()=>{
+-        const stride=Math.ceil(record.trace.length/2300);
+-        const trace=record.trace.filter((v,i)=>i%stride===0||i===record.trace.length-1);
+-        load("share",{trace,scope:scope.value});
+-      })]:[]),button("Remove my shared time",()=>load("remove")));
++    field("Times",period),status,scores);
+   host.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();load();
+ }
+@@ -1381,2 +1372,3 @@ export function gradeAhead(ahead){
+   return (ahead[8][2]-ahead[0][2])/2;
+ }
++export {earthButtons,tracePreview,climbScreen,groupScreen,clubScreen};

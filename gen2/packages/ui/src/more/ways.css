@@ -1,0 +1,11 @@
+/* the roads on from a junction: pressed at arm's length by someone who's moving, so each is large, and side by side in the order they'll be met */
+.i-ways { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); } .i-ways[data-many="3"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.4rem), 1fr)); }
+.i-ways button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 var(--s2); min-height: 72px; padding: var(--s3); border-radius: var(--r-card); background: var(--surface); color: var(--ink); text-align: start; }
+.i-ways[data-many="3"] button { grid-template-columns: minmax(0, 1fr); align-content: start; }
+.i-ways svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.i-ways b { font-size: var(--t4); font-weight: var(--bold); line-height: 1.2; overflow-wrap: anywhere; } .i-ways span { grid-column: 1 / -1; font-size: var(--t2); color: var(--mut); font-variant-numeric: tabular-nums; } .i-ways [data-tight] { color: var(--warn); }
+.i-ways [aria-pressed="true"] { background: var(--ink); color: var(--ground); } .i-ways [aria-pressed="true"] span { color: inherit; }
+.i-ways button:disabled { opacity: .5; cursor: default; }
+@media (forced-colors: active) { .i-ways button { border: 1px solid; } .i-ways [aria-pressed="true"] { border-width: 4px; } }
+
+.i-ways-map { display: block; width: 100%; height: max(200px, 32cqb); border-radius: var(--r-card); }

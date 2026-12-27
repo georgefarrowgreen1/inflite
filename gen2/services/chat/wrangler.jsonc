@@ -1,0 +1,31 @@
+// Chat: what people say to each other, kept as their devices locked it. It holds nothing it could open, so it needs no secret.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-chat",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // (no line for each request: it would hold the whole address)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // No address of its own: only the services bound to it can reach it.
+  "workers_dev": false, "preview_urls": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-chat", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-chat" }],
+  // what its clock does is told by live, as Mail's is
+  "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-jobs" }] },
+  // the older Chat, for as long as anything's brought from it
+  "services": [{ "binding": "GEN1", "service": "inflite-apps" }],
+  // how much each person may keep, in MB: what they've said, and the files they've sent
+  "vars": { "ROOM_WORDS": "1024", "ROOM_FILES": "1024" },
+  "triggers": { "crons": ["* * * * *"] },
+
+  "env": { "next": {
+    "name": "inflite2-next-chat", "workers_dev": false, "preview_urls": false,
+    "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-chat", "migrations_dir": "migrations" }],
+    "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-next-chat" }],
+    "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }] },
+    "services": [{ "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "vars": { "ROOM_WORDS": "1024", "ROOM_FILES": "1024" },
+    "triggers": { "crons": ["* * * * *"] }
+  } }
+}

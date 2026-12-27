@@ -1,0 +1,8 @@
+From: Ann Example <ann@example.com>
+To: maya@post.example
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: html only
+Content-Type: text/html; charset=utf-8
+
+<html><head><title>T</title><style>.a{}</style></head><body><script>var x='<p>'</script><p>Visible &amp; &lt;ok&gt; &nbsp;text&#39;s &quot;q&quot;</p></body></html>

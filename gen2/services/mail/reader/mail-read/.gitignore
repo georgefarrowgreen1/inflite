@@ -1,0 +1,3 @@
+# build output (pkg/ is kept: the Worker imports it; corpus/ and fuzz/crashes/ are kept)
+/target/
+/pkg-swb/
