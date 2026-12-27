@@ -1,9 +1,14 @@
-/* a few pictures side by side, and the one that's chosen in the middle */
-.i-shots { --one: 11.5rem; position: relative; display: flex; gap: var(--s3); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(var(--s5) * -1); padding: 4px max(var(--s5), calc(50% + var(--s5) - var(--one) / 2)); }
-.i-shots::-webkit-scrollbar { display: none; }
-.i-shots button { flex: none; width: var(--one); display: grid; gap: var(--s2); justify-items: center; scroll-snap-align: center; font-size: var(--t2); font-weight: 600; color: var(--mut); border-radius: var(--r-card); }
-.i-shots button > span { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: var(--r-card); overflow: hidden; background: var(--navy); opacity: .5; transform: scale(.94); transition: opacity var(--quick) ease, transform var(--quick) ease; }
-.i-shots[data-clear] button > span { background: repeating-conic-gradient(var(--navy) 0 25%, color-mix(in srgb, var(--navy), var(--on-navy) 9%) 0 50%) 0 0 / 23px 23px; }
-.i-shots button[aria-checked="true"] { color: var(--ink); }
-.i-shots button[aria-checked="true"] > span { opacity: 1; transform: none; }
-.i-shots img { display: block; width: 100%; height: 100%; }
+/* one picture, large, and all it could have been in a row under it */
+.i-shots { display: grid; gap: var(--s4); justify-items: center; }
+.i-shots-one { position: relative; height: min(46vh, 26rem); aspect-ratio: 9 / 16; border-radius: var(--r-card); overflow: hidden; background: var(--navy); }
+.i-shots-one img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--quick) ease; }
+.i-shots-one img[data-on] { opacity: 1; }
+.i-shots-all { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s2); width: 100%; max-width: 26rem; }
+.i-shots-all button { display: grid; gap: var(--s1); justify-items: center; font-size: var(--t1); font-weight: 600; color: var(--mut); border-radius: var(--r-card); }
+/* (what story apps cover at the top and bottom has nothing in it, so a small one leaves it out) */
+.i-shots-all span { display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: var(--navy); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--quick) ease; }
+.i-shots-all img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.i-shots-all button[aria-checked="true"] { color: var(--ink); } .i-shots-all button[aria-checked="true"] span { outline-color: var(--ink); }
+.i-shots[data-clear] .i-shots-one { background: repeating-conic-gradient(var(--navy) 0 25%, color-mix(in srgb, var(--navy), var(--on-navy) 4%) 0 50%) 0 0 / 22px 22px; }
+@media (prefers-reduced-motion: reduce) { .i-shots-one img, .i-shots-all span { transition: none; } }
+@media (forced-colors: active) { .i-shots-all button[aria-checked="true"] span { outline-color: Highlight; } }

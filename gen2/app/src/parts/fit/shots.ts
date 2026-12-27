@@ -1,9 +1,9 @@
 // Pictures of something they've done, to put over a photo of their own: the line of where it went, a few figures and InFlite's name, with nothing behind them.
-// They're drawn on this device, at whatever size is asked for, and go nowhere until whoever it is gives them away.
+// They're drawn on this device, and go nowhere until whoever it is gives them away.
 //
 //   await ready()                                                   the lettering, once
 //   const src = await preview('edge', shot, false)                  a small one, to choose by
-//   const file = await shotFile('edge', shot, { tall: 3840 })       the picture itself: 2160 by 3840, or 4320 by 7680
+//   const file = await shotFile('edge', shot, {})                   the picture itself, at 8K: 4320 by 7680
 //
 // The line is without its ends, as in ./picture.ts, unless they've said so. What's drawn keeps clear of the 250 units at the top and bottom that story apps cover.
 import { fileName, type LonLat } from '@inflite/fit';
@@ -12,7 +12,7 @@ import { LETTERS } from './letters.ts'; import type { Look } from './looks.ts'; 
 export { LOOKS } from './looks.ts'; export type { Look }; export type Figure = readonly [label: string, value: string];
 /** `figures`: up to five, the main one first. */
 export interface Shot { title: string; line?: readonly Placed[] | null; /** from door to door: only when they've said so */ whole?: boolean; figures: readonly Figure[] }
-export const WIDE = 1080, TALL = 1920, SIZES = { '4k': 3840, '8k': 7680 } as const;
+export const WIDE = 1080, TALL = 1920, SHARP = 7680;
 
 const FACE = 'InFlite Wide'; let had: Promise<void> | null = null;
 /** Its own lettering. Where that can't be had, the device's is used, and it's asked for again next time. */
@@ -75,4 +75,4 @@ function painter(look: Look, s: Shot, dark: boolean): (g: Pen) => void {
 /** A small one, as an address. Whoever asks lets go of it. */
 export async function preview(look: Look, s: Shot, dark: boolean, tall = 1280): Promise<string> { const c = new OffscreenCanvas(tall * WIDE / TALL, tall), g = c.getContext('2d')!; g.scale(tall / TALL, tall / TALL); painter(look, s, dark)(g); return URL.createObjectURL(await c.convertToBlob({ type: 'image/png' })); }
 /** The picture itself, or nothing if it was given up. */
-export async function shotFile(look: Look, s: Shot, { tall, dark = false, stop }: { tall: number; dark?: boolean; stop?: () => boolean }): Promise<File | null> { await ready(); const b = await pngOf(tall * WIDE / TALL, tall, tall / TALL, painter(look, s, dark), stop); return b && new File([b], fileName(s.title, 'png'), { type: 'image/png' }); }
+export async function shotFile(look: Look, s: Shot, { tall = SHARP, dark = false, stop }: { tall?: number; dark?: boolean; stop?: () => boolean }): Promise<File | null> { await ready(); const b = await pngOf(tall * WIDE / TALL, tall, tall / TALL, painter(look, s, dark), stop); return b && new File([b], fileName(s.title, 'png'), { type: 'image/png' }); }
