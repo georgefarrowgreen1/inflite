@@ -29,11 +29,14 @@ export function Connect({ of: c, again, called, onDone, main = true }: { of: Con
 }
 /** The key a service sends with: shown once, with where it goes. */
 function KeyShown({ id, name, value, onDone }: { id: string; name: string; value: string; onDone: () => void }) {
-  const [hand, byHand] = useState(false);
-  const to = `${location.origin}/v2/in/${id}`, key = `Bearer ${value}`, itself = <><CopyBox label="Send to this address" value={to} /><CopyBox label="With this as the Authorization header" value={key} hint="Anyone who has it can add readings to your account, and nothing else." /></>;
-  return <Stack><Text>{`Your key for ${name} is ready. It’s only shown now, so ${id === 'apple-health' ? 'set the shortcut up' : 'copy it'} before you go.`}</Text>
-    {id !== 'apple-health' ? itself : <><CopyBox label="Ask Shortcuts to make it" value={healthPrompt(to, key)} hint="It has your key in it, which can add readings to your account and nothing else." />
-      <Steps>{['Copy that. On your iPhone, open Shortcuts, start a new shortcut, and paste it where it asks you to describe one.', 'Run it once, and allow it to read your Health data and to send it to InFlite.', 'Then have it run by itself: in Automation, choose App, then an app you open often, and Run Immediately. Your iPhone only lets Health be read while it’s unlocked, so that’s a better time than the middle of the night.', 'Look in Fitness, Progress, Heart. Your readings are there within a minute.']}</Steps>
-      <Fold label="If your iPhone can’t make one from words" open={hand} onToggle={byHand}><Stack gap={3}><Text size={2}>That takes iOS 27 and Apple Intelligence, on an iPhone 15 Pro or later. On any other, make it yourself: it’s the same steps, one action at a time.</Text>{itself}</Stack></Fold></>}
-    <Button kind="go" wide onClick={onDone}>I’ve copied it</Button></Stack>;
+  const [words, open] = useState(false), [hand, byHand] = useState(false), [had, copied] = useState(false), health = id === 'apple-health', to = `${location.origin}/v2/in/${id}`, key = `Bearer ${value}`, all = healthPrompt(to, key);
+  const itself = <><CopyBox label="Send to this address" value={to} /><CopyBox label="With this as the Authorization header" value={key} hint="Anyone who has it can add readings to your account, and nothing else." /></>;
+  // (where a browser won't copy by itself, the words are opened, to be copied by hand)
+  const copy = async () => { try { await navigator.clipboard.writeText(all); copied(true); } catch { open(true); } };
+  return <Stack><Text>{health ? 'Shortcuts can make this for you. It’s only shown now, so do it before you go.' : `Your key for ${name} is ready. It’s only shown now, so copy it before you go.`}</Text>
+    {!health ? itself : <><Button kind={had ? undefined : 'go'} wide onClick={() => { void copy(); }}>{had ? 'Copied' : 'Copy the set-up'}</Button>
+      <Steps>{['On your iPhone, open Shortcuts and start a new one. Paste this where it asks you to describe it.', 'Run it once, and allow what it asks for.', 'To have it run by itself, go to Automation, App, pick one you open often, and choose Run Immediately. Your iPhone has to be unlocked for it to read Health.']}</Steps>
+      <Fold label="See what it says" open={words} onToggle={open}><CopyBox label="The set-up" value={all} hint="It has your key in it, which can add readings to your account and nothing else." /></Fold>
+      <Fold label="Make it by hand" open={hand} onToggle={byHand}><Stack gap={3}><Text size={2}>Making one from words takes iOS 27 on an iPhone 15 Pro or later. On any other, the steps are the ones in the set-up, one action at a time.</Text>{itself}</Stack></Fold></>}
+    <Button kind={health && !had ? undefined : 'go'} wide onClick={onDone}>I’ve copied it</Button></Stack>;
 }
