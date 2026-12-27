@@ -1,19 +1,17 @@
-// A picture of a ride, or of a year, to give to somebody or put in a story: 1080 by 1920, as a PNG. It's drawn on this device and goes
-// nowhere until whoever it is gives it away. Everything that's said is kept clear of the 250 px at the top and bottom that such apps cover.
+// A picture of a year, to give to somebody or put in a story: 2160 by 3840, as a PNG. It's drawn on this device and goes nowhere until whoever it
+// is gives it away. Everything that's said is kept clear of the 250 units at the top and bottom that such apps cover. (One of a ride is ./shots.ts.)
 //
-//   const file = await ridePicture({ title, when, line, stats })      as soon as the sheet opens, so that it's ready
+//   const file = await yearPicture({ title, big, line, months, rows })  as soon as the sheet opens, so that it's ready
 //   onClick={() => giveAway(file, title)}                             the device's own Share, or a download where there isn't one
 //
 // Where the ride went is a shape on a plain ground, without its ends: a picture gets about, and most rides begin at somebody's front door.
-import { ZONES, fileName, metresBetween, type LonLat } from '@inflite/fit';
+import { fileName, metresBetween, type LonLat } from '@inflite/fit';
 
 export type Placed = LonLat | null;
-/** `stats`: a label and its figure, in words, up to six. `zones`: seconds in each of the seven, drawn when there's nowhere to draw. `note`: how the session went. */
-export interface RidePicture { title: string; when: string; line?: readonly Placed[] | null; stats: readonly (readonly [label: string, figure: string])[]; zones?: readonly number[] | null; note?: string | null; /** the whole of it, from door to door: only when they've said so */ whole?: boolean }
 /** `months`: how much in each of the twelve. The most is picked out. `rows`: up to four things worth saying. */
 export interface YearPicture { title: string; big: readonly [figure: string, unit: string]; line: string; months: readonly number[]; rows: readonly (readonly [label: string, figure: string, more?: string])[] }
 
-const WIDE = 1080, TALL = 1920, PAD = 84, ROOM = WIDE - 2 * PAD, CUT = 500, LEAST = 1000;
+const WIDE = 1080, TALL = 1920, PAD = 84, ROOM = WIDE - 2 * PAD, BY = 2, LEAST = 1000; export const CUT = 500;
 export interface Box { x: number; y: number; w: number; h: number }
 /** Without its first and last 500 metres, or anywhere it comes back within that of either end: in pieces, where a loop passes home on the way. Nothing, when there'd be next to nothing left. */
 export function away(line: readonly Placed[], cut = CUT): LonLat[][] {
@@ -52,11 +50,11 @@ export function wrapped(text: string, wide: (s: string) => number, room: number,
 /* ---- drawing ---- */
 type Pen = OffscreenCanvasRenderingContext2D; type Ink = (name: string, or?: string) => string;
 /** Colours as they are on dark, whichever the device is in. `light-dark(a, b)` is still written out in a token when it's read. */
-function inks(): Ink { const at = getComputedStyle(document.documentElement), one = (name: string) => { const v = at.getPropertyValue(name).trim(); return /^light-dark\([^,]+,\s*(.+)\)$/.exec(v)?.[1] ?? v; }; return (name, or) => one(name) || (or ? one(or) : ''); }
+export function inks(): Ink { const at = getComputedStyle(document.documentElement), one = (name: string) => { const v = at.getPropertyValue(name).trim(); return /^light-dark\([^,]+,\s*(.+)\)$/.exec(v)?.[1] ?? v; }; return (name, or) => one(name) || (or ? one(or) : ''); }
 async function sheet(): Promise<{ g: Pen; ink: Ink; face(weight: number, size: number): void; done(): Promise<Blob> }> {
-  const c = new OffscreenCanvas(WIDE, TALL), g = c.getContext('2d')!, ink = inks(), family = getComputedStyle(document.documentElement).getPropertyValue('--font'), of = (weight: number, size: number) => `${weight} ${size}px ${family}`;
+  const c = new OffscreenCanvas(WIDE * BY, TALL * BY), g = c.getContext('2d')!, ink = inks(), family = getComputedStyle(document.documentElement).getPropertyValue('--font'), of = (weight: number, size: number) => `${weight} ${size}px ${family}`;
   await Promise.all([500, 650, 750].map((w) => document.fonts.load(of(w, 30)))).catch(() => {});
-  g.fillStyle = ink('--navy'); g.fillRect(0, 0, WIDE, TALL); g.lineJoin = g.lineCap = 'round';
+  g.scale(BY, BY); g.fillStyle = ink('--navy'); g.fillRect(0, 0, WIDE, TALL); g.lineJoin = g.lineCap = 'round';
   const face = (weight: number, size: number) => { g.font = of(weight, size); };
   return { g, ink, face, async done() {
     const mark = await fetch('/icon-192.png').then((r) => r.ok ? r.blob() : Promise.reject(new Error('no mark'))).then(createImageBitmap).catch(() => null), size = 40, gap = 12, y = TALL - 286; face(600, 28); g.fillStyle = ink('--on-navy-mut'); const w = g.measureText('InFlite').width, x = (WIDE - w - (mark ? size + gap : 0)) / 2;
@@ -67,21 +65,6 @@ async function sheet(): Promise<{ g: Pen; ink: Ink; face(weight: number, size: n
 const words = (g: Pen, text: string, x: number, y: number, lead: number, most = 2) => { const all = wrapped(text, (s) => g.measureText(s).width, ROOM, most); all.forEach((l, i) => g.fillText(l, x, y + i * lead)); return Math.max(1, all.length); };
 const png = (b: Blob, title: string) => new File([b], fileName(title, 'png'), { type: 'image/png' });
 
-export async function ridePicture(p: RidePicture): Promise<File> {
-  const { g, ink, face, done } = await sheet(), stats = p.stats.slice(0, 6);
-  face(600, 34); g.fillStyle = ink('--on-navy-mut'); words(g, p.when, PAD, 314, 40, 1); face(750, 76); g.fillStyle = ink('--on-navy'); const head = 404 + (words(g, p.title, PAD, 404, 86) - 1) * 86 + 40;
-  const pieces = p.line ? away(p.line, p.whole ? 0 : CUT) : [], zones = !pieces.length && p.zones?.some((z) => z > 0) ? p.zones.slice(0, 7) : null, drawn = pieces.length > 0 || !!zones;
-  // (with nothing to draw, the figures have the middle to themselves, and one to a line when they're few)
-  const few = !drawn && stats.length < 4, cols = drawn ? 3 : few ? 1 : 2, tall = drawn ? 150 : few ? 300 : 250, rows = Math.ceil(stats.length / cols) * tall, top = drawn ? 1580 - rows : head + (1580 - head - rows) / 2, box: Box = { x: PAD, y: head + 40, w: ROOM, h: top - head - (p.note ? 150 : 80) };
-  if (pieces.length) { g.lineWidth = 14; g.strokeStyle = ink('--lime'); for (const line of fitted(pieces, { x: box.x + 10, y: box.y + 10, w: box.w - 20, h: box.h - 20 })) { g.beginPath(); line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); } }
-  if (zones) {
-    const all = zones.reduce((a, b) => a + b, 0), most = Math.max(...zones), step = Math.min(92, box.h / 7), from = box.y + (box.h - 7 * step) / 2, label = 230;
-    zones.forEach((z, i) => { const y = from + i * step, h = step * .56, w = Math.max(z ? 10 : 0, (box.w - label - 110) * z / most); face(600, 30); g.fillStyle = ink('--on-navy-mut'); g.fillText(ZONES[i]!.name, box.x, y + h * .74); g.fillStyle = ink(`--effort-${i + 1}`, '--lime'); if (w) { g.beginPath(); g.roundRect(box.x + label, y, w, h, 10); g.fill(); } g.fillStyle = ink('--on-navy'); g.fillText(`${Math.round(z / all * 100)}%`, box.x + label + w + (w ? 16 : 0), y + h * .74); });
-  }
-  if (p.note) { face(650, 34); g.fillStyle = ink('--lime'); words(g, p.note, PAD, top - 34, 40, 1); }
-  stats.forEach(([label, figure], i) => { const x = PAD + i % cols * (ROOM / cols), y = top + Math.floor(i / cols) * tall, room = ROOM / cols - 24; face(600, drawn ? 28 : few ? 42 : 36); g.fillStyle = ink('--on-navy-mut'); g.fillText(label, x, y + 40, room); face(750, drawn ? 56 : few ? 160 : 96); g.fillStyle = ink('--on-navy'); g.fillText(figure, x, y + (drawn ? 104 : few ? 196 : 144), room); });
-  return png(await done(), p.title);
-}
 export async function yearPicture(p: YearPicture): Promise<File> {
   const { g, ink, face, done } = await sheet(); face(600, 34); g.fillStyle = ink('--on-navy-mut'); words(g, p.title, PAD, 314, 40, 1);
   let size = 184; face(750, size); const unit = () => { const w = g.measureText(p.big[0]).width; g.save(); face(650, 60); const u = g.measureText(p.big[1]).width; g.restore(); return [w, u] as const; }; while (size > 80 && unit().reduce((a, b) => a + b, 20) > ROOM) { size -= 8; face(750, size); }

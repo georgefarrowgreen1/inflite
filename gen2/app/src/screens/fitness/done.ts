@@ -54,6 +54,11 @@ export function figuresOf(a: Pick<FitActivity, 'sport' | 'minutes' | 'distance' 
   also(s.drift !== undefined && s.drift !== null, 'Heart rate drift', () => `${s.drift! < 0 ? '−' : ''}${Math.abs(s.drift!).toFixed(1)}%`, 'How much harder your heart worked for the same power in the second half. Under 5% is steady.'); also(s.late20, 'Best 20 minutes after two hours', () => watts(s.late20!), 'How much was left late on.'); also(s.faded, 'Faded by', () => `${Math.round(s.faded!)}%`, 'How much lower the last hard effort was than the first.');
   also(s.garmin, 'Garmin’s own load', () => String(Math.round(s.garmin!)), 'Worked out by Garmin, its own way. InFlite doesn’t use it.'); return { first, rest, why: HOW[a.how] };
 }
+/** What's worth putting on a picture of it: the main one first, and no more than five. */
+export function picturedOf(a: Parameters<typeof figuresOf>[0]): [label: string, value: string][] {
+  const NAMES: Record<string, string> = { distance: 'Distance', climbed: 'Climbed', 'average speed': 'Speed', 'average pace': 'Pace', 'average power': 'Power', 'average heart rate': 'Heart rate' }, { first } = figuresOf(a), minutes = Math.round((a.sums.moving ?? a.minutes * 60) / 60), h = Math.floor(minutes / 60), has = (what: string): [string, string][] => first.filter(([, n]) => n === what).map(([v, n]) => [NAMES[n]!, v]);
+  return [...has('distance'), ...has('climbed'), ['Time', h ? `${h}h ${minutes % 60}m` : `${minutes} min`] as [string, string], ...has('average speed'), ...has('average pace'), ...(a.sums.kcal ? [['Energy', `${Math.round(a.sums.kcal).toLocaleString('en-GB')} kcal`] as [string, string]] : []), ...has('average power'), ...has('average heart rate')].slice(0, 5);
+}
 const FIVE: EffortLevel[] = [1, 2, 3, 5, 7];
 export function zonesOf(a: Pick<FitActivity, 'sums'>, by: 'power' | 'heart'): (MixRow & { level: EffortLevel })[] | null {
   const secs = by === 'power' ? a.sums.zones : a.sums.hrZones, of = by === 'power' ? a.sums.by?.ftp ?? a.sums.ftp : a.sums.by?.heart ?? a.sums.lthr, zones = by === 'power' ? ZONES : HR_ZONES, all = secs?.reduce((n, x) => n + x, 0); if (!secs || !all) return null; const unit = by === 'power' ? 'W' : 'bpm';
