@@ -56,5 +56,5 @@ export function ahead(fetchIt: (screen: ScreenName) => unknown): void {
   document.addEventListener('pointerdown', (e) => {
     const to = (e.target as Element).closest?.('a[href^="/"]:not([target], [download])')?.getAttribute('href'); if (!to || !navigator.onLine) return; const w = look(to); for (const x of [w.list, w.pane]) if (x && x.screen !== 'chat') void fetchIt(x.screen);
   }, { passive: true, capture: true });
-  void load.quietly(() => import('./parts/aside.ts')).then((m) => m.asides()).catch(() => {});
+  if (!INFLITE_ALONE) void load.quietly(() => import('./parts/aside.ts')).then((m) => m.asides()).catch(() => {});
 }
