@@ -21,7 +21,7 @@ export function live(d: LiveDeps) {
       // (the first time too: what's on the screen was asked for before this could hear of a change, this device's own among them)
       d.catchUp();
       // (a network that has gone quietly never says so: ask, and give up on it when nothing comes back)
-      beat = setInterval(() => { if (Date.now() - last > QUIET) return lost(); try { w.send('ping'); } catch { lost(); } }, QUIET / 3); };
+      beat = setInterval(() => { if (Date.now() - last > QUIET || /* it's closing, which can take a while to be said */ w.readyState > 1) return lost(); try { w.send('ping'); } catch { lost(); } }, QUIET / 3); };
     w.onmessage = (e) => { last = Date.now(); if (typeof e.data !== 'string' || e.data === 'pong') return; try { d.heard(JSON.parse(e.data) as LiveNote); } catch { /* not a note */ } };
     w.onclose = w.onerror = lost;
   }
