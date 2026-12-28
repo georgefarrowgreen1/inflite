@@ -5,7 +5,7 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | Here | From | Its last change there | What was changed |
 | --- | --- | --- | --- |
 | `rules/identity.js` | `fitness/astra-identity.js` | `41da251c` | Nothing. |
-| `rules/race-rules.js` | `fitness/astra-race-rules.js` | `5c337269` | Nothing. |
+| `rules/race-rules.js` | `fitness/astra-race-rules.js` | `9fa942a8` | Nothing. |
 | `rules/courses.js` | `functions/_fit-social.js` | `3d7fe74b` | Only `cafeRoads`, `summitRoads`, `summitPrefix`, `validRegroup`, `astraCourses`, `lakeGates`. Each name is given to others, as it was only the server’s own. Nothing else. |
 | `rules/road.js` | `functions/_astra-road.js` | `0f4592ef` | Only `maxRoadBytes`, `valid`. Each name is given to others, as it was only the server’s own. Nothing else. |
 | `engine/alpine.js` | `fitness/alpine.js` | `a99ab4a2` | Without `styles`. Everything from outside comes by `net`: presence, times, races, voice, the second screen and the weather. A route of theirs is picked from a list. The garage keeps itself: only what’s changed is written, over what was there, and nothing is written over a garage or a career that couldn’t be read. A new device starts with the garage’s display and favourites. Sharing with a phone is on from the start, and doesn’t stop a quick start. An event or a friend to watch can be opened at once. No accounts of its own, and no dialogs for a phone or for handing a route over: those are pages. InFlite 2’s words. |
@@ -20,43 +20,43 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | `engine/alpine-scenery.js` | `fitness/alpine-scenery.js` | `6ca0762c` | Nothing. |
 | `engine/alpine-wgsl.js` | `fitness/alpine-wgsl.js` | `ccd741b4` | Nothing. |
 | `engine/astra-club.js` | `fitness/astra-club.js` | `abf84365` | Without `teamName`, `num`, `astraAPI`, `rideTransport`, `eventBrowser`, `shareScreen`, `defaultTiles`, `defaultBar`, `tileTypes`, `phonePreferences`, `metricIcons`, `companionStandby`, `openCompanion`, `openPhone`, `canLockAlerts`, `lockAlerts`, `handoffStyles`, `openHandoff`. A ride’s socket is handed to it; it no longer works out where one is. The best times are only read: sharing one is on the times page. The second screen’s own parts can be had by name (`phone.js`). |
-| `engine/astra-continent.js` | `fitness/astra-continent.js` | `5c337269` | Nothing. |
-| `engine/astra-contract.js` | `fitness/astra-contract.js` | `5c337269` | Nothing. |
+| `engine/astra-continent.js` | `fitness/astra-continent.js` | `62fc5661` | Nothing. |
+| `engine/astra-contract.js` | `fitness/astra-contract.js` | `7c95fc1a` | Nothing. |
 | `engine/astra-deck.js` | `fitness/astra-deck.js` | `75f8963d` | Events are found and joined on a page of their own, so they aren’t a part of the deck. The line of speed is blue, so that it’s seen on white too. |
-| `engine/astra-earth.js` | `fitness/astra-earth.js` | `5c337269` | Nothing. |
-| `engine/astra-earth-data.js` | `fitness/astra-earth-data.js` | `5c337269` | Nothing. |
-| `engine/astra-expeditions.js` | `fitness/astra-expeditions.js` | `5c337269` | Nothing. |
+| `engine/astra-earth.js` | `fitness/astra-earth.js` | `19fc1fba` | Nothing. |
+| `engine/astra-earth-data.js` | `fitness/astra-earth-data.js` | `19fc1fba` | Nothing. |
+| `engine/astra-expeditions.js` | `fitness/astra-expeditions.js` | `67f676e2` | Nothing. |
 | `engine/astra-garage.js` | `fitness/astra-garage.js` | `cee74641` | Without `fitnessSetup`, `setupRequest`, `setupWords`, `sameSetup`, `cloudGarage`, `roadRequest`, `cloudRoad`. No copy to ask a server for: what’s in the host’s store is kept in step for it. A rider and bike that couldn’t be drawn at first are tried once more, a second later. |
-| `engine/astra-journeys.js` | `fitness/astra-journeys.js` | `5c337269` | Nothing. |
-| `engine/astra-peloton.js` | `fitness/astra-peloton.js` | `5c337269` | Nothing. |
+| `engine/astra-journeys.js` | `fitness/astra-journeys.js` | `5fae6edc` | Nothing. |
+| `engine/astra-peloton.js` | `fitness/astra-peloton.js` | `67f676e2` | Nothing. |
 | `engine/astra-planner.js` | `fitness/astra-planner.js` | `cef05aa6` | Nothing. |
 | `engine/astra-portrait.js` | `fitness/astra-portrait.js` | `1dc44381` | Nothing. |
 | `engine/astra-racing.js` | `fitness/astra-racing.js` | `cee74641` | Without `captainPanel`, `championshipView`. Results only show. Ruling on a finish, captains, plans and championships are the events page’s. A relay’s teams are Blue and Orange, as they are on the page of the race. |
-| `engine/astra-regulars.js` | `fitness/astra-regulars.js` | `5c337269` | Nothing. |
-| `engine/astra-return.js` | `fitness/astra-return.js` | `5c337269` | Nothing. |
+| `engine/astra-regulars.js` | `fitness/astra-regulars.js` | `67f676e2` | Nothing. |
+| `engine/astra-return.js` | `fitness/astra-return.js` | `67f676e2` | Nothing. |
 | `engine/astra-review.js` | `fitness/astra-review.js` | `787bf49d` | Nothing. |
-| `engine/astra-ride-core.js` | `fitness/astra-ride-core.js` | `5c337269` | Nothing. |
-| `engine/astra-timing.js` | `fitness/astra-timing.js` | `5c337269` | Nothing. |
+| `engine/astra-ride-core.js` | `fitness/astra-ride-core.js` | `7c95fc1a` | Nothing. |
+| `engine/astra-timing.js` | `fitness/astra-timing.js` | `e3e8b67a` | Nothing. |
 | `engine/astra-tv.js` | `fitness/astra-tv.js` | `eba098f7` | Nothing. |
-| `engine/astra-twin.js` | `fitness/astra-twin.js` | `5c337269` | Nothing. |
+| `engine/astra-twin.js` | `fitness/astra-twin.js` | `19fc1fba` | Nothing. |
 | `engine/ride-recorder.js` | `fitness/ride-recorder.js` | `66e67951` | Without `checkCompanion`, `recordWithLibrary`. Always Astra, for one person: no accounts or licences of its own, no other kinds of ride, and no server asked by name (the check before a ride asks the host’s `pair.ready`). A ride that’s open elsewhere is an error with a code. It says which phase it’s in, and can be opened at an event or to watch a friend. Suspended, nothing of it starts by itself, and a copy that failed is tried again. If it can’t open, nothing’s left of it. Its logo is in it. InFlite 2’s words. |
 | `engine/ride-hud.js` | `fitness/ride-hud.js` | `287ddb94` | The lime InFlite’s Ride button is, where it was mint. |
-| `engine/routes-geometry.js` | `fitness/routes-geometry.js` | `5c337269` | Nothing. |
-| `engine/reader.js` | `fitness/reader.js` | `5c337269` | Nothing. |
-| `engine/roof/route-files.js` | `fitness/roof/route-files.js` | `5c337269` | Its reader is found at the address the host gives (`files.js`). |
+| `engine/routes-geometry.js` | `fitness/routes-geometry.js` | `e50d6d51` | Nothing. |
+| `engine/reader.js` | `fitness/reader.js` | `7da6aa56` | Nothing. |
+| `engine/roof/route-files.js` | `fitness/roof/route-files.js` | `8bf02cc9` | Its reader is found at the address the host gives (`files.js`). |
 | `engine/ui.js` | `fitness/ui.js` | `82067c0c` | Only `h`, `svg`, `ICONS`, `icon`. |
 | `engine/astra-identity.js` |  |  | Not here: `rules/` has it. |
 | `engine/astra-race-rules.js` |  |  | Not here: `rules/` has it. |
 | `engine/files.js` |  |  | New: what the host says its files’ addresses are. |
-| `engine/logo.js` | `fitness/astra.svg` | `5c337269` | Nothing. |
+| `engine/logo.js` | `fitness/astra.svg` | `0d0d11cd` | Nothing. |
 | `engine/fit.js` |  |  | Not here: `packages/fit` has it. |
 | `engine/formats.js` |  |  | Not here: `packages/fit` has it. |
 | `engine/load.js` |  |  | Not here: `packages/fit` has it. |
 | `engine/rhythm.js` |  |  | Not here: `packages/fit` has it. |
 | `engine/workouts.js` |  |  | Not here: `packages/fit` has it. |
 | `css/astra.css` | `fitness/alpine.css`, `fitness/interface.css` | `a99ab4a2`, `287ddb94` | Only the rules for what the engine draws, and a change of view is only its own in a ride. How it differs here is `css/bridge.css`, which is ours. |
-| `img/astra-coast.webp` | `fitness/astra-coast.webp` | `5c337269` | Nothing. |
-| `img/astra-pass.webp` | `fitness/astra-pass.webp` | `5c337269` | Nothing. |
+| `img/astra-coast.webp` | `fitness/astra-coast.webp` | `0403862e` | Nothing. |
+| `img/astra-pass.webp` | `fitness/astra-pass.webp` | `045a0015` | Nothing. |
 
 ## Its tests
 
