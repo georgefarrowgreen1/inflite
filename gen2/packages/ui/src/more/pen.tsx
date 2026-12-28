@@ -9,7 +9,7 @@ export function Pen({ title, onClose, onSend, ready, busy, inline, over, dock, c
   const at = useRef<HTMLElement | null>(null); useEffect(() => overKeys(at.current!), []);
   return <article class="i-pen" data-inline={inline || undefined} aria-label={title} ref={(el) => { at.current = el; if (typeof box === 'function') box(el); else if (box) box.current = el; }}>
     <header class="i-pen-top"><RoundButton glyph="close" label="Close" kind="plain" onClick={onClose} />{inline ? <h3>{title}</h3> : <h2 class="i-sr">{title}</h2>}<Button kind={ready ? 'go' : undefined} onClick={onSend} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button></header>
-    {over && <div class="i-pen-over">{over}</div>}<div class="i-pen-in">{children}</div><div class="i-pen-dock">{dock}</div></article>;
+    {over && <div class="i-pen-over" key="over">{over}</div>}<div class="i-pen-in" key="in">{children}</div><div class="i-pen-dock" key="dock">{dock}</div></article>;
 }
 /** Who it's to and from: each a line, its name before it. */
 export const PenLines = ({ children }: Kids) => <div class="i-pen-lines">{children}</div>;
