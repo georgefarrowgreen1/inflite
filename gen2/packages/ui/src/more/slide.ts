@@ -5,7 +5,8 @@ import { h, render } from 'preact'; import { Glyph, type GlyphName } from '../gl
 /** What taking a line one way does, said behind it as it goes. `stays`: it's still there afterwards, so it comes back. */
 export interface Slide { glyph: GlyphName; label: string; bad?: boolean; stays?: boolean; onDo: () => unknown }
 /** What a finger's on: a line with something either side of it, or a page with another either side. */
-export type Slides = { row: HTMLElement; right?: Slide; left?: Slide } | { page: HTMLElement; right?: () => void; left?: () => void };
+/** `or`: what a finger has instead, going a way that this line has nothing for. `soon`: a page is on its way to one side, so what's there may be got ready. */
+export type Slides = { row: HTMLElement; right?: Slide; left?: Slide; or?: Slides | null } | { page: HTMLElement; right?: () => void; left?: () => void; soon?: (side: 'right' | 'left') => void };
 const EDGE = 24, still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Whether something between a finger and what it would move goes sideways itself, or has another use for a finger. */
 function taken(on: Element, by: Element): boolean {
@@ -31,10 +32,10 @@ export function slides(what: (on: Element) => Slides | null): void {
   };
   addEventListener('pointerdown', (e) => {
     slid = false; if (along || e.pointerType !== 'touch') return; if (!e.isPrimary) { over(); return; } const on = e.target as Element; it = null; if (e.clientX < EDGE || e.clientX > innerWidth - EDGE || document.querySelector('.i-slide') || (visualViewport?.scale ?? 1) > 1.01) return;
-    const w = what(on); if (!w || !w.right && !w.left || taken(on, 'row' in w ? w.row : w.page)) return; it = w; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; along = false; been = [];
+    const w = what(on); if (!w || !w.right && !w.left && !('or' in w && w.or) || taken(on, 'row' in w ? w.row : w.page)) return; it = w; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; along = false; been = [];
   }, { passive: true });
   addEventListener('pointermove', (e) => {
-    if (!it || e.pointerId !== id) return; const x = e.clientX - x0; if (!along) { const way = wayOf(x, e.clientY - y0); if (way === 'down') { over(); return; } if (!way) return; along = slid = true; if ('row' in it) it.row.dataset.sliding = ''; /* (or all of it's painted again for every step a finger takes) */ else if (!still()) it.page.style.willChange = 'translate, opacity'; }
+    if (!it || e.pointerId !== id) return; const x = e.clientX - x0; if (!along) { const way = wayOf(x, e.clientY - y0); if (way === 'down') { over(); return; } if (!way) return; if ('row' in it && it.or && !(x > 0 ? it.right : it.left)) it = it.or; along = slid = true; if ('page' in it) it.soon?.(x > 0 ? 'right' : 'left'); if ('row' in it) it.row.dataset.sliding = ''; /* (or all of it's painted again for every step a finger takes) */ else if (!still()) it.page.style.willChange = 'translate, opacity'; }
     been.push({ at: e.timeStamp, to: x }); if (been.length > 12) been.shift(); const its = x > 0 ? it.right : it.left;
     if ('row' in it) { const by = its ? x : x / 6; put(it.row, by); show(it.row, by, its as Slide | undefined); }
     // (a page is heavier than a line, and one with nothing that way hardly goes)
@@ -46,8 +47,10 @@ export function slides(what: (on: Element) => Slides | null): void {
     if ('row' in w) { const s = its as Slide | undefined, from = s ? x : x / 6; if (does && s && !s.stays) send(w.row, from, Math.sign(x) * wide, s.onDo); else { if (does) void s!.onDo(); send(w.row, from, 0); } return; }
     const { page } = w, back = () => { page.style.translate = page.style.opacity = page.style.willChange = ''; }; if (still()) { if (does) (its as () => void)(); return; } const at = { translate: page.style.translate || '0px 0', opacity: page.style.opacity || '1' };
     if (!does) { back(); page.animate([at, { translate: '0px 0', opacity: '1' }], { duration: 320, easing: spring() }); return; }
-    // (it goes on the way it was going, and the next comes in from the other side as it always does)
-    page.animate([at, { translate: `${Math.sign(x) * innerWidth * .5}px 0`, opacity: '0' }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.then((a) => { (its as () => void)(); back(); a.cancel(); }, back);
+    // (it goes on the way it was going, and the next comes in from the other side as it always does. That's drawn while this one goes, which the screen sees to by
+    // itself once it has begun: two frames on)
+    const a = page.animate([at, { translate: `${Math.sign(x) * innerWidth * .5}px 0`, opacity: '0' }], { duration: 110, easing: 'ease-out', fill: 'forwards' });
+    requestAnimationFrame(() => requestAnimationFrame(() => { try { (its as () => void)(); } finally { back(); a.cancel(); } }));
   };
   addEventListener('pointerup', (e) => end(e, true)); addEventListener('pointercancel', (e) => end(e, false));
   // (a press that was the end of it doesn't open anything)

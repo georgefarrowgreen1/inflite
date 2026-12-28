@@ -94,8 +94,11 @@ async function opened(e) {
 let looked = 0;
 async function look() { const cache = await caches.open(NAME), had = await mine(cache); if (had) await fresher(cache, had); }
 /** Hive's own files, as they are now or as they were last used: what someone has downloaded for this device has to work with no connection too. */
+/** A script that was kept, handed over as an answer of its own. Chrome before 161 keeps what it has made of a script beside the answer, and when a worker's memory
+ *  is tidied between the two it loses a file that had already arrived (crbug.com/587018903): the page went without a part of itself, and opened again to get it. */
+const own = (path, r) => r?.body && /\.m?js$/.test(path) ? new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers }) : r, kept = async (path, o) => own(path, await caches.match(path, o));
 const HIVE = /^\/(hive\/(roof|local)|assets\/hive-local)\//;
-async function hive(r) { const cache = await caches.open('inflite2-hive'); try { const got = await fetch(r); if (got.status === 200) await cache.put(r.url, got.clone()).catch(() => {}); return got; } catch (e) { const had = await cache.match(r.url); if (had) return had; throw e; } }
+async function hive(r) { const cache = await caches.open('inflite2-hive'); try { const got = await fetch(r); if (got.status === 200) await cache.put(r.url, got.clone()).catch(() => {}); return got; } catch (e) { const had = await cache.match(r.url); if (had) return own(new URL(r.url).pathname, had); throw e; } }
 /** One of the app's own files that isn't kept here. Some browsers remember for as long as a page is open that one didn't come, so when that may only be
  *  a lost moment it's asked for once more before the page is told. */
 async function fetched(r) { try { const got = await fetch(r); if (got.status < 500) return got; } catch (e) { if (self.navigator.onLine === false) throw e; } await pause(600); return fetch(r); }
@@ -110,7 +113,7 @@ async function keepAstra(files) {
 /** What draws a map is kept with the maps someone has kept, so that they open with no connection (src/parts/map/kept.ts). */
 const RADAR = /^\/assets\/radar-[\w-]+\//;
 /** (by name, so that looking in one that isn't there doesn't make it) */
-const from = async (cacheName, path, r) => await caches.match(path, { cacheName }) ?? await caches.match(path) ?? fetch(r);
+const from = async (cacheName, path, r) => await kept(path, { cacheName }) ?? await kept(path) ?? fetch(r);
 self.addEventListener('fetch', (e) => {
   if (self.registration.waiting && Date.now() - looked > 60e3 && e.request.mode !== 'navigate') { looked = Date.now(); e.waitUntil(look()); }
   const r = e.request, u = new URL(r.url); if (r.method === 'GET' && u.origin === location.origin && HIVE.test(u.pathname) && r.mode !== 'navigate') { e.respondWith(hive(r)); return; }
@@ -123,7 +126,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(opened(e)); return;
   }
   if (ASTRA.test(u.pathname) || RADAR.test(u.pathname)) { e.respondWith(from(ASTRA.test(u.pathname) ? ASTRAS : 'inflite-maps', u.pathname, r)); return; }
-  if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetched(r))());
+  if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await kept(u.pathname) ?? fetched(r))());
 });
 
 /** Something shared from another app (manifest.webmanifest): kept here, sent nowhere, and asked about once the page is open (app/src/sw-share.ts). Without this it would go to InFlite,

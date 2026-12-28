@@ -24,12 +24,17 @@ test('a note goes in the Bin, and comes back; short of far enough it stays, and 
 });
 test('what’s to do is ticked, and not ticked', { timeout: 60_000 }, async () => {
   await open('/'); const it = p.locator('.i-today-row, .i-checks li', { has: p.getByRole('checkbox', { name: 'Water the plants' }) }).first(), tick = it.getByRole('checkbox'); await it.scrollIntoViewIfNeeded(); assert.equal(await tick.isChecked(), false);
+  // (there's nothing to do to it the other way, so that takes the whole day, as anywhere else on it would)
+  await take(it, -230); await p.waitForURL(/\/day\/\d{4}-\d\d-\d\d$/); await open('/'); await it.scrollIntoViewIfNeeded(); assert.equal(await tick.isChecked(), false);
   await take(it, 190, true); assert.equal(await p.locator('.i-slide').innerText(), 'Done'); await shot(p, 'slide-tick'); await p.waitForTimeout(140); await touch('touchEnd'); await p.waitForFunction(() => document.querySelector<HTMLInputElement>('input[aria-label="Water the plants"]')?.checked !== false); await p.waitForTimeout(400); assert.equal(await p.locator('.i-slide').count(), 0);
 });
 test('one day is taken aside for the next, and a week by its arrows; down the page is still down the page', { timeout: 60_000 }, async () => {
   await open('/'); await p.evaluate(() => { scrollTo(0, 0); }); const main = p.locator('#main > *').first(); await take(p.locator('#main h1').first(), -230); await p.waitForURL(/\/day\/\d{4}-\d\d-\d\d$/); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => document.getElementById('main')!.style.cssText), ''); await main.waitFor();
   await take(p.locator('#main h1').first(), 230); await p.waitForURL(s.url + '/'); await open('/week'); const was = await p.locator('.i-week-turn h2').innerText(); await take(p.locator('.i-week-page > :not(.i-week-head)').first(), -230); await p.waitForFunction((was) => document.querySelector('.i-week-turn h2')?.textContent !== was, was); await p.waitForTimeout(400);
   await take(p.locator('.i-week-page > :not(.i-week-head)').first(), 60); await p.waitForTimeout(400); assert.notEqual(await p.locator('.i-week-turn h2').innerText(), was);
+  // (back from a Monday is another week, which is asked for as soon as a finger's on its way there)
+  const on = new Date(), day = (n: number) => new Date(Date.UTC(on.getUTCFullYear(), on.getUTCMonth(), on.getUTCDate() + n)).toISOString().slice(0, 10), monday = 8 - (on.getUTCDay() || 7); await open(`/day/${day(monday)}`);
+  const asked = p.waitForRequest((r) => r.url().includes(`/v2/day?from=${day(monday - 7)}&`), { timeout: 5000 }); await take(p.locator('#main h1').first(), 230, true); await asked; assert.ok(p.url().endsWith(day(monday))); await p.waitForTimeout(140); await touch('touchEnd'); await p.waitForURL((u) => u.pathname === (monday === 1 ? '/' : `/day/${day(monday - 1)}`));
 });
 test('the light goes along to the place that’s chosen, and the places make room as a page is read', { timeout: 60_000 }, async () => {
   await open('/library'); await p.getByRole('link', { name: 'People', exact: true }).click(); const on = await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const a = document.getAnimations().find((x) => x.id === 'i-glide' && (x.effect as KeyframeEffect).pseudoElement === '::before'); if (a) return (a.effect as KeyframeEffect).target!.textContent; await new Promise((r) => requestAnimationFrame(r)); } return null; }); assert.equal(on, 'People');
