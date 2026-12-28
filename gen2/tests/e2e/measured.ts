@@ -68,7 +68,9 @@ const measure = () => {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, open, toasts];
   try {
     for (const w of [...words]) if (w.e.closest('.i-toast')) words.splice(words.indexOf(w), 1); const roll = [document.scrollingElement!, ...all].filter((e) => (e === document.scrollingElement ? !dialog : holds(e, 'overflowY') === 'rolls') && e.scrollHeight > e.clientHeight + 2).sort((a, b) => b.scrollHeight * b.clientWidth - a.scrollHeight * a.clientWidth)[0];
-    const ground = (e: Element) => (rgba(how(e).backgroundColor)[3]! > .5 || how(e).backgroundImage !== 'none' || e.matches('img, video, canvas')) && faint(e) > .3, clear = new Set<Words>(), last = new Map<Words, string>();
+    // (what something stands on may be drawn just behind it, as large as it is, so that it can be stretched without what's on it)
+    const under = (e: Element) => { const s = getComputedStyle(e, '::before'), r = e.getBoundingClientRect(); return s.content !== 'none' && s.position === 'absolute' && rgba(s.backgroundColor)[3]! > .5 && parseFloat(s.width) >= r.width - 2 && parseFloat(s.height) >= r.height - 2; };
+    const ground = (e: Element) => (rgba(how(e).backgroundColor)[3]! > .5 || under(e) || how(e).backgroundImage !== 'none' || e.matches('img, video, canvas')) && faint(e) > .3, clear = new Set<Words>(), last = new Map<Words, string>();
     /** What's in the way of it at a place, if anything is. */
     const way = (e: Element, x: number, y: number): Element | null => { for (const o of document.elementsFromPoint(x, y)) { if (o === e || e.contains(o) || o.contains(e)) return null; if (ground(o)) return o; } return null; };
     const look = (some: Words[]) => {
