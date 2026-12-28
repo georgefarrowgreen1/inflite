@@ -79,12 +79,29 @@ function nightsIn(b: Loose, zone: string, now: Date): Night[] {
   });
 }
 
+/** What's sent a reading a line, with when it was beside it ("2026-12-27T14:05:00Z | 52", and a night's "from | to | Core"), as the lists of values and of times that the rest of this reads. It's what a shortcut's asked for now: a list of its own for each is easily left empty. */
+function inLines(b: Loose): Loose {
+  const out: Loose = { ...b };
+  for (const name of ['heart', 'hrv', 'rhr', 'sleep']) {
+    if (values(b[`${name}_at`]).length) continue; const many = name === 'sleep' ? 2 : 1, vs: string[] = [], ats: string[] = [], tos: string[] = [], tidy = (s: string) => s.replace(/^[\s|,;:]+|[\s|,;:]+$/g, ''), add = (when: string[], v: string) => { vs.push(v); ats.push(when[0]!); if (when[1]) tos.push(when[1]); };
+    const lines = (Array.isArray(b[name]) ? b[name] as unknown[] : [b[name]]).flatMap((x) => typeof x === 'string' ? x.split(/\r?\n|\\n/) : []);
+    for (const line of lines) {
+      const all = [...line.matchAll(EACH)]; if (all.length < many) continue; if (all.length === many) { add(all.map((m) => m[0]), tidy(line.replace(EACH, ' '))); continue; }
+      // (all of them on one line: each one's value is what comes after its time, up to the next)
+      for (let i = 0; i + many <= all.length; i += many) { const last = all[i + many - 1]!; add(all.slice(i, i + many).map((m) => m[0]), tidy(line.slice(last.index + last[0].length, all[i + many]?.index))); }
+    }
+    if (!ats.length) continue; const keep = name === 'sleep' ? vs.map(() => true) : vs.map((v) => /\d/.test(v)), some = keep.some(Boolean), of = (x: string[]) => some ? x.filter((_, i) => keep[i]) : x;
+    out[name] = name === 'sleep' ? vs.map((v) => v || 'Asleep') : of(vs).filter(Boolean); out[`${name}_at`] = of(ats); if (name === 'sleep') out.sleep_to = tos;
+  }
+  return out;
+}
+
 /** Why none of it could be read, for whoever's looking at what their shortcut was told. How a date's written is shown with none of its numbers. */
 function whyNot(b: Loose, zone: string): string {
   const all = ['heart', 'hrv', 'rhr', 'sleep'].filter((n) => b[n] !== undefined || b[`${n}_at`] !== undefined), none = (n: string) => !values(b[n]).length && !values(b[`${n}_at`]).length; if (!all.length) return 'It looks for sleep, rhr, hrv, heart and workouts.';
   // (lines with nothing on them are readings that were found, and whose details never were. Nothing at all is none found, which is also all that Health says when it isn't allowed)
   const blank = (n: string) => Math.max(0, ...[b[n], b[`${n}_at`]].map((v) => typeof v === 'string' ? v.split(/\r?\n|\\n/).length - 1 : Array.isArray(v) ? v.length : 0));
-  if (all.every(none)) return all.some(blank) ? 'Your iPhone found readings, but the shortcut sent them blank. Before each Combine Text it needs Get Details of Health Samples, set to Value, Start Date or End Date.' : 'Your iPhone found no readings to send. In the Health app, press your picture, then Apps, then Shortcuts, and turn on all it can read.';
+  if (all.every(none)) return all.some(blank) ? 'The shortcut sent blank lines in place of your readings. Make it again with a new prompt from InFlite.' : 'The shortcut sent no readings. If Shortcuts can already read your heart and sleep in the Health app, make it again with a new prompt from InFlite.';
   return all.map((n) => {
     if (none(n)) return blank(n) ? `${n} is all blank lines.` : `${n} is empty.`; const at = times(b[`${n}_at`]), v = among(b[n], at.length); if (!at.length) return `${n} has no dates.`; if (!v.length) return `${n} has dates but no values.`;
     if (at.every((x) => wallIn(x, zone) === null)) return at.some((x) => wallIn(`${String(x)} 12:00`, zone) !== null) ? `${n} has dates with no time.` : `${n} has dates written like “${clip(at[0], 40).replace(/\d/g, '0')}”.`;
@@ -104,7 +121,7 @@ export default connector({
   id: 'apple-health', name: 'Apple Health', kind: 'health', gives: 'Sleep, heart rate and workouts, sent by a Shortcut', label: 'Apple Health', signIn: key(), reads: ['activity'], hosts: [],
   async receive({ body, api }) {
     let b = body; if (typeof b === 'string') try { b = JSON.parse(b); } catch { b = null; } if (!thing(b)) throw new Refused('bad_request', 'Apple Health sends a list of names and values. Set the Shortcut’s Request Body to JSON.');
-    const inner = thing(b.data) ? b.data : b, all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], items = (await Promise.all(all.map(workout))).flat(), heart = heartIn(inner, api.zone, api.now), some = nightsIn(inner, api.zone, api.now);
+    const inner = inLines(thing(b.data) ? b.data : b), all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], items = (await Promise.all(all.map(workout))).flat(), heart = heartIn(inner, api.zone, api.now), some = nightsIn(inner, api.zone, api.now);
     // (what says when it was is read by that, and what doesn't is last night's. How variable a heart was at tea time says nothing of the night)
     const plain = { ...inner, ...(inner.sleep_at === undefined ? {} : { sleep: undefined }), ...(inner.rhr_at === undefined ? {} : { rhr: undefined }), ...(inner.hrv_at === undefined ? {} : { hrv: undefined }) }, slept = night(plain, api.zone, api.now), nights = [...slept ? [slept] : [], ...some], was = slept ? inDiary(plain, slept.day) : null, others = some.flatMap((n) => inDiary({ sleep: n.minutes && `${n.minutes} min`, rhr: n.rest }, n.day) ?? []);
     if (!items.length && !nights.length && !heart.length) throw new Refused('bad_request', `There was nothing in that InFlite could read. ${whyNot(inner, api.zone)}`); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(nights.length ? { nights } : {}), ...(heart.length ? { heart } : {}), ...(was || others.length ? { diary: [...others, ...(was ? [was] : [])] } : {}), cursor: null };

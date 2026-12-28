@@ -2,17 +2,15 @@
 // other end (connectors/apple-health.ts), and it's kept short: it's read by a person first.
 export const healthPrompt = (to: string, key: string): string => `Make a shortcut called “Heart to InFlite”. It never asks or shows me anything.
 
-1. Find my Health samples from the last 24 hours, latest first: Heart Rate (up to 2000), Heart Rate Variability, Resting Heart Rate and Sleep.
+1. Do this for each of Heart Rate, Heart Rate Variability, Resting Heart Rate and Sleep:
+Find Health Samples of that type from the last 1 day, latest first, limit 2000.
+Repeat with each one. Inside, use one Text action with its Start Date, then |, then its Value. For Sleep: Start Date | End Date | Value. Write dates as ISO 8601 with Include Time on.
+After End Repeat, use Combine Text on Repeat Results with New Lines.
+Don’t use List actions.
 
-2. For each of the four, use Get Details of Health Samples to get Value, then again to get Start Date (and End Date for Sleep). Join each with Combine Text, by New Lines. Write each date with its time, like 2026-12-27T14:05:00Z (ISO 8601, with Include Time on).
-
-3. Get Contents of URL
+2. Get Contents of URL
 ${to}
 Method: POST
 Header: Authorization: ${key}
-Request Body: JSON, with these as text:
-heart, heart_at
-hrv, hrv_at
-rhr, rhr_at
-sleep, sleep_at, sleep_to
-(_at is the start dates and _to is the end dates)`;
+Request Body: JSON, with four text fields, each the Combined Text of its own type:
+heart, hrv, rhr, sleep`;
