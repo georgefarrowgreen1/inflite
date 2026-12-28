@@ -82,9 +82,11 @@ function nightsIn(b: Loose, zone: string, now: Date): Night[] {
 /** Why none of it could be read, for whoever's looking at what their shortcut was told. How a date's written is shown with none of its numbers. */
 function whyNot(b: Loose, zone: string): string {
   const all = ['heart', 'hrv', 'rhr', 'sleep'].filter((n) => b[n] !== undefined || b[`${n}_at`] !== undefined), none = (n: string) => !values(b[n]).length && !values(b[`${n}_at`]).length; if (!all.length) return 'It looks for sleep, rhr, hrv, heart and workouts.';
-  if (all.every(none)) return 'All of it came empty. In the Health app, let Shortcuts read your heart rate, heart rate variability, resting heart rate and sleep.';
+  // (lines with nothing on them are readings that were found, and whose details never were. Nothing at all is none found, which is also all that Health says when it isn't allowed)
+  const blank = (n: string) => Math.max(0, ...[b[n], b[`${n}_at`]].map((v) => typeof v === 'string' ? v.split(/\r?\n|\\n/).length - 1 : Array.isArray(v) ? v.length : 0));
+  if (all.every(none)) return all.some(blank) ? 'Your iPhone found readings, but the shortcut sent them blank. Before each Combine Text it needs Get Details of Health Samples, set to Value, Start Date or End Date.' : 'Your iPhone found no readings to send. In the Health app, press your picture, then Apps, then Shortcuts, and turn on all it can read.';
   return all.map((n) => {
-    if (none(n)) return `${n} is empty.`; const at = times(b[`${n}_at`]), v = among(b[n], at.length); if (!at.length) return `${n} has no dates.`; if (!v.length) return `${n} has dates but no values.`;
+    if (none(n)) return blank(n) ? `${n} is all blank lines.` : `${n} is empty.`; const at = times(b[`${n}_at`]), v = among(b[n], at.length); if (!at.length) return `${n} has no dates.`; if (!v.length) return `${n} has dates but no values.`;
     if (at.every((x) => wallIn(x, zone) === null)) return at.some((x) => wallIn(`${String(x)} 12:00`, zone) !== null) ? `${n} has dates with no time.` : `${n} has dates written like “${clip(at[0], 40).replace(/\d/g, '0')}”.`;
     if (n !== 'sleep' && v.length !== at.length) return `${n} has ${v.length} ${v.length === 1 ? 'value' : 'values'} and ${at.length} ${at.length === 1 ? 'date' : 'dates'}.`; if (n === 'sleep' && times(b.sleep_to).length !== at.length) return `sleep has ${at.length} starts and ${times(b.sleep_to).length} ends.`; return `${n} has nothing to keep.`;
   }).join(' ');
