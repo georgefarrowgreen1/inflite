@@ -1,8 +1,8 @@
 /* a letter being written, and what goes in one */
-.i-pane:has(> .i-pen:not([data-inline])) > .i-back { height: 0; overflow: hidden; visibility: hidden; }
-.i-pen { --edge: var(--s2); --pen: var(--paper); display: flex; flex-direction: column; min-height: calc(100% + var(--s3) + var(--s7) + env(safe-area-inset-top) + env(safe-area-inset-bottom)); margin-block: calc(-1 * (var(--s3) + env(safe-area-inset-top))) calc(-1 * (var(--s7) + env(safe-area-inset-bottom))); background: var(--pen); box-shadow: 0 0 0 100vmax var(--pen); padding-bottom: var(--keys, 0px); }
+.i-pane:has(> * > .i-pen:not([data-inline])) > .i-back { display: none; }
+.i-pen { --edge: var(--s2); --pen: var(--paper); display: flex; flex-direction: column; min-height: 100dvh; margin-block: calc(-1 * (var(--s3) + env(safe-area-inset-top))) calc(-1 * (var(--s7) + env(safe-area-inset-bottom))); background: var(--pen); box-shadow: 0 0 0 100vmax var(--pen); padding-bottom: var(--keys, 0px); }
 .i-pen[data-inline] { --edge: 0px; --pen: var(--surface); min-height: 0; margin: 0; box-shadow: none; border-top: 1px solid var(--line); }
-@media (min-width: 1080px) { .i-pen:not([data-inline]) { min-height: calc(100% + var(--s5) + var(--s7)); margin-block: calc(-1 * var(--s5)) calc(-1 * var(--s7)); } }
+@media (min-width: 1080px) { .i-pen:not([data-inline]) { margin-block: calc(-1 * var(--s5)) calc(-1 * var(--s7)); } }
 .i-pen-top { position: sticky; z-index: 7; inset-block-start: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); background: var(--pen); padding: calc(var(--s3) + env(safe-area-inset-top)) 0 var(--s1); margin-inline: calc(var(--edge) * -.5); }
 .i-pen[data-inline] .i-pen-top { padding-top: var(--s2); inset-block-start: calc(-1 * var(--s5)); }
 .i-pen-top > h3 { flex: 1; font-size: var(--t4); font-weight: var(--bold); }
@@ -49,7 +49,7 @@
 .i-pen-dock { position: sticky; z-index: 6; inset-block-end: var(--keys, 0px); background: var(--pen); margin-inline: calc(-1 * var(--s4)); padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom)); }
 .i-pen[data-inline] .i-pen-dock { margin-inline: 0; padding-bottom: 0; inset-block-end: calc(-1 * var(--s7)); }
 .i-pen-bar { display: flex; align-items: center; border-top: 1px solid var(--hair); padding: var(--s1) 14px 0; }
-.i-pen[data-inline] .i-pen-bar { padding-inline: 0; }
+.i-pen[data-inline] .i-pen-bar { padding-inline: 0; margin-inline-start: -12px; }
 .i-pen-bar > p { margin-inline-start: auto; padding-inline: var(--s2) 10px; color: var(--mut); font-size: var(--t2); text-align: end; }
 .i-library-tools[data-bar], .i-pane .i-library-tools[data-bar] { position: static; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
 .i-library-tools[data-bar] .i-library-tool { width: 52px; height: 48px; font-size: 1.25rem; letter-spacing: -.03em; }
@@ -61,7 +61,7 @@
 .i-slip > div { flex: 1; min-width: 0; }
 .i-slip b { display: block; font-size: 1rem; font-weight: var(--bold); letter-spacing: -.01em; } .i-slip span { color: var(--mut); font-size: var(--t2); }
 .i-slip > .i-btn { font-size: 1rem; padding-inline: 18px; }
-.i-slip > .i-round { width: 36px; margin-inline-start: calc(-1 * var(--s2)); color: var(--mut); }
+.i-slip > .i-round { margin-inline-start: calc(-1 * var(--s3)); color: var(--mut); }
 @keyframes i-slip-in { from { opacity: 0; translate: 0 12px; } }
 
 .i-plan-card { position: relative; background: var(--letter-card); color: var(--on-navy); border-radius: 22px; padding: 20px 22px; line-height: 1.4; }
@@ -72,5 +72,6 @@
 .i-plan-card > ul { display: grid; gap: 6px; margin-top: var(--s2); } .i-plan-card li { font-weight: 600; }
 .i-plan-card > .i-round { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; color: var(--on-navy-mut); }
 .i-plan-ask { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: 1rem; padding: var(--s3) 2px var(--s2); }
-.i-plan-card > .i-btn[data-kind="plain"] { color: var(--on-navy); padding-inline: 0; margin-top: var(--s1); }
+.i-plan-card > .i-btn[data-kind="plain"] { color: var(--on-navy); padding-inline: 0; margin-block: var(--s1) -14px; }
+.i-plan-card + .i-pen-note { margin-top: var(--s3); }
 @media (forced-colors: active) { .i-slip, .i-pen-file, .i-plan-card { border: 1px solid CanvasText; } }

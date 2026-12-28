@@ -66,9 +66,10 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   const lead = item.type === 'task' && !item.data.due && !item.data.done ? '' : leadOf(item, a, { on, linked, told, drawn: !item.sealed });
   return <Detail title={item.title || 'Untitled'} lead={lead || undefined} from={footOf(item, spaces, who)}
     main={main} more={more}>
-    {!saidSo && <LookOnly item={item} />}<Because item={item} />{item.type === 'event' && item.data.asked && <WhoIsComing item={item.ref ?? item.id} />}
+    {!saidSo && <LookOnly item={item} />}<Because item={item} />
     <Pictured item={item} on={on} linked={linked} mine={!fixed} sky={sky} />{f?.body}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
     <Known facts={[...facts, ...(weather && !told ? [{ name: 'The weather then', text: weatherSaid(weather) }] : [])]} />
+    {item.type === 'event' && item.data.asked && <WhoIsComing item={item.source === 'mail' && item.ref || item.id} />}
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}
     {others.length > 0 && <div><Label>Linked</Label><Rows>{others.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}

@@ -1,7 +1,7 @@
 // Something to do together, in a letter: offered as it's written, put in their day and in the letter with one press, or made by hand. What's read is
 // read on this device (parts/spot.ts); only the day it's about is ever looked up.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Button, Field, Grid, Label, Line, PlanAsk, PlanCard, Sheet, Slip, Stack, Text } from '@inflite/ui';
+import { Button, Field, Grid, Label, Line, PenNote, PlanAsk, PlanCard, Sheet, Slip, Stack } from '@inflite/ui';
 import { answer, did, items, newId, online } from '../../data.ts';
 import type { BodyOf, NewItem } from '@inflite/contract';
 import { plain, shortName, type Draft, type Who } from '../../parts/mail.ts';
@@ -70,10 +70,10 @@ export function usePlan({ d, set, clock, zone }: { d: Draft; set: (p: Partial<Dr
       : spot.kind === 'times' ? <Slip key="times" glyph={spot.doing.glyph} title={`${spot.doing.title}, ${spot.name}`} detail={`Offer ${name ?? 'them'} times you’re free`} action={busy ? 'Looking' : 'Offer'} busy={busy} onDo={() => { void add(); }} onNo={() => dismiss('times')} />
         : <Slip key="plan" glyph={spot.doing.glyph} title={saidOf(spot, today)} detail={known} action={spot.starts ? 'Add' : 'Set a time'} onDo={() => { void add(); }} onNo={() => dismiss('plan')} />;
   const said = plan && planSaid(plan, today), ask = (on: boolean) => { const was = latest.current.plan!; set({ plan: { ...was, ask: on } }); if (was.item) items.change(was.item, { data: { asked: on ? true : null } } as Parameters<typeof items.change>[1]); };
-  const card = said && <div><PlanCard {...said} onOut={out}><Button kind="plain" onClick={() => open(plan)}>Change it</Button></PlanCard>{plan.times ? <PlanAskNote name={name ?? 'They'} /> : <PlanAsk label={to.length ? `Ask ${who} if they’re coming` : 'Ask if they’re coming'} on={plan.ask} onChange={ask} />}</div>;
+  const card = said && <div><PlanCard {...said} onOut={out}><Button kind="plain" onClick={() => open(plan)}>Change it</Button></PlanCard>{plan.times ? <PenNote>{`${name ?? 'They'} ${name ? 'picks' : 'pick'} one, and it goes in your day.`}</PenNote> : <PlanAsk label={to.length ? `Ask ${who} if they’re coming` : 'Ask if they’re coming'} on={plan.ask} onChange={ask} />}</div>;
   return { slip, card, sheet: sheet && <PlanSheet from={sheet} one={!!one} zone={zone} today={today} now={clock} onClose={() => open(null)} onSave={put} fresh={!plan} />, open: () => open(plan ?? (spot && spot.kind !== 'todo' ? { title: spot.doing.title, ...(spot.kind === 'plan' ? spot.starts ? { starts: spot.starts, ends: spot.ends } : { allDay: spot.day } : {}), ...(spot.place ? { place: spot.place } : {}) } : {})), state: plan?.item ? 'In your day' : undefined };
 }
-const PlanAskNote = ({ name }: { name: string }) => <Text size={2} tone="mut">{`${name} ${name === 'They' ? 'pick' : 'picks'} one, and it goes in your day.`}</Text>;
+
 
 interface Time { key: string; day: string; from: string; to: string }
 /** One made by hand, or changed. With more than one time, they pick. */
