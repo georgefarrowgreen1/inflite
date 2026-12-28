@@ -6,13 +6,13 @@ import { fitnessHome } from './fitness/home.ts';
 import { known } from './fitness/kept.ts';
 import { numbersSaid } from './fitness/form.ts';
 import { NUMBERS, checkNumber, numberViews } from './fitness/numbers.ts';
-import { replanned } from './fitness/plan.ts';
+import { countedIn, replanned } from './fitness/plan.ts';
 import { addSession, lastSaid, sessionFor, sessionNow, sessionViews, sessionsOf } from './fitness/sessions.ts';
 import { changeSettings, settingsOf } from './fitness/settings.ts';
 import type { Step } from './gone.ts';
 import { type Why } from './store.ts';
 import { trainingSaid, type Clock } from './told.ts';
-import { addDays, dayAt, zoneOr } from './views/when.ts';
+import { addDays, dayAt, isDay, zoneOr } from './views/when.ts';
 
 export type Training = NonNullable<Step['training']>;
 const NONE = 'There’s no training in this InFlite yet. It begins once they’ve opened Fitness here.', SINCE = 'It’s been changed since this was suggested.';
@@ -24,7 +24,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export async function trains(c: Ctx, s: Step, others: Step[]): Promise<Step> {
   const t = s.training; if (!t) throw new Refused('bad_request', 'A step about training needs to say what.', { field: 'training' }); if (!may(c.actor, 'rides:read')) throw new Refused('not_allowed'); await here(c);
   if (t.what === 'session') {
-    const f = await sessionFor(c, t), over: Over | null = f.there && { id: f.there.id, version: f.there.version, name: f.there.workout.name };
+    if (isDay(t.day)) await countedIn(c, [t.day]); const f = await sessionFor(c, t), over: Over | null = f.there && { id: f.there.id, version: f.there.version, name: f.there.workout.name };
     if (others.some((o) => o.training?.what === 'session' && o.training.day === t.day && typeof o.training.workout !== 'string' && o.training.workout.sport === f.workout.sport)) throw new Refused('bad_request', 'There’s one session a day for each sport. Put them together, or on another day.', { field: 'day' });
     return { ...s, training: { ...t, workout: f.workout }, args: { over, ...f.is, ftp: f.ftp ?? null, starts: f.starts, ours: same(known(f.workout.id, f.ftp), f.workout) } };
   }
@@ -40,7 +40,7 @@ export const saidOf = (s: Step, c: Clock, today: string): string => trainingSaid
 
 /** Those whose session isn't as it was when it was put forward. Looked at before any is done, as the plan makes way for each and moves others about. */
 export async function stale(c: Ctx, steps: Step[]): Promise<Set<string>> {
-  const out = new Set<string>(); for (const s of steps) { const t = s.training; if (s.do !== 'training' || t?.what !== 'session') continue; const over = s.args?.over as Over | null, w = t.workout as Workout, now: Session | undefined = (await sessionsOf(c, t.day, addDays(t.day, 1))).find((x) => x.sport === w.sport && x.state === 'planned'); if ((now?.id ?? null) !== (over?.id ?? null) || now && now.version !== over!.version) out.add(s.id); }
+  const out = new Set<string>(); await countedIn(c, steps.flatMap((s) => s.do === 'training' && s.training?.what === 'session' ? [s.training.day] : [])); for (const s of steps) { const t = s.training; if (s.do !== 'training' || t?.what !== 'session') continue; const over = s.args?.over as Over | null, w = t.workout as Workout, now: Session | undefined = (await sessionsOf(c, t.day, addDays(t.day, 1))).find((x) => x.sport === w.sport && x.state === 'planned'); if ((now?.id ?? null) !== (over?.id ?? null) || now && now.version !== over!.version) out.add(s.id); }
   return out;
 }
 /** Does one, as the person. Answers with the session, when it's about one. */

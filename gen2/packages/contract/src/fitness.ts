@@ -74,7 +74,7 @@ export const Training = z.discriminatedUnion('what', [
   O({ what: z.literal('settings'), days: FitSettings.shape.days.optional(), aim: FitSettings.shape.aim.optional(), level: FitSettings.shape.level.optional() }).describe('what their plan goes by'),
 ]);
 export type Training = z.infer<typeof Training>;
-export const Session = O({ id: Id, version: z.int(), day: Day, starts: Instant.nullable(), sport: Sport, workout: Workout, is: Measured, why: S(), eased: O({ was: S(), say: S() }).nullable(), held: z.boolean().describe('moved or chosen by hand: the plan leaves it where it is'), by: z.enum(['plan', 'you', 'rule']), state: SessionState, activity: Id.nullable(), went: Went.nullable(), revision: z.int(), light: z.literal(true).optional().describe('past the plan’s first week, and likely to change') });
+export const Session = O({ id: Id, version: z.int(), day: Day, starts: Instant.nullable(), sport: Sport, workout: Workout, is: Measured, why: S().describe('why the plan chose it. Always empty for an app that was given only some of their spaces: they can see it in InFlite'), eased: O({ was: S(), say: S() }).nullable(), held: z.boolean().describe('moved or chosen by hand: the plan leaves it where it is'), by: z.enum(['plan', 'you', 'rule']), state: SessionState, activity: Id.nullable(), went: Went.nullable(), revision: z.int(), light: z.literal(true).optional().describe('past the plan’s first week, and likely to change') });
 export type Session = z.infer<typeof Session>;
 
 export const FitBrief = O({ id: Id, title: S(), sport: Sport, starts: Instant, day: Day, minutes: z.int(), distance: z.number().optional(), climb: z.number().optional(), load: z.int(), how: How, indoor: z.boolean(),
