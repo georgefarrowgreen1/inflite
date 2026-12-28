@@ -1,13 +1,11 @@
 // Planning a ride for an assistant. It says where in words, as its person did, and InFlite finds the places, plans the way and says how it is. Where it
 // goes is never sent: that's drawn in InFlite, and kept only by a plan with the route in it, which is planned again here and so is never the assistant's own.
 import { Instant, Refused, RouteBy, may, type Actor, type AnswerOf, type Item, type Plan as PlanOut } from '@inflite/contract';
-import { decode, simpler } from '@inflite/fit/route/line.ts';
-import { hourAt, spots as spotsOf, wind, type Wind } from '@inflite/fit/route/sample.ts';
 import { z } from 'zod';
 import { asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 
-type Step = z.infer<typeof PlanOut>['steps'][number]; type Said = AnswerOf<'routes.said'>; type Found = AnswerOf<'weather.find'>['places'][number];
+type Step = z.infer<typeof PlanOut>['steps'][number]; type Said = AnswerOf<'routes.said'>; type Sky = NonNullable<AnswerOf<'routes.sky'>['ways'][number]>; type Found = AnswerOf<'weather.find'>['places'][number];
 const place = z.string().trim().min(1).max(100);
 const asked = {
   start: place.describe('where it starts: a town or village, `home`, or a latitude and longitude as `52.9,1.1`. Where there are several of that name, put the county after it: `Holt, Norfolk`'),
@@ -64,27 +62,24 @@ async function find(w: World, a: Actor, i: Ask, keep?: { pick: number; title?: s
 }
 const kms = (m: number) => Math.round(m / 100) / 10;
 /** What a card draws of each way besides what's said of it: no more than the model's told, but more than it needs to read. */
-export interface Drawn { heights: number[]; wind: { to: number; is: Wind['is'] }[] }
+export interface Drawn { heights: number[]; wind: Sky['blows'] }
 export const drawn = new WeakMap<object, Drawn[]>();
-const dayIn = (zone: string, at: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(at);
-/** The weather someone would meet on it, setting off then. It's asked for by a few places along it, to about a kilometre; and what's said is how it blows on them, never where. */
-async function skyOf(w: World, a: Actor, way: Said['ways'][number], start: number): Promise<{ weather?: z.infer<typeof Answer>['ways'][number]['weather']; wind: Drawn['wind'] }> {
-  const line = simpler(decode(way.line!), 15), at = spotsOf(line); if (!at.length) return { wind: [] };
-  const along = await send(w, 'routes.along', asSystem(a), { body: { day: dayIn(a.zone, start), spots: at.map(({ lat, lon }) => ({ lat, lon })) } }).catch(() => null), all = at.map((s, i) => ({ at: s.at, hours: along?.spots[i]?.hours ?? [] }));
-  const n = Math.max(2, Math.ceil(way.minutes / 15) + 1), hours = Array.from({ length: n }, (_, i) => hourAt(all, way.distance * i / (n - 1), start + way.minutes * 60e3 * i / (n - 1))).filter((h) => h !== null), blows = wind(line, all, start, way.minutes); if (hours.length * 2 < n || !blows.length) return { wind: [] };
-  const far = (is: Wind['is']) => kms(blows.reduce((m, x) => x.is === is ? m + x.to - x.from : m, 0)), long = blows.reduce((m, x) => m + x.to - x.from, 0), speed = Math.round(blows.reduce((m, x) => m + x.wind * (x.to - x.from), 0) / long), gust = Math.round(Math.max(...hours.map((h) => h.gust ?? h.wind))), temp = [Math.round(Math.min(...hours.map((h) => h.temp))), Math.round(Math.max(...hours.map((h) => h.temp)))], wet = hours.filter((h) => h.rain).length, chance = Math.max(...hours.map((h) => h.chance ?? 0));
-  const [against, across, behind] = [far('against'), far('across'), far('behind')], half = blows.filter((x) => x.from >= way.distance / 2), home = half.reduce((m, x) => m + x.against * (x.to - x.from), 0) / (half.reduce((m, x) => m + x.to - x.from, 0) || 1), parts: Drawn['wind'] = []; for (const x of blows) if (parts.at(-1)?.is === x.is) parts.at(-1)!.to = x.to; else parts.push({ to: x.to, is: x.is });
-  const say = `${!wet ? chance >= 40 ? 'It may rain' : 'Dry' : wet === hours.length ? 'Rain all the way' : 'Some rain'}, ${temp[0] === temp[1] ? `${temp[0]}°` : `${temp[0]} to ${temp[1]}°`}. ${speed < 8 ? 'Little wind.' : `Wind of about ${speed} km/h: against them for ${against} km, across for ${across} km and behind for ${behind} km.${home > 4 ? ' The second half is mostly into it.' : home < -4 ? ' It’s mostly behind them in the second half.' : ''}`}${hours.length < n ? ' There’s no forecast for all of it.' : ''}`;
-  return { weather: { say, against_km: against, across_km: across, behind_km: behind, wind: speed, gust, rain: wet > 0, temp }, wind: parts };
+/** The weather someone would meet on each, setting off then. Core has the forecast, and answers with how it blows on them and never where. */
+async function skies(w: World, a: Actor, ways: Said['ways'], starts: string): Promise<(Sky | null)[]> { return (await send(w, 'routes.sky', asSystem(a), { body: { starts, zone: a.zone, ways: ways.map((x) => ({ line: x.line!, distance: x.distance, minutes: x.minutes })) } }).catch(() => null))?.ways ?? ways.map(() => null); }
+const RAIN = { none: 'Dry', maybe: 'It may rain', some: 'Some rain', all: 'Rain all the way' };
+function weatherOf(s: Sky): NonNullable<z.infer<typeof Answer>['ways'][number]['weather']> {
+  const [against, across, behind] = [kms(s.far.against), kms(s.far.across), kms(s.far.behind)];
+  const say = `${RAIN[s.rain]}, ${s.low === s.high ? `${s.low}°` : `${s.low} to ${s.high}°`}. ${s.wind < 8 ? 'Little wind.' : `Wind of about ${s.wind} km/h: against them for ${against} km, across for ${across} km and behind for ${behind} km.${s.home > 4 ? ' The second half is mostly into it.' : s.home < -4 ? ' It’s mostly behind them in the second half.' : ''}`}${s.whole ? '' : ' There’s no forecast for all of it.'}`;
+  return { say, against_km: against, across_km: across, behind_km: behind, wind: s.wind, gust: s.gust, rain: s.rain === 'some' || s.rain === 'all', temp: [s.low, s.high] };
 }
 export async function planned(w: World, a: Actor, i: Ask): Promise<z.infer<typeof Answer>> {
   const { starts, ...ask } = i, start = starts === undefined ? null : Date.parse(starts), sees = may(a, 'weather:read'); if (start !== null && start < Date.now()) wrong('That time has gone. Choose a later one.', 'starts');
-  const p = await find(w, a, ask, undefined, start !== null && sees ? true : undefined), skies = await Promise.all(p.ways.map((x) => start !== null && sees && x.line ? skyOf(w, a, x, start) : { wind: [] as Drawn['wind'], weather: undefined })), first = p.ways[0]!, off = i.km ? kms(first.distance) - i.km : 0, many = p.ways.length > 1;
-  const say = `${many ? `There are ${p.ways.length} ways.` : `It’s ${kms(first.distance)} km, with ${first.climb} m of climbing.`}${!p.loop && i.km && Math.abs(off) >= Math.max(2, i.km * .05) ? ` That’s ${Math.round(Math.abs(off))} km ${off > 0 ? 'more' : 'less'} than they wanted: ${off > 0 ? 'leave somewhere out' : 'add somewhere'} to change it.` : ''} The times are ${p.theirs ? 'at their own usual speed' : 'at an ordinary speed, as theirs isn’t known yet'}.${start === null || skies.some((x) => x.weather) ? '' : sees ? ' There’s no forecast for then.' : ' You can’t see the weather, so the wind isn’t here.'} Nothing’s been kept. add_route, asked for the same way, puts one forward for ${a.name} to keep, and only InFlite shows where it goes.`;
+  const p = await find(w, a, ask, undefined, start !== null && sees ? true : undefined), sky = start !== null && sees && p.ways.every((x) => x.line) ? await skies(w, a, p.ways, starts!) : p.ways.map(() => null), first = p.ways[0]!, off = i.km ? kms(first.distance) - i.km : 0, many = p.ways.length > 1;
+  const say = `${many ? `There are ${p.ways.length} ways.` : `It’s ${kms(first.distance)} km, with ${first.climb} m of climbing.`}${!p.loop && i.km && Math.abs(off) >= Math.max(2, i.km * .05) ? ` That’s ${Math.round(Math.abs(off))} km ${off > 0 ? 'more' : 'less'} than they wanted: ${off > 0 ? 'leave somewhere out' : 'add somewhere'} to change it.` : ''} The times are ${p.theirs ? 'at their own usual speed' : 'at an ordinary speed, as theirs isn’t known yet'}.${start === null || sky.some(Boolean) ? '' : sees ? ' There’s no forecast for then.' : ' You can’t see the weather, so the wind isn’t here.'} Nothing’s been kept. add_route, asked for the same way, puts one forward for ${a.name} to keep, and only InFlite shows where it goes.`;
   const out: z.infer<typeof Answer> = { say, places: p.spots.slice(0, p.back ? -1 : undefined).map((s) => ({ asked: s.said, found: s.full })), credit: p.credit,
     ways: p.ways.map((x, n) => ({ choice: n + 1, ...(x.name ? { like: x.name } : {}), km: kms(x.distance), climb: x.climb, minutes: x.minutes, unpaved: kms(x.unpaved), main_roads: kms(x.busy), at: p.spots.flatMap((s, k) => k && x.through[k] !== undefined ? [{ place: s.name || s.said, km: kms(x.through[k]) }] : []),
-      climbs: x.climbs.map((c) => ({ from_km: kms(c.from), km: kms(c.to - c.from), up: c.up, percent: c.grade, steepest: c.steepest })), ...(skies[n]!.weather ? { weather: skies[n]!.weather } : {}) })) };
-  drawn.set(out, p.ways.map((x, n) => ({ heights: x.heights, wind: skies[n]!.wind }))); return out;
+      climbs: x.climbs.map((c) => ({ from_km: kms(c.from), km: kms(c.to - c.from), up: c.up, percent: c.grade, steepest: c.steepest })), ...(sky[n] ? { weather: weatherOf(sky[n]!) } : {}) })) };
+  drawn.set(out, p.ways.map((x, n) => ({ heights: x.heights, wind: sky[n]?.blows ?? [] }))); return out;
 }
 /** What puts a route on a ride that's planned, as InFlite's own screens do it: it's the ride's route, and linked to it, in place of any it had. */
 export async function onto(w: World, a: Actor, ride: string, route: string, field: string, was?: Item): Promise<Omit<Step, 'say'>> {

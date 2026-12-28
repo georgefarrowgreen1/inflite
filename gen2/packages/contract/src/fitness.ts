@@ -66,12 +66,20 @@ export const SessionState = z.enum(['planned', 'done', 'reduced', 'skipped', 'mi
 export type SessionState = z.infer<typeof SessionState>;
 export const Went = O({ completion: z.enum(['completed', 'reduced', 'skipped']), reason: z.enum(['none', 'fatigue', 'traffic', 'time', 'equipment', 'other']), effort: z.int().min(0).max(10), marks: z.array(O({ from: z.int(), to: z.int(), step: z.int() })).max(60).optional().describe('stretches matched to steps by hand') });
 export type Went = z.infer<typeof Went>;
-/** Something about someone's training that a plan would change. The session a `went` is about is the step's `target`. */
+const goal = { kind: z.enum(['ftp', 'kilo', 'distance', 'time', 'count', 'climb']), sport: Sport.optional(), value: z.number().min(0).max(1e9), per: z.enum(['week', 'month', 'year']).optional(), by: Day.optional() };
+/** How much a race matters: the one it’s all for, one on the way, or one for the fun of it. */
+export const Matters = z.enum(['main', 'some', 'fun']);
+export type Matters = z.infer<typeof Matters>;
+const RaceKind = z.enum(['sportive', 'race', 'tt', 'run', 'tri', 'other']);
+/** Something about someone's training that a plan would change. The session a `went` is about is the step's `target`, and so is the goal or the race that's changed or let go. */
 export const Training = z.discriminatedUnion('what', [
   O({ what: z.literal('session'), day: Day, starts: Instant.optional().describe('left out: the time they usually start'), workout: z.union([S().min(1).max(80).describe('one that’s kept, by its id'), Workout]) }).describe('a session of its own. It takes the place of one of that sport that’s still to do that day'),
   O({ what: z.literal('went'), completion: Went.shape.completion, reason: Went.shape.reason, effort: Went.shape.effort }).describe('how a session went'),
   O({ what: z.literal('number'), name: NumberName, value: z.number().min(0).max(2000), day: Day }).describe('a number, from a day on'),
   O({ what: z.literal('settings'), days: FitSettings.shape.days.optional(), aim: FitSettings.shape.aim.optional(), level: FitSettings.shape.level.optional() }).describe('what their plan goes by'),
+  O({ what: z.literal('goal'), ...goal }).describe('something to work towards. With a `target`, that goal is changed to this'),
+  O({ what: z.literal('race'), name: S().trim().min(1).max(80), kind: RaceKind, day: Day, matters: Matters.optional().describe('needed for a new one'), starts: Instant.optional(), time: z.int().min(60).max(864000).optional().describe('how long they’d like it to take, in seconds') }).describe('a race to come. With a `target`, that race is changed to this'),
+  O({ what: z.literal('let-go'), of: z.enum(['goal', 'race']) }).describe('takes the `target` away'),
 ]);
 export type Training = z.infer<typeof Training>;
 export const Session = O({ id: Id, version: z.int(), day: Day, starts: Instant.nullable(), sport: Sport, workout: Workout, is: Measured, why: S().describe('why the plan chose it. Always empty for an app that was given only some of their spaces: they can see it in InFlite'), eased: O({ was: S(), say: S() }).nullable(), held: z.boolean().describe('moved or chosen by hand: the plan leaves it where it is'), by: z.enum(['plan', 'you', 'rule']), state: SessionState, activity: Id.nullable(), went: Went.nullable(), revision: z.int(), light: z.literal(true).optional().describe('past the plan’s first week, and likely to change') });
@@ -95,13 +103,9 @@ const feel = z.int().min(0).max(2);
 /** 0 bad, 1 so-so, 2 good. */
 export const Check = O({ sleep: feel, legs: feel, mood: feel });
 export type Check = z.infer<typeof Check>;
-const goal = { kind: z.enum(['ftp', 'kilo', 'distance', 'time', 'count', 'climb']), sport: Sport.optional(), value: z.number().min(0).max(1e9), per: z.enum(['week', 'month', 'year']).optional(), by: Day.optional() };
 export const Goal = O({ id: Id, ...goal, now: z.number(), share: z.number(), say: S(), expect: Day.nullable(), reached: Day.nullable() });
 export type Goal = z.infer<typeof Goal>;
-/** How much a race matters: the one it’s all for, one on the way, or one for the fun of it. */
-export const Matters = z.enum(['main', 'some', 'fun']);
-export type Matters = z.infer<typeof Matters>;
-const race = { name: S().trim().min(1).max(80), kind: z.enum(['sportive', 'race', 'tt', 'run', 'tri', 'other']), day: Day, matters: Matters.optional().describe('left out, it’s one the plan builds to if it’s the next ride, and only its own day if not'), starts: Instant.optional(), target: z.int().min(0).optional().describe('seconds'), route: Id.optional(), bike: Id.optional(), plan: z.unknown().optional().describe('its pacing, kept as it’s given: 256 KB at most'), result: O({ seconds: z.int().min(0), activity: Id.optional() }).optional() };
+const race = { name: S().trim().min(1).max(80), kind: RaceKind, day: Day, matters: Matters.optional().describe('left out, it’s one the plan builds to if it’s the next ride, and only its own day if not'), starts: Instant.optional(), target: z.int().min(0).optional().describe('seconds'), route: Id.optional(), bike: Id.optional(), plan: z.unknown().optional().describe('its pacing, kept as it’s given: 256 KB at most'), result: O({ seconds: z.int().min(0), activity: Id.optional() }).optional() };
 export const Race = O({ id: Id, revision: z.int(), item: Id.nullable().describe('its day in the diary'), ...race });
 export type Race = z.infer<typeof Race>;
 /** A stretch that isn’t like the rest. Without `to`, it isn’t over. */
@@ -113,7 +117,7 @@ export const SeasonWeek = O({ from: Day, phase: Phase, nth: z.int().describe('wh
 export type SeasonWeek = z.infer<typeof SeasonWeek>;
 /** One that's only being tried has no id of its own yet. */
 const Tried = z.union([Id, z.literal('new')]);
-export const SeasonRace = O({ id: Tried, name: S(), day: Day, kind: z.enum(['sportive', 'race', 'tt', 'run', 'tri', 'other']), matters: Matters, days: z.int().describe('until it; less than nought once it’s been'), fitness: z.int().describe('that morning'), low: z.int(), high: z.int(), form: z.int(), taper: z.int().describe('days of doing less before it'), state: z.enum(['been', 'week', 'taper', 'building', 'far']), wants: z.enum(['time', 'longer']).nullable() });
+export const SeasonRace = O({ id: Tried, name: S(), day: Day, kind: RaceKind, matters: Matters, days: z.int().describe('until it; less than nought once it’s been'), fitness: z.int().describe('that morning'), low: z.int(), high: z.int(), form: z.int(), taper: z.int().describe('days of doing less before it'), state: z.enum(['been', 'week', 'taper', 'building', 'far']), wants: z.enum(['time', 'longer']).nullable() });
 export type SeasonRace = z.infer<typeof SeasonRace>;
 /** The year: what’s been, and where it’s going. */
 export const Season = O({ today: Day, from: Day, to: Day, fitness: z.int().describe('this morning'), guessed: z.boolean().describe('too little is known, so it’s from the level they gave'), past: z.array(O({ from: Day, load: z.int(), minutes: z.int(), fitness: z.int() })).describe('each whole week that’s been'), weeks: z.array(SeasonWeek), races: z.array(SeasonRace), breaks: z.array(Stretch.extend({ id: Tried })), title: S(), say: S(), hours: z.int().describe('minutes a week, in the weeks before the next race, or the next twelve') });
@@ -208,7 +212,7 @@ export const fitnessRoutes = {
   'workouts.file': route({ method: 'GET', path: '/v2/fitness/workouts/{id}/file', ...core, raw: 'out', summary: 'A workout, or a session, as a file for a bike computer or a trainer', params: O({ id: S().min(1).max(80) }), query: O({ as: z.enum(['fit', 'zwo', 'erg', 'mrc']) }), output: z.unknown() }),
   'goals.set': route({ method: 'PUT', path: '/v2/fitness/goals/{id}', ...core, summary: 'Set a goal, or change it', params: idP, body: O(goal), output: O({ goal: Goal }) }),
   'goals.remove': route({ method: 'DELETE', path: '/v2/fitness/goals/{id}', ...core, summary: 'Let a goal go', params: idP, output: none }),
-  'races.list': route({ method: 'GET', path: '/v2/fitness/races', ...core, scope: by.rides, summary: 'Your races, and how they went', output: O({ races: z.array(Race) }) }),
+  'races.list': route({ method: 'GET', path: '/v2/fitness/races', ...core, scope: by.rides, tool: 'list_races', summary: 'Your races, and how they went', output: O({ races: z.array(Race) }) }),
   'races.get': route({ method: 'GET', path: '/v2/fitness/races/{id}', ...core, scope: by.rides, summary: 'One race', params: idP, output: O({ race: Race }) }),
   'races.set': route({ method: 'PUT', path: '/v2/fitness/races/{id}', ...core, summary: 'Add a race, or change it', params: idP, body: O({ revision: z.int().min(0).describe('the one you were looking at; 0 for a new one'), ...race }), output: O({ race: Race, journal: Id.optional() }) }),
   'races.remove': route({ method: 'DELETE', path: '/v2/fitness/races/{id}', ...core, summary: 'Remove a race', params: idP, output: O({ journal: Id.optional() }) }),

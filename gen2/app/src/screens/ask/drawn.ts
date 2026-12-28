@@ -1,10 +1,11 @@
 // What's drawn on an approval card in place of a step's sentence. A yes never covers something the card didn't show: each picture says which
 // parts of a step it shows, and with any other part there, known or not, the whole sentence stays under it. What can't be drawn has only its words. Pure.
-import type { Item, ItemData, NewItem, Workout } from '@inflite/contract';
+import type { Item, ItemData, NewItem, Training, Workout } from '@inflite/contract';
 import type { Figure } from '@inflite/ui';
 import { dataOf, patched, type Patch } from '@inflite/client/apply.ts';
 import { decode, lengthOf, type Line } from '@inflite/fit/route/line.ts';
 import { addDays, cap, count, dayAt, daysFrom, distance, height, lengthName, listOf, monthName, timeAt, weekdayName } from '../../parts/words.ts';
+import { goalSaid } from '../../parts/fit/goals.ts';
 import { said } from './planner.ts';
 import type { Step } from './records.ts';
 import type { Clock } from './when.ts';
@@ -36,7 +37,8 @@ const SHOWN = {
   outing: ['sport', 'planned', 'minutes', 'distance', 'climb', 'route'], event: ['zone', 'location'], task: ['due', 'alert'], trip: ['place'],
   // (how long and how hard its steps are is its shape. What an app wrote in it is on the card; InFlite's own words for one of its own are under Details)
   session: ['what', 'day', 'starts', 'workout'], sessionArgs: ['over', 'minutes', 'load', 'intensity', 'hard', 'ftp', 'starts', 'ours'], over: ['id', 'version', 'name'], workout: ['id', 'sport', 'kind', 'name', 'about', 'steps'], step: ['kind', 'secs', 'metres', 'from', 'to', 'cad', 'name', 'note'], repeat: ['repeat', 'steps'],
-  number: ['what', 'name', 'value', 'day'], settings: ['what', 'days', 'aim', 'level'], was: ['was'], went: ['what', 'completion', 'reason', 'effort'], wentArgs: ['revision', 'name', 'day'],
+  number: ['what', 'name', 'value', 'day'], settings: ['what', 'days', 'aim', 'level'], was: ['was'], goal: ['what', 'kind', 'sport', 'value', 'per', 'by'], race: ['what', 'name', 'kind', 'day', 'matters', 'starts', 'time'], raceArgs: ['was', 'revision'], letGo: ['what', 'of'],
+  went: ['what', 'completion', 'reason', 'effort'], wentArgs: ['revision', 'name', 'day'],
 } as const;
 const envelope = (i: NewItem, linked: (id: string) => boolean = () => false) => [...besides(i, [...ENVELOPE, 'space', 'links'], OFF), ...((i.space ?? 'me') === 'me' ? [] : ['space']), ...((i.links ?? []).every(linked) ? [] : ['links'])];
 
@@ -130,6 +132,10 @@ function spelt(rest: string[], w: Workout, ftp: number | null): string {
 function written(rest: string[], w: Workout): string[] {
   const all = [...new Set(partsOf(w).flatMap((x) => [x.name && !NAMED.test(x.name.trim()) ? x.name : '', x.note ?? '']).filter((x) => x.trim()))].map((x) => quoted(rest, x)); return [...(w.about.trim() ? [`It says ${quoted(rest, w.about)}`] : []), ...(all.length ? [`Its steps say ${listOf(all)}`] : [])];
 }
+type Aimed = Omit<Extract<Training, { what: 'goal' }>, 'what'>; type Raced = Omit<Extract<Training, { what: 'race' }>, 'what'>;
+/** Which one it's about, once what that one was is on the card. */
+const known = (rest: string[]) => { const at = rest.indexOf('target'); if (at >= 0) rest.splice(at, 1); };
+const RACE = { sportive: 'Sportive', race: 'Road race', tt: 'Time trial', run: 'Running race', tri: 'Triathlon', other: 'Event' }, MATTERS = { main: 'A big one', some: 'On the way', fun: 'For fun' };
 function training(s: Step, k: Known): Made | null {
   const t = s.training, a = (s.args ?? {}) as Bag, c = k.clock, rest = besides(s, [...STEP, 'training', 'args', ...(t?.what === 'went' ? ['target'] : [])]); if (!t) return null;
   if (t.what === 'session') {
@@ -144,6 +150,16 @@ function training(s: Step, k: Known): Made | null {
   if (t.what === 'went') {
     const as = of(WENT, t.completion), why = of(WHY, t.reason); if (!as || why === undefined || typeof a.name !== 'string' || typeof a.day !== 'string') return null; if (t.completion === 'skipped' && t.effort) rest.push('effort'); const effort = t.completion === 'skipped' || !t.effort ? null : t.effort;
     return { tile: tileOf(a.day, c.today), title: words(rest, a.name), detail: listed('How it went', yearOf(a.day, c.today)), picture: { is: 'went', as: t.completion, said: `${as}${why && `, because of ${why}`}${t.completion !== 'skipped' && !effort ? ', without saying how hard it was' : ''}`, effort }, rest: [...rest, ...besides(t, SHOWN.went), ...besides(a, SHOWN.wentArgs)] };
+  }
+  if (t.what === 'goal' || t.what === 'let-go' && t.of === 'goal') {
+    const was = a.was as Aimed | null | undefined, to = t.what === 'goal' ? t : null; if (was === undefined || !to && !was) return null; const says = (g: Aimed) => cap(goalSaid(g, c.today)); if (was) known(rest);
+    return { title: to ? was ? 'Another goal' : 'A new goal' : 'Let a goal go', ...(to ? { picture: { is: 'change' as const, rows: [turn(says(to), was ? says(was) : undefined)] } } : { detail: says(was!) }), rest: [...rest, ...besides(t, to ? SHOWN.goal : SHOWN.letGo), ...besides(a, SHOWN.was), ...besides(was, SHOWN.goal)] };
+  }
+  if (t.what === 'race' || t.what === 'let-go') {
+    const was = a.was as Raced | null | undefined, to = t.what === 'race' ? t : null, r = to ?? was; if (was === undefined || !r || !Object.hasOwn(RACE, r.kind)) return null; if (was) known(rest); const day = (x: Raced) => x.starts ? dayAt(c.zone, x.starts) : x.day, on = day(r), at = (x: Raced) => `${dated(day(x), c.today)}${x.starts ? `, ${timeAt(c.zone, x.starts)}` : ''}`, long = (n: number | undefined) => n ? lengthName(n / 60) : 'Not said', much = (x: Raced) => x.matters ? MATTERS[x.matters] : 'Not said';
+    const rows = to && was ? [to.name !== was.name && turn(words(rest, to.name), words(rest, was.name), 'Name'), at(to) !== at(was) && turn(at(to), at(was), 'When'), to.kind !== was.kind && turn(RACE[to.kind], RACE[was.kind], 'What'), to.matters !== was.matters && turn(much(to), much(was), 'How much it matters'), to.time !== was.time && turn(long(to.time), long(was.time), 'Target time')].filter((x) => !!x) : [];
+    if (!to || !was) return { tile: tileOf(on, c.today), title: words(rest, r.name), detail: `${to ? listed(RACE[r.kind], r.starts && timeAt(c.zone, r.starts), yearOf(on, c.today)) : 'Taken out of your races and your diary'}. Your plan is made again`, ...(to ? { figures: [{ value: much(r), name: 'How much it matters' }, ...(r.time ? [figure('Target time', long(r.time))] : [])] } : {}), rest: [...rest, ...besides(t, to ? SHOWN.race : SHOWN.letGo), ...besides(a, SHOWN.raceArgs), ...besides(was, SHOWN.race)] };
+    return { tile: tileOf(on, c.today), title: words(rest, was.name), detail: 'Your plan is made again', picture: { is: 'change', rows }, rest: [...rest, ...besides(t, SHOWN.race), ...besides(a, SHOWN.raceArgs), ...besides(was, SHOWN.race)] };
   }
   if (t.what !== 'settings') return null; const was = (a.was ?? {}) as { days?: number[]; aim?: string; level?: string }, had = was.days?.length === 7 ? was.days : undefined, time = (m: number) => m ? lengthName(m) : 'none';
   const days = t.days?.length === 7 ? DAYS.flatMap((name, i) => had?.[i] === t.days![i] ? [] : [{ name, was: had && time(had[i]!), to: time(t.days![i]!) }]) : [], rows: Turn[] = []; if (t.days && !had) rest.push('was'); if (t.days && t.days.length !== 7) rest.push('days');
@@ -168,7 +184,7 @@ function moved(s: Step, k: Known): Made | null {
 
 /* ---- its sentence ---- */
 /** How InFlite begins one it wrote from the step itself, which says nothing that isn't in the step. */
-const CORE: Partial<Record<Step['do'], RegExp>> = { create: /^Add the [a-z][a-z -]*“/, change: /^Change “/, 'move-session': /^Change “/, training: /^(?:Add “|Put “|Say “|Change your |Set your |Change what your training plan goes by)/ };
+const CORE: Partial<Record<Step['do'], RegExp>> = { create: /^Add the [a-z][a-z -]*“/, change: /^Change “/, 'move-session': /^Change “/, training: /^(?:Add “|Add the race “|Change the race “|Remove the race “|Change a goal |Set a goal: |Let a goal go: |Put “|Say “|Change your |Set your |Change what your training plan goes by)/ };
 /** What a sentence says that the step doesn't: '' for nothing, and undefined when there's no telling, so all of it is kept. */
 function beyond(s: Step, k: Known): string | undefined {
   if (CORE[s.do]?.test(s.say)) return ''; const say = s.say.trim(), i = s.item;
@@ -197,4 +213,4 @@ export function drawnOf(s: Step, k: Known): Drew | null {
 }
 
 /** Whether a plan's title is only InFlite's own few words for its first step (core's shortSaid), which say nothing that its picture doesn't. One that anybody wrote, or that says where a thing goes, isn't. */
-export const oursOnly = (title: string) => /^(?:(?:Add|Put in|Change) “[^“”]*”|Say how “[^“”]*” went|Change (?:your [a-z ]+|your FTP|what your training goes by))(?: and \d+ other things?)?$/.test(title);
+export const oursOnly = (title: string) => /^(?:(?:Set|Change) a goal|Let a goal go|(?:Add|Change|Remove) the race “[^“”]*”|(?:Add|Put in|Change) “[^“”]*”|Say how “[^“”]*” went|Change (?:your [a-z ]+|your FTP|what your training goes by))(?: and \d+ other things?)?$/.test(title);

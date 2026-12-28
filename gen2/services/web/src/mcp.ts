@@ -27,6 +27,7 @@ const SAYS: Partial<Record<RouteName, string>> = {
   'day.get': 'Everything on a day or a run of days, in time order. The weather is by the hour for one day, and in a line for each of several.',
   'fitness.activity': 'One activity, to look at how it went: its figures, time in each zone, best efforts, laps, and for a planned session each interval’s target beside what was done.',
   'fitness.week': 'A week of training: what’s planned, what’s been done and what it adds up to. Its sessions have the ids that how_it_went takes.',
+  'races.list': 'Their races and events: what’s to come first, soonest first, and then what’s been and how it went. Its ids are the ones change_race takes.',
   'workouts.list': 'Workouts to choose from, by sport or by name: InFlite’s own and any they’ve written. Ask with `q` for a few and each comes with its intervals. set_sessions puts one in their training by its id.',
 };
 export const tools = new Map<string, Tool>((Object.entries(routes) as [RouteName, RouteSpec][]).flatMap(([name, spec]) => {

@@ -1,7 +1,7 @@
 // Planning a ride for an assistant, all the way through: the places and the ways are pretend, and everything after them is core as it is.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { type Actor, type Call } from '@inflite/contract'; import { handle } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
-import { encode, lengthOf } from '@inflite/fit/route/line.ts'; import { routeFrom, saidOf } from '../../routes/src/said.ts';
+import { encode } from '@inflite/fit/route/line.ts'; import { routeFrom, saidOf } from '../../routes/src/said.ts';
 import { handlers } from '../../core/src/handlers.ts'; import { envWith } from '../../core/test/scene.ts';
 import { RouteCard } from '../src/cards.ts'; import { OWN, stage } from './fake.ts';
 
@@ -13,7 +13,7 @@ async function talk(o: Partial<Actor> = {}, sky: { on?: boolean; pace?: object }
     CORE: { call: async (c: Call) => { s.asked.push({ service: 'core', name: c.route, call: c });
       if (c.route === 'weather.find') return { ok: true, body: { places: (PLACES[(c.query as unknown as { q: string }).q.toLowerCase()] ?? []).map(([area, lat, lon]) => ({ label: (c.query as unknown as { q: string }).q, detail: 'England, United Kingdom', area, lat, lon })) } } as never;
       if (c.route === 'weather.places') return { ok: true, body: { places: [{ label: 'Home', home: true, lat: 52.8, lon: 1.4, now: null }] } } as never;
-      if (c.route === 'routes.along' && sky.on) { const day = (c.body as unknown as { day: string }).day; return { ok: true, body: { day, zone: 'Europe/London', until: day, updated: null, credit: 'x', warnings: [], spots: (c.body as unknown as { spots: unknown[] }).spots.map(() => ({ hours: Array.from({ length: 24 }, (_, h) => ({ time: `${h}:00`, at: new Date(Date.parse(`${day}T00:00:00Z`) + h * 36e5).toISOString(), temp: 8 + h / 4, rain: h === 11, mm: 0, wind: 20, gust: 33, dir: 270, sky: 'cloud', label: 'x' })) })) } } as never; }
+      if (c.route === 'routes.sky' && sky.on) return { ok: true, body: { ways: (c.body as unknown as { starts: string; ways: { distance: number }[] }).ways.map(({ distance: d }) => (c.body as unknown as { starts: string }).starts.startsWith('2099') ? null : ({ blows: [{ to: d * .6, is: 'against' }, { to: d * .7, is: 'across' }, { to: d, is: 'behind' }], far: { against: d * .6, across: d * .1, behind: d * .3 }, home: -6, wind: 20, gust: 33, low: 9, high: 12, rain: 'some', whole: true })) } } as never;
       if (c.route === 'fitness.get' && sky.pace) return { ok: true, body: { pace: sky.pace } } as never;
       return handle('core', handlers, env, c); }, fetch: () => { throw new Error('no bytes here'); } } } });
   s.answers['routes.said'] = (c) => { const b = c.body as any; found.push(b); const ways = (b.loop ? ['Quieter roads', 'Flatter loop'] : [undefined]).map((name, i) => ({ ...(name ? { name } : {}), distance: 90000 + i * 1000, climb: 600 - i * 100, line: encode(LINE), heights: [10, 40, 20, 60, 10], through: b.points.map((_: unknown, n: number) => n * 30000), off: b.points.map(() => 0), ground: [[0, 'paved'], [80000, 'gravel']], busy: [[1000, 3000]] })) as Parameters<typeof saidOf>[0][], way = b.keep && ways[b.keep.pick];
@@ -36,10 +36,10 @@ test('how long it takes goes by how fast they ride, and is said to', async () =>
 });
 test('with a time to set off, it says how the wind and the rain would be on it, and still never where it goes', async () => {
   const t = await talk({ scopes: [...claude.scopes as string[], 'weather:read'] as Actor['scopes'] }, { on: true }), day = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), starts = `${day}T09:00:00Z`, { out, text } = await t.use('plan_route', { ...RIDE, starts }), w = out.ways[0].weather;
-  assert.deepEqual([w.wind, w.gust, w.rain], [20, 33, true]); assert.ok(Math.abs(w.against_km + w.across_km + w.behind_km - lengthOf(LINE) / 1000) < 1); assert.ok(w.against_km > w.behind_km, 'it goes west, into it'); assert.match(w.say, /^Some rain, \d+ to \d+°\. Wind of about 20 km\/h: against them for /);
-  assert.ok(!text.includes(encode(LINE)) && !/"lat"|"line"|"heights"/.test(text)); const [asked] = t.s.asked.filter((x) => x.name === 'routes.along'); assert.ok((asked!.call.body as any).spots.every((s: any) => s.lat === Number(s.lat.toFixed(2))));
+  assert.deepEqual([w.wind, w.gust, w.rain], [20, 33, true]); assert.deepEqual([w.against_km, w.across_km, w.behind_km], [54, 9, 27]); assert.equal(w.say, 'Some rain, 9 to 12°. Wind of about 20 km/h: against them for 54 km, across for 9 km and behind for 27 km. It’s mostly behind them in the second half.');
+  assert.ok(!text.includes(encode(LINE)) && !/"lat"|"line"|"heights"/.test(text));
   assert.match((await t.use('plan_route', { ...RIDE, starts: '2020-01-01T09:00:00Z' })).text, /has gone/); const no = await (await talk({}, { on: true })).use('plan_route', { ...RIDE, starts }); assert.match(no.out.say, /can’t see the weather/); assert.equal(no.out.ways[0].weather, undefined);
-  assert.match((await (await talk({ scopes: [...claude.scopes as string[], 'weather:read'] as Actor['scopes'] })).use('plan_route', { ...RIDE, starts: '2099-01-01T09:00:00Z' })).out.say, /no forecast for then/);
+  assert.match((await (await talk({ scopes: [...claude.scopes as string[], 'weather:read'] as Actor['scopes'] }, { on: true })).use('plan_route', { ...RIDE, starts: '2099-01-01T09:00:00Z' })).out.say, /no forecast for then/);
 });
 test('one that shows cards has each way drawn, by how high it goes and how the wind blows', async () => {
   const t = await talk({ scopes: [...claude.scopes as string[], 'weather:read'] as Actor['scopes'] }, { on: true }, { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } }), starts = `${new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10)}T09:00:00Z`, { out, text } = await t.use('plan_route', { start: 'Holt, Norfolk', km: 40, starts });

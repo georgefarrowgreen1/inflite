@@ -2,6 +2,7 @@
 import { test, type TestContext } from 'node:test'; import assert from 'node:assert/strict';
 import { routes, type Actor } from '@inflite/contract'; import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { alongViews } from '../src/views/along.ts'; import { addDays } from '../src/views/when.ts'; import { warningViews } from '../src/weather/warnings.ts';
+import { encode } from '@inflite/fit/route/line.ts';
 import { ada, ctx, envWith, maya, meteo, online } from './scene.ts';
 
 const Z = 'Europe/London', NOW = '2026-12-23T08:20:00Z', TODAY = '2026-12-23', FORECAST = 'api.open-meteo.com';
@@ -88,4 +89,13 @@ test('only someone signed in, and from one place to six', async () => {
   const s = tester('core', alongViews as unknown as Handlers<'core', Env>, envWith()), body = { day: TODAY, spots: spots(1) };
   await online(sky(), async () => { assert.equal((await s.raw(null, 'routes.along', { body } as never)).status, 401); assert.equal((await s.raw(ada, 'routes.along', { body } as never)).status, 200); });
   for (const [n, ok] of [[0, false], [1, true], [6, true], [7, false]] as const) assert.equal(routes['routes.along'].body!.safeParse({ day: TODAY, spots: spots(n) }).success, ok, `${n}`); assert.equal('scope' in routes['routes.along'] && routes['routes.along'].scope !== undefined, false, 'no key or app may ask where somebody rides');
+});
+test('what someone would meet on a way is how it blows on them, and never where', async () => {
+  const ride = async (lines: [number, number][][], starts = '2026-12-25T09:00:00Z') => routes['routes.sky'].output.parse(await alongViews['routes.sky']({ ...ctx(envWith(), ada, NOW), body: { starts, zone: Z, ways: lines.map((l) => ({ line: encode(l), distance: 22000, minutes: 60 })) }, params: {}, query: {} } as never)).ways, up = Array.from({ length: 21 }, (_, i): [number, number] => [50.8 + i * .01, -.1]), down = [...up].reverse();
+  // (it blows from the south-west, so going north it's behind and coming south it's against)
+  await online(sky(undefined, Z, { temp: (h: number) => h }), async (asked) => {
+    const [north, south] = await ride([up, down]); assert.deepEqual([north!.wind, north!.gust, north!.whole, north!.rain], [12, 20, true, 'none']); assert.deepEqual([north!.low, north!.high], [9, 10]); assert.ok(north!.far.behind > 20000, JSON.stringify(north)); assert.equal(north!.far.against, 0); assert.ok(south!.far.against > 20000); assert.ok(north!.home < 0 && south!.home > 0); assert.equal(north!.blows.at(-1)!.is, 'behind');
+    assert.doesNotMatch(JSON.stringify([north, south]), /50\.|-0\.1/); assert.equal(new Set(forecasts(asked)).size, forecasts(asked).length || 0); assert.deepEqual(await ride([up], '2027-06-01T09:00:00Z'), [null], 'too far off to say');
+  });
+  await online((u) => u.hostname === FORECAST ? new Error('down') : undefined, async () => { assert.deepEqual(await quiet(() => ride([up])), [null]); });
 });

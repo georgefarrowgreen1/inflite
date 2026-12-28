@@ -71,7 +71,7 @@ function dayCard(w: World, a: Actor, { days }: Pick<AnswerOf<'day.get'>, 'days'>
 /** The ways that were found, as they're drawn: what a card needs besides what's said of them was kept beside the answer. */
 function routeCard(w: World, a: Actor, out: z.infer<typeof WaysAnswer>, starts: unknown) {
   const all = drawn.get(out), m = (km: number) => Math.round(km * 1000); if (!all) return null;
-  return fit(w, RouteCard, { card: 'route', origin: w.own, open: `${w.own}/fitness/routes`, zone: a.zone, ...(typeof starts === 'string' ? { starts } : {}), ways: out.ways.map((x, i) => ({ ...only({ name: x.like, sky: x.weather && `${x.weather.say.split('. ')[0]}. ${x.weather.wind < 8 ? 'Little wind' : `Wind ${x.weather.wind} km/h`}` }), metres: m(x.km), climb: x.climb, minutes: x.minutes, unpaved: m(x.unpaved), main: m(x.main_roads), heights: all[i]!.heights, climbs: x.climbs.map((c) => ({ from: m(c.from_km), to: m(c.from_km + c.km), up: c.up })), wind: all[i]!.wind })) });
+  return fit(w, RouteCard, { card: 'route', origin: w.own, open: `${w.own}/fitness/routes`, zone: a.zone, ...(typeof starts === 'string' ? { starts } : {}), ways: out.ways.map((x, i) => ({ ...only({ name: x.like, sky: x.weather && `${x.weather.say.split('. ')[0]}. ${x.weather.wind < 8 ? 'Little wind' : `Wind ${x.weather.wind} km/h`}` }), metres: m(x.km), climb: x.climb, minutes: x.minutes, unpaved: m(x.unpaved), main: m(x.main_roads), heights: all[i]!.heights, climbs: x.climbs.map((c) => ({ from: m(c.from_km), to: m(c.from_km + c.km), up: c.up })), wind: all[i]!.wind.map((b) => ({ to: Math.round(b.to), is: b.is })) })) });
 }
 
 const KINDS = { event: 'event', task: 'task', document: 'note', activity: 'activity' } as const;

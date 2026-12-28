@@ -7,6 +7,7 @@ import type { World } from './env.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import type { ClientCapabilities } from './mcp-now.ts';
 import { withJob } from './jobs.ts';
+import { GoalAsked, RaceAsked, goal, race } from './aims.ts';
 import { Ground, HowItWent, Sessions, ground, howItWent, sessions } from './trains.ts';
 import { Keep, kept, onto } from './ways.ts';
 type Plan = z.infer<typeof PlanOut>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
@@ -98,6 +99,8 @@ export const assist: Record<string, Tool> = {
   },
   how_it_went: { title: 'Say how a session went', say: 'Say how a session of theirs went, from what they’ve told you: done, cut short or skipped, why, and how hard it felt. Their plan goes by it. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: HowItWent, steps: (_a, i: z.infer<typeof HowItWent>) => howItWent(i) },
   change_training: { title: 'Change what training goes by', say: 'Change their FTP, weight or heart rates from today, or what their plan goes by: how long they have on each day, what it leans towards and how much they train. Read what they are first, with read_fitness. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: Ground, steps: (a, i: z.infer<typeof Ground>, _was, w) => ground(w, a, i) },
+  change_goal: { title: 'Set or change a goal', say: 'Set something for them to work towards, change it, or let it go: how far, how long, how often or how much climbing in a week, month or year or by a day, or an FTP to reach. read_fitness has their goals and how each is going. Never choose one for them: ask. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: true, input: GoalAsked, steps: (a, i: z.infer<typeof GoalAsked>, _was, w) => goal(w, a, i) },
+  change_race: { title: 'Add or change a race', say: 'Put a race or an event in their races and their diary, change it, or take it away. Their training plan is made again round it. list_races has the ones that are there. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: true, input: RaceAsked, steps: (a, i: z.infer<typeof RaceAsked>, _was, w) => race(w, a, i) },
   change_item: {
     title: 'Change something', say: 'Change what something’s called, when or where it is, its notes, whether it’s done, or a planned ride’s route. Read it first. For a note, `notes` is all of its words: put more on the end and nothing’s taken away', scope: 'plans:write', destroys: true,
     input: z.strictObject({ id, version, title: title.optional(), starts: starts.optional(), ends: Instant.optional(), day: Day.optional().describe('to be on all day, in place of a time'), due: due.optional(), where: where.optional(), notes: z.string().max(100000).optional(), done: z.boolean().optional(), route: id.optional().describe('for a ride that’s planned: the route to go by, from list_routes') }), steps: changed,
