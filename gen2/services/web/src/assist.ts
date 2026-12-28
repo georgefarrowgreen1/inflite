@@ -8,7 +8,7 @@ import { counted, gate, limitTo } from './guard.ts';
 import type { ClientCapabilities } from './mcp-now.ts';
 import { withJob } from './jobs.ts';
 import { Ground, HowItWent, Sessions, ground, howItWent, sessions } from './trains.ts';
-import { Keep, kept } from './ways.ts';
+import { Keep, kept, onto } from './ways.ts';
 type Plan = z.infer<typeof PlanOut>; type Seen = AnswerOf<'plans.one'>; type Step = Plan['steps'][number]; type Draft = Omit<Step, 'item'> & { item?: NewItem };
 
 export const Outcome = z.object({
@@ -27,7 +27,7 @@ const space = z.string().trim().min(1).max(80).optional().describe('a shared spa
 type AddEvent = { title: string; starts?: string; day?: string; ends?: string; until?: string; where?: string; notes?: string; space?: string };
 type AddTask = { title: string; due?: string; notes?: string; space?: string }; type AddNote = { title: string; text: string; space?: string };
 type AskPeople = { title: string; times: { start: string; end?: string }[]; who?: string[] };
-type Change = { id: string; version: number; title?: string; starts?: string; ends?: string; day?: string; due?: string; where?: string; notes?: string; done?: boolean };
+type Change = { id: string; version: number; title?: string; starts?: string; ends?: string; day?: string; due?: string; where?: string; notes?: string; done?: boolean; route?: string };
 
 const wrong = (message: string, field: string): never => { throw new Refused('bad_request', message, { field }); };
 /** (InFlite writes what each step does. There's nothing here that the app said of it, so nothing's passed on as its words) */
@@ -50,13 +50,17 @@ export function rewritten(body: string, text: string): string {
 
 /* ---- changing ---- */
 /** What may be said of each sort of thing here. Everything has a name. */
-const HAS: Partial<Record<Item['type'], readonly string[]>> = { event: ['starts', 'ends', 'day', 'where', 'notes'], task: ['due', 'notes', 'done'], document: ['notes'], activity: ['starts', 'notes'], trip: ['notes'], person: ['notes'] };
-function changed(_a: Actor, i: Change, was?: Item): Draft[] {
+const HAS: Partial<Record<Item['type'], readonly string[]>> = { event: ['starts', 'ends', 'day', 'where', 'notes'], task: ['due', 'notes', 'done'], document: ['notes'], activity: ['starts', 'notes', 'route'], trip: ['notes'], person: ['notes'] };
+async function changed(a: Actor, i: Change, was: Item | undefined, w: World): Promise<Draft[]> {
   const { id: target, version, title, ...rest } = i, said = only(rest) as Record<string, unknown>, may = HAS[was!.type] ?? [], not = Object.keys(said).find((k) => !may.includes(k)); if (not) wrong('That isn’t something it has.', not);
   if (title === undefined && !Object.keys(said).length) wrong('Say what to change.', 'title'); if (i.starts !== undefined && i.day !== undefined) wrong('Give a time or a day, and not both.', 'day');
   if (was!.type === 'document' && i.notes !== undefined && was!.data.kind !== 'note') wrong('Only a note has words to change.', 'notes');
-  const data = was!.type === 'document' ? { ...(i.notes === undefined ? {} : { body: rewritten(was!.data.body ?? '', i.notes) }) } : only({ due: i.due, location: i.where, notes: i.notes, done: i.done === undefined ? undefined : i.done ? new Date().toISOString() : null });
-  return step({ do: 'change', target, patch: { version, ...only({ title, starts: i.starts, ends: i.ends, allDay: i.day }), ...(Object.keys(data).length ? { data } : {}) } });
+  // (a session with only a day is as long as it's meant to be, once it has a time)
+  const first = was!.type === 'activity' && i.starts && !was!.starts && was!.data.minutes ? new Date(Date.parse(i.starts) + was!.data.minutes * 60e3).toISOString() : undefined;
+  // (whether it's one of theirs is for core to say: a route's never read from here, as it says where they go)
+  const on = i.route === undefined ? null : (await onto(w, a, was!.id, i.route, 'route', was)).patch!;
+  const data = was!.type === 'document' ? { ...(i.notes === undefined ? {} : { body: rewritten(was!.data.body ?? '', i.notes) }) } : only({ due: i.due, location: i.where, notes: i.notes, done: i.done === undefined ? undefined : i.done ? new Date().toISOString() : null, route: i.route });
+  return step({ do: 'change', target, patch: { version, ...only({ title, starts: i.starts, ends: i.ends ?? first, allDay: i.day, links: on?.links }), ...(Object.keys(data).length ? { data } : {}) } });
 }
 
 /** A vote, with nobody to ask yet. Who it's for is only passed on, for the page where they choose: nothing that's answered goes by it. */
@@ -64,6 +68,8 @@ function asked(_a: Actor, i: AskPeople): Draft[] {
   const at = i.times.map((t) => Date.parse(t.start)); if (at.some((t) => t <= Date.now())) wrong('One of those times has gone.', 'times'); if (new Set(at).size !== at.length) wrong('Two of those times are the same.', 'times'); if (i.times.some((t, n) => t.end !== undefined && Date.parse(t.end) <= at[n]!)) wrong('One of those ends before it starts.', 'times');
   return step({ do: 'create', item: { type: 'event', title: i.title, data: { poll: { options: i.times.map((t, n) => ({ id: String(n + 1), starts: t.start, ...only({ ends: t.end }) })) } } }, ...(i.who?.length ? { args: { who: i.who } } : {}) });
 }
+
+const Waiting = z.object({ changes: z.array(z.object({ change: z.string().describe('its id, for check_change, withdraw_change and `instead`'), title: z.string(), steps: z.array(z.string()).describe('what it would do'), asked: z.string().describe('when you put it forward. One waits a week'), open: z.url().describe('where they answer it, in InFlite') })) });
 
 export const assist: Record<string, Tool> = {
   add_event: {
@@ -83,7 +89,7 @@ export const assist: Record<string, Tool> = {
     steps: (_a, i: AddNote) => step({ do: 'create', item: { type: 'document', title: i.title, ...only({ space: i.space }), data: { kind: 'note', body: paper(i.text) } } }),
   },
   add_route: {
-    title: 'Keep a route', say: 'Keep one of the ways plan_route found, asked for the same way, and plan a ride on it if they’ve said when. Once they say yes it’s in their routes, with a GPX file to send to a bike computer', scope: 'plans:write', too: 'rides:read', destroys: false, input: Keep,
+    title: 'Keep a route', say: 'Keep one of the ways plan_route found, asked for the same way, and plan a ride on it if they’ve said when, or put it on a ride that’s planned already. Once they say yes it’s in their routes, with a GPX file to send to a bike computer', scope: 'plans:write', too: 'rides:read', destroys: false, input: Keep,
     steps: async (a, i: z.infer<typeof Keep>, _was, w) => (await kept(w, a, i)).map((s) => ({ ...s, say: '' })),
   },
   set_sessions: {
@@ -93,8 +99,8 @@ export const assist: Record<string, Tool> = {
   how_it_went: { title: 'Say how a session went', say: 'Say how a session of theirs went, from what they’ve told you: done, cut short or skipped, why, and how hard it felt. Their plan goes by it. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: HowItWent, steps: (_a, i: z.infer<typeof HowItWent>) => howItWent(i) },
   change_training: { title: 'Change what training goes by', say: 'Change their FTP, weight or heart rates from today, or what their plan goes by: how long they have on each day, what it leans towards and how much they train. Read what they are first, with read_fitness. It always waits for them to say yes', scope: 'plans:write', too: 'rides:read', destroys: false, input: Ground, steps: (a, i: z.infer<typeof Ground>, _was, w) => ground(w, a, i) },
   change_item: {
-    title: 'Change something', say: 'Change what something’s called, when or where it is, its notes, or whether it’s done. Read it first. For a note, `notes` is all of its words: put more on the end and nothing’s taken away', scope: 'plans:write', destroys: true,
-    input: z.strictObject({ id, version, title: title.optional(), starts: starts.optional(), ends: Instant.optional(), day: Day.optional().describe('to be on all day, in place of a time'), due: due.optional(), where: where.optional(), notes: z.string().max(100000).optional(), done: z.boolean().optional() }), steps: changed,
+    title: 'Change something', say: 'Change what something’s called, when or where it is, its notes, whether it’s done, or a planned ride’s route. Read it first. For a note, `notes` is all of its words: put more on the end and nothing’s taken away', scope: 'plans:write', destroys: true,
+    input: z.strictObject({ id, version, title: title.optional(), starts: starts.optional(), ends: Instant.optional(), day: Day.optional().describe('to be on all day, in place of a time'), due: due.optional(), where: where.optional(), notes: z.string().max(100000).optional(), done: z.boolean().optional(), route: id.optional().describe('for a ride that’s planned: the route to go by, from list_routes') }), steps: changed,
   },
   remove_item: { title: 'Remove something', say: 'Remove one thing. It always waits for them to say yes', scope: 'plans:write', destroys: true, input: z.strictObject({ id, version }), steps: (_a, i: { id: string; version: number }) => step({ do: 'remove', target: i.id, args: { version: i.version } }) },
   draft_message: {
@@ -114,26 +120,31 @@ export const assist: Record<string, Tool> = {
     input: z.strictObject({ plan: z.string().min(1).max(120).describe('its id'), steps: z.array(z.string().min(1).max(40)).min(1).max(20).optional().describe('only these') }),
   },
   check_change: { title: 'See what came of a change', say: 'Whether a change you put forward has been approved, and what was done', scope: 'plans:write', destroys: false, input: z.strictObject({ change }) },
+  list_changes: { title: 'See what’s waiting', say: 'Every change you put forward that still waits for their yes, newest first. One they’ve changed themselves is theirs by then, and isn’t here', scope: 'plans:write', destroys: false, input: z.strictObject({}), output: Waiting },
+  withdraw_change: { title: 'Take back a change', say: 'Take back a change you put forward that’s still waiting, when it’s wrong or isn’t wanted any more. To put another in its place, give the new one `instead` and don’t take it back first', scope: 'plans:write', destroys: false, input: z.strictObject({ change }) },
   undo_change: { title: 'Undo a change', say: 'Put back something you did at once. What they approved themselves, only they can undo', scope: 'plans:write', destroys: true, input: z.strictObject({ change }) },
 };
+
+// (any of them can take the place of one that's waiting, so that there are never two to choose from when only one's meant)
+for (const t of Object.values(assist)) if (t.steps) t.input = (t.input as z.ZodObject).extend({ instead: change.optional().describe('a change of yours that’s waiting, for this to take the place of') });
 
 /* ---- what came of it ---- */
 const STATE = { proposed: 'waiting', done: 'done', 'part-done': 'part-done', undone: 'undone', dismissed: 'declined', expired: 'expired' } as const satisfies Record<Seen['state'], Outcome['state']>;
 const isAsk = (s: Step[]) => s.length === 1 && s[0]!.do === 'create' && s[0]!.item?.type === 'event' && !!s[0]!.item.data.poll;
 export const openOf = (w: World, change: string) => `${w.own}/ask/plan/${change}`;
 /** What an app is told of its own change, in InFlite's words. If its person changed it since, that's how it stands and no more: `plan` isn't there. */
-export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'heed' | 'plan' | 'vote'>): Outcome {
+export function outcome(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'withdrawn' | 'once' | 'did' | 'back' | 'heed' | 'plan' | 'vote'>): Outcome {
   const back = s.back ?? [], state = back.length && s.state === 'done' ? 'part-done' : STATE[s.state], steps = s.plan?.steps ?? [], results = s.plan?.results ?? [], did = steps.filter((x) => s.did.includes(x.id)), items = results.flatMap((r) => r.ok && r.item && !back.includes(r.step) ? [r.item] : []), told = did.map((x) => x.say).join(' '), drafts = did.length > 0 && did.every((x) => x.do === 'draft'), who = a.name, way = results.find((r) => r.ok && r.item && !back.includes(r.step) && steps.some((x) => x.id === r.step && x.do === 'create' && x.item?.type === 'document' && x.item.data.kind === 'route'))?.item;
   const not = results.filter((r) => !r.ok).map((r) => `${steps.find((x) => x.id === r.step)?.say ?? 'One step'} ${r.message ?? 'It couldn’t be done.'}`).join(' ');
   // (once some of it's been put back: which, and what of the rest wasn't, and why)
   const left = did.filter((x) => !back.includes(x.id) && x.do !== 'draft').map((x) => `${x.say} ${/^Not put back\. (.*)$/s.exec(results.find((r) => r.step === x.id)?.message ?? '')?.[1] ?? ''}`.trim()).join(' '), were = did.filter((x) => back.includes(x.id)).map((x) => x.say).join(' ');
-  const say = back.length ? `Part of it has been put back.${were ? ` This has: ${were}` : ''}${left ? ` This hasn’t: ${left}` : ''}${not ? ` This was never done: ${not}` : ''}` : state === 'waiting' && isAsk(steps) && !not ? `Nobody’s been asked yet. ${who} chooses who, and says yes, in InFlite.` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
+  const say = back.length ? `Part of it has been put back.${were ? ` This has: ${were}` : ''}${left ? ` This hasn’t: ${left}` : ''}${not ? ` This was never done: ${not}` : ''}` : state === 'waiting' && isAsk(steps) && !not ? `Nobody’s been asked yet. ${who} chooses who, and says yes, in InFlite.` : state === 'waiting' ? `${who} has to say yes to this in InFlite, so nothing’s changed yet.${not ? ` It was tried, and couldn’t be done: ${not}` : ''}` : s.withdrawn ? 'You took this back, so nothing was done.' : state === 'declined' ? `${who} said no to this, so nothing was done.` : state === 'expired' ? 'It waited a week with no answer, so nothing was done. Ask again if it’s still wanted.' : state === 'undone' ? 'It’s been put back as it was.'
     : state === 'part-done' ? `Part of it was done.${told ? ` ${told}` : ''}${not ? ` This wasn’t: ${not}` : ''}` : drafts ? `It’s ready for ${who} to read and send. Nothing’s been sent.` : `${s.once === 1 ? 'Done.' : `${who} said yes, and it’s done.`}${told ? ` ${told}` : ''}${s.once === 1 ? ' undo_change puts it back.' : ''}`;
   return { state, change, say: s.heed && may(a, 'day:read') ? `${say} ${s.heed}` : say, ...(items.length === 1 && state !== 'undone' && !s.vote ? { item: items[0] } : {}), ...(state !== 'undone' && way ? { page: `${w.own}/fitness/routes/${encodeURIComponent(way)}` } : {}), ...(state === 'waiting' ? { open: openOf(w, change) } : {}) };
 }
 
 /** The same, and for a vote that's been put to people, what's come of it. Where it is, and what's been made of it, is never said: only its page is given. */
-export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'once' | 'did' | 'back' | 'heed' | 'plan' | 'vote'>): Promise<Outcome> {
+export async function came(w: World, a: Actor, change: string, s: Pick<Seen, 'state' | 'withdrawn' | 'once' | 'did' | 'back' | 'heed' | 'plan' | 'vote'>): Promise<Outcome> {
   if (!s.vote) return outcome(w, a, change, s); const vote = await send(w, 'asks.of', asSystem(a), { params: { id: change } }), who = a.name, others = vote.of === 1 ? 'one other person has' : `${vote.of} others have`;
   const say = vote.state === 'changed' ? `${who} said yes, and it’s been changed since you wrote it. What it says now is only in InFlite.` : vote.state === 'gone' ? `${who} said yes, but it isn’t there any more.` : `${who} said yes, and ${others} been asked.${vote.state === 'settled' ? ' It’s been settled since.' : ''} \`vote\` has how many of them can come to each time. InFlite never says who.`;
   return { state: 'done', change, say, open: openOf(w, change), vote };
@@ -184,16 +195,20 @@ export function taken(input: z.ZodType, args: Record<string, unknown>): unknown 
   throw i.code === 'unrecognized_keys' && !i.path.length ? new Refused('bad_request', `This takes only ${Object.keys((input as z.ZodObject).shape).join(', ')}.`) : new Refused('bad_request', i.code === 'custom' && !i.message.startsWith('Invalid') ? i.message : undefined, { field: i.path.map(String).join('.').slice(0, 100) || undefined });
 }
 /** Does what a tool of these was asked. `wrong`: it was refused, and the outcome says where the person can do it. */
-export async function assisted(w: World, a: Actor, name: string, args: Record<string, unknown>): Promise<{ out: Outcome; wrong?: true }> {
+export async function assisted(w: World, a: Actor, name: string, args: Record<string, unknown>): Promise<{ out: Outcome; wrong?: true } | { waiting: z.infer<typeof Waiting> }> {
   // (what's stopped, or was never allowed to put a change forward, does none of this: these have no route of their own to be held at)
   const t = assist[name]!; gate('plans.make', a); if (t.too && !may(a, t.too)) throw new Refused('not_allowed'); const said = taken(t.input, args);
   if (name === 'keep_plan') return { out: await keep(w, await withJob(w, a), said as { plan: string; steps?: string[] }) };
+  if (name === 'list_changes') { await limitTo(w.env, 'plans.one', counted(a), 60); const { changes } = await send(w, 'plans.waiting', asSystem(a)); return { waiting: { changes: changes.map(({ id: of, ...c }) => ({ change: of, ...c, open: openOf(w, of) })) } }; }
   if (!t.steps) {
-    const { change: of } = said as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); const s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }), out = await came(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
-    const no = (say: string) => ({ out: { ...out, say, open: openOf(w, of) }, wrong: true as const }); if (s.state !== 'done' && s.state !== 'part-done') return no('That hasn’t been done, so there’s nothing to undo.');
+    const { change: of } = said as { change: string }; await limitTo(w.env, 'plans.one', counted(a), 60); let s = await send(w, 'plans.one', asSystem(a), { params: { id: of } }); const out = await came(w, a, of, s); if (name === 'check_change' || s.state === 'undone') return { out };
+    const no = (say: string) => ({ out: { ...out, say, open: openOf(w, of) }, wrong: true as const });
+    // (what's been answered since is only said)
+    if (name === 'withdraw_change') { if (s.state === 'proposed') s = await send(w, 'plans.no', asSystem(a), { body: { id: of, withdraw: true } }); return { out: await came(w, a, of, s), ...(s.withdrawn ? {} : { wrong: true as const }) }; }
+    if (s.state !== 'done' && s.state !== 'part-done') return no('That hasn’t been done, so there’s nothing to undo.');
     if (s.once !== 1 || !atOnce(await withJob(w, a))) return no(`Only ${a.name} can undo that, in InFlite. Nothing’s been changed.`);
     try { return { out: outcome(w, a, of, await send(w, 'plans.back', asSystem(a), { body: { id: of } })) }; } catch (e) { if (!(e instanceof Refused) || e.code !== 'cannot') throw e; return no(e.message); }
   }
-  const input = said as { id?: string; space?: string }, was = name === 'change_item' ? (await perform(w, 'items.get', a, { params: { id: input.id }, query: {}, body: undefined }) as { item: Item }).item : undefined; if (input.space !== undefined) input.space = await spaceOf(w, a, input.space);
-  return { out: (await propose(w, a, { title: '', steps: await t.steps(a, input as never, was, w) })).out };
+  const { instead, ...input } = said as { id?: string; space?: string; instead?: string }, was = name === 'change_item' ? (await perform(w, 'items.get', a, { params: { id: input.id }, query: {}, body: undefined }) as { item: Item }).item : undefined; if (input.space !== undefined) input.space = await spaceOf(w, a, input.space);
+  return { out: (await propose(w, a, { title: '', ...only({ instead }), steps: await t.steps(a, input as never, was, w) })).out };
 }

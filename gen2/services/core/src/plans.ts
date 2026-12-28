@@ -5,7 +5,7 @@ import { hashText, iso, newId, spaceOf, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { ASKS, asking, isVote, namesOf, past, toSettle, voteOf } from './asks.ts';
 import { fitnessHome } from './fitness/home.ts';
-import { settingsOf } from './fitness/settings.ts';
+import { routeCalled } from './fitness/routes.ts'; import { settingsOf } from './fitness/settings.ts';
 import { gone, type Step } from './gone.ts';
 import { standing, undo } from './journal.ts';
 import { settle, vote } from './items.ts';
@@ -22,7 +22,7 @@ type Seen = Awaited<ReturnType<Core['plans.one']>>;
 type Result = NonNullable<Plan['results']>[number];
 interface PlanRow { id: string; account: string; title: string; asked: string | null; said: string | null; steps: string; state: Plan['state']; results: string; by: Plan['by']; mark: string | null; created: number; updated: number;
   /** the app or key that put it forward, by its access, and the app's name */ app: string | null; app_name: string | null; same: string | null; once: 1 | 2 | null; own: number | null; shown: 'form' | 'link' | 'card' | null; done: number | null; /** the one made in its place */ next: string | null; /** a person has changed it */ theirs: number | null; /** they could have been asked in the app itself */ chat: number | null; /** every step was said whole */ whole: number | null; /** the run of a job it was left by */ run: string | null;
-  /** what was asked for and the times found, when InFlite chose them: see ./wishes.ts */ wishes: string | null }
+  /** what was asked for and the times found, when InFlite chose them: see ./wishes.ts */ wishes: string | null; /** the app took it back itself, before it was answered */ withdrawn: number | null }
 /** How long a plan waits, and how many may: for each app, and for them. */
 const WAITS = 7 * 864e5, MOST = 50;
 /** The same asked for within this long is the same change. And how many steps an app may do in an hour without their yes in InFlite. */
@@ -92,7 +92,7 @@ async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
 /** A plan from an app or a key, said by InFlite: each step's line and the plan's name are written from what the steps would do, as
  *  each leaves things for the next, and hold nothing they won't do. What the app called them is kept as its own words. */
 async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }): Promise<{ title: string; said: string; steps: Step[]; whole: boolean }> {
-  const db = c.env.DB, { results: known } = await db.prepare(`SELECT DISTINCT account, name FROM members WHERE space IN (SELECT space FROM members WHERE account = ?1${within(c.actor, 'space')})`).bind(c.actor.account).all<{ account: string; name: string }>(), people = new Map(known.map((m) => [m.account, m.name] as const)).set(c.actor.account, 'you'), rows = new Map<string, Row | null>(), clock = { zone: c.actor.zone, year: String(c.now.getUTCFullYear()), who: (a: string) => people.get(a), called: (id: string) => rows.get(id)?.title }, names = new Map<string, Place>(), short: string[] = [], steps: Step[] = [], item = (r: Row) => toItem(r, c.actor);
+  const db = c.env.DB, { results: known } = await db.prepare(`SELECT DISTINCT account, name FROM members WHERE space IN (SELECT space FROM members WHERE account = ?1${within(c.actor, 'space')})`).bind(c.actor.account).all<{ account: string; name: string }>(), people = new Map(known.map((m) => [m.account, m.name] as const)).set(c.actor.account, 'you'), rows = new Map<string, Row | null>(), clock = { zone: c.actor.zone, year: String(c.now.getUTCFullYear()), who: (a: string) => people.get(a), called: (id: string) => rows.get(id)?.title ?? ways.get(id) }, /** routes that are there already, by name: only those whoever's asking may be told of */ ways = new Map<string, string>(), names = new Map<string, Place>(), short: string[] = [], steps: Step[] = [], item = (r: Row) => toItem(r, c.actor);
   const place = async (space: string): Promise<Place> => { let n = names.get(space); if (!n) names.set(space, n = space === c.actor.account ? { name: '', shared: false } : { name: await db.prepare('SELECT name FROM spaces WHERE id = ?1').bind(space).first<string>('name') ?? 'a shared space', shared: true }); return n; };
   let whole = true; for (const [i, s] of p.steps.entries()) {
     const wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field: `steps.${i}.${field}` }); }, base = { id: s.id, do: s.do, said: plainly(s.said ?? s.say, 300) || undefined };
@@ -115,6 +115,7 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     const starts = s.args?.starts as string, now: Row = { ...sensible(c, was, settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c))), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space');
       // (nor does an app put a vote to anyone by a change: what else is on it, or was cut from its line, would be theirs to read and never said to her)
       if (isApp(c.actor) && askedOf(now) !== null && (askedOf(now) !== askedOf(was) || now.space !== was.space || p.steps.slice(0, i).some((x) => x.do === 'create' && x.item?.id === id))) return wrong(VOTES, 'patch');
+    const way = s.patch?.data && 'route' in s.patch.data ? s.patch.data.route : undefined; if (typeof way === 'string' && !rows.has(way)) { const name = await routeCalled(c, way); if (name !== null) ways.set(way, name); else if (isApp(c.actor)) return wrong('That isn’t one of their routes. list_routes has them.', 'patch.data.route'); }
     const to = await place(now.space); rows.set(id, now);
     put(() => changedSaid(item(was), item(now), from, to, clock), shortSaid.changed(item(was), item(now), to), { target: id, ...(s.do === 'change' ? { patch: s.patch } : { args: { starts, version } }) });
   }
@@ -133,8 +134,8 @@ export const inJob = (app: string, account: string, now: string) => `EXISTS (SEL
 export function undone(p: string): string { return `(${p}.state = 'undone' OR ${p}.state IN ('done', 'part-done') AND EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.undoes IS NULL AND j.undone IS NULL))`; }
 /** Nothing it added is there any more. */
 const emptied = (p: string) => `(EXISTS (SELECT 1 FROM journal j WHERE j.plan = ${p}.id AND j.did = 'made' AND j.undoes IS NULL) AND NOT EXISTS (SELECT 1 FROM journal j JOIN items i ON i.id = j.item WHERE j.plan = ${p}.id AND j.did = 'made' AND j.undoes IS NULL AND i.deleted IS NULL))`;
-/** The last this app put forward that was the same, if it was lately, hasn't been changed for another, and what it did hasn't been undone or removed since. Each takes the account, the app, what's the same and since when. */
-const lately = (n: number) => `SELECT p.id FROM (SELECT * FROM plans WHERE account = ?${n} AND app = ?${n + 1} AND same = ?${n + 2} AND created > ?${n + 3} AND next IS NULL ORDER BY rowid DESC LIMIT 1) p WHERE NOT ${undone('p')} AND NOT ${emptied('p')}`;
+/** The last this app put forward that was the same, if it was lately, hasn't been changed for another or taken back, and what it did hasn't been undone or removed since. Each takes the account, the app, what's the same and since when. */
+const lately = (n: number) => `SELECT p.id FROM (SELECT * FROM plans WHERE account = ?${n} AND app = ?${n + 1} AND same = ?${n + 2} AND created > ?${n + 3} AND next IS NULL ORDER BY rowid DESC LIMIT 1) p WHERE p.withdrawn IS NULL AND NOT ${undone('p')} AND NOT ${emptied('p')}`;
 /** Null when there's one like it already: the same mark, or the same from the same app within ten minutes. It's one statement, so two at one moment make one. */
 async function add(c: Ctx, p: New): Promise<PlanRow | null> {
   const id = newId('pln'), row = await (p.app && p.same ? put(c, id, p, `NOT EXISTS (${lately(FREE)})`, c.actor.account, p.app, p.same, +c.now - AGAIN) : put(c, id, p, 'true')).first<PlanRow>(); if (row) c.touch(c.actor.account); return row;
@@ -219,7 +220,7 @@ async function carry(c: Ctx, row: PlanRow, only: string[] | undefined, once: 1 |
   }
   c.touch(c.actor.account); return true;
 }
-async function dismissed(c: Ctx, id: string): Promise<void> { await c.env.DB.prepare("UPDATE plans SET state = 'dismissed', asked = NULL, updated = ?2 WHERE id = ?1 AND state = 'proposed'").bind(id, +c.now).run(); await forgotten(c.env.DB, id).run(); c.touch(c.actor.account); }
+async function dismissed(c: Ctx, id: string, withdrawn = false): Promise<void> { await c.env.DB.prepare("UPDATE plans SET state = 'dismissed', asked = NULL, updated = ?2, withdrawn = ?3 WHERE id = ?1 AND state = 'proposed'").bind(id, +c.now, withdrawn ? 1 : null).run(); await forgotten(c.env.DB, id).run(); c.touch(c.actor.account); }
 /** It's being done this moment. (One that stopped half way isn't, after a while) */
 const underWay = (p: PlanRow) => p.state === 'part-done' && p.results === '[]' && Date.now() - p.updated < 30e3, STILL = () => new Refused('busy', 'That’s still being done.', { retry: 2 });
 /** Puts back all of it that can be. */
@@ -282,7 +283,7 @@ async function heed(c: Ctx, steps: Step[]): Promise<{ heed?: string }> {
 }
 async function seen(c: Ctx, id: string): Promise<Seen> {
   const h = await heard(c, id), { now, state, did, back } = h, shown = now.shown ?? h.own.shown, all = JSON.parse(now.steps) as Step[], steps = state === 'proposed' ? all : [], /** whether it can still be put back turns on whether anybody's answered */ asked = all.some(asksOthers), stands = state === 'done' || state === 'part-done' ? all.filter((s) => did.includes(s.id) && !back.includes(s.id)) : steps;
-  return { state, ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(state === 'done' || state === 'part-done' ? isVote(all) && isVote(JSON.parse(h.own.steps) as Step[]) && { vote: true as const } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h), ...(asked ? {} : await sinceOf(c, h)), ...await heed(c, stands) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
+  return { state, ...(now.withdrawn ? { withdrawn: true as const } : {}), ...(now.done === null ? {} : { done: iso(now.done) }), once: now.once ?? 0, ...(shown ? { shown } : {}), ...(state === 'proposed' && !now.theirs ? { own: await allOwn(c, JSON.parse(now.steps) as Step[]) } : {}), did, ...(back.length && state !== 'undone' ? { back } : {}), ...(state === 'done' || state === 'part-done' ? isVote(all) && isVote(JSON.parse(h.own.steps) as Step[]) && { vote: true as const } : {}), ...(!now.theirs && await inSight(c, now) ? { plan: await forApp(c, h), ...(asked ? {} : await sinceOf(c, h)), ...await heed(c, stands) } : {}), ...(state === 'proposed' ? { whole: saidWhole(now) } : {}), ...(adds(steps) ? { trains: await makesWay(c, steps) } : {}) };
 }
 /** As the person whose app it is. What the app isn't given is still out of reach, so nothing's done with what it couldn't have put forward. */
 const asPerson = (c: Ctx): Ctx => ({ ...c, actor: { ...c.actor, via: 'session', fresh: false, scopes: '*' } });
@@ -313,7 +314,7 @@ const renamed = (was: Step[], now: Step[], theirs: boolean) => now.map((s) => { 
 /** Whether all it does is add things. A yes in the app itself is for nothing else: what's there already is changed by a yes in InFlite. */
 const isNew = (row: { steps: string }) => (JSON.parse(row.steps) as Step[]).every((s) => s.do === 'create');
 
-export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.approve' | 'plans.undo' | 'plans.dismiss' | 'plans.one' | 'plans.yes' | 'plans.shown' | 'plans.no' | 'plans.back'> = {
+export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.approve' | 'plans.undo' | 'plans.dismiss' | 'plans.one' | 'plans.yes' | 'plans.shown' | 'plans.no' | 'plans.waiting' | 'plans.back'> = {
   async 'plans.make'(c) {
     const db = c.env.DB, p = c.body, app = isApp(c.actor), old = p.instead ? app ? await itsOwn(c, p.instead) : await one(c, p.instead) : null;
     /** The newest that took its place, for the app whose it is. */
@@ -353,11 +354,11 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
   /** For someone looking back over what an app has done: a thing that's gone, or isn't theirs to see, isn't in the answer. */
   async 'titles'(c) {
     const db = c.env.DB, me = c.actor.account, spaces = await visible(db, c.actor), its = JSON.stringify(spaces), { results: items } = await db.prepare('SELECT id, title, sealed FROM items WHERE id IN (SELECT value FROM json_each(?1)) AND deleted IS NULL AND space IN (SELECT value FROM json_each(?2)) UNION ALL SELECT account, min(name), 0 FROM members WHERE account IN (SELECT value FROM json_each(?1)) AND space IN (SELECT value FROM json_each(?2)) GROUP BY account').bind(JSON.stringify(c.body.items), its).all<{ id: string; title: string; sealed: number }>();
-    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.steps, p.state, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'steps' | 'state' | 'created'> & { top: string; back: number }>();
+    const { results: all } = await db.prepare(`WITH RECURSIVE w (top, id) AS (SELECT id, id FROM plans WHERE account = ?2 AND id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT w.top, p.next FROM w JOIN plans p ON p.id = w.id WHERE p.next IS NOT NULL) SELECT w.top, p.id, p.title, p.steps, p.state, p.withdrawn, p.created, ${undone('p')} AS back FROM w JOIN plans p ON p.id = w.id AND p.next IS NULL AND p.account = ?2`).bind(JSON.stringify(c.body.plans), me).all<Pick<PlanRow, 'id' | 'title' | 'steps' | 'state' | 'created' | 'withdrawn'> & { top: string; back: number }>();
     // (what a change is called has the names of things in it, as they were. Where one of those is somewhere they've left, or isn't to be found, it isn't said)
     const steps = new Map(all.map((p) => [p.id, JSON.parse(p.steps) as Step[]])), had = await findAll(db, [...steps.values()].flat().flatMap((s) => s.target ?? [])), theirs = (space?: string) => space === undefined || spaces.includes(spaceOf(c.actor, space));
     const open = (of: Step[]) => of.every((s) => theirs(s.item?.space) && theirs(s.patch?.space) && (!s.target || of.some((x) => x.item?.id === s.target) || had.has(s.target) && theirs(had.get(s.target)!.space)));
-    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: open(steps.get(p.id)!) ? p.title : '', state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state })) };
+    return { items: items.map((i) => ({ id: i.id, title: i.sealed ? 'a sealed note' : i.title || 'Untitled' })), plans: all.map((p) => ({ id: p.top, now: p.id, title: open(steps.get(p.id)!) ? p.title : '', state: p.back ? 'undone' : p.state === 'proposed' && p.created < +c.now - WAITS ? 'expired' : p.state, ...(p.withdrawn ? { withdrawn: true as const } : {}) })) };
   },
   async 'plans.one'(c) { return seen(c, c.params.id); },
   async 'plans.yes'(c) {
@@ -377,7 +378,15 @@ export const plans: Pick<Core, 'titles' | 'plans.make' | 'plans.list' | 'plans.a
     const { id, how, chat } = c.body, row = await itsOwn(c, id); if (chat && isNew(row)) await c.env.DB.prepare("UPDATE plans SET chat = 1 WHERE id = ?1 AND state = 'proposed'").bind(row.id).run();
     if (!how) return { first: false }; return { first: !!await c.env.DB.prepare("UPDATE plans SET shown = ?2 WHERE id = ?1 AND shown IS NULL AND state = 'proposed' AND next IS NULL AND created > ?3 RETURNING id").bind(row.id, how, +c.now - WAITS).first() };
   },
-  async 'plans.no'(c) { const row = await itsOwn(c, c.body.id); await dismissed(c, row.id); return seen(c, row.id); },
+  async 'plans.no'(c) {
+    const row = await itsOwn(c, c.body.id); if (!c.body.withdraw) { await dismissed(c, row.id); return seen(c, row.id); }
+    // (the newest in its place, so that nothing it's taken back is still there to be said yes to. One its person has changed is theirs by now, and what a finished job left is theirs to keep or not)
+    const { now } = await heard(c, row.id); if (now.theirs) throw new Refused('changed_elsewhere', `${c.actor.name} has changed that one in InFlite, so it’s theirs to answer now.`); if (now.state === 'proposed') { await runOf(c, now); await dismissed(c, now.id, true); } return seen(c, row.id);
+  },
+  async 'plans.waiting'(c) {
+    const { results } = await c.env.DB.prepare(`SELECT * FROM plans WHERE account = ?1 AND app = ?2 AND state = 'proposed' AND next IS NULL AND theirs IS NULL AND created > ?3 ORDER BY created DESC, rowid DESC LIMIT ${MOST}`).bind(c.actor.account, c.actor.access, +c.now - WAITS).all<PlanRow>(), can = await Promise.all(results.map((r) => inSight(c, r)));
+    return { changes: results.filter((_, i) => can[i]).map((r) => ({ id: r.id, title: r.title, steps: (JSON.parse(r.steps) as Step[]).map((s) => s.say), asked: iso(r.created) })) };
+  },
   async 'plans.back'(c) {
     const h = await heard(c, (await itsOwn(c, c.body.id)).id), { now } = h; if (h.state === 'undone') return seen(c, c.body.id);
     if (!now.once) throw new Refused('not_allowed', `${c.actor.name} said yes to that in InFlite, so only they can undo it, there.`);

@@ -10,7 +10,7 @@ const THING = /^(itm|plc|per)_(?!gen1-)/;
 const GONE = 'something that’s since been removed', count = (n: number, one: string, many = `${one}s`) => n === 1 ? `1 ${one}` : `${n} ${many}`, on = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.parse(day));
 const CHANGE: Record<Change['state'], string> = { proposed: 'Asked for a change, and it’s waiting for you', done: 'Made a change', 'part-done': 'Made part of a change', undone: 'Made a change, and it’s been undone', dismissed: 'Asked for a change, and you said no', expired: 'Asked for a change, and it wasn’t answered' };
 function saidOf(r: Row, plan?: Change): string {
-  const { from, to, n } = r.about; if (r.route === 'plans.make') return plan ? CHANGE[plan.state] : 'Asked for a change';
+  const { from, to, n } = r.about; if (r.route === 'plans.make') return plan?.withdrawn ? 'Asked for a change, and took it back' : plan ? CHANGE[plan.state] : 'Asked for a change';
   const days = !from ? '' : to && to !== from ? `, ${on(from)} to ${on(to)}` : `, ${on(from)}`; return r.route === 'search' && n !== undefined ? `Searched, and found ${n ? count(n, 'thing') : 'nothing'}` : r.route === 'mail.list' && n !== undefined ? `Looked through ${count(n, 'conversation')} in your mail` : `${r.say}${days}`;
 }
 export const did: Special = {

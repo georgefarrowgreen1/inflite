@@ -231,7 +231,9 @@ export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clo
     const lines = had || key === 'split' || key === 'owed' ? inside(was, now, key, a, v, c, room) : null; if (lines && (Array.isArray(a ?? v) || !nothing(v))) { all.push(...lines, ...besides(now, key, a ?? '', v, room)); continue; } if (!had && wordless(now, key, v)) { all.push(...besides(now, key, a ?? '', v, room)); continue; }
     const x = room.each > 0 && valueOf(now, key, v, c, room); all.push(nothing(v) ? `clear its ${name}` : x ? `${had ? 'change' : 'set'} its ${name} to ${x}` : `${had ? 'change' : 'set'} its ${name}`); all.push(...besides(now, key, a ?? '', v, room));
   }
-  if (!same(was.links, now.links)) all.push(now.links.length ? partly(`change what it’s linked to, to ${count(now.links.length, 'thing')}`) : 'take off everything it’s linked to');
+  // (a ride's route is said as its route, and so is the one it takes the place of)
+  const via = was.type === 'activity' && now.type === 'activity' && now.data.route && was.data.route !== now.data.route && c.called?.(now.data.route) !== undefined ? [was.data.route, now.data.route] : [], but = (l: string[]) => l.filter((x) => !via.includes(x));
+  if (!same(but(was.links), but(now.links))) all.push(now.links.length ? partly(`change what it’s linked to, to ${count(now.links.length, 'thing')}`) : 'take off everything it’s linked to');
   return all.length ? `Change ${named(was)}: ${listOf(all)}.${tells(was, now) ? TOLD : ''}` : `Leave ${named(was)} as it is.`;
 });
 export const removedSaid = (i: Item, from: Place) => `Remove ${named(i)}${from.shared ? ` from ${plainly(from.name)}, for everyone in it` : ''}.${wasAsked(i) ? TOLD : ''}`;

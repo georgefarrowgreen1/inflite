@@ -1,8 +1,8 @@
 // Planning a ride for an assistant. It says where in words, as its person did, and InFlite finds the places, plans the way and says how it is. Where it
 // goes is never sent: that's drawn in InFlite, and kept only by a plan with the route in it, which is planned again here and so is never the assistant's own.
-import { Instant, Refused, RouteBy, may, type Actor, type AnswerOf, type Plan as PlanOut } from '@inflite/contract';
+import { Instant, Refused, RouteBy, may, type Actor, type AnswerOf, type Item, type Plan as PlanOut } from '@inflite/contract';
 import { z } from 'zod';
-import { asSystem, send } from './calls.ts';
+import { asSystem, perform, send } from './calls.ts';
 import type { World } from './env.ts';
 
 type Step = z.infer<typeof PlanOut>['steps'][number]; type Said = AnswerOf<'routes.said'>; type Found = AnswerOf<'weather.find'>['places'][number];
@@ -14,7 +14,7 @@ const asked = {
   by: RouteBy.default('quiet').describe('road: the quickest for a road bike; quiet: quiet roads; gravel; mtb'), rough: z.boolean().optional().describe('unpaved roads are all right, on road or quiet'), again: z.int().min(0).max(1000).optional().describe('another number finds other loops'),
 };
 export const Ask = z.strictObject(asked);
-export const Keep = z.strictObject({ ...asked, choice: z.int().min(1).max(3).default(1).describe('which of the ways plan_route found'), title: z.string().trim().min(1).max(200).optional().describe('what to call it'), starts: Instant.optional().describe('to plan a ride on it as well: when, with its offset, as 2027-01-05T09:00:00+00:00') });
+export const Keep = z.strictObject({ ...asked, choice: z.int().min(1).max(3).default(1).describe('which of the ways plan_route found'), title: z.string().trim().min(1).max(200).optional().describe('what to call it'), starts: Instant.optional().describe('to plan a ride on it as well: when, with its offset, as 2027-01-05T09:00:00+00:00'), session: z.string().min(1).max(60).optional().describe('to put it on a ride that’s planned already, in place of `starts`: the id of that ride') });
 type Ask = z.infer<typeof Ask>; type Keep = z.infer<typeof Keep>;
 export const Answer = z.object({
   say: z.string(), places: z.array(z.object({ asked: z.string(), found: z.string() })).describe('what each was taken to be. Check them: there may be another of that name'),
@@ -63,11 +63,16 @@ export async function planned(w: World, a: Actor, i: Ask): Promise<z.infer<typeo
   return { say, places: p.spots.slice(0, p.back ? -1 : undefined).map((s) => ({ asked: s.said, found: s.full })), credit: p.credit,
     ways: p.ways.map((x, n) => ({ choice: n + 1, ...(x.name ? { like: x.name } : {}), km: kms(x.distance), climb: x.climb, minutes: x.minutes, unpaved: kms(x.unpaved), main_roads: kms(x.busy), at: p.spots.flatMap((s, k) => k && x.through[k] !== undefined ? [{ place: s.name || s.said, km: kms(x.through[k]) }] : []) })) };
 }
+/** What puts a route on a ride that's planned, as InFlite's own screens do it: it's the ride's route, and linked to it, in place of any it had. */
+export async function onto(w: World, a: Actor, ride: string, route: string, field: string, was?: Item): Promise<Omit<Step, 'say'>> {
+  const it = was ?? (await perform(w, 'items.get', a, { params: { id: ride }, query: {}, body: undefined }) as { item: Item }).item; if (it.type !== 'activity' || it.data.sport !== 'ride' || !it.data.planned || it.data.done || it.data.indoor) return wrong('Only a ride that’s planned, and is outdoors, can have a route put on it.', field);
+  return { id: '2', do: 'change', target: it.id, patch: { version: it.version, data: { route }, links: [...it.links.filter((l) => l !== it.data.route && l !== route), route] } as Step['patch'] };
+}
 /** The steps that keep one: the route, as if it had been planned in InFlite, and the ride that's to go that way. */
 export async function kept(w: World, a: Actor, i: Keep): Promise<Omit<Step, 'say'>[]> {
-  const { choice, title, starts, ...ask } = i; if (starts && Date.parse(starts) < Date.now()) wrong('That time has gone. Choose a later one.', 'starts');
-  const p = await find(w, a, ask, { pick: choice - 1, ...(title ? { title } : {}) }), way = p.ways[choice - 1], id = 'itm_theroute'; if (!way || !p.route) return wrong(p.ways.length === 1 ? 'There’s only one way. Leave `choice` out.' : `There are ${p.ways.length} to choose from.`, 'choice');
-  const steps: Omit<Step, 'say'>[] = [{ id: '1', do: 'create', item: { ...p.route, id } as Step['item'] }]; if (!starts) return steps;
+  const { choice, title, starts, session, ...ask } = i, id = 'itm_theroute'; if (starts && session) wrong('Give a time for a new ride, or the ride it’s for, and not both.', 'session'); if (starts && Date.parse(starts) < Date.now()) wrong('That time has gone. Choose a later one.', 'starts'); const on = session ? await onto(w, a, session, id, 'session') : null;
+  const p = await find(w, a, ask, { pick: choice - 1, ...(title ? { title } : {}) }), way = p.ways[choice - 1]; if (!way || !p.route) return wrong(p.ways.length === 1 ? 'There’s only one way. Leave `choice` out.' : `There are ${p.ways.length} to choose from.`, 'choice');
+  const steps: Omit<Step, 'say'>[] = [{ id: '1', do: 'create', item: { ...p.route, id } as Step['item'] }]; if (on) return [...steps, on]; if (!starts) return steps;
   const { minutes } = way, ride = { type: 'activity', title: p.route.title, starts, ends: new Date(Date.parse(starts) + minutes * 60e3).toISOString(), links: [id], data: { sport: 'ride', planned: true, done: false, minutes, distance: way.distance, climb: way.climb, route: id } };
   return [...steps, { id: '2', do: 'create', item: ride as Step['item'] }];
 }

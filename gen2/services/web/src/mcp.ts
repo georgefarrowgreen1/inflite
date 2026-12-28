@@ -36,7 +36,7 @@ export const tools = new Map<string, Tool>((Object.entries(routes) as [RouteName
 }));
 
 /** The ones that put one change forward, or say how it went. These alone say what they'll answer with: the rest would be longer than all they answer. */
-const changes = new Map(Object.entries(assist).map(([name, t]) => [name, { t, about: { name, title: t.title, description: `${t.say}.`, inputSchema: schema(t.input, 'input'), outputSchema: schema(t.output ?? Outcome, 'output'), annotations: { readOnlyHint: name === 'check_change', destructiveHint: t.destroys, idempotentHint: !t.steps, openWorldHint: false } } }]));
+const changes = new Map(Object.entries(assist).map(([name, t]) => [name, { t, about: { name, title: t.title, description: `${t.say}.`, inputSchema: schema(t.input, 'input'), outputSchema: schema(t.output ?? Outcome, 'output'), annotations: { readOnlyHint: name === 'check_change' || name === 'list_changes', destructiveHint: t.destroys, idempotentHint: !t.steps, openWorldHint: false } } }]));
 
 /** And the ones for jobs, which answer in shapes of their own. */
 const doing = Object.entries(works).map(([name, t]) => ({ t, about: { name, title: t.title, description: `${t.say}.`, inputSchema: schema(t.input, 'input'), outputSchema: schema(t.output, 'output'), annotations: { readOnlyHint: t.reads, destructiveHint: false, idempotentHint: name !== 'suggest_job', openWorldHint: false } } }));
@@ -77,7 +77,7 @@ async function use(w: World, a: Actor, params: Record<string, unknown>, waits?: 
   const came = async (out: Outcome, plan?: unknown) => { const x = out.state === 'waiting' ? await waits?.(out) : null; return !x ? answered({ ...out, ...(plan ? { plan } : {}) }) : 'asks' in x ? x.asks : answered({ ...x.out, ...(plan ? { plan: x.plan ?? plan } : {}) }, x.wrong ? { isError: true } : {}); };
   try {
     if (work) { const body = await worked(w, a, name, args); await used(w, a, works[name]!.as, about(works[name]!.as, args, body)); return answered(body); }
-    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps || name === 'keep_plan') { await used(w, a, 'plans.make', { ids: [out.change] }); const { rest } = out as { rest?: { id: string } }; if (rest && out.state !== 'waiting') await used(w, a, 'plans.make', { ids: [rest.id] }); } else if (name === 'undo_change' && !wrong) await used(w, a, 'journal.undo', { ids: [out.change] }); return own!.t.steps ? await came(out) : answered(out, wrong ? { isError: true } : {}); }
+    if (!t) { const r = await assisted(w, a, name, args); if ('waiting' in r) return answered(r.waiting); const { out, wrong } = r; if (own!.t.steps || name === 'keep_plan') { await used(w, a, 'plans.make', { ids: [out.change] }); const { rest } = out as { rest?: { id: string } }; if (rest && out.state !== 'waiting') await used(w, a, 'plans.make', { ids: [rest.id] }); } else if (name === 'undo_change' && !wrong) await used(w, a, 'journal.undo', { ids: [out.change] }); return own!.t.steps ? await came(out) : answered(out, wrong ? { isError: true } : {}); }
     if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); await used(w, a, t.name, { ids: [out.change] }); return await came(out, plan); }
     const params = pick(t.parts.params), query = pick(t.parts.query), whole = await perform(w, t.name, t.name === 'plans.wish' ? await withJob(w, a) : a, { params, query, body: t.spec.body ? pick(t.parts.body) : undefined }), body = lean(t.name, whole, { ...params, ...query });
     // (what it isn't sent, it hasn't opened)
