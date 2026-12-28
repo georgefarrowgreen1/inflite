@@ -59,15 +59,15 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message', changes = !fixed && !!(kind || changesHere(item)), settles = item.type === 'event' && !!item.data.poll && !item.data.poll.settled, there = item.type === 'activity' && webOf(item.data.outside),
     // (what's been done stays theirs: its figures only go to a space made plain, by sharing it)
     shares = moves && item.type === 'activity' && !item.data.planned && item.space === 'me', ways = f ? f.main : there ? [<Out key="there" href={there} glyph="link">Open it where it was recorded</Out>] : [];
-  const first = acts.slice(0, 2 - Math.min(ways.length, 1)), near = changes && first.length + ways.length < 2, main = (first.length > 0 || ways.length > 0 || near) && <><Acts actions={first} title={item.title} main={!settles && !file} />{ways}{near && <Button onClick={() => set('change')}>Change</Button>}</>;
-  const more: MenuItem[] = [...f?.more ?? [], ...(fixed ? [...out.menu, ...chat.entry] : [...acts.slice(first.length).map((x): MenuItem => x.href && !x.route ? { label: x.label, href: x.href } : { label: x.label, onPick: () => { void act(x, item.title); } }), ...(changes && !near ? [{ label: 'Change', glyph: 'edit' as const, onPick: () => set('change') }] : []), ...(moves ? [{ label: shares ? 'Share' : 'Who can see it', glyph: 'people' as const, onPick: () => set(shares ? 'share' : 'move') }] : []),
+  const first = acts.slice(0, 2 - Math.min(ways.length, 1)), leaf = item.type === 'event' ? leafOf(item, a, on) : null, near = changes && !leaf && first.length + ways.length < 2, main = (first.length > 0 || ways.length > 0 || near) && <><Acts actions={first} title={item.title} main={!settles && !file} />{ways}{near && <Button onClick={() => set('change')}>Change</Button>}</>;
+  const more: MenuItem[] = [...f?.more ?? [], ...(fixed ? [...out.menu, ...chat.entry] : [...acts.slice(first.length).map((x): MenuItem => x.href && !x.route ? { label: x.label, href: x.href } : { label: x.label, onPick: () => { void act(x, item.title); } }), ...(changes && !near && !leaf ? [{ label: 'Change', glyph: 'edit' as const, onPick: () => set('change') }] : []), ...(moves ? [{ label: shares ? 'Share' : 'Who can see it', glyph: 'people' as const, onPick: () => set(shares ? 'share' : 'move') }] : []),
     ...(item.type !== 'message' ? [{ label: 'Link something', glyph: 'link' as const, onPick: () => set('link') }] : []), ...out.menu, ...chat.entry, { label: 'Remove', glyph: 'bin' as const, onPick: () => again ? set('remove') : remove() }])];
   // (a to-do with no day would lead with its notes, which are here in full)
   const lead = item.type === 'task' && !item.data.due && !item.data.done ? '' : leadOf(item, a, { on, linked, told, drawn: !item.sealed });
-  return <Detail title={item.title || 'Untitled'} lead={lead || undefined} from={footOf(item, spaces, who)}
+  return <Detail title={item.title || 'Untitled'} lead={leaf ? <When of={leaf} /> : lead || undefined} mark={leaf && <LeafTile of={leaf} />} end={leaf && changes && <Button kind="plain" onClick={() => set('change')}>Change</Button>} from={footOf(item, spaces, who)}
     main={main} more={more}>
     {!saidSo && <LookOnly item={item} />}<Because item={item} />
-    <Pictured item={item} on={on} linked={linked} mine={!fixed} sky={sky} />{f?.body}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
+    <Pictured item={item} on={on} linked={linked} mine={!fixed} sky={sky} headed={!!leaf} />{f?.body}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
     <Known facts={[...facts, ...(weather && !told ? [{ name: 'The weather then', text: weatherSaid(weather) }] : [])]} />
     {item.type === 'event' && item.data.asked && <WhoIsComing item={item.source === 'mail' && item.ref || item.id} />}
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}
@@ -78,13 +78,15 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   return file ? <WithFile item={file} folder={folder} fixed={!!fixed} onShare={() => set('move')}>{page}</WithFile> : page(null);
 }
 
+type Leaf = NonNullable<ReturnType<typeof leafOf>>;
+const LeafTile = ({ of }: { of: Leaf }) => <DateTile weekday={of.weekday} date={of.date} month={of.month} label={of.label} />, When = ({ of }: { of: Leaf }) => <>{[of.near, of.hours].filter(Boolean).join(', ')}</>;
 /** What it looks like: its day and hours, a session's shape, how far and how hard, where it goes or is, and the weather out there. */
-function Pictured({ item, on, linked, mine, sky }: { item: Item; on?: string; linked: Brief[]; mine: boolean; sky?: Sky }) {
+function Pictured({ item, on, linked, mine, sky, headed }: { item: Item; on?: string; linked: Brief[]; mine: boolean; sky?: Sky; /** its day and hours are at the top already */ headed: boolean }) {
   const { zone, now, today } = useNow(), can = picturesOf(item, mine), way = useItem(can.route ?? null).item, route = way?.type === 'document' && !way.sealed ? way.data : undefined, place = usePlace(can.place, linked), a = { zone, now }, leaf = leafOf(item, a, on), figures = figuresOf(item, route);
   const day = dayOf(item, a, on), goes = !!can.route && (way === undefined || !!route?.line), Parts = useParts(!!(can.session && day || goes || can.went || place)), out = item.type === 'activity' && item.data.planned && !item.data.done && !item.data.indoor && OUTSIDE.has(item.data.sport) && !!day && day >= today, hours = out && sky ? strip(sky.hours, now, day === today) : [];
   // (a chart or a map that's on its way has its room kept, and one that never came is left out: what's in words is there without it)
   const shape = !can.session || !day || Parts === null ? null : Parts ? <Parts.SessionShape id={item.id} day={day} /> : <Waiting lines={3} label="Drawing the session" />;
-  return <>{leaf ? <Drawn lead={<DateTile weekday={leaf.weekday} date={leaf.date} month={leaf.month} label={leaf.label} />} title={leaf.hours ?? leaf.near ?? leaf.label} detail={leaf.hours && leaf.near} picture={shape} figures={figures} /> : figures.length > 0 && <Figures>{figures.map((x) => <Figure key={x.name} value={[x.value, x.unit].filter(Boolean).join(' ')}>{x.name}</Figure>)}</Figures>}
+  return <>{leaf && !headed ? <Drawn lead={<LeafTile of={leaf} />} title={leaf.hours ?? leaf.near ?? leaf.label} detail={leaf.hours && leaf.near} picture={shape} figures={figures} /> : figures.length > 0 && <Figures>{figures.map((x) => <Figure key={x.name} value={[x.value, x.unit].filter(Boolean).join(' ')}>{x.name}</Figure>)}</Figures>}
     {goes && Parts !== null && (Parts && way ? <Parts.RouteDrawn id={way.id} /> : <MapPlace size="card" />)}{can.went && Parts && <Parts.WentDrawn id={item.id} title={item.title} />}{place && Parts !== null && (Parts ? <Parts.PlaceDrawn place={place} /> : <MapPlace size="card" />)}
     {hours.length > 0 && <div><Label>Weather</Label><WeatherStrip hours={hours} label="The weather that day, hour by hour" /></div>}</>;
 }

@@ -1,7 +1,7 @@
 // Who's coming to something others were asked to by email, and what a letter asks of their day.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
-import { Asks, Avatar, Button, Label, Row, Rows, Stack, Text, say } from '@inflite/ui';
+import { Asks, Avatar, Button, Glyph, Label, Line, Row, Rows, Stack, Text, say } from '@inflite/ui';
 import { answer, useRoute } from '../../data.ts';
 import { plain, said, shortName, type Draft, type Letter } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
@@ -12,11 +12,11 @@ import { freeTimes, type Plan } from './plan.tsx';
 export type Ask = AnswerOf<'mail.asked'>['asks'][number];
 const says = (a: Ask, g: Ask['guests'][number]) => !g.reached ? 'It didn’t reach them' : g.answer === 'yes' ? 'Coming' : g.answer === 'no' ? a.times ? 'None suit' : 'Can’t make it' : a.off ? 'Told it’s off' : 'Hasn’t said';
 /** Everyone who was asked, and what they've said. */
-export const Guests = ({ of }: { of: Ask }) => <Rows>{of.guests.map((g) => <Row key={g.id} wrap lead={<Avatar id={g.address} name={plain(g.name) || g.address} />} title={plain(g.name) || plain(g.address)} detail={g.note ? `“${plain(g.note)}”` : undefined} end={<Text as="span" tone={g.answer === 'yes' ? undefined : 'mut'} strong={g.answer === 'yes'}>{says(of, g)}</Text>} />)}</Rows>;
+export const Guests = ({ of }: { of: Ask }) => <Rows>{of.guests.map((g) => <Row key={g.id} wrap lead={<Avatar id={g.address} name={plain(g.name) || g.address} />} title={plain(g.name) || plain(g.address)} detail={g.note ? `“${plain(g.note)}”` : undefined} end={g.answer === 'yes' ? <Line gap={1}><Glyph name="check" /><Text as="span" tone="good" strong>{says(of, g)}</Text></Line> : <Text as="span" tone="mut">{says(of, g)}</Text>} />)}</Rows>;
 /** On the event's own page. */
 export function WhoIsComing({ item }: { item: string }) {
   const r = useRoute('mail.asked', { query: { item } }), all = r.data?.asks.filter((a) => a.guests.length) ?? []; if (!all.length) return null; const on = all.some((a) => !a.off && !a.over);
-  return <div><Label>Who’s coming</Label><Stack gap={2}>{all.map((a) => <Guests key={a.id} of={a} />)}{on && <Text size={2} tone="mut">Move this or call it off, and everyone you asked is told.</Text>}</Stack></div>;
+  return <div><Label>Who’s coming</Label><Stack gap={2}>{all.map((a) => <Guests key={a.id} of={a} />)}{on && <Text size={2} tone="mut">They’re told if you move it or call it off.</Text>}</Stack></div>;
 }
 
 const asPage = (text: string) => ({ text, html: text.split('\n').map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '<br>'}</p>`).join('') });

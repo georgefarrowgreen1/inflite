@@ -371,8 +371,13 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-detail { display: grid; gap: var(--s4); align-content: start; }
 /* (what it's called, and whatever else can be done with it, on one line) */
 .i-detail-h { display: flex; gap: var(--s2); align-items: flex-start; justify-content: space-between; }
-.i-detail-h > :first-child { flex: 1; }
-.i-detail-h > .i-anchor { margin: -8px -10px -8px 0; }
+.i-detail-h > :has(> h2) { flex: 1; min-width: 0; }
+.i-detail-h > .i-anchor { margin: var(--up, -8px) -10px -8px 0; } .i-detail-h > .i-btn { margin: var(--up, -8px) 0 -8px; }
+/* (where there's a way back over it, they're beside that, and its name has the line to itself) */
+:is(.i-back + .i-detail, .i-back + * > .i-detail:first-child) { --up: calc(-1 * var(--tap)); } @media (min-width: 1080px) { :is(.i-back + .i-detail, .i-back + * > .i-detail:first-child) { --up: -8px; } }
+/* (what stands in front of its name, as its day does, with when it is beside it) */
+.i-drawn-date + div > p { font-size: var(--t4); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; } .i-drawn-date + div { align-self: center; margin-inline-start: var(--s1); } .i-drawn-date + div > h2 { font-size: var(--t6); }
+.i-detail > div > .i-lb { padding-inline: 0; }
 .i-detail-h > .i-anchor > .i-round { background: none; }
 .i-acts-main { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .i-detail-h h2 { font-size: var(--t5); letter-spacing: -.02em; font-weight: 700; line-height: 1.15; }

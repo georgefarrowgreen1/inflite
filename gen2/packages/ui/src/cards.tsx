@@ -32,8 +32,8 @@ export function Plan({ title = 'Here’s a plan', lines, also, onApprove, onNo, 
 
 /** The open item. `main` is the one or two things most likely to be wanted, and `more` is everything else that can be done with it, Remove last.
  *  (`actions`, a row at its foot, is for screens that haven't these yet.) */
-export const Detail = ({ title, lead, children, main, more, actions, from }: Kids & { title: ComponentChildren; lead?: ComponentChildren; main?: ComponentChildren; more?: MenuItem[]; actions?: ComponentChildren; from?: ComponentChildren }) =>
-  <article class="i-detail"><header class="i-detail-h"><div><h2>{title}</h2>{lead && <p>{lead}</p>}</div>{!!more?.length && <Menu label={typeof title === 'string' ? `More for ${title}` : 'More'} items={more} />}</header>{main && <div class="i-acts-main">{main}</div>}{children}{actions && <div class="i-acts">{actions}</div>}{from && <p class="i-note">{from}</p>}</article>;
+export const Detail = ({ title, lead, mark, end, children, main, more, actions, from }: Kids & { title: ComponentChildren; lead?: ComponentChildren; mark?: ComponentChildren; end?: ComponentChildren; main?: ComponentChildren; more?: MenuItem[]; actions?: ComponentChildren; from?: ComponentChildren }) =>
+  <article class="i-detail"><header class="i-detail-h">{mark}<div><h2>{title}</h2>{lead && <p>{lead}</p>}</div>{end}{!!more?.length && <Menu label={typeof title === 'string' ? `More for ${title}` : 'More'} items={more} />}</header>{main && <div class="i-acts-main">{main}</div>}{children}{actions && <div class="i-acts">{actions}</div>}{from && <p class="i-note">{from}</p>}</article>;
 /** What's known about it, in as many columns as fit. `'long'` gives an answer a line to itself, as one of more than a few words has anyway. */
 export const Facts = ({ items }: { items: [name: string, answer: ComponentChildren, long?: 'long'][] }) => <dl class="i-dl">{items.map(([k, v, long]) => <div key={k} data-long={long || (typeof v === 'string' && v.length > 44) || undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 /** What was changed for them, and by what: one quiet line with the way back, never a card over the thing itself. */
