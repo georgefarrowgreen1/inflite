@@ -11,15 +11,18 @@ const mod = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey;
 const typing = (e: EventTarget | null) => e instanceof Element && !!e.closest('input, textarea, select, [contenteditable="true"], dialog');
 
 /* ---- the page a note is on ---- */
+/** Tells what's written on how much of the window a keyboard lies over (an iPhone's lies over the page instead of making it shorter): `--keys`. */
+export function overKeys(el: HTMLElement): () => void {
+  const vv = globalThis.visualViewport, size = () => el.style.setProperty('--keys', `${vv && vv.scale === 1 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0}px`);
+  size(); vv?.addEventListener('resize', size); vv?.addEventListener('scroll', size); return () => { vv?.removeEventListener('resize', size); vv?.removeEventListener('scroll', size); };
+}
 /** A note, or a list, being written. Going back and forward a step is the page's own, whatever has the cursor. */
 export function NotePage({ children, onBack, onOn, label, bar }: Kids & { label: string; /** how it stands, and what can be done with it: on the same line as Back, where there's one */ bar?: ComponentChildren; onBack: () => void; onOn: () => void }) {
   const ref = useRef<HTMLElement>(null), go = useRef({ onBack, onOn }); go.current = { onBack, onOn };
   useEffect(() => {
-    const el = ref.current!, vv = globalThis.visualViewport;
-    // (an iPhone's keyboard lies over the page instead of making it shorter)
-    const size = () => el.style.setProperty('--keys', `${vv && vv.scale === 1 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0}px`);
+    const el = ref.current!, off = overKeys(el);
     const before = (e: Event) => { const t = (e as InputEvent).inputType; if (t !== 'historyUndo' && t !== 'historyRedo') return; e.preventDefault(); if (t === 'historyUndo') go.current.onBack(); else go.current.onOn(); };
-    size(); vv?.addEventListener('resize', size); vv?.addEventListener('scroll', size); el.addEventListener('beforeinput', before, true); return () => { vv?.removeEventListener('resize', size); vv?.removeEventListener('scroll', size); el.removeEventListener('beforeinput', before, true); };
+    el.addEventListener('beforeinput', before, true); return () => { off(); el.removeEventListener('beforeinput', before, true); };
   }, []);
   return <article class="i-library-note" ref={ref} aria-label={label} onKeyDown={(e) => { if (!mod(e) || (e.target as Element).closest('dialog')) return; const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); if (e.shiftKey) go.current.onOn(); else go.current.onBack(); } else if (k === 'y') { e.preventDefault(); go.current.onOn(); } }}>{bar && <div class="i-library-head">{bar}</div>}{children}</article>;
 }
@@ -119,7 +122,7 @@ export function WriteArea({ label, html, placeholder, writer, onInput, onMarks, 
 /* ---- a bar of tools ---- */
 export interface Tool { label: string; glyph?: GlyphName; /** drawn as a letter in its own style, when there's no glyph */ letter?: 'bold' | 'italic' | 'style'; on?: boolean | undefined; disabled?: boolean; onPick?: () => void; items?: MenuItem[]; /** chooses pictures or files */ files?: { accept?: string; onPick: (files: File[]) => void } }
 /** Tools for what's being written, at the foot of the page and over a phone's keyboard. One stop for Tab; the arrow keys go along it. */
-export function Tools({ label, all, top }: { label: string; all: Tool[]; /** over what's being written, not at the foot of the page */ top?: boolean }) {
+export function Tools({ label, all, top, bar }: { label: string; all: Tool[]; /** over what's being written, not at the foot of the page */ top?: boolean; /** in a bar of its own */ bar?: boolean }) {
   const box = useRef<HTMLDivElement>(null), [at, set] = useState(0), [open, setOpen] = useState(-1), input = useRef<HTMLInputElement>(null), pick = useRef<((f: File[]) => void) | null>(null), id = useId();
   const buttons = () => [...box.current!.querySelectorAll<HTMLElement>(':scope > div > .i-library-tool')], shut = (back = true) => { if (back) buttons()[open]?.focus(); setOpen(-1); };
   useLayoutEffect(() => { if (open < 0) return; (box.current!.querySelector('.i-pop [aria-checked="true"], .i-pop button') as HTMLElement | null)?.focus(); const away = (e: Event) => { if (!box.current!.contains(e.target as Node)) setOpen(-1); }; document.addEventListener('pointerdown', away); return () => document.removeEventListener('pointerdown', away); }, [open]);
@@ -127,11 +130,11 @@ export function Tools({ label, all, top }: { label: string; all: Tool[]; /** ove
     if (open >= 0) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return shut(); } const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const some = [...box.current!.querySelectorAll<HTMLElement>('.i-pop button')]; some[(some.indexOf(document.activeElement as HTMLElement) + d + some.length) % some.length]?.focus(); return; }
     const some = buttons(), to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: some.length - 1 } as Record<string, number>)[e.key]; if (to === undefined) return; e.preventDefault(); const n = (to + some.length) % some.length; set(n); some[n]!.focus();
   };
-  return <div class="i-library-tools" data-top={top || undefined} role="toolbar" aria-label={label} ref={box} onKeyDown={step}>{all.map((t, i) => <div class="i-anchor" key={t.label}>
+  return <div class="i-library-tools" data-top={top || undefined} data-bar={bar || undefined} role="toolbar" aria-label={label} ref={box} onKeyDown={step}>{all.map((t, i) => <div class="i-anchor" key={t.label}>
     <button type="button" class="i-library-tool" aria-label={t.label} title={t.label} aria-pressed={t.items || t.files ? undefined : !!t.on} aria-haspopup={t.items && 'menu'} aria-expanded={t.items && open === i} aria-controls={t.items && open === i ? `${id}m` : undefined} disabled={t.disabled} tabIndex={i === Math.min(at, all.length - 1) ? 0 : -1} data-letter={t.letter}
       // (a press here mustn't take the cursor out of what's being written, or a phone's keyboard goes away)
       onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => { set(i); if (t.items) setOpen(open === i ? -1 : i); else if (t.files) { pick.current = t.files.onPick; input.current!.accept = t.files.accept ?? ''; input.current!.click(); } else t.onPick?.(); }}>{t.glyph ? <Glyph name={t.glyph} /> : <span aria-hidden="true">{t.letter === 'bold' ? 'B' : t.letter === 'italic' ? 'I' : 'Aa'}</span>}</button>
-    {t.items && open === i && <div class="i-pop i-library-up" role="menu" id={`${id}m`} aria-label={t.label}>{t.items.map((m) => <button type="button" role="menuitemradio" aria-checked={!!m.on} key={m.label} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => { shut(); m.onPick?.(); }}>{m.glyph && <Glyph name={m.glyph} />}{m.label}</button>)}</div>}</div>)}
+    {t.items && open === i && <div class="i-pop i-library-up" role="menu" id={`${id}m`} aria-label={t.label}>{t.items.map((m) => <button type="button" role={m.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={m.on} key={m.label} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => { shut(); m.onPick?.(); }}>{m.glyph && <Glyph name={m.glyph} />}{m.label}</button>)}</div>}</div>)}
     {all.some((t) => t.files) && <input type="file" hidden multiple ref={input} onChange={(e) => { const some = [...e.currentTarget.files ?? []]; e.currentTarget.value = ''; if (some.length) pick.current?.(some); }} />}</div>;
 }
 

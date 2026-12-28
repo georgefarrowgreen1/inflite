@@ -42,7 +42,7 @@ test('a fact given as long has a line to itself', () => {
 test('the main figure is the only one of its size', () => { const f = text(h(Figures, { children: [h(Figure, { main: true, value: '£412', children: 'to pay' }), h(Figure, { value: '£38', children: 'a month' })] })); assert.equal(every(f, /data-main/).length, 1); assert.ok(f.indexOf('data-main') < f.indexOf('£412')); });
 
 test('every glyph named is drawn, once', () => {
-  for (const n of ['emoji', 'camera', 'video', 'locate', 'larger', 'minus', 'up', 'fell', 'record', 'bike', 'shoes', 'lap', 'flag'] as const) assert.ok(glyphNames.includes(n), n);
+  for (const n of ['emoji', 'calendar', 'video', 'locate', 'larger', 'minus', 'up', 'fell', 'record', 'bike', 'shoes', 'lap', 'flag'] as const) assert.ok(glyphNames.includes(n), n);
   const by = new Map<string, string[]>(); for (const name of glyphNames) { const g = text(h(Glyph, { name })), inside = g.replace(/^<svg[^>]*>|<\/svg>$/g, ''); assert.match(inside, /^<(path|circle|rect)/, name); assert.match(g, /viewBox="0 0 24 24"/); assert.doesNotMatch(inside, /NaN|undefined|fill=|stroke=/, name); by.set(inside, [...by.get(inside) ?? [], name]); }
   assert.deepEqual([...by.values()].filter((x) => x.length > 1), [['weather', 'cloud']], 'only Weather’s own is a cloud');
   assert.match(text(h(Glyph, { name: 'lock', label: 'Sealed' })), /role="img" aria-label="Sealed"/);

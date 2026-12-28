@@ -27,6 +27,7 @@ import { Because, History } from '../parts/why.tsx';
 import { addDays, dayAt, dayName, isDay, listOf, within } from '../parts/words.ts';
 import { OnlyShown, at, closePane, useTitle, type ScreenProps } from '../router.ts';
 import { WithFile, type Filed } from './item/file.tsx';
+import { WhoIsComing } from './mail/asked.tsx';
 import { owedAfter } from './money/sums.ts';
 
 export default function OneItem({ params, query }: ScreenProps) {
@@ -65,7 +66,7 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   const lead = item.type === 'task' && !item.data.due && !item.data.done ? '' : leadOf(item, a, { on, linked, told, drawn: !item.sealed });
   return <Detail title={item.title || 'Untitled'} lead={lead || undefined} from={footOf(item, spaces, who)}
     main={main} more={more}>
-    {!saidSo && <LookOnly item={item} />}<Because item={item} />
+    {!saidSo && <LookOnly item={item} />}<Because item={item} />{item.type === 'event' && item.data.asked && <WhoIsComing item={item.ref ?? item.id} />}
     <Pictured item={item} on={on} linked={linked} mine={!fixed} sky={sky} />{f?.body}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
     <Known facts={[...facts, ...(weather && !told ? [{ name: 'The weather then', text: weatherSaid(weather) }] : [])]} />
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}

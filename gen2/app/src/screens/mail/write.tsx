@@ -1,13 +1,13 @@
 // Writing: a new message, an answer in its conversation, or a draft from any device. It's kept as it's typed, and sending
 // it leaves a few seconds to take it back.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Banner, Button, Detail, DropArea, Editor, Field, FileButton, Line, Menu, Progress, Row, Rows, Select, Sheet, Signed, Stack, Switch, Text, Tokens, WriteFoot, type MenuItem, type TokenOption, type Writer } from '@inflite/ui';
+import { Banner, Button, DropArea, Editor, FileButton, Files, Line, NameField, Pen, PenBar, PenFile, PenLines, PenNote, PenSign, PenUnder, Progress, RoundButton, Select, Sheet, Stack, Text, Tokens, styleTools, type Marks, type MenuItem, type TokenOption, type Writer } from '@inflite/ui';
 import { answer, call, failed, items, newId, online } from '../../data.ts';
 import { sentThere } from '../../left/state.ts';
 import { useInHand } from '../../parts/in-hand.ts';
 import { bytesOf, type FileItem } from '../../parts/kept-files.ts';
 import { useLinkSheet } from '../../parts/link-to.tsx';
-import { MOST, check, isAddress, once, people, plain, room, toldSaid, untouched, type Draft, type Who, type Wrong } from '../../parts/mail.ts';
+import { MOST, check, isAddress, once, people, plain, reSubject, room, toldSaid, untouched, type Draft, type Who, type Wrong } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
 import { FilePick } from '../../parts/pick.tsx';
 import { attach, binDraft, flush, keepDraft, post, send, wentThere } from '../../parts/post.ts';
@@ -16,6 +16,7 @@ import { count, sizeName } from '../../parts/words.ts';
 import { at } from '../../router.ts';
 import { sentAs } from '../item/plain.ts';
 import { DeleteSheet } from './list.tsx';
+import { usePlan } from './plan.tsx';
 import { sameAddress } from './sender.tsx';
 import { ChaseSheet, useOwn } from './shared.tsx';
 
@@ -29,12 +30,6 @@ function useKnown(): Who[] {
 }
 type Kind = 'to' | 'cc' | 'bcc';
 const NAMES: Record<Kind, string> = { to: 'To', cc: 'Cc', bcc: 'Bcc' };
-/** The signature as it'll go, or that it won't, with the way to change that. The cursor stays on whichever button that is now. */
-function Sign({ text, off, onOff }: { text: string; off: boolean; onOff: (off: boolean) => void }) {
-  const box = useRef<HTMLDivElement>(null), turned = useRef(false); useLayoutEffect(() => { if (turned.current) box.current?.querySelector('button')?.focus(); turned.current = false; }, [off]);
-  const turn = <Button kind="plain" onClick={() => { turned.current = true; onOff(!off); }}>{off ? 'Put it back' : 'Leave it off'}</Button>;
-  return <div ref={box}>{off ? <Line gap={3}><Text size={2} tone="mut" as="span">It goes without your signature.</Text>{turn}</Line> : <Signed action={turn}>{text}</Signed>}</div>;
-}
 interface Going { key: string; name: string; size: number; done: number; error?: string; /** chosen on this device */ file?: File; /** or in the Library, and still being fetched from there */ from?: string; getting?: boolean; stop: AbortController }
 /** One that's in the Library, whether or not it's been on the screen here. */
 async function inLibrary(id: string): Promise<FileItem> {
@@ -43,9 +38,9 @@ async function inLibrary(id: string): Promise<FileItem> {
 }
 const NOT_HERE = 'That file isn’t on this device, so it needs a connection.';
 
-export function Write({ start, bring, title, inline, onWrite, onClose, onGone }: { start: Draft; /** files to begin with */ bring?: File[]; title: string; /** in the conversation it answers */ inline?: boolean; /** something's been written */ onWrite?: () => void; onClose: () => void; onGone: () => void }) {
+export function Write({ start, bring, title, inline, under, onWrite, onClose, onGone }: { start: Draft; /** files to begin with */ bring?: File[]; title: string; /** in the conversation it answers, beside its list */ inline?: boolean; /** whose letter goes under it, and its words */ under?: { whose: string; text: string }; /** something's been written */ onWrite?: () => void; onClose: () => void; onGone: () => void }) {
   const [d, setD] = useState(start), now = useRef(d); now.current = d; const set = (p: Partial<Draft>) => { now.current = { ...now.current, ...p }; setD(now.current); onWrite?.(); };
-  const { all: addresses, route: owned, choose } = useOwn(), known = useKnown(), { now: clock, zone } = useNow(), [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' }), [copies, setCopies] = useState(start.cc.length + start.bcc.length > 0), [wrong, setWrong] = useState<Wrong>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false), [going, draw] = useState<Going[]>([]), ways = useRef(going), [picking, pick] = useState(false), [note, setNote] = useState(''), [binning, setBinning] = useState(false), [chasing, setChasing] = useState(false), [forgot, setForgot] = useState(false), writer = useRef<Writer | null>(null), links = useLinkSheet(writer), over = useRef(false), begun = useRef(start);
+  const { all: addresses, route: owned, choose } = useOwn(), known = useKnown(), { now: clock, zone } = useNow(), [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' }), [copies, setCopies] = useState(start.cc.length + start.bcc.length > 0), [marks, setMarks] = useState<Marks | null>(null), [styling, style] = useState(false), [showing, show] = useState(false), page = useRef<HTMLElement>(null), choosing = useRef<HTMLInputElement>(null), [wrong, setWrong] = useState<Wrong>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false), [going, draw] = useState<Going[]>([]), ways = useRef(going), [picking, pick] = useState(false), [note, setNote] = useState(''), [binning, setBinning] = useState(false), [chasing, setChasing] = useState(false), [forgot, setForgot] = useState(false), writer = useRef<Writer | null>(null), links = useLinkSheet(writer), over = useRef(false), begun = useRef(start);
   const setGoing = (f: (all: Going[]) => Going[]) => { ways.current = f(ways.current); draw(ways.current); };
   const answering = !!start.reply && start.quote !== 'forward';
   // (what's shown is what it goes from: one that isn't theirs any more, or that nobody has chosen, is their main one)
@@ -59,7 +54,8 @@ export function Write({ start, bring, title, inline, onWrite, onClose, onGone }:
   useEffect(() => { if (d === begun.current) return; const t = setTimeout(keep, 1200); return () => clearTimeout(t); }, [d]);
   useEffect(() => { const away = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', away); addEventListener('beforeunload', keep); return () => { document.removeEventListener('visibilitychange', away); removeEventListener('beforeunload', keep); keep(); }; }, []);
   useEffect(() => { if (answering || start.to.length) writer.current?.focus(); }, []);
-  const held = post.value.some((j) => j.do === 'draft' && j.draft.id === d.id), kept = d === start ? '' : d !== begun.current ? '' : held ? online.value ? 'Saving' : 'Kept on this device until you’re online' : 'Saved in Drafts';
+  const held = post.value.some((j) => j.do === 'draft' && j.draft.id === d.id), kept = d === start ? '' : d !== begun.current ? '' : held ? online.value ? 'Saving' : 'Kept here' : 'Saved';
+  const plans = usePlan({ d, set, clock, zone });
 
   useInHand(going.some((g) => !g.error)); const written = going.length > 0 || Object.values(typed).some(Boolean); useEffect(() => { if (written) onWrite?.(); }, [written]);
 
@@ -67,7 +63,7 @@ export function Write({ start, bring, title, inline, onWrite, onClose, onGone }:
   const add = (k: Kind, s: string) => { set({ [k]: once([...now.current[k], ...people(s)]) }); setTyped((t) => ({ ...t, [k]: '' })); setWrong((w) => ({ ...w, to: undefined })); };
   const options = (k: Kind): TokenOption[] => offered(known, typed[k], [...d.to, ...d.cc, ...d.bcc]).map((w) => ({ key: w.address, name: plain(w.name) || w.address, detail: w.address }));
   const field = (k: Kind) => <Tokens key={k} label={NAMES[k]} tokens={d[k].map((w) => ({ key: w.address, name: plain(w.name) || plain(w.address), title: w.address, bad: !isAddress(w.address) }))} value={typed[k]} onInput={(v) => setTyped((t) => ({ ...t, [k]: v }))} onAdd={(v) => add(k, v)} onRemove={(key) => { set({ [k]: now.current[k].filter((w) => w.address !== key) }); setWrong((w) => ({ ...w, to: undefined })); }} options={options(k)}
-    onPick={(key) => { const w = known.find((x) => x.address === key); if (w) set({ [k]: once([...now.current[k], w]) }); setTyped((t) => ({ ...t, [k]: '' })); }} error={k === 'to' ? wrong.to : undefined} autoFocus={k === 'to' && !answering && !start.to.length} end={k === 'to' && !copies ? <Button kind="plain" onClick={() => setCopies(true)}>Cc and Bcc</Button> : undefined} />;
+    onPick={(key) => { const w = known.find((x) => x.address === key); if (w) set({ [k]: once([...now.current[k], w]) }); setTyped((t) => ({ ...t, [k]: '' })); }} error={k === 'to' ? wrong.to : undefined} autoFocus={k === 'to' && !answering && !start.to.length} end={k === 'to' ? <RoundButton glyph="down" label="Cc, Bcc and From" kind="plain" expanded={copies} onClick={() => setCopies(!copies)} /> : undefined} />;
 
   /* files */
   const patch = (g: Going, p: Partial<Going>) => setGoing((x) => x.map((y) => y.key === g.key ? { ...y, ...p } : y)), leave = (g: Going) => setGoing((x) => x.filter((y) => y.key !== g.key));
@@ -90,7 +86,7 @@ export function Write({ start, bring, title, inline, onWrite, onClose, onGone }:
   const area = useRef<HTMLDivElement>(null), on = useRef<{ at: HTMLElement; all: HTMLElement[] } | null>(null), named = (e: Element) => /^(?:Take out|Stop adding|Try again:|Leave out) (.+)$/.exec(e.getAttribute('aria-label') ?? '')?.[1], buttons = () => [...area.current?.querySelectorAll<HTMLElement>('button') ?? []].filter(named), works = (e?: Element | null) => !!e?.isConnected && !e.matches(':disabled');
   useLayoutEffect(() => {
     const was = on.current, all = buttons(); if (!was) return; if (works(was.at)) { was.all = all; return; } on.current = null; const now = document.activeElement; if (now && now !== document.body && now !== was.at) return;
-    const i = was.all.indexOf(was.at), of = named(was.at), foot = [area.current!.querySelector('input[type=file]')?.previousElementSibling, area.current!.querySelector('.i-mail-foot button')] as HTMLElement[];
+    const i = was.all.indexOf(was.at), of = named(was.at), foot = ['Add files', 'Send'].map((x) => [...page.current!.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === x)) as HTMLElement[];
     [...all.filter((b) => !was.all.includes(b) && (!of || named(b) === of)), ...was.all.slice(i + 1), ...was.all.slice(0, Math.max(i, 0)).reverse(), ...foot].find(works)?.focus();
   }, [d.files, going, online.value]);
 
@@ -104,27 +100,30 @@ export function Write({ start, bring, title, inline, onWrite, onClose, onGone }:
   const bin = () => { if (untouched(d) && !going.length && !d.files.length) { over.current = true; if (d !== start || !inline) void binDraft(d.id, { was: d.was, line }); onClose(); } else setBinning(true); };
   const from = useMemo(() => addresses.map((a) => ({ value: a.address, label: fromName(a) })), [addresses.map(fromName).join()]);
 
-  const state = note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined;
-  const body = <DropArea onFiles={files} says="Drop to add them"><Stack gap={3}>
-    {!!owned.data && !addresses.length && (choose ? <Banner action={<Button href="/mail">Choose one</Button>}>You need an address of your own to send this.</Banner> : <Banner action={<Button href="/settings/connections">Connections</Button>}>Connect a mailbox to send this.</Banner>)}
-    {there && !error && <Banner>{there === 'sent' ? 'The older InFlite has sent this. It’s in Sent.' : 'The older InFlite may have sent this. Look in Sent before you send it.'}</Banner>}
-    {error && <Banner tone="bad">{error}</Banner>}
-    {from.length > 1 && <Select label="From" value={mine!.address} options={from} onChange={(v) => set({ from: v })} />}
-    {field('to')}{copies && <>{field('cc')}{field('bcc')}</>}
-    {!(inline && answering) && <Field label="Subject" data-kept value={d.subject} onInput={(subject) => set({ subject })} maxLength={500} autoComplete="off" onEnter={() => writer.current?.focus()} />}
-    <Editor label="Message" html={start.html || (start.text ? asParagraphs(start.text) : '')} writer={writer} onLink={links.ask} onInput={(html, text) => set({ html, text })} onFiles={files} onSend={() => { void go(); }} />
-    {signature && !signedAlready(d.text, signature) && <Sign text={signature} off={d.sign === false} onOff={(off) => set({ sign: off ? false : undefined })} />}
-    {d.reply && (d.quote === 'forward' ? <Text size={2} tone="mut">The message you’re forwarding goes underneath.</Text> : <Line gap={3}><Switch label="Put their message underneath" on={d.quote !== 'none'} onChange={(on) => set({ quote: on ? 'reply' : 'none' })} /><Text size={2} tone="mut" as="span">Put their message underneath</Text></Line>)}
-    <div ref={area} onFocusIn={(e) => { on.current = { at: e.target as HTMLElement, all: buttons() }; }} onFocusOut={() => { setTimeout(() => { if (works(on.current?.at) && document.activeElement !== on.current!.at) on.current = null; }); }}><Stack gap={3}>
-    {(d.files.length > 0 || going.some((g) => !g.error)) && <Rows>{d.files.map((f) => <Row key={f.id} wrap title={plain(f.name)} detail={sizeName(f.size)} end={<Button label={`Take out ${plain(f.name)}`} onClick={() => { set({ files: now.current.files.filter((x) => x.id !== f.id) }); setWrong((w) => ({ ...w, files: undefined })); }}>Take out</Button>} />)}
-      {going.filter((g) => !g.error).map((g) => <Row key={g.key} wrap title={plain(g.name)} detail={<Progress label={g.getting ? 'Getting it from your Library' : g.done >= 1 ? 'Nearly there' : `${Math.round(g.done * 100)}% of ${sizeName(g.size)}`} value={g.getting ? undefined : g.done} />} end={<Button label={`Stop adding ${plain(g.name)}`} onClick={() => { g.stop.abort(); leave(g); }}>Stop</Button>} />)}</Rows>}
-    {going.filter((g) => g.error).map((g) => <Banner key={g.key} tone="bad" action={<Line><Button label={`Try again: ${plain(g.name)}`} onClick={() => { const again = { ...g, error: undefined, done: 0, getting: !!g.from, stop: new AbortController() }; fine(); patch(g, again); void put(again); }}>Try again</Button><Button label={`Leave out ${plain(g.name)}`} onClick={() => { fine(); leave(g); }}>Leave out</Button></Line>}>{`“${plain(g.name)}”: ${g.error}`}</Banner>)}
-    {wrong.files ? <Banner tone="bad">{wrong.files}</Banner> : total > 0 && <Text size={2} tone="mut">{`${count(d.files.length + going.length, 'file')}, ${sizeName(total)} of 18 MB`}</Text>}
-    <WriteFoot note={told ? <>{`You’ll be told ${told} if nobody answers.`}{state && <><br />{state}</>}</> : state}><Button kind="go" onClick={() => { void go(); }} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button><FileButton multiple disabled={!online.value} onPick={files}>Add files</FileButton><Button glyph="library" label="From your Library" disabled={!online.value} onClick={() => pick(true)}>Library</Button></WriteFoot></Stack></div>
+  const reachable = d.to.length + d.cc.length + d.bcc.length > 0 || isAddress(typed.to.trim()), whose = under?.whose ?? 'their', forward = d.quote === 'forward', signs = !!signature && !signedAlready(d.text, signature), chosen = !!mine && mine !== addresses[0];
+  const more: MenuItem[] = [{ label: told ? 'Change when you’re told' : 'Tell me if nobody answers', glyph: 'bell', onPick: () => setChasing(true) }, ...(signs ? [{ label: d.sign === false ? 'Put your signature back' : 'Leave your signature off', glyph: 'edit' as const, onPick: () => set({ sign: d.sign === false ? undefined : false }) }] : []), { label: 'Delete', glyph: 'bin', onPick: bin }];
+  const shut = plans.state && (kept === '' || kept === 'Saved') ? plans.state : kept || undefined;
+  return <DropArea onFiles={files} says="Drop to add them"><Pen title={title} inline={inline} ready={reachable && !!(d.text.trim() || d.subject.trim() || d.files.length || d.plan)} busy={busy} box={page} onClose={onClose} onSend={() => { void go(); }}
+    over={(!!owned.data && !addresses.length || there && !error || error) && <>
+      {!!owned.data && !addresses.length && (choose ? <Banner action={<Button href="/mail">Choose one</Button>}>You need an address of your own to send this.</Banner> : <Banner action={<Button href="/settings/connections">Connections</Button>}>Connect a mailbox to send this.</Banner>)}
+      {there && !error && <Banner>{there === 'sent' ? 'The older InFlite has sent this. It’s in Sent.' : 'The older InFlite may have sent this. Look in Sent before you send it.'}</Banner>}
+      {error && <Banner tone="bad">{error}</Banner>}</>}
+    dock={<>{plans.slip}<PenBar marks={styling ? styleTools(marks, writer, links.ask) : undefined} state={note && going.length ? note : online.value ? shut : 'Offline'} all={[{ label: 'Text style', letter: 'style', on: styling, onPick: () => style(!styling) }, { label: 'Add files', glyph: 'attach', disabled: !online.value, items: [{ label: 'From this device', glyph: 'file', onPick: () => choosing.current!.click() }, { label: 'From your Library', glyph: 'library', onPick: () => pick(true) }] }, { label: 'Add a time', glyph: 'calendar', onPick: plans.open }, { label: 'More', glyph: 'more', items: more }]} /></>}>
+    <PenLines>{field('to')}{copies && <>{field('cc')}{field('bcc')}</>}{from.length > 1 && (copies || chosen) && <Select label="From" value={mine!.address} options={from} onChange={(v) => set({ from: v })} />}</PenLines>
+    {!(inline && answering) && <NameField label="Subject" placeholder="Subject" value={answering ? d.subject.replace(/^re:\s*/i, '') : d.subject} onInput={(v) => set({ subject: answering ? reSubject(v) : v })} maxLength={500} onEnter={() => writer.current?.focus()} />}
+    <Editor label="Message" placeholder="Write your message" html={start.html || (start.text ? asParagraphs(start.text) : '')} writer={writer} onMarks={setMarks} onLink={links.ask} onInput={(html, text) => set({ html, text })} onFiles={files} onSend={() => { void go(); }} />
+    {plans.card}
+    <div ref={area} onFocusIn={(e) => { on.current = { at: e.target as HTMLElement, all: buttons() }; }} onFocusOut={() => { setTimeout(() => { if (works(on.current?.at) && document.activeElement !== on.current!.at) on.current = null; }); }}><Stack gap={2}>
+      {d.files.map((f) => <PenFile key={f.id} name={plain(f.name)} out={`Take out ${plain(f.name)}`} onOut={() => { set({ files: now.current.files.filter((x) => x.id !== f.id) }); setWrong((w) => ({ ...w, files: undefined })); }}>{sizeName(f.size)}</PenFile>)}
+      {going.filter((g) => !g.error).map((g) => <PenFile key={g.key} name={plain(g.name)} out={`Stop adding ${plain(g.name)}`} onOut={() => { g.stop.abort(); leave(g); }}><Progress label={g.getting ? 'Getting it from your Library' : g.done >= 1 ? 'Nearly there' : `${Math.round(g.done * 100)}% of ${sizeName(g.size)}`} value={g.getting ? undefined : g.done} /></PenFile>)}
+      {going.filter((g) => g.error).map((g) => <Banner key={g.key} tone="bad" action={<Line><Button label={`Try again: ${plain(g.name)}`} onClick={() => { const again = { ...g, error: undefined, done: 0, getting: !!g.from, stop: new AbortController() }; fine(); patch(g, again); void put(again); }}>Try again</Button><Button label={`Leave out ${plain(g.name)}`} onClick={() => { fine(); leave(g); }}>Leave out</Button></Line>}>{`“${plain(g.name)}”: ${g.error}`}</Banner>)}
+      {wrong.files ? <Banner tone="bad">{wrong.files}</Banner> : d.files.length + going.length > 2 || total > MOST / 2 ? <Text size={2} tone="mut">{`${count(d.files.length + going.length, 'file')}, ${sizeName(total)} of 18 MB`}</Text> : null}</Stack></div>
+    {signs && d.sign !== false && <PenSign>{signature}</PenSign>}
+    {d.reply && (d.quote === 'none' ? <PenUnder label={`Without ${whose} email underneath`} open={showing} onToggle={show}><Button kind="plain" onClick={() => { set({ quote: 'reply' }); show(false); }}>Put it back</Button></PenUnder> : <PenUnder label={`With ${whose} email underneath`} open={showing} onToggle={show}>{under?.text && <span>{under.text.length > 1500 ? `${under.text.slice(0, 1500).trimEnd()}…` : under.text}</span>}{forward ? !under?.text && <span>The whole of it goes with this.</span> : <Button kind="plain" onClick={() => { set({ quote: 'none' }); show(false); }}>Leave it out</Button>}</PenUnder>)}
+    {told && <PenNote>{`You’ll be told ${told} if nobody answers.`}</PenNote>}{!online.value && <PenNote live>You’re offline. Send it now and it’ll go when you’re back.</PenNote>}
+    <Files at={choosing} onPick={files} />
     {chasing && <ChaseSheet set={told ? d.chase : undefined} onClose={() => setChasing(false)} onPick={(at) => { set({ chase: at ?? undefined }); setChasing(false); }} />}
     {forgot && <Sheet title="Have you forgotten a file?" onClose={() => setForgot(false)} footer={<><Button onClick={() => { void go(true); }}>Send it anyway</Button><FileButton kind="go" multiple disabled={!online.value} onPick={(all) => { setForgot(false); files(all); }}>Add a file</FileButton></>}><Text>You mention a file, and there isn’t one.</Text>{!online.value && <Text size={2} tone="mut">Adding one needs a connection.</Text>}</Sheet>}
-    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id, { was: d.was, line }); onClose(); }} />}{picking && <FilePick title="From your Library" own={false} reads most={MOST - total} several={(all) => { pick(false); fromLibrary(all); }} onClose={() => pick(false)} />}{links.sheet}</Stack></DropArea>;
-  const more: MenuItem[] = [{ label: 'Tell me if nobody answers', glyph: 'bell', onPick: () => setChasing(true) }, { label: 'Delete', glyph: 'bin', onPick: bin }];
-  return inline ? <Stack gap={3}><Line spread><Text size={4} strong as="h3">{title}</Text><Menu label={`More for ${title}`} items={more} /></Line>{body}</Stack> : <Detail title={title} more={more}>{body}</Detail>;
+    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id, { was: d.was, line }); onClose(); }} />}{picking && <FilePick title="From your Library" own={false} reads most={MOST - total} several={(all) => { pick(false); fromLibrary(all); }} onClose={() => pick(false)} />}{links.sheet}{plans.sheet}</Pen></DropArea>;
 }
 const asParagraphs = (text: string) => text.split('\n').map((l) => `<p>${l.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!) || '<br>'}</p>`).join('');

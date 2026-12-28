@@ -2,7 +2,7 @@
 // people who write to them. Their addresses are in mail-addresses.tsx.
 import { useState } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
-import { Address, Banner, Button, Facts, Label, Line, Setting, SettingPage, Person as PersonRow, Row, Rows, Sheet, Signed, Stack, Text, say } from '@inflite/ui';
+import { Address, Banner, Button, Facts, Label, Line, Setting, SettingPage, Person as PersonRow, Row, Rows, PenSign, Sheet, Stack, Text, say } from '@inflite/ui';
 import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
 import { go } from '../../router.ts';
 import { crossingShort } from '../../parts/crossing.ts';
@@ -50,7 +50,7 @@ function More({ all }: { all?: All }) {
 }
 function Signature({ all, onClose }: { all: All; onClose: () => void }) {
   const [typed, setTyped] = useState<string | null>(null), signature = signatureOf(undefined, typed ?? all.signature);
-  return <Sheet title="Signature" onClose={onClose}><NeedsConnection>Changing it needs a connection.</NeedsConnection><Typed what="Your signature" label="Under what you write, from every address" rows={4} maxLength={5000} had={all.signature} save={(v) => call('mail.settings', { body: { signature: v } }).then(again)} onType={setTyped} />{signature && <Signed>{signature}</Signed>}</Sheet>;
+  return <Sheet title="Signature" onClose={onClose}><NeedsConnection>Changing it needs a connection.</NeedsConnection><Typed what="Your signature" label="Under what you write, from every address" rows={4} maxLength={5000} had={all.signature} save={(v) => call('mail.settings', { body: { signature: v } }).then(again)} onType={setTyped} />{signature && <PenSign>{signature}</PenSign>}</Sheet>;
 }
 
 /* ---- who can use Mail: the owner's ---- */

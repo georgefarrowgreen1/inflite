@@ -3,7 +3,7 @@ import { Fragment, type ComponentChildren, type Ref } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
-import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
+import { WriteArea, type Marks, type Tool, type Writer, type Writing } from './library.tsx';
 import { bare, heightNow, own, safe, tidy, wordsOf } from './mail-html.ts';
 import { useDark } from '../map/theme.ts'; import { farEnough, speedOf, wayOf } from './spring.ts';
 
@@ -37,8 +37,6 @@ export function LetterHead({ id, name, src, face = name, address, to, time, date
 }
 /** What a letter asks before it's read: one quiet strip under its heading, in one sentence, with two buttons at most. There's only ever one, so whoever shows it chooses what matters most. `warn`: who sent it is in doubt. */
 export const Asks = ({ children, actions, warn }: Kids & { actions?: ComponentChildren; warn?: boolean }) => <div class="i-mail-asks" data-warn={warn || undefined} role={warn ? 'note' : undefined}>{warn && <Glyph name="alert" />}<p>{children}</p>{actions && <div>{actions}</div>}</div>;
-/** A signature exactly as it'll go, line for line, with what takes it off beside it. */
-export const Signed = ({ children, action }: { children: string; action?: ComponentChildren }) => <div class="i-mail-signed"><p><span class="i-sr">Your signature: </span>{children}</p>{action}</div>;
 /** One message among others. */
 export const Letter = ({ children }: Kids) => <section class="i-mail-letter">{children}</section>;
 /** A row's own lines: what it's about, how it begins, and what's worth knowing first. */
@@ -89,7 +87,7 @@ export function Tokens({ label, tokens, value, onInput, onAdd, onRemove, options
     else if (e.key === 'Backspace' && !value && tokens.length) { e.preventDefault(); onRemove(tokens[tokens.length - 1]!.key); }
   };
   return <div class="i-field i-mail-to" data-bad={!!error || undefined}><label id={`${id}n`} onClick={() => input.current?.focus()}>{label}</label>
-    <div class="i-in" onClick={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>{tokens.map((t) => <span class="i-mail-token" key={t.key} data-bad={t.bad || undefined} title={t.title}><span>{t.name}</span><button type="button" aria-label={`Take out ${t.name}`} onClick={() => { onRemove(t.key); input.current?.focus(); }}><Glyph name="close" /></button></span>)}
+    <div class="i-in" onClick={(e) => { if (!(e.target as Element).closest('button')) input.current?.focus(); }}>{tokens.map((t) => <span class="i-mail-token" key={t.key} data-bad={t.bad || undefined} title={t.title}><span>{t.name}</span><button type="button" aria-label={`Take out ${t.name}`} onClick={() => { onRemove(t.key); input.current?.focus(); }}><Glyph name="close" /></button></span>)}
       <input id={id} ref={input} value={value} type="text" aria-labelledby={`${id}n`} inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} autoFocus={autoFocus} role="combobox" aria-autocomplete="list" aria-expanded={shown} aria-controls={`${id}l`} aria-activedescendant={shown ? `${id}o${now}` : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}e` : undefined}
         onInput={(e) => { const v = e.currentTarget.value; setOpen(true); setOn(0); if (/[,;\n]\s*\S*@|@\S+[,;\n]/.test(v)) onAdd(v); else onInput(v); }} onPaste={(e) => { const t = e.clipboardData?.getData('text/plain') ?? ''; if (/[,;\n<]/.test(t.trim())) { e.preventDefault(); onAdd(t); } }} onKeyDown={key} onBlur={add} />{end}</div>
     <div class="i-pop i-mail-options" role="listbox" id={`${id}l`} aria-label={`${label}: people you know`} hidden={!shown}>{options.map((o, i) => <div key={o.key} id={`${id}o${i}`} role="option" aria-selected={i === now} onPointerDown={(e) => { e.preventDefault(); }} onClick={() => pick(o.key)}><b>{o.name}</b>{o.detail && <span><Address>{o.detail}</Address></span>}</div>)}</div>
@@ -99,14 +97,17 @@ export function Tokens({ label, tokens, value, onInput, onAdd, onRemove, options
 /* ---- writing ---- */
 /** (in a template nothing runs, loads or is styled) */
 const read = (html: string) => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
-/** A letter being written: where a note is written, with fewer tools, over it. `html` is what it begins with and is only read
+/** A letter being written: where a note is written, with fewer tools (`styleTools`). `html` is what it begins with and is only read
  *  once; `onInput` hears the formatting, tidied, and the same as plain words. What's pasted keeps its bold, links and lists. */
-export function Editor({ label, html, writer, onInput, onFiles, onLink, onSend }: { label: string; html: string; writer: { current: Writer | null }; onInput: (html: string, text: string) => void; onFiles?: (files: File[]) => void; /** asks where a link goes: `writer` puts it in */ onLink: (at: Marks | null) => void; /** Control or Command with Enter */ onSend?: () => void }) {
-  const [marks, setMarks] = useState<Marks | null>(null), begun = useRef<string | null>(null); begun.current ??= tidy(read(html)); const go = (what: Writing) => () => writer.current?.go(what), quoted = marks?.block === 'quote';
-  return <div class="i-mail-editor" onKeyDown={(e) => { if (onSend && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSend(); } }}>
-    <Tools top label="Formatting" all={[{ label: 'Bold', letter: 'bold', on: marks?.bold, onPick: go('bold') }, { label: 'Italic', letter: 'italic', on: marks?.italic, onPick: go('italic') }, { label: 'List', glyph: 'list', on: marks?.block === 'bullets', onPick: go('bullets') }, { label: 'Quote', glyph: 'quote', on: quoted, onPick: go(quoted ? 'text' : 'quote') }, { label: marks?.link ? 'Change the link' : 'Link', glyph: 'link', on: !!marks?.link, onPick: () => onLink(marks) }]} />
-    <div class="i-in i-mail-write"><WriteArea label={label} html={begun.current} writer={writer} onMarks={setMarks} onInput={(raw) => { const now = read(raw); onInput(tidy(now), wordsOf(now)); }} onFiles={onFiles} onKey={(_, at) => onLink(at)}
-      onPaste={(from) => from.html ? tidy(read(from.html)) : from.text.trim().split(/\r?\n/).map((l) => `<p>${safe(l) || '<br>'}</p>`).join('')} /></div></div>;
+export function Editor({ label, html, placeholder, writer, onInput, onMarks, onFiles, onLink, onSend }: { label: string; html: string; placeholder?: string; writer: { current: Writer | null }; onInput: (html: string, text: string) => void; /** what's round the cursor, for `styleTools` */ onMarks: (m: Marks) => void; onFiles?: (files: File[]) => void; /** asks where a link goes: `writer` puts it in */ onLink: (at: Marks | null) => void; /** Control or Command with Enter */ onSend?: () => void }) {
+  const begun = useRef<string | null>(null); begun.current ??= tidy(read(html));
+  return <div class="i-in i-mail-write" onKeyDown={(e) => { if (onSend && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSend(); } }}><WriteArea label={label} html={begun.current} placeholder={placeholder} writer={writer} onMarks={onMarks} onInput={(raw) => { const now = read(raw); onInput(tidy(now), wordsOf(now)); }} onFiles={onFiles} onKey={(_, at) => onLink(at)}
+    onPaste={(from) => from.html ? tidy(read(from.html)) : from.text.trim().split(/\r?\n/).map((l) => `<p>${safe(l) || '<br>'}</p>`).join('')} /></div>;
+}
+/** The fewer tools a letter has, for wherever they're put. */
+export function styleTools(marks: Marks | null, writer: { current: Writer | null }, onLink: (at: Marks | null) => void): Tool[] {
+  const go = (what: Writing) => () => writer.current?.go(what), quoted = marks?.block === 'quote';
+  return [{ label: 'Bold', letter: 'bold', on: marks?.bold, onPick: go('bold') }, { label: 'Italic', letter: 'italic', on: marks?.italic, onPick: go('italic') }, { label: 'List', glyph: 'list', on: marks?.block === 'bullets', onPick: go('bullets') }, { label: 'Quote', glyph: 'quote', on: quoted, onPick: go(quoted ? 'text' : 'quote') }, { label: marks?.link ? 'Change the link' : 'Link', glyph: 'link', on: !!marks?.link, onPick: () => onLink(marks) }];
 }
 /** A name with what always comes after it: "@inflite.ai". What's after it is read out with the name, and goes under it when there's no room. */
 export function AddressField({ label, after, hint, error, value, onInput, maxLength, onEnter }: { label: string; after: string; hint?: string; error?: string; value: string; onInput: (v: string) => void; maxLength?: number; onEnter?: () => void }) {
@@ -115,5 +116,3 @@ export function AddressField({ label, after, hint, error, value, onInput, maxLen
     onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} /><span id={`${id}a`}>{after}</span></div>
     {error ? <p class="i-err" id={`${id}e`} role="alert">{error}</p> : hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
 }
-/** The foot of something being written: what sends it, and how it's been kept. */
-export const WriteFoot = ({ children, note }: Kids & { note?: ComponentChildren }) => <div class="i-mail-foot"><div class="i-line">{children}</div>{note && <p aria-live="polite">{note}</p>}</div>;

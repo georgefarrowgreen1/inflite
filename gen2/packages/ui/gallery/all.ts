@@ -8,6 +8,8 @@ import { views as week } from './week.tsx';
 import { views as find } from './find.tsx';
 import { views as talk } from './talk.tsx';
 import { views as mail } from './mail.tsx';
+import { views as coming } from './coming.tsx';
+import { views as pen } from './pen.tsx';
 import { views as money } from './money.tsx';
 import { views as map } from './map.tsx';
 import { views as routes } from './routes.tsx';
@@ -34,4 +36,4 @@ import { views as season } from './season.tsx';
 import { views as icons } from './icons.tsx';
 
 export type Views = Record<string, ComponentType>;
-export const all: Record<string, Views> = { ground, chart, view, week, find, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb, today, lakeside, worth, ask, reach, likes, store, options, shots, drawn, season, icons };
+export const all: Record<string, Views> = { ground, chart, view, week, find, talk, mail, pen, coming, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb, today, lakeside, worth, ask, reach, likes, store, options, shots, drawn, season, icons };

@@ -1,5 +1,5 @@
 // What the app's shared parts (app/src/parts) needed.
-import { Fragment, type ComponentChildren } from 'preact';
+import { Fragment, type ComponentChildren, type Ref } from 'preact';
 import { useId, useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
@@ -15,6 +15,8 @@ export function FileButton({ children, onPick, accept, multiple, kind, glyph = '
   return <><Button kind={kind} glyph={glyph ?? undefined} disabled={disabled} wide={wide} onClick={() => input.current!.click()}>{children}</Button>
     <input type="file" hidden ref={input} accept={askedFor(accept)} capture={capture} multiple={multiple} onChange={(e) => { const all = [...e.currentTarget.files ?? []]; e.currentTarget.value = ''; if (all.length) onPick(all); }} onCancel={none} /></>;
 }
+/** What chooses files, with no button of its own: something in a menu presses it. */
+export const Files = ({ at, onPick }: { at: Ref<HTMLInputElement>; onPick: (files: File[]) => void }) => <input type="file" hidden multiple ref={at} onChange={(e) => { const all = [...e.currentTarget.files ?? []]; e.currentTarget.value = ''; if (all.length) onPick(all); }} />;
 /** How much of something is done, 0 to 1. Without `value`, it's going and no one knows how far. */
 export const Progress = ({ label, value, said }: { label: string; value?: number; /** how much that is, at the other end of its line */ said?: string }) => <div class="i-progress">{said ? <p><b>{label}</b><span>{said}</span></p> : <span>{label}</span>}<progress aria-label={label} aria-valuetext={said} max={1} value={value} /></div>;
 /** Something that opens and shuts under its own name, with an arrow that turns. (A plus only ever adds.) */
