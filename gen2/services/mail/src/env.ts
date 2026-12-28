@@ -1,8 +1,8 @@
 // What mail is given, and how a message is kept: its row in D1, its words and files in R2, all under whose they are.
-import type { CrossJob, FoundJob, MarkJob, SendJob, StopJob } from '@inflite/contract';
+import type { AskedJob, BodyOf, CrossJob, FoundJob, MarkJob, SendJob, StopJob } from '@inflite/contract';
 import { b64u, faultOf } from '@inflite/server';
 
-export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob;
+export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob | AskedJob;
 export interface Env {
   DB: D1Database; MAIL: R2Bucket;
   /** Cloudflare's own sending, for InFlite addresses */
@@ -39,8 +39,9 @@ export interface Row {
 /** What a conversation's row has besides. `flag`: when it was flagged. `chase`: when to say nobody has answered `chasing`; `quiet`: when that was said, which its label shows while it's in the inbox. */
 export interface Kept { flag: number | null; chase: number | null; chasing: string | null; quiet: number | null }
 export interface FileRow { account: string; id: string; message: string | null; name: string; mime: string; size: number; cid: string | null; origin: string | null; pos: number; key: string; at: number }
+export type Plan = NonNullable<BodyOf<'mail.send'>['plan']>;
 /** A message's words. `written` is what was typed here, before a name and the message it answers were added. */
-export interface Body { text: string; html: string; /** what it answers, for a mailbox that adds that itself */ quote?: unknown; written?: { text: string; html?: string; /** the message it answers */ reply?: string; quote?: 'none' | 'reply' | 'forward' } }
+export interface Body { text: string; html: string; /** what it answers, for a mailbox that adds that itself */ quote?: unknown; written?: { text: string; html?: string; /** the message it answers */ reply?: string; quote?: 'none' | 'reply' | 'forward'; plan?: Plan; /** it's InFlite's, to say that what they were asked to has changed */ tells?: { ask: string; off: boolean } }; /** where in each the plan's card is (./look.ts) */ card?: { text: [number, number]; html: [number, number] } }
 
 export const keyOf = {
   all: (account: string) => `a/${account}/`,

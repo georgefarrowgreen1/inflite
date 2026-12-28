@@ -23,7 +23,7 @@ type Parts = { [T in ItemType]: Record<keyof Required<ItemData[T]>, string> };
 /** Every part of every kind of thing, as someone would call it. A part that's missing here doesn't build. */
 const PARTS: Parts = {
   person: { kind: 'kind', emails: 'email addresses', phones: 'phone numbers', birthday: 'birthday', address: 'address', notes: 'notes', account: 'InFlite account', same: 'who else they are here' },
-  event: { zone: 'time zone', location: 'place', notes: 'notes', repeat: 'repeat', except: 'days it’s left out', series: 'repeating event', people: 'people', leave: 'time to leave', poll: 'vote on when', alerts: 'reminders' },
+  event: { zone: 'time zone', location: 'place', notes: 'notes', repeat: 'repeat', except: 'days it’s left out', series: 'repeating event', people: 'people', leave: 'time to leave', poll: 'vote on when', alerts: 'reminders', asked: 'telling whoever was asked if it changes' },
   task: { due: 'day', done: 'done', notes: 'notes', list: 'list', repeat: 'repeat', alert: 'reminder', from: 'message it’s from' },
   place: { lat: 'spot on the map', lon: 'spot on the map', address: 'address', saved: 'place among your saved ones', home: 'being home' },
   document: { kind: 'kind', body: 'writing', sealed: 'sealed writing', checks: 'things to tick', mime: 'kind of file', size: 'size', file: 'file', folder: 'folder', expires: 'expiry', distance: 'distance', climb: 'climbing', line: 'way it goes', heights: 'hills', outside: 'link', by: 'kind of riding', through: 'places on the way', ground: 'surfaces', busy: 'main roads', turns: 'turns', stops: 'stops', made: 'where it came from' },

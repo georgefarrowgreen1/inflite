@@ -125,7 +125,7 @@ test('all of it again on a real D1 and a real R2', async () => {
     const mf = new Miniflare(convertV4MiniflareOptions({ cf: false, workers: [{ name: 'core', modules: true, script: 'export default { fetch: () => new Response() }', compatibilityDate: '2026-10-01', d1Databases: { DB: 'core' }, r2Buckets: { FILES: 'files' } }] }));
     try {
       const DB = await mf.getD1Database('DB') as unknown as D1Database, FILES = await mf.getR2Bucket('FILES') as unknown as R2Bucket, dir = new URL('../migrations/', import.meta.url);
-      for (const f of readdirSync(dir).sort()) for (const q of readFileSync(new URL(f, dir), 'utf8').replace(/--.*$/gm, '').split(';')) if (q.trim()) await DB.prepare(q).run();
+      for (const f of readdirSync(dir).sort()) for (const q of readFileSync(new URL(f, dir), 'utf8').replace(/--.*$/gm, '').split(/;\s*(?:\n|$)/)) if (q.trim()) await DB.prepare(q).run();
       if (run === Object.values(LIFE)[0]) await plans(DB);
       await run(await stage({ DB, FILES })).catch((e: Error) => { throw new Error(`${name}: ${e.message}`, { cause: e }); });
     } finally { await mf.dispose(); }

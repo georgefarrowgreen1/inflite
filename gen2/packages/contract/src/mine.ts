@@ -63,7 +63,7 @@ function adds(s: Step): boolean {
 function theirs(i: Item | undefined, id: string): i is Item & { type: Own } {
   if (!i || i.id !== id || i.deleted || !isOwn(i.type) || i.space !== 'me') return false;
   if (i.source !== 'inflite' || i.ref !== undefined || i.readonly || i.sealed) return false;
-  const d = i.data as Bag; return empty(d.people) && ['poll', 'account', 'sealed', 'from', 'file', 'outside'].every((k) => d[k] === undefined) && (i.type !== 'document' || isPaper(d));
+  const d = i.data as Bag; return empty(d.people) && ['poll', 'account', 'sealed', 'from', 'file', 'outside', 'asked'].every((k) => d[k] === undefined) && (i.type !== 'document' || isPaper(d));
 }
 /** Whether one part of a thing may be made this. */
 function alters(was: Item & { type: Own }, k: string, v: unknown): boolean {

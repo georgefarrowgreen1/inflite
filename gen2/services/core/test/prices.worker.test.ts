@@ -12,7 +12,7 @@ before(async () => {
   const out = await build({ stdin: { contents: ENTRY, resolveDir: here('../src'), loader: 'ts' }, bundle: true, write: false, format: 'esm', target: 'es2024', conditions: ['workerd'], external: ['cloudflare:*'] });
   const web = async (r: Request) => { const a = m.answer(r.url); await new Promise((ok) => setTimeout(ok, slow)); return a ? new Said(a.text, { status: a.status, headers: { 'content-type': a.type } }) : new Said('no', { status: 503 }); };
   mf = new Miniflare(convertV4MiniflareOptions({ port: 0, cf: false, modules: true, script: out.outputFiles[0]!.text, compatibilityDate: '2026-10-01', d1Databases: { DB: 'core' }, outboundService: web as never }));
-  url = await mf.ready; db = await mf.getD1Database('DB') as unknown as D1Database; for (const f of readdirSync(here('../migrations')).sort()) for (const s of readFileSync(here(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
+  url = await mf.ready; db = await mf.getD1Database('DB') as unknown as D1Database; for (const f of readdirSync(here('../migrations')).sort()) for (const s of readFileSync(here(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(/;\s*(?:\n|$)/)) if (s.trim()) await db.prepare(s).run();
 });
 after(() => mf?.dispose());
 const ask = async <T>(actor: Actor, what: string, args: unknown[], signal?: AbortSignal): Promise<T> => (await fetch(url, { method: 'POST', body: JSON.stringify({ actor, ask: what, args }), signal })).json() as Promise<T>;

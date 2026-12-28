@@ -27,6 +27,7 @@ declare module '*/reader/quote.js' {
   export function personalMessage(text: string, who: { name: string; from: string; signature?: string }, o?: { richHtml?: string; quote?: Quote | null }): { text: string; html: string };
   export function quoteDate(ts: number): string;
   export function htmlToText(html: string): string;
+  export function bodyInner(html: string): string;
   export function withQuote(words: string, quote: Quote, html?: string): { text: string; html: string };
 }
 declare module '*/reader/repeat.js' {

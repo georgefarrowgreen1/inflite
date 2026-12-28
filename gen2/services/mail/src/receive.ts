@@ -1,6 +1,7 @@
 // Mail coming in: to an InFlite address from Cloudflare's Email Routing, or from a mailbox someone's connected.
 // Nothing that comes is lost. An original is kept before it's read, and one that can't be read is still there to open.
 import type { FoundJob, Actor } from '@inflite/contract';
+import { replied } from './asks.ts';
 import { newId, together } from '@inflite/server';
 import { flat } from './mime.ts';
 import { publish, spot } from './found.ts';
@@ -42,7 +43,7 @@ export function indexed(db: D1Database, m: { account: string; id: string; thread
 /** The conversation it belongs to: one with a message it answers, by someone who was part of it. An id alone isn't enough: anyone a message went to can pass that on. */
 export async function conversation(db: D1Database, account: string, l: Pick<Letter, 'reply' | 'refs' | 'from' | 'subject'>): Promise<string | null> {
   const ids = [...new Set([l.reply, ...l.refs].filter((x): x is string => !!x))].slice(-60); if (!ids.length) return null;
-  const { results } = await db.prepare(`SELECT m.thread, m.state, m.from_address, m.people, m.subject FROM messages m JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND m.message_id IN (SELECT value FROM json_each(?2)) AND m.state <> 'draft' AND t.box NOT IN ('bin', 'spam') ORDER BY m.at DESC LIMIT 20`)
+  const { results } = await db.prepare(`SELECT m.thread, m.state, m.from_address, m.people, m.subject FROM messages m JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND (m.message_id IN (SELECT value FROM json_each(?2)) OR m.id IN (SELECT message FROM copies WHERE account = ?1 AND message_id IN (SELECT value FROM json_each(?2)))) AND m.state <> 'draft' AND t.box NOT IN ('bin', 'spam') ORDER BY m.at DESC LIMIT 20`)
     .bind(account, JSON.stringify(ids)).all<{ thread: string; state: State; from_address: string; people: string; subject: string }>();
   const who = l.from.address, about = lower(subjectOf(l.subject)), named = !!l.subject.trim(), part = (m: { people: string }) => !!who && m.people.includes(` ${who} `), same = (m: { subject: string }) => named && lower(subjectOf(m.subject)) === about;
   const rank = (m: (typeof results)[number]) => who && m.from_address === who ? 4 : m.state !== 'received' && (part(m) || same(m)) ? 3 : part(m) ? 2 : same(m) ? 1 : 0;
@@ -97,6 +98,8 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
     const chips = await spot(env, { account, message: id, letter: l, zone: a.zone, now });
     if (chips.length) { await db.prepare('UPDATE messages SET found = ?3 WHERE account = ?1 AND id = ?2').bind(account, id, JSON.stringify([...chips, ...(time ? [time] : [])])).run(); await publish(env, account, now); }
   } catch (e) { broke('found', e); }
+  // (an answer from their calendar is told as that, and not as a message as well)
+  const said = state === 'received' && !junk && !own && l.at > now - DAY ? await replied(env, account, l, now).catch((e) => { broke('reply', e); return null; }) : null; if (said) return { id, thread, fresh: true, tell: { ...said, url: said.url } };
   return { id, thread, fresh: true, tell: unread && !junk && !own && l.at > now - DAY && worth(all, came, kept.news ?? kept.bulk) ? telling(account, thread, l) : null };
 }
 /** Whether what comes to one of their addresses is worth telling them of. When, and whether at all, is live's to say. */

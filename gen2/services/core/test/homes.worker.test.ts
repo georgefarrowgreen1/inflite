@@ -4,7 +4,7 @@ import { C, N, all, event, feed, here, live, note, stage } from './older.ts';
 let mf: Miniflare, db: D1Database; const dir = fileURLToPath(new URL('../migrations/', import.meta.url));
 before(async () => {
   mf = new Miniflare(convertV4MiniflareOptions({ port: 0, cf: false, workers: [{ name: 'core', modules: true, script: 'export default {}', compatibilityDate: '2026-10-01', d1Databases: { DB: 'core' } }] })); db = await mf.getD1Database('DB', 'core') as unknown as D1Database;
-  for (const f of readdirSync(dir).sort()) for (const s of readFileSync(dir + f, 'utf8').replace(/--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
+  for (const f of readdirSync(dir).sort()) for (const s of readFileSync(dir + f, 'utf8').replace(/--.*$/gm, '').split(/;\s*(?:\n|$)/)) if (s.trim()) await db.prepare(s).run();
 });
 after(() => mf?.dispose());
 test('notes and a calendar move, are changed on both sides, sealed, and go back', async () => {

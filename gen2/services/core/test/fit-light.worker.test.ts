@@ -15,7 +15,7 @@ const put = async (table: string, rows: object[]) => { for (let i = 0; i < rows.
 before(async () => {
   const out = await build({ stdin: { contents: ENTRY, resolveDir: here('../src'), loader: 'ts' }, bundle: true, write: false, format: 'esm', target: 'es2024', conditions: ['workerd'], external: ['cloudflare:*'] });
   mf = new Miniflare(convertV4MiniflareOptions({ port: 0, cf: false, workers: [{ name: 'core', modules: true, script: out.outputFiles[0]!.text, compatibilityDate: date, d1Databases: { DB: 'core' }, r2Buckets: { FILES: 'files' } }] }));
-  url = await mf.ready; db = await mf.getD1Database('DB', 'core') as unknown as D1Database; for (const f of readdirSync(here('../migrations')).sort()) for (const s of readFileSync(here(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
+  url = await mf.ready; db = await mf.getD1Database('DB', 'core') as unknown as D1Database; for (const f of readdirSync(here('../migrations')).sort()) for (const s of readFileSync(here(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(/;\s*(?:\n|$)/)) if (s.trim()) await db.prepare(s).run();
   // (made up, and the same each time. Bests are few numbers over many rides, so plenty are as good as one another)
   let seed = 11; const r = (n: number) => (seed = seed * 1103515245 + 12345 & 0x7fffffff) % n, items: object[] = [], fits: object[] = [], sources: object[] = [];
   for (let i = 0; i < MANY; i++) {

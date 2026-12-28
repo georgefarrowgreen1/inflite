@@ -12,7 +12,7 @@ const HOME = ['domains', 'home_addresses', 'manners', 'settings', 'senders', 'st
 /** How much is read from storage for one answer: one request can only ask for so many things. */
 const READS = 3000, PAGE = 100;
 const TABLES = { domains: 'domain, others, at', home_addresses: 'address, domain, at', manners: 'address, name, signature, sort, notify, main', settings: 'signature', senders: 'address, name, sort, pictures, used, last', stops: 'list, address, way, state, said, at', misread: 'sender, kind, ref, at', paid: 'payee, at, pence, kind, per, category', crossings: 'area, state, started, switched, direct, old', allowed: 'mail, at, off', former: 'address, at',
-  mailboxes: 'id, address, name, state, mirror', unwanted: 'address, at', bookings: 'id, message, kind, title, sub, starts, ends, zone, place, ref, from_place, to_place, status', occasions: 'series, was, starts, ends, off, title', parcels: 'id, message, shop, carrier, stage, win_from, win_to, due, delivered, return_by, ref, number', bills: 'id, message, kind, payee, category, amount, due, per' };
+  mailboxes: 'id, address, name, state, mirror', unwanted: 'address, at', bookings: 'id, message, kind, title, sub, starts, ends, zone, place, ref, from_place, to_place, status', occasions: 'series, was, starts, ends, off, title', parcels: 'id, message, shop, carrier, stage, win_from, win_to, due, delivered, return_by, ref, number', bills: 'id, message, kind, payee, category, amount, due, per', asks: 'id, message, item, title, place, starts, ends, all_day, all_day_until, zone, times, off, made', guests: 'ask, address, name, answer, note, said, by' };
 
 /** As JSON, written as it's read, so that however much there is only a little is ever held at once. */
 export async function exported(env: Env, account: string, cursor: string | undefined, wait: (p: Promise<unknown>) => void): Promise<Response> {
@@ -95,5 +95,5 @@ export async function removed(env: Env, account: string): Promise<void> {
   await db.batch([...over.map((h) => db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(h, Date.now())), ...['addresses', 'home_addresses', 'domains'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account)), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
   await dropped(env, account, '1 = 1');
   for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }
-  await db.batch([...orphans(db, account), ...['threads', 'older_bin', 'files', 'unwanted', 'told', 'accounts', 'once', ...HOME].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
+  await db.batch([...orphans(db, account), ...['threads', 'older_bin', 'files', 'unwanted', 'told', 'accounts', 'once', 'asks', 'guests', 'copies', ...HOME].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
 }

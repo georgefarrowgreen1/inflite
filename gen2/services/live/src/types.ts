@@ -1,11 +1,11 @@
-import type { Actor, Api, Connector, CrossJob, Found, FoundJob, MarkJob, RouteName, SendJob, ServiceBinding, StopJob, Telling, Touched } from '@inflite/contract';
+import type { Actor, Api, AskedJob, Connector, CrossJob, Found, FoundJob, MarkJob, RouteName, SendJob, ServiceBinding, StopJob, Telling, Touched } from '@inflite/contract';
 import { Refused, TryLater, type AnswerOf, type BodyOf, type ParamsOf, type QueryOf } from '@inflite/contract';
 import { faultOf, newId, type Gen1Env } from '@inflite/server';
 import type { Account } from './account.ts';
 
 export type Tell = Telling;
 export type Note = Omit<Tell, 'account'>;
-export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob
+export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob | AskedJob
   /** something of this account's changed: work out what, and tell its webhooks */
   | { do: 'hooks'; account: string; received?: string[] }
   | { do: 'deliver'; hook: string; id: string; body: string; tries: number }

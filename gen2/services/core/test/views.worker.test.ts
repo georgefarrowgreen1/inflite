@@ -15,7 +15,7 @@ before(async () => {
   mf = new Miniflare(convertV4MiniflareOptions({ port: 0, cf: false, workers: [
     { name: 'front', modules: true, script: FRONT, compatibilityDate: date, serviceBindings: { CORE: 'core' } }, { name: 'gen1', modules: true, script: GEN1, compatibilityDate: date },
     { name: 'core', modules: true, script: out.outputFiles[0]!.text, compatibilityDate: date, d1Databases: { DB: 'core' }, r2Buckets: { FILES: 'files' }, serviceBindings: { GEN1: 'gen1' }, outboundService: web as never }] }));
-  url = await mf.ready; db = await mf.getD1Database('DB', 'core') as unknown as D1Database; bucket = await mf.getR2Bucket('FILES', 'core') as unknown as R2Bucket; for (const f of readdirSync(here('../migrations')).sort()) for (const s of readFileSync(here(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
+  url = await mf.ready; db = await mf.getD1Database('DB', 'core') as unknown as D1Database; bucket = await mf.getR2Bucket('FILES', 'core') as unknown as R2Bucket; for (const f of readdirSync(here('../migrations')).sort()) for (const s of readFileSync(here(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(/;\s*(?:\n|$)/)) if (s.trim()) await db.prepare(s).run();
 });
 after(() => mf?.dispose());
 const callOf = (actor: Actor | null, route: RouteName, o: { params?: unknown; query?: unknown; body?: unknown }) => { const r = routes[route] as { params?: { parse(x: unknown): unknown }; query?: { parse(x: unknown): unknown }; body?: { parse(x: unknown): unknown } }; return { route, actor, params: r.params?.parse(o.params ?? {}) ?? {}, query: r.query?.parse(o.query ?? {}) ?? {}, body: r.body?.parse(o.body), request: newId('req'), origin: 'https://2.inflite.ai' } as unknown as Call; };

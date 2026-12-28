@@ -10,7 +10,7 @@ import { arrive } from './notices.ts';
 import { letGo } from './running.ts';
 import { stop } from './stop.ts';
 import { tellAll } from './tell.ts';
-import { AWAY, actorOf, backoff, broke, inside, isAway, type Deps, type Env, type Job } from './types.ts';
+import { AWAY, actorOf, asking, backoff, broke, inside, isAway, system, type Deps, type Env, type Job } from './types.ts';
 
 const TRIES = 8;
 interface Letter { id?: string; body: Job; attempts: number; ack(): void; retry(o?: { delaySeconds?: number }): void }
@@ -20,9 +20,19 @@ async function found(env: Env, d: Deps, all: FoundJob) {
   await tellAll(env, [...r.touched, ...j.touched ?? []], j.tell ?? [], { now: d.now(), received: j.received?.length ? { [j.account]: j.received } : undefined });
   if (r.added + r.changed) await inside(env, j.account, 'nudge', 'rules');
 }
+/** Events that people were asked to by email, and that have changed since: mail tells each of them, as whoever asked would. */
+async function asked(env: Env, last: boolean) {
+  if (!env.MAIL) return; const { items } = (await asking(env.CORE, system('acc_live'), 'asked.due')).body, by = new Map<string, typeof items>(); for (const i of items) by.set(i.account, [...by.get(i.account) ?? [], i]);
+  for (const [account, all] of by) {
+    // (one person's that can't be told holds up nobody else's)
+    try { const { touched, tell } = await asking(env.MAIL, system(account), 'mail.moved', { body: { items: all.map(({ account: _, due: __, ...i }) => i) } }); await asking(env.CORE, system('acc_live'), 'asked.told', { body: { items: all.map((i) => ({ id: i.id, due: i.due })) } }); await tellAll(env, touched, tell); }
+    catch (e) { broke('asked', e); if (last) throw e; }
+  }
+}
 async function one(env: Env, d: Deps, j: Job, last: boolean) {
   switch (j.do) {
     case 'found': return found(env, d, j);
+    case 'asked': return asked(env, last);
     case 'send': return inside(env, j.account, 'mailOut', j.mailbox, j.id, last);
     case 'mark': return inside(env, j.account, 'mailMark', j.mailbox, last);
     case 'stop': return stop(env, d, j, last);

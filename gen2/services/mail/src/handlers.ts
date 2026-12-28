@@ -5,6 +5,7 @@ import { attachmentDisposition } from '../reader/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
 import { addressViews, ownOf } from './addresses.ts';
 import { changeThere, countOf, empty, erase, looked, said, wasIn } from './bin.ts';
+import { askViews } from './asks.ts';
 import { NOT_YOURS, allowedViews, asked, hasMail, mayUse, toldTo } from './allowed.ts';
 import { chasing } from './chase.ts';
 import { publish } from './found.ts';
@@ -135,7 +136,7 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
 const OFF = () => new Refused('busy', 'Mail is off for them, so nothing’s read in.', { retry: 3600 });
 /** (every one of them asks first whether they've Mail at all: ./allowed.ts) */
 export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
-  ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stillViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...letterViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
+  ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stillViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...letterViews, ...crossViews, ...askViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   // (by the first thing said in it, as the person has it here. One that's still in the older InFlite is only said to be there: asking after each would take too long)
   'mail.titles': async (c) => {
@@ -171,7 +172,7 @@ export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
     if (!r.fresh && !sent) await renamed(c.env, c.mine, mailbox, r.id, uid);
     if (r.fresh) c.touch(c.mine, 'mail'); if (r.tell) c.tell(r.tell); return { id: r.thread, fresh: r.fresh };
   },
-  'mail.out': async (c) => new Response(await sending.out(c.env, c.mine, c.params.id, +c.now) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'message/rfc822', 'cache-control': 'no-store' } }),
+  'mail.out': async (c) => { const o = await sending.out(c.env, c.mine, c.params.id, c.query, +c.now); return new Response(o.raw as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'message/rfc822', 'cache-control': 'no-store', ...(o.copy && { 'x-copy': o.copy }), ...(o.more && { 'x-more': '1' }) } }); },
   'mail.sent': async (c) => { const r = await sending.settled(c.env, c.mine, c.params.id, c.body.ok ? { ok: true } : { ok: false, say: c.body.message ?? 'The mailbox it’s from wouldn’t send it.' }); if (r) { c.touch(c.mine, 'mail'); for (const t of (await toldTo(c.env, c.mine, r)).tell ?? []) c.tell(t); } return ok; },
   'mail.box': async (c) => {
     // (one connected from now on is kept in step from the start, since its page says so first. One that was here before is asked about)

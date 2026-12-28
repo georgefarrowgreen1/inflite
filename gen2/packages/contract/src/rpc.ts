@@ -30,5 +30,7 @@ export interface MarkJob { do: 'mark'; account: string; mailbox: string }
 export interface StopJob { do: 'stop'; account: string; id: string }
 /** Someone's mailbox has moved here, or gone back, and their Day has to follow. `at` is when, so that every try agrees on what's past. */
 export interface CrossJob { do: 'cross'; account: string; way: 'on' | 'back'; at: string }
+/** Something people were asked to by email may have changed in somebody's day: live asks core (asked.due) and tells mail (mail.moved). Nobody's in particular. */
+export interface AskedJob { do: 'asked' }
 /** What the live stream says. It never carries content, only that something changed and where to look. */
 export type LiveNote = { t: 'hello'; at: string } | { t: 'changed'; kind: NonNullable<Touched['kind']>; space?: string; seq?: number } | { t: 'typing'; chat: string; who: string; on: boolean } | { t: 'signed-out' };

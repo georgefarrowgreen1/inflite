@@ -2,7 +2,7 @@
 import { b64u } from '@inflite/server';
 export interface Person { name: string; address: string }
 export interface File { name: string; mime: string; bytes: Uint8Array }
-export interface Letter { from: Person; to: Person[]; cc: Person[]; bcc: Person[]; subject: string; text: string; html: string; files: File[]; id: string; date: number; reply: string | null; references: string[] }
+export interface Letter { from: Person; to: Person[]; cc: Person[]; bcc: Person[]; subject: string; text: string; html: string; files: File[]; id: string; date: number; reply: string | null; references: string[]; /** something for their calendar: as another way of saying the words, which is where a mail app looks for it, and as a file */ calendar?: { method: string; text: string } }
 const enc = new TextEncoder(), A = enc.encode('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/');
 /** One line, whatever was in it: nothing typed can start a header of its own. */
 export const flat = (s: string, most = 998) => s.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, ' ').trim().slice(0, most).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
@@ -44,14 +44,16 @@ export function write(l: Letter): Uint8Array {
   const words = () => {
     const alt = mark(); say(`Content-Type: multipart/alternative; boundary="${alt}"\r\n`);
     for (const [kind, body] of [['plain', l.text], ['html', l.html]] as const) say(`--${alt}\r\nContent-Type: text/${kind}; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${printable(body)}`);
+    if (l.calendar) { say(`--${alt}\r\nContent-Type: text/calendar; charset=utf-8; method=${l.calendar.method}\r\nContent-Transfer-Encoding: base64\r\n`); out.push(base64(enc.encode(l.calendar.text))); }
     say(`--${alt}--`);
   };
   say([`From: ${person(l.from)}`, ...people('To', l.to), ...people('Cc', l.cc), ...people('Bcc', l.bcc), ...(l.to.length || l.cc.length ? [] : ['To: undisclosed-recipients:;']), `Subject: ${coded(flat(l.subject))}`, `Date: ${date}`, `Message-ID: <${idOf(l.id)}>`,
     ...(l.reply ? [`In-Reply-To: <${idOf(l.reply)}>`] : []), ...(l.references.length ? [`References: ${l.references.map((r) => `<${idOf(r)}>`).join('\r\n ')}`] : []), 'MIME-Version: 1.0'].join('\r\n'));
-  if (!l.files.length) words();
+  const files = [...l.files, ...(l.calendar ? [{ name: 'invite.ics', mime: 'application/ics', bytes: enc.encode(l.calendar.text) }] : [])];
+  if (!files.length) words();
   else {
     const mixed = mark(); say(`Content-Type: multipart/mixed; boundary="${mixed}"\r\n\r\n--${mixed}`); words();
-    for (const f of l.files) {
+    for (const f of files) {
       const name = flat(f.name, 200) || 'attachment', plain = /^[\x20-\x7e]*$/.test(name) && !/["\\]|=\?/.test(name), wide = encodeURIComponent(name).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
       // (a name that isn't plain is said as the standard has it, and again as older mail apps look for it)
       say(`--${mixed}\r\nContent-Type: ${mimeOf(f.mime)}${plain ? '' : `;\r\n name="${coded(name)}"`}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment;\r\n ${plain ? `filename="${name}"` : `filename*=UTF-8''${wide}`}\r\n`); out.push(base64(f.bytes));

@@ -727,15 +727,20 @@ export class Account {
     if (!c?.send || !going(row)) return how(false, 'That mailbox isn’t connected any more.');
     if (row.state === 'signed-out') return how(false, `Sign in to ${callIt(c.name)} again, then send it.`); if (row.paused) return how(false, `${callIt(c.name, true)} is paused. Start it again, then send it.`);
     const actor = await actorOf(this.env, this.account, 'connector'); if (!actor) return;
-    let raw: Uint8Array; try { raw = new Uint8Array(await (await bytes(mail, actor, 'mail.out', { params: { id: message } })).r.arrayBuffer()); } catch (e) { if (e instanceof Refused && e.code === 'not_found') return; throw e; }
-    const stop = new AbortController(); let done!: () => void; const r: Run = { id: mailbox, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
-    try { await c.send({ raw, api: this.door(c, actor, await this.open(row), stop.signal, haul()) }); this.markDone(key); } catch (e) {
-      if (e instanceof SignedOut) { await this.failed(c, row, e, true); return how(false, `Sign in to ${callIt(c.name)} again, then send it.`); }
-      if (e instanceof TryLater && !last) throw e;
-      if (!(e instanceof Refused) && !(e instanceof TryLater) && !(e instanceof Stopped)) broke('send', e, { connector: c.id });
-      return how(false, e instanceof Refused ? e.message.slice(0, 300) : e instanceof TryLater ? `${callIt(c.name, true)} isn’t answering. Try sending it again later.` : 'It may not have been sent. Look in your Sent folder before trying again.');
-    } finally { this.runs.delete(r); done(); }
-    await how(true);
+    // (one that asks people to something goes as a copy for each. Every copy that's gone is written down, so one tried again only sends the rest)
+    let missed: string | undefined;
+    for (let copy: string | undefined, more = true; more;) {
+      let raw: Uint8Array, its: string | null; try { const { r } = await bytes(mail, actor, 'mail.out', { params: { id: message }, query: { copy, missed } }); raw = new Uint8Array(await r.arrayBuffer()); its = r.headers.get('x-copy'); more = r.headers.get('x-more') === '1'; } catch (e) { if (e instanceof Refused && e.code === 'not_found') return; throw e; }
+      const one = its ? `${key}:${its}` : key; copy = its ?? undefined; missed = undefined; if (this.wasDone(one)) continue;
+      const stop = new AbortController(); let done!: () => void; const r: Run = { id: mailbox, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
+      try { await c.send({ raw, api: this.door(c, actor, await this.open(row), stop.signal, haul()) }); this.markDone(one); } catch (e) {
+        if (e instanceof SignedOut) { await this.failed(c, row, e, true); return how(false, `Sign in to ${callIt(c.name)} again, then send it.`); }
+        if (e instanceof TryLater && !last) throw e;
+        if (!(e instanceof Refused) && !(e instanceof TryLater) && !(e instanceof Stopped)) broke('send', e, { connector: c.id });
+        const say = e instanceof Refused ? e.message.slice(0, 300) : e instanceof TryLater ? `${callIt(c.name, true)} isn’t answering. Try sending it again later.` : 'It may not have been sent. Look in your Sent folder before trying again.'; if (!its || !(e instanceof Refused)) return how(false, say); missed = say;
+      } finally { this.runs.delete(r); done(); }
+    }
+    await how(!missed, missed);
   }
 }
 
