@@ -32,8 +32,23 @@ test("a three-day ride: moving time, distance, power and stress over all of it, 
   }
 });
 
-test("a stop of under an hour still counts, as it always has", () => {
-  const s = summarise(ride(1, { cafe: 40 * 60 }), { ftp: FTP }), one = summarise(ride(1), { ftp: FTP });
+test("a stop of any length is no part of the ride: its power, its stress and its zones are the riding's", () => {
+  const one = summarise(ride(1), { ftp: FTP });
+  for (const cafe of [20, 5 * 60, 40 * 60, 2 * H]) {
+    const s = summarise(ride(1, { cafe }), { ftp: FTP });
+    for (const k of ["moving", "avgPwr", "np", "iF", "tss", "kj", "avgHr"]) assert.equal(s[k], one[k], `${k}, with ${cafe} seconds stopped`);
+    assert.deepEqual(s.hrZones, one.hrZones); assert.deepEqual(s.zones, one.zones);
+    assert.equal(s.secs, one.secs + cafe, "how long it took still has it");
+  }
+});
+
+test("rolling on without pedalling is riding, and counts", () => {
+  const a = ride(1), one = summarise(a, { ftp: FTP }); a.s.pwr = a.s.pwr.map((v, i) => i % 600 < 60 ? 0 : v);
+  const s = summarise(a, { ftp: FTP }); assert.equal(s.moving, one.moving); assert.ok(s.avgPwr < one.avgPwr * .92);
+});
+
+test("asked its own way, a stop of under an hour still counts, as the first generation has it", () => {
+  const s = summarise({ ...ride(1, { cafe: 40 * 60 }), stops: true }, { ftp: FTP }), one = summarise(ride(1), { ftp: FTP });
   assert.equal(s.moving, one.moving);
   assert.ok(s.np < one.np && s.tss > one.tss, "its 40 minutes as nothing, in the rolling power and the time");
 });

@@ -58,7 +58,7 @@ export type Sum = z.infer<typeof Sum>;
 export const Lap = O({ at: z.number().describe('seconds from the start'), secs: z.number(), metres: z.number().optional(), avgPwr: z.number().optional(), np: z.number().optional(), avgHr: z.number().optional(), avgCad: z.number().optional(), ascent: z.number().optional(), kind: S().max(30).optional() });
 export type Lap = z.infer<typeof Lap>;
 /** What was ridden or run, beside what was asked: stretch by stretch. */
-export const Review = O({ metric: z.enum(['power', 'pace']).nullable(), alignment: z.enum(['elapsed', 'distance', 'mixed']).nullable(), plannedSeconds: z.number().nullable(), recordedSeconds: z.number().nullable(), reason: S().nullable().describe('why it couldn’t be looked at'),
+export const Review = O({ metric: z.enum(['power', 'pace']).nullable(), alignment: z.enum(['elapsed', 'moving', 'distance', 'mixed']).nullable(), plannedSeconds: z.number().nullable(), recordedSeconds: z.number().nullable(), reason: S().nullable().describe('why it couldn’t be looked at'),
   intervals: z.array(O({ index: z.int(), name: S().nullable(), kind: S(), rep: z.unknown().optional(), plannedSeconds: z.number().nullable(), plannedMetres: z.number().nullable(), start: z.number().nullable(), end: z.number().nullable(), recordedSeconds: z.number().nullable(), actual: z.number().nullable(), measuredSeconds: z.number().nullable(), target: z.looseObject({ average: z.number() }).nullable(), status: z.enum(['no-data', 'not-recorded', 'partial', 'untargeted', 'below-target', 'above-target', 'on-target']) })) });
 export type Review = z.infer<typeof Review>;
 
