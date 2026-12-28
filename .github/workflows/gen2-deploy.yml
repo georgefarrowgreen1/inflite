@@ -87,7 +87,7 @@ jobs:
       # (Chat's client is built in from what's live there)
       - name: The accounts repository beside this one
         if: steps.token.outputs.there && !startsWith(inputs.what, 'switch')
-        run: git clone --quiet --depth 1 --branch main https://github.com/georgefarrowgreen1/georgefarrowgreen ../georgefarrowgreen
+        run: git clone --quiet --filter=blob:none --single-branch --branch main https://github.com/georgefarrowgreen1/georgefarrowgreen ../georgefarrowgreen
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.token.outputs.there
         with:

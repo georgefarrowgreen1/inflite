@@ -16,7 +16,7 @@ import { count, sizeName } from '../../parts/words.ts';
 import { at } from '../../router.ts';
 import { sentAs } from '../item/plain.ts';
 import { DeleteSheet } from './list.tsx';
-import { usePlan } from './plan.tsx';
+import { unplanned, usePlan } from './plan.tsx';
 import { sameAddress } from './sender.tsx';
 import { ChaseSheet, useOwn } from './shared.tsx';
 
@@ -124,6 +124,6 @@ export function Write({ start, bring, title, inline, under, onWrite, onClose, on
     <Files at={choosing} onPick={files} />
     {chasing && <ChaseSheet set={told ? d.chase : undefined} onClose={() => setChasing(false)} onPick={(at) => { set({ chase: at ?? undefined }); setChasing(false); }} />}
     {forgot && <Sheet title="Have you forgotten a file?" onClose={() => setForgot(false)} footer={<><Button onClick={() => { void go(true); }}>Send it anyway</Button><FileButton kind="go" multiple disabled={!online.value} onPick={(all) => { setForgot(false); files(all); }}>Add a file</FileButton></>}><Text>You mention a file, and there isn’t one.</Text>{!online.value && <Text size={2} tone="mut">Adding one needs a connection.</Text>}</Sheet>}
-    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id, { was: d.was, line }); onClose(); }} />}{picking && <FilePick title="From your Library" own={false} reads most={MOST - total} several={(all) => { pick(false); fromLibrary(all); }} onClose={() => pick(false)} />}{links.sheet}{plans.sheet}</Pen></DropArea>;
+    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id, { was: d.was, line }); unplanned(d.plan); onClose(); }} />}{picking && <FilePick title="From your Library" own={false} reads most={MOST - total} several={(all) => { pick(false); fromLibrary(all); }} onClose={() => pick(false)} />}{links.sheet}{plans.sheet}</Pen></DropArea>;
 }
 const asParagraphs = (text: string) => text.split('\n').map((l) => `<p>${l.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!) || '<br>'}</p>`).join('');

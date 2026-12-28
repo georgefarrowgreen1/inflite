@@ -1,5 +1,5 @@
 -- What people were asked to in a message, and what each has said. (`until`: when it's over, and its links with it)
-CREATE TABLE asks (account TEXT NOT NULL, id TEXT NOT NULL, message TEXT NOT NULL, thread TEXT NOT NULL, item TEXT, title TEXT NOT NULL, place TEXT, starts INTEGER, ends INTEGER, all_day TEXT, all_day_until TEXT, zone TEXT NOT NULL, times TEXT, until INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, PRIMARY KEY (account, id)) WITHOUT ROWID;
+CREATE TABLE asks (account TEXT NOT NULL, id TEXT NOT NULL, message TEXT NOT NULL, thread TEXT NOT NULL, item TEXT, title TEXT NOT NULL, place TEXT, starts INTEGER, ends INTEGER, all_day TEXT, all_day_until TEXT, zone TEXT NOT NULL, times TEXT, until INTEGER NOT NULL, mailbox TEXT NOT NULL, from_name TEXT NOT NULL, from_address TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, PRIMARY KEY (account, id)) WITHOUT ROWID;
 CREATE INDEX asks_item ON asks (account, item);
 CREATE INDEX asks_thread ON asks (account, thread);
 CREATE INDEX asks_until ON asks (until);

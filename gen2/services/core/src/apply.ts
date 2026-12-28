@@ -120,7 +120,8 @@ async function stored(c: Ctx, b: Parameters<typeof apply>[1], older = false): Re
       if (was && (file || (was.deleted !== null && was.gone === null))) continue;
       const had = was ? markOf(was) : {}; if (was && was.deleted === null && (had.h === marks.get(f.ref) || (f.updated !== undefined && had.u === f.updated))) { tied(a, was, links); continue; }
       if (!was) {
-        const mode = modes?.get(RULED[f.type] as 'bookings' | 'bills'); if (mode === 'quiet') continue; if (mode === 'suggest') { plans.push(f); continue; }
+        const mode = f.ref.startsWith('ask:') ? undefined : modes?.get(RULED[f.type] as 'bookings' | 'bills'); // (a time they offered, and somebody picked: that's theirs already, and nothing that was found)
+        if (mode === 'quiet') continue; if (mode === 'suggest') { plans.push(f); continue; }
         const r = fresh(f, ids.get(key)!, mark, links); await keepAlerts(db, me, null, r); if (here && !f.readonly) { late(a, null, r, f, mark, links); continue; }
         const w: Write = { was: null, now: r }; w.entry = mode ? explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { by: 'rule', who: 'Mail', title: 'From your mail' }) : { ...explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { by: 'connector', who }), before: null };
         writes.push(w); sum.added++; if (!mode) made.push(w); continue;

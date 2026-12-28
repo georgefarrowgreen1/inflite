@@ -85,3 +85,44 @@ test('words cannot be made to look like a card, a line of a calendar or a tag', 
   const i = invite({ uid: 'a@b', title: 'Ride\r\nATTENDEE:mailto:x@y.example; and, more', place: 'é'.repeat(200), seq: 0, now: 0, method: 'REQUEST', starts: 1e12, zone: 'Europe/London', from: { name: 'Ada "A"\r\nX:1', address: 'ada@b.example' }, to: { name: '', address: 'c@d.example' } }); assert.equal(i.split('\r\n').filter((l) => /^(ATTENDEE|X)/.test(l)).length, 1); assert.ok(i.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75));
   const l = letter({ text: 'Hello\n\nAda Marsh\nMarsh & Co', signature: 'Ada Marsh\nMarsh & Co' }); assert.equal(l.html.split('Ada Marsh').length, 2); assert.equal(l.text, 'Hello\n\nAda Marsh\nMarsh & Co'); assert.doesNotMatch(l.html, /Sent with|<img|background:/);
 });
+
+/* ---- what goes wrong, or changes, in between ---- */
+const system = (w: World) => ({ ...w.ada, via: 'system' as const }), as = (o: object = {}) => ({ id: 'itm_ride', gone: false, title: 'Ride', starts: at(3), zone: 'Europe/London', place: 'The Old Mill, Marsh Lane', ...o });
+const moves = async (w: World, o: object = {}) => { await w.t.ok(system(w), 'mail.moved', { body: { items: [as(o)] } }); await tick(w.env, soon()); };
+test('none of the times after all: what was picked goes from the day of whoever asked, and one can be picked again', async () => {
+  const times = [{ starts: at(2) }, { starts: at(4) }], { w } = await made({ plan: plan({ item: undefined, starts: undefined, times }) }), code = linkIn(w.sent[0]!.html), say = (o: object) => w.t.ok(anyone, 'coming.say', { body: { code, note: '', ...o } as never }), until = () => w.env.DB.prepare('SELECT until FROM asks').first<number>('until');
+  await say({ answer: 'yes', starts: at(2) }); assert.equal(await until(), Date.parse(at(2)) + 2 * 36e5); const ref = (w.jobs[0] as FoundJob).items[0]!.ref; w.jobs.length = 0;
+  const none = await say({ answer: 'no' }); assert.deepEqual([(w.jobs[0] as FoundJob).gone, (w.jobs[0] as FoundJob).items, none.starts, none.answer], [[ref], [], undefined, 'no']); assert.equal(await until(), Date.parse(at(4))); w.jobs.length = 0;
+  await say({ answer: 'yes', starts: at(4) }); assert.equal((w.jobs[0] as FoundJob).items[0]!.starts, at(4)); assert.equal((w.jobs[0] as FoundJob).gone, undefined);
+});
+test('a button for a time is for that time, once the one before it has been', async () => {
+  const { w } = await made({ plan: plan({ item: undefined, starts: undefined, times: [{ starts: at(2) }, { starts: at(4) }, { starts: at(6) }] }) }), code = linkIn(w.sent[0]!.html), all = JSON.parse((await w.env.DB.prepare('SELECT times FROM asks').first<string>('times'))!) as { starts: number }[]; all[0]!.starts = Date.now() - 1000;
+  await w.env.DB.prepare('UPDATE asks SET times = ?1').bind(JSON.stringify(all)).run(); assert.deepEqual((await w.t.ok(anyone, 'coming.look', { body: { code } })).times!.map((t) => [t.n, t.starts]), [[1, at(4)], [2, at(6)]]);
+});
+test('an answer is to when it was, not to when it’s been moved to since', async () => {
+  const { w } = await made(), code = linkIn(w.sent[0]!.html), before = await w.t.ok(anyone, 'coming.look', { body: { code } }); await moves(w, { starts: at(5) }); assert.equal(why(await w.t.call(anyone, 'coming.say', { body: { code, answer: 'yes', version: before.version, note: '' } })), 'changed_elsewhere');
+  const reply = (seq: number) => eml({ From: 'Tom Reed <tom@reed.example>', Subject: 'Accepted', 'Message-ID': `<r${seq}@reed.example>`, 'Authentication-Results': proved('reed.example'), 'Content-Type': 'text/calendar; method=REPLY; charset=utf-8', body: `BEGIN:VCALENDAR\nMETHOD:REPLY\nBEGIN:VEVENT\nUID:itm_ride@inflite.ai\nSEQUENCE:${seq}\nATTENDEE;PARTSTAT=ACCEPTED:mailto:tom@reed.example\nEND:VEVENT\nEND:VCALENDAR` }), said = async () => (await w.t.ok(anyone, 'coming.look', { body: { code } })).answer;
+  await w.deliver(reply(0), 'ada@inflite.ai', 'tom@reed.example'); assert.equal(await said(), null); await w.deliver(reply(1), 'ada@inflite.ai', 'tom@reed.example'); assert.equal(await said(), 'yes');
+});
+test('moved into the past by mistake and put right, nobody’s told; moved from there to another day, they are', async () => {
+  const { w } = await made(); await moves(w, { starts: at(-3) }); await moves(w); assert.equal(w.sent.length, 1); await moves(w, { starts: at(-3) }); await moves(w, { starts: at(5) }); assert.equal(w.sent.length, 2); assert.match(w.sent[1]!.subject, /^Moved: Ride/);
+});
+test('changed while its message is still waiting to go, it goes as it is now, and nobody’s told of a change', async () => {
+  const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); let busy = true; w.mood.send = () => { if (busy) throw Object.assign(new Error('x'), { code: 'E_RATE_LIMIT_EXCEEDED' }); };
+  await w.t.ok(w.ada, 'mail.send', { body: mail({ plan: plan() }) as never }); await tick(w.env, soon()); assert.equal(w.sent.length, 0); await w.t.ok(system(w), 'mail.moved', { body: { items: [as({ title: 'Long ride' })] } }); busy = false; await tick(w.env, soon(10 * 60_000)); assert.equal(w.sent.length, 1); assert.ok(w.sent[0]!.html.includes('Long ride at'));
+});
+test('with the conversation deleted for good, they’re still told, in one of its own', async () => {
+  const { w, m } = await made({ to: ['tom@reed.example'], bcc: ['sam@secret.example'] }); await w.env.DB.prepare('DELETE FROM messages WHERE id = ?1').bind(m.id).run(); await w.env.DB.prepare('DELETE FROM threads').run(); await moves(w, { starts: at(5) });
+  assert.deepEqual(w.sent.slice(2).map((s) => s.to), [['tom@reed.example'], ['sam@secret.example']]); assert.ok(!JSON.stringify([w.sent[2]!.html, w.sent[2]!.text]).includes('sam@secret')); assert.equal((await w.t.ok(anyone, 'coming.look', { body: { code: linkIn(w.sent[2]!.html) } })).from, 'Ada Marsh');
+  assert.equal((await w.t.ok(w.ada, 'mail.list', { query: { box: 'sent' } as never })).threads.length, 1);
+});
+test('somebody without Mail has nothing told for them, and holds up nobody', async () => {
+  const { w } = await made(); await w.env.DB.prepare("UPDATE allowed SET mail = 0 WHERE account = 'acc_ada'").run(); await moves(w, { starts: at(5) }); assert.equal(w.sent.length, 1);
+});
+test('whoever asked couldn’t be told: it’s as it was, so saying it again tells them', async () => {
+  const { w } = await made(), code = linkIn(w.sent[0]!.html), send = w.env.FOUND.send, body = { code, answer: 'yes' as const, note: '' }; (w.env.FOUND as { send: unknown }).send = async () => { throw new Error('busy'); }; await assert.rejects(async () => { const r = await w.t.call(anyone, 'coming.say', { body }); if (!r.ok) throw new Error('x'); });
+  (w.env.FOUND as { send: unknown }).send = send; assert.equal((await w.t.ok(anyone, 'coming.look', { body: { code } })).answer, null); await w.t.ok(anyone, 'coming.say', { body }); assert.equal(tellIn(w).length, 1);
+});
+test('a day’s worth counts those that are still waiting to go', async () => {
+  const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); const go = (n: number) => w.t.call(w.ada, 'mail.send', { body: mail({ to: Array.from({ length: 50 }, (_, i) => `p${n}x${i}@reed.example`), plan: plan() }) as never }); const all: string[] = []; for (let n = 0; n < 5; n++) all.push(why(await go(n))); assert.equal(all.at(-1), 'slow_down'); assert.ok(all.filter((x) => x === 'ok').length <= 4);
+});

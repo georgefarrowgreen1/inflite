@@ -1,8 +1,8 @@
 // Something to do together, in a letter: offered as it's written, put in their day and in the letter with one press, or made by hand. What's read is
 // read on this device (parts/spot.ts); only the day it's about is ever looked up.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Button, Field, Grid, Label, Line, PenNote, PlanAsk, PlanCard, Sheet, Slip, Stack } from '@inflite/ui';
-import { answer, did, items, newId, online } from '../../data.ts';
+import { Button, Field, Grid, Label, Line, PenNote, PlanAsk, PlanCard, Sheet, Slip, Stack, say } from '@inflite/ui';
+import { answer, did, items, newId, online, useItem } from '../../data.ts';
 import type { BodyOf, NewItem } from '@inflite/contract';
 import { plain, shortName, type Draft, type Who } from '../../parts/mail.ts';
 import { clash, dryFor, spotPlan, spotPromise, threeTimes, type Doing, type Spot } from '../../parts/spot.ts';
@@ -39,6 +39,9 @@ export async function freeTimes(doing: Doing, from: string, to: string, zone: st
   const late = doing.at >= '17:00', { data } = await answer('day.gaps', { query: { from, to, minutes: Math.min(720, doing.minutes), after: late ? '17:00' : '08:00', before: late ? '23:00' : '20:00' } }); return threeTimes(data.gaps, doing, zone, now, dayAt);
 }
 
+/** A letter that's thrown away takes what it put in their day with it, with a way back. */
+export const unplanned = (p: Plan | undefined): void => { if (p?.item) did(`Draft deleted, and “${plain(p.title)}” is out of your day`, items.remove(p.item)); };
+
 /** Everything a plan needs on the page a letter's written on. */
 export function usePlan({ d, set, clock, zone }: { d: Draft; set: (p: Partial<Draft>) => void; clock: number; zone: string }) {
   const to: Who[] = [...d.to, ...d.cc, ...d.bcc], one = to.length === 1 ? to[0]! : null, name = one && plain(one.name) ? shortName(one) : undefined, plan = d.plan, today = dayAt(zone, clock), [read, setRead] = useState(''), [no, refuse] = useState<string[]>([]), [sheet, open] = useState<Partial<Plan> | null>(null), [busy, setBusy] = useState(false), latest = useRef(d); latest.current = d;
@@ -48,6 +51,13 @@ export function usePlan({ d, set, clock, zone }: { d: Draft; set: (p: Partial<Dr
     const todo = spotPromise(read, c, name); return todo && !no.includes(todo.title) ? todo : null;
   }, [read, d.subject, !plan, no, today, name, !one, online.value]), known = useDay(spot, zone);
   const made = useRef<string | undefined>(undefined);
+  // (it's an event of theirs as well, and can be moved or taken out there before this goes: the letter says what's so)
+  const { item: its } = useItem(plan?.item ?? null);
+  useEffect(() => {
+    const p = latest.current.plan; if (!p?.item || its === undefined || its && (its.id !== p.item || its.type !== 'event')) return; if (its === null) { set({ plan: undefined }); return say(`“${p.title}” isn’t in your day any more, so it’s out of this email too.`); }
+    const place = its.type === 'event' && its.data.location || undefined, when = (s?: string | null) => s ? Date.parse(s) : 0; if (its.title === p.title && when(its.starts) === when(p.starts) && when(its.ends) === when(p.ends) && (its.allDay ?? '') === (p.allDay ?? '') && (its.allDayUntil || its.allDay || '') === (p.allDayUntil || p.allDay || '') && (place ?? '') === (p.place ?? '')) return;
+    made.current = its.starts ?? undefined; set({ plan: { title: its.title, zone: p.zone, ask: p.ask, item: p.item, ...(its.allDay ? { allDay: its.allDay, ...(its.allDayUntil ? { allDayUntil: its.allDayUntil } : {}) } : { starts: its.starts ?? undefined, ...(its.ends ? { ends: its.ends } : {}) }), ...(place ? { place } : {}) } });
+  }, [its]);
   // (a plan written about first and changed after: the card would say what isn't so any more)
   const moved = useMemo(() => { if (!plan?.starts || no.includes('moved') || !read.trim()) return null; const p = spotPlan(read, { now: clock, zone, today }, plain(d.subject)); return p?.kind === 'plan' && p.starts && p.starts !== plan.starts && made.current && made.current !== p.starts ? p : null; }, [read, plan?.starts, no]);
 

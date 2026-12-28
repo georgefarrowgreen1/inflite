@@ -3,6 +3,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
 import { build } from 'esbuild'; import type { Browser, Page, Route } from 'playwright';
 import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs';
+import { HELLOS } from '../../app/src/parts/hellos.ts';
 
 type Moving = { state(): string; make(title: string): void; words(on: boolean): void; hold(why: string | null): void; go(to: string): void; ran(): Promise<void>; keep(name: string, v: unknown): Promise<void>; found(n: number): void; wrong(b: boolean): void; places(): string[]; file(who: string): Promise<void> }; declare global { var going: Moving }
 const root = resolve(import.meta.dirname, '../..'), EARLY = 'https://2.inflite.ai', HOME = 'https://inflite.ai', TITLE = 'InFlite lives at inflite.ai now', out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'stayed-'));
@@ -146,12 +147,14 @@ test('each way in is beside the others, and signed in to the older one already t
   // (somebody else, at a browser that's theirs)
   await f.press('Not you?'); await f.getByRole('heading', { name: 'Sign in to InFlite', level: 1 }).waitFor(); await f.getByRole('button', { name: 'Continue with a passkey' }).waitFor(); assert.equal(await f.getByRole('button', { name: 'Not you?' }).count(), 0); await f.getByRole('link', { name: 'Sign in as I did before' }).waitFor(); await f.shut();
 });
+/** One of them whole, with her name or before it’s known. */
+const hello = (is: string) => HELLOS.some(([say]) => is === say.replace('@', 'Maya') || is === say.replace(', @', ''));
 test('a hello’s typed out for whoever it is, and another after it, until something’s pressed. It isn’t what’s read out, and nothing moves', { timeout: 90_000 }, async () => {
   const d = await device({ site: HOME, in: false, path: '/empty' }); await d.evaluate(() => localStorage.setItem('wx:units', '1')); await d.c.route('**/v2/signin/current/look', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ name: 'Maya Lind', known: true, same: false, at: null }) }));
   const typed = () => d.evaluate(() => { return document.querySelector('.i-typed b')!.textContent!; }), top = async () => (await d.getByRole('button', { name: 'Continue' }).boundingBox())!.y;
   await d.open('/signin'); await d.getByRole('heading', { name: 'Welcome back, Maya', exact: true, level: 1 }).waitFor(); const was = await top(), said = new Set<string>(); let last = ''; for (const end = Date.now() + 25_000; said.size < 2 && Date.now() < end; await d.waitForTimeout(40)) { const is = await typed(); if (is && is === last) said.add(is); else said.delete(''); last = is; assert.equal(await top(), was); if (said.size === 1 && ![...said][0]!.startsWith(is)) said.add(is); }
-  assert.ok(said.size >= 2, 'there’s another after it'); await d.mouse.click(5, 5); const whole = await typed(); assert.ok(whole.length >= 9); await d.waitForTimeout(4500); assert.equal(await typed(), whole, 'and it stays'); assert.equal(await d.locator('.i-typed b[data-on]').count(), 0); await d.fine('typed');
-  await d.emulateMedia({ reducedMotion: 'reduce' }); await d.reload(); await d.locator('.i-typed').waitFor(); const still = await typed(); assert.ok(still.length >= 9); await d.waitForTimeout(1500); assert.equal(await typed(), still); assert.deepEqual(d.errors, []); await d.shut();
+  assert.ok(said.size >= 2, 'there’s another after it'); await d.mouse.click(5, 5); const whole = await typed(); assert.ok(hello(whole), whole); await d.waitForTimeout(4500); assert.equal(await typed(), whole, 'and it stays'); assert.equal(await d.locator('.i-typed b[data-on]').count(), 0); await d.fine('typed');
+  await d.emulateMedia({ reducedMotion: 'reduce' }); await d.reload(); await d.locator('.i-typed').waitFor(); const still = await typed(); assert.ok(hello(still), still); await d.waitForTimeout(1500); assert.equal(await typed(), still); assert.deepEqual(d.errors, []); await d.shut();
 });
 test('the way in is one page or the other from the first word of it', { timeout: 120_000 }, async () => {
   // (every title there's been, and whether there was anything to press before one)

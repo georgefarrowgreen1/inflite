@@ -32,6 +32,8 @@ export const FREE = new Set([
   'mail.box', 'mail.out', 'mail.sent', 'mail.marks', 'mail.marked', 'mail.stopping', 'mail.stopped', 'mail.ingest',
   // (asked by whoever has the link, who may have nothing here at all: it's looked at whether the person who asked them still has Mail)
   'coming.look', 'coming.say',
+  // (of a change to anyone's event, as it comes. Left waiting, one person's without Mail would hold up everybody's)
+  'mail.moved',
 ]);
 /** Every one of Mail's routes, asking first. */
 export function asked<T extends object>(all: T): T {

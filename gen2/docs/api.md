@@ -2233,15 +2233,15 @@ What someone’s asking you to, by the link in their message. Looking answers no
 
 - Who: anyone. At most 60 a minute
 - Sent in the body: `{ code: string }`
-- Answer: `{ state: "open" | "off" | "over", from: string, title?: string, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, zone?: string, place?: string, times?: { starts: string, ends?: string }[], answer: "yes" | "no" | null, note: string, others?: string[] }`
+- Answer: `{ state: "open" | "off" | "over", from: string, title?: string, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, zone?: string, place?: string, times?: { starts: string, ends?: string, n: whole number }[], version?: whole number, answer: "yes" | "no" | null, note: string, others?: string[] }`
 
 ### POST /v2/coming
 
 Say whether you’re coming, or which time suits you. `coming.say`
 
 - Who: anyone. At most 12 a minute
-- Sent in the body: `{ code: string, answer: "yes" | "no", starts?: string, note?: string }`
-- Answer: `{ state: "open" | "off" | "over", from: string, title?: string, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, zone?: string, place?: string, times?: { starts: string, ends?: string }[], answer: "yes" | "no" | null, note: string, others?: string[] }`
+- Sent in the body: `{ code: string, answer: "yes" | "no", starts?: string, version?: whole number, note?: string }`
+- Answer: `{ state: "open" | "off" | "over", from: string, title?: string, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, zone?: string, place?: string, times?: { starts: string, ends?: string, n: whole number }[], version?: whole number, answer: "yes" | "no" | null, note: string, others?: string[] }`
 
 ### POST /v2/mail/messages/{id}/unsend
 
