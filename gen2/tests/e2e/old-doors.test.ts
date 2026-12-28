@@ -35,7 +35,7 @@ test('with nothing left there, each goes straight to the screen that was asked f
 });
 test('a link to a conversation that’s gone shows them the list, and says so', { timeout: 60_000 }, async () => { const p = d.page; 
   // (Mail's given by the owner, and then an address is chosen)
-  await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/mail`); await p.getByRole('textbox', { name: 'Your address' }).fill('wren'); await button(p, 'Choose this address').click(); await button(p, 'Yes, it’s mine').click(); await p.getByRole('heading', { name: 'Inbox' }).waitFor();
+  await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/mail`); await p.getByRole('textbox', { name: 'Your address' }).fill('wren'); await button(p, 'Continue').click(); await button(p, 'Yes, it’s mine').click(); await p.getByRole('heading', { name: 'Inbox' }).waitFor();
   await open(p, at('mail', '/#thread=5f1c0a9e')); await comes(p, /^\/mail/); await p.getByText('That conversation isn’t here any more.').waitFor(); });
 test('something it hadn’t sent: they’re told, it opens and is quiet, and once it’s gone they go on', { timeout: 180_000 }, async () => {
   for (const [app, hash] of [['chat', '#open=5f1c0a'], ['fitness', '#plan'], ['mail', '#later']] as const) await another(async (p) => {

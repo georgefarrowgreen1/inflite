@@ -3,7 +3,7 @@ import { Fragment, type ComponentChildren, type Ref } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
-import { WriteArea, type Marks, type Tool, type Writer, type Writing } from './library.tsx';
+import { WriteArea, overKeys, type Marks, type Tool, type Writer, type Writing } from './library.tsx';
 import { bare, heightNow, own, safe, tidy, wordsOf } from './mail-html.ts';
 import { useDark } from '../map/theme.ts'; import { farEnough, speedOf, wayOf } from './spring.ts';
 
@@ -109,10 +109,15 @@ export function styleTools(marks: Marks | null, writer: { current: Writer | null
   const go = (what: Writing) => () => writer.current?.go(what), quoted = marks?.block === 'quote';
   return [{ label: 'Bold', letter: 'bold', on: marks?.bold, onPick: go('bold') }, { label: 'Italic', letter: 'italic', on: marks?.italic, onPick: go('italic') }, { label: 'List', glyph: 'list', on: marks?.block === 'bullets', onPick: go('bullets') }, { label: 'Quote', glyph: 'quote', on: quoted, onPick: go(quoted ? 'text' : 'quote') }, { label: marks?.link ? 'Change the link' : 'Link', glyph: 'link', on: !!marks?.link, onPick: () => onLink(marks) }];
 }
-/** A name with what always comes after it: "@inflite.ai". What's after it is read out with the name, and goes under it when there's no room. */
-export function AddressField({ label, after, hint, error, value, onInput, maxLength, onEnter }: { label: string; after: string; hint?: string; error?: string; value: string; onInput: (v: string) => void; maxLength?: number; onEnter?: () => void }) {
-  const id = useId(), more = [error && `${id}e`, `${id}a`, hint && !error && `${id}h`].filter(Boolean).join(' ');
-  return <div class="i-field"><label for={id}>{label}</label><div class="i-mail-name"><input id={id} class="i-in" type="text" value={value} maxLength={maxLength} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellcheck={false} aria-invalid={error ? true : undefined} aria-describedby={more}
-    onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} /><span id={`${id}a`}>{after}</span></div>
-    {error ? <p class="i-err" id={`${id}e`} role="alert">{error}</p> : hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
+/** The address they're choosing, as large as it'll go: the name they type, and what always comes after it. It's read out with the name, and goes under it when there's no room. `good`: it can be theirs. */
+export function AddressField({ label, after, hint, error, good, value, onInput, maxLength, onEnter }: { label: string; after: string; hint?: string; error?: string; good?: boolean; value: string; onInput: (v: string) => void; maxLength?: number; onEnter?: () => void }) {
+  const id = useId(), more = [error && `${id}e`, `${id}a`, hint && !error && `${id}h`].filter(Boolean).join(' '), long = value.length + after.length, at = useRef<HTMLInputElement>(null);
+  return <div class="i-naming" data-is={error ? 'bad' : good ? 'good' : undefined}><label class="i-sr" for={id}>{label}</label>
+    <div class="i-naming-line" data-fit={long > 24 ? 'long' : long > 19 ? 'some' : undefined} onClick={(e) => { if (e.target !== at.current) at.current!.focus(); }}><span class="i-naming-name" data-said={value} data-few={value.length < 4 || undefined}><input id={id} ref={at} type="text" value={value} maxLength={maxLength} size={1} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellcheck={false} enterkeyhint="go" aria-invalid={error ? true : undefined} aria-describedby={more}
+      onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} /></span><span id={`${id}a`}>{after}</span></div>
+    {error ? <p class="i-err" id={`${id}e`} role="alert">{error}</p> : hint && <p class="i-hint" id={`${id}h`}>{good && <Glyph name="check" />}{hint}</p>}</div>;
+}
+/** The page it's chosen on: one thing in the middle, and what to press at the foot of it, over a phone's keyboard. */
+export function NamingPage({ children, foot }: Kids & { foot: ComponentChildren }) {
+  const at = useRef<HTMLDivElement>(null); useEffect(() => overKeys(at.current!), []); return <div class="i-naming-page" ref={at}><div>{children}</div><footer>{foot}</footer></div>;
 }

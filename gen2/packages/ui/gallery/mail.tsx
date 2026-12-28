@@ -1,6 +1,6 @@
 // A letter's row and its head, and later what a letter asks of whoever's reading it and a signature as it will go.
 import type { ComponentChildren } from 'preact'; import { useState } from 'preact/hooks';
-import { Asks, Avatar, Button, Label, Letter, LetterFrom, LetterHead, LetterLines, Mark, AddressField, RoundButton, Row, RowEnd, Rows, Stack, Swipe, Text } from '../src/index.ts';
+import { Asks, Avatar, Button, Label, Letter, LetterFrom, LetterHead, LetterLines, Mark, AddressField, NamingPage, RoundButton, Row, RowEnd, Rows, Stack, Swipe, Text } from '../src/index.ts';
 import type { Views } from './all.ts';
 
 const zara = <LetterHead id="zara" name="Zara Lane" address="hello@lane.example" to="To you" time="09:12" dateTime="2026-12-21T09:12:00Z" />, long = 'proofs-for-the-spring-catalogue-second-round@a-very-long-name-for-a-printing-company.example';
@@ -17,7 +17,7 @@ const Heads = () => <Stack gap={5}><Label>A letter’s head</Label><LetterHead i
 /** One letter, under what it's in, as every letter is. */
 const Asking = ({ children }: { children: ComponentChildren }) => <Stack><Label>The garden wall</Label><Letter>{zara}{children}</Letter></Stack>;
 
-const Naming = ({ value: had, after = '@inflite.ai', ...rest }: { value: string; after?: string; hint?: string; error?: string }) => { const [value, set] = useState(had); return <AddressField label="Your address" after={after} value={value} onInput={set} {...rest} />; };
+const Naming = ({ value: had, after = '@inflite.ai', ...rest }: { value: string; after?: string; hint?: string; error?: string; good?: boolean }) => { const [value, set] = useState(had); return <AddressField label="Your address" after={after} value={value} onInput={set} {...rest} />; };
 
 export const views: Views = {
   letters: Letters, heads: Heads,
@@ -26,5 +26,5 @@ export const views: Views = {
   'asks unsubscribe': () => <Asking><Asks actions={<Button>Unsubscribe</Button>}>You haven’t opened their last 9.</Asks></Asking>,
   'asks doubt': () => <Asking><Asks warn>InFlite couldn’t prove this came from help@bank.example. Don’t open its links or pay anything until you’ve checked with them another way.</Asks></Asking>,
   'asks long': () => <Asking><Asks actions={<><Button>Show pictures</Button><Button kind="plain">Always from {long}</Button></>}>InFlite can’t be sure this is from {long}.</Asks></Asking>,
-  'name': () => <Naming value="maya.okafor" hint="maya.okafor@inflite.ai is free." />, 'name taken': () => <Naming value="maya" error="That one’s taken. Try another." />, 'name long': () => <Naming value="a-name-of-thirty-letters-long-x" after={`@${long.replace(/[^a-z]/gi, '').toLowerCase()}.example`} />,
+  'name': () => <Naming value="maya.okafor" hint="It’s free" good />, 'name page': () => <NamingPage foot={<><Button wide>Continue</Button><Button kind="plain" wide>Use a mailbox you already have</Button></>}><Text size={4} strong as="h2">Choose your address</Text><Naming value="" hint="Yours for good, so choose one you’ll keep" /></NamingPage>, 'name taken': () => <Naming value="maya" error="That one’s taken. Try another." />, 'name long': () => <Naming value="a-name-of-thirty-letters-long-x" after={`@${long.replace(/[^a-z]/gi, '').toLowerCase()}.example`} />,
 };

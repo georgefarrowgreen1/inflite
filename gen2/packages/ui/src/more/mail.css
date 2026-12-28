@@ -85,9 +85,26 @@
 .i-mail-write > .i-library-write { max-width: none; }
 
 
-.i-mail-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.i-mail-name > .i-in { flex: 1 1 9rem; width: auto; min-width: 0; }
-.i-mail-name > span { font-weight: 600; overflow-wrap: anywhere; }
+.i-naming:focus-within { --is: var(--ink); }
+.i-naming { display: grid; gap: var(--s3); justify-items: center; text-align: center; }
+.i-naming[data-is=good] { --is: var(--good); } .i-naming[data-is=bad] { --is: var(--bad); }
+.i-naming-line { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; padding-block-end: var(--s2); border-block-end: 2px solid var(--is, var(--line)); transition: border-color var(--calm) var(--ease); cursor: text; font-size: calc(var(--t7) * .85); line-height: 1.25; letter-spacing: -.025em; }
+.i-naming-line[data-fit=some] { font-size: var(--t6); } .i-naming-line[data-fit=long] { font-size: var(--t5); }
+.i-naming-line > span:last-child { color: var(--mut); overflow-wrap: anywhere; }
+/* (as wide as what's typed, so that the rest of the address follows on from it; and a short one on to the left as well, so there's enough to press) */
+.i-naming-name { display: inline-grid; max-width: 100%; font-weight: 700; }
+.i-naming-name::after { content: attr(data-said); visibility: hidden; white-space: pre; overflow: hidden; min-width: 3px; padding-inline: var(--few, 0px) 2px; }
+.i-naming-name[data-few] { --few: var(--tap); margin-inline-start: calc(-1 * var(--tap)); }
+.i-naming-name > *, .i-naming-name::after { grid-area: 1 / 1; }
+.i-naming-name > input { width: 0; min-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; outline: none; text-align: end; min-height: var(--tap); }
+.i-naming > p { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--t3); } .i-naming[data-is=good] > p { color: var(--good); font-weight: 600; }
+.i-naming > p > svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.i-naming-page { display: grid; grid-template-rows: 1fr auto; gap: var(--s5); min-height: calc(100dvh - 11.5rem); max-width: 440px; margin-inline: auto; width: 100%; }
+.i-naming-page > div { display: grid; gap: var(--s5); align-content: start; justify-items: stretch; text-align: center; padding-block-start: 7vh; }
+.i-naming-page > footer { display: grid; gap: var(--s1); position: sticky; inset-block-end: calc(var(--s2) + var(--keys, 0px)); }
+.i-naming-page > div > .i-line { justify-content: center; }
+.i-pane .i-naming-page { min-height: 0; }
+@media (min-width: 1080px) { .i-naming-page { min-height: 0; } }
 @media (forced-colors: active) { .i-mail-from[data-unread]::before { background: CanvasText; } .i-mail-options [aria-selected="true"] { outline: 2px solid Highlight; } }
 /* on paper: only the letter that's open */
 @media print {
