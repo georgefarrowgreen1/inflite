@@ -6,8 +6,8 @@ import { Day, Id, Instant, Zone } from '@inflite/contract';
 import { z } from 'zod';
 import { html } from './cards-made.ts';
 
-export type Card = 'day' | 'yes' | 'week' | 'times' | 'votes';
-const NAMED: Record<Card, string> = { day: 'Your day', yes: 'Changes to say yes to', week: 'A week, checked', times: 'Times to ask people about', votes: 'Who can come to each time' };
+export type Card = 'day' | 'yes' | 'week' | 'times' | 'votes' | 'route';
+const NAMED: Record<Card, string> = { day: 'Your day', yes: 'Changes to say yes to', week: 'A week, checked', times: 'Times to ask people about', votes: 'Who can come to each time', route: 'Ways to ride' };
 export const CARDS: Partial<Record<Card, { uri: `ui://inflite/${string}`; html: string }>> = Object.fromEntries((Object.keys(NAMED) as Card[]).map((n) => [n, { uri: `ui://inflite/${n}`, html: html[n] }]));
 
 const TYPE = 'text/html;profile=mcp-app';
@@ -17,7 +17,7 @@ export const canShow = (caps: unknown): boolean => {
   return Array.isArray(types) && types.includes(TYPE);
 };
 /** The card a tool's answer is shown on. (A tool has one card whatever it answers, so the one for votes draws an ordinary change as well: check_change is asked about both.) */
-const SHOWN = new Map<string, Card>([['read_day', 'day'], ['add_event', 'yes'], ['add_task', 'yes'], ['add_note', 'yes'], ['change_item', 'yes'], ['remove_item', 'yes'], ['draft_message', 'yes'], ['propose_plan', 'yes'], ['settle_vote', 'yes'], ['plan_times', 'week'], ['keep_plan', 'week'], ['ask_people', 'times'], ['check_change', 'votes']]);
+const SHOWN = new Map<string, Card>([['read_day', 'day'], ['add_event', 'yes'], ['add_task', 'yes'], ['add_note', 'yes'], ['change_item', 'yes'], ['remove_item', 'yes'], ['draft_message', 'yes'], ['propose_plan', 'yes'], ['settle_vote', 'yes'], ['plan_times', 'week'], ['keep_plan', 'week'], ['ask_people', 'times'], ['check_change', 'votes'], ['plan_route', 'route']]);
 export const cardFor = (tool: string): Card | null => SHOWN.get(tool) ?? null;
 
 // ---- resources/list and resources/read, for the cards alone
@@ -121,6 +121,17 @@ export const VotesCard = z.discriminatedUnion('state', [
   z.strictObject({ ...vote, state: z.literal('gone') }), z.strictObject({ card: vote.card, origin: ours.origin, open: ours.open, state: z.literal('changed') }),
 ]).refine(own, OWN);
 export type VotesCard = z.infer<typeof VotesCard>;
+
+/** What `plan_route` found: how each way is, and never where. No place is named on it, and what's drawn is how high it goes and how the wind blows on someone, neither of which says where they are. */
+export const RouteCard = z.strictObject({
+  card: z.literal('route'), ...ours, starts: Instant.optional().describe('when they’d set off, if that was said'),
+  ways: z.array(z.strictObject({
+    name: words(100).optional().describe('what it’s like, when there’s more than one'), metres: z.int().min(0), climb: z.int().min(0).describe('metres'), minutes: z.int().min(0), unpaved: z.int().min(0).describe('metres'), main: z.int().min(0).describe('metres on main roads'),
+    heights: z.array(z.int()).max(60).describe('metres up, evenly along it'), climbs: z.array(z.strictObject({ from: z.int().min(0), to: z.int().min(0), up: z.int().min(0) })).max(12).describe('metres along, and metres up'),
+    wind: z.array(z.strictObject({ to: z.int().min(0).describe('metres along'), is: z.enum(['against', 'across', 'behind']) })).max(300).describe('with `starts`, when there’s a forecast'), sky: words(300).optional().describe('the weather on it then, in InFlite’s own words'),
+  })).min(1).max(3),
+}).refine(own, OWN);
+export type RouteCard = z.infer<typeof RouteCard>;
 
 /** For any card, when the connection it came by has ended: `open` is where someone connects it again. */
 export const EndedCard = z.strictObject({ card: z.literal('ended'), origin: ours.origin, open: ours.open }).refine(own, OWN);

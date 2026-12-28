@@ -44,7 +44,7 @@ test('an app that says it can show cards is offered them, and one that doesn’t
 });
 test('each tool that has a card says which, and the ones for a card alone say that they are', both(async ({ ask }) => {
   const all = (await ask('tools/list')).body.result.tools as { name: string; outputSchema?: unknown; inputSchema: { required?: string[] }; _meta?: { ui: { resourceUri?: string; visibility?: string[] } } }[], of = (n: string) => all.find((x) => x.name === n)!;
-  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['keep_plan', 'week'], ['plan_times', 'week'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes'], ['settle_vote', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
+  assert.deepEqual(all.filter((x) => x._meta?.ui.resourceUri).map((x) => [x.name, x._meta!.ui.resourceUri]).sort(), [['add_event', 'yes'], ['add_note', 'yes'], ['add_task', 'yes'], ['change_item', 'yes'], ['draft_message', 'yes'], ['keep_plan', 'week'], ['plan_route', 'route'], ['plan_times', 'week'], ['propose_plan', 'yes'], ['read_day', 'day'], ['remove_item', 'yes'], ['settle_vote', 'yes']].map(([n, c]) => [n, `ui://inflite/${c}`]));
   // (what it answers with is a card, and an app that checks an answer against what was said of it would refuse that)
   for (const x of all) if (x._meta?.ui.resourceUri) { assert.equal(x.outputSchema, undefined, x.name); assert.equal(x._meta.ui.visibility, undefined); }
   assert.deepEqual(all.filter((x) => x._meta?.ui.visibility).map((x) => x.name), ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move']); for (const n of ['card_state', 'card_yes', 'card_no', 'card_undo', 'card_move']) assert.deepEqual(of(n)._meta, { ui: { visibility: ['app'] } }); assert.deepEqual(of('card_yes').inputSchema.required, ['change', 'steps']); assert.equal(of('read_item')._meta, undefined); assert.ok(of('check_change').outputSchema);
@@ -55,7 +55,7 @@ test('and they’re given only to one that may put changes forward, and none to 
     assert.ok((await names({ via: 'token', app: undefined, acts: undefined, known: undefined })).every((x) => !x._meta && !x.name.startsWith('card_'))); }
 });
 test('the cards themselves, and nothing else, can be read', both(async ({ ask }, _on, way) => {
-  const all = (await ask('resources/list')).body.result; assert.deepEqual(all.resources.map((r: { uri: string }) => r.uri), ['day', 'yes', 'week', 'times', 'votes'].map((n) => `ui://inflite/${n}`)); assert.equal(all.resultType, way === 'new' ? 'complete' : undefined);
+  const all = (await ask('resources/list')).body.result; assert.deepEqual(all.resources.map((r: { uri: string }) => r.uri), ['day', 'yes', 'week', 'times', 'votes', 'route'].map((n) => `ui://inflite/${n}`)); assert.equal(all.resultType, way === 'new' ? 'complete' : undefined);
   const { contents: [c] } = (await ask('resources/read', { uri: 'ui://inflite/yes' })).body.result; assert.equal(c.mimeType, TYPE); assert.match(c.text, /^<!DOCTYPE html>/); assert.deepEqual(Object.values(c._meta.ui.csp).flat(), []); assert.equal((await ask('resources/read', { uri: 'file:///etc/passwd' })).body.error.code, way === 'new' ? -32602 : -32002);
 }));
 test('one that can’t show cards has the same tools and answers as ever, and none of this', async () => {

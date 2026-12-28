@@ -6,12 +6,13 @@ import type { z } from 'zod';
 import { used } from './apps.ts';
 import { came, keepIt, openOf, outcome, type Outcome } from './assist.ts';
 import { asItself, asSystem, refused, say as log, send } from './calls.ts';
-import { ASKS, CARDS, DayCard, HersCard, WeekCard, YesCard, canShow, cardFor, type Card } from './cards.ts';
+import { ASKS, CARDS, DayCard, HersCard, RouteCard, WeekCard, YesCard, canShow, cardFor, type Card } from './cards.ts';
 import type { World } from './env.ts';
 import { withJob } from './jobs.ts';
 import { counted, gate, limitTo } from './guard.ts';
 import { about } from './lean.ts';
 import { schema } from './openapi.ts';
+import { drawn, type Answer as WaysAnswer } from './ways.ts';
 type Seen = AnswerOf<'plans.one'>; type Plan = NonNullable<Seen['plan']>; type Step = Plan['steps'][number]; type Bag = Record<string, unknown>;
 
 /* ---- who's offered them ---- */
@@ -22,7 +23,7 @@ export const SESSION = 'mcp-session-id', session = () => `cards-${crypto.randomU
 export const offered = (a: Actor, caps: unknown) => a.via === 'app' && canShow(caps), brought = (a: Actor, r: Request) => a.via === 'app' && !!r.headers.get(SESSION)?.startsWith('cards-');
 
 /** Those that are joined to a tool. Times comes with ask_people, and Votes with settle_vote: check_change has it then. */
-const JOINED = new Set<Card>(['day', 'yes', 'week']);
+const JOINED = new Set<Card>(['day', 'yes', 'week', 'route']);
 const cardOf = (tool: string) => { const c = cardFor(tool); return c && JOINED.has(c) ? c : null; };
 const HIDDEN = 'It’s for the buttons on InFlite’s own card, and not for you to use';
 const BUTTONS: Record<string, { title: string; description: string; reads?: true }> = {
@@ -65,6 +66,12 @@ function dayCard(w: World, a: Actor, { days }: Pick<AnswerOf<'day.get'>, 'days'>
   const [first] = days, last = days.at(-1); if (!first || !last) return null; const several = days.length > 1, all = days.flatMap((d) => d.moments.map((m) => ({ m, day: d.date })));
   return fit(w, DayCard, { card: 'day', origin: w.own, open: `${w.own}/day/${first.date}`, zone: a.zone, date: first.date, ...(several ? { to: last.date } : only({ sky: first.weather?.say })), more: Math.max(0, all.length - 5),
     things: all.slice(0, 5).map(({ m, day }) => ({ title: m.title, ...only({ at: m.at, until: m.until, leave: m.leave, about: m.detail, todo: m.slot === 'to-do' || undefined, day: several ? day : undefined }) })) });
+}
+
+/** The ways that were found, as they're drawn: what a card needs besides what's said of them was kept beside the answer. */
+function routeCard(w: World, a: Actor, out: z.infer<typeof WaysAnswer>, starts: unknown) {
+  const all = drawn.get(out), m = (km: number) => Math.round(km * 1000); if (!all) return null;
+  return fit(w, RouteCard, { card: 'route', origin: w.own, open: `${w.own}/fitness/routes`, zone: a.zone, ...(typeof starts === 'string' ? { starts } : {}), ways: out.ways.map((x, i) => ({ ...only({ name: x.like, sky: x.weather && `${x.weather.say.split('. ')[0]}. ${x.weather.wind < 8 ? 'Little wind' : `Wind ${x.weather.wind} km/h`}` }), metres: m(x.km), climb: x.climb, minutes: x.minutes, unpaved: m(x.unpaved), main: m(x.main_roads), heights: all[i]!.heights, climbs: x.climbs.map((c) => ({ from: m(c.from_km), to: m(c.from_km + c.km), up: c.up })), wind: all[i]!.wind })) });
 }
 
 const KINDS = { event: 'event', task: 'task', document: 'note', activity: 'activity' } as const;
@@ -150,6 +157,7 @@ export async function onCards(w: World, who: Actor, params: Bag, use: (w: World,
     catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
   const got = await use(w, a, params) as { structuredContent?: Bag; isError?: boolean } | null, on = cardOf(name); if (!got || !on || got.isError || !got.structuredContent) return got;
   // (what was asked for has been done, or is waiting, whatever becomes of the card)
+  if (on === 'route') { const card = routeCard(w, a, got.structuredContent as unknown as z.infer<typeof WaysAnswer>, (params.arguments as Bag | undefined)?.starts); return card ? { ...got, structuredContent: card } : got; }
   try { const change = (got.structuredContent.change ?? (got.structuredContent.plan as Bag | undefined)?.id) as string | undefined; if (on !== 'day' && !change) return got; const card = on === 'day' ? dayCard(w, a, got.structuredContent as unknown as AnswerOf<'day.get'>) : await send(w, 'plans.one', asSystem(a), { params: { id: change! } }).then(async (s) => { const id = s.plan?.id ?? change!;
     // (one that asks first, and could have asked here if she'd chosen that: she's told so once she's said yes to it)
     if (a.acts === 'ask' && await here(w, { ...a, acts: 'chat' }, s)) await send(w, 'plans.shown', asSystem(a), { body: { id, chat: true } }); return planCard(w, a, id, s); }); return card ? { ...got, structuredContent: card } : got; } catch (e) { refused(e, w); return got; }
