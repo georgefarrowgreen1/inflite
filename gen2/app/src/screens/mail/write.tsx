@@ -84,6 +84,10 @@ export function Write({ start, bring, title, inline, under, onWrite, onClose, on
 
   /* the cursor. A file's buttons go as they're pressed, or once it's up, and none of the rest can be pressed offline: then it's on what that file has now, or the next one's, or Add files */
   const area = useRef<HTMLDivElement>(null), on = useRef<{ at: HTMLElement; all: HTMLElement[] } | null>(null), named = (e: Element) => /^(?:Take out|Stop adding|Try again:|Leave out) (.+)$/.exec(e.getAttribute('aria-label') ?? '')?.[1], buttons = () => [...area.current?.querySelectorAll<HTMLElement>('button') ?? []].filter(named), works = (e?: Element | null) => !!e?.isConnected && !e.matches(':disabled');
+  useEffect(() => { // (Add files is down in the bar)
+    const el = page.current!, into = (e: FocusEvent) => { const to = e.target as HTMLElement; if (area.current?.contains(to) || to.getAttribute('aria-label') === 'Add files') on.current = { at: to, all: buttons() }; }, out = () => { setTimeout(() => { if (works(on.current?.at) && document.activeElement !== on.current!.at) on.current = null; }); };
+    el.addEventListener('focusin', into); el.addEventListener('focusout', out); return () => { el.removeEventListener('focusin', into); el.removeEventListener('focusout', out); };
+  }, []);
   useLayoutEffect(() => {
     const was = on.current, all = buttons(); if (!was) return; if (works(was.at)) { was.all = all; return; } on.current = null; const now = document.activeElement; if (now && now !== document.body && now !== was.at) return;
     const i = was.all.indexOf(was.at), of = named(was.at), foot = ['Add files', 'Send'].map((x) => [...page.current!.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === x)) as HTMLElement[];
@@ -113,7 +117,7 @@ export function Write({ start, bring, title, inline, under, onWrite, onClose, on
     {!(inline && answering) && <NameField label="Subject" placeholder="Subject" value={answering ? d.subject.replace(/^re:\s*/i, '') : d.subject} onInput={(v) => set({ subject: answering ? reSubject(v) : v })} maxLength={500} onEnter={() => writer.current?.focus()} />}
     <Editor label="Message" placeholder="Write your message" html={start.html || (start.text ? asParagraphs(start.text) : '')} writer={writer} onMarks={setMarks} onLink={links.ask} onInput={(html, text) => set({ html, text })} onFiles={files} onSend={() => { void go(); }} />
     {plans.card}
-    <div ref={area} onFocusIn={(e) => { on.current = { at: e.target as HTMLElement, all: buttons() }; }} onFocusOut={() => { setTimeout(() => { if (works(on.current?.at) && document.activeElement !== on.current!.at) on.current = null; }); }}><Stack gap={2}>
+    <div ref={area}><Stack gap={2}>
       {d.files.map((f) => <PenFile key={f.id} name={plain(f.name)} out={`Take out ${plain(f.name)}`} onOut={() => { set({ files: now.current.files.filter((x) => x.id !== f.id) }); setWrong((w) => ({ ...w, files: undefined })); }}>{sizeName(f.size)}</PenFile>)}
       {going.filter((g) => !g.error).map((g) => <PenFile key={g.key} name={plain(g.name)} out={`Stop adding ${plain(g.name)}`} onOut={() => { g.stop.abort(); leave(g); }}><Progress label={g.getting ? 'Getting it from your Library' : g.done >= 1 ? 'Nearly there' : `${Math.round(g.done * 100)}% of ${sizeName(g.size)}`} value={g.getting ? undefined : g.done} /></PenFile>)}
       {going.filter((g) => g.error).map((g) => <Banner key={g.key} tone="bad" action={<Line><Button label={`Try again: ${plain(g.name)}`} onClick={() => { const again = { ...g, error: undefined, done: 0, getting: !!g.from, stop: new AbortController() }; fine(); patch(g, again); void put(again); }}>Try again</Button><Button label={`Leave out ${plain(g.name)}`} onClick={() => { fine(); leave(g); }}>Leave out</Button></Line>}>{`“${plain(g.name)}”: ${g.error}`}</Banner>)}
