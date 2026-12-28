@@ -4,7 +4,7 @@
 .i-today-hero > img { position: absolute; z-index: -2; inset-inline: 0; top: -13%; width: 100%; height: 113%; object-fit: cover; object-position: 50% 40%; opacity: 0; transition: opacity .7s; }
 .i-today-hero > img[data-on] { opacity: 1; } .i-today-hero > img[data-at] { top: 0; height: 100%; object-position: 66% 20%; } .i-today-hero > img[data-at="ride"] { object-position: 62% 50%; }
 /* (a tile larger than what it falls in, so that it only moves: a background that does is painted again for every frame) */
-.i-today-rain { position: absolute; z-index: -1; inset: -220px -36px 0 0; background: var(--falling); animation: i-today-falls .7s linear infinite; }
+.i-today-rain { position: absolute; z-index: -1; inset: 0; overflow: hidden; } .i-today-rain::before { content: ""; position: absolute; inset: -220px -36px 0 0; background: var(--falling); animation: i-today-falls .7s linear infinite; }
 @keyframes i-today-falls { to { translate: -36px 220px; } }
 .i-today-now { padding: 76px var(--s5) var(--s5); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 56%, transparent) 64px, color-mix(in srgb, var(--navy) 77%, transparent) 112px, color-mix(in srgb, var(--navy) 94%, transparent)); }
 .i-today-now h2 { font-size: var(--t6); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; } .i-today-now h2 a { position: relative; display: block; color: inherit; text-decoration: none; } .i-today-now h2 a::after { content: ""; position: absolute; inset: -6px 0; }
@@ -60,6 +60,6 @@
 
 /* what's behind the places at the foot fades into the page */
 @media not (min-width: 700px) { .i-today-cols::after { content: ""; position: fixed; z-index: 6; inset: auto 0 0; height: calc(120px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--ground) 62%); pointer-events: none; } }
-@media (prefers-reduced-motion: reduce) { .i-today-rain, .i-today-hero[data-wait] { animation: none; } .i-today-hero > img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .i-today-rain::before, .i-today-hero[data-wait] { animation: none; } .i-today-hero > img { transition: none; } }
 @media (forced-colors: active) { .i-today-row[data-on]::before { outline: 2px solid Highlight; } .i-today-now progress { appearance: auto; } }
 @media print { .i-today-card > ul[hidden] { display: block; content-visibility: visible; } .i-today-cols::after { display: none; } }
