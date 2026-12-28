@@ -162,7 +162,7 @@ function moved(s: Step, k: Known): Made | null {
   const as = (x: Item): Timed => { const due = task ? (dataOf(x).due as string | undefined) : undefined; return !task ? x : !due ? {} : due.length > 10 ? { starts: due } : { allDay: due }; }, from = timesOf(as(i), c), to = timesOf(as(patched(i, p as Patch)), c); if (!from || !to || (from.day === to.day && from.said === to.said)) return null;
   const title = words(rest, i.title), tile = tileOf(to.day, c.today), old = tileOf(from.day, c.today); if (i.space !== 'me') rest.push('space'); rest.push(...from.rest, ...to.rest);
   // (a reminder's at a time of its own, so it doesn't go with the day)
-  const alert = task && typeof d.alert === 'string' ? dayAt(c.zone, d.alert) : undefined, more = { rest, ...(alert ? { says: [`Its reminder stays at ${timeAt(c.zone, d.alert as string)} on ${dated(alert, c.today)}`] } : {}) }, then = `${to.said}${to.over && !k.gone ? `, ${PAST}` : ''}`;
+  const alert = task && typeof d.alert === 'string' ? dayAt(c.zone, d.alert) : undefined, /** what a yes to it does besides */ says = [...(alert ? [`Its reminder stays at ${timeAt(c.zone, d.alert as string)} on ${dated(alert, c.today)}`] : []), ...(i.type === 'event' && d.asked ? ['Everyone who was asked to it by email is told'] : [])], more = { rest, ...(says.length ? { says } : {}) }, then = `${to.said}${to.over && !k.gone ? `, ${PAST}` : ''}`;
   return from.day === to.day ? { tile, title, picture: { is: 'change', rows: [turn(then, from.said)] }, ...more } : { title, picture: { is: 'moved', from: { tile: old, time: from.said }, to: { tile, time: then }, label: `From ${old.label}, ${from.said}, to ${tile.label}, ${then}` }, ...more };
 }
 

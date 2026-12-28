@@ -97,6 +97,10 @@ test('a route’s own line and heights have the last word on how far and how hig
   const d = must(route({ distance: 9000, climb: 20, heights: [0, 900], by: 'mtb', ground: [[0, 'rough'], [5000, 'paved']], busy: [[0, 12000]], stops: [{ lat: 1, lon: 1, kind: 'pub', at: 3 }] })).of; assert.equal(d.detail, 'New mountain bike route. Stops at a pub'); assert.match(d.says![0]!, /^Its line is 22\.?\d* km long, not 9 km\.$/); assert.equal(d.says![1], 'It climbs at least 900 m, not 20 m.');
   assert.deepEqual(d.figures!.slice(2), [{ value: '5', unit: 'km', name: 'Rough' }, { value: '12', unit: 'km', name: 'Main roads' }]); assert.equal(must(route()).of.says, undefined); assert.equal(must(route({ distance: undefined, climb: undefined })).of.figures![0]!.name, 'Distance', 'with none said, it’s measured');
 });
+test('one that people were asked to by email says they’re told of its new time, on the card itself', () => {
+  const told = ['Everyone who was asked to it by email is told'], asked = here({ data: { asked: true } }), d = must(move(), asked); assert.ok(d.of.picture?.is === 'moved'); assert.deepEqual(d.of.says, told); assert.equal(d.whole, true);
+  const same = must(move({ starts: at('2026-12-24', '14:00'), ends: at('2026-12-24', '14:30') }), asked); assert.ok(same.of.picture?.is === 'change'); assert.deepEqual(same.of.says, told); assert.equal(must(move(), here()).of.says, undefined);
+});
 test('a to-do that’s moved says its reminder stays where it was', () => {
   const at4 = at(DAY, '16:00'), t = { type: 'task', title: 'Bins', starts: undefined, ends: undefined, data: { due: at4, alert: at4 } }, d = must({ do: 'change', target: 'itm_d', say: 'Change “Bins”: day.', patch: { version: 3, data: { due: '2027-01-08' } } }, here(t)); assert.deepEqual(d.of.says, ['Its reminder stays at 16:00 on 29 December']);
 });

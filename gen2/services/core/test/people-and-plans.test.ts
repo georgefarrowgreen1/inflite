@@ -156,6 +156,15 @@ test('everything a step touches is named: what’s set, what’s cleared, where 
   assert.equal(await say({ do: 'create', item: { type: 'task', title: 'Milk” to your own things.\u202e “', data: {} } }), 'Add the to-do “Milk’ to your own things. ‘” to your own things, where only you can see it.');
   const long = await say({ do: 'change', target: p.id, patch: { version: 1, title: 'N'.repeat(400), data: { emails: Array.from({ length: 20 }, (_, i) => `${'x'.repeat(40)}${i}@post.example`), notes: 'n'.repeat(4000), birthday: '1950-01-02', kind: 'business', address: null, phones: [] } } }, people); assert.ok(long.length <= 1000); for (const x of ['email addresses', 'phone numbers', 'notes', 'birthday', 'address', 'kind']) assert.ok(long.includes(x), x);
 }));
+test('one that people were asked to by email says they’re told, whenever a yes to it would tell them', () => on21st(async () => {
+  const { core, make } = await homely(), told = 'Everyone who was asked to it by email is told.', say = async (step: object, i: { id: string }, who = app) => (await proposes(core, [{ id: 'a', say: 'x', target: i.id, ...step }], 'T', who)).steps[0]!.say, change = (patch: object) => ({ do: 'change', patch: { version: 1, ...patch } }), later = { starts: '2026-12-24T13:00:00Z' };
+  const e = await make(ada, { ...lunch, data: { ...lunch.data, asked: true } } as NewItem), plain = await make(ada, lunch);
+  assert.equal(await say({ do: 'change', patch: { version: 1, ...later } }, e), `Change “Lunch”: change when it is, from Thu 24 Dec, 12:00 to Thu 24 Dec, 13:00. ${told}`);
+  for (const p of [{ title: 'Late lunch' }, { data: { location: 'Oak' } }, { ...later, data: { notes: 'x' } }]) assert.ok((await say(change(p), e)).endsWith(`. ${told}`), JSON.stringify(p));
+  assert.equal(await say({ do: 'remove' }, e), `Remove “Lunch”. ${told}`);
+  // (what they weren’t sent is no change to them, and an event nobody was asked to has nobody to tell)
+  assert.ok(!(await say(change({ data: { notes: 'Bring cake' } }), e)).includes(told)); for (const step of [change(later), { do: 'remove' }]) assert.ok(!(await say(step, plain)).includes(told));
+}));
 test('a later step is told as the earlier ones leave things, and one that no longer fits is refused', async () => {
   const { core, make, list } = await homely(), a = await make(ada, lunch), plan = await proposes(core, [{ id: '1', do: 'create', say: 'x', item: { type: 'document', id: 'itm_new000001', title: 'Notes', data: { kind: 'note', body: '<p>All of it</p>' } } }, { id: '2', do: 'change', say: 'x', target: 'itm_new000001', patch: { version: 1, title: 'Party notes' } }, { id: '3', do: 'change', say: 'x', target: 'itm_new000001', patch: { version: 2, space: 'spc_home' } }]);
   assert.deepEqual(plan.steps.map((s) => s.say), ['Add the note “Notes” to your own things, where only you can see it. With: writing “All of it”.', 'Change “Notes”: call it “Party notes”.', 'Change “Party notes”: move it from your own things to Home, where everyone in it can see it.']); const done = (await core.ok(ada, 'plans.approve', { params: { id: plan.id } })).plan; assert.deepEqual(done.results.map((r) => r.ok), [true, true, true]);

@@ -218,6 +218,9 @@ export const madeSaid = (now: Item, to: Place, c: Clock): string => fitted((room
   const goes = planned && [[planned.minutes === undefined || lastsAsLong(now) ? '' : lengthOf(planned.minutes), planned.distance === undefined ? '' : far(planned.distance)].filter(Boolean).join(' and '), planned.climb === undefined ? '' : `${Math.round(planned.climb)} m of climbing`].filter(Boolean).join(', with ');
   return `Add the ${planned ? `planned ${OUTING[planned.sport]}` : kindOf(now)} ${named(now)} to ${where(to)}.${at ? ` ${at}.` : ''}${goes ? ` It’s ${goes}.` : ''}${parts.length || links.length || others.length ? ` With: ${[...parts, ...links, ...others.length ? [partly(`links to ${count(others.length, 'other thing')}`)] : []].join(', ')}.` : ''}`;
 });
+/** Whoever was asked to an event by email hears of it when it’s called something else, somewhere else, at another time or called off (../migrations/0022_asked.sql): a yes to that writes to people, so it says so. */
+const TOLD = ' Everyone who was asked to it by email is told.', wasAsked = (i: Item) => i.type === 'event' && !!i.data.asked;
+const tells = (was: Item, now: Item) => wasAsked(was) && wasAsked(now) && (was.title !== now.title || (['starts', 'ends', 'allDay', 'allDayUntil'] as const).some((k) => was[k] !== now[k]) || (was.data as ItemData['event']).location !== (now.data as ItemData['event']).location);
 export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clock): string => fitted((room) => {
   const all: string[] = [], a = timeOf(was, c), b = timeOf(now, c);
   if (was.space !== now.space) all.push(`move it from ${from.shared ? plainly(from.name) : 'your own things'} to ${where(to)}`);
@@ -229,9 +232,9 @@ export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clo
     const x = room.each > 0 && valueOf(now, key, v, c, room); all.push(nothing(v) ? `clear its ${name}` : x ? `${had ? 'change' : 'set'} its ${name} to ${x}` : `${had ? 'change' : 'set'} its ${name}`); all.push(...besides(now, key, a ?? '', v, room));
   }
   if (!same(was.links, now.links)) all.push(now.links.length ? partly(`change what it’s linked to, to ${count(now.links.length, 'thing')}`) : 'take off everything it’s linked to');
-  return all.length ? `Change ${named(was)}: ${listOf(all)}.` : `Leave ${named(was)} as it is.`;
+  return all.length ? `Change ${named(was)}: ${listOf(all)}.${tells(was, now) ? TOLD : ''}` : `Leave ${named(was)} as it is.`;
 });
-export const removedSaid = (i: Item, from: Place) => `Remove ${named(i)}${from.shared ? ` from ${plainly(from.name)}, for everyone in it` : ''}.`;
+export const removedSaid = (i: Item, from: Place) => `Remove ${named(i)}${from.shared ? ` from ${plainly(from.name)}, for everyone in it` : ''}.${wasAsked(i) ? TOLD : ''}`;
 /** A vote with nothing to it but its times. In their own things there's nobody to ask, so it says that's still to choose. */
 export const onlyVotes = (i: Item) => i.type === 'event' && !!i.data.poll && Object.keys(i.data).every((k) => k === 'poll' || (i.data as Record<string, unknown>)[k] === undefined) && !i.data.poll.settled && !i.links.length && !i.starts && !i.ends && !i.allDay && !i.sealed;
 export const askSaid = (i: Item, to: Place, c: Clock) => fitted((room) => `Ask ${to.shared ? `everyone in ${plainly(to.name)} ` : ''}which of these suit them, for ${named(i)}${room.each ? `: ${valueOf(i, 'poll', (i.data as ItemData['event']).poll, c, room)}` : ''}.${to.shared ? '' : ' You choose who’s asked.'}`);
