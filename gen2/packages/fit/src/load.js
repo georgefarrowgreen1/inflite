@@ -64,16 +64,17 @@ export function movingOf(a) {
   }
   return m;
 }
-// (a stop of over an hour, a night between days say, isn't part of the ride: left out of its power and its stress, as
-// counted as hours of nothing, the riding's power would read low and its stress high)
+// (time spent stopped, a night between days or a coffee, isn't part of the ride: it's left out of its power, its stress and
+// its zones. Counted as so much time at nothing it makes the power read low and the stress high, as the time grows faster
+// than the Normalized Power falls. 1.0 leaves out only a stop of over an hour, so with `stops` that's how it's done)
 const STOP = 3600;
-function stops(moving) {
+function stops(moving, longest) {
   const off = new Uint8Array(moving.length);
   for (let i = 0; i < moving.length;) {
     if (moving[i]) { i++; continue; }
     let j = i + 1;
     while (j < moving.length && !moving[j]) j++;
-    if (j - i > STOP) off.fill(1, i, j);
+    if (j - i > longest) off.fill(1, i, j);
     i = j;
   }
   return off;
@@ -81,11 +82,11 @@ function stops(moving) {
 
 // A ride's figures, for your FTP and threshold heart rate
 export function summarise(a, { ftp = 250, lthr = 165, maxHr = 190, runPace = 260, css = 108 } = {}) {
-  const s = a.s, n = s.t.length, ps = perSecond(a), off = stops(ps.moving);
+  const s = a.s, n = s.t.length, ps = perSecond(a), off = stops(ps.moving, a.stops ? STOP : 0);
   // (moving time over the whole of it; and should it go on past the seconds held (perSecond), the rest taken as more of
   // the same, for its stress and its work)
   const moving = movingOf(a), held = ps.moving.reduce((x, m) => x + m, 0), more = held ? moving / held : 1;
-  // (the time its stress is over: start to finish, but for its long stops)
+  // (the time its stress is over: start to finish, but for its stops)
   const secs = off.length - off.reduce((x, o) => x + o, 0);
   // (distance: as far as it got from where it started, which a device's reset mid-file can't make less than nothing)
   let dist = 0;
@@ -109,7 +110,7 @@ export function summarise(a, { ftp = 250, lthr = 165, maxHr = 190, runPace = 260
     const p = ps.pwr.map((v) => (Number.isFinite(v) ? v : 0));
     out.avgPwr = Math.round(avg(p)); out.maxPwr = Math.round(max(p));
     out.kj = Math.round((p.reduce((x, v) => x + v, 0) * more) / 1000);
-    // Normalized Power: 30-second rolling averages, raised to the fourth power, averaged, rooted (the long stops left out,
+    // Normalized Power: 30-second rolling averages, raised to the fourth power, averaged, rooted (the stops left out,
     // the riding either side of one rolled on as one)
     let sum = 0, roll = 0, k = 0, c = 0;
     const last30 = new Float64Array(30);

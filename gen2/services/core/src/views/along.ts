@@ -1,6 +1,7 @@
 // The weather along a way, for a day: every hour of it at up to six places, so that the device can try each start itself.
 import { Refused, type AnswerOf } from '@inflite/contract';
-import { apart } from '@inflite/fit/route/line.ts';
+import { apart, decode, simpler, type Line } from '@inflite/fit/route/line.ts';
+import { hourAt, spots as spotsOf, wind, type Wind } from '@inflite/fit/route/sample.ts';
 import { iso, type Context, type Handlers } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
 import { CREDIT, atNow, forecast, type Forecast } from '../weather/forecast.ts';
@@ -17,7 +18,23 @@ async function warningsAt(c: C, { lat, lon }: Spot): Promise<Warning[]> {
   try { return (await warningViews['weather.warnings']({ ...c, query: { lat, lon } } as unknown as Context<'weather.warnings', Env>)).warnings; } catch (e) { if (!(e instanceof Refused)) broke('along.warnings', e); return []; }
 }
 
-export const alongViews: Pick<Handlers<'core', Env>, 'routes.along'> = {
+type Sky = AnswerOf<'routes.sky'>['ways'][number];
+/** What one way meets, going by a few places along it, to about a kilometre. */
+function skyOf(way: Context<'routes.sky', Env>['body']['ways'][number], start: number, line: Line, all: { at: number; hours: Along['spots'][number]['hours'] }[]): Sky {
+  if (!all.length) return null;
+  const n = Math.max(2, Math.ceil(way.minutes / 15) + 1), hours = Array.from({ length: n }, (_, i) => hourAt(all, way.distance * i / (n - 1), start + way.minutes * 60e3 * i / (n - 1))).filter((h) => h !== null), each = wind(line, all, start, way.minutes); if (hours.length * 2 < n || !each.length) return null;
+  const sum = (of: Wind[], what: (x: Wind) => number) => of.reduce((m, x) => m + what(x) * (x.to - x.from), 0), long = (of: Wind[]) => sum(of, () => 1), far = (is: Wind['is']) => long(each.filter((x) => x.is === is)), half = each.filter((x) => x.from >= way.distance / 2), temps = hours.map((h) => h.temp), wet = hours.filter((h) => h.rain).length, blows: NonNullable<Sky>['blows'] = [];
+  for (const x of each) if (blows.at(-1)?.is === x.is) blows.at(-1)!.to = x.to; else blows.push({ to: x.to, is: x.is });
+  return { blows, far: { against: far('against'), across: far('across'), behind: far('behind') }, home: sum(half, (x) => x.against) / (long(half) || 1), wind: Math.round(sum(each, (x) => x.wind) / long(each)), gust: Math.round(Math.max(...hours.map((h) => h.gust ?? h.wind))), low: Math.round(Math.min(...temps)), high: Math.round(Math.max(...temps)), rain: wet ? wet === hours.length ? 'all' : 'some' : hours.some((h) => (h.chance ?? 0) >= 40) ? 'maybe' : 'none', whole: hours.length === n };
+}
+
+export const alongViews: Pick<Handlers<'core', Env>, 'routes.along' | 'routes.sky'> = {
+  async 'routes.sky'(c) {
+    // (all of them in one go, as ways from one place share most of their weather)
+    const start = Date.parse(c.body.starts), ways = c.body.ways.map((way) => { const line = simpler(decode(way.line), 15); return { way, line, at: spotsOf(line) }; }), spots = ways.flatMap((w) => w.at.map(({ lat, lon }) => ({ lat, lon }))); if (!spots.length) return { ways: ways.map(() => null) };
+    const along = await alongViews['routes.along']({ ...c, body: { day: dayAt(c.body.zone, start), spots } } as unknown as C).catch((e) => { if (!(e instanceof Refused)) broke('along.sky', e); return null; }); let n = 0;
+    return { ways: ways.map(({ way, line, at }) => skyOf(way, start, line, at.map((s) => ({ at: s.at, hours: along?.spots[n++]?.hours ?? [] })))) };
+  },
   async 'routes.along'(c) {
     const now = +c.now, { day, spots } = c.body, asking = new Map<string, Promise<Forecast | null>>();
     // (put right by one record, the start's, all along it: a step where another airport takes over would look like weather)

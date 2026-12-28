@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "3.59.1",
+  "version": "3.60.1",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
@@ -13267,7 +13267,6 @@
          "required": [
           "id",
           "title",
-          "now",
           "fine",
           "times",
           "unseen",
@@ -23765,6 +23764,7 @@
                      "type": "string",
                      "enum": [
                       "elapsed",
+                      "moving",
                       "distance",
                       "mixed"
                      ]
@@ -24724,6 +24724,7 @@
                        "type": "string",
                        "enum": [
                         "elapsed",
+                        "moving",
                         "distance",
                         "mixed"
                        ]
@@ -25973,6 +25974,7 @@
                        "type": "string",
                        "enum": [
                         "elapsed",
+                        "moving",
                         "distance",
                         "mixed"
                        ]
@@ -26877,6 +26879,7 @@
                        "type": "string",
                        "enum": [
                         "elapsed",
+                        "moving",
                         "distance",
                         "mixed"
                        ]
@@ -39005,6 +39008,7 @@
                        "type": "string",
                        "enum": [
                         "elapsed",
+                        "moving",
                         "distance",
                         "mixed"
                        ]
@@ -39900,6 +39904,7 @@
                        "type": "string",
                        "enum": [
                         "elapsed",
+                        "moving",
                         "distance",
                         "mixed"
                        ]
@@ -64693,6 +64698,135 @@
         "required": [
          "what"
         ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "goal"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "ftp",
+           "kilo",
+           "distance",
+           "time",
+           "count",
+           "climb"
+          ]
+         },
+         "sport": {
+          "type": "string",
+          "enum": [
+           "ride",
+           "run",
+           "swim",
+           "walk",
+           "row",
+           "strength",
+           "other"
+          ]
+         },
+         "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+         },
+         "per": {
+          "type": "string",
+          "enum": [
+           "week",
+           "month",
+           "year"
+          ]
+         },
+         "by": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         }
+        },
+        "required": [
+         "what",
+         "kind",
+         "value"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "race"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "sportive",
+           "race",
+           "tt",
+           "run",
+           "tri",
+           "other"
+          ]
+         },
+         "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "matters": {
+          "type": "string",
+          "enum": [
+           "main",
+           "some",
+           "fun"
+          ]
+         },
+         "starts": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "time": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 864000
+         }
+        },
+        "required": [
+         "what",
+         "name",
+         "kind",
+         "day"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "let-go"
+         },
+         "of": {
+          "type": "string",
+          "enum": [
+           "goal",
+           "race"
+          ]
+         }
+        },
+        "required": [
+         "what",
+         "of"
+        ]
        }
       ]
      },
@@ -65273,6 +65407,135 @@
         },
         "required": [
          "what"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "goal"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "ftp",
+           "kilo",
+           "distance",
+           "time",
+           "count",
+           "climb"
+          ]
+         },
+         "sport": {
+          "type": "string",
+          "enum": [
+           "ride",
+           "run",
+           "swim",
+           "walk",
+           "row",
+           "strength",
+           "other"
+          ]
+         },
+         "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+         },
+         "per": {
+          "type": "string",
+          "enum": [
+           "week",
+           "month",
+           "year"
+          ]
+         },
+         "by": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         }
+        },
+        "required": [
+         "what",
+         "kind",
+         "value"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "race"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "sportive",
+           "race",
+           "tt",
+           "run",
+           "tri",
+           "other"
+          ]
+         },
+         "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "matters": {
+          "type": "string",
+          "enum": [
+           "main",
+           "some",
+           "fun"
+          ]
+         },
+         "starts": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "time": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 864000
+         }
+        },
+        "required": [
+         "what",
+         "name",
+         "kind",
+         "day"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "what": {
+          "type": "string",
+          "const": "let-go"
+         },
+         "of": {
+          "type": "string",
+          "enum": [
+           "goal",
+           "race"
+          ]
+         }
+        },
+        "required": [
+         "what",
+         "of"
         ]
        }
       ]

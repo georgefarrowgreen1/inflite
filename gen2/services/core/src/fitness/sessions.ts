@@ -17,7 +17,7 @@ import { outside, reached, said } from './alone.ts';
 import { fromSession, toSessions } from './arrive.ts';
 import { CHOSEN, INDOORS, added, dayOfItem, fromFamily, indoors, itemOf, keepWas, known, lasting, live, placesFor, putRows, rowFor, shapeOf, shown, tooMuch, usualStart, workoutNow, type Kept, type Was } from './kept.ts';
 import type { Asking } from './form.ts';
-import { hoursOf, numbersOn, replanned } from './plan.ts';
+import { countedIn, hoursOf, numbersOn, replanned } from './plan.ts';
 import { settingsOf } from './settings.ts';
 import { numbersFor, save, settle, steadily } from './work.ts';
 import { ownWorkout } from './workouts.ts';
@@ -118,7 +118,7 @@ export async function sessionFor(c: Asking, a: Asked) { const { n, workout, when
 /** One session a day and sport: where there's one still to do, whoever put it there, it's that one that changes. The plan isn't made round it yet: that's for whoever asked. */
 export async function addSession(c: Ctx, b: Asked & { id?: string }): Promise<{ at: string; journal: string }> {
   const db = c.env.DB, me = c.actor.account, { id, day, starts, workout: asked } = b, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now); let journal = '', at = '';
-  if (id && !id.startsWith('itm_')) throw new Refused('bad_request', 'That id should start with itm_.', { field: 'id' });
+  if (id && !id.startsWith('itm_')) throw new Refused('bad_request', 'That id should start with itm_.', { field: 'id' }); if (isDay(day)) await countedIn(c, [day]);
   await steadily(async () => {
     if (id) { const had = (await findAll(db, [id])).get(id), row = had && reaches(c.actor, had.space) && await db.prepare('SELECT 1 FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(id, me).first(); if (had && !row) throw new Refused('bad_request', 'That id is taken.', { field: 'id' }); if (had) { at = id; journal = await lastSaid(c, id); return; } }
     const { n, workout, when, there } = await lookFor(c, { day, starts, workout: asked });

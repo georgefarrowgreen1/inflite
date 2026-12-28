@@ -1,11 +1,13 @@
 // What they're working towards, how far along they are, and when they'd get there as they're going.
-import { Refused, type Goal, type NumberEntry, type Sport } from '@inflite/contract';
+import { Refused, type Goal, type Training, type NumberEntry, type Sport } from '@inflite/contract';
 import { DURATIONS, ftpHistory, goalEta, numbersOn, dayOf, wallOf } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
-import type { Env } from '../env.ts';
+import type { Ctx, Env } from '../env.ts';
+import { said } from '../journal.ts';
+import { byOf, journalled, type Entry } from '../store.ts';
 import { count, lengthOf } from '../views/say.ts';
 import { addDays, dayAt, daysFrom, monthOf, weekday, zoneOr } from '../views/when.ts';
-import { unbinned, unsaid } from './alone.ts';
+import { outside, unbinned, unsaid } from './alone.ts';
 import { numbersSaid, type Asking } from './form.ts';
 import { ridden } from './numbers.ts';
 
@@ -69,3 +71,25 @@ export const goalViews: Pick<Handlers<'core', Env>, 'goals.set' | 'goals.remove'
   },
   async 'goals.remove'(c) { const db = c.env.DB, [, r] = await db.batch([remembered(db, c.actor.account, c.params.id, +c.now), db.prepare('DELETE FROM fit_goals WHERE id = ?1 AND account = ?2').bind(c.params.id, c.actor.account)]); if (!r!.meta.changes) throw new Refused('not_found', 'That goal isn’t here any more.'); c.touch(c.actor.account, 'fitness'); return { ok: true as const }; },
 };
+
+/* ---- changed by a plan they said yes to: it has a line in the history, and so a way back ---- */
+interface Moved { id: string; was: Kept | null; now: Kept | null }
+type Aim = Omit<Extract<Training, { what: 'goal' }>, 'what'>;
+const keptOf = (db: D1Database, me: string, id: string) => db.prepare('SELECT id, kind, sport, value, per, by, made, reached FROM fit_goals WHERE id = ?1 AND account = ?2').bind(id, me).first<Kept>();
+/** A goal as it's put forward, with nothing in it that says nothing. */
+export const aimOf = (g: Kept | Aim): Aim => ({ kind: g.kind, ...(g.sport ? { sport: g.sport } : {}), value: g.value, ...(g.per ? { per: g.per } : {}), ...(g.by ? { by: g.by } : {}) });
+const sameAim = (a: Kept | Aim | null, b: Kept | Aim | null) => JSON.stringify(a && aimOf(a)) === JSON.stringify(b && aimOf(b));
+export async function goalNow(c: Ctx, id: string): Promise<Aim | null> { const g = await keptOf(c.env.DB, c.actor.account, id); return g && aimOf(g); }
+/** A line that says a goal changed. For journal.ts, which puts it back with `goalBack`. */
+export const goalIn = (e: Pick<Entry, 'did' | 'before'>): Moved | null => e.did === 'said' && e.before ? (JSON.parse(e.before) as { goal?: Moved }).goal ?? null : null;
+/** Sets one, changes it or lets it go, the way their own page does, and answers with its line in the history. */
+export async function changeGoal(c: Ctx, id: string, to: Aim | null): Promise<string> {
+  const db = c.env.DB, me = c.actor.account, was = await keptOf(db, me, id), one = { ...c, params: { id }, body: to ?? {} }; if (to) await goalViews['goals.set'](one as unknown as Parameters<typeof goalViews['goals.set']>[0]); else await goalViews['goals.remove'](one as unknown as Parameters<typeof goalViews['goals.remove']>[0]);
+  const line: Entry = { ...said(c, me, to ? was ? 'Changed a goal' : 'Set a goal' : 'Let a goal go', byOf(c.actor), c.actor.name), before: JSON.stringify({ type: 'activity', goal: { id, was, now: to && await keptOf(db, me, id) } satisfies Moved }) }; await db.batch(journalled(db, [line])); return line.id;
+}
+/** Puts it back, begun when it was, when nobody has changed it since. It marks that line undone and writes its own. */
+export async function goalBack(c: Ctx, e: Pick<Entry, 'id' | 'account' | 'did' | 'before'>): Promise<void> {
+  const m = goalIn(e), db = c.env.DB, me = c.actor.account; if (!m || e.account !== me) throw new Refused('cannot', 'There’s nothing to put back.'); if (outside(c.actor)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.'); if (!sameAim(await keptOf(db, me, m.id), m.now)) throw new Refused('cannot', 'It’s been changed since.');
+  const w = m.was; await db.batch([w ? db.prepare('INSERT INTO fit_goals (id, account, kind, sport, value, per, by, made, reached) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, sport = excluded.sport, value = excluded.value, per = excluded.per, by = excluded.by, made = excluded.made, reached = excluded.reached WHERE account = excluded.account').bind(m.id, me, w.kind, w.sport, w.value, w.per, w.by, w.made, w.reached) : db.prepare('DELETE FROM fit_goals WHERE id = ?1 AND account = ?2').bind(m.id, me),
+    db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, w ? 'Put a goal back as it was' : 'Took a goal away again', byOf(c.actor), c.actor.name), undoes: e.id }])]); c.touch(me, 'fitness');
+}

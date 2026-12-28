@@ -1,6 +1,6 @@
 // What's been done: the list, one of them, and what a person changes of it.
 import { Refused, Review, may, type Actor, type FitActivity, type FitBrief, type Lap, type Sport, type Sum, type Workout } from '@inflite/contract';
-import { LENGTHS, fromStreams, reviewWorkout } from '@inflite/fit';
+import { LENGTHS, fromStreams, reviewRidden } from '@inflite/fit';
 import { decode } from '@inflite/fit/route/line.ts';
 import { cursorOf, iso, readCursor, type Handlers } from '@inflite/server';
 import { nameOf } from '../apply.ts';
@@ -75,7 +75,7 @@ function saidWords(s: Src, units?: Actor['units']): string { const d = saidOf(s)
 /** Beside what was asked of them, stretch by stretch. */
 async function reviewed(env: Env, f: Fit, workout: string | null): Promise<Review | null> {
   const s = workout && f.streams ? await openStreams(env, f.streams) : null; if (!s) return null; const { by } = JSON.parse(f.sums) as Sum, speed = f.sport === 'swim' ? by?.swim && 100 / by.swim : by?.run && 1000 / by.run;
-  const r = Review.safeParse(JSON.parse(JSON.stringify(reviewWorkout(JSON.parse(workout!) as never, { sport: f.sport, indoor: !!f.indoor, s: fromStreams(s).s }, { ...(by?.ftp ? { ftp: by.ftp } : {}), ...(speed ? { thresholdSpeed: speed } : {}) })))); return r.success ? r.data : null;
+  const r = Review.safeParse(JSON.parse(JSON.stringify(reviewRidden(JSON.parse(workout!) as never, { sport: f.sport, indoor: !!f.indoor, s: fromStreams(s).s }, { ...(by?.ftp ? { ftp: by.ftp } : {}), ...(speed ? { thresholdSpeed: speed } : {}) })))); return r.success ? r.data : null;
 }
 /** What InFlite's own recorder writes as the device in its files (packages/fit/src/formats.js), which is the app and no device of theirs. */
 const OURS = 'Fitness';

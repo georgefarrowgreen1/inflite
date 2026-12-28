@@ -1,13 +1,16 @@
 // A way as an assistant is told of it, in figures; and as a route to keep, the same as if it had been planned in InFlite (app/src/screens/fitness/routes/draft.ts).
 import type { AnswerOf, BodyOf, NewItem } from '@inflite/contract';
-import { minutesOf } from '@inflite/fit/route/climb.ts';
+import { climbs, heightAt, minutesOf, type Pace } from '@inflite/fit/route/climb.ts';
 import { decode } from '@inflite/fit/route/line.ts';
 import { routeOf } from '@inflite/fit/route/route.ts';
 
 type Way = AnswerOf<'routes.find'>['ways'][number]; type By = BodyOf<'routes.find'>['by']; type Spot = BodyOf<'routes.said'>['points'][number];
-export function saidOf(w: Way, by: By): AnswerOf<'routes.said'>['ways'][number] {
+/** How many heights a picture of it needs. */
+const DRAWN = 60;
+export function saidOf(w: Way, by: By, o: { pace?: Pace; line?: true } = {}): AnswerOf<'routes.said'>['ways'][number] {
   const unpaved = w.ground.reduce((n, [from, on], i) => on === 'gravel' || on === 'rough' ? n + (w.ground[i + 1]?.[0] ?? w.distance) - from : n, 0);
-  return { ...(w.name ? { name: w.name } : {}), distance: w.distance, climb: w.climb, minutes: minutesOf(w.distance, w.climb, by), unpaved, busy: w.busy.reduce((n, [a, b]) => n + b - a, 0), through: w.through };
+  return { ...(w.name ? { name: w.name } : {}), distance: w.distance, climb: w.climb, minutes: minutesOf(w.distance, w.climb, by, o.pace), unpaved, busy: w.busy.reduce((n, [a, b]) => n + b - a, 0), through: w.through,
+    heights: w.heights.length > 1 ? Array.from({ length: Math.min(DRAWN, w.heights.length) }, (_, i, all = Math.min(DRAWN, w.heights.length)) => Math.round(heightAt(w.heights, w.distance, w.distance * i / (all - 1)))) : [], climbs: climbs(w.heights, w.distance), ...(o.line ? { line: w.line } : {}) };
 }
 /** What it's called when nobody's said, as the planner calls one. */
 function called(w: Way, points: Spot[], loop: boolean): string {

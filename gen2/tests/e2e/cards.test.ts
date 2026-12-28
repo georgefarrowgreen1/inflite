@@ -1,12 +1,13 @@
-// The five cards InFlite draws inside an assistant's chat, in a page that plays the chat: each is in a frame with no origin of its own and a policy that lets
+// The six cards InFlite draws inside an assistant's chat, in a page that plays the chat: each is in a frame with no origin of its own and a policy that lets
 // nothing in or out, as Claude's is, and is told things by the standard's own messages. Nothing has to be running. SHOTS=<folder> keeps photographs of them.
+import { climbs } from '@inflite/fit/route/climb.ts';
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, readFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { join } from 'node:path';
 import type { Browser, BrowserContext, Frame, FrameLocator, Page } from 'playwright';
-import { ASKS, CARDS, DayCard, EndedCard, HersCard, TimesCard, VotesCard, WeekCard, YesCard, type Card } from '../../services/web/src/cards.ts';
+import { ASKS, CARDS, DayCard, EndedCard, HersCard, RouteCard, TimesCard, VotesCard, WeekCard, YesCard, type Card } from '../../services/web/src/cards.ts';
 import { launch } from '../../tools/browser.mjs';
 import { untilIn } from './until.ts';
 
-const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), OUT = process.env.SHOTS, SHAPES = { day: DayCard, yes: YesCard, week: WeekCard, times: TimesCard, votes: VotesCard, hers: HersCard, ended: EndedCard };
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), OUT = process.env.SHOTS, SHAPES = { day: DayCard, yes: YesCard, week: WeekCard, times: TimesCard, votes: VotesCard, hers: HersCard, route: RouteCard, ended: EndedCard };
 const NOW = '2026-12-27T07:00:00Z', POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 // (the chat: it keeps what the card said, answers what it's been told to, and nothing else)
 const CHAT = `<!DOCTYPE html><html lang="en-GB"><meta charset="utf-8"><title>Chat</title><style>html{color-scheme:light dark}body{margin:0;padding:18px}body.wide{padding:0}iframe{display:block;border:0;width:100%;height:60px}.wide #card{height:100vh !important}</style><body><iframe id="card" title="InFlite" sandbox="allow-scripts"></iframe><iframe id="other" title="Another" sandbox="allow-scripts" style="display:none"></iframe><script>
@@ -60,15 +61,18 @@ const TIMES: Given = { card: 'times', ...plan, title: 'Lunch together', unseen: 
 const VOTES: Given = { card: 'votes', ...ours, open: `${O}/item/evt_1`, app: 'Claude', change: 'pln_7Kq2', title: 'Lunch together', state: 'open', of: 2, times: [{ id: 'a', start: '2027-01-02T12:30:00Z', yes: 1 }, { id: 'b', start: '2027-01-03T12:30:00Z', yes: 2 }, { id: 'c', start: '2027-01-03T13:30:00Z', yes: 2 }] };
 const ENDED: Given = { card: 'ended', origin: O, open: `${O}/settings/assistants` }, HERS: Given = { card: 'hers', origin: O, open: `${O}/ask/plan/pln_hers`, state: 'waiting' }, CHANGED: Given = { card: 'votes', origin: O, open: `${O}/item/evt_1`, state: 'changed' }, many = (n: number, x: (i: number) => object) => Array.from({ length: n }, (_, i) => x(i)), twenty: Given = { ...YES, steps: many(20, (i) => ({ id: `s${i}`, title: `Thing ${i + 1}`, kind: 'task' })) };
 
+const hill = (n: number, to: number, off = 0) => Array.from({ length: n }, (_, i) => Math.round(20 + to * (Math.sin(i / 9 + off) ** 2) * (i / n + .3))), up = (heights: number[]) => climbs(heights, 24000).map(({ from, to, up }) => ({ from: Math.round(from * 2.55), to: Math.round(to * 2.55), up })), WAY = { metres: 61200, climb: 640, minutes: 158, unpaved: 2400, main: 900, heights: hill(60, 90), climbs: [{ from: 31000, to: 34000, up: 74 }, { from: 34000, to: 37100, up: 96 }], wind: [{ to: 22000, is: 'against' }, { to: 31000, is: 'across' }, { to: 61200, is: 'behind' }], sky: 'Dry, 6 to 9°. Wind 20 km/h' };
+const { wind: _w, sky: _s, ...CALM } = WAY, ROUTE: Given = { card: 'route', ...ours, open: `${O}/fitness/routes`, ways: [WAY] }, ROUTES: Given = { ...ROUTE, starts: '2026-12-29T09:00:00Z', ways: [{ ...WAY, name: 'Quieter roads' }, { ...WAY, name: 'Flatter loop', climb: 310, heights: hill(60, 25, 2), climbs: [] }, { ...WAY, name: 'Hillier loop', climb: 980, heights: hill(60, 240, 1), climbs: up(hill(60, 240, 1)) }] }, FLAT: Given = { ...ROUTE, ways: [{ ...CALM, wind: [], heights: [], climbs: [], unpaved: 0, main: 0 }] };
+
 /** Everything worth looking at: a name, the card, what it's told. */
 const LOOKS: [string, Card, Given][] = [['day', 'day', DAY], ['day-many', 'day', { ...DAY, things: many(5, (i) => ({ title: `Thing ${i + 1}`, at: `2026-12-27T1${i}:00:00Z` })), more: 1 }], ['yes', 'yes', YES], ['yes-kept', 'yes', KEPT], ['yes-mail', 'yes', { ...YES, here: false, mail: true }], ['yes-changed', 'yes', HERS], ['yes-twenty', 'yes', twenty], ['ended', 'yes', ENDED],
-  ['week', 'week', WEEK], ['week-none', 'week', NONE], ['week-unseen', 'week', { ...WEEK, unseen: true }], ['times', 'times', TIMES], ['votes', 'votes', VOTES], ['votes-settled', 'votes', { ...VOTES, state: 'settled' }]];
+  ['week', 'week', WEEK], ['week-none', 'week', NONE], ['week-unseen', 'week', { ...WEEK, unseen: true }], ['times', 'times', TIMES], ['votes', 'votes', VOTES], ['votes-settled', 'votes', { ...VOTES, state: 'settled' }], ['route', 'route', ROUTE], ['routes', 'route', ROUTES], ['route-flat', 'route', FLAT]];
 async function sound(s: Shown, name: string) {
   const r = await s.frame.evaluate(async (axe) => { (0, eval)(axe); const a = (globalThis as never as { axe: { run: (d: Document, o: object) => Promise<{ violations: { id: string; nodes: { html: string; any: { message: string }[] }[] }[] }> } }).axe; return (await a.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id}: ${v.nodes[0]!.html.slice(0, 90)} ${v.nodes[0]!.any[0]?.message ?? ''}`); }, AXE); assert.deepEqual(r, [], name);
   const at = await s.frame.evaluate(() => { const w = document.documentElement.clientWidth; return { wide: document.documentElement.scrollWidth - w, over: [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > w + .5 || r.left < -.5); }).map((e) => e.className || e.tagName), small: [...document.querySelectorAll('button, label')].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map((e) => e.textContent) }; }); assert.deepEqual(at, { wide: 0, over: [], small: [] }, name);
 }
 
-test('all five read well in light and dark, on a phone, and at 320 wide with the words twice as large', { timeout: 240_000 }, async () => {
+test('all six read well in light and dark, on a phone, and at 320 wide with the words twice as large', { timeout: 240_000 }, async () => {
   for (const [name, card, x] of LOOKS) for (const theme of ['light', 'dark'] as const) for (const big of [false, true]) {
     const s = await show(card, x, { theme, ...(big ? { width: 320, big } : {}) }); await s.c.locator('h1').waitFor(); assert.notEqual(await head(s), 'InFlite'); await sound(s, `${name} ${theme}${big ? ' large' : ''}`);
     assert.ok(await rows(s) <= 5, `${name}: ${await rows(s)} lines`); assert.ok((await buttons(s)).length <= 2, `${name}: ${await buttons(s)}`);
@@ -76,6 +80,11 @@ test('all five read well in light and dark, on a phone, and at 320 wide with the
     await untilIn(s.frame as unknown as Page, () => { const h = document.documentElement.clientHeight; return document.documentElement.scrollHeight === h && Math.ceil(document.body.getBoundingClientRect().height) === h; });
     if (OUT) await s.p.screenshot({ path: join(OUT, `${name}-${theme}${big ? '-large' : ''}.png`), clip: { x: 0, y: 0, width: big ? 320 : 390, height: Math.min(1400, Math.ceil((await s.p.locator('#card').boundingBox())!.height) + 36) }, fullPage: true }); await s.end();
   }
+});
+test('ways to ride: how far, how high, where the climbs are and how the wind blows', { timeout: 60_000 }, async () => {
+  const s = await show('route', ROUTE); await is(s, '61.2 km, 640 m up'); assert.equal(await words(s), '61.2 km, 640 m up\n2 h 38 min · 2.4 km unpaved · 0.9 km on main roads\nWind against\nAcross\nBehind\nDry, 6 to 9°. Wind 20 km/h. Biggest climb: 96 m over 3.1 km, 34 km in\nOpen in InFlite');
+  assert.equal(await s.c.getByRole('img', { name: /^From \d+ m up to \d+ m, with 2 climbs worth knowing of$/ }).count(), 1); assert.equal(await s.c.locator('.steep').count(), 2); assert.equal(await s.c.getByRole('img', { name: 'Wind against for 22 km, across for 9 km and behind for 30.2 km' }).count(), 1); await press(s, 'Open in InFlite'); assert.deepEqual(await linked(s), [`${O}/fitness/routes`]); assert.deepEqual(await s.calls(), []); await s.end();
+  const all = await show('route', ROUTES); await is(all, '3 ways to ride'); assert.match(await words(all), /Setting off Tuesday at 09:00\nQuieter roads: 61\.2 km, 640 m up/); assert.equal(await all.c.locator('.hills').count(), 3); await all.end();
 });
 test('a day: when to leave, how long, and what’s to do on one line', { timeout: 60_000 }, async () => {
   const s = await show('day', DAY); await is(s, 'Sunday 27 December'); assert.equal(await words(s), 'Sunday 27 December\nDry all day. High 7°\n09:00\nLong ride\nLeave by 08:50. Dry until 13:00\n13:30\nLunch\n16:00\nBike time\nAn hour\nTo do\nBuy brake pads, ring Gran\nOpen in InFlite');

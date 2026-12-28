@@ -107,6 +107,8 @@
 .i-naming-line { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; padding-block-end: var(--s2); border-block-end: 2px solid var(--is, var(--line)); transition: border-color var(--calm) var(--ease); cursor: text; font-size: calc(var(--t7) * .85); line-height: 1.25; letter-spacing: -.025em; }
 .i-naming-line[data-fit=some] { font-size: var(--t6); } .i-naming-line[data-fit=long] { font-size: var(--t5); }
 .i-naming-line > span:last-child { color: var(--mut); overflow-wrap: anywhere; }
+/* (with letters this large the rest of it may only just fit beside a name that's not begun, and what's pressed to begin one would be off the edge: so it always goes under) */
+@container (max-width: 14rem) { .i-naming-line > span:last-child { flex-basis: 100%; } }
 /* (as wide as what's typed, so that the rest of the address follows on from it; and a short one on to the left as well, so there's enough to press) */
 .i-naming-name { display: inline-grid; max-width: 100%; font-weight: 700; }
 .i-naming-name::after { content: attr(data-said); visibility: hidden; white-space: pre; overflow: hidden; min-width: 3px; padding-inline: var(--few, 0px) 2px; }

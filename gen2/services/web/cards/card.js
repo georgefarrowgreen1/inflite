@@ -1,5 +1,5 @@
 // What every card InFlite draws in a chat stands on: its talk with the chat, the chat's own colours and letters, dates in words, and one way to draw.
-// tools/cards.mjs puts it into each of the five, before that card's own few lines. It loads nothing, keeps nothing and sends nothing except to the
+// tools/cards.mjs puts it into each of them, before that card's own few lines. It loads nothing, keeps nothing and sends nothing except to the
 // window it's in (`up`), and every word that came from outside is put in as text: `el` is the only thing here that makes anything on the page.
 const root = document.documentElement, main = document.querySelector('main'), told = document.getElementById('told'), up = window.parent, WAIT = 30_000;
 
@@ -108,7 +108,7 @@ const CHANGED = 'This has changed since you saw it', changed = (so = '') => `${C
 function safe(open) {
   try { const u = new URL(open), near = u.hostname === 'localhost' || u.hostname === '127.0.0.1'; return u.origin === origin && (u.protocol === 'https:' || (u.protocol === 'http:' && near)) && !u.username && !u.password ? u.href : null; } catch { return null; }
 }
-const LISTS = { day: 'things', yes: 'steps', week: 'things', times: 'times' };
+const LISTS = { route: 'ways', day: 'things', yes: 'steps', week: 'things', times: 'times' };
 /** Whether this card can draw what it's been sent. */
 const good = (c) => !!c && typeof c === 'object' && (c.card === 'ended' || c.card === 'hers' || spec.knows.includes(c.card)) && typeof c.origin === 'string' && (!LISTS[c.card] || (Array.isArray(c[LISTS[c.card]]) && c[LISTS[c.card]].every((x) => x && typeof x === 'object') && (c.state !== 'waiting' || c[LISTS[c.card]].length > 0)));
 /** Shows what InFlite said. If that's a newer plan than was on show, nothing of it's kept until someone who's seen it has pressed something: unless it's only what they'd just asked for, which `own` says. */

@@ -15,7 +15,7 @@ export const Drawn = ({ lead, title, detail, picture, figures, words }: { lead?:
 
 /** From one value to another, with an arrow: 250 W → 262 W. Without `was`, only what it would be. `label` says it in words. */
 export const Changing = ({ was, to, label }: { was?: string; to: string; label: string }) =>
-  <div class="i-drawn-to" data-words={/[^\d\s]{4}/.test(to) || undefined} role="img" aria-label={label}>{was !== undefined && <><span>{was}</span><Glyph name="up" /></>}<b>{to}</b></div>;
+  <div class="i-drawn-to" data-words={!/\d/.test(to) || /[^\d\s]{4}/.test(to) || undefined} role="img" aria-label={label}>{was !== undefined && <><span>{was}</span><Glyph name="up" /></>}<b>{to}</b></div>;
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 /** Seven days as bars, with what they were behind what they'd be. Minutes, Monday first; `label` says it in words. */

@@ -2,12 +2,12 @@
 // what they do in a chat is tests/e2e/cards.test.ts.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
 import { made } from '../../../tools/cards.mjs';
-import { ASKS, CARDS, DayCard, EndedCard, HersCard, TimesCard, VotesCard, WeekCard, YesCard, canShow, cardFor, listed, readOne, type Card } from '../src/cards.ts';
+import { ASKS, CARDS, DayCard, EndedCard, HersCard, RouteCard, TimesCard, VotesCard, WeekCard, YesCard, canShow, cardFor, listed, readOne, type Card } from '../src/cards.ts';
 
-const NAMES: Card[] = ['day', 'yes', 'week', 'times', 'votes'], TYPE = 'text/html;profile=mcp-app', OLD = '2025-11-25', NOW = '2026-07-28';
+const NAMES: Card[] = ['day', 'yes', 'week', 'times', 'votes', 'route'], TYPE = 'text/html;profile=mcp-app', OLD = '2025-11-25', NOW = '2026-07-28';
 const all = Object.entries(CARDS) as [Card, { uri: string; html: string }][];
 
-test('there are five, each at its own address, and what’s kept is what would be made now', async () => {
+test('there are six, each at its own address, and what’s kept is what would be made now', async () => {
   assert.deepEqual(all.map(([n]) => n), NAMES); for (const [n, c] of all) assert.equal(c.uri, `ui://inflite/${n}`);
   assert.equal(readFileSync(join(import.meta.dirname, '../src/cards-made.ts'), 'utf8'), await made(), 'run npm run cards');
 });
@@ -24,7 +24,7 @@ test('a card is only for an assistant that says it can show one', () => {
   for (const no of [undefined, null, 'x', 7, [], {}, { extensions: null }, { extensions: {} }, ui(null), ui({}), ui({ mimeTypes: TYPE }), ui({ mimeTypes: [] }), ui({ mimeTypes: ['text/html'] }), { 'io.modelcontextprotocol/ui': { mimeTypes: [TYPE] } }]) assert.equal(canShow(no), false, JSON.stringify(no));
 });
 test('each tool has its card, and one that isn’t known has none', () => {
-  assert.deepEqual(['read_day', 'add_event', 'add_task', 'add_note', 'change_item', 'remove_item', 'propose_plan', 'plan_times', 'keep_plan', 'ask_people', 'check_change'].map(cardFor), ['day', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'week', 'week', 'times', 'votes']);
+  assert.deepEqual(['read_day', 'add_event', 'add_task', 'add_note', 'change_item', 'remove_item', 'propose_plan', 'plan_times', 'keep_plan', 'ask_people', 'check_change', 'plan_route'].map(cardFor), ['day', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'week', 'week', 'times', 'votes', 'route']);
   for (const no of ['', 'search', 'card_yes', 'card_state', 'constructor', '__proto__', 'toString']) assert.equal(cardFor(no), null, no);
 });
 test('the list and each card, as each version has them', () => {
@@ -51,6 +51,7 @@ const GOOD = [
   [TimesCard, { card: 'times', ...plan, title: 'Lunch together', unseen: false, times: [{ id: 'a', start: '2027-01-02T12:30:00Z' }] }],
   [VotesCard, { card: 'votes', ...ours, app: 'Claude', change: 'pln_1', title: 'Lunch together', state: 'open', of: 2, times: [{ id: 'a', start: '2027-01-02T12:30:00Z', yes: 1 }] }],
   [HersCard, { card: 'hers', origin: ours.origin, open: ours.open, state: 'waiting' }],
+  [RouteCard, { card: 'route', ...ours, open: 'https://inflite.ai/fitness/routes', ways: [{ metres: 90000, climb: 600, minutes: 230, unpaved: 0, main: 0, heights: [10, 60, 20], climbs: [{ from: 1000, to: 3000, up: 60 }], wind: [] }] }],
   [EndedCard, { card: 'ended', origin: ours.origin, open: 'https://inflite.ai/settings/assistants' }],
 ] as const;
 test('a card is told what it draws, and anything more is refused', () => {
@@ -68,6 +69,9 @@ test('a plan the person changed is only how it stands and where it is', () => {
   for (const more of [{ steps: [] }, { things: [] }, { times: [] }, { title: 'Dinner with Tom' }, { kept: 1 }, { change: 'pln_2' }, { app: 'Claude' }]) assert.equal(HersCard.safeParse({ ...hers, ...more }).success, false, JSON.stringify(more));
   // (and none of the others can be sent empty in its place)
   assert.equal(YesCard.safeParse({ ...GOOD[1][1], steps: [] }).success, false); assert.equal(WeekCard.safeParse({ ...GOOD[2][1], things: [] }).success, false); assert.equal(TimesCard.safeParse({ ...GOOD[3][1], times: [] }).success, false);
+});
+test('a way to ride is how it is, and never where', () => {
+  const { ways: [way], ...rest } = GOOD[6][1]; for (const more of [{ line: 'abc' }, { lat: 52.9 }, { at: ['Holt'] }, { from: 'Holt' }, { points: [[52.9, 1.1]] }]) assert.equal(RouteCard.safeParse({ ...rest, ways: [{ ...way, ...more }] }).success, false, JSON.stringify(more)); assert.equal(RouteCard.safeParse({ ...rest, ways: [] }).success, false);
 });
 test('a vote someone changed is only that word, and one that’s gone has no times', () => {
   const votes = GOOD[4][1], bare = { card: 'votes', origin: ours.origin, open: ours.open }, times = votes.times; assert.ok(VotesCard.safeParse({ ...bare, state: 'changed' }).success);

@@ -1,7 +1,7 @@
 // The cards an assistant shows in its chat, each made into one file with its style and script inside it: npm run cards
 // Nothing loads .html into a Worker, so they're written out as strings, in services/web/src/cards-made.ts. It's kept with the rest, and a test fails when it isn't what this would write.
 import { readFileSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { transform } from 'esbuild'; import { root } from './source.mjs';
-const from = join(root, 'services/web/cards'), to = join(root, 'services/web/src/cards-made.ts'), read = (f) => readFileSync(join(from, f), 'utf8'), NAMES = ['day', 'yes', 'week', 'times', 'votes'];
+const from = join(root, 'services/web/cards'), to = join(root, 'services/web/src/cards-made.ts'), read = (f) => readFileSync(join(from, f), 'utf8'), NAMES = ['day', 'yes', 'week', 'times', 'votes', 'route'];
 const target = ['es2022', 'chrome111', 'safari16.4', 'firefox114'], small = async (code, loader) => (await transform(code, { loader, minify: true, target, legalComments: 'none', charset: 'utf8' })).code.trim();
 /** One card, whole: card.css and card.js are put where its page asks for them, and its own script goes in with the shared one. */
 async function one(name) {

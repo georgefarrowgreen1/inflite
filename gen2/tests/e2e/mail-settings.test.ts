@@ -47,6 +47,21 @@ async function played(role: 'member' | 'owner' = 'member'): Promise<Settings> {
   await join(d, await s.invite(), 'Maya'); if (role === 'owner') await owner(); return x;
 }
 
+/** What's chosen stands on a light of its own, drawn behind its words (motion.css), which the check on faint words can't see: how far apart the two are, once it's come to rest. */
+const stands = (one: Locator) => one.evaluate((e) => {
+  const light = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.map((v) => { const x = +v / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }) as [number, number, number]; return .2126 * r + .7152 * g + .0722 * b; };
+  const own = getComputedStyle(e, '::before'), behind = (own.content === 'none' ? getComputedStyle(e) : own).backgroundColor, [x, y] = [light(getComputedStyle(e).color), light(behind)].sort((m, n) => n - m) as [number, number]; return { behind, apart: (x + .05) / (y + .05) };
+});
+test('what’s chosen for an address can be read, in the light and the dark, and as it’s changed', { timeout: 90_000 }, async () => {
+  await played(); const [a] = m.addresses.addresses; await go('/settings/mail'); await row(a!.address).getByRole('button').first().click(); await sheet().getByRole('radiogroup', { name: 'Tell me about' }).waitFor();
+  const read = async (when: string) => { for (const one of await sheet().locator('[role=radio][aria-checked=true]').all()) { const { behind, apart } = await stands(one); assert.ok(apart >= 4.5 && !/, 0\)$/.test(behind), `${when}: “${await one.textContent()}” is ${apart.toFixed(2)} from ${behind}`); } };
+  for (const colorScheme of ['light', 'dark'] as const) { await p.emulateMedia({ colorScheme }); await still(p); assert.equal(await sheet().locator('[role=radio][aria-checked=true]').count(), 2); await read(colorScheme); }
+  await choose('Tell me about', 'Nothing', sheet()).click(); await chosen('Tell me about', 'Nothing', sheet()); await still(p); await read('changed'); await shot('chosen', false);
+  // (what makes it slide comes once the page is up, and it's read before that as well)
+  const gone = await p.evaluate(() => { let n = 0; const strip = (all: CSSRuleList, of: CSSStyleSheet | CSSGroupingRule) => { for (let i = all.length - 1; i >= 0; i--) { const r = all[i]!; if (r instanceof CSSStyleRule && r.selectorText.endsWith('.i-seg button[aria-checked="true"]::before') || (r instanceof CSSStyleRule && r.selectorText.includes('.i-seg button[aria-checked="true"]') && r.style.background.startsWith('none'))) { of.deleteRule(i); n++; } else if (r instanceof CSSGroupingRule) strip(r.cssRules, r); } }; for (const x of document.styleSheets) strip(x.cssRules, x); return n; });
+  assert.ok(gone >= 2, 'the rules it slides by were there'); await still(p); assert.equal(await sheet().locator('[role=radio][aria-checked=true]').first().evaluate((e) => getComputedStyle(e, '::before').content), 'none'); await read('before it slides');
+});
+
 /* ---- against the real Workers ---- */
 test('an address is made, named, signed and written from, and what arrives has all three; and mail to no name of theirs is turned away', { timeout: 120_000 }, async () => {
   const { account } = await join(d, await s.invite(), 'Maya'), mail = await s.db('mail'); await owner(); await mail.batch([mail.prepare('INSERT INTO domains (domain, account, at) VALUES (?1, ?2, 1)').bind(HOME, account), mail.prepare('INSERT INTO home_addresses (address, domain, account, at) VALUES (?1, ?2, ?3, 1)').bind(`hello@${HOME}`, HOME, account)]);

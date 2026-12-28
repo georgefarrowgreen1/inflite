@@ -122,6 +122,11 @@ export async function replan(asker: Ctx, today: string, clear?: true): Promise<{
 }
 /** The same, for someone waiting on something else: if it can't be made now it's made in a while, and what they asked for is done all the same. */
 export async function replanned(c: Ctx, today: string, clear?: true): Promise<string | null> { try { return (await replan(c, today, clear)).changed; } catch (e) { if (!(e instanceof Refused)) broke('replan', e); return null; } }
+/** An outing they've written in the diary themselves is one of their sessions once the plan's been made round it. Whoever's about to say what's on these days, or put something there, has that done first: or it'd be said there's nothing, and there'd be two. (A race has its own day, and is never one) */
+export async function countedIn(c: Ctx, days: string[]): Promise<void> {
+  if (!days.length) return; const zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), on = JSON.stringify(days.map((d) => ({ day: d, from: startOf(zone, d), to: startOf(zone, addDays(d, 1)) })));
+  if (await c.env.DB.prepare("SELECT 1 FROM items i JOIN json_each(?2) d ON i.all_day = d.value ->> '$.day' OR i.starts >= d.value ->> '$.from' AND i.starts < d.value ->> '$.to' WHERE i.owner = ?1 AND i.type = 'activity' AND i.deleted IS NULL AND json_extract(i.data, '$.planned') = 1 AND coalesce(json_extract(i.data, '$.done'), 0) = 0 AND NOT EXISTS (SELECT 1 FROM fit_sessions f WHERE f.id = i.id) AND NOT EXISTS (SELECT 1 FROM fit_races r WHERE r.item = i.id) LIMIT 1").bind(c.actor.account, on).first()) await replanned(c, today);
+}
 
 const lead = (p: { say: string }[]) => `Your plan changed: ${p.length > 5 ? `${p.slice(0, 4).map((x) => x.say).join(', ')} and ${count(p.length - 4, 'more day')}` : p.map((x) => x.say).join(', ')}`;
 async function once(c: Ctx, today: string, clear?: true): Promise<{ changed: string | null }> {

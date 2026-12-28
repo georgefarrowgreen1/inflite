@@ -39,7 +39,7 @@
 @media not (forced-colors: active) {
   :is(.i-dock, .i-side, .i-parts) a[aria-current], .i-seg button[aria-checked="true"] { background: none; box-shadow: none; }
   :is(.i-dock, .i-side, .i-parts) a[aria-current]::before, .i-seg button[aria-checked="true"]::before { content: ""; position: absolute; z-index: -1; inset-block-start: 0; inset-inline-start: 0; width: 100%; height: 100%; border-radius: inherit; background: var(--surface); }
-  .i-dock a[aria-current]::before { background: var(--lime-tint); } .i-seg button[aria-checked="true"]::before { box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
+  .i-dock a[aria-current]::before { background: var(--lime-tint); } .i-seg button[aria-checked="true"]::before { background: var(--chosen, var(--surface)); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
 }
 /* the places make themselves small as a page is read down */
 /* (it's that size at once, and fluid.ts takes what's seen of it there: what it stands on is drawn apart, so that it can. A size that goes little by little lays the whole page out for each frame) */

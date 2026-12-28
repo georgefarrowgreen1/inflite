@@ -6,8 +6,8 @@ import { encode } from './route/line.ts';
 import { soundFit, soundStreams, soundText } from './sound.ts';
 import { fromStreams, toStreams, type Streams } from './streams.ts';
 
-/** Which version of the sums these are. One more, and core works every activity out again from its streams, a few at a time. */
-export const FIGURES = 1;
+/** Which version of the sums these are. One more, and core works every activity out again from its streams, a few at a time. 2: time stopped has no part in its power or its load. */
+export const FIGURES = 2;
 /** A recording, unpacked. A GPX or TCX is given as its text, so that whoever read it can have let the bytes go. */
 export type RideFile = { name?: string } & ({ kind: 'fit'; bytes: Uint8Array } | { kind: 'gpx' | 'tcx'; text: string } | { kind: 'streams'; streams: Streams });
 /** 1.0's `sum`, name for name, without what isn't known: `kind` isn't there when there was only its time to go by. */
@@ -81,7 +81,7 @@ function lapsOf(laps: RecordedLap[], a: Recording): Lap[] {
   let left = 3 * ps.moving.length;
   return laps.filter((l) => l.start >= 0 && l.start < end && l.secs > 0).map((l) => {
     const from = Math.ceil(l.start), till = Math.min(ps.moving.length, Math.ceil(l.start + l.secs)), cut = (c?: Float64Array) => c?.subarray(from, till), lap: Lap = { at: to(l.start, 1), secs: to(l.secs, 1), metres: l.dist ? to(l.dist, 1) : undefined };
-    if ((left -= till - from) < 0) return some(lap); const p = cut(ps.pwr), dist = cut(ps.dist)?.filter((v) => !Number.isNaN(v)); if (!lap.metres && dist?.length) lap.metres = to(Math.max(0, dist.at(-1)! - dist[0]!), 1) || undefined;
+    if ((left -= till - from) < 0) return some(lap); const p = cut(ps.pwr)?.filter((_, i) => ps.moving[from + i]), dist = cut(ps.dist)?.filter((v) => !Number.isNaN(v)); if (!lap.metres && dist?.length) lap.metres = to(Math.max(0, dist.at(-1)! - dist[0]!), 1) || undefined;
     let roll = 0, sum = 0; if (p && p.length >= 30) { for (let i = 0; i < p.length; i++) { roll += (p[i]! || 0) - (p[i - 30] || 0); if (i >= 29) sum += (roll / 30) ** 4; } lap.np = Math.round((sum / (p.length - 29)) ** .25); }
     return some({ ...lap, avgPwr: mean(p), avgHr: mean(cut(ps.hr), 0), avgCad: mean(cut(ps.cad), 0), ascent: ps.ele ? climbed(cut(ps.ele)!) : undefined });
   });

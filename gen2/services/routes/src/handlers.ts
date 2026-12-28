@@ -28,7 +28,7 @@ export const handlers: Handlers<'routes', Env> = {
   ...healthViews,
   async 'routes.find'(c) { return { ways: (await find(c, c.body)).map(wayOf), credit: c.env.CREDIT ?? CREDIT }; },
   async 'routes.said'(c) {
-    const { points, keep, ...b } = c.body, ways = (await find(c, { ...b, points: points.map(({ lat, lon }) => ({ lat, lon })) })).map(wayOf), way = keep && ways[keep.pick]; return { ways: ways.map((w) => saidOf(w, b.by)), route: way ? routeFrom(way, points, b, keep.title) : null, credit: c.env.CREDIT ?? CREDIT };
+    const { points, keep, pace, line, ...b } = c.body, ways = (await find(c, { ...b, points: points.map(({ lat, lon }) => ({ lat, lon })) })).map(wayOf), way = keep && ways[keep.pick]; return { ways: ways.map((w) => saidOf(w, b.by, { ...(pace && { pace }), ...(line && { line }) })), route: way ? routeFrom(way, points, b, keep.title) : null, credit: c.env.CREDIT ?? CREDIT };
   },
   async 'routes.plan'(c) {
     const { points, loop, by } = c.body; for (const [i, p] of points.entries()) if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Refused('bad_request', 'That isn’t a place on the map.', { field: `points.${i}` });

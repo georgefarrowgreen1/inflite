@@ -3,12 +3,14 @@
 import { Refused, type Actor, type Item, type ItemType, placeOf } from '@inflite/contract';
 import { cursorOf, iso, ms, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { goalBack, goalIn } from './fitness/goals.ts';
 import { movedIn as numberIn, numberBack } from './fitness/numbers.ts';
+import { raceBack, raceIn } from './fitness/races.ts';
 import { settingsBack, settingsIn } from './fitness/settings.ts';
 import { isFolder, removeAll } from './folders.ts';
 import { alertsOf } from './own-alerts.ts';
-import { count, listOf } from './views/say.ts';
-import { startOf, zoneOr } from './views/when.ts';
+import { count, dateName, listOf } from './views/say.ts';
+import { dayAt, startOf, zoneOr } from './views/when.ts';
 import { reaches, within } from './spaces.ts';
 import { outside, unsaid } from './fitness/alone.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
@@ -29,7 +31,7 @@ export interface Together { type: ItemType; /** the bills they settled, by the e
 interface Its { id: string; title: string }
 const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null && !movedIn(e);
 /** One about a number of theirs, or what their training plan goes by, which each have their own way back. */
-const movedIn = (e: Kept) => numberIn(e) ?? settingsIn(e);
+const movedIn = (e: Kept) => numberIn(e) ?? settingsIn(e) ?? goalIn(e) ?? raceIn(e);
 /** Where what's found in someone's mail comes from: ours, and the older InFlite's. */
 const READ = new Set(['mail', 'gen1-day']);
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
@@ -158,7 +160,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   // (what was done together, or moved from one space to another, can be of things an app wasn't given)
   if (c.actor.spaces !== undefined && (many(e) || movedIn(e) || elsewhere(c.actor, e))) throw new Refused('not_allowed', ONLY_YOU);
   if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
-  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await (numberIn(e) ? numberBack : settingsBack)(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
+  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await (numberIn(e) ? numberBack : settingsIn(e) ? settingsBack : goalIn(e) ? goalBack : raceBack)(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !reaches(c.actor, row.space)) throw new Refused('not_found'); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);
@@ -176,15 +178,22 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
 /** An entry about no one item: "Google Calendar added 212 things". */
 export const said = (c: Ctx, space: string, say: string, by: Entry['by'], who: string): Entry => ({ id: `jrn_${crypto.randomUUID().replaceAll('-', '')}`, at: +c.now, account: c.actor.account, space, item: null, by, who, why: null, say, did: 'said', before: null, after: null, version: null, plan: null, undoes: null });
 
-const LATELY = 2 * 864e5, LINES = 60;
+const LATELY = 2 * 864e5, LINES = 60, clipped = (s: string) => s.slice(0, 200);
+/** What their plan changed for a day that's further off than tomorrow has no line of its own, only one for all of them: "Your plan changed: …". These are the sessions each of those is about, as they are now: written in the same breath, so at the same moment. */
+async function plannedAt(c: Ctx, all: Kept[]): Promise<Map<string, Row[]>> {
+  const lines = all.filter((e) => !e.item && e.by === 'rule' && e.account === c.actor.account && !movedIn(e) && !many(e)), out = new Map<string, Row[]>(); if (!lines.length || !mayRead(c.actor, 'activity')) return out;
+  const { results } = await c.env.DB.prepare("SELECT i.* FROM items i WHERE i.space = ?1 AND i.type = 'activity' AND i.updated IN (SELECT value FROM json_each(?2)) AND (i.starts IS NOT NULL OR i.all_day IS NOT NULL) AND (i.id LIKE 'itm_fit-%' OR EXISTS (SELECT 1 FROM fit_sessions f WHERE f.id = i.id AND f.by = 'plan')) ORDER BY coalesce(i.all_day, date(i.starts / 1000, 'unixepoch')), i.id LIMIT 200").bind(c.actor.account, JSON.stringify([...new Set(lines.map((e) => e.at))])).all<Row>();
+  for (const e of lines) { const its = results.filter((r) => r.updated === e.at && !all.some((x) => x.item === r.id && x.at === e.at)); if (its.length) out.set(e.id, its); } return out;
+}
 export const journal: Pick<Core, 'journal.list' | 'journal.undo' | 'journal.say' | 'changes.list'> = {
   /** What's new, to somebody who's been away. The lines that are kept name whatever they like, so a thing is told of only if it could be read itself, as it is now, and is always said again from that. */
   async 'changes.list'(c) {
     const db = c.env.DB, a = c.actor, zone = zoneOr(a.zone), now = +c.now, { since: said } = c.query, since = Math.max(now - KEPT, said === undefined ? now - LATELY : said.length > 10 ? ms(said) : startOf(zone, said)), spaces = await visible(db, a);
-    const { results } = await db.prepare(`SELECT * FROM journal WHERE space IN (SELECT value FROM json_each(?1)) AND at >= ?2 AND undone IS NULL AND undoes IS NULL AND (item IS NULL OR 1${unsaid(a, 'journal.item')}) ORDER BY at DESC, rowid DESC LIMIT 1000`).bind(JSON.stringify(spaces), since).all<Kept>(), rows = await findAll(db, results.flatMap((e) => e.item ?? [])), had = new Map<string, Answer['changes'][number]>();
+    const { results } = await db.prepare(`SELECT * FROM journal WHERE space IN (SELECT value FROM json_each(?1)) AND at >= ?2 AND undone IS NULL AND undoes IS NULL AND (item IS NULL OR 1${unsaid(a, 'journal.item')}) ORDER BY at DESC, rowid DESC LIMIT 1000`).bind(JSON.stringify(spaces), since).all<Kept>(), rows = await findAll(db, results.flatMap((e) => e.item ?? [])), byPlan = await plannedAt(c, results), had = new Map<string, Answer['changes'][number]>();
     for (const e of results) {
       const r = e.item ? rows.get(e.item) : undefined, by = e.by === 'you' && e.account !== a.account ? 'member' : e.by, line = { at: iso(e.at), by, ...(e.account !== a.account ? { who: e.who } : {}) };
       // (with nothing it's about, only their own numbers and what their plan goes by are anything to tell)
+      for (const r of byPlan.get(e.id) ?? []) if (!had.has(r.id) && mayHave(a, r) && spaces.includes(r.space)) had.set(r.id, { ...line, say: r.deleted === null ? `Your plan has “${clipped(r.title)}” on ${dateName(r.all_day ?? dayAt(zone, r.starts!), dayAt(zone, now))} now` : `Your plan took out “${clipped(r.title)}”`, item: r.id, type: r.type, title: r.title, ...(r.deleted !== null ? { gone: true as const } : {}) });
       if (!e.item) { if (movedIn(e) && e.account === a.account && mayRead(a, 'activity')) had.set(e.id, { ...line, say: e.say }); continue; }
       if (!r || r.sealed || r.type === 'message' || !mayHave(a, r) || !spaces.includes(r.space) || elsewhere(a, e) || answered(e, r)) continue;
       const seen = had.get(r.id); if (seen) { seen.times = (seen.times ?? 1) + 1; continue; } had.set(r.id, { ...line, say: bare(e, r, a), item: r.id, type: r.type, title: r.title, ...(r.deleted !== null ? { gone: true as const } : {}) });

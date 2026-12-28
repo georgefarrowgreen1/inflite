@@ -1,10 +1,11 @@
 // Races, and how they went. One that's still to come is also a planned activity in the diary, written in the same breath, and
 // there its name, day and time can be changed like anything else's: where the two say different things, the diary is right.
-import { Refused, type Actor, type ItemPatch, type Matters, type Race } from '@inflite/contract';
+import { Refused, type Actor, type ItemPatch, type Matters, type Race, type Training } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
+import { said } from '../journal.ts';
 import { visible } from '../spaces.ts';
-import { Stale, bytes, commit, contentOf, dataOf, explain, findAll, laid, patched, settled, sorted, toItem, type Entry, type Row, type Write } from '../store.ts';
+import { Stale, byOf, bytes, commit, contentOf, dataOf, explain, findAll, laid, journalled, patched, settled, sorted, toItem, type Entry, type Row, type Write } from '../store.ts';
 import { clip } from '../views/say.ts';
 import { DAY, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from '../words.ts';
@@ -21,8 +22,8 @@ function raceOf(r: Joined, zone: string, whole: boolean): Race {
   // (its revision moves on with either of the two, so that neither can be written over unseen)
   return { id: r.id, revision: r.revision + (r.version ?? 0), item: here ? r.item : null, name: its && r.title ? clip(r.title, 80) : r.name, kind: r.kind, day, ...(at ? { starts: at } : {}), ...d, ...(bike && r.its_bike ? { bike } : {}), ...(whole && plan !== undefined ? { plan } : {}), ...(result ? { result: { seconds: result.seconds, ...(r.its_activity ? { activity: r.its_activity } : {}) } } : {}) };
 }
-/** True of one that was removed, or whose adding was undone. It's `gone` for as long as its day in the diary has been: put back there, by Undo or from the Bin, it's a race again, and taken out of there after that it's still one. (One changed here since it was added was there before what's undone.) */
-const AWAY = "(r.gone IS NOT NULL AND (i.id IS NULL OR i.deleted IS r.gone) OR r.revision = 1 AND i.deleted IS NOT NULL AND EXISTS (SELECT 1 FROM journal j JOIN journal m ON m.id = j.undoes WHERE j.item = i.id AND j.version = i.version AND m.did = 'made'))";
+/** True of one that was removed, or whose adding was undone. It's `gone` for as long as its day in the diary has been: put back there, by Undo or from the Bin, it's a race again, and taken out of there after that it's still one. (One changed here since it was added was there before what's undone; but one a plan added goes with that plan, whatever was done to it since: its id has the plan's in it.) */
+const AWAY = "(r.gone IS NOT NULL AND (i.id IS NULL OR i.deleted IS r.gone) OR i.deleted IS NOT NULL AND EXISTS (SELECT 1 FROM journal j JOIN journal m ON m.id = j.undoes WHERE j.item = i.id AND j.version = i.version AND m.did = 'made' AND (r.revision = 1 OR m.plan IS NOT NULL AND instr(r.id, 'rac_' || m.plan || '-') = 1)))";
 /** (one whose day in the diary is in a space whoever's asking wasn't given isn't a race to them, nor a name to know) */
 const hid = (a: Actor) => { const seen = reached(a, 'i.id'); return seen && ` AND (i.id IS NULL OR 1${seen})`; };
 async function rowsOf(c: Asking, id: string | null, all: boolean): Promise<Joined[]> {
@@ -101,3 +102,25 @@ export const raceViews: Pick<Handlers<'core', Env>, 'races.list' | 'races.get' |
     }
   },
 };
+
+/* ---- changed by a plan they said yes to. One that's added or removed has its day's own line in the history; a change to one has a line of its own, as most of it isn't in the diary ---- */
+type Whole = Omit<Race, 'id' | 'revision' | 'item'>; type Said = Omit<Extract<Training, { what: 'race' }>, 'what'>;
+interface Moved { id: string; was: Whole; now: Whole }
+const wholeOf = ({ id: _, revision: _r, item: _i, ...r }: Race): Whole => r, setting = (c: Ctx, id: string, revision: number, r: Whole) => raceViews['races.set']({ ...c, params: { id }, body: { ...r, revision, plan: r.plan ?? null } } as unknown as Parameters<typeof raceViews['races.set']>[0]);
+/** The part of a race that's put forward. */
+export const saidOfRace = (r: Whole | Said): Said => { const time = 'time' in r ? r.time : (r as Whole).target; return { name: r.name, kind: r.kind, day: r.day, ...(r.matters ? { matters: r.matters } : {}), ...(r.starts ? { starts: iso(Date.parse(r.starts)) } : {}), ...(time ? { time } : {}) }; };
+/** One as it is now, to whoever's asking. */
+export const raceNow = async (c: Ctx, id: string): Promise<Race | null> => (await one(c, id))?.race ?? null;
+export const raceIn = (e: Pick<Entry, 'did' | 'before'>): Moved | null => e.did === 'said' && e.before ? (JSON.parse(e.before) as { race?: Moved }).race ?? null : null;
+/** Adds one, or changes what was said of it and leaves its route, its bike and its pacing alone. Answers with the line that puts it back, and its day in the diary. */
+export async function changeRace(c: Ctx, id: string, to: Said): Promise<{ journal?: string; item?: string }> {
+  const was = await raceNow(c, id), { time, ...rest } = to, next: Whole = { ...rest, ...(time ? { target: time } : {}) }; if (!was) { const r = await setting(c, id, 0, next); return { ...(r.journal ? { journal: r.journal } : {}), ...(r.race.item ? { item: r.race.item } : {}) }; }
+  const { race } = await setting(c, id, was.revision, { ...(was.route ? { route: was.route } : {}), ...(was.bike ? { bike: was.bike } : {}), ...(was.plan === undefined ? {} : { plan: was.plan }), ...(was.result ? { result: was.result } : {}), ...next });
+  const line: Entry = { ...said(c, c.actor.account, `Changed the race “${clip(race.name, 80)}”`, byOf(c.actor), c.actor.name), before: JSON.stringify({ type: 'activity', race: { id, was: wholeOf(was), now: wholeOf(race) } satisfies Moved }) }; await c.env.DB.batch(journalled(c.env.DB, [line])); return { journal: line.id };
+}
+export const dropRace = (c: Ctx, id: string): Promise<{ journal?: string }> => raceViews['races.remove']({ ...c, params: { id } } as unknown as Parameters<typeof raceViews['races.remove']>[0]);
+/** Puts one back as it was, when nobody has changed it since. It marks that line undone and writes its own. */
+export async function raceBack(c: Ctx, e: Pick<Entry, 'id' | 'account' | 'did' | 'before'>): Promise<void> {
+  const m = raceIn(e), db = c.env.DB; if (!m || e.account !== c.actor.account) throw new Refused('cannot', 'There’s nothing to put back.'); if (outside(c.actor)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.'); const now = await raceNow(c, m.id); if (!now) throw new Refused('cannot', GONE); if (!same(wholeOf(now), m.now)) throw new Refused('cannot', 'It’s been changed since.');
+  await setting(c, m.id, now.revision, m.was); await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, e.account, `Put the race “${clip(m.was.name, 80)}” back as it was`, byOf(c.actor), c.actor.name), undoes: e.id }])]);
+}

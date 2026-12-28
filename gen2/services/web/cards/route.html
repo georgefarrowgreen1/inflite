@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InFlite: ways to ride</title>
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+<main></main>
+<svg hidden></svg>
+<p id="told" class="out" role="status"></p>
+<script src="card.js"></script>
+<script>
+// How each way is: how high it goes along it, where its climbs are, and how the wind blows. Never where it goes, which only InFlite shows. Nothing on it changes anything.
+// (its namespace is read from the page, so that the card has no address in it at all)
+const NS = document.querySelector('svg').namespaceURI, W = 300, H = 56, svg = (tag, set, ...inside) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(set)) e.setAttribute(k, v); e.append(...inside); return e; };
+const num = (x) => Number.isFinite(x) ? x : 0, km = (m) => `${Math.round(num(m) / 100) / 10} km`, took = (m) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? r ? `${h} h ${r} min` : `${h} h` : `${r} min`; };
+function hills(w) {
+  const all = w.heights.map(num), low = Math.min(...all), high = Math.max(...all), tall = Math.max(high - low, 40), x = (i) => Math.round(i / (all.length - 1) * W * 10) / 10, y = (h) => Math.round((H - 2 - (h - low) / tall * (H - 8)) * 10) / 10, path = (from, to) => all.slice(from, to + 1).map((h, i) => `L${x(from + i)} ${y(h)}`).join('');
+  const under = (from, to, cls) => svg('path', { class: cls, d: `M${x(from)} ${H}${path(from, to)}L${x(to)} ${H}Z` }), at = (m) => Math.min(all.length - 1, Math.max(0, Math.round(num(m) / w.metres * (all.length - 1))));
+  return svg('svg', { class: 'hills', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': `From ${low} m up to ${high} m, with ${some(w.climbs.length, 'one climb', 'climbs')} worth knowing of` },
+    under(0, all.length - 1, 'land'), ...w.climbs.filter((c) => at(c.to) > at(c.from)).map((c) => under(at(c.from), at(c.to), 'steep')), svg('path', { class: 'top', d: path(0, all.length - 1).replace('L', 'M'), 'vector-effect': 'non-scaling-stroke' }));
+}
+const far = (w, is) => { let from = 0, all = 0; for (const p of w.wind) { if (p.is === is) all += Math.max(0, num(p.to) - from); from = num(p.to); } return km(all); };
+const blows = (w) => { let from = 0; return el('div', { class: 'blows', role: 'img', 'aria-label': `Wind against for ${far(w, 'against')}, across for ${far(w, 'across')} and behind for ${far(w, 'behind')}` }, w.wind.map((p) => { const long = Math.max(0, num(p.to) - from); from = num(p.to); return el('i', { class: ['against', 'behind'].includes(p.is) ? p.is : 'across', style: `flex-grow:${Math.round(long)}` }); })); };
+const hardest = (w) => { const c = [...w.climbs].sort((a, b) => num(b.up) - num(a.up))[0]; return c ? `Biggest climb: ${num(c.up)} m over ${km(c.to - c.from)}, ${km(c.from)} in` : ''; };
+card('route', { asks: false, draw(c) {
+  const many = c.ways.length > 1, size = (w) => `${km(w.metres)}, ${num(w.climb)} m up`, rest = (w) => [took(num(w.minutes)), w.unpaved >= 100 && `${km(w.unpaved)} unpaved`, w.main >= 100 && `${km(w.main)} on main roads`].filter(Boolean).join(' · ');
+  return {
+    title: many ? `${c.ways.length} ways to ride` : size(c.ways[0]), sub: many ? c.starts ? `Setting off ${named(dayOf(c.starts))} at ${hm(c.starts)}` : '' : rest(c.ways[0]), acts: [opens()],
+    rows: c.ways.map((w, i) => el('li', { class: 'way' }, many ? what(`${cut(w.name, 80) ? `${cut(w.name, 80)}: ` : ''}${size(w)}`, rest(w)) : null, w.heights.length > 1 && w.metres > 0 ? hills(w) : null, w.wind.length ? blows(w) : null, w.wind.length && !c.ways.slice(0, i).some((x) => x.wind.length) ? el('small', { class: 'key' }, el('i', { class: 'against' }), 'Wind against', el('i', { class: 'across' }), 'Across', el('i', { class: 'behind' }), 'Behind') : null, lines(cut(w.sky, 240), hardest(w)) ? el('small', {}, lines(cut(w.sky, 240), hardest(w))) : null)),
+  };
+} });
+</script>
+</body>
+</html>
