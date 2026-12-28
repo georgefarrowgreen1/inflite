@@ -4,11 +4,13 @@ export interface Unpacked { files: { name: string; mime: string; bytes: Uint8Arr
 export const isTnef = (type: string, name: string) => /^application\/(vnd\.)?ms-tnef$/i.test(type) || /^winmail\.dat$/i.test(name);
 const FIXED: Record<number, number> = { 2: 4, 3: 4, 4: 4, 5: 8, 6: 8, 7: 8, 0xa: 4, 0xb: 4, 0x14: 8, 0x40: 8, 0x48: 16 };
 const latin = new TextDecoder('windows-1252'), wide = new TextDecoder('utf-16le'), utf8 = new TextDecoder();
-const words = (type: number, b: Uint8Array) => (type === 0x1f ? wide : latin).decode(b).replace(/\0[\s\S]*$/, '');
+/** The words of a message, as far as any are kept (receive.ts): more than that in here is only there to fill the memory up. */
+const MOST = 5e6;
+const words = (type: number, b: Uint8Array) => (type === 0x1f ? wide : latin).decode(b.subarray(0, 2 * MOST)).slice(0, MOST).replace(/\0[\s\S]*$/, '');
 
 /** Outlook's own list of properties: only the few wanted are kept. */
 function props(b: Uint8Array): Map<number, { type: number; bytes: Uint8Array }> {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = new Map<number, { type: number; bytes: Uint8Array }>(), pad = (n: number) => n + 3 & ~3; let at = 4;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = new Map<number, { type: number; bytes: Uint8Array }>(), pad = (n: number) => Math.ceil(n / 4) * 4; let at = 4;
   for (let left = v.getUint32(0, true); left > 0 && at + 4 <= b.length; left--) {
     const kind = v.getUint16(at, true), id = v.getUint16(at + 2, true), type = kind & 0xfff; at += 4;
     if (id >= 0x8000) { at += 16; const named = v.getUint32(at, true); at += 4; at += named === 0 ? 4 : 4 + pad(v.getUint32(at, true)); }
@@ -31,7 +33,7 @@ export function unpack(b: Uint8Array): Unpacked | null {
       else if (id === 0x0006800f && f) f.bytes = d;
       else if (id === 0x00069005 && f) { const p = props(d), name = p.get(0x3707) ?? p.get(0x3001), mime = p.get(0x370e), data = p.get(0x3701); if (name) f.name = words(name.type, name.bytes) || f.name; if (mime) f.mime = words(mime.type, mime.bytes); if (data?.type === 0x102) f.bytes ??= data.bytes; }
       else if (id === 0x0002800c) text ||= words(0x1e, d);
-      else if (id === 0x00069003) { const p = props(d), h = p.get(0x1013), t = p.get(0x1000); if (h) html ||= h.type === 0x102 ? utf8.decode(h.bytes) : words(h.type, h.bytes); if (t) text = words(t.type, t.bytes) || text; }
+      else if (id === 0x00069003) { const p = props(d), h = p.get(0x1013), t = p.get(0x1000); if (h) html ||= h.type === 0x102 ? utf8.decode(h.bytes.subarray(0, MOST)) : words(h.type, h.bytes); if (t) text = words(t.type, t.bytes) || text; }
     } catch { /* one part that isn't as it says: the others may be */ }
   }
   return { files: files.flatMap((f) => f.bytes ? [{ name: f.name || 'attachment', mime: f.mime || 'application/octet-stream', bytes: f.bytes }] : []), text, html };

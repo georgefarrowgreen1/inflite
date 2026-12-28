@@ -53,8 +53,8 @@ export function readWhen(text: string, c: Clock, o: { past?: boolean; asks?: boo
   /* a while from now */
   void (eat('\\bin half an hour\\b', () => { w.at = new Date(c.now + HOUR / 2).toISOString(); })
     || eat(`\\bin (?:about )?${N} (min(?:ute)?|hour|hr)s?(?: and a half)?\\b`, (m) => { const each = /^m/i.test(m[2]!) ? MIN : HOUR; w.at = new Date(c.now + (num(m[1]!) + (/half$/i.test(m[0]) ? .5 : 0)) * each).toISOString(); })
-    || eat(`\\b(?:in (?:about )?${N} (day|week|month|year)s?(?:'? time)?|${N} (day|week|month|year)s? from (?:now|today))\\b`, (m) => { const n = num(m[1] ?? m[3]!), of = (m[2] ?? m[4]!).toLowerCase(); w.day = of === 'day' ? addDays(today, n) : of === 'week' ? addDays(today, 7 * n) : addMonths(today, of === 'month' ? n : 12 * n); })
-    || eat('\\bin a fortnight(?:\'s time)?\\b', () => { w.day = addDays(today, 14); }) || eat(`\\b${N} (day|week|month|year)s? ago\\b`, (m) => { const n = num(m[1]!), of = m[2]!.toLowerCase(); w.day = of === 'day' ? addDays(today, -n) : of === 'week' ? addDays(today, -7 * n) : addMonths(today, of === 'month' ? -n : -12 * n); }));
+    || eat(`\\b(?:in (?:about )?${N} (day|week|month|year)s?(?:'? time)?|${N} (day|week|month|year)s? from (?:now|today))\\b`, (m) => { const n = num(m[1] ?? m[3]!), of = (m[2] ?? m[4]!).toLowerCase(); w.day = of === 'day' ? addDays(today, Math.round(n)) : of === 'week' ? addDays(today, Math.round(7 * n)) : addMonths(today, Math.round(of === 'month' ? n : 12 * n)); })
+    || eat('\\bin a fortnight(?:\'s time)?\\b', () => { w.day = addDays(today, 14); }) || eat(`\\b${N} (day|week|month|year)s? ago\\b`, (m) => { const n = num(m[1]!), of = m[2]!.toLowerCase(); w.day = of === 'day' ? addDays(today, -Math.round(n)) : of === 'week' ? addDays(today, -Math.round(7 * n)) : addMonths(today, -Math.round(of === 'month' ? n : 12 * n)); }));
   if (w.at) { w.day = dayAt(c.zone, w.at); w.time = timeAt(c.zone, w.at); }
 
   /* how long */

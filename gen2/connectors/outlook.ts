@@ -66,8 +66,10 @@ async function news(api: Api, c: MCalendar, link: string, w: Window, masters: Re
   // (one time taken out of a repeat comes as an id nobody has seen, so every repeat in this calendar is looked at again)
   if (lost) for (const [id, cal] of Object.entries(masters)) if (cal === c.id) again.add(id);
   const s = series(plain, w), items = s.items, there = new Set(items.map((f) => f.ref)); for (const e of plain) if (!there.has(e.id)) gone.push(e.id);
+  // (which times each is made of is kept in one row, which can only be so big: past that, one's here as its first few)
+  const sized = (k: string[] | undefined) => k ? k.join().length : 0; let room = 900_000 - Object.values(kids).reduce((n, k) => n + sized(k), 0);
   for (const { id, evs } of await each([...again], 4, async (id) => ({ id, evs: await whole(api, id, c) }))) {
-    const x = series(evs, w), refs = new Set(x.items.map((f) => f.ref)); items.push(...x.items); gone.push(...goneFrom(kids, x.kids, [id])); if (!refs.has(id)) gone.push(id);
+    const x = series(evs, w); room += sized(kids[id]); if (sized(x.kids[id]) > room) { const few = new Set([id, ...x.kids[id]!.slice(0, 5)]); x.items = x.items.filter((f) => few.has(f.ref)); x.kids[id] = x.kids[id]!.slice(0, 5); } room -= sized(x.kids[id]); const refs = new Set(x.items.map((f) => f.ref)); items.push(...x.items); gone.push(...goneFrom(kids, x.kids, [id])); if (!refs.has(id)) gone.push(id);
     if (evs.length) masters[id] = c.id; else delete masters[id]; if (x.kids[id]) kids[id] = x.kids[id]; else delete kids[id];
   }
   return { items, gone: [...new Set(gone)].filter((g) => !items.some((f) => f.ref === g)), link: r.link };

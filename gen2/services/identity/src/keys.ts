@@ -76,7 +76,7 @@ function device(agent: string) {
 }
 /** Off the account for good: one that came from the first generation isn't brought back by the next sign-in. */
 export const drop = (db: D1Database, account: string, id: string, wrap = true) => [
-  db.prepare('INSERT OR IGNORE INTO removed (id, account) SELECT id, account FROM passkeys WHERE id = ? AND account = ? AND carried = 1').bind(id, account),
+  db.prepare('INSERT OR IGNORE INTO removed (id, account) SELECT id, account FROM passkeys WHERE id = ?1 AND account = ?2 AND (carried = 1 OR EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND a.gen1 IS NOT NULL))').bind(id, account),
   ...(wrap ? [db.prepare("DELETE FROM wraps WHERE account = ? AND kind = 'passkey' AND whose = ?").bind(account, id)] : []), db.prepare('DELETE FROM passkeys WHERE id = ? AND account = ?').bind(id, account),
 ];
 
@@ -109,7 +109,7 @@ export const keys = {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), name = c.params.name; if (!a.epoch) throw none(); fits(b, a.epoch);
     const had = await db.prepare('SELECT pub FROM sealed WHERE account = ? AND name = ?').bind(a.id, name).first<{ pub: string | null }>(); if (had && name !== 'kem' || name === 'chat') fresh(c);
     if (name === 'box' || name === 'sign') { if (b.pub !== a[name]) throw new Refused('cannot', 'That isn’t the key this account has.', { field: 'pub' }); }
-    else if (name === 'chat') { if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkBox(b.pub, 'pub'); }
+    else if (name === 'chat') { if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkBox(b.pub, 'pub'); if (!b.proof || !await checkOpened(a.sign!, `chat:${await secondText(b, b.pub)}`, b.proof)) throw new Refused('not_allowed', 'Your account key hasn’t been opened on this device.', { field: 'proof' }); }
     // (the first stays for as long as the account key does: what's locked to it couldn't be opened with another)
     else if (name === 'kem') { if (had) throw new Refused('changed_elsewhere', LATE); if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkKem(b.pub, 'pub'); if (!b.proof || !await checkOpened(a.sign!, await secondText(b, b.pub), b.proof)) throw new Refused('not_allowed', 'Your account key hasn’t been opened on this device.', { field: 'proof' }); }
     // (Ask's first is kept by whichever device gets here first; anything else is for someone who's just shown it's them)

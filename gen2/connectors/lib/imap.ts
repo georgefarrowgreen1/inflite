@@ -84,8 +84,9 @@ export class Imap {
   async hello() { const r = await this.reply(WORD); if (r.tag !== '*' || (r.word !== 'OK' && r.word !== 'PREAUTH')) throw lost(); }
   /** One command, and everything said up to its being done. */
   async ask(parts: (string | Uint8Array)[], most = WORD): Promise<Reply[]> {
-    const tag = `i${++this.asked}`, said: Reply[] = []; let line = tag;
+    const tag = `i${++this.asked}`, said: Reply[] = []; let line = tag, all = 0;
     const done = (r: Reply): boolean => {
+      for (const p of r.parts) all += p.length; if (all > most + 32 * 1024 ** 2) throw lost();
       if (r.tag === tag) { if (r.word === 'OK') { said.push(r); return true; } const why = String(r.parts[0] ?? ''), code = /^\[([A-Z-]+)/i.exec(why)?.[1]?.toUpperCase() ?? ''; throw new No(code, /^(UNAVAILABLE|INUSE|LIMIT|SERVERBUG)$/.test(code) || /too many|temporar|try again|unavailable|timed? ?out/i.test(why)); }
       if (r.tag === '*') { if (r.word === 'BYE') throw lost(); if (said.push(r) > REPLIES) throw lost(); } return false;
     };
@@ -134,9 +135,9 @@ export class Imap {
     const all = await this.fetched(uids, 'FLAGS RFC822.SIZE INTERNALDATE');
     return uids.flatMap((uid) => { const m = all.get(uid); if (!m) return []; const flags = m.get('FLAGS'), at = Date.parse(text(m.get('INTERNALDATE')).trim().replace(/^(\d+)-(\w+)-/, '$1 $2 ')); return [{ uid, size: Number(text(m.get('RFC822.SIZE'))) || 0, seen: Array.isArray(flags) && flags.some((f) => text(f).toLowerCase() === '\\seen'), at: at || 0 }]; });
   }
-  /** A whole message, or only its headers. Null if it has gone since. */
-  async message(uid: number, headers = false): Promise<Uint8Array | null> {
-    const part = headers ? 'BODY[HEADER]' : 'BODY[]', v = (await this.fetched([uid], part.replace('BODY', 'BODY.PEEK'), MESSAGE)).get(uid)?.get(part);
+  /** A whole message, or only its headers. `size`: what the server said it was, as one that says less than it sends isn't believed for ever. Null if it has gone since. */
+  async message(uid: number, headers = false, size = MESSAGE): Promise<Uint8Array | null> {
+    const part = headers ? 'BODY[HEADER]' : 'BODY[]', v = (await this.fetched([uid], part.replace('BODY', 'BODY.PEEK'), Math.min(MESSAGE, size * 2 + 1024 ** 2))).get(uid)?.get(part);
     return v instanceof Uint8Array ? v : typeof v === 'string' && v ? enc.encode(v) : null;
   }
   /** Which of these are there, and what each is marked with. */

@@ -23,7 +23,7 @@ export async function remember(env: Env, account: string, access: string, s: Sub
   const hash = await hashText(s.endpoint), sub = await keep(env.KEEP_KEY, 'push', account, JSON.stringify(s));
   await env.DB.batch([
     // (an app says this each time it opens, so how it has been doing is kept: turning it off and on begins again)
-    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made, only) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (hash) DO UPDATE SET sent = CASE WHEN account = ?2 THEN sent END, failing = CASE WHEN account = ?2 THEN failing END, why = CASE WHEN account = ?2 THEN why END, also = CASE WHEN account = ?2 THEN also END, account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6, only = ?7').bind(hash, account, access, name, sub, now, only),
+    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made, only, since) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6) ON CONFLICT (hash) DO UPDATE SET since = CASE WHEN account = ?2 THEN since ELSE ?6 END, sent = CASE WHEN account = ?2 THEN sent END, failing = CASE WHEN account = ?2 THEN failing END, why = CASE WHEN account = ?2 THEN why END, also = CASE WHEN account = ?2 THEN also END, account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6, only = ?7').bind(hash, account, access, name, sub, now, only),
     env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND hash NOT IN (SELECT hash FROM devices WHERE account = ?1 ORDER BY made DESC LIMIT 20)').bind(account),
     // (the one that stopped is this one, back under another address)
     env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND (hash = ?2 OR name = ?3 AND only IS ?4)').bind(account, hash, name, only),

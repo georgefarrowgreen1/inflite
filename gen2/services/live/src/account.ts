@@ -376,8 +376,8 @@ export class Account {
     if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
     if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
     const takes = c.takes?.(kept.tokens?.scope);
-    await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made, there, takes) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6, ?8, ?9)
-      ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, there = ?8, takes = ?9, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
+    await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made, there, takes, since) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6, ?8, ?9, ?6)
+      ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, there = ?8, takes = ?9, since = ?6, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
       .bind(this.account, c.id, kept.fields || kept.tokens ? await this.lockUp(c.id, kept) : null, keyHash, who, now, going(had) && same ? 1 : 0, there, takes?.length ? JSON.stringify(takes) : null).run();
     // (one that began with the last sign-in, while this was being done, ends here, and what it was part way through sending isn't gone on with in somebody else's)
     if (c.store) { await this.halt(c.id); if (!same) this.forget(`going:${c.id}`); }

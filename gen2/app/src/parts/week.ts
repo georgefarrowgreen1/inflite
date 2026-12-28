@@ -26,7 +26,7 @@ interface Whole { m: Moment; id: string; from: string; to: string; plain?: boole
 /** Something between two times of one day, in quarters from midnight. */
 interface Timed { m: Moment; id: string; from: number; to: number }
 /** "Day 2 of 5", first or after why it's here, and "Until 01:15" or "Until Thursday", which is always first. */
-const DAYS = /(?:^|[.!?…] )Day (\d+) of (\d+)(?=\. |\.?$)/, UNTIL = /^Until [^.]*/, ONE = /@\d{4}-\d\d-\d\d/;
+const DAYS = /(?:^|[.!?…] )Day (\d{1,4}) of (\d{1,4})(?=\. |\.?$)/, UNTIL = /^Until [^.]*/, ONE = /@\d{4}-\d\d-\d\d/;
 /** What's left to say about it, once where it is in a grid has said how long it goes on. */
 const about = (m: Moment) => { const all = m.detail ?? ''; return (m.slot === 'timed' && m.type !== 'trip' ? all : all.replace(DAYS, '').replace(UNTIL, '').replace(/^\. /, '')).replace(/(?<![.…])\.$/, ''); };
 /** A day's lines. (A to-do that's been given a time on this device has it already, though it isn't in its place until InFlite says so) */
@@ -40,7 +40,7 @@ function read(days: View[]): { whole: Whole[]; timed: Map<string, Timed[]> } {
   const whole = new Map<string, Whole>(), timed = new Map<string, Timed[]>(), last = new Map<string, Whole>(), nameOf = (m: Moment) => m.id.replace(ONE, ''), put = (w: Omit<Whole, 'id'>) => { const id = `${nameOf(w.m)} ${w.from}`, had = whole.get(id); if (had) return had; const x = { ...w, id }; whole.set(id, x); return x; };
   // (the days there are say which of them it's on, and its words only how far it goes past them: something changed here and not sent yet has the old words, or none)
   const allDay = (m: Moment, d: View) => {
-    const [, n, all] = DAYS.exec(m.detail ?? '') ?? [], name = nameOf(m), was = last.get(name), on = was?.to === addDays(d.date, -1) && (n ? n !== '1' : was.plain) ? was : put({ m, from: n && d === days[0] ? addDays(d.date, 1 - Number(n)) : d.date, to: d.date, plain: !ONE.test(m.id) });
+    const [, its, all] = DAYS.exec(m.detail ?? '') ?? [], n = Number(its) <= Number(all) ? its : undefined, name = nameOf(m), was = last.get(name), on = was?.to === addDays(d.date, -1) && (n ? n !== '1' : was.plain) ? was : put({ m, from: n && d === days[0] ? addDays(d.date, 1 - Number(n)) : d.date, to: d.date, plain: !ONE.test(m.id) });
     on.to = n && d === days.at(-1) ? addDays(d.date, Number(all) - Number(n)) : d.date; last.set(name, on);
   };
   for (const d of days) {

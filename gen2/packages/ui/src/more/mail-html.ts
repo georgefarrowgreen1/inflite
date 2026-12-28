@@ -38,16 +38,17 @@ export function tidy(root: Leaf): string {
 }
 /** The same as words alone, for whoever reads mail that way. */
 export function wordsOf(root: Leaf): string {
-  let s = ''; const gap = () => { if (s && !s.endsWith('\n')) s += '\n'; };
-  const each = (n: Leaf, how: { list?: 'UL' | 'OL' }) => { let k = 0; for (let i = 0; i < n.childNodes.length; i++) { const c = n.childNodes[i]!; if (how.list && c.nodeName.toUpperCase() === 'LI') { gap(); s += how.list === 'OL' ? `${++k}. ` : '• '; each(c, {}); gap(); } else read(c); } };
+  // (what it ends with is kept beside it: to ask a long string each time is to go through all of it again)
+  let s = '', end = ''; const add = (t: string) => { if (t) { s += t; end = t.at(-1)!; } }, gap = () => { if (s && end !== '\n') add('\n'); };
+  const each = (n: Leaf, how: { list?: 'UL' | 'OL' }) => { let k = 0; for (let i = 0; i < n.childNodes.length; i++) { const c = n.childNodes[i]!; if (how.list && c.nodeName.toUpperCase() === 'LI') { gap(); add(how.list === 'OL' ? `${++k}. ` : '• '); each(c, {}); gap(); } else read(c); } };
   function read(n: Leaf): void {
-    if (n.nodeType === 3) { s += (n.nodeValue ?? '').replace(/[ \t\n]+/g, ' '); return; } if (n.nodeType !== 1) return; const name = n.nodeName.toUpperCase(); if (GONE.has(name)) return;
-    if (name === 'BR') { s += '\n'; return; } if (name === 'UL' || name === 'OL') { gap(); return each(n, { list: name }); }
-    if (name === 'BLOCKQUOTE') { gap(); const before = s; s = ''; each(n, {}); s = `${before}${s.trim().split('\n').map((l) => `> ${l}`).join('\n')}\n`; return; }
-    if (BLOCKS.has(name)) { gap(); const at = s.length; each(n, {}); if (s.length === at) s += '\n'; else gap(); return; }
-    const at = s.length; each(n, {}); const href = name === 'A' ? linkTo(n.getAttribute?.('href') ?? '') : null, shown = s.slice(at).trim(); if (href && shown && shown !== href && `mailto:${shown}` !== href && `https://${shown}` !== href.replace(/\/$/, '')) s += ` (${href.replace(/^mailto:/, '')})`;
+    if (n.nodeType === 3) { add((n.nodeValue ?? '').replace(/[ \t\n]+/g, ' ')); return; } if (n.nodeType !== 1) return; const name = n.nodeName.toUpperCase(); if (GONE.has(name)) return;
+    if (name === 'BR') { add('\n'); return; } if (name === 'UL' || name === 'OL') { gap(); return each(n, { list: name }); }
+    if (name === 'BLOCKQUOTE') { gap(); const before = s; s = ''; each(n, {}); s = `${before}${s.trim().split('\n').map((l) => `> ${l}`).join('\n')}\n`; end = '\n'; return; }
+    if (BLOCKS.has(name)) { gap(); const at = s.length; each(n, {}); if (s.length === at) add('\n'); else gap(); return; }
+    const at = s.length; each(n, {}); if (name !== 'A') return; const href = linkTo(n.getAttribute?.('href') ?? ''), shown = s.slice(at).trim(); if (href && shown && shown !== href && `mailto:${shown}` !== href && `https://${shown}` !== href.replace(/\/$/, '')) add(` (${href.replace(/^mailto:/, '')})`);
   }
-  each(root, {}); return s.replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{4,}/g, '\n\n\n').trim();
+  each(root, {}); return s.replace(/\u00a0/g, ' ').replace(/(?<![ \t])[ \t]+\n/g, '\n').replace(/\n{4,}/g, '\n\n\n').trim();
 }
 
 /** How tall the frame should be. A letter can say it's as tall as its window, which would then grow for ever: it's let

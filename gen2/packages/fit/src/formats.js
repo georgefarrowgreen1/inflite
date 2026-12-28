@@ -107,7 +107,9 @@ export function activityFromFit(bytes, file) {
   const device = [MAKER[maker] || null, dev?.productName || M.fileId[0].productName || null].filter(Boolean).join(" ") || null;
   // A ride (or run, or swim) for each session: a triathlon from a multisport watch is three, its transitions left out
   const sessions = (M.session || []).filter((x) => x.sport !== 3 && x.startTime != null).sort((a, b) => a.startTime - b.startTime);
-  const parts = sessions.length > 1 ? sessions.map((x) => ({ ses: x, recs: recs.filter((r) => r.timestamp >= x.startTime && r.timestamp <= x.startTime + (x.elapsed ?? x.timer ?? 0) + 1) })).filter((p) => p.recs.length > 1)
+  // (never more of them than anybody does in a day, nor all of it over again for each)
+  let left = recs.length * 2;
+  const parts = sessions.length > 1 ? sessions.slice(0, 60).map((x) => ({ ses: x, recs: recs.filter((r) => r.timestamp >= x.startTime && r.timestamp <= x.startTime + (x.elapsed ?? x.timer ?? 0) + 1) })).filter((p) => p.recs.length > 1 && (left -= p.recs.length) >= 0)
     : [{ ses: sessions[0] || (M.session || [])[0] || {}, recs }];
   return parts.map(({ ses, recs: rs }, k) => {
     const t0 = ses.startTime || rs[0].timestamp, pick = (key, alt) => rs.map((r) => r[key] ?? (alt ? r[alt] : null) ?? null);
@@ -236,11 +238,15 @@ export function activityFromTcx(text, file) {
 }
 // An activity as TCX (Garmin's Training Center format: what older tools and TrainingPeaks read)
 export function tcxFromActivity(a, sum) {
-  const s = a.s, laps = a.laps.length ? a.laps : [{ start: 0, secs: s.t[s.t.length - 1] || 0, dist: s.dist?.[s.dist.length - 1] }];
+  const s = a.s, laps = a.laps.length ? [...a.laps].sort((x, y) => x.start - y.start) : [{ start: 0, secs: s.t[s.t.length - 1] || 0, dist: s.dist?.[s.dist.length - 1] }];
+  // (each reading is in one lap, though two say they cover it)
+  let from = 0;
   const lapXml = laps.map((l, li) => {
     const pts = [];
-    for (let i = 0; i < s.t.length; i++) {
-      if (s.t[i] < l.start || (li < laps.length - 1 && s.t[i] >= l.start + l.secs)) continue;
+    for (; from < s.t.length; from++) {
+      const i = from;
+      if (s.t[i] < l.start) continue;
+      if (li < laps.length - 1 && s.t[i] >= l.start + l.secs) break;
       pts.push(`     <Trackpoint><Time>${iso(a.start + s.t[i] * 1000)}</Time>` +
         (s.lat?.[i] != null ? `<Position><LatitudeDegrees>${s.lat[i].toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${s.lon[i].toFixed(7)}</LongitudeDegrees></Position>` : "") +
         (s.ele?.[i] != null ? `<AltitudeMeters>${s.ele[i].toFixed(1)}</AltitudeMeters>` : "") + (s.dist?.[i] != null ? `<DistanceMeters>${s.dist[i].toFixed(1)}</DistanceMeters>` : "") +

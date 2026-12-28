@@ -1,4 +1,5 @@
 // Conversations and their messages: keeping them in step, and reading them back as lists and threads.
+import type { Wary } from './guard.ts';
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { b64u, iso, marks } from '@inflite/server';
 import { proposedTime } from '../reader/time-change.js';
@@ -43,10 +44,10 @@ export interface Own { address: string; name: string | null; mailbox: string; st
 /* ---- lists ---- */
 /** One of theirs, as its list needs it: `home` when it's on a domain that's all one person's. */
 type Mine = Own & { home?: boolean };
-interface Listed { id: string; box: Thread['box']; at: number; later: number | null; binned: number | null; was: Thread['was']; count: number; unread: number; files: number; flag: number | null; chase: number | null; quiet: number | null; last: string; state: Row['state']; subject: string; from_name: string; from_address: string; to_json: string; news: number; doubt: number; mailbox: string; came: string | null; preview: string; found: string | null }
+interface Listed { id: string; box: Thread['box']; at: number; later: number | null; binned: number | null; was: Thread['was']; count: number; unread: number; files: number; flag: number | null; chase: number | null; quiet: number | null; last: string; state: Row['state']; subject: string; from_name: string; from_address: string; to_json: string; news: number; doubt: number; mailbox: string; came: string | null; preview: string; found: string | null; stranger: number; wary: string | null }
 /** Whether a conversation is an update rather than a person's: as its newest message that came was put, or as it says of itself. `h` is that message. */
 export const NEWS = 'coalesce(h.news, h.bulk)';
-const LISTED = `SELECT t.id, t.box, t.at, t.later, t.binned, t.was, t.count, t.unread, t.files, t.flag, t.chase, t.quiet, t.last, h.state, h.subject, h.from_name, h.from_address, h.to_json, ${NEWS} AS news, h.doubt, h.mailbox, h.came, l.preview,
+const LISTED = `SELECT t.id, t.box, t.at, t.later, t.binned, t.was, t.count, t.unread, t.files, t.flag, t.chase, t.quiet, t.last, h.state, h.subject, h.from_name, h.from_address, h.to_json, ${NEWS} AS news, h.doubt, h.mailbox, h.came, CASE h.fine WHEN 0 THEN h.wary END AS wary, h.stranger = 1 AND h.fine = 0 AND t.sent IS NULL AS stranger, l.preview,
   (SELECT json_group_array(json_object('id', f.id, 'found', json(f.found))) FROM (SELECT id, found FROM messages WHERE account = t.account AND thread = t.id AND found IS NOT NULL ORDER BY at DESC LIMIT 5) f) AS found`;
 /** Conversations, each with that message. */
 export const LED = 'FROM threads t JOIN messages h ON h.account = t.account AND h.id = coalesce(t.lead, t.last)';
@@ -58,11 +59,13 @@ function chips(json: string | null, last: string): Chip[] {
   const out: Chip[] = []; for (const m of parsed<{ id: string; found: Chip[] }[]>(json, [])) for (const c of m.found ?? []) if (!c.wrong && (c.kind !== 'time' || m.id === last) && !out.some((x) => x.kind === c.kind && x.say === c.say)) out.push(c);
   return out.slice(0, 3);
 }
+/** What's wrong with one, when something is. (A name that's somebody else's as well is only said on the letter) */
+const waryOf = (json: string | null): Wary | null => { const w = parsed<Wary | null>(json, null); return w && w.is !== 'namesake' ? w : null; };
 function rowOf(t: Listed, own: Mine[], also: boolean): MailRow {
   const mine = t.state !== 'received', to = parsed<Who[]>(t.to_json, []), news = !!t.news && !mine, from = reached(t, own, also), bin = t.box === 'bin', place = bin && t.was ? placeOf(t.was, t.later) : null;
   return {
     id: t.id, subject: subjectOf(t.subject), from: mine ? names(t.to_json) : t.from_name || t.from_address || 'Unknown sender', address: mine ? to[0]?.address ?? '' : t.from_address, preview: t.preview, at: iso(t.at), unread: t.unread > 0, count: t.count,
-    labels: [...(t.doubt && !mine ? ['Unverified'] : []), ...(news ? ['Updates'] : []), ...(t.quiet !== null && t.box === 'inbox' ? ['No answer yet'] : []), ...(from ? [from] : [])], ...(t.later && (!bin || place === 'later') ? { later: iso(t.later) } : {}), ...(bin && t.binned ? { binned: iso(t.binned) } : {}), ...(place ? { was: place } : {}), ...(t.flag === null ? {} : { flag: true }), ...(news ? { news } : {}), ...(t.chase === null ? {} : { waits: iso(t.chase) }), files: t.files, found: chips(t.found, t.last),
+    labels: [...(t.doubt && !mine ? ['Unverified'] : []), ...(news ? ['Updates'] : []), ...(t.quiet !== null && t.box === 'inbox' ? ['No answer yet'] : []), ...(from ? [from] : [])], ...(t.later && (!bin || place === 'later') ? { later: iso(t.later) } : {}), ...(bin && t.binned ? { binned: iso(t.binned) } : {}), ...(place ? { was: place } : {}), ...(t.flag === null ? {} : { flag: true }), ...(news ? { news } : {}), ...(t.chase === null ? {} : { waits: iso(t.chase) }), files: t.files, found: chips(t.found, t.last), ...(t.stranger && !mine ? { stranger: true } : {}), ...(!mine && waryOf(t.wary) ? { wary: true } : {}),
   };
 }
 /** The address one came to, or went from: worth saying when there's more than one, or it's none of theirs (all that comes to someone's own domain can be kept). Mail from before that was written down came to the one its mailbox had. */
@@ -71,7 +74,7 @@ function reached(t: Pick<Listed, 'state' | 'came' | 'from_address' | 'mailbox'>,
   return own.length + Number(also) > 1 || !own.some((o) => o.address === it) ? it : undefined;
 }
 
-export interface Ask { box: Box; q?: string; person?: string; limit: number; /** the last row had: its time and id */ after: [number, string] | null; /** another mailbox is shown beside these */ also: boolean; /** only this one of theirs, by its mailbox and what it's called */ mailbox?: string; address?: string; sort?: 'people' | 'updates'; show?: 'unread' | 'flagged' | 'files' }
+export interface Ask { box: Box; q?: string; person?: string; limit: number; /** the last row had: its time and id */ after: [number, string] | null; /** another mailbox is shown beside these */ also: boolean; /** only this one of theirs, by its mailbox and what it's called */ mailbox?: string; address?: string; sort?: 'people' | 'updates'; show?: 'unread' | 'flagged' | 'files'; /** only those who are new to them, or only the rest */ strangers?: boolean }
 export interface Page { rows: { sort: number; row: MailRow }[]; more: boolean }
 /** In the inbox now: not what's been put off. */
 export const inboxed = (now: string) => `t.box = 'inbox' AND (t.later IS NULL OR t.later <= ${now})`;
@@ -89,6 +92,7 @@ export async function listed(env: Env, account: string, own: Mine[], o: Ask): Pr
   const box = said?.box ?? ((o.q || o.person) && o.box === 'inbox' ? null : o.box), up = o.box === 'later'; let time = 't.at', from = HEAD;
   if (o.mailbox) where.push(`EXISTS (SELECT 1 FROM messages b ${THREADED} WHERE b.account = ?1 AND b.thread = t.id AND ${atAddress(own, o, use)})`);
   if (o.sort) where.push(`${NEWS} = ${Number(o.sort === 'updates')}`); if (o.show) where.push({ unread: 't.unread > 0', flagged: 't.flag IS NOT NULL', files: 't.files > 0' }[o.show]);
+  if (o.strangers !== undefined) where.push(`${o.strangers ? '' : 'NOT '}(h.stranger = 1 AND h.fine = 0 AND h.state = 'received' AND t.sent IS NULL)`);
   if (!box) where.push("t.box NOT IN ('spam', 'bin')");
   else if (box === 'inbox') where.push(inboxed(use(Date.now())));
   else if (box === 'later') { where.push(`t.later > ${use(Date.now())} AND t.box NOT IN ('spam', 'bin')`); time = 't.later'; }
@@ -131,8 +135,8 @@ export async function shown(env: Env, m: Row, files: FileRow[], images: boolean,
   const bcc = parsed<Who[]>(m.bcc_json, []);
   return {
     id: m.id, from: { name: m.from_name, address: m.from_address }, to: parsed<Who[]>(m.to_json, []), cc: parsed<Who[]>(m.cc_json, []), ...(bcc.length ? { bcc } : {}), ...(m.reply_to && m.reply_to !== m.from_address ? { replyTo: m.reply_to } : {}), subject: m.subject, at: iso(m.at),
-    html: safe?.html || null, text: text.trim() ? text : html ? inWords(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })),
-    state: m.state, ...(m.doubt && !mine ? { unproved: true } : {}), ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}), ...(b.written?.plan ? { plan: b.written.plan } : {}),
+    html: safe?.html || null, text: text.trim() ? text : html ? inWords(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size, ...(f.what ? { what: f.what } : {}) })),
+    state: m.state, ...(m.doubt && !mine ? { unproved: true } : {}), ...(m.stranger && !m.fine && !mine ? { stranger: true } : {}), ...(m.wary && !m.fine && !mine ? { wary: parsed<Wary | undefined>(m.wary, undefined) } : {}), ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}), ...(b.written?.plan ? { plan: b.written.plan } : {}),
     ...(m.state === 'draft' ? { ...(m.chase ? { chase: iso(m.chase) } : {}), ...(m.sign === 0 ? { sign: false } : {}), ...(m.older ? { older: m.older } : {}) } : mine ? {} : { ...(m.came ? { came: m.came } : {}), ...(m.proved === null ? {} : { proved: !!m.proved }), ...(m.raw ? { original: true } : {}) }),
   };
 }

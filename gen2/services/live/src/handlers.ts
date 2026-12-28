@@ -31,8 +31,8 @@ async function whole(raw: ReadableStream<Uint8Array> | null, most: number): Prom
   for (;;) { const { done, value } = await read.read(); if (done) return out + text.decode(); n += value.byteLength; if (n > most) { read.cancel().catch(() => {}); throw new TooBig(); } out += text.decode(value, { stream: true }); }
 }
 /** JSON or a form, as services send. */
-async function sent(c: Context<'connections.send', Env>): Promise<unknown> {
-  let text: string; try { text = await whole(c.raw, SENT); } catch { throw new Refused('too_big'); }
+async function sent(c: Context<'connections.send', Env>, most = SENT): Promise<unknown> {
+  let text: string; try { text = await whole(c.raw, most); } catch { throw new Refused('too_big'); }
   if (/^application\/x-www-form-urlencoded/i.test(c.headers['content-type'] ?? '')) return Object.fromEntries(new URLSearchParams(text));
   try { return JSON.parse(text); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
 }
@@ -64,7 +64,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   'connections.send': async (c) => {
     // (a service that rings for everyone at one address, with one word. What it says is only that there's something: it's asked what)
     const rings = d.connectors.find((x) => x.id === c.params.id)?.rings; if (rings) {
-      const said = rings.read(await sent(c)), word = setting(c.env, rings.word); if (!word || !said || await hashText(said.word) !== await hashText(word)) throw new Refused('signed_out', 'InFlite doesn’t know who that’s from.');
+      const word = setting(c.env, rings.word), said = word ? rings.read(await sent(c, 64 * 1024)) : null; if (!word || !said || await hashText(said.word) !== await hashText(word)) throw new Refused('signed_out', 'InFlite doesn’t know who that’s from.');
       const { results } = await c.env.DB.prepare("SELECT account FROM connections WHERE id = ?1 AND there = ?2 AND paused = 0 AND state IN ('on', 'failing') LIMIT 20").bind(c.params.id, said.there).all<{ account: string }>();
       await Promise.all(results.map((r) => inside(c.env, r.account, 'rang', c.params.id))); return ok;
     }

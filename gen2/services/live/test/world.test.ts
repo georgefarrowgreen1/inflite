@@ -203,3 +203,7 @@ test('a race that’s been emptied stays empty when it’s asked after, and nobo
   const s = await kilometre(), all = await s.open(s.ada); await s.go(12 * 36e5 + 60_000); await s.w.t.ok(s.ada, 'astra.riding'); assert.deepEqual(s.room('event:ast_1').tables(), []); assert.ok(all.closed);
   for (let i = 0; i < 49; i++) await assert.rejects(s.open(s.ada, `ast_x${i}`), refused('not_found')); await assert.rejects(s.open(s.ada, 'ast_more'), refused('slow_down')); assert.ok(!s.rooms.get('event:ast_more')?.tables().length); s.race('ast_x1', ['acc_ada']); await s.open(s.ada, 'ast_x1'); await s.w.t.ok({ ...s.w.ada, via: 'system' }, 'live.remove'); assert.deepEqual(s.room('free').rows("SELECT * FROM rooms WHERE account = 'acc_ada'"), [], 'and nothing’s left of someone who’s gone');
 });
+test('an app given only some of their spaces isn’t told who from the others is riding', async () => {
+  const s = await scene({ friends: [['acc_ada', 'acc_tom'], ['acc_ada', 'acc_maya']] }), t = await s.open(s.tom); await t.at('join'); await s.go(10); assert.equal((await s.w.t.ok(s.ada, 'astra.riding')).riders.length, 1);
+  const app = { ...s.ada, via: 'app' as const, scopes: ['rides:read' as const], spaces: [] }; s.w.core['astra.company'] = async (c) => ({ name: 'Ada', with: c.actor!.spaces ? [] : ['acc_tom'] }); assert.deepEqual((await s.w.t.ok(app, 'astra.riding')).riders, []); assert.equal((await s.w.t.ok(s.ada, 'astra.riding')).riders.length, 1, 'they themselves still are');
+});

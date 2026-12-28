@@ -15,7 +15,11 @@ export const astraHandlers = (d: Deps): Pick<Handlers<'live', Env>, Mine> => ({
     // (their account there went while it was coming, which stopped it: what had come is theirs by now, so Settings doesn't go on saying that it's stuck)
     if (body.astra === 'here' && c.actor.gen1gone && (await rowsIn(c.env, c.actor.account, 'astra')).some((r) => r.state === 'stuck')) await inside(c.env, c.actor.account, 'stir', 'astra').catch((e: unknown) => broke('astra:stir', e)); return { home: body.astra };
   },
-  'astra.riding': async (c) => c.env.WORLD ? ridingFor(c.env, c.actor) : notYet(),
+  // (an app given only some of someone's spaces hears of nobody it would only know from another. What the room keeps is the person's own company, so it's sifted here)
+  'astra.riding': async (c) => {
+    if (!c.env.WORLD) return notYet(); const r = await ridingFor(c.env, c.actor); if (c.actor.spaces === undefined || !r.riders.length) return r;
+    const near = new Set((await asking(c.env.CORE, { ...c.actor, via: 'system' }, 'astra.company')).body.with); return { ...r, riders: r.riders.filter((x) => near.has(x.account)) };
+  },
   'astra.world': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is where people ride: open it as a WebSocket.'); if (!c.env.WORLD) return notYet();
     return openRoom(c.env, c.query.event ? eventRoom(c.query.event) : FREE, c.actor);

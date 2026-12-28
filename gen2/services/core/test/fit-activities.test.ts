@@ -130,3 +130,7 @@ test('worked out again from what’s kept: an FTP said since, a recording that w
   s.all.delete((await row()).streams); await workOut(c, [id!]); assert.ok(s.all.has((await row()).streams), 'from its file'); await s.run('UPDATE fit_activities SET file = NULL, streams = NULL, size = 0, streams_size = 0, laps = NULL, line = NULL, shape = NULL, worked = 0'); await s.run("INSERT INTO fit_sources (account, source, ref, item, said, file, at) VALUES ('acc_ada', 'garmin', 'g', ?1, ?2, 'passed', 1)", id, JSON.stringify({ start: T0, secs: 3600, sport: 'ride' })); assert.equal(await workOut(c, [id!]), 1); assert.equal((await row()).worked, 1); assert.equal((await s.rows<{ file: string }>("SELECT file FROM fit_sources WHERE source = 'garmin'"))[0]!.file, 'wanted', 'Garmin can be asked again');
 });
 void HOUR;
+test('one that may only save rides is told no more of a ride than what it changed', async () => {
+  const s = await stage(), save: Actor = { ...ada, via: 'token', scopes: ['rides:write'] as never }; await s.send(ada, asFit({ start: T0, watts: 200 }), { id: ID }); const was = await s.one(ID), r = (await s.core.ok(save, 'fitness.change', { params: { id: ID }, body: { version: was.version, effort: 6 } })).activity;
+  assert.deepEqual([r.id, r.effort, r.sums, r.laps, r.power, r.heart, r.load, r.notes], [ID, 6, {}, [], undefined, undefined, 0, undefined]); assert.ok((await s.one(ID)).load > 0);
+});

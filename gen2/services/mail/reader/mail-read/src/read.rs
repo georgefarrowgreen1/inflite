@@ -86,6 +86,29 @@ pub struct Shape {
     pub header_bytes: usize,
 }
 
+/// The most that's read of one message, and of all those forwarded inside it, each counted again
+const MAX_READ: usize = 80 * 1024 * 1024;
+/// The most lines that could end a part, times the parts each could be the end of
+const MAX_TANGLE: usize = 20_000_000;
+
+/// Whether finding where its parts end would take too long: every line that starts with two dashes is held against
+/// every multipart that's open there
+fn too_tangled(raw: &[u8]) -> bool {
+    let mut dashes = 0usize;
+    let mut bounds = 0usize;
+    let mut start = true;
+    for (i, &b) in raw.iter().enumerate() {
+        if start && b == b'-' && raw.get(i + 1) == Some(&b'-') {
+            dashes += 1;
+        }
+        if (b == b'b' || b == b'B') && raw.get(i..i + 9).is_some_and(|w| w.eq_ignore_ascii_case(b"boundary=")) {
+            bounds += 1;
+        }
+        start = b == b'\n';
+    }
+    dashes.saturating_mul(bounds.min(MAX_NESTING_DEPTH + 16)) > MAX_TANGLE
+}
+
 impl Shape {
     /// Counts one reading of these bytes
     fn read(&mut self, raw: &[u8]) {
@@ -145,7 +168,8 @@ fn parser() -> &'static MessageParser {
             .header(HeaderName::References, HeaderForm::Text)
             // (past postal-mime's limits, so that its limits are the ones met: below)
             .max_depth(MAX_NESTING_DEPTH + 16)
-            .max_encoded_nesting(MAX_RFC822_NESTING_DEPTH + 1)
+            // (one sent encoded is an attachment, below, so what it holds is never read: nor decoded, eleven times over)
+            .max_encoded_nesting(0)
             // (a delimiter is a line of its own, RFC 2046 §5.1.1, as postal-mime 4 reads it: `--b` in the middle of a
             // line, the start of `--bx` and `--b--x` are content; and a line two open multiparts could take is the
             // outer one's)
@@ -162,6 +186,9 @@ pub fn read(input: &Input<'_>) -> Result<Read, ReadError> {
     // before reading on. A To of a megabyte of encoded words costs mail-parser a tenth of a second.)
     if header_size(&raw) > MAX_HEADERS_SIZE {
         return Err(ReadError(format!("Maximum header size of {MAX_HEADERS_SIZE} bytes exceeded")));
+    }
+    if too_tangled(&raw) {
+        return Err(ReadError("Too many boundaries".to_string()));
     }
     let raw = mend(raw);
     let parsed = parser().parse(raw.as_ref());
@@ -458,6 +485,8 @@ fn mend(mut raw: Cow<'_, [u8]>) -> Cow<'_, [u8]> {
     for _ in 0..4 {
         let mended = parser().parse(raw.as_ref()).and_then(|m| mend_headers(&m));
         match mended {
+            // (nothing's any different: once more would only copy it again)
+            Some(v) if v.as_slice() == raw.as_ref() => break,
             Some(v) => raw = Cow::Owned(v),
             None => break,
         }
@@ -749,6 +778,10 @@ fn read_message(m: MessageRef<'_>, depth: usize, shape: &mut Shape) -> Result<Ms
             // (read on its own, from its bytes, as postal-mime's nested parser reads it: so where its parts end is
             // where those bytes end)
             let bytes = part_bytes(&part);
+            // (each holds the next, whole: ten of them deep, a big one would be copied ten times)
+            if shape.bytes.saturating_add(bytes.len()) > MAX_READ || too_tangled(bytes.as_ref()) {
+                return Err(ReadError("Too much forwarded inside itself".to_string()));
+            }
             let bytes = prepare(bytes.as_ref());
             shape.read(&bytes);
             let sub = match parser().parse(bytes.as_ref()) {

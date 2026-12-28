@@ -158,11 +158,13 @@ function readData(b, dv, p, def, out, ts) {
   (out.messages[known.name] ||= []).push(m);
   return p;
 }
+const WORDS = new TextDecoder();
 function readValue(b, dv, p, size, type, big) {
   const [, width, invalid] = T[type];
   if (type === "string") {
+    if (!size || b[p] === 0) return null;
     let e = p; while (e < p + size && b[e] !== 0) e++;
-    const s = new TextDecoder().decode(b.subarray(p, e)).trim();
+    const s = WORDS.decode(b.subarray(p, e)).trim();
     return s || null;
   }
   const one = (q) => {

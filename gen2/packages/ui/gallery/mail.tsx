@@ -1,6 +1,6 @@
 // A letter's row and its head, and later what a letter asks of whoever's reading it and a signature as it will go.
 import type { ComponentChildren } from 'preact'; import { useState } from 'preact/hooks';
-import { Asks, Avatar, Button, Label, Letter, LetterFrom, LetterHead, LetterLines, Mark, AddressField, NamingPage, RoundButton, Row, RowEnd, Rows, Stack, Swipe, Text } from '../src/index.ts';
+import { Asks, Avatar, Button, DeadLinks, Label, LetterFiles, Letter, LetterFrom, LetterHead, LetterLines, Mark, AddressField, NamingPage, RoundButton, Row, RowEnd, Rows, Stack, Swipe, Text } from '../src/index.ts';
 import type { Views } from './all.ts';
 
 const zara = <LetterHead id="zara" name="Zara Lane" address="hello@lane.example" to="To you" time="09:12" dateTime="2026-12-21T09:12:00Z" />, long = 'proofs-for-the-spring-catalogue-second-round@a-very-long-name-for-a-printing-company.example';
@@ -21,6 +21,8 @@ const Naming = ({ value: had, after = '@inflite.ai', ...rest }: { value: string;
 
 export const views: Views = {
   letters: Letters, heads: Heads,
+  'someone new, and a scam': () => <Stack gap={5}><Letter><LetterHead id="priya" name="Priya Shah" mark="new" note="New to you" address="priya@hillriders.example" to="To you" time="09:12" dateTime="2026-12-21T09:12:00Z" /></Letter><Letter><LetterHead id="post" name="quick-post.example" mark="not" note="Not Parcel Post, though it says so" address="hello@quick-post.example" to="To you" time="08:40" dateTime="2026-12-21T08:40:00Z" /><DeadLinks links={[{ says: 'Track my parcel', to: 'quick-post.example' }, { says: '', to: long }]} /></Letter></Stack>,
+  files: () => <LetterFiles files={[{ id: 'a', name: 'The bridge.jpg', note: '2.4 MB', src: FACE, glyph: 'image', onOpen: nothing, keep: { href: '#a', name: 'a' } }, { id: 'b', name: 'Route sheet.pdf', note: 'PDF, 180 KB', glyph: 'file', href: '#b', keep: { href: '#b', name: 'b' } }, { id: 'c', name: 'Costs.xlsm', note: 'Its program is left out', glyph: 'file', href: '#c', save: 'Costs.xlsx' }, { id: 'd', name: 'Tickets.zip', note: 'Locked. Ask Tom for the password', glyph: 'lock', href: '#d', save: 'd' }, { id: 'e', name: 'Invoice.pdf', note: 'Not a real PDF, so it won’t open', glyph: 'alert', bad: true }]} />,
   'asks pictures': () => <Asking><Asks actions={<><Button>Show pictures</Button><Button kind="plain">Always from Zara</Button></>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Asks></Asking>,
   'asks pictures, not sure who': () => <Asking><Asks actions={<Button>Show pictures</Button>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Asks></Asking>,
   'asks unsubscribe': () => <Asking><Asks actions={<Button>Unsubscribe</Button>}>You haven’t opened their last 9.</Asks></Asking>,

@@ -47,7 +47,8 @@ function items(all: GEvent[], c: Calendar, w: Window) {
   for (const e of evs) if (e.of && !e.cancelled && no.has(e.of)) { yes.set(e.id, e.of); delete e.of; delete e.was; }
   const s = series(evs, w), as = (r: string) => r.replace(/#(?=[^#]*$)/, '_');
   for (const { ref } of s.items) { const of = yes.get(ref); if (of) (s.kids[of] ??= []).push(ref); }
-  return { items: s.items.filter((f) => f.ref.length <= 400).map((f) => ({ ...f, ref: as(f.ref) })) as Found[], kids: Object.fromEntries(Object.entries(s.kids).map(([k, v]) => [k, v.map(as)])) };
+  // (what's remembered of them is kept in one row, which can only be so big)
+  let left = 600_000; return { items: s.items.filter((f) => f.ref.length <= 400).map((f) => ({ ...f, ref: as(f.ref) })) as Found[], kids: Object.fromEntries(Object.entries(s.kids).map(([k, v]) => [k, v.filter((r) => r.length <= 400).slice(0, 2000).map(as)] as const).filter(([k, v]) => (left -= k.length + v.join().length) >= 0)) };
 }
 /** Google lists some calendars that aren't there when they're asked for ("Week numbers", one that's been taken away). It's nothing to do with the rest of them, so it has nothing in it until it answers. */
 const NONE = 'none', missing = async (api: Api, c: Calendar) => (await json(api, at(c, '?maxResults=1'), { take: [404] })).status === 404;

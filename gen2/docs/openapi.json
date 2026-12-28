@@ -9033,7 +9033,8 @@
      {
       "token": []
      }
-    ]
+    ],
+    "x-limit": 240
    }
   },
   "/v2/day/gaps": {
@@ -9302,7 +9303,8 @@
      {
       "token": []
      }
-    ]
+    ],
+    "x-limit": 600
    },
    "delete": {
     "operationId": "items.remove",
@@ -47593,6 +47595,18 @@
       }
      },
      {
+      "name": "apart",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     },
+     {
       "name": "show",
       "in": "query",
       "required": false,
@@ -47639,6 +47653,17 @@
            "items": {
             "$ref": "#/components/schemas/MailRow"
            }
+          },
+          "strangers": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MailRow"
+           }
+          },
+          "out": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
           },
           "next": {
            "type": [
@@ -50905,6 +50930,9 @@
          },
          "unwanted": {
           "type": "boolean"
+         },
+         "known": {
+          "type": "boolean"
          }
         },
         "required": [
@@ -50943,6 +50971,9 @@
              "type": "boolean"
             },
             "unwanted": {
+             "type": "boolean"
+            },
+            "known": {
              "type": "boolean"
             }
            },
@@ -51023,6 +51054,9 @@
               "type": "boolean"
              },
              "unwanted": {
+              "type": "boolean"
+             },
+             "known": {
               "type": "boolean"
              },
              "address": {
@@ -51531,7 +51565,8 @@
      {
       "session": []
      }
-    ]
+    ],
+    "x-limit": 30
    },
    "delete": {
     "operationId": "connections.end",
@@ -51950,7 +51985,7 @@
       "session": []
      }
     ],
-    "x-limit": 30
+    "x-limit": 8
    }
   },
   "/v2/connections/{id}/log": {
@@ -67100,6 +67135,12 @@
         "say"
        ]
       }
+     },
+     "stranger": {
+      "type": "boolean"
+     },
+     "wary": {
+      "type": "boolean"
      }
     },
     "required": [
@@ -67213,6 +67254,16 @@
          "type": "integer",
          "minimum": -9007199254740991,
          "maximum": 9007199254740991
+        },
+        "what": {
+         "type": "string",
+         "enum": [
+          "program",
+          "unlike",
+          "macro",
+          "locked",
+          "page"
+         ]
         }
        },
        "required": [
@@ -67235,6 +67286,49 @@
      },
      "unproved": {
       "type": "boolean"
+     },
+     "stranger": {
+      "type": "boolean"
+     },
+     "wary": {
+      "type": "object",
+      "properties": {
+       "is": {
+        "type": "string",
+        "enum": [
+         "borrowed",
+         "alike",
+         "pressing",
+         "unproved",
+         "file",
+         "namesake"
+        ]
+       },
+       "who": {
+        "type": "string"
+       },
+       "links": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "says": {
+           "type": "string"
+          },
+          "to": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "says",
+          "to"
+         ]
+        }
+       }
+      },
+      "required": [
+       "is"
+      ]
      },
      "problem": {
       "type": "string"
@@ -68538,7 +68632,7 @@
        "people:read": "See the people you know",
        "mail:read": "Read your mail",
        "plans:write": "Propose plans, which you still approve here",
-       "rides:read": "See your rides and training plan",
+       "rides:read": "See your rides, training plan, sleep, heart rate and weight",
        "weather:read": "See the weather at your places",
        "money:read": "See your bills and balances"
       }

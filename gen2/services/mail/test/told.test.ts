@@ -2,13 +2,13 @@
 // comes, and whether at all, is live's to say.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eml, world, type World } from './fakes.ts';
+import { eml, world, type World, knowsMaya } from './fakes.ts';
 import { DAY, HOUR, MIN } from '../src/env.ts';
 import { tick } from '../src/timer.ts';
 
 const run = (w: World, sql: string, ...v: unknown[]) => w.env.DB.prepare(sql).bind(...v).run(), told = (w: World) => w.jobs.flatMap((j) => j.do === 'found' ? j.tell ?? [] : []), bulk = { 'List-Unsubscribe': '<https://news.example/stop>' };
 const manner = (w: World, address: string, notify: string, sort: string | null = null) => run(w, 'INSERT OR REPLACE INTO manners (account, address, notify, sort) VALUES (?1, ?2, ?3, ?4)', 'acc_ada', address, notify, sort);
-async function start() { const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await run(w, "INSERT INTO domains VALUES ('marsh.example', 'acc_ada', 'keep', 1)"); await run(w, "INSERT INTO home_addresses VALUES ('hello@marsh.example', 'marsh.example', 'acc_ada', 1), ('shop@marsh.example', 'marsh.example', 'acc_ada', 2)"); return w; }
+async function start() { const w = world(); await knowsMaya(w); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await run(w, "INSERT INTO domains VALUES ('marsh.example', 'acc_ada', 'keep', 1)"); await run(w, "INSERT INTO home_addresses VALUES ('hello@marsh.example', 'marsh.example', 'acc_ada', 1), ('shop@marsh.example', 'marsh.example', 'acc_ada', 2)"); return w; }
 /** How many notices one message to these of her addresses makes. */
 const tells = async (w: World, to: string[], h: Record<string, string> = {}) => { w.jobs.length = 0; const raw = eml(h); for (const x of to) await w.deliver(raw, x.includes('@') ? x : `${x}@marsh.example`); return told(w).length; };
 
@@ -17,7 +17,7 @@ test('each address says what’s worth telling of: people, everything or nothing
   await manner(w, 'hello@marsh.example', 'all'); await manner(w, 'shop@marsh.example', 'none'); await manner(w, 'ada@inflite.ai', 'people'); assert.deepEqual([await both('hello'), await both('shop'), await both('ada@inflite.ai')], [[1, 1], [0, 0], [1, 0]]);
 });
 test('it’s where a message belongs that counts, not how it looks', async () => {
-  const w = await start(); await manner(w, 'shop@marsh.example', 'people', 'updates'); assert.equal(await tells(w, ['shop']), 0); await run(w, "INSERT INTO senders (account, address, sort) VALUES ('acc_ada', 'maya@lane.example', 'people')"); assert.equal(await tells(w, ['hello'], bulk), 1); await run(w, "UPDATE senders SET sort = 'updates'"); assert.equal(await tells(w, ['hello']), 0);
+  const w = await start(); await manner(w, 'shop@marsh.example', 'people', 'updates'); assert.equal(await tells(w, ['shop']), 0); await run(w, "INSERT OR REPLACE INTO senders (account, address, sort) VALUES ('acc_ada', 'maya@lane.example', 'people')"); assert.equal(await tells(w, ['hello'], bulk), 1); await run(w, "UPDATE senders SET sort = 'updates'"); assert.equal(await tells(w, ['hello']), 0);
 });
 test('sent to two of theirs, they’re told once, if either would be told of it', async () => {
   const w = await start(); assert.equal(await tells(w, ['hello', 'shop']), 1); await manner(w, 'shop@marsh.example', 'none'); assert.deepEqual([await tells(w, ['shop', 'hello']), await tells(w, ['hello', 'shop']), await tells(w, ['shop', 'shop+x'])], [1, 1, 0]); await manner(w, 'shop@marsh.example', 'people', 'updates'); assert.deepEqual([await tells(w, ['shop', 'hello']), await tells(w, ['hello', 'shop']), await tells(w, ['shop', 'hello'], bulk)], [1, 1, 0]);

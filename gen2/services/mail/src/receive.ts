@@ -3,16 +3,18 @@
 import type { FoundJob, Actor } from '@inflite/contract';
 import { replied } from './asks.ts';
 import { newId, together } from '@inflite/server';
+import { whatIs, type What } from './files.ts';
+import { isNew, regard } from './guard.ts';
 import { flat } from './mime.ts';
 import { publish, spot } from './found.ts';
 import { inWords } from './plainer.ts';
-import { read, type Kept, type Letter } from './read.ts';
+import { proof, read, type Kept, type Letter } from './read.ts';
 import { ownOf, type Held } from './addresses.ts';
 import { hasMail, isOn, opened } from './allowed.ts';
 import { heard } from './chase.ts';
 import { KEPT, nameHash, plainOf, worksAt } from './names.ts';
 import { placed } from './senders.ts';
-import { stopIn } from './stop.ts';
+import { headers as headersOf, stopIn } from './stop.ts';
 import { rethread, subjectOf, timeIn } from './store.ts';
 import { DAY, MB, MIN, binned, broke, bytesOf, domainOf, keyOf, lower, parsed, type Body, type Env, type State, type Who } from './env.ts';
 
@@ -59,7 +61,9 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
   const all = await ownOf(env, account), mine = new Set(all.map((o) => o.address)), own = mine.has(l.from.address), toMe = [...l.to, ...l.cc].some((p) => mine.has(p.address));
   // (a connected mailbox gives its Sent folder too. Only where it was says so, never who it says it's from)
   const state: State = a.sent && !toMe ? 'sent' : 'received';
-  const unwanted = state === 'received' && !own && !!(await db.prepare('SELECT 1 FROM unwanted WHERE account = ?1 AND address = ?2').bind(account, l.from.address).first()), junk = state === 'received' && (l.proof.junk || unwanted), came = state === 'received' ? a.came || all.find((o) => o.mailbox === a.mailbox && !o.home)?.address || null : null;
+  const unwanted = state === 'received' && !own && !!(await db.prepare('SELECT 1 FROM unwanted WHERE account = ?1 AND address = ?2').bind(account, l.from.address).first()), turned = state === 'received' && (l.proof.junk || unwanted), whats = l.files.map((f): What => { try { return state === 'received' ? whatIs(f.name, f.bytes) : ''; } catch (e) { broke('file', e); return ''; } }),
+    // (what they've had somewhere else already, or for days, they've made up their own mind about)
+    told = state === 'received' && !own && !turned && !a.seen && l.at > now - 2 * DAY ? await regard(env, { account, id }, l, whats).catch((e) => { broke('guard', e); return null; }) : null, junk = turned || !!told?.out, wary = told?.wary ?? null, shady = !!wary && wary.is !== 'namesake', came = state === 'received' ? a.came || all.find((o) => o.mailbox === a.mailbox && !o.home)?.address || null : null;
   // (one that failed its sender's check may be a stranger's copy, sent first: it doesn't stand for the real one)
   const same = `account = ?1 AND message_id = ?2 AND from_address = ?3 AND subject = ?4 AND state ${state === 'sent' ? "<> 'draft'" : `= 'received'${l.proof.from === 'false' ? '' : ' AND doubt = 0'}`}`;
   const had = l.ownId ? await db.prepare(`SELECT id, thread FROM messages WHERE ${same} LIMIT 1`).bind(account, l.messageId, l.from.address, l.subject).first<{ id: string; thread: string }>() : null;
@@ -71,10 +75,10 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
   const isIn = 'EXISTS (SELECT 1 FROM messages WHERE account = ?1 AND id = ?2)';
   try {
     await together(db, [
-      db.prepare(`INSERT INTO messages (account, id, thread, mailbox, uid, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, reply_to, people, subject, preview, at, unread, files, size, bulk, doubt, found, body, raw, came, stop, proved)
-        SELECT ?1, ?5, ?6, ?7, ?8, ?9, ?2, ?10, ?11, ?12, ?3, ?13, ?14, ?15, ?16, ?4, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, 1, ?27, ?28, ?29 WHERE NOT (?26 AND EXISTS (SELECT 1 FROM messages WHERE ${same})) AND NOT EXISTS (SELECT 1 FROM threads WHERE account = ?1 AND id = ?6 AND box IN ('spam', 'bin')) ON CONFLICT DO NOTHING`)
-        .bind(account, l.messageId, l.from.address, l.subject, id, thread, a.mailbox, a.uid, state, l.reply, l.refs.join(' ') || null, l.from.name, JSON.stringify(l.to), JSON.stringify(l.cc), l.replyTo, peopleIn([l.from], l.to, l.cc), l.preview, l.at, Number(unread), shownFiles, a.raw.length, Number(l.bulk), Number(l.proof.from === 'false'), time ? JSON.stringify([time]) : null, body, Number(l.ownId), came, state === 'received' && !junk && !a.unread ? stopOf(a.raw, l) : null, state === 'received' ? Number(l.proof.from === 'proved') : null),
-      ...files.map((f) => db.prepare(`INSERT INTO files (account, id, message, name, mime, size, cid, pos, key, at) SELECT ?1, ?3, ?2, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE ${isIn}`).bind(account, id, f.id, f.name, f.mime, f.bytes.length, f.cid, f.pos, keyOf.file(account, f.id), now)),
+      db.prepare(`INSERT INTO messages (account, id, thread, mailbox, uid, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, reply_to, people, subject, preview, at, unread, files, size, bulk, doubt, found, body, raw, came, stop, proved, wary)
+        SELECT ?1, ?5, ?6, ?7, ?8, ?9, ?2, ?10, ?11, ?12, ?3, ?13, ?14, ?15, ?16, ?4, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, 1, ?27, ?28, ?29, ?30 WHERE NOT (?26 AND EXISTS (SELECT 1 FROM messages WHERE ${same})) AND NOT EXISTS (SELECT 1 FROM threads WHERE account = ?1 AND id = ?6 AND box IN ('spam', 'bin')) ON CONFLICT DO NOTHING`)
+        .bind(account, l.messageId, l.from.address, l.subject, id, thread, a.mailbox, a.uid, state, l.reply, l.refs.join(' ') || null, l.from.name, JSON.stringify(l.to), JSON.stringify(l.cc), l.replyTo, peopleIn([l.from], l.to, l.cc), l.preview, l.at, Number(unread), shownFiles, a.raw.length, Number(l.bulk), Number(l.proof.from === 'false'), time ? JSON.stringify([time]) : null, body, Number(l.ownId), came, state === 'received' && !junk && !a.unread ? stopOf(a.raw, l) : null, state === 'received' ? Number(l.proof.from === 'proved') : null, wary && JSON.stringify(wary)),
+      ...files.map((f) => db.prepare(`INSERT INTO files (account, id, message, name, mime, size, cid, pos, key, at, what) SELECT ?1, ?3, ?2, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE ${isIn}`).bind(account, id, f.id, f.name, f.mime, f.bytes.length, f.cid, f.pos, keyOf.file(account, f.id), now, whats[f.pos]!)),
       ...indexed(db, { account, id, thread, people: [l.from, ...l.to, ...l.cc], files: l.files.map((f) => f.name), subject: l.subject, text: wordsOf(l) }),
       // (something new brings its conversation back to the inbox, wherever it had been put. Something old, read in from a connected mailbox, doesn't)
       db.prepare(`INSERT INTO threads (account, id, box, at, binned) SELECT ?1, ?3, ?4, ?5, ?7 WHERE ${isIn} ON CONFLICT (account, id) DO UPDATE SET
@@ -94,22 +98,28 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
     if (!other) { if (thread !== id) return arrive(env, a); throw new Error('not kept'); } return again(env, a, l, other, came, all);
   }
   // (it's kept by now, so nothing after this may fail it)
-  if (state === 'received' && !junk) try {
+  // (nor is anything taken from one that isn't what it says: a bill in it would go in with their own)
+  let found = false; if (state === 'received' && !junk && !shady) try {
     const chips = await spot(env, { account, message: id, letter: l, zone: a.zone, now });
-    if (chips.length) { await db.prepare('UPDATE messages SET found = ?3 WHERE account = ?1 AND id = ?2').bind(account, id, JSON.stringify([...chips, ...(time ? [time] : [])])).run(); await publish(env, account, now); }
+    found = chips.length > 0; if (chips.length) { await db.prepare('UPDATE messages SET found = ?3 WHERE account = ?1 AND id = ?2').bind(account, id, JSON.stringify([...chips, ...(time ? [time] : [])])).run(); await publish(env, account, now); }
   } catch (e) { broke('found', e); }
+  // (someone new goes with the others who are, and nobody's phone goes for it. Not in a conversation somebody they know has them in)
+  let fresh = false; if (told && !junk && isNew(l, { known: told.known, now, news: !!(kept.news ?? kept.bulk), found, seen: !!a.seen })) try {
+    fresh = !!(await db.prepare(`UPDATE messages SET stranger = 1 WHERE account = ?1 AND id = ?2 AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.account = ?1 AND o.thread = ?3 AND o.id <> ?2 AND (o.state IN ('sending', 'sent') OR (o.state = 'received' AND (o.stranger = 0 OR o.fine = 1) AND o.from_address <> ?4))) RETURNING id`).bind(account, id, thread, l.from.address).first());
+  } catch (e) { broke('new', e); }
   // (an answer from their calendar is told as that, and not as a message as well)
   const said = state === 'received' && !junk && !own && l.at > now - DAY ? await replied(env, account, l, now).catch((e) => { broke('reply', e); return null; }) : null; if (said) return { id, thread, fresh: true, tell: { ...said, url: said.url } };
-  return { id, thread, fresh: true, tell: unread && !junk && !own && l.at > now - DAY && worth(all, came, kept.news ?? kept.bulk) ? telling(account, thread, l) : null };
+  return { id, thread, fresh: true, tell: unread && !junk && !shady && (!fresh || manner(all, came) === 'all') && !own && l.at > now - DAY && worth(all, came, kept.news ?? kept.bulk) ? telling(account, thread, l) : null };
 }
 /** Whether what comes to one of their addresses is worth telling them of. When, and whether at all, is live's to say. */
-const worth = (all: Held[], address: string | null, news: number) => { const n = all.find((o) => o.address === address)?.notify ?? 'people'; return n === 'all' || (n === 'people' && !news); };
+const manner = (all: Held[], address: string | null) => all.find((o) => o.address === address)?.notify ?? 'people';
+const worth = (all: Held[], address: string | null, news: number) => { const n = manner(all, address); return n === 'all' || (n === 'people' && !news); };
 const telling = (account: string, thread: string, l: Letter): Tell => ({ account, title: l.from.name || l.from.address || 'New mail', body: `${l.proof.from === 'false' ? 'Unverified: ' : ''}${subjectOf(l.subject)}`.slice(0, 200), url: `/people/mail/${thread}`, tag: thread, kind: 'mail' });
 /** The same message, to another of their addresses: it's kept once, under both. It's a person's if it would be at either, and they're told once if either would have them told. */
 async function again(env: Env, a: Arrival, l: Letter, had: { id: string; thread: string }, came: string | null, all: Held[]): Promise<In> {
   const db = env.DB, { account } = a, same: In = { ...had, fresh: false, tell: null }, sort = (x: string) => all.find((o) => o.address === x)?.sort ?? null; if (!came) return same;
   for (let tries = 0; ; tries++) {
-    const m = await db.prepare("SELECT came, also, coalesce(news, bulk) AS news, unread, at FROM messages WHERE account = ?1 AND id = ?2 AND state = 'received' AND came IS NOT NULL").bind(account, had.id).first<{ came: string; also: string | null; news: number; unread: number; at: number }>(), others = parsed<string[]>(m?.also, []);
+    const m = await db.prepare("SELECT came, also, coalesce(news, bulk) AS news, unread, at, fine = 0 AND (stranger = 1 OR wary IS NOT NULL) AS quiet FROM messages WHERE account = ?1 AND id = ?2 AND state = 'received' AND came IS NOT NULL").bind(account, had.id).first<{ came: string; also: string | null; news: number; unread: number; at: number; quiet: number }>(), others = parsed<string[]>(m?.also, []);
     if (!m || m.came === came || others.includes(came)) return same;
     // (which of them it came to first is chance: it's the one that makes it a person's that counts. All of it at once, so that a run that's stopped here can begin again)
     const first = !!m.news && sort(came) !== 'updates' && !!(sort(came) ?? sort(m.came)), said = first ? [came, m.came, ...others] : [m.came, ...others, came];
@@ -118,7 +128,7 @@ async function again(env: Env, a: Arrival, l: Letter, had: { id: string; thread:
     if (!r!.results.length) { if (tries < 5) continue; throw new Error('busy'); }
     const news = first ? await db.prepare('SELECT news FROM messages WHERE account = ?1 AND id = ?2').bind(account, had.id).first<number>('news') ?? m.news : m.news;
     if (news !== m.news) await env.FOUND.send({ do: 'found', account, items: [], touched: [{ space: account, kind: 'mail' }] }).catch((e) => broke('tell', e));
-    if ([m.came, ...others].some((x) => worth(all, x, m.news)) || a.seen || !m.unread || m.at <= a.now - DAY || all.some((o) => o.address === l.from.address) || !worth(all, came, news)) return same;
+    if ([m.came, ...others].some((x) => worth(all, x, m.news)) || a.seen || !m.unread || (m.quiet && manner(all, came) !== 'all') || m.at <= a.now - DAY || all.some((o) => o.address === l.from.address) || !worth(all, came, news)) return same;
     const there = await db.prepare("SELECT 1 FROM threads WHERE account = ?1 AND id = ?2 AND box = 'inbox' AND later IS NULL").bind(account, had.thread).first(); return there ? { ...same, tell: telling(account, had.thread, l) } : same;
   }
 }
@@ -126,11 +136,12 @@ async function again(env: Env, a: Arrival, l: Letter, had: { id: string; thread:
 function stopOf(raw: Uint8Array, l: Letter): string | null { try { return stopIn(raw, l.from.address, l.proof.from === 'proved'); } catch (e) { broke('stop', e); return null; } }
 /** What a message says, to be searched: its plain words, then any its page has that they don't. */
 function wordsOf(l: Letter): string {
-  const said = new Set(l.text.split(/\s+/)), more = inWords(l.html).split(/\s+/).filter((w) => w && !said.has(w)); return [l.text, more.join(' ')].join('\n').trim() || l.preview;
+  const text = l.text.slice(0, 200_000), said = new Set(text.split(/\s+/)), more = inWords(l.html.slice(0, 1_000_000)).split(/\s+/).filter((w) => w && !said.has(w)); return [text, more.join(' ')].join('\n').trim() || l.preview;
 }
+/** (Whoever it says it's from can't be read, nor so whether it is: that it couldn't be is said, and anything the server found wrong with it still counts) */
 const unreadable = (a: Arrival): Letter => ({
   from: { name: '', address: lower(flat(a.envelope, 320)) }, to: [], cc: [], replyTo: null, subject: UNREADABLE, messageId: `${a.id}@inflite.invalid`, ownId: false, reply: null, refs: [], at: a.now, text: 'The original is attached. Another mail app may be able to open it.', html: '', preview: 'The original is attached.',
-  files: [{ name: 'message.eml', mime: 'message/rfc822', bytes: a.raw, cid: null, method: null } satisfies Kept], bulk: false, auto: false, fromName: '', proof: { from: 'unknown', junk: false },
+  files: [{ name: 'message.eml', mime: 'message/rfc822', bytes: a.raw, cid: null, method: null } satisfies Kept], bulk: false, auto: false, fromName: '', proof: { from: 'false', junk: proof(headersOf(a.raw)('authentication-results'), '', a.host).junk },
 });
 
 /* ---- InFlite addresses ---- */
@@ -156,6 +167,9 @@ export async function incoming(env: Env, m: Incoming, now: number): Promise<void
   if (m.rawSize > BIG) return turn(TOO_BIG);
   // (the database not answering isn't the sender's fault: failing here has their server try again)
   const them = await whose(env, m.to); if (!them) return turn('This address doesn’t exist.');
+  // (nobody's room, or the database everyone's is in, is filled by strangers: past this many in a day their servers are left to try again)
+  const today = await (async () => env.DB.prepare("SELECT count(*) AS n FROM messages WHERE account = ?1 AND state = 'received' AND at > ?2 AND mailbox = 'inflite'").bind(them.account, now - DAY).first<number>('n'))().catch(() => 0);
+  if ((today ?? 0) >= 3000) throw new Error('more than a day’s mail');
   const raw = await bytesOf(m.raw, BIG); if (!raw) return m.setReject(TOO_BIG);
   const id = newId('msg'); await env.MAIL.put(`in/${id}.eml`, raw, { customMetadata: note({ account: them.account, came: them.address, from: m.from, tries: 0 }) });
   // (it's safe now: whatever goes wrong from here, the timer reads it in)
@@ -164,7 +178,7 @@ export async function incoming(env: Env, m: Incoming, now: number): Promise<void
   // (the first to come straight here once their mail has moved: the old way's needed for thirty days more, and then not at all. From then on people can choose addresses there)
   await env.DB.prepare("UPDATE crossings SET direct = ?2 WHERE account = ?1 AND area = 'mail' AND state = 'on' AND direct IS NULL RETURNING account").bind(them.account, now).first().then((r) => r ? opened(env) : null).catch((e) => broke('direct', e));
   // (and one that's come to a name the owner never made is the owner's from then on)
-  await env.DB.prepare('INSERT INTO met (plain) SELECT ?1 WHERE EXISTS (SELECT 1 FROM domains WHERE account = ?2) ON CONFLICT DO NOTHING').bind(plainOf(them.address.split('@')[0]!), them.account).run().catch((e) => broke('met', e));
+  await env.DB.prepare('INSERT INTO met (plain) SELECT ?1 WHERE EXISTS (SELECT 1 FROM domains WHERE account = ?2) AND (SELECT count(*) FROM met) < 5000 ON CONFLICT DO NOTHING').bind(plainOf(them.address.split('@')[0]!), them.account).run().catch((e) => broke('met', e));
 }
 interface Note { account: string; came: string | null; from: string; tries: number }
 const note = (n: Note) => ({ account: n.account, ...(n.came ? { came: encodeURIComponent(n.came) } : {}), from: encodeURIComponent(flat(n.from, 320)), tries: String(n.tries) });

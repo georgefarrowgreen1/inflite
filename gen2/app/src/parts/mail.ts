@@ -100,8 +100,8 @@ export const once = (all: Who[]) => all.filter((w, i) => all.findIndex((x) => sa
 const RE = /^(?:re|aw|sv|antw)\s*(?:\[\d+\])?:\s*/i, FWD = /^(?:fwd?|wg|vs|tr)\s*:\s*/i;
 export const reSubject = (s: string) => RE.test(s) ? s : `Re: ${s}`.trim(), fwdSubject = (s: string) => FWD.test(s) ? s : `Fwd: ${s}`.trim();
 /** Who an answer goes to. Answering your own goes to whoever it was sent to; you're never one of them. */
-export function answerTo(m: Pick<Letter, 'from' | 'to' | 'cc' | 'replyTo' | 'state'>, own: string[], all: boolean): { to: Who[]; cc: Who[] } {
-  const mine = (w: Who) => own.some((a) => same(a, w.address)), sent = m.state !== 'received' || mine(m.from), first = sent ? m.to : [m.replyTo ? { name: m.replyTo === m.from.address ? m.from.name : '', address: m.replyTo } : m.from];
+export function answerTo(m: Pick<Letter, 'from' | 'to' | 'cc' | 'replyTo' | 'state' | 'proved'>, own: string[], all: boolean): { to: Who[]; cc: Who[] } {
+  const mine = (w: Who) => own.some((a) => same(a, w.address)), sent = m.state !== 'received' || (mine(m.from) && !!m.proved), first = sent ? m.to : [m.replyTo ? { name: m.replyTo === m.from.address ? m.from.name : '', address: m.replyTo } : m.from];
   const to = once(first.filter((w) => w.address && !mine(w))); if (!to.length) to.push(...first.slice(0, 1));
   const rest = all ? once([...(sent ? [] : m.to), ...m.cc]).filter((w) => w.address && !mine(w) && !to.some((x) => same(x.address, w.address))) : []; return { to, cc: rest };
 }
@@ -159,6 +159,13 @@ export function said(text: string): { words: string; quoted: string } {
   const words = lines.slice(0, i).join('\n').trimEnd(); return words ? { words, quoted: lines.slice(i, end).join('\n') } : { words: lines.slice(0, end).join('\n'), quoted: '' };
 }
 /** Why a sender should be looked at twice; null when there's nothing to say. */
+/** Who it's from, as far as that's true: one that borrowed a name has the place it came from instead. */
+export const siteIn = (address: string) => plain(address.split('@').at(-1) ?? '') || 'Unknown sender';
+type Wary = NonNullable<Letter['wary']>;
+/** What's wrong with it, under its sender: one short line. Nothing for someone new, or a name that's only the same as somebody else's. */
+export const waryOf = (m: Pick<Letter, 'wary'>): Wary | null => m.wary && m.wary.is !== 'namesake' ? m.wary : null;
+export const warySaid = (w: Wary): string => w.is === 'borrowed' ? `Not ${plain(w.who ?? 'who it says')}, though it says so` : w.is === 'alike' ? `Not ${plain(w.who ?? 'who it says')}, though it looks like it` : w.is === 'unproved' ? 'It may not be from them at all' : w.is === 'file' ? 'There’s a program hidden in this' : 'Nobody you know, asking for money or a sign-in';
+export const newSaid = (m: Pick<Letter, 'wary'>): string => m.wary?.is === 'namesake' ? `New to you. Not the address ${plain(m.wary.who ?? 'they')} uses` : 'New to you';
 export const doubt = (row: Pick<Row, 'labels'>, m: Pick<Letter, 'from'>) => row.labels.includes('Unverified') ? `InFlite couldn’t prove this came from ${plain(m.from.address) || 'who it says'}. Don’t open its links or pay anything until you’ve checked with them another way.` : null;
 
 /* ---- a list, while changes are on their way ---- */

@@ -133,7 +133,7 @@ export function tag(s: string, from: number): { name: string; attrs: Map<string,
 const STYLES = /^(-webkit-text-size-adjust|background(-(color|image|position|repeat|size|clip|origin))?|border(-[a-z-]+)?|box-(shadow|sizing)|caption-side|clear|color|direction|display|empty-cells|float|font(-[a-z]+)*|height|hyphens|letter-spacing|line-height|list-style(-(type|position))?|margin(-[a-z]+)?|(max|min)-(width|height)|opacity|overflow(-[a-z]+)?|padding(-[a-z]+)?|table-layout|text-[a-z-]+|vertical-align|visibility|white-space|width|word-(break|spacing|wrap)|flex(-[a-z]+)?|align-[a-z]+|justify-[a-z]+|gap|order|object-fit|unicode-bidi)$/;
 const REACHES = /(?:image|image-set|src|attr|element|cross-fade|paint|expression|env|var)\s*\(|script\s*:|binding|behaviou?r|[<>@\\{}]/i;
 /** Without comments, and with every escape written out, so that what's checked is what's kept. */
-const bare = (css: string) => css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ').replace(/\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi, (_, hex?: string, c?: string) => { if (!hex) return c === '\n' ? '' : c ?? ''; const n = parseInt(hex, 16); return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : ''; }).replace(/<!--|-->|[\0<\\]/g, '');
+const bare = (css: string) => css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ').replace(/\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi, (_, hex?: string, c?: string) => { if (!hex) return c === '\n' ? '' : c ?? ''; const n = parseInt(hex, 16); return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : ''; }).replace(/<!--|-->|[\0<\\]/g, '').replace(/[\u0001-\u0008\u000b\u000e-\u001f\u007f]/g, '');
 /** quotes and brackets that all close, so that one can't swallow what's written after it */
 const even = (s: string) => { const n = (c: string) => s.split(c).length - 1; return n('"') % 2 === 0 && n('\'') % 2 === 0 && n('(') === n(')') && n('[') === n(']'); };
 /** the next of these characters that isn't inside quotes or brackets; the end, when there's none */
@@ -158,7 +158,7 @@ function sheet(css: string, p: Page, deep = 0): string {
     let i = e + 1, open = 1; while (i < css.length) { i = next(css, i, '{}'); if (css[i] === '{') open++; else if (css[i] === '}' && --open === 0) break; i++; }
     const inside = css.slice(e + 1, i); at = i + 1;
     if (/^@media\b[\w\s(),:.\-/=]*$/i.test(before)) { if (deep < 2) { const s = sheet(inside, p, deep + 1); if (s) out += `${before.replace(/\s+/g, ' ')}{${s}}`; } }
-    else if (before && before.length < 2000 && even(before) && /^[\w\s.#*,>+~:()\-[\]="'^$|%]+$/.test(before)) { const d = declarations(inside, p); if (d) out += `${before.replace(/\s+/g, ' ')}{${d}}`; }
+    else if (before && before.length < 2000 && even(before) && !/\/\*|\*\/|url\s*\(/i.test(before) && !REACHES.test(before.replace(/[<>]/g, ' ')) && /^[\w\s.#*,>+~:()\-[\]="'^$|%]+$/.test(before)) { const d = declarations(inside, p); if (d) out += `${before.replace(/\s+/g, ' ')}{${d}}`; }
   }
   return out;
 }

@@ -17,10 +17,13 @@ const big = (b: Uint8Array, at: number) => ((b[at]! << 24) | (b[at + 1]! << 16) 
 /** A file read a piece at a time, as if it were all here. */
 class Pieces {
   readonly read: Read; readonly size: number; #kept: { at: number; b: Uint8Array }[] = [];
-  constructor(read: Read, size: number) { this.read = read; this.size = size; }
+  /** How much more of it can be looked at, the same part as often as it's gone back to. One made to be gone back to for ever isn't. */
+  #left: number;
+  constructor(read: Read, size: number) { this.read = read; this.size = size; this.#left = size * 4 + 32 * 1024 ** 2; }
   /** What's there: less than was asked for only at the end of the file. */
   async at(at: number, length: number): Promise<Uint8Array> {
     const n = Math.max(0, Math.min(length, this.size - at)); if (!n || at < 0) return new Uint8Array(0);
+    if ((this.#left -= n + 256) < 0) throw new GaveUp();
     const had = this.#kept.find((k) => k.at <= at && at + n <= k.at + k.b.length); if (had) return had.b.subarray(at - had.at, at - had.at + n);
     const b = await this.read(at, Math.min(Math.max(n, 4096), this.size - at)); this.#kept = [{ at, b }, ...this.#kept.slice(0, 1)]; return b.subarray(0, n);
   }
@@ -56,7 +59,7 @@ const TOWNS = new Set([0x1a, 0x1b, 0x5a, 0x5c, 0x5f, 0x64, 0x65]);
 async function captions(f: Pieces, at: number, length: number, out: Blank[]) {
   const b = await f.at(at, Math.min(length, XMP)); for (let i = 0; i + 5 <= b.length && b[i] === 0x1c;) { const n = b[i + 3]! << 8 | b[i + 4]!; if (n & 0x8000) return; if (b[i + 1] === 2 && n && TOWNS.has(b[i + 2]!)) out.push([at + i + 5, Math.min(n, b.length - i - 5), 32]); i += 5 + n; }
 }
-const PLACE = '(?:[\\w.-]+:GPS[\\w.-]*|photoshop:(?:City|State|Country)|Iptc4xmpCore:(?:Location|CountryCode)|Iptc4xmpExt:(?:Location\\w*|City|Sublocation|ProvinceState|CountryName|CountryCode|WorldRegion))', AS_VALUE = new RegExp(`\\s${PLACE}\\s*=\\s*(?:"[^"]*"|'[^']*')`, 'gi'), AS_PART = new RegExp(`<(${PLACE})(?=[\\s/>])[^>]*>`, 'gi');
+const PLACE = '(?:[\\w.-]+:GPS[\\w.-]*|photoshop:(?:City|State|Country)|Iptc4xmpCore:(?:Location|CountryCode)|Iptc4xmpExt:(?:Location\\w*|City|Sublocation|ProvinceState|CountryName|CountryCode|WorldRegion))', AS_VALUE = new RegExp(`\\s${PLACE}\\s*=\\s*(?:"[^"]*"|'[^']*')`, 'gi'), AS_PART = new RegExp(`<(${PLACE})(?=[\\s/>])[^<>]*>`, 'gi');
 /** The same again as words, which editing programs write. */
 function words(s: string, at: number, out: Blank[]) {
   const open = new Set<string>(); let past = 0;
@@ -67,12 +70,13 @@ const digit = (x: number | undefined) => x !== undefined && x >= 48 && x <= 57, 
 
 /** Looks through part of a file for anything that says a place, wherever it is: a photo may have another inside it, or a film after it. */
 async function through(f: Pieces, from: number, to: number, kind: Kind, out: Blank[]) {
+  let past = 0;
   for (let at = from; at < to && out.length < MOST; at += PIECE) {
     const b = await f.at(at, Math.min(PIECE + OVER, to - at)), end = Math.min(PIECE, b.length);
-    for (let i = 0; i < end; i++) switch (b[i]) {
+    for (let i = Math.max(0, past - at); i < end; i++) switch (b[i]) {
       case 0x49: if (b[i + 1] === 0x49 && b[i + 2] === 0x2a && b[i + 3] === 0) await exif(f, at + i, kind, out); break;
       case 0x4d: if (b[i + 1] === 0x4d && b[i + 2] === 0 && b[i + 3] === 0x2a) await exif(f, at + i, kind, out); break;
-      case 0x3c: if (starts(b, i, '<x:xmpmeta')) { const s = text(await f.at(at + i, XMP)), stop = s.indexOf('</x:xmpmeta>'); words(stop < 0 ? s : s.slice(0, stop), at + i, out); } break;
+      case 0x3c: if (starts(b, i, '<x:xmpmeta')) { const s = text(await f.at(at + i, XMP)), stop = s.indexOf('</x:xmpmeta>'); words(stop < 0 ? s : s.slice(0, stop), at + i, out); if (stop > 0) { past = at + i + stop; i = past - at - 1; } } break;
       case 0x38: if (starts(b, i, '8BIM\x04\x04')) { const name = 7 + b[i + 6]!, h = await f.at(at + i + name + name % 2, 4); if (h.length === 4) await captions(f, at + i + name + name % 2 + 4, big(h, 0), out); } break;
       // (a film's place is a box of its own: it's one that's passed over, with nothing in it)
       case 0xa9: case 0x6c: if (starts(b, i, '\xa9xyz') || starts(b, i, 'loci\0\0\0\0')) { const h = await f.at(at + i - 4, 4), n = h.length === 4 ? big(h, 0) : 0; if (n > 12 && n <= 1024 && (b[i] === 0x6c || /[+-]\d/.test(text(b.subarray(i + 4, i + n - 4))))) out.push([at + i, 4, hex([0x66, 0x72, 0x65, 0x65])], [at + i + 4, n - 8, 0]); } break;
@@ -88,7 +92,7 @@ async function png(f: Pieces, out: Blank[]) {
     const h = await f.at(at, 8), size = big(h, 0), type = text(h.subarray(4, 8)); if (h.length < 8 || type === 'IEND') return;
     if (size <= PIECE && /^(eXIf|iTXt|zTXt|tEXt)$/.test(type)) {
       const all = new Uint8Array(await f.at(at + 4, size + 4)), mine: Blank[] = [], said = text(all.subarray(4, 84));
-      if (type === 'eXIf') await exif(f, at + 8, 'photo', mine); else if (/^(XML:com\.adobe\.xmp|Raw profile type )/i.test(said)) mine.push([at + 8, size, 0]);
+      if (type === 'eXIf') await exif(f, at + 8, 'photo', mine); else if (/^(XML:com\.adobe\.xmp|Raw profile type )/i.test(said) || /gps|location|latitude|longitude|\bgeo|coordinates|place|city/i.test(size < 65_536 ? text(all.subarray(4)) : said)) mine.push([at + 8, size, 0]);
       if (mine.length) { blank(all, at + 4, mine); out.push(...mine, [at + 8 + size, 4, hex(check(all))]); }
     }
     at += 12 + size;
@@ -102,6 +106,8 @@ async function film(f: Pieces, out: Blank[]) {
   }
 }
 /** All that says where it was taken, in the order it comes. Nothing, for a file that isn't a photo or a film. */
+/** It would take too long to be sure of where it may say. */
+export class GaveUp extends Error { constructor() { super('gave up'); } }
 export async function placesIn(read: Read, size: number): Promise<Blank[]> {
   if (size < 32) return []; const f = new Pieces(read, size), kind = kindOf(await f.at(0, 32)), out: Blank[] = [];
   if (kind === 'png') await png(f, out); else if (kind === 'film') await film(f, out); else if (kind) await through(f, 0, size, kind, out);

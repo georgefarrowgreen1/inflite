@@ -39,7 +39,8 @@ export const readyOf = (tsb: number, ctl: number | null | undefined, feel?: Feel
 const SLOW = 1 - Math.exp(-1 / 42), FAST = 1 - Math.exp(-1 / 7);
 /** Fitness, fatigue and form over every day from the first to the last. What came before the first isn't known, and it isn't nothing: beginning at nought makes a month of steady training look like a great leap, and everybody look exhausted. So it begins at what their first four weeks came to. */
 export function seriesSeen(daily: By<number>, from: number, to: number): Load[] {
-  const days: number[] = []; for (let d = from; d <= to; d = on(d, 1)) days.push(d);
+  // (forty years of days at the most: one ride that says it was in 1200 would be a row for every day since)
+  from = Math.max(from, on(to, -14_600)); const days: number[] = []; for (let d = from; d <= to; d = on(d, 1)) days.push(d);
   const first = days.slice(0, 28), had = first.length >= 14 ? first.reduce((n, d) => n + (daily[d] ?? 0), 0) / first.length : 0; let ctl = had, atl = had; const out: Load[] = [];
   for (const day of days) { const tss = daily[day] ?? 0, tsb = ctl - atl; ctl += (tss - ctl) * SLOW; atl += (tss - atl) * FAST; out.push({ day, tss, ctl, atl, tsb }); } return out;
 }

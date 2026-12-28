@@ -265,8 +265,8 @@ async function oldChat(old: AnswerOf<'keys.get'>['old'], p: Proof | null, passwo
 export async function bringChat(password: string): Promise<void> {
   await plainly(confirmThen(async () => {
     const mine = stay, k = await opened(), look = async () => (await call('keys.get', { query: { old: 'yes' } })).old; let old = await look(); if (!old) { await confirm(); old = await look(); } if (!old?.vault) throw no('There aren’t any older conversations to bring.');
-    const { sealed, pub } = await lockChat(k.ak, k.epoch, (await oldChat(old, null, password))!); const { name: _, ...rest } = sealed;
-    await call('keys.seal', { params: { name: 'chat' }, body: { ...rest, pub } }); await keep({ ...k, sealed: [...k.sealed.filter((s) => s.name !== 'chat'), sealed] }, mine);
+    const { sealed, pub } = await lockChat(k.ak, k.epoch, (await oldChat(old, null, password))!), proof = await proveOpened((await openKeys(k.ak, k.sealed)).sign, `chat:${await secondText(sealed, pub)}`); const { name: _, ...rest } = sealed;
+    await call('keys.seal', { params: { name: 'chat' }, body: { ...rest, pub, proof } }); await keep({ ...k, sealed: [...k.sealed.filter((s) => s.name !== 'chat'), sealed] }, mine);
   }));
 }
 
@@ -289,7 +289,8 @@ export async function askPhone(told: (state: string) => void = () => {}): Promis
     const w = r.wrap, sealed = r.sealed ?? []; let k: Key | null = null; if (w && w.kind === 'device' && w.for === q.id) try { k = await checked(await openTo(w, pair.privateKey, { key: pair.key, kems: [seed] }), w.epoch, sealed); } catch (e) { if (!(e instanceof LockError)) throw e; }
     return entered(r.me, sealed, k);
   })()); done.catch(() => {});
-  return { url: q.url, number: q.number, expires: q.expires, done, stop: () => stop.abort() };
+  // (what's after the # is this device's own key, put there here: it's how the phone knows that nobody's in between, InFlite included)
+  const to = new URL(q.url); to.hash = pair.key; return { url: to.href, number: q.number, expires: q.expires, done, stop: () => stop.abort() };
 }
 /** On the phone: what's asking. `key` is the part of the address after the #, which no server has seen. */
 export async function lookQr(id: string, key: string) {

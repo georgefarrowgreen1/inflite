@@ -94,6 +94,7 @@ export const NOT_ONE = 'This isn’t a recording InFlite can read. It takes FIT,
 export async function read(c: Ctx, nums: Nums, f: Held, kind: Kind | null, sport: Sport | null): Promise<Worked[]> {
   if (!kind) { const head = words(f.bytes!.subarray(0, 4096)); throw new Error(/<workout_file\b|^\[COURSE HEADER\]/im.test(head) ? 'That’s a workout, and not something you’ve done. Add it under Workouts.' : NOT_ONE); }
   try {
+    if (kind === 'streams' && f.bytes!.length > 16e6) throw new Error('That recording is too long to read.');
     if (kind === 'fit') return await workedWith(c, nums, { name: f.name, kind, bytes: f.bytes! }, sport); const text = words(kind === 'streams' ? f.bytes! : plainly(f.bytes!)); f.bytes = null;
     return (await workedWith(c, nums, kind === 'streams' ? { name: f.name, kind, streams: JSON.parse(text) as Streams } : { name: f.name, kind, text }, sport)).map((w) => ({ ...w, name: apart(w.name), device: apart(w.device) }));
   } catch (e) { if (e instanceof Error && e.constructor === Error) throw e; broke('read', e); throw new Error('This couldn’t be read. It may be damaged, or part of it is missing.'); }
@@ -120,6 +121,8 @@ const written = (b: string | Uint8Array | null) => typeof b === 'string' ? new T
 /** It in another form, made from its samples. Null when there's nothing to make that from. */
 async function madeAs(env: Env, title: string, f: Fit, as: 'fit' | 'gpx' | 'tcx'): Promise<Uint8Array | null> {
   const s = f.streams && await openStreams(env, f.streams); if (!s) return null; const { start, s: samples } = fromStreams(s), a: Finished = { sport: f.sport, indoor: !!f.indoor, start, name: title, device: f.device, s: samples, laps: lapsOf(f) }, sums = JSON.parse(f.sums) as object;
+  // (either is put together whole before it goes: a day and a half's readings is as much as there's room for)
+  if (as !== 'fit' && a.s.t.length > 120_000) throw new Refused('too_big', 'That one’s too long to turn into another kind of file. Take it as FIT.');
   return written(as === 'fit' ? fitFromActivity(a, sums) : as === 'gpx' ? gpxFromActivity(a) : tcxFromActivity(a, sums));
 }
 /** What's sent to another service: the one made here, when there is one, and otherwise the one in use. */

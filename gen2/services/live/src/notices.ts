@@ -57,6 +57,9 @@ type Push = Extract<Job, { do: 'push' }>;
 const POST = 'email';
 /** What's emailed as well when it's about their account's safety, by its tag, and which letter it is. */
 const SAFETY: Record<string, 'security' | 'leaving' | 'running'> = { access: 'security', trusted: 'security', leaving: 'leaving', running: 'running' };
+/** Or when someone they trust has let somebody in as them (identity/src/recover.ts), which has a tag of its own each time. */
+const LET_IN = (tag = '') => tag.startsWith('held-rec_');
+const safetyOf = (tag = '') => LET_IN(tag) ? 'security' : Object.hasOwn(SAFETY, tag) ? SAFETY[tag] : undefined;
 /** Someone who has a device here, or had one that stopped by itself. Anyone else has chosen not to be told, and nothing is kept to show them. */
 const wants = async (env: Env, account: string, now: number, weather: boolean) => !!await env.DB.prepare(`SELECT 1 x FROM devices WHERE account = ?1${FOR(weather)} UNION ALL SELECT 1 FROM lost WHERE account = ?1 AND at > ?2${FOR(weather)} LIMIT 1`).bind(account, now - 30 * DAY).first();
 /** A note from the queue: it goes now, it waits, or it doesn't go. (`tries` is there once it has been judged, and it isn't again) */
@@ -68,19 +71,21 @@ export async function arrive(env: Env, d: Deps, j: Push): Promise<void> {
   const went = await notify(env, d, account, note, at, { one: j.only, held: j.held, last: tries >= TRIES, again: (asked = 0) => Math.max(asked, backoff(tries, d.random(), 30)) }), later = went.filter((w) => w.went === 'later');
   if (later.length && tries < TRIES) await enqueue(env, later.map((w) => ({ body: { ...j, tries, only: w.hash, held: w.held }, delaySeconds: w.seconds })));
   else for (const w of later) await stands(env, account, w, now);
-  const reached = went.some((w) => w.went === 'sent'), safety = SAFETY[note.tag ?? ''];
+  const reached = went.some((w) => w.went === 'sent'), safety = safetyOf(note.tag);
   if (reached && j.only) await found(env, j);
   // (nobody goes without knowing it, whatever their devices say)
-  if (reached || later.length && tries < TRIES || j.only && await others(env, j)) { if (safety === 'leaving' && !j.only) await post(env, d, { ...j, tries: 0 }); return; }
+  if (reached || later.length && tries < TRIES || j.only && await others(env, j)) { if (!j.only && (safety === 'leaving' || safety === 'security' && (LET_IN(note.tag) || !await longHad(env, account, went, now)))) await post(env, d, { ...j, tries: 0 }); return; }
   await nobody(env, d, j); if (safety) await post(env, d, { ...j, tries: 0 });
 }
+/** Whether it reached a device that's been told of here for a week. Whoever has got in may have put one of their own here a minute ago, and taken the others off. */
+const longHad = async (env: Env, account: string, went: { hash: string; went: string }[], now: number) => !!await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 AND since < ?2 AND hash IN (SELECT value FROM json_each(?3)) LIMIT 1').bind(account, now - WEEK, JSON.stringify(went.filter((w) => w.went === 'sent').map((w) => w.hash))).first();
 /** Whether another device has had it, or may yet: one that has let it down since is `failing`. (`made` is when its app last said so, which may be since) */
 const others = async (env: Env, j: Push) => !!await env.DB.prepare(`SELECT 1 x FROM devices WHERE account = ?1 AND (sent >= ?2 OR made <= ?2 AND failing IS NULL)${FOR(j.note.kind === 'weather')} LIMIT 1`).bind(j.account, j.at).first();
 /** Where InFlite was when the front door last looked, which it does every ten minutes (services/web/src/older.ts): nothing here can see that for itself. '' when it hasn't said lately, and mail takes no address but one of InFlite's own. */
 const homeOfMail = async (env: Env, now: number) => await env.DB.prepare("SELECT say FROM older_seen WHERE part = 'home' AND at > ?1").bind(now - 60 * MIN).first<string>('say').catch(() => null) ?? '';
 /** Emails a note about their account's safety: only to an address that's proved to be theirs, once, and never more than a few a day, unless it's that their account is going. */
 async function post(env: Env, d: Deps, j: Push): Promise<void> {
-  const { account, note } = j, now = d.now(), tries = (j.tries ?? 0) + 1, kind = SAFETY[note.tag ?? '']; if (!env.MAIL || !kind) return; const key = `post:${await hashText(`${j.at} ${note.tag} ${note.title}`)}`, db = env.DB;
+  const { account, note } = j, now = d.now(), tries = (j.tries ?? 0) + 1, kind = safetyOf(note.tag); if (!env.MAIL || !kind) return; const key = `post:${await hashText(`${j.at} ${note.tag} ${note.title}`)}`, db = env.DB;
   try {
     const { email } = (await asking(env.IDENTITY, system(account), 'identity.reach')).body; if (!email) return;
     // (kept where a write's own key is, which goes after a day. One that was begun and never said to have gone is sent again)

@@ -7,7 +7,7 @@ import { broke, type Ctx, type Env } from '../env.ts';
 import { DEEP } from '../folders.ts';
 import { alike } from '../inside.ts';
 import { borrow } from '../room.ts';
-import { Stale, canEdit, commit, dataOf, erase, explain, find, findAll, linksOf, makeAll, toItem, visible, type Done, type Row, type Why } from '../store.ts';
+import { Stale, canEdit, commit, dataOf, erase, explain, find, findAll, linksOf, makeAll, toItem, visible, type Done, type Row, type Why, mayRead } from '../store.ts';
 import { known, letGo } from '../stored.ts';
 import { sayRemoved } from '../words.ts';
 import { fileName, folderIn, given, handed, opened, retitled, theirs } from './files.ts';
@@ -26,6 +26,8 @@ async function earlier(c: Pick<Ctx, 'env' | 'actor'>, row: Row, id?: string): Pr
 }
 /** Someone's account goes: what only they could see of the files they leave to others goes too. Before those are passed on; its bytes go with the rest of theirs. */
 export const unseen = (db: D1Database, account: string): D1PreparedStatement => db.prepare(`DELETE FROM versions WHERE id IN (SELECT v.id FROM items i JOIN versions v ON v.item = i.id LEFT JOIN stored s ON s.key = v.key WHERE i.owner = ?1 AND i.space <> ?1 AND coalesce(s.who, '') IN (?1, '') AND NOT ${HERE})`).bind(account);
+/** The same, for one space that somebody's leaving, or that's closing (then for everyone in it): what they'd only had to themselves doesn't come to whoever has the file next. While the history that says so is still there. */
+export const unseenIn = (db: D1Database, space: string, account: string | null): D1PreparedStatement => db.prepare(`DELETE FROM versions WHERE id IN (SELECT v.id FROM items i JOIN versions v ON v.item = i.id LEFT JOIN stored s ON s.key = v.key WHERE i.space = ?1 AND ${account ? "i.owner = ?2 AND coalesce(s.who, '') IN (?2, '')" : "CASE coalesce(s.who, '') WHEN '' THEN i.owner NOT IN (SELECT account FROM members WHERE space = ?1) ELSE s.who <> i.owner END"} AND NOT ${HERE})`).bind(...[space, ...account ? [account] : []]);
 const KEPT = 'That version isn’t kept any more.';
 async function version(c: Pick<Ctx, 'env' | 'actor'>, id: string, v: string) { const { row, d } = await opened(c, id), [was] = await earlier(c, row, v); if (!was) throw new Refused('not_found', KEPT); return { was, name: retitled(row.title, d.mime ?? '', was.mime), owner: row.owner }; }
 
@@ -87,7 +89,7 @@ export const versionViews: Pick<Handlers<'core', Env>, 'file.versions' | 'file.v
     const down = Math.max(0, ...all.flatMap((x) => dataOf<'document'>(x.row).kind === 'folder' ? [x.deep] : [])); if (down && (folder ? await depthOf(db, folder) : 0) + down > DEEP) throw new Refused('cannot', 'That’s too many folders deep. Sixteen is the most.');
     for (const account of new Set(rows.flatMap((r) => dataOf<'document'>(r).file ? [r.owner] : []))) await known(c.env, { account });
     await notElsewhere(db, me, rows.flatMap((r) => dataOf<'document'>(r).file ?? [])); await borrow(c.env, me, rows.flatMap((r) => dataOf<'document'>(r).file ?? []), +c.now);
-    const ids = new Map(rows.map((r) => [r.id, newId('itm')])), lines = await toDos(db, rows.flatMap((r) => dataOf<'document'>(r).kind === 'list' ? [r.id] : [])), called = b.name ?? `Copy of ${src.title || 'Untitled'}`, title = d.kind === 'file' ? fileName(called) : called.slice(0, 200);
+    const ids = new Map(rows.map((r) => [r.id, newId('itm')])), lines = await toDos(db, !mayRead(c.actor, 'task') ? [] : rows.flatMap((r) => dataOf<'document'>(r).kind === 'list' ? [r.id] : [])), called = b.name ?? `Copy of ${src.title || 'Untitled'}`, title = d.kind === 'file' ? fileName(called) : called.slice(0, 200);
     const items = rows.map((r): NewItem => {
       const { folder: was, ...x } = dataOf<'document'>(r), to = r.id === src.id ? folder : ids.get(was!), checks = [...x.checks ?? [], ...lines.get(r.id) ?? []].slice(0, 500);
       return { type: 'document', id: ids.get(r.id)!, title: r.id === src.id ? title : r.title, space: space === me ? 'me' : space, links: linksOf(r).flatMap((l) => ids.get(l) ?? (space === src.space ? l : [])), data: { ...x, ...(checks.length ? { checks } : {}), ...(to ? { folder: to } : {}) } } as NewItem;

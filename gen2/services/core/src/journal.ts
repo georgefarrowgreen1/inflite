@@ -40,7 +40,7 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (cameIn(e.by, e.did)) return 'It came from another service. Remove it instead.';
   if (e.did !== 'made' && !e.before) return 'What was there before wasn’t kept.';
   if (!row) return 'It isn’t here any more.';
-  if (!mine(row.space)) return 'You can’t change it where it is now.';
+  if (!mine(row.space)) return 'You can’t change it where it is now.'; if (e.account !== me && answered(e, row)) return 'It’s their own answer, so only they can change it.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
   // (what a feed let go of isn’t ours to put back: it may well be here from its own address by now, and there’s nowhere to put it. The line says whether it was, as the row forgets once that’s disconnected. What was found in their mail is InFlite’s own reading, which can be wrong, and is nowhere else)
   if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && !READ.has(was.source)) return `It came from ${placeOf({ source: was.source, type: was.type, mine: was.owner === me })}, and can’t be put back from here.`; }

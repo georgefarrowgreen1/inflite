@@ -28,7 +28,9 @@ export interface Groups {
   /** This device's list, for making the next one. Null: it isn't right, so nothing's to be made from it. */ list(chat: string): Promise<GroupList | null>; /** The same, when all that's wrong is one person whom nobody added: the list without them, so that they can be taken out. */ without(chat: string, account: string): Promise<GroupList | null>; /** Everything's looked at again, with keys this device didn't have before: a list that wouldn't open may now. */ afresh(): Promise<void>; /** once whatever's come in has been seen to */ settled(): Promise<void>;
 }
 interface Span { after: string; all: InIt[] }
-const AGAIN = 20e3, RIGHT: Who = { state: 'right', unknown: [] }, LOOKING: Who = { state: 'looking', unknown: [] }, first = (name: string) => name.trim().split(/\s+/)[0] || 'They';
+/** A list as it's kept here. `had`: who was in one they've left. */
+type Held = GroupList & { had?: InIt[] };
+const AGAIN = 20e3, PAIR = -1, RIGHT: Who = { state: 'right', unknown: [] }, LOOKING: Who = { state: 'looking', unknown: [] }, first = (name: string) => name.trim().split(/\s+/)[0] || 'They';
 export const notInYet = (p: ChatPerson | undefined): Trouble => ({ why: 'key', said: `${first(p?.name ?? '')} ${p?.name ? 'hasn’t' : 'haven’t'} set up a key for messages yet, so this waits until then.` });
 
 export function groups(d: GroupsDeps): Groups {
@@ -65,7 +67,7 @@ export function groups(d: GroupsDeps): Groups {
   /** People by what they're called now: a list from before a friend came across has them as they were, and mine from before I did has me.
    *  Somebody nobody's heard of any more was here under an account that's been taken away again: whoever has the key they had is them. */
   function named(had: GroupList, m: Mine[]): GroupList {
-    const lost = (p: InIt) => p.account !== at && !p.account.startsWith('old_') && !people.has(p.account) ? [...people.values()].find((x) => x.key === p.key && x.account !== at && !had.all.some((q) => q.account === x.account)) : undefined, l = had.all.some(lost) ? { n: had.n, all: had.all.map((p) => ({ ...p, account: lost(p)?.account ?? p.account })) } : had;
+    const lost = (p: InIt) => p.account !== at && !p.account.startsWith('old_') && !people.has(p.account) ? [...people.values()].find((x) => x.key === p.key && x.account !== at && trust.opens(keys.peek(), x.account, null)[0] === p.key && !had.all.some((q) => q.account === x.account)) : undefined, l = had.all.some(lost) ? { n: had.n, all: had.all.map((p) => ({ ...p, account: lost(p)?.account ?? p.account })) } : had;
     let h = { keys: keys.peek(), lists: { l } }; for (const p of l.all) if (p.account.startsWith('old_')) { const now = [...people.values()].find((x) => x.gen1 && `old_${x.gen1}` === p.account && x.account !== p.account); if (now) h = { keys: h.keys, lists: shown(h, now).held.lists as { l: GroupList } }; }
     const mineToo = h.lists.l.all.some((p) => p.account === at); return mineToo ? h.lists.l : { n: l.n, all: h.lists.l.all.map((p) => p.account.startsWith('old_') && m.some((x) => x.key === p.key) ? { account: at, key: p.key } : p) };
   }
@@ -84,12 +86,25 @@ export function groups(d: GroupsDeps): Groups {
     const now = (p: InIt) => { const [is, ...old] = p.account === at ? m.map((x) => x.key) : trust.opens(keys.peek(), p.account, null); return is && is !== p.key && old.includes(p.key) && (p.account === at || people.get(p.account)?.key === is && !isNew(p.account)) && ns.some((s) => s.note!.is === 'key' && s.by === p.account) ? { ...p, key: is } : p; };
     const all = l.all.map(now); return all.some((p, i) => p !== l.all[i]) ? { n: l.n, all } : l;
   }
+  /** Who a chat of two is with, kept from when it was first seen: InFlite's word that somebody else is in it too, or instead, isn't taken. `n` is less than any group's has, so neither can be shown as the other. */
+  async function two(c: ChatRow): Promise<{ with: string[]; right: boolean }> {
+    const others = c.people.filter((p) => p.account !== at), one = others.length === 1 ? others[0]!.account : null, name = `list:${c.id}`, held = await d.kept.get<Held>(name); if (held && held.n !== PAIR) return { with: [], right: false };
+    if (!held) return { with: others.map((p) => p.account), right: !!one };
+    // (somebody who's come across from the older InFlite is who they were there. Another key of theirs is asked about, as anybody's is)
+    const is = named(held, await mine()).all[0]?.account ?? '', came = one && people.get(one)?.gen1, now = one && (one === is || !!came && is === `old_${came}`) ? one : null; return { with: now ? [is, now] : [is], right: !!now };
+  }
+  /** The first time one's sealed for, or sent in, who that's with is put down. */
+  async function hold(c: ChatRow): Promise<boolean> {
+    const { right } = await two(c), one = c.people.find((p) => p.account !== at); if (right) await d.kept.change<Held>(`list:${c.id}`, (was) => was ?? { n: PAIR, all: [{ account: one!.account, key: keyOf.peek().get(one!.account) ?? '' }] }); return right;
+  }
   type Settled = { list: GroupList | null; stuck?: 'key' | 'behind' };
   async function settle(c: ChatRow): Promise<Settled> {
-    const name = `list:${c.id}`, m = await mine(), held = await d.kept.get<GroupList>(name);
+    const name = `list:${c.id}`, m = await mine(), held = await d.kept.get<Held>(name);
     // (whoever leaves keeps the number, with nobody in it, so that an older list can't be shown to them as a new one)
-    if (c.left) { const n = Math.max(held?.n ?? 0, ...(await notes(c.id)).map((s) => s.note!.n!)); if (held?.all.length || !held) await d.kept.change<GroupList>(name, (was) => was && !was.all.length ? was : { n: Math.max(n, was?.n ?? 0), all: [] }); lists.set(c.id, null); return { list: null }; }
-    const ns = await notes(c.id), ok = trusts(keys.peek(), at, m.map((x) => x.key)), friends = [at, ...[...chats.values()].filter((x) => x.kind === 'pair').flatMap((x) => x.people.map((p) => p.account))]; let now = held ? named(held, m) : began(c, ns, m), stuck: Settled['stuck'];
+    if (c.left) { const n = Math.max(held?.n ?? 0, ...(await notes(c.id)).map((s) => s.note!.n!)); if (held?.all.length || !held) await d.kept.change<Held>(name, (was) => was && !was.all.length ? was : { n: Math.max(n, was?.n ?? 0), all: [], ...(was?.all.length ? { had: was.all } : {}) }); lists.set(c.id, null); return { list: null }; }
+    const ns = await notes(c.id), ok = trusts(keys.peek(), at, m.map((x) => x.key)), friends = [at, ...[...chats.values()].filter((x) => x.kind === 'pair').flatMap((x) => x.people.map((p) => p.account))]
+      // (back in one they'd left: only by somebody who was in it with them, or whose key they've checked)
+      .filter((a) => a === at || !held?.had || held.had.some((p) => p.account === a) || trust.isChecked(keys.peek(), a)); let now = held ? named(held, m) : began(c, ns, m), stuck: Settled['stuck'];
     for (const s of ns) {
       const n = s.note!.n!; if (now && n <= now.n) continue; stuck = undefined;
       try {
@@ -113,7 +128,7 @@ export function groups(d: GroupsDeps): Groups {
   const say = (chat: string, w: Who) => { const was = whos.peek().get(chat); if (was && was.state === w.state && was.unknown.join() === w.unknown.join()) return; whos.value = new Map([...whos.peek(), [chat, w]]); if (was && w.state === 'right') d.told?.(); };
   /** Holds the list here against InFlite's. What isn't right is looked into once by itself; if it's no different after that, it's said. */
   async function judge(c: ChatRow, looked = false): Promise<void> {
-    if (c.kind !== 'group' || c.left) { if (c.left) await settle(c); found.delete(c.id); say(c.id, RIGHT); return; }
+    if (c.kind !== 'group' || c.left) { if (c.left && c.kind === 'group') await settle(c); if (c.kind !== 'group' && !c.left && !c.ended) await hold(c); found.delete(c.id); say(c.id, RIGHT); return; }
     const { list, stuck } = await settle(c), there = c.people.map(({ account }) => ({ account, key: account === at ? '' : keyOf.peek().get(account) ?? '' })), // (someone who came with a group from the older InFlite, and has never had a key, isn't in a list yet)
       m = trust.against(list, list?.n === 0 ? there.filter((p) => p.account === at || p.key || !people.has(p.account)) : there, c.list);
     // (it waits for somebody to say yes to a key, and that's asked about by itself)
@@ -165,14 +180,14 @@ export function groups(d: GroupsDeps): Groups {
     seconds: (to) => Object.fromEntries(Object.entries(to).flatMap(([a, key]) => { const p = a === at ? undefined : people.get(a); return p?.kem && p.key === key ? [[a, p.kem]] : []; })),
     async toward(chat) {
       await settled(); for (let i = 0; i < 2 && self.who(chat).state === 'looking'; i++) { await into(chat).catch(() => {}); await settled(); } const c = chats.get(chat), m = await mine(); if (!c || c.left || c.ended) return { why: 'no', said: c?.left ? 'You’re not in this group any more.' : 'You can’t chat with them now.' };
-      const l = c.kind === 'group' ? lists.get(chat) : null; if (c.kind === 'group' && (!l || self.who(chat).state !== 'right')) return { why: 'who' };
+      const l = c.kind === 'group' ? lists.get(chat) : null; if (c.kind === 'group' && (!l || self.who(chat).state !== 'right') || c.kind !== 'group' && !await one(() => hold(c))) return { why: 'who' };
       const none = c.people.find((p) => p.account !== at && !keyOf.peek().get(p.account)); if (none) return notInYet(people.get(none.account)); if (c.people.some((p) => p.account !== at && isNew(p.account))) return { why: 'key' };
       const theirs = (a: string) => trust.opens(keys.peek(), a, null)[0]!; const whole = (to: Record<string, string>) => ({ to, seconds: self.seconds(to) }); if (!l) return whole(Object.fromEntries([[at, m[0]!.key], ...c.people.flatMap((p) => p.account === at ? [] : [[p.account, theirs(p.account)]])]));
       if (l.n !== c.list) return { why: 'who' }; if (l.all.some((p) => p.key !== (p.account === at ? m[0]!.key : theirs(p.account)))) return { why: 'key' };
       return { ...whole(Object.fromEntries(l.all.map((p) => [p.account, p.key]))), n: l.n, list: { n: l.n, h: await listHash(chat, l.n, l.all.map((p) => p.key)) } };
     },
     async was(chat, place, by) {
-      await start(); if (by.account === at) return true; let s = spans.get(chat); if (!s) { s = built(chat); spans.set(chat, s); s.catch(() => spans.delete(chat)); } const at_ = (await s).findLast((x) => x.after < place) ?? (await s)[0]!;
+      await start(); if (by.account === at) return true; const c = chats.get(chat); if (c && c.kind !== 'group') { const w = (await two(c)).with; return !w.length || w.includes(by.account); } let s = spans.get(chat); if (!s) { s = built(chat); spans.set(chat, s); s.catch(() => spans.delete(chat)); } const at_ = (await s).findLast((x) => x.after < place) ?? (await s)[0]!;
       return at_.all.some((p) => p.account === by.account || !!p.key && p.key === by.key);
     },
     async says(s, list) {

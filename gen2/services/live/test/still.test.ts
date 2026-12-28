@@ -2,13 +2,13 @@
 import { afterEach, mock, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, Call, Telling } from '@inflite/contract'; import { iso } from '@inflite/server';
 import { chat } from '../../chat/test/people.ts'; import { group } from '../../chat/test/fakes.ts'; import { befriend, chatsFor } from '../../chat/src/store.ts';
-import { eml, world as mails } from '../../mail/test/fakes.ts'; import { ME, browser, world } from './stand.ts';
+import { eml, knowsMaya, world as mails } from '../../mail/test/fakes.ts'; import { ME, browser, world } from './stand.ts';
 
 const HOUR = 3600e3, ADA = 'acc_ada', TOM = 'acc_tom', MAYA = 'acc_maya'; afterEach(() => mock.timers.reset());
 /** Ada, with a phone and quiet hours, at half past eleven at night. */
 async function night() {
   const at = Date.parse('2026-12-21T23:30:00Z'); mock.timers.enable({ apis: ['Date'], now: at }); const b = await browser(), heard: { title: string; body: string }[] = [];
-  const w = await world({ at: iso(at), identity: { 'identity.reach': () => ({ name: ME.name, email: null, owner: null, zone: ME.zone, quiet: '22:00-07:00', off: [], ride: null }) }, core: { 'day.riding': () => ({ until: null }) } }), c = await chat(), m = mails(); await m.t.ok(m.ada, 'mail.claim', { body: { name: 'ada' } });
+  const w = await world({ at: iso(at), identity: { 'identity.reach': () => ({ name: ME.name, email: null, owner: null, zone: ME.zone, quiet: '22:00-07:00', off: [], ride: null }) }, core: { 'day.riding': () => ({ until: null }) } }), c = await chat(), m = mails(); await m.t.ok(m.ada, 'mail.claim', { body: { name: 'ada' } }); await knowsMaya(m);
   const real = (t: { call(a: Actor, n: never, x: never): Promise<unknown> }) => ({ async call(x: Call) { mock.timers.setTime(Math.max(Date.now(), w.now())); return t.call(x.actor!, x.route as never, { params: x.params, query: x.query, body: x.body } as never); }, fetch: async () => { throw new Error('no'); } }) as never; w.env.CHAT = real(c.t as never); w.env.MAIL = real(m.t as never);
   w.web.answer = async (_u, i) => { const n = await b.read(i.body as Uint8Array<ArrayBuffer>); heard.push({ title: n.title, body: n.body }); return new Response('', { status: 201 }); }; await w.t.ok(w.ada, 'push.on', { body: b.sub }); await w.pass(1000);
   const tell = async (all: Telling[] | undefined) => { const hers = (all ?? []).filter((n) => n.account === ADA); assert.equal(hers.length, 1); await w.t.ok({ ...w.ada, via: 'system' }, 'live.tell', { body: { touched: [], tell: hers } }); await w.pass(1000); };
@@ -30,4 +30,16 @@ test('Chat not answering, or a Chat and a Mail that don’t know the question: s
     const x = await night(), tom = await pair(x, TOM); await x.says(TOM, tom); await x.reads(tom); const chat_ = x.w.env.CHAT!; x.w.env.CHAT = { ...chat_, call: async () => { throw new Error('away'); } } as never; await x.morning(); assert.deepEqual(x.heard, [{ title: 'Tom', body: 'Sent you a message' }]); mock.timers.reset();
     const y = await night(), t = await pair(y, TOM); await y.says(TOM, t); await y.writes('Dinner'); await y.reads(t); for (const k of ['CHAT', 'MAIL'] as const) { const was = y.w.env[k]!; y.w.env[k] = { ...was, call: async (c: Call) => /still$/.test(c.route) ? { ok: false, error: { code: 'not_found', message: 'no' } } : was.call(c) } as never; } await y.morning(); assert.deepEqual(y.heard, [{ title: '2 notifications while it was quiet', body: '1 message, 1 email' }]);
   } finally { console.error = real; }
+});
+test('something shared is only told of in the morning to whoever can still see it, and by core’s own say', async () => {
+  const x = await night(), real = x.w.env.CORE, asked: string[] = [], gone = new Set(['item-itm_1', 'space-spc_1']); let away = false;
+  x.w.env.CORE = { ...real, call: async (c: Call) => {
+    if (c.route === 'items.get') { asked.push(`${c.actor!.account} ${c.params!.id}`); if (away) return { ok: false, error: { code: 'source_down', message: 'no' } }; return gone.has(`item-${c.params!.id}`) ? { ok: false, error: { code: 'not_found', message: 'no' } } : { ok: true, body: {} }; }
+    if (c.route === 'spaces.accounts') return { ok: true, body: { accounts: gone.has(`space-${c.params!.id}`) ? [TOM] : [TOM, ADA] } }; return real.call(c);
+  } } as never;
+  const share = async (tag: string, title: string) => { await x.w.t.ok({ ...x.w.ada, via: 'system' }, 'live.tell', { body: { touched: [], tell: [{ account: ADA, title, body: 'Tom settled it', url: '/', tag, kind: 'space' }] } }); await x.w.pass(1000); };
+  await share('item-itm_1', 'Taken out of it'); await share('space-spc_1', 'Not in it'); await share('item-itm_2', 'Supper'); assert.deepEqual(x.heard, []);
+  await x.morning(); assert.deepEqual(x.heard, [{ title: 'Supper', body: 'Tom settled it' }]); assert.deepEqual(asked.sort(), [`${ADA} itm_1`, `${ADA} itm_2`], 'as her, so the rules are hers'); assert.deepEqual((await x.w.t.ok(x.w.ada, 'push.list')).missed.map((n) => n.title), ['Supper']);
+  // (core not answering says nothing about it: she’s told)
+  x.heard.splice(0); away = true; await x.w.pass(HOUR * 15); await share('item-itm_1', 'Later'); await x.w.pass(HOUR * 9); assert.deepEqual((x.heard as { title: string }[]).map((h) => h.title), ['Later']);
 });

@@ -21,6 +21,8 @@ import { openapi, served } from './openapi.ts';
 import { run } from './owner.ts';
 import { handing } from './owners.ts';
 import { PASSKEY_HOST, page, passkeyHost } from './pages.ts';
+/** What there is to call, by the address it's asked at: made once, as anyone may ask as often as they like. */
+const described = new Map<string, string>();
 
 /* ---- the table ---- */
 interface Way { name: RouteName; method: string; parts: string[] }
@@ -131,7 +133,7 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
     if (!a) { const x = refusal(new Refused('signed_out'), w.request); x.headers.set('www-authenticate', challenge(w.own, at, r.headers.has('authorization'))); return x; }
     await limitTo(w.env, 'mcp', counted(a), 120); return mcp(w, r, a);
   }
-  if (p === '/v2/openapi.json' && read) return new Response(JSON.stringify(openapi(w.own)), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
+  if (p === '/v2/openapi.json' && read) return new Response(described.get(w.own) ?? (() => { const all = JSON.stringify(openapi(w.own)); if (described.size < 8) described.set(w.own, all); return all; })(), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
   if (p === '/v2' || p.startsWith('/v2/')) {
     await limitAll(w.env, w.ip);
     try { return await route(w, r, u); } catch (e) { const x = refusal(e, w); if (x.status === 401) x.headers.set('www-authenticate', challenge(w.own, resourcesOf(w.own).api, r.headers.has('authorization'))); return x; }

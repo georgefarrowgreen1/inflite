@@ -146,6 +146,10 @@ async function outside(w: World, a: Actor): Promise<Way[]> {
   ];
 }
 /** A guest may have no webhooks. (Live lets go of any it still finds, too) */
+/** What they've connected goes too, whoever it was that connected it: what it brought stays. */
+const linksOf = (w: World, account: string) => surely(w, 'connections weren’t ended', async () => {
+  const it = itself(account), { connections } = await send(w, 'connections.list', it); await Promise.all(connections.filter(held).map((c) => send(w, 'connections.end', it, { params: { id: c.id }, query: { keep: true } }).catch((e: unknown) => { if (!(e instanceof Refused && e.code === 'not_found')) throw e; })));
+});
 const hooksOf = (w: World, account: string) => surely(w, 'webhooks weren’t ended', async () => {
   const it = itself(account), { hooks } = await send(w, 'hooks.list', it);
   await Promise.all(hooks.map((h) => send(w, 'hooks.remove', it, { params: { id: h.id } }).catch((e: unknown) => { if (!(e instanceof Refused && e.code === 'not_found')) throw e; })));
@@ -295,7 +299,7 @@ export const across: Special = {
   },
   // (a guest may have no apps or webhooks, someone who's going may let none in, and signed out everywhere is out of those too. Identity has forgotten them; the sign-ins they hold are the library's)
   'people.role': async (w, a, i) => { const r = await send(w, 'people.role', a, { params: i.params, body: i.body, key: w.key }); if (i.body.role === 'guest') await Promise.all([appsOf(w, i.params.id), hooksOf(w, i.params.id)]); return r; },
-  'people.end': async (w, a, i) => { const r = await send(w, 'people.end', a, { params: i.params, key: w.key }); await appsOf(w, i.params.id); await endStreams(w, itself(i.params.id)); return r; },
+  'people.end': async (w, a, i) => { const r = await send(w, 'people.end', a, { params: i.params, key: w.key }); await Promise.all([appsOf(w, i.params.id), hooksOf(w, i.params.id), linksOf(w, i.params.id)]); await endStreams(w, itself(i.params.id)); return r; },
   'people.remove': async (w, a, i) => {
     const r = await send(w, 'people.remove', a, { params: i.params, body: i.body, key: w.key }), { id } = i.params;
     // (no date: they'd never come, and go now. The nightly sweep finishes one that can't be finished here)

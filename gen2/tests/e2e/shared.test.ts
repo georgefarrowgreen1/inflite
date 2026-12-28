@@ -32,8 +32,9 @@ test('a passkey that’s on several devices is taken off: they’re named, and g
 /** What's in each of the databases files are in here: the rows, and the keys of the bytes. Null when there isn't one. */
 const inside = (p: Page) => p.evaluate(async () => {
   const has = (await indexedDB.databases()).map((d) => d.name), read = async (name: string) => {
-    if (!has.includes(name)) return null; const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), keys = (t: string) => new Promise<string[]>((ok) => { const r = db.transaction(t).objectStore(t).getAllKeys(); r.onsuccess = () => ok(r.result.map(String)); });
-    const all = { kept: await keys('kept'), bytes: await keys('bytes'), going: await keys('going') }; db.close(); return all;
+    if (!has.includes(name)) return null; const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), shelves = ['kept', 'bytes', 'going'], at = db.transaction(shelves);
+    // (all at one moment: a file and what's said of it go together, and looked at one after the other one could be seen without the other)
+    const [kept, bytes, going] = await Promise.all(shelves.map((t) => new Promise<string[]>((ok) => { const r = at.objectStore(t).getAllKeys(); r.onsuccess = () => ok(r.result.map(String)); }))), all = { kept: kept!, bytes: bytes!, going: going! }; db.close(); return all;
   }; return { plain: await read('inflite2-files'), locked: await read('inflite2-files-locked') };
 });
 async function until<T>(f: () => Promise<T>, good: (x: T) => boolean, ms = 15_000): Promise<T> { let x = await f(); for (const end = Date.now() + ms; Date.now() < end && !good(x);) { await new Promise((r) => setTimeout(r, 80)); x = await f(); } assert.ok(good(x), `it stayed as ${JSON.stringify(x)?.slice(0, 400)}`); return x; }

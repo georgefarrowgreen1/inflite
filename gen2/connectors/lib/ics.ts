@@ -59,7 +59,7 @@ export function readIcs(text: string, zone: string): { events: Ev[]; name?: stri
       if (v.endsWith('Z')) return { at: wall, zone: 'UTC' };
       if (++times > MOST.times) throw tooMuch(); const z = zoneIn(p.params.TZID); return { at: z.at(wall), zone: z.name };
     };
-    const list = (b: Block, k: string) => props(b, k).flatMap((p) => p.value.split(',').map((v) => [p, v.split('/')[0]!] as const)).slice(0, MOST.dates).flatMap(([p, v]) => { const w = when(p, v); return w ? ['day' in w ? w.day : iso(w.at)] : []; });
+    const list = (b: Block, k: string) => props(b, k).flatMap((p) => p.value.split(',', MOST.dates).map((v) => [p, v.split('/')[0]!] as const)).slice(0, MOST.dates).flatMap(([p, v]) => { const w = when(p, v); return w ? ['day' in w ? w.day : iso(w.at)] : []; });
     return (b: Block) => {
       const start = when(prop(b, 'DTSTART')), end = when(prop(b, 'DTEND')), uid = prop(b, 'UID')?.value.trim().slice(0, 300), long = durationOf(prop(b, 'DURATION')?.value), txt = (k: string) => { const v = prop(b, k)?.value; return v === undefined ? undefined : unescapeText(v); };
       const rid = when(prop(b, 'RECURRENCE-ID')), was = rid ? 'day' in rid ? `${rid.day}T00:00:00.000Z` : iso(rid.at) : undefined, cancelled = prop(b, 'STATUS')?.value.trim().toUpperCase() === 'CANCELLED';

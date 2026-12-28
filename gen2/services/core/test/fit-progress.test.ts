@@ -137,3 +137,6 @@ test('a goal’s day is one that’s near enough to mean something, and one that
   // (their rides say more than the FTP they gave does)
   for (const n of [-60, -30, -10, -2]) await s.send(ada, asFit({ start: at(n), secs: 2400, watts: 280 + n / 6 })); await number(s, 'ftp', -90, 200); await number(s, 'weight', -90, 75); for (const [id, kind, value] of [['gol_k', 'kilo', 3], ['gol_f', 'ftp', 225]] as const) { const g = await goal(s, id, { kind, value }); assert.match(g.say, /to go\.$/); assert.ok(g.expect === null || g.expect! > today, `${kind} ${g.expect}`); }
 });
+test('a race’s pacing, which has where it goes in it, is for them alone', async () => {
+  const s = await stage(); await race(s, 'rac_a', { plan: { course: { line: [[51.5, -2.5]] } } }); const get = async (a: Actor) => (await s.core.ok(a, 'races.get', { params: { id: 'rac_a' } })).race; assert.ok((await get(ada)).plan); assert.equal((await get(key('rides:read'))).plan, undefined); assert.equal((await get({ ...key('rides:read'), via: 'app' } as Actor)).plan, undefined);
+});

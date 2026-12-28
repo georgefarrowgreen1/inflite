@@ -37,8 +37,8 @@ export async function spot(env: Env, r: Read): Promise<Chip[]> {
   const { letter: l } = r, sender = l.from.address; if (l.proof.from === 'false' || !sender) return [];
   // (the first generation's Mail kept finer kinds, as `flight` or `trial`, and those that came from there still count)
   let asked: Promise<Wrong> | undefined; const wrong = () => asked ??= wrongOf(env.DB, r.account), not: Not = { async off(kind, finer = kind) { const s = (await wrong()).by.get(sender); return !!s && (s.has(kind) || s.has(finer)); }, refs: async () => (await wrong()).refs };
-  const html = forBookings(l.html), chips: Chip[] = [], each = async (what: string, f: () => Promise<Chip[]>) => { try { chips.push(...await f()); } catch (e) { broke(`found:${what}`, e); } };
-  await each('bookings', async () => booked(env, r, not, await spotEmail({ html: tangled(html) ? '' : html, attachments: l.files.map((f) => ({ filename: f.name, mimeType: f.mime, content: f.bytes, method: f.method })), sender, zone: r.zone })));
+  const page = forBookings(l.html), html = tangled(page) ? '' : page, chips: Chip[] = [], each = async (what: string, f: () => Promise<Chip[]>) => { try { chips.push(...await f()); } catch (e) { broke(`found:${what}`, e); } };
+  await each('bookings', async () => booked(env, r, not, await spotEmail({ html, attachments: l.files.map((f) => ({ filename: f.name, mimeType: f.mime, content: f.bytes, method: f.method })), sender, zone: r.zone })));
   // (a parcel or a bill is what a scam looks like, so only from an address that's been proved)
   const given = { html, text: l.text, subject: l.subject, sender, mailDate: l.at, zone: r.zone };
   if (l.proof.from === 'proved') { await each('parcels', () => parcelled(env, r, not, parcelsOf(given))); await each('bills', () => billed(env, r, not, billsOf({ ...given, fromName: l.fromName }))); }
@@ -49,7 +49,9 @@ export async function spot(env: Env, r: Read): Promise<Chip[]> {
 export function tangled(html: string): boolean {
   if (!/application\/ld\+json|itemscope/i.test(html)) return false;
   type Thing = Record<string, unknown>; const all = new Set<Thing>(), named = new Map<string, Thing>(), sizes = new Map<unknown, number[]>(), thing = (v: unknown): v is Thing => !!v && typeof v === 'object';
-  const look = (v: unknown, deep: number): void => { if (deep > 14 || !thing(v)) return; if (!Array.isArray(v)) { all.add(v); if (typeof v['@id'] === 'string' && Object.keys(v).length > 1 && !named.has(v['@id'])) named.set(v['@id'], v); } for (const x of Object.values(v)) look(x, deep + 1); };
+  const been = new Map<unknown, number>();
+  // (one that many others hold is looked in once, and again only from nearer the top)
+  const look = (v: unknown, deep: number): void => { if (deep > 14 || !thing(v) || (been.get(v) ?? 99) <= deep) return; been.set(v, deep); if (!Array.isArray(v)) { all.add(v); if (typeof v['@id'] === 'string' && Object.keys(v).length > 1 && !named.has(v['@id'])) named.set(v['@id'], v); } for (const x of Object.values(v)) look(x, deep + 1); };
   const size = (v: unknown, deep: number): number => {
     if (!thing(v) || deep > 10) return 1; const x = !Array.isArray(v) && typeof v['@id'] === 'string' && Object.keys(v).length === 1 ? named.get(v['@id']) ?? v : v, had = sizes.get(x) ?? []; if (had[deep] !== undefined) return had[deep];
     sizes.set(x, had); return had[deep] = 1 + Object.values(x).reduce<number>((n, y) => n + size(y, deep + 1), 0);
@@ -57,17 +59,17 @@ export function tangled(html: string): boolean {
   for (const root of [...jsonLd(html), ...microdata(html)]) look(root, 0); for (const x of all) if (size(x, 0) > 5000) return true; return false;
 }
 
-const COLS = ['account', 'id', 'message', 'sender', 'kind', 'title', 'sub', 'starts', 'ends', 'zone', 'place', 'lat', 'lon', 'dest_lat', 'dest_lon', 'ref', 'from_place', 'to_place', 'from_city', 'city', 'status', 'rule', 'mailed'] as const;
-const KEEP = `INSERT INTO bookings (${COLS.join(', ')}) VALUES (${marks(COLS.length)}) ON CONFLICT (account, id) DO UPDATE SET ${COLS.slice(2).map((c) => `${c} = excluded.${c}`).join(', ')} WHERE excluded.mailed >= bookings.mailed`;
+const COLS = ['account', 'id', 'message', 'sender', 'kind', 'title', 'sub', 'starts', 'ends', 'zone', 'place', 'lat', 'lon', 'dest_lat', 'dest_lon', 'ref', 'from_place', 'to_place', 'from_city', 'city', 'status', 'rule', 'mailed', 'proved'] as const;
+const KEEP = `INSERT INTO bookings (${COLS.join(', ')}) VALUES (${marks(COLS.length)}) ON CONFLICT (account, id) DO UPDATE SET ${COLS.slice(2).map((c) => `${c} = excluded.${c}`).join(', ')} WHERE excluded.mailed >= bookings.mailed AND excluded.proved >= bookings.proved`;
 async function booked(env: Env, r: Read, not: Not, list: Booking[]): Promise<Chip[]> {
   if (!list.length) return []; const { account, message, now, letter } = r, sender = letter.from.address, own = (id: string) => id.split('~')[0]!, ids = [...new Set(list.map((b) => own(b.id)))];
-  const { results } = await env.DB.prepare(`SELECT id, sender FROM bookings WHERE account = ?1 AND id IN (${marks(ids.length, 2)})`).bind(account, ...ids).all<{ id: string; sender: string }>(), had = new Map(results.map((x) => [x.id, x.sender]));
+  const { results } = await env.DB.prepare(`SELECT id, sender, proved FROM bookings WHERE account = ?1 AND id IN (${marks(ids.length, 2)})`).bind(account, ...ids).all<{ id: string; sender: string; proved: number }>(), had = new Map(results.map((x) => [x.id, x])), proved = Number(letter.proof.from === 'proved');
   const chips: Chip[] = [], ops: D1PreparedStatement[] = [];
   for (const b of list) {
     const id = own(b.id), cancelled = b.status === 'cancelled';
-    // (someone who knows a booking's reference, or an invitation's id, never changes or cancels another sender's)
+    // (someone who knows a booking's reference, or an invitation's id, never changes or cancels another sender's; nor does one that only says it's from them, when what's here surely was)
     // (nor is a new one made of what they get wrong. One that's here already still hears when it moves, or is called off)
-    if (had.has(id) ? !sameSender(had.get(id)!, sender) : await not.off('booking', b.kind)) continue;
+    if (had.has(id) ? !sameSender(had.get(id)!.sender, sender) || had.get(id)!.proved > proved : await not.off('booking', b.kind)) continue;
     const title = clip(b.title, 200) || 'Booking', zone = okZone(b.tz) ? b.tz! : r.zone;
     if (b.override) {
       ops.push(env.DB.prepare('INSERT INTO occasions (account, series, was, message, sender, starts, ends, off, title, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT (account, series, was) DO UPDATE SET message = ?4, sender = ?5, starts = ?6, ends = ?7, off = ?8, title = ?9, mailed = ?10 WHERE ?10 >= occasions.mailed AND (occasions.sender = ?5 OR EXISTS (SELECT 1 FROM bookings WHERE account = ?1 AND id = ?2))')
@@ -79,7 +81,7 @@ async function booked(env: Env, r: Read, not: Not, list: Booking[]): Promise<Chi
     const last = b.rule ? lastOf(b.rule.r, { wall: b.rule.w, zone: b.rule.z, ex: b.rule.ex, rd: b.rule.rd }) : b.start; if (last !== null && last + (b.rule?.dur ?? (b.end ?? b.start) - b.start) < now - 12 * HOUR) continue;
     const row: Record<(typeof COLS)[number], unknown> = {
       account, id, message, sender, kind: b.kind, title, sub: clip(b.sub, 300), starts: b.start, ends: b.end, zone, place: b.place ? clip(b.place.name, 200) : null, lat: b.place?.lat ?? null, lon: b.place?.lon ?? null, dest_lat: b.dest?.lat ?? null, dest_lon: b.dest?.lon ?? null,
-      ref: b.ref ? clip(b.ref, 80) : null, from_place: b.from ? clip(b.from, 60) : null, to_place: b.to ? clip(b.to, 60) : null, from_city: b.fromCity ? clip(b.fromCity, 60) : null, city: b.city ? clip(b.city, 60) : null, status: b.status, rule: b.rule ? JSON.stringify(b.rule) : null, mailed: letter.at,
+      ref: b.ref ? clip(b.ref, 80) : null, from_place: b.from ? clip(b.from, 60) : null, to_place: b.to ? clip(b.to, 60) : null, from_city: b.fromCity ? clip(b.fromCity, 60) : null, city: b.city ? clip(b.city, 60) : null, status: b.status, rule: b.rule ? JSON.stringify(b.rule) : null, mailed: letter.at, proved,
     };
     ops.push(env.DB.prepare(KEEP).bind(...COLS.map((c) => row[c])));
   }
@@ -193,7 +195,7 @@ export async function wantedOf(env: Env, account: string, zone: string, now: num
   const past = new Map<string, Paid[]>(); for (const p of paid.reverse()) { const some = past.get(p.payee); if (some) some.push(p); else past.set(p.payee, [p]); }
   // (what's been here longest first, so that new ones never push out the rest)
   const odd = bookings.filter((b) => { const k = parsed<Kept | null>(b.rule, null); return k && !simple(k); }), once = new Set(odd.slice(ODD).map((b) => b.id)), inOrder = (a: BookingRow, b: BookingRow) => a.starts - b.starts || (a.id < b.id ? -1 : 1);
-  const by = new Map(bookings.map((b) => [b.id, b])), trips = tripsOf(bookings.filter((b) => !b.rule).slice(0, TOGETHER).sort(inOrder).map((b): Leg => ({ ...b, start_at: b.starts, end_at: b.ends, hidden: 0 }))), travelling = new Set(trips.flatMap((t) => t.items));
+  const by = new Map(bookings.map((b) => [b.id, b])), trips = tripsOf(bookings.filter((b) => !b.rule && (b.ends ?? b.starts) - b.starts <= LONG).slice(0, TOGETHER).sort(inOrder).map((b): Leg => ({ ...b, start_at: b.starts, end_at: b.ends, hidden: 0 }))), travelling = new Set(trips.flatMap((t) => t.items.slice(0, 100)));
   const from = (f: Found, until: number | null): Said => ({ item: f, until });
   return [
     // (trips are looked for among bookings from further back, so that one's still whole until all of it is that long ago, and its way home never there besides)

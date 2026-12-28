@@ -11,7 +11,7 @@ import { alikeAs, arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
 import { begin, goOn, room, type Upload } from '../room.ts';
 import { reaches } from '../spaces.ts';
 import { canEdit, dataOf, find, make, toItem, write, type Done, type Row } from '../store.ts';
-import { blanking, placesIn, type Blank } from '../placeless.ts';
+import { GaveUp, blanking, placesIn, type Blank } from '../placeless.ts';
 import { going, known, letGo } from '../stored.ts';
 import { clip } from './say.ts';
 import { DAY } from './when.ts';
@@ -115,9 +115,9 @@ async function landed(c: Ctx, id: string, key: string): Promise<{ item: Done['it
 const became = async (db: D1Database, id: string) => !!await db.prepare("SELECT 1 AS x FROM items WHERE id = ?1 UNION ALL SELECT 1 FROM items WHERE type = 'document' AND json_extract(data, '$.file') = ?2 UNION ALL SELECT 1 FROM versions WHERE key = ?2 LIMIT 1").bind(itemId(id), keyOf(id)).first();
 /** Where in a file it says where it was taken: found once, and kept for a month. (Only where to look is kept, never what's there) */
 async function places(c: Pick<Ctx, 'env' | 'now'>, key: string, held: Kept): Promise<Blank[]> {
-  const db = c.env.DB, name = `places1:${key}${held.etag.endsWith('-d"') ? held.etag.slice(1, -1) : ''}`, now = +c.now, had = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(name, now).first<string>('value'); if (had !== null) return JSON.parse(had) as Blank[];
-  const all = await placesIn(async (offset, length) => { const b = await held.read({ offset, length }); if (!b) throw new Refused('not_found', GONE); return new Uint8Array(await new Response(b as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer()); }, held.size);
-  await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until').bind(name, JSON.stringify(all), now + 30 * DAY).run(); return all;
+  const db = c.env.DB, name = `places1:${key}${held.etag.endsWith('-d"') ? held.etag.slice(1, -1) : ''}`, now = +c.now, had = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(name, now).first<string>('value'), cannot = () => new Refused('cannot', 'InFlite couldn’t be sure this doesn’t say where it was taken, so only whoever added it can open it.'); if (had !== null) { const all = JSON.parse(had) as Blank[] | null; if (!all) throw cannot(); return all; }
+  const all = await placesIn(async (offset, length) => { const b = await held.read({ offset, length }); if (!b) throw new Refused('not_found', GONE); return new Uint8Array(await new Response(b as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer()); }, held.size).catch((e: unknown) => { if (e instanceof GaveUp) return null; throw e; });
+  await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until').bind(name, JSON.stringify(all), now + 30 * DAY).run(); if (!all) throw cannot(); return all;
 }
 /** The bytes under a key, or the piece of them that was asked for. A photo or a film goes to anyone but whoever put it here without where it was taken: they were
  *  shown a picture, not told where someone lives. `owner`: whose it is, for one from before that was kept. */

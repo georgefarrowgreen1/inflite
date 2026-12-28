@@ -1,5 +1,5 @@
 // What's been done: the list, one of them, and what a person changes of it.
-import { Refused, Review, type Actor, type FitActivity, type FitBrief, type Lap, type Sport, type Sum, type Workout } from '@inflite/contract';
+import { Refused, Review, may, type Actor, type FitActivity, type FitBrief, type Lap, type Sport, type Sum, type Workout } from '@inflite/contract';
 import { LENGTHS, fromStreams, reviewWorkout } from '@inflite/fit';
 import { decode } from '@inflite/fit/route/line.ts';
 import { cursorOf, iso, readCursor, type Handlers } from '@inflite/server';
@@ -50,7 +50,7 @@ export async function briefs(db: D1Database, who: Actor, rows: Listing[]): Promi
     // (a best is only news when there was one to beat)
     db.prepare(`SELECT b.item, b.kind, b.at FROM fit_bests b WHERE b.item ${of} AND ${NAMED('b', 3)} AND ${KINDS((than) => `EXISTS ${others(than)}`, true)} AND ${KINDS((than) => `NOT EXISTS ${others(than)}`)} ORDER BY b.kind, b.at`).bind(ids, me, SAID).all<{ item: string; kind: string; at: number }>()]);
   const from = new Map<string, Set<string>>(), won = new Map<string, string[]>(); for (const s of sources.results) (from.get(s.item) ?? from.set(s.item, new Set()).get(s.item)!).add(fromWords(s)); for (const b of bests.results) (won.get(b.item) ?? won.set(b.item, []).get(b.item)!).push(`${b.kind === 'power' ? 'Best' : 'Fastest'} ${bestName(b.kind, b.at)}`);
-  return rows.map((r) => ({ id: r.item, title: r.title, sport: r.sport as Sport, starts: iso(r.starts ?? r.start), day: r.day, minutes: Math.round(r.seconds / 60), distance: whole(r.metres), climb: whole(r.climb), load: Math.round(r.load), how: r.how, indoor: !!r.indoor, power: whole(r.power), heart: whole(r.heart), effort: r.effort ?? undefined, gear: r.gear ?? undefined, shape: r.shape ?? undefined, from: [...from.get(r.item) ?? ['Written in by hand']], records: won.get(r.item) ?? [], recorded: !!r.recorded }));
+  return rows.map((r) => ({ id: r.item, title: r.title, sport: r.sport as Sport, starts: iso(r.starts ?? r.start), day: r.day, minutes: Math.round(r.seconds / 60), distance: whole(r.metres), climb: whole(r.climb), load: Math.round(r.load), how: r.how, indoor: !!r.indoor, power: whole(r.power), heart: whole(r.heart), effort: r.effort ?? undefined, gear: r.gear ?? undefined, shape: outside(who) ? undefined : r.shape ?? undefined, from: [...from.get(r.item) ?? ['Written in by hand']], records: won.get(r.item) ?? [], recorded: !!r.recorded }));
 }
 
 /* ---- like it ---- */
@@ -79,6 +79,8 @@ async function reviewed(env: Env, f: Fit, workout: string | null): Promise<Revie
 }
 /** What InFlite's own recorder writes as the device in its files (packages/fit/src/formats.js), which is the app and no device of theirs. */
 const OURS = 'Fitness';
+/** All that one that may only save rides is told of what it changed: which it is, and what it can say of it. */
+const savedOf = ({ id, title, sport, starts, day, minutes, how, indoor, effort, gear, recorded, version, alone }: FitActivity): FitActivity => ({ id, title, sport, starts, day, minutes, load: 0, how, indoor, ...(effort === undefined ? {} : { effort }), ...(gear === undefined ? {} : { gear }), from: [], records: [], recorded, version, sums: {}, laps: [], sources: [], session: null, shares: [], sent: null, alone, same: [], places: [] });
 async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
   const db = c.env.DB, me = c.actor.account, { row, fit: f, sources } = k, out = outside(c.actor), s = JSON.parse(f.sums) as Sum, used = usedOf(sources);
   const [brief, session, shares, sent, same, places] = await Promise.all([briefs(db, c.actor, [{ ...f, title: row.title, starts: row.starts, power: s.avgPwr ?? null, heart: s.avgHr ?? null, recorded: Number(!!(f.file || f.streams)) }]),
@@ -119,6 +121,8 @@ export const activityViews: Pick<Handlers<'core', Env>, 'fitness.activities' | '
         await save(c, me, { nums, steps: [s], writes: [...off.writes, ...on.writes], also: [...off.also, ...on.also], entries: journal ? [] : journalled(db, [e]) }); journal ||= e.id;
       }, () => new Refused('busy', 'That’s changing just now. Try again in a moment.', { retry: 5 }));
     }
-    return { activity: await whole1(c, await mine(c, id)), journal: journal || await db.prepare('SELECT id FROM journal WHERE item = ?1 ORDER BY at DESC, rowid DESC LIMIT 1').bind(id).first<string>('id') || `jrn_${crypto.randomUUID().replaceAll('-', '')}` };
+    const now = await mine(c, id), all = await whole1(c, now);
+    // (one that may only save rides isn't told the rest of this one)
+    return { activity: outside(c.actor) && !may(c.actor, 'rides:read') ? savedOf(all) : all, journal: journal || await db.prepare('SELECT id FROM journal WHERE item = ?1 ORDER BY at DESC, rowid DESC LIMIT 1').bind(id).first<string>('id') || `jrn_${crypto.randomUUID().replaceAll('-', '')}` };
   },
 };

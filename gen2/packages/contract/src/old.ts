@@ -54,7 +54,7 @@ function read(hash: string): { name: string; v: string } {
 /** Where an address of the first generation's is now, or null when it isn't one. `app`: which app the address was for. */
 export function oldPlace(app: OldApp, path: string, hash: string, search = ''): Old | null { return placed(app, path, hash, search, true); }
 function placed(app: OldApp, path: string, hash: string, search: string, again: boolean): Old | null {
-  const at = path.replace(/^\/+|\/+$/g, ''), [folder = ''] = at.split('/'), { name, v } = read(hash); if (/\.\w{1,12}$/.test(at)) return null;
+  const at = path.replace(/^\/+|(?<!\/)\/+$/g, ''), [folder = ''] = at.split('/'), { name, v } = read(hash); if (/\.\w{1,12}$/.test(at)) return null;
   if (folder === 'tracker') return { left: 'pigeons' }; if (at === 'settings/account') return { to: '/settings' };
   const known = Object.hasOwn(ROOMS, folder) && (at === folder || UNDER.test(at)), room = at && known ? ROOMS[folder]! : app !== 'today' ? HOME[app] : known ? today : null; if (!room) return null;
   // (from any of them: its way to sign in, to switch notices on, and to open another app's page inside the first)

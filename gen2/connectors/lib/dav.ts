@@ -75,13 +75,13 @@ export function dav(api: Api, user: string, password: string) {
       return { changed: Object.keys(now).filter((p) => had?.[p] !== now[p]), gone: had ? Object.keys(had).filter((p) => !(p in now)) : [], state: c.token ? { token: c.token } : { tags: now } };
     },
     /** The files themselves. One that has gone meanwhile isn't in the answer. */
-    async read(c: Collection, paths: string[]): Promise<{ path: string; tag: string; text: string }[]> {
-      const out: { path: string; tag: string; text: string }[] = [], [root, what] = c.kind === 'events' ? ['c:calendar-multiget', 'calendar-data'] : ['r:addressbook-multiget', 'address-data'];
+    /** Fifty at a time, so that no more of them than that are held at once. One that's far bigger than any real one is left where it is. */
+    async *read(c: Collection, paths: string[]): AsyncGenerator<{ path: string; tag: string; text: string }> {
+      const [root, what] = c.kind === 'events' ? ['c:calendar-multiget', 'calendar-data'] : ['r:addressbook-multiget', 'address-data'];
       for (let i = 0; i < paths.length; i += 50) {
         const r = await report('REPORT', c.url, xml(root!, `<d:prop><d:getetag/><${root![0]}:${what}/></d:prop>${paths.slice(i, i + 50).map((p) => `<d:href>${escapeHtml(p)}</d:href>`).join('')}`), '1'); need(r);
-        for (const a of r.answers) { const p = okProp(a), text = at(p, what!)?.text; if (text) out.push({ path: pathOf(words(at(a, 'href')), c.url), tag: words(at(p, 'getetag')), text }); }
+        for (const a of r.answers) { const p = okProp(a), text = at(p, what!)?.text; if (text && text.length < 2e6) yield { path: pathOf(words(at(a, 'href')), c.url), tag: words(at(p, 'getetag')), text }; }
       }
-      return out;
     },
     async get(url: string): Promise<{ tag: string; text: string } | null> { const r = await ask('GET', url); if (r.status === 404 || r.status === 410) { await r.body?.cancel(); return null; } if (!r.ok) throw new TryLater(300, `the server said ${r.status}`); return { tag: r.headers.get('etag') ?? '', text: await r.text() }; },
     /** Writes over exactly the version that was read (or makes a new one, with no tag). False: someone else changed it first. */

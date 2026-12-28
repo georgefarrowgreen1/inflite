@@ -8,7 +8,7 @@ import { Stale, bytes, commit, contentOf, dataOf, explain, findAll, laid, patche
 import { clip } from '../views/say.ts';
 import { DAY, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from '../words.ts';
-import { reached, unsaid } from './alone.ts';
+import { outside, reached, unsaid } from './alone.ts';
 import { shaOf } from './bytes.ts';
 import { again, planDue, type Asking } from './form.ts';
 
@@ -53,7 +53,8 @@ function itemFor(c: Ctx, id: string, was: Row | null, r: Omit<Race, 'id' | 'revi
 }
 export const raceViews: Pick<Handlers<'core', Env>, 'races.list' | 'races.get' | 'races.set' | 'races.remove'> = {
   async 'races.list'(c) { return { races: await racesOf(c) }; },
-  async 'races.get'(c) { const r = await one(c, c.params.id); if (!r) throw new Refused('not_found', GONE); return { race: r.race }; },
+  // (its pacing has the course in it, point by point: that's no outside app's or key's, as no recording is)
+  async 'races.get'(c) { const r = await one(c, c.params.id); if (!r) throw new Refused('not_found', GONE); const { plan, ...bare } = r.race; return { race: outside(c.actor) || plan === undefined ? bare : { ...bare, plan } }; },
   /** The whole of it, but for its pacing, which the list doesn't have: left out, that stays as it is, and null takes it away. */
   async 'races.set'(c) {
     const db = c.env.DB, me = c.actor.account, { id } = c.params, { revision, plan, ...b } = c.body, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now); if (plan != null && bytes(JSON.stringify(plan)) > PLAN) throw new Refused('too_big', 'That pacing is too long to keep.');

@@ -61,22 +61,24 @@ const inMonth = (year: number, month: number, day: number) => { const last = new
 export type Short = 'last' | 'skip';
 /** Which of the two a source means. (A repeat that names its `day` always means the month's last, wherever it came from: that's what `day` is for.) */
 export const shortOf = (r: { source: string }): Short => /^(inflite|mail|statement|gen1-.*)$/.test(r.source) ? 'last' : 'skip';
-const END = '2200-01-01';
+const END = '2200-01-01', over = (d: string) => d.length !== 10 || d >= END;
+/** About how many days there are from one time to the next. */
+export const cycle = (r: Repeat) => ({ day: 1, week: 7, month: 31, year: 366 })[r.every] * Math.max(1, r.interval ?? 1);
 /** The days a repeat falls on, in order, from `from` on. `first` is always one of them. */
 export function* repeatDays(rule: Repeat, first: string, from = first, how: Short = 'last'): Generator<string> {
   const short = rule.day ? 'last' : how, every = Math.max(1, rule.interval ?? 1), y = Number(first.slice(0, 4)), m = Number(first.slice(5, 7)) - 1, meant = rule.day ?? Number(first.slice(8));
   const on = rule.every === 'week' && rule.on?.length ? [...new Set(rule.on)].sort((a, b) => a - b) : [weekday(first)], monday = addDays(first, 1 - weekday(first));
   // (a counted repeat has to be counted from its start; any other can begin near `from`)
-  const ahead = rule.count || from <= first ? 0 : daysFrom(first, from), long = { day: 1, week: 7, month: 31, year: 366 }[rule.every] * every;
+  const ahead = rule.count || from <= first ? 0 : daysFrom(first, from), long = cycle(rule);
   let n = 0;
   for (let k = Math.max(0, Math.floor(ahead / long) - 1); ; k++) {
     let days: string[];
     if (rule.every === 'day') days = [addDays(first, k * every)];
     else if (rule.every === 'week') days = on.map((d) => addDays(monday, k * every * 7 + d - 1));
-    else { const at = rule.every === 'month' ? inMonth(y, m + k * every, meant) : inMonth(y + k * every, m, meant); days = at.whole || short === 'last' ? [at.day] : []; if (at.day >= END) return; }
+    else { const at = rule.every === 'month' ? inMonth(y, m + k * every, meant) : inMonth(y + k * every, m, meant); days = at.whole || short === 'last' ? [at.day] : []; if (over(at.day)) return; }
     if (k === 0) days = [first, ...days.filter((d) => d > first)];
     for (const d of days) {
-      if ((rule.until && d > rule.until) || d >= END) return;
+      if ((rule.until && d > rule.until) || over(d)) return;
       if (d >= from) yield d;
       if (rule.count && ++n >= rule.count) return;
     }
@@ -104,8 +106,8 @@ export function happens(s: Span, zone: string, w: Window, o: { repeat?: Repeat; 
   const not = new Set((o.except ?? []).flatMap((x) => { const t = Date.parse(x); return Number.isNaN(t) ? [] : [s.starts === undefined && t % DAY === 0 ? dayOfWall(t) : dayAt(zone, t)]; }));
   const out: Once[] = [];
   if (s.starts === undefined) {
-    const long = s.allDayUntil && s.allDayUntil > first ? daysFrom(first, s.allDayUntil) : 0;
-    for (const day of repeatDays(o.repeat, first, addDays(w.fromDay, -long), o.short)) { if (day >= w.toDay) break; if (!not.has(day)) out.push({ day, allDay: day, ...(long ? { allDayUntil: addDays(day, long) } : {}) }); }
+    const long = s.allDayUntil && s.allDayUntil > first ? daysFrom(first, s.allDayUntil) : 0, back = Math.min(long, 2 * cycle(o.repeat));
+    for (const day of repeatDays(o.repeat, first, addDays(w.fromDay, -back), o.short)) { if (day >= w.toDay) break; if (!not.has(day)) out.push({ day, allDay: day, ...(long ? { allDayUntil: addDays(day, long) } : {}) }); }
     return out;
   }
   const wall = wallAt(zone, s.starts), clockStart = wall - wallOf(first), length = s.ends === undefined ? undefined : Math.max(0, s.ends - s.starts), wallLength = s.ends === undefined ? 0 : Math.max(0, wallAt(zone, s.ends) - wall);

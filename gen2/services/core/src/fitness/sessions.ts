@@ -5,7 +5,7 @@ import { iso, ms, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said as line } from '../journal.ts';
 import { reaches, visible } from '../spaces.ts';
-import { byOf, commit, contentOf, dataOf, detachQuietly, explain, findAll, journalled, toItem, type Row, type Write } from '../store.ts';
+import { byOf, canEdit, commit, contentOf, dataOf, detachQuietly, explain, findAll, journalled, toItem, type Row, type Write } from '../store.ts';
 import { quoted, sayChanged, sayMade } from '../words.ts';
 import { busy } from '../views/busy.ts';
 import { dayName, lengthOf } from '../views/say.ts';
@@ -96,8 +96,11 @@ async function put(c: Ctx, writes: Write[], rows: Parameters<typeof putRows>[1],
 }
 const blank = (c: Ctx, id: string): Row => ({ id, type: 'activity', title: '', space: c.actor.account, owner: c.actor.account, source: 'inflite', ref: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{"sport":"ride","planned":true}', because: null, mark: null, chip: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: null, gone: null });
 /** Puts what's asked for in one that's there. */
+/** One that's in a space they may only look at isn't theirs to change, though they made it. */
+const mayChange = async (c: Ctx, item: Row) => { if (!await canEdit(c.env.DB, c.actor, item.space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.'); };
 async function alter(c: Ctx, o: One, to: { workout?: Workout; day: string; starts: number | null; chosen?: boolean }): Promise<string> {
   const { row: r, item, zone, today } = o, old = workoutNow(r, item, o.was, o.n), workout = to.workout ?? old, changed = JSON.stringify(old) !== JSON.stringify(workout), again = r.state !== 'planned', why = changed || to.chosen ? CHOSEN : r.why ?? '';
+  await mayChange(c, item);
   const now: Row = changed || again ? itemOf(item, { workout, day: to.day, starts: to.starts, why, numbers: o.n }) : { ...item, starts: to.starts, ends: to.starts === null ? null : to.starts + (item.starts !== null && item.ends !== null ? item.ends - item.starts : Math.max(1, measured(workout, o.n).minutes) * MIN), all_day: to.starts === null ? to.day : null, all_day_until: null };
   const same = contentOf(now) === contentOf(item), writes: Write[] = []; let journal = ''; if (!same) { Object.assign(now, { version: item.version + 1, updated: +c.now }); const a = toItem(item, c.actor), b = toItem(now, c.actor), entry = explain(c, 'changed', item, now, changed ? old.name === workout.name ? `Changed ${quoted(b)}` : `Chose ${quoted(b)} instead of ${quoted(a)}` : sayChanged(a, b, zone, null)); journal = entry.id; writes.push({ was: item, now, entry }); }
   const also: D1PreparedStatement[] = []; if (same) { const e = { ...line(c, c.actor.account, `Kept ${quoted(toItem(item, c.actor))} as it is`, byOf(c.actor), c.actor.name), item: item.id }; journal = e.id; also.push(...journalled(c.env.DB, [e])); }
@@ -158,6 +161,7 @@ export const sessionViews: Pick<Views, 'session.get' | 'session.add' | 'session.
 const STATE = { completed: 'done', reduced: 'reduced', skipped: 'skipped' } as const;
 /** "Let the plan choose": the day is the plan's again, whether it was changed, moved or taken out. */
 async function giveBack(c: Ctx, o: One, day: string): Promise<string> {
+  await mayChange(c, o.item);
   const db = c.env.DB, me = c.actor.account, { row: r, item } = o; if (day < o.today) throw new Refused('cannot', 'That day has passed.'); if ((await settingsOf(db, me)).settings.plan.is === 'none') throw new Refused('cannot', 'You haven’t a plan to choose it. Start one first.');
   // (one they'd taken out is the plan's to put back, so it's marked as taken out by the plan)
   const e = { ...line(c, me, `Let your plan choose for ${dayName(day, o.today)}`, byOf(c.actor), c.actor.name), item: item.id }, also = journalled(db, [e]); if (!live(item)) await put(c, [], [], { drop: [r], also: [db.prepare('UPDATE items SET gone = deleted WHERE id = ?1 AND deleted IS NOT NULL').bind(r.id), ...also] });

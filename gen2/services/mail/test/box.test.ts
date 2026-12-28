@@ -1,7 +1,7 @@
 // The mailbox as someone uses it: lists, search, one conversation, files, addresses, and a mailbox that's connected.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eml, world, type World } from './fakes.ts';
+import { eml, world, type World, knowsMaya } from './fakes.ts';
 import { PICTURED } from './older.ts';
 import type { Actor } from '@inflite/contract';
 import { DAY, MIN } from '../src/env.ts';
@@ -79,7 +79,7 @@ test('an address is one each, kept for good, and never given to someone else aft
   await w.t.ok({ ...w.ada, via: 'system' }, 'mail.remove', { body: {} }); assert.equal(await code(w.t.call(eve, 'mail.claim', { body: { name: 'ada' } })), 'cannot'); assert.equal(await get(w), 'This address doesn’t exist.');
 });
 test('mail from a connected mailbox: once each, read where it was read, and its Sent as sent', async () => {
-  const w = await start(), sys = { ...w.ada, via: 'connector' as const }, box = (body: object) => w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body }); assert.equal((await w.ingest(w.ada, eml(), 'con_1', '1')).status, 404, 'not before it’s connected');
+  const w = await start(); await knowsMaya(w); const sys = { ...w.ada, via: 'connector' as const }, box = (body: object) => w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body }); assert.equal((await w.ingest(w.ada, eml(), 'con_1', '1')).status, 404, 'not before it’s connected');
   await box({ address: 'Ada@Post.example', name: 'Ada Marsh', state: 'on', host: 'imap.post.example' }); const raw = eml({ To: 'ada@post.example', Subject: 'From there' }), a = await w.ingest(w.ada, raw, 'con_1', '7'), b = await w.ingest(w.ada, raw, 'con_1', '7'); assert.deepEqual([a.body.fresh, b.body.fresh, a.body.id === b.body.id], [true, false, true]); assert.equal(a.after.tell?.[0]?.title, 'Maya Lane'); assert.ok(!b.after.tell?.length);
   const old = await w.ingest(w.ada, eml({ To: 'ada@post.example', Subject: 'Years ago', Date: 'Tue, 2 Jan 2018 10:00:00 +0000' }), 'con_1', '8', true); assert.ok(!old.after.tell?.length); const l = await list(w); assert.deepEqual(l.threads.map((t) => [t.subject, t.unread, t.at.slice(0, 4)]), [['From there', true, String(new Date().getUTCFullYear())], ['Years ago', false, '2018']]); assert.ok(l.threads[0]!.labels.includes('ada@post.example'));
   await w.ingest(w.ada, eml({ From: 'Ada <ada@post.example>', To: 'tom@reed.example', Subject: 'I wrote this' }), 'con_1', 's1', true, true); assert.deepEqual(await subjects(w, { box: 'sent' }), ['I wrote this']); await w.ingest(w.ada, eml({ From: 'Ada <ada@post.example>', To: 'tom@reed.example', Subject: 'Forged' }), 'con_1', '9'); assert.deepEqual([(await subjects(w, {})).includes('Forged'), await subjects(w, { box: 'sent' })], [true, ['I wrote this']], 'one that came in isn’t yours, whatever it says');
@@ -88,6 +88,12 @@ test('mail from a connected mailbox: once each, read where it was read, and its 
 test('a mailbox that’s disconnected takes its mail with it, and only its own', async () => {
   const w = await start(), sys = { ...w.ada, via: 'system' as const }; await get(w, { Subject: 'Stays' }); await w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body: { address: 'ada@post.example', state: 'on' } }); await w.ingest(w.ada, eml({ Subject: 'Goes' }), 'con_1', '1'); assert.equal((await list(w)).threads.length, 2);
   await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_1' } }); assert.deepEqual(await subjects(w, {}), ['Stays']); assert.deepEqual(await subjects(w, { q: 'goes' }), []); assert.equal(w.bucket.all.size, 2); assert.equal((await w.ingest(w.ada, eml(), 'con_1', '2')).status, 404, 'nothing more of its comes in'); assert.equal(await code(w.t.call(sys, 'mail.remove', { body: { mailbox: 'inflite' } })), 'not_found');
+});
+test('with the last of their addresses gone, so is who wrote to them, and what they’d decided about each', async () => {
+  const w = await start(), sys = { ...w.ada, via: 'system' as const }, db = w.env.DB, left = async (who = 'acc_ada') => (await db.prepare("SELECT (SELECT count(*) FROM senders WHERE account = ?1) + (SELECT count(*) FROM unwanted WHERE account = ?1) AS n").bind(who).first<number>('n'))!;
+  for (const id of ['con_1', 'con_2']) await w.t.ok(sys, 'mail.box', { params: { id }, body: { address: `${id}@post.example`, state: 'on' } }); await db.batch(['acc_ada', 'acc_tom'].flatMap((a) => [db.prepare("INSERT INTO senders (account, address, sort) VALUES (?1, 'shop@lane.example', 'updates')").bind(a), db.prepare("INSERT INTO unwanted (account, address, at) VALUES (?1, 'pest@lane.example', 1)").bind(a)]));
+  await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_1' } }); assert.equal(await left(), 2, 'they have others'); await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_2' } }); assert.equal(await left(), 2, 'and one of InFlite’s own');
+  await w.t.ok(sys, 'mail.box', { params: { id: 'con_3' }, body: { address: 'ada@post.example', state: 'on' } }); await db.prepare("DELETE FROM addresses WHERE account = 'acc_ada'").run(); await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_3' } }); assert.equal(await left(), 0); assert.equal(await left('acc_tom'), 2, 'nobody else’s');
 });
 test('what its bills came to goes with a mailbox, but not what another’s did', async () => {
   const w = await start(), sys = { ...w.ada, via: 'system' as const }, db = w.env.DB; await get(w, { Subject: 'Stays' }); await w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body: { address: 'ada@post.example', state: 'on' } }); await w.ingest(w.ada, eml({ Subject: 'Goes' }), 'con_1', '1');

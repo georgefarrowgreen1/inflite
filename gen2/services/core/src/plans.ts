@@ -115,6 +115,8 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     const starts = s.args?.starts as string, now: Row = { ...sensible(c, was, settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c))), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space');
       // (nor does an app put a vote to anyone by a change: what else is on it, or was cut from its line, would be theirs to read and never said to her)
       if (isApp(c.actor) && askedOf(now) !== null && (askedOf(now) !== askedOf(was) || now.space !== was.space || p.steps.slice(0, i).some((x) => x.do === 'create' && x.item?.id === id))) return wrong(VOTES, 'patch');
+    // (what an app can't see of a thing it can't say it's changing, so nobody would be told)
+    if (isApp(c.actor)) { const seen = item(now).data as object, raw = dataOf(now) as object; for (const k of Object.keys(s.patch?.data ?? {})) if (k in raw && !(k in seen)) return wrong('You can’t see that part of it, so you can’t change it.', `patch.data.${k}`); }
     const to = await place(now.space); rows.set(id, now);
     put(() => changedSaid(item(was), item(now), from, to, clock), shortSaid.changed(item(was), item(now), to), { target: id, ...(s.do === 'change' ? { patch: s.patch } : { args: { starts, version } }) });
   }

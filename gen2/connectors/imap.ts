@@ -82,7 +82,7 @@ export default connector({
       const sent = await m.sent(), boxes = [await look(m, 'inbox', 'INBOX', c.inbox, from), ...(sent ? [await look(m, 'sent', sent, c.sent, from)] : [])], picked = pick(boxes), got = new Map<Picked, Uint8Array>();
       for (const b of boxes) {
         const mine = picked.filter((p) => p.box === b); if (!mine.length) continue; await m.open(b.name);
-        for (const p of mine) { const raw = await m.message(p.uid, p.size > BIG); if (raw) got.set(p, p.size > BIG ? notice(raw, p.size) : raw); b.place.last = p.uid; }
+        for (const p of mine) { const raw = await m.message(p.uid, p.size > BIG, p.size); if (raw) got.set(p, p.size > BIG ? notice(raw, p.size) : raw); b.place.last = p.uid; }
       }
       for (const p of picked) { const raw = got.get(p); if (raw) await api.mail(raw, { uid: `${p.box.key === 'sent' ? 'sent:' : ''}${p.box.place.validity}:${p.uid}`, seen: p.seen || p.box.key === 'sent', sent: p.box.key === 'sent' }); }
       const more = boxes.some((b) => b.more || b.list.length > picked.filter((p) => p.box === b).length), kept = !api.mirror ? undefined : more ? c.step : await step(m, api, c.step, boxes[0]!.place);

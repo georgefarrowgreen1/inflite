@@ -8,7 +8,7 @@ import { asSystem, perform, refused, send } from './calls.ts';
 import { SESSION, SHOWS, brought, offered, onCards, session, withCards } from './card-tools.ts';
 import { listed, readOne } from './cards.ts';
 import type { World } from './env.ts';
-import { readUpTo, staying, stopped } from './guard.ts';
+import { counted, limitTo, readUpTo, staying, stopped } from './guard.ts';
 import { withJob, worked, works } from './jobs.ts';
 import { BY_OTHERS, MOST, OTHERS, TOO_MUCH, about, lean } from './lean.ts';
 import { NOW, asking, isNow, latest } from './mcp-now.ts';
@@ -125,6 +125,7 @@ export async function mcp(w: World, r: Request, a: Actor): Promise<Response> {
   const many = Array.isArray(m), all = many ? m as unknown[] : [m];
   if (!all.length || all.length > 20 || !all.every((x) => isAsk(x) || isAnswer(x))) return Response.json(failed(null, -32600, 'That isn’t a request this understands.'), { status: 400 });
   const asks = (all as Ask[]).filter((x) => isAsk(x) && x.id !== undefined); if (!asks.length) return new Response(null, { status: 202 });
-  const cards = brought(a, r), out = await Promise.all(asks.map((x) => answer(w, a, x, cards))), began = !a.held && asks.some((x) => x.method === 'initialize' && offered(a, x.params?.capabilities));
+  // (each of several counts as one asked by itself, and they're taken a few at a time)
+  const cards = brought(a, r), out: unknown[] = []; for (let i = 0; i < asks.length; i += 4) { if (i) await limitTo(w.env, 'mcp', counted(a), 120); out.push(...await Promise.all(asks.slice(i, i + 4).map((x) => answer(w, a, x, cards)))); } const began = !a.held && asks.some((x) => x.method === 'initialize' && offered(a, x.params?.capabilities));
   return Response.json(many ? out : out[0], began ? { headers: { [SESSION]: session() } } : undefined);
 }

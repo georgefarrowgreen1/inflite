@@ -59,7 +59,7 @@ export function wayOf(a: Asked): Way | null {
 }
 const HEAD = 64 * 1024;
 /** Every value of each header, from the top, each on one line. One that's cut off isn't there. */
-function headers(raw: Uint8Array): (k: string) => string[] {
+export function headers(raw: Uint8Array): (k: string) => string[] {
   const s = new TextDecoder().decode(raw.subarray(0, 4 * HEAD)), end = /\r?\n\r?\n/.exec(s), lines = (end ? s.slice(0, end.index) : s).replace(/\r?\n[ \t]/g, ' ').split(/\r?\n/); if (!end) lines.pop();
   return (k) => lines.flatMap((l) => { const i = l.indexOf(':'); return i > 0 && l.slice(0, i).trim().toLowerCase() === k ? [l.slice(i + 1).replace(/\s+/g, ' ').trim()] : []; });
 }

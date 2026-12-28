@@ -1,7 +1,7 @@
 // An invitation from a friend, and what the front door gives Chat about someone: their key, their name, and the one they go by there.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { lockChat } from '@inflite/crypto'; import { testActor } from '@inflite/server/testing.ts';
-import { carryOn, cookieOf, did, invited, join, joining, refused, who, world, type World } from './support/people.ts';
+import { carryOn, chatProof, cookieOf, did, invited, join, joining, refused, who, world, type World } from './support/people.ts';
 
 const web = (account: string) => testActor({ account, via: 'system', access: '', fresh: false }), chat = (w: World, account: string) => w.t.ok(web(account), 'keys.chat', { params: { account } });
 type Joined = { me: { account: string; role: string }; enter?: unknown; pal?: string };
@@ -23,7 +23,7 @@ test('whoever opens an invitation isn’t told it’s a friend’s, nor whose ac
 
 test('someone’s Chat key is the one conversations use: an older one once it’s been brought, and otherwise the account’s own', async () => {
   const w = world(), p = await join(w), a = await who(w, p), had = await chat(w, p.id); assert.deepEqual(had, { key: p.keys.keys.box, kem: p.keys.keys.kem, name: 'Maya', handle: 'x', gen1: a.gen1!.id });
-  const { sealed: { name: _, ...rest }, pub } = await lockChat(p.ak, 1, await older()); await w.t.ok(a, 'keys.seal', { params: { name: 'chat' }, body: { ...rest, pub } }); assert.notEqual(pub, had.key); assert.equal((await chat(w, p.id)).key, pub);
+  const l = await lockChat(p.ak, 1, await older()), { sealed: { name: _, ...rest }, pub } = l; await w.t.ok(a, 'keys.seal', { params: { name: 'chat' }, body: { ...rest, pub, proof: await chatProof(p.ak, p.keys.sealed, l) } }); assert.notEqual(pub, had.key); assert.equal((await chat(w, p.id)).key, pub);
   await w.t.ok(a, 'me.change', { body: { name: 'Maya Okafor' } }); assert.equal((await chat(w, p.id)).name, 'Maya Okafor');
 });
 test('someone from the older InFlite who hasn’t a key here yet has none to give, and is still told apart', async () => {

@@ -26,9 +26,9 @@ export function plainOf(s: string | undefined): string {
     .replace(TAG, (t) => /^<\/?(p|div|h[1-6]|ul|ol|blockquote|pre|table|tr)\b/i.test(t) ? '\n\n' : /^<(br|li|hr)\b/i.test(t) ? '\n' : '').replace(/&(#\d{1,7}|[a-z]+);/gi, (all, e: string) => NAMED[e.toLowerCase()] ?? all).replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 /** An address on the web, or nothing if it's anything else. */
-export const webOf = (s: string | undefined) => /^https?:\/\/[^\s/]\S*$/i.exec(s?.trim() ?? '')?.[0];
+export const webOf = (s: string | undefined) => { const w = /^https?:\/\/[^\s/]\S*$/i.exec(s?.trim() ?? '')?.[0]; return w && URL.canParse(w) ? w : undefined; };
 /** Where a place is on a map: its own spot when it's known, or a search for what it's called. */
-export const mapOf = (p: { lat: number; lon: number } | string) => typeof p === 'string' ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(p)}` : `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=16/${p.lat}/${p.lon}`;
+export const mapOf = (p: { lat: number; lon: number } | string) => typeof p === 'string' ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(p.replace(/[\uD800-\uDFFF]/gu, '\uFFFD'))}` : `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=16/${p.lat}/${p.lon}`;
 /** Where something is, as a way there. A meeting's address opens the meeting. */
 export function placeWay(said: string): Way { const web = webOf(said); return web ? { label: new URL(web).hostname.replace(/^www\./, ''), href: web, out: true } : { label: said, href: mapOf(said), out: true }; }
 

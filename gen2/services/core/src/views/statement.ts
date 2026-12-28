@@ -80,13 +80,14 @@ function latest(all: Left[], top = false): Left {
 
 /* ---- csv ---- */
 /** Rows of cells: quotes, doubled quotes, line breaks inside them, and any of the usual separators. */
+export const COLUMNS = 200; // (no bank's file has more, and every one of them is looked at)
 export function cells(text: string, by: string): string[][] {
-  const rows: string[][] = []; let row: string[] = [], cell = '', quoted = false, i = 0;
-  const end = () => { row.push(cell); cell = ''; }, line = () => { end(); if (row.some((c) => c.trim())) rows.push(row); row = []; };
+  const rows: string[][] = []; let row: string[] = [], cell = '', quoted = false, any = false, i = 0;
+  const end = () => { if (row.length < COLUMNS) row.push(cell); cell = ''; any = false; }, line = () => { end(); if (row.some((c) => c.trim())) rows.push(row); row = []; };
   for (; i < text.length; i++) {
     const c = text[i]!;
-    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
-    else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; } else if (c === by) end(); else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; line(); } else cell += c;
+    if (quoted) { if (c !== '"') { cell += c; any = true; } else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"' && !any) { quoted = true; cell = ''; } else if (c === by) end(); else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; line(); } else { cell += c; any ||= !!c.trim(); }
   }
   if (cell || row.length) line(); return rows;
 }
@@ -176,7 +177,7 @@ function readQif(text: string, o: Options): Statement {
 }
 function readText(text: string, o: Options): Statement {
   const all: Loose[] = []; let now: Partial<Loose> = {}; const end = () => { if (now.date) all.push({ date: now.date, amount: now.amount ?? '', payee: now.payee ?? '', balance: now.balance }); now = {}; };
-  for (const line of text.replaceAll('\u00a0', ' ').replaceAll('\ufffd', ' ').split(/\r\n|\r|\n/)) { const m = /^\s*(Date|Description|Amount|Balance):\s*(.*)$/i.exec(line); if (!m) continue; const k = m[1]!.toLowerCase(), v = m[2]!.trim(); if (k === 'date') { end(); now.date = v; } else if (k === 'description') now.payee = v; else if (k === 'amount') now.amount = v; else now.balance = v; }
+  for (const line of text.replaceAll('\u00a0', ' ').replaceAll('\ufffd', ' ').split(/\r\n|\r|\n/)) { const l = line.trim(), m = /^(Date|Description|Amount|Balance):/i.exec(l); if (!m) continue; const k = m[1]!.toLowerCase(), v = l.slice(m[0].length).trim(); if (k === 'date') { end(); now.date = v; } else if (k === 'description') now.payee = v; else if (k === 'amount') now.amount = v; else now.balance = v; }
   end(); return fromLoose('text', all, o);
 }
 

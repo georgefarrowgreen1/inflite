@@ -100,6 +100,8 @@ async function one(env: Env, c: Crossed, o: Older, w: Row, got: { m: OldMessage;
   const { account } = c, moved = hasMoved(c), had = parsed<Partial<Copied> & { aside?: true }>(w.raw, {}), before = had.row && had.place && !(moved && had.aside) ? had as Copied : null, at = [account, w.kind, w.ref] as const, stays = () => env.DB.prepare("UPDATE carried SET state = 'here' WHERE account = ?1 AND kind = ?2 AND ref = ?3 AND state IN ('found', 'stuck')").bind(...at).run();
   // (gone between being seen and being fetched, or now one of the other kind: the next look says)
   if (!got || (got.m.folder === 'drafts') !== (w.kind === 'draft')) { if (moved && before) await stays(); else if (!moved || had.aside) await forgotten(env, account, w.kind, [w.ref]); else await env.DB.prepare('DELETE FROM carried WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at).run(); return; }
+  // (tried from here on, so that one which stops the whole run isn't tried again every minute)
+  await env.DB.prepare('UPDATE carried SET tries = tries + 1, at = ?4 WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at, now + (AGAIN[w.tries + 1] ?? STUCK)).run();
   try {
     const { m, files } = got, is = await saysOf(m, files); let done: Copied;
     if (moved && w.kind === 'draft') { const d = await env.DB.prepare('SELECT state, body FROM messages WHERE account = ?1 AND id = ?2').bind(account, here(m.id)).first<{ state: string; body: string }>(); if (before ? d?.state !== 'draft' || d.body !== before.row.body : !!d) return void await stays(); }

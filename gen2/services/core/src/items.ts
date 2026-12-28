@@ -77,7 +77,10 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
     return { item: toItem(row, c.actor), linked: near.map((r) => brief(toItem(r, c.actor), c.actor.zone, c.actor.units)), weather, history: past };
   },
   // (an app may make up an id, to ask twice and have one thing, but only one like InFlite's own: there's no room in that for a word)
-  async 'items.make'(c) { if ((c.actor.via === 'app' || c.actor.via === 'token') && c.body.id && !LIKE_OURS.test(c.body.id)) throw new Refused('bad_request', 'An id is itm_, per_ or plc_ and then twenty random characters. Leave it out and InFlite gives it one.', { field: 'id' }); const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
+  async 'items.make'(c) {
+    // (nor does anyone take a name that what's brought from the older InFlite will have)
+    if (/^[a-z]+_[0-9a-f]{32}$/.test(c.body.id ?? '')) throw new Refused('bad_request', 'That id is kept for something else.', { field: 'id' });
+    if ((c.actor.via === 'app' || c.actor.via === 'token') && c.body.id && !LIKE_OURS.test(c.body.id)) throw new Refused('bad_request', 'An id is itm_, per_ or plc_ and then twenty random characters. Leave it out and InFlite gives it one.', { field: 'id' }); const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
   async 'items.change'(c) { const { item, journal } = await change(c, c.params.id, c.body); return { item, journal }; },
   async 'items.remove'(c) { const { journal, count } = await remove(c, c.params.id, c.query.version, {}, c.query.all); return { journal, count: count ?? 1 }; },
   async 'items.vote'(c) { return { item: (await vote(c, c.params.id, c.body.option, c.body.yes)).item }; },

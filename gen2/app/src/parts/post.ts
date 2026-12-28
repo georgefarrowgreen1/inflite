@@ -109,7 +109,7 @@ function backOf(j: Job, was: Before): Job[] {
   const now = () => ({ key: newId('key'), at: Date.now() });
   if (j.do === 'change') return [{ ...now(), do: 'change', thread: j.thread, body: backTo(was as AnswerOf<'mail.change'>['before'], j.body, Date.now()) }];
   if (j.do === 'read') { const ids = was as string[]; return Array.from({ length: Math.ceil(ids.length / 1000) }, (_, i): Job => ({ ...now(), do: 'read', body: { until: j.body.until, unread: true, threads: ids.slice(i * 1000, i * 1000 + 1000) } })); }
-  if (j.do === 'sender') { const b = was as AnswerOf<'mail.sender'>['before'], { address, sort, pictures, unwanted } = j.body; return [{ ...now(), do: 'sender', body: { address, ...(sort === undefined ? {} : { sort: b.sort }), ...(pictures === undefined ? {} : { pictures: b.pictures }), ...(unwanted === undefined ? {} : { unwanted: b.unwanted }) } }]; }
+  if (j.do === 'sender') { const b = was as AnswerOf<'mail.sender'>['before'], { address, sort, pictures, unwanted, known } = j.body; return [{ ...now(), do: 'sender', body: { address, ...(sort === undefined ? {} : { sort: b.sort }), ...(pictures === undefined ? {} : { pictures: b.pictures }), ...(unwanted === undefined && !known ? {} : { unwanted: b.unwanted }), ...(known === undefined ? {} : { known: !!b.known }) } }]; }
   if (j.do === 'wrong') return [{ ...now(), do: 'wrong', thread: j.thread, body: { ref: j.body.ref, undo: true } }]; return [];
 }
 /** All of it, however many asks that takes. Each has a key of its own, so a try that's cut short does nothing twice, and how far it's got is kept, to go on from or to put back. */

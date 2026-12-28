@@ -46,3 +46,4 @@ test('a run that went well past the longest of the last month is seen, and a rid
   assert.equal(Math.round(fit.longestRun([...lately, run(-31, 90)], key(0), n)), 6480); assert.ok(fit.runMetres(fit.workoutById('run-easy-40')!, n) > 5000);
   const flat = (tss: number, week = tss) => Array.from({ length: 60 }, (_, i) => ({ tss: i < 53 ? tss : week })); assert.equal(fit.weekSeen(flat(50))!.times, 1); assert.equal(fit.weekSeen(flat(50, 100))!.times, 2); assert.equal(fit.weekSeen(flat(2, 30)), null); assert.equal(fit.weekSeen(flat(50).slice(0, 20)), null);
 });
+test('a recording that says it was centuries ago isn’t a row for every day since', () => { assert.ok(fit.seriesSeen({}, new Date(1200, 0, 1).getTime(), key(0)).length < 15_000); });

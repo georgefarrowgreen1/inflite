@@ -23,7 +23,7 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
     db.prepare("DELETE FROM wraps WHERE kind = 'device' AND whose IN (SELECT id FROM sessions WHERE seen < ?1 OR created < ?2)").bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM sessions WHERE seen < ? OR created < ?').bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM tokens WHERE expires < ?').bind(now),
     db.prepare('DELETE FROM invites WHERE COALESCE(used, expires) < ?').bind(now - 30 * DAY), db.prepare('DELETE FROM events WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM once WHERE at < ?').bind(now - DAY),
     db.prepare('DELETE FROM notices WHERE at < ?').bind(now - 2 * DAY), db.prepare('DELETE FROM names WHERE until < ?').bind(now),
-    db.prepare('DELETE FROM email_undos WHERE expires < ?').bind(now), db.prepare('DELETE FROM email_changes WHERE expires < ?1 AND day < ?1 - ?2').bind(now, DAY), db.prepare("DELETE FROM reports WHERE state = 'closed' AND closed < ?").bind(now - 365 * DAY),
+    db.prepare('DELETE FROM email_undos WHERE expires < ?').bind(now), db.prepare('DELETE FROM email_changes WHERE expires < ?1 AND day < ?1 - ?2').bind(now, DAY), db.prepare("DELETE FROM reports WHERE state = 'closed' AND closed < ?1 OR at < ?1").bind(now - 365 * DAY),
     // (a way back in stays with the sign-in it made: that's what lets its first passkey be added)
     db.prepare('DELETE FROM backs WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = backs.session)').bind(now - DAY), db.prepare('DELETE FROM old_keys WHERE until < ?').bind(now),
     // (what somebody locked to an earlier key goes with it, as nothing can open it now, and the version before 2.5 would take it for a way in. `shut`: which key)

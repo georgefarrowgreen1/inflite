@@ -501,22 +501,44 @@ fn parse_int(s: &str, radix: u32) -> Option<u64> {
 pub fn escape_html(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in js::trim(s).chars() {
-        match c {
-            '<' => out.push_str("&#x3C;"),
-            '>' => out.push_str("&#x3E;"),
-            '"' => out.push_str("&#x22;"),
-            '\'' => out.push_str("&#x27;"),
-            '?' => out.push_str("&#x3F;"),
-            '&' => out.push_str("&#x26;"),
-            c => out.push(c),
-        }
+        push_escaped(&mut out, c);
     }
     out
 }
 
+fn push_escaped(out: &mut String, c: char) {
+    match c {
+        '<' => out.push_str("&#x3C;"),
+        '>' => out.push_str("&#x3E;"),
+        '"' => out.push_str("&#x22;"),
+        '\'' => out.push_str("&#x27;"),
+        '?' => out.push_str("&#x3F;"),
+        '&' => out.push_str("&#x26;"),
+        c => out.push(c),
+    }
+}
+
+/// The most of a plain part that's written as HTML: receive.ts keeps no more than this of a letter's words
+const MOST_PLAIN: usize = 2_000_000;
+
 /// postal-mime `textToHtml`
 pub fn text_to_html(s: &str) -> String {
-    format!("<div>{}</div>", escape_html(s).replace('\n', "<br />"))
+    // (no more of it than is ever kept: a letter can grow six times over in being written as HTML)
+    let mut end = s.len().min(MOST_PLAIN);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    let s = js::trim(s.get(..end).unwrap_or_default());
+    let mut out = String::with_capacity(s.len() + s.len() / 8 + 16);
+    out.push_str("<div>");
+    for c in s.chars() {
+        match c {
+            '\n' => out.push_str("<br />"),
+            c => push_escaped(&mut out, c),
+        }
+    }
+    out.push_str("</div>");
+    out
 }
 
 /// postal-mime 4 `decodeFlowedText` (RFC 3676 §4.1): a line is its quote marks, a space of stuffing and its content; a

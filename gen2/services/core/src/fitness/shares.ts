@@ -8,7 +8,7 @@ import type { Ctx, Env } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { clip } from '../views/say.ts';
 import { dayAt } from '../views/when.ts';
-import { STRAVA, alone } from './alone.ts';
+import { STRAVA, alone, outside } from './alone.ts';
 import { activityViews } from './activities.ts';
 
 type Core = Handlers<'core', Env>; type Outing = Awaited<ReturnType<Core['share.list']>>['outings'][number]; type Kudos = Outing['kudos'];
@@ -104,7 +104,7 @@ export const shareViews: Mine = {
     let past = { at: Number.isNaN(from) ? Number.MAX_SAFE_INTEGER : from, item: '', space: '' }; if (cur && !Number.isNaN(from)) past = await db.prepare(`SELECT s.at, s.item, s.space FROM json_each(?1) j JOIN fit_shares s ON s.item = json_extract(j.value, '$[0]') AND s.space = json_extract(j.value, '$[1]') WHERE s.at < ?2 AND s.space ${IN(3)} ORDER BY s.at, s.item DESC, s.space DESC LIMIT 1`).bind(JSON.stringify([1, 3, 5].flatMap((n) => cur[n] && cur[n + 1] ? [[cur[n], cur[n + 1]]] : [])), from, spaces).first<typeof past>() ?? past;
     const { results } = await db.prepare(`SELECT s.*, m.name, (SELECT count(*) FROM fit_words w JOIN members o ON o.space = w.space AND o.account = w.account WHERE w.item = s.item AND w.space = s.space AND w.account NOT ${IN(2)}) AS comments FROM ${SEEN} AND (s.at < ?3 OR s.at = ?3 AND (s.item, s.space) > (?4, ?5)) ORDER BY s.at DESC, s.item, s.space LIMIT ?6`).bind(spaces, hid, past.at, past.item, past.space, limit + 1).all<Share>();
     const page = results.slice(0, limit), kudos = await kudosOf(db, c.mine, hid, page), last = page.at(-1);
-    return { outings: page.map((s): Outing => { const d = JSON.parse(s.shown) as Shown; return { id: s.item, space: s.space, by: { account: s.account, name: s.name }, name: d.name, sport: d.sport, day: d.day, minutes: d.minutes, ...(d.distance === undefined ? {} : { distance: d.distance }), ...(d.climb === undefined ? {} : { climb: d.climb }), indoor: d.indoor, ...(d.shape ? { shape: d.shape } : {}), words: s.words, kudos: kudos(s), comments: s.comments, mine: s.account === c.mine, at: `${iso(s.at).slice(0, 10)}T00:00:00.000Z` }; }),
+    return { outings: page.map((s): Outing => { const d = JSON.parse(s.shown) as Shown; return { id: s.item, space: s.space, by: { account: s.account, name: s.name }, name: d.name, sport: d.sport, day: d.day, minutes: d.minutes, ...(d.distance === undefined ? {} : { distance: d.distance }), ...(d.climb === undefined ? {} : { climb: d.climb }), indoor: d.indoor, ...(d.shape && !outside(c.actor) ? { shape: d.shape } : {}), words: s.words, kudos: kudos(s), comments: s.comments, mine: s.account === c.mine, at: `${iso(s.at).slice(0, 10)}T00:00:00.000Z` }; }),
       next: results.length > limit && last ? cursorOf(iso(last.at).slice(0, 10), ...page.slice(-3).flatMap((s) => [s.item, s.space])) : null };
   },
   async 'share.kudos'(c) {

@@ -120,3 +120,13 @@ test('how someone may be reached: only a proved address, what they’ve chosen, 
   await own(w, p); assert.equal((await reach()).email, OLD); const waits = (at: number | null) => w.db.prepare('UPDATE accounts SET waiting = ? WHERE id = ?').bind(at, p.id).run(); await waits(1); assert.equal((await reach()).email, null, 'nor whoever has never come, who doesn’t know there’s an account here'); await waits(null); assert.equal((await reach()).email, OLD);
   assert.equal(await refused(w.t.call(a, 'identity.reach')), 'not_found', 'only InFlite itself may ask'); assert.equal(await refused(w.t.call(system('acc_nobody'), 'identity.reach')), 'not_found');
 });
+test('put back in Settings, the address in between is given no way to come back', async (t) => {
+  const c = clock(t), w = world(), p = await join(w); await own(w, p); const a = await who(w, p); assert.ok(await changed(w, a, 'theirs@else.example')); c.on(MIN); assert.equal(await changed(w, a, OLD), undefined); assert.equal(await addressOf(w, p), OLD); c.on(MIN); assert.ok(await changed(w, a, NEW), 'any other change has one, as ever');
+});
+test('“This wasn’t me”, confirmed: an address put there these last days gets nobody in, and only the first way back is left', async (t) => {
+  const c = clock(t), w = world(), p = await join(w); await own(w, p); const a = await who(w, p), first = await changed(w, a, 'theirs@else.example'); c.on(MIN); const second = await changed(w, a, 'theirs.too@else.example'); c.on(MIN); await confirm(w, p); await w.t.ok(await who(w, p), 'access.notme');
+  // (with nothing else of theirs left to get in by, which is when a code is sent)
+  const bare = async (x: World) => { for (const t of ['passkeys', 'wraps']) await x.db.prepare(`DELETE FROM ${t}`).run(); }; await bare(w);
+  const r = await w.t.ok(null, 'signin.code', { body: { email: 'theirs.too@else.example' } }); assert.equal(r.post, undefined, 'no code goes to it'); assert.deepEqual(await w.t.ok(null, 'email.undo', { body: { code: second! } }), { email: null }); assert.equal((await w.t.ok(null, 'email.undo', { body: { code: first! } })).email, OLD);
+  const v = world(), q = await join(v); await own(v, q); await confirm(v, q); await v.t.ok(await who(v, q), 'access.notme'); await bare(v); assert.ok((await v.t.ok(null, 'signin.code', { body: { email: OLD } })).post, 'one that’s been theirs all along works as before');
+});

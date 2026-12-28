@@ -4,7 +4,7 @@ import type { ItemData } from '@inflite/contract';
 import { current } from './day.ts';
 import { money } from './say.ts';
 import { payeeKey } from './statement.ts';
-import { addDays, dayOfWall, daysFrom, nextDay, repeatDays, wallOf, weekday, type Repeat, type Short } from './when.ts';
+import { cycle, addDays, dayOfWall, daysFrom, nextDay, repeatDays, wallOf, weekday, type Repeat, type Short } from './when.ts';
 
 /* ---- payees ---- */
 const NOISE = new Set(['the', 'and', 'ltd', 'plc', 'limited', 'bill', 'payment', 'direct', 'debit', 'card', 'com', 'www', 'services', 'service', 'group']);
@@ -31,7 +31,9 @@ const FAR = 60;
 /** The days of it that are over with, the latest first, and the one it's waiting for: a subscription takes itself, so its next. */
 export function daysOf({ data: d, paidOn, how }: Round, today: string): { now: string | null; days: string[] } {
   if (!d.due || !d.repeat) return { now: null, days: [] }; const due = d.due, waits = current(due, d.repeat, paidOn, how), now = d.kind === 'subscription' && (!waits || waits < today) ? nextDay(d.repeat, due, addDays(today, -1), how) : waits, days: string[] = [];
-  for (const x of repeatDays(d.repeat, due, due, how)) { if (now ? x >= now : x > (paidOn ?? due)) break; days.push(x); if (days.length > FAR) days.shift(); }
+  // (only as far back as will be kept: one that began very long ago isn't gone through day by day)
+  const to = now ?? paidOn ?? due, most = (FAR + 2) * cycle(d.repeat), from = daysFrom(due, to) > most ? addDays(to, -most) : due;
+  for (const x of repeatDays(d.repeat, due, from, how)) { if (now ? x >= now : x > (paidOn ?? due)) break; days.push(x); if (days.length > FAR) days.shift(); }
   days.reverse(); for (const x of daysBefore(d.repeat, due, how)) { if (days.length >= FAR) break; days.push(x); } return { now, days };
 }
 
@@ -103,12 +105,12 @@ export function regular(payments: Paid[], bills: Pick<Round, 'title' | 'data'>[]
   };
   // Those who are plainly one payee, less the numbers a bank puts after it, and only then those who sound it: "Acme Prime" is found before it's lost among everything else from Acme.
   for (const loose of [false, true]) {
-    const groups: Group[] = [], by = new Map<string, Group>();
+    const groups: Group[] = [], by = new Map<string, Group>(), keyed = new Map<string, number>(), wordy = new Map<string, number>(); /* (the first with each key, and with each word: not looked through one by one, for each) */ const index = (m: Map<string, number>, k: string) => { if (!m.has(k)) m.set(k, groups.length); };
     for (const p of all) if (left.has(p)) {
-      const at = `${p.currency} ${p.payee}`; let g = by.get(at);
+      const named = `${p.currency} ${p.payee}`; let g = by.get(named);
       if (!g) {
-        const raw = payeeKey(p.payee), key = raw.replace(/\d+/g, '') || raw, said = words(p.payee); g = groups.find((x) => x.currency === p.currency && (x.key === key || (loose && (runsOn(x.key, key) || [...said].some((w) => x.said.has(w))))));
-        if (!g) groups.push(g = { currency: p.currency, key, said, its: [] }); by.set(at, g);
+        const raw = payeeKey(p.payee), key = raw.replace(/\d+/g, '') || raw, said = words(p.payee), at = [keyed.get(`${p.currency} ${key}`), ...(loose ? [...[...said].map((w) => wordy.get(`${p.currency} ${w}`)), ...(groups.length <= 1000 ? [groups.findIndex((x) => x.currency === p.currency && runsOn(x.key, key))] : [])] : [])].filter((n): n is number => n !== undefined && n >= 0);
+        g = at.length ? groups[Math.min(...at)] : undefined; if (!g) { index(keyed, `${p.currency} ${key}`); for (const w of said) index(wordy, `${p.currency} ${w}`); groups.push(g = { currency: p.currency, key, said, its: [] }); } by.set(named, g);
       }
       g.its.push(p);
     }

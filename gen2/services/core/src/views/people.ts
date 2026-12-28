@@ -21,7 +21,7 @@ export interface Elsewhere { space: string; emails: string[]; phones: string[]; 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A number's last nine digits, which is all that +44 7700 900123 and 07700 900123 have in common. */
 const dial = (s: string) => { const d = s.replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
-const once = (all: string[], key: (s: string) => string) => all.filter((x, i) => all.findIndex((y) => key(y) === key(x)) === i).slice(0, 20);
+const once = (all: string[], key: (s: string) => string) => { const had = new Set<string>(), out: string[] = []; for (const x of all) { const k = key(x); if (had.has(k)) continue; had.add(k); out.push(x); if (out.length === 20) break; } return out; };
 /** "Maya" and "Maya Okafor" could be one person; "Maya Okafor" and "Ada Okafor", who share an address, couldn't. */
 const couldBe = (a: string, b: string) => { const [x, y] = [plain(a), plain(b)]; return x === y || (x !== '' && y !== '' && (y.startsWith(`${x} `) || x.startsWith(`${y} `))); };
 
@@ -54,7 +54,7 @@ export async function everyone(env: Env, actor: Actor, now: number): Promise<Som
   // (that there were others is as much to say as who)
   const left = (r: Row, same?: string[]) => { const those = same?.filter((x) => goes(r, x)); return those && (those.length || actor.spaces === undefined) ? { same: those } : {}; };
   const rows = all.filter(({ d }) => d.account !== actor.account).map(({ r, d: { account, same, ...d } }) => ({ r, d: { ...d, ...(account && goes(r, account) ? { account } : {}), ...left(r, same) } as Person })), up = new Map<string, string>(), said = new Map(rows.map(({ r, d }) => [r.id, d]));
-  const top = (x: string): string => { const p = up.get(x) ?? x; if (p === x) return x; const t = top(p); up.set(x, t); return t; }, tie = (a: string, b: string) => { const [x, y] = [top(a), top(b)]; if (x !== y) up.set(y, x); };
+  const top = (x: string): string => { let t = x; for (let p = up.get(t); p !== undefined && p !== t; p = up.get(t)) t = p; for (let p = up.get(x); p !== undefined && p !== t; p = up.get(x)) { up.set(x, t); x = p; } return t; }, tie = (a: string, b: string) => { const [x, y] = [top(a), top(b)]; if (x !== y) up.set(y, x); };
   // first what's been said outright, and whose account that makes each of them
   interface Whose { account: string; /** you said so, not someone else in a space */ yours: boolean }
   const whose = new Map<string, Whose>(), says = rows.flatMap(({ r, d }) => { const to = [...(d.account ? [d.account] : []), ...d.same ?? []]; for (const x of to) tie(x, r.id); return to.filter((x) => x === d.account || members.has(x)).map((account) => ({ id: r.id, account, yours: own(r) })); });
@@ -62,7 +62,7 @@ export async function everyone(env: Env, actor: Actor, now: number): Promise<Som
   // then what they share. (that never brings one of your people an account that only someone else says is theirs)
   interface One { id: string; name: string; source: string }
   const fits = (a?: Whose, b?: Whose) => a?.account === b?.account || (!a && b!.yours) || (!b && a!.yours);
-  const seen = new Map<string, One[]>(), near = (key: string, me: One, ok: (o: One) => boolean) => { const had = seen.get(key) ?? []; for (const o of had) { const a = whose.get(top(o.id)), b = whose.get(top(me.id)); if (!ok(o) || !fits(a, b)) continue; tie(o.id, me.id); const w = a ?? b; if (w) whose.set(top(me.id), w); break; } seen.set(key, [...had, me]); };
+  const seen = new Map<string, One[]>(), near = (key: string, me: One, ok: (o: One) => boolean) => { const had = seen.get(key) ?? []; for (const o of had) { const a = whose.get(top(o.id)), b = whose.get(top(me.id)); if (!ok(o) || !fits(a, b)) continue; tie(o.id, me.id); const w = a ?? b; if (w) whose.set(top(me.id), w); break; } if (had.length < 200) had.push(me); seen.set(key, had); };
   for (const { r, d } of rows) {
     const me = { id: r.id, name: r.title, source: `${r.source}|${r.space}` }, k = d.kind;
     for (const e of d.emails) near(`${k}:${e.toLowerCase()}`, me, (o) => couldBe(o.name, r.title)); for (const p of d.phones) if (dial(p)) near(`${k}:${dial(p)}`, me, (o) => couldBe(o.name, r.title));
@@ -168,7 +168,7 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
 };
 /** "Shared with you": the trips, notes and lists in the spaces you share, the ones touched last first. */
 async function sharedWithYou(db: D1Database, actor: Actor, now: number): Promise<Brief[]> {
-  const spaces = (await visible(db, actor)).slice(1); if (!spaces.length) return [];
-  const { results } = await db.prepare(`SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('trip', 'document')${written(actor, 'i.id') || " AND NOT EXISTS (SELECT 1 FROM items f WHERE f.id = json_extract(i.data, '$.folder') AND f.deleted IS NULL AND f.space = i.space)"} ORDER BY updated DESC LIMIT 30`).bind(JSON.stringify(spaces)).all<Row>();
+  const spaces = (await visible(db, actor)).slice(1); const kinds = (['trip', 'document'] as const).filter((t) => mayRead(actor, t)); if (!spaces.length || !kinds.length) return [];
+  const { results } = await db.prepare(`SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN (SELECT value FROM json_each(?2))${written(actor, 'i.id') || " AND NOT EXISTS (SELECT 1 FROM items f WHERE f.id = json_extract(i.data, '$.folder') AND f.deleted IS NULL AND f.space = i.space)"} ORDER BY updated DESC LIMIT 30`).bind(JSON.stringify(spaces), JSON.stringify(kinds)).all<Row>();
   const a = await around(db, actor, results, now); return results.map((r) => sharedRow(r, actor, a, now));
 }

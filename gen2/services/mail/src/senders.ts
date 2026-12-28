@@ -25,8 +25,8 @@ export function placed(db: D1Database, account: string, o: { id: string } | { fr
 /* ---- what's been decided about one ---- */
 type Decided = AnswerOf<'mail.sender'>['before'];
 /** What a row says. Someone in Spam has no pictures shown, whatever was decided before that; let back in, it's as it was. */
-interface Said { sort: Decided['sort']; pictures: number | null; unwanted: number }
-const SAID = 's.sort, s.pictures, EXISTS (SELECT 1 FROM unwanted u WHERE u.account = ?1 AND u.address = t.address) AS unwanted', decided = (r: Said | null): Decided => ({ sort: r?.sort ?? null, pictures: !!r?.pictures && !r.unwanted, unwanted: !!r?.unwanted });
+interface Said { sort: Decided['sort']; pictures: number | null; unwanted: number; known: number | null }
+const SAID = 's.sort, s.pictures, s.known, EXISTS (SELECT 1 FROM unwanted u WHERE u.account = ?1 AND u.address = t.address) AS unwanted', decided = (r: Said | null): Decided => ({ sort: r?.sort ?? null, pictures: !!r?.pictures && !r.unwanted, unwanted: !!r?.unwanted, ...(r?.known ? { known: true } : {}) });
 const saidOf = (db: D1Database, account: string, address: string) => db.prepare(`SELECT ${SAID} FROM (SELECT ?2 AS address) t LEFT JOIN senders s ON s.account = ?1 AND s.address = t.address`).bind(account, address).first<Said>().then(decided);
 /** The name they last used, by a message nothing's wrong with. */
 const named = (address: string) => `(SELECT n.from_name FROM messages n ${FROM} WHERE n.account = ?1 AND n.from_address = ${address} AND n.state = 'received' AND n.doubt = 0 AND n.from_name <> '' ORDER BY n.at DESC LIMIT 1)`;
@@ -48,7 +48,8 @@ async function decide(c: Context<'mail.sender', Env>): Promise<AnswerOf<'mail.se
     // (asked for again, or by two at once, what's here still ends as the last one says)
     b.sort !== undefined && placed(db, mine, { from: address }),
     // (nothing's decided about them any more, and they've never been written to: there's no more to say)
-    db.prepare('DELETE FROM senders WHERE account = ?1 AND address = ?2 AND sort IS NULL AND pictures = 0 AND used = 0').bind(mine, address)] : [];
+    db.prepare('DELETE FROM senders WHERE account = ?1 AND address = ?2 AND sort IS NULL AND pictures = 0 AND used = 0 AND known = 0').bind(mine, address)] : [];
+  if (b.known !== undefined) ops.push(...letIn(db, mine, address, b.known)); if (b.known && b.unwanted === undefined) ops.push(db.prepare('DELETE FROM unwanted WHERE account = ?1 AND address = ?2').bind(mine, address));
   if (b.unwanted !== undefined) ops.push(b.unwanted ? db.prepare('INSERT INTO unwanted (account, address, at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING').bind(mine, address, +c.now) : db.prepare('DELETE FROM unwanted WHERE account = ?1 AND address = ?2').bind(mine, address));
   if (ops.length) { await together(db, ops); c.touch(mine, 'mail'); } return { before };
 }
@@ -65,12 +66,20 @@ export async function aboutOf(env: Env, account: string, thread: string): Promis
   return { address: m.from_address, name: m.from_name, sort: said.sort, pictures: said.pictures, sure: proved === 1, stop, ...(seen?.n ? { opened: { of: seen.n, read: seen.opened } } : {}) };
 }
 
+/** They're known from now on, and what's here from them is as anyone's; or that's taken back, and it's as it was. For a batch. */
+export const letIn = (db: D1Database, account: string, address: string, known = true): D1PreparedStatement[] => [
+  known ? db.prepare('INSERT INTO senders (account, address, known) VALUES (?1, ?2, 1) ON CONFLICT (account, address) DO UPDATE SET known = 1').bind(account, address) : db.prepare('UPDATE senders SET known = 0 WHERE account = ?1 AND address = ?2').bind(account, address),
+  db.prepare('UPDATE messages INDEXED BY messages_sender SET fine = ?3 WHERE account = ?1 AND from_address = ?2 AND state = \'received\' AND (stranger = 1 OR wary IS NOT NULL)').bind(account, address, Number(known)),
+  ...(known ? [] : [db.prepare('DELETE FROM senders WHERE account = ?1 AND address = ?2 AND sort IS NULL AND pictures = 0 AND used = 0').bind(account, address)])];
+
 /* ---- whom they write to ---- */
 const WHO = "lower(json_extract(p.value, '$.address'))", EACH = `${WHO} AS address, max(coalesce(json_extract(p.value, '$.name'), '')) AS name, max(m.at) AS last`;
 /** Everyone a message that's gone was to. */
 const went = (from: string) => `FROM messages m ${from}, json_each(json_array(json(m.to_json), json(m.cc_json), json(m.bcc_json))) l, json_each(l.value) p WHERE m.account = ?1 AND m.state = 'sent' AND m.state <> 'received' AND ${written('m')} AND ${WHO} LIKE '_%@_%'`, WENT = went('INDEXED BY messages_state');
 /** One has gone: whom it went to is remembered, to be suggested even once it's been deleted. For the batch that says it's sent, after that. */
 export const wrote = (db: D1Database, account: string, id: string): D1PreparedStatement => db.prepare(`INSERT INTO senders (account, address, name, used, last) SELECT ?1, address, name, 1, last FROM (SELECT ${EACH} ${went('')} AND m.id = ?2 GROUP BY 1) WHERE 1 ON CONFLICT (account, address) DO UPDATE SET used = used + 1, last = max(last, excluded.last), name = CASE WHEN senders.name = '' THEN excluded.name ELSE senders.name END`).bind(account, id);
+/** Whoever they've written to isn't new to them. Beside `wrote`. */
+export const metNow = (db: D1Database, account: string, id: string): D1PreparedStatement => db.prepare(`UPDATE messages SET stranger = 0 WHERE account = ?1 AND state = 'received' AND stranger = 1 AND from_address IN (SELECT ${WHO} ${went('')} AND m.id = ?2)`).bind(account, id);
 /** Whether they've ever written to this address: by what's remembered, or by what's still here from before that, or from another mail app. */
 export const writesTo = async (db: D1Database, account: string, address: string): Promise<boolean> => !!(await db.prepare(`SELECT 1 WHERE EXISTS (SELECT 1 FROM senders WHERE account = ?1 AND address = ?2 AND used > 0) OR EXISTS (SELECT 1 ${WENT} AND ${WHO} = ?2)`).bind(account, lower(address)).first());
 /** Whom they write to, lately first; or only those they've decided something about, with those who are only in Spam last: there may be more of them than there's room for. */

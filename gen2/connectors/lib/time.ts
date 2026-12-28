@@ -35,7 +35,7 @@ const WINDOWS: Record<string, string> = Object.fromEntries(`GMT Standard Time=Eu
 /** A zone this machine knows, from however a calendar names it, or null. */
 export function zoneNamed(name: string | undefined): string | null {
   if (!name || name.length > 100) return null;
-  if (WINDOWS[name]) return WINDOWS[name];
+  if (Object.hasOwn(WINDOWS, name)) return WINDOWS[name]!;
   if (/^[A-Za-z]/.test(name) && isZone(name)) return name;
   // ("/freeassociation.sourceforge.net/Europe/London", "/mozilla.org/20050126_1/Europe/London")
   const tail = /([A-Za-z_]+\/[A-Za-z_+-]+(?:\/[A-Za-z_]+)?)$/.exec(name)?.[1];

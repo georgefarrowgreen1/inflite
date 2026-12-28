@@ -31,7 +31,7 @@ test('nor does one from someone in it that has another key for somebody', () => 
 }));
 test('someone who leaves is off it, and back on it only by a new one', () => run([MAYA, TOM, ADA], async (w) => {
   const { id, list } = await grouped(w, [MAYA, TOM, ADA]), maya = await device(w, MAYA), tom = await device(w, TOM), ada = await device(w, ADA); await w.ok(TOM, 'chat.out', { params: { id, account: TOM }, body: {} });
-  for (const d of [maya, ada]) { await d.look(); assert.deepEqual([state(d, id), await who(d, id), (await held(d, id))!.n], ['right', [ADA, MAYA], 2]); } await tom.look(); assert.deepEqual(await held(tom, id), { n: 2, all: [] }, 'they keep the number, and nobody'); assert.ok('why' in await tom.groups.toward(id));
+  for (const d of [maya, ada]) { await d.look(); assert.deepEqual([state(d, id), await who(d, id), (await held(d, id))!.n], ['right', [ADA, MAYA], 2]); } await tom.look(); const left = (await held(tom, id)) as { n: number; all: unknown[]; had?: { account: string }[] }; assert.deepEqual([left.n, left.all, left.had!.map((p) => p.account).sort()], [2, [], [ADA, MAYA, TOM].sort()], 'they keep the number, nobody in it, and who there was, as only one of them can put him back'); assert.ok('why' in await tom.groups.toward(id));
   await w.ok(MAYA, 'chat.add', { params: { id, account: TOM }, body: { join: await w.join(w.mine(MAYA), id, 3, list) } }); for (const d of [tom, maya, ada]) { await d.look(); assert.deepEqual([state(d, id), (await held(d, id))!.n, (await who(d, id))!.length], ['right', 3, 3], d.account); d.stop(); }
 }));
 test('a friend who comes across with the same key is the same person, with another isn’t', () => run([MAYA, ADA], async (w) => {
@@ -88,4 +88,10 @@ test('a key that changes while the last one’s still being looked at is asked a
   const chat = await w.pair(MAYA, TOM), maya = await device(w, MAYA, { deaf: true }), get = maya.kept.get; await w.pair(MAYA, ADA); let on = () => {}, held = false; const slow = new Promise<void>((ok) => { on = ok; });
   maya.kept.get = async <T>(name: string) => { const v = await get<T>(name); if (name === 'keys' && !held) { held = true; await slow; } return v; }; await maya.wire.look(); await until(() => held, 'hers to be looked at'); await w.enter(TOM, await newKey()); await maya.wire.look(); on(); await maya.groups.settled();
   assert.equal(maya.groups.changed(TOM), true); assert.deepEqual(await maya.groups.toward(chat), { why: 'key' }); assert.equal(maya.groups.changed(ADA), false); maya.stop();
+}));
+test('a chat of two stays with whoever it began with: nobody InFlite adds to it, or puts in their place, is sealed for or given a voice', () => run([MAYA, TOM, ADA], async (w) => {
+  const id = await w.pair(MAYA, TOM), maya = await device(w, MAYA); assert.deepEqual(Object.keys((await maya.groups.toward(id) as { to: object }).to).sort(), [MAYA, TOM].sort()); assert.ok(await maya.groups.was(id, 'z', { account: TOM, key: '' })); assert.ok(!await maya.groups.was(id, 'z', { account: ADA, key: w.mine(ADA).key }));
+  await w.pair(MAYA, ADA); await maya.look(); const row = (await maya.db.get('chats', id))!, ada = { ...row.people.find((p) => p.account === TOM)!, account: ADA };
+  for (const people of [[...row.people, ada], row.people.map((p) => p.account === TOM ? ada : p)]) { await maya.db.write([{ in: 'chats', put: { ...row, people } }]); await maya.groups.settled(); assert.deepEqual(await maya.groups.toward(id), { why: 'who' }); }
+  await maya.db.write([{ in: 'chats', put: row }]); await maya.groups.settled(); assert.ok('to' in await maya.groups.toward(id)); maya.stop();
 }));

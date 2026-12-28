@@ -4,6 +4,7 @@ import { Instant, Refused, RouteBy, may, type Actor, type AnswerOf, type Plan as
 import { z } from 'zod';
 import { asSystem, send } from './calls.ts';
 import type { World } from './env.ts';
+import { counted, limitTo } from './guard.ts';
 
 type Step = z.infer<typeof PlanOut>['steps'][number]; type Said = AnswerOf<'routes.said'>; type Found = AnswerOf<'weather.find'>['places'][number];
 const place = z.string().trim().min(1).max(100);
@@ -28,6 +29,8 @@ const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').trim().t
 /** The planner's roads are the United Kingdom's, so a place of that name anywhere else is another place. */
 const near = (p: { lat: number; lon: number }) => p.lat > 49.8 && p.lat < 61 && p.lon > -8.7 && p.lon < 1.9;
 const wrong = (message: string, field: string): never => { throw new Refused('bad_request', message, { field }); };
+/** A place by its name, as whoever's asking: it comes out of what people's own looking is allowed, and not of what's kept back for everybody's forecasts. */
+const looked = async (w: World, a: Actor, q: string) => { await limitTo(w.env, 'weather.find', counted(a), 60); return send(w, 'weather.find', a, { query: { q } }); };
 /** Each place as one there is. Of several with a name, it's the ones that are closest together: whoever says Holt and then Blakeney means the Holt that's by Blakeney. */
 async function spots(w: World, a: Actor, all: { said: string; field: string }[]): Promise<Spot[]> {
   const words = all.map((x) => plain(x.said)), known = may(a, 'weather:read') ? (await send(w, 'weather.places', asSystem(a))).places : [], names = [...new Set(all.map((x) => x.said))];
@@ -35,7 +38,7 @@ async function spots(w: World, a: Actor, all: { said: string; field: string }[])
     const word = plain(said), at = /^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(said); if (at) return [said, [{ name: '', full: said, lat: Number(at[1]), lon: Number(at[2]) }]];
     if (word === 'home') { const h = known.find((p) => p.home); return [said, h ? [{ name: 'Home', full: 'Home', lat: h.lat, lon: h.lon }] : []]; }
     const own = known.find((p) => plain(p.label) === word); if (own) return [said, [{ name: own.label, full: `${own.label}, saved in Weather`, lat: own.lat, lon: own.lon }]];
-    const [first, ...rest] = said.split(',').map((s) => s.trim()), county = plain(rest.join(' ')); if (!first || first.length < 2) return [said, []]; const found = (await send(w, 'weather.find', asSystem(a), { query: { q: first } })).places.filter(near);
+    const [first, ...rest] = said.split(',').map((s) => s.trim()), county = plain(rest.join(' ')); if (!first || first.length < 2) return [said, []]; const found = (await looked(w, a, first)).places.filter(near);
     const within = county ? found.filter((p) => plain([p.area, p.detail].join(' ')).includes(county)) : found; return [said, (within.length ? within : county ? [] : found).map((p: Found) => ({ name: p.label, full: [p.label, p.area ?? p.detail].filter(Boolean).join(', '), lat: p.lat, lon: p.lon }))];
   })));
   for (const [i, x] of all.entries()) if (!could.get(x.said)!.length) wrong(words[i] === 'home' ? may(a, 'weather:read') ? `InFlite doesn’t know where home is. ${a.name} can say in Weather, or give the name of the place.` : 'You can’t see where home is. Ask for the name of the place.' : `There’s no place called “${x.said}” that InFlite knows in the UK. Try a town or village near it, or its latitude and longitude.`, x.field);

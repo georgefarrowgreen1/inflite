@@ -86,7 +86,9 @@ function turn(r: Rule, start: number, k: number): { days: number[]; from: number
 /** Every start between two walls, as walls. A rule this can't read happens once, at its start. */
 export function expand(rule: string, start: number, zone: string | null, from: number, to: number, work: Work = enough()): number[] {
   const r = read(rule, start, zone), out: number[] = []; if (!r) return start >= from && start < to ? [start] : [];
-  const clock = start - wallOf(dayOf(start)), length = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[r.freq] * r.every, by = r.days?.length ?? 0, each = { DAILY: 1, WEEKLY: 1, MONTHLY: 2 + by, YEARLY: 12 + 12 * by }[r.freq];
+  const clock = start - wallOf(dayOf(start)), length = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[r.freq] * r.every, by = r.days?.length ?? 0, lists = Math.ceil(((r.monthDays?.length ?? 0) + (r.pos?.length ?? 0) + (r.yearDays?.length ?? 0)) / 4), months = r.months?.length ?? 0;
+  // (what each turn costs is what it goes through: a rule can list hundreds of days in every month there is)
+  const each = { DAILY: 1 + Math.ceil(by / 7) + lists, WEEKLY: 1 + by + lists, MONTHLY: 2 + by + lists, YEARLY: (months || 12) * (1 + by + lists) }[r.freq];
   let n = 0; const give = (w: number) => { if (w > r.until || w >= to || n >= r.count) return false; n++; if (w >= from) out.push(w); return true; };
   if (!give(start)) return out;
   // (one that's counted is counted from its start; any other can begin near the window. A rule that never comes true stops at its twenty thousandth try)

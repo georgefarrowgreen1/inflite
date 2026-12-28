@@ -38,7 +38,9 @@ export const email = {
     // (a try is counted before it's looked at, so that many at once are still five)
     const w = await db.prepare(`UPDATE email_changes SET tries = tries + 1 WHERE account = ?1 AND code IS NOT NULL AND expires > ?2 AND tries < ${TRIES} RETURNING email, code, tries`).bind(a.id, now).first<{ email: string; code: string; tries: number }>(); if (!w) throw no(OVER);
     const left = TRIES - w.tries; if (w.code !== await hashOf(a.id, c.body.code)) throw no(left ? `That isn’t the code. ${left === 1 ? '1 try' : `${left} tries`} left.` : OVER);
-    const old = provedOf(a), back = old ? secret(24) : null;
+    const old = provedOf(a);
+    // (putting back one it was changed from gives the address in between, which may be an intruder's, no link that would bring it back)
+    const back = old && !await db.prepare('SELECT 1 FROM email_undos WHERE account = ?1 AND expires > ?2 AND lower(email) = lower(?3)').bind(a.id, now, w.email).first() ? secret(24) : null;
     if (!await sure(db, [
       must(db, 'SELECT 1 FROM email_changes WHERE account = ?1 AND code = ?2', a.id, w.code), must(db, `SELECT 1 WHERE NOT EXISTS (${ELSEWHERE})`, w.email, a.id), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND email IS ?2 AND gone IS NULL', a.id, a.email),
       db.prepare('UPDATE accounts SET email = ?2, email_own = 1 WHERE id = ?1').bind(a.id, w.email), db.prepare(CLEAR).bind(a.id), noted(db, a.id, old ? 'Changed your email address' : 'Added your email address', c.place, now),
@@ -69,7 +71,7 @@ export const email = {
         since("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE account = ?1 AND state IN ('answered', 'ready') AND via IN (SELECT id FROM wraps WHERE account = ?1 AND kind IN ('recovery', 'trusted') AND created >= ?2)"),
         // (a copy goes too if something from before opens the account key. If not it stays, or what's sealed is lost for good. A recovery key's own still opens it, but lets nobody in)
         since(`DELETE FROM wraps WHERE account = ?1 AND (kind = 'trusted' AND created >= ?2 OR kind = 'passkey' AND whose IN (SELECT id FROM passkeys WHERE account = ?1 AND created >= ?2)) AND ${OPENED}`), since("UPDATE wraps SET proof = NULL WHERE account = ?1 AND kind = 'recovery' AND created >= ?2"),
-        since('INSERT OR IGNORE INTO removed (id, account) SELECT id, account FROM passkeys WHERE account = ?1 AND created >= ?2 AND carried = 1'), since('DELETE FROM passkeys WHERE account = ?1 AND created >= ?2'),
+        since('INSERT OR IGNORE INTO removed (id, account) SELECT id, account FROM passkeys WHERE account = ?1 AND created >= ?2 AND (carried = 1 OR EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?1 AND a.gen1 IS NOT NULL))'), since('DELETE FROM passkeys WHERE account = ?1 AND created >= ?2'),
         had.keys > 0 && noted(db, a.id, 'Your recovery key was cancelled. Make a new one', null, now), had.people > 0 && noted(db, a.id, 'Whoever was chosen since then can’t help you back in', null, now),
       ] : []),
       kept && noted(db, a.id, 'Kept your account', c.place, now), noted(db, a.id, 'Put your old email address back, and signed out everywhere', c.place, now),

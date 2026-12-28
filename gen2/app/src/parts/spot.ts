@@ -2,7 +2,7 @@
 // free. It's read here, on this device, as it's written: no words go anywhere for it. Pure. It says nothing sooner than it guesses.
 import type { GlyphName } from '@inflite/ui';
 import { readWhen, type Clock, type When } from '../screens/ask/when.ts';
-import { addDays, dateName, instantOn } from './words.ts';
+import { addDays, dateName, instantOn, isDay } from './words.ts';
 
 /** `outdoors`: worth knowing whether it'll be dry. `at`: when it usually is, to find times near. */
 export interface Doing { title: string; glyph: GlyphName; outdoors?: true; minutes: number; at: string }
@@ -34,9 +34,9 @@ const STOP = /^(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)
 export function placeIn(text: string): string | undefined {
   for (const m of text.matchAll(new RegExp(`\\b(?:at|in|to|from|outside) ((?:[Tt]he )?${WORD}(?:(?: (?:of|the|and|on|upon|in))* ${WORD})*(?:, (?:[Tt]he )?${WORD}(?: ${WORD})*)?)`, 'gu'))) { const p = m[1]!.trim(); if (!STOP.test(p.replace(/^the /i, '')) && !/^\d+(?:st|nd|rd|th|pm|am)?$/i.test(p) && /\p{Lu}/u.test(p)) return p.slice(0, 120); } return undefined;
 }
-const read = (s: string, c: Clock): When => { try { return readWhen(s, c, { asks: true }); } catch { return { rest: s }; } };
+const read = (s: string, c: Clock): When => { if (s.length > 600) return { rest: s }; try { return readWhen(s, c, { asks: true }); } catch { return { rest: s }; } };
 /** A day that was said, that's still to come, and not one only guessed at. */
-const said = (w: When, c: Clock) => !!w.day && !w.assumed && !w.wrong && !w.repeat && w.day >= c.today && w.day <= addDays(c.today, 366);
+const said = (w: When, c: Clock) => !!w.day && isDay(w.day) && (!w.to || isDay(w.to)) && !w.assumed && !w.wrong && !w.repeat && w.day >= c.today && w.day <= addDays(c.today, 366);
 const spelt = (day: string, c: Clock) => `on ${dateName(day, c.today)}`;
 
 /** A plan, or times to be found, in what they've written: the last thing they came to. `context` is what's been said already: the subject. */

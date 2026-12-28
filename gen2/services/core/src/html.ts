@@ -24,6 +24,8 @@ function address(rest: string) {
   const u = unescape(m[1] ?? m[2] ?? m[3] ?? '').trim();
   return /^(https?:\/\/|mailto:|tel:)[^\s"'<>\\\u0000-\u001f]+$/i.test(u) ? u.replaceAll('&', '&amp;') : null;
 }
+/** What a link says it goes to when that's nowhere a link can go: it's said too, or something could be put there that's never seen. */
+const hidden = (rest: string) => { const m = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(rest); return unescape(m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim().slice(0, 2000); };
 /** A picture is a file in the Library: nothing in a note is ever fetched from anywhere else. */
 function picture(rest: string) {
   const src = /\ssrc\s*=\s*"(\/v2\/files\/itm_[A-Za-z0-9_-]{1,80})"/i.exec(rest)?.[1], alt = unescape(/\salt\s*=\s*"([^"]*)"/i.exec(rest)?.[1] ?? '').slice(0, 300).trim();
@@ -48,5 +50,5 @@ export const picturesOf = (html: string): { file: string; says: string }[] => [.
 /** Its links: where each goes, and the words it's on. */
 export function linksOf(html: string): { to: string; says: string }[] {
   const out: { to: string; says: string }[] = []; let open: { to: string; at: number } | null = null; const shut = (end: number) => { if (open?.to) out.push({ to: unescape(open.to), says: textOf(html.slice(open.at, end)).replace(/\s+/g, ' ') }); open = null; };
-  for (const m of tagged(html)[0].matchAll(/<(\/?)a(\s[^>]*)?>/gi)) { shut(m.index); if (!m[1]) open = { to: address(m[2] ?? '') ?? '', at: m.index + m[0].length }; } shut(html.length); return out;
+  for (const m of tagged(html)[0].matchAll(/<(\/?)a(\s[^>]*)?>/gi)) { shut(m.index); if (!m[1]) open = { to: address(m[2] ?? '') ?? hidden(m[2] ?? ''), at: m.index + m[0].length }; } shut(html.length); return out;
 }

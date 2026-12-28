@@ -4,7 +4,7 @@ import { cursorOf, readCursor, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { textOf } from '../html.ts';
 import { pinned } from '../pins.ts';
-import { written } from '../spaces.ts';
+import { mayRead, written } from '../spaces.ts';
 import { toItem, typesFor, visible, type Row } from '../store.ts';
 import { sizeOf, sortOf, wayOf } from '../words.ts';
 import { clip, count, dateName, dayName, firstLine, listOf, monthName } from './say.ts';
@@ -21,7 +21,8 @@ export async function around(db: D1Database, actor: Actor, rows: Row[], now: num
     lists.length ? db.prepare("SELECT l.other AS id, i.type, i.title, json_extract(i.data, '$.done') AS done FROM links l JOIN items i ON i.id = l.item JOIN items o ON o.id = l.other AND o.space = i.space WHERE l.other IN (SELECT value FROM json_each(?1)) AND i.deleted IS NULL AND (json_extract(i.data, '$.list') = l.other OR json_extract(i.data, '$.folder') = l.other) ORDER BY i.created").bind(JSON.stringify(lists)).all<{ id: string; type: string; title: string; done: string | null }>() : null,
   ]);
   for (const m of members?.results ?? []) { out.names.set(m.space, m.called); if (m.account !== actor.account) out.with.set(m.space, [...out.with.get(m.space) ?? [], m.name]); }
-  for (const t of inside?.results ?? []) if (t.type === 'task') { const had = out.tasks.get(t.id) ?? { done: 0, left: [] }; if (t.done) had.done++; else had.left.push(t.title); out.tasks.set(t.id, had); } else out.inside.set(t.id, (out.inside.get(t.id) ?? 0) + 1);
+  const tasks = mayRead(actor, 'task');
+  for (const t of inside?.results ?? []) if (t.type === 'task' && !tasks) continue; else if (t.type === 'task') { const had = out.tasks.get(t.id) ?? { done: 0, left: [] }; if (t.done) had.done++; else had.left.push(t.title); out.tasks.set(t.id, had); } else out.inside.set(t.id, (out.inside.get(t.id) ?? 0) + 1);
   return out;
 }
 function sharedWith(space: string, a: Around) { const all = a.with.get(space) ?? []; return all.length ? `Shared with ${all.length > 2 ? a.names.get(space) ?? count(all.length, 'person', 'people') : listOf(all)}` : ''; }

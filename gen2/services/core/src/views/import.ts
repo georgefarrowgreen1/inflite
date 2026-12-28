@@ -22,7 +22,8 @@ interface Known { at: string; payee: string; nth: number; used: boolean }
 export function freshOf(rows: Payment[], refs: string[], account: string): { p: Payment; ref: string }[] {
   // (by day and amount, so that a long statement isn't compared with all of itself)
   const known = refs.map((r): Known => { const [, date, amount, currency, payee, nth] = r.split('|'); return { at: `${date}|${amount}|${currency}`, payee: payee!, nth: Number(nth), used: false }; }), by = new Map<string, Known[]>(); for (const k of known) { const had = by.get(k.at); if (had) had.push(k); else by.set(k.at, [k]); }
-  const take = (all: Payment[], ok: (a: string, b: string) => boolean) => all.filter((p) => { const had = by.get(`${p.date}|${p.amount}|${p.currency}`)?.find((k) => !k.used && ok(payeeKey(p.payee).slice(0, 80), k.payee)); if (had) had.used = true; return !had; });
+  const keys = new Map<string, string>(), keyed = (s: string) => { let k = keys.get(s); if (k === undefined) keys.set(s, k = payeeKey(s).slice(0, 80)); return k; };
+  const take = (all: Payment[], ok: (a: string, b: string) => boolean) => all.filter((p) => { const at = by.get(`${p.date}|${p.amount}|${p.currency}`), is = at && keyed(p.payee), had = at?.find((k) => !k.used && ok(is!, k.payee)); if (had) had.used = true; return !had; });
   // (another kind of file from the same bank can cut the name short)
   const fresh = take(take(rows, (a, b) => a === b), (a, b) => a.startsWith(b) || b.startsWith(a));
   const top = new Map<string, number>(); for (const k of known) { const at = `${k.at}|${k.payee}`; top.set(at, Math.max(top.get(at) ?? -1, k.nth)); }
@@ -39,15 +40,16 @@ export function settles(rows: { row: Row; item: Cash }[], all: Payment[], fresh:
   /** How many days before and after the day it's due a payment can be for it. */
   const either = (row: Row, { data: d }: Cash, due: string) => reach(due, d.repeat ? nextDay(d.repeat, d.due!, due, shortOf(row)) : null);
   const pays = (row: Row, i: Cash, due: string, named: boolean, its: (p: Payment) => boolean = () => true): Payment | undefined => {
-    const d = i.data, { early, late } = either(row, i, due);
+    const d = i.data, { early, late } = either(row, i, due), from = addDays(due, -early), to = addDays(due, late);
     // (a bill that comes again has moved on once it's paid, so only a payment that's new here can settle it, or one that's down for this very day)
-    const near = (sums.get(`${d.amount} ${d.currency}`) ?? []).filter((p) => !used.has(p) && its(p) && (!d.repeat || fresh.has(p) || down.has(downAs(row.id, due, p))) && daysFrom(due, p.date) >= -early && daysFrom(due, p.date) <= late);
+    const near = (sums.get(`${d.amount} ${d.currency}`) ?? []).filter((p) => !used.has(p) && p.date >= from && p.date <= to && (!d.repeat || fresh.has(p) || down.has(downAs(row.id, due, p))) && its(p));
     const name = [i.title, d.payee ?? ''].join(' '), away = (p: Payment) => Math.abs(daysFrom(due, p.date)), sure = near.filter((p) => alike(p.payee, name) || (d.payee && alike(p.payee, d.payee))).sort((a, b) => away(a) - away(b))[0], only = near.filter((p) => away(p) <= 2);
     return named ? sure : only.length === 1 && near.length === 1 ? only[0] : undefined;
   };
   const known = rows.filter((x) => x.item.data.amount).map(({ row, item }) => ({ row, item, paidOn: item.data.paid ? dayAt(zone, Date.parse(item.data.paid)) : undefined })).toSorted((a, b) => (a.item.data.due ?? a.paidOn ?? '') < (b.item.data.due ?? b.paidOn ?? '') ? -1 : 1);
+  const waiting = new Map<string, typeof known>(); for (const x of known) { const o = x.item.data, k = `${o.amount} ${o.currency}`; if (o.due && (o.repeat || !o.paid)) waiting.set(k, [...waiting.get(k) ?? [], x]); }
   /** Whether a payment is likely the one a bill that's paid already has had: on the day it was paid, or else nearer that bill than any that isn't paid. */
-  const had = (due: string, paidOn: string, d: Cash['data']) => (p: Payment) => p.date === paidOn || !known.some(({ item: { data: o } }) => o.due && (o.repeat || !o.paid) && o.amount === d.amount && o.currency === d.currency && Math.abs(daysFrom(o.due, p.date)) < Math.abs(daysFrom(due, p.date)));
+  const had = (due: string, paidOn: string, d: Cash['data']) => (p: Payment) => p.date === paidOn || !(waiting.get(`${d.amount} ${d.currency}`) ?? []).some(({ item: { data: o } }) => Math.abs(daysFrom(o.due!, p.date)) < Math.abs(daysFrom(due, p.date)));
   // (that one doesn't pay another; and a name that fits counts before a day that does)
   for (const named of [true, false]) {
     const before = new Set(out.map((x) => x.row));
@@ -77,7 +79,7 @@ const blank = (c: Ctx): Omit<Row, 'id' | 'title' | 'ref' | 'data' | 'all_day'> =
 type Pays = NonNullable<ItemData['money']['pays']>;
 /** New payments that were surely for a day a bill has already moved on from: the same amount, to who it's to. Any that aren't so sure are asked about on the bill itself. */
 async function earlier(c: Ctx, bills: { row: Row; item: Cash }[], fresh: Payment[], zone: string, today: string): Promise<Map<Payment, Pays>> {
-  const out = new Map<Payment, Pays>(), round = bills.filter(({ item: { data: d } }) => d.repeat && d.due && d.amount); if (!round.length || !fresh.length) return out;
+  const out = new Map<Payment, Pays>(), round = bills.filter(({ item: { data: d } }) => d.repeat && d.due && d.amount).slice(0, 300); if (!round.length || !fresh.length) return out;
   const { results } = await c.env.DB.prepare(`SELECT data FROM items WHERE deleted IS NULL AND type = 'money' AND json_extract(data, '$.pays.bill') IN (SELECT value FROM json_each(?1)) AND ${COUNTS}`).bind(JSON.stringify(round.map((x) => x.row.id))).all<Pick<Row, 'data'>>(), taken = new Map<string, Set<string>>(), sums = new Map<string, Payment[]>();
   for (const { bill, on } of results.map((r) => dataOf<'money'>(r).pays!)) { const had = taken.get(bill); if (had) had.add(on); else taken.set(bill, new Set([on])); } for (const p of fresh) { const sum = `${p.amount} ${p.currency}`, had = sums.get(sum); if (had) had.push(p); else sums.set(sum, [p]); }
   for (const { row, item: { title, data } } of round) for (const { payment, on } of pastOf({ title, data, ...(data.paid ? { paidOn: dayAt(zone, Date.parse(data.paid)) } : {}), how: shortOf(row) } satisfies Round, (sums.get(`${data.amount} ${data.currency}`) ?? []).filter((p) => !out.has(p)).map((p) => ({ p, id: '', on: p.date, payee: p.payee, amount: p.amount, currency: p.currency })), today, taken.get(row.id))) out.set(payment.p, { bill: row.id, on });

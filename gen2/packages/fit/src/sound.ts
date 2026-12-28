@@ -17,7 +17,7 @@ interface Shape { num: number; big: boolean; size: number; fields: number; /** b
 export function soundFit(b: Uint8Array): void {
   if (b.length < 14 || b[0] !== 12 && b[0] !== 14) return;
   const d = new DataView(b.buffer, b.byteOffset, b.length), end = Math.min(b.length, b[0] + d.getUint32(4, true)), shapes: (Shape | undefined)[] = [], spans: [from: number, to: number][] = [];
-  let p = b[0], kept = 0, laps = 0, lists = 0, walked = 0;
+  let p = b[0], kept = 0, wide = 0, laps = 0, lists = 0, walked = 0;
   while (p < end) {
     const h = b[p++]!, packed = h & 0x80, slot = packed ? h >> 5 & 3 : h & 15;
     if (!packed && h & 0x40) {
@@ -33,7 +33,7 @@ export function soundFit(b: Uint8Array): void {
     const s = shapes[slot]; if (!s || p + s.size > b.length) break;
     // (a field of no size is a byte of nobody's, and a step for the reader all the same)
     if ((walked += 1 + s.fields) > 2 * b.length + 1000) damaged();
-    if (KEPT.has(s.num) && ++kept > MOST || s.num === LAP && ++laps > LAPS) long(); if ((lists += s.lists) > 32 * 1024 ** 2) damaged();
+    if (KEPT.has(s.num) && (wide += s.fields) > 12_000_000) long(); if (KEPT.has(s.num) && ++kept > MOST || s.num === LAP && ++laps > LAPS) long(); if ((lists += s.lists) > 32 * 1024 ** 2) damaged();
     if (s.num === SESSION) { const at = (id: number) => { const v = s.when[id] === undefined ? 0xffffffff : d.getUint32(p + s.when[id], !s.big); return v === 0xffffffff ? null : v; }, from = at(2); if (from !== null) spans.push([from, from + (at(7) ?? at(8) ?? 0) / 1000 + 1]); }
     p += s.size;
   }

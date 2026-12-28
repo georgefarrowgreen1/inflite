@@ -5,7 +5,7 @@ import type { UnitsKept } from './routes.ts';
 export const scopes = {
   'day:read': 'See your day, and how you like things', 'items:read': 'Read your events, tasks and places', 'notes:read': 'Read your notes, lists and files', 'items:write': 'Add, change and remove them, each with an undo',
   'people:read': 'See the people you know', 'mail:read': 'Read your mail', 'mail:send': 'Send mail as you', 'plans:write': 'Propose plans, which you still approve here',
-  'rides:read': 'See your rides and training plan', 'rides:write': 'Save rides', 'health:write': 'Add health readings', 'weather:read': 'See the weather at your places', 'money:read': 'See your bills and balances',
+  'rides:read': 'See your rides, training plan, sleep, heart rate and weight', 'rides:write': 'Save rides', 'health:write': 'Add health readings', 'weather:read': 'See the weather at your places', 'money:read': 'See your bills and balances',
 } as const;
 export type Scope = keyof typeof scopes;
 export const ScopeName = z.enum(Object.keys(scopes) as [Scope, ...Scope[]]);

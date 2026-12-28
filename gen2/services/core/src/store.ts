@@ -304,7 +304,7 @@ export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promis
     for (const input of inputs) {
       const old = input.id ? had.get(input.id) : undefined;
       if (old) {
-        if (x.fresh || old.owner !== c.actor.account || old.type !== input.type || !spaces.includes(old.space)) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
+        if (x.fresh || old.owner !== c.actor.account || old.type !== input.type || !spaces.includes(old.space) || !mayHave(c.actor, old) || old.type === 'activity' && outside(c.actor) && await onlyTheirs(c.env.DB, old.id)) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
         out.push({ item: toItem(old, c.actor), row: old, journal: await lastEntry(c.env.DB, old.id) ?? newId('jrn') }); continue;
       }
       const now = await drafted(c, input as Sent, x, here, edits), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
@@ -427,7 +427,8 @@ const keyOf = (r: Row) => { try { const b = atob((dataOf<'document'>(r).sealed ?
 const forget = (db: D1Database, r: Row) => [
   db.prepare('UPDATE journal SET before = NULL, after = NULL, why = NULL, say = \'Changed a note that’s sealed now\' WHERE item = ?1 AND version < ?2').bind(r.id, r.version),
   // (whoever else wrote in it while it was shared has answers and plans of their own that name it)
-  db.prepare('DELETE FROM plans WHERE instr(results, ?1) OR instr(steps, ?1)').bind(r.id), db.prepare('DELETE FROM once WHERE instr(reply, ?1)').bind(r.id),
+  // (an id somebody chose for themselves could be a word that's in everybody's: that's only looked for in what's kept of whoever has written in it)
+  ...['plans WHERE (instr(results, ?1) OR instr(steps, ?1))', 'once WHERE instr(reply, ?1)'].map((from) => /^itm_[a-z0-9]{16,}$/.test(r.id) ? db.prepare(`DELETE FROM ${from}`).bind(r.id) : db.prepare(`DELETE FROM ${from} AND account IN (SELECT ?2 UNION SELECT account FROM journal WHERE item = ?1)`).bind(r.id, r.owner)),
 ];
 /** Removes one. `all`: a folder goes with everything in it, where otherwise it has to be empty. */
 export async function remove(c: Ctx, id: string, version: number, because: Why = {}, all = false): Promise<Done & { count?: number }> {

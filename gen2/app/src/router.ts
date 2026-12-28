@@ -83,7 +83,7 @@ const nowAt = (url: string, wanted?: () => boolean) => load.quietly(() => import
 // (two slashes at the front would be another site)
 const one = (path: string) => path.replace(/^\/+/, '/'); export const plain = (path: string) => one(path).replace(/(.)\/+$/, '$1');
 // (auth and account are the first generation's pages, at the address the two share)
-const ELSEWHERE = /^\/((v2|api|gen1|mcp|oauth|frame|\.well-known|assets|auth|account)(\/|$)|hive\/.)/;
+const ELSEWHERE = /^\/((v2|api|gen1|mcp|oauth|frame|\.well-known|assets|auth|account)(\/|$)|hive\/.|\/)/;
 /** Whether this app shows what's there: files and the API aren't screens. */
 export const isPlace = (path: string) => !ELSEWHERE.test(path) && !/\.\w{1,12}$/.test(path);
 
@@ -199,7 +199,7 @@ export function go(to: string, o: { replace?: boolean; still?: boolean } = {}): 
   const u = new URL(to, location.href), all = one(u.pathname) + u.search + u.hash, mine = ++latest, wanted = () => mine === latest; if (u.origin === location.origin && isPlace(u.pathname) && isOld(all)) void nowAt(all, wanted).then((x) => { if (wanted()) open(x, o); }); else open(to, o);
 }
 function open(to: string, o: { replace?: boolean; still?: boolean }): void {
-  const u = new URL(to, location.href); if (u.origin !== location.origin || !isPlace(u.pathname)) { location.assign(u.href); return; }
+  const u = new URL(to, location.href); if (u.origin !== location.origin || !isPlace(u.pathname)) { location.assign(u); return; }
   if (ALONE) { const out = elsewhere(u.pathname); if (out) { location.assign(out + u.pathname + u.search + u.hash); return; } }
   const moved = MOVED[plain(u.pathname)]; if (moved) return open(moved, o);
   const url = plain(u.pathname) + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();

@@ -20,7 +20,7 @@ export const wasOf = (type: 'msg' | 'react', id: string, from: string, at: numbe
 const past = (m: OldSaid, group: boolean, now: number) => !m.air && (group ? m.sent : m.landed) <= now - KEEPS;
 export const idOf = { said: (id: string) => `msg_${id}`, mark: (id: string) => `mrk_${id}`, file: (id: string) => `cfl_${id}`, group: (id: string) => `cht_${id}` };
 
-interface Had { id: string; chat: string; at: number; form: number; hash: string; back: number | null; edited: number | null; held: number | null; by: string; size: number }
+interface Had { id: string; chat: string; at: number; form: number; hash: string; back: number | null; edited: number | null; held: number | null; by: string; size: number; wfrom?: string | null; wto?: string | null }
 interface HadMark { msg: string; by: string; id: string; form: number; at: number; body: string; wraps: string; held: number | null }
 interface Put { id: string; by: string; at: number; body: string | null; hash: string; size: number; fade: number | null; was: string | null; note: string | null; to: { account: string; box: string; read: number | null }[]; news: string[] }
 type FileRowOf = { id: string; by: string; msg: string; size: number; hash: string; once: number; at: number; gone: number | null };
@@ -74,7 +74,7 @@ export async function bringTalk(w: Work, chat: OldChat, key: string): Promise<Ta
     if (!had && (!group || first !== null && chat.made > first)) { if (!group) throw new Again(); return false; }
     id = had?.id ?? idOf.group(chat.id);
     const [mr, sr, wr, ar, kr, fr, br, or, ur] = await db.batch([
-      db.prepare('SELECT * FROM members WHERE chat = ?1').bind(id), db.prepare(`SELECT id, chat, "at", form, hash, back, edited, size, "by", was->>'held' AS held FROM said WHERE id IN (SELECT value FROM json_each(?1) UNION SELECT value FROM json_each(?2))`).bind(ids, eventIds), db.prepare('SELECT msg, account, read_on FROM wraps WHERE msg IN (SELECT value FROM json_each(?1))').bind(ids),
+      db.prepare('SELECT * FROM members WHERE chat = ?1').bind(id), db.prepare(`SELECT id, chat, "at", form, hash, back, edited, size, "by", was->>'held' AS held, was->>'from' AS wfrom, was->>'to' AS wto FROM said WHERE id IN (SELECT value FROM json_each(?1) UNION SELECT value FROM json_each(?2))`).bind(ids, eventIds), db.prepare('SELECT msg, account, read_on FROM wraps WHERE msg IN (SELECT value FROM json_each(?1))').bind(ids),
       db.prepare('SELECT "at" FROM said WHERE chat = ?1 AND "at" BETWEEN ?2 AND ?3').bind(id, Number.isFinite(from) ? from : 0, to), db.prepare(`SELECT msg, "by", id, form, "at", body, wraps, was->>'held' AS held FROM marks WHERE msg IN (SELECT value FROM json_each(?1))`).bind(ids),
       db.prepare('SELECT id FROM files WHERE id IN (SELECT value FROM json_each(?1))').bind(files), db.prepare('SELECT 1 FROM blocks WHERE ("by" = ?1 AND who = ?2) OR ("by" = ?2 AND who = ?1)').bind(me, other ?? ''),
       db.prepare(`SELECT account, substr(id, 6) AS msg FROM feed WHERE kind = 'out' AND account IN (?2, ?3) AND id IN (SELECT 'said ' || value FROM json_each(?1))`).bind(ids, me, other ?? ''),
@@ -89,14 +89,21 @@ export async function bringTalk(w: Work, chat: OldChat, key: string): Promise<Ta
     letGo = new Set((or!.results as { account: string; msg: string }[]).map((r) => `${r.msg} ${r.account}`)); const lost = (m: string, a: string) => letGo.has(`${m} ${a}`);
     gone = new Set(said.filter((m) => lost(idOf.said(m.id), me)).map((m) => m.id));
     const bring = said.filter((m) => !m.air && !gone.has(m.id) && !outside({ from: m.from, at: m.sent })), news = (m: OldSaid) => first !== null && m.landed > first;
+    // (a device that said it was in another chat, before the older Chat was asked, was wrong: that one gives way, so that nobody can keep one from coming by claiming it)
+    const claimed = [...rows.values()].filter((r) => r.held && r.chat !== id); if (claimed.length) {
+      const theirs = JSON.stringify(claimed.map((r) => r.id)); await db.batch([...['wraps WHERE msg', 'marks WHERE msg', 'said WHERE id'].map((x) => db.prepare(`DELETE FROM ${x} IN (SELECT value FROM json_each(?1))`).bind(theirs)), ...claimed.filter((r) => r.size).map((r) => filled(db, r.by, { words: -r.size }))]); throw new Again();
+    }
+    if (marks.length) await db.prepare("DELETE FROM marks WHERE was->>'held' = 1 AND id IN (SELECT value FROM json_each(?1)) AND msg NOT IN (SELECT value FROM json_each(?2))").bind(JSON.stringify(marks.map((k) => idOf.mark(k.id))), ids).run();
     const box = (m: { box: string }) => group ? m.box : '', all = group ? [me] : [me, other!], readBy = (m: OldSaid, account: string) => of(m.from) === account ? null : account === me ? m.read : m.to.find((x) => of(x.id) === account)?.read ?? null;
     const put: Put[] = [], wrapped: { msg: string; account: string; box: string; read: number | null; by: string; size: number }[] = [], sure2: { id: string; was: string; by: string; size: number; more: number }[] = [], instead: (Omit<Put, 'news'> & { had: Had })[] = [], seen: { msg: string; account: string; at: number }[] = [], at = new Map<string, number>();
     const entry = (m: OldSaid, place: number): Put => ({ id: idOf.said(m.id), by: of(m.from), at: place, body: m.body, hash: hashes.get(m.id)!, size: m.body!.length + box(m).length, fade: m.fade, was: JSON.stringify(wasOf('msg', m.id, m.from, m.sent, group ? { group: chat.id } : { to: m.from === gen1 ? chat.id : gen1 }, group ? m.sent : m.landed)), note: null, to: all.filter((a) => !lost(idOf.said(m.id), a)).map((a) => ({ account: a, box: box(m), read: readBy(m, a) })), news: [] });
 
+    // (what a device said of one, before the older Chat had been asked, may not be so: who wrote it, and to whom)
+    const truly = (m: OldSaid, r: Had) => { const was = JSON.parse(entry(m, r.at).was!) as { from?: string; to?: string }; return r.by === of(m.from) && (r.wfrom ?? null) === (was.from ?? null) && (r.wto ?? null) === (was.to ?? null); };
     for (const m of bring) {
       const r = rows.get(idOf.said(m.id)); if (!r) continue; if (r.chat !== id) throw new Differs();
       // (changed or taken back here since, it's as it is here)
-      if (r.form === 1 && r.back === null && r.edited === null) { if (r.hash !== hashes.get(m.id)) { if (!r.held) throw new Differs(); instead.push({ ...entry(m, r.at), had: r }); } else if (r.held) sure2.push({ id: r.id, was: entry(m, r.at).was!, by: r.by, size: m.body!.length, more: m.body!.length - r.size }); }
+      if (r.form === 1 && r.back === null && r.edited === null) { if (r.hash !== hashes.get(m.id)) { if (!r.held) throw new Differs(); instead.push({ ...entry(m, r.at), had: r }); } else if (r.held && !truly(m, r)) instead.push({ ...entry(m, r.at), had: r }); else if (r.held) sure2.push({ id: r.id, was: entry(m, r.at).was!, by: r.by, size: m.body!.length, more: m.body!.length - r.size }); }
       at.set(m.id, r.at);
       if (!instead.some((x) => x.id === r.id)) for (const a of all) { if (lost(r.id, a)) continue; const x = wraps.get(`${r.id} ${a}`), read = readBy(m, a); if (!x) wrapped.push({ msg: r.id, account: a, box: box(m), read, by: r.by, size: box(m).length }); else if (x.read_on === null && read !== null) seen.push({ msg: r.id, account: a, at: read }); }
     }

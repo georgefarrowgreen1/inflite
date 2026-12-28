@@ -48,7 +48,7 @@ export const people: Pick<Handlers<'identity', Env>, 'people.all' | 'people.role
   /** A guest may have no apps and no keys of their own, so those go. */
   async 'people.role'(c: C<'people.role'>) {
     const db = c.env.DB, a = await about(c), { role } = c.body, now = c.now.getTime(); if (a.role === role) return ok; const was = `a ${role}`;
-    if (!await sure(db, [must(db, "SELECT 1 FROM accounts WHERE id = ?1 AND role = ?2 AND gone IS NULL", a.id, a.role), db.prepare('UPDATE accounts SET role = ? WHERE id = ?').bind(role, a.id),
+    if (!await sure(db, [must(db, "SELECT 1 FROM accounts WHERE id = ?1 AND role = ?2 AND gone IS NULL", a.id, a.role), db.prepare('UPDATE accounts SET role = ?, lowered = ? WHERE id = ?').bind(role, Number(role === 'guest'), a.id),
       ...(role === 'guest' ? ['tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(a.id)) : []), ...acted(db, now, a, `Made ${a.name} ${was}`, `${c.actor.name} made you ${was}`)])) throw NOT_NOW();
     c.touch(a.id, 'account'); c.touch(c.actor.account, 'account'); return ok;
   },

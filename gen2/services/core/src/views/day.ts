@@ -135,8 +135,7 @@ const onTheDay = (word: 'Due' | 'Comes' | 'Renews', day: string, look: Look) => 
 const dueSay = (due: string, day: string, look: Look, is: 'Due' | 'Comes' = 'Due') => due === day ? onTheDay(is, day, look) : due < day ? `Was due ${/^\d/.test(dayName(due, day)) ? 'on ' : ''}${dayName(due, day)}` : `${is} ${dayName(due, day)}`;
 /** The occurrence someone still has to do or pay: for a repeat, the first not yet covered by the last time it was. */
 export function current(due: string, repeat: Repeat | undefined, settled: string | undefined, how: Short): string | null {
-  if (!settled) return due; if (!repeat) return null; let last = due; if (settled <= due) return nextDay(repeat, due, due, how);
-  for (let d = nextDay(repeat, due, due, how); d && d <= settled; d = nextDay(repeat, due, d, how)) last = d; return nextDay(repeat, due, last, how);
+  if (!settled) return due; if (!repeat) return null; return nextDay(repeat, due, settled > due ? settled : due, how);
 }
 function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | null {
   const { due, done } = i.data, timed = due && due.length > 10 ? at(due) : null, on = timed === null ? due : dayAt(look.zone, timed), b = base(r, i, look, day, true), note = firstLine(i.data.notes), why = reason(r, i);

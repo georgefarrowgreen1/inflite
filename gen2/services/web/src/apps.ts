@@ -74,7 +74,7 @@ export async function used(w: World, a: Actor | null, route: RouteName, what: Ab
   if (a?.via !== 'app' && a?.via !== 'token') return;
   const count = send(w, 'access.used', asSystem(a), { body: { access: a.access, route, ...(Object.keys(what).length ? { about: what } : {}) } }), lost = (e: unknown) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code }); w.wait(count.catch(lost)); if (a.via === 'token') return;
   // (starting a job changes nothing of theirs, and hands over what to do, what's changed and how they like things: that's reading)
-  const reads = specOf(route).method === 'GET' || route === 'jobs.start'; let held = false; try { held = (await within(count, 10e3)).held === true; } catch { if (reads) throw new Refused('busy', undefined, { retry: 5 }); }
+  const reads = specOf(route).method === 'GET' || ['jobs.start', 'routes.plan', 'plans.wish'].includes(route); let held = false; try { held = (await within(count, 10e3)).held === true; } catch { if (reads) throw new Refused('busy', undefined, { retry: 5 }); }
   // (held from now on, if it is: it's here that the front door first knows. So its jobs stop too, if it was paused)
   if (held) w.wait(stopIfOver(w, a.account, [a.access]));
   if (held && reads) throw new Refused('not_allowed', stopped({ ...a, held: 'person' }));
@@ -161,7 +161,8 @@ export async function oauth(w: World, sent: Request, ctx: ExecutionContext): Pro
   if (sent.method === 'POST') {
     const b = await readUpTo(sent, 64 << 10); r = new Request(url, { method: 'POST', headers: sent.headers, body: b });
     const f = new URLSearchParams(pathname === TOKEN ? new TextDecoder().decode(b) : ''), [account, id] = (f.get('token') ?? '').split(':');
-    if (!f.has('grant_type') && account && id) { const grant = (await grants(w, account)).find((g) => g.id === id); if (grant) leaving = { account, grant }; }
+    if ([...f.values()].some((v) => v.length > 8192)) return Response.json({ error: 'invalid_request' }, { status: 400, headers: { 'cache-control': 'no-store' } });
+    if (!f.has('grant_type') && account && id && /^[\w-]{1,100}$/.test(account) && /^[\w-]{1,100}$/.test(id)) { const grant = (await grants(w, account)).find((g) => g.id === id); if (grant) leaving = { account, grant }; }
   }
   const res = await o.fetch(r, w.env, ctx);
   if (leaving && res.ok) { const { account, grant } = leaving; w.wait((async () => { if (!(await grants(w, account)).some((g) => g.id === grant.id)) { await stopJobs(w, account, grant.access); await send(w, 'access.end', itself(account), { params: { id: grant.access } }); } })().catch(() => {})); }

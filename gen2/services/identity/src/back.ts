@@ -65,8 +65,8 @@ export function tellOf(c: Any, a: Pick<Account, 'id'>, m: Pick<Made, 'id' | 'sto
 const devicesOf = async (db: D1Database, a: string, now: number) => (await db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE account = ? AND seen > ? AND created > ?').bind(a, now - 180 * DAY, now - 365 * DAY).first<number>('n')) ?? 0;
 
 /* ---- stopped ---- */
-/** The passkeys sign-in ?2 of account ?1 made. Not one that holds the account key: only somebody who had it open could have given it that. */
-const MADE = "SELECT p.id FROM passkeys p WHERE p.account = ?1 AND p.by = ?2 AND NOT EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.kind = 'passkey' AND w.whose = p.id)";
+/** The passkeys sign-in ?2 of account ?1 made. One that says it holds the account key as well: whoever had it open wouldn't be asking for a new one, and nothing here can tell a real copy from a made-up one. */
+const MADE = 'SELECT p.id FROM passkeys p WHERE p.account = ?1 AND p.by = ?2';
 /** Stops one for good, and tells whoever has to know. One the owner made takes any that took its place with it: whoever says no to
  *  the first hasn't said yes to the second. (One that's been used, stopped or run out stops nothing: an old email isn't a say in a link made long
  *  after it.) `mine`: the sign-in it's stopped from. False: it's over already. */
@@ -76,9 +76,12 @@ export async function stopBack(c: Any, b: Back, how: 'here' | 'email', mine?: st
   // (whoever asked for a new key is the one being stopped, and the passkey that sign-in made goes too, or they'd be straight back in with it. Changing their own mind,
   //  there or wherever else they use that passkey, signs nobody out)
   const asked = at.by === 'key' && at.session !== mine && !(mine && await db.prepare('SELECT 1 FROM sessions s JOIN passkeys p ON p.id = s.passkey WHERE s.id = ? AND p.by = ?').bind(mine, at.session).first()) ? at.session : null;
+  const from = asked && await db.prepare('SELECT created FROM sessions WHERE id = ?').bind(asked).first<number>('created'), since = from ? ['tokens', 'apps'] : [];
   if (!await sure(db, [must(db, `SELECT 1 FROM backs b WHERE b.id = ?1 AND ${GOING('b', '?2')}`, at.id, now), db.prepare('UPDATE backs SET stopped = ?2 WHERE id = ?1').bind(at.id, now), db.prepare(unsaid('?2')).bind(at.account, at.id),
     noted(db, at.account, how === 'here' ? 'You stopped someone being let in as you' : 'Someone being let in as you was stopped, from the email about it', how === 'here' ? c.place : null, now),
-    ...(asked ? [...endSessions(db, at.account, `(id = ?2 OR passkey IN (${MADE}))`, asked), db.prepare(`DELETE FROM passkeys WHERE id IN (${MADE})`).bind(at.account, asked)] : [])])) return false;
+    ...(asked ? [...endSessions(db, at.account, `(id = ?2 OR passkey IN (${MADE}))`, asked), db.prepare(`DELETE FROM wraps WHERE account = ?1 AND kind = 'passkey' AND whose IN (${MADE})`).bind(at.account, asked), db.prepare(`DELETE FROM passkeys WHERE id IN (${MADE})`).bind(at.account, asked),
+      // (and what was let in since that sign-in began, which may be theirs too)
+      ...since.map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1 AND created >= ?2`).bind(at.account, from))] : [])])) return false;
   warn(c, at.account, 'Someone was stopped from getting in', how === 'here' ? 'You, or one of your devices, stopped them.' : 'They were stopped from the email that was sent about it.');
   if (at.by === 'owner') {
     const name = await db.prepare('SELECT name FROM accounts WHERE id = ?').bind(at.account).first<string>('name'), { results } = await db.prepare("SELECT id FROM accounts WHERE role = 'owner' AND gone IS NULL").all<{ id: string }>();

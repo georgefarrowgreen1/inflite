@@ -71,3 +71,7 @@ test('signed out, down, private, and not a calendar', async () => {
   const api = fake({ fields: { ...FIELDS, server: 'https://dav.x.example/' }, web: () => new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }) }); await assert.rejects(async () => icloud.who!({ api }), refuses(/somewhere else/)); assert.ok(api.asked.every((a) => new URL(a.url).hostname === 'dav.x.example'));
   s.readonly(); s.put(`${CAL}a.ics`, one('a', 'A')); assert.equal((await sync(icloud, fake({ web: s.world, fields: FIELDS }))).items.get(`${CAL}a.ics`)!.readonly, true); await assert.rejects(async () => icloud.push!({ api: fake({ web: s.world, fields: FIELDS }), change: { did: 'made', item: item('event', { allDay: '2026-12-25' }) } }), refuses(/no calendar there that takes/));
 });
+test('signed in to another server, nothing goes to the one before, least of all the new password', async () => {
+  const s = server(); s.put(`${CAL}a.ics`, one('a', 'Dinner')); const first = await sync(icloud, fake({ web: s.world, fields: FIELDS })), asked: string[] = [];
+  await sync(icloud, fake({ web: (a: Asked) => { asked.push(new URL(a.url).hostname); return 401; }, fields: { ...FIELDS, password: 'new', server: 'https://dav.marsh.example/' } }), first).catch(() => {}); assert.deepEqual([...new Set(asked)], ['dav.marsh.example']);
+});

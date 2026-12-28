@@ -67,7 +67,7 @@ export const Out = ({ href, children, glyph, save, label, kind }: Kids & { href:
 export const Links = ({ items, apart }: { items: { label: string; href: string; out?: boolean }[]; apart?: boolean }) => <p class="i-day-links" data-apart={apart || undefined}>{items.map((x, i) => <span key={x.href}><a href={x.href} {...(x.out ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{x.label}</a>{!apart && i < items.length - 1 ? ', ' : ''}</span>)}</p>;
 type Linked = { text: string; /** where an email address in it leads; without this it's left as words */ mailTo?: (address: string) => string };
 /** Words someone else wrote, with the addresses in them made into links. */
-export const Linkify = ({ text, mailTo }: Linked) => <>{linked(text, mailTo).map((b, i) => b.href ? <a key={i} href={b.href} {...(b.href.startsWith('/') ? {} : { target: '_blank', rel: 'noopener noreferrer nofollow' })}>{b.text}</a> : b.text)}</>;
+export const Linkify = ({ text, mailTo }: Linked) => <>{linked(text, mailTo).map((b, i) => b.href ? <a key={i} href={b.href} {...(b.href.startsWith('/') ? {} : { target: '_blank', rel: 'noopener noreferrer nofollow' })}><bdi dir="ltr">{b.text}</bdi></a> : b.text)}</>;
 /** The same by themselves, as they were typed: their own lines and gaps are kept. */
 export const Written = ({ children: text, mailTo, quiet }: { children: string; mailTo?: Linked['mailTo']; quiet?: boolean }) => <div class="i-day-said" dir="auto" data-quiet={quiet || undefined}><Linkify text={text.trim()} mailTo={mailTo} /></div>;
 

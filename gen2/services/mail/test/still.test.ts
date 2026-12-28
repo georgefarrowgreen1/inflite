@@ -6,7 +6,7 @@ import { tick } from '../src/timer.ts';
 
 const start = async () => { const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.t.ok(w.tom, 'mail.claim', { body: { name: 'tom.reed' } }); return w; };
 /** What came, by the tag they're to be told of it under. */
-const came = async (w: World, o: Record<string, string | null> = {}) => { w.jobs.length = 0; assert.equal(await w.deliver(eml(o), 'ada@inflite.ai', 'maya@lane.example'), null); const tag = w.jobs.flatMap((j) => 'tell' in j ? j.tell ?? [] : [])[0]?.tag; assert.ok(tag); return tag; };
+const came = async (w: World, o: Record<string, string | null> = {}) => { w.jobs.length = 0; await w.env.DB.prepare("INSERT OR IGNORE INTO senders (account, address, known) VALUES ('acc_ada', 'maya@lane.example', 1)").run(); assert.equal(await w.deliver(eml(o), 'ada@inflite.ai', 'maya@lane.example'), null); const tag = w.jobs.flatMap((j) => 'tell' in j ? j.tell ?? [] : [])[0]?.tag; assert.ok(tag); return tag; };
 const over = async (w: World, tags: string[], a = w.ada) => (await w.t.ok({ ...a, via: 'system' }, 'mail.still', { body: { tags } })).over;
 
 test('a letter is told of while it’s unread, and not once it’s read, or it’s in the Bin or Spam, or it has gone', async () => {

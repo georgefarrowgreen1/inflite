@@ -2,7 +2,7 @@
 // kept, what's still to come said plainly, everything new going when they do, and one list of mail on both sides of a move.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { DatabaseSync } from 'node:sqlite'; import { join } from 'node:path';
 import { routes, type Actor, type BodyOf, type RouteSpec } from '@inflite/contract';
-import { ownOf } from '../src/addresses.ts'; import { DAY, MIN, type Env } from '../src/env.ts'; import { crossedOf, usesGen1 } from '../src/old/index.ts'; import { tick } from '../src/timer.ts'; import { eml, world, type World } from './fakes.ts';
+import { ownOf } from '../src/addresses.ts'; import { DAY, MIN, type Env } from '../src/env.ts'; import { crossedOf, usesGen1 } from '../src/old/index.ts'; import { tick } from '../src/timer.ts'; import { eml, world, type World, knowsMaya } from './fakes.ts';
 const src = join(import.meta.dirname, '../src'), code = async (p: Promise<{ ok: boolean; error?: { code: string } }>) => { const r = await p; return r.ok ? 'ok' : r.error!.code; };
 const start = async (o: Partial<Env> = {}) => { const w = world(o); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); return w; };
 const run = (w: World, sql: string, ...v: unknown[]) => w.env.DB.prepare(sql).bind(...v).run(), rows = async (w: World, sql: string, ...v: unknown[]) => (await w.env.DB.prepare(sql).bind(...v).all<Record<string, unknown>>()).results;
@@ -26,7 +26,7 @@ test('a mailbox connected now is kept in step from the start; one from before on
 });
 
 test('their own address on their domain is theirs when mail comes from it, and never unwanted because someone forged it', async () => {
-  const w = await homely(), a = { ...w.ada, via: 'connector' as const }, own = { From: 'Ada <hello@marsh.example>', To: 'ada@inflite.ai' }; assert.equal((await w.ingest(a, eml(own), 'con_1', '1')).after.tell?.length, 0, 'a note to yourself isn’t news'); assert.ok((await w.ingest(a, eml(), 'con_1', '2')).after.tell?.length);
+  const w = await homely(); await knowsMaya(w); const a = { ...w.ada, via: 'connector' as const }, own = { From: 'Ada <hello@marsh.example>', To: 'ada@inflite.ai' }; assert.equal((await w.ingest(a, eml(own), 'con_1', '1')).after.tell?.length, 0, 'a note to yourself isn’t news'); assert.ok((await w.ingest(a, eml(), 'con_1', '2')).after.tell?.length);
   await w.deliver(eml({ ...own, Subject: 'Forged' }), 'ada@inflite.ai'); const { id } = (await w.t.ok(w.ada, 'mail.list', { query: {} })).threads.find((t) => t.subject === 'Forged')!; await w.t.ok(w.ada, 'mail.change', { params: { id }, body: { box: 'spam' } }); assert.deepEqual(await rows(w, 'SELECT address FROM unwanted'), []);
   await w.t.ok(w.ada, 'mail.change', { params: { id: (await first(w, w.ada, { person: 'maya@lane.example' })).id }, body: { box: 'spam' } }); assert.deepEqual((await rows(w, 'SELECT address FROM unwanted')).map((r) => r.address), ['maya@lane.example'], 'anyone else’s is');
 });

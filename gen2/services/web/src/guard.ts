@@ -44,7 +44,7 @@ export const stopped = (a: Pick<Actor, 'held' | 'name'>) => a.held === 'owner' ?
 /** What an app hears that would change something itself. */
 export const FORWARD = 'This app can put changes forward, and you approve them.';
 /** What's only about files, which are no part of what an app gets: whatever it was given, for it there's no such thing. */
-export const FILES: ReadonlySet<RouteName> = new Set<RouteName>(['file.get', 'file.versions', 'file.version', 'files.room']);
+export const FILES: ReadonlySet<RouteName> = new Set<RouteName>(['file.get', 'file.versions', 'file.version', 'files.room', 'mail.file', 'mail.original', 'astra.road']);
 /** Whether this person, session or key may call this at all. The service checks again. */
 export function gate(n: RouteName, a: Actor | null): void {
   const r = specOf(n);

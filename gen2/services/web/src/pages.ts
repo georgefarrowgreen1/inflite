@@ -70,7 +70,7 @@ export async function page(w: World, r: Request): Promise<Response> {
   if (path === '/signed-out') return new Response(null, { status: 204, headers: { 'cache-control': 'no-store', ...(['same-origin', null].includes(r.headers.get('sec-fetch-site')) ? { 'clear-site-data': '"cache"' } : {}) } });
   if (path === '/index.html') return tidy(w, '/');
   if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
-  if (path.length > 1 && path.endsWith('/')) return tidy(w, (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);
+  if (path.length > 1 && path.endsWith('/')) return tidy(w, (path.replace(/(?<!\/)\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);
   const app = aloneAt(w.env, w.own), ours = PLACES.has(path.split('/')[1]!); if (app && ours && w.env.ORIGIN && !staysAlone(app, path)) return forNow(await homeNow(w.env) + path + u.search);
   return shell(w, ours ? 200 : 404);
 }

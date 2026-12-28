@@ -107,4 +107,9 @@ for (const file of files) test(`every view of ${file} is right to look at, touch
   const wrong: string[] = []; for (const at of (await p.evaluate(() => gallery.views)).filter((x) => only ? x === only && x.startsWith(`${file}/`) : x.startsWith(`${file}/`))) { await p.evaluate((x) => gallery(x), at); wrong.push(...(await look(p, at.replace('/', '-'), out, { big: true })).map((x) => `${at} ${x}`)); }
   assert.deepEqual(wrong, []);
 });
+test('where a name’s yet to be written, there’s room to tap it that never leaves the page, however wide the letters', { timeout: 30_000 }, async () => {
+  await p.setViewportSize({ width: 320, height: 640 }); await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; gallery('mail/name page'); }); await still(p);
+  const out = await p.evaluate(() => { const line = document.querySelector<HTMLElement>('.i-naming-line')!, name = document.querySelector('.i-naming-name')!, off: string[] = []; for (let n = -40; n <= 40; n++) { line.style.letterSpacing = `${n / 10}px`; const r = name.getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.width < 44) off.push(`${n / 10}px: ${r.left} to ${r.right}`); } return off; });
+  await p.evaluate(() => { document.documentElement.style.fontSize = ''; }); assert.deepEqual(out, []);
+});
 test('nothing went wrong on anybody’s page', () => { assert.deepEqual([...c.maya.device.errors, ...c.ada.device.errors], []); });

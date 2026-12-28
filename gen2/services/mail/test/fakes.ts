@@ -41,6 +41,8 @@ export function world(o: Partial<Env> = {}) {
 export type World = ReturnType<typeof world>;
 let n = 0;
 /** A message as it comes. A header given as null is left out. */
+/** Maya, whom `eml` is from, is somebody Ada knows: what comes from her is told of. */
+export const knowsMaya = (w: World) => w.env.DB.prepare("INSERT INTO senders (account, address, known) VALUES ('acc_ada', 'maya@lane.example', 1)").run();
 export function eml(o: Record<string, string | null | undefined> & { body?: string } = {}): string {
   const { body = 'Hello there.', ...h } = o, all: Record<string, string | null | undefined> = { From: 'Maya Lane <maya@lane.example>', To: 'ada@inflite.ai', Subject: 'Hello', Date: new Date().toUTCString(), 'Message-ID': `<m${++n}@lane.example>`, 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8', ...h };
   return `${Object.entries(all).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${body}\n`;

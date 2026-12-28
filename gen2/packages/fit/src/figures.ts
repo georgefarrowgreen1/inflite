@@ -104,8 +104,10 @@ function fastest(s: Samples, sport: Sport): { [metres: string]: number } {
 function lineOf(s: Samples): string | null {
   const at: [lat: number, lon: number][] = []; for (let i = 0; i < s.t.length; i++) if (s.lat?.[i] != null && s.lon?.[i] != null) at.push([s.lat[i]!, s.lon[i]!]); if (at.length < 2) return null;
   const thin = (near: number) => {
-    const kept = [at[0]!], flat = Math.cos(at[0]![0] * Math.PI / 180), TURN = 2 * Math.PI; let a = 0, last = 0, base = 0, lo = 0, hi = 0, far = 0;
+    const kept = [at[0]!], flat = Math.cos(at[0]![0] * Math.PI / 180), TURN = 2 * Math.PI; let a = 0, last = 0, base = 0, lo = 0, hi = 0, far = 0, steps = 30 * at.length + 1000;
     for (let i = 1; i < at.length; i++) {
+      // (a line no one could have ridden goes back over itself at every turn: past this many it's every so many points)
+      if (--steps < 0) { const each = Math.ceil(at.length / 4000); return at.filter((_, k) => k % each === 0 || k === at.length - 1); }
       const y = (at[i]![0] - at[a]![0]) * 111320, x = ((at[i]![1] - at[a]![1] + 540) % 360 - 180) * 111320 * flat, d = Math.hypot(x, y); if (d <= near && far <= 2 * near) continue;
       const way = Math.atan2(y, x), half = Math.asin(Math.min(1, near / d)); if (!far) { base = way; lo = -half; hi = half; far = d; last = i; continue; }
       let off = way - base; if (off > Math.PI) off -= TURN; else if (off < -Math.PI) off += TURN;

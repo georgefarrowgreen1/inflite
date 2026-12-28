@@ -4,7 +4,7 @@ import { iso, isoOr } from '@inflite/server';
 import { mayMail } from './may-mail.ts';
 import { setting, type Deps, type Env } from './types.ts';
 
-export interface Row { account: string; id: string; state: 'on' | 'failing' | 'signed-out' | 'ending' | 'off'; paused: number; secret: string | null; key_hash: string | null; who: string | null; cursor: string | null; note: string | null; keep: number; fails: number; read: number; changed: number; last: number | null; next: number | null; made: number; there: string | null; takes: string | null }
+export interface Row { account: string; id: string; state: 'on' | 'failing' | 'signed-out' | 'ending' | 'off'; paused: number; secret: string | null; key_hash: string | null; who: string | null; cursor: string | null; note: string | null; keep: number; fails: number; read: number; changed: number; last: number | null; next: number | null; made: number; since?: number | null; there: string | null; takes: string | null }
 export const rowOf = (env: Env, account: string, id: string) => env.DB.prepare('SELECT * FROM connections WHERE account = ?1 AND id = ?2').bind(account, id).first<Row>();
 export const rowsOf = async (env: Env, account: string) => (await env.DB.prepare('SELECT * FROM connections WHERE account = ?1').bind(account).all<Row>()).results;
 export const live = (r: Row | null): r is Row => !!r && !r.paused && (r.state === 'on' || r.state === 'failing');
@@ -22,7 +22,7 @@ export function view(env: Env, c: Connector, r: Row | null | undefined) {
   const soon = waiting(env, c), on = going(r);
   const state: 'off' | 'on' | 'paused' | 'signed-out' | 'failing' | 'soon' = !on ? soon ? 'soon' : 'off' : r.state === 'signed-out' ? 'signed-out' : r.paused ? 'paused' : r.state as 'on' | 'failing';
   return { id: c.id, name: on && c.many && r.who || c.name, kind: c.kind, gives: c.gives, reads: c.reads, writes: c.writes ?? [], signIn: c.signIn.how, ...c.signIn.how === 'fields' && { fields: c.signIn.fields },
-    state, note: on ? r.note ?? undefined : soon, account: on ? r.who ?? undefined : undefined, connected: on ? iso(r.made) : undefined, lastSync: on ? isoOr(r.last) : undefined, nextSync: state === 'on' || state === 'failing' ? isoOr(r!.next) : undefined, read: on ? r.read : 0, changed: on ? r.changed : 0, ...c.many && { many: true as const }, ...c.takes && { takes: on ? JSON.parse(r!.takes ?? '[]') as Takes[] : c.takes(undefined) } };
+    state, note: on ? r.note ?? undefined : soon, account: on ? r.who ?? undefined : undefined, connected: on ? iso(Math.max(r.made, r.since ?? 0)) : undefined, lastSync: on ? isoOr(r.last) : undefined, nextSync: state === 'on' || state === 'failing' ? isoOr(r!.next) : undefined, read: on ? r.read : 0, changed: on ? r.changed : 0, ...c.many && { many: true as const }, ...c.takes && { takes: on ? JSON.parse(r!.takes ?? '[]') as Takes[] : c.takes(undefined) } };
 }
 /** A first-generation app is there for someone who has a first-generation account, and nobody else; and not once what it held lives here (`here`: those parts). */
 export const offered = (c: Connector, a: Actor, r: Row | undefined, here?: ReadonlySet<string>) => !here?.has(c.id) && (c.kind !== 'inflite' || !!a.gen1 || going(r));

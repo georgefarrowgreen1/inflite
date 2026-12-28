@@ -36,7 +36,8 @@ export function hueOf(id: string) { let h = 0; for (const c of id) h = (h * 31 +
 export const initials = (name: string, group = false) => { const w = name.trim().split(/\s+/).filter(Boolean).map((x) => [...x][0]!); return (w.length ? w[0]! + (group && w.length > 1 ? w[w.length - 1]! : '') : '?').toUpperCase(); };
 /** A picture's address, until it won't load: then nothing, so that what's drawn without one is. */
 function useShown(src?: string) { const [lost, lose] = useState<string>(); return [src === lost ? undefined : src, () => lose(src)] as const; }
-export function Avatar({ id, name, src, size, glyph, group, hue }: { id: string; name: string; src?: string; size?: 'small' | 'large'; glyph?: GlyphName; group?: boolean; hue?: (typeof hues)[number] }) {
+/** `size` says how sure it is, too: a filled circle is someone they know. `new` is only its outline, and `not` is for one that isn't who it says, with `close` for its glyph. */
+export function Avatar({ id, name, src, size, glyph, group, hue }: { id: string; name: string; src?: string; size?: 'small' | 'large' | 'new' | 'not'; glyph?: GlyphName; group?: boolean; hue?: (typeof hues)[number] }) {
   const [shown, lost] = useShown(src);
   return <span class="i-av" data-size={size} style={{ '--hue': `var(--hue-${hue ?? hueOf(id)})` }} aria-hidden="true">{shown ? <img src={shown} alt="" loading="lazy" onError={lost} /> : glyph ? <Glyph name={glyph} /> : initials(name, group)}</span>;
 }

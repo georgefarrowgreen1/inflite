@@ -1,6 +1,7 @@
 // What's shown: the chats, and one chat with its lines, made of what this device keeps, what's still to go, and the words, which are opened as they're
 // wanted and only ever in memory. It follows the store and never the network, so everything's the same with no connection. What's written is put in
 // what's shown at the moment it's written, not read back: something that was waiting and is now said would otherwise be gone for a moment in between.
+import { inShort } from './body.ts';
 import { batch, computed, effect, signal, untracked, type ReadonlySignal, type Signal } from '@preact/signals';
 import { addressOf, chatDays, failed, type CallFailed } from '@inflite/client';
 import type { ChatAsk, ChatMe, ChatPerson, ChatRow, LaterRow, MarkRow, Said } from '@inflite/contract';
@@ -85,7 +86,10 @@ export function shown(d: ShownDeps): Shown {
   /** Everything that's still in a chat is here. */ const wholly = (chat: string) => isWhole(backs.value.get(chat), clock.value);
   /** What somebody's answered goes from their answer too, once it's gone: only that there was something is left. (Not while it may not have come yet, or was before this person was in the group.) */
   async function quoting(o: Opened, chat: string): Promise<Opened> {
-    const re = 'body' in o ? o.body.re : undefined, c = rows.peek().get(chat); if (!re || re.t === GONE || !isWhole(backs.peek().get(chat), now()) || !c || c.kind === 'group' && joinedAt(c) + KEEPS > now()) return o;
+    // (who said it, and what, are as it is here itself: an answer could say anything of either)
+    const as = 'body' in o ? o.body.re : undefined, from = as && await db.said(as.id), its = from && opened.get(from.id)?.v as Opened | null | undefined, true_ = as && from && { ...as, by: from.by, ...(its && 'body' in its ? { t: inShort(its.body) } : {}) };
+    if (true_ && (true_.by !== as.by || true_.t !== as.t)) return { body: { ...(o as { body: Body }).body, re: true_ } };
+    const re = as, c = rows.peek().get(chat); if (!re || re.t === GONE || !isWhole(backs.peek().get(chat), now()) || !c || c.kind === 'group' && joinedAt(c) + KEEPS > now()) return o;
     return await db.said(re.id) || out.peek().some((x) => x.id === re.id) ? o : { body: { ...(o as { body: Body }).body, re: { ...re, t: GONE } } };
   }
   /** Looks again, as something's gone or there's nothing more to come. */

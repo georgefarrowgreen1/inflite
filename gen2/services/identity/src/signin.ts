@@ -52,7 +52,7 @@ export const invites = {
     const again = async () => { const i = await db.prepare('SELECT * FROM invites WHERE hash = ? AND used_by = ?').bind(hash, me.id).first<InviteRow>(); return i && { space: spaceIn(i), already: true, ...(i.used! > now - 10 * MIN ? entering(i) : {}) }; };
     let i: Awaited<ReturnType<typeof openInvite>>; try { i = await openInvite(c, c.body.code); } catch (e) { const mine = await again(); if (mine) return mine; throw e; }
     if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.', { field: 'yours' });
-    const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised && !(i.friend && i.by)) return { space: null, already: true };
+    const raised = me.role === 'guest' && i.role === 'member' && (!me.lowered || !!(i.by && await db.prepare("SELECT 1 FROM accounts WHERE id = ? AND role = 'owner'").bind(i.by).first())); if (!i.space && !raised && !(i.friend && i.by)) return { space: null, already: true };
     if (!await sure(db, [
       must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', me.id), db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, me.id, i.id),
       raised && db.prepare("UPDATE accounts SET role = 'member' WHERE id = ? AND role = 'guest'").bind(me.id), noted(db, me.id, `Accepted an invitation${i.from_name ? ` from ${i.from_name}` : ''}`, c.place, now),
@@ -191,9 +191,10 @@ export const signin = {
     if (await c.env.DB.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_since > 0 AND gen1_since >= ?').bind(from.id, from.authAt).first()) throw new Refused('signed_out', 'A device was signed out since you last signed in to the older InFlite here. Sign in there again, then come back.');
     if (await onlyByPasskey(c, from)) throw new Refused('signed_out', 'You have a passkey for InFlite, so sign in with that. If you can’t, sign in to the older InFlite again, then come back.');
     const { id, first } = await carry(c.env, from, zoned(c.body.zone), c.place), a = await accountOf(c.env.DB, id); await readyGen1(c, a, { now: true });
-    return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, []), first: first || !!a.waiting };
+    return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, [must(c.env.DB, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL AND gen1_shut = 0 AND (gen1_since = 0 OR gen1_since < ?2)', id, from.authAt)]), first: first || !!a.waiting };
   },
-  async 'signout'(c: C<'signout'>) { await c.env.DB.batch(endSessions(c.env.DB, c.actor.account, 'id = ?2', c.actor.access)); c.cookie(dropCookie); c.touch(c.actor.account, 'account'); return { ok: true as const }; },
+  // (nor can this browser walk back in by what it still has of the older InFlite, until someone signs in there again)
+  async 'signout'(c: C<'signout'>) { await c.env.DB.batch([...endSessions(c.env.DB, c.actor.account, 'id = ?2', c.actor.access), c.env.DB.prepare('UPDATE accounts SET gen1_since = ?2 WHERE id = ?1 AND gen1 IS NOT NULL').bind(c.actor.account, c.now.getTime())]); c.cookie(dropCookie); c.touch(c.actor.account, 'account'); return { ok: true as const }; },
   /** The older InFlite's own sign-ins go too, since each is a way in here. */
   async 'signout.others'(c: C<'signout.others'>) {
     const db = c.env.DB, a = await accountOf(db, c.actor.account), r = await db.batch<{ id: string }>([...endSessions(db, a.id, 'id <> ?2', c.actor.access), endAsked(db, a.id), ...(a.gen1_made ? [] : endOlder(db, a, c.now.getTime()))]);

@@ -9,6 +9,7 @@ import { said } from './journal.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { roleIn, visible, type SpaceRole } from './spaces.ts';
 import { blanks } from './stored.ts';
+import { unseenIn } from './views/versions.ts';
 import { apart } from './ties.ts';
 import { count } from './views/say.ts';
 type Core = Handlers<'core', Env>;
@@ -69,6 +70,7 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
     db.prepare(`INSERT INTO moved (space, item, seq) SELECT space, id, seq FROM items WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL ON CONFLICT (space, item) DO UPDATE SET seq = excluded.seq`).bind(space, account),
     db.prepare(`UPDATE items SET space = ?2, seq = 0 WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL`).bind(space, account),
     ...unsplit(db, space, account, +c.now),
+    unseenIn(db, space, account),
     // (whoever runs the space looks after what's left, so nothing in it belongs to someone who can't see it)
     db.prepare('UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2').bind(space, account, runs.account),
     db.prepare('DELETE FROM members WHERE space = ?1 AND account = ?2').bind(space, account),
@@ -85,7 +87,7 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
 /** Closes it. Everything goes back to whoever added it, so nothing anyone made is lost. */
 async function close(c: Ctx, space: string): Promise<void> {
   const db = c.env.DB, { results: all } = await db.prepare('SELECT * FROM members WHERE space = ?1 ORDER BY joined, account').bind(space).all<MemberRow>(), name = await db.prepare('SELECT name FROM spaces WHERE id = ?1').bind(space).first<string>('name') ?? '';
-  const boss = all.find((m) => m.role === 'owner') ?? all[0], work: D1PreparedStatement[] = [], entries = [];
+  const boss = all.find((m) => m.role === 'owner') ?? all[0], work: D1PreparedStatement[] = [unseenIn(db, space, null)], entries = [];
   if (boss) work.push(db.prepare('UPDATE items SET owner = ?2 WHERE space = ?1 AND deleted IS NULL AND owner NOT IN (SELECT account FROM members WHERE space = ?1)').bind(space, boss.account));
   // (what comes back to someone has only their own price alert on it)
   work.push(db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id = items.owner')} WHERE space = ?1 AND ${ALERTED}`).bind(space));

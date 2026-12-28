@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eml, proved, world, type World } from './fakes.ts';
+import { eml, proved, world, type World, knowsMaya } from './fakes.ts';
 import { DAY, MIN } from '../src/env.ts';
 import { indexed, waiting } from '../src/receive.ts';
 
@@ -9,7 +9,7 @@ const inbox = (w: World, a = w.ada, query: object = {}) => w.t.ok(a, 'mail.list'
 const first = async (w: World, a = w.ada, query: object = {}) => { const l = await inbox(w, a, query); assert.ok(l.threads[0], 'nothing came'); return (await w.t.ok(a, 'mail.thread', { params: { id: l.threads[0].id } })); };
 
 test('mail to an address reaches whoever has it, and nobody else', async () => {
-  const w = await start(); assert.equal(await w.deliver(eml({ Subject: 'Lunch on Friday?' }), 'ada@inflite.ai', 'maya@lane.example'), null);
+  const w = await start(); await knowsMaya(w); assert.equal(await w.deliver(eml({ Subject: 'Lunch on Friday?' }), 'ada@inflite.ai', 'maya@lane.example'), null);
   const l = await inbox(w); assert.equal(l.threads.length, 1); assert.equal(l.unread, 1); assert.deepEqual([l.threads[0]!.from, l.threads[0]!.subject, l.threads[0]!.unread, l.threads[0]!.preview], ['Maya Lane', 'Lunch on Friday?', true, 'Hello there.']);
   assert.equal((await inbox(w, w.tom)).threads.length, 0);
   const id = l.threads[0]!.id; for (const [n, a] of [['mail.thread', {}], ['mail.change', { body: { unread: false } }]] as const) { const r = await w.t.call(w.tom, n, { params: { id }, ...a }); assert.ok(!r.ok && r.error.code === 'not_found', n); }

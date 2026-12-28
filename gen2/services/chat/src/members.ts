@@ -103,13 +103,14 @@ export const memberViews: Views<'chat.group' | 'chat.change' | 'chat.add' | 'cha
   async 'chat.out'(c: C<'chat.out'>) {
     const db = c.env.DB, me = c.actor.account, { id, account: who } = c.params, { join } = c.body, now = c.now.getTime(), self = who === me;
     return again(db, async () => {
-      const { chat, mine } = await hadChat(db, me, id); isGroup(chat); if (self && mine.left !== null) return done; if (mine.left !== null) throw new Refused('not_found');
+      const { chat, mine } = await hadChat(db, me, id); isGroup(chat); if (self && mine.left !== null) return done; if (self && join) throw new Refused('bad_request', 'Whoever leaves doesn’t make the group’s new list.', { field: 'join' }); if (mine.left !== null) throw new Refused('not_found');
       if (join && await made(db, me, id, join)) return done;
       if (!self && chat.runs !== me) throw new Refused('not_allowed', 'Only whoever runs the group can take someone out of it.');
       const had = await membersOf(db, id), left = had.filter((a) => a !== who); if (!had.includes(who)) throw new Refused('not_found', 'They aren’t in it any more.');
       if (!self && !join) throw new Refused('bad_request', 'Taking someone out needs the group’s new list.', { field: 'join' }); if (join) next(join, chat.list, left);
+      const size = join ? sizeOf(join.body, join.wraps) : 0;
       const ok = await sure(db, [
-        here(db), must(db, 'SELECT 1 FROM chats WHERE id = ?1 AND list = ?2 AND (?3 OR runs = ?4) AND NOT EXISTS (SELECT 1 FROM said WHERE id = ?5)', id, chat.list, self, me, join?.id ?? ''), inIt(db, id, who),
+        here(db), must(db, 'SELECT 1 FROM chats WHERE id = ?1 AND list = ?2 AND (?3 OR runs = ?4) AND NOT EXISTS (SELECT 1 FROM said WHERE id = ?5)', id, chat.list, self, me, join?.id ?? ''), inIt(db, id, who), ...(join ? counted(db, me, 'words', size, now) : []),
         ...(join ? [db.prepare('UPDATE chats SET list = ?2 WHERE id = ?1').bind(id, join.n), ...await sealed(db, me, id, join, self ? { is: 'left' } : { is: 'out', who: [who] }, now), ...goes(db, id, who)] : leaving(db, id, me, now)),
       ]);
       if (!ok) return null; heard(c, had); return done;

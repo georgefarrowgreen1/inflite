@@ -10,7 +10,7 @@ import { DAY } from './lib/time.ts';
 import { person, readCards, writeCard } from './lib/vcard.ts';
 
 type Kind = Collection['kind'];
-interface Cursor { from?: number; at?: number; /** where each kind is kept; null where there's none */ homes?: Record<Kind, string | null>; list?: string; states?: Record<string, State>; kids?: Record<string, string[]>; todo?: string[] }
+interface Cursor { from?: number; at?: number; /** where each kind is kept; null where there's none */ homes?: Record<Kind, string | null>; /** and at which server: signed in to another, nothing of the first is asked, least of all with the new password */ server?: string; list?: string; states?: Record<string, State>; kids?: Record<string, string[]>; todo?: string[] }
 const open = (api: Api) => dav(api, api.fields.email ?? '', api.fields.password ?? ''), KINDS: Kind[] = ['events', 'people'];
 const server = (api: Api, kind: Kind) => api.fields.server || (kind === 'events' ? 'https://caldav.icloud.com/' : 'https://contacts.icloud.com/');
 async function homes(api: Api): Promise<Record<Kind, string | null>> {
@@ -28,9 +28,12 @@ function read(c: Collection, f: { path: string; tag: string; text: string }, zon
 }
 /** Everything that changed in one collection, read. */
 async function news(api: Api, c: Collection, state: State | undefined, w: Window, kids: Record<string, string[]>): Promise<{ items: Found[]; gone: string[]; state: State }> {
-  const d = open(api), r = await d.changes(c, state, w), files = await d.read(c, r.changed), items: Found[] = [], gone: string[] = [], here = new Set(files.map((f) => f.path));
-  for (const f of files) {
-    const x = read(c, f, api.zone, w), refs = new Set(x.items.map((i) => i.ref)); items.push(...x.items); for (const k of [f.path, ...kids[f.path] ?? []]) if (state && !refs.has(k)) gone.push(k);
+  const d = open(api), r = await d.changes(c, state, w), items: Found[] = [], gone: string[] = [], here = new Set<string>();
+  for await (const f of d.read(c, r.changed)) {
+    here.add(f.path);
+    // (one that can't be read is left as it was: it's no reason for the rest to stop coming)
+    let x: ReturnType<typeof read>; try { x = read(c, f, api.zone, w); } catch { continue; }
+    const refs = new Set(x.items.map((i) => i.ref)); items.push(...x.items); for (const k of [f.path, ...kids[f.path] ?? []]) if (state && !refs.has(k)) gone.push(k);
     if (x.kids.length) kids[f.path] = x.kids; else delete kids[f.path];
   }
   for (const p of [...r.gone, ...(state ? r.changed.filter((x) => !here.has(x)) : [])]) { gone.push(p, ...kids[p] ?? []); delete kids[p]; }
@@ -77,10 +80,10 @@ export default connector({
   reads: ['event', 'person'], writes: ['event', 'person'], hosts: ['*'], every: 15,
   async who({ api }) { await homes(api); return api.fields.email ?? ''; },
   async pull({ since, api }) {
-    const c = cursorOf<Cursor>(since), h = c.homes ?? await homes(api), all = await collections(api, h), base: Cursor = { from: windowAt(api.now, c.from).from, homes: h };
-    if (c.todo && c.list === listed(all)) return first(api, c, all);
+    const c = cursorOf<Cursor>(since), server = api.fields.server ?? '', same = c.server === server, h = same && c.homes || await homes(api), all = await collections(api, h), base: Cursor = { from: windowAt(api.now, c.from).from, homes: h, server };
+    if (same && c.todo && c.list === listed(all)) return first(api, c, all);
     // (a first reading only goes so far ahead, so once a month it's read again)
-    if (!c.states || c.todo || c.list !== listed(all) || +api.now - (c.at ?? 0) > 30 * DAY) return first(api, base, all);
+    if (!same || !c.states || c.todo || c.list !== listed(all) || +api.now - (c.at ?? 0) > 30 * DAY) return first(api, base, all);
     const w = windowAt(api.now, c.from), kids = { ...c.kids }, states: Record<string, State> = {}, items: Found[] = [], gone: string[] = [];
     try { for (const one of all) { const r = await news(api, one, c.states[one.url], w, kids); items.push(...r.items); gone.push(...r.gone); states[one.url] = r.state; } } catch (e) { if (e instanceof Restart) return first(api, base, all); throw e; }
     const here = new Set(items.map((i) => i.ref)); return { items, gone: [...new Set(gone)].filter((g) => !here.has(g)), cursor: JSON.stringify({ ...c, states, kids }) };

@@ -107,9 +107,9 @@ const REACHES: Partial<Record<Scope | 'nothing', RouteName[]>> = {
   'plans:write': ['plans.make', 'plans.wish', 'plans.move', 'likes.suggest'],
   'weather:read': ['weather.get', 'weather.places', 'weather.warnings', 'weather.more', 'weather.record'],
   'rides:read': ['left.look', 'changes.list', 'fitness.get', 'fitness.routes', 'fitness.week', 'fitness.activities', 'fitness.activity', 'fitness.progress', 'fitness.records', 'fitness.year', 'fitness.totals', 'fitness.figures', 'fitness.nights', 'fitness.numbers', 'plan.get', 'session.get', 'workouts.list', 'workouts.get', 'races.list', 'races.get',
-    'gear.list', 'share.list', 'astra.home', 'astra.kept', 'astra.road', 'astra.board', 'astra.ghost', 'astra.events', 'astra.event', 'astra.riding', 'astra.next', 'routes.plan'],
+    'gear.list', 'share.list', 'astra.home', 'astra.kept', 'astra.board', 'astra.ghost', 'astra.events', 'astra.event', 'astra.riding', 'astra.next', 'routes.plan'],
   'money:read': ['money.get', 'money.company', 'money.chart', 'money.worth', 'money.income', 'money.find', 'money.news', 'money.regular', 'money.past'],
-  'mail:read': ['mail.list', 'mail.thread', 'mail.letter', 'mail.original', 'mail.file'],
+  'mail:read': ['mail.list', 'mail.thread', 'mail.letter', ],
 };
 const sorted = (x: Iterable<string>) => [...new Set(x)].sort();
 test('what an app can reach is on a list, GETs and all, for each permission and with every one', async () => {
@@ -121,8 +121,8 @@ test('what an app can reach is on a list, GETs and all, for each permission and 
 });
 test('there are no files for an app, whatever it was given; a key of theirs, and their own screens, have them', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;
-  for (const p of ['/v2/files/doc_1', '/v2/files/doc_1/versions', '/v2/files/doc_1/versions/ver_1', '/v2/room']) { assert.equal(await codeOf(await s.go(p, { headers: { authorization: `Bearer ${t.access_token}` } })), 'not_found', p); assert.deepEqual(s.names(), [], 'it goes no further than the front door'); }
-  for (const n of FILES) { assert.doesNotThrow(() => gate(n, testActor({ via: 'token', scopes: ['notes:read'] })), n); assert.doesNotThrow(() => gate(n, testActor({})), n); } assert.equal((await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } })).status, 200);
+  for (const p of ['/v2/files/doc_1', '/v2/files/doc_1/versions', '/v2/files/doc_1/versions/ver_1', '/v2/room', '/v2/mail/files/fil_1', '/v2/mail/messages/msg_1/original', '/v2/astra/road']) { assert.equal(await codeOf(await s.go(p, { headers: { authorization: `Bearer ${t.access_token}` } })), 'not_found', p); assert.deepEqual(s.names(), [], 'it goes no further than the front door'); }
+  for (const n of FILES) { assert.doesNotThrow(() => gate(n, testActor({ via: 'token', scopes: ALL })), n); assert.doesNotThrow(() => gate(n, testActor({})), n); } assert.equal((await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } })).status, 200);
 });
 test('no app or key of theirs opens a stream, whatever it may do: only InFlite’s own screens', async () => {
   const { s, allowed, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), grant = [...allowed.values()][0]!.grant; s.people[grant] = { ...s.people[grant]!, scopes: ALL, acts: 'own' }; s.people['if2_tok12345'] = testActor({ via: 'token', scopes: ALL, fresh: false }); await s.settle(); s.asked.length = 0;

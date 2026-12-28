@@ -62,7 +62,7 @@ export function keeping(d: KeepingDeps): Keeping {
   const get = async <T>(name: string): Promise<T | null> => { const k = await rowOf(name); /* (one that can't be told yet leaves what's here as it is) */ return (k?.theirs ? await settle(name).catch((e) => { if (k.v === undefined || k.v === null) throw e; return k.v; }) : k?.v) as T | null | undefined ?? null; };
   const change = <T>(name: string, to: (was: T | null) => T | null): Promise<T | null> => d.lock(KEEPING, async () => {
     let k = await rowOf(name); /* (theirs may not be told yet: ours is changed all the same, and they're put together when it is) */ if (k?.theirs) { const had = k; k = await settled(had).catch((e) => { if (had.v === undefined || had.v === null) throw e; return had; }); } const was = (k?.v ?? null) as T | null, v = to(was); if (v === was || over) return was;
-    const version = !k ? 1 : k.mine ? k.version : k.version + 1; await write([{ in: 'kept', put: { name, box: await sealed(name, version, v), version, mine: true, ...(k?.sent ? { sent: k.sent } : {}), ...(k?.theirs ? { theirs: k.theirs } : {}) } }]);
+    const version = !k ? 1 : k.mine ? k.version : k.version + 1; await write([{ in: 'kept', put: { name, box: await sealed(name, version, v), version, mine: true, ...(k?.sent ? { sent: k.sent } : {}), ...(k?.top ? { top: k.top } : {}), ...(k?.theirs ? { theirs: k.theirs } : {}) } }]);
     if (isSent(name)) soon(name.startsWith('draft:') ? RESTS : 0); return v;
   });
 
@@ -74,9 +74,10 @@ export function keeping(d: KeepingDeps): Keeping {
   }
   /** Another device's put with ours. The lock's held. */
   async function settled(k: Row): Promise<Row> {
-    const { name, theirs } = k, there = await opened(name, theirs!.box, theirs!.version), is = there !== undefined && same(k.v, there), was = !is && !!k.v && isGuarded(name) && (!there || theirs!.version <= k.version - (k.mine ? 1 : 0)), /* one of ours that got there, unheard: what's here was made since */ old = !!k.mine && !!k.sent?.includes(theirs!.box), v = was || old || !there && k.mine ? k.v ?? null : k.mine ? both(name, k.v ?? null, there) : there;
+    // (`top`: the highest it's been. InFlite saying there's none, and then showing an old one again, doesn't make the old one new)
+    const { name, theirs } = k, seen = Math.max(k.top ?? 0, k.version - (k.mine ? 1 : 0)), there = await opened(name, theirs!.box, theirs!.version), is = there !== undefined && same(k.v, there), was = !is && !!k.v && isGuarded(name) && (!there || theirs!.version <= seen), /* one of ours that got there, unheard: what's here was made since */ old = !!k.mine && !!k.sent?.includes(theirs!.box), v = was || old || !there && k.mine ? k.v ?? null : k.mine ? both(name, k.v ?? null, there) : there;
     const at = is || !was && same(v, there) ? { name, box: theirs!.box, version: theirs!.version } : { name, box: await sealed(name, theirs!.version + 1, v), version: theirs!.version + 1, mine: true as const };
-    if (!over) await write([{ in: 'kept', put: at }]); if (at.mine) soon(0); return { ...at, v };
+    const put: Kept = { ...at, ...(isGuarded(name) && seen > at.version ? { top: seen } : {}) }; if (!over) await write([{ in: 'kept', put }]); if (at.mine) soon(0); return { ...put, v };
   }
   const settle = (name: string) => d.lock(KEEPING, async () => { const k = await rowOf(name); return (k?.theirs ? await settled(k) : k)?.v; });
   async function send(name: string): Promise<void> {
@@ -87,7 +88,7 @@ export function keeping(d: KeepingDeps): Keeping {
       try {
         const { version } = await d.call('chat.keep', { params: { name }, body: { box: k.box, version: k.version - 1 } });
         await d.lock(KEEPING, async () => {
-          const is = await rowOf(name); if (!is?.mine || over) return; if (is.box === k.box) return write([{ in: 'kept', put: { name, box: k.box, version: k.box ? k.version : version, ...(is.theirs && is.theirs.version > version ? { mine: true, theirs: is.theirs } : {}) } }]);
+          const is = await rowOf(name); if (!is?.mine || over) return; if (is.box === k.box) return write([{ in: 'kept', put: { name, box: k.box, version: k.box ? k.version : version, ...(is.top ? { top: is.top } : {}), ...(is.theirs && is.theirs.version > version ? { mine: true, theirs: is.theirs } : {}) } }]);
           // (changed again while it was on its way: that's made from this one now)
           await write([{ in: 'kept', put: { name, box: await sealed(name, version + 1, is.v), version: version + 1, mine: true, ...(is.theirs && is.theirs.version > version ? { theirs: is.theirs } : {}) } }]);
         });

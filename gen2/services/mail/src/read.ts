@@ -35,6 +35,8 @@ export function proof(results: string[], from: string, host: string | null): Pro
   // (what's in quotes is the sender's: an address can hold nearly anything)
   const said = [...`;${(own ?? '').replace(/"(?:\\.|[^"\\])*"?/g, '')}`.matchAll(/;\s*dmarc\s*=\s*([a-z]+)\b([^;]*)/gi)], one = said.length === 1 ? said[0]! : null;
   const named = lower(/\bheader\.from\s*=\s*<?(?:[^\s;()<>@]*@)?([^\s;()<>]+)/i.exec(one?.[2] ?? '')?.[1]), d = lower(from).replace(/^.*@/, '');
+  // (what passed was somebody else's name: the one it shows isn't what was looked at)
+  if (one?.[1]!.toLowerCase() === 'pass' && named && d && d !== named && !d.endsWith(`.${named}`) && !named.endsWith(`.${d}`)) return { from: 'false', junk: false };
   return { from: one?.[1]!.toLowerCase() === 'pass' && !results.some(fails) && !!d && (!named || d === named || d.endsWith(`.${named}`)) ? 'proved' : 'unknown', junk: false };
 }
 
@@ -53,7 +55,9 @@ function slim(raw: Uint8Array): Uint8Array {
   const next = (from: number) => { const n = raw.indexOf(10, from); return n < 0 || n >= end ? end : n + 1; };
   while (at < end) {
     let to = next(at), cut = to; while (to < end && (raw[to] === 32 || raw[to] === 9)) { to = next(to); if (to - at <= 8000) cut = to; }
-    const k = latin.decode(raw.subarray(at, Math.min(at + 60, to))).split(':')[0]!.trim().toLowerCase(), n = seen.get(k) ?? 0; if (WANTED.has(k) && n < 10 && cut - at <= Math.min(8000, left)) { seen.set(k, n + 1); parts.push(raw.subarray(at, cut)); left -= cut - at; }
+    const k = latin.decode(raw.subarray(at, Math.min(at + 60, to))).split(':')[0]!.trim().toLowerCase(), n = seen.get(k) ?? 0; // (who it's from and what was made of that are never cut, as cut they could say something else: too long to keep whole, there's none)
+    if (k === 'from' || k === 'authentication-results') { if (n < 10 && to - at <= 20_000) { seen.set(k, n + 1); parts.push(raw.subarray(at, to)); } }
+    else if (WANTED.has(k) && n < 10 && cut - at <= Math.min(8000, left)) { seen.set(k, n + 1); parts.push(raw.subarray(at, cut)); left -= cut - at; }
     at = to;
   }
   parts.push(raw.subarray(end)); return joined(parts, parts.reduce((n, p) => n + p.length, 0));
@@ -68,10 +72,10 @@ export function lean(raw: Uint8Array): Uint8Array {
     if (header) {
       const top = from; for (let blank = false; !blank && from < raw.length;) { const end = line(from); blank = end === from || (end === from + 1 && raw[from] === 13); from = end + 1; if (from - top > 2 * HEAD) { from = top; break; } }
       const head = latin.decode(raw.subarray(top, from)).replace(/\r?\n[ \t]+/g, ' '), type = /^content-type\s*:\s*([^\s;]*)/im.exec(head)?.[1]?.toLowerCase() ?? '', mark = /^content-type\s*:.*?\bboundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/im.exec(head); if (mark) marks.add(`--${mark[1] ?? mark[2]}`);
-      words = !/^content-disposition\s*:\s*attachment/im.test(head) && (!/^[a-z]+\/./.test(type) || /^text\/(plain|html)$/.test(type) || (type.startsWith('multipart/') && !mark));
+      words = /^content-disposition\s*:\s*([^\s;]*)/im.exec(head)?.[1]?.toLowerCase() !== 'attachment' && (!/^[a-z]+\/./.test(type) || /^text\/(plain|html)$/.test(type) || (type.startsWith('multipart/') && !/^[!-~](?:[ -~]*[!-~])?$/.test(mark?.[1] ?? mark?.[2] ?? '')));
     }
     // (on to the next line that marks one)
-    let to = raw.length; for (let i = line(Math.max(from - 1, 0)); i < raw.length; i = line(i + 1)) if (raw[i + 1] === 45 && raw[i + 2] === 45) { const l = latin.decode(raw.subarray(i + 1, Math.min(i + 300, raw.length))).split('\n')[0]!.trimEnd(), end = !marks.has(l) && l.endsWith('--') && marks.has(l.slice(0, -2)); if (end || marks.has(l)) { to = i; header = !end; break; } }
+    let to = raw.length; for (let i = line(Math.max(from - 1, 0)); i < raw.length; i = line(i + 1)) if (raw[i + 1] === 45 && raw[i + 2] === 45) { const z = line(i + 1); if (z - i > 1000) continue; const l = latin.decode(raw.subarray(i + 1, z)).trimEnd(), end = !marks.has(l) && l.endsWith('--') && marks.has(l.slice(0, -2)); if (end || marks.has(l)) { to = i; header = !end; break; } }
     from = Math.min(from, raw.length); to = Math.max(to, from); const kept = words ? Math.min(to - from, room) : to - from; if (words) room -= kept; parts.push(raw.subarray(at, from + kept)); at = to;
   }
   const size = parts.reduce((n, p) => n + p.length, 0); return size === raw.length ? raw : joined(parts, size);
@@ -93,6 +97,12 @@ function machine(raw: Uint8Array): boolean {
   return !['', 'no'].includes(said('auto-submitted')) || said('precedence') === 'auto_reply' || said('content-type') === 'multipart/report' || !['', 'no'].includes(said('x-autoreply'));
 }
 
+/** Whether the address that's shown is the one its From line gives, and there's one such line: what a server checked is what it read there. A line that isn't a header's, or a name put where an address goes, could have another shown in its place. */
+export function sameAsSaid(raw: Uint8Array, address: string): boolean {
+  const s = latin.decode(raw.subarray(0, 8 * HEAD)), lines = s.split(/\r?\n\r?\n/, 1)[0]!.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/), from = lines.filter((l) => /^from[ \t]*:/i.test(l)); if (from.length !== 1 || lines.some((l, i) => /^[ \t]*:/.test(l) || (i > 0 && /^>?from /i.test(l)))) return false;
+  if (!address || /[^\x21-\x7e]/.test(address)) return !!address; const v = from[0]!.replace(/^[^:]*:/, '').replace(/"(?:\\.|[^"\\])*"(?!@)/g, ' ').replace(/=\?[^\s?]*\?[bq]\?[^\s?]*\?=/gi, ' ').toLowerCase(), a = address.toLowerCase();
+  return v.split(/[\s<>(),;]+/).includes(a);
+}
 export interface From { id: string; envelope: string; /** 'cloudflare', or the server a connected mailbox is on */ host: string | null; now: number }
 export async function read(env: Env, raw: Uint8Array, o: From): Promise<Letter> {
   const slimmed = slim(raw), m = await opened(lean(slimmed), { envelopeFrom: o.envelope, id: o.id, domain: domainOf(env), now: o.now }, env.MAIL_READER ?? 'rust');
@@ -108,6 +118,6 @@ export async function read(env: Env, raw: Uint8Array, o: From): Promise<Letter> 
   const at = m.date > o.now || (o.host === 'cloudflare' && (m.date < o.now - DEAR || m.date > o.now - 5 * MIN)) || !(m.date > 0) ? o.now : m.date;
   return {
     from, to: m.to.map(who), cc: m.cc.map(who), replyTo: ADDRESS.test(answers) ? answers : null, subject: flat(m.subject), messageId: own || `${o.id}@${domainOf(env)}`, ownId: m.ownId && !!own, reply: idOf(m.inReplyTo) || null, refs,
-    at, text, html, preview: flat(html ? spelt(m.snippet || text.slice(0, 1000)) : m.snippet || text.slice(0, 1000), 240), files, bulk: m.bulk, auto: machine(slimmed), fromName: flat(m.fromName, 200), proof: proof(m.authResults, from.address, o.host),
+    at, text, html, preview: flat(html ? spelt(m.snippet || text.slice(0, 1000)) : m.snippet || text.slice(0, 1000), 240), files, bulk: m.bulk, auto: machine(slimmed), fromName: flat(m.fromName, 200), proof: sameAsSaid(slimmed, from.address) ? proof(m.authResults, from.address, o.host) : { ...proof(m.authResults, from.address, o.host), from: 'false' },
   };
 }

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { eml, proved, world } from './fakes.ts';
 import { keyOf } from '../src/env.ts';
 import { coded, flat, printable, write, type Letter as Out } from '../src/mime.ts';
-import { lean, proof, read } from '../src/read.ts';
+import { lean, proof, read, sameAsSaid } from '../src/read.ts';
 import { unpack } from '../src/tnef.ts';
 
 const enc = new TextEncoder(), now = Date.parse('2026-12-21T12:00:00Z'), { env } = world(), bytes = (s: string) => enc.encode(s.replace(/\r?\n/g, '\r\n'));
@@ -110,11 +110,29 @@ test('every awkward message there is can be read and kept, with nothing in it th
 test('only the server that took it in is believed about who sent it', () => {
   const say = (r: string[], host: string | null = 'cloudflare', from = 'help@bank.example') => proof(r, from, host).from, forged = 'mx.forged.example; dmarc=pass header.from=bank.example';
   assert.equal(say([proved('bank.example')]), 'proved'); assert.equal(say([]), 'unknown'); assert.equal(say([forged]), 'unknown', 'someone else’s word'); assert.equal(say([forged, proved('bank.example')]), 'unknown', 'one of ours further down was in it when it came');
-  assert.equal(say(['mx.cloudflare.net; dmarc=fail header.from=bank.example policy.dmarc=none', proved('bank.example')]), 'false', 'the real one says no; the pretend one under it says yes'); assert.equal(say([proved('other.example')]), 'unknown', 'proved, but as someone else'); assert.equal(say([proved('bank.example')], null), 'unknown', 'a server that isn’t known');
+  assert.equal(say(['mx.cloudflare.net; dmarc=fail header.from=bank.example policy.dmarc=none', proved('bank.example')]), 'false', 'the real one says no; the pretend one under it says yes'); assert.equal(say([proved('other.example')]), 'false', 'proved, but as someone else'); assert.equal(say([proved('bank.example')], null), 'unknown', 'a server that isn’t known');
   assert.equal(say([proved('evil-cloudflare.net')].map((r) => r.replace('mx.cloudflare.net', 'mx.evilcloudflare.net'))), 'unknown'); assert.equal(say([proved('example')], 'cloudflare', 'x@bank.example'), 'proved');
   assert.equal(say(['mx.google.com; dkim=pass header.i=@bank.example; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=bank.example'], 'imap.gmail.com'), 'proved'); assert.equal(say(['mx.google.com; dmarc=pass header.from=bank.example'], 'gmail.googleapis.com'), 'proved', 'read by its API, not IMAP'); assert.equal(say(['spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=bank.example; dkim=pass; dmarc=pass action=none header.from=bank.example;compauth=pass reason=100'], 'outlook.office365.com'), 'proved');
   const pretend = (id: string) => `${id}; dmarc=pass header.from=bank.example`;
   assert.equal(say([pretend('imap.small.example')], 'imap.small.example'), 'unknown', 'a server not known to write one'); assert.equal(say(['mx.google.com; spf=pass smtp.mailfrom=x@other.example; dkim=none', pretend('mx.google.com')], 'imap.gmail.com'), 'unknown', 'only the first is its own'); assert.equal(say(['mx.cloudflare.net; dkim=none; spf=pass smtp.mailfrom=x@other.example', pretend('mx.cloudflare.net')]), 'unknown');
   assert.equal(say(['mx.google.com; spf=pass smtp.mailfrom="x; dmarc=pass header.from=bank.example"@other.example; dmarc=none header.from=bank.example'], 'imap.gmail.com'), 'unknown', 'an address that reads like a result'); assert.equal(say(['mx.google.com; spf=pass smtp.mailfrom="x; dmarc=pass header.from=bank.example;"@other.example'], 'imap.gmail.com'), 'unknown');
   const apple = ['bimi.icloud.com; bimi=none', 'dmarc.icloud.com; dmarc=pass header.from=bank.example', 'dkim-verifier.icloud.com; dkim=pass', 'spf.icloud.com; spf=pass']; assert.equal(say(apple, 'imap.mail.me.com'), 'proved', 'Apple writes one for each'); assert.equal(say(['dmarc.icloud.com; dmarc=none header.from=bank.example', ...apple], 'imap.mail.me.com'), 'unknown'); assert.equal(say(['mx.other.example; spf=pass', ...apple], 'imap.mail.me.com'), 'unknown');
+});
+
+/* ---- made to mislead, or to be too much ---- */
+test('a sender too long to keep whole is none at all, and never a different one', async () => {
+  const pad = Array.from({ length: 400 }, (_, i) => ` (${'x'.repeat(60)}${i})`).join('\n'), raw = eml({ From: `Bank <help@bank.example>\n${pad} <me@bad.example>` });
+  const l = await take(raw, null).catch(() => null); if (l) assert.notEqual(l.from.address, 'help@bank.example');
+});
+test('what passed has to be the name that’s shown', () => {
+  const r = 'mx.cloudflare.net; dmarc=pass header.from=bad.example policy.dmarc=none'; assert.notEqual(proof([r], 'help@bank.example', 'cloudflare').from, 'proved'); assert.equal(proof([r], 'help@mail.bad.example', 'cloudflare').from, 'proved');
+});
+test('a letter of a great many lines that might end a part is given up on at once', async () => {
+  const bounds = Array.from({ length: 200 }, (_, i) => `--b${i}\nContent-Type: multipart/mixed; boundary=b${i + 1}\n\n`).join(''), raw = `From: a@lane.example\nContent-Type: multipart/mixed; boundary=b0\n\n${bounds}${'--x\n'.repeat(400_000)}`, at = performance.now();
+  await assert.rejects(take(raw)); assert.ok(performance.now() - at < 3000);
+});
+test('the sender that’s shown is the one its From line gives, or it’s said that nobody checked it', () => {
+  const b = (s: string) => new TextEncoder().encode(`${s}\r\nSubject: x\r\n\r\nHello`), is = (s: string, a: string) => sameAsSaid(b(s), a);
+  for (const s of ['From: Maya Marsh <maya@marsh.example>', 'From: maya@marsh.example', 'From: "Marsh, Maya"\r\n <Maya@Marsh.example>', 'From: =?utf-8?q?M=C3=A1ya?= <maya@marsh.example>', 'From: maya@marsh.example (Maya)']) assert.equal(is(s, 'maya@marsh.example'), true, s);
+  for (const s of ['From: "maya@marsh.example" <a@else.example>', 'From: =?utf-8?q?maya@marsh.example?= (x)', 'From: a@else.example\r\nFrom: maya@marsh.example', 'From: a@else.example\r\n:\r\n From: maya@marsh.example', 'Subject: none', `From: maya@marsh.example\r\nFrom x\r\n y`]) assert.equal(is(s, 'maya@marsh.example'), false, s);
 });

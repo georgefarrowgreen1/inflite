@@ -1,4 +1,5 @@
 // What mail answers. Every question carries an account, and only ever reaches that account's mail.
+import { listFor, threadFor } from './secret.ts';
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { iso, isoOr, newId, together, type Context, type Handlers } from '@inflite/server';
 import { attachmentDisposition } from '../reader/attachment-export.js';
@@ -24,6 +25,7 @@ import { aboutOf, senderViews } from './senders.ts';
 import { stillViews } from './still.ts';
 import { stopViews } from './stop.ts';
 import { filesOf, gone, listed, messageOf, oneRow, placeOf, shown, subjectOf, thread, threadOf, unreadOf, type Thread } from './store.ts';
+import { plainName, whatIs, without, type What } from './files.ts';
 import { letterViews } from './letter.ts';
 import { wrongViews } from './wrong.ts';
 import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type Kept, type Row } from './env.ts';
@@ -47,14 +49,18 @@ const cursor = {
     const over = { at: null, done: true }; if (!b.at && (b.done || !up)) return { a: { at: a.at, done: false }, b: over };
     const there: At | null = b.at && [b.at[0], `g1_${b.at[1]}`], far = (!a.at || (there && (up ? there[0] > a.at[0] : there[0] < a.at[0] || (there[0] === a.at[0] && there[1] < a.at[1]))) ? there : a.at); return { a: { at: far && up ? [far[0], ''] : far, done: false }, b: over };
   } };
+const midnight = (zone: string, now: number) => { const [h, m, s] = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number) as [number, number, number]; return now - now % 1000 - ((h * 60 + m) * 60 + s) * 1000; };
 async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>> {
   const { env, actor, query: q } = c, [first, own] = await Promise.all([usesGen1(env, actor), ownOf(env, c.mine)]), had = cursor.read(q.cursor), at = first ? had : cursor.one(had, q.box === 'later'), missing: Missing[] = own.filter((o) => o.state === 'signed-out').map((o) => ({ source: o.mailbox, label: o.address, message: 'Sign in to it again to see new mail.' }));
   // (one address at a time: it's one of the mailboxes here, or one of Gen 1's)
   const one = lower(q.mailbox), box = one ? own.find((o) => o.address === one) : undefined, theirs = first && !box, counted = !q.cursor && !one && (q.box === 'bin' || q.box === 'spam') ? q.box : null;
-  const ask = { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a.at, also: first, mailbox: box?.mailbox, address: box?.address, sort: q.sort, show: q.show };
-  const [here, there, unread, n, split] = await Promise.all([
-    at.a.done || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, ask),
+  const ask = { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a.at, also: first, mailbox: box?.mailbox, address: box?.address, sort: q.sort, show: q.show }, apart = !!q.apart && q.box === 'inbox' && !q.q && !q.person && q.sort !== 'updates';
+  const [here, there, unread, n, split, fresh, out] = await Promise.all([
+    at.a.done || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, { ...ask, ...(apart ? { strangers: false } : {}) }),
     !theirs || at.b.done ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b.at ? at.b.at.join(':') : null, sort: q.sort, show: q.show }).catch((e) => { missing.unshift(silent(e)); return null; }), unreadOf(env, c.mine), counted && countOf(env, c.mine, counted), q.box === 'inbox' ? splitOf(env, c.mine) : undefined,
+    apart && !q.cursor && !(one && !box) ? listed(env, c.mine, own, { ...ask, after: null, limit: 50, strangers: true }) : null,
+    // (counted from their own midnight)
+    apart && !q.cursor && !one ? env.DB.prepare("SELECT count(*) AS n FROM threads WHERE account = ?1 AND box = 'spam' AND binned >= ?2").bind(c.mine, midnight(actor.zone, +c.now)).first<number>('n') : null,
   ]);
   // (a draft being moved here is only ever shown once)
   const drafts = there && q.box === 'drafts' ? new Set((await env.DB.prepare("SELECT id FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))").bind(c.mine, JSON.stringify(there.rows.map((r) => r.row.id))).all<{ id: string }>()).results.map((r) => r.id)) : null;
@@ -64,7 +70,7 @@ async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>
   let threads = all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row);
   // (Gen 1 lists its Trash by the messages' own times. By when each went in, as far as that's known, is the order here)
   if (q.box === 'bin' && there) { const when = (t: typeof threads[number]) => Date.parse(t.binned ?? t.at), theirs = new Map((await said(env, c.mine, threads.filter((t) => gen1.isGen1(t.id)))).map((t) => [t.id, t])); threads = threads.map((t) => theirs.get(t.id) ?? t).sort((x, y) => when(y) - when(x)); if (counted && !q.q && !q.person) c.later(looked(env, actor, +c.now).catch((e) => broke('gen1:bin', e))); }
-  return { threads, next, unread: unread + (there?.unread ?? 0), ...(n === null ? {} : { count: n + (counted === 'bin' ? there?.bin ?? 0 : 0), now: iso(+c.now) }), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
+  return { threads, next, unread: unread + (there?.unread ?? 0), ...(n === null ? {} : { count: n + (counted === 'bin' ? there?.bin ?? 0 : 0), now: iso(+c.now) }), missing, ...(fresh ? { strangers: fresh.rows.map((r) => r.row) } : {}), ...(out ? { out } : {}), ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
 }
 
 /* ---- one conversation ---- */
@@ -94,8 +100,9 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
     ops.push(db.prepare(`UPDATE threads SET box = ?3, binned = ?4, was = ?5, later = CASE WHEN ?6 AND later > ?7 THEN later END WHERE account = ?1 AND id = ?2 AND NOT ${gone()}`).bind(c.mine, id, box, box === 'bin' || box === 'spam' ? now : null, box === 'bin' ? t.box : null, Number(back || box === 'bin'), now));
     // (its senders are remembered for next time, and forgotten when it's taken back out)
     const who = "SELECT DISTINCT from_address FROM messages WHERE account = ?1 AND thread = ?2 AND state = 'received' AND from_address <> ''";
-    if (box === 'spam') ops.push(db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who}) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) AND from_address NOT IN (SELECT address FROM home_addresses WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
-    else if (box !== 'bin' && (t.box === 'spam' || t.was === 'spam')) ops.push(db.prepare(`DELETE FROM unwanted WHERE account = ?1 AND address IN (${who})`).bind(c.mine, id));
+    // (whoever's blocked isn't known any more, though they were let in)
+    if (box === 'spam') ops.push(db.prepare(`UPDATE senders SET known = 0 WHERE account = ?1 AND known = 1 AND address IN (${who} AND doubt = 0)`).bind(c.mine, id), db.prepare('UPDATE messages SET fine = 0 WHERE account = ?1 AND thread = ?2 AND fine = 1').bind(c.mine, id), db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who} AND doubt = 0) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) AND from_address NOT IN (SELECT address FROM home_addresses WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
+    else if (box !== 'bin' && (t.box === 'spam' || t.was === 'spam')) ops.push(db.prepare(`DELETE FROM unwanted WHERE account = ?1 AND address IN (${who})`).bind(c.mine, id), db.prepare(`INSERT INTO senders (account, address, known) SELECT ?1, from_address, 1 FROM (${who} AND doubt = 0) WHERE 1 ON CONFLICT (account, address) DO UPDATE SET known = 1`).bind(c.mine, id), db.prepare(`UPDATE messages SET fine = 1 WHERE account = ?1 AND thread = ?2 AND (stranger = 1 OR wary IS NOT NULL)`).bind(c.mine, id));
   }
   if (b.later !== undefined) ops.push(db.prepare("UPDATE threads SET later = ?3, box = CASE WHEN ?3 IS NOT NULL AND box IN ('archive', 'sent') THEN 'inbox' ELSE box END WHERE account = ?1 AND id = ?2 AND box NOT IN ('spam', 'bin')").bind(c.mine, id, later));
   if (b.unread === false) ops.push(db.prepare('UPDATE messages SET unread = 0 WHERE account = ?1 AND thread = ?2 AND unread = 1').bind(c.mine, id), db.prepare('UPDATE threads SET unread = 0 WHERE account = ?1 AND id = ?2').bind(c.mine, id));
@@ -117,12 +124,21 @@ async function file(c: Context<'mail.file', Env>): Promise<Response> {
     if (!gen1.isGen1(id) || !await usesGen1(env, c.actor)) throw new Refused('not_found'); const r = await gen1.file(env, c.actor, id, range ? { range } : {});
     return new Response(r.body, { status: r.status, headers: { ...offered(flat(gen1.nameOf(r), 255) || 'attachment', r.headers.get('content-type') ?? ''), ...Object.fromEntries(['content-length', 'content-range'].flatMap((k) => { const v = r.headers.get(k); return v ? [[k, v]] : []; })) } });
   }
+  // (what runs, or isn't what it says, isn't handed over at all. The whole message still can be, by whoever knows what they're doing)
+  const what = await really(env, f); if (what === 'program' || what === 'unlike') throw new Refused('cannot', what === 'program' ? 'There’s a program in this file, so InFlite doesn’t open it.' : 'This file isn’t what its name says, so InFlite doesn’t open it.');
+  if (what === 'macro') { const got = await env.MAIL.get(f.key); if (!got) throw new Refused('not_found'); const b = await without(new Uint8Array(await got.arrayBuffer())).catch(() => { throw new Refused('cannot', 'There’s a program in this file that couldn’t be left out, so InFlite doesn’t open it.'); }); return new Response(b, { headers: { ...offered(plainName(f.name), 'application/octet-stream'), 'accept-ranges': 'none', 'content-length': String(b.length) } }); }
   const headers: Record<string, string> = offered(f.name, f.mime), m = /^bytes=(\d*)-(\d*)$/.exec(range ?? ''), whole = !m || (!m[1] && !m[2]);
   if (whole) { const got = await env.MAIL.get(f.key); if (!got) throw new Refused('not_found'); return new Response(got.body, { headers: { ...headers, 'content-length': String(f.size) } }); }
   const from = m[1] ? Number(m[1]) : Math.max(0, f.size - Number(m[2])), to = m[1] && m[2] ? Math.min(Number(m[2]), f.size - 1) : f.size - 1;
   if (from > to || from >= f.size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${f.size}` } });
   const got = await env.MAIL.get(f.key, { range: { offset: from, length: to - from + 1 } }); if (!got) throw new Refused('not_found');
   return new Response(got.body, { status: 206, headers: { ...headers, 'content-length': String(to - from + 1), 'content-range': `bytes ${from}-${to}/${f.size}` } });
+}
+/** What a file is: one that came before anybody looked is looked at the beginning of now. What they attached themselves is theirs. */
+async function really(env: Env, f: FileRow): Promise<What> {
+  if (f.what !== null) return f.what; if (!f.message || !await env.DB.prepare("SELECT 1 FROM messages WHERE account = ?1 AND id = ?2 AND state = 'received'").bind(f.account, f.message).first()) return '';
+  const got = await env.MAIL.get(f.key, { range: { offset: 0, length: 4096 } }); if (!got) return ''; const what = whatIs(f.name, new Uint8Array(await got.arrayBuffer()), f.size > 4096);
+  await env.DB.prepare('UPDATE files SET what = ?3 WHERE account = ?1 AND id = ?2').bind(f.account, f.id, what).run(); return what;
 }
 async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.attach'>> {
   const big = () => new Refused('too_big', 'A file sent by mail can be up to 18 MB. Share a bigger one from Files.'); if (Number(c.headers['content-length'] ?? 0) > sending.FILES) throw big();
@@ -137,13 +153,13 @@ const OFF = () => new Refused('busy', 'Mail is off for them, so nothing’s read
 /** (every one of them asks first whether they've Mail at all: ./allowed.ts) */
 export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
   ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stillViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...letterViews, ...crossViews, ...askViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
-  'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
+  'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return listFor(c.actor, await list(c)); },
   // (by the first thing said in it, as the person has it here. One that's still in the older InFlite is only said to be there: asking after each would take too long)
   'mail.titles': async (c) => {
     const { results } = await c.env.DB.prepare(`SELECT t.id, (SELECT m.subject FROM messages m WHERE m.account = t.account AND m.thread = t.id ORDER BY m.at LIMIT 1) AS subject FROM threads t WHERE t.account = ?1 AND t.id IN (SELECT value FROM json_each(?2)) AND NOT ${gone('t')}`).bind(c.mine, JSON.stringify(c.body.ids)).all<{ id: string; subject: string | null }>(), had = new Set(results.map((r) => r.id));
     return { titles: [...results.map((r) => ({ id: r.id, title: subjectOf(r.subject ?? '') })), ...c.body.ids.filter((id) => gen1.isGen1(id) && !had.has(id)).map((id) => ({ id, title: 'a conversation in the older InFlite' }))] };
   },
-  'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
+  'mail.thread': async (c) => threadFor(c.actor, await open(c)), 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
     await staying(c.env.DB, c.mine, [c.body.id]);
     const { id, leaves, beside } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');

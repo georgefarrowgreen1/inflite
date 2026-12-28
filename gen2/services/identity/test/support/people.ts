@@ -1,5 +1,6 @@
 // Identity on Node's own SQLite, and people who join it and sign in with software passkeys. For any test that needs
 // someone really signed in: `const w = world(), maya = await join(w, 'Maya'), actor = await who(w, maya)`.
+import { openKeys as opens, proveOpened as proves, secondText as textOf, type Sealed as OneSealed } from '@inflite/crypto';
 import { fileURLToPath } from 'node:url';
 import type { Actor, Reply } from '@inflite/contract';
 import { askCommit, askWords, keptTo, newAccountKey, newKeys, newPart, newRecoveryKey, oneTimePair, openTo, wrapPasskey, wrapRecovery, wrapTo, newSeed, openKeys, secondOf } from '@inflite/crypto';
@@ -77,3 +78,5 @@ export async function answered(w: World, h: Person, account: string) {
 }
 /** All of it, up to the helper's yes. */
 export async function helped(w: World, h: Person, p: Person, name = p.name) { const s = await asking(w, name), on = await answered(w, h, p.id); await did(on.help(await s.words())); return s; }
+/** Shows the account key's open on the device a Chat key is put there from. */
+export const chatProof = async (ak: Uint8Array, all: OneSealed[], l: { sealed: OneSealed; pub: string }) => proves((await opens(ak, all)).sign, `chat:${await textOf(l.sealed, l.pub)}`);

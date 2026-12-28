@@ -53,9 +53,11 @@ async function words(d: NoticeDeps, app: Reads, account: string, m: Sent & { cha
   try {
     const [c, theirs, list, mine, { said }] = await Promise.all([db.get('chats', m.chat) as Promise<ChatRow | undefined>, db.get('kept', 'keys') as Promise<Kept | undefined>, db.get('kept', `list:${m.chat}`) as Promise<Kept | undefined>, keysOf(here), d.newest(m.chat, SOME, signal)]);
     if (!c || !theirs?.box) return null; const group = c.kind === 'group', of = <T>(k: Kept) => openKept<T>(mine, k.name, k.version, k.box), keys = await of<Keys>(theirs), held = group ? list?.box ? await of<List>(list) : null : undefined; if (held === null) return null;
+    // (a chat of two is only ever with whoever it began with, as chat/groups.ts has it)
+    const pair = !group && list?.box ? await of<List>(list) : null, with_ = pair ? pair.all.map((p) => p.account) : c.people.filter((p) => p.account !== account).slice(0, 1).map((p) => p.account);
     const people = new Map((await Promise.all([...new Set([...c.people.map((p) => p.account), ...said.map((s) => s.by)])].map((a) => db.get('people', a) as Promise<ChatPerson | undefined>))).flatMap((p) => p ? [[p.account, p] as const] : []));
     // (opened as the app opens it, chat/open.ts, by the keys and the list this device had when it was last looked at. Nobody new is taken on trust here)
-    const lists = new Map<string, ListSaid | undefined>(), isIn = (by: InIt) => !!held?.all.some((p) => p.account === by.account || p.key === by.key);
+    const lists = new Map<string, ListSaid | undefined>(), isIn = (by: InIt) => group ? !!held?.all.some((p) => p.account === by.account || p.key === by.key) : by.account === account || with_.includes(by.account);
     const g = { start: async () => {}, keys: { peek: () => keys ?? NO_KEYS }, row: (id: string) => id === c.id ? c : undefined, person: (a: string) => people.get(a), was: async (_c: string, _at: string, by: InIt) => isIn(by), says: async (s: Said, l: ListSaid | undefined) => { lists.set(s.id, l); } } as unknown as Groups;
     const open = opener({ db: { get: db.get, all: async () => [], page: async () => [] } as unknown as ChatDb, account, me: async () => mine, groups: g });
     /** What one says, and in a group who by. */

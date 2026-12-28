@@ -1,4 +1,5 @@
 // What mail is given, and how a message is kept: its row in D1, its words and files in R2, all under whose they are.
+import type { What } from './files.ts';
 import type { AskedJob, BodyOf, CrossJob, FoundJob, MarkJob, SendJob, StopJob } from '@inflite/contract';
 import { b64u, faultOf } from '@inflite/server';
 
@@ -29,6 +30,7 @@ export interface Row {
   unread: number; files: number; size: number; bulk: number; doubt: number; found: string | null; body: string | null; raw: number; leaves: number | null; claimed: number | null; fetched: number | null;
   tries: number; problem: string | null; pass: string | null; word: number | null;
   /** which of their addresses it came to, and any others, as JSON */ came: string | null; also: string | null;
+  /** 1 while who it's from is new to them; what's wrong with who it says it is, as JSON (./guard.ts) */ stranger: number; wary: string | null; /** 1 once they've said it's fine, which stops both being said */ fine: number;
   /** 1 an update, 0 a person's, null not decided: then `bulk` says */ news: number | null;
   /** how to unsubscribe, as JSON; '' for no way; null not looked for */ stop: string | null;
   /** 1 when it's from who it says */ proved: number | null;
@@ -38,7 +40,7 @@ export interface Row {
 }
 /** What a conversation's row has besides. `flag`: when it was flagged. `chase`: when to say nobody has answered `chasing`; `quiet`: when that was said, which its label shows while it's in the inbox. */
 export interface Kept { flag: number | null; chase: number | null; chasing: string | null; quiet: number | null }
-export interface FileRow { account: string; id: string; message: string | null; name: string; mime: string; size: number; cid: string | null; origin: string | null; pos: number; key: string; at: number }
+export interface FileRow { account: string; id: string; message: string | null; name: string; mime: string; size: number; cid: string | null; origin: string | null; pos: number; key: string; at: number; /** what it really is (./files.ts); null when nobody's looked */ what: What | null }
 export type Plan = NonNullable<BodyOf<'mail.send'>['plan']>;
 /** A message's words. `written` is what was typed here, before a name and the message it answers were added. */
 export interface Body { text: string; html: string; /** what it answers, for a mailbox that adds that itself */ quote?: unknown; written?: { text: string; html?: string; /** the message it answers */ reply?: string; quote?: 'none' | 'reply' | 'forward'; plan?: Plan; /** it's InFlite's, to say that what they were asked to has changed */ tells?: { ask: string; off: boolean } }; /** where in each the plan's card is (./look.ts) */ card?: { text: [number, number]; html: [number, number] } }

@@ -58,7 +58,10 @@ export function peopleNamed(q: string, all: Listed[]): Listed[] {
 export function knownAs(q: string, facts: string[]): string {
   const n = flat(q.replace(/^my\s+/i, '')); for (const f of facts) { const m = /^my (.{2,30}?) is (?:called |named )?([\p{L}][\p{L}’' -]{0,40})$/iu.exec(f.trim()) ?? /^()(?:([\p{L}][\p{L}’' -]{0,40}) is my (.{2,30}))$/iu.exec(f.trim()); if (!m) continue; const who = m[2]!, what = m[1] || m[3]!; if (flat(what) === n && !/^(?:on|in|at|the|a)\b/i.test(who)) return who.trim(); } return q;
 }
-export const recordOf = (p: Listed, all: Item[]) => all.find((i): i is ItemOf<'person'> => i.type === 'person' && (i.id === p.id || (!!p.account && i.data.account === p.account)));
+export const recordOf = (p: Listed, all: Item[]) => {
+  // (somebody else's record, in a space that's shared, may say it's of anyone: only their own is believed about that)
+  const is = (ok: (i: ItemOf<'person'>) => boolean) => all.find((i): i is ItemOf<'person'> => i.type === 'person' && ok(i)); return is((i) => i.id === p.id) ?? is((i) => !!p.account && i.space === 'me' && i.data.account === p.account);
+};
 export const firstName = (name: string) => name.split(' ')[0] ?? name;
 
 /* ---- days ---- */

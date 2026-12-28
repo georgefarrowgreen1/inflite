@@ -21,7 +21,10 @@ const framed = (r: Request) => { const headers = new Headers(r.headers); headers
 /** What the page says happened: only from this address, and only two things. */
 async function seen(r: Request, env: Env, u: URL): Promise<Response> {
   if (r.method !== 'POST') return none(405); if (r.headers.get('origin') !== u.origin) return none(403); if (Number(r.headers.get('content-length') ?? 0) > 100) return none(413);
-  const { what } = await r.json<{ what?: unknown }>().catch(() => null) ?? {}; if (what !== 'on' && what !== 'waiting') return none(400); await count(env, u.hostname, what); return none(204);
+  // (one that doesn't say how long it is is read no further than it could be)
+  let said = ''; try { const from = r.body?.pipeThrough(new TextDecoderStream()).getReader(); for (let x; from && !(x = await from.read()).done;) { said += x.value; if (said.length > 100) { await from.cancel(); return none(413); } } } catch { return none(400); }
+  let what: unknown; try { what = (JSON.parse(said) as { what?: unknown } | null)?.what; } catch { /* nothing it could be */ }
+  if (what !== 'on' && what !== 'waiting') return none(400); await count(env, u.hostname, what); return none(204);
 }
 
 export default {

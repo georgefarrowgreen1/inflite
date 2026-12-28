@@ -46,7 +46,7 @@ export function opener(d: OpenDeps): Opening {
   /* ---- each ---- */
   async function said(s: Said): Promise<{ body: Body; k?: string } | { not: Extract<Opened, { not: unknown }>['not'] }> {
     await g.start(); if (s.form === 1) { const x = await old(s); if (!x) return { not: 'locked' }; await learn(s.chat); const body = readOld(x, s.was!, nowIs); if (!body) return { not: 'locked' }; const f = body.files?.[0], at = s.files[0]; if (f && at) body.files = [{ ...f, id: at.id, size: f.size || at.size, ...(at.once ? { once: true as const } : {}) }]; return { body }; }
-    if (isGroup(s.chat) && !await g.was(s.chat, s.at, { account: s.by, key: s.key ?? '' })) return { not: 'stranger' };
+    if (!await g.was(s.chat, s.at, { account: s.by, key: s.key ?? '' })) return { not: 'stranger' };
     const key = await from(s.by, s.key); if (!key || !s.body || !s.wrap) return { not: 'locked' }; const { what, k } = await openSaid<{ list?: never }>(await d.me(), aboutOf(s), key, s.body, s.wrap), body = readBody(what);
     if (isGroup(s.chat)) await g.says(s, body && body !== 'newer' ? body.list : what.list); return body === 'newer' ? { not: 'newer' } : body ? { body, k } : { not: 'locked' };
   }
@@ -56,7 +56,7 @@ export function opener(d: OpenDeps): Opening {
   return {
     before: () => g.start().then(calledThere), said: (s) => said(s).then((o): Opened => 'body' in o ? { body: o.body } : o, why),
     mark: (m) => calm((async () => {
-      if (!m.body) return null; await g.start(); if (m.form === 1) return readMark(await old<object>(m)); if (isGroup(m.chat) && !await g.was(m.chat, m.at, { account: m.by, key: m.key ?? '' })) return null;
+      if (!m.body) return null; await g.start(); if (m.form === 1) return readMark(await old<object>(m)); if (!await g.was(m.chat, m.at, { account: m.by, key: m.key ?? '' })) return null;
       const key = await from(m.by, m.key); return key && m.wrap ? readMark((await openSaid(await d.me(), { kind: 'mark', chat: m.chat, id: m.id, n: 0, on: m.msg }, key, m.body, m.wrap)).what) : null;
     })(), null),
     later: (l: LaterRow) => calm((async () => { const mine = await d.me(); if (!mine.some((m) => m.key === l.key)) return null; const b = readBody((await openSaid(mine, { kind: 'later', chat: l.chat, id: l.id, n: 0 }, l.key, l.body, l.wrap)).what); return b === 'newer' ? null : b; })(), null),
