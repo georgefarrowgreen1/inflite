@@ -21,7 +21,7 @@
 @media (min-width: 700px) {
   .i-fitness-day { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--s2); }
   .i-fitness-day h3 { padding: 0; }
-  .i-fitness-day:has(.i-moment) h3 { padding-top: 11px; }
+  .i-fitness-day:has(.i-moment) .i-fitness-day-h { padding-top: 11px; }
   .i-fitness-day h3 span { display: block; margin: 0; }
 }
 

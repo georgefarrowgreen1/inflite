@@ -17,7 +17,7 @@ function useOver(ref: RefObject<HTMLElement | null>, there = true): 0 | undefine
 export interface RideReading { value: string; unit: string; said: string }
 /** (how wide a value is, near enough, in figures: it's made smaller only when it wouldn't fit) */
 const across = (v: string) => Math.max(2, [...v].reduce((n, c) => n + (/[:.,’' ]/.test(c) ? .45 : 1), 0));
-export const Reading = ({ value, unit, said, size }: RideReading & { size: 'main' | 'cell' }) => <div class="i-ride-read" data-size={size} data-none={value === '–' || undefined} style={{ '--n': across(value) }}><b aria-hidden="true">{value}</b><span aria-hidden="true">{unit}</span><span class="i-sr">{said}</span></div>;
+export const Reading = ({ value, unit, said, size }: RideReading & { size: 'main' | 'cell' }) => <div class="i-ride-read" data-size={size} data-none={value === '–' || undefined} style={{ '--n': across(value) }}><b class="i-ride-n" aria-hidden="true">{value}</b><span aria-hidden="true">{unit}</span><span class="i-sr">{said}</span></div>;
 
 /** One page at a time: swiped, or turned by the dots or the arrow keys. */
 export function Pages({ label, at, onAt, children }: { label: string; at: number; onAt: (at: number) => void; children?: ComponentChildren }) {
@@ -32,7 +32,7 @@ export function Pages({ label, at, onAt, children }: { label: string; at: number
   return <section class="i-ride-pages" aria-label={label}><div ref={box} tabIndex={0} role="group" aria-label={label} onKeyDown={(e) => { if (e.target === e.currentTarget) key(e); }} onPointerDown={mine} onWheel={mine} onScroll={() => { clearTimeout(due.current); due.current = setTimeout(rest, 120); }}>{all.map((c, k) => <div key={k} inert={k !== i}>{c}</div>)}</div>
     <div class="i-ride-dots" ref={dots} role="group" aria-label={`${label}, pages`} onKeyDown={key}>{all.map((_, k) => <button type="button" key={k} aria-label={`Page ${k + 1} of ${n}`} aria-current={k === i ? 'true' : undefined} onClick={() => go(k)} />)}</div><p class="i-sr" role="status">{`Page ${i + 1} of ${n}`}</p></section>;
 }
-const Cells = ({ all }: { all: RideReading[] }) => <ul class="i-ride-cells">{all.map((r, i) => <li key={i}><Reading {...r} size="cell" /></li>)}</ul>;
+const Cells = ({ all }: { all: RideReading[] }) => <ul class="i-ride-cells">{all.map((r, i) => <li class="i-ride-cell" key={i}><Reading {...r} size="cell" /></li>)}</ul>;
 
 /* ---- the screen ---- */
 /** The step of a session that's on now. `shape` is the whole session drawn small, with where they are in it. */
@@ -81,7 +81,7 @@ export function canDraw(): boolean { if (drawn === undefined) try { const gl = d
 /** A way in to somewhere, with its picture behind the words. On navy in both themes, so they always read. */
 export function Door({ src, title, detail, actions }: { src?: string; title: string; detail?: ComponentChildren; actions?: ComponentChildren }) {
   const [bad, set] = useState<string>(); // (which didn't come: another might)
-  return <section class="i-ride-door">{src && src !== bad && <img src={src} alt="" onError={() => set(src)} />}<div><h2>{title}</h2>{detail && <p>{detail}</p>}{actions && <div class="i-acts">{actions}</div>}</div></section>;
+  return <section class="i-ride-door">{src && src !== bad && <img src={src} alt="" onError={() => set(src)} />}<div class="i-ride-door-in"><h2>{title}</h2>{detail && <p>{detail}</p>}{actions && <div class="i-acts">{actions}</div>}</div></section>;
 }
 
 /** The road to come, from where they are at the left. `length` and `climb` are written beside it, `said` is all of it in words, and a `level` colours how steep it is from there. */

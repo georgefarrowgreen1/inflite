@@ -36,7 +36,7 @@ export function WeekDays({ children, onMove }: { children?: ComponentChildren; o
 }
 /** A day of the week: its name at the side on anything but a phone, and what's in it. `on` is today, and `day` is what something carried to it is given. */
 export function WeekDay({ name, date, day, on, children }: { name: string; date?: string; day?: string; on?: boolean; children?: ComponentChildren }) {
-  const held = useContext(Week)?.held; return <section class="i-fitness-day" data-on={on || undefined} data-date={day} data-over={held && held.to === day || undefined}><h3>{name}{date && <> <span>{date}</span></>}</h3><div>{children}</div></section>;
+  const held = useContext(Week)?.held; return <section class="i-fitness-day" data-on={on || undefined} data-date={day} data-over={held && held.to === day || undefined}><h3 class="i-fitness-day-h">{name}{date && <> <span>{date}</span></>}</h3><div>{children}</div></section>;
 }
 /** A session in its day, all of it one thing to press: what it is and what it's for, its shape beside that, and everything that can be done with it in a menu at its corner. `past`: it's over, so it's quieter than what's to come. */
 export const SessionCard = ({ title, href, detail, note, shape, more, actions, past, on }: { title: string; href: string; detail?: ComponentChildren; /** why it's there, or what became of it */ note?: ComponentChildren; /** a small Shape */ shape?: ComponentChildren; more?: MenuItem[]; actions?: ComponentChildren; past?: boolean; on?: boolean }) =>

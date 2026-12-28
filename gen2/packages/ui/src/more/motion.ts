@@ -11,7 +11,7 @@ const long = () => parseFloat(token('--move')) * 1000 || 0;
 export const room = () => matchMedia('(max-width: 699.98px)').matches ? 'phone' : matchMedia('(min-width: 1080px)').matches ? 'wide' : 'middle';
 let ending: ReturnType<typeof setTimeout> | undefined;
 export function turn(way: Turn): void {
-  const { dataset } = root(); stop(); if (!long()) return; void root().offsetWidth; dataset.turn = way; ending = setTimeout(stop, 400);
+  const { dataset } = root(), again = dataset.turn; stop(); if (!long()) return; /* (only one that's still going has to be seen to stop before it can start) */ if (again) void root().offsetWidth; dataset.turn = way; ending = setTimeout(stop, 400);
 }
 let growing: Animation[] = [];
 const stop = () => { clearTimeout(ending); delete root().dataset.turn; for (const a of growing) a.cancel(); growing = []; };
@@ -83,7 +83,7 @@ function taken(on: Element, sheet: HTMLElement): boolean {
 /** From its top, or from anywhere in it while there's nothing above to scroll back to. Far enough or quick enough and it's shut, just as Close shuts it; if not, or if it won't be, it goes back up. */
 goes.up = (sheet, typed) => {
   if (pulls.has(sheet)) return; pulls.add(sheet); let from: { x: number; y: number } | null = null, by = 0, been: { at: number; to: number }[] = [];
-  const back = () => { sheet.style.transition = `translate ${long() ? 360 : 0}ms ${spring()}`; sheet.style.translate = ''; }, put = () => { sheet.style.transition = 'none'; sheet.style.translate = `0 ${by}px`; };
+  const back = () => { sheet.style.transition = `translate ${long() ? 360 : 0}ms ${spring()}`; sheet.style.translate = sheet.style.willChange = ''; }, put = () => { sheet.style.willChange = 'translate'; sheet.style.transition = 'none'; sheet.style.translate = `0 ${by}px`; };
   /** Where it is on its way back up: a finger may catch it there. */
   const at = () => { const y = parseFloat(getComputedStyle(sheet).translate.split(' ')[1] ?? ''); return y > 2 ? y : 0; };
   sheet.addEventListener('touchstart', (e) => {

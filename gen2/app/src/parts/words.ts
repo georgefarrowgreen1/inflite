@@ -16,7 +16,13 @@ function clock(zone: string) { let f = clocks.get(zone); if (f === undefined) { 
 /** The first of these this browser knows, or London. */
 export const zoneOr = (...zones: (string | null | undefined)[]) => zones.find((z) => z && clock(z)) ?? 'Europe/London';
 const ms = (at: string | number) => typeof at === 'number' ? at : Date.parse(at);
-function offset(zone: string, at: number) { const p: Record<string, string> = {}, t = Math.floor(at / 1000) * 1000; for (const x of clock(zoneOr(zone))!.formatToParts(t)) p[x.type] = x.value; return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second)) - t; }
+/** How far a zone's clocks are from UTC. Since 1973 they've only ever changed on a quarter of an hour, so it's worked out once for each: a screen of times asks for the same few over and over. */
+const offsets = new Map<string, number>();
+function offset(zone: string, at: number) {
+  const q = Math.floor(at / 9e5), key = zone + q, known = offsets.get(key); if (known !== undefined) return known;
+  const p: Record<string, string> = {}, t = Math.floor(at / 1000) * 1000; for (const x of clock(zoneOr(zone))!.formatToParts(t)) p[x.type] = x.value; const is = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second)) - t;
+  if (q > 111_112) { if (offsets.size > 4999) offsets.clear(); offsets.set(key, is); } return is;
+}
 const wall = (zone: string, at: string | number) => { const t = ms(at); return new Date(t + offset(zone, t)); };
 /** The day an instant falls on there: "2026-12-26". */
 export const dayAt = (zone: string, at: string | number) => wall(zone, at).toISOString().slice(0, 10);

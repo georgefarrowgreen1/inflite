@@ -17,7 +17,7 @@
 
 .i-effort-edit { display: grid; gap: var(--s3); padding: var(--s2) var(--s4) var(--s4); } .i-ls > .i-effort-edit { border-top: 0; }
 
-.i-effort-map { position: relative; } .i-effort-map > span { display: none; } .i-effort-map:has(> .i-map[data-still][data-is="here"]) > span { position: absolute; inset: var(--s3) var(--s3) auto auto; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); box-shadow: var(--shade); pointer-events: none; }
+.i-effort-map { position: relative; } .i-effort-map > span { display: none; } .i-effort-map:has(> .i-map[data-still][data-is="here"]) > .i-effort-open { position: absolute; inset: var(--s3) var(--s3) auto auto; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); box-shadow: var(--shade); pointer-events: none; }
 .i-effort-map > span svg { width: 20px; height: 20px; }
 .i-effort-whole { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ground); color: var(--ink); } .i-effort-whole[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .i-effort-whole::backdrop { background: var(--ground); }
 .i-effort-whole > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: max(var(--s2), env(safe-area-inset-top)) max(var(--s3), env(safe-area-inset-right)) var(--s2) max(var(--s4), env(safe-area-inset-left)); } .i-effort-whole > header h2 { margin: 0; font-size: var(--t4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

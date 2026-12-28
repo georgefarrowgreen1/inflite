@@ -20,7 +20,7 @@ export const RowEdit = ({ children }: { children?: ComponentChildren }) => <div 
 /** A long list no wider than reads well. What's summed up of it comes before it, and stands beside it where there's room. */
 export const ListBeside = ({ top, side, children }: { /** what finds something in it */ top?: ComponentChildren; side?: ComponentChildren; children?: ComponentChildren }) => <div class="i-effort-list"><div>{top && <div>{top}</div>}{side && <div data-of="side">{side}</div>}<div>{children}</div></div></div>;
 /** A map that opens over the whole screen when it's pressed: the picture is the button, and this is the sign of it in its corner. */
-export const MapOpens = ({ children }: { children?: ComponentChildren }) => <div class="i-effort-map">{children}<span aria-hidden="true"><Glyph name="larger" /></span></div>;
+export const MapOpens = ({ children }: { children?: ComponentChildren }) => <div class="i-effort-map">{children}<span class="i-effort-open" aria-hidden="true"><Glyph name="larger" /></span></div>;
 /** A map over the whole screen, with what's under it at its foot. `map` is one with `size="fill"`. */
 export function MapWhole({ title, map, children, onClose }: { title: string; map: ComponentChildren; children?: ComponentChildren; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null), ask = useRef(onClose), from = useRef(globalThis.document?.activeElement), tidy = useRef<() => void>(undefined); ask.current = onClose;

@@ -30,7 +30,7 @@ export function Days({ before, onBefore, beforeLabel, onAfter, onReading, childr
   // (held by its foot: whatever grows above, what's being read stays where it is)
   useLayoutEffect(() => {
     const el = above.current!; const see = () => { const h = el.offsetHeight, by = h - tall.current; tall.current = h; if (by) (rollerOf(box.current) ?? window).scrollBy({ top: by, behavior: 'instant' }); };
-    see(); const o = new ResizeObserver(see); o.observe(el); return () => o.disconnect();
+    /* (with nothing above it yet there's nothing to keep in place, and to ask would lay the whole page out) */ if (el.firstChild) see(); const o = new ResizeObserver(see); o.observe(el); return () => o.disconnect();
   }, []);
   useEffect(() => {
     const roller = rollerOf(box.current), el: HTMLElement | Window = roller ?? window; let last = 0, start = 0; if (!onBefore) return;
@@ -55,8 +55,8 @@ export function DayFold({ title, label, open, onToggle, picture, children }: Kid
   const id = useId(), box = useRef<HTMLDivElement>(null), told = useRef(onToggle); told.current = onToggle;
   useLayoutEffect(() => { box.current!.toggleAttribute('hidden', !open); if (!open) box.current!.setAttribute('hidden', 'until-found'); }, [open]);
   useEffect(() => { const e = box.current!, found = () => told.current(true); e.addEventListener('beforematch', found); return () => e.removeEventListener('beforematch', found); }, []);
-  const button = (words: string) => <button type="button" aria-expanded={open} aria-controls={id} aria-describedby={title && !open ? `${id}s` : undefined} onClick={() => onToggle(!open)}><span>{words}</span><Glyph name="down" /></button>;
-  return <div class="i-day-fold"><div class="i-day-fold-h" data-titled={!!title || undefined}>{title ? <h2>{button(title)}</h2> : button(label)}{title && !open && <p id={`${id}s`}>{label}</p>}{picture && !open && <div class="i-day-fold-pic">{picture}</div>}</div><div class="i-day-fold-in" id={id} ref={box} hidden={!open}>{children}</div></div>;
+  const button = (words: string) => <button type="button" aria-expanded={open} aria-controls={id} aria-describedby={title && !open ? `${id}s` : undefined} onClick={() => onToggle(!open)}><span class="i-day-fold-words">{words}</span><Glyph name="down" /></button>;
+  return <div class="i-day-fold"><div class="i-day-fold-h" data-titled={!!title || undefined}>{title ? <h2>{button(title)}</h2> : button(label)}{title && !open && <p class="i-day-fold-says" id={`${id}s`}>{label}</p>}{picture && !open && <div class="i-day-fold-pic">{picture}</div>}</div><div class="i-day-fold-in" id={id} ref={box} hidden={!open}>{children}</div></div>;
 }
 
 /* ---- leading out ---- */

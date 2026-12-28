@@ -30,7 +30,6 @@
 @media (min-width: 700px) { .i-library-bar { bottom: var(--s3); } }
 /* (under a short list it's still at the foot, where a message knows to keep clear of it) */
 .i-stack:has(> .i-library-bar) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--s3) - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-.i-stack:has(> .i-library-bar) > * { flex: none; min-width: 0; }
 .i-stack > .i-library-bar { margin-top: auto; }
 @media (min-width: 700px) { .i-stack:has(> .i-library-bar) { min-height: calc(100dvh - var(--s5) - var(--s7)); } }
 /* (a message sits above what's at the foot, never over it) */

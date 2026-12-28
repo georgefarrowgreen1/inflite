@@ -42,7 +42,9 @@ ul, ol { list-style: none; }
   .i-frame[data-wide]:has(> .i-list [data-fill]) .i-list > main { max-width: none; }
   .i-frame[data-wide] .i-pane:not([data-open]) { display: none; }
   .i-pane, .i-pane:not([data-open]) { display: block; position: relative; z-index: 0; inset: auto; width: auto; height: 100dvh; box-shadow: none; border-inline-start: 1px solid var(--line); padding: var(--s5) var(--s6) var(--s7); }
-  :where(.i-frame:not([data-wide]) .i-pane:not(:has([data-fill])) > *) { max-width: 760px; margin-inline: auto; }
+  /* (said by the pane and only read by what's in it: a rule for "anything in one that has…" is looked at again for the whole page whenever anything in it changes) */
+  .i-frame:not([data-wide]) .i-pane { --read: 760px; --read-in: auto; } .i-frame:not([data-wide]) .i-pane:has([data-fill]) { --read: none; --read-in: 0; }
+  :where(.i-frame:not([data-wide]) .i-pane > *) { max-width: var(--read); margin-inline: var(--read-in); }
   .i-frame[data-wide] .i-pane[data-open] { position: fixed; z-index: 20; inset: 0 0 0 auto; width: 480px; }
   .i-back { display: none; }
 }
@@ -103,7 +105,7 @@ ul, ol { list-style: none; }
 /* the parts of a place, under its title where there's room for them */
 /* (the title is as tall with a line under its name as without, so that going between them moves neither it nor the row) */
 .i-title:has(+ .i-parts) { min-height: 4.375rem; box-sizing: border-box; }
-.i-title:has(+ .i-parts) > :is(:has(h1), .i-title-end) { align-self: flex-start; }
+.i-title:has(+ .i-parts) > :is(.i-title-is, .i-title-end) { align-self: flex-start; }
 .i-parts { display: flex; flex-wrap: wrap; gap: var(--s1); padding-block-end: var(--s4); margin-block-start: calc(-1 * var(--s1)); }
 .i-parts a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: var(--r-pill); color: var(--mut); font-size: var(--t2); font-weight: 600; text-decoration: none; }
 .i-parts a:hover { background: var(--sunk); color: var(--ink); }
@@ -113,7 +115,7 @@ ul, ol { list-style: none; }
 .i-parts[data-row] { position: relative; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-inline: calc(-1 * var(--s4)); padding-inline: var(--s3); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .i-parts[data-row]::-webkit-scrollbar { display: none; }
 .i-parts[data-row] a { flex: none; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding-inline: 10px; outline-offset: -3px; }
-.i-title:has(+ .i-parts[data-row]) { min-height: 0; } .i-title:has(+ .i-parts[data-row]) > :is(:has(h1), .i-title-end) { align-self: center; }
+.i-title:has(+ .i-parts[data-row]) { min-height: 0; } .i-title:has(+ .i-parts[data-row]) > :is(.i-title-is, .i-title-end) { align-self: center; }
 /* (where the second column opens the list is at its narrowest, and one by itself on a second line looks like a mistake) */
 @media (min-width: 1080px) and (max-width: 1279.98px) { .i-parts { gap: 2px; } .i-parts a { padding-inline: 10px; } }
 

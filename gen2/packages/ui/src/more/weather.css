@@ -23,8 +23,8 @@
 .i-weather-range[data-marked] { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
 .i-weather-range[data-marked] > i { width: auto; }
 .i-weather-range > small { font-size: var(--t2); }
-.i-weather-range > small:has(+ i) { display: grid; color: var(--mut); } .i-weather-range > small:has(+ i) > span { grid-column: 2; grid-row: 1; } .i-weather-range > small:has(+ i) > span + span { justify-self: end; }
-.i-weather-range > small:has(+ i) > span:first-child:not(:last-child) { padding-inline-end: 3.2em; }
+.i-weather-range > .i-weather-ends { display: grid; color: var(--mut); } .i-weather-range > .i-weather-ends > span { grid-column: 2; grid-row: 1; } .i-weather-range > .i-weather-ends > span + span { justify-self: end; }
+.i-weather-range > .i-weather-ends > span:first-child:not(:last-child) { padding-inline-end: 3.2em; }
 .i-weather-range > i + small { color: var(--ink); font-weight: var(--bold); } .i-weather-range > i + small > span { display: inline-block; position: relative; left: var(--m); translate: calc(-1 * var(--m)) 0; max-width: 100%; }
 
 .i-weather-level { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px var(--s2); border-radius: var(--r-pill); font-size: var(--t2); font-weight: var(--bold); color: var(--on-lime); background: color-mix(in oklch, var(--lime) 70%, var(--hue-red)); }

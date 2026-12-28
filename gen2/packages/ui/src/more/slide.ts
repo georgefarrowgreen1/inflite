@@ -34,7 +34,7 @@ export function slides(what: (on: Element) => Slides | null): void {
     const w = what(on); if (!w || !w.right && !w.left || taken(on, 'row' in w ? w.row : w.page)) return; it = w; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; along = false; been = [];
   }, { passive: true });
   addEventListener('pointermove', (e) => {
-    if (!it || e.pointerId !== id) return; const x = e.clientX - x0; if (!along) { const way = wayOf(x, e.clientY - y0); if (way === 'down') { over(); return; } if (!way) return; along = slid = true; if ('row' in it) it.row.dataset.sliding = ''; }
+    if (!it || e.pointerId !== id) return; const x = e.clientX - x0; if (!along) { const way = wayOf(x, e.clientY - y0); if (way === 'down') { over(); return; } if (!way) return; along = slid = true; if ('row' in it) it.row.dataset.sliding = ''; /* (or all of it's painted again for every step a finger takes) */ else if (!still()) it.page.style.willChange = 'translate, opacity'; }
     been.push({ at: e.timeStamp, to: x }); if (been.length > 12) been.shift(); const its = x > 0 ? it.right : it.left;
     if ('row' in it) { const by = its ? x : x / 6; put(it.row, by); show(it.row, by, its as Slide | undefined); }
     // (a page is heavier than a line, and one with nothing that way hardly goes)
@@ -44,7 +44,7 @@ export function slides(what: (on: Element) => Slides | null): void {
     if (!it || e.pointerId !== id) return; const w = it, was = along, x = e.clientX - x0, speed = speedOf(been, e.timeStamp) * Math.sign(x); over(); if (!was) return;
     const wide = 'row' in w ? w.row.offsetWidth : innerWidth * .75, its = x > 0 ? w.right : w.left, does = letGo && its && speed >= -.3 && (farEnough(x, wide) || Math.abs(x) > 40 && speed > .6);
     if ('row' in w) { const s = its as Slide | undefined, from = s ? x : x / 6; if (does && s && !s.stays) send(w.row, from, Math.sign(x) * wide, s.onDo); else { if (does) void s!.onDo(); send(w.row, from, 0); } return; }
-    const { page } = w, back = () => { page.style.translate = page.style.opacity = ''; }; if (still()) { if (does) (its as () => void)(); return; } const at = { translate: page.style.translate || '0px 0', opacity: page.style.opacity || '1' };
+    const { page } = w, back = () => { page.style.translate = page.style.opacity = page.style.willChange = ''; }; if (still()) { if (does) (its as () => void)(); return; } const at = { translate: page.style.translate || '0px 0', opacity: page.style.opacity || '1' };
     if (!does) { back(); page.animate([at, { translate: '0px 0', opacity: '1' }], { duration: 320, easing: spring() }); return; }
     // (it goes on the way it was going, and the next comes in from the other side as it always does)
     page.animate([at, { translate: `${Math.sign(x) * innerWidth * .5}px 0`, opacity: '0' }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.then((a) => { (its as () => void)(); back(); a.cancel(); }, back);

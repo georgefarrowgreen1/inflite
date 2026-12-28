@@ -42,3 +42,16 @@ test('what’s pressed is on its way before the finger’s up', { timeout: 60_00
   await library(); const asked: string[] = []; p.on('request', (r) => { asked.push(new URL(r.url()).pathname); }); await p.evaluate(() => { const a = document.createElement('a'); a.href = '/bin'; a.id = 'to'; a.textContent = 'Bin'; document.querySelector('#main')!.prepend(a as never); });
   const r = (await p.locator('#to').boundingBox())!; await p.mouse.move(r.x + 4, r.y + 4); const n = asked.length; await p.mouse.down(); for (let i = 0; i < 40 && !asked.slice(n).some((x) => x.startsWith('/assets/')); i++) await p.waitForTimeout(50); assert.ok(asked.slice(n).some((x) => x.startsWith('/assets/')), asked.slice(n).join(', ')); assert.ok(p.url().endsWith('/library')); await p.mouse.up(); await p.waitForURL('**/bin');
 });
+test('the places at the foot make room as someone reads down, from wherever they are, and a page isn’t laid out again on the way', { timeout: 60_000 }, async () => {
+  await library(); await p.evaluate(() => { const x = document.createElement('div'); x.style.height = '3000px'; document.querySelector('#main')!.append(x as never); }); await cdp.send('Performance.enable');
+  const laid = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount')!.value, went = (by: number[]) => p.evaluate(async (by) => {
+    const dock = document.querySelector<HTMLElement>('.i-dock')!, mid = (e: Element) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, first = dock.firstElementChild!.firstElementChild!, last = dock.lastElementChild!.firstElementChild!, all: number[] = [], frame = () => new Promise((r) => requestAnimationFrame(r));
+    all.push(mid(last) - mid(first)); for (const y of by) { scrollBy({ top: y, behavior: 'instant' }); for (let i = 0; i < 4; i++) { await frame(); all.push(mid(last) - mid(first)); } } const soon = dock.offsetWidth; while (dock.getAnimations({ subtree: true }).some((a) => a.id === 'i-dock')) { await frame(); all.push(mid(last) - mid(first)); }
+    return { all: all.map(Math.round), soon, small: dock.hasAttribute('data-small'), most: Math.max(...all.slice(1).map((x, i) => Math.abs(x - all[i]!))) };
+  }, by);
+  const n = await laid(), down = await went([90]); assert.ok(down.small); assert.equal(down.soon, 264, 'it’s that size at once'); assert.equal(down.all.at(-1), 192); assert.ok(down.all[0]! > 250, String(down.all)); assert.ok(new Set(down.all).size > 5, `seen to go there: ${down.all}`); assert.ok(await laid() - n < 6, `${await laid() - n} layouts`);
+  const up = await went([-40]); assert.ok(!up.small); assert.equal(up.all.at(-1), down.all[0]);
+  // (turned back on its way, it goes from where it is)
+  const both = await went([90, -40]); assert.ok(!both.small); assert.equal(both.all.at(-1), down.all[0]); assert.ok(both.most < 60, `no more than a step at a time: ${both.all}`);
+  await p.emulateMedia({ reducedMotion: 'reduce' }); const calm = await went([90]); assert.ok(!calm.small); await p.emulateMedia({ reducedMotion: null });
+});

@@ -3,7 +3,7 @@
 .i-weather-map > .i-weather-over:empty { display: none; }
 .i-weather-over > .i-weather-chip { pointer-events: auto; min-height: var(--tap); padding: var(--s1) var(--s4) var(--s1) var(--s3); border: 0; border-radius: 22px; min-width: var(--tap); justify-content: center; text-align: start; line-height: 1.25; cursor: pointer; box-shadow: var(--shade); transition: transform var(--quick) var(--ease); }
 .i-weather-chip > .i-glyph { flex: none; }
-.i-weather-over > .i-weather-chip:has(> .i-sr) { padding: 0; } .i-weather-chip:has(> .i-sr) > .i-glyph { width: 20px; height: 20px; }
+.i-weather-over > .i-weather-chip[data-only] { padding: 0; } .i-weather-chip[data-only] > .i-glyph { width: 20px; height: 20px; }
 .i-weather-chip:active { transform: scale(.98); }
 /* Nothing's on it that isn't needed to read it. On the rain, places are only a dot and a name, what its colours are is there while the layers are open, and what the
    map says of the rain has the bar's second line, for as long as that's at now. The rest of the time that line is the bar's own word for what it shows */

@@ -152,8 +152,8 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-talk-card-h > div > :is(a, b) { font-size: var(--t3); font-weight: var(--bold); color: inherit; text-decoration: none; }
 .i-talk-card-h > div > a { display: grid; align-content: center; min-height: var(--tap); }
 .i-talk-card-h > div > a:hover { text-decoration: underline; }
-.i-talk-card-h > div:has(> p) > a { min-height: 0; position: relative; }
-.i-talk-card-h > div:has(> p) > a::after { content: ""; position: absolute; inset: -14px 0 -24px; }
+.i-talk-card-h > div:has(> p) > .i-talk-card-a { min-height: 0; position: relative; }
+.i-talk-card-h > div:has(> p) > .i-talk-card-a::after { content: ""; position: absolute; inset: -14px 0 -24px; }
 .i-talk-card p { font-size: var(--t2); color: var(--mut); }
 .i-talk-card-h > .i-tile { background: var(--under); }
 .i-talk-card .i-talk-acts .i-btn:not([data-kind]) { background: var(--under); }

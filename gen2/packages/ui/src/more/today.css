@@ -3,8 +3,9 @@
 .i-today-hero[data-wait] { background: var(--sunk); animation: i-wait 1.4s ease-in-out infinite alternate; }
 .i-today-hero > img { position: absolute; z-index: -2; inset-inline: 0; top: -13%; width: 100%; height: 113%; object-fit: cover; object-position: 50% 40%; opacity: 0; transition: opacity .7s; }
 .i-today-hero > img[data-on] { opacity: 1; } .i-today-hero > img[data-at] { top: 0; height: 100%; object-position: 66% 20%; } .i-today-hero > img[data-at="ride"] { object-position: 62% 50%; }
-.i-today-rain { position: absolute; z-index: -1; inset: 0; background: var(--falling); animation: i-today-falls .7s linear infinite; }
-@keyframes i-today-falls { to { background-position: -36px 220px; } }
+/* (a tile larger than what it falls in, so that it only moves: a background that does is painted again for every frame) */
+.i-today-rain { position: absolute; z-index: -1; inset: -220px -36px 0 0; background: var(--falling); animation: i-today-falls .7s linear infinite; }
+@keyframes i-today-falls { to { translate: -36px 220px; } }
 .i-today-now { padding: 76px var(--s5) var(--s5); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 56%, transparent) 64px, color-mix(in srgb, var(--navy) 77%, transparent) 112px, color-mix(in srgb, var(--navy) 94%, transparent)); }
 .i-today-now h2 { font-size: var(--t6); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; } .i-today-now h2 a { position: relative; display: block; color: inherit; text-decoration: none; } .i-today-now h2 a::after { content: ""; position: absolute; inset: -6px 0; }
 .i-today-now p { margin-block-start: 6px; max-width: 56ch; color: color-mix(in srgb, var(--on-navy) 88%, var(--navy)); }
@@ -19,14 +20,14 @@
 @media (min-width: 1080px) {
   .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols { grid-template: "hero side" auto "rest side" 1fr / minmax(0, 3fr) minmax(0, 2fr); gap: var(--s5) var(--s6); }
   .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols[data-one] { grid-template: "hero" auto "rest" auto / minmax(0, 1fr); }
-  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > div { gap: 18px; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="hero"] { grid-area: hero; }
-  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="side"] { grid-area: side; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="rest"] { grid-area: rest; }
+  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > .i-today-col { gap: 18px; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > .i-today-col[data-part="hero"] { grid-area: hero; }
+  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > .i-today-col[data-part="side"] { grid-area: side; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > .i-today-col[data-part="rest"] { grid-area: rest; }
   .i-frame[data-wide] .i-today-hero { min-height: 364px; } .i-frame[data-wide] .i-today-hero > img:not([data-at]) { top: 0; height: 100%; object-position: 50% 62%; }
 }
 /* the ways to look at it, beside the title where there's room for both, however large the words are */
 @media (min-width: 1080px) { .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-day-from:has(> .i-today-cols) { container: today / inline-size; } }
 @container today (min-width: 50rem) {
-  .i-day-from > .i-title:has(+ .i-parts) { min-height: 0; } .i-day-from > .i-title:has(+ .i-parts) > :is(:has(h1), .i-title-end) { align-self: center; }
+  .i-day-from > .i-title:has(+ .i-parts) { min-height: 0; } .i-day-from > .i-title:has(+ .i-parts) > :is(.i-title-is, .i-title-end) { align-self: center; }
   .i-day-from > .i-parts { position: absolute; inset-block-start: 7px; inset-inline-end: calc(3 * var(--tap) + var(--s4)); margin: 0; padding: 0; min-height: var(--tap); align-items: center; }
 }
 
@@ -44,7 +45,7 @@
 .i-today-row .i-check { z-index: 1; } .i-today-row .i-check:checked { background: var(--lime); border-color: var(--lime); } .i-today-row .i-check:checked::after { border-color: var(--on-lime); }
 .i-today-row:is([data-done], [data-past]) .i-today-b > :is(b, .i-open) { color: var(--mut); font-weight: 600; } .i-today-row[data-done] .i-today-b > :is(b, .i-open) { text-decoration: line-through; }
 .i-today-end { flex: none; max-width: 45%; text-align: end; font-weight: var(--bold); font-variant-numeric: tabular-nums; } .i-today-end small { display: block; font-size: var(--t1); font-weight: 400; color: var(--mut); overflow-wrap: anywhere; } .i-today-row[data-past] .i-today-end { color: var(--mut); font-weight: 600; }
-.i-today-row > .i-acts { position: relative; z-index: 1; margin: 0; padding-block-end: 14px; padding-inline-start: 52px; } .i-today-row:has(.i-check) > .i-acts { padding-inline-start: 38px; } .i-today-card .i-btn:not([data-kind]) { background: var(--quiet); }
+.i-today-row > .i-acts { position: relative; z-index: 1; margin: 0; padding-block-end: 14px; padding-inline-start: var(--acts-in, 52px); } .i-today-row:has(.i-check) { --acts-in: 38px; } .i-today-card .i-btn:not([data-kind]) { background: var(--quiet); }
 .i-today-date { flex: none; display: grid; place-content: center; text-align: center; min-width: 40px; min-height: 44px; border-radius: 13px; background: var(--quiet); line-height: 1.15; } .i-today-date small { font-size: var(--t1); color: var(--mut); } .i-today-date b { font-weight: var(--bold); }
 .i-today-sky { flex: none; display: flex; align-items: center; gap: 6px; color: var(--mut); font-variant-numeric: tabular-nums; } .i-today-sky .i-glyph { width: 20px; height: 20px; }
 

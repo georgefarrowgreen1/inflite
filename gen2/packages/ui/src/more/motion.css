@@ -4,7 +4,8 @@
 ::view-transition { pointer-events: none; }
 .i-pane[data-leaving] { view-transition-name: i-page; }
 ::view-transition-group(i-page), ::view-transition-old(i-page) { animation: none; } ::view-transition-group(i-page) { background: var(--surface); }
-:root[data-turn="place"] #main, :root:is([data-turn="on"], [data-turn="back"]) :is(#main:not(:has(> .i-week-page, .i-parts)), .i-week-page > :not(.i-week-head), :has(> .i-parts) > :not(.i-slim, .i-title, .i-parts)), :root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) .i-pane > *, :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: var(--turn, i-turn) var(--quick) var(--ease); }
+/* (what any rule here has inside `:has` is looked at again whenever anything's drawn, so what it's for has a name) */
+:root[data-turn="place"] #main, :root:is([data-turn="on"], [data-turn="back"]) #main:not(:has(> .i-week-page, .i-parts)), :root:is([data-turn="on"], [data-turn="back"]) .i-week-page > :not(.i-week-head), :root:is([data-turn="on"], [data-turn="back"]) .i-parts ~ *, :root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) .i-pane > *, :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: var(--turn, i-turn) var(--quick) var(--ease); }
 /* (the arrows that turn a week or a month, and a row of parts, stay where they are, for the next press) */
 :root:is([data-turn="on"], [data-turn="back"]) #main { overflow-x: clip; }
 :root[data-turn="on"] { --turn: i-turn-on; } :root[data-turn="back"] { --turn: i-turn-back; }
@@ -41,13 +42,14 @@
   .i-dock a[aria-current]::before { background: var(--lime-tint); } .i-seg button[aria-checked="true"]::before { box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
 }
 /* the places make themselves small as a page is read down */
-.i-dock { transition: max-width var(--calm) var(--ease), padding var(--calm) var(--ease); } .i-dock a { transition: min-height var(--calm) var(--ease), font-size var(--calm) var(--ease), gap var(--calm) var(--ease), scale var(--quick) var(--ease); }
-.i-dock[data-small] { max-width: 264px; padding: 3px; } .i-dock[data-small] a { min-height: var(--tap); font-size: 0; gap: 0; }
+/* (it's that size at once, and fluid.ts takes what's seen of it there: what it stands on is drawn apart, so that it can. A size that goes little by little lays the whole page out for each frame) */
+.i-dock { background: none; border-color: transparent; box-shadow: none; } .i-dock::before { content: ""; position: absolute; z-index: -1; inset: -1px; background: var(--surface); border: 1px solid var(--line); border-radius: inherit; box-shadow: var(--shade); transform-origin: bottom; }
+.i-dock a > * + span { transition: opacity var(--quick); } .i-dock[data-small] { max-width: 264px; padding: 3px; } .i-dock[data-small] a { min-height: var(--tap); } .i-dock[data-small] a > * + span { position: absolute; inset-block-end: 0; opacity: 0; }
 /* a tick's drawn, short stroke first */
 .i-check { transition: background-color var(--quick), border-color var(--quick); } .i-check::after { scale: 1; clip-path: inset(-3px 100% -3px -3px); transition: clip-path var(--move) var(--ease); } .i-check:checked::after { clip-path: inset(-3px); }
 /* a figure, and a picture of the last one going (fluid.ts) */
 [data-was] { position: relative; } [data-was]::after { content: attr(data-was); position: absolute; inset-block-start: 0; inset-inline-start: 0; white-space: nowrap; opacity: 0; pointer-events: none; }
-.i-chart-bars i { transition: top var(--calm) var(--ease), height var(--calm) var(--ease); } .i-chart-ground { transition: clip-path var(--calm) var(--ease); }
+.i-chart-bars i { transform-origin: bottom; } .i-chart-bars i[data-down] { transform-origin: top; } .i-chart-ground { transition: clip-path var(--calm) var(--ease); }
 /* what's been done lands in its day */
 @keyframes i-lands { from { scale: 1 .15; opacity: .4; } 65% { scale: 1.06 1.05; opacity: 1; } } .i-season-week [data-done]::before { transform-origin: bottom; animation: i-lands calc(var(--calm) * 1.4) var(--ease); }
 /* a line taken sideways, with what that does behind it (slide.ts) */
