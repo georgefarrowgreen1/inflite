@@ -1,6 +1,6 @@
 // A letter being written, whole, and each thing that can be in one.
 import { useRef, useState } from 'preact/hooks';
-import { Banner, Button, Editor, NameField, Pen, PenBar, PenFile, PenLines, PenNote, PenSign, PenUnder, PlanAsk, PlanCard, Progress, RoundButton, Slip, Stack, Tokens, styleTools, type Marks, type Token, type Writer } from '../src/index.ts';
+import { Banner, Button, Editor, NameField, Pen, PenBar, PenFile, PenLines, PenNote, PenSign, PenUnder, PlanAsk, PlanCard, Progress, RoundButton, Slip, Stack, Tokens, styleTools, type Marks, type Token, type Writer , Text } from '../src/index.ts';
 import type { Views } from './all.ts';
 
 const no = () => {}, ADA: Token = { key: 'ada', name: 'Ada Lind', title: 'ada@lind.example' }, LONG = 'averylongnamewithnowheretobreakatallinit@a-very-long-name-for-a-printing-company.example';
@@ -17,7 +17,7 @@ function Writing({ to = [ADA], subject = 'Saturday', html = HI, all, inline, sta
     {all && <><PenUnder label="With Ada’s email underneath" open={open} onToggle={setOpen}><span>Are you still up for Saturday?</span><Button kind="plain">Leave it out</Button></PenUnder><PenNote>You’ll be told on Friday if nobody answers.</PenNote></>}</Pen>;
 }
 export const views: Views = {
-  'empty': () => <Writing to={[]} subject="" html="" state="" />, 'writing': () => <Writing />, 'everything': () => <Writing all />, 'inline': () => <Writing inline all />,
+  'empty': () => <Writing to={[]} subject="" html="" state="" />, 'writing': () => <Writing />, 'everything': () => <Writing all />, 'inline': () => <><Text size={5} strong as="h2">Saturday</Text><Writing inline all /></>,
   'many': () => <Writing to={[ADA, { key: 'l', name: LONG }, { key: 'b', name: 'tom at reyes', bad: true }]} subject="What we said about the garden wall, the gate and the hedge" />,
   'cards': () => <Stack><PlanCard day="Saturday 9 January" title="Ride at 09:30" place="The Old Mill, Marsh Lane" /><PlanCard title="Coffee" times={['Monday 11 January at 10:30', 'Wednesday 13 January at 10:30', 'Friday 15 January at 11:00']} onOut={no} /><PlanCard day="30 January to 2 February" title="A long weekend in a place with an unreasonably long name by the sea" onOut={no}><Button kind="plain">Change it</Button></PlanCard></Stack>,
   'offers': () => <Stack><Slip glyph="calendar" title="Coffee, next week" detail="Offer Ada times you’re free" action="Offer" onDo={no} onNo={no} /><Slip glyph="check" title="Send the photos of the whole weekend to Ada" detail="Tomorrow, as a to-do for you" action="Add" onDo={no} onNo={no} /><Slip glyph="calendar" title="Lunch, Friday" action="Set a time" onDo={no} onNo={no} /><Banner tone="bad">That time’s been.</Banner></Stack>,
