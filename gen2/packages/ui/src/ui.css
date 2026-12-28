@@ -337,7 +337,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-check::after { content: ""; width: 11px; height: 6px; border: solid var(--ground); border-width: 0 0 2.5px 2.5px; rotate: -45deg; translate: 0 -2px; scale: 0; transition: scale var(--quick) var(--ease); } .i-check:checked::after { scale: 1; }
 .i-seg { display: flex; flex-wrap: wrap; background: var(--sunk); border-radius: var(--r-pill); padding: 3px; gap: 2px; }
 .i-seg button { flex: 1; min-height: 38px; padding: 6px 12px; border-radius: var(--r-pill); font-size: var(--t2); font-weight: 600; color: var(--mut); text-align: center; }
-.i-seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px #0002; }
+.i-seg button[aria-checked="true"] { background: var(--chosen, var(--surface)); color: var(--on-chosen, var(--ink)); box-shadow: 0 1px 3px #0002; }
 @media (pointer: coarse) { .i-seg button { min-height: var(--tap); } }
 @media (forced-colors: active) { :is(.i-side, .i-dock, .i-parts) a[aria-current], .i-li[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } :is(.i-btn, .i-round):not([data-kind="plain"]) { border: 1px solid; } :is(.i-seg button[aria-checked="true"], .i-btn[data-kind="on"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 

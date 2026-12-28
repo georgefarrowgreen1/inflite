@@ -21,7 +21,8 @@
 .i-option-page:has(> .i-option-foot) { min-height: calc(100dvh - 10rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } @media (min-width: 700px) { .i-option-page:has(> .i-option-foot) { min-height: 0; } }
 
 .i-option-one { gap: 7px; }
-.i-option-one .i-seg button[aria-checked="true"] { background: var(--light-sun); color: var(--light-night); box-shadow: none; }
+/* (said once, for both: it's the button's own colour until motion.css is here, and then that of a light behind it, which slides) */
+.i-option-one .i-seg { --chosen: var(--light-sun); --on-chosen: var(--light-night); }
 .i-option-away .i-btn { color: var(--bad); }
 
 .i-before { display: flex; align-items: center; cursor: text; overflow: hidden; min-height: 50px; }
