@@ -20,7 +20,7 @@ async function letIn(who: Someone, scopes: Scope[], name = 'Claude') {
 
 test('a week that’s been checked, what it runs into, and one that may know when she’s busy', { timeout: 150_000 }, async () => {
   const call = await letIn(c.maya, ['day:read', 'items:read', 'rides:read', 'weather:read', 'plans:write']), days = { from: addDays(c.today, 2), to: addDays(c.today, 8) };
-  // (she calls Nan at half past three on Saturday, which it'd run into first)
+  // (not on Saturday, where scene.ts has her calling Nan at the very time of the dentist)
   const on = new Date(`${addDays(c.today, 4)}T12:00Z`).getUTCDay() === 6 ? 5 : 4;
   await c.maya.make({ type: 'event', title: 'Dentist', starts: at(on, '15:30'), ends: at(on, '16:15'), data: {} });
   const week = (title: string) => call('plan_times', { title, things: [{ title: 'Fit the brake pads', type: 'task', minutes: 30, ...days, around: at(2, '18:00') }, { title: 'Ride, 1 hour 30', type: 'activity', sport: 'ride', minutes: 90, from: addDays(c.today, 3), to: addDays(c.today, 3), around: at(3, '10:00') }, { title: 'See Gran', type: 'event', minutes: 60, ...days, around: at(on, '15:00') }, { title: 'Long ride', type: 'activity', sport: 'ride', minutes: 180, ...days, around: at(7, '14:00') }] });
