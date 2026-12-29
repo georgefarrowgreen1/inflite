@@ -13,12 +13,18 @@ import { daily, glassy } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
+import { SHEET, reading } from './reads.ts';
 import { worn } from './skin.ts';
 import { tell } from './tiles.ts';
 import { WAY_IN, wayIn } from './way-in.ts';
 
 const does = new Map<string, Does>(), pics = new Set<string>();
 const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
+/** What's open over the page, as the app has it. */
+let overSaid = '';
+function over(paper: Omit<Paper, 'at'> | null, what: Does): void { const json = paper ? JSON.stringify(paper) : ''; if (paper) does.set(SHEET, what); else does.delete(SHEET); if (json === overSaid) return; overSaid = json; quietly(paper ? ask('native.paper', { paper: { at: SHEET, ...paper } }) : ask('native.none', { path: SHEET })); }
+/** Reading this page (reads.ts), where the app draws whatever's read. */
+let reads: ReturnType<typeof reading> | undefined, blind = false;
 const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }), said: (text, act) => tellApp(text, act) }, () => plain(at.peek().path), (text) => [...document.querySelectorAll('.i-toast span')].some((x) => x.textContent === text), unsay);
 /** The pages this one's got to as well: until then, the app shows the page as it kept it. Something pressed on it by then waits for this one, and five seconds at most. */
 const ready = new Set<string>(); let early: { path: string; id: string; value?: string; wait: ReturnType<typeof setTimeout> } | undefined;
@@ -39,15 +45,18 @@ export function tellApp(text: string, act?: { label: string; does: () => unknown
 export const covered = cover.on;
 /** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
  *  over whatever's there, but only of a page that shows, so it waits a moment for the app to have heard. */
+let watched = (): void => {};
 function watch(): void {
-  let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || !!document.querySelector('dialog[open]')); if (is === was) return; was = is; void cover.open(is); };
+  let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || (reads ? blind : !!document.querySelector('dialog[open]'))); if (is === was) return; was = is; if (is && asking) over(null, {}); void cover.open(is); if (!is) reads?.soon(); }; watched = look;
   new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(look); look();
   const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
   for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; look(); try { await Promise.race([cover.open(true), new Promise((ok) => setTimeout(ok, 300))]); return await go(o); } finally { asking--; look(); } }; }
 }
 
 /** Something pressed on one of the app's pages, or typed on it. */
-export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value); if (path === plain(at.peek().path) && !ready.has(path)) { forget(); early = { path, id, ...(value === undefined ? {} : { value }), wait: setTimeout(late, 5000) }; return; } void does.get(path)?.[id]?.(value); }
+export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
+  // (what's read is read again first, unless it's typing: it's what's there now that's pressed)
+  if (reads && (path === SHEET || !isNative(path))) { if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { overSaid = 'shut'; reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) { forget(); early = { path, id, ...(value === undefined ? {} : { value }), wait: setTimeout(late, 5000) }; return; } void does.get(path)?.[id]?.(value); }
 export const wentBack = (): void => { back(); };
 
 /** Which of NATIVE it is, and its `:id`. */
@@ -69,7 +78,13 @@ function All() {
   const way = glassy() && hello.value?.native === 'on' ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }) })); }, [path, on, clear]);
-  useEffect(() => { if (on && !isNative(path)) none(path); cover.moved(); }, [path, on]);
+  const reader = on && daily();
+  useEffect(() => { if (on && !isNative(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
+  useEffect(() => {
+    if (!reader) return; const here = () => plain(at.peek().path);
+    reads = reading({ wanted: () => !isNative(here()) && !tv.peek().on, page: (p, d) => { const path = here(); if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic });
+    return () => { reads?.stop(); reads = undefined; blind = false; over(null, {}); watched(); };
+  }, [reader]);
   useEffect(() => { if (on) return; cover.clear(); does.clear(); }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows /></> : null;
 }

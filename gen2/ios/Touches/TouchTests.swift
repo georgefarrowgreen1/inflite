@@ -37,6 +37,19 @@ import XCTest
     sees("Lunch with Priya at one")
   }
 
+  func testAPageReadOffTheWebIsUsed() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "read-sheet"]
+    app.launch()
+    let name = app.textFields["What is it?"].firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 20))
+    name.tap()
+    name.typeText("Tea")
+    XCTAssertTrue(says("press type:What is it? Tea"), told)
+    app.buttons["Close"].tap()
+    XCTAssertTrue(says("press close"), told)
+  }
+
   func testTheWayIn() {
     app.terminate()
     app.launchArguments = ["-IFGallery", "sign-in"]

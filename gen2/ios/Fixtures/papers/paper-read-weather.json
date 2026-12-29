@@ -1,0 +1,174 @@
+{
+ "at": "/weather/day/2026-12-30",
+ "title": "Today",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "head:Today",
+   "k": "head",
+   "text": "Today"
+  },
+  {
+   "id": "say:Reading. Dry until 17:00, then rain.",
+   "k": "say",
+   "text": "Reading. Dry until 17:00, then rain."
+  },
+  {
+   "id": "head:By the hour",
+   "k": "head",
+   "text": "By the hour"
+  },
+  {
+   "id": "card:Temp Rain Wind 20:008°. Light rain. 4°6°",
+   "k": "card",
+   "parts": [
+    {
+     "id": "choose:What to show",
+     "k": "choose",
+     "label": "What to show",
+     "items": [
+      {
+       "id": "0",
+       "label": "Temp"
+      },
+      {
+       "id": "1",
+       "label": "Rain"
+      },
+      {
+       "id": "2",
+       "label": "Wind"
+      }
+     ],
+     "on": "0"
+    },
+    {
+     "runs": [
+      {
+       "t": "20:00",
+       "b": true
+      },
+      {
+       "t": "8°. Light rain."
+      }
+     ],
+     "id": "say:20:008°. Light rain.",
+     "k": "say",
+     "text": "20:008°. Light rain."
+    },
+    {
+     "id": "say:4°6°8°10°12°",
+     "k": "say",
+     "text": "4°6°8°10°12°"
+    },
+    {
+     "id": "drawn:",
+     "k": "drawn",
+     "w": 283.6,
+     "h": 168,
+     "says": "",
+     "shapes": [
+      {
+       "d": "M0 168L283.6 168",
+       "line": "#e6e5e1ff",
+       "wide": 1
+      },
+      {
+       "d": "M0 126L283.6 126",
+       "line": "#e6e5e1ff",
+       "wide": 1
+      },
+      {
+       "d": "M0 84L283.6 84",
+       "line": "#e6e5e1ff",
+       "wide": 1
+      },
+      {
+       "d": "M0 42L283.6 42",
+       "line": "#e6e5e1ff",
+       "wide": 1
+      },
+      {
+       "d": "M0 0L283.6 0",
+       "line": "#e6e5e1ff",
+       "wide": 1
+      },
+      {
+       "d": "M35.5 168L35.5 84L106.4 105L177.3 126L248.2 142.8L248.2 168Z",
+       "fill": "#2f7bd624"
+      },
+      {
+       "d": "M35.5 84L106.4 105L177.3 126L248.2 142.8",
+       "line": "#171a18ff",
+       "wide": 2,
+       "round": true
+      }
+     ],
+     "words": []
+    },
+    {
+     "id": "slide:Temperature by the hour",
+     "k": "slide",
+     "label": "Temperature by the hour",
+     "value": 0,
+     "from": 0,
+     "to": 3,
+     "step": 1,
+     "says": "20:00: 8°. Light rain."
+    },
+    {
+     "quiet": true,
+     "size": 2,
+     "id": "say:Highest 8° at 20:00. Lowest 5° at 23:00.",
+     "k": "say",
+     "text": "Highest 8° at 20:00. Lowest 5° at 23:00."
+    }
+   ]
+  },
+  {
+   "id": "list:Temperature",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:Temperature",
+     "title": "Temperature",
+     "end": "4° to 12°"
+    },
+    {
+     "id": "fact:Rain",
+     "title": "Rain",
+     "end": "7 mm, 85% chance"
+    },
+    {
+     "id": "fact:Wind",
+     "title": "Wind",
+     "end": "Up to 14 km/h"
+    },
+    {
+     "id": "fact:Sun",
+     "title": "Sun",
+     "detail": "Up at 08:05, down at 15:55: 7 h 50 min of daylight."
+    },
+    {
+     "id": "fact:Moon",
+     "title": "Moon",
+     "end": "Last quarter, 68% lit"
+    }
+   ]
+  },
+  {
+   "id": "acts:Where the weather comes from",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Where the weather comes from",
+     "label": "Where the weather comes from"
+    },
+    {
+     "id": "press:Tomorrow",
+     "label": "Tomorrow"
+    }
+   ]
+  }
+ ]
+}

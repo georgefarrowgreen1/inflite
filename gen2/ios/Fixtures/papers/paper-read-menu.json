@@ -1,0 +1,28 @@
+{
+ "at": "/~over",
+ "title": "",
+ "look": "plain",
+ "menu": true,
+ "parts": [
+  {
+   "id": "acts:Rename",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Rename",
+     "label": "Rename"
+    },
+    {
+     "id": "press:Share with a space",
+     "label": "Share with a space",
+     "glyph": "share"
+    },
+    {
+     "id": "press:Put in the bin",
+     "label": "Put in the bin",
+     "glyph": "bin"
+    }
+   ]
+  }
+ ]
+}

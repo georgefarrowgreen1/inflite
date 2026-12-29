@@ -53,6 +53,19 @@ Rules both keep:
 7. `can.native` is 2 from the glass look on: `arc`, `tiles`, `cards`, `faces`, a menu on an act (`acts`) and the small extras beside them are only for such an app (`glassy()` in `app/src/native/here.ts`), and an older one still gets a whole page without them.
 8. A part this app hasn’t got is left out and the page says “See all of it”, which shows the web page.
 
+### Every other page
+
+`can.native` 3 is this. A page nothing’s made for is read off the web’s own, from what’s on it (`app/src/native/reader.ts`, kept up by `reads.ts`), and said as a
+paper at its own path. So is **any** day and any week (`/day/2026-12-31`, `/week/2026-12-28`), by the same makers as today’s.
+
+- **What’s in it**: `head`, `input`, `pick`, `slide`, `note`, `none`, `going`, `code`, `image`, `drawn`, and `fold` and `card`, which hold parts of their own (all in
+  `app/src/native/paper.ts`). `drawn` is a chart, a month or a route’s climb as its shapes and words, from its top left corner, with what can be pressed on it as `spots`.
+- **Ids** say what’s done: `press:`, `open:`, `tick:`, `turn:`, `choose:`, `pick:`, `slide:`, `fold:`, `type:`. Typing is told a letter at a time as `type:Name`; `type:Name:enter` is Return and
+  `type:Name:out` that they’ve gone on from it. `focus` is the field to type in at once.
+- **What’s over a page** (a sheet, a question, a menu) is a paper at `/~over`, `menu: true` for a menu, and `native.none { path: "/~over" }` once it’s gone. While there is one, presses are `at: "/~over"`.
+  Pulling it away presses `close`. The page may answer with the sheet again, as it does to ask about something typed and not kept.
+- **What can’t be read** is left to the web page, whole, by `native.none`: a map that’s drawn on, a letter or a note being written, Astra’s 3D garage.
+
 ### The way in
 
 Signing in shows at whatever address somebody was going to, so it isn’t one of the paths. While it’s there and `can.native` is 2, the page says a paper at

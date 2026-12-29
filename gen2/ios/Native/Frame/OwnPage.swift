@@ -47,9 +47,9 @@ private struct OwnPageOfOne: View {
       TodayPage(paper)
     } else if paper.at.hasPrefix("/week/"), paper.look == .full {
       WeekPage(paper)
-    } else if paper.at.hasPrefix("/fitness/routes/") {
+    } else if paper.at.hasPrefix("/fitness/routes/"), NativePaths.isMade(paper.at) {
       RoutePage(paper)
-    } else if paper.at.hasPrefix("/people/") {
+    } else if NativePaths.isChat(paper.at) {
       ChatPage(paper)
     } else {
       PaperPage(paper)

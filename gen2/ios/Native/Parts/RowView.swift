@@ -24,6 +24,10 @@ struct RowView: View {
   private var isUnread: Bool { row.tone == .unread }
   private var isReady: Bool { abs(pulled) >= Self.far }
 
+  /// Only a glyph each: at its end. Any with words are under it.
+  private var beside: [Act] { (row.acts ?? []).filter { $0.small == true } }
+  private var under: [Act] { (row.acts ?? []).filter { $0.small != true } }
+
   /// It’s at about the hour the sun’s been dragged to. (Its time is only read here to light the row up.)
   private var isNear: Bool {
     guard let near, let end = row.end else { return false }
@@ -35,7 +39,7 @@ struct RowView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       line
-      if let acts = row.acts, !acts.isEmpty { ActsRow(acts: acts) }
+      if !under.isEmpty { ActsRow(acts: under) }
     }
     .padding(.horizontal, Room.card)
     .padding(.vertical, 11)
@@ -67,16 +71,20 @@ struct RowView: View {
 
   @ViewBuilder private var line: some View {
     HStack(spacing: 12) {
-      if let tick = row.tick { TickButton(on: mine ?? tick.on, title: row.title) { press(tick) } }
+      if let tick = row.tick { TickButton(on: mine ?? tick.on, title: row.title) { press(tick) }.disabled(tick.off == true).opacity(tick.off == true ? 0.45 : 1) }
       if let turn = row.turn {
         Toggle(isOn: Binding(get: { mine ?? turn.on }, set: { _ in press(turn) })) { words }
           .tint(Glow.gold)
-      } else if let href = row.href {
-        Button { if abs(pulled) < 4 { native.open(href) } } label: { words.contentShape(Rectangle()) }
+          .disabled(turn.off == true)
+      } else if row.href != nil || row.press != nil {
+        Button { if abs(pulled) < 4 { native.go(row.href, row.press) } } label: { words.contentShape(Rectangle()) }
           .buttonStyle(Pressing(small: 0.985))
+          .disabled(row.off == true)
+          .opacity(row.off == true ? 0.45 : 1)
       } else {
         words.accessibilityElement(children: .combine)
       }
+      ForEach(beside) { act in SmallAct(act: act) }
     }
   }
 
@@ -94,7 +102,7 @@ struct RowView: View {
         end
       }
       if isUnread { Circle().fill(Glow.words).frame(width: 9, height: 9).accessibilityLabel("New") }
-      if row.chosen == true { Glyph("check", size: 18).foregroundStyle(Glow.words) }
+      if row.chosen == true { Glyph("check", size: 18).foregroundStyle(Glow.words) } else if row.chosen == false { Circle().strokeBorder(Ink.soft, lineWidth: 1.5).frame(width: 20, height: 20).accessibilityHidden(true) }
       if arrows, row.href != nil, row.chosen != true { Glyph("next", size: 15).foregroundStyle(Ink.soft).opacity(0.7) }
     }
     .accessibilityAddTraits(row.chosen == true ? .isSelected : [])

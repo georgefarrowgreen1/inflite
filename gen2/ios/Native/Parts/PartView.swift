@@ -36,7 +36,7 @@ private struct PartOfPages: View {
     case .peaks(let p): PeaksPartView(p)
     case .talk(let p): TalkPartView(p)
     case .field(let p): FieldPartView(p, id: part.id)
-    default: EmptyView()
+    default: ReadPartView(part: part)
     }
   }
 }
@@ -83,7 +83,14 @@ struct SayPartView: View {
 
   init(_ part: SayPart) { self.part = part }
 
+  /// More than plain words: it’s a page that’s read off the web’s.
+  private var isRead: Bool { part.runs != nil || part.strong != nil || part.tone != nil || part.size != nil || part.dot != nil || part.quote != nil || part.code != nil }
+
   var body: some View {
+    if isRead { RunsText(part: part).padding(.horizontal, onCard ? 0 : 4) } else { plain }
+  }
+
+  @ViewBuilder private var plain: some View {
     let quiet = part.quiet == true
     let words = Text(part.text)
       .font(quiet ? Font.footnote : Font.body)
@@ -174,6 +181,17 @@ struct ChoosePartView: View {
   private var on: String { mine ?? part.on }
 
   var body: some View {
+    if let title = part.title, !title.isEmpty {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).padding(.horizontal, 4).accessibilityHidden(true)
+        row
+      }
+    } else {
+      row
+    }
+  }
+
+  private var row: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 7) { chips(wide: true) }
       ScrollViewReader { reader in

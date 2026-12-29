@@ -24,6 +24,8 @@ const OWN = [
 ];
 /** The two exemptions. A card that an assistant shows in its chat isn't in the app, and can load nothing: its one stylesheet goes inside it, and gives way to the chat's own colours. And Astra's engine draws a road and, over it, what a rider reads at arm's length while it moves: that isn't made of rows and cards. Its pages in app/src are, like any others. */
 const EXEMPT = /^packages\/astra\/|^services\/web\/cards\/card\.css$/;
+// (what's drawn here is read for the iPhone app to draw as well: it may look at a look, and still may not set one)
+const READS = /^app\/src\/native\/reader\.ts$/, SETS = /\.style\b[^;\n]{0,40}[^=!<>]=(?!=)|\.classList\.(?!contains\b)|\.(?:className|cssText|adoptedStyleSheets)\b/;
 const MADE = /\b(?:h|createElement)\(\s*['"](button|input|select|textarea|dialog|svg|style|canvas|img)['"]/;
 
 // (what a rule with `:has` in it ends with is looked for all over a screen each time anything's drawn: a browser keeps one list of them all. A bare <span>, or a name everything has, is most of the screen)
@@ -53,9 +55,9 @@ export function lint(all) {
     if (name.endsWith('.css')) { found.push(`${name}: a stylesheet belongs in packages/ui`); continue; }
     if (!name.startsWith('app/')) continue;
     if (/\.(html|webmanifest)$/.test(name)) { for (const [rx, what] of [[/<style\b/, '<style>'], [/\sstyle=/, 'style='], [/\sclass=/, 'class='], [/<(?:button|input|select|textarea|dialog|svg)\b/, 'a raw control'], ...SAID.slice(0, 2)]) { const m = rx.exec(text); if (m) say(m.index, what); } continue; }
-    for (const q of quoted(text)) for (const [rx, what] of SAID) { const m = rx.exec(q.text); if (m) say(q.at + m.index, what); }
+    const reads = READS.test(name); for (const q of quoted(text)) for (const [rx, what] of reads ? [] : SAID) { const m = rx.exec(q.text); if (m) say(q.at + m.index, what); }
     const bare = code(text), told = uncommented(text);
-    for (const [rx, what] of DONE) for (const m of bare.matchAll(new RegExp(rx, 'g'))) say(m.index, what);
+    for (const [rx, what] of reads ? DONE.map(([rx, what]) => [what === 'a look set by hand' ? SETS : rx, what]) : DONE) for (const m of bare.matchAll(new RegExp(rx, 'g'))) say(m.index, what);
     for (const m of told.matchAll(new RegExp(MADE, 'g'))) say(m.index, `<${m[1]}>`);
     for (const m of told.matchAll(/['"][^'"\n]*\.css['"]/g)) say(m.index, 'a stylesheet');
   }

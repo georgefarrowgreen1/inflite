@@ -82,7 +82,7 @@ struct ActButton: View {
     switch act.kind ?? .plain {
     case .go: return AnyShapeStyle(Glow.onAccent)
     case .danger: return AnyShapeStyle(Look.bad)
-    case .plain: return AnyShapeStyle(Ink.main)
+    case .plain: return act.on == true ? AnyShapeStyle(Glow.onAccent) : AnyShapeStyle(Ink.main)
     }
   }
 
@@ -104,7 +104,7 @@ struct ActButton: View {
     Button {
       if act.sure != nil { asks = true } else { native.press(act) }
     } label: {
-      label.modifier(ActBack(isGo: act.kind == .go, isGlass: look == .full && !onCard))
+      label.modifier(ActBack(isGo: act.kind == .go || act.on == true, isGlass: look == .full && !onCard))
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)
@@ -139,7 +139,14 @@ struct ActsRow: View {
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    Abreast(may: !type.isAccessibilitySize && acts.count <= 3) { ForEach(acts) { act in ActButton(act) } }
+    if acts.count > 1, acts.allSatisfy({ $0.small == true && $0.glyph != nil }) {
+      HStack(spacing: 8) {
+        ForEach(acts) { act in SmallAct(act: act) }
+        Spacer(minLength: 0)
+      }
+    } else {
+      Abreast(may: !type.isAccessibilitySize && acts.count <= 3) { ForEach(acts) { act in ActButton(act) } }
+    }
   }
 }
 

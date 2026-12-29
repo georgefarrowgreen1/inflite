@@ -6,7 +6,7 @@ import { MOST, type Paper } from './paper.ts';
 export interface Told { paper: (p: Paper) => Promise<unknown>; none: (path: string) => Promise<unknown>; said: (text: string, act?: { label: string; does: () => unknown }) => void }
 export interface Cover {
   /** What's on a path, or that there's nothing for it. The same again is nothing. */ put: (path: string, paper: Omit<Paper, 'at'> | null) => void;
-  /** Something's open over this page, or isn't any more. It settles once the app has heard. */ open: (yes: boolean) => Promise<unknown>;
+  /** Something's open over this page, and can't be drawn by the app; or isn't any more. It settles once the app has heard. */ open: (yes: boolean) => Promise<unknown>;
   /** The app's page is over this one. */ on: () => boolean; /** It has moved to another path. */ moved: () => void; /** The app's own pages aren't used now. */ clear: () => void;
   /** Something's to be said in passing. True: it was, over the app's page. */ say: (text: string, undo?: () => unknown, label?: string) => boolean;
 }

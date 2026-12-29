@@ -23,6 +23,8 @@ import UIKit
   @Published private(set) var isClear = false
   /// The way in, for as long as nobody’s signed in and the page is there. It’s over everything else, whatever the path.
   @Published private(set) var wayIn: Paper?
+  /// What’s open over the page: a sheet, a question or a menu. While there’s one, it’s what’s pressed.
+  @Published private(set) var over: Paper?
   /// The page has said where it is since it was loaded, so what’s there is known.
   @Published private(set) var hasSpoken = false
   /// The lake they came in by, for the steps after it.
@@ -54,12 +56,20 @@ import UIKit
       if wayIn != paper { wayIn = paper }
       return
     }
+    if paper.at == NativePaths.over {
+      if over != paper { over = paper }
+      return
+    }
     without.remove(paper.at)
     if papers[paper.at] != paper { papers[paper.at] = paper }
   }
   func none(_ path: String) {
     if path == NativePaths.wayIn {
       if wayIn != nil { wayIn = nil }
+      return
+    }
+    if path == NativePaths.over {
+      if over != nil { over = nil }
       return
     }
     without.insert(path)
@@ -75,6 +85,7 @@ import UIKit
     without = []
     if isClear { isClear = false }
     if wayIn != nil { wayIn = nil }
+    if over != nil { over = nil }
     hasSpoken = false
   }
   /// Someone else, or nobody: nothing of theirs stays.
@@ -82,6 +93,7 @@ import UIKit
     papers = [:]
     pictures = [:]
     said = nil
+    over = nil
     whose = now
   }
 
@@ -89,19 +101,30 @@ import UIKit
 
   /// Anything pressed on a page. One that goes somewhere goes there; anything else is the web page’s to do.
   func press(_ act: Act, value: String? = nil) {
-    if let href = act.href { open(href) } else { press(act.id, value: value) }
+    // (what’s in a sheet is the web page’s to follow, as it shuts the sheet as well)
+    if over == nil, let href = act.href { open(href) } else { press(act.id, value: value) }
   }
   /// Pressed on the way in, which isn’t at the path the page is.
   func enter(_ act: Act) {
     if let href = act.href { open(href) } else { Web.shared.tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
   }
-  func press(_ id: String, value: String? = nil) { Web.shared.tell(.press(at: path, id: id, value: value)) }
+  func press(_ id: String, value: String? = nil) { Web.shared.tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value)) }
+  /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.
+  func shut() {
+    guard over != nil else { return }
+    press("close")
+    over = nil
+  }
   func open(_ href: String) {
     guard href.hasPrefix("/"), !href.hasPrefix("//") else { return }
     // (its own page is shown at once if it’s been there before; the web page follows)
     let to = String(href.prefix { $0 != "?" && $0 != "#" })
     if papers[to] != nil, to == href { path = to }
     Web.shared.tell(.go(href))
+  }
+  /// Something that leads somewhere, or is only pressed. In a sheet it’s always the page’s to follow, where it can be pressed.
+  func go(_ href: String?, _ id: String?) {
+    if let id, over != nil || href == nil { press(id) } else if let href { open(href) }
   }
   func back() { Web.shared.tell(.back) }
 }

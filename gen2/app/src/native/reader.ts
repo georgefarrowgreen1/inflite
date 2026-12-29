@@ -187,7 +187,7 @@ export function read(root: Element, eyes: Eyes): Read {
     return inner(e);
   }
 
-  const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || said(root.querySelector('h1, h2'));
+  const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
   const says = dialog ? '' : said(its?.querySelector(':scope > p')), corner: Act[] = []; if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
   if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of inner(c)) add(parts, p); return { title, parts, acts: [], does, waiting, lost }; }
   return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };

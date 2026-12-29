@@ -1,0 +1,353 @@
+{
+ "at": "/trip/t_lisbon",
+ "title": "Lisbon trip",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "head:Lisbon trip",
+   "k": "head",
+   "text": "Lisbon trip"
+  },
+  {
+   "id": "say:12 to 15 February",
+   "k": "say",
+   "text": "12 to 15 February"
+  },
+  {
+   "id": "acts:More for Lisbon trip",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:More for Lisbon trip",
+     "label": "More for Lisbon trip",
+     "glyph": "more"
+    },
+    {
+     "id": "press:Add to the trip",
+     "label": "Add to the trip",
+     "kind": "go",
+     "glyph": "plus"
+    },
+    {
+     "id": "press:Change",
+     "label": "Change"
+    }
+   ]
+  },
+  {
+   "id": "say:Tom Reyes changed this at 20:10.",
+   "k": "say",
+   "text": "Tom Reyes changed this at 20:10."
+  },
+  {
+   "id": "acts:Undo",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Undo",
+     "label": "Undo"
+    }
+   ]
+  },
+  {
+   "id": "say:Tom wants to see the tiles. Ada wants the lift. The hotel ha",
+   "k": "say",
+   "text": "Tom wants to see the tiles. Ada wants the lift. The hotel has a cot."
+  },
+  {
+   "id": "head:Friday 12 February",
+   "k": "head",
+   "text": "Friday 12 February"
+  },
+  {
+   "id": "card:07:25 Flight to Lisbon London Heathrow t",
+   "k": "card",
+   "parts": [
+    {
+     "strong": true,
+     "id": "say:07:25",
+     "k": "say",
+     "text": "07:25"
+    },
+    {
+     "id": "card:Flight to Lisbon London Heathrow to Lisb",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Flight to Lisbon",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Flight to Lisbon",
+         "label": "Flight to Lisbon"
+        }
+       ]
+      },
+      {
+       "id": "say:London Heathrow to Lisbon. Arrives 10:15. Reference ABC123",
+       "k": "say",
+       "text": "London Heathrow to Lisbon. Arrives 10:15. Reference ABC123"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:15:00 Casa do Alecrim Rua do Alecrim 12.",
+   "k": "card",
+   "parts": [
+    {
+     "strong": true,
+     "id": "say:15:00",
+     "k": "say",
+     "text": "15:00"
+    },
+    {
+     "id": "card:Casa do Alecrim Rua do Alecrim 12. Until",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Casa do Alecrim",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Casa do Alecrim",
+         "label": "Casa do Alecrim"
+        }
+       ]
+      },
+      {
+       "id": "say:Rua do Alecrim 12. Until Monday 15 February. Reference 88120",
+       "k": "say",
+       "text": "Rua do Alecrim 12. Until Monday 15 February. Reference 88120"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "head:Saturday 13 February",
+   "k": "head",
+   "text": "Saturday 13 February"
+  },
+  {
+   "id": "card:10:00 Tram 28 to the castle Martim Moniz",
+   "k": "card",
+   "parts": [
+    {
+     "strong": true,
+     "id": "say:10:00",
+     "k": "say",
+     "text": "10:00"
+    },
+    {
+     "id": "card:Tram 28 to the castle Martim Moniz",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Tram 28 to the castle",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Tram 28 to the castle",
+         "label": "Tram 28 to the castle"
+        }
+       ]
+      },
+      {
+       "id": "say:Martim Moniz",
+       "k": "say",
+       "text": "Martim Moniz"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "head:Sunday 14 February",
+   "k": "head",
+   "text": "Sunday 14 February"
+  },
+  {
+   "id": "say:Nothing planned.",
+   "k": "say",
+   "text": "Nothing planned."
+  },
+  {
+   "id": "head:Monday 15 February",
+   "k": "head",
+   "text": "Monday 15 February"
+  },
+  {
+   "id": "card:11:00 Leave Casa do Alecrim Reference 88",
+   "k": "card",
+   "parts": [
+    {
+     "strong": true,
+     "id": "say:11:00",
+     "k": "say",
+     "text": "11:00"
+    },
+    {
+     "id": "card:Leave Casa do Alecrim Reference 88120",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Leave Casa do Alecrim",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Leave Casa do Alecrim",
+         "label": "Leave Casa do Alecrim"
+        }
+       ]
+      },
+      {
+       "id": "say:Reference 88120",
+       "k": "say",
+       "text": "Reference 88120"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:18:40 Flight home Lisbon to London Heath",
+   "k": "card",
+   "parts": [
+    {
+     "strong": true,
+     "id": "say:18:40",
+     "k": "say",
+     "text": "18:40"
+    },
+    {
+     "id": "card:Flight home Lisbon to London Heathrow. A",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Flight home",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Flight home",
+         "label": "Flight home"
+        }
+       ]
+      },
+      {
+       "id": "say:Lisbon to London Heathrow. Arrives 21:30. Reference ABC123",
+       "k": "say",
+       "text": "Lisbon to London Heathrow. Arrives 21:30. Reference ABC123"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "head:Packing",
+   "k": "head",
+   "text": "Packing",
+   "acts": [
+    {
+     "id": "press:Open the list",
+     "label": "Open the list",
+     "href": "/list/itm_jzwasf1v044n60n82hs1"
+    }
+   ]
+  },
+  {
+   "quiet": true,
+   "size": 2,
+   "id": "say:8 of 14 packed",
+   "k": "say",
+   "text": "8 of 14 packed"
+  },
+  {
+   "id": "list:Rain jackets",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Rain jackets",
+     "title": "Rain jackets",
+     "tick": {
+      "id": "tick:Rain jackets",
+      "on": false
+     }
+    },
+    {
+     "id": "row:Ada’s book",
+     "title": "Ada’s book",
+     "tick": {
+      "id": "tick:Ada’s book",
+      "on": false
+     }
+    },
+    {
+     "id": "row:First aid kit",
+     "title": "First aid kit",
+     "tick": {
+      "id": "tick:First aid kit",
+      "on": false
+     }
+    },
+    {
+     "id": "row:Toothbrushes",
+     "title": "Toothbrushes",
+     "tick": {
+      "id": "tick:Toothbrushes",
+      "on": false
+     }
+    },
+    {
+     "id": "row:Snacks for the plane",
+     "title": "Snacks for the plane",
+     "tick": {
+      "id": "tick:Snacks for the plane",
+      "on": false
+     }
+    },
+    {
+     "id": "row:Spare glasses",
+     "title": "Spare glasses",
+     "tick": {
+      "id": "tick:Spare glasses",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "acts:Show 8 packed things",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Show 8 packed things",
+     "label": "Show 8 packed things"
+    }
+   ]
+  },
+  {
+   "id": "type:Something else to pack",
+   "k": "input",
+   "label": "Something else to pack",
+   "kind": "text",
+   "value": "",
+   "most": 500
+  },
+  {
+   "id": "fold:History",
+   "k": "fold",
+   "label": "History",
+   "open": false,
+   "press": "fold:History:2",
+   "parts": []
+  },
+  {
+   "quiet": true,
+   "id": "say:In Home. You and Tom can see it.",
+   "k": "say",
+   "text": "In Home. You and Tom can see it."
+  }
+ ]
+}

@@ -1,0 +1,210 @@
+{
+ "at": "/settings/notifications",
+ "title": "Notifications",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "head:Notifications",
+   "k": "head",
+   "text": "Notifications"
+  },
+  {
+   "id": "list:Notifications on this device",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Notifications on this device",
+     "title": "Notifications on this device",
+     "detail": "Off. Your browser will ask you to allow it.",
+     "turn": {
+      "id": "turn:Notifications on this device",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "head:Your devices",
+   "k": "head",
+   "text": "Your devices"
+  },
+  {
+   "id": "note:Too many tries. Wait a minute. This is from just now.",
+   "k": "note",
+   "text": "Too many tries. Wait a minute. This is from just now.",
+   "acts": [
+    {
+     "id": "press:Try again",
+     "label": "Try again"
+    }
+   ]
+  },
+  {
+   "id": "none:No device gets notifications yet",
+   "k": "none",
+   "title": "No device gets notifications yet",
+   "text": "Turn notifications on here, and on the phone you keep with you."
+  },
+  {
+   "id": "list:Morning summary",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Morning summary",
+     "title": "Morning summary",
+     "detail": "Your day in a few lines: the weather, what’s on, and what’s waiting for you.",
+     "turn": {
+      "id": "turn:Morning summary",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "type:Send it at",
+   "k": "input",
+   "label": "Send it at",
+   "kind": "time",
+   "value": "07:15"
+  },
+  {
+   "quiet": true,
+   "size": 2,
+   "id": "say:It comes as a notification, so it needs notifications on at ",
+   "k": "say",
+   "text": "It comes as a notification, so it needs notifications on at least one of your devices."
+  },
+  {
+   "id": "head:What you’re told about",
+   "k": "head",
+   "text": "What you’re told about"
+  },
+  {
+   "id": "list:Mail",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Mail",
+     "title": "Mail",
+     "detail": "Mail that’s worth it, and any of yours that couldn’t be sent",
+     "turn": {
+      "id": "turn:Mail",
+      "on": true
+     }
+    },
+    {
+     "id": "row:Weather",
+     "title": "Weather",
+     "detail": "Rain on its way, and warnings, amber and red ones too",
+     "turn": {
+      "id": "turn:Weather",
+      "on": true
+     }
+    },
+    {
+     "id": "row:Rain and warnings",
+     "title": "Rain and warnings",
+     "detail": "Nowhere yet",
+     "press": "open:row:Rain and warnings"
+    },
+    {
+     "id": "row:Money",
+     "title": "Money",
+     "detail": "A price you asked to hear about, and how your investments did, each evening you want it",
+     "turn": {
+      "id": "turn:Money",
+      "on": true
+     }
+    },
+    {
+     "id": "row:Amounts in notifications",
+     "title": "Amounts in notifications",
+     "detail": "Off. The evening summary doesn’t say how your investments did, as anyone can read it on a locked phone. You don’t get one yet: choose “Tell me each evening” in the menu of Investments.",
+     "turn": {
+      "id": "turn:Amounts in notifications",
+      "on": false
+     }
+    },
+    {
+     "id": "row:Training",
+     "title": "Training",
+     "detail": "A ride that a rule has moved",
+     "turn": {
+      "id": "turn:Training",
+      "on": true
+     }
+    },
+    {
+     "id": "row:Things you share",
+     "title": "Things you share",
+     "detail": "A vote that’s settled, a new space, and people joining",
+     "turn": {
+      "id": "turn:Things you share",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "quiet": true,
+   "size": 2,
+   "id": "say:Reminders you set, your morning summary and anything about y",
+   "k": "say",
+   "text": "Reminders you set, your morning summary and anything about your account’s safety always come."
+  },
+  {
+   "id": "list:Quiet hours",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Quiet hours",
+     "title": "Quiet hours",
+     "detail": "What comes between two times you choose waits, then comes as one.",
+     "turn": {
+      "id": "turn:Quiet hours",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "quiet": true,
+   "size": 2,
+   "id": "say:Rain notices wait from 22:00 to 07:00 anyway.",
+   "k": "say",
+   "text": "Rain notices wait from 22:00 to 07:00 anyway."
+  },
+  {
+   "id": "head:While you’re out",
+   "k": "head",
+   "text": "While you’re out"
+  },
+  {
+   "id": "choose:While you’re out",
+   "k": "choose",
+   "label": "While you’re out",
+   "items": [
+    {
+     "id": "0",
+     "label": "Hold everything"
+    },
+    {
+     "id": "1",
+     "label": "All but messages"
+    },
+    {
+     "id": "2",
+     "label": "Hold nothing"
+    }
+   ],
+   "on": "0"
+  },
+  {
+   "quiet": true,
+   "size": 2,
+   "id": "say:For a planned ride, run or walk with a time. What was held c",
+   "k": "say",
+   "text": "For a planned ride, run or walk with a time. What was held comes as one when you’re back."
+  }
+ ]
+}

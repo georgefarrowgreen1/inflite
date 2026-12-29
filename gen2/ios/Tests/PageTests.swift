@@ -26,6 +26,65 @@ final class PageTests: XCTestCase {
     }
   }
 
+  func testPagesReadOffTheWebAreAllDrawn() throws {
+    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu"] {
+      let one = try paper(name)
+      XCTAssertFalse(one.parts.isEmpty, name)
+      func look(_ parts: [Part]) {
+        for part in parts {
+          XCTAssertNotEqual(part.what, .other, "\(name): \(part.id)")
+          if case .fold(let f) = part.what { look(f.parts) }
+          if case .card(let c) = part.what { look(c.parts) }
+          if case .drawn(let d) = part.what {
+            for shape in d.shapes { XCTAssertFalse(DrawnSums.moves(shape.d).isEmpty, "\(name): \(shape.d.prefix(40))") }
+            for word in d.words { XCTAssertNotNil(DrawnSums.colour(word.ink), word.ink) }
+          }
+        }
+      }
+      look(one.parts)
+    }
+  }
+
+  func testADrawingIsRead() {
+    XCTAssertEqual(DrawnSums.moves("M10 20.5L-3 4C1 2 3 4 5 6Z"), [.move(10, 20.5), .line(-3, 4), .curve(1, 2, 3, 4, 5, 6), .close])
+    XCTAssertEqual(DrawnSums.moves(""), [])
+    XCTAssertEqual(DrawnSums.moves("M1 2L3"), [.move(1, 2)])
+    XCTAssertEqual(DrawnSums.moves("M1 2A3 3 0 0 1 4 4"), [.move(1, 2)])
+    XCTAssertEqual(DrawnSums.colours("#ff000080>#00ff00ff").map(\.much), [128.0 / 255, 1])
+    XCTAssertNil(DrawnSums.colour("#fff"))
+    XCTAssertEqual(DrawnSums.colours(nil), [])
+  }
+
+  func testWhatsTypedIsntUndone() {
+    var echo = Echo()
+    echo.sent("B")
+    echo.sent("Bl")
+    XCTAssertNil(echo.came("B", over: "Bl"))
+    XCTAssertFalse(echo.isStill)
+    XCTAssertNil(echo.came("Bl", over: "Bl"))
+    XCTAssertTrue(echo.isStill)
+    // (sent off with Return, the page empties it)
+    XCTAssertEqual(echo.came("", over: "Bl"), "")
+    XCTAssertTrue(Echo.isReturn("milk", "milk\n"))
+    XCTAssertFalse(Echo.isReturn("milk", "mil\nk"))
+  }
+
+  func testDaysMeanWhatTheySay() throws {
+    for (words, kind) in [("2026-12-31", "date"), ("07:05", "time"), ("2026-06-01T18:30", "datetime-local")] {
+      XCTAssertEqual(WrittenDate.write(try XCTUnwrap(WrittenDate.read(words, kind)), kind), words)
+    }
+    XCTAssertNil(WrittenDate.read("", "date"))
+    XCTAssertNil(WrittenDate.read("tomorrow", "date"))
+  }
+
+  func testAnyPageMayBeDrawn() {
+    for path in ["/", "/settings/mail/who", "/fitness/workouts/new", "/people/per_1", "/settings/connections/calendar-link~6d46"] { XCTAssertTrue(NativePaths.has(path), path) }
+    for path in ["", "settings", "//elsewhere.example", "/~over", "/signin", "/a b"] { XCTAssertFalse(NativePaths.has(path), path) }
+    XCTAssertTrue(NativePaths.isMade("/day/2026-12-31"))
+    XCTAssertFalse(NativePaths.isMade("/fitness/routes/new"))
+    XCTAssertFalse(NativePaths.isMade("/month"))
+  }
+
   func testALineIsRead() throws {
     let line = try XCTUnwrap(LineSums(bend))
     XCTAssertEqual(line.points.count, 3)

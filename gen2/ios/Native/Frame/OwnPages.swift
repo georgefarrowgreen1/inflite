@@ -136,6 +136,7 @@ struct OwnPages: View {
     .foregroundStyle(Ink.main)
     .environment(\.paperLook, look)
     .environment(\.headRoom, beside ?? 0)
+    .environment(\.focusOn, isFront ? its?.focus : nil)
     .environment(\.pageShows, isFront && shows)
     .environment(\.colorScheme, tone(layer.id))
     .allowsHitTesting(isFront && !pulls)
@@ -362,7 +363,7 @@ private struct TopBar: View {
 
   var body: some View {
     ZStack(alignment: .top) {
-      if let paper, paper.at.hasPrefix("/people/") { ChatTop(paper: paper) }
+      if let paper, NativePaths.isChat(paper.at) { ChatTop(paper: paper) }
       PageTop(paper: paper, back: back)
     }
     .opacity(PageTop.has(paper, back: back != nil) ? 1 : 0)

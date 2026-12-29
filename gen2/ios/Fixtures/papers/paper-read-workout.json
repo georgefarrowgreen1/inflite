@@ -1,0 +1,119 @@
+{
+ "at": "/fitness/workouts/new",
+ "title": "Write a workout",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "head:Write a workout",
+   "k": "head",
+   "text": "Write a workout"
+  },
+  {
+   "id": "type:Name",
+   "k": "input",
+   "label": "Name",
+   "kind": "text",
+   "value": "",
+   "most": 60
+  },
+  {
+   "id": "choose:Sport",
+   "k": "choose",
+   "label": "Sport",
+   "items": [
+    {
+     "id": "0",
+     "label": "Ride"
+    },
+    {
+     "id": "1",
+     "label": "Run"
+    },
+    {
+     "id": "2",
+     "label": "Swim"
+    }
+   ],
+   "on": "0"
+  },
+  {
+   "id": "pick:What it’s for",
+   "k": "pick",
+   "label": "What it’s for",
+   "on": "Endurance",
+   "items": [
+    {
+     "id": "Endurance",
+     "label": "Endurance"
+    },
+    {
+     "id": "Recovery",
+     "label": "Recovery"
+    },
+    {
+     "id": "Tempo",
+     "label": "Tempo"
+    },
+    {
+     "id": "Sweet spot",
+     "label": "Sweet spot"
+    },
+    {
+     "id": "Threshold",
+     "label": "Threshold"
+    },
+    {
+     "id": "VO₂ max",
+     "label": "VO₂ max"
+    },
+    {
+     "id": "Anaerobic",
+     "label": "Anaerobic"
+    },
+    {
+     "id": "Test",
+     "label": "Test"
+    },
+    {
+     "id": "Strength",
+     "label": "Strength"
+    }
+   ]
+  },
+  {
+   "id": "say:No steps yet. Most start with a gentle warm-up.",
+   "k": "say",
+   "text": "No steps yet. Most start with a gentle warm-up."
+  },
+  {
+   "id": "acts:Add a step",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Add a step",
+     "label": "Add a step",
+     "glyph": "plus"
+    }
+   ]
+  },
+  {
+   "id": "type:Anything to remember",
+   "k": "input",
+   "label": "Anything to remember",
+   "kind": "long",
+   "value": "",
+   "most": 500
+  },
+  {
+   "id": "acts:Keep it",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Keep it",
+     "label": "Keep it",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

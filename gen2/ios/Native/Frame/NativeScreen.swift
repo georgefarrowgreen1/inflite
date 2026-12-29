@@ -61,6 +61,9 @@ struct NativeScreen: View {
         }
       }
     }
+    .sheet(isPresented: Binding(get: { covers && native.over != nil }, set: { if !$0, covers { native.shut() } })) {
+      if let over = native.over { OverSheet(paper: over).environmentObject(native).environmentObject(Stage.shared) }
+    }
     .environmentObject(native)
     .environmentObject(Stage.shared)
     .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
@@ -126,13 +129,17 @@ private struct GalleryScreen: View {
       Look.ground.ignoresSafeArea()
       if paper.at == NativePaths.wayIn { SignInPage(paper: paper) { native.enter($0) } } else if isReady { OwnPages(native: native, shows: true) }
       #if DEBUG
-        if !Gallery.others.isEmpty || paper.at == NativePaths.wayIn { HeardWords(heard: Gallery.heard) }
+        if !Gallery.others.isEmpty || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
       #endif
+    }
+    .sheet(isPresented: Binding(get: { native.over != nil }, set: { if !$0 { native.shut() } })) {
+      if let over = native.over { OverSheet(paper: over).environmentObject(native).environmentObject(Stage.shared) }
     }
     .environmentObject(native)
     .environmentObject(Stage.shared)
     .onAppear {
-      native.at(paper.at)
+      // (what’s over a page has one under it)
+      if paper.at == NativePaths.over { native.at("/library") } else { native.at(paper.at) }
       native.take(paper)
       for other in Gallery.others { native.take(other) }
       isReady = true

@@ -83,6 +83,7 @@ export interface Paper {
   parts: Part[]; /** in the corner */ acts?: Act[]; /** where back goes, if it isn't one of the three places */ up?: { href: string; label: string };
   /** nothing's known yet: the app shows it's opening */ waiting?: boolean;
   /** only the way in (way-in.ts): what's typed out over the lake, one after another */ hello?: string[];
+  /** (3) what's open over a page, at `/~over`: it's a menu, and not a sheet */ menu?: boolean; /** (3) the field that's to be typed in at once, by its `id` */ focus?: string;
 }
 
 /** The paths the app has pages of its own for. Anything else is this page. `:id` is one part of a path. */

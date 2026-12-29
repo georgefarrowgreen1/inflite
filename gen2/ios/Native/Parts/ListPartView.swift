@@ -9,17 +9,19 @@ struct ListPartView: View {
 
   init(_ part: ListPart) { self.part = part }
 
+  @Environment(\.onCard) private var onCard
+
   private var shows: Bool { part.fold == nil || isOpen }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       if let title = part.title { PartTitle(title: title) }
-      VStack(spacing: 0) {
+      let all = VStack(spacing: 0) {
         if let fold = part.fold { foldButton(fold) }
         if shows { rows }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-      .card()
+      // (on a card already, its rows go to that one’s edges)
+      if onCard { all.padding(.horizontal, -Room.card) } else { all.clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).card() }
     }
   }
 

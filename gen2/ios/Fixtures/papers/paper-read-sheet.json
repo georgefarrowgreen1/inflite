@@ -1,0 +1,112 @@
+{
+ "at": "/~over",
+ "title": "New event",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "type:What is it?",
+   "k": "input",
+   "label": "What is it?",
+   "kind": "text",
+   "value": "",
+   "most": 500
+  },
+  {
+   "id": "choose:When",
+   "k": "choose",
+   "label": "When",
+   "items": [
+    {
+     "id": "0",
+     "label": "At a time"
+    },
+    {
+     "id": "1",
+     "label": "All day"
+    }
+   ],
+   "on": "0"
+  },
+  {
+   "id": "type:Day",
+   "k": "input",
+   "label": "Day",
+   "kind": "date",
+   "value": "2026-12-29"
+  },
+  {
+   "id": "type:Starts",
+   "k": "input",
+   "label": "Starts",
+   "kind": "time",
+   "value": "21:00"
+  },
+  {
+   "id": "type:Ends",
+   "k": "input",
+   "label": "Ends",
+   "kind": "time",
+   "value": "22:00"
+  },
+  {
+   "quiet": true,
+   "size": 2,
+   "id": "say:Overlaps Dinner at Tom’s, 19:00 to 21:30",
+   "k": "say",
+   "text": "Overlaps Dinner at Tom’s, 19:00 to 21:30"
+  },
+  {
+   "id": "acts:Tomorrow, 20:00",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Tomorrow, 20:00",
+     "label": "Tomorrow, 20:00"
+    },
+    {
+     "id": "press:Thursday, 18:15",
+     "label": "Thursday, 18:15"
+    }
+   ]
+  },
+  {
+   "id": "pick:Who can see it",
+   "k": "pick",
+   "label": "Who can see it",
+   "on": "me",
+   "items": [
+    {
+     "id": "me",
+     "label": "Only you"
+    },
+    {
+     "id": "spc_c86z8mccrmghfn7ea5cn",
+     "label": "Home"
+    },
+    {
+     "id": "spc_dgqs6pcg67sfaed1xvhe",
+     "label": "Ride club"
+    }
+   ]
+  },
+  {
+   "id": "fold:More",
+   "k": "fold",
+   "label": "More",
+   "open": false,
+   "press": "fold:More:2",
+   "parts": []
+  },
+  {
+   "id": "acts:Add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Add",
+     "label": "Add",
+     "kind": "go"
+    }
+   ]
+  }
+ ]
+}

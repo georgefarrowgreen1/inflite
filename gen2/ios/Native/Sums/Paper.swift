@@ -55,17 +55,24 @@ struct Act: Codable, Equatable, Identifiable {
   var off: Bool?
   /// It opens these, as a menu, and does nothing itself.
   var acts: [Act]?
+  /// One of several that can each be on, and is.
+  var on: Bool?
+  /// Only its glyph shows, and its label’s for whoever can’t see that.
+  var small: Bool?
 }
 
 struct Face: Codable, Equatable {
   var id: String
   var name: String
   var pic: String?
+  /// Its colour, `#rrggbbaa`.
+  var ink: String?
 }
 
 struct Flag: Codable, Equatable {
   var id: String
   var on: Bool
+  var off: Bool?
 }
 
 struct PaperRow: Codable, Equatable, Identifiable {
@@ -84,7 +91,11 @@ struct PaperRow: Codable, Equatable, Identifiable {
   var acts: [Act]?
   var right: Act?
   var left: Act?
+  /// Which of a choice it is. False: one of a few that isn’t.
   var chosen: Bool?
+  /// What’s told when it’s pressed, where it isn’t somewhere to go.
+  var press: String?
+  var off: Bool?
 }
 
 struct ListPart: Codable, Equatable {
@@ -96,8 +107,29 @@ struct ListPart: Codable, Equatable {
   var letter: Bool?
 }
 struct SayPart: Codable, Equatable {
+  enum Tone: String, Codable { case bad, good }
+  /// Some of the words: `press` or `href` where they lead somewhere.
+  struct Run: Codable, Equatable {
+    var t: String
+    var b: Bool?
+    var i: Bool?
+    var code: Bool?
+    var gone: Bool?
+    var href: String?
+    var press: String?
+  }
   var text: String
   var quiet: Bool?
+  /// The same words, where some are bold or lead somewhere.
+  var runs: [Run]?
+  var strong: Bool?
+  var tone: Tone?
+  /// 1 the smallest to 7, and 3 is what’s usual.
+  var size: Int?
+  /// A list’s mark before it.
+  var dot: String?
+  var quote: Bool?
+  var code: Bool?
 }
 struct FiguresPart: Codable, Equatable {
   struct Item: Codable, Equatable {
@@ -137,6 +169,8 @@ struct ChoosePart: Codable, Equatable {
     var label: String
   }
   var label: String
+  /// Over it.
+  var title: String?
   var items: [Item]
   var on: String
 }
@@ -266,12 +300,137 @@ struct PeaksPart: Codable, Equatable {
   var you: String
 }
 
+// MARK: - What a page that’s read off the web’s is made of
+
+struct HeadPart: Codable, Equatable {
+  var text: String
+  var says: String?
+  var href: String?
+  var press: String?
+  var acts: [Act]?
+}
+/// Somewhere to type. It’s told as it’s typed, by the part’s id; `id:enter` is Return, and `id:out` that they’ve gone on from it.
+struct InputPart: Codable, Equatable {
+  var label: String
+  var kind: String
+  var value: String
+  var hint: String?
+  var error: String?
+  var off: Bool?
+  var holds: String?
+  var fill: String?
+  var keys: String?
+  var most: Int?
+  var min: String?
+  var max: String?
+  var after: String?
+}
+struct PickPart: Codable, Equatable {
+  var label: String
+  var on: String
+  var items: [ChoosePart.Item]
+  var hint: String?
+  var error: String?
+  var off: Bool?
+}
+struct SlidePart: Codable, Equatable {
+  var label: String
+  var value: Double
+  var from: Double
+  var to: Double
+  var step: Double
+  var says: String?
+  var hint: String?
+  var error: String?
+  var off: Bool?
+}
+struct NotePart: Codable, Equatable {
+  var text: String
+  var bad: Bool?
+  var acts: [Act]?
+}
+struct NonePart: Codable, Equatable {
+  var title: String
+  var text: String?
+  var acts: [Act]?
+}
+struct GoingPart: Codable, Equatable {
+  var label: String
+  /// 0 to 1, or nil while nobody knows.
+  var part: Double?
+  var said: String?
+}
+/// To be copied exactly.
+struct CodePart: Codable, Equatable {
+  var label: String
+  var text: String
+  var hint: String?
+  var acts: [Act]?
+}
+struct FoldPart: Decodable, Equatable {
+  var label: String
+  var open: Bool
+  var press: String
+  var parts: [Part]
+}
+struct CardPart: Decodable, Equatable {
+  var parts: [Part]
+  var says: String?
+  var href: String?
+  var press: String?
+  var chosen: Bool?
+}
+struct ImagePart: Codable, Equatable {
+  var pic: String
+  var says: String
+  /// Its width over its height.
+  var shape: Double
+}
+/// Something drawn on the page, as its shapes and its words, from its top left corner. Colours are `#rrggbbaa`, or two with a > between.
+struct DrawnPart: Codable, Equatable {
+  struct Shape: Codable, Equatable {
+    var d: String
+    var fill: String?
+    var line: String?
+    var wide: Double?
+    var dash: [Double]?
+    var round: Bool?
+  }
+  struct Word: Codable, Equatable {
+    enum From: String, Codable { case middle, end }
+    var text: String
+    var x: Double
+    var y: Double
+    var size: Double
+    var ink: String
+    var bold: Bool?
+    var from: From?
+  }
+  struct Spot: Codable, Equatable, Identifiable {
+    var id: String
+    var label: String
+    var x: Double
+    var y: Double
+    var w: Double
+    var h: Double
+    var href: String?
+  }
+  var w: Double
+  var h: Double
+  var says: String
+  var shapes: [Shape]
+  var words: [Word]
+  var spots: [Spot]?
+}
+
 /// One part of a page. `other` is a kind this app hasn’t got: a newer page’s. It’s left out, and the page says there’s more.
 struct Part: Decodable, Equatable, Identifiable {
   enum What: Equatable {
     case list(ListPart), say(SayPart), figures(FiguresPart), line(LinePart), bars(BarsPart), acts(ActsPart), choose(ChoosePart), field(FieldPart)
     case talk(TalkPart), hours(HoursPart), days(DaysPart), map(MapPart), peaks(PeaksPart), breathe, other
     case arc(ArcPart), tiles(TilesPart), cards(CardsPart), faces(FacesPart)
+    case head(HeadPart), input(InputPart), pick(PickPart), slide(SlidePart), note(NotePart), none(NonePart), going(GoingPart), code(CodePart)
+    case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart)
   }
   let id: String
   let what: What
@@ -305,7 +464,26 @@ struct Part: Decodable, Equatable, Identifiable {
     case "tiles": what = .tiles(try TilesPart(from: decoder))
     case "cards": what = .cards(try CardsPart(from: decoder))
     case "faces": what = .faces(try FacesPart(from: decoder))
-    default: what = .other
+    default: what = try Self.read(try c.decode(String.self, forKey: .k), from: decoder)
+    }
+  }
+
+  /// (in two, as one switch over them all is slow for the compiler to make sense of)
+  private static func read(_ kind: String, from decoder: Decoder) throws -> What {
+    switch kind {
+    case "head": return .head(try HeadPart(from: decoder))
+    case "input": return .input(try InputPart(from: decoder))
+    case "pick": return .pick(try PickPart(from: decoder))
+    case "slide": return .slide(try SlidePart(from: decoder))
+    case "note": return .note(try NotePart(from: decoder))
+    case "none": return .none(try NonePart(from: decoder))
+    case "going": return .going(try GoingPart(from: decoder))
+    case "code": return .code(try CodePart(from: decoder))
+    case "fold": return .fold(try FoldPart(from: decoder))
+    case "card": return .card(try CardPart(from: decoder))
+    case "image": return .image(try ImagePart(from: decoder))
+    case "drawn": return .drawn(try DrawnPart(from: decoder))
+    default: return .other
     }
   }
 }
@@ -327,6 +505,10 @@ struct Paper: Decodable, Equatable {
   var waiting: Bool?
   /// Only the way in: what’s typed out over the lake, one after another.
   var hello: [String]?
+  /// What’s open over a page: it’s a menu, and not a sheet.
+  var menu: Bool?
+  /// The field that’s to be typed in at once, by its id.
+  var focus: String?
 
   static let most = 256 * 1024
 
@@ -336,12 +518,13 @@ struct Paper: Decodable, Equatable {
   static func read(_ json: Any) throws -> Paper {
     guard JSONSerialization.isValidJSONObject(json) else { throw BridgeCode.wrong }
     let data = try JSONSerialization.data(withJSONObject: json)
-    guard data.count <= most, let paper = try? JSONDecoder().decode(Paper.self, from: data), NativePaths.has(paper.at) || paper.at == NativePaths.wayIn else { throw BridgeCode.wrong }
+    guard data.count <= most, let paper = try? JSONDecoder().decode(Paper.self, from: data), NativePaths.has(paper.at) || paper.at == NativePaths.wayIn || paper.at == NativePaths.over else { throw BridgeCode.wrong }
     return paper
   }
 }
 
-/// The paths the app has pages of its own for. Everything else is the web page.
+/// The paths there are. Any page may be drawn by the app: `all` are the ones with a page made for them, and the rest are drawn from what’s read off the web’s.
+/// The web page says which it can’t be (`native.none`): a map that’s drawn on, a letter being written.
 enum NativePaths {
   static let all = [
     "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
@@ -349,7 +532,14 @@ enum NativePaths {
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"
+  /// What’s open over a page: a sheet, a question or a menu.
+  static let over = "/~over"
   static func has(_ path: String) -> Bool {
+    path != wayIn && path != over && path.count <= 512 && path.range(of: "\\A/(?!/)[A-Za-z0-9_.:~%@+/-]*\\z", options: .regularExpression) != nil
+  }
+  static func isChat(_ path: String) -> Bool { path.hasPrefix("/people/chat/") || path.hasPrefix("/people/group/") }
+  /// One of those with a page made for it.
+  static func isMade(_ path: String) -> Bool {
     let p = path.components(separatedBy: "/")
     return all.contains { way in
       let w = way.components(separatedBy: "/")

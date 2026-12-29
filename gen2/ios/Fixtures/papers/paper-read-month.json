@@ -1,0 +1,1024 @@
+{
+ "at": "/month",
+ "title": "Month",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "acts:The month before",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:The month before",
+     "label": "The month before",
+     "glyph": "back",
+     "href": "/month/2026-11"
+    }
+   ]
+  },
+  {
+   "id": "head:December",
+   "k": "head",
+   "text": "December"
+  },
+  {
+   "id": "acts:The month after",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:The month after",
+     "label": "The month after",
+     "glyph": "next",
+     "href": "/month/2027-01"
+    }
+   ]
+  },
+  {
+   "id": "drawn:December",
+   "k": "drawn",
+   "w": 382,
+   "h": 276.2,
+   "says": "December",
+   "shapes": [
+    {
+     "d": "M136.4 161.2L136.4 161.2C137.8 161.2 138.9 162.3 138.9 163.7L138.9 163.7C138.9 165.1 137.8 166.2 136.4 166.2L136.4 166.2C135 166.2 133.9 165.1 133.9 163.7L133.9 163.7C133.9 162.3 135 161.2 136.4 161.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M300.1 161.2L300.1 161.2C301.5 161.2 302.6 162.3 302.6 163.7L302.6 163.7C302.6 165.1 301.5 166.2 300.1 166.2L300.1 166.2C298.7 166.2 297.6 165.1 297.6 163.7L297.6 163.7C297.6 162.3 298.7 161.2 300.1 161.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M354.7 161.2L354.7 161.2C356.1 161.2 357.2 162.3 357.2 163.7L357.2 163.7C357.2 165.1 356.1 166.2 354.7 166.2L354.7 166.2C353.3 166.2 352.2 165.1 352.2 163.7L352.2 163.7C352.2 162.3 353.3 161.2 354.7 161.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M77.8 211.2L77.8 211.2C79.2 211.2 80.3 212.3 80.3 213.7L80.3 213.7C80.3 215.1 79.2 216.2 77.8 216.2L77.8 216.2C76.5 216.2 75.3 215.1 75.3 213.7L75.3 213.7C75.3 212.3 76.5 211.2 77.8 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M85.8 211.2L85.8 211.2C87.2 211.2 88.3 212.3 88.3 213.7L88.3 213.7C88.3 215.1 87.2 216.2 85.8 216.2L85.8 216.2C84.5 216.2 83.3 215.1 83.3 213.7L83.3 213.7C83.3 212.3 84.5 211.2 85.8 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M132.4 211.2L132.4 211.2C133.8 211.2 134.9 212.3 134.9 213.7L134.9 213.7C134.9 215.1 133.8 216.2 132.4 216.2L132.4 216.2C131 216.2 129.9 215.1 129.9 213.7L129.9 213.7C129.9 212.3 131 211.2 132.4 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M140.4 211.2L140.4 211.2C141.8 211.2 142.9 212.3 142.9 213.7L142.9 213.7C142.9 215.1 141.8 216.2 140.4 216.2L140.4 216.2C139 216.2 137.9 215.1 137.9 213.7L137.9 213.7C137.9 212.3 139 211.2 140.4 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M245.5 211.2L245.5 211.2C246.9 211.2 248 212.3 248 213.7L248 213.7C248 215.1 246.9 216.2 245.5 216.2L245.5 216.2C244.2 216.2 243 215.1 243 213.7L243 213.7C243 212.3 244.2 211.2 245.5 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M300.1 211.2L300.1 211.2C301.5 211.2 302.6 212.3 302.6 213.7L302.6 213.7C302.6 215.1 301.5 216.2 300.1 216.2L300.1 216.2C298.7 216.2 297.6 215.1 297.6 213.7L297.6 213.7C297.6 212.3 298.7 211.2 300.1 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M354.7 211.2L354.7 211.2C356.1 211.2 357.2 212.3 357.2 213.7L357.2 213.7C357.2 215.1 356.1 216.2 354.7 216.2L354.7 216.2C353.3 216.2 352.2 215.1 352.2 213.7L352.2 213.7C352.2 212.3 353.3 211.2 354.7 211.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M27.3 261.2L27.3 261.2C28.7 261.2 29.8 262.3 29.8 263.7L29.8 263.7C29.8 265.1 28.7 266.2 27.3 266.2L27.3 266.2C25.9 266.2 24.8 265.1 24.8 263.7L24.8 263.7C24.8 262.3 25.9 261.2 27.3 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M68.6 226.2L95.1 226.2C102.9 226.2 109.1 232.5 109.1 240.2L109.1 262.2C109.1 269.9 102.9 276.2 95.1 276.2L68.6 276.2C60.8 276.2 54.6 269.9 54.6 262.2L54.6 240.2C54.6 232.5 60.8 226.2 68.6 226.2Z",
+     "fill": "#eef7d6ff"
+    },
+    {
+     "d": "M73.8 261.2L73.8 261.2C75.2 261.2 76.3 262.3 76.3 263.7L76.3 263.7C76.3 265.1 75.2 266.2 73.8 266.2L73.8 266.2C72.5 266.2 71.3 265.1 71.3 263.7L71.3 263.7C71.3 262.3 72.5 261.2 73.8 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M81.8 261.2L81.8 261.2C83.2 261.2 84.3 262.3 84.3 263.7L84.3 263.7C84.3 265.1 83.2 266.2 81.8 266.2L81.8 266.2C80.5 266.2 79.3 265.1 79.3 263.7L79.3 263.7C79.3 262.3 80.5 261.2 81.8 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M89.8 261.2L89.8 261.2C91.2 261.2 92.3 262.3 92.3 263.7L92.3 263.7C92.3 265.1 91.2 266.2 89.8 266.2L89.8 266.2C88.5 266.2 87.3 265.1 87.3 263.7L87.3 263.7C87.3 262.3 88.5 261.2 89.8 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M132.4 261.2L132.4 261.2C133.8 261.2 134.9 262.3 134.9 263.7L134.9 263.7C134.9 265.1 133.8 266.2 132.4 266.2L132.4 266.2C131 266.2 129.9 265.1 129.9 263.7L129.9 263.7C129.9 262.3 131 261.2 132.4 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M140.4 261.2L140.4 261.2C141.8 261.2 142.9 262.3 142.9 263.7L142.9 263.7C142.9 265.1 141.8 266.2 140.4 266.2L140.4 266.2C139 266.2 137.9 265.1 137.9 263.7L137.9 263.7C137.9 262.3 139 261.2 140.4 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M187 261.2L187 261.2C188.3 261.2 189.5 262.3 189.5 263.7L189.5 263.7C189.5 265.1 188.3 266.2 187 266.2L187 266.2C185.6 266.2 184.5 265.1 184.5 263.7L184.5 263.7C184.5 262.3 185.6 261.2 187 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M195 261.2L195 261.2C196.3 261.2 197.5 262.3 197.5 263.7L197.5 263.7C197.5 265.1 196.3 266.2 195 266.2L195 266.2C193.6 266.2 192.5 265.1 192.5 263.7L192.5 263.7C192.5 262.3 193.6 261.2 195 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M241.5 261.2L241.5 261.2C242.9 261.2 244 262.3 244 263.7L244 263.7C244 265.1 242.9 266.2 241.5 266.2L241.5 266.2C240.2 266.2 239 265.1 239 263.7L239 263.7C239 262.3 240.2 261.2 241.5 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M249.5 261.2L249.5 261.2C250.9 261.2 252 262.3 252 263.7L252 263.7C252 265.1 250.9 266.2 249.5 266.2L249.5 266.2C248.2 266.2 247 265.1 247 263.7L247 263.7C247 262.3 248.2 261.2 249.5 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M292.1 261.2L292.1 261.2C293.5 261.2 294.6 262.3 294.6 263.7L294.6 263.7C294.6 265.1 293.5 266.2 292.1 266.2L292.1 266.2C290.7 266.2 289.6 265.1 289.6 263.7L289.6 263.7C289.6 262.3 290.7 261.2 292.1 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M300.1 261.2L300.1 261.2C301.5 261.2 302.6 262.3 302.6 263.7L302.6 263.7C302.6 265.1 301.5 266.2 300.1 266.2L300.1 266.2C298.7 266.2 297.6 265.1 297.6 263.7L297.6 263.7C297.6 262.3 298.7 261.2 300.1 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M308.1 261.2L308.1 261.2C309.5 261.2 310.6 262.3 310.6 263.7L310.6 263.7C310.6 265.1 309.5 266.2 308.1 266.2L308.1 266.2C306.7 266.2 305.6 265.1 305.6 263.7L305.6 263.7C305.6 262.3 306.7 261.2 308.1 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M350.7 261.2L350.7 261.2C352.1 261.2 353.2 262.3 353.2 263.7L353.2 263.7C353.2 265.1 352.1 266.2 350.7 266.2L350.7 266.2C349.3 266.2 348.2 265.1 348.2 263.7L348.2 263.7C348.2 262.3 349.3 261.2 350.7 261.2Z",
+     "fill": "#5d6460ff"
+    },
+    {
+     "d": "M358.7 261.2L358.7 261.2C360.1 261.2 361.2 262.3 361.2 263.7L361.2 263.7C361.2 265.1 360.1 266.2 358.7 266.2L358.7 266.2C357.3 266.2 356.2 265.1 356.2 263.7L356.2 263.7C356.2 262.3 357.3 261.2 358.7 261.2Z",
+     "fill": "#5d6460ff"
+    }
+   ],
+   "words": [
+    {
+     "text": "M",
+     "x": 27.3,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "T",
+     "x": 81.8,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "W",
+     "x": 136.4,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "T",
+     "x": 191,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "F",
+     "x": 245.5,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "S",
+     "x": 300.1,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "S",
+     "x": 354.7,
+     "y": 13,
+     "size": 13,
+     "ink": "#5d6460ff",
+     "bold": true,
+     "from": "middle"
+    },
+    {
+     "text": "30",
+     "x": 17.5,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#5d6460ff"
+    },
+    {
+     "text": "1",
+     "x": 77,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "2",
+     "x": 131.5,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "3",
+     "x": 186.1,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "4",
+     "x": 240.7,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "5",
+     "x": 295.2,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "6",
+     "x": 349.8,
+     "y": 46.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "7",
+     "x": 22.4,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "8",
+     "x": 77,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "9",
+     "x": 131.5,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "10",
+     "x": 181.2,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "11",
+     "x": 235.8,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "12",
+     "x": 290.4,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "13",
+     "x": 345,
+     "y": 96.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "14",
+     "x": 17.5,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "15",
+     "x": 72.1,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "16",
+     "x": 126.7,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "17",
+     "x": 181.2,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "18",
+     "x": 235.8,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "19",
+     "x": 290.4,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "20",
+     "x": 345,
+     "y": 146.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "21",
+     "x": 17.5,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "22",
+     "x": 72.1,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "23",
+     "x": 126.7,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "24",
+     "x": 181.2,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "25",
+     "x": 235.8,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "26",
+     "x": 290.4,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "27",
+     "x": 345,
+     "y": 196.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "28",
+     "x": 17.5,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "29",
+     "x": 72.1,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#171a18ff",
+     "bold": true
+    },
+    {
+     "text": "30",
+     "x": 126.7,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "31",
+     "x": 181.2,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#171a18ff"
+    },
+    {
+     "text": "1",
+     "x": 240.7,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#5d6460ff"
+    },
+    {
+     "text": "2",
+     "x": 295.2,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#5d6460ff"
+    },
+    {
+     "text": "3",
+     "x": 349.8,
+     "y": 246.7,
+     "size": 15,
+     "ink": "#5d6460ff"
+    }
+   ],
+   "spots": [
+    {
+     "x": 0,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Monday 30 November, nothing planned",
+     "id": "press:Monday 30 November, nothing planned",
+     "href": "/month/2026-11-30"
+    },
+    {
+     "x": 54.6,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Tuesday 1 December, nothing planned",
+     "id": "press:Tuesday 1 December, nothing planned",
+     "href": "/month/2026-12-01"
+    },
+    {
+     "x": 109.1,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Wednesday 2 December, nothing planned",
+     "id": "press:Wednesday 2 December, nothing planned",
+     "href": "/month/2026-12-02"
+    },
+    {
+     "x": 163.7,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Thursday 3 December, nothing planned",
+     "id": "press:Thursday 3 December, nothing planned",
+     "href": "/month/2026-12-03"
+    },
+    {
+     "x": 218.3,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Friday 4 December, nothing planned",
+     "id": "press:Friday 4 December, nothing planned",
+     "href": "/month/2026-12-04"
+    },
+    {
+     "x": 272.8,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Saturday 5 December, nothing planned",
+     "id": "press:Saturday 5 December, nothing planned",
+     "href": "/month/2026-12-05"
+    },
+    {
+     "x": 327.4,
+     "y": 26.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Sunday 6 December, nothing planned",
+     "id": "press:Sunday 6 December, nothing planned",
+     "href": "/month/2026-12-06"
+    },
+    {
+     "x": 0,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Monday 7 December, nothing planned",
+     "id": "press:Monday 7 December, nothing planned",
+     "href": "/month/2026-12-07"
+    },
+    {
+     "x": 54.6,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Tuesday 8 December, nothing planned",
+     "id": "press:Tuesday 8 December, nothing planned",
+     "href": "/month/2026-12-08"
+    },
+    {
+     "x": 109.1,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Wednesday 9 December, nothing planned",
+     "id": "press:Wednesday 9 December, nothing planned",
+     "href": "/month/2026-12-09"
+    },
+    {
+     "x": 163.7,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Thursday 10 December, nothing planned",
+     "id": "press:Thursday 10 December, nothing planned",
+     "href": "/month/2026-12-10"
+    },
+    {
+     "x": 218.3,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Friday 11 December, nothing planned",
+     "id": "press:Friday 11 December, nothing planned",
+     "href": "/month/2026-12-11"
+    },
+    {
+     "x": 272.8,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Saturday 12 December, nothing planned",
+     "id": "press:Saturday 12 December, nothing planned",
+     "href": "/month/2026-12-12"
+    },
+    {
+     "x": 327.4,
+     "y": 76.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Sunday 13 December, nothing planned",
+     "id": "press:Sunday 13 December, nothing planned",
+     "href": "/month/2026-12-13"
+    },
+    {
+     "x": 0,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Monday 14 December, nothing planned",
+     "id": "press:Monday 14 December, nothing planned",
+     "href": "/month/2026-12-14"
+    },
+    {
+     "x": 54.6,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Tuesday 15 December, nothing planned",
+     "id": "press:Tuesday 15 December, nothing planned",
+     "href": "/month/2026-12-15"
+    },
+    {
+     "x": 109.1,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Wednesday 16 December, 1 thing",
+     "id": "press:Wednesday 16 December, 1 thing",
+     "href": "/month/2026-12-16"
+    },
+    {
+     "x": 163.7,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Thursday 17 December, nothing planned",
+     "id": "press:Thursday 17 December, nothing planned",
+     "href": "/month/2026-12-17"
+    },
+    {
+     "x": 218.3,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Friday 18 December, nothing planned",
+     "id": "press:Friday 18 December, nothing planned",
+     "href": "/month/2026-12-18"
+    },
+    {
+     "x": 272.8,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Saturday 19 December, 1 thing",
+     "id": "press:Saturday 19 December, 1 thing",
+     "href": "/month/2026-12-19"
+    },
+    {
+     "x": 327.4,
+     "y": 126.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Sunday 20 December, 1 thing",
+     "id": "press:Sunday 20 December, 1 thing",
+     "href": "/month/2026-12-20"
+    },
+    {
+     "x": 0,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Monday 21 December, nothing planned",
+     "id": "press:Monday 21 December, nothing planned",
+     "href": "/month/2026-12-21"
+    },
+    {
+     "x": 54.6,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Tuesday 22 December, 2 things",
+     "id": "press:Tuesday 22 December, 2 things",
+     "href": "/month/2026-12-22"
+    },
+    {
+     "x": 109.1,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Wednesday 23 December, 2 things",
+     "id": "press:Wednesday 23 December, 2 things",
+     "href": "/month/2026-12-23"
+    },
+    {
+     "x": 163.7,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Thursday 24 December, nothing planned",
+     "id": "press:Thursday 24 December, nothing planned",
+     "href": "/month/2026-12-24"
+    },
+    {
+     "x": 218.3,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Friday 25 December, 1 thing",
+     "id": "press:Friday 25 December, 1 thing",
+     "href": "/month/2026-12-25"
+    },
+    {
+     "x": 272.8,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Saturday 26 December, 1 thing",
+     "id": "press:Saturday 26 December, 1 thing",
+     "href": "/month/2026-12-26"
+    },
+    {
+     "x": 327.4,
+     "y": 176.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Sunday 27 December, 1 thing",
+     "id": "press:Sunday 27 December, 1 thing",
+     "href": "/month/2026-12-27"
+    },
+    {
+     "x": 0,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Monday 28 December, 1 thing",
+     "id": "press:Monday 28 December, 1 thing",
+     "href": "/month/2026-12-28"
+    },
+    {
+     "x": 54.6,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Tuesday 29 December, today, 5 things and 3 to-dos",
+     "id": "press:Tuesday 29 December, today, 5 things and 3 to-dos",
+     "href": "/month"
+    },
+    {
+     "x": 109.1,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Wednesday 30 December, 2 things and 2 to-dos",
+     "id": "press:Wednesday 30 December, 2 things and 2 to-dos",
+     "href": "/month/2026-12-30"
+    },
+    {
+     "x": 163.7,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Thursday 31 December, 2 things",
+     "id": "press:Thursday 31 December, 2 things",
+     "href": "/month/2026-12-31"
+    },
+    {
+     "x": 218.3,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Friday 1 January, 2 things",
+     "id": "press:Friday 1 January, 2 things",
+     "href": "/month/2027-01-01"
+    },
+    {
+     "x": 272.8,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Saturday 2 January, 5 things",
+     "id": "press:Saturday 2 January, 5 things",
+     "href": "/month/2027-01-02"
+    },
+    {
+     "x": 327.4,
+     "y": 226.2,
+     "w": 54.6,
+     "h": 50,
+     "label": "Sunday 3 January, 2 things and 1 to-do",
+     "id": "press:Sunday 3 January, 2 things and 1 to-do",
+     "href": "/month/2027-01-03"
+    }
+   ]
+  },
+  {
+   "id": "head:Today",
+   "k": "head",
+   "text": "Today",
+   "acts": [
+    {
+     "id": "press:Open the day",
+     "label": "Open the day",
+     "href": "/day/2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "card:09:30 Dentist",
+   "k": "card",
+   "parts": [
+    {
+     "id": "say:09:30",
+     "k": "say",
+     "text": "09:30"
+    },
+    {
+     "id": "card:Dentist",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Dentist",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Dentist",
+         "label": "Dentist",
+         "href": "/item/itm_r4rj4z6p53xpwa3zmj4n"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:14:20 Tom’s pigeon landed",
+   "k": "card",
+   "parts": [
+    {
+     "id": "say:14:20",
+     "k": "say",
+     "text": "14:20"
+    },
+    {
+     "id": "card:Tom’s pigeon landed",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Tom’s pigeon landed",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Tom’s pigeon landed",
+         "label": "Tom’s pigeon landed",
+         "href": "/item/itm_76fbnzpgdg9j1efgvz0c"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:17:30 Endurance ride, 75 min",
+   "k": "card",
+   "parts": [
+    {
+     "id": "say:17:30",
+     "k": "say",
+     "text": "17:30"
+    },
+    {
+     "id": "card:Endurance ride, 75 min",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Endurance ride, 75 min",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Endurance ride, 75 min",
+         "label": "Endurance ride, 75 min",
+         "href": "/item/itm_66wcb0a5k38wgppvx558"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:18:00 Yoga",
+   "k": "card",
+   "parts": [
+    {
+     "id": "say:18:00",
+     "k": "say",
+     "text": "18:00"
+    },
+    {
+     "id": "card:Yoga",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Yoga",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Yoga",
+         "label": "Yoga",
+         "href": "/item/itm_11weyqb8tmbgh2txsfgk?on=2026-12-29"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:19:00 Dinner at Tom’s Leave at 18:35 T",
+   "k": "card",
+   "parts": [
+    {
+     "strong": true,
+     "id": "say:19:00",
+     "k": "say",
+     "text": "19:00"
+    },
+    {
+     "id": "card:Dinner at Tom’s Leave at 18:35 T",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Dinner at Tom’s",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Dinner at Tom’s",
+         "label": "Dinner at Tom’s",
+         "href": "/item/itm_nncfb5207p0aw99nkszh"
+        }
+       ]
+      },
+      {
+       "id": "say:Leave at 18:35",
+       "k": "say",
+       "text": "Leave at 18:35"
+      },
+      {
+       "id": "say:T",
+       "k": "say",
+       "text": "T"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:20:10 Ring the engineer",
+   "k": "card",
+   "parts": [
+    {
+     "id": "say:20:10",
+     "k": "say",
+     "text": "20:10"
+    },
+    {
+     "id": "card:Ring the engineer",
+     "k": "card",
+     "parts": [
+      {
+       "id": "acts:Ring the engineer",
+       "k": "acts",
+       "acts": [
+        {
+         "id": "press:Ring the engineer",
+         "label": "Ring the engineer",
+         "href": "/item/itm_c2s5fv46pxen2vnkd083"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card:To do Renew the passport Was due yesterd",
+   "k": "card",
+   "parts": [
+    {
+     "id": "head:To do",
+     "k": "head",
+     "text": "To do"
+    },
+    {
+     "id": "list:Renew the passport",
+     "k": "list",
+     "rows": [
+      {
+       "id": "row:/item/itm_9671a9j68vkw3vgmyt1j",
+       "title": "Renew the passport",
+       "detail": "Was due yesterday",
+       "href": "/item/itm_9671a9j68vkw3vgmyt1j",
+       "tick": {
+        "id": "tick:Renew the passport",
+        "on": false
+       }
+      },
+      {
+       "id": "row:/item/itm_fx2b59rm6a0jdgndm6jj?on=2026-12-29",
+       "title": "Vote: Sunday ride",
+       "detail": "Sunday at 08:00 or 09:00",
+       "end": "Ride club calendar",
+       "href": "/item/itm_fx2b59rm6a0jdgndm6jj?on=2026-12-29"
+      },
+      {
+       "id": "row:/item/itm_tq07teye00m96bgs3t40",
+       "title": "Water bill, £42.10",
+       "detail": "Due tomorrow",
+       "href": "/item/itm_tq07teye00m96bgs3t40",
+       "tick": {
+        "id": "tick:Water bill, £42.10",
+        "on": false
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "press:Month",
+   "label": "Sections",
+   "glyph": "more"
+  },
+  {
+   "id": "press:Add",
+   "label": "Add",
+   "glyph": "plus"
+  }
+ ]
+}
