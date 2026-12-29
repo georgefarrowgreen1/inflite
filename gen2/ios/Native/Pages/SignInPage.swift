@@ -145,6 +145,7 @@ private struct SignInSky: View {
 /// Each of them typed out, left a while and taken away again. With less motion there’s only the first. The room is always the longest’s.
 private struct TypedHello: View {
   let lines: [String]
+  @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 42
   @State private var shown = ""
   @State private var isWaiting = false
   @Environment(\.accessibilityReduceMotion) private var still
@@ -156,7 +157,7 @@ private struct TypedHello: View {
       .hidden()
       .frame(maxWidth: .infinity, alignment: .leading)
       .overlay(alignment: .bottomLeading) { (Text(shown) + Text(still ? "" : "|").foregroundColor(isWaiting ? Glow.accent.opacity(0.55) : Glow.accent).fontWeight(.light)).frame(maxWidth: .infinity, alignment: .leading) }
-      .font(.system(size: 42, weight: .bold))
+      .font(.system(size: min(size, 60), weight: .bold))
       .tracking(-1)
       .minimumScaleFactor(0.6)
       .accessibilityHidden(true)
