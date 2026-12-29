@@ -1,5 +1,5 @@
 name: Send InFlite for iPhone to TestFlight
-# Started by hand, or by a release that changes the app, and needs no Mac. Each one waits for the owner to approve it. It does nothing until the owner has made the environment `inflite2-app-store`,
+# Started by hand, or by a release that changes the app, and needs no Mac. It goes straight on, unless the owner’s asked GitHub to have them approve each one. It does nothing until the owner has made the environment `inflite2-app-store`,
 # with a reviewer, and put these in it (gen2/docs/going-live.md, "The iPhone app"):
 #   variables  INFLITE_TEAM_ID, APP_STORE_KEY_ID, APP_STORE_ISSUER
 #   a secret   APP_STORE_KEY, the text of the .p8 file
