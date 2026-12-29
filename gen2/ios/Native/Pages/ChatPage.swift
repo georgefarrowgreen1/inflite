@@ -7,7 +7,6 @@ struct ChatPage: View {
   private let paper: Paper
   private let talk: TalkPart?
   private let box: Part?
-  private let who: FacesPart.One?
   private let add: Act?
   private let rest: [Part]
 
@@ -26,14 +25,15 @@ struct ChatPage: View {
   /// Who it’s with and what else can be sent have places of their own; the rest is one after the other, as it’s said.
   init(_ paper: Paper) {
     self.paper = paper
-    var talk: TalkPart?, box: Part?, who: FacesPart.One?, add: Act?, rest: [Part] = []
+    var talk: TalkPart?, box: Part?, add: Act?, rest: [Part] = []
     for part in paper.parts {
       switch part.what {
       case .talk(let p):
         talk = p
         rest.append(part)
       case .field where box == nil: box = part
-      case .faces(let p) where part.id == "who": who = p.items.first
+      // (who it’s with is at the top, beside the way back: ChatTop)
+      case .faces where part.id == "who": break
       case .acts(let p) where part.id == "add": add = p.acts.first
       case .other: break
       default: rest.append(part)
@@ -41,7 +41,6 @@ struct ChatPage: View {
     }
     self.talk = talk
     self.box = box
-    self.who = who
     self.add = add
     self.rest = rest
   }
@@ -51,7 +50,6 @@ struct ChatPage: View {
   var body: some View {
     thread
       .safeAreaInset(edge: .bottom, spacing: 6) { foot }
-      .overlay(alignment: .top) { ChatTop(paper: paper, who: who).offset(y: -PageTop.tall) }
       .environment(\.paperLook, paper.look == .plain ? .plain : .strip)
       .task {
         try? await Task.sleep(nanoseconds: 700_000_000)

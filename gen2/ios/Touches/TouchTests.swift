@@ -114,6 +114,8 @@ import XCTest
     press("Settings")
     let its = app.switches["The valley"].exists ? app.switches["The valley"] : app.switches.firstMatch
     XCTAssertTrue(its.waitForExistence(timeout: 5))
+    // (up from under the menu)
+    for _ in 0..<4 where its.frame.maxY > app.frame.height - 160 { app.swipeUp(velocity: .slow) }
     its.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     XCTAssertTrue(says("press", " off"), told)
   }

@@ -361,18 +361,21 @@ private struct TopBar: View {
   @EnvironmentObject private var stage: Stage
 
   var body: some View {
-    PageTop(paper: paper, back: back)
-      .opacity(PageTop.has(paper, back: back != nil) ? 1 : 0)
-      .environment(\.paperLook, look)
-      .background(alignment: .top) {
-        GeometryReader { room in
-          SoftEdge(edge: .top, height: room.size.height + room.safeAreaInsets.top + 16)
-            .offset(y: -room.safeAreaInsets.top)
-        }
-        .opacity(min(1, stage.veil * 1.6))
-        .animation(.easeOut(duration: 0.18), value: stage.veil)
-        .allowsHitTesting(false)
+    ZStack(alignment: .top) {
+      if let paper, paper.at.hasPrefix("/people/") { ChatTop(paper: paper) }
+      PageTop(paper: paper, back: back)
+    }
+    .opacity(PageTop.has(paper, back: back != nil) ? 1 : 0)
+    .environment(\.paperLook, look)
+    .background(alignment: .top) {
+      GeometryReader { room in
+        SoftEdge(edge: .top, height: room.size.height + room.safeAreaInsets.top + 16)
+          .offset(y: -room.safeAreaInsets.top)
       }
+      .opacity(min(1, stage.veil * 1.6))
+      .animation(.easeOut(duration: 0.18), value: stage.veil)
+      .allowsHitTesting(false)
+    }
   }
 }
 

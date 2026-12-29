@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// Who a chat’s with, in the middle at the top beside the way back: their face, their name, and where they are. Pressed, it’s all about
-/// the chat. The frame leaves that room empty (PageTop), so the page lays this over it.
+/// the chat. It’s in the bar with the buttons and under them, so that a press on the way back is never one on this.
 struct ChatTop: View {
   let paper: Paper
-  let who: FacesPart.One?
+  private var who: FacesPart.One? {
+    for part in paper.parts { if case .faces(let its) = part.what, part.id == "who" { return its.items.first } }
+    return nil
+  }
   @EnvironmentObject private var native: Native
   @Environment(\.accessibilityReduceMotion) private var still
 
