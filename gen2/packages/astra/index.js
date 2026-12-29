@@ -71,12 +71,12 @@ export async function openAstra(host, { route, area, quick = false, event, watch
     mine: host.mine, planned: host.planned, history, activities: history.filter((r) => r.sport === 'ride' && !r.indoor), loadActivity: (a) => soon(() => host.loadRide(a.id)),
     routes, loadRoute: async (id) => { const w = await soon(() => host.loadRoute(id)); return { title: w.title, coords: coordsOf(w), gravel: w.by === 'gravel' || w.by === 'mtb' }; },
     astraRoute: route && { route: route.id, dir: route.dir }, area, quickRide: quick, onboarding: !!host.first, event: known ? { ...event, start: Date.parse(event.starts) } : undefined, watch, join, against, tour,
-    ...(host.mac && { mac: true, bluetooth: host.mac.bluetooth, fan: host.mac.fan && ((n) => host.mac.fan(n)), connected: host.mac.connected }),
+    bluetooth: host.bluetooth, ...(host.mac && { mac: true, bluetooth: host.mac.bluetooth, fan: host.mac.fan && ((n) => host.mac.fan(n)), connected: host.mac.connected }),
     save: (a) => host.save(a, fit(a)), download: async (a) => { await (host.download ?? download)(a.raw.name, fit(a)); }, toast: host.toast, open: host.open, done: () => { shut = true; if (open) { open = false; host.done(); } },
   };
   // (a ride that's just been left lets go of its lock a moment later, as does a page that's been reloaded)
   let ride; for (let i = 0; !ride; i++) try { ride = await openRecorder(how); if (!ride) throw host.current() ? failed('engine', 'Couldn’t draw Astra on this device. Close other tabs and try again.') : gone(); } catch (e) { if (e?.code !== 'elsewhere' || i > 3) throw e?.code ? e : Object.assign(failed('engine', 'Couldn’t open Astra on this device. Reload InFlite and try again.'), { cause: e }); await new Promise((r) => setTimeout(r, 120)); }
   // (it can be closed while a sensor's still being found, before it's all there to be given back)
   if (shut) host.done(); else open = true;
-  return { suspend: async () => (await ride.suspend()) !== false, leave: () => ride.leave(), phase: () => ride.phase() };
+  return { suspend: async () => (await ride.suspend()) !== false, leave: () => ride.leave(), phase: () => ride.phase(), resume: () => ride.resume(), finish: () => ride.finish() };
 }

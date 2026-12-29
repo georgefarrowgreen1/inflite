@@ -1,0 +1,655 @@
+// An indoor trainer over Bluetooth, for a ride in Astra: what it says, and what it’s told to feel like. The page rides and this
+// has hold of the trainer, so what keeps someone safe is here: it’s never told more than it can do, a power comes on gently,
+// and it’s let go of whenever the ride, the page or the app isn’t there to look after it.
+import CoreBluetooth
+import Foundation
+import UIKit
+
+@MainActor final class Trainer: NSObject {
+  static let shared = Trainer()
+
+  /// One they chose. The newest is first.
+  private struct Known: Codable, Equatable {
+    let id: UUID
+    var name: String
+    /// It takes a slope: known once it’s been joined.
+    var steers: Bool
+  }
+  private struct Said { let value: Double, at: ContinuousClock.Instant }
+
+  private static let kept = "trainers"
+  private static let service = CBUUID(string: TrainerSums.service)
+  /// Seconds: how long it looks after being asked, how long an answer may wait for something new, how long a reading’s true for,
+  /// how long a trainer has to answer an order, and how long it may be gone before the ride’s told.
+  private static let looks = 20.0, waits = 4.0, fresh = 2.0, answers = 3.0, blink = 4.0
+  private static let most = 8
+
+  private var central: CBCentralManager?
+  /// By whose they are, as with RideSensors.
+  private var known: [String: [Known]] = (UserDefaults.standard.data(forKey: Trainer.kept).flatMap { try? JSONDecoder().decode([String: [Known]].self, from: $0) }) ?? [:]
+  private var near: [UUID: Known] = [:]
+  private var whose: String?
+  private var until: ContinuousClock.Instant?
+  private var changes = 0
+
+  // the one that’s joined, or being joined
+  private var held: CBPeripheral?
+  private var point: CBCharacteristic?
+  private var can: TrainerSums.Can?
+  private var powers: ClosedRange<Double>?
+  /// what’s still to be heard before it’s any use
+  private var pending: Set<String> = []
+  private var isUp = false
+  /// when it went, if it has only just gone
+  private var wentAt: ContinuousClock.Instant?
+  private var said: [String: Said] = [:]
+
+  // what it’s told
+  private var want: TrainerAim?
+  /// what it has on now
+  private var holds: TrainerAim?
+  /// what it was last told and took, as the page hears it
+  private var took: TrainerAim?
+  private var isOurs = false
+  private var isStarted = false
+  private var working: Task<Void, Never>?
+  private var sending: UInt8?
+  private var heard: TrainerSums.Answer?
+  private var stoppedAt: ContinuousClock.Instant?
+  private var asked = 0
+  private var answered = 0
+
+  private var pace = TrainerPace(every: 0.25)
+  private var ticking: Task<Void, Never>?
+  private var ticks = 0
+  /// how many times running the page wasn’t where a ride is
+  private var elsewhere = 0
+  private var isBack = false
+  private var hearing = false
+  private var spare: UIBackgroundTaskIdentifier = .invalid
+  private let start = ContinuousClock.now
+
+  private override init() {
+    super.init()
+    let notes = NotificationCenter.default
+    notes.addObserver(self, selector: #selector(wentBack), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    notes.addObserver(self, selector: #selector(cameFront), name: UIApplication.willEnterForegroundNotification, object: nil)
+  }
+
+  // MARK: What the page asks
+
+  /// What’s near, and what they chose before. iOS asks about Bluetooth the first time. It answers when there’s something new or
+  /// it has waited long enough, so the page asks again for as long as its list is open.
+  func find(for account: String) async throws -> TrainerNow {
+    be(account)
+    hear(account)
+    try await ready()
+    until = ContinuousClock.now + .seconds(Self.looks)
+    central?.scanForPeripherals(withServices: [Self.service])
+    watch()
+    let was = changes, end = ContinuousClock.now + .seconds(Self.waits)
+    while changes == was, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(200)) }
+    rest(after: Self.looks)
+    return now
+  }
+
+  /// Joins it, and it’s theirs from now on. The answer says whether it’s on.
+  func use(_ id: UUID, for account: String) async throws -> TrainerNow {
+    be(account)
+    try await ready()
+    let had = known[account] ?? []
+    guard let one = had.first(where: { $0.id == id }) ?? near[id] else { throw BridgeCode.failed }
+    if held?.identifier != id {
+      await letGo()
+      leave()
+      guard let there = central?.retrievePeripherals(withIdentifiers: [id]).first else { throw BridgeCode.failed }
+      there.delegate = self
+      held = there
+    }
+    known[account] = Array(([one] + had.filter { $0.id != id }).prefix(Self.most))
+    keep()
+    hear(account)
+    watch()
+    if let held, held.state == .disconnected { central?.connect(held) }
+    let end = ContinuousClock.now + .seconds(Self.waits * 2)
+    while !isUp, held?.identifier == id, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(100)) }
+    // (one that can’t be had now isn’t taken hold of later, when nobody’s expecting it)
+    if !isUp, held?.identifier == id { leave() }
+    return now
+  }
+
+  func forget(_ id: UUID, for account: String) -> TrainerNow {
+    be(account)
+    known[account]?.removeAll { $0.id == id }
+    keep()
+    if held?.identifier == id { letGoAndLeave() }
+    return now
+  }
+
+  /// All of theirs, when they sign out.
+  func forget(_ account: String) {
+    known[account] = nil
+    keep()
+    if whose == account || whose == nil {
+      letGoAndLeave()
+      deafen()
+      near = [:]
+      whose = nil
+    }
+  }
+
+  /// Nobody’s looking after it: the page was loaded again, or has gone.
+  func pageGone() { letGoAndLeave() }
+
+  /// What it’s to feel like from now on. Any that hasn’t gone yet is forgotten: only the newest matters.
+  func aim(_ aim: TrainerAim) async throws -> TrainerNow {
+    if aim == .free {
+      await letGo()
+      return now
+    }
+    guard isUp, point != nil, let can else { throw BridgeCode.off }
+    switch aim {
+    case .watts: guard can.power else { throw BridgeCode.off }
+    case .grade: guard can.slope else { throw BridgeCode.off }
+    case .free: break
+    }
+    guard !isBack, Self.isRiding else { throw BridgeCode.refused }
+    want = TrainerSums.within(aim, powers)
+    asked += 1
+    let mine = asked, end = ContinuousClock.now + .seconds(Self.answers + 0.5)
+    work()
+    while answered < mine, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+    if took == nil { throw BridgeCode.failed }
+    return now
+  }
+
+  // MARK: What it says
+
+  private var now: TrainerNow {
+    var out = TrainerNow()
+    let theirs = whose.flatMap { known[$0] } ?? []
+    let others = near.values.filter { one in !theirs.contains { $0.id == one.id } }.sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
+    out.found = (theirs + others).map { one -> TrainerNow.Found in
+      let isOn = held?.identifier == one.id && (isUp || wentAt != nil)
+      return TrainerNow.Found(id: one.id, name: one.name, state: isOn ? "on" : near[one.id] != nil ? "found" : "away", steers: one.steers)
+    }
+    out.watts = reading("watts")
+    out.cadence = reading("cadence")
+    out.speed = reading("speed")
+    out.heart = heart
+    if isUp || wentAt != nil, can?.power == true {
+      let range = powers ?? TrainerSums.powersAnyway
+      out.range = [range.lowerBound, range.upperBound]
+    }
+    out.aim = took
+    return out
+  }
+
+  private func reading(_ what: String) -> Double? {
+    guard let one = said[what], one.at > ContinuousClock.now - .seconds(Self.fresh) else { return nil }
+    return one.value
+  }
+
+  /// From a strap, which is RideSensors’ to join.
+  private var heart: Double? {
+    guard hearing else { return nil }
+    var reading = RideReading(ms: 0)
+    RideSensors.shared.put(into: &reading)
+    return reading.hr
+  }
+
+  /// A ride that’s being recorded outdoors already has them, and goes on having them.
+  private func hear(_ account: String) {
+    guard !isRecording else { return }
+    hearing = true
+    RideSensors.shared.begin(account)
+  }
+
+  private func deafen() {
+    guard hearing else { return }
+    hearing = false
+    if !isRecording { RideSensors.shared.stop() }
+  }
+
+  private var isRecording: Bool {
+    let state = RideRecorder.shared.look()?.state
+    return state == "on" || state == "paused"
+  }
+
+  private var seconds: Double { (ContinuousClock.now - start) / .seconds(1) }
+
+  private func new() {
+    if pace.new(at: seconds) { Web.shared.tell(.trainer(now)) }
+  }
+
+  // MARK: Looking after it
+
+  private static var path: String? { Web.shared.listening ? Web.shared.view.url?.path : nil }
+  private static var isAstra: Bool { path.map { $0 == "/astra" || $0.hasPrefix("/astra/") } ?? false }
+  private static var isRiding: Bool { path == "/astra/ride" }
+
+  /// Four times a second for as long as it’s wanted: what was held back is said, and a page that isn’t there any more is noticed.
+  private func watch() {
+    guard ticking == nil else { return }
+    elsewhere = 0
+    ticking = Task { [weak self] in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(250))
+        guard let self, self.tick() else { return }
+      }
+    }
+  }
+
+  /// False once there’s nothing left to look after.
+  private func tick() -> Bool {
+    ticks += 1
+    // (twice running, as an address changes a moment after the page does)
+    elsewhere = Self.isAstra ? 0 : elsewhere + 1
+    if elsewhere >= 2 {
+      letGoAndLeave()
+      deafen()
+      ticking = nil
+      return false
+    }
+    if want != nil || took != nil, !Self.isRiding { free() }
+    if let wentAt, ContinuousClock.now - wentAt > .seconds(Self.blink) { lost() }
+    // (a steady heart is still news: the page would think the strap had gone)
+    if ticks % 4 == 0, heart != nil { new() } else if pace.due(at: seconds) { Web.shared.tell(.trainer(now)) }
+    return true
+  }
+
+  /// It’s been gone too long to be put right without them noticing, and what it was told is forgotten: they say when to go on.
+  private func lost() {
+    wentAt = nil
+    want = nil
+    took = nil
+    changes += 1
+    new()
+  }
+
+  @objc private func wentBack() {
+    isBack = true
+    guard held != nil else { return }
+    if spare == .invalid {
+      spare = UIApplication.shared.beginBackgroundTask(withName: "trainer") { [weak self] in
+        MainActor.assumeIsolated { self?.endSpare() }
+      }
+    }
+    Task { [weak self] in
+      await self?.letGo()
+      self?.endSpare()
+      // (nobody rides a trainer they can’t see, and it may be wanted by something else)
+      try? await Task.sleep(for: .seconds(60))
+      if let self, self.isBack {
+        self.leave()
+        self.deafen()
+      }
+    }
+  }
+
+  @objc private func cameFront() {
+    isBack = false
+    if ticking != nil, !hearing, let whose { hear(whose) }
+  }
+
+  private func endSpare() {
+    guard spare != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(spare)
+    spare = .invalid
+  }
+
+  // MARK: Telling it
+
+  private func free() {
+    want = nil
+    took = nil
+    work()
+  }
+
+  /// Set free, and it has said so, or has been given long enough to.
+  private func letGo() async {
+    free()
+    let end = ContinuousClock.now + .seconds(Self.answers)
+    while working != nil, want == nil, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+  }
+
+  private func letGoAndLeave() {
+    guard let one = held else { return }
+    free()
+    Task { [weak self] in
+      await self?.letGo()
+      if let self, self.held === one, self.want == nil { self.leave() }
+    }
+  }
+
+  private func work() {
+    guard working == nil else { return }
+    working = Task { [weak self] in await self?.run() }
+  }
+
+  /// One order at a time, each answered before the next, until it has on what’s wanted, or nothing.
+  private func run() async {
+    defer {
+      working = nil
+      answered = asked
+    }
+    var misses = 0
+    while isUp, held != nil, point != nil {
+      guard let aim = want else {
+        guard isStarted || holds != nil else { return }
+        if await release() { continue }
+        misses += 1
+        // (it won’t say it’s let go. Most do when there’s nobody there)
+        if misses >= 3, want == nil { leave() }
+        continue
+      }
+      if TrainerSums.same(holds, aim) {
+        took = holds
+        return
+      }
+      if !isOurs || !isStarted {
+        guard await take() else {
+          misses += 1
+          if misses >= 2 { giveUp() }
+          continue
+        }
+        // (something else may have been asked for while it answered)
+        continue
+      }
+      let next = TrainerSums.ease(from: holds, to: aim, watts: reading("watts"), seconds: 0.25)
+      switch await send(TrainerSums.order(next)) {
+      case .done?:
+        misses = 0
+        holds = next
+        if want != nil { took = next }
+        answered = asked
+        new()
+        if let want, !TrainerSums.same(next, want) { try? await Task.sleep(for: .milliseconds(250)) }
+      case .cannot?, .wrong?: giveUp()
+      case .notOurs?:
+        isOurs = false
+        misses += 1
+      case .failed?, nil: misses += 1
+      }
+      if misses >= 3 { giveUp() }
+    }
+  }
+
+  private func giveUp() {
+    want = nil
+    took = nil
+    new()
+  }
+
+  private func take() async -> Bool {
+    if !isOurs {
+      guard await send(.take) == .done else { return false }
+      isOurs = true
+    }
+    if !isStarted {
+      // (some are always started, and say they can’t be)
+      let said = await send(.start)
+      guard let said, said != .notOurs else {
+        isOurs = false
+        return false
+      }
+      isStarted = true
+    }
+    return true
+  }
+
+  /// Flat, then stopped: some keep what they had on when they’re only stopped.
+  private func release() async -> Bool {
+    if can?.slope == true, holds != nil {
+      if await send(.slope(0)) == .done { holds = .grade(0) }
+    } else if let powers, holds != nil {
+      if await send(.power(powers.lowerBound)) == .done { holds = .watts(powers.lowerBound) }
+    }
+    // (they’ve gone on)
+    guard want == nil else { return true }
+    let said = await send(.stop)
+    guard said == .done || said == .cannot || said == .notOurs else { return false }
+    holds = nil
+    isStarted = false
+    if said == .notOurs { isOurs = false }
+    return true
+  }
+
+  /// Nil if it never answered.
+  private func send(_ order: TrainerSums.Order) async -> TrainerSums.Answer? {
+    guard isUp, let one = held, let point else { return nil }
+    sending = order.number
+    heard = nil
+    if case .stop = order { stoppedAt = ContinuousClock.now }
+    one.writeValue(order.bytes, for: point, type: .withResponse)
+    let end = ContinuousClock.now + .seconds(Self.answers)
+    while heard == nil, isUp, held === one, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+    sending = nil
+    return heard
+  }
+
+  // MARK: How
+
+  /// Two people may use this phone, and neither sees or rides on the other’s.
+  private func be(_ account: String) {
+    guard whose != account else { return }
+    if whose != nil { letGoAndLeave() }
+    whose = account
+  }
+
+  private func ready() async throws {
+    if central == nil { central = CBCentralManager(delegate: self, queue: nil) }
+    // (as long as it takes them to answer iOS’s question)
+    while CBCentralManager.authorization == .notDetermined { try? await Task.sleep(for: .milliseconds(200)) }
+    guard CBCentralManager.authorization == .allowedAlways else { throw BridgeCode.blocked }
+    for _ in 0..<25 where central?.state == .unknown || central?.state == .resetting { try? await Task.sleep(for: .milliseconds(200)) }
+    guard central?.state == .poweredOn else { throw BridgeCode.off }
+  }
+
+  private func rest(after seconds: Double) {
+    Task { [weak self] in
+      try? await Task.sleep(for: .seconds(seconds + 1))
+      guard let self, let until = self.until, ContinuousClock.now >= until else { return }
+      self.until = nil
+      self.central?.stopScan()
+      self.near = [:]
+      self.new()
+    }
+  }
+
+  private func leave() {
+    guard let one = held else { return }
+    down()
+    held = nil
+    wentAt = nil
+    want = nil
+    took = nil
+    can = nil
+    powers = nil
+    changes += 1
+    central?.cancelPeripheralConnection(one)
+    new()
+  }
+
+  /// It isn’t connected: nothing that was known of this time still holds.
+  private func down() {
+    isUp = false
+    isOurs = false
+    isStarted = false
+    holds = nil
+    point = nil
+    pending = []
+    said = [:]
+  }
+
+  private func keep() {
+    changes += 1
+    UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: Self.kept)
+  }
+
+  private func learn(_ id: UUID, name: String? = nil, steers: Bool? = nil) {
+    func better(_ was: Known) -> Known {
+      var one = was
+      if let name, !name.isEmpty { one.name = String(name.prefix(60)) }
+      if let steers { one.steers = steers }
+      return one
+    }
+    let now = known.mapValues { all in all.map { $0.id == id ? better($0) : $0 } }
+    if now != known {
+      known = now
+      keep()
+    }
+    if let one = near[id], better(one) != one {
+      near[id] = better(one)
+      changes += 1
+    }
+  }
+
+  /// One less thing to hear. With the last, it’s ready to be ridden.
+  private func done(_ what: String) {
+    guard pending.remove(what) != nil, pending.isEmpty, let held else { return }
+    isUp = true
+    wentAt = nil
+    changes += 1
+    learn(held.identifier, name: held.name, steers: point != nil && can?.slope == true)
+    // (it was only gone a moment: what it had on comes back, gently)
+    if want != nil { work() }
+    new()
+  }
+
+  private func gone(_ one: CBPeripheral) {
+    guard held === one else { return }
+    if isUp { wentAt = ContinuousClock.now }
+    down()
+    changes += 1
+    // (iOS goes on asking for it until it’s there)
+    central?.connect(one)
+  }
+
+  private func hears(_ data: Data) {
+    guard let bike = TrainerSums.Bike.read(data) else { return }
+    let at = ContinuousClock.now
+    if let v = bike.watts { said["watts"] = Said(value: v, at: at) }
+    if let v = bike.cadence { said["cadence"] = Said(value: v, at: at) }
+    if let v = bike.speed { said["speed"] = Said(value: v, at: at) }
+    new()
+  }
+
+  /// Something else has hold of it, it was turned off and on, or they stopped it by hand.
+  private func turned(_ data: Data) {
+    guard let how = TrainerSums.turned(data) else { return }
+    // (told to stop, it says that it has)
+    if how == .stopped, sending == 0x08 || stoppedAt.map({ ContinuousClock.now - $0 < .seconds(1.5) }) == true { return }
+    if how != .stopped { isOurs = false }
+    isStarted = false
+    holds = nil
+    want = nil
+    took = nil
+    new()
+  }
+}
+
+// (Its queue is the main one, as is everything here.)
+extension Trainer: CBCentralManagerDelegate, CBPeripheralDelegate {
+  nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+    MainActor.assumeIsolated {
+      changes += 1
+      guard central.state != .poweredOn else {
+        if let held, held.state == .disconnected { central.connect(held) }
+        return
+      }
+      if isUp { wentAt = ContinuousClock.now }
+      down()
+      // (anything but switched off, and iOS has forgotten every one it gave)
+      if central.state != .poweredOff {
+        held = nil
+        lost()
+      }
+    }
+  }
+
+  nonisolated func centralManager(_ central: CBCentralManager, didDiscover one: CBPeripheral, advertisementData data: [String: Any], rssi: NSNumber) {
+    MainActor.assumeIsolated {
+      let name = data[CBAdvertisementDataLocalNameKey] as? String ?? one.name ?? "Trainer", id = one.identifier
+      if near[id] == nil {
+        let had = whose.flatMap { known[$0] }?.first { $0.id == id }
+        near[id] = Known(id: id, name: String(name.prefix(60)), steers: had?.steers ?? false)
+        changes += 1
+      }
+      learn(id, name: name)
+    }
+  }
+
+  nonisolated func centralManager(_ central: CBCentralManager, didConnect one: CBPeripheral) {
+    MainActor.assumeIsolated {
+      guard held === one else { return central.cancelPeripheralConnection(one) }
+      one.discoverServices([Self.service])
+    }
+  }
+
+  nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect one: CBPeripheral, error: Error?) {
+    MainActor.assumeIsolated { gone(one) }
+  }
+  nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral one: CBPeripheral, error: Error?) {
+    MainActor.assumeIsolated { gone(one) }
+  }
+
+  nonisolated func peripheral(_ one: CBPeripheral, didDiscoverServices error: Error?) {
+    guard let service = one.services?.first(where: { $0.uuid.uuidString == TrainerSums.service }) else { return }
+    let all = [TrainerSums.data, TrainerSums.point, TrainerSums.range, TrainerSums.features, TrainerSums.status].map { CBUUID(string: $0) }
+    one.discoverCharacteristics(all, for: service)
+  }
+
+  nonisolated func peripheral(_ one: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+    MainActor.assumeIsolated {
+      guard held === one else { return }
+      var here: [String: CBCharacteristic] = [:]
+      for what in service.characteristics ?? [] { here[what.uuid.uuidString] = what }
+      // (with nothing to say it’s no use, and `use` gives up on it)
+      guard let data = here[TrainerSums.data] else { return }
+      point = here[TrainerSums.point]
+      pending = Set([TrainerSums.data, TrainerSums.point, TrainerSums.range, TrainerSums.features].filter { here[$0] != nil })
+      one.setNotifyValue(true, for: data)
+      if let point { one.setNotifyValue(true, for: point) }
+      if let status = here[TrainerSums.status] { one.setNotifyValue(true, for: status) }
+      if let features = here[TrainerSums.features] { one.readValue(for: features) }
+      if let range = here[TrainerSums.range] { one.readValue(for: range) }
+    }
+  }
+
+  nonisolated func peripheral(_ one: CBPeripheral, didUpdateNotificationStateFor what: CBCharacteristic, error: Error?) {
+    MainActor.assumeIsolated {
+      guard held === one else { return }
+      let id = what.uuid.uuidString
+      // (one that won’t say whether it did as it was told is only listened to)
+      if error != nil, id == TrainerSums.point { point = nil }
+      if error == nil || id == TrainerSums.point { done(id) }
+    }
+  }
+
+  nonisolated func peripheral(_ one: CBPeripheral, didWriteValueFor what: CBCharacteristic, error: Error?) {
+    MainActor.assumeIsolated {
+      if error != nil, held === one, sending != nil { heard = .failed }
+    }
+  }
+
+  nonisolated func peripheral(_ one: CBPeripheral, didUpdateValueFor what: CBCharacteristic, error: Error?) {
+    MainActor.assumeIsolated {
+      guard held === one else { return }
+      let value = error == nil ? what.value ?? Data() : Data(), id = what.uuid.uuidString
+      switch id {
+      case TrainerSums.data: hears(value)
+      case TrainerSums.status: turned(value)
+      case TrainerSums.features:
+        can = TrainerSums.Can.read(value)
+        done(id)
+      case TrainerSums.range:
+        powers = TrainerSums.powers(value)
+        done(id)
+      case TrainerSums.point:
+        if let answer = TrainerSums.answer(value), answer.to == sending { heard = answer.is }
+      default: break
+      }
+    }
+  }
+}

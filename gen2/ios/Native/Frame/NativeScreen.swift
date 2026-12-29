@@ -1,0 +1,128 @@
+import SwiftUI
+import UIKit
+
+/// The whole window. The web page is always in it and always running; the app’s own pages go over it where there are any.
+struct NativeScreen: View {
+  @ObservedObject private var web: Web
+  @ObservedObject private var native: Native
+  /// The page they asked to see all of, or that was too long coming.
+  @State private var whole: String?
+  /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
+  @State private var began = false
+  /// Somebody’s signed in on this phone, as far as it knows before the page says.
+  @State private var isKnown = Keychain().pass != nil
+  @State private var isSlow = false
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  init(web: Web, native: Native) {
+    self.web = web
+    self.native = native
+  }
+
+  private var isTroubled: Bool { if case .trouble = web.state { return true } else { return false } }
+  private var covers: Bool { native.isOn && !isTroubled && whole != native.path && (native.paper != nil || native.isComing) }
+  /// Just opened, and the page hasn’t said who’s here.
+  private var opens: Bool {
+    native.isOn && isKnown && !began && !isSlow && !isTroubled && native.whose == nil && NativePaths.has(native.path)
+  }
+
+  var body: some View {
+    if let paper = Gallery.paper {
+      GalleryScreen(paper: paper, native: native)
+    } else {
+      window
+    }
+  }
+
+  private var window: some View {
+    ZStack {
+      WebScreen(web: web, isCovered: covers || opens)
+      if (began || covers) && native.isOn {
+        OwnPages(native: native, shows: covers)
+          // (somebody else: nothing the last person had opened or typed stays)
+          .id(native.whose ?? "")
+          .opacity(covers ? 1 : 0)
+          .allowsHitTesting(covers)
+          .accessibilityHidden(!covers)
+      } else if opens {
+        OpeningSky().transition(.opacity)
+      }
+      if !covers, whole != nil, let said = native.said {
+        VStack {
+          Spacer(minLength: 0)
+          SaidView(said: said).padding(.bottom, 84)
+        }
+      }
+    }
+    .environmentObject(native)
+    .environmentObject(Stage.shared)
+    .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
+    .animation(.easeInOut(duration: 0.25), value: opens)
+    .onReceive(Stage.shared.$whole) { now in whole = now }
+    .onChange(of: covers, initial: true) { _, now in
+      if now { began = true }
+      // (a field in the one that’s going keeps the keyboard up otherwise)
+      Screen.window?.endEditing(true)
+    }
+    .onChange(of: native.path) { _, now in if Stage.shared.whole != nil, Stage.shared.whole != now { Stage.shared.whole = nil } }
+    .onChange(of: native.papers.isEmpty) { _, none in
+      if none, native.whose == nil {
+        began = false
+        isKnown = false
+        Stage.shared.clear()
+      }
+    }
+    .task(id: native.isComing ? native.path : "") {
+      guard native.isComing else { return }
+      let path = native.path
+      try? await Task.sleep(nanoseconds: 6_000_000_000)
+      if !Task.isCancelled, native.isComing, native.path == path { Stage.shared.whole = path }
+    }
+    .task(id: web.state == .up) {
+      guard web.state == .up else { return }
+      try? await Task.sleep(nanoseconds: 6_000_000_000)
+      if !Task.isCancelled { isSlow = true }
+    }
+  }
+}
+
+/// The first thing seen: a sky, and never a white page.
+private struct OpeningSky: View {
+  var body: some View {
+    ZStack {
+      PlainSky().ignoresSafeArea()
+      ProgressView().controlSize(.large).tint(Color.white).accessibilityLabel("Opening InFlite")
+    }
+    .environment(\.colorScheme, .dark)
+    .background { StatusSky() }
+  }
+}
+
+private struct StatusSky: View {
+  var body: some View {
+    Color.clear
+      .onAppear { StatusWords.shared.use(white: true) }
+      .onDisappear { StatusWords.shared.use(white: false) }
+  }
+}
+
+/// One made-up page, by itself.
+private struct GalleryScreen: View {
+  let paper: Paper
+  @ObservedObject var native: Native
+  @State private var isReady = false
+
+  var body: some View {
+    ZStack {
+      Look.ground.ignoresSafeArea()
+      if isReady { OwnPages(native: native, shows: true) }
+    }
+    .environmentObject(native)
+    .environmentObject(Stage.shared)
+    .onAppear {
+      native.at(paper.at)
+      native.take(paper)
+      isReady = true
+    }
+  }
+}

@@ -37,6 +37,9 @@ export interface Handle {
   /** Closes at once, and lets go of the picture, the trainer and the lock. A ride that's going is paused and kept. `done` is called. */
   leave(): void;
   phase(): 'setup' | 'countdown' | 'recording' | 'paused' | 'finished';
+  /** Presses the paused ride's own Resume, or its own Finish, for a screen that has the controls and not the ride. False if there's no such button to press now. */
+  resume(): boolean;
+  finish(): boolean;
 }
 
 export interface Host {
@@ -74,6 +77,8 @@ export interface Host {
   done(): void;
   /** Setup's first visit: walks them through it. */
   first?: boolean;
+  /** What stands for the browser's Bluetooth where there's none: `requestDevice` and `getDevices`, as Web Bluetooth has them. `roles` is all it can join, and an error of its own with a `say` is shown as it is. */
+  bluetooth?: { readonly roles?: readonly ('trainer' | 'power' | 'heart' | 'cadence')[]; requestDevice(options: { filters?: { services?: (number | string)[] }[] }): Promise<object>; getDevices(): Promise<object[]> };
   /** Only in Astra for Mac, whose own Bluetooth, fan and sensors these are. */
   mac?: { bluetooth?: object | null; fan?(percent: number): Promise<void>; connected?: Record<string, unknown> };
 }

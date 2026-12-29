@@ -7,7 +7,7 @@ import WidgetKit
   @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   @Environment(\.scenePhase) private var phase
 
-  var body: some Scene {
+  var body: some SwiftUI.Scene {
     WindowGroup {
       NativeScreen(web: Web.shared, native: Native.shared)
         .onOpenURL { delegate.open($0) }

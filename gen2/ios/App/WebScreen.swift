@@ -5,15 +5,18 @@ import WebKit
 /// InFlite itself: the page, filling the screen.
 struct WebScreen: View {
   @ObservedObject var web: Web
+  /// The app’s own page is over it. It stays where it is and goes on running, and isn’t touched or read out.
+  var isCovered = false
 
   var body: some View {
     ZStack {
       Look.ground.ignoresSafeArea()
       WebHold(web: web)
         .ignoresSafeArea()
-        .accessibilityHidden(web.state != .up)
+        .allowsHitTesting(!isCovered)
+        .accessibilityHidden(web.state != .up || isCovered)
       switch web.state {
-      case .opening: ProgressView().accessibilityLabel("Opening InFlite")
+      case .opening: if !isCovered { ProgressView().accessibilityLabel("Opening InFlite") }
       case .trouble(let why): OfflineScreen(why: why) { web.again() }
       case .up: EmptyView()
       }

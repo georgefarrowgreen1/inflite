@@ -24,7 +24,7 @@ struct TrainerNow: Equatable {
     let name: String
     /// found, on or away
     let state: String
-    /// It can be steered, and not only read.
+    /// It takes a slope, and isn’t only read.
     let steers: Bool
   }
   var found: [Found] = []
@@ -32,6 +32,10 @@ struct TrainerNow: Equatable {
   var cadence: Double?
   /// Km an hour, as it says itself.
   var speed: Double?
+  /// Beats a minute, from a strap joined through RideSensors.
+  var heart: Double?
+  /// The watts it can hold, from and to. Nil if it can’t hold a power.
+  var range: [Double]?
   /// What it was last told, if it took it.
   var aim: TrainerAim?
 
@@ -40,6 +44,8 @@ struct TrainerNow: Equatable {
     if let watts { out["watts"] = watts }
     if let cadence { out["cadence"] = cadence }
     if let speed { out["speed"] = speed }
+    if let heart { out["heart"] = heart }
+    if let range { out["range"] = range }
     switch aim {
     case .watts(let w)?: out["aim"] = ["watts": w]
     case .grade(let g)?: out["aim"] = ["grade": g]

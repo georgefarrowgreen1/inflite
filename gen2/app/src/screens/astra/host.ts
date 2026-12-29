@@ -8,6 +8,7 @@ import { addressOf, answer, call, CallFailed, failed, items, load, me, online } 
 import { caller } from '@inflite/client';
 import { at, go } from '../../router.ts';
 import { holding } from '../../parts/hold.ts';
+import { inApp } from '../../parts/in-app.ts';
 import { nowHere } from '../../parts/now.ts';
 import { addDays, units } from '../../parts/words.ts';
 import type { Came } from '../../parts/rides.ts';
@@ -15,6 +16,7 @@ import { onChanged } from './db.ts';
 import { files, keepFiles, type AstraFiles } from './files.ts';
 import { aboutRide, filesHere, freshen, own, theirs } from './here.ts';
 import { GARAGE, RIDE, type GarageRow } from './kept.ts';
+import { followTv, sharing } from './going.ts';
 import { waitsSaid } from './waits.ts';
 import { shareRide } from './pair-ride.ts';
 import { worldOf } from './world.ts';
@@ -69,7 +71,7 @@ function netOf(account: string): { net: Net; /** the sockets */ close(): void } 
   return {
     close: world.close, net: {
       world: { ask: async (op, body, signal) => { const w = await world.ask(op, body, signal); ahead = w.now - Date.now(); exact = true; return w; }, connect: world.connect }, ask: (op, about, signal) => asks[op](about, signal),
-      pair: { share: (read, receive, tell) => shareRide({ now: Date.now, later, open: () => { if (me.peek()?.account !== account) throw new CallFailed('signed_out'); return socket(addressOf('astra.pair', { query: { as: 'ride' } })); } }, read, receive, tell), ready: async () => online.peek() && me.peek()?.account === account },
+      pair: { share: sharing((read, receive, tell) => shareRide({ now: Date.now, later, open: () => { if (me.peek()?.account !== account) throw new CallFailed('signed_out'); return socket(addressOf('astra.pair', { query: { as: 'ride' } })); } }, read, receive, tell)), ready: async () => online.peek() && me.peek()?.account === account },
       weather: async (spot) => ({ hours: (await as('weather.get', { query: spot ?? {} })).hours }),
     },
   };
@@ -108,7 +110,8 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
   try {
     const engine = await engineOf(tell, signal), [{ mine: kept, kept: keeper }, { about, unsaid }, event] = await Promise.all([own(account), training(want), want.event ? eventOf(want.event) : null]); signal.throwIfAborted();
     // (somebody who's said what they weigh has been shown round by Astra's front page, so the engine only does it for one who came another way)
-    const store = keeper.store(), { net, close: hangUp } = netOf(account), garage = await kept.get<GarageRow>(GARAGE), likes = await kept.get<{ onboarded?: boolean }>(['astra-preferences']); let shut = false, saved: Saved | null = null, beat: ReturnType<typeof setInterval> | undefined;
+    const app = inApp() ? await load.quietly(() => Promise.all([import('./by-app.tsx'), import('../../native.ts')])).catch(() => null) : null, bluetooth = await app?.[0].bluetoothFor(kept); signal.throwIfAborted();
+    const plain = keeper.store(), store = bluetooth ? { ...app![0].storeWith(plain, kept), counts: plain.counts } : plain, { net, close: hangUp } = netOf(account), garage = await kept.get<GarageRow>(GARAGE), likes = await kept.get<{ onboarded?: boolean }>(['astra-preferences']); let shut = false, saved: Saved | null = null, beat: ReturnType<typeof setInterval> | undefined;
     const away = async () => { const h = mine.handle; if (!h || shut) return; if (await h.suspend() || shut || !theirs(account)) return h.leave(); if (await h.suspend()) return h.leave(); if (!here()) { go(mine.path); say('This ride couldn’t be written down, so it’s still open. Finish it, or download it.'); } };
     const offs = [
       at.subscribe(() => { if (!here()) void away(); }), onChanged((a) => { if (a === account) void own(account).catch(() => {}); }),
@@ -117,7 +120,7 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
     ];
     close = () => { if (shut) return; shut = true; for (const off of offs) off(); hangUp(); free(); };
     const host: Host = {
-      owner: account, current: () => theirs(account), files: files!, store: want.look ? lookingStore(store) : store, net, ...about, metric: units.peek().distance === 'km', first: !want.look && !want.garage && !likes?.onboarded && unsaid, toast: (words) => say(words),
+      owner: account, current: () => theirs(account), files: files!, store: want.look ? lookingStore(store) : store, net, ...about, metric: units.peek().distance === 'km', ...(bluetooth && { bluetooth }), first: !want.look && !want.garage && !likes?.onboarded && unsaid, toast: (words) => say(words),
       saveNumbers: ({ weight, heightCm }) => { if (want.look) return; const day = nowHere().today; for (const [what, value] of [['weight', weight], ['height', heightCm]] as const) if (value) void call('fitness.number.set', { params: { what, day }, body: { value } }).catch(() => say(`Your ${what} is kept in Astra, but InFlite couldn’t be told. Change it in Fitness when you’re connected.`)); },
       rides: async () => (await answer('fitness.activities', { query: { sport: 'ride' } })).data.activities.map((a) => ({ id: a.id, start: Date.parse(a.starts), name: a.title, sport: 'ride', indoor: a.indoor, sum: { secs: a.minutes * 60, moving: a.minutes * 60, ...(a.distance !== undefined && { dist: a.distance }), ...(a.climb !== undefined && { ascent: a.climb }) } })), loadRide: samplesOf,
       routes: async () => (await items.all(isRoute)).map((i) => ({ id: i.id, title: i.title, distance: (i.data as { distance?: number }).distance })),
@@ -133,7 +136,7 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
         void own(account).then(async (o) => { if (want.garage && (await o.mine.get<GarageRow>(GARAGE))?.at !== garage?.at) say('Saved'); }).catch(() => {}); void freshen(account).catch(() => {});
       },
     };
-    const handle = mine.handle = await engine.openAstra(host, { ...want.options, ...(event && { event }) }); if (shut) return; openFor.value = account; if (signal.aborted) return handle.leave(); if (!here()) return void away();
+    const handle = mine.handle = await engine.openAstra(host, { ...want.options, ...(event && { event }) }); if (shut) return; openFor.value = account; if (app) { const [, n] = app; offs.push(followTv({ ask: n.ask, tv: n.tv, can: () => n.hello.peek()?.native === 'on', every: (f, ms) => { const t = setInterval(f, ms); return () => clearInterval(t); } }, handle)); } if (signal.aborted) return handle.leave(); if (!here()) return void away();
     if (!want.look) beat = setInterval(() => { const going = ['countdown', 'recording'].includes(handle.phase()); if (going && !holding.peek()) holding.value = ON; else if (!going && holding.peek() === ON) holding.value = null; }, 500);
   } catch (e) { close(); free(); const { code, message } = e as { code?: string; message: string }; throw code === 'elsewhere' ? new CantOpen('elsewhere', message) : e; }
 }

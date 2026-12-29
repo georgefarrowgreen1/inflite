@@ -1,0 +1,187 @@
+import SwiftUI
+import UIKit
+
+/// A picture the page has sent, by its key: filling its frame, or nothing until it comes.
+struct Picture: View {
+  private let key: String?
+  @EnvironmentObject private var native: Native
+
+  init(_ key: String?) { self.key = key }
+
+  var body: some View {
+    if let key, let image = native.pictures[key] {
+      Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
+    } else {
+      Rectangle().fill(Ink.fill).accessibilityHidden(true)
+    }
+  }
+}
+
+/// Someone: their picture, or their initials. Their name’s always beside it, so VoiceOver isn’t told twice.
+struct FaceView: View {
+  private let face: Face
+  private let size: CGFloat
+  @EnvironmentObject private var native: Native
+
+  init(_ face: Face, size: CGFloat = 44) {
+    self.face = face
+    self.size = size
+  }
+
+  private var initials: String {
+    let words = face.name.split(whereSeparator: { $0 == " " || $0 == "-" })
+    let first = words.first?.first.map { String($0) } ?? ""
+    let last = words.count > 1 ? words.last?.first.map { String($0) } ?? "" : ""
+    return (first + last).uppercased()
+  }
+
+  var body: some View {
+    ZStack {
+      if let pic = face.pic, native.pictures[pic] != nil {
+        Picture(pic)
+      } else {
+        Circle().fill(Ink.fill)
+        Text(initials)
+          .font(.system(size: size * 0.38, weight: .semibold))
+          .foregroundStyle(Ink.main)
+      }
+    }
+    .frame(width: size, height: size)
+    .clipShape(Circle())
+    .accessibilityHidden(true)
+  }
+}
+
+/// Asks first, for what can’t be undone, then does it.
+struct Asking: ViewModifier {
+  let act: Act
+  @Binding var asks: Bool
+  @EnvironmentObject private var native: Native
+
+  func body(content: Content) -> some View {
+    content.confirmationDialog(act.sure?.title ?? act.label, isPresented: $asks, titleVisibility: .visible) {
+      Button(act.sure?.label ?? act.label, role: act.kind == .danger ? ButtonRole.destructive : nil) { native.press(act) }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      if let detail = act.sure?.detail { Text(detail) }
+    }
+  }
+}
+
+/// Something to press, as wide as it’s given.
+struct ActButton: View {
+  private let act: Act
+  @State private var asks = false
+  @EnvironmentObject private var native: Native
+  @Environment(\.paperLook) private var look
+  @Environment(\.onCard) private var onCard
+
+  init(_ act: Act) { self.act = act }
+
+  private var words: AnyShapeStyle {
+    switch act.kind ?? .plain {
+    case .go: return AnyShapeStyle(Look.onLime)
+    case .danger: return AnyShapeStyle(Look.bad)
+    case .plain: return AnyShapeStyle(Ink.main)
+    }
+  }
+
+  private var label: some View {
+    HStack(spacing: 8) {
+      if let glyph = act.glyph { Glyph(glyph, size: 20) }
+      Text(act.label)
+        .font(.body.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .foregroundStyle(words)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 10)
+    .frame(maxWidth: .infinity, minHeight: 48)
+  }
+
+  var body: some View {
+    Button {
+      if act.sure != nil { asks = true } else { native.press(act) }
+    } label: {
+      label.modifier(ActBack(isGo: act.kind == .go, isGlass: look == .full && !onCard))
+    }
+    .buttonStyle(Pressing())
+    .disabled(act.off == true)
+    .opacity(act.off == true ? 0.5 : 1)
+    .modifier(Asking(act: act, asks: $asks))
+  }
+}
+
+private struct ActBack: ViewModifier {
+  let isGo: Bool
+  let isGlass: Bool
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 24, style: .continuous) }
+
+  func body(content: Content) -> some View {
+    if isGo {
+      content.background(Look.lime, in: shape).contentShape(shape)
+    } else if isGlass {
+      content.glass(24)
+    } else {
+      content.background(Ink.fill, in: shape).contentShape(shape)
+    }
+  }
+}
+
+/// Several to press: beside each other where they fit, and one under the other where they don’t. The one that stands out is last.
+struct ActsRow: View {
+  let acts: [Act]
+  @Environment(\.dynamicTypeSize) private var type
+
+  var body: some View {
+    if type.isAccessibilitySize || acts.count > 3 {
+      upright
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 9) { ForEach(acts) { act in ActButton(act).lineLimit(1) } }
+        upright
+      }
+    }
+  }
+
+  private var upright: some View {
+    VStack(spacing: 9) { ForEach(acts) { act in ActButton(act) } }
+  }
+}
+
+/// A round one for the corner: a glyph where it has one, or its words.
+struct CornerButton: View {
+  let act: Act
+  @State private var asks = false
+  @EnvironmentObject private var native: Native
+
+  var body: some View {
+    Button {
+      if act.sure != nil { asks = true } else { native.press(act) }
+    } label: {
+      CornerLabel(glyph: act.glyph, words: act.glyph == nil ? act.label : nil)
+    }
+    .buttonStyle(Pressing())
+    .disabled(act.off == true)
+    .opacity(act.off == true ? 0.5 : 1)
+    .accessibilityLabel(act.label)
+    .modifier(Asking(act: act, asks: $asks))
+  }
+}
+
+struct CornerLabel: View {
+  var glyph: String?
+  var words: String?
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if let glyph { Glyph(glyph, size: 20) }
+      if let words { Text(words).font(.subheadline.weight(.semibold)).lineLimit(1) }
+    }
+    .foregroundStyle(Ink.main)
+    .padding(.horizontal, words == nil ? 0 : 14)
+    .frame(minWidth: Look.tap, minHeight: Look.tap)
+    .glass(22)
+  }
+}

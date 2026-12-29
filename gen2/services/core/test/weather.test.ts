@@ -16,6 +16,10 @@ test('rain belongs to the hour it falls in, not the one after', () => {
   const f = made([17]); assert.deepEqual(f.hours.filter((h) => h.rain).map((h) => [h.time, h.mm, h.chance, h.sky, h.label]), [['17:00', 1.2, 90, 'rain', 'Rain']]);
   assert.equal(f.hours[0]!.sky, 'part'); assert.equal(made([], { code: 0 }).hours[2]!.sky, 'moon'); assert.equal(made([], { code: 0 }).hours[12]!.sky, 'sun');
 });
+test('how much cloud there is and how far you can see, an hour at a time, and a day’s sun is its strongest hour’s', () => {
+  const j = meteo('Europe/London', D, 2), n = j.hourly.time.length, h = { ...j.hourly, visibility: Array.from({ length: n }, (_, i) => i < 24 ? 640 : 24_140), uv_index: Array.from({ length: n }, (_, i) => i % 24 === 12 ? .85 : 0) }, f = shape({ ...j, hourly: h }, now);
+  assert.deepEqual([f.hours[3]!.cloud, f.hours[3]!.see, f.hours[30]!.see], [50, .6, 24]); assert.equal(f.days[0]!.uv, .9); assert.equal('see' in made([]).hours[0]!, false, 'left out when it isn’t given');
+});
 test('an hour that says dry never shows rain, and a wet one always does', () => {
   const j = meteo('Europe/London', D, 1, { wet: [9] }); j.hourly.weather_code = j.hourly.weather_code.map((_, i) => i === 9 ? 3 : 61);
   const f = shape(j, now); for (const h of f.hours) assert.equal(h.sky === 'rain', h.rain, h.time);

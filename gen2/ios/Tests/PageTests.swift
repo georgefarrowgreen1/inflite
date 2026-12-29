@@ -1,0 +1,140 @@
+import XCTest
+
+/// What the pages of their own work out: a route’s line and the flight along it, how a conversation’s laid out, and what’s left in the box.
+final class PageTests: XCTestCase {
+  /// Two kilometres east, then one north.
+  private let bend = "__owH~bmA?krDkw@?"
+
+  private func paper(_ name: String) throws -> Paper {
+    let at = try XCTUnwrap(Bundle(for: PageTests.self).url(forResource: "paper-\(name)", withExtension: "json"), name)
+    return try Paper.read(try JSONSerialization.jsonObject(with: Data(contentsOf: at)))
+  }
+
+  func testPapersAreAllDrawn() throws {
+    for name in ["season", "routes", "route", "people", "chat", "group", "library", "mail", "money", "settings", "fitness"] {
+      let one = try paper(name)
+      XCTAssertFalse(one.hasMore, name)
+      XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
+      let acts = one.parts.flatMap { part -> [Act] in
+        switch part.what {
+        case .acts(let a): return a.acts
+        case .list(let l): return l.rows.flatMap { $0.acts ?? [] } + (l.end.map { [$0] } ?? [])
+        default: return []
+        }
+      }
+      XCTAssertLessThanOrEqual((acts + (one.acts ?? [])).filter { $0.kind == .go }.count, 1, name)
+    }
+  }
+
+  func testALineIsRead() throws {
+    let line = try XCTUnwrap(LineSums(bend))
+    XCTAssertEqual(line.points.count, 3)
+    XCTAssertEqual(line.points[0], LineSums.Point(lat: 51.2, lon: -0.4))
+    XCTAssertEqual(line.length, 3000, accuracy: 100)
+    XCTAssertEqual(line.at(-5), line.points[0])
+    XCTAssertEqual(line.at(line.length + 5), line.points[2])
+    XCTAssertEqual(line.at(line.marks[1] / 2).lon, (line.points[0].lon + line.points[1].lon) / 2, accuracy: 1e-6)
+    XCTAssertEqual(LineSums.bearing(line.points[0], line.points[1]), 90, accuracy: 0.1)
+    XCTAssertEqual(LineSums.bearing(line.points[1], line.points[2]), 0, accuracy: 0.1)
+    for wrong in ["", "__owH~bmA", "__owH~bmA?", "__owH~bmA????", "nothing like one\n"] { XCTAssertNil(LineSums(wrong), wrong) }
+  }
+
+  func testTheShortWayRound() {
+    XCTAssertEqual(LineSums.wrap(350), -10)
+    XCTAssertEqual(LineSums.wrap(-190), 170)
+    XCTAssertEqual(LineSums.wrap(90), 90)
+  }
+
+  func testAFlight() throws {
+    let start = FlightSums(try XCTUnwrap(LineSums(bend)))
+    var flight = start, secs = 0.0, turn = 0.0
+    XCTAssertEqual(flight.heading, 90, accuracy: 0.1)
+    while !flight.isDone, secs < 200 {
+      let was = flight
+      flight.step(1.0 / 60)
+      secs += 1.0 / 60
+      XCTAssertGreaterThanOrEqual(flight.metres, was.metres)
+      turn = max(turn, abs(LineSums.wrap(flight.heading - was.heading)))
+    }
+    XCTAssertTrue(flight.isDone)
+    XCTAssertEqual(secs, start.lasts, accuracy: 5)
+    XCTAssertEqual(flight.part, 1)
+    XCTAssertLessThan(turn, 2.5, "never snaps round, in one picture of sixty a second")
+    XCTAssertLessThan(abs(LineSums.wrap(flight.heading)), 20, "it’s come round to north")
+    // (a phone that was busy for a while doesn’t leap along it)
+    var late = start
+    late.step(30)
+    XCTAssertLessThan(late.metres, start.speed * 0.2)
+  }
+
+  func testAFlightOfAnyLength() throws {
+    let short = FlightSums(try XCTUnwrap(LineSums("__owH~bmA?gE")))
+    XCTAssertGreaterThanOrEqual(short.lasts, 22)
+    XCTAssertGreaterThanOrEqual(short.far, 900)
+    let long = FlightSums(try XCTUnwrap(LineSums("__owH~bmA_ibE_ibE")))
+    XCTAssertEqual(long.lasts, 100)
+    XCTAssertLessThanOrEqual(long.far, 7000)
+  }
+
+  func testAllOfItAtOnce() throws {
+    let line = try XCTUnwrap(LineSums(bend)), all = line.whole(wide: 0.5)
+    XCTAssertEqual(all.lat, (51.2 + line.points[2].lat) / 2, accuracy: 1e-9)
+    XCTAssertEqual(all.lon, (-0.4 + line.points[1].lon) / 2, accuracy: 1e-9)
+    // (two kilometres across a picture half as wide as it’s high, seen through thirty degrees)
+    XCTAssertGreaterThan(all.far, 2000 / 0.5 / 0.536)
+    XCTAssertLessThan(all.far, 14_000)
+    XCTAssertGreaterThan(line.whole(wide: 0.3).far, all.far)
+    XCTAssertEqual(try XCTUnwrap(LineSums("__owH~bmA?gE")).whole(wide: 1).far, 800, "never so near there’s nothing round it")
+  }
+
+  func testComingFromOnePlaceToAnother() {
+    let a = Aloft(lat: 51, lon: -0.4, far: 1000, heading: 350, pitch: 35), b = Aloft(lat: 52, lon: -0.2, far: 4000, heading: 20, pitch: 65), half = a.to(b, 0.5)
+    XCTAssertEqual(a.to(b, -1).far, 1000, accuracy: 1e-6)
+    XCTAssertEqual(a.to(b, 2).far, 4000, accuracy: 1e-6)
+    XCTAssertEqual(half.heading, 5, accuracy: 1e-9)
+    XCTAssertEqual(half.far, 2000, accuracy: 1e-6)
+    XCTAssertEqual(half.lat, 51.5, accuracy: 1e-9)
+    XCTAssertEqual(half.pitch, 50, accuracy: 1e-9)
+  }
+
+  func testHeights() {
+    XCTAssertEqual(LineSums.shape([100, 200, 150]), [0, 1, 0.5])
+    XCTAssertEqual(LineSums.shape([10, 16]), [0, 0.1], "nearly flat looks it")
+    XCTAssertEqual(LineSums.shape([5]), [])
+    XCTAssertEqual(LineSums.shape((0..<1000).map(Double.init), most: 5), [0, 0.25, 0.5, 0.75, 1])
+  }
+
+  // MARK: Talk
+
+  private func said(_ id: String, me: Bool = false, who: String? = nil, day: String? = nil) -> TalkPart.Said {
+    TalkPart.Said(id: id, me: me, who: who.map { Face(id: $0, name: $0) }, text: id, time: "10:00", day: day)
+  }
+
+  func testAFewInARow() {
+    let rows = TalkRow.all([said("a", who: "jo"), said("b", who: "jo"), said("c", who: "ellis"), said("d", me: true), said("e", me: true, day: "Today")])
+    XCTAssertEqual(rows.map(\.first), [true, false, true, true, true])
+    XCTAssertEqual(rows.map(\.last), [false, true, true, true, true])
+    XCTAssertEqual(TalkRow.all([]), [])
+    XCTAssertEqual(rows[0].spoken, "jo, a, 10:00")
+    XCTAssertEqual(rows[3].spoken, "You, d, 10:00")
+  }
+
+  func testWhatHasCome() {
+    let was = [said("b"), said("c")]
+    XCTAssertEqual(TalkChange.of(was, was), .none)
+    XCTAssertEqual(TalkChange.of(was, was + [said("d")]), .foot(mine: false))
+    XCTAssertEqual(TalkChange.of(was, was + [said("d", me: true)]), .foot(mine: true))
+    XCTAssertEqual(TalkChange.of(was, [said("a")] + was), .top)
+    XCTAssertEqual(TalkChange.of(was, [said("c")]), .none, "one taken away")
+    XCTAssertEqual(TalkChange.of(was, []), .none)
+  }
+
+  func testWhatIsTypedIsKept() {
+    XCTAssertEqual(Typed.now("", was: nil, said: "Hello"), "Hello")
+    XCTAssertEqual(Typed.now("Hello", was: "Hello", said: nil), "", "they hadn’t touched it")
+    XCTAssertEqual(Typed.now("Hello Sam", was: "Hello", said: nil), "Hello Sam")
+    XCTAssertEqual(Typed.now("Mine", was: nil, said: "Theirs"), "Mine")
+    XCTAssertNil(Typed.sends(" \n"))
+    XCTAssertEqual(Typed.sends(" Ten?\n"), "Ten?")
+  }
+}

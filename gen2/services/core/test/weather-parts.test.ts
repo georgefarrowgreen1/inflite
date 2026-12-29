@@ -20,11 +20,13 @@ test('someone’s home, their places and InFlite’s own work have a purse that 
   const there = { lat: 40, lon: -74 }, spot = (env: Env, saved: boolean) => add(env, ada, { type: 'place', title: 'Allotment', data: { ...there, saved } }), soon = new Date(Date.now() + 26 * 36e5).toISOString(), ride = (env: Env, links: string[] = []) => add(env, ada, { type: 'activity', title: 'Ride', starts: soon, links, data: { sport: 'ride', planned: true, minutes: 60 } });
   // (the forecast, the models, the air and the sea)
   const four = (purse: Purse) => Array(4).fill(purse).join(' ');
+  // (how wet the ground is, which can always wait: a look at whether there's room for it, and then what's usual there)
+  const ground = ' in in';
   assert.equal(await from((c) => c.ok(null, 'weather.get', { query: there })), four('out')); assert.equal(await from((c) => c.ok(null, 'weather.get', { place: 'York, GB' })), `out ${four('out')}`, 'and finding roughly where they are');
-  assert.equal(await from((c) => c.ok(ada, 'weather.get', { query: there })), four('in')); assert.equal(await from((c) => c.ok(ada, 'weather.get')), four('held'));
-  assert.equal(await from(async (c, env) => c.ok(ada, 'weather.get', { query: { place: (await spot(env, true)).id } })), four('held')); assert.equal(await from(async (c, env) => c.ok(ada, 'weather.get', { query: { place: (await spot(env, false)).id } })), four('in'), 'linked to something, but not one they keep');
+  assert.equal(await from((c) => c.ok(ada, 'weather.get', { query: there })), four('in')); assert.equal(await from((c) => c.ok(ada, 'weather.get')), four('held') + ground);
+  assert.equal(await from(async (c, env) => c.ok(ada, 'weather.get', { query: { place: (await spot(env, true)).id } })), four('held') + ground); assert.equal(await from(async (c, env) => c.ok(ada, 'weather.get', { query: { place: (await spot(env, false)).id } })), four('in'), 'linked to something, but not one they keep');
   assert.equal(await from((c) => c.ok(null, 'weather.find', { query: { q: 'York' } })), 'out'); assert.equal(await from((c) => c.ok(ada, 'weather.find', { query: { q: 'York' } })), 'in');
-  assert.equal(await from(async (c, env) => { await spot(env, true); await c.ok(ada, 'weather.places'); }), 'held held'); assert.equal(await from((c) => c.ok(ada, 'day.get', { query: { from: soon.slice(0, 10) } })), 'held');
+  assert.equal(await from(async (c, env) => { await spot(env, true); await c.ok(ada, 'weather.places'); }), 'held held'); assert.equal(await from((c) => c.ok(ada, 'day.get', { query: { from: soon.slice(0, 10) } })), `held${ground}`);
   assert.equal(await from(async (c, env) => c.ok(ada, 'items.get', { params: { id: (await ride(env)).id } })), 'held', 'it starts from home'); assert.equal(await from(async (c, env) => c.ok(ada, 'items.get', { params: { id: (await ride(env, [(await spot(env, false)).id])).id } })), 'in');
   assert.equal(await from(async (c, env) => { await ride(env); await c.ok(background(ada, 'rule'), 'rules.run'); }), 'held');
 });

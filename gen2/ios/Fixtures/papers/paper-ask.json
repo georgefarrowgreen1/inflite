@@ -1,0 +1,11 @@
+{
+  "at": "/ask",
+  "title": "What do you need?",
+  "look": "full",
+  "scene": {"view": "low", "now": {"at": 18.1, "cloud": 0.3, "rain": 0, "snow": 0, "see": 16, "wind": 8, "temp": 11}, "month": 9.45, "up": 7.4, "down": 17.2, "moon": 0.72, "ground": 0},
+  "acts": [{"id": "earlier", "label": "Earlier", "glyph": "clock", "href": "/ask/earlier"}, {"id": "memory", "label": "What Ask remembers", "glyph": "lock", "href": "/ask/memory"}],
+  "parts": [
+    {"id": "openers", "k": "acts", "acts": [{"id": "open:0", "label": "Am I ready for Saturday?"}, {"id": "open:1", "label": "Where did my money go?"}, {"id": "open:2", "label": "I can’t sleep"}, {"id": "open:3", "label": "Somewhere dry on Sunday?"}]},
+    {"id": "ask", "k": "field", "hint": "Ask anything", "send": "Ask"}
+  ]
+}

@@ -3,19 +3,21 @@
 import type { ComponentChildren } from 'preact'; import { useEffect, useRef, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
 import type { AstraEvent } from '@inflite/contract'; import { journeyStages } from '@inflite/astra/rules/book.js';
 import { Avatar, Banner, Beside, Button, Card, Door, Field, Figure, Figures, Grid, Label, Line, Menu, RouteLine, Row, Rows, Sheet, Stack, Steps, Text, Tile, Title, Waiting, canDraw, say } from '@inflite/ui';
-import { call, confirmThen, me, newId, online, refresh, useRoute, type Read } from '../../data.ts'; import { go, roomy, type ScreenProps } from '../../router.ts';
-import { Me } from '../../parts/me.tsx'; import { Tip } from '../../parts/tip.tsx'; import { useNow } from '../../parts/now.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { cap, count, dayAt, dayShort, distance, height, lengthName, timeAt } from '../../parts/words.ts';
+import { call, confirmThen, load, me, newId, online, refresh, useRoute, type Read } from '../../data.ts'; import { go, roomy, type ScreenProps } from '../../router.ts';
+import { inApp } from '../../parts/in-app.ts'; import { Me } from '../../parts/me.tsx'; import { Tip } from '../../parts/tip.tsx'; import { useNow } from '../../parts/now.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { cap, count, dayAt, dayShort, distance, height, lengthName, timeAt } from '../../parts/words.ts';
 import { GarageAsks } from './asks.tsx'; import { COURSES, courseOf } from './courses.ts'; import { stageOf, whenShort } from './event-words.ts'; import { files } from './files.ts'; import { filesHere, saveAsItIs, seenMoved, throwAway, useHere } from './here.ts'; import { ONLY_HERE, useWaiting, waitsSaid } from './waits.ts';
 
 type Here = NonNullable<ReturnType<typeof useHere>>;
 /** A road of someone's own, or one that's no longer Astra's, has no name here but the one it was kept with. */
-const nameOf = (route: string | null, kept?: string) => (route && courseOf(route)?.name) || kept || 'A route in Astra';
+export const nameOf = (route: string | null, kept?: string) => (route && courseOf(route)?.name) || kept || 'A route in Astra';
 /** A race on laps of its own is on those, whatever road it says. */
-const whereOf = (e: AstraEvent) => courseOf(e.course, e.kind)?.name ?? nameOf(e.course);
-const rideOn = (o: Record<string, string | number | undefined>) => `/astra/ride?${new URLSearchParams(Object.entries(o).flatMap(([k, v]) => v === undefined ? [] : [[k, String(v)]]))}`;
+export const whereOf = (e: AstraEvent) => courseOf(e.course, e.kind)?.name ?? nameOf(e.course);
+export const rideOn = (o: Record<string, string | number | undefined>) => `/astra/ride?${new URLSearchParams(Object.entries(o).flatMap(([k, v]) => v === undefined ? [] : [[k, String(v)]]))}`;
 
 /* ---- what this device can do ---- */
-const canPair = () => 'bluetooth' in navigator;
+/** In the iPhone app it's the app that does it. */
+const native = inApp() ? await load.quietly(() => import('../../native.ts')).catch(() => null) : null;
+export const canPair = () => 'bluetooth' in navigator || !!native?.hello.value?.can.trainer;
 /** An iPad says it's a Mac. */
 const onApple = () => /iPhone|iPod/.test(navigator.userAgent) ? 'phone' : /iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : /Macintosh/.test(navigator.userAgent) ? 'Mac' : null;
 function Unpaired() {
@@ -26,9 +28,9 @@ function Unpaired() {
 
 /* ---- the door ---- */
 /** An event someone's in, from half an hour before it until it's over: the nearest, as one that began this morning may not have been ridden to its end. */
-const soonOf = (all: AstraEvent[] | undefined, now: number) => { const off = (e: AstraEvent) => Math.abs(Date.parse(e.starts) - now); return all?.filter((e) => e.entered !== null && (stageOf(e, now) === 'soon' || stageOf(e, now) === 'on')).sort((a, b) => off(a) - off(b))[0]; };
+export const soonOf = (all: AstraEvent[] | undefined, now: number) => { const off = (e: AstraEvent) => Math.abs(Date.parse(e.starts) - now); return all?.filter((e) => e.entered !== null && (stageOf(e, now) === 'soon' || stageOf(e, now) === 'on')).sort((a, b) => off(a) - off(b))[0]; };
 /** The routes they've taken, or said Not now to, by the ids they were sent with. */
-const passed = signal<string[]>([]);
+export const passed = signal<string[]>([]);
 /** Whichever of these is true first. Something of theirs that's half done comes before anything new. */
 function Way_({ here, events }: { here: Here; events: AstraEvent[] | undefined }) {
   const { now, zone, today } = useNow(), sent = useRoute('astra.next', {}, { keep: false, every: 60e3 }), fit = useRoute('fitness.get', {}, { fresh: 60e3 }), doing = useDoing(), take = useRef<{ id: string; key: string } | null>(null), [asking, ask] = useState(false), [late, soon] = useState(false);
@@ -78,10 +80,10 @@ function Riding({ of }: { of: ReturnType<typeof useRiding> }) {
   const mine = me.value?.account; if (!of.data) return of.waiting ? <Part title="Riding now"><Waiting lines={1} /></Part> : of.error && of.error.code !== 'cannot' ? <Part title="Riding now"><Rows><Missed of={of} what="who’s riding" /></Rows></Part> : null; const all = of.data.riders.filter((r) => r.account !== mine);
   return <>{of.data.mine && <Banner action={<Button href="/astra/phone">Steer from here</Button>}>You’re riding on another screen.</Banner>}{all.length > 0 && <Part title="Riding now"><Rows>{all.map((r) => <Row key={r.account} wrap lead={<Avatar id={r.account} name={r.name} />} title={r.name} detail={r.place} end={canDraw() && <>{r.watch && <Button href={rideOn({ watch: r.account })} label={`Watch ${r.name}`}>Watch</Button>}<Button href={rideOn({ join: r.account })} label={`Join ${r.name}`}>Join</Button></>} />)}</Rows></Part>}</>;
 }
-const useRiding = () => useRoute('astra.riding', {}, { keep: false, every: 30e3 });
+export const useRiding = () => useRoute('astra.riding', {}, { keep: false, every: 30e3 });
 
 /** Good ones to begin with, for someone who hasn't chosen any. */
-const STARTERS = ['riviera', 'coastlands', 'lake'];
+export const STARTERS = ['riviera', 'coastlands', 'lake'];
 function Favourites({ of }: { of: Here['favourites'] }) {
   const mine = of.slice(0, 7), all = mine.length ? mine : STARTERS.map((route) => ({ route, dir: 1, name: '' })), any = `${COURSES.length} of Astra’s, and any road you bring.`;
   return <Part title={mine.length ? 'Favourites' : 'Routes to begin with'}><Grid min="small"><Card title="Every route" href="/astra/ride">{any}</Card>{all.map((f) => {
@@ -93,7 +95,7 @@ function Coming({ of }: { of: Read<{ events: AstraEvent[] }> }) {
   return <Part title="Coming up" end={<Button kind="plain" href="/astra/events">All events</Button>}><Rows>{!all && of.waiting ? <Waiting lines={2} /> : of.error && !all?.length ? <Missed of={of} what="your events" /> : all?.length ? all.map((e) => <Row key={e.id} wrap lead={<Tile glyph={e.kind === 'group' ? 'people' : 'flag'} />} title={e.title} detail={`${whereOf(e)}, ${count(e.riders, 'rider')}`} end={whenShort(e, now, zone)} href={`/astra/event/${e.id}`} />) : <Row wrap title="Nothing arranged" detail="Ride together, or race, at a time you choose." end={<Button href="/astra/events?new=yes">Arrange a ride</Button>} />}</Rows>{all?.length ? of.error && <Missed of={of} what="your latest events" /> : null}</Part>;
 }
 
-const TOURS = { grand: 'Grand Crossing', skyline: 'High passes' } as const;
+export const TOURS = { grand: 'Grand Crossing', skyline: 'High passes' } as const;
 function Year({ book }: { book: Here['book'] }) {
   const { today } = useNow(), y = book.years?.[today.slice(0, 4)], on = (Object.keys(TOURS) as (keyof typeof TOURS)[]).flatMap((id) => { const j = book.journeys?.[id], n = j && !j.done ? journeyStages[id].indexOf(j.route ?? '') : -1; return n < 0 ? [] : [{ id, n: n + 1, of: journeyStages[id].length }]; });
   return !y?.rides && !on.length ? null : <Part title="Your year in Astra"><Stack gap={3}>{!!y?.rides && <Figures><Figure value={distance(y.metres)}>distance</Figure><Figure value={height(y.ascent)}>climbed</Figure><Figure value={y.rides.toLocaleString('en-GB')}>{y.rides === 1 ? 'ride' : 'rides'}</Figure></Figures>}

@@ -1,0 +1,27 @@
+{
+  "at": "/money",
+  "title": "Money",
+  "look": "strip",
+  "scene": {
+    "view": "shore",
+    "now": {"at": 13.2, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 14, "temp": 14},
+    "month": 9.45,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0
+  },
+  "parts": [
+    {"id": "left", "k": "figures", "items": [{"label": "Left until payday", "value": "£1,240"}]},
+    {
+      "id": "due",
+      "k": "list",
+      "rows": [
+        {"id": "d1", "title": "Rent", "detail": "Friday", "end": "£950"},
+        {"id": "d2", "title": "Phone", "detail": "Monday", "end": "£22"},
+        {"id": "d3", "title": "Nothing else due"}
+      ]
+    },
+    {"id": "went", "k": "acts", "acts": [{"id": "where", "label": "See where it went", "href": "/money/spent"}]}
+  ]
+}

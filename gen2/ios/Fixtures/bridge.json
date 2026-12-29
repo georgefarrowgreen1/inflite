@@ -143,7 +143,7 @@
     {"t": "press", "at": "/", "id": "tick:itm_1"},
     {"t": "press", "at": "/ask", "id": "ask", "value": "Am I ready?"},
     {"t": "back"},
-    {"t": "trainer", "now": {"found": [{"id": "6f1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c33", "name": "Kestrel 5", "state": "on", "steers": true}], "watts": 211, "cadence": 88, "speed": 30.2, "aim": {"grade": 4.5}}},
+    {"t": "trainer", "now": {"found": [{"id": "6f1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c33", "name": "Kestrel 5", "state": "on", "steers": true}], "watts": 211, "cadence": 88, "speed": 30.2, "heart": 148, "range": [25, 1800], "aim": {"grade": 4.5}}},
     {"t": "tv", "here": true, "on": false}
   ]
 }

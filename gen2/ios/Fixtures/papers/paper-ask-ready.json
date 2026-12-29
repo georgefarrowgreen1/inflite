@@ -1,0 +1,14 @@
+{
+  "at": "/ask",
+  "title": "Yes, if you rest on Friday",
+  "says": "Saturday’s ride is 3 hours, about as long as your last two.",
+  "look": "full",
+  "scene": {"view": "ridge", "now": {"at": 9, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 9}, "month": 9.45, "up": 7.4, "down": 17.2, "moon": 0.72, "ground": 0, "hours": [{"at": 6, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 8.4}, {"at": 7, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 8.7}, {"at": 8, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 9.2}, {"at": 9, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 9.8}, {"at": 10, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 10.6}, {"at": 11, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 11.5}, {"at": 12, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 12.3}, {"at": 13, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 12.8}, {"at": 14, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 13.0}, {"at": 15, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 14, "temp": 12.8}, {"at": 16, "cloud": 0.8, "rain": 1.2, "snow": 0, "see": 12, "wind": 14, "temp": 12.3}, {"at": 17, "cloud": 0.8, "rain": 1.2, "snow": 0, "see": 12, "wind": 14, "temp": 11.5}, {"at": 18, "cloud": 0.8, "rain": 1.2, "snow": 0, "see": 12, "wind": 14, "temp": 10.6}, {"at": 19, "cloud": 0.8, "rain": 1.2, "snow": 0, "see": 12, "wind": 14, "temp": 9.8}, {"at": 20, "cloud": 0.8, "rain": 1.2, "snow": 0, "see": 12, "wind": 14, "temp": 9.2}]},
+  "acts": [{"id": "new", "label": "New conversation", "glyph": "plus"}],
+  "parts": [
+    {"id": "fitness", "k": "line", "title": "Fitness", "value": "50", "detail": "Up 6", "points": [44.0, 44.6, 45.1, 45.5, 45.8, 45.9, 45.8, 45.7, 45.4, 45.2, 45.0, 44.9, 44.9, 45.2, 45.5, 46.0, 46.6, 47.2, 47.7, 48.2, 48.5, 48.6, 48.6, 48.5, 48.3, 48.0, 47.8, 47.7, 47.7, 47.8, 48.2, 48.6, 49.2, 49.7, 50.3, 50], "says": "Your fitness over five weeks, from 44 to 50", "ends": ["Five weeks ago", "Today"]},
+    {"id": "session", "k": "list", "rows": [{"id": "ride", "title": "Long ride", "detail": "3 hours, dry until 16:00", "end": "Saturday", "glyph": "bike", "href": "/week"}]},
+    {"id": "acts", "k": "acts", "acts": [{"id": "choice:0", "label": "Make Friday a rest day", "kind": "go"}, {"id": "choice:1", "label": "Leave it as it is"}]},
+    {"id": "ask", "k": "field", "hint": "Ask something else", "send": "Ask"}
+  ]
+}

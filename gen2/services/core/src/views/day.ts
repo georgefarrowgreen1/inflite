@@ -14,6 +14,7 @@ import { typesFor, visible, within } from '../spaces.ts';
 import { cap, clip, count, dayName, distanceOf, firstLine, heightOf, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
 import { owedAfter, type Payer } from './shares.ts';
 import { atNow, forecast, homeOf, oldSince, outdoors, strip, type Forecast } from './weather.ts';
+import { groundAt } from '../weather/ground.ts';
 import { recordFor } from '../weather/record.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, happens, instantOn, nextBirthday, nextDay, shortOf, timeAt, touches, windowOf, zoneOr, type Once, type Repeat, type Short, type Window } from './when.ts';
 
@@ -257,7 +258,7 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
     for (const r of rows.people) add(r, (i) => i.type === 'person' ? birthdayLine(r, i, day, look) : null);
     for (const r of rows.polls) add(r, (i) => i.type === 'event' && i.data.poll ? pollLines(r, i, day, d, look) : null);
     const strip1 = wx && strip(wx.forecast, d.from, d.to, now, actor.units), whole = wx?.forecast.days.find((x) => x.date === day);
-    days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1, ...(old ? { old } : {}), ...(whole ? { day: { sky: whole.sky, high: whole.high, low: whole.low, ...(whole.sunrise ? { sunrise: whole.sunrise } : {}), ...(whole.sunset ? { sunset: whole.sunset } : {}) } } : {}) } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
+    days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1, ...(old ? { old } : {}), ...wx.ground, ...(whole ? { day: { sky: whole.sky, high: whole.high, low: whole.low, ...(whole.sunrise ? { sunrise: whole.sunrise } : {}), ...(whole.sunset ? { sunset: whole.sunset } : {}) } } : {}) } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
   }
   for (const source of bad) missing.push({ source, label: sourceName(source), message: 'Something from here couldn’t be read, so it isn’t shown.' });
   return { days, missing, look };
@@ -271,9 +272,9 @@ async function offersFor(db: D1Database, actor: Actor, now: number, missing: Mis
   } catch (e) { broke('day:plans', e); missing.push({ source: 'plans', label: PART.plans, message: 'Suggestions couldn’t be read just now.' }); return []; }
 }
 /** The weather at home, when home and the days are ones a forecast covers. */
-async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[], later?: (p: Promise<unknown>) => void): Promise<{ label: string; forecast: Forecast } | null> {
+async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[], later?: (p: Promise<unknown>) => void): Promise<{ label: string; forecast: Forecast; ground: { ground?: number } } | null> {
   if (w.to < now - DAY || w.from > now + 16 * DAY) return null; const home = await homeOf(env, actor, now); if (!home) return null;
-  try { const f = atNow(await forecast(env, home, now, 'held', { later }), now); later?.(recordFor(env, home, now, 'held')); return { label: home.label, forecast: f }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
+  try { const [f, ground] = await Promise.all([forecast(env, home, now, 'held', { later }).then((x) => atNow(x, now)), groundAt(env, home, now, 'held', later)]); later?.(recordFor(env, home, now, 'held')); return { label: home.label, forecast: f, ground }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
 }
 
 export const dayViews: Pick<Core, 'day.get'> = {

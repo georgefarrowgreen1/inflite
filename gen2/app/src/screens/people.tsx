@@ -25,15 +25,17 @@ import { ago, count } from '../parts/words.ts';
 import { go, useBeside, type ScreenProps } from '../router.ts';
 
 const FEW = 20;
-export default function People({ pane }: ScreenProps) {
+export default function People({ pane, query }: ScreenProps) {
   const clock = useNow(), mails = useMayMail(), known = useRoute('people.list', {}), mail = useRoute('mail.list', mails ? { query: { limit: 50 } } : null), whose = useWhose(), { emails } = whose, everyone = known.data?.people ?? [], here = home.value === 'here', blocked = useBlocked();
   const [adding, add] = useState<'' | 'chat' | 'group' | 'person'>(''), [q, find] = useState<string | null>(null), [most, show] = useState(FEW), [all, showAll] = useState(FEW), [doing, does] = useState<string | null>(null);
+  // (`?find`: from the iPhone app's own page for this, which is what's gone back to)
+  useEffect(() => { if (query.find !== undefined) find(query.find); }, [query.find]);
   const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock, blocked), [rows.value, mail.data, known.data, emails, clock.now, clock.zone, blocked]), menu = talks.find((t) => t.chat && t.key === doing);
   const face = facesOf(everyone, whose), near = birthdays(everyone), shared = known.data?.shared ?? [], opening = !talks.length && (standing.value === 'opening' || mail.waiting), asking = standing.value === 'ready' || standing.value === 'offline' || here && live.value;
   // (what was said last is shown beside it, still marked as new until it's opened; or someone, when nobody's written)
   const newest = talks.filter((t) => !t.blocked).toSorted((a, b) => b.at - a.at)[0], someone = shared[0] ? hrefOf(shared[0]) : everyone[0] ? `/people/${encodeURIComponent(everyone[0].id)}` : null;
   useBeside(newest ? newest.href : opening || known.waiting ? undefined : someone, (was) => talks.some((t) => t.href === was), mail.stale || standing.value === 'opening');
-  const title = !pane && <Title title="People" detail={waitingSaid(talks, lettersLeft(mail.data, clock.now)) || undefined} sections={[{ label: 'Bin', glyph: 'bin', href: '/bin?kind=person', aside: true }]} end={<><RoundButton glyph={q === null ? 'search' : 'close'} kind="plain" label={q === null ? 'Find someone or something said' : 'Stop looking'} expanded={q !== null} onClick={() => find(q === null ? '' : null)} />
+  const title = !pane && <Title title="People" detail={waitingSaid(talks, lettersLeft(mail.data, clock.now)) || undefined} sections={[{ label: 'Bin', glyph: 'bin', href: '/bin?kind=person', aside: true }]} end={<><RoundButton glyph={q === null ? 'search' : 'close'} kind="plain" label={q === null ? 'Find someone or something said' : 'Stop looking'} expanded={q !== null} onClick={() => { find(q === null ? '' : null); if (q !== null && query.find !== undefined) go('/people', { replace: true }); }} />
     <Menu label="Start something" glyph="plus" items={[...(standing.value === 'none' ? [] : [{ label: 'A chat', glyph: 'chat' as const, onPick: () => add('chat') }, { label: 'A group', glyph: 'people' as const, onPick: () => add('group') }]), ...(!mails ? [] : [{ label: 'A mail', glyph: 'mail' as const, href: '/mail/new' }]), { label: 'Someone new', glyph: 'plus', onPick: () => add('person') }]} /><Me /></>} />;
   return <Stack>{title}{q !== null ? <Find q={q} onInput={find} mails={mails} talks={talks} everyone={everyone} whose={whose} face={face} /> : <>
     <ChatsAway />{mails && mail.error && !mail.data && mail.error.code !== 'offline' && <Failed error={mail.error} what="Your mail" part="mail" onRetry={() => { void mail.refresh(); }} />}{mail.data && <Older of={mail} part="mail" />}<MissingSources all={mail.data?.missing} />{asking && <Requests />}
@@ -48,7 +50,7 @@ export default function People({ pane }: ScreenProps) {
 }
 const One = ({ of: p }: { of: Listed }) => { const href = `/people/${encodeURIComponent(p.id)}`; return <Person id={p.id} name={p.name} src={faceOf(p.account)} group={p.kind === 'business'} detail={p.detail} href={href} on={isOpen(href)} />; };
 /** Whose photo goes by a line, by whoever it's with. (The one from the older Chat is only for someone with none here, and neither is by a letter that isn't proved.) */
-const facesOf = (all: Listed[], whose: Whose) => { const by = new Map(all.map((p) => [p.id, p.account])); return (t: Conversation | undefined) => !t || (t.letter && !proved(t.letter)) ? undefined : (t.group ? undefined : t.letter ? whose.face(t.letter) : faceOf(by.get(t.key))) ?? pictureOf(t.avatar); };
+export const facesOf = (all: Listed[], whose: Whose) => { const by = new Map(all.map((p) => [p.id, p.account])); return (t: Conversation | undefined) => !t || (t.letter && !proved(t.letter)) ? undefined : (t.group ? undefined : t.letter ? whose.face(t.letter) : faceOf(by.get(t.key))) ?? pictureOf(t.avatar); };
 /** A line says how it came: a time for a chat, "Mail" for mail. Unread takes the time's place, never the word's. */
 const Talk = ({ of: t, face, here, onMore }: { of: Conversation; face?: string; here?: boolean; onMore?: (key: string) => void }) => {
   const chat = t.via === 'chat' ? t.chat : undefined; if (!here) return <Person id={t.key} name={t.name} group={t.group} src={face} detail={t.detail} end={t.via === 'mail' || !t.unread ? t.end : undefined} unread={t.unread} href={t.href} on={isOpen(t.href)} />;

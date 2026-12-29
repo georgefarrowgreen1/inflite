@@ -23,13 +23,11 @@ import { useHome } from './rooms.tsx';
 import { glyphFor } from './sky.ts';
 import { MissingSources, Ready } from './state.tsx';
 import { useSteady } from './steady.ts';
-import { LIGHT, barsOf, by, comingSaid, comingUp, finishedAt, glyphOf, hourNow, isLate, joinAt, kindIn, laterThan, lightOf, nowOf, partsOf, rainSaid, saysOf, type Do, type Now } from './today.ts';
-import { addDays, dayAt, degrees, instantOn, timeAt, weekdayName } from './words.ts';
+import { LIGHT, actionOf, barsOf, buttonsOf, comingSaid, comingUp, glyphOf, hourNow, isLate, joinAt, kindIn, lightOf, nowOf, partsOf, placeOf, rainSaid, saysOf, wayTo, type Do, type Now } from './today.ts';
+import { addDays, degrees, instantOn, timeAt, weekdayName } from './words.ts';
 
 /** How many to-dos show before the rest are asked for. */
 const FEW = 4, MORE = 6;
-/** Where a map with the way there is: Apple's own on its devices. It's only gone to when it's pressed. */
-const wayTo = (where: string) => /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${encodeURIComponent(where)}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`;
 
 /** `head` is its title and whatever's said first, `foot` what's left to set up, `onAdd` what adding something opens, `onChoose` what changes what shows. */
 export function TodayPage({ head, foot, onAdd, onChoose, onReading }: { head: ComponentChildren; foot?: ComponentChildren; onAdd: () => void; onChoose: () => void; onReading?: (day: string | null) => void }) {
@@ -47,7 +45,7 @@ function Page({ of: d, days, now, known, foot, onAdd, onChoose }: { of: View & {
   const evening = clock >= Date.parse(instantOn(zone, today, '18:00')), done = is.is === 'over' && (evening || !p.todo.length);
   // (what the picture says isn't said again under it)
   const told = is.m && is.is !== 'free' ? is.m.id : undefined, coming = p.next.filter((m) => m.id !== told), anytime = p.none.filter((m) => m.id !== told), first = coming.find((m) => !asks(m))?.id;
-  const buttons = (m: Moment): Action[] => m.actions.filter((a) => a.kind !== 'done' && a.kind !== 'pay' && !(a.kind === 'move' && is.go?.does === 'move' && is.m?.id === m.id) && (m.id === first || a.kind === 'vote' || a.kind === 'approve' || a.kind === 'dismiss'));
+  const buttons = (m: Moment): Action[] => buttonsOf(m, is, first);
   const row = (m: Moment, o: { plain?: boolean } = {}): TodayRow => {
     const href = hrefOf(m), a = o.plain ? undefined : m.actions.find((x) => x.kind === 'done' || x.kind === 'pay'), late = isLate(m, clock, today), acts = o.plain ? m.actions.filter((x) => x.kind === 'undo') : buttons(m), account = m.with?.[0] && accountOf(m.with[0].id);
     return { id: m.id, ...saysOf(m), ...(late && m.slot === 'timed' ? { detail: `Was for ${timeAt(zone, m.at!)}` } : {}), late, href, on: isOpen(href), past: o.plain || over(m, clock), end: m.sealed ? 'Sealed' : m.session ? undefined : m.from, ...(m.slot === 'timed' && m.at && !late ? { time: timeAt(zone, m.at), dateTime: m.at } : {}),
@@ -82,18 +80,9 @@ function Does({ of: is, clock, today, write, onAdd }: { of: Now; clock: number; 
   const [busy, set] = useState(''), from = useRef<HTMLElement | null>(null), m = is.m;
   // (what's pressed may go as it's done, and would take the cursor with it)
   useEffect(() => { if (!from.current || busy) return; const at = document.activeElement; if (!at || at === document.body) from.current.focus({ preventScroll: true }); from.current = null; });
-  const act_ = (x: Do): Action | undefined => {
-    if (!m?.item) return; const id = m.item, change = (kind: Action['kind'], label: string, body: object): Action => ({ kind, label, route: 'items.change', params: { id }, body: { version: m.yours, ...body } }), at_ = (iso: string) => timeAt(zoneOf, iso), zoneOf = me.value!.zone;
-    switch (x.does) {
-      case 'finish': return change('done', x.label, { ends: finishedAt(m, clock) }); case 'longer': { const to = by(m.until!, 10); return change('move', `Move the end to ${at_(to)}`, { ends: to }); }
-      case 'later': { const to = laterThan(m.at!, clock), day = dayAt(zoneOf, to) === today ? '' : ' tomorrow'; return change('move', `Move to ${at_(to)}${day}`, m.type === 'task' ? { data: { due: to } } : { starts: to, ...(m.until ? { ends: by(to, (Date.parse(m.until) - Date.parse(m.at!)) / 60e3) } : {}) }); }
-      case 'tick': return m.actions.find((a) => a.kind === 'done'); case 'move': return m.actions.find((a) => a.kind === 'move'); case 'leave': { const a = m.actions.find((y) => y.kind === 'move'); return a && { kind: 'dismiss', label: x.label, route: 'plans.dismiss', params: a.params }; }
-    }
-  };
-  const to = (x: Do) => { switch (x.does) { case 'ride': return `/astra/ride?session=${m!.item}`; case 'record': return `/fitness/record?session=${m!.item}`; case 'open': return hrefOf(m!); case 'tomorrow': return `/day/${addDays(today, 1)}`; case 'connect': return '/settings/connections'; case 'message': return write(m!.with!.find((p) => x.label.endsWith(p.name))!.id); } };
   const run = async (a: Action, x: Do, el: HTMLElement) => { if (busy) return; from.current = el.closest<HTMLElement>('#main'); set(x.label); await act(a, m!.title); set(''); };
   const draw = (x: Do | undefined, main: boolean) => {
-    if (!x) return null; const kind = main && !at.value.pane ? 'go' as const : undefined /* (what's open beside it has the one that stands out) */, a = act_(x), href = to(x);
+    if (!x) return null; const kind = main && !at.value.pane ? 'go' as const : undefined /* (what's open beside it has the one that stands out) */, a = actionOf(x, m, { now: clock, today, zone: me.value!.zone }), href = placeOf(x, m, today, write);
     if (x.does === 'add') return <Button key={x.label} kind={kind} onClick={onAdd}>{x.label}</Button>; if (x.does === 'way' || x.does === 'join') return <Out key={x.label} kind={kind} href={x.does === 'join' ? joinAt(m!)! : wayTo(m!.where!)}>{x.label}</Out>;
     return href ? <Button key={x.label} kind={kind} href={href}>{x.label}</Button> : a ? <Button key={x.label} kind={kind} onClick={(e) => { void run(a, x, e.currentTarget); }}>{x.label}</Button> : null;
   };

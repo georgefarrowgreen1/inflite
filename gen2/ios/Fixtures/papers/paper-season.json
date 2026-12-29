@@ -1,0 +1,26 @@
+{
+  "at": "/fitness/season",
+  "title": "Eleven weeks to go",
+  "says": "You’re on course for the Fells Century.",
+  "look": "full",
+  "scene": {
+    "view": "ridge",
+    "now": {"at": 8.5, "cloud": 0.32, "rain": 0, "snow": 0, "see": 4, "wind": 5, "temp": 8},
+    "month": 9.45,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0,
+    "climb": {"done": 0.42, "reach": 1}
+  },
+  "parts": [
+    {"id": "peaks", "k": "peaks", "top": "Race day", "you": "You"},
+    {
+      "id": "week",
+      "k": "list",
+      "rows": [{"id": "this-week", "title": "This week", "detail": "Three rides, one of them hard", "end": "6 h", "glyph": "bike", "href": "/fitness/plan"}]
+    },
+    {"id": "if", "k": "acts", "acts": [{"id": "if-off", "label": "What if I take two weeks off?"}]}
+  ],
+  "up": {"href": "/fitness", "label": "Fitness"}
+}

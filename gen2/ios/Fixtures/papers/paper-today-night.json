@@ -1,0 +1,58 @@
+{
+  "at": "/",
+  "title": "A quiet night",
+  "says": "Tomorrow’s first thing is at ten.",
+  "look": "full",
+  "scene": {
+    "view": "low",
+    "now": {"at": 22.4, "cloud": 0.23, "rain": 0.0, "snow": 0, "see": 17.2, "wind": 7.13, "temp": 8.1},
+    "month": 9.45,
+    "up": 7.5,
+    "down": 18.1,
+    "moon": 0.72,
+    "ground": 0,
+    "hours": [
+      {"at": 0, "cloud": 0.2, "rain": 0, "snow": 0, "see": 14.0, "wind": 4, "temp": 6},
+      {"at": 1, "cloud": 0.225, "rain": 0.0, "snow": 0, "see": 11.93, "wind": 3.83, "temp": 5.8},
+      {"at": 2, "cloud": 0.25, "rain": 0.0, "snow": 0, "see": 9.87, "wind": 3.67, "temp": 5.7},
+      {"at": 3, "cloud": 0.275, "rain": 0.0, "snow": 0, "see": 7.8, "wind": 3.5, "temp": 5.5},
+      {"at": 4, "cloud": 0.3, "rain": 0.0, "snow": 0, "see": 5.73, "wind": 3.33, "temp": 5.3},
+      {"at": 5, "cloud": 0.325, "rain": 0.0, "snow": 0, "see": 3.67, "wind": 3.17, "temp": 5.2},
+      {"at": 6, "cloud": 0.35, "rain": 0, "snow": 0, "see": 1.6, "wind": 3, "temp": 5},
+      {"at": 7, "cloud": 0.333, "rain": 0.0, "snow": 0, "see": 4.07, "wind": 4.0, "temp": 6.3},
+      {"at": 8, "cloud": 0.317, "rain": 0.0, "snow": 0, "see": 6.53, "wind": 5.0, "temp": 7.7},
+      {"at": 9, "cloud": 0.3, "rain": 0, "snow": 0, "see": 9.0, "wind": 6, "temp": 9},
+      {"at": 10, "cloud": 0.35, "rain": 0.0, "snow": 0, "see": 14.33, "wind": 8.0, "temp": 10.7},
+      {"at": 11, "cloud": 0.4, "rain": 0.0, "snow": 0, "see": 19.67, "wind": 10.0, "temp": 12.3},
+      {"at": 12, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 12, "temp": 14},
+      {"at": 13, "cloud": 0.5, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 14.0, "temp": 14.3},
+      {"at": 14, "cloud": 0.55, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 16.0, "temp": 14.7},
+      {"at": 15, "cloud": 0.6, "rain": 0, "snow": 0, "see": 25, "wind": 18, "temp": 15},
+      {"at": 16, "cloud": 0.64, "rain": 0.0, "snow": 0, "see": 24.0, "wind": 17.33, "temp": 14.0},
+      {"at": 17, "cloud": 0.68, "rain": 0.0, "snow": 0, "see": 23.0, "wind": 16.67, "temp": 13.0},
+      {"at": 18, "cloud": 0.72, "rain": 0, "snow": 0, "see": 22, "wind": 16, "temp": 12},
+      {"at": 19, "cloud": 0.58, "rain": 0.0, "snow": 0, "see": 21.33, "wind": 13.67, "temp": 11.0},
+      {"at": 20, "cloud": 0.44, "rain": 0.0, "snow": 0, "see": 20.67, "wind": 11.33, "temp": 10.0},
+      {"at": 21, "cloud": 0.3, "rain": 0, "snow": 0, "see": 20, "wind": 9, "temp": 9},
+      {"at": 22, "cloud": 0.25, "rain": 0.0, "snow": 0, "see": 18.0, "wind": 7.67, "temp": 8.3},
+      {"at": 23, "cloud": 0.2, "rain": 0.0, "snow": 0, "see": 16.0, "wind": 6.33, "temp": 7.7},
+      {"at": 24, "cloud": 0.15, "rain": 0, "snow": 0, "see": 14, "wind": 5, "temp": 7}
+    ]
+  },
+  "parts": [
+    {
+      "id": "next",
+      "k": "list",
+      "rows": [{"id": "e1", "title": "Call the builder", "detail": "Tomorrow", "end": "10:00", "glyph": "people", "href": "/item/made-up-1"}]
+    },
+    {
+      "id": "rest",
+      "k": "list",
+      "title": "Tomorrow",
+      "rows": [
+        {"id": "e2", "title": "Lakeside loop", "detail": "31 km, 1 hour 20", "end": "12:30", "glyph": "bike", "href": "/item/made-up-2"},
+        {"id": "e3", "title": "Film with Dan", "detail": "The Regent", "end": "19:45", "glyph": "people", "href": "/item/made-up-3"}
+      ]
+    }
+  ]
+}

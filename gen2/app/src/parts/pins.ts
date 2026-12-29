@@ -2,7 +2,7 @@
 import { say, type MenuItem } from '@inflite/ui';
 import { call, failed, online, refresh, useRoute } from '../data.ts';
 
-async function pin(id: string, on: boolean, name: string): Promise<void> {
+export async function pin(id: string, on: boolean, name: string): Promise<void> {
   if (!online.peek()) { say(`${on ? 'Keeping something at' : 'Taking something from'} the top needs a connection.`); return; }
   try { await call('items.pin', { params: { id }, body: { on } }); await refresh((n) => n === 'library.get'); say(on ? `${name} is at the top of your Library` : `${name} isn’t kept at the top any more`, () => { void pin(id, !on, name); }); } catch (e) { say(failed(e).message); }
 }

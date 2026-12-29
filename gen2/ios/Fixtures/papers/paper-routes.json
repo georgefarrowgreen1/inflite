@@ -1,0 +1,38 @@
+{
+  "at": "/fitness/routes",
+  "title": "Routes",
+  "says": "Two near you, dry until five",
+  "look": "strip",
+  "scene": {
+    "view": "high",
+    "now": {"at": 14, "cloud": 0.3, "rain": 0, "snow": 0, "see": 25, "wind": 10, "temp": 14},
+    "month": 9.45,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0
+  },
+  "parts": [
+    {
+      "id": "near",
+      "k": "list",
+      "title": "Near you",
+      "rows": [
+        {"id": "r1", "title": "Round the head of the lake", "detail": "7.3 km, 120 m of climbing", "glyph": "bike", "href": "/fitness/routes/rt_lakehead"},
+        {"id": "r2", "title": "Lakeside loop", "detail": "31 km, 1 hour 20", "glyph": "bike", "href": "/fitness/routes/rt_lakeside"}
+      ]
+    },
+    {
+      "id": "all",
+      "k": "list",
+      "title": "The rest",
+      "rows": [
+        {"id": "r3", "title": "Over the two passes", "detail": "64 km, 1,180 m of climbing", "glyph": "bike", "href": "/fitness/routes/rt_passes"},
+        {"id": "r4", "title": "Mill lane and back", "detail": "8 km, nearly flat", "glyph": "run", "href": "/fitness/routes/rt_mill"},
+        {"id": "r5", "title": "The old railway", "detail": "22 km, gravel", "glyph": "bike", "href": "/fitness/routes/rt_railway"}
+      ]
+    }
+  ],
+  "acts": [{"id": "new", "label": "New route", "glyph": "plus", "href": "/fitness/routes/new"}],
+  "up": {"href": "/fitness", "label": "Fitness"}
+}

@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// Which page draws a paper, by its path.
+struct OwnPage: View {
+  let paper: Paper
+
+  /// The ones that are laid over the whole valley are laid out the usual way without it.
+  private var isOver: Bool { paper.look == .full }
+
+  var body: some View {
+    switch paper.at {
+    case "/": if isOver { TodayPage(paper) } else { PaperPage(paper) }
+    case "/week": if isOver { WeekPage(paper) } else { PaperPage(paper) }
+    case "/weather": if isOver { WeatherPage(paper) } else { PaperPage(paper) }
+    case "/ask": AskPage(paper)
+    case "/astra", "/astra/ride": AstraPage(paper)
+    default: OwnPageMore(paper: paper)
+    }
+  }
+}
+
+/// (in two, as one switch over them all is slow for the compiler to make sense of)
+private struct OwnPageMore: View {
+  let paper: Paper
+
+  var body: some View {
+    switch paper.at {
+    case "/fitness": FitnessPage(paper)
+    case "/fitness/season": SeasonPage(paper)
+    case "/fitness/routes": RoutesPage(paper)
+    case "/people": PeoplePage(paper)
+    case "/library": LibraryPage(paper)
+    case "/mail": MailPage(paper)
+    case "/money": MoneyPage(paper)
+    case "/settings": SettingsPage(paper)
+    default: OwnPageOfOne(paper: paper)
+    }
+  }
+}
+
+/// A page about one thing: a route, a chat.
+private struct OwnPageOfOne: View {
+  let paper: Paper
+
+  var body: some View {
+    if paper.at.hasPrefix("/fitness/routes/") {
+      RoutePage(paper)
+    } else if paper.at.hasPrefix("/people/") {
+      ChatPage(paper)
+    } else {
+      PaperPage(paper)
+    }
+  }
+}
+
+/// A page that’s on its way.
+struct ComingPage: View {
+  @State private var isSlow = false
+
+  var body: some View {
+    ProgressView()
+      .controlSize(.large)
+      .tint(Look.mut)
+      .opacity(isSlow ? 1 : 0)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .accessibilityLabel("Opening")
+      .task {
+        // (most come at once: nothing flashes up for those)
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        withAnimation { isSlow = true }
+      }
+  }
+}

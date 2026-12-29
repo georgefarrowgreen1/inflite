@@ -2,20 +2,21 @@
 // what they say; and does what's pressed there. Only fetched in the app (native.ts), and only while its own pages are used.
 import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { unsay } from '@inflite/ui';
+import { goes } from '@inflite/ui/goes.ts';
 import { load, state } from '../data.ts';
 import { ask, hello } from '../native.ts';
 import { at, back } from '../router.ts';
+import { coverOf } from './cover.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
-import { MOST, NATIVE, isNative, type Act, type Paper } from './paper.ts';
+import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
 
-const does = new Map<string, Does>(), sent = new Map<string, string>(), pics = new Set<string>();
-const quietly = (p: Promise<unknown>) => { p.catch(() => {}); };
-const none = (path: string) => { does.delete(path); if (sent.get(path) === '') return; sent.set(path, ''); quietly(ask('native.none', { path })); };
-function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}) {
-  if (!paper) return none(path); does.set(path, what); const all = { at: path, ...paper }, json = JSON.stringify(all); if (sent.get(path) === json) return;
-  if (json.length * 2 > MOST && new TextEncoder().encode(json).length > MOST - 200) return none(path); sent.set(path, json); quietly(ask('native.paper', { paper: all }).catch(() => none(path)));
-}
+const does = new Map<string, Does>(), pics = new Set<string>();
+const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
+const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }), said: (text, act) => tellApp(text, act) }, () => plain(at.peek().path), (text) => [...document.querySelectorAll('.i-toast span')].some((x) => x.textContent === text), unsay);
+const none = (path: string) => { does.delete(path); cover.put(path, null); };
+function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}) { if (!paper) return none(path); does.set(path, what); cover.put(path, paper); }
 /** Small, and as a JPEG: the app only ever shows them small. */
 export const sendPic: SendPic = (key, src) => {
   if (pics.has(key)) return; pics.add(key);
@@ -28,13 +29,20 @@ export const sendPic: SendPic = (key, src) => {
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
 /** The app's own page covers this one just now. */
-export const covered = (): boolean => { const p = plain(at.value.path); return !!sent.get(p); };
+export const covered = cover.on;
+/** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
+ *  over whatever's there, but only of a page that shows, so it waits a moment for the app to have heard. */
+function watch(): void {
+  let asking = 0, was = false; const look = () => { const is = asking > 0 || !!document.querySelector('dialog[open]'); if (is === was) return; was = is; void cover.open(is); };
+  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); look();
+  const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
+  for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; look(); try { await Promise.race([cover.open(true), new Promise((ok) => setTimeout(ok, 300))]); return await go(o); } finally { asking--; look(); } }; }
+}
 
 /** Something pressed on one of the app's pages, or typed on it. */
 export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } void does.get(path)?.[id]?.(value); }
 export const wentBack = (): void => { back(); };
 
-const plain = (url: string) => url.split(/[?#]/)[0]!;
 /** Which of NATIVE it is, and its `:id`. */
 export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string } | null {
   if (!isNative(path)) return null; const p = path.split('/');
@@ -48,9 +56,9 @@ function One({ url, shows }: { url: string; shows: boolean }) {
 }
 function All() {
   const url = at.value.path, path = plain(url), on = state.value === 'in' && hello.value?.native === 'on';
-  useEffect(() => { quietly(ask('native.at', { path })); if (on && !isNative(path)) none(path); }, [path, on]);
-  useEffect(() => { if (on) return; sent.clear(); does.clear(); }, [on]);
+  useEffect(() => { quietly(ask('native.at', { path })); if (on && !isNative(path)) none(path); cover.moved(); }, [path, on]);
+  useEffect(() => { if (on) return; cover.clear(); does.clear(); }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows /></> : null;
 }
 let root: HTMLElement | undefined;
-export function begin(): void { if (root) return; root = document.createElement('div'); render(<All />, root); }
+export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); render(<All />, root); }

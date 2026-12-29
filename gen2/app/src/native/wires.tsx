@@ -1,0 +1,48 @@
+// What the makers in this folder share that isn't pure: saying a paper, what the shell says over every page, pictures, and doing something that may not work.
+import type { ComponentChild } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { say as pass } from '@inflite/ui';
+import type { MoveId } from '@inflite/contract';
+import { failed, load, me, online, problems, useRoute, waiting, type CallFailed } from '../data.ts';
+import { canSignIn } from '../parts/coming-in.ts';
+import { asks } from '../router.ts';
+import { keyOf, shellSaid } from './bits.ts';
+import type { Does, MakerProps } from './made.ts';
+import type { Paper, Part } from './paper.ts';
+import { sendPic } from './run.tsx';
+
+/** How long a page may be on its way before the web's own shows, which can say why. */
+const LONG = 6000;
+/** Says what's on the page each time it's drawn. Undefined: it isn't known yet. The app shows it's opening, or what was there last, and it's the web's own page if that goes on. */
+export function usePaper(say: MakerProps['say'], paper: Omit<Paper, 'at'> | null | undefined, does?: Does): void {
+  const wait = paper === undefined; useEffect(() => { if (paper !== undefined) say(paper, does); }); useEffect(() => { if (!wait) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
+}
+/** For a maker that has nothing to say of a place as it is, or not yet. */
+export const Not = ({ say, wait }: { say: MakerProps['say']; wait: boolean }) => { usePaper(say, wait ? undefined : null); return null; };
+/** What the shell says, as parts to go first. (A change that goes in a moment isn't news.) */
+export function useShellSaid(at: string): Part[] {
+  const [slow, set] = useState(false), n = waiting.value; useEffect(() => { set(false); if (!n || !online.value) return; const t = setTimeout(() => set(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
+  return shellSaid(at, { online: online.value, waiting: n, slow, problems: problems.value });
+}
+/** The app's name for a picture, which it's given if it hasn't got it. */
+export const picOf = (src: string | undefined): string | undefined => { if (!src) return; const key = keyOf(src); sendPic(key, src); return key; };
+/** Done, or what went wrong is said in passing. */
+export async function tried<T>(f: () => Promise<T> | T): Promise<{ ok: true; got: T } | { ok: false }> { try { return { ok: true, got: await f() }; } catch (e) { pass(failed(e).message); return { ok: false }; } }
+/** A sheet of the web's, over whatever's here: the app shows this page for as long as it's open (cover.ts). */
+export const sheet = (made: (shut: () => void) => ComponentChild): void => { const shut = () => { asks.value = null; }; asks.value = made(shut); };
+
+/** That some of it is still on its way from the older InFlite, as the web's page says it (parts/on-its-way.tsx). Null when it isn't. */
+export function useOnItsWay(of: MoveId, on = true): { title: string; says: string } | null {
+  const has = me.value?.has, { data } = useRoute('moves.list', on && has?.gen1 ? {} : null, { fresh: 60e3 }), some = !!data?.moves.some((m) => m.id === of && m.state !== 'offered' && m.state !== 'moved') || !!data?.must?.areas.includes(of), [words, got] = useState<typeof import('../parts/must.ts') | null>(null);
+  useEffect(() => { if (some && !words) void load.quietly(() => import('../parts/must.ts')).then((m) => got(m), () => {}); }, [some]); return on && some && words ? words.onItsWay(data, of, has?.older === 'here', undefined, undefined, canSignIn()) : null;
+}
+/** A page after the first of a long list, asked for once it's wanted. `read` asks as the web's own does, so it's one answer for both. */
+export interface Page<T> { next: string | null; of: T }
+interface Reads<T> { data: T | undefined; error: CallFailed | null; waiting: boolean; refresh: () => Promise<void> }
+function After<T>({ cursor, read, on }: { cursor: string; read: (cursor: string) => Reads<T>; on: (cursor: string, got: Reads<T>) => void }) { const got = read(cursor); useEffect(() => { on(cursor, got); }, [got.data, got.waiting, got.error]); return null; }
+export function usePages<T>(first: string | null | undefined, nextOf: (x: T) => string | null, read: (cursor: string) => Reads<T>, key: string): { pages: T[]; more: boolean; busy: boolean; error: string; on: () => void; draws: ComponentChild } {
+  const [open, set] = useState({ key, n: 0 }), [got, have] = useState<Record<string, Reads<T>>>({}), n = open.key === key ? open.n : 0, asked: string[] = [], pages: T[] = []; let next: string | null = first ?? null, last: Reads<T> | undefined;
+  for (let i = 0; i < n && next; i++) { asked.push(next); last = got[next]; if (!last?.data) break; pages.push(last.data); next = nextOf(last.data); }
+  const stuck = !!last && !last.data && !!last.error && !last.waiting, busy = asked.length > pages.length && !stuck;
+  return { pages, more: !!next, busy, error: stuck ? last!.error!.message : '', on: () => { if (stuck) void last!.refresh(); else if (!busy) set({ key, n: pages.length + 1 }); }, draws: <>{asked.map((c) => <After key={`${key} ${c}`} cursor={c} read={read} on={(at, r) => have((was) => ({ ...was, [at]: r }))} />)}</> };
+}

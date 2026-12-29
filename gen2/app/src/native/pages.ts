@@ -19,4 +19,5 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/money': () => import('./money.tsx'),
   '/settings': () => import('./settings.tsx'),
   '/astra': () => import('./astra.tsx'),
+  '/astra/ride': () => import('./astra.tsx'),
 };

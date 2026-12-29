@@ -1,0 +1,50 @@
+{
+  "at": "/mail",
+  "title": "Three to answer",
+  "look": "strip",
+  "scene": {
+    "view": "shore",
+    "now": {"at": 13.2, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 14, "temp": 14},
+    "month": 9.45,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0
+  },
+  "parts": [
+    {
+      "id": "answer",
+      "k": "list",
+      "rows": [
+        {
+          "id": "e1",
+          "title": "Priya Shah",
+          "detail": "Lunch, one o’clock?",
+          "end": "12:10",
+          "tone": "unread",
+          "href": "/mail/t_1",
+          "right": {"id": "archive:t_1", "label": "Archive", "glyph": "archive"},
+          "left": {"id": "later:t_1", "label": "Later", "glyph": "clock"}
+        },
+        {
+          "id": "e2",
+          "title": "Northside Cycles",
+          "detail": "Your wheel’s ready",
+          "end": "11:32",
+          "href": "/mail/t_2",
+          "right": {"id": "archive:t_2", "label": "Archive", "glyph": "archive"}
+        },
+        {
+          "id": "e3",
+          "title": "Dan",
+          "detail": "The boiler man’s coming Tuesday",
+          "end": "09:05",
+          "href": "/mail/t_3",
+          "right": {"id": "archive:t_3", "label": "Archive", "glyph": "archive"}
+        }
+      ]
+    },
+    {"id": "rest", "k": "say", "text": "Everything else can wait.", "quiet": true}
+  ],
+  "acts": [{"id": "write", "label": "Write", "glyph": "pen", "href": "/mail/new"}]
+}

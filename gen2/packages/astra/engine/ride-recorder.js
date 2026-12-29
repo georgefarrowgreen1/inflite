@@ -1046,6 +1046,8 @@ export async function zeroOffset(point) {
 // refuses with the same error name and no chooser: say so.
 export function pairFailure(e,{mac=false,remembered=false,name="Sensor",controller=false}={}){
   if(remembered)return name+" unavailable. Wake the sensor or pair again.";
+  // (a host that does the pairing itself knows why it couldn't)
+  if(typeof e?.say==="string")return e.say;
   // Only this app's own wording is fit to show. A browser's is not.
   const own=e&&!(typeof DOMException==="function"&&e instanceof DOMException)&&typeof e.message==="string"?e.message:"";
   if(mac)return e?.message||(controller?"Couldn’t pair the controller. Wake it and close other training apps.":"Check Bluetooth access for Astra in System Settings.");
@@ -1777,14 +1779,14 @@ async function startRecorder(opts) {
   }
   let draftChecked=storeOK, draftOccupied=false, backupPending=false;
   const sensorKey=["sensors",owner];
-  const canRemember=opts.mac||opts.astra&&typeof navigator.bluetooth?.getDevices==="function";
+  const canRemember=opts.mac||opts.astra&&typeof (opts.bluetooth??navigator.bluetooth)?.getDevices==="function";
   let saved=canRemember?await storage.get(sensorKey).catch(()=>null):null;
   let remember=!!saved;
   saved??={};
   const reconnect=new Map();
   let restoredLink,unavailable,backgroundPair;
   if (!current()) return;
-  const sensors=new Sensors(opts.mac?(opts.bluetooth??null):undefined,!opts.mac), scope=new AbortController(), signal=scope.signal;
+  const sensors=new Sensors(opts.mac?(opts.bluetooth??null):opts.bluetooth??undefined,!opts.mac), scope=new AbortController(), signal=scope.signal;
   const modal=h("dialog.rr",{ "aria-labelledby":"rr-title" });
   const bar=h("header.rr-bar"), main=h("div.rr-body"), foot=h("footer.rr-foot");
   const status=h("p.rr-note",{role:"status",tabindex:0,hidden:true});
@@ -2655,7 +2657,8 @@ async function startRecorder(opts) {
   }
   // Pair up to two controllers, and choose what each button does.
   function controllerSettings(){
-    if(!world||!sensors.bluetooth?.requestDevice)return null;
+    // (`roles`: all that a host can join, where that isn't everything)
+    if(!world||!sensors.bluetooth?.requestDevice||sensors.bluetooth.roles)return null;
     const section=h("details.rr-buttons",{},h("summary",{},"Zwift controllers"));
     // (open as it was: pairing redraws the panel)
     section.open=buttonsOpen;
@@ -2702,7 +2705,7 @@ async function startRecorder(opts) {
       if(world&&navigator.getGamepads)section.append(...[accessories()].flat().filter(Boolean));
       return section;
     }
-    for (const kind of indoor?["trainer","power","heart","cadence"]:["power","heart","cadence"]) {
+    for (const kind of (indoor?["trainer","power","heart","cadence"]:["power","heart","cadence"]).filter(k=>sensors.bluetooth.roles?.includes(k)??true)) {
       const item=sensors.devices.get(kind);
       const label=h("span",{},sensorNames[kind],item && h("small",{text:item.device.name||"Connected"}));
       const glyph=world&&icon(sensorIcons[kind],21);
@@ -3525,8 +3528,15 @@ async function startRecorder(opts) {
     // Half a dialog, its clock and its sensors mustn't outlive what went wrong.
     destroy();throw e;
   }
+  // Its own buttons, for a host whose controls are on another screen.
+  const press=pick=>{
+    const go=live()&&phase==="paused"&&foot.querySelector(".as-pause-card "+pick+":not(:disabled)");
+    go&&go.click();
+    return !!go;
+  };
   return {
     close, destroy,
+    resume:()=>press(".rr-main"), finish:()=>press("button:not(.rr-main)"),
     phase:()=>phase==="setup"?joiningFriend?"countdown":"setup":phase==="review"?"finished":phase==="discard"?"paused":phase,
     suspend(){
       if(!live()){

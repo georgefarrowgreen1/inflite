@@ -57,7 +57,7 @@ export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state';
   | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean };
 export interface Offer { id: string; what: string }
 /** An indoor trainer. `aim`: what it was last told, if it took it. */
-export interface TrainerNow { found: { id: string; name: string; state: 'found' | 'on' | 'away'; steers: boolean }[]; watts?: number; cadence?: number; speed?: number; aim?: { watts: number } | { grade: number } | { free: true } }
+export interface TrainerNow { found: { id: string; name: string; state: 'found' | 'on' | 'away'; steers: boolean }[]; watts?: number; cadence?: number; speed?: number; /** from a strap joined by `ride.sensors` */ heart?: number; /** the watts it can hold, from and to: left out if it can't hold a power */ range?: [number, number]; aim?: { watts: number } | { grade: number } | { free: true } }
 
 /* ---- asking ---- */
 const WHY = {

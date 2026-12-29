@@ -1,0 +1,26 @@
+{
+  "at": "/settings",
+  "title": "Settings",
+  "look": "plain",
+  "parts": [
+    {
+      "id": "look",
+      "k": "list",
+      "rows": [
+        {"id": "s1", "title": "The valley", "detail": "Follows your weather", "turn": {"id": "valley", "on": true}},
+        {"id": "s2", "title": "Pages drawn by this iPhone", "turn": {"id": "native", "on": true}},
+        {"id": "s3", "title": "Pages that build themselves", "turn": {"id": "make", "on": true}}
+      ]
+    },
+    {
+      "id": "more",
+      "k": "list",
+      "rows": [
+        {"id": "s4", "title": "Notifications", "glyph": "bell", "href": "/settings/notices"},
+        {"id": "s5", "title": "Mail", "glyph": "mail", "href": "/settings/mail"},
+        {"id": "s6", "title": "Who can get in", "glyph": "key", "href": "/settings/access"}
+      ]
+    },
+    {"id": "out", "k": "list", "rows": [{"id": "s7", "title": "Your devices", "detail": "This iPhone and one other", "glyph": "lock", "href": "/settings/devices"}]}
+  ]
+}

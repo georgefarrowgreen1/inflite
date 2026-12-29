@@ -1,0 +1,30 @@
+{
+  "at": "/library",
+  "title": "Library",
+  "says": "14 October, some cloud",
+  "look": "strip",
+  "scene": {
+    "view": "wood",
+    "now": {"at": 17.4, "cloud": 0.55, "rain": 0, "snow": 0, "see": 25, "wind": 14, "temp": 12},
+    "month": 9.7,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0
+  },
+  "parts": [
+    {
+      "id": "new",
+      "k": "list",
+      "rows": [
+        {"id": "l1", "title": "Ideas for the garden", "detail": "Note, 6 May", "glyph": "pen", "href": "/library/i_garden"},
+        {"id": "l2", "title": "First frost", "detail": "Photo, 2 January", "glyph": "sun", "href": "/library/i_frost"},
+        {"id": "l3", "title": "Coast ride", "detail": "Ride, 14 October", "glyph": "bike", "href": "/library/i_coast"},
+        {"id": "l4", "title": "Slow tomato sauce", "detail": "Recipe, 3 October", "glyph": "note", "href": "/library/i_sauce"},
+        {"id": "l5", "title": "Boiler instructions", "detail": "File, 28 September", "glyph": "file", "href": "/library/i_boiler"}
+      ],
+      "end": {"id": "all", "label": "See all of Library", "href": "/library/all"}
+    }
+  ],
+  "acts": [{"id": "search", "label": "Search", "glyph": "search", "href": "/library/search"}, {"id": "new", "label": "New", "glyph": "plus", "href": "/library/new"}]
+}

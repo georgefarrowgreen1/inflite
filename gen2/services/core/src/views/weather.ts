@@ -6,6 +6,7 @@ import type { Env } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { purseFor } from '../weather/budget.ts';
 import { CREDIT, around, atNow, forecast, renewAhead, sureOf, why, type Spot } from '../weather/forecast.ts';
+import { groundAt } from '../weather/ground.ts';
 import { find, homeOf, placesOf } from '../weather/places.ts';
 import { METRIC, QUARTER, sayHours } from '../weather/say.ts';
 import { onClocks, warningViews, warningsFor } from '../weather/warnings.ts';
@@ -30,10 +31,10 @@ export const weatherViews = {
     // (nobody signed in, or no home yet: roughly where they're asking from, as the front door has it)
     if (!spot && c.place) { const near = (await find(c.env, c.place.split(',')[0]!, now, purseFor(c.actor)).catch(() => []))[0]; if (near) spot = { lat: near.lat, lon: near.lon, label: near.label }; }
     if (!spot) throw new Refused('cannot', 'Choose a place to see its weather.', { field: 'place' });
-    const purse = purseFor(c.actor, theirs), [f, w, { sure, ...rest }] = await Promise.all([forecast(c.env, spot, now, purse, { later: c.later }).then((x) => atNow(x, now)), warningsFor(c.env, spot, now, purse, c.later), around(c, spot, now, purse)]); c.later(recordFor(c.env, spot, now, purse));
+    const purse = purseFor(c.actor, theirs), [f, w, { sure, ...rest }, ground] = await Promise.all([forecast(c.env, spot, now, purse, { later: c.later }).then((x) => atNow(x, now)), warningsFor(c.env, spot, now, purse, c.later), around(c, spot, now, purse), groundAt(c.env, spot, now, purse, c.later)]); c.later(recordFor(c.env, spot, now, purse));
     const today = dayAt(f.zone, now), ahead = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), left = ahead.filter((h, i) => dayAt(f.zone, Date.parse(h.at)) === today || i < 6);
     return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(left, false, { temp: q.temp ?? c.actor?.units?.temp ?? METRIC.temp, speed: q.speed ?? c.actor?.units?.speed ?? METRIC.speed }, f.soon), why: why(f, c.actor?.units), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + QUARTER > now).slice(0, 16),
-      days: f.days.filter((d) => d.date >= today).map((d) => sureOf(f, d, sure)), ...rest, ...onClocks(w, f.zone), updated: iso(f.updated), ...f.corrected ? { corrected: true as const } : {}, credit: CREDIT };
+      days: f.days.filter((d) => d.date >= today).map((d) => sureOf(f, d, sure)), ...rest, ...onClocks(w, f.zone), updated: iso(f.updated), ...f.corrected ? { corrected: true as const } : {}, ...ground, credit: CREDIT };
   },
   'weather.ahead': (c: Context<'weather.ahead', Env>) => renewAhead(c.env, +c.now),
   'weather.places': placesOf,

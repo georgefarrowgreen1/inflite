@@ -1,6 +1,6 @@
 // Today, as one page: which picture it has, the one thing that matters now and what can be done about it, and where everything else goes. Pure.
 import type { GlyphName } from '@inflite/ui';
-import type { Moment } from './kinds.ts';
+import { hrefOf, type Action, type Moment } from './kinds.ts';
 import { over, type View } from './days.ts';
 import { asks, comes, kindOfLine, nameIn } from './shows.ts';
 import { HOUR, MIN, addDays, cap, count, dayAt, daysFrom, degrees, instantOn, lengthName, timeAt } from './words.ts';
@@ -112,6 +112,23 @@ export const finishedAt = (m: Moment, now: number) => new Date(Math.max(start(m)
 export const by = (iso: string, min: number) => new Date(Date.parse(iso) + min * MIN).toISOString();
 /** A quarter of an hour on from its time, or from now when that's gone. */
 export const laterThan = (iso: string, now: number) => new Date(Math.max(Date.parse(iso), Math.floor(now / MIN) * MIN) + 15 * MIN).toISOString();
+/** What a button on the picture does, where that's a change: the same action as it would be anywhere else, so it has the same way back. */
+export function actionOf(x: Do, m: Moment | undefined, a: Pick<Around, 'now' | 'today' | 'zone'>): Action | undefined {
+  if (!m?.item) return; const id = m.item, change = (kind: Action['kind'], label: string, body: object): Action => ({ kind, label, route: 'items.change', params: { id }, body: { version: m.yours, ...body } }), at = (iso: string) => timeAt(a.zone, iso);
+  switch (x.does) {
+    case 'finish': return change('done', x.label, { ends: finishedAt(m, a.now) }); case 'longer': { const to = by(m.until!, 10); return change('move', `Move the end to ${at(to)}`, { ends: to }); }
+    case 'later': { const to = laterThan(m.at!, a.now), day = dayAt(a.zone, to) === a.today ? '' : ' tomorrow'; return change('move', `Move to ${at(to)}${day}`, m.type === 'task' ? { data: { due: to } } : { starts: to, ...(m.until ? { ends: by(to, (Date.parse(m.until) - Date.parse(m.at!)) / 60e3) } : {}) }); }
+    case 'tick': return m.actions.find((y) => y.kind === 'done'); case 'move': return m.actions.find((y) => y.kind === 'move'); case 'leave': { const y = m.actions.find((z) => z.kind === 'move'); return y && { kind: 'dismiss', label: x.label, route: 'plans.dismiss', params: y.params }; }
+  }
+}
+/** And where it leads, where it's somewhere in InFlite. `write`: where somebody's written to. */
+export function placeOf(x: Do, m: Moment | undefined, today: string, write: (id: string) => string): string | undefined {
+  switch (x.does) { case 'ride': return `/astra/ride?session=${m!.item}`; case 'record': return `/fitness/record?session=${m!.item}`; case 'open': return hrefOf(m!); case 'tomorrow': return `/day/${addDays(today, 1)}`; case 'connect': return '/settings/connections'; case 'message': return write(m!.with!.find((p) => x.label.endsWith(p.name))!.id); }
+}
+/** Where a map with the way there is: Apple's own on its devices. It's only gone to when it's pressed. */
+export const wayTo = (where: string) => /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${encodeURIComponent(where)}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`;
+/** The buttons a line has: what waits for an answer has its own, and `first`, the next thing, has all of them but what the picture's offering already. (Done and Paid are its tick) */
+export const buttonsOf = (m: Moment, is: Now, first?: string): Action[] => m.actions.filter((a) => a.kind !== 'done' && a.kind !== 'pay' && !(a.kind === 'move' && is.go?.does === 'move' && is.m?.id === m.id) && (m.id === first || a.kind === 'vote' || a.kind === 'approve' || a.kind === 'dismiss'));
 
 /* ---- the weather and the days to come ---- */
 /** "Rain from 17:00", for over its bars: core's sentence, without how warm it'll be. */

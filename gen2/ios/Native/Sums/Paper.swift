@@ -264,7 +264,7 @@ struct Paper: Decodable, Equatable {
 enum NativePaths {
   static let all = [
     "/", "/week", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
-    "/library", "/ask", "/mail", "/money", "/settings", "/astra",
+    "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
   ]
   static func has(_ path: String) -> Bool {
     let p = path.components(separatedBy: "/")

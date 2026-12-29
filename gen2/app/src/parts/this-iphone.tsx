@@ -1,7 +1,7 @@
 // What only the iPhone app has: widgets and sharing, its own notifications, and Health straight from the phone. Loaded only
 // inside the app (usePhone in ./in-app.ts): a browser never runs it.
 import { useEffect } from 'preact/hooks';
-import { Button, Card, IconPicks, Label, Line, Row, Rows, Stack, Text, say } from '@inflite/ui';
+import { Button, Card, IconPicks, Label, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import { me } from '../data.ts';
 import { type HomeIcon, ask, healthOn, hello, latest, makePass, passHere, plainly, sharesLocked, takeShares } from '../native.ts';
 import { Trouble, useDoing } from './doing.tsx';
@@ -37,6 +37,11 @@ function Waiting({ n }: { n: number }) {
   const lock = useUnlock(() => takeShares()), shut = sharesLocked.value;
   return <Card title={`${count(n, 'thing')} you shared ${n === 1 ? 'is' : 'are'} waiting`}><Stack gap={3}><Text>{shut ? 'What you share is kept in Library as sealed notes, and this iPhone hasn’t opened your notes yet.' : 'It’s kept on this iPhone, and goes to your account when there’s a connection.'}</Text>{shut && <Line><Button disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Open with your passkey'}</Button></Line>}{lock.trouble}{lock.sheet}</Stack></Card>;
 }
+/** Whether the app draws InFlite's main pages itself, over the web's (native/run.tsx). Nothing in an app from before it could. */
+function Drawn() {
+  const doing = useDoing(), h = hello.value; if (!h?.can.native) return null; const put = (on: boolean) => { if (!doing.busy) void doing.run(() => plainly(ask('native.use', { on }))).then((r) => { if (r.ok) hello.value = r.got; }); };
+  return <><Rows><Row wrap title="Pages drawn by this iPhone" detail="Your main pages are the app’s own. Turned off, they look as they do on the web." end={<Switch label="Pages drawn by this iPhone" on={h.native === 'on'} disabled={!!doing.busy} onChange={put} />} /></Rows><Trouble of={doing.error} /></>;
+}
 /** "This iPhone", in Settings. */
 export function ThisIphone() {
   const h = hello.value, who = me.value, notifying = useNotifying(), doing = useDoing(), { today, zone } = useNow(); useEffect(() => { void latest(); }, []); if (!h || !who) return <Text tone="mut">The app isn’t answering. Close InFlite and open it again.</Text>;
@@ -47,5 +52,5 @@ export function ThisIphone() {
       {pass && <Text size={2} tone="mut">Signing out here ends them. So does ending “Widgets and sharing, iPhone” in What can get in, which also stops this iPhone sending Health.</Text>}</Stack></div>
     <div><Label>Notifications</Label><ThisDevice of={notifying} /></div>
     {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}</Stack></div>}
-    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><PhoneSettings /></Stack></div></Stack>;
+    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><Drawn /><PhoneSettings /></Stack></div></Stack>;
 }

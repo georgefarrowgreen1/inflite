@@ -35,7 +35,7 @@ test('an answer already kept costs nothing, and is still given when a purse is e
 });
 test('signed out, what’s beside the forecast goes before the forecast does, and is named', async () => {
   const env = envWith(), core = tester('core', handlers as Handlers<'core', Env>, env); await fill(env, 'out', 1200);
-  await online(open, async (asked) => { const a = await core.ok(null, 'weather.get', { query: { lat: 40, lon: -74 } }); assert.ok(a.hours.length); assert.deepEqual(a.missing, ['models', 'air', 'sea']); assert.equal(theirs(asked).length, 1); await core.ok(ada, 'weather.get'); assert.equal(theirs(asked).length, 5); });
+  await online(open, async (asked) => { const a = await core.ok(null, 'weather.get', { query: { lat: 40, lon: -74 } }); assert.ok(a.hours.length); assert.deepEqual(a.missing, ['models', 'air', 'sea']); assert.equal(theirs(asked).length, 1); await core.ok(ada, 'weather.get'); assert.equal(theirs(asked).filter((u) => !u.includes('/archive')).length, 5); });
 });
 test('told it’s asking too much, only what’s held back goes on', async () => {
   const env = envWith(), said = console.log, lines: string[] = []; console.log = (s: string) => { lines.push(s); }; mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-17T10:00:00Z') });
@@ -52,5 +52,5 @@ test('at seven tenths it’s said in the log, once, with nothing of whose it was
 function counted(u: URL): number { const q = u.searchParams, n = (k: string) => Number(q.get(k) ?? 0), figures = ['current', 'hourly', 'daily', 'minutely_15'].reduce((s, k) => s + (q.get(k)?.split(',').length ?? 0), 0) * (q.get('models')?.split(',').length ?? 1), days = q.has('start_date') ? (Date.parse(q.get('end_date')!) - Date.parse(q.get('start_date')!)) / 864e5 + 1 : n('forecast_days') + n('past_days'); return Math.max(1, figures / 10, figures / 10 * days / 14); }
 test('each request counts for what it is, and never less', async () => {
   const env = envWith(), core = tester('core', handlers as Handlers<'core', Env>, env); await env.DB.prepare("INSERT INTO weather_choices (account, data, updated) VALUES ('acc_ada', ?1, 1)").bind(JSON.stringify({ outings: ['swim'], also: ['stars'] })).run();
-  await online((u) => u.pathname === '/v1/search' ? { results: [] } : open(u), async (asked) => { await core.ok(ada, 'weather.get'); await core.ok(ada, 'weather.more', { query: { lat: 50.87, lon: .01 } }); await core.ok(ada, 'weather.find', { query: { q: 'York' } }).catch(() => {}); await core.settled(); const all = theirs(asked); assert.equal(all.length, 8, all.join('\n')); assert.equal((await spent(env)).in, all.map((u) => counted(new URL(u))).reduce((n, c) => n + Math.ceil(c), 0)); });
+  await online((u) => u.pathname === '/v1/search' ? { results: [] } : open(u), async (asked) => { await core.ok(ada, 'weather.get'); await core.ok(ada, 'weather.more', { query: { lat: 50.87, lon: .01 } }); await core.ok(ada, 'weather.find', { query: { q: 'York' } }).catch(() => {}); await core.settled(); const all = theirs(asked); assert.equal(all.length, 9, all.join('\n')); assert.equal((await spent(env)).in, all.map((u) => counted(new URL(u))).reduce((n, c) => n + Math.ceil(c), 0)); });
 });

@@ -1,0 +1,61 @@
+{
+  "at": "/people",
+  "title": "People",
+  "says": "Two to answer",
+  "look": "strip",
+  "scene": {
+    "view": "shore",
+    "now": {"at": 13.2, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 14, "temp": 14},
+    "month": 9.45,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0
+  },
+  "parts": [
+    {
+      "id": "chats",
+      "k": "list",
+      "rows": [
+        {
+          "id": "c1",
+          "title": "Sam",
+          "detail": "Bring proper boots",
+          "end": "11:04",
+          "face": {"id": "p_sam", "name": "Sam"},
+          "tone": "unread",
+          "href": "/people/chat/p_sam",
+          "left": {"id": "mute:c1", "label": "Mute", "glyph": "bell"}
+        },
+        {
+          "id": "c2",
+          "title": "Sunday riders",
+          "detail": "Jo: Ten from the bridge?",
+          "end": "09:40",
+          "face": {"id": "g_sunday", "name": "Sunday riders"},
+          "tone": "unread",
+          "href": "/people/group/g_sunday"
+        },
+        {
+          "id": "c3",
+          "title": "Priya Shah",
+          "detail": "You: One o’clock’s good",
+          "end": "Yesterday",
+          "face": {"id": "p_priya", "name": "Priya Shah"},
+          "href": "/people/chat/p_priya"
+        },
+        {"id": "c4", "title": "Dan", "detail": "The boiler man’s coming Tuesday", "end": "Monday", "face": {"id": "p_dan", "name": "Dan"}, "href": "/people/chat/p_dan"}
+      ]
+    },
+    {
+      "id": "others",
+      "k": "list",
+      "title": "Others",
+      "rows": [
+        {"id": "p5", "title": "Jo Marsh", "detail": "Shares training with you", "face": {"id": "p_jo", "name": "Jo Marsh"}, "href": "/people/p_jo"},
+        {"id": "p6", "title": "Ellis Wren", "detail": "Shares Library with you", "face": {"id": "p_ellis", "name": "Ellis Wren"}, "href": "/people/p_ellis"}
+      ]
+    }
+  ],
+  "acts": [{"id": "new", "label": "New chat", "glyph": "plus", "href": "/people/new"}]
+}

@@ -1,0 +1,20 @@
+{
+  "at": "/fitness",
+  "title": "Ready for a hard one",
+  "says": "You’ve slept well three nights running.",
+  "look": "full",
+  "scene": {
+    "view": "ridge",
+    "now": {"at": 9, "cloud": 0.3, "rain": 0, "snow": 0, "see": 12, "wind": 5, "temp": 10},
+    "month": 9.45,
+    "up": 7.4,
+    "down": 17.2,
+    "moon": 0.72,
+    "ground": 0
+  },
+  "parts": [
+    {"id": "fit", "k": "line", "title": "Fitness, last six weeks", "value": "+9%", "points": [41, 42, 44, 43, 46, 47, 46, 49, 50], "says": "Fitness rising over six weeks"},
+    {"id": "next", "k": "list", "rows": [{"id": "n1", "title": "Long ride", "detail": "3 hours, dry until five", "end": "Sat", "glyph": "bike", "href": "/fitness/plan"}]},
+    {"id": "to", "k": "acts", "acts": [{"id": "season", "label": "Your season", "href": "/fitness/season"}, {"id": "routes", "label": "Routes", "href": "/fitness/routes"}]}
+  ]
+}

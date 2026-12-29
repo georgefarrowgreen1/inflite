@@ -29,10 +29,10 @@ import { go, opensBeside, useBeside, useTitle, type ScreenProps } from '../route
 import { BringSheet, FilesSheet, FolderGo, FolderName, ShareSheet, goingOf, removeThese, type Going } from './library/sheets.tsx';
 import Search from './library/search.tsx';
 
-type Section = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
-const SECTIONS: [Section, string, string][] = [['all', 'Library', 'Everything you keep'], ['note', 'Notes', 'Yours, and shared'], ['list', 'Lists', 'Things to tick off'], ['file', 'Files', 'And their folders'], ['trip', 'Trips', 'Days away'], ['route', 'Routes', 'To ride, run and walk']];
+export type Section = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
+export const SECTIONS: [Section, string, string][] = [['all', 'Library', 'Everything you keep'], ['note', 'Notes', 'Yours, and shared'], ['list', 'Lists', 'Things to tick off'], ['file', 'Files', 'And their folders'], ['trip', 'Trips', 'Days away'], ['route', 'Routes', 'To ride, run and walk']];
 /** What each says with nothing in it: its title, what to do, and that where there's room to drop a file too. */
-const NONE: Record<Section, [string, string, string?]> = {
+export const NONE: Record<Section, [string, string, string?]> = {
   all: ['Nothing’s kept here yet', 'Notes, lists, files and trips live here. Add one with +.', 'Notes, lists, files and trips live here. Add one, or drop a file anywhere on this page.'], note: ['No notes yet', 'Write one, and it’s sealed so that only your devices can open it, unless you share it.'], list: ['No lists yet', 'Make one for the shopping or the packing. Share it, and everyone ticks the same one.'],
   file: ['No files yet', 'Add some with the button.', 'Add some with the button, or drop them anywhere on this page.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Plan a loop from your door, or bring in a file from another app.'],
 };
@@ -46,13 +46,17 @@ function Home({ query, pane }: ScreenProps) {
     title={(end) => !pane && <Title title={name} detail={about} sections={SECTIONS.map(([k, label]) => ({ label: k === 'all' ? 'Everything' : label, on: k === kind, href: to(k, space), glyph: k === 'all' ? 'library' as const : glyphOf({ id: '', type: k === 'trip' ? 'trip' : 'document', data: { kind: k } }) }))} end={<>{end}<Me /></>} />}>
     {who?.role !== 'guest' && (kind === 'all' || kind === 'file') && <><Room /><Stopped /></>}{kind === 'all' && <Apps show={(['weather', 'fitness', 'money', ...(mail ? ['mail'] : [])]) as AppId[]} />}</Page>;
 }
+/** How much room's left for files, once it's little. */
+export function roomSaid(r: AnswerOf<'files.room'>): string {
+  const also = [r.bin > 0 && `${sizeName(r.bin)} of that is in the Bin`, r.versions > 0 && `${sizeName(r.versions)} ${r.bin > 0 ? 'is' : 'of that is'} earlier versions of files`].filter(Boolean).join(', and ');
+  return `${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : r.used > r.limit ? `Your files take ${sizeName(r.used)}, ${sizeName(r.used - r.limit)} more than you have room for. You can’t add more until you’ve cleared some.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`;
+}
 /** Once there's little room left for files: how much, and what to clear first. */
 function Room() {
   const { data: r } = useRoute('files.room', {}, { fresh: 60e3 }), low = !!r && r.used >= .9 * r.limit; if (!r || !low) return null;
-  const also = [r.bin > 0 && `${sizeName(r.bin)} of that is in the Bin`, r.versions > 0 && `${sizeName(r.versions)} ${r.bin > 0 ? 'is' : 'of that is'} earlier versions of files`].filter(Boolean).join(', and ');
-  return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : r.used > r.limit ? `Your files take ${sizeName(r.used)}, ${sizeName(r.used - r.limit)} more than you have room for. You can’t add more until you’ve cleared some.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
+  return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{roomSaid(r)}</Banner>;
 }
-const stoppedOf = (l?: AnswerOf<'moves.list'>) => l?.moves.find((x) => x.state === 'stuck' && (x.id === 'files' || x.id === 'photo') && !(l.must?.areas.includes(x.id) && !x.parts.some((p) => p.needs)));
+export const stoppedOf = (l?: AnswerOf<'moves.list'>) => l?.moves.find((x) => x.state === 'stuck' && (x.id === 'files' || x.id === 'photo') && !(l.must?.areas.includes(x.id) && !x.parts.some((p) => p.needs)));
 /** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. (What has to come is tried again by itself, and Day says so) */
 function Stopped() {
   const { data } = useRoute('moves.list', {}, { fresh: 60e3 }), [shut, put] = useKept<string>('moves.shut'), m = stoppedOf(data), what = m && `${m.id} ${m.parts.map((p) => p.note).join(' ')}`; if (!m || shut === undefined || shut === what) return null;

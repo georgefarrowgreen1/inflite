@@ -34,8 +34,10 @@ export const dampWord = (dew: number) => step(dew, [[10, 'fresh'], [15, 'comfort
 export const seenWord = (metres: number) => step(metres, [[1000, 'fog'], [4000, 'mist or haze'], [10_000, 'a little haze'], [20_000, 'good']], 'very clear');
 export const trendWord = (hpa: number) => Math.abs(hpa) < 1 ? 'steady' : `${Math.abs(hpa) > 3.5 ? `${hpa > 0 ? 'rising' : 'falling'} fast` : hpa > 0 ? 'rising' : 'falling'}`;
 const PHASES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'], MONTH = 29.530588853;
-/** The moon on an evening: its name, and how much of it is lit. Counted from a new moon, so it's good to about half a day. */
-export function moonOn(day: string): { name: string; lit: number } { const age = ((Date.parse(`${day}T21:00:00Z`) - Date.UTC(2000, 0, 6, 18, 14)) / DAY % MONTH + MONTH) % MONTH; return { name: PHASES[Math.round(age / MONTH * 8) % 8]!, lit: Math.round((1 - Math.cos(age / MONTH * 2 * Math.PI)) * 50) }; }
+/** How far through its month the moon is at a moment: 0 new, .5 full. Counted from a new moon, so it's good to about half a day. */
+export const moonAt = (when: number) => ((when - Date.UTC(2000, 0, 6, 18, 14)) / DAY / MONTH % 1 + 1) % 1;
+/** The moon on an evening: its name, and how much of it is lit. */
+export function moonOn(day: string): { name: string; lit: number } { const age = moonAt(Date.parse(`${day}T21:00:00Z`)); return { name: PHASES[Math.round(age * 8) % 8]!, lit: Math.round((1 - Math.cos(age * 2 * Math.PI)) * 50) }; }
 
 /* ---- warnings ---- */
 export const LEVELS: Record<Fcast['warnings'][number]['level'], { name: string; means: string }> = {

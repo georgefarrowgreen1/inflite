@@ -17,7 +17,7 @@ const here = signal<{ whose?: string; notices?: string | null; until?: number }>
 const learn = (whose: string, more: { notices?: string | null; until?: number }) => { const was = here.peek(); here.value = { ...(was.whose === whose ? was : { whose }), ...more }; };
 const UNTIL = 'setup.until';
 /** What's left, or null while it isn't known. */
-function useLeft(): Left[] | null {
+export function useLeft(): Left[] | null {
   const who = me.value, whose = who?.account, path = at.value.path, guest = who?.role === 'guest', unwritten = useUnwritten(), is = here.value.whose === whose ? here.value : {}, live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 });
   // (asked again whenever they've been somewhere, which may have been to turn them on)
   useEffect(() => { if (!whose) return; void load.quietly(() => import('../notices.ts')).then((n) => n.notifying()).catch(() => null).then((notices) => learn(whose, { notices })); }, [whose, path]);
@@ -29,6 +29,15 @@ const stepOf = ({ id, title, detail, href }: Left): Step => ({ id, title, detail
 /** Whether it's been put away for good. (What this device kept from before 2.1 doesn't say) */
 export const putAway = () => !!(me.value as Partial<Me> | null)?.setup?.shut;
 
+/** What's left that's worth saying on a day, for whoever's saying it. `must`: some of it mustn't wait. `away` puts it off for a week. */
+export function useToSet(): { all: Left[]; show: Left[]; must: boolean; away(): void } {
+  const all = useLeft() ?? [], { now } = useNow(), who = me.value, show = who ? onDay(all, putAway(), here.value.until ?? 0, now) : [], must = show.some((x) => x.must); return { all, show, must, away: () => { if (who) putOff(who.account, must); } };
+}
+function putOff(account: string, must: boolean): void {
+  const until = Date.now() + WEEK; learn(account, { until }); void kept.set(UNTIL, until).catch(() => {});
+  say(must ? 'It’ll be back in a week. Without this, losing your device means losing your notes.' : 'It’s at the top of Settings when you want it.');
+}
+
 /** `on`: a card at the top of Day, or a row at the top of Settings. On a day with something in it, only what mustn't wait is a card, with the rest behind it. With nothing like that, it's a row after today (`foot`). Nothing left, or not known yet: nothing. */
 export function Setup({ on, busy }: { on: 'day' | 'foot' | 'settings'; busy?: boolean }) {
   const all = useLeft(), who = me.value, { now } = useNow(), [open, set] = useState(false), shut = putAway(), until = here.value.until ?? 0, told = shut || !online.value;
@@ -36,12 +45,8 @@ export function Setup({ on, busy }: { on: 'day' | 'foot' | 'settings'; busy?: bo
   useEffect(() => { if (!told && until > Date.now()) void changeYou({ setup: { shut: true } }).catch(() => {}); }, [told, until]);
   if (!who || !all?.length) return null;
   const show = onDay(all, shut, until, now), must = show.some((x) => x.must);
-  const away = () => {
-    const until = Date.now() + WEEK; learn(who.account, { until }); void kept.set(UNTIL, until).catch(() => {});
-    // (the button goes with the card, so the cursor goes to what they were in)
-    document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
-    say(must ? 'It’ll be back in a week. Without this, losing your device means losing your notes.' : 'It’s at the top of Settings when you want it.');
-  };
+  // (the button goes with the card, so the cursor goes to what they were in)
+  const away = () => { putOff(who.account, must); document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true }); };
   const sheet = open && <Sheet title="Finish setting up" onClose={() => set(false)} footer={on === 'foot' ? <Button onClick={() => { set(false); away(); }}>Not now</Button> : undefined}><Rows>{all.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} onOpen={() => { set(false); go(x.href); }} />)}</Rows></Sheet>;
   if (on === 'settings') return <><Rows><Row title="Finish setting up" detail={`${count(all.length, 'thing')} left`} onOpen={() => set(true)} /></Rows>{sheet}</>;
   if (!show.length) return null; if (on === 'foot') return must ? null : <><Rows><Row title="Finish setting up" detail={`${count(show.length, 'thing')} left`} onOpen={() => set(true)} /></Rows>{sheet}</>; if (busy && !must) return null; const first = busy ? show.filter((x) => x.must) : show.slice(0, FEW);

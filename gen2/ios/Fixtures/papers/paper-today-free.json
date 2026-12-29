@@ -1,0 +1,53 @@
+{
+  "at": "/",
+  "title": "Nothing to do today",
+  "says": "It’s dry, and warm by three.",
+  "look": "full",
+  "scene": {
+    "view": "bank",
+    "now": {"at": 10.5, "cloud": 0.12, "rain": 0.0, "snow": 0, "see": 27.5, "wind": 7.5, "temp": 25.0},
+    "month": 6.6,
+    "up": 4.9,
+    "down": 21.3,
+    "moon": 0.3,
+    "ground": -1,
+    "hours": [
+      {"at": 0, "cloud": 0.05, "rain": 0, "snow": 0, "see": 25, "wind": 4, "temp": 17},
+      {"at": 1, "cloud": 0.055, "rain": 0.0, "snow": 0, "see": 24.5, "wind": 4.0, "temp": 16.8},
+      {"at": 2, "cloud": 0.06, "rain": 0.0, "snow": 0, "see": 24.0, "wind": 4.0, "temp": 16.7},
+      {"at": 3, "cloud": 0.065, "rain": 0.0, "snow": 0, "see": 23.5, "wind": 4.0, "temp": 16.5},
+      {"at": 4, "cloud": 0.07, "rain": 0.0, "snow": 0, "see": 23.0, "wind": 4.0, "temp": 16.3},
+      {"at": 5, "cloud": 0.075, "rain": 0.0, "snow": 0, "see": 22.5, "wind": 4.0, "temp": 16.2},
+      {"at": 6, "cloud": 0.08, "rain": 0, "snow": 0, "see": 22, "wind": 4, "temp": 16},
+      {"at": 7, "cloud": 0.087, "rain": 0.0, "snow": 0, "see": 23.0, "wind": 4.67, "temp": 18.0},
+      {"at": 8, "cloud": 0.093, "rain": 0.0, "snow": 0, "see": 24.0, "wind": 5.33, "temp": 20.0},
+      {"at": 9, "cloud": 0.1, "rain": 0, "snow": 0, "see": 25, "wind": 6, "temp": 22},
+      {"at": 10, "cloud": 0.113, "rain": 0.0, "snow": 0, "see": 26.67, "wind": 7.0, "temp": 24.0},
+      {"at": 11, "cloud": 0.127, "rain": 0.0, "snow": 0, "see": 28.33, "wind": 8.0, "temp": 26.0},
+      {"at": 12, "cloud": 0.14, "rain": 0, "snow": 0, "see": 30, "wind": 9, "temp": 28},
+      {"at": 13, "cloud": 0.147, "rain": 0.0, "snow": 0, "see": 30.0, "wind": 9.67, "temp": 29.0},
+      {"at": 14, "cloud": 0.153, "rain": 0.0, "snow": 0, "see": 30.0, "wind": 10.33, "temp": 30.0},
+      {"at": 15, "cloud": 0.16, "rain": 0, "snow": 0, "see": 30, "wind": 11, "temp": 31},
+      {"at": 16, "cloud": 0.147, "rain": 0.0, "snow": 0, "see": 30.0, "wind": 10.67, "temp": 30.0},
+      {"at": 17, "cloud": 0.133, "rain": 0.0, "snow": 0, "see": 30.0, "wind": 10.33, "temp": 29.0},
+      {"at": 18, "cloud": 0.12, "rain": 0, "snow": 0, "see": 30, "wind": 10, "temp": 28},
+      {"at": 19, "cloud": 0.107, "rain": 0.0, "snow": 0, "see": 28.67, "wind": 8.67, "temp": 26.0},
+      {"at": 20, "cloud": 0.093, "rain": 0.0, "snow": 0, "see": 27.33, "wind": 7.33, "temp": 24.0},
+      {"at": 21, "cloud": 0.08, "rain": 0, "snow": 0, "see": 26, "wind": 6, "temp": 22},
+      {"at": 22, "cloud": 0.07, "rain": 0.0, "snow": 0, "see": 25.67, "wind": 5.33, "temp": 20.7},
+      {"at": 23, "cloud": 0.06, "rain": 0.0, "snow": 0, "see": 25.33, "wind": 4.67, "temp": 19.3},
+      {"at": 24, "cloud": 0.05, "rain": 0, "snow": 0, "see": 25, "wind": 4, "temp": 18}
+    ]
+  },
+  "parts": [
+    {"id": "warn", "k": "say", "text": "Heat warning until nine this evening. Keep water with you."},
+    {
+      "id": "go",
+      "k": "acts",
+      "acts": [
+        {"id": "ride", "label": "Find a ride", "glyph": "bike", "href": "/fitness/routes"},
+        {"id": "plan", "label": "Plan the day", "kind": "go", "href": "/ask"}
+      ]
+    }
+  ]
+}

@@ -92,17 +92,20 @@ jobs:
             -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath "$RUNNER_TEMP/made" \
             CODE_SIGNING_ALLOWED=NO
       - name: Open it, and see that it stays open
+        timeout-minutes: 18
         run: |
           app="$RUNNER_TEMP/made/Build/Products/$CONFIG-iphonesimulator/InFlite.app"
           id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           ls "$app/PlugIns"
-          xcrun simctl boot "$PHONE" || true
-          xcrun simctl bootstatus "$PHONE" -b
-          xcrun simctl install "$PHONE" "$app"
-          xcrun simctl launch "$PHONE" "$id"
+          # (the simulator now and then never answers: 29 December 2026, for 33 minutes. Each go has a limit, and it's started afresh)
+          within() { perl -e 'alarm shift; exec @ARGV or exit 1' "$@"; }
+          open() {
+            within 240 xcrun simctl bootstatus "$PHONE" -b && within 120 xcrun simctl install "$PHONE" "$app" && within 120 xcrun simctl launch "$PHONE" "$id"
+          }
+          open || { within 60 xcrun simctl shutdown all || true; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true; sleep 5; open; }
           sleep 20
           mkdir -p "$RUNNER_TEMP/pictures"
-          xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/pictures/$CONFIG.png"
+          within 60 xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/pictures/$CONFIG.png"
           xcrun simctl spawn "$PHONE" launchctl list | grep -F "$id"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
