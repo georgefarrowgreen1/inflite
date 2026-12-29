@@ -24,6 +24,11 @@ for theme in light dark; do
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
+# The largest words an iPhone has, on the pages with the most on them
+xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
+for name in today people chat money astra astra-ride weather; do
+  xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
+done
 # Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact
 sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
 import json,sys

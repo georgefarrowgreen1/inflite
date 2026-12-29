@@ -111,6 +111,9 @@ private struct WebHold: UIViewRepresentable {
 
   /// Only when the page showing is our own. What it’s told is handed over as a value, never written into code.
   func tell(_ what: FromApp) {
+    #if DEBUG
+      Gallery.hears(what)
+    #endif
     guard listening, state == .up, let at = view.url, WebRules.isOurs(at) else { return }
     view.callAsyncJavaScript(
       "window.dispatchEvent(new CustomEvent('inflite:native', { detail })); return true;", arguments: ["detail": what.words], in: nil, in: .page,

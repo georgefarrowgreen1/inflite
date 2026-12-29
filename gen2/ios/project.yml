@@ -283,17 +283,30 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).tests
         MTL_LANGUAGE_REVISION: Metal30
 
+  # The app used by hand: pressed, pulled and typed into, on its made-up pages. Only in Debug.
+  InFliteTouches:
+    templates: [Part]
+    type: bundle.ui-testing
+    sources: [Touches]
+    dependencies:
+      - target: InFlite
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).touches
+        TEST_TARGET_NAME: InFlite
+
 schemes:
   InFlite:
     build:
       targets:
         InFlite: all
         InFliteTests: [test]
+        InFliteTouches: [test]
     run:
       config: LiveDebug
     test:
       config: LiveDebug
-      targets: [InFliteTests]
+      targets: [InFliteTests, InFliteTouches]
     profile:
       config: LiveRelease
     analyze:

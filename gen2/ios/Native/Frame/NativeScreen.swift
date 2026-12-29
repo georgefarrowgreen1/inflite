@@ -116,13 +116,29 @@ private struct GalleryScreen: View {
     ZStack {
       Look.ground.ignoresSafeArea()
       if isReady { OwnPages(native: native, shows: true) }
+      #if DEBUG
+        if !Gallery.others.isEmpty { HeardWords(heard: Gallery.heard) }
+      #endif
     }
     .environmentObject(native)
     .environmentObject(Stage.shared)
     .onAppear {
       native.at(paper.at)
       native.take(paper)
+      for other in Gallery.others { native.take(other) }
       isReady = true
     }
   }
 }
+
+#if DEBUG
+  /// What was pressed last, for a test to read.
+  private struct HeardWords: View {
+    @ObservedObject var heard: Gallery.Heard
+
+    var body: some View {
+      Text(heard.last).font(.system(size: 6)).foregroundStyle(Color.gray).accessibilityIdentifier("heard")
+        .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false).ignoresSafeArea()
+    }
+  }
+#endif

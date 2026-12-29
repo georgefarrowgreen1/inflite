@@ -92,6 +92,7 @@ ios/
   Tests/
     BridgeTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  NoticeTests.swift  B
+  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`). Run by the quick look, on `test/native…`
 ```
 
 `InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Widgets/WidgetAnswers.swift`, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.

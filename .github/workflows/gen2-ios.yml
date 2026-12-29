@@ -88,7 +88,8 @@ jobs:
       - name: Swift tests
         working-directory: gen2/ios
         run: |
-          xcodebuild test-without-building -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" \
+          # (the app used by hand, Touches/, is gen2-ios-try.yml's: this Mac is too slow to draw the valley and be pressed)
+          xcodebuild test-without-building -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" -only-testing:InFliteTests \
             -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath "$RUNNER_TEMP/made" \
             CODE_SIGNING_ALLOWED=NO
       - name: Open it, and see that it stays open

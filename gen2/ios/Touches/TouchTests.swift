@@ -1,0 +1,148 @@
+import XCTest
+
+/// The app’s own pages, used as somebody would: pressed, pulled, scrolled and typed into. Every page is made up (`-IFGallery all`), and
+/// what the web page would have been told is read back.
+@MainActor final class TouchTests: XCTestCase {
+  private var app = XCUIApplication()
+
+  override func setUp() async throws {
+    continueAfterFailure = false
+    XCUIDevice.shared.orientation = .portrait
+    app = XCUIApplication()
+    app.launchArguments = ["-IFGallery", "all"]
+    app.launch()
+    sees("Lunch with Priya at one")
+  }
+
+  // MARK: - Going about
+
+  func testTheMenuAndBack() {
+    app.buttons["People"].tap()
+    sees("Two to answer")
+    press("Sam")
+    sees("Aviemore, snowing")
+    XCTAssertTrue(says("go /people/chat/p_sam"), told)
+    // (the button in the corner, then a pull from the edge)
+    back.tap()
+    sees("Two to answer")
+    press("Sam")
+    sees("Aviemore, snowing")
+    pullFromTheEdge()
+    sees("Two to answer")
+    app.buttons["Library"].tap()
+    sees("Ideas for the garden")
+    app.buttons["Ask"].tap()
+    sees("Am I ready for Saturday?")
+    app.buttons["Today"].tap()
+    sees("Lunch with Priya at one")
+  }
+
+  func testDeeperAndDeeper() {
+    press("Settings")
+    sees("Pages drawn by this iPhone")
+    pullFromTheEdge()
+    sees("Lunch with Priya at one")
+  }
+
+  /// A pull that’s let go of early leaves them where they were.
+  func testHalfAPull() {
+    app.buttons["People"].tap()
+    press("Sam")
+    sees("Aviemore, snowing")
+    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+    from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.4)
+    sees("Aviemore, snowing")
+    XCTAssertTrue(app.textFields.firstMatch.exists || app.textViews.firstMatch.exists)
+  }
+
+  // MARK: - On a page
+
+  func testTodayIsScrolledAndTicked() {
+    let first = words("Review the plans"), was = first.frame.minY
+    app.swipeUp()
+    XCTAssertLessThan(first.exists ? first.frame.minY : -1, was, "it didn’t scroll")
+    let task = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Water the tomatoes")).firstMatch
+    for _ in 0..<4 where !(task.exists && task.isHittable && task.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: .slow) }
+    XCTAssertTrue(task.isHittable)
+    tick("Water the tomatoes").tap()
+    XCTAssertTrue(says("press tick:t2"), told)
+  }
+
+  func testATaskIsTakenSideways() {
+    let task = words("Call the builder")
+    for _ in 0..<5 where !(task.exists && task.isHittable && task.frame.maxY < app.frame.height * 0.75) { app.swipeUp(velocity: .slow) }
+    let at = task.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: 230, dy: 0)))
+    XCTAssertTrue(says("press done:t1") || says("press later:t1"), told)
+  }
+
+  func testTheSunIsMoved() {
+    let sun = app.sliders["Time of day"].exists ? app.sliders["Time of day"] : app.descendants(matching: .any)["Time of day"]
+    XCTAssertTrue(sun.waitForExistence(timeout: 5))
+    let was = sun.value as? String, from = sun.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
+    from.press(forDuration: 0.1, thenDragTo: sun.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.5)
+    XCTAssertNotNil(was)
+    sees("Lunch with Priya at one")
+  }
+
+  func testAMessageIsTypedAndSent() {
+    app.buttons["People"].tap()
+    press("Sam")
+    let box = app.textViews["Message"].exists ? app.textViews["Message"] : app.textFields["Message"]
+    XCTAssertTrue(box.waitForExistence(timeout: 5))
+    box.tap()
+    box.typeText("See you there")
+    app.buttons["Send"].tap()
+    XCTAssertTrue(says("press say See you there"), told)
+  }
+
+  func testASwitchIsPressed() {
+    press("Settings")
+    let its = app.switches["The valley"].exists ? app.switches["The valley"] : app.switches.firstMatch
+    XCTAssertTrue(its.waitForExistence(timeout: 5))
+    its.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertTrue(says("press", " off"), told)
+  }
+
+  /// Turned on its side and back, on the page with the most on it.
+  func testOnItsSide() {
+    XCUIDevice.shared.orientation = .landscapeLeft
+    sees("Lunch with Priya at one")
+    XCTAssertTrue(app.buttons["People"].isHittable)
+    XCUIDevice.shared.orientation = .portrait
+    sees("Lunch with Priya at one")
+  }
+
+  // MARK: -
+
+  private var told: String { app.staticTexts["heard"].label }
+
+  private func says(_ start: String, _ end: String = "") -> Bool {
+    let its = NSPredicate(format: "identifier == 'heard' AND label BEGINSWITH %@ AND label ENDSWITH %@", start, end)
+    return app.staticTexts.matching(its).firstMatch.waitForExistence(timeout: 5)
+  }
+  private func words(_ text: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND identifier != 'heard'", text)).firstMatch
+  }
+  private func sees(_ text: String, line: UInt = #line) {
+    let its = words(text)
+    XCTAssertTrue(its.waitForExistence(timeout: 12), "“\(text)” isn’t there. Told: \(told)", line: line)
+    // (a page on its way in from the side isn’t there yet)
+    let till = Date().addingTimeInterval(6)
+    while Date() < till, !its.exists || its.frame.minX < -1 || its.frame.minX > app.frame.width - 10 { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+  }
+  private func press(_ text: String, line: UInt = #line) {
+    let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    XCTAssertTrue(its.waitForExistence(timeout: 8), "nothing to press called “\(text)”", line: line)
+    its.tap()
+  }
+  private func tick(_ title: String) -> XCUIElement {
+    let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title))
+    return its.count > 1 ? its.element(boundBy: 0) : its.firstMatch
+  }
+  private var back: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).firstMatch }
+  private func pullFromTheEdge() {
+    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+    from.press(forDuration: 0.05, thenDragTo: to)
+  }
+}
