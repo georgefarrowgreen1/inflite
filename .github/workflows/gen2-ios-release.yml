@@ -28,12 +28,12 @@ jobs:
     uses: ./.github/workflows/gen2-ios.yml
     with:
       only: ${{ inputs.app || 'InFlite' }}
-      mac: macos-15
+      mac: macos-15-intel
   send:
     name: Send ${{ inputs.app || 'InFlite' }}
     needs: checks
-    # (macos-15-intel has the same Xcodes, for when GitHub is short of these. On 29 December 2026 it was short of each in turn.)
-    runs-on: macos-15
+    # (macos-15 has the same Xcodes, for when GitHub is short of these. On 29 December 2026 it was short of each in turn.)
+    runs-on: macos-15-intel
     timeout-minutes: 45
     environment: inflite2-app-store
     env:
