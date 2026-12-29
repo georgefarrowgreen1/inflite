@@ -26,6 +26,8 @@ defaults:
 jobs:
   checks:
     uses: ./.github/workflows/gen2-ios.yml
+    with:
+      only: ${{ inputs.app || 'InFlite' }}
   send:
     name: Send ${{ inputs.app || 'InFlite' }}
     needs: checks

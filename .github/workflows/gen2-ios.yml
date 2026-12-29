@@ -3,6 +3,10 @@ name: InFlite for iPhone checks
 # Nothing is signed, and nothing leaves the machine but that picture.
 on:
   workflow_call:
+    inputs:
+      # (what's being sent to Apple waits for a Mac for itself, and not for one for the other app too)
+      only:
+        type: string
   workflow_dispatch:
   pull_request:
     paths: &paths
@@ -30,14 +34,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - scheme: InFlite
-            config: LiveDebug
-          - scheme: InFlite Next
-            config: StagingDebug
+        scheme: ${{ fromJSON(inputs.only && format('["{0}"]', inputs.only) || '["InFlite", "InFlite Next"]') }}
     env:
       SCHEME: ${{ matrix.scheme }}
-      CONFIG: ${{ matrix.config }}
+      CONFIG: ${{ matrix.scheme == 'InFlite Next' && 'StagingDebug' || 'LiveDebug' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -104,7 +104,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: iphone-${{ matrix.config }}
+          name: iphone-${{ env.CONFIG }}
           path: |
             ${{ runner.temp }}/pictures
             ${{ runner.temp }}/build.log
