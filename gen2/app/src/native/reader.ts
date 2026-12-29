@@ -3,13 +3,14 @@
 // here is said as its shapes and words, so that it's drawn there too. What it can't read (a map, a letter, somewhere to write by hand) makes it say so, and the web page shows.
 import { pathOf, wayOf } from './path.ts';
 import { chartOf, done, mapped } from './chart.ts';
+import { ENGINE, enginePart, setsOff, type Tools } from './engine.ts';
 import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
-export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined }
+export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined }
 
 const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
 const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
@@ -98,11 +99,11 @@ export function read(root: Element, eyes: Eyes): Read {
     }; go(e, {}); if (out[0]) out[0].t = out[0].t.trimStart(); const last = out.at(-1); if (last) last.t = last.t.trimEnd(); return out.filter((r) => r.t);
   }
 
-  function field(box: Element): Part[] {
-    const e = (box.matches(FIELD) ? box : box.querySelector(FIELD)) as Typed | null, seg = box.querySelector('.i-seg'), label = said(box.querySelector('label:not(.i-in), .i-lab, legend')) || (e ? tidy(box.querySelector('label')?.textContent ?? '') || called(e) || e.getAttribute('placeholder') || '' : '');
+  function field(box: Element, name?: string): Part[] {
+    const e = (box.matches(FIELD) ? box : box.querySelector(FIELD)) as Typed | null, seg = box.querySelector('.i-seg'), label = name || said(box.querySelector('label:not(.i-in), .i-lab, legend')) || (e ? tidy(box.querySelector('label')?.textContent ?? '') || called(e) || e.getAttribute('placeholder') || '' : '');
     const error = said(box.querySelector('.i-err')), hint = tidy([...box.querySelectorAll('.i-hint')].map(said).join(' ')); if (seg) return [{ ...choose(seg), title: label } as Part, ...(error || hint ? [say(error || hint, { quiet: true, ...(error ? { tone: 'bad' as const } : {}) })] : [])]; if (!e) return inner(box);
     const its = { label, ...(error ? { error } : {}), ...(hint ? { hint } : {}), ...(off(e) ? { off: true } : {}) };
-    if (e.localName === 'select') { const every = [...(e as unknown as HTMLSelectElement).options], it = can('pick', label, (v) => { if (v !== undefined) typeIn(e, v); }); return [{ id: it, k: 'pick', ...its, on: e.value, items: every.filter((o) => !o.hidden).map((o) => ({ id: o.value, label: tidy(o.label) })) }]; }
+    if (e.localName === 'select') { const every = [...(e as unknown as HTMLSelectElement).options], it = can('pick', label, (v) => { if (v !== undefined) typeIn(e, v); }); return [{ id: it, k: 'pick', ...its, on: e.value, items: every.filter((o) => o.selected || !o.hidden && !o.disabled).map((o) => ({ id: o.value, label: tidy(o.label) })) }]; }
     if (e.type === 'range') { const it = can('slide', label, (v) => { if (v !== undefined) typeIn(e, v); }), n = (k: string, or: number) => { const v = Number.parseFloat(e.getAttribute(k) ?? ''); return Number.isFinite(v) ? v : or; }; return [{ id: it, k: 'slide', ...its, value: Number(e.value), from: n('min', 0), to: n('max', 100), step: n('step', 1), ...(e.getAttribute('aria-valuetext') ? { says: e.getAttribute('aria-valuetext')! } : {}) }]; }
     const it = can('type', label, (v) => { if (v !== undefined) typeIn(e, v); }); does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
     return [{ id: it, k: 'input', ...its, kind: e instanceof HTMLTextAreaElement ? 'long' : (e.type as 'text'), value: e.value, ...max, ...(e.placeholder ? { holds: e.placeholder } : {}), ...(e.getAttribute('autocomplete') ? { fill: e.getAttribute('autocomplete')! } : {}), ...(e.inputMode ? { keys: e.inputMode } : {}), ...(e instanceof HTMLInputElement && e.min ? { min: e.min } : {}), ...(e instanceof HTMLInputElement && e.max ? { max: e.max } : {}), ...(after ? { after } : {}) }];
@@ -160,12 +161,15 @@ export function read(root: Element, eyes: Eyes): Read {
   const list = (rows: Row[]): Part[] => rows.length ? [{ id: id('list', rows[0]!.title), k: 'list', rows }] : [];
   const acts = (all: Act[]): Part[] => all.length ? [{ id: id('acts', all[0]!.label), k: 'acts', acts: all }] : [];
 
+  const tools: Tools | null = root.matches(ENGINE) ? { part, inner, act, acts, list, add, can, id, press, field, called, unseen: (e) => !!unseen(e), say, said, draws: (c) => eyes.draws?.(c), lose: (w) => { lost.push(w); } } : null;
+
   function part(e: Element): Part[] {
     if (e !== own && has(e, 'i-title') && !unseen(e)) { const t = said(e.querySelector('h1')), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return t ? [{ id: id('head', t), k: 'head', text: t, ...(its.length ? { acts: its } : {}) }] : acts(its); }
     if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
     // (the app has its own bold, lists and links over its keyboard)
     if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
     if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
+    if (tools) { const its = enginePart(e, tools); if (its) return its; }
     if (e.matches('.i-mail-to')) return [to(e)];
     // (over what's said about it, however the page has them)
     if (has(e, 'i-map-beside')) { const map = e.querySelector('.i-map'), about = e.querySelector('.i-map-panel-in'); return [...(map ? part(map) : []), ...(about ? inner(about) : [])]; }
@@ -207,8 +211,8 @@ export function read(root: Element, eyes: Eyes): Read {
     return inner(e);
   }
 
-  const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
+  const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2') ?? root.querySelector('h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
   const says = dialog ? '' : said(its?.querySelector(':scope > p')), corner: Act[] = []; if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
-  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of inner(c)) add(parts, p); return { title, parts, acts: [], does, waiting, lost }; }
+  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools ? part(c) : inner(c)) add(parts, p); const off = tools && setsOff(root); return { title, parts, acts: off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [], does, waiting, lost }; }
   return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };
 }

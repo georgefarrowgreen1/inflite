@@ -27,7 +27,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPagesReadOffTheWebAreAllDrawn() throws {
-    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu", "read-write", "read-who", "read-chart"] {
+    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu", "read-write", "read-who", "read-chart", "read-garage"] {
       let one = try paper(name)
       XCTAssertFalse(one.parts.isEmpty, name)
       func look(_ parts: [Part]) {

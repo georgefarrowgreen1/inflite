@@ -75,11 +75,13 @@ export type Part = { id: string } & (
   | { k: 'head'; text: string; says?: string; href?: string; press?: string; acts?: Act[] }
   /** A map that can be moved, and what's on it can be pressed, dragged and put there: `chart.ts` says what comes back. */
   | ({ k: 'chart'; label: string } & Chart)
+  /** (3) Astra's bike and rider, which the app draws from the engine's own record of them, in base 64. Turned about, it says which way it's left: `{id, value: '120'}`. */
+  | { k: 'model'; says: string; record: string; /** degrees round it */ angle: number; /** all, bike, rider or fit (from over it) */ focus: string }
   /** What's being written, a line at a time (`lines.ts`): its bold, its lists and where its words lead are the app's own to change, and it says it all again as it does. */
   | { k: 'write'; label: string; holds?: string; lines: WroteLine[] }
   /** Who it's to: each can be taken out by its `id`, and `options` are people they know who are like what's typed. */
   | { k: 'people'; label: string; items: { id: string; label: string; bad?: boolean }[]; value: string; options: { id: string; label: string; detail?: string }[]; error?: string; acts?: Act[] }
-  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string }
+  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string }
   | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
   | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }
   | { k: 'note'; text: string; bad?: boolean; acts?: Act[] }

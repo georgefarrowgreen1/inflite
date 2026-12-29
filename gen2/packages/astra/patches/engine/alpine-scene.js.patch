@@ -8,6 +8,13 @@ diff --git a/engine/alpine-scene.js b/engine/alpine-scene.js
 +import {sceneAt} from "./files.js";
  import {VOLCANO,volcano,volcanoBridge,isLavaPass,chamber,branch,circuits,wrap,fork,earthJunction,left,portal,traffic,village,publicRoads,installCourse,IMPORTED,roadSurface,markingProfile,windFlow,at,travel,roads,shore,clamp,smooth,mix,TAU,PI,partChoices,rearTeeth} from "./alpine-course.js";
  
+@@ -11,5 +12,5 @@ import {pointAt,plant,destinationAtlas,guideRoad,guideArrows,guideAdvance,boardw
+ import {add,sub,mul,unit,cross,UP,WHITE,Mesh} from "./alpine-mesh.js";
+ import {carbon,alloy,skin,paint,helmet,kits,complexions,between,across,limb,cogProfiles,chainPath,cyclingRig,bikeGeometry,riderGeometry,
+-  ACTOR_LAYOUT,ACTOR_STRIDE,actorStore,actorValues,packActor,pelotonBatches} from "./alpine-rider.js";
++  ACTOR_LAYOUT,ACTOR_STRIDE,ACTOR_BYTES,actorStore,actorValues,packActor,pelotonBatches} from "./alpine-rider.js";
+ export {kitColour,skinColour,chainPath,spinePoint,elbowCue,cyclingRig,bikeGeometry,riderGeometry} from "./alpine-rider.js";
+ 
 @@ -1121,5 +1122,5 @@ export function streaming(tiles,economy){
    }
    try{
@@ -15,7 +22,39 @@ diff --git a/engine/alpine-scene.js b/engine/alpine-scene.js
 +    worker=new Worker(sceneAt(),{type:"module",name:"alpine-landscape"});
      worker.onerror=worker.onmessageerror=close;
      if(indexed)worker.postMessage({course:indexed.source});
-@@ -2368,5 +2369,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
+@@ -2237,6 +2238,18 @@ async function startRenderer(canvas,atlasBytes,studio,progressive,choice,forced=
+ }
+ 
++// The rider and bike as one Actor record, for whoever draws them themselves (the
++// iPhone app): the same person as the studio's, on the same flat floor.
++export function garageRecord(kit,style={}){
++  const p={x:0,y:0,z:0,fx:0,fz:-1,grade:0,bend:0},pose={angle:PI*.25,rpm:0,stand:0,spin:0,tuck:0};
++  const person={p,r:{edge:0,speed:0,s:0,outfit:kit,pose,style},kit:kit[0],tuck:0,lane:0,depth:0};
++  placeBike(person,true,true);
++  return packActor(new Float32Array(ACTOR_BYTES/4),0,actorValues(person,{reduced:true,suspension}));
++}
++
+ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
+   let studio,observer,closed=false,frame;
++  // What it's a picture of, on the canvas itself, and that it's changed.
++  const say=()=>{canvas.astraModel={kit:kit.slice(),style:{...style},angle,focus,record:()=>garageRecord(kit,style)};canvas.dispatchEvent(new Event("mapped",{bubbles:true}));};
++  say();
+   function draw(){
+     if(!closed&&studio)try{studio.update(kit,style,angle,focus);}catch{lost();}
+@@ -2255,4 +2268,5 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
+     if(closed)return;
+     kit=next;style=custom;angle=yaw;focus=part;
++    say();
+     if(!frame)frame=requestAnimationFrame(()=>{frame=null;draw();});
+   }};
+@@ -2286,5 +2300,5 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
+       if(closed)return;
+       try{
+-        if(e.fresh){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;}
++        if(e.fresh){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;say();}
+         ready(renderer(canvas,null,true));
+         canvas.addEventListener("webglcontextlost",lost);
+@@ -2368,5 +2382,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
    function spawn(target,kind){
      try{
 -      worker=new Worker(new URL("./alpine-scene.js",import.meta.url),{type:"module"});

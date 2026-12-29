@@ -94,8 +94,10 @@ targets:
       - path: Health
       - path: Kit
       - path: Native
-        excludes: [NATIVE.md, Valley/Ground]
+        excludes: [NATIVE.md, Valley/Ground, Model/Shape]
       - path: Native/Valley/Ground
+        buildPhase: resources
+      - path: Native/Model/Shape
         buildPhase: resources
       # (made-up pages, to look at: a Debug build only)
       - path: Fixtures/papers
@@ -275,6 +277,11 @@ targets:
       - path: Native/Valley/ValleyRenderer.swift
       - path: Native/Valley/Valley.metal
       - path: Native/Valley/Ground
+        buildPhase: resources
+      - path: Native/Model/ModelPlaces.swift
+      - path: Native/Model/ModelRenderer.swift
+      - path: Native/Model/Model.metal
+      - path: Native/Model/Shape
         buildPhase: resources
       - path: Fixtures
         buildPhase: resources

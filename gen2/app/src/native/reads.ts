@@ -5,14 +5,15 @@ import { render, h } from 'preact';
 import { Glyph, glyphNames } from '@inflite/ui';
 import type { Does } from './made.ts';
 import type { Paper } from './paper.ts';
-import { read, type Eyes, type Read } from './reader.ts';
+import { ENGINE, STUDIO } from './engine.ts';
+import { inked, read, type Eyes, type Read } from './reader.ts';
 
 /** Where what's open over a page is said to be. */
 export const SHEET = '/~over';
 export interface Reads {
   /** What's on this page. Null: it can't all be read, so it's the web's own that shows. */ page: (paper: Omit<Paper, 'at'> | null, does: Does) => void;
   /** What's open over it. Null: nothing is. False: something that can't be read. */ over: (paper: Omit<Paper, 'at'> | null | false, does: Does) => void;
-  /** Whether this page is one to be read. */ wanted: () => boolean; pic: (key: string, src: string) => void;
+  /** Whether this page is one to be read. */ wanted: () => boolean; pic: (key: string, src: string) => void; /** a drawing that's made already */ drawn?: (key: string, jpeg: Blob) => void;
 }
 const OPEN = 'dialog[open]', MENU = '.i-pop[role="menu"]', FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea';
 let names: Map<string, string> | undefined;
@@ -27,17 +28,26 @@ export function keyFor(src: string): string { let a = 5381, b = 52711; for (let 
 /** What's read, as a paper. Nothing in it that's undefined, and nothing said of it but what's there. */
 export const paperOf = (r: Read, o: { menu?: boolean; focus?: string } = {}): Omit<Paper, 'at'> => ({ title: r.title, ...(r.says ? { says: r.says } : {}), look: 'plain', parts: r.parts, ...(r.acts.length ? { acts: r.acts } : {}), ...(r.waiting ? { waiting: true } : {}), ...(o.menu ? { menu: true } : {}), ...(o.focus ? { focus: o.focus } : {}) });
 
+/** Whether Astra's setting up a ride, or its garage, which is a page of its own. */
+export const studioOpen = (): boolean => !!document.querySelector(`${STUDIO}[open]`);
 /** Begins. What it gives back reads it all again at once, for whatever's about to be pressed, or stops. */
 export function reading(to: Reads): { now: () => void; soon: () => void; stop: () => void } {
-  const eyes: Eyes = { glyph, pic: (img) => { const src = img.currentSrc || img.src; if (!src || !img.complete || !img.naturalWidth) return undefined; const key = keyFor(src); to.pic(key, src); return key; } };
+  /** A flat drawing, over what's behind it, as the picture it is just now. One that's drawn in 3D has none to give. */
+  const draws = (c: HTMLCanvasElement): string | undefined => {
+    const flat = c.getContext('2d'); if (!flat || !c.width || !c.height) return undefined; let under: Element | null = c, ground: string | undefined; while (under && !(ground = inked(getComputedStyle(under).backgroundColor))) under = under.parentElement;
+    const by = Math.min(1, 720 / Math.max(c.width, c.height)), on = new OffscreenCanvas(Math.max(1, Math.round(c.width * by)), Math.max(1, Math.round(c.height * by))), x = on.getContext('2d')!; if (ground) { x.fillStyle = ground; x.fillRect(0, 0, on.width, on.height); } x.drawImage(c, 0, 0, on.width, on.height);
+    const all = x.getImageData(0, 0, on.width, on.height).data, step = Math.max(4, Math.floor(all.length / 4 / 20000) * 4); let a = 5381; for (let i = 0; i < all.length; i += step) a = Math.imul(a, 33) ^ (all[i]! << 16 | all[i + 1]! << 8 | all[i + 2]!);
+    const key = `read:drawn-${(a >>> 0).toString(36)}`; if (to.drawn) void on.convertToBlob({ type: 'image/jpeg', quality: .85 }).then((b) => to.drawn!(key, b)); return key;
+  };
+  const eyes: Eyes = { glyph, pic: (img) => { const src = img.currentSrc || img.src; if (!src || !img.complete || !img.naturalWidth) return undefined; const key = keyFor(src); to.pic(key, src); return key; }, draws };
   let due: ReturnType<typeof setTimeout> | undefined, was = 0, at = '', since = 0, typing: Element | null = null;
   /** What they'd have been typing in: it's the app's own keyboard that's wanted, so this page lets go of it. */
   const focusOf = (root: Element, r: Read): string | undefined => { const on = typing; if (!on || !root.contains(on)) return undefined; const all = [...root.querySelectorAll(FIELD)].filter((x) => x.getClientRects().length), n = all.indexOf(on), ids: string[] = []; const go = (ps: Read['parts']) => { for (const p of ps) { if (p.k === 'input' || p.k === 'people') ids.push(p.id); if ('parts' in p) go(p.parts); } }; go(r.parts); return ids.length === all.length ? ids[n] : undefined; };
   function look(): void {
-    clearTimeout(due); due = undefined; was = performance.now(); const over = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
-    if (over) { if (!over.matches('.i-sheet')) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(paperOf(r, { focus: focusOf(over, r) }), { ...r.does, close: () => { const c = over.querySelector<HTMLElement>(':scope > header .i-round'); if (c) c.click(); else over.dispatchEvent(new Event('cancel', { cancelable: true })); } }); } }
+    clearTimeout(due); due = undefined; was = performance.now(); const top = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), studio = top?.matches(STUDIO) ? top : null, over = studio ? undefined : top, menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+    if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(paperOf(r, { focus: focusOf(over, r) }), { ...r.does, close: () => { const c = over.querySelector<HTMLElement>(':scope > header .i-round, header button[aria-label="Close"], button[aria-label="Close"]'); if (c) c.click(); else over.dispatchEvent(new Event('cancel', { cancelable: true })); } }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {});
-    if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main'), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
+    if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = document.querySelector<HTMLElement>(`${STUDIO}[open]`) ?? (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
     const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;
     // (a page that's on its way has a moment to come before it's said to be waiting, and one that has nothing on it at all isn't one to draw)
     if (none && !r.waiting && !r.title) { if (was - since > 1500) to.page(null, {}); else soon(300); return; } if (none && r.waiting && was - since < 350) { soon(120); return; }

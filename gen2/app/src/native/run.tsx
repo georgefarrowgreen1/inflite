@@ -1,6 +1,6 @@
 // Keeps the iPhone app's own pages going: runs the maker of whatever page this one is at, and of Today, which is kept ready; hands the app
 // what they say; and does what's pressed there. Only fetched in the app (native.ts), and only while its own pages are used.
-import { small } from './small.ts';
+import { base64, small } from './small.ts';
 import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
@@ -13,7 +13,8 @@ import { daily, glassy } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
-import { SHEET, reading } from './reads.ts';
+import { STUDIO } from './engine.ts';
+import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
 import { tell } from './tiles.ts';
 import { WAY_IN, wayIn } from './way-in.ts';
@@ -26,6 +27,8 @@ function over(paper: Omit<Paper, 'at'> | null, what: Does): void { const json = 
 /** Reading this page (reads.ts), where the app draws whatever's read. */
 let reads: ReturnType<typeof reading> | undefined, blind = false;
 const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }), said: (text, act) => tellApp(text, act) }, () => plain(at.peek().path), (text) => [...document.querySelectorAll('.i-toast span')].some((x) => x.textContent === text), unsay);
+/** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
+let held: string | undefined;
 /** The pages this one's got to as well: until then, the app shows the page as it kept it. Something pressed on it by then waits for this one, and five seconds at most. */
 const ready = new Set<string>(); let early: { path: string; id: string; value?: string; wait: ReturnType<typeof setTimeout> } | undefined;
 const forget = () => { if (early) clearTimeout(early.wait); early = undefined; }, late = () => { const e = early; forget(); if (e) void does.get(e.path)?.[e.id]?.(e.value); };
@@ -38,6 +41,8 @@ export const sendPic: SendPic = (key, src) => {
     await ask('native.pic', { key, jpeg: await small(src) });
   })().catch(() => { pics.delete(key); });
 };
+/** One that's made already, as big as it's to be. */
+const sendMade = (key: string, jpeg: Blob): void => { if (pics.has(key)) return; pics.add(key); void jpeg.arrayBuffer().then((b) => ask('native.pic', { key, jpeg: base64(new Uint8Array(b)) })).catch(() => { pics.delete(key); }); };
 /** Something said in passing, with a way to undo it: over the app's own page, where this one's can't be seen. */
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
@@ -56,8 +61,9 @@ function watch(): void {
 /** Something pressed on one of the app's pages, or typed on it. */
 export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
   // (what's read is read again first, unless it's typing: it's what's there now that's pressed)
-  if (reads && (path === SHEET || !isNative(path))) { if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { overSaid = 'shut'; reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) { forget(); early = { path, id, ...(value === undefined ? {} : { value }), wait: setTimeout(late, 5000) }; return; } void does.get(path)?.[id]?.(value); }
-export const wentBack = (): void => { back(); };
+  if (reads && (path === SHEET || path === held || !isNative(path))) { if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { overSaid = 'shut'; reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) { forget(); early = { path, id, ...(value === undefined ? {} : { value }), wait: setTimeout(late, 5000) }; return; } void does.get(path)?.[id]?.(value); }
+// (Astra's own screens are left as they're left there, so that what's changed is kept)
+export const wentBack = (): void => { const x = held && document.querySelector<HTMLElement>(`${STUDIO}[open] .rr-close`); if (x) x.click(); else back(); };
 
 /** Which of NATIVE it is, and its `:id`. */
 export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string } | null {
@@ -68,7 +74,7 @@ class Safe extends Component<{ path: string; children?: ComponentChildren }> { o
 function One({ url, shows }: { url: string; shows: boolean }) {
   const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && PAGES[f.way], live = useRef(true);
   useEffect(() => { live.current = true; ready.delete(path); if (!open) { none(path); return; } void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => none(path)); return () => { live.current = false; ready.delete(path); if (early?.path === path) forget(); }; }, [path, open]);
-  if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d) => { if (live.current) said(path, p, d); }} /></Safe>;
+  if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d) => { if (live.current && (p || path !== held)) said(path, p, d); }} /></Safe>;
 }
 /** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
 let inSaid: string | undefined;
@@ -82,8 +88,8 @@ function All() {
   useEffect(() => { if (on && !isNative(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);
-    reads = reading({ wanted: () => !isNative(here()) && !tv.peek().on, page: (p, d) => { const path = here(); if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic });
-    return () => { reads?.stop(); reads = undefined; blind = false; over(null, {}); watched(); };
+    reads = reading({ wanted: () => { const yes = !tv.peek().on && (!isNative(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
+    return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
   useEffect(() => { if (on) return; cover.clear(); does.clear(); }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows /></> : null;

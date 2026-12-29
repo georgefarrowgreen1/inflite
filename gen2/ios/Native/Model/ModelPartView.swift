@@ -1,0 +1,191 @@
+import Metal
+import QuartzCore
+import SwiftUI
+
+/// Astra’s bike and rider, turned about with a finger. Which way they’re left is the page’s to keep.
+struct ModelPartView: View {
+  let part: ModelPart
+  let id: String
+  /// Which way they’re turned here, while it isn’t what the page has.
+  @State private var mine: Double?
+  @State private var from: Double?
+  @EnvironmentObject private var native: Native
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var angle: Double { mine ?? part.angle }
+
+  var body: some View {
+    Turning(record: part.record, focus: part.focus, angle: angle, still: still)
+      .frame(height: 330)
+      .background { ground }
+      .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+      .contentShape(Rectangle())
+      // (up and down are the page’s own)
+      .gesture(
+        DragGesture(minimumDistance: 12)
+          .onChanged { drag in
+            let start = from ?? angle
+            from = start
+            mine = start - Double(drag.translation.width) * 0.6
+          }
+          .onEnded { drag in
+            let start = from ?? angle
+            from = nil
+            left(start - Double(drag.predictedEndTranslation.width) * 0.6)
+          }
+      )
+      .onChange(of: part.angle) { _, _ in if from == nil { mine = nil } }
+      .accessibilityElement()
+      .accessibilityLabel(part.says)
+      .accessibilityValue(Text("Turned \(ModelSums.whole(angle)) degrees"))
+      .accessibilityAdjustableAction { way in left(angle + (way == .increment ? 30 : -30)) }
+      .accessibilityIdentifier("model")
+  }
+
+  private func left(_ angle: Double) {
+    let now = ModelSums.whole(angle)
+    // (gone on from where it is, the short way)
+    let to = self.angle + ModelSums.turn(self.angle, Double(now))
+    withAnimation(still ? nil : .easeOut(duration: 0.5)) { mine = to }
+    native.press(id, value: String(now))
+  }
+
+  private var ground: some View {
+    RadialGradient(
+      colors: [Color(red: 0.25, green: 0.47, blue: 0.52), Color(red: 0.09, green: 0.2, blue: 0.27), Color(red: 0.03, green: 0.08, blue: 0.13)], center: UnitPoint(x: 0.5, y: 0.42),
+      startRadius: 10, endRadius: 330)
+  }
+}
+
+/// (each step of the way round is drawn)
+private struct Turning: View, Animatable {
+  let record: Data
+  let focus: String
+  var angle: Double
+  let still: Bool
+
+  var animatableData: Double {
+    get { angle }
+    set { angle = newValue }
+  }
+  var body: some View { ModelCanvasView(record: record, focus: focus, angle: angle, still: still) }
+}
+
+private struct ModelCanvasView: UIViewRepresentable {
+  let record: Data
+  let focus: String
+  let angle: Double
+  let still: Bool
+
+  func makeUIView(context: Context) -> ModelCanvas {
+    let view = ModelCanvas(frame: .zero)
+    view.take(record, focus, angle, still: true)
+    return view
+  }
+  func updateUIView(_ view: ModelCanvas, context: Context) { view.take(record, focus, angle, still: still) }
+}
+
+/// One of them is made, the first time it’s wanted, and kept.
+@MainActor private enum ModelStage {
+  static var making: Task<ModelRenderer?, Never>?
+  static func renderer() async -> ModelRenderer? {
+    let task = making ?? Task.detached(priority: .userInitiated) { try? ModelRenderer.make() }
+    making = task
+    return await task.value
+  }
+}
+
+@MainActor private final class ModelCanvas: UIView {
+  private let picture = CAMetalLayer()
+  private var renderer: ModelRenderer?
+  private var record = Data()
+  private var angle = 0.0
+  /// Where it’s seen from, and where it’s on its way to.
+  private var seen = ModelSums.View("all")
+  private var from = ModelSums.View("all")
+  private var to = ModelSums.View("all")
+  private var began: CFTimeInterval?
+  private var link: CADisplayLink?
+  private var isShown = false
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    isUserInteractionEnabled = false
+    isAccessibilityElement = false
+    picture.pixelFormat = ModelRenderer.format
+    picture.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+    picture.isOpaque = false
+    picture.opacity = 0
+    layer.addSublayer(picture)
+  }
+  required init?(coder: NSCoder) { return nil }
+
+  func take(_ record: Data, _ focus: String, _ angle: Double, still: Bool) {
+    let next = ModelSums.View(focus)
+    if next != to {
+      from = seen
+      to = next
+      began = still ? nil : CACurrentMediaTime()
+      if still { seen = next }
+    } else if record == self.record, angle == self.angle, isShown {
+      return
+    }
+    self.record = record
+    self.angle = angle
+    wake()
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil else {
+      link?.invalidate()
+      link = nil
+      return
+    }
+    guard renderer == nil else { return wake() }
+    Task { [weak self] in
+      let made = await ModelStage.renderer()
+      self?.renderer = made
+      self?.wake()
+    }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let scale = window?.screen.scale ?? traitCollection.displayScale
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    picture.frame = bounds
+    picture.contentsScale = scale
+    picture.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+    CATransaction.commit()
+    wake()
+  }
+
+  /// It’s drawn at the screen’s next turn, and at each after it while it’s on its way somewhere.
+  private func wake() {
+    guard link == nil, window != nil, renderer != nil, bounds.width > 1 else { return }
+    let link = CADisplayLink(target: self, selector: #selector(tick))
+    link.add(to: .main, forMode: .common)
+    self.link = link
+  }
+
+  @objc private func tick(_ link: CADisplayLink) {
+    if let began {
+      let part = min(1, max(0, (link.targetTimestamp - began) / 0.55))
+      seen = from.towards(to, 1 - pow(1 - part, 3))
+      if part == 1 { self.began = nil }
+    }
+    if began == nil {
+      link.invalidate()
+      self.link = nil
+    }
+    guard let renderer, picture.drawableSize.width > 1, let drawable = picture.nextDrawable() else { return }
+    let shape = Double(picture.drawableSize.width / picture.drawableSize.height)
+    renderer.draw(record, ModelSums.eye(seen, angle: angle, shape: shape), rider: to != ModelSums.View("bike"), on: drawable.texture) { $0.present(drawable) }
+    if !isShown {
+      isShown = true
+      picture.opacity = 1
+    }
+  }
+}

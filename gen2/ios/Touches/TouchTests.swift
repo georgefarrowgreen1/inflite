@@ -85,6 +85,18 @@ import XCTest
     XCTAssertTrue(app.buttons["See the map larger"].waitForExistence(timeout: 5))
   }
 
+  func testTheBikeIsTurnedAbout() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "read-garage"]
+    app.launch()
+    let model = app.descendants(matching: .any)["model"].firstMatch
+    XCTAssertTrue(model.waitForExistence(timeout: 20))
+    model.swipeLeft()
+    XCTAssertTrue(says("press turn:rider"), told)
+    app.buttons["Bike"].firstMatch.tap()
+    XCTAssertTrue(says("press choose:Inspect model"), told)
+  }
+
   func testTheWayIn() {
     app.terminate()
     app.launchArguments = ["-IFGallery", "sign-in"]

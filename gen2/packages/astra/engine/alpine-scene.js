@@ -11,7 +11,7 @@ import {pointAt,plant,destinationAtlas,guideRoad,guideArrows,guideAdvance,boardw
 
 import {add,sub,mul,unit,cross,UP,WHITE,Mesh} from "./alpine-mesh.js";
 import {carbon,alloy,skin,paint,helmet,kits,complexions,between,across,limb,cogProfiles,chainPath,cyclingRig,bikeGeometry,riderGeometry,
-  ACTOR_LAYOUT,ACTOR_STRIDE,actorStore,actorValues,packActor,pelotonBatches} from "./alpine-rider.js";
+  ACTOR_LAYOUT,ACTOR_STRIDE,ACTOR_BYTES,actorStore,actorValues,packActor,pelotonBatches} from "./alpine-rider.js";
 export {kitColour,skinColour,chainPath,spinePoint,elbowCue,cyclingRig,bikeGeometry,riderGeometry} from "./alpine-rider.js";
 
 const {sin,cos,sqrt,abs,floor,hypot,min,max,exp}=Math;
@@ -2237,8 +2237,20 @@ async function startRenderer(canvas,atlasBytes,studio,progressive,choice,forced=
   return renderer(canvas,atlasBytes,studio,progressive,glDevice(canvas,studio,forced));
 }
 
+// The rider and bike as one Actor record, for whoever draws them themselves (the
+// iPhone app): the same person as the studio's, on the same flat floor.
+export function garageRecord(kit,style={}){
+  const p={x:0,y:0,z:0,fx:0,fz:-1,grade:0,bend:0},pose={angle:PI*.25,rpm:0,stand:0,spin:0,tuck:0};
+  const person={p,r:{edge:0,speed:0,s:0,outfit:kit,pose,style},kit:kit[0],tuck:0,lane:0,depth:0};
+  placeBike(person,true,true);
+  return packActor(new Float32Array(ACTOR_BYTES/4),0,actorValues(person,{reduced:true,suspension}));
+}
+
 export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
   let studio,observer,closed=false,frame;
+  // What it's a picture of, on the canvas itself, and that it's changed.
+  const say=()=>{canvas.astraModel={kit:kit.slice(),style:{...style},angle,focus,record:()=>garageRecord(kit,style)};canvas.dispatchEvent(new Event("mapped",{bubbles:true}));};
+  say();
   function draw(){
     if(!closed&&studio)try{studio.update(kit,style,angle,focus);}catch{lost();}
   }
@@ -2255,6 +2267,7 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
   const view={destroy,get backend(){return studio?.backend;},update(next,custom={},yaw=angle,part=focus){
     if(closed)return;
     kit=next;style=custom;angle=yaw;focus=part;
+    say();
     if(!frame)frame=requestAnimationFrame(()=>{frame=null;draw();});
   }};
   const ready=s=>{
@@ -2286,7 +2299,7 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
     },e=>{
       if(closed)return;
       try{
-        if(e.fresh){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;}
+        if(e.fresh){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;say();}
         ready(renderer(canvas,null,true));
         canvas.addEventListener("webglcontextlost",lost);
       }catch{lost();}

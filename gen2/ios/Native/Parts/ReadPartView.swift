@@ -33,6 +33,7 @@ private struct ReadPartMore: View {
     case .write(let p): WritePartView(part: p, id: part.id)
     case .people(let p): PeoplePartView(part: p, id: part.id)
     case .chart(let p): ChartPartView(part: p, id: part.id)
+    case .model(let p): ModelPartView(part: p, id: part.id)
     default: EmptyView()
     }
   }
@@ -230,7 +231,13 @@ private struct InputPartView: View {
 
   var body: some View {
     Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off) {
-      if isDate { DateField(part: part) { native.press(id, value: $0) } } else { box }
+      if part.kind == "color" {
+        ColourField(part: part) { native.press(id, value: $0) }
+      } else if isDate {
+        DateField(part: part) { native.press(id, value: $0) }
+      } else {
+        box
+      }
     }
   }
 
@@ -377,6 +384,45 @@ private struct PickPartView: View {
       .accessibilityLabel(part.label)
       .accessibilityValue(part.items.first { $0.id == part.on }?.label ?? "Nothing chosen")
     }
+  }
+}
+
+/// A colour, by Apple’s own picker. It’s said once they’ve stopped choosing, as it’s kept each time.
+private struct ColourField: View {
+  let part: InputPart
+  let tell: (String) -> Void
+  @State private var mine: Color?
+  @State private var telling: Task<Void, Never>?
+
+  var body: some View {
+    ColorPicker(selection: Binding(get: { mine ?? Color(uiColor: Self.colour(part.value)) }, set: { chose($0) }), supportsOpacity: false) {
+      Text(part.value.uppercased()).font(.body).monospaced().foregroundStyle(Ink.soft)
+    }
+    .padding(.vertical, 8)
+    .modifier(Boxed())
+    .accessibilityLabel(part.label)
+    .onChange(of: part.value) { _, _ in mine = nil }
+  }
+
+  private func chose(_ colour: Color) {
+    mine = colour
+    telling?.cancel()
+    telling = Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(350))
+      if !Task.isCancelled { tell(Self.words(UIColor(colour))) }
+    }
+  }
+  private static func colour(_ words: String) -> UIColor {
+    let n = UInt32(words.dropFirst(), radix: 16) ?? 0x808080
+    return UIColor(red: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
+  }
+  private static func words(_ colour: UIColor) -> String {
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    colour.getRed(&r, green: &g, blue: &b, alpha: nil)
+    func byte(_ x: CGFloat) -> Int { Int((min(1, max(0, x)) * 255).rounded()) }
+    return String(format: "#%02x%02x%02x", byte(r), byte(g), byte(b))
   }
 }
 

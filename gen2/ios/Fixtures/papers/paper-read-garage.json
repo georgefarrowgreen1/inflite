@@ -1,0 +1,324 @@
+{
+ "at": "/astra/garage",
+ "title": "Set up ride",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "choose:Ride settings",
+   "k": "choose",
+   "label": "Ride settings",
+   "items": [
+    {
+     "id": "0",
+     "label": "Ride"
+    },
+    {
+     "id": "1",
+     "label": "Garage"
+    },
+    {
+     "id": "2",
+     "label": "Devices"
+    },
+    {
+     "id": "3",
+     "label": "Display"
+    }
+   ],
+   "on": "1"
+  },
+  {
+   "id": "head:Rider garage",
+   "k": "head",
+   "text": "Rider garage",
+   "says": "Road · Ember"
+  },
+  {
+   "id": "turn:rider",
+   "k": "model",
+   "says": "Your rider and bike",
+   "record": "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",
+   "angle": 52,
+   "focus": "all"
+  },
+  {
+   "id": "choose:Inspect model",
+   "k": "choose",
+   "label": "Inspect model",
+   "items": [
+    {
+     "id": "0",
+     "label": "Full"
+    },
+    {
+     "id": "1",
+     "label": "Bike"
+    },
+    {
+     "id": "2",
+     "label": "Rider"
+    },
+    {
+     "id": "3",
+     "label": "Top"
+    }
+   ],
+   "on": "0"
+  },
+  {
+   "id": "figures:Estimated performance",
+   "k": "figures",
+   "items": [
+    {
+     "value": "9.0 kg",
+     "label": "Bike + kit"
+    },
+    {
+     "value": "68 psi",
+     "label": "Tyre pressure"
+    },
+    {
+     "value": "174 W",
+     "label": "Drag at 35 km/h"
+    }
+   ]
+  },
+  {
+   "id": "choose:Garage sections",
+   "k": "choose",
+   "label": "Garage sections",
+   "items": [
+    {
+     "id": "0",
+     "label": "Kit & bike"
+    },
+    {
+     "id": "1",
+     "label": "Rider setup"
+    }
+   ],
+   "on": "0"
+  },
+  {
+   "strong": true,
+   "id": "say:Quick builds",
+   "k": "say",
+   "text": "Quick builds"
+  },
+  {
+   "id": "list:Race day",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Race day",
+     "title": "Race day",
+     "detail": "Aero · 60 mm deep",
+     "press": "open:Race day"
+    },
+    {
+     "id": "row:Mountains",
+     "title": "Mountains",
+     "detail": "Climbing · 34 T",
+     "press": "open:Mountains"
+    },
+    {
+     "id": "row:Time trial",
+     "title": "Time trial",
+     "detail": "Disc · 56 T",
+     "press": "open:Time trial"
+    },
+    {
+     "id": "row:Gravel",
+     "title": "Gravel",
+     "detail": "42 mm · tan walls",
+     "press": "open:Gravel"
+    },
+    {
+     "id": "row:Endurance",
+     "title": "Endurance",
+     "detail": "32 mm · mid depth",
+     "press": "open:Endurance"
+    },
+    {
+     "id": "row:Classic",
+     "title": "Classic",
+     "detail": "Alloy · cream walls",
+     "press": "open:Classic"
+    }
+   ]
+  },
+  {
+   "id": "pick:Jersey",
+   "k": "pick",
+   "label": "Jersey",
+   "on": "0",
+   "items": [
+    {
+     "id": "0",
+     "label": "Ember"
+    },
+    {
+     "id": "1",
+     "label": "Lagoon"
+    },
+    {
+     "id": "2",
+     "label": "Iris"
+    },
+    {
+     "id": "3",
+     "label": "Gold"
+    },
+    {
+     "id": "4",
+     "label": "Sky"
+    },
+    {
+     "id": "5",
+     "label": "Rose"
+    }
+   ]
+  },
+  {
+   "id": "pick:Bike",
+   "k": "pick",
+   "label": "Bike",
+   "on": "0",
+   "items": [
+    {
+     "id": "0",
+     "label": "Road"
+    },
+    {
+     "id": "1",
+     "label": "Aero"
+    },
+    {
+     "id": "2",
+     "label": "Climbing"
+    },
+    {
+     "id": "3",
+     "label": "Time trial"
+    },
+    {
+     "id": "4",
+     "label": "Gravel"
+    },
+    {
+     "id": "6",
+     "label": "Endurance"
+    }
+   ]
+  },
+  {
+   "id": "pick:Frame colour",
+   "k": "pick",
+   "label": "Frame colour",
+   "on": "0",
+   "items": [
+    {
+     "id": "0",
+     "label": "Ember"
+    },
+    {
+     "id": "1",
+     "label": "Lagoon"
+    },
+    {
+     "id": "2",
+     "label": "Iris"
+    },
+    {
+     "id": "3",
+     "label": "Gold"
+    },
+    {
+     "id": "4",
+     "label": "Sky"
+    },
+    {
+     "id": "5",
+     "label": "Rose"
+    }
+   ]
+  },
+  {
+   "id": "pick:Wheels",
+   "k": "pick",
+   "label": "Wheels",
+   "on": "0",
+   "items": [
+    {
+     "id": "0",
+     "label": "Shallow"
+    },
+    {
+     "id": "1",
+     "label": "Deep section"
+    },
+    {
+     "id": "2",
+     "label": "Aero disc"
+    },
+    {
+     "id": "4",
+     "label": "Mid depth"
+    },
+    {
+     "id": "5",
+     "label": "Alloy classic"
+    }
+   ]
+  },
+  {
+   "id": "fold:Bike fit & paint",
+   "k": "fold",
+   "label": "Bike fit & paint",
+   "open": false,
+   "press": "fold:Bike fit & paint:2",
+   "parts": []
+  },
+  {
+   "id": "fold:Rider & custom colours",
+   "k": "fold",
+   "label": "Rider & custom colours",
+   "open": true,
+   "press": "fold:Rider & custom colours:2",
+   "parts": [
+    {
+     "id": "type:Jersey colour",
+     "k": "input",
+     "label": "Jersey colour",
+     "kind": "color",
+     "value": "#ff410f"
+    }
+   ]
+  },
+  {
+   "id": "fold:Team kit",
+   "k": "fold",
+   "label": "Team kit",
+   "open": false,
+   "press": "fold:Team kit:2",
+   "parts": []
+  },
+  {
+   "id": "list:Equal equipment · standard road bike physics",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Equal equipment · standard road bike physics",
+     "title": "Equal equipment · standard road bike physics"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "press:Ride",
+   "label": "Ride",
+   "kind": "go"
+  }
+ ]
+}

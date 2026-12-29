@@ -64,7 +64,8 @@ paper at its own path. So is **any** day and any week (`/day/2026-12-31`, `/week
   `type:Name:out` that they’ve gone on from it. `focus` is the field to type in at once.
 - **What’s over a page** (a sheet, a question, a menu) is a paper at `/~over`, `menu: true` for a menu, and `native.none { path: "/~over" }` once it’s gone. While there is one, presses are `at: "/~over"`.
   Pulling it away presses `close`. The page may answer with the sheet again, as it does to ask about something typed and not kept.
-- **What can’t be read** is left to the web page, whole, by `native.none`: Astra’s 3D garage.
+- **Astra’s own screens** (setting up a ride, the garage, the devices, the routes to choose) are the engine’s, with its own names for things: `app/src/native/engine.ts` reads them, at whatever address they’re over. Its flat drawings go as pictures (`image`). Its bike and rider are a `model`: the app draws them itself, by the engine’s own shader and shapes put into Metal (`Native/Model`, made by `npm run model`), from the record the engine says.
+- **What can’t be read** is left to the web page, whole, by `native.none`: a ride itself, which is the engine’s to draw.
 - **A map** is `chart` (`app/src/native/chart.ts`, `Sums/ChartSums.swift`, `Parts/ChartPartView.swift`): its lines, its places and where it’s looked at from. The app draws the land
   itself, and while it does the page doesn’t. What a finger does is one press of the part’s id with a few words of JSON: `point`, `tap`, `move` a place, `hold` a line and pull it.
   The page works out what that means (which line was under it, which point of it) and says the map again.

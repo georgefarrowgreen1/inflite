@@ -5,17 +5,8 @@ import type { Browser, Page } from 'playwright'; import type { Act, Paper, Part,
 import { launch } from '../../tools/browser.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 
-interface Says { do: string; path?: string; paper?: Paper }
-interface Pretend { papers: Record<string, Paper | null>; path: string; says(d: object): void }
-declare global { var pretend: Pretend }
-const standIn = () => {
-  const hello = { v: 1, app: { version: '3.66.1', build: '9' }, ios: '26.1', can: { health: false, model: 'cannot', native: 3 }, native: 'on', pass: null, health: 'off', notices: 'off', waiting: 0 } as Record<string, unknown>;
-  const it: Pretend = globalThis.pretend = { papers: {}, path: '', says: (detail) => { dispatchEvent(new CustomEvent('inflite:native', { detail })); } };
-  Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async (m: Says & { id?: string; account?: string; expires?: string }) => {
-    m = JSON.parse(JSON.stringify(m)) as typeof m; if (m.do === 'native.at') it.path = m.path!; if (m.do === 'native.paper') it.papers[m.paper!.at] = m.paper!; if (m.do === 'native.none') it.papers[m.path!] = null; if (m.do === 'token.set') hello.pass = { account: m.account, id: m.id, expires: m.expires };
-    return m.do === 'hello' || m.do === 'native.use' || m.do === 'token.set' ? JSON.parse(JSON.stringify(hello)) as unknown : m.do === 'shares.take' ? { shares: [] } : null;
-  } } } } });
-};
+import { standIn } from './pretend.ts';
+
 const OVER = '/~over'; let s: Stack, b: Browser, c: Scene, p: Page;
 before(async () => { s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u) => outside(u), vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'], context: { ...PHONE } }); p = c.maya.device.page; await c.maya.device.context.addInitScript(standIn); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });

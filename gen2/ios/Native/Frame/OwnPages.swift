@@ -60,7 +60,8 @@ struct OwnPages: View {
   private var look: Paper.Look { paper?.look ?? heldLook }
   /// Not over a conversation, whose own box is at the foot.
   private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !front.hasPrefix("/people/chat/") && !front.hasPrefix("/people/group/") }
-  // (a ride’s left by its own button: a slip of the hand would stop it)
+  // (a ride’s left by its own button: a slip of the hand would stop it. While it’s being set up there’s nothing to stop)
+  private var isRiding: Bool { front == "/astra/ride" && (paper?.look ?? .full) == .full }
   /// What’s next today, over the menu on the places that are lists.
   private var hasStrip: Bool { hasMenu && !type.isAccessibilitySize && PageMenu.strips(front) && PageMenu.next(native) != nil }
   /// Over the lake a page is light by day and dark otherwise. A list goes by the phone.
@@ -72,7 +73,7 @@ struct OwnPages: View {
     let isBright = SceneSums.isBright(its?.scene ?? heldScene)
     return (path == front ? isLit ?? isBright : isBright) ? .light : .dark
   }
-  private var canGoBack: Bool { front != "/astra/ride" && (!Trail.isPlace(front) || paper?.up != nil) }
+  private var canGoBack: Bool { !isRiding && (!Trail.isPlace(front) || paper?.up != nil) }
 
   var body: some View {
     GeometryReader { room in

@@ -386,6 +386,14 @@ struct ImagePart: Codable, Equatable {
   /// Its width over its height.
   var shape: Double
 }
+/// Astra’s bike and rider, to be drawn here: the engine’s own record of how they are, which way they’re turned, and what’s looked at (`all`, `bike`, `rider` or
+/// `fit`, from over it).
+struct ModelPart: Codable, Equatable {
+  var says: String
+  var record: Data
+  var angle: Double
+  var focus: String
+}
 /// Something drawn on the page, as its shapes and its words, from its top left corner. Colours are `#rrggbbaa`, or two with a > between.
 struct DrawnPart: Codable, Equatable {
   struct Shape: Codable, Equatable {
@@ -430,7 +438,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case talk(TalkPart), hours(HoursPart), days(DaysPart), map(MapPart), peaks(PeaksPart), breathe, other
     case arc(ArcPart), tiles(TilesPart), cards(CardsPart), faces(FacesPart)
     case head(HeadPart), input(InputPart), pick(PickPart), slide(SlidePart), note(NotePart), none(NonePart), going(GoingPart), code(CodePart)
-    case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart), chart(ChartPart)
+    case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart), chart(ChartPart), model(ModelPart)
   }
   let id: String
   let what: What
@@ -486,6 +494,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case "write": return .write(try WritePart(from: decoder))
     case "people": return .people(try PeoplePart(from: decoder))
     case "chart": return .chart(try ChartPart(from: decoder))
+    case "model": return .model(try ModelPart(from: decoder))
     default: return .other
     }
   }

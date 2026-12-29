@@ -7,8 +7,9 @@ struct AstraPage: View {
   init(_ paper: Paper) { self.paper = paper }
 
   var body: some View {
+    // (while it’s being set up, it’s a page like the others)
     if paper.at == "/astra/ride" {
-      AstraRide(paper: paper)
+      if paper.look == .full { AstraRide(paper: paper) } else { PaperPage(paper) }
     } else {
       ZStack {
         AstraWorld(isBlurred: false)
