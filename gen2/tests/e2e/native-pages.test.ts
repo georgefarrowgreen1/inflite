@@ -41,7 +41,7 @@ function sound(x: Paper, at: string): void {
 }
 const press = (at: string, id: string, value?: string) => p.evaluate(([at, id, value]) => given.says({ t: 'press', at, id, ...(value === undefined ? {} : { value }) }), [at, id, value] as const);
 
-for (const at of ['/', '/week', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/people', '/library', '/ask', '/money', '/settings', '/astra']) test(`the page says what’s on ${at}`, { timeout: 40_000 }, async () => {
+for (const at of ['/', '/week', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/people', '/library', '/ask', '/money', '/settings']) test(`the page says what’s on ${at}`, { timeout: 40_000 }, async () => {
   await go(at); const x = await paper(at); sound(x, at); assert.equal(await p.evaluate(() => given.path), at); assert.deepEqual(c.maya.device.errors.splice(0), []);
 });
 test('Mail, for somebody who has it', { timeout: 40_000 }, async () => { await go('/mail'); const x = await paper('/mail'); sound(x, '/mail'); assert.ok(rows(x).length); assert.deepEqual(c.maya.device.errors.splice(0), []); });
@@ -49,7 +49,9 @@ test('a to-do ticked on Today is done, and can be undone from what’s said', { 
   const it = await c.maya.make({ type: 'task', title: 'Post the parcel', allDay: c.today, data: {} } as never); await go('/'); await p.waitForFunction((id) => JSON.stringify(given.papers['/'] ?? '').includes(id), it.id); const x = await paper('/'), row = rows(x).find((r) => r.id.includes(it.id)); assert.ok(row?.tick && !row.tick.on, JSON.stringify(row));
   await press('/', row.tick.id, 'on'); await p.waitForFunction((id) => globalThis.given && JSON.stringify(given.papers['/']).includes(id) === false || !!(JSON.parse(JSON.stringify(given.papers['/'])) as { parts: { k: string; rows?: { id: string; tick?: { on: boolean } }[] }[] }).parts.some((x) => x.rows?.some((r) => r.id.includes(id) && r.tick?.on)), it.id); await p.evaluate(() => { given.heard = []; });
 });
-test('where the app has no page it’s told so, and turning its pages off stops all of it', { timeout: 40_000 }, async () => {
-  await go('/calendar'); await p.waitForFunction(() => given.path === '/calendar' && given.papers['/calendar'] === null); await go('/library'); await paper('/library'); await p.goto('/settings/iphone').catch(() => {}); 
+test('where the app has no page it’s told so, Astra’s first visit is the web’s own, and turning its pages off stops all of it', { timeout: 40_000 }, async () => {
+  await go('/bin'); await p.waitForFunction(() => given.path === '/bin' && given.papers['/bin'] === null); await go('/astra'); await p.waitForFunction(() => given.path === '/astra' && given.papers['/astra'] === null);
+  await go('/library'); await paper('/library'); await p.evaluate(() => { given.papers = {}; given.heard = []; given.says({ t: 'state', hello: { v: 1, app: { version: '3.1.0', build: '9' }, ios: '26.1', can: { health: false, model: 'cannot', native: 1 }, native: 'off', pass: null, health: 'off', notices: 'off', waiting: 0 } }); });
+  await p.evaluate(() => { hands.router.go('/money'); }); await p.getByRole('heading', { level: 1 }).filter({ visible: true }).first().waitFor(); await p.waitForTimeout(1500); assert.ok(!(await p.evaluate(() => given.heard)).some((m) => m.do === 'native.paper'));
 });
 test('signed out, nothing’s left with it', { timeout: 40_000 }, async () => { await go('/'); await paper('/'); await p.evaluate(() => hands.session.signOut()); await p.waitForFunction(() => given.papers['/'] === null || given.heard.some((m) => m.do === 'out')); });
