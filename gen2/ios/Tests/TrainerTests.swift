@@ -126,7 +126,7 @@ final class TrainerTests: XCTestCase {
       let at = try XCTUnwrap(Bundle(for: TrainerTests.self).url(forResource: "paper-\(name)", withExtension: "json"), name)
       let one = try Paper.read(try JSONSerialization.jsonObject(with: Data(contentsOf: at)))
       XCTAssertFalse(one.hasMore, name)
-      XCTAssertEqual(one.look, .plain)
+      XCTAssertEqual(one.look, .full)
       XCTAssertNil(one.scene, "Astra has its own worlds")
     }
   }

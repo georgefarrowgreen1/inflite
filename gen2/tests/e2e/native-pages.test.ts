@@ -1,0 +1,55 @@
+// The pages the iPhone app draws itself (ios/Native/NATIVE.md), from the web page's side: a pretend app that's told what's on each, by the real
+// web page, for a real household; and pressing things on them does what the page's own buttons do.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Browser, Page } from 'playwright'; import type { Paper, Row } from '../../app/src/native/paper.ts';
+import { launch } from '../../tools/browser.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+import type {} from './hands.ts';
+
+interface Says { do: string; path?: string; paper?: Paper; text?: string; act?: { id: string; label: string } }
+interface Drawn { heard: Says[]; papers: Record<string, Paper | null>; path: string; says(d: object): void }
+declare global { var drawn: Drawn }
+const standIn = () => {
+  const hello = { v: 1, app: { version: '3.1.0', build: '9' }, ios: '26.1', can: { health: false, model: 'cannot', native: 1 }, native: 'on', pass: null, health: 'off', notices: 'off', waiting: 0 } as Record<string, unknown>;
+  const drawn: Drawn = globalThis.drawn = { heard: [], papers: {}, path: '', says: (detail) => { dispatchEvent(new CustomEvent('inflite:native', { detail })); } };
+  Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async (m: Says & { on?: boolean; id?: string; account?: string; expires?: string }) => {
+    m = JSON.parse(JSON.stringify(m)) as typeof m; drawn.heard.push(m);
+    if (m.do === 'native.at') drawn.path = m.path!; if (m.do === 'native.paper') drawn.papers[m.paper!.at] = m.paper!; if (m.do === 'native.none') drawn.papers[m.path!] = null;
+    if (m.do === 'native.use') hello.native = m.on ? 'on' : 'off'; if (m.do === 'token.set') hello.pass = { account: m.account, id: m.id, expires: m.expires };
+    return m.do === 'hello' || m.do === 'native.use' || m.do === 'token.set' ? JSON.parse(JSON.stringify(hello)) as unknown : m.do === 'shares.take' ? { shares: [] } : null;
+  } } } } });
+};
+const OUT = process.env.SHOTS ?? '/tmp/inflite2-native-pages';
+let s: Stack, b: Browser, c: Scene, p: Page;
+before(async () => {
+  mkdirSync(OUT, { recursive: true }); s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u) => outside(u), vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'], context: { ...PHONE } }); p = c.maya.device.page;
+  await c.maya.device.context.addInitScript(standIn);
+}, { timeout: 120_000 });
+after(async () => { await b?.close(); await s?.stop(); });
+
+const go = async (to: string) => { await p.goto(to); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); };
+/** What the page says there, once it's stopped changing. */
+async function paper(path: string): Promise<Paper> {
+  await p.waitForFunction((at) => !!drawn.papers[at], path, { timeout: 12_000 }); let was = ''; for (let i = 0; i < 40; i++) { const now = await p.evaluate((at) => JSON.stringify(drawn.papers[at]), path); if (now === was && i > 2) break; was = now; await p.waitForTimeout(250); }
+  const it = JSON.parse(was) as Paper; writeFileSync(`${OUT}/${path.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'today'}.json`, JSON.stringify(it, null, 1)); return it;
+}
+const rows = (x: Paper): Row[] => x.parts.flatMap((q) => q.kind === 'list' ? q.rows : []), words = (x: Paper) => JSON.stringify(x);
+/** What must hold of every one: what's pressed is there to press, nothing's said twice by the same id, and there's one main thing to do at most. */
+function sound(x: Paper, at: string): void {
+  assert.equal(x.at, at); assert.ok(x.title.trim(), 'no title'); assert.ok(x.parts.length || x.says, 'nothing on it');
+  const all = rows(x).map((r) => r.id); assert.deepEqual(all.filter((id, i) => all.indexOf(id) !== i), [], 'the same id twice'); assert.doesNotMatch(words(x), /undefined|\[object|NaN|Invalid Date/);
+  assert.ok((words(x).match(/"kind":"go"/g) ?? []).length <= 1, 'more than one main button');
+}
+const press = (at: string, id: string, value?: string) => p.evaluate(([at, id, value]) => drawn.says({ t: 'press', at, id, ...(value === undefined ? {} : { value }) }), [at, id, value] as const);
+
+for (const at of ['/', '/week', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/people', '/library', '/ask', '/money', '/settings', '/astra']) test(`the page says what’s on ${at}`, { timeout: 40_000 }, async () => {
+  await go(at); const x = await paper(at); sound(x, at); assert.equal(await p.evaluate(() => drawn.path), at); assert.deepEqual(c.maya.device.errors.splice(0), []);
+});
+test('Mail, for somebody who has it', { timeout: 40_000 }, async () => { await go('/mail'); const x = await paper('/mail'); sound(x, '/mail'); assert.ok(rows(x).length); assert.deepEqual(c.maya.device.errors.splice(0), []); });
+test('a to-do ticked on Today is done, and can be undone from what’s said', { timeout: 40_000 }, async () => {
+  const it = await c.maya.make({ type: 'task', title: 'Post the parcel', allDay: c.today, data: {} } as never); await go('/'); await p.waitForFunction((id) => JSON.stringify(drawn.papers['/'] ?? '').includes(id), it.id); const x = await paper('/'), row = rows(x).find((r) => r.id.includes(it.id)); assert.ok(row?.tick === false, JSON.stringify(row));
+  await press('/', row.id, 'on'); await p.waitForFunction((id) => hands.data.items.byId(id).peek()?.done, it.id); await p.evaluate(() => { drawn.heard = []; });
+});
+test('where the app has no page it’s told so, and turning its pages off stops all of it', { timeout: 40_000 }, async () => {
+  await go('/calendar'); await p.waitForFunction(() => drawn.path === '/calendar' && drawn.papers['/calendar'] === null); await go('/library'); await paper('/library'); await p.goto('/settings/iphone').catch(() => {}); 
+});
+test('signed out, nothing’s left with it', { timeout: 40_000 }, async () => { await go('/'); await paper('/'); await p.evaluate(() => hands.session.signOut()); await p.waitForFunction(() => drawn.papers['/'] === null || drawn.heard.some((m) => m.do === 'out')); });

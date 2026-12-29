@@ -8,7 +8,8 @@ import { canSignIn } from '../parts/coming-in.ts';
 import { asks } from '../router.ts';
 import { keyOf, shellSaid } from './bits.ts';
 import type { Does, MakerProps } from './made.ts';
-import type { Paper, Part } from './paper.ts';
+import { useScene } from './here.ts';
+import type { Paper, Part, View } from './paper.ts';
 import { sendPic } from './run.tsx';
 
 /** How long a page may be on its way before the web's own shows, which can say why. */
@@ -17,6 +18,8 @@ const LONG = 6000;
 export function usePaper(say: MakerProps['say'], paper: Omit<Paper, 'at'> | null | undefined, does?: Does): void {
   const wait = paper === undefined; useEffect(() => { if (paper !== undefined) say(paper, does); }); useEffect(() => { if (!wait) return; const t = setTimeout(() => say(null), LONG); return () => clearTimeout(t); }, [wait]);
 }
+/** The same, for a page with a strip of the valley behind it where there's a forecast to make one of. */
+export function useStrip(say: MakerProps['say'], view: View, paper: Omit<Paper, 'at'> | null | undefined, does?: Does): void { const scene = useScene(view); usePaper(say, paper && scene ? { ...paper, scene } : paper, does); }
 /** For a maker that has nothing to say of a place as it is, or not yet. */
 export const Not = ({ say, wait }: { say: MakerProps['say']; wait: boolean }) => { usePaper(say, wait ? undefined : null); return null; };
 /** What the shell says, as parts to go first. (A change that goes in a moment isn't news.) */

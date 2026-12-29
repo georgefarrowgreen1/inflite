@@ -1,4 +1,5 @@
 // Settings, for the app to draw: the web's own list. Each part of it is the web's page.
+import { useEffect } from 'preact/hooks';
 import { Button, Sheet, Text, say as pass } from '@inflite/ui';
 import { load, me } from '../data.ts';
 import { useDoing } from '../parts/doing.tsx';
@@ -16,7 +17,7 @@ const Settings: Maker = ({ at, query, say }) => {
   // (what would be lost is asked about in the web's own sheet)
   const out = (anyway = false): Promise<unknown> => doing.run(async () => { const lost = await (await load(() => import('../session.ts'))).leave(anyway); if (lost) sheet((shut) => <Sheet title={lostTitle(lost)} onClose={shut} footer={<><Button onClick={shut}>Stay signed in</Button><Button kind="bad" onClick={() => { shut(); void out(true); }}>Sign out anyway</Button></>}><Text>{lostBy(lost)}</Text></Sheet>); });
   const does: Does = { report: () => sheet((shut) => <Report of={{ kind: 'problem' }} onClose={shut} />), out: () => out() };
-  const why = doing.error?.message; if (why) { doing.clear(); pass(why); }
+  useEffect(() => { if (doing.error) pass(doing.error.message); }, [doing.error]);
   usePaper(say, Object.keys(query).length ? null : !who || !all ? undefined : settingsPaper({ name: who.name, first: all.first, face: { id: who.account, name: who.name, ...(pic ? { pic } : {}) }, phone: all.phone, groups: all.groups, left: left ?? [], leaving: !!doing.busy, notes: shell }), does);
   return null;
 };

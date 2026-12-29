@@ -1,5 +1,22 @@
-import { useEffect } from 'preact/hooks';
+// Your week, for the app to draw. It asks for what the web's own page does (../screens/week.tsx).
+import { me, online } from '../data.ts';
+import { AddSheet } from '../parts/add.tsx';
+import { mondayOf } from '../parts/days.ts';
+import { useDays } from '../parts/days.tsx';
+import { useNow } from '../parts/now.ts';
+import { lacking } from '../parts/week.ts';
+import { addDays } from '../parts/words.ts';
+import { older } from './bits.ts';
 import type { Maker } from './made.ts';
+import { AGAIN, lost } from './page-bits.ts';
+import { ofDay, sceneOf, weekOf } from './scene.ts';
+import { weekPaper } from './week-paper.ts';
+import { sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = ({ say }) => { useEffect(() => { say(null); }, []); return null; };
-export default Page;
+const Week: Maker = ({ at, query, say }) => {
+  const clock = useNow(), { now, today, zone } = clock, from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), shell = useShellSaid(at), days = r.data?.days ?? [], bare = !!me.value?.day?.off.includes('weather'), up = { href: '/', label: 'Today' };
+  const seven = bare ? undefined : weekOf(from, days), scene = seven && sceneOf(ofDay(days.find((d) => d.date === today), r.at || now, me.value?.home?.lat), 'shore', now, { days: seven });
+  const paper = !me.value || Object.keys(query).length ? null : r.data ? weekPaper({ from, days, now, today, zone, bare, missing: lacking(r.data.missing), notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}) }) : r.error && !r.waiting ? lost('This week', r.error, online.value, { up }) : undefined;
+  usePaper(say, paper, { add: () => sheet((shut) => <AddSheet over={{ day: today }} onClose={shut} />), [AGAIN]: () => r.refresh() }); return null;
+};
+export default Week;

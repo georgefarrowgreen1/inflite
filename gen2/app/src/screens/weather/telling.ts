@@ -1,7 +1,7 @@
 // The words for being told of rain and warnings: where, when, and what the older InFlite still tells someone. Pure.
 import type { AnswerOf } from '@inflite/contract';
 import type { Fcast } from '../../parts/sky.ts';
-import { listOf } from '../../parts/words.ts';
+import { HOUR, ago, dayAt, listOf, timeAt } from '../../parts/words.ts';
 
 export type Chosen = AnswerOf<'weather.choices'>; type Place = Chosen['places'][number]; type Key = Place['key'];
 export type Older = NonNullable<Chosen['older']>;
@@ -43,3 +43,7 @@ export const LEFT = 'InFlite on this device leaves these to Weather.';
 export function whatOf(f: Pick<Fcast, 'warnings' | 'checked'>, id: string, { stale, asking }: { stale: boolean; asking: boolean }): 'here' | 'wait' | 'unsure' | 'over' { return f.warnings.some((w) => w.id === id) ? 'here' : stale && asking ? 'wait' : stale || !f.checked ? 'unsure' : 'over'; }
 /** What couldn't be checked, by its name when it's only some of them. `some`: there are others here to see. */
 export const uncheckedSaid = (only: 'floods' | undefined, some: boolean): string => `${only ? 'Flood warnings' : some ? 'Some official warnings' : 'Official warnings'} couldn’t be checked just now, so there may be ${some ? 'others' : 'some in force'}.`;
+/** Whose forecast it is, how old it is, and that there are no warnings where they've been looked for and there are none. */
+export const creditSaid = (f: Fcast, now: number): string => `${f.credit}. Worked out ${ago(f.updated, now, f.zone).replace(/^(Just|Yesterday)/, (c) => c.toLowerCase()).replace(/^(\d\d:\d\d)$/, 'at $1')}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`;
+/** A forecast's made again every half hour, so one from hours ago means that nothing newer is getting through. */
+export const agedSaid = (f: Fcast, now: number): string => now - Date.parse(f.updated) > 3 * HOUR ? `This forecast is from ${dayAt(f.zone, f.updated) === dayAt(f.zone, now) ? '' : 'yesterday at '}${timeAt(f.zone, f.updated)}. A newer one isn’t coming through just now.` : '';

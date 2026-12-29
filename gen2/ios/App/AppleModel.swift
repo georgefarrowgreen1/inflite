@@ -9,6 +9,8 @@ import Foundation
 @MainActor final class AppleModel {
   static let shared = AppleModel()
   private var running: (id: String, task: Task<String, Error>)?
+  /// So that picking a page’s parts (Native/Ask/PagePicker.swift) never asks it at the same time.
+  var isBusy: Bool { running != nil }
   private var late = false
   /// The longest anyone is kept waiting for an answer they can do without.
   private static let longest: UInt64 = 30

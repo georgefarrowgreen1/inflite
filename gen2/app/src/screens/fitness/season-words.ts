@@ -1,6 +1,6 @@
 // A season in words and in places along it: what's drawn, what's under it, and what being ill or hurt comes to. Only sums and words: nothing here asks InFlite for
 // anything. What's said about seeing somebody goes by the NHS's own pages: it says where to go and when, and never what's wrong.
-import type { AnswerOf, FitSettings, Fitness, Season, SeasonRace, SeasonWeek, Session, Sport, Stretch } from '@inflite/contract';
+import type { AnswerOf, Check, FitSettings, Fitness, Season, SeasonRace, SeasonWeek, Session, Sport, Stretch } from '@inflite/contract';
 import type { BarDay, ComingRow, GlyphName, Height, SeasonAt, SeasonAway, SeasonFlag, SeasonMonth, WhyRow } from '@inflite/ui'; import { hillsOf } from '@inflite/ui/more/land.ts'; import { minutesSaid, minutesShort } from '@inflite/ui/more/written.ts';
 import { drawnOf, type Used } from '../../parts/fit/workout.ts'; import { addDays, cap, count, dateName, daysFrom, isDay, listOf, monthName, timeAt, weekdayName } from '../../parts/words.ts';
 import { minutesOf, type FullDay, type Planned } from './week.ts';
@@ -136,6 +136,15 @@ export function illOf(is: Ill, from: string, today: string): Off {
 export function offSaid(b: Stretch, today: string): { title: string; detail?: string; asks: boolean; better: string; still?: string; worse?: true } | null {
   if (b.kind !== 'ill' && b.kind !== 'hurt') return null; const asks = !!b.asks && b.asks <= today, ill = b.kind === 'ill', since = b.from === today ? 'since today' : `since ${daysFrom(b.from, today) < 7 ? weekdayName(b.from) : dateName(b.from, today)}`, part = b.name?.toLowerCase();
   return { asks, ...(b.asks ? { worse: true as const } : {}), better: ill ? 'I’m better' : 'It’s better', title: asks ? ill ? 'How are you now?' : part ? `How’s your ${part} now?` : 'How is it now?' : ill ? `You’re ill, ${since}` : `${b.name ? `Your ${part}` : 'Something hurts'}, ${since}`, ...(asks ? { still: ill ? 'Still ill' : 'Still hurts' } : { detail: b.asks ? `Your plan goes round it. It asks you again on ${weekdayName(b.asks)}.` : 'Your plan waits until you’re better.' }) };
+}
+/** What they say of themselves in a morning. */
+export const FEEL = [{ value: '0', label: 'Poor' }, { value: '1', label: 'Fine' }, { value: '2', label: 'Good' }] as const;
+export const toldSaid = (c: Check): string => listOf((['sleep', 'legs', 'mood'] as const).map((k) => `${k} ${FEEL[c[k] as 0 | 1 | 2].label.toLowerCase()}`));
+/** What how ready they are goes by. */
+export const fromSaid = (night: boolean, told: boolean): string => `It’s from ${listOf([...(night ? ['your night'] : []), ...(told ? ['how you said you feel'] : []), 'how hard your last days were'])}, against what’s usual for you. This is a guide to training, not to your health.`;
+/** The dry hours of today to do it in, while there are any left, and when they begin if that's worth moving it to. */
+export function bestFor(f: Pick<Fitness, 'today'>, s: Pick<Planned, 'starts'>, zone: string, now: number): { say: string; at?: string } | null {
+  const best = f.today.best; if (!best || Date.parse(best.to) <= now) return null; const at = timeAt(zone, best.from); return { say: `${best.say.replace(/\.$/, '')}.`, ...(at !== (s.starts && timeAt(zone, s.starts)) && Date.parse(best.from) >= now - 5 * 6e4 ? { at } : {}) };
 }
 /** It's over: as of yesterday, or as if it never was if it only began today. */
 export const betterOf = (b: Stretch, today: string): New | null => { const { id: _, revision: __, asks: ___, ...was } = b; return b.from < today ? { ...was, to: addDays(today, -1) } : null; };

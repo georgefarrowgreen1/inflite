@@ -15,7 +15,7 @@ import { quietly } from './bits.ts';
 import { chatPaper, plainOne } from './chat-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { sendPic } from './run.tsx';
-import { Not, picOf, tried, usePaper, useShellSaid } from './wires.tsx';
+import { Not, picOf, tried, useStrip, useShellSaid } from './wires.tsx';
 
 /** How many messages at first, and how many more each time; and of how many photos the app's given a picture. */
 const FEW = 60, PICS = 20;
@@ -47,7 +47,7 @@ function Talking({ at, say, shows, chat }: MakerProps & { chat: Of }) {
     },
   };
   for (const l of talk.lines) if (l.going?.state === 'stopped') { does[`retry:${l.id}`] = () => tried(() => retry(l.id)); does[`drop:${l.id}`] = () => tried(() => drop(l.id)); }
-  usePaper(say, opening ? undefined : !ok ? null : chatPaper({ chat, talk, clock, me: mine.value?.account, home: location.origin, most, newFrom: from.current, readBy, photo: (_, file) => had.has(`chat:${file}`) ? `chat:${file}` : undefined, face: (l) => { const pic = picOf(l.avatar ?? undefined); return { id: hue(l.by), ...(pic ? { pic } : {}) }; },
+  useStrip(say, 'shore', opening ? undefined : !ok ? null : chatPaper({ chat, talk, clock, me: mine.value?.account, home: location.origin, most, newFrom: from.current, readBy, photo: (_, file) => had.has(`chat:${file}`) ? `chat:${file}` : undefined, face: (l) => { const pic = picOf(l.avatar ?? undefined); return { id: hue(l.by), ...(pic ? { pic } : {}) }; },
     ...(back === undefined ? {} : { text: back }), notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
   return <>{pics.map((x) => <Pic key={x.id} {...x} on={(i) => have((was) => was.has(i) ? was : new Set([...was, i]))} />)}</>;
 }

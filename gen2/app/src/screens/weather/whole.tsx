@@ -28,7 +28,7 @@ import { Panels, PanelsSheet } from './solar.tsx';
 import { CommuteSheet, Tips } from './tips.tsx';
 import { HowClose } from './record.tsx';
 import { Changed, GoodTimes, LookFor, TimeOfYear, useChosen, useMore, wantsNone } from './times.tsx';
-import type { Chosen } from './telling.ts';
+import { agedSaid, type Chosen } from './telling.ts';
 import { UnitsSheet, units } from './units.tsx';
 import { Warnings } from './warnings.tsx';
 
@@ -63,7 +63,7 @@ function Body({ f, place, of, more, chosen, none, choose, panels, about, shut, s
     hours: () => <Hours hours={f.hours} today={today} zone={f.zone} label="The next two days" />, days: () => <Days days={f.days} spot={spot} today={today} />, usual: () => <TimeOfYear of={more} f={f} now={now} />, detail: () => <More f={f} today={today} />, sure: () => sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>, record: () => <HowClose f={f} />,
   }, { main, side } = arranged(page), all = (ids: PartId[]) => ids.map((x) => <Fragment key={x}>{parts[x]()}</Fragment>);
   return <Beside side={<>{all(side)}{foot}<WhoseWeather f={f} now={now} /></>}>
-    {of.error && of.error.code !== 'offline' ? <Older of={of} /> : online.value && !of.stale && now - Date.parse(f.updated) > 3 * 36e5 && <Banner action={<Button onClick={() => { void of.refresh(); }}>Try again</Button>}>{`This forecast is from ${dayAt(f.zone, f.updated) === today ? '' : 'yesterday at '}${timeAt(f.zone, f.updated)}. A newer one isn’t coming through just now.`}</Banner>}{top}<Warnings f={f} of={of} spot={spot} now={now} about={about} shut={shut} />
+    {of.error && of.error.code !== 'offline' ? <Older of={of} /> : online.value && !of.stale && agedSaid(f, now) && <Banner action={<Button onClick={() => { void of.refresh(); }}>Try again</Button>}>{agedSaid(f, now)}</Banner>}{top}<Warnings f={f} of={of} spot={spot} now={now} about={about} shut={shut} />
     <Outlook glyph={glyphFor(radar?.sky ?? f.now.sky)} value={warmth(f.now.temp, u)} label={`${radar?.label ?? f.now.label}. Feels like ${warmth(f.now.feels, u)}. High ${warmth(d.high, u)}, low ${warmth(d.low, u)}.`} note={[radar && f.say && `The forecast: ${f.say}`, soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' ')}>{radar?.say ?? f.say}</Outlook>{offer}
     {soon?.falls && <Card title={radar ? `The forecast: ${lower(soon.say)}` : soon.say}><Reader of={soonChart(f.soon, u)} short /></Card>}
     {all(main)}</Beside>;

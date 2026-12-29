@@ -1,0 +1,313 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Metal
+import XCTest
+
+/// The valley: that a scene’s sums are the approved design’s own, that the ground’s the ground, and that Metal draws it. The pictures are kept,
+/// to look at: in VALLEY_OUT, or the temporary folder’s `valley`.
+final class ValleyTests: XCTestCase {
+  private typealias V3 = SIMD3<Double>
+
+  private func same(_ a: V3, _ b: V3, _ within: Double = 1e-4, line: UInt = #line) {
+    XCTAssertEqual(a.x, b.x, accuracy: within, line: line)
+    XCTAssertEqual(a.y, b.y, accuracy: within, line: line)
+    XCTAssertEqual(a.z, b.z, accuracy: within, line: line)
+  }
+  private func sky(_ at: Double = 13, cloud: Double = 0.3, rain: Double = 0, snow: Double = 0, see: Double = 25, wind: Double = 10, temp: Double = 14) -> Sky {
+    Sky(at: at, cloud: cloud, rain: rain, snow: snow, see: see, wind: wind, temp: temp)
+  }
+  private func scene(
+    _ now: Sky, from view: Scene.View = .shore, month: Double = 9.45, ground: Double? = nil, hours: [Sky]? = nil, days: [Sky]? = nil, climb: Scene.Climb? = nil
+  ) -> Scene {
+    let year = SceneSums.year(month)
+    return Scene(view: view, now: now, month: month, up: year.up, down: year.down, moon: 0.33, ground: ground, hours: hours, days: days, climb: climb)
+  }
+
+  // MARK: - The sums (the figures are what the web page’s own code gives)
+
+  func testTheTimeOfYear() {
+    let spring = SceneSums.year(3)
+    XCTAssertEqual(spring.leaf, 0.11, accuracy: 1e-4)
+    XCTAssertEqual(spring.up, 7.04701, accuracy: 1e-4)
+    XCTAssertEqual(spring.top, 31.42594, accuracy: 1e-4)
+    same(spring.green, V3(0.492, 0.604, 0.138))
+    let autumn = SceneSums.year(9.45)
+    XCTAssertEqual(autumn.gold, 0.79687, accuracy: 1e-4)
+    XCTAssertEqual(autumn.down, 18.54372, accuracy: 1e-4)
+    // (New Year is New Year from either side)
+    XCTAssertEqual(SceneSums.year(0).up, SceneSums.year(12).up, accuracy: 1e-9)
+  }
+
+  func testTheLightThroughADay() {
+    let day = SceneSums.light(13.2, up: 7, down: 18, top: 40)
+    same(day.zenith, V3(0.06425, 0.18734, 0.53234))
+    same(day.sun, V3(4.04576, 3.62237, 3.07983))
+    same(day.towards, V3(-0.76864, 0.63207, -0.09834))
+    XCTAssertEqual(day.exposure, 0.72617, accuracy: 1e-4)
+    let dusk = SceneSums.light(20.2, up: 5, down: 20.5, top: 46)
+    same(dusk.horizon, V3(0.92, 0.49504, 0.29827))
+    let dawn = SceneSums.light(4.7, up: 5, down: 20.5, top: 46)
+    same(dawn.sun, V3(0.59664, 0.18762, 0.07246))
+    XCTAssertEqual(dawn.night, 0.05906, accuracy: 1e-4)
+    let night = SceneSums.light(2, up: 5, down: 20.5, top: 46)
+    XCTAssertEqual(night.night, 1)
+    same(night.sun, V3(0.085, 0.11, 0.165))
+    XCTAssertEqual(SceneSums.light(26, up: 5, down: 20.5, top: 46), night)
+    // Where the sun sets after midnight, it’s still up then.
+    XCTAssertEqual(SceneSums.light(0.2, up: 2, down: 24.5, top: 50).night, 0)
+  }
+
+  func testWhereTheSunNeverSetsOrRises() {
+    var there = scene(sky(0))
+    (there.up, there.down) = (nil, nil)
+    there.month = 6
+    XCTAssertEqual(SceneSums.light(SceneSums.state(there)).night, 0)
+    there.month = 0.2
+    there.now.at = 13
+    XCTAssertGreaterThan(SceneSums.light(SceneSums.state(there)).night, 0)
+  }
+
+  func testTheWeather() {
+    let clear = SceneSums.air(sky(cloud: 0.2))
+    XCTAssertEqual(clear.fog, 0)
+    XCTAssertEqual(clear.rain, 0)
+    XCTAssertEqual(clear.snowline, 0.15 + 14 / 6.5, accuracy: 1e-9)
+    let foul = SceneSums.air(sky(cloud: 0.98, rain: 6, see: 5, wind: 52, temp: 9))
+    XCTAssertEqual(foul.rain, 1)
+    XCTAssertEqual(foul.wind, 1)
+    XCTAssertEqual(foul.fog, pow(4.0 / 9, 1.6) * 0.95, accuracy: 1e-9)
+    let white = SceneSums.air(sky(snow: 1.25, temp: -3))
+    XCTAssertEqual(white.snow, 0.475, accuracy: 1e-9)
+    XCTAssertEqual(white.snowline, 0)
+    XCTAssertEqual(SceneSums.air(sky(see: 0)).fog, 0.95, accuracy: 1e-9)
+  }
+
+  func testAnHourOfTheDay() {
+    let hours = [sky(6, cloud: 0), sky(9, cloud: 0.6, rain: 1.25), sky(12, cloud: 1)]
+    let s = SceneSums.state(scene(sky(6), hours: hours), hour: 7.5)
+    XCTAssertEqual(s.t, 7.5)
+    XCTAssertEqual(s.cloud, 0.3, accuracy: 1e-9)
+    XCTAssertEqual(SceneSums.state(scene(sky(6), hours: hours), hour: 23).cloud, 1)
+    // (with no hours the light still moves, and the weather’s now’s)
+    XCTAssertEqual(SceneSums.state(scene(sky(6)), hour: 20).t, 20)
+    XCTAssertEqual(SceneSums.state(scene(sky(6)), hour: 20).cloud, 0.3)
+  }
+
+  func testTheLake() {
+    let usual = SceneSums.state(scene(sky()))
+    XCTAssertEqual(usual.level, 0)
+    let wet = SceneSums.state(scene(sky(), ground: 1))
+    XCTAssertEqual(wet.level, 0.0065)
+    XCTAssertEqual(wet.flood, 1)
+    XCTAssertEqual(wet.dry, 0)
+    let parched = SceneSums.state(scene(sky(), ground: -1))
+    XCTAssertEqual(parched.level, -0.016)
+    XCTAssertEqual(parched.dry, 1)
+    XCTAssertEqual(SceneSums.lifted(wet.camera, ground: -0.01, level: wet.level).at.y, 0.011, accuracy: 1e-9)
+  }
+
+  func testTheMoon() {
+    var s = scene(sky())
+    s.moon = 0
+    XCTAssertEqual(SceneSums.state(s).moon, 0, accuracy: 1e-9)
+    s.moon = 0.5
+    XCTAssertEqual(SceneSums.state(s).moon, 1, accuracy: 1e-9)
+    s.moon = 0.25
+    XCTAssertEqual(SceneSums.state(s).side, 1)
+    s.moon = 0.75
+    XCTAssertEqual(SceneSums.state(s).side, -1)
+    XCTAssertEqual(SceneSums.state(s).moon, 0.5, accuracy: 1e-9)
+  }
+
+  func testAWeek() {
+    XCTAssertEqual(SceneSums.edges(7, open: nil)[0], 1.0 / 7, accuracy: 1e-9)
+    let edges = SceneSums.edges(7, open: 5)
+    XCTAssertEqual(edges[4], 0.5, accuracy: 1e-9)
+    XCTAssertEqual(edges[5], 0.9, accuracy: 1e-9)
+    XCTAssertEqual(edges[6], 1)
+    let s = SceneSums.state(scene(sky(), days: (0..<9).map { _ in sky(see: 0) }), day: 5)
+    XCTAssertEqual(s.week.count, 7)
+    XCTAssertEqual(s.week[0].y, 0.52)
+    XCTAssertEqual(s.edges, edges)
+  }
+
+  func testMovingFromOneToAnother() {
+    var s = SceneSums.state(scene(sky(22)))
+    let want = SceneSums.state(scene(sky(1.5, cloud: 1), from: .ridge, climb: Scene.Climb(done: 0.4, reach: 1)))
+    // On through midnight, and never back through the day.
+    var n = 0
+    while SceneSums.step(&s, towards: want, by: 1.0 / 60) {
+      XCTAssertEqual(SceneSums.light(s).night, 1, accuracy: 1e-9)
+      n += 1
+      if n > 1200 { break }
+    }
+    XCTAssertLessThan(n, 400)
+    XCTAssertEqual(s.t, 1.5, accuracy: 0.002)
+    XCTAssertEqual(s.cloud, 1, accuracy: 0.002)
+    XCTAssertEqual(s.camera.yaw, 27, accuracy: 0.002)
+    XCTAssertGreaterThan(s.clock, 5)
+    // A tenth of a second at the page’s own rate.
+    var one = SceneSums.state(scene(sky(cloud: 0)))
+    _ = SceneSums.step(&one, towards: SceneSums.state(scene(sky(cloud: 1))), by: 0.1)
+    XCTAssertEqual(one.cloud, 1 - exp(-0.27), accuracy: 1e-9)
+    // With nothing to move, it’s there at once and the water’s where it was.
+    let clock = s.clock
+    XCTAssertTrue(SceneSums.step(&s, towards: one, by: 0, still: true))
+    XCTAssertFalse(SceneSums.step(&s, towards: one, by: 0, still: true))
+    XCTAssertEqual(s.clock, clock)
+    XCTAssertEqual(s.camera, one.camera)
+  }
+
+  func testAWeekComesApartAndGoesBack() {
+    var s = SceneSums.state(scene(sky(cloud: 0.5)))
+    let days = SceneSums.state(scene(sky(), days: (0..<7).map { sky(cloud: Double($0) / 6) }), day: 2)
+    XCTAssertTrue(SceneSums.step(&s, towards: days, by: 0.01))
+    let light = SceneSums.light(s)
+    let first = SceneSums.uniforms(s, light, frame: SceneSums.Frame(aspect: 0.46, part: 1), across: 10, down: 20)
+    XCTAssertEqual(first.land.w, 7)
+    XCTAssertEqual(first.wk0.x, first.wk6.x, accuracy: 0.05)
+    for _ in 0..<600 { _ = SceneSums.step(&s, towards: days, by: 1.0 / 60) }
+    XCTAssertEqual(s.edges[2], 0.6, accuracy: 1e-3)
+    let one = SceneSums.state(scene(sky()))
+    for _ in 0..<600 { _ = SceneSums.step(&s, towards: one, by: 1.0 / 60) }
+    XCTAssertTrue(s.week.isEmpty)
+  }
+
+  func testWhatTheDrawingsGiven() throws {
+    // Valley.metal’s `ValleyIn` is this, byte for byte.
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.stride, 432)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.eye), 64)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.air), 176)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.ahead), 240)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.wk0), 288)
+    XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.ed0), 400)
+    var s = ValleyState()
+    s.camera = ValleyCamera(at: V3(0, 1, 0), yaw: 0, pitch: 0, fov: 60)
+    let whole = SceneSums.uniforms(s, SceneSums.light(s), frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 100, down: 200)
+    let ahead = try XCTUnwrap(SceneSums.place(V3(0, 1, -5), whole))
+    XCTAssertEqual(ahead.y, 0.5, accuracy: 1e-5)
+    XCTAssertNil(SceneSums.place(V3(0, 1, 5), whole))
+    // The top three quarters of it’s the same picture, cut off.
+    let frame = SceneSums.Frame(aspect: 0.5, part: 0.75)
+    let strip = SceneSums.uniforms(s, SceneSums.light(s), frame: frame, across: 100, down: 150)
+    let across = try XCTUnwrap(SceneSums.place(V3(0, 1, -5), strip))
+    XCTAssertEqual(across.y, 0.5 / 0.75, accuracy: 1e-5)
+    // In the lake, a place shows where its mirrored self would be.
+    let under = SceneSums.uniforms(s, SceneSums.light(s), frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 100, down: 200, mirrored: true)
+    let one = try XCTUnwrap(SceneSums.place(V3(0.3, 0.7, -5), under))
+    let two = try XCTUnwrap(SceneSums.place(V3(0.3, -0.7, -5), whole))
+    XCTAssertEqual(one.y, two.y, accuracy: 1e-5)
+  }
+
+  func testThePlainSky() {
+    let day = SceneSums.gradient(SceneSums.state(scene(sky(cloud: 0))))
+    let night = SceneSums.gradient(SceneSums.state(scene(sky(1, cloud: 0))))
+    XCTAssertEqual(day.count, 6)
+    XCTAssertGreaterThan(day[0].z, day[0].x)
+    XCTAssertGreaterThan(day[3].x, night[3].x)
+    for c in day + night { XCTAssertTrue((0...1).contains(c.x) && (0...1).contains(c.y) && (0...1).contains(c.z)) }
+  }
+
+  // MARK: - The ground
+
+  func testTheGround() throws {
+    let bundle = Bundle(for: ValleyTests.self)
+    let ground = try ValleyGround.read { bundle.url(forResource: $0, withExtension: "bin") }
+    XCTAssertEqual(ground.trees.count, 122_851 * 2)
+    XCTAssertEqual(ground.squares.reduce(0) { $0 + $1.count }, 122_851)
+    XCTAssertEqual(ground.heights.min(), 0)
+    XCTAssertEqual(ground.heights.max(), 60091)
+    // (the lake’s where the shore looks out over it, and the climb goes up to its mountain’s top)
+    XCTAssertLessThan(ground.at(0.5, 0), 0)
+    let climb = ground.climb()
+    same(climb.at(1), V3(2.26755, 2.65500, -9.23865), 1e-3)
+    XCTAssertLessThan(climb.at(0).y, climb.at(0.5).y)
+    XCTAssertEqual(climb.ribbon.count, climb.places.count * 2)
+  }
+
+  // MARK: - The pictures
+
+  private var out: URL {
+    let named = ProcessInfo.processInfo.environment["VALLEY_OUT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+    return named ?? URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("valley", isDirectory: true)
+  }
+
+  func testItsDrawn() throws {
+    guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal here") }
+    let valley = try ValleyRenderer.make()
+    if let traced = valley.trace() { traced() }
+    try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+    let week = [
+      sky(cloud: 0.45, temp: 14), sky(cloud: 0.4, see: 0.8, temp: 8), sky(cloud: 0.97, rain: 5, see: 5.2, wind: 50, temp: 9), sky(cloud: 0.92, rain: 3, see: 8, temp: 8),
+      sky(cloud: 0.4), sky(cloud: 0.15, see: 30, temp: 28), sky(cloud: 0.55, snow: 0.6, see: 10, temp: -2),
+    ]
+    let all: [(String, Scene, Int?, Double)] = [
+      ("midday", scene(sky(13.2, cloud: 0.5)), nil, 1),
+      ("sunset", scene(sky(18.2, see: 20), from: .low), nil, 1),
+      ("night", scene(sky(1.5, cloud: 0.12, see: 12, wind: 2, temp: 7), from: .low), nil, 1),
+      ("rain", scene(sky(13, cloud: 0.97, rain: 5, see: 5.2, wind: 53, temp: 9), month: 10.2), nil, 1),
+      ("snow", scene(sky(11, cloud: 0.87, snow: 1.3, see: 5, temp: -2.5), month: 0.6), nil, 1),
+      ("mist", scene(sky(8, cloud: 0.4, see: 0.8, wind: 2, temp: 8), from: .wood, month: 8.9), nil, 1),
+      ("flood", scene(sky(13, cloud: 0.91, rain: 1.6, see: 10.5, wind: 19, temp: 10), from: .reeds, month: 10.6, ground: 1), nil, 1),
+      ("drought", scene(sky(13, cloud: 0.14, see: 30, wind: 9, temp: 29), from: .bank, month: 7.4, ground: -1), nil, 1),
+      ("ridge", scene(sky(8, see: 3, wind: 5, temp: 8), from: .ridge, climb: Scene.Climb(done: 0.42, reach: 1)), nil, 1),
+      ("week", scene(sky(), days: week), 5, 1),
+      ("high", scene(sky(14, see: 30), from: .high), nil, 1),
+      ("strip", scene(sky(17.6, see: 20)), nil, 0.47),
+    ]
+    for (name, scene, day, part) in all {
+      var s = SceneSums.state(scene, day: day, strip: part < 1)
+      s.camera = SceneSums.lifted(s.camera, ground: valley.ground.at(s.camera.at.x, s.camera.at.z), level: s.level)
+      let across = 590
+      let down = Int(1278 * part)
+      let shot = ValleyRenderer.Shot(across: across, down: down, part: part, scale: 1.5, rays: false)
+      let plain = try XCTUnwrap(valley.picture(s, shot), name)
+      try look(plain, across, down, name)
+      if valley.canTrace {
+        var with = shot
+        with.rays = true
+        try look(try XCTUnwrap(valley.picture(s, with, times: 60), name), across, down, name + "-rays")
+      }
+    }
+  }
+
+  /// Keeps a picture, and sees that there’s something on it: not black, not all one colour, and the sky’s not the ground.
+  private func look(_ bytes: [UInt8], _ across: Int, _ down: Int, _ name: String) throws {
+    var rows: [Double] = []
+    var low = 255.0
+    var top = 0.0
+    for y in 0..<down {
+      var sum = 0.0
+      for x in 0..<across {
+        let i = (y * across + x) * 4
+        let v = Double(Int(bytes[i]) + Int(bytes[i + 1]) + Int(bytes[i + 2])) / 3
+        sum += v
+        low = min(low, v)
+        top = max(top, v)
+      }
+      rows.append(sum / Double(across))
+    }
+    let mean = rows.reduce(0, +) / Double(down)
+    try write(bytes, across, down, name)
+    XCTAssertGreaterThan(mean, 12, "\(name) is black")
+    XCTAssertLessThan(mean, 245, "\(name) is white")
+    XCTAssertGreaterThan(top - low, 20, "\(name) is blank")
+    XCTAssertGreaterThan((rows.max() ?? 0) - (rows.min() ?? 0), 4, "\(name) is the same all the way down")
+  }
+
+  private func write(_ bytes: [UInt8], _ across: Int, _ down: Int, _ name: String) throws {
+    let info = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)
+    let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+    let data = try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData))
+    let image = try XCTUnwrap(
+      CGImage(
+        width: across, height: down, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: across * 4, space: space, bitmapInfo: info, provider: data, decode: nil,
+        shouldInterpolate: false, intent: .defaultIntent))
+    let at = out.appendingPathComponent("\(name).png")
+    let to = try XCTUnwrap(CGImageDestinationCreateWithURL(at as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(to, image, nil)
+    XCTAssertTrue(CGImageDestinationFinalize(to))
+  }
+}

@@ -110,7 +110,7 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
   try {
     const engine = await engineOf(tell, signal), [{ mine: kept, kept: keeper }, { about, unsaid }, event] = await Promise.all([own(account), training(want), want.event ? eventOf(want.event) : null]); signal.throwIfAborted();
     // (somebody who's said what they weigh has been shown round by Astra's front page, so the engine only does it for one who came another way)
-    const app = inApp() ? await load.quietly(() => Promise.all([import('./by-app.tsx'), import('../../native.ts')])).catch(() => null) : null, bluetooth = await app?.[0].bluetoothFor(kept); signal.throwIfAborted();
+    const app = inApp() ? await Promise.all([load.quietly(() => import('./by-app.tsx')), load.quietly(() => import('../../native.ts'))]).catch(() => null) : null, bluetooth = await app?.[0].bluetoothFor(kept); signal.throwIfAborted();
     const plain = keeper.store(), store = bluetooth ? { ...app![0].storeWith(plain, kept), counts: plain.counts } : plain, { net, close: hangUp } = netOf(account), garage = await kept.get<GarageRow>(GARAGE), likes = await kept.get<{ onboarded?: boolean }>(['astra-preferences']); let shut = false, saved: Saved | null = null, beat: ReturnType<typeof setInterval> | undefined;
     const away = async () => { const h = mine.handle; if (!h || shut) return; if (await h.suspend() || shut || !theirs(account)) return h.leave(); if (await h.suspend()) return h.leave(); if (!here()) { go(mine.path); say('This ride couldn’t be written down, so it’s still open. Finish it, or download it.'); } };
     const offs = [

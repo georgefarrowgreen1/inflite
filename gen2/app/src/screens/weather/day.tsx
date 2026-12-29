@@ -8,6 +8,7 @@ import { chartOf, glyphFor, hoursOn, modelsSay, moonOn, reaches, speed, spotHref
 import { Failed, Gone } from '../../parts/state.tsx';
 import { HOUR, addDays, cap, dayAt, dayName, dayShort, isDay, lengthName, timeAt } from '../../parts/words.ts';
 import { WhoseWeather } from './credits.tsx';
+import { daylight } from './detail.ts';
 import { asking, useKept, useSpot } from './places.tsx';
 import { units } from './units.tsx';
 
@@ -21,7 +22,6 @@ export const Days = ({ days, spot, today, on }: { days: Day[]; spot: Spot | null
   const u = units.value, [all, show] = useState(false), some = all ? days : days.slice(0, 10), from = Math.min(...days.map((d) => d.low)), to = Math.max(...days.map((d) => d.high));
   return <div><Label>The days ahead</Label><Rows>{some.map((d) => <Row key={d.date} wrap on={d.date === on} href={spotHref(spot ?? {}, d.date)} lead={<Glyph name={glyphFor(d.sky)} />} title={cap(dayShort(d.date, today))} detail={`${d.say}${d.sure?.level === 'low' ? ' Not sure yet.' : ''}`} end={<Range low={d.low} high={d.high} from={from} to={to} format={(n) => warmth(n, u)} />} />)}</Rows>{days.length > 10 && <Button kind="plain" expanded={all} onClick={() => show(!all)}>{all ? 'Show fewer days' : `Show ${days.length - 10} more days`}</Button>}</div>;
 };
-export const daylight = (d: Pick<Day, 'sunrise' | 'sunset'>, zone: string) => d.sunrise && d.sunset ? `Up at ${timeAt(zone, d.sunrise)}, down at ${timeAt(zone, d.sunset)}: ${lengthName((Date.parse(d.sunset) - Date.parse(d.sunrise)) / 60e3)} of daylight.` : null;
 
 /* ---- one day ---- */
 export function OneDay({ params, query }: ScreenProps) {

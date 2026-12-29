@@ -96,7 +96,10 @@ struct ValleyGround {
         }
       }
     }
-    let high = heights.map { Float(Double($0) / 65535 * 3 - 0.09) }
+    let high = heights.map { (v: UInt16) -> Float in
+      let km: Double = Double(v) / 65535 * 3 - 0.09
+      return Float(km)
+    }
     self.heights = heights
     self.high = high
     self.forest = forest

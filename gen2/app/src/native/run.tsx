@@ -1,5 +1,6 @@
 // Keeps the iPhone app's own pages going: runs the maker of whatever page this one is at, and of Today, which is kept ready; hands the app
 // what they say; and does what's pressed there. Only fetched in the app (native.ts), and only while its own pages are used.
+import { small } from './small.ts';
 import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
@@ -21,8 +22,7 @@ function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}) { 
 export const sendPic: SendPic = (key, src) => {
   if (pics.has(key)) return; pics.add(key);
   void (async () => {
-    const img = new Image(); img.src = src; await img.decode(); const c = document.createElement('canvas'), k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight)); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
-    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height); await ask('native.pic', { key, jpeg: c.toDataURL('image/jpeg', .8).split(',')[1]! });
+    await ask('native.pic', { key, jpeg: await small(src) });
   })().catch(() => { pics.delete(key); });
 };
 /** Something said in passing, with a way to undo it: over the app's own page, where this one's can't be seen. */

@@ -6,8 +6,8 @@ import type { AnswerOf, Check, FitBrief, Fitness } from '@inflite/contract';
 import { changes, me, online } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
 import { linksOf, offeredTo } from '../../parts/getting-in.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { addDays, cap, count, dateName, dayName, daysFrom, listOf, weekdayName } from '../../parts/words.ts';
-import { DoneRow, Start, ofLine, whenSize } from './bits.tsx'; import { canSend, TheAnswer, TheDone, WhatItMoves, Why } from './answer.tsx'; import { Asked, type Ask } from './change.tsx'; import { HowItIs } from './off.tsx'; import { tell, useFitness, useForm, useLately, useSources, useTraining } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
-import { asNow, comingSaid, formSaid, lateOf, linesOf, load, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums, type Line as Entry } from './week.ts';
+import { DoneRow, Start } from './bits.tsx'; import { ofLine, whenSize } from './starts.ts'; import { canSend, TheAnswer, TheDone, WhatItMoves, Why } from './answer.tsx'; import { Asked, type Ask } from './change.tsx'; import { HowItIs } from './off.tsx'; import { laterOn, notToday, tell, useFitness, useForm, useLately, useSources, useTraining } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
+import { FEEL, fromSaid, toldSaid } from './season-words.ts'; import { asNow, comingSaid, formSaid, lateOf, linesOf, load, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums, type Line as Entry } from './week.ts';
 
 type Connections = AnswerOf<'connections.list'>['connections'];
 const Overview: ComponentType<ScreenProps> = () => {
@@ -48,12 +48,11 @@ function Today({ f, own, done, open }: { f: Fitness; /** what they put in today 
 }
 
 /* ---- how they are ---- */
-const LATER = 'ifl2:fit-ask', laterOn = () => { try { return localStorage.getItem(LATER); } catch { return null; } }, FEEL = [{ value: '0', label: 'Poor' }, { value: '1', label: 'Fine' }, { value: '2', label: 'Good' }] as const;
 function HowYouAre({ f }: { f: Fitness }) {
   const { today } = useNow(), { night, check, ready } = f.today, [asking, setAsking] = useState(false), [later, setLater] = useState(laterOn), [open, set] = useState(false), wants = f.settings.ask && !check && !night && later !== today;
-  if (asking || wants) return <section><Label>How are you?</Label><Tell day={today} was={check} onClose={() => { setAsking(false); if (wants) { try { localStorage.setItem(LATER, today); } catch { /* storage is off: it's asked again */ } setLater(today); } }} onTold={() => setAsking(false)} /></section>;
-  const from = nightSaid(night), told = check && listOf((['sleep', 'legs', 'mood'] as const).map((k) => `${k} ${FEEL[check[k] as 0 | 1 | 2].label.toLowerCase()}`)); if (!ready && !from.length && !told) return null; const why = f.today.why.length > 0;
-  const what = <Fold label="What this is" open={open} onToggle={set}><Text size={2}>{`It’s from ${listOf([...(night ? ['your night'] : []), ...(told ? ['how you said you feel'] : []), 'how hard your last days were'])}, against what’s usual for you. This is a guide to training, not to your health.`}</Text></Fold>;
+  if (asking || wants) return <section><Label>How are you?</Label><Tell day={today} was={check} onClose={() => { setAsking(false); if (wants) { notToday(today); setLater(today); } }} onTold={() => setAsking(false)} /></section>;
+  const from = nightSaid(night), told = check && toldSaid(check); if (!ready && !from.length && !told) return null; const why = f.today.why.length > 0;
+  const what = <Fold label="What this is" open={open} onToggle={set}><Text size={2}>{fromSaid(!!night, !!told)}</Text></Fold>;
   return <section><Label end={online.value && (told || f.settings.ask) ? <Button kind="plain" onClick={() => setAsking(true)}>{told ? 'Change it' : 'Say how you feel'}</Button> : undefined}>{why ? 'Why' : 'How you are'}</Label>{why ? <Stack gap={2}><Why f={f} />{told && <Text size={2} tone="mut">{`You said: ${told}.`}</Text>}{what}</Stack> : <Card title={<Line spread><Text as="span" size={4} strong>{ready?.word ?? 'Not known yet'}</Text>{ready && <Text as="span" size={2}><Text as="span" size={4} strong num>{ready.score}</Text> out of 100</Text>}</Line>}><Stack gap={3}>{ready && <Text>{ready.say}</Text>}{from.length > 0 && <Figures>{from.map(([v, of]) => <Figure key={of} value={v}>{of}</Figure>)}</Figures>}{told && <Text size={2}>{`You said: ${told}.`}</Text>}
     {what}</Stack></Card>}</section>;
 }

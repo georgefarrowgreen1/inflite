@@ -33,11 +33,12 @@ export function GoodTimes({ of, f, place, now, spot, none, choose }: { of: Read<
     {open && <OneTime g={open} f={f} place={place} now={now} day={spotHref(spot ?? {}, dayAt(f.zone, open.from) >= today ? dayAt(f.zone, open.from) : today)} choose={choose && (() => { set(null); choose(); })} onClose={() => set(null)} />}</div>;
 }
 const Unknown = ({ of }: { of: Read<More> }) => <Stack gap={2}><Text size={2} tone="mut">{online.value ? 'Good times couldn’t be worked out just now.' : 'Working these out needs a connection.'}</Text>{online.value && <Button kind="plain" label="Try again to find good times" onClick={() => { void of.refresh(); }}>Try again</Button>}</Stack>;
+/** One of them, put in their day. ("Where you are" isn't anywhere once they've moved, so it isn't written down) */
+export function putIn(g: Good, f: Fcast, place: string, now: number): void { const home = me.peek()?.home, away = !home || !near(home, f); try { did(`“${g.title}” is in your day ${dayShortIn(g, f, now)}`, items.make(eventOf(g, away && place !== HERE ? place : undefined))); } catch (e) { did(failed(e).message); } }
 /** One of them: when, why, what's looked for, and into their day. With no connection that waits its turn, like anything else that's made. */
 function OneTime({ g, f, place, now, day, choose, onClose }: { g: Good; f: Fcast; place: string; now: number; day: string; choose?: () => void; onClose: () => void }) {
   const who = me.value, away = !who?.home || !near(who.home, f), here = place === HERE;
-  // ("Where you are" isn't anywhere once they've moved, so it isn't written down)
-  const put = () => { try { did(`“${g.title}” is in your day ${dayShortIn(g, f, now)}`, items.make(eventOf(g, away && !here ? place : undefined))); } catch (e) { did(failed(e).message); } onClose(); };
+  const put = () => { putIn(g, f, place, now); onClose(); };
   return <Sheet title={g.name} onClose={onClose} footer={who && <Button kind="go" glyph="plus" onClick={put}>Put it in my day</Button>}><Stack><Text strong>{`${whenOf(g, f.zone, now)}${!away ? '' : here ? ', where you are' : `, in ${place}`}`}</Text><Text>{`${g.how ? `${HOW[g.how]}. ` : ''}${g.say}`}</Text>
     <Text size={2} tone="mut">{`It looks for ${lower(g.looks)}.`}</Text><Rows><Row title="See the whole day" detail={dayName(dayAt(f.zone, g.from), dayAt(f.zone, now))} href={day} end={<Glyph name="next" />} />{choose && <Row title="Choose what to look for" onOpen={choose} end={<Glyph name="next" />} />}</Rows></Stack></Sheet>;
 }

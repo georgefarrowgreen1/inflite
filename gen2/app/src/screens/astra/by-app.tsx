@@ -6,26 +6,14 @@ import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { appBluetooth, hearts, type Joined, type Role } from '../../parts/ride/trainer.ts';
 import * as app from '../../native.ts';
 import type { Mine } from './db.ts';
+import { joinedOf, joins, storeWith as kept } from './joined.ts';
+export { joinedOf, joins };
 
-/* ---- which it was ---- */
-export type Theirs = Partial<Record<Role, Joined>>;
-/** `SENSORS` is the engine's own: what it joins by itself, or null once they've said not to. */
-const APP = ['app-sensors'], SENSORS = ['sensors'];
-export const joinedOf = async (mine: Mine): Promise<Theirs> => await mine.get<Theirs>(APP) ?? {};
-/** Undefined: it's not theirs any more. One that's chosen is one to join by itself, whatever was said before. */
-export const joins = (mine: Mine, role: Role, one: Joined | undefined): Promise<void> => mine.change([APP, SENSORS], ([had, was]: [Theirs | undefined, unknown]) => { const { [role]: _, ...rest } = had ?? {}; return [[APP, one ? { ...rest, [role]: one } : rest], ...(one && was === null ? [[SENSORS, undefined] as const] : [])]; });
+
 /** The app forgets it, and so does this page. */
 export async function forget(mine: Mine, role: Role, id: string): Promise<void> { if (role === 'heart') await app.ask('ride.sensors', { how: 'forget', id }); else app.trainer.value = await app.ask('trainer', { how: 'forget', id }); if ((await joinedOf(mine))[role]?.id === id) await joins(mine, role, undefined); }
 
-/** The engine's store, where what it joins by itself is what the app knows. What's disconnected or forgotten there is forgotten in the app too. */
-export function storeWith(real: Host['store'], mine: Mine, drop: (role: Role, id: string) => Promise<void> = (role, id) => forget(mine, role, id)): Host['store'] {
-  const is = (key: readonly string[]) => key[0] === SENSORS[0]; let last: Partial<Record<Role, string>> = {};
-  return {
-    get: async (key) => { if (!is(key)) return real.get(key); const was = await real.get(key) as object | null | undefined; if (was === null) return null; const { trainer, heart } = await joinedOf(mine); return last = { ...(trainer && { trainer: trainer.id }), ...(heart && { heart: heart.id }) }; },
-    put: async (key, v, how) => { if (is(key)) { const now = v as typeof last; for (const role of ['trainer', 'heart'] as const) if (last[role] && !now[role]) await drop(role, last[role]).catch(() => {}); last = { ...now }; } await real.put(key, v, how); },
-    del: (key) => is(key) ? real.put(key, null) : real.del(key),
-  };
-}
+export const storeWith = (real: Host['store'], mine: Mine): Host['store'] => kept(real, mine, (role, id) => forget(mine, role, id));
 /** What the engine has for Bluetooth here; undefined for an app that's too old to join a trainer. */
 export async function bluetoothFor(mine: Mine): Promise<Host['bluetooth']> {
   if (!app.hello.peek()) await Promise.race([app.latest(), new Promise((ok) => setTimeout(ok, 3000))]); if (!app.hello.peek()?.can.trainer) return undefined;

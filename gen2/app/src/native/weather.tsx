@@ -1,5 +1,38 @@
-import { useEffect } from 'preact/hooks';
-import type { Maker } from './made.ts';
+// The weather at home, for the app to draw. It asks for what the web's own page does (../screens/weather/whole.tsx); anywhere else, one day by itself, and the rain map are the web's.
+import { useState } from 'preact/hooks';
+import { me, online, useRoute } from '../data.ts';
+import { useNow } from '../parts/now.ts';
+import { seen } from '../parts/rain-map.ts';
+import { asOf, near, really, toKm, type What } from '../parts/sky.ts';
+import { here } from '../parts/weather/device.ts';
+import { ArrangeSheet } from '../screens/weather/arrange.tsx';
+import { WhoseSheet } from '../screens/weather/credits.tsx';
+import { NoticesSheet } from '../screens/weather/notices.tsx';
+import { PlacesSheet, asking, forget, toKept, useKept } from '../screens/weather/places.tsx';
+import { PanelsSheet } from '../screens/weather/solar.tsx';
+import { LookFor, putIn, useChosen, useMore, wantsNone } from '../screens/weather/times.tsx';
+import { CommuteSheet } from '../screens/weather/tips.tsx';
+import { UnitsSheet, units } from '../screens/weather/units.tsx';
+import { older } from './bits.ts';
+import type { Does, Maker } from './made.ts';
+import { AGAIN, lost } from './page-bits.ts';
+import { ofForecast, sceneOf } from './scene.ts';
+import { viewOf, weatherPaper, type Press } from './weather-paper.ts';
+import { sheet, useOnItsWay, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = ({ say }) => { useEffect(() => { say(null); }, []); return null; };
-export default Page;
+const Weather: Maker = ({ at, query, say }) => {
+  const mine = !!me.value && !Object.keys(query).length, u = units.value, clock = useNow(), { now, zone } = clock, kept = useKept(), r = useRoute('weather.get', mine ? asking(null, u) : null, { every: 10 * 60e3, hold: true }), more = useMore(r.data), chosen = useChosen(), shell = useShellSaid(at), onWay = useOnItsWay('weather'), [what, look] = useState<What>('temp'), [far, showFar] = useState(false), [every, showAll] = useState(false);
+  const f = r.data && asOf(r.data, now), mineIs = chosen.data?.choices, page = mineIs?.page ?? here.value.page, commute = mineIs?.commute ?? here.value.commute, record = useRoute('weather.record', f ? { query: toKm({ lat: f.lat, lon: f.lon }) } : null, { fresh: 36e5 }).data?.record, home = f && kept.all.find((p) => p.home && near(p, f)), place = home?.label ?? f?.place ?? '', idOf = (p: (typeof kept.all)[number]) => p.id ?? `${p.lat},${p.lon}`;
+  const got = f && weatherPaper({
+    f, now, u, seen: seen.value, what, far, every, page, commute, more: { data: more.data, at: more.at, error: !!more.error && !more.waiting }, chosen: chosen.data, none: wantsNone(chosen.data, more.data), record, place, zone: me.value?.zone ?? zone, online: online.value, stale: !!r.stale || !!r.error,
+    places: kept.all.map((p) => ({ id: idOf(p), label: p.label, home: p.home, href: p.home ? '/weather' : toKept(p), now: p.now, mine: !!p.id && !!p.mine })), lost: kept.known && !kept.all.some((p) => p.home), notes: [...shell, ...older(r, online.value, clock)], scene: sceneOf(ofForecast(f, now), viewOf(f.ground), now),
+  });
+  const run = (p: Press) => (value?: string) => {
+    if (p === 'more') return more.refresh(); if (p === 'far') return showFar(!far); if (p === 'every') return showAll(!every); if (typeof p === 'object') { if ('keep' in p) return putIn(p.keep, f!, place, now); if ('forget' in p) { const x = kept.all.find((k) => idOf(k) === p.forget); return x && forget(x); } return look(value === 'rain' || value === 'wind' ? value : 'temp'); }
+    return sheet((shut) => p === 'places' ? <PlacesSheet all={kept.all} here={f ?? undefined} onClose={shut} /> : p === 'look' ? <LookFor of={chosen} onClose={shut} /> : p === 'panels' ? <PanelsSheet of={chosen} here={f ? { ...really(f), label: place } : undefined} places={kept.all} onClose={shut} /> : p === 'notices' ? <NoticesSheet onClose={shut} /> : p === 'commute' ? <CommuteSheet of={commute} read={chosen} onClose={shut} /> : p === 'page' ? <ArrangeSheet page={page} read={chosen} onClose={shut} /> : p === 'units' ? <UnitsSheet onClose={shut} /> : <WhoseSheet f={f!} now={now} onClose={shut} />);
+  };
+  // (with nowhere to have the weather for, somewhere is found first)
+  const none = !f && r.error && !r.waiting ? r.error.code === 'cannot' ? { title: onWay?.title ?? 'Where do you want the weather for?', says: onWay?.says ?? 'Find somewhere, or use where you are.', look: 'plain' as const, up: { href: '/', label: 'Today' }, parts: [{ id: 'find', k: 'acts' as const, acts: [{ id: 'places', label: 'Find a place', kind: 'go' as const }] }] } : lost('The weather', r.error, online.value, { up: { href: '/', label: 'Today' } }) : undefined;
+  const does: Does = { places: run('places'), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])), [AGAIN]: () => r.refresh() }; usePaper(say, !mine ? null : got?.paper ?? none, does); return null;
+};
+export default Weather;

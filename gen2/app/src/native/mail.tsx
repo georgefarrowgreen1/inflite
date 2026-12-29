@@ -13,7 +13,7 @@ import { useFromMail, useOwn } from '../screens/mail/shared.tsx';
 import { missing, older } from './bits.ts';
 import { laidOut, mailPaper } from './mail-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
-import { Not, picOf, tried, usePages, usePaper, useShellSaid } from './wires.tsx';
+import { Not, picOf, tried, usePages, useStrip, useShellSaid } from './wires.tsx';
 
 type Got = AnswerOf<'mail.list'>;
 /** The inbox as the web's page asks for it, so that it's one answer for both. */
@@ -35,7 +35,7 @@ function Inbox({ at, say }: MakerProps) {
     readall: () => readAll({ until: all.reduce((a, r) => r.at > a ? r.at : a, ''), sort: ASK.sort }, Math.max(many ?? 0, unread)),
   };
   for (const r of all) for (const w of ['archive', 'bin'] as const) does[`${w}:${r.id}`] = () => change([r.id], changesOf(w, 'inbox')); const waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []); for (const d of waits) does[`hold:${d.id}`] = () => tried(() => hold(d));
-  usePaper(say, none || lost ? null : !data ? undefined : mailPaper({
+  useStrip(say, 'shore', none || lost ? null : !data ? undefined : mailPaper({
     at, letters, every, next: rest.more, busy: rest.busy, stuck: rest.error, left: parted && left ? left : null, unread: many ?? 0, addresses: addresses.map((a) => a.address), out: data.out ?? 0, mayRead: all.length > 0 && (many ?? unread) > 0, crossing, waits, now, zone, usual: addresses[0]?.address,
     step: online.value && own.data && !own.data.asked ? addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address) : [], who: (r) => whose.of(r.address), face: (r) => picOf(whose.face(r)), added: (r) => r.found.some((f) => !!itemOf(things, f)), notes: [...shell, ...older(first, online.value, { now, zone }), ...(online.value ? missing(data.missing) : [])],
   }), does);

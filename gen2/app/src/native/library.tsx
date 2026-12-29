@@ -21,7 +21,7 @@ import { BringSheet, FilesSheet, FolderGo, goingOf, removeThese } from '../scree
 import { older } from './bits.ts';
 import { libraryPaper, type Kept } from './library-paper.ts';
 import type { Does, Maker } from './made.ts';
-import { sheet, tried, useOnItsWay, usePages, usePaper, useShellSaid } from './wires.tsx';
+import { sheet, tried, useOnItsWay, usePages, useStrip, useShellSaid } from './wires.tsx';
 
 type Got = AnswerOf<'library.get'>;
 /** Into the Bin, with the way back; a folder with things in it asks what becomes of them. */
@@ -43,7 +43,7 @@ const Library: Maker = ({ at, query, say }) => {
   for (const u of uploads.value) { does[`up:stop:${u.id}`] = () => u.stop(); if (u.again) does[`up:again:${u.id}`] = () => u.again!(); }
   // (never opened here before: what's on this device is what the web's page can say)
   const known = Object.keys(query).every((k) => k === 'kind' || k === 'space') && (!query.kind || query.kind === kind) && (!wants || !ready || space === wants), lost = !!first.error && !first.waiting && !first.data;
-  usePaper(say, !known || lost || !me.value ? null : !first.data || wants && !ready ? undefined : libraryPaper({
+  useStrip(say, 'wood', !known || lost || !me.value ? null : !first.data || wants && !ready ? undefined : libraryPaper({
     at, title, about, kind, kinds: SECTIONS.map(([id, label]) => ({ id, label: id === 'all' ? 'Everything' : label })), whose: shared.length ? [{ id: 'all', label: 'Everything' }, { id: 'me', label: 'Only yours' }, ...shared.map((s) => ({ id: s.id, label: s.name }))] : [], space: space ?? 'all', label: space ? space === 'me' ? 'Only yours' : nameOf(space) : 'Recent',
     pinned: first.data.pinned, items: all, next: rest.more, busy: rest.busy, stuck: rest.error, none: [NONE[kind][0], NONE[kind][1]], narrowed: !!space, here: keptHere.value, there: new Set(there.keys()), may, locked: key.value !== 'open',
     apps: kind !== 'all' ? [] : [{ id: 'weather', name: 'Weather' }, { id: 'fitness', name: 'Fitness' }, { id: 'money', name: 'Money' }, ...(mail ? [{ id: 'mail', name: 'Mail' }] : [])], room: room && files && room.used >= .9 * room.limit ? { text: roomSaid(room), bin: room.bin > 0 } : null,

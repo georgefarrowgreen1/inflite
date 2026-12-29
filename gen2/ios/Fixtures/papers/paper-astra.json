@@ -1,0 +1,227 @@
+{
+ "at": "/astra",
+ "title": "Mirror Lake",
+ "look": "full",
+ "says": "21.8 km, flat",
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "acts": [
+  {
+   "id": "devices",
+   "label": "Trainer and sensors",
+   "href": "/astra/ride?area=Devices"
+  },
+  {
+   "id": "display",
+   "label": "Display and sound",
+   "href": "/astra/ride?area=Display"
+  },
+  {
+   "id": "garage",
+   "label": "Garage",
+   "href": "/astra/garage"
+  }
+ ],
+ "parts": [
+  {
+   "id": "door",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose a route",
+     "href": "/astra/ride"
+    },
+    {
+     "id": "ride",
+     "label": "Ride",
+     "kind": "go",
+     "href": "/astra/ride?quick=yes"
+    }
+   ]
+  },
+  {
+   "id": "kit",
+   "k": "list",
+   "title": "Ride with",
+   "rows": [
+    {
+     "id": "trainer",
+     "title": "Your trainer",
+     "detail": "Kestrel 5. Ready. It feels the hills",
+     "glyph": "gauge",
+     "acts": [
+      {
+       "id": "look:trainer",
+       "label": "Change"
+      }
+     ],
+     "left": {
+      "id": "forget:trainer:a",
+      "label": "Forget",
+      "kind": "danger",
+      "glyph": "bin"
+     }
+    },
+    {
+     "id": "heart",
+     "title": "Heart rate",
+     "detail": "Strap 12",
+     "glyph": "heart",
+     "end": "62",
+     "acts": [
+      {
+       "id": "look:heart",
+       "label": "Change"
+      }
+     ],
+     "left": {
+      "id": "forget:heart:b",
+      "label": "Forget",
+      "kind": "danger",
+      "glyph": "bin"
+     }
+    },
+    {
+     "id": "tv",
+     "title": "Show the ride on your TV",
+     "detail": "This iPhone has the controls.",
+     "glyph": "video",
+     "turn": {
+      "id": "tv",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "riding",
+   "k": "list",
+   "rows": [
+    {
+     "id": "rider:acc_tom",
+     "title": "Tom Example",
+     "detail": "On Kestrel Pass",
+     "face": {
+      "id": "acc_tom",
+      "name": "Tom Example"
+     },
+     "acts": [
+      {
+       "id": "join:acc_tom",
+       "label": "Join",
+       "href": "/astra/ride?join=acc_tom"
+      }
+     ]
+    }
+   ],
+   "title": "Riding now"
+  },
+  {
+   "id": "roads",
+   "k": "list",
+   "rows": [
+    {
+     "id": "road:lake:1",
+     "title": "Mirror Lake",
+     "detail": "21.8 km, 12 m up",
+     "glyph": "route",
+     "href": "/astra/ride?route=lake&dir=1"
+    }
+   ],
+   "title": "Favourites",
+   "end": {
+    "id": "roads:all",
+    "label": "Every route",
+    "href": "/astra/ride"
+   }
+  },
+  {
+   "id": "coming",
+   "k": "list",
+   "rows": [
+    {
+     "id": "event:evt_1",
+     "title": "Sunday race",
+     "detail": "Mirror Lake, 6 riders",
+     "end": "Sun 10:00",
+     "glyph": "flag",
+     "href": "/astra/event/evt_1"
+    }
+   ],
+   "title": "Coming up",
+   "end": {
+    "id": "coming:all",
+    "label": "All events",
+    "href": "/astra/events"
+   }
+  },
+  {
+   "id": "year",
+   "k": "figures",
+   "items": [
+    {
+     "label": "distance this year",
+     "value": "412 km"
+    },
+    {
+     "label": "climbed",
+     "value": "3,180 m"
+    },
+    {
+     "label": "rides",
+     "value": "14"
+    }
+   ]
+  },
+  {
+   "id": "rides",
+   "k": "list",
+   "rows": [
+    {
+     "id": "ride:act_1",
+     "title": "Mirror Lake",
+     "detail": "Tuesday, 45 min, 21.8 km",
+     "glyph": "bike",
+     "href": "/fitness/activities/act_1"
+    }
+   ],
+   "title": "Your last rides",
+   "end": {
+    "id": "rides:all",
+    "label": "All in Fitness",
+    "href": "/fitness/activities"
+   }
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "title": "More of Astra",
+   "rows": [
+    {
+     "id": "garage",
+     "title": "Garage",
+     "detail": "Your bike, your kit and how you sit",
+     "glyph": "bike",
+     "href": "/astra/garage"
+    },
+    {
+     "id": "times",
+     "title": "Times",
+     "detail": "Your best, and your friends’",
+     "glyph": "clock",
+     "href": "/astra/times"
+    },
+    {
+     "id": "phone",
+     "title": "Use this as your second screen",
+     "detail": "Steer, and see your numbers, while you ride on another",
+     "glyph": "computer",
+     "href": "/astra/phone"
+    }
+   ]
+  }
+ ]
+}

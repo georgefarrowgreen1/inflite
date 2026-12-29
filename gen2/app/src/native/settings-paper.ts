@@ -8,5 +8,5 @@ export interface SettingsIn { name: string; first: string; face: Face; phone: st
 export const settingsPaper = (o: SettingsIn): Omit<Paper, 'at'> => ({ title: 'Settings', look: 'plain', parts: [...o.notes,
   ...list('setup', o.left.map((x) => ({ id: `setup:${x.id}`, title: x.title, ...(x.detail ? { detail: x.detail } : {}), href: x.href })), { fold: `Finish setting up: ${o.left.length === 1 ? '1 thing' : `${o.left.length} things`} left` }),
   ...list('you', [{ id: 'you', title: o.name, detail: o.first, face: o.face, href: '/settings/you' }]), ...list('phone', [{ id: 'iphone', title: 'This iPhone', detail: o.phone, glyph: 'gear', href: '/settings/iphone' }]),
-  ...o.groups.flatMap((g) => list(g.label.toLowerCase().replaceAll(' ', '-'), g.rows.map(({ id, title, detail, glyph, href }) => ({ id, title, ...(detail ? { detail } : {}), glyph, ...(href ? { href } : { acts: [{ id, label: 'Write to us' }] }) })), { title: g.label })),
+  ...o.groups.flatMap((g) => list(g.label.toLowerCase().replaceAll(' ', '-'), g.rows.map(({ id, title, detail, glyph, href }) => ({ id, title, ...(detail ? { detail } : {}), glyph, ...(href ? { href } : { acts: [{ id, label: 'Report it' }] }) })), { title: g.label })),
   { id: 'out', k: 'acts', acts: [{ id: 'out', label: o.leaving ? 'Signing out' : 'Sign out', kind: 'plain', ...(o.leaving ? { off: true } : {}) }] }] });

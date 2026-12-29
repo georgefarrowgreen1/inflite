@@ -23,7 +23,7 @@ import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
 import { WORLD, frontPaper, ridePaper, wayAsked, wayId, type Door, type Front, type Kit } from './astra-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
-import { tried, usePaper, useShellSaid } from './wires.ts';
+import { tried, usePaper, useShellSaid } from './wires.tsx';
 
 /* ---- the picture of its world ---- */
 let sent = '';
@@ -98,7 +98,7 @@ const Front: Maker = ({ at, query, shows, say }) => {
     const roads = here!.favourites.slice(0, 7), all = roads.length ? roads : STARTERS.map((route) => ({ route, dir: 1, name: '' })), year = here!.book.years?.[today.slice(0, 4)], away = (fit.data?.home ?? 'here') !== 'here', ids = new Set(waiting.map((s) => s.item));
     const tours = (Object.keys(TOURS) as (keyof typeof TOURS)[]).flatMap((id): Row[] => { const t = here!.book.journeys?.[id], i = t && !t.done ? journeyStages[id].indexOf(t.route ?? '') : -1; return i < 0 ? [] : [{ id: `tour:${id}`, title: TOURS[id], detail: `Stage ${i + 1} of ${journeyStages[id].length}`, glyph: 'flag', href: rideOn({ tour: id }) }]; });
     return {
-      shell, kit, door: door(), notes: [moved, off && 'Riding on your own. Friends and events need a connection.', riding.data?.mine && 'You’re riding on another screen.', home.error && !home.data && !off && 'Couldn’t get your events.'],
+      shell, kit, door: door(), notes: [moved, off && 'Riding on your own. Friends and events need a connection.', !!riding.data?.mine && 'You’re riding on another screen.', home.error && !home.data && !off && 'Couldn’t get your events.'],
       riding: off ? [] : riding.data?.riders.filter((r) => r.account !== account).map((r): Row => ({ id: `rider:${r.account}`, title: r.name, detail: r.place, face: { id: r.account, name: r.name }, acts: [...(r.watch ? [{ id: `watch:${r.account}`, label: 'Watch', href: rideOn({ watch: r.account }) }] : []), { id: `join:${r.account}`, label: 'Join', href: rideOn({ join: r.account }) }] })) ?? [],
       roads: { title: roads.length ? 'Favourites' : 'Routes to begin with', rows: all.map((f): Row => { const c = courseOf(f.route), called = nameOf(f.route, f.name); return { id: `road:${f.route}:${f.dir}`, title: f.dir === -1 ? `${called}, the other way` : called, ...(c && { detail: `${distance(c.metres)}, ${height(c.climb)} up` }), glyph: 'route', href: rideOn({ route: f.route, dir: f.dir }) }; }) },
       coming: off ? [] : events?.filter((e) => stageOf(e, now) !== 'over').slice(0, 3).map((e): Row => ({ id: `event:${e.id}`, title: e.title, detail: `${whereOf(e)}, ${count(e.riders, 'rider')}`, end: whenShort(e, now, zone), glyph: e.kind === 'group' ? 'people' : 'flag', href: `/astra/event/${e.id}` })) ?? [],

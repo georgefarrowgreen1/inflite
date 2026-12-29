@@ -15,7 +15,7 @@ import Foundation
 
   /// One at a time. The page only asks once Ask has its answer, so it never comes while the same question’s being put into words.
   func pick(_ pick: MakePick) async throws -> PageChoice {
-    guard running == nil else { throw BridgeCode.busy }
+    guard running == nil, !AppleModel.shared.isBusy else { throw BridgeCode.busy }
     guard AppleModel.shared.state == "ready" else { throw BridgeCode.off }
     let task: Task<PageChoice, Error> = Task { try await Self.choose(pick) }
     running = task

@@ -1,0 +1,128 @@
+{
+ "at": "/astra/ride",
+ "title": "Your ride",
+ "look": "full",
+ "acts": [
+  {
+   "id": "here",
+   "label": "Show the ride on this iPhone",
+   "glyph": "computer"
+  }
+ ],
+ "says": "Coast road",
+ "parts": [
+  {
+   "id": "now",
+   "k": "figures",
+   "items": [
+    {
+     "label": "Power",
+     "value": "211",
+     "detail": "watts"
+    },
+    {
+     "label": "Speed",
+     "value": "30.2",
+     "detail": "km/h"
+    },
+    {
+     "label": "Heart rate",
+     "value": "148",
+     "detail": "heart rate"
+    },
+    {
+     "label": "Slope",
+     "value": "3.7%",
+     "detail": "slope"
+    }
+   ]
+  },
+  {
+   "id": "roads",
+   "k": "list",
+   "title": "Next junction in 130 m",
+   "rows": [
+    {
+     "id": "road:turn/3/1:0",
+     "title": "Kestrel Pass",
+     "detail": "6.2 km, 410 m up. 9% at its steepest",
+     "glyph": "left",
+     "chosen": true
+    },
+    {
+     "id": "road:turn/3/1:1",
+     "title": "Mirror Lake",
+     "detail": "4.8 km, flat",
+     "glyph": "right"
+    }
+   ]
+  },
+  {
+   "id": "ahead",
+   "k": "line",
+   "title": "The road ahead",
+   "value": "18 m up",
+   "detail": "next 1 km",
+   "points": [
+    0,
+    0.8,
+    1.6,
+    2.4,
+    3.3,
+    4.1,
+    4.8,
+    5.6,
+    6.4,
+    7.2,
+    7.9,
+    8.6,
+    9.3,
+    10,
+    10.7,
+    11.3,
+    12,
+    12.6,
+    13.1,
+    13.7,
+    14.2,
+    14.7,
+    15.1,
+    15.6,
+    16,
+    16.3,
+    16.7,
+    16.9,
+    17.2,
+    17.4,
+    17.6,
+    17.8,
+    17.9,
+    18,
+    18,
+    18,
+    18,
+    17.9,
+    17.8,
+    17.6,
+    17.5
+   ],
+   "says": "The road ahead: 18 m up in the next 1 km"
+  },
+  {
+   "id": "does",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "pause",
+     "label": "Pause",
+     "glyph": "pause"
+    },
+    {
+     "id": "lap",
+     "label": "Lap",
+     "glyph": "lap"
+    }
+   ]
+  }
+ ]
+}

@@ -1,23 +1,24 @@
 // Which file makes each page the app draws. One each, so that only what's looked at is fetched.
+import { load } from '../data.ts';
 import type { NATIVE } from './paper.ts';
 import type { Maker } from './made.ts';
 
 export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ default: Maker }>>> = {
-  '/': () => import('./today.tsx'),
-  '/week': () => import('./week.tsx'),
-  '/weather': () => import('./weather.tsx'),
-  '/fitness': () => import('./fitness.tsx'),
-  '/fitness/season': () => import('./season.tsx'),
-  '/fitness/routes': () => import('./routes.tsx'),
-  '/fitness/routes/:id': () => import('./route.tsx'),
-  '/people': () => import('./people.tsx'),
-  '/people/chat/:id': () => import('./chat.tsx'),
-  '/people/group/:id': () => import('./chat.tsx'),
-  '/library': () => import('./library.tsx'),
-  '/ask': () => import('./ask.tsx'),
-  '/mail': () => import('./mail.tsx'),
-  '/money': () => import('./money.tsx'),
-  '/settings': () => import('./settings.tsx'),
-  '/astra': () => import('./astra.tsx'),
-  '/astra/ride': () => import('./astra.tsx'),
+  '/': () => load.quietly(() => import('./today.tsx')),
+  '/week': () => load.quietly(() => import('./week.tsx')),
+  '/weather': () => load.quietly(() => import('./weather.tsx')),
+  '/fitness': () => load.quietly(() => import('./fitness.tsx')),
+  '/fitness/season': () => load.quietly(() => import('./season.tsx')),
+  '/fitness/routes': () => load.quietly(() => import('./routes.tsx')),
+  '/fitness/routes/:id': () => load.quietly(() => import('./route.tsx')),
+  '/people': () => load.quietly(() => import('./people.tsx')),
+  '/people/chat/:id': () => load.quietly(() => import('./chat.tsx')),
+  '/people/group/:id': () => load.quietly(() => import('./chat.tsx')),
+  '/library': () => load.quietly(() => import('./library.tsx')),
+  '/ask': () => load.quietly(() => import('./ask.tsx')),
+  '/mail': () => load.quietly(() => import('./mail.tsx')),
+  '/money': () => load.quietly(() => import('./money.tsx')),
+  '/settings': () => load.quietly(() => import('./settings.tsx')),
+  '/astra': () => load.quietly(() => import('./astra.tsx')),
+  '/astra/ride': () => load.quietly(() => import('./astra.tsx')),
 };

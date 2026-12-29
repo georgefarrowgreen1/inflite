@@ -171,10 +171,12 @@ enum SceneSums {
   }
 
   /// All of a scene. `hour` is the hour to draw it at, and `day` which of its days is open: with either nil it’s now, and no day’s wider.
-  static func state(_ scene: Scene, hour: Double? = nil, day: Int? = nil) -> ValleyState {
+  /// `strip`: only the top of it’s seen, so it’s looked at a little downwards, which brings the mountains up into that.
+  static func state(_ scene: Scene, hour: Double? = nil, day: Int? = nil, strip: Bool = false) -> ValleyState {
     var s = ValleyState()
     let year = year(scene.month)
     s.camera = camera(scene.view)
+    if strip { s.camera.pitch = min(s.camera.pitch, -9) }
     s.leaf = year.leaf
     s.gold = year.gold
     s.green = year.green
@@ -293,6 +295,13 @@ enum SceneSums {
     return t
   }
 
+  /// Never in the ground or the water: a few metres over whichever’s higher where it stands.
+  static func lifted(_ c: ValleyCamera, ground: Double, level: Double) -> ValleyCamera {
+    var c = c
+    c.at.y = max(c.at.y, max(ground, level) + 0.0045)
+    return c
+  }
+
   private static func ease(_ c: inout Double, _ v: Double, _ k: Double, _ moving: inout Bool) {
     let e = v - c
     if abs(e) > 1e-3 { moving = true }
@@ -361,18 +370,12 @@ enum SceneSums {
 
   // MARK: - What the drawing’s given
 
-  /// How a picture’s seen: the whole view, or a strip of it with the water’s edge two thirds down.
+  /// How a picture’s seen: the whole view, or only the top of it.
   struct Frame: Equatable {
     /// Across over down, for the whole view.
     var aspect: Double
-    /// How much of its height is drawn, and how far down that starts.
+    /// How much of its height is drawn, from the top.
     var part = 1.0
-    var start = 0.0
-  }
-  static func frame(_ camera: ValleyCamera, aspect: Double, part: Double) -> Frame {
-    guard part < 0.999 else { return Frame(aspect: aspect) }
-    let horizon = 0.5 + tan(camera.pitch * rad) / tan(camera.fov * rad / 2) / 2
-    return Frame(aspect: aspect, part: part, start: clamp(horizon - 0.66 * part, 0, 1 - part))
   }
 
   /// One picture’s sums: the same bytes as `ValleyIn` in Valley.metal. Every member’s four floats, so neither side pads it: 432 bytes.
@@ -389,7 +392,7 @@ enum SceneSums {
     var zen = F4()
     /// At the horizon; how much of the view’s height this is.
     var hor = F4()
-    /// Round the sun; how far down that starts.
+    /// Round the sun.
     var glow = F4()
     /// The leaves’ colour; how far they’ve turned.
     var green = F4()
@@ -423,7 +426,7 @@ enum SceneSums {
     var rx = SIMD4<Double>(r, -dot(r, eye)) / (th * frame.aspect)
     let ry = SIMD4<Double>(u, -dot(u, eye)) / th
     var rw = SIMD4<Double>(f, -dot(f, eye))
-    let mid = 1 - 2 * frame.start - frame.part
+    let mid = 1 - frame.part
     var up = (ry - rw * mid) / frame.part
     if mirrored {
       let over = { (v: SIMD4<Double>) in SIMD4<Double>(v.x, -v.y, v.z, v.w + 2 * s.level * v.y) }
@@ -443,7 +446,7 @@ enum SceneSums {
     o.sunc = four(l.sun, l.exposure)
     o.zen = four(l.zenith, l.night)
     o.hor = four(l.horizon, frame.part)
-    o.glow = four(l.glow, frame.start)
+    o.glow = four(l.glow, 0)
     o.green = four(s.green, s.gold)
     o.air = SIMD4<Float>(Float(s.wind), Float(s.drift), Float(s.snowline), Float(s.moon))
     o.land = SIMD4<Float>(Float(s.dry), Float(s.flood), Float(s.leaf), Float(max(1, s.week.count)))

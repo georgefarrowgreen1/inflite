@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { AboutButton, Label, Row, Rows, Sheet, Stack, Text } from '@inflite/ui';
 import type { Fcast } from '../../parts/sky.ts';
-import { ago } from '../../parts/words.ts';
+import { creditSaid } from './telling.ts';
 
 const MADE: [string, [name: string, what: string, at: string][]][] = [
   ['The rain and the forecast', [['RainViewer', 'Rain radar', 'https://www.rainviewer.com/'], ['Open-Meteo', 'Forecasts. CC BY 4.0', 'https://open-meteo.com/']]],
@@ -11,9 +11,9 @@ const MADE: [string, [name: string, what: string, at: string][]][] = [
 ];
 const Made = ({ of }: { of: typeof MADE }) => <>{of.map(([part, all]) => <div key={part}><Label>{part}</Label><Rows>{all.map(([name, what, at]) => <Row key={name} wrap title={name} detail={what} href={at} />)}</Rows></div>)}</>;
 export const WhoMadeIt = ({ onClose }: { onClose: () => void }) => <Sheet title="Where the map comes from" onClose={onClose}><Stack gap={5}><Made of={MADE} /></Stack></Sheet>;
-const inside = (s: string) => s.replace(/^(Just|Yesterday)/, (c) => c.toLowerCase()).replace(/^(\d\d:\d\d)$/, 'at $1');
 /** At the foot of a forecast. What it opens says as well how old that is, and that there are no warnings where they've been looked for and there are none. */
 export function WhoseWeather({ f, now }: { f: Fcast; now: number }) {
   const [open, set] = useState(false); return <><AboutButton label="Where the weather comes from" onClick={() => set(true)} />
-    {open && <Sheet title="Where the weather comes from" onClose={() => set(false)}><Stack gap={5}><Text>{`${f.credit}. Worked out ${inside(ago(f.updated, now, f.zone))}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`}</Text><Made of={MADE.slice(0, 2)} /></Stack></Sheet>}</>;
+    {open && <WhoseSheet f={f} now={now} onClose={() => set(false)} />}</>;
 }
+export const WhoseSheet = ({ f, now, onClose }: { f: Fcast; now: number; onClose: () => void }) => <Sheet title="Where the weather comes from" onClose={onClose}><Stack gap={5}><Text>{creditSaid(f, now)}</Text><Made of={MADE.slice(0, 2)} /></Stack></Sheet>;

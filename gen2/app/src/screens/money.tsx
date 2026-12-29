@@ -29,13 +29,13 @@ function Place({ rest }: { rest: string }) {
     <Ready of={all} what="Money" lines={6} empty={own || part === 'held' ? undefined : nothing} none={<OnItsWay of="money"><Empty title="Nothing in Money yet" action={<Line gap={2}><Button onClick={() => set({ is: 'add', form: 'bill' })}>Add a bill</Button>{statement}</Line>}>{`Add a bill, and it’s in your day when it’s due. ${guest ? '' : 'Or read a statement from your bank, to see what goes in and out. '}${mail ? 'Bills in your mail come here by themselves.' : ''}`.trim()}</Empty></OnItsWay>}>{(m) => <><Older of={all} /><Tip of="money" quiet={!!part || !!own || !!all.error || dueNow(m).some((i) => !!i.data.due && i.data.due < today)}>Open a bill to split it with anyone you share a space with. Money keeps count of who owes whom.</Tip><Body m={m} of={all} at={at} open={set} see={see} statement={statement} /></>}</Ready>
     {open && <Opened open={open} m={all.data} set={set} see={see} />}</Stack>;
 }
-const nothing = (m: Answer) => !m.due.length && !m.subscriptions.length && !m.payments.length && !m.kept.length && !m.owing.length && !m.investments;
+export const nothing = (m: Answer) => !m.due.length && !m.subscriptions.length && !m.payments.length && !m.kept.length && !m.owing.length && !m.investments;
 
 function Body({ m, of, at: { part, own, rest }, open, see, statement }: { m: Answer; of: Read<Answer>; at: ReturnType<typeof whichOf>; open: (o: Open) => void; see: (o: Open) => void; statement: ComponentChildren }) {
   const { today } = useNow(), due = dueNow(m), subs = m.subscriptions.filter(isCash), end = addDays(`${addDays(`${today.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1), bills = outBy(due, end);
   if (own) { const [Own] = own; return <Own m={m} rest={rest} />; } if (part === 'accounts') return <Accounts m={m} open={open} statement={statement} />;
   if (part === 'subscriptions') return <Subscriptions all={subs} open={open} />; if (part === 'payments') return <><Months m={m} statement={statement} /><Payments m={m} open={open} statement={statement} /></>; if (part === 'held') return <Everything m={m} of={of} open={open} />;
-  const acts = (i: Cash) => { const a = payAs(m, i, me.value?.account ?? '', today), n = i.data.split?.length ?? 0; return a && <Acts actions={[{ ...a, label: i.data.amount > 0 ? n > 1 ? 'I got it' : 'It came' : n > 1 ? 'I paid it' : a.label }]} title={i.title} />; };
+  const acts = (i: Cash) => { const a = payHere(m, i, today); return a && <Acts actions={[a]} title={i.title} />; };
   if (part === 'bills') return <Stack gap={4}><Due m={m} open={open} acts={acts} end={end} bills={bills} /><Between m={m} open={open} /></Stack>;
   return <Front m={m} open={open} acts={acts} between={<Between m={m} open={open} />} coming={<Coming had={[...m.due, ...m.subscriptions].filter(isCash)} see={see} />} statement={!!statement} />;
 }
@@ -44,6 +44,8 @@ function Body({ m, of, at: { part, own, rest }, open, see, statement }: { m: Ans
 /** How a bill is paid here: the way core gave, with what everyone else then owes whoever paid it, from the bill as this device knows it
  *  now. (Core says what's owed too, but to whoever asked, and from before a change that's still on its way.) */
 function payAs(m: Answer, i: Cash, who: string, today: string): Action | null { const a = m.pay[i.id]; if (!a) return null; const body = a.body as { version: number; data: object }; return i.data.split?.length ? { ...a, body: { ...body, data: { ...body.data, owed: owedAfter(i, who, today) } } } : a; }
+/** The same by whoever's here, called what it is on its line. */
+export function payHere(m: Answer, i: Cash, today: string): Action | null { const a = payAs(m, i, me.value?.account ?? '', today), n = i.data.split?.length ?? 0; return a && { ...a, label: i.data.amount > 0 ? n > 1 ? 'I got it' : 'It came' : n > 1 ? 'I paid it' : a.label }; }
 function Due({ m, open, acts, end, bills }: { m: Answer; open: (o: Open) => void; acts: (i: Cash) => ComponentChildren; end: string; bills: Sum[] }) {
   const { today } = useNow(), { spaces } = useSpaces(), mail = useMayMail(), due = dueNow(m); if (!due.length) return <Empty title="Nothing’s due" action={<Button onClick={() => open({ is: 'add', form: 'bill' })}>Add a bill</Button>}>{`Bills you add${mail ? ', or that come in your mail,' : ''} are here until they’re paid.`}</Empty>;
   return <Stack gap={3}><Figures><Figure main value={sumsSaid(bills, '£0')}>{`to pay by ${dateName(end, today)}`}</Figure></Figures><DueRows label="Bills" rows={[...due].sort((a, b) => (a.data.due ?? '9').localeCompare(b.data.due ?? '9')).map((i) => dueRow(i, today, open, { act: acts(i), from: sourceOf(i, spaces) }))} /></Stack>;
@@ -74,7 +76,7 @@ function Payments({ m, open, statement }: { m: Answer; open: (o: Open) => void; 
 }
 
 /* ---- what's open over it ---- */
-function Opened({ open, m, set, see }: { open: Open; m: Answer | undefined; set: (o: Open | null) => void; see: (o: Open) => void }) {
+export function Opened({ open, m, set, see }: { open: Open; m: Answer | undefined; set: (o: Open | null) => void; see: (o: Open) => void }) {
   const { today } = useNow(), shut = () => set(null), mine = me.value?.account ?? '';
   if (open.is === 'statement') return <StatementSheet accounts={[...new Set([...(m?.kept ?? []).filter(isCash).filter((i) => i.data.kind === 'account').map((i) => i.title), ...(m?.payments ?? []).filter(isCash).flatMap((i) => i.data.account ? [i.data.account] : [])])].slice(0, 20)} onClose={shut} />;
   if (open.is === 'add') return open.form === 'bill' || open.form === 'subscription' ? <AddSheet kind="bill" kinds={['bill']} over={open.form === 'subscription' ? { auto: true, repeat: { every: 'month', interval: 1 } } : {}} onClose={shut} onDone={(id, c) => { shut(); void offerPast(c, () => see({ is: 'item', id, past: true })); }} /> : open.form === 'holding' ? <Adding m={m} set={set} /> : <FormSheet form={open.form} onClose={shut} />;

@@ -92,3 +92,5 @@ export async function setDays(days: number[]): Promise<void> {
   const f = await call('fitness.get', {}), was = f.settings.days, set = async (d: number[], version: number) => { const r = await call('fitness.set', { body: { version, settings: { days: d } } }); again(); return r; };
   await set(days, f.version); say('Your season’s changed', undo(async () => { const now = await call('fitness.get', {}); await set(was, now.version); }));
 }
+/** The day they last said not to be asked how they are, which this device keeps. */
+const LATER = 'ifl2:fit-ask'; export const laterOn = (): string | null => { try { return localStorage.getItem(LATER); } catch { return null; } }, notToday = (today: string): void => { try { localStorage.setItem(LATER, today); } catch { /* storage is off: it's asked again */ } };

@@ -15,8 +15,8 @@ struct ValleyIn {
   float4 sun;      // 80: towards the sun; the clock
   float4 sunc;     // 96: its colour; how bright the picture’s made
   float4 zen;      // 112: overhead; how much night
-  float4 hor;      // 128: at the horizon; how much of the view’s height this is
-  float4 glow;     // 144: round the sun; how far down that starts
+  float4 hor;      // 128: at the horizon; how much of the view’s height this is, from the top
+  float4 glow;     // 144: round the sun
   float4 green;    // 160: the leaves; how far they’ve turned
   float4 air;      // 176: wind, how far the clouds have blown, the snow line, how much of the moon’s lit
   float4 land;     // 192: dry, flooded, leaves out, how many days
@@ -581,7 +581,7 @@ fragment float4 valley_fall_f(WholeOut in [[stage_in]], constant ValleyIn& u [[b
   float tm = u.sun.w;
   // (a strip’s as much of the view as it is, so what falls is the same size)
   float r = u.size.x / (u.size.y / max(u.hor.w, 0.01f));
-  s.y = u.glow.w + s.y * u.hor.w;
+  s.y *= u.hor.w;
   float c = 0.0f;
   float b = 0.0f;
   if (w.z > 0.01f) {
@@ -634,7 +634,7 @@ fragment float4 valley_way_f(WayOut in [[stage_in]], constant ValleyIn& u [[buff
   float core = clamp((1.0f - far) / edge + 0.5f, 0.0f, 1.0f);
   float halo = 1.0f - clamp((far - 1.0f) / 2.0f, 0.0f, 1.0f);
   float3 c = mix(float3(0.69f, 0.90f, 0.18f), tone(u.hor.xyz, u), m * 0.75f);
-  return float4(c, max(core, halo * halo * 0.38f * (1.0f - m)));
+  return float4(c, max(core, halo * halo * 0.55f * (1.0f - m)));
 }
 
 // MARK: - Down to the screen’s own size
@@ -642,7 +642,7 @@ fragment float4 valley_way_f(WayOut in [[stage_in]], constant ValleyIn& u [[buff
 fragment float4 valley_show_f(WholeOut in [[stage_in]], constant float4& to [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
   // `to`: how much of the picture was drawn on, across and down; then how far off its four looks are, in the same.
   float2 g = float2(in.q.x * 0.5f + 0.5f, 0.5f - in.q.y * 0.5f) * to.xy;
-  float2 most = to.xy - to.zw * 0.5f;
+  float2 most = to.xy - 0.5f / float2(float(picture.get_width()), float(picture.get_height()));
   float3 c = picture.sample(flat_s, min(g + to.zw, most), level(0.0f)).rgb;
   c += picture.sample(flat_s, min(g - to.zw, most), level(0.0f)).rgb;
   c += picture.sample(flat_s, min(g + float2(to.z, -to.w), most), level(0.0f)).rgb;
