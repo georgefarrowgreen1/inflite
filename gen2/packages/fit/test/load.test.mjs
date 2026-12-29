@@ -47,6 +47,11 @@ test("rolling on without pedalling is riding, and counts", () => {
   const s = summarise(a, { ftp: FTP }); assert.equal(s.moving, one.moving); assert.ok(s.avgPwr < one.avgPwr * .92);
 });
 
+test("a recording's last reading, which only says when it ended, isn't a stop", () => {
+  const t = Array.from({ length: 21 }, (_, i) => i), a = { sport: "ride", raw: { type: "recording" }, s: { t, pwr: t.map((i) => (i < 20 ? 200 : 410)), spd: t.map(() => 8) } }, ours = summarise(a, { ftp: 250 }), first = summarise({ ...a, stops: true }, { ftp: 250 });
+  assert.equal(ours.avgPwr, 210); for (const k of ["avgPwr", "np", "tss", "moving", "kj"]) assert.equal(ours[k], first[k], k);
+  const stood = summarise({ ...a, s: { ...a.s, pwr: t.map((i) => (i < 10 ? 200 : 0)), spd: t.map((i) => (i < 10 ? 8 : 0)) } }, { ftp: 250 }); assert.equal(stood.avgPwr, 200, "after a stop it's part of it");
+});
 test("asked its own way, a stop of under an hour still counts, as the first generation has it", () => {
   const s = summarise({ ...ride(1, { cafe: 40 * 60 }), stops: true }, { ftp: FTP }), one = summarise(ride(1), { ftp: FTP });
   assert.equal(s.moving, one.moving);

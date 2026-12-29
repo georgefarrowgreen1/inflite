@@ -83,6 +83,8 @@ function stops(moving, longest) {
 // A ride's figures, for your FTP and threshold heart rate
 export function summarise(a, { ftp = 250, lthr = 165, maxHr = 190, runPace = 260, css = 108 } = {}) {
   const s = a.s, n = s.t.length, ps = perSecond(a), off = stops(ps.moving, a.stops ? STOP : 0);
+  // (a recording's last reading only says when it ended: after a second of riding it's no stop, and counts as it did)
+  if (a.raw?.type === "recording" && ps.moving[off.length - 2]) off[off.length - 1] = 0;
   // (moving time over the whole of it; and should it go on past the seconds held (perSecond), the rest taken as more of
   // the same, for its stress and its work)
   const moving = movingOf(a), held = ps.moving.reduce((x, m) => x + m, 0), more = held ? moving / held : 1;
