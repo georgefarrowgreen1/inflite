@@ -12,6 +12,15 @@ enum BridgeOrigin {
 
 enum PageLook: String { case light, dark, auto }
 
+/// The app’s icons, by the names the page has for them. Porcelain is the one it comes with.
+enum HomeIcon: String, CaseIterable {
+  case porcelain, daybreak, petal
+
+  /// What iOS calls it, from the asset catalogue: nil for the app’s own.
+  var asset: String? { self == .porcelain ? nil : rawValue.capitalized }
+  static func named(_ asset: String?) -> HomeIcon { allCases.first { $0.asset == asset } ?? .porcelain }
+}
+
 /// Everything the page may ask. Anything that isn’t exactly one of these is refused before the app does anything.
 /// app/src/native.ts says the same, and Fixtures/bridge.json holds both to it.
 enum PageAsk: Equatable {
@@ -30,6 +39,7 @@ enum PageAsk: Equatable {
   case sharesDone([UUID])
   case connectOpen(url: URL, back: String)
   case look(PageLook)
+  case icon(HomeIcon)
   case settings
   /// training files from the share sheet: what’s waiting, a piece of one, and those the page has
   case filesTake
@@ -85,6 +95,9 @@ enum PageAsk: Equatable {
     case "look":
       guard let theme = PageLook(rawValue: try words(m, "theme", 10)) else { throw BridgeCode.wrong }
       return .look(theme)
+    case "icon":
+      guard let icon = HomeIcon(rawValue: try words(m, "name", 20)) else { throw BridgeCode.wrong }
+      return .icon(icon)
     case "settings": return .settings
     case "files.take": return .filesTake
     case "files.read": return .filesRead(try one(m), n: try whole(m, "n"), from: try whole(m, "from"))
@@ -197,8 +210,10 @@ struct HelloAnswer: Codable, Equatable {
   /// on, off, ask or blocked
   let notices: String
   let waiting: Int
+  /// Which HomeIcon it has. An app from before they could be chosen doesn’t say, nor does a phone that can’t change it.
+  let icon: String?
 
-  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int) {
+  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil) {
     v = 1
     self.app = app
     self.ios = ios
@@ -207,9 +222,10 @@ struct HelloAnswer: Codable, Equatable {
     self.health = health
     self.notices = notices
     self.waiting = waiting
+    self.icon = icon
   }
 
-  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting }
+  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon }
 
   /// (written out, so that no pass is said as null and not left out)
   func encode(to encoder: Encoder) throws {
@@ -222,6 +238,7 @@ struct HelloAnswer: Codable, Equatable {
     try c.encode(health, forKey: .health)
     try c.encode(notices, forKey: .notices)
     try c.encode(waiting, forKey: .waiting)
+    try c.encodeIfPresent(icon, forKey: .icon)
   }
 
   /// As the web view hands it to the page.

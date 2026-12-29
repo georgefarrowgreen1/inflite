@@ -19,9 +19,9 @@ import type { Mark } from './parts/ride/db.ts';
 import { go, isPlace } from './router.ts';
 export { inApp };
 
-export type Theme = 'light' | 'dark' | 'auto';
+export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -34,7 +34,7 @@ export interface Asks {
   'model.run': [{ id: string; instructions: string; text: string }, { text: string }]; 'model.stop': [{ id: string }, null];
   'notices.ask': [{}, NoticePlace]; 'notices.off': [{}, { endpoint: string | null }];
   'shares.take': [{}, { shares: ToSeal[] }]; 'shares.done': [{ ids: string[] }, null];
-  'connect.open': [{ url: string; back: string }, { back: string }]; 'look': [{ theme: Theme }, null]; 'settings': [{}, null];
+  'connect.open': [{ url: string; back: string }, { back: string }]; 'look': [{ theme: Theme }, null]; /** only an app whose hello has an `icon` */ 'icon': [{ name: HomeIcon }, Hello]; 'settings': [{}, null];
   /** (from here on, only an app whose `can.ride` says so) Training files that were shared: all the files of each thing, a piece of one as base64 from its `from`th byte, and those that are safe here */
   'files.take': [{}, { files: ToFitness[] }]; 'files.read': [{ id: string; n: number; from: number }, { bytes: string; next: number; whole: boolean }]; 'files.done': [{ ids: string[] }, null];
   /** `id`: rideId(). `line`: a route, encoded, so that it can say when they've left it. `lap`: one by itself each so many metres. `words`: what the lock screen and the voice say (ios/README.md has the keys), which only this page knows how to put */

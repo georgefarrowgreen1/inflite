@@ -6,7 +6,7 @@ import { launch } from '../../tools/browser.mjs'; import { look } from '../../to
 import type {} from './hands.ts';
 
 interface Heard { do: string; [k: string]: unknown }
-interface App { heard: Heard[]; hello: { pass: { account: string; id: string } | null; health: string; notices: string; waiting: number; can: { health: boolean; model: string; ride?: boolean } }; shares: object[]; token: string; health: string; refuse: Record<string, string>; /** what it answers, where that isn't as below */ gives: Record<string, object>; says(d: object): void }
+interface App { heard: Heard[]; hello: { pass: { account: string; id: string } | null; health: string; notices: string; waiting: number; icon?: string; can: { health: boolean; model: string; ride?: boolean } }; shares: object[]; token: string; health: string; refuse: Record<string, string>; /** what it answers, where that isn't as below */ gives: Record<string, object>; says(d: object): void }
 declare global { var app: App; var atLast: (() => void) | undefined; var webkit: { messageHandlers: { inflite: { postMessage(m: { do: string }): Promise<unknown> } } } }
 /** The app: what it holds outlasts a page, as a keychain does. Runs in the page. */
 const standIn = (place: { endpoint: string; keys: object }) => {
@@ -14,7 +14,7 @@ const standIn = (place: { endpoint: string; keys: object }) => {
   const empty = () => { Object.assign(app, { token: '', health: '', shares: [] }); Object.assign(app.hello, { pass: null, health: 'off' }); }, does: Record<string, (m: Record<string, string> & { ids: string[] }) => unknown> = {
     hello: (m) => { if (app.hello.pass && app.hello.pass.account !== m.account) empty(); return app.hello; }, 'token.set': (m) => { app.token = m.token!; app.hello.pass = { account: m.account!, id: m.id!, expires: m.expires! } as App['hello']['pass']; return app.hello; }, out: () => { empty(); return null; },
     'health.on': (m) => { app.health = m.key!; app.hello.health = 'on'; return app.hello; }, 'health.off': () => { app.health = ''; app.hello.health = 'off'; return app.hello; }, 'health.now': () => ({ sent: 3 }), 'notices.ask': () => { app.hello.notices = 'on'; return place; }, 'notices.off': () => { app.hello.notices = 'off'; return { endpoint: place.endpoint }; },
-    'shares.take': () => ({ shares: app.shares.slice(0, 20) }), 'shares.done': (m) => { app.shares = app.shares.filter((s) => !m.ids.includes((s as { id: string }).id)); return null; }, 'model.run': () => ({ text: 'The boiler service is on Tuesday.' }),
+    'shares.take': () => ({ shares: app.shares.slice(0, 20) }), 'shares.done': (m) => { app.shares = app.shares.filter((s) => !m.ids.includes((s as { id: string }).id)); return null; }, icon: (m) => { app.hello.icon = m.name!; return app.hello; }, 'model.run': () => ({ text: 'The boiler service is on Tuesday.' }),
   };
   app.says = (detail) => { keep(); dispatchEvent(new CustomEvent('inflite:native', { detail })); }; globalThis.app = app;
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async (m: Heard) => { app.heard.push(JSON.parse(JSON.stringify(m)) as Heard); if (app.refuse[m.do]) throw new Error(app.refuse[m.do]); const r = app.gives[m.do] ?? (does[m.do] ?? (() => null))(m as never); keep(); return JSON.parse(JSON.stringify(r ?? null)) as unknown; } } } } });
@@ -51,6 +51,14 @@ test('This iPhone, in Settings: what it has, notifications through Apple with no
   await p.evaluate(() => hands.data.confirmThen(() => hands.data.call('token.make', { body: { name: 'A secret plan', scopes: ['day:read'], days: 1 } }))); await until(async () => toApple.length, (n) => n > 0); const [n] = toApple; assert.equal(n!.url, PLACE); assert.equal(n!.headers.get('apns-topic'), 'example.inflite'); assert.match(n!.headers.get('authorization')!, /^bearer /); assert.doesNotMatch(n!.body, /secret|token was/i); assert.ok((JSON.parse(n!.body) as { box: string }).box.length > 100);
   await button('Open iPhone Settings').click(); assert.equal((await heard('settings')).length, 1); await p.getByRole('switch', { name: 'Notifications on this device' }).click(); await says(/^Off\. This iPhone will ask/); assert.equal((await (await s.db('live')).prepare('SELECT count(*) n FROM devices').first<{ n: number }>())!.n, 0);
   await p.evaluate(() => { app.hello.notices = 'blocked'; app.says({ t: 'state', hello: app.hello }); }); await says(/Turned off for InFlite in this iPhone’s Settings/); await p.evaluate(() => { app.hello.notices = 'ask'; app.says({ t: 'state', hello: app.hello }); });
+});
+test('the app’s own icon is chosen in Look, stays as it was if iOS won’t, and isn’t offered by an app that can’t', { timeout: 60_000 }, async () => {
+  const pick = p.getByRole('radiogroup', { name: 'Icon' }), one = (name: string) => pick.getByRole('radio', { name }), on = (name: string) => until(() => one(name).getAttribute('aria-checked'), (x) => x === 'true');
+  await open('/settings/look'); await p.getByText('Automatic follows this device').waitFor(); await until(() => heard('hello'), (h) => h.length > 0); assert.equal(await pick.count(), 0, 'an older app');
+  await p.evaluate(() => { app.hello.icon = 'porcelain'; app.says({ t: 'state', hello: app.hello }); }); await on('Porcelain'); assert.equal(await pick.getByRole('radio').count(), 3); await look(p, 'app-icon', SHOTS);
+  await one('Petal').click(); await on('Petal'); assert.deepEqual((await heard('icon')).map((m) => m.name), ['petal']); await one('Petal').click(); assert.equal((await heard('icon')).length, 1, 'it has that one');
+  await p.evaluate(() => { app.refuse.icon = 'failed'; }); await one('Daybreak').click(); await p.getByText('That didn’t work. Try again in a moment.').waitFor(); await on('Petal');
+  await p.evaluate(() => { app.refuse = {}; }); await open('/settings/look'); await on('Petal');
 });
 test('Health from this iPhone: a key only the app has, which works, and which disconnecting ends', { timeout: 90_000 }, async () => {
   await open('/settings/connections/apple-health'); await says('From this iPhone'); await says('Or with a Shortcut'); assert.deepEqual(await look(p, 'health-off', SHOTS), []); await p.setViewportSize(PHONE.viewport); await button('Use this iPhone').click(); await says('This iPhone sends it'); assert.deepEqual((await heard('health.ask')).length, 1); assert.equal(await p.getByText(/ifk_/).count(), 0); const key = await p.evaluate(() => app.health); assert.match(key, /^ifk_/); assert.deepEqual(await look(p, 'health-on', SHOTS), []); await p.setViewportSize(PHONE.viewport);

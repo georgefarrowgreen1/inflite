@@ -114,6 +114,12 @@ import WebKit
     case .look(let look):
       Look.use(look)
       return NSNull()
+    case .icon(let icon):
+      let phone = UIApplication.shared
+      guard phone.supportsAlternateIcons else { throw BridgeCode.off }
+      // (iOS says so itself each time it’s changed, so it isn’t for the one that’s there)
+      if phone.alternateIconName != icon.asset { try await phone.setAlternateIconName(icon.asset) }
+      return await Self.sayHello()
     case .settings:
       Screen.openSettings()
       return NSNull()
@@ -141,7 +147,8 @@ import WebKit
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
       can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
-      notices: await AppNotices.shared.state(), waiting: Sharing.waiting())
+      notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
+      icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil)
   }
 
   private static func sayHello() async -> [String: Any] {

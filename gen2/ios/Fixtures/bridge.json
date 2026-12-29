@@ -18,6 +18,8 @@
     {"say": "connect a service", "message": {"v": 1, "do": "connect.open", "url": "https://service.example/agree?state=s1", "back": "/v2/connections/strava/back"}},
     {"say": "dark", "message": {"v": 1, "do": "look", "theme": "dark"}},
     {"say": "as the phone is", "message": {"v": 1, "do": "look", "theme": "auto"}},
+    {"say": "another icon", "message": {"v": 1, "do": "icon", "name": "petal"}},
+    {"say": "the icon it came with", "message": {"v": 1, "do": "icon", "name": "porcelain"}},
     {"say": "iOS Settings", "message": {"v": 1, "do": "settings"}},
     {"say": "what’s waiting for Fitness", "message": {"v": 1, "do": "files.take"}},
     {"say": "the beginning of one", "message": {"v": 1, "do": "files.read", "id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a", "n": 0, "from": 0}},
@@ -72,6 +74,7 @@
     {"say": "back to another site", "message": {"v": 1, "do": "connect.open", "url": "https://service.example/agree", "back": "https://service.example/v2/connections/strava/back"}, "code": "wrong"},
     {"say": "back to one level up", "message": {"v": 1, "do": "connect.open", "url": "https://service.example/agree", "back": "/v2/connections/../back"}, "code": "wrong"},
     {"say": "a look there isn’t", "message": {"v": 1, "do": "look", "theme": "sepia"}, "code": "wrong"},
+    {"say": "an icon there isn’t", "message": {"v": 1, "do": "icon", "name": "AppIcon"}, "code": "wrong"},
     {"say": "no look", "message": {"v": 1, "do": "look"}, "code": "wrong"},
     {"say": "iOS Settings, in another version", "message": {"v": 2, "do": "settings"}, "code": "wrong"},
     {"say": "what’s waiting for Fitness, in another version", "message": {"v": 2, "do": "files.take"}, "code": "wrong"},
@@ -108,7 +111,7 @@
     {"say": "nothing asked", "message": {"v": 1}, "code": "wrong"},
     {"say": "asked with a number", "message": {"v": 1, "do": 4}, "code": "wrong"}
   ],
-  "hello": {"v": 1, "app": {"version": "2.0.1", "build": "1"}, "ios": "26.1", "can": {"health": true, "model": "ready", "ride": true}, "pass": {"account": "acc_ada", "id": "tok_1", "expires": "2027-12-21T09:00:00Z"}, "health": "on", "notices": "ask", "waiting": 2},
+  "hello": {"v": 1, "app": {"version": "2.0.1", "build": "1"}, "ios": "26.1", "can": {"health": true, "model": "ready", "ride": true}, "pass": {"account": "acc_ada", "id": "tok_1", "expires": "2027-12-21T09:00:00Z"}, "health": "on", "notices": "ask", "waiting": 2, "icon": "porcelain"},
   "toSeal": {"id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a", "at": "2026-12-21T09:30:00Z", "title": "Soup for Sunday", "text": "Leeks, potatoes and cream.", "link": "https://recipes.example/soup"},
   "events": [
     {"t": "go", "url": "/item/itm_1?from=notice"},

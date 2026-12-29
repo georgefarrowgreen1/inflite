@@ -107,6 +107,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # (the others somebody can choose, as HomeIcon has them in App/BridgeWords.swift)
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: Daybreak Petal
     info:
       properties:
         CFBundleDisplayName: $(INFLITE_NAME)

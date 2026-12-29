@@ -5,7 +5,8 @@ import { home } from '../../chat/home.ts';
 import { failed, me } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { Email } from '../../parts/email.tsx';
-import { inApp } from '../../parts/in-app.ts';
+import { ICONS } from '../../parts/icons.ts';
+import { inApp, usePhone } from '../../parts/in-app.ts';
 import { useMayMail } from '../../parts/may-mail.tsx';
 import { useNow } from '../../parts/now.ts';
 import { YourPhoto } from '../../parts/photo.tsx';
@@ -31,18 +32,17 @@ export function You() {
     <Text size={2} tone="mut">Have another InFlite account? Sign in with that one, and delete this one here.</Text></Stack>;
 }
 
-const ICONS = [['porcelain', 'Porcelain'], ['daybreak', 'Daybreak'], ['petal', 'Petal']] as const, PICTURES = ICONS.map(([value, label]) => ({ value, label, light: `/icons/${value}/light.svg`, dark: `/icons/${value}/dark.svg` }));
 /** InFlite's own icon, for this device. public/theme.js puts it on the tab, and reads it as InFlite opens. (The iPhone app's is in the app.) */
 function Icon() {
   const [icon, set] = useState(() => document.documentElement.dataset.icon ?? 'porcelain'), pick = (i: string) => { set(i); document.documentElement.dataset.icon = i; try { localStorage.setItem('icon', i); } catch { /* storage is off, so it's until this closes */ } };
-  return <div><Label>Icon</Label><Stack gap={2}><IconPicks label="Icon" value={icon} onChange={pick} options={PICTURES} /><Text tone="mut" size={2}>For this device: on the browser’s tab, and on your Home Screen when you add InFlite to it. One that’s there already may need adding again.</Text></Stack></div>;
+  return <div><Label>Icon</Label><Stack gap={2}><IconPicks label="Icon" value={icon} onChange={pick} options={ICONS} /><Text tone="mut" size={2}>For this device: on the browser’s tab, and on your Home Screen when you add InFlite to it. One that’s there already may need adding again.</Text></Stack></div>;
 }
 const APPS = [['weather', 'Weather'], ['fitness', 'Fitness'], ['money', 'Money'], ['mail', 'Mail'], ['astra', 'Astra']] as const, USUAL = ['weather', 'fitness', 'money', 'mail'];
 export function Look() {
-  const [choosing, choose] = useState(false), who = me.value, mail = useMayMail(), theme = useLatest((theme: 'auto' | 'light' | 'dark') => changeYou({ theme })), pins = useLatest((pinned: string[]) => changeYou({ pinned })); if (!who) return null; const pinned = pins.shown ?? (who.pinned.length ? who.pinned : USUAL);
+  const [choosing, choose] = useState(false), phone = usePhone(), who = me.value, mail = useMayMail(), theme = useLatest((theme: 'auto' | 'light' | 'dark') => changeYou({ theme })), pins = useLatest((pinned: string[]) => changeYou({ pinned })); if (!who) return null; const pinned = pins.shown ?? (who.pinned.length ? who.pinned : USUAL);
   const pin = (id: string, on: boolean) => { const next = on ? [...pinned, id] : pinned.filter((p) => p !== id); if (next.some((p) => p !== 'mail' || mail)) pins.put(next); else { pins.put(pinned); say('Keep at least one, or the usual ones come back.'); } };
   return <Stack><div><Label>Theme</Label><Choice label="Theme" value={theme.shown ?? who.theme} onChange={theme.put} options={[{ value: 'auto', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
-    <Text tone="mut" size={2}>Automatic follows this device. Text follows the size you’ve chosen in your device’s or browser’s settings.</Text>{!inApp() && <Icon />}<Units />
+    <Text tone="mut" size={2}>Automatic follows this device. Text follows the size you’ve chosen in your device’s or browser’s settings.</Text>{!inApp() ? <Icon /> : phone && <phone.PhoneIcon />}<Units />
     <Rows><Row wrap title="What Today shows" detail={hidden(who.day ?? NONE) || 'Everything'} onOpen={() => choose(true)} /></Rows>{choosing && <ShowsSheet onClose={() => choose(false)} />}
     <div><Label>Beside the places</Label><Rows>{APPS.filter(([id]) => id !== 'mail' || mail).map(([id, label]) => <TickRow key={id} label={label} on={pinned.includes(id)} onChange={(on) => pin(id, on)} />)}</Rows></div><Text tone="mut" size={2}>On a wide screen, these are in the bar on the left. {mail ? 'Weather, Fitness, Money and Mail' : 'Weather, Fitness and Money'} are always in Library.</Text>
     <Trouble of={theme.error ?? pins.error} /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;

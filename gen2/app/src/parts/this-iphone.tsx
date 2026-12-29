@@ -1,11 +1,12 @@
 // What only the iPhone app has: widgets and sharing, its own notifications, and Health straight from the phone. Loaded only
 // inside the app (usePhone in ./in-app.ts): a browser never runs it.
 import { useEffect } from 'preact/hooks';
-import { Button, Card, Label, Line, Row, Rows, Stack, Text, say } from '@inflite/ui';
+import { Button, Card, IconPicks, Label, Line, Row, Rows, Stack, Text, say } from '@inflite/ui';
 import { me } from '../data.ts';
-import { ask, healthOn, hello, latest, makePass, passHere, plainly, sharesLocked, takeShares } from '../native.ts';
+import { type HomeIcon, ask, healthOn, hello, latest, makePass, passHere, plainly, sharesLocked, takeShares } from '../native.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Connection } from './getting-in.ts';
+import { ICONS } from './icons.ts';
 import { useUnlock } from './locked.tsx';
 import { useNow } from './now.ts';
 import { NeedsConnection } from './state.tsx';
@@ -14,6 +15,13 @@ import { ThisDevice, useNotifying } from './you.tsx';
 
 /** InFlite's own page in the phone's settings: what it may do is changed there. */
 export function PhoneSettings() { const doing = useDoing(); return <Stack gap={2}><Line><Button disabled={!!doing.busy} onClick={() => { void doing.run(() => plainly(ask('settings', {}))); }}>Open iPhone Settings</Button></Line><Trouble of={doing.error} /></Stack>; }
+
+/** The app's icon on the Home Screen, in Look. Nothing in an app from before it could be chosen. */
+export function PhoneIcon() {
+  const doing = useDoing(), h = hello.value; useEffect(() => { void latest(); }, []); if (!h?.icon) return null;
+  const pick = (name: string) => { if (name !== h.icon && !doing.busy) void doing.run(() => plainly(ask('icon', { name: name as HomeIcon })), name).then((r) => { if (r.ok) hello.value = r.got; }); };
+  return <div><Label>Icon</Label><Stack gap={2}><IconPicks label="Icon" value={doing.busy || h.icon} onChange={pick} options={ICONS} /><Text tone="mut" size={2}>For the app on your Home Screen.</Text><Trouble of={doing.error} /></Stack></div>;
+}
 
 const sent = (n: number) => n ? `${count(n, 'reading')} sent` : 'There’s nothing new to send';
 function SendNow() { const doing = useDoing(); return <Stack gap={2}><Line><Button disabled={!!doing.busy} glyph="repeat" onClick={() => { void doing.run(() => plainly(ask('health.now', {}))).then((r) => { if (r.ok) say(sent(r.got.sent)); }); }}>{doing.busy ? 'Sending' : 'Send it now'}</Button></Line><Trouble of={doing.error} /></Stack>; }

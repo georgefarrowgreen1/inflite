@@ -315,6 +315,7 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `shares.take` | At most 20, oldest first. They stay until `shares.done` |
 | `connect.open` | `back` is the path to return to, `/v2/connections/<id>/back`. The app loads the return itself, so the page usually goes before it hears the answer. Closed by the person: `stopped` |
 | `look` | The colour behind the page and the status bar’s |
+| `icon` | `name` is `porcelain`, `daybreak` or `petal`. iOS says it’s changed. The answer is a new `hello`, whose `icon` is the one it has now. An app whose `hello` has none can’t change it |
 | `settings` | Opens InFlite’s page in iOS Settings |
 | `out` | Also deletes that person’s rides the page hasn’t taken. The page says how many first. `hello` with nobody, or with someone else, never does: a sign-in may only have run out |
 | `files.take` | Training files shared to Fitness, oldest first, ten things at most and always every file of each. They stay until `files.done` |

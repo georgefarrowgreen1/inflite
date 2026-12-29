@@ -91,6 +91,12 @@ final class BridgeTests: XCTestCase {
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")
   }
 
+  func testEveryIconHasItsPicture() {
+    XCTAssertEqual(HomeIcon.allCases.map(\.asset), [nil, "Daybreak", "Petal"])
+    for icon in HomeIcon.allCases { XCTAssertEqual(HomeIcon.named(icon.asset), icon) }
+    XCTAssertEqual(HomeIcon.named("One that’s gone"), .porcelain)
+  }
+
   func testSomethingShared() throws {
     let said = try XCTUnwrap(fixture["toSeal"] as? [String: Any])
     let id = try XCTUnwrap(UUID(uuidString: try XCTUnwrap(said["id"] as? String)))
