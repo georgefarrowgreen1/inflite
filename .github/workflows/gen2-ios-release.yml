@@ -1,5 +1,5 @@
 name: Send InFlite for iPhone to TestFlight
-# Started by hand, and needs no Mac. It does nothing until the owner has made the environment `inflite2-app-store`,
+# Started by hand, or by a release that changes the app, and needs no Mac. Each one waits for the owner to approve it. It does nothing until the owner has made the environment `inflite2-app-store`,
 # with a reviewer, and put these in it (gen2/docs/going-live.md, "The iPhone app"):
 #   variables  INFLITE_TEAM_ID, APP_STORE_KEY_ID, APP_STORE_ISSUER
 #   a secret   APP_STORE_KEY, the text of the .p8 file
@@ -11,6 +11,10 @@ on:
         type: choice
         options: [InFlite Next, InFlite]
         default: InFlite Next
+  # The live app, from the branch InFlite 2 is released from (the owner said yes, 29 December 2026).
+  push:
+    branches: [test/3-release]
+    paths: [gen2/ios/**, .github/workflows/gen2-ios-release.yml]
 permissions:
   contents: read
 concurrency:
@@ -23,14 +27,14 @@ jobs:
   checks:
     uses: ./.github/workflows/gen2-ios.yml
   send:
-    name: Send ${{ inputs.app }}
+    name: Send ${{ inputs.app || 'InFlite' }}
     needs: checks
     runs-on: macos-15
     timeout-minutes: 45
     environment: inflite2-app-store
     env:
-      SCHEME: ${{ inputs.app }}
-      CONFIG: ${{ inputs.app == 'InFlite' && 'LiveRelease' || 'StagingRelease' }}
+      SCHEME: ${{ inputs.app || 'InFlite' }}
+      CONFIG: ${{ inputs.app == 'InFlite Next' && 'StagingRelease' || 'LiveRelease' }}
       TEAM: ${{ vars.INFLITE_TEAM_ID }}
       KEY_ID: ${{ vars.APP_STORE_KEY_ID }}
       ISSUER: ${{ vars.APP_STORE_ISSUER }}
@@ -48,7 +52,7 @@ jobs:
           [ -n "$ISSUER" ] || missing="$missing APP_STORE_ISSUER"
           [ "$HAS_KEY" = true ] || missing="$missing APP_STORE_KEY"
           if [ -n "$missing" ]; then echo "::warning::Nothing was sent. Still to be set in the environment inflite2-app-store:$missing"; exit 0; fi
-          if [ "$SCHEME" = InFlite ] && [ "$GITHUB_REF" != refs/heads/claude/inflite ]; then echo "::error::The live app is only sent from claude/inflite."; exit 1; fi
+          if [ "$SCHEME" = InFlite ] && [[ "$GITHUB_REF" != refs/heads/claude/inflite && "$GITHUB_REF" != refs/heads/test/3-release ]]; then echo "::error::The live app is only sent from claude/inflite or test/3-release."; exit 1; fi
           echo "all=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.set.outputs.all

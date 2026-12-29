@@ -402,7 +402,7 @@ There are two apps, and each needs steps 3 and 4 to itself: `ai.inflite.app.next
 5. On GitHub, make the environment `inflite2-app-store` with yourself as a required reviewer. Give it the variables `INFLITE_TEAM_ID`, `APP_STORE_KEY_ID` and `APP_STORE_ISSUER`, and the secret `APP_STORE_KEY`, the text of the `.p8` file.
 6. Set `APPLE_APP` to `<team id>.<bundle id>` in both `services/web/wrangler.jsonc` and `services/live/wrangler.jsonc` (**builder**: the two must match, and staging has its own), and release. A team id isn’t a secret. Never add a route to a `wrangler.jsonc`: the checks refuse it. InFlite Next needs nothing more, as staging already answers at its own address.
 7. Optional, for notifications: under Keys, make a key for Apple Push Notifications, and set `APNS_KEY_ID` and `APNS_KEY` (the text of its `.p8` file) on `live`.
-8. Run “Send InFlite for iPhone to TestFlight” on GitHub, for InFlite Next first. It sets the build number itself.
+8. A release that changes the app starts “Send InFlite for iPhone to TestFlight” on GitHub, which waits for the owner to approve it there. It can be run by hand too, once it’s on the default branch. It sets the build number itself.
 9. App Store Connect then asks about encryption. InFlite locks sealed notes and chats with standard methods of its own, beyond what iOS does for it. How to answer is the owner’s to decide, and Apple’s page on export compliance explains it. The app doesn’t answer it for you.
 10. In App Store Connect, open the app, then TestFlight. Make an internal testing group, add yourself, and add the build to it. On the iPhone, get TestFlight from the App Store, sign in with the same Apple Account, and install InFlite from there. Do the same for the second app.
 
