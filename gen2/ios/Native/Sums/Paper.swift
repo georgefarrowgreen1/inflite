@@ -527,7 +527,7 @@ struct Paper: Decodable, Equatable {
 }
 
 /// The paths there are. Any page may be drawn by the app: `all` are the ones with a page made for them, and the rest are drawn from what’s read off the web’s.
-/// The web page says which it can’t be (`native.none`): a map that’s drawn on, a letter being written.
+/// The web page says which it can’t be (`native.none`): Astra’s 3D garage.
 enum NativePaths {
   static let all = [
     "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
