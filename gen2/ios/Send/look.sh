@@ -20,7 +20,8 @@ for theme in light dark; do
     [ $theme = dark ] && ! grep -qE "^(today|money|chat|settings|mail)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
     sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
-    xcrun simctl spawn "$phone" launchctl list | grep -qF "$id" || { echo "$name: the app stopped"; bad=1; }
+    # (all of the list first: grep stopping early would look like the app had)
+    going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
 # Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact

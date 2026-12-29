@@ -17,7 +17,7 @@
       "id": "new",
       "k": "list",
       "rows": [
-        {"id": "l1", "title": "Ideas for the garden", "detail": "Note, 6 May", "glyph": "pen", "href": "/library/i_garden"},
+        {"id": "l1", "title": "Ideas for the garden", "detail": "Note, 6 May", "glyph": "note", "href": "/library/i_garden"},
         {"id": "l2", "title": "First frost", "detail": "Photo, 2 January", "glyph": "sun", "href": "/library/i_frost"},
         {"id": "l3", "title": "Coast ride", "detail": "Ride, 14 October", "glyph": "bike", "href": "/library/i_coast"},
         {"id": "l4", "title": "Slow tomato sauce", "detail": "Recipe, 3 October", "glyph": "note", "href": "/library/i_sauce"},

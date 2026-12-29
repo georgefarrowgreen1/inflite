@@ -129,7 +129,7 @@ extension LineSums {
     let lats = points.map(\.lat), from = points[0].lon, lons = points.map { Self.wrap($0.lon - from) }
     let low = lats.min() ?? 0, high = lats.max() ?? 0, west = lons.min() ?? 0, east = lons.max() ?? 0, rad = Double.pi / 180, pitch = 35.0
     let up = (high - low) * 111_195, across = (east - west) * 111_195 * cos((low + high) / 2 * rad), sees = 2 * tan(15 * rad)
-    let far = max(across / (sees * max(0.2, wide) * 0.78), up * cos(pitch * rad) / (sees * share), 800)
+    let far = max(across / (sees * max(0.2, wide) * 0.62), up * cos(pitch * rad) / (sees * share), 800)
     return Aloft(lat: (low + high) / 2, lon: Self.wrap(from + (west + east) / 2), far: far, heading: 0, pitch: pitch)
   }
 }

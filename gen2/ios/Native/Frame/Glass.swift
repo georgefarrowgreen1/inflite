@@ -15,7 +15,7 @@ private struct GlassBack: ViewModifier {
 
   private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: corner, style: .continuous) }
   /// Enough of the night, or of the day, for words to be read over snow and over dark water alike.
-  private var tint: Color { scheme == .dark ? Color(red: 0.063, green: 0.078, blue: 0.173).opacity(0.45) : Color.white.opacity(0.55) }
+  private var tint: Color { scheme == .dark ? Color(red: 0.063, green: 0.078, blue: 0.173).opacity(0.64) : Color.white.opacity(0.55) }
 
   func body(content: Content) -> some View {
     if solid || contrast == .increased {

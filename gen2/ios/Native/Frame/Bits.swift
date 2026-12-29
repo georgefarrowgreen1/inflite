@@ -135,18 +135,54 @@ struct ActsRow: View {
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    if type.isAccessibilitySize || acts.count > 3 {
-      upright
-    } else {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 9) { ForEach(acts) { act in ActButton(act).lineLimit(1) } }
-        upright
-      }
-    }
+    Abreast(may: !type.isAccessibilitySize && acts.count <= 3) { ForEach(acts) { act in ActButton(act) } }
+  }
+}
+
+/// Beside each other when all their words fit on a line each: the same width where that does, or as wide as their words need. Under each
+/// other when they don’t, so that no button’s words are ever cut short.
+private struct Abreast: Layout {
+  let may: Bool
+  private let gap: CGFloat = 9
+
+  /// How wide each is, or nothing when they’re to go under each other.
+  private func widths(_ views: Subviews, _ room: CGFloat) -> [CGFloat]? {
+    guard may, !views.isEmpty else { return nil }
+    let needs = views.map { $0.sizeThatFits(.unspecified).width.rounded(.up) }, all = needs.reduce(0, +)
+    let left = room - gap * CGFloat(views.count - 1), even = left / CGFloat(views.count)
+    if needs.allSatisfy({ $0 <= even }) { return needs.map { _ in even } }
+    return all <= left ? needs.map { $0 + (left - all) / CGFloat(views.count) } : nil
   }
 
-  private var upright: some View {
-    VStack(spacing: 9) { ForEach(acts) { act in ActButton(act) } }
+  private func room(_ proposal: ProposedViewSize, _ views: Subviews) -> CGFloat {
+    if let width = proposal.width, width.isFinite { return width }
+    return views.map { $0.sizeThatFits(.unspecified).width.rounded(.up) }.reduce(0, +) + gap * CGFloat(max(0, views.count - 1))
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let room = room(proposal, subviews)
+    if let widths = widths(subviews, room) {
+      return CGSize(width: room, height: zip(subviews, widths).map { $0.sizeThatFits(.init(width: $1, height: nil)).height }.max() ?? 0)
+    }
+    let tall = subviews.map { $0.sizeThatFits(.init(width: room, height: nil)).height }.reduce(0, +)
+    return CGSize(width: room, height: tall + gap * CGFloat(max(0, subviews.count - 1)))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    if let widths = widths(subviews, bounds.width) {
+      var x = bounds.minX
+      for (view, width) in zip(subviews, widths) {
+        view.place(at: CGPoint(x: x, y: bounds.minY), proposal: .init(width: width, height: bounds.height))
+        x += width + gap
+      }
+    } else {
+      var y = bounds.minY
+      for view in subviews {
+        let size = view.sizeThatFits(.init(width: bounds.width, height: nil))
+        view.place(at: CGPoint(x: bounds.minX, y: y), proposal: .init(width: bounds.width, height: size.height))
+        y += size.height + gap
+      }
+    }
   }
 }
 

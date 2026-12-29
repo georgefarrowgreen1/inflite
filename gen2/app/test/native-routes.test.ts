@@ -20,7 +20,7 @@ test('the best times to leave are there, each a press from being planned, or mov
 });
 test('one that’s only to look at can’t be changed, and one with no line says so', () => {
   const p = paper({ fixed: 'You can look at this, but not change it.', space: 'The Tern House' }).paper; assert.deepEqual(buttons(p, 'more').map((b) => b.id), ['plan', 'copy', 'map', 'pin']); assert.equal((part(p, 'shared') as { text: string }).text, 'Shared in The Tern House.');
-  const bare = paper({ way: null, item: { ...one, data: { kind: 'route', distance: 32_000 } } as unknown as RouteItem }).paper; assert.equal(bare.look, 'plain'); assert.equal(part(bare, 'map'), undefined); assert.equal(buttons(bare, 'as-long')[0]!.href, '/fitness/routes/new?km=32');
+  const bare = paper({ way: null, item: { ...one, data: { kind: 'route', distance: 32_000 } } as unknown as RouteItem }).paper; assert.equal(bare.look, 'plain'); assert.ok(!bare.parts.some((x) => x.k === 'map')); assert.equal(buttons(bare, 'as-long')[0]!.href, '/fitness/routes/new?km=32');
 });
 test('a very long line is thinned to what a paper may hold', () => { const long: Line = Array.from({ length: 60_000 }, (_, i) => [50 + i * 4e-5, -2 + .02 * Math.sin(i / 7) + .01 * Math.sin(i * 1.7)]); const p = paper({ way: { ...way, line: long } }).paper; assert.ok(JSON.stringify(p).length < 200_000); });
 

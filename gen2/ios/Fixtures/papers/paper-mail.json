@@ -46,5 +46,5 @@
     },
     {"id": "rest", "k": "say", "text": "Everything else can wait.", "quiet": true}
   ],
-  "acts": [{"id": "write", "label": "Write", "glyph": "pen", "href": "/mail/new"}]
+  "acts": [{"id": "write", "label": "Write", "glyph": "edit", "href": "/mail/new"}]
 }

@@ -28,7 +28,7 @@
       "title": "The rest",
       "rows": [
         {"id": "r3", "title": "Over the two passes", "detail": "64 km, 1,180 m of climbing", "glyph": "bike", "href": "/fitness/routes/rt_passes"},
-        {"id": "r4", "title": "Mill lane and back", "detail": "8 km, nearly flat", "glyph": "run", "href": "/fitness/routes/rt_mill"},
+        {"id": "r4", "title": "Mill lane and back", "detail": "8 km, nearly flat", "glyph": "shoes", "href": "/fitness/routes/rt_mill"},
         {"id": "r5", "title": "The old railway", "detail": "22 km, gravel", "glyph": "bike", "href": "/fitness/routes/rt_railway"}
       ]
     }

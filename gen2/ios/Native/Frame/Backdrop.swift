@@ -41,13 +41,14 @@ struct Backdrop: View {
     let more: Double = contrast == .increased ? 0.25 : 0
     return ZStack(alignment: .top) {
       if look == .strip {
-        LinearGradient(colors: [Self.night.opacity(0.45 + more), Self.night.opacity(0.12 + more)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [Self.night.opacity(0.5 + more), Self.night.opacity(0.42 + more)], startPoint: .top, endPoint: .bottom)
           .frame(height: Self.strip)
       } else {
         LinearGradient(
           stops: [
-            .init(color: Self.night.opacity(0.36 + more), location: 0),
-            .init(color: Self.night.opacity(0.1 + more), location: 0.28),
+            .init(color: Self.night.opacity(0.42 + more), location: 0),
+            .init(color: Self.night.opacity(0.32 + more), location: 0.22),
+            .init(color: Self.night.opacity(0.06 + more), location: 0.36),
             .init(color: Self.night.opacity(more), location: 0.48),
             .init(color: Self.night.opacity(0.55 + more), location: 1),
           ], startPoint: .top, endPoint: .bottom)
