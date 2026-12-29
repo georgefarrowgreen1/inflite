@@ -275,12 +275,12 @@ targets:
       - path: Native/Valley/Valley.metal
       - path: Native/Valley/Ground
         buildPhase: resources
-        MTL_LANGUAGE_REVISION: Metal30
       - path: Fixtures
         buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).tests
+        MTL_LANGUAGE_REVISION: Metal30
 
 schemes:
   InFlite:
