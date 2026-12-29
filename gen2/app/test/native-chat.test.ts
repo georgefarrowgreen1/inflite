@@ -35,3 +35,10 @@ test('anything that isn’t as it should be is the web’s own page', () => {
   assert.equal(ok(), true); assert.equal(ok({}, { who: { state: 'looking', unknown: [] } }), true); const file = { id: 'p', file: new Blob(), kind: 'photo' as const };
   assert.deepEqual([ok({ over: 'ended' }), ok({ over: 'left' }), ok({ keyChanged: true }), ok({ people: [{ ...tom, keyChanged: true }] }), ok({}, {}, { blocked: [tom.account] }), ok({}, {}, { mine: true }), ok({}, { who: { state: 'wrong', unknown: [] } }), ok({}, { who: { state: 'right', unknown: [ada] } }), ok({}, { who: { state: 'looking', unknown: [] } }, { late: true }), ok({}, { chat: null }), ok({}, { chat: undefined }), ok({}, { draft: { t: '', files: [file] } }), ok({}, { draft: { t: 'x', re: 'msg_1' } })], Array(13).fill(false));
 });
+test('in the glass look who it’s with is at the top with their face, and what else can be sent is beside the box', () => {
+  const p = paper({ ...one, people: [{ ...tom, online: true }] }, [line(tom, 5)], { glass: true, top: { id: 'per_tom', pic: 'pic:tom' } }), who = part(p, 'faces')!.items; assert.deepEqual(who, [{ id: 'who', name: 'Tom Reyes', face: { id: 'per_tom', name: 'Tom Reyes', pic: 'pic:tom' }, on: true, href: '/people/chat/cht_1/about' }]);
+  assert.equal(p.acts, undefined, 'and nothing’s there twice'); assert.deepEqual(p.parts.map((x) => x.id), ['who', 'talk', 'add', 'say']); assert.equal(part(p, 'acts', 'add')!.acts[0]!.href, '/people/chat/cht_1?whole=1'); assert.ok(p.says && !p.says.startsWith('Sealed'), p.says);
+  const g = paper(group, [], { glass: true }); assert.deepEqual([part(g, 'faces')!.items[0]!.face, part(g, 'faces')!.items[0]!.on, part(g, 'faces')!.items[0]!.href], [{ id: 'cht_2', name: 'Sunday riders' }, undefined, '/people/group/cht_2/about']);
+  // (nobody’s said where they are)
+  assert.equal(paper({ ...one, people: [{ ...tom, online: false, lastSeen: null }] }, [], { glass: true }).says, 'Sealed'); const was = paper(one, [line(tom, 5)]); assert.deepEqual([was.parts.map((x) => x.id), was.acts!.map((x) => x.id)], [['talk', 'say'], ['whole', 'about']], 'an older app has it as it was');
+});

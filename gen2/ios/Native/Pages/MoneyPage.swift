@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Figures first, and the valley steps back. They line up under each other, whatever they say.
+/// The one figure that matters first, then the shape of the month, then calm lists. Figures line up under each other, whatever they say.
 struct MoneyPage: View {
   private let paper: Paper
   init(_ paper: Paper) { self.paper = paper }
@@ -8,5 +8,6 @@ struct MoneyPage: View {
   var body: some View {
     PaperPage(paper)
       .monospacedDigit()
+      .environment(\.arrows, true)
   }
 }

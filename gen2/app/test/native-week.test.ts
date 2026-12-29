@@ -14,3 +14,7 @@ test('seven days, each with what’s in it and how it’ll be, and today’s the
 test('a week with nothing on says so, unless some of it couldn’t be read, and hidden weather isn’t in it', () => {
   const none = Array.from({ length: 7 }, (_, i) => day(i)); assert.equal(paper(none).says, 'Nothing on this week'); const p = paper(none, { bare: true, missing: [{ source: 'gen1', label: 'Your calendar', message: 'It isn’t answering.' }] }); assert.equal(p.says, '12 to 18 October'); assert.equal(of(p, 'list')[0]!.rows[0]!.title, 'Your calendar: it isn’t answering.'); assert.ok(of(p, 'days')[0]!.items.every((x) => !x.glyph)); assert.equal(p.look, 'plain');
 });
+test('in glass: how warm each day is beside the others, and the + is a menu; an older app has neither', () => {
+  const days = Array.from({ length: 7 }, (_, i) => day(i)); days[5]!.weather!.day!.high = 21.6; days[6]!.weather!.day!.low = 9.6; const p = paper(days, { glassy: true }), d = of(p, 'days')[0]!.items; assert.deepEqual(d.map((x) => [x.from, x.to]), [[undefined, undefined], [undefined, undefined], [undefined, undefined], [0, .58], [0, .58], [0, 1], [.45, .58]]);
+  assert.equal(p.acts![0]!.acts!.length, 7); const old = paper(days); assert.ok(of(old, 'days')[0]!.items.every((x) => x.from === undefined)); assert.equal(old.acts![0]!.acts, undefined); assert.ok(of(paper(days, { glassy: true, bare: true }), 'days')[0]!.items.every((x) => x.from === undefined && !x.high));
+});

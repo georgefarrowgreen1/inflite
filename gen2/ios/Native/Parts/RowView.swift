@@ -95,7 +95,7 @@ struct RowView: View {
       }
       if isUnread { Circle().fill(Glow.words).frame(width: 9, height: 9).accessibilityLabel("New") }
       if row.chosen == true { Glyph("check", size: 18).foregroundStyle(Glow.words) }
-      if arrows, row.href != nil, row.end == nil, row.chosen != true { Glyph("next", size: 15).foregroundStyle(Ink.soft).opacity(0.7) }
+      if arrows, row.href != nil, row.chosen != true { Glyph("next", size: 15).foregroundStyle(Ink.soft).opacity(0.7) }
     }
     .accessibilityAddTraits(row.chosen == true ? .isSelected : [])
   }

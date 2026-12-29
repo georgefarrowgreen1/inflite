@@ -13,6 +13,7 @@
     "ground": 0
   },
   "parts": [
+    {"id": "who", "k": "faces", "items": [{"id": "who", "name": "Sunday riders", "face": {"id": "g_sunday", "name": "Sunday riders"}, "href": "/people/group/g_sunday/about"}]},
     {
       "id": "talk",
       "k": "talk",
@@ -33,6 +34,7 @@
         {"id": "g6", "me": false, "who": {"id": "p_jo", "name": "Jo Marsh"}, "text": "Ten from the bridge?", "time": "09:40"}
       ]
     },
+    {"id": "add", "k": "acts", "acts": [{"id": "whole", "label": "Photos, voice and more", "glyph": "plus", "href": "/people/group/g_sunday?whole=1"}]},
     {"id": "say", "k": "field", "hint": "Message", "send": "Send"}
   ],
   "up": {"href": "/people", "label": "People"}

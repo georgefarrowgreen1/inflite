@@ -34,12 +34,24 @@ struct PeaksNames: View {
 
   var body: some View {
     ZStack(alignment: .topLeading) {
+      if let you = place.you { dot(at: you) }
       if let top = place.top { name(part.top, at: top, under: false) }
       if let you = place.you { name(part.you, at: you, under: close) }
     }
     .frame(width: size.width, height: size.height, alignment: .topLeading)
     .allowsHitTesting(false)
     .accessibilityElement(children: .combine)
+  }
+
+  /// Where they’ve got to on it.
+  private func dot(at: CGPoint) -> some View {
+    Circle()
+      .fill(Color.white)
+      .overlay { Circle().strokeBorder(Glow.coral, lineWidth: 4) }
+      .frame(width: 18, height: 18)
+      .shadow(color: .black.opacity(0.3), radius: 4, y: 1)
+      .offset(x: at.x * size.width - 9, y: at.y * size.height - 9)
+      .accessibilityHidden(true)
   }
 
   private func name(_ text: String, at: CGPoint, under: Bool) -> some View {
@@ -54,7 +66,7 @@ struct PeaksNames: View {
       // (it’s only a name on a picture, and at the largest sizes it’d cover the mountain. The page says it all in words)
       .dynamicTypeSize(...DynamicTypeSize.accessibility1)
       .alignmentGuide(.leading) { d in d.width / 2 }
-      .alignmentGuide(.top) { d in under ? -9 : d.height + 9 }
+      .alignmentGuide(.top) { d in under ? -14 : d.height + 14 }
       .offset(x: min(max(at.x * size.width, 62), max(62, size.width - 62)), y: at.y * size.height)
   }
 }

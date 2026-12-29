@@ -13,6 +13,7 @@ import { useHue } from '../screens/chat/who.tsx';
 import { LETTERS, isOut, newOf } from '../screens/chat/words.ts';
 import { quietly } from './bits.ts';
 import { chatPaper, plainOne } from './chat-paper.ts';
+import { glassy } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { sendPic } from './run.tsx';
 import { Not, picOf, tried, useStrip, useShellSaid } from './wires.tsx';
@@ -37,6 +38,8 @@ function Talking({ at, say, shows, chat }: MakerProps & { chat: Of }) {
   // (as the web's own page has it: while it's what they're looking at, open at its foot, as the app opens it)
   const last = talk.lines.findLast((l) => !isOut(l)); useEffect(() => { if (last && shows && looking && ok && !opening && !talk.newer && (chat.unread || chat.again)) void read(id, last.at).catch(() => {}); }, [last?.at, shows, looking, ok, opening, !talk.newer, chat.unread, chat.again]);
   const pics = opening || !ok ? [] : talk.lines.slice(-most).flatMap((l) => l.not ? [] : l.files.filter((f) => f.kind === 'photo' && !f.once && !f.gone).slice(0, 1).map((f) => ({ line: l.id, file: f.id, id: `chat:${f.id}` }))).slice(-PICS);
+  // (one person's face is as it is on People)
+  const one = chat.kind === 'friend' ? chat.people[0] : undefined, itsPic = picOf(chat.avatar ?? one?.avatar ?? undefined), top = { id: one ? hue(one.account) : id, ...(itsPic ? { pic: itsPic } : {}) };
   const does: Does = {
     earlier: () => { if (talk.lines.length < most + FEW) talk.older?.get(); show(most + FEW); },
     async say(t = '') {
@@ -48,7 +51,7 @@ function Talking({ at, say, shows, chat }: MakerProps & { chat: Of }) {
   };
   for (const l of talk.lines) if (l.going?.state === 'stopped') { does[`retry:${l.id}`] = () => tried(() => retry(l.id)); does[`drop:${l.id}`] = () => tried(() => drop(l.id)); }
   useStrip(say, 'shore', opening ? undefined : !ok ? null : chatPaper({ chat, talk, clock, me: mine.value?.account, home: location.origin, most, newFrom: from.current, readBy, photo: (_, file) => had.has(`chat:${file}`) ? `chat:${file}` : undefined, face: (l) => { const pic = picOf(l.avatar ?? undefined); return { id: hue(l.by), ...(pic ? { pic } : {}) }; },
-    ...(back === undefined ? {} : { text: back }), notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
+    ...(back === undefined ? {} : { text: back }), glass: glassy(), top, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
   return <>{pics.map((x) => <Pic key={x.id} {...x} on={(i) => have((was) => was.has(i) ? was : new Set([...was, i]))} />)}</>;
 }
 export default Chat;

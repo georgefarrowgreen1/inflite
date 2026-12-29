@@ -16,11 +16,69 @@
   "parts": [
     {"id": "peaks", "k": "peaks", "top": "Race day", "you": "You"},
     {
-      "id": "week",
-      "k": "list",
-      "rows": [{"id": "this-week", "title": "This week", "detail": "Three rides, one of them hard", "end": "6 h", "glyph": "bike", "href": "/fitness/plan"}]
+      "id": "if",
+      "k": "choose",
+      "label": "What if?",
+      "items": [{"id": "plan", "label": "It goes to plan"}, {"id": "off", "label": "Two weeks off"}, {"id": "ill", "label": "A week ill"}],
+      "on": "plan"
     },
-    {"id": "if", "k": "acts", "acts": [{"id": "if-off", "label": "What if I take two weeks off?"}]}
+    {
+      "id": "year",
+      "k": "line",
+      "title": "Your year in fitness",
+      "points": [36, 38, 37, 41, 40, 44, 46, 48, 50, 51, 53, 54, 55, 52, 50, 49],
+      "ahead": 5,
+      "says": "Your year in fitness, from September to March. It’s 44 now, and about 55 for Fells Century on 29 December.",
+      "ends": ["September", "March"]
+    },
+    {
+      "id": "coming",
+      "k": "list",
+      "title": "Coming up",
+      "rows": [
+        {"id": "next:rac_fells", "title": "Fells Century", "detail": "The one it’s all for", "end": "29 December", "glyph": "flag", "href": "/fitness/races/rac_fells"},
+        {
+          "id": "next:brk_1",
+          "title": "Away",
+          "detail": "Four days, with no training",
+          "end": "2 November",
+          "glyph": "trip",
+          "acts": [{"id": "open:brk_1", "label": "Change it"}]
+        }
+      ],
+      "end": {"id": "away", "label": "I’ll be away"}
+    },
+    {
+      "id": "week",
+      "k": "bars",
+      "title": "This week",
+      "stand": true,
+      "rows": [
+        {"name": "Mon", "value": "Easy spin, 50 min, done", "part": 0.28},
+        {"name": "Tue", "value": "Hills, 1 h 30, done", "part": 0.5},
+        {"name": "Wed", "value": "Rest", "part": 0},
+        {"name": "Thu", "value": "Three by twelve, 1 h 50, done", "part": 0.61},
+        {"name": "Fri", "value": "Rest", "part": 0},
+        {"name": "Sat", "value": "Long ride, 3 h, still to come", "part": 1, "ahead": true},
+        {"name": "Sun", "value": "Easy spin, 1 h 15, still to come", "part": 0.42, "ahead": true}
+      ]
+    },
+    {"id": "week:sum", "k": "say", "text": "Building, 2nd of 4 weeks. 8 h 25 this week.", "quiet": true},
+    {
+      "id": "figures",
+      "k": "figures",
+      "items": [{"label": "Fitness now", "value": "44", "detail": "Up 8 since September"}, {"label": "On the day of Fells Century", "value": "55", "detail": "If it goes to plan"}]
+    },
+    {
+      "id": "do",
+      "k": "list",
+      "rows": [
+        {"id": "plan", "title": "Your week", "glyph": "calendar", "href": "/fitness/plan"},
+        {"id": "what-if", "title": "Try something else", "glyph": "repeat", "href": "/fitness/season/what-if"},
+        {"id": "progress", "title": "Progress", "glyph": "fitness", "href": "/fitness/progress"}
+      ]
+    }
   ],
-  "up": {"href": "/fitness", "label": "Fitness"}
+  "up": {"href": "/fitness", "label": "Fitness"},
+  "acts": [{"id": "race", "label": "Add a race", "glyph": "plus"}]
 }

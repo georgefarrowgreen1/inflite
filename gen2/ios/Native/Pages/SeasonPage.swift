@@ -19,6 +19,7 @@ struct SeasonPage: View {
 
   var body: some View {
     PaperPage(paper)
+      .environment(\.arrows, true)
       .background {
         if let peaks {
           GeometryReader { room in PeaksNames(part: peaks, size: room.size) }

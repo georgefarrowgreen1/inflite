@@ -13,7 +13,10 @@ struct AstraPage: View {
       ZStack {
         AstraWorld(isBlurred: false)
         PageScroll(paper) { PaperParts(paper: paper, parts: paper.parts) }
+          .environment(\.arrows, true)
       }
+      // (its world is always the dark side of the lake, whatever the light is on this one)
+      .environment(\.colorScheme, .dark)
     }
   }
 }
@@ -22,6 +25,9 @@ struct AstraPage: View {
 private struct AstraWorld: View {
   let isBlurred: Bool
   @EnvironmentObject private var native: Native
+  @EnvironmentObject private var stage: Stage
+  @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.accessibilityReduceTransparency) private var solid
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -40,20 +46,34 @@ private struct AstraWorld: View {
           .clipped()
       }
       if isBlurred {
-        Self.night.opacity(strong ? 0.85 : 0.62)
+        Self.night.opacity(strong ? 0.85 : 0.56)
       } else {
         LinearGradient(
           stops: [
-            .init(color: Self.night.opacity(strong ? 0.7 : 0.4), location: 0),
-            .init(color: Self.night.opacity(strong ? 0.5 : 0.1), location: 0.3),
-            .init(color: Self.night.opacity(0.88), location: 0.62),
-            .init(color: Self.night, location: 1),
+            .init(color: Self.night.opacity(strong ? 0.7 : 0.42), location: 0),
+            .init(color: Self.night.opacity(strong ? 0.5 : 0.08), location: 0.3),
+            .init(color: Self.night.opacity(strong ? 0.85 : 0.5), location: 0.72),
+            .init(color: Self.night.opacity(0.9), location: 1),
           ], startPoint: .top, endPoint: .bottom)
+        frost
       }
     }
     .ignoresSafeArea()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  /// It comes up over the picture as they read down the page, as it does over the lake.
+  @ViewBuilder private var frost: some View {
+    let veil: Double = shows ? stage.veil : 0
+    ZStack {
+      if solid || contrast == .increased { Self.night } else {
+        Rectangle().fill(.ultraThinMaterial)
+        Self.night.opacity(0.5)
+      }
+    }
+    .opacity(veil * 0.92)
+    .animation(still ? nil : .easeOut(duration: 0.22), value: veil)
   }
 }
 
@@ -165,9 +185,9 @@ private struct AstraFigures: View {
         LazyVGrid(columns: columns, spacing: 14) {
           ForEach(Array(items.dropFirst().enumerated()), id: \.offset) { _, item in small(item) }
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
         .padding(.horizontal, 10)
-        .card()
+        .glass(28)
       }
     }
   }
@@ -178,10 +198,11 @@ private struct AstraFigures: View {
   }
 
   private func big(_ item: FiguresPart.Item) -> some View {
-    let size: CGFloat = tall == .compact ? 92 : 128
+    let size: CGFloat = tall == .compact ? 96 : 140
     return VStack(spacing: 0) {
       Text(item.value)
-        .font(.system(size: size, weight: .bold))
+        .font(.system(size: size, weight: .semibold))
+        .tracking(-4)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.4)
@@ -194,6 +215,7 @@ private struct AstraFigures: View {
         .foregroundStyle(Ink.soft)
     }
     .frame(maxWidth: .infinity)
+    .shadow(color: AstraWorld.night.opacity(0.6), radius: 12, y: 1)
     .modifier(AstraSaid(item: item))
   }
 
@@ -205,6 +227,8 @@ private struct AstraFigures: View {
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         .foregroundStyle(Color.white)
+        .contentTransition(still ? .identity : .numericText())
+        .animation(still ? nil : Animation.small, value: item.value)
       Text(item.detail ?? item.label)
         .font(.subheadline)
         .lineLimit(2)
@@ -293,7 +317,7 @@ private struct AstraRoad: View {
   let row: PaperRow
   let isOn: Bool
 
-  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 26, style: .continuous) }
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 30, style: .continuous) }
   private var arrow: String {
     switch row.glyph {
     case "left": return "arrow.turn.up.left"
@@ -309,21 +333,21 @@ private struct AstraRoad: View {
       if let detail = row.detail { Text(detail).font(.subheadline).multilineTextAlignment(.center) }
     }
     .padding(12)
-    .frame(maxWidth: .infinity, minHeight: 112)
+    .frame(maxWidth: .infinity, minHeight: 120)
     if isOn {
       words
-        .foregroundStyle(Look.onLime)
-        .background(Look.lime, in: shape)
+        .foregroundStyle(Glow.onAccent)
+        .background(Glow.accent, in: shape)
         .contentShape(shape)
     } else {
       words
         .foregroundStyle(Color.white)
-        .glass(26)
+        .glass(30, live: true)
     }
   }
 }
 
-/// Wide and white, for a hand that’s come off the bars without them looking.
+/// Wide and tall, for a hand that’s come off the bars without them looking.
 private struct AstraActs: View {
   let acts: [Act]
   @Environment(\.dynamicTypeSize) private var type
@@ -342,9 +366,8 @@ private struct AstraAct: View {
   @State private var asks = false
   @EnvironmentObject private var native: Native
 
-  private var back: Color { act.kind == .go ? Look.lime : act.kind == .danger ? Color.white.opacity(0.2) : Color.white }
-  private var front: Color { act.kind == .go ? Look.onLime : act.kind == .danger ? Color.white : Color.black }
-  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 30, style: .continuous) }
+  private var front: Color { act.kind == .go ? Glow.onAccent : act.kind == .danger ? Look.bad : Color.white }
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 38, style: .continuous) }
 
   var body: some View {
     Button {
@@ -356,13 +379,21 @@ private struct AstraAct: View {
       }
       .foregroundStyle(front)
       .padding(.horizontal, 12)
-      .frame(maxWidth: .infinity, minHeight: 68)
-      .background(back, in: shape)
-      .contentShape(shape)
+      .frame(maxWidth: .infinity, minHeight: 76)
+      .modifier(AstraActBack(isGo: act.kind == .go, shape: shape))
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.5 : 1)
     .modifier(Asking(act: act, asks: $asks))
+  }
+}
+
+private struct AstraActBack: ViewModifier {
+  let isGo: Bool
+  let shape: RoundedRectangle
+
+  func body(content: Content) -> some View {
+    if isGo { content.background(Glow.accent, in: shape).contentShape(shape) } else { content.glass(38, live: true) }
   }
 }

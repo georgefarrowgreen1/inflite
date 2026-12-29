@@ -4,23 +4,96 @@
   "look": "plain",
   "parts": [
     {
-      "id": "look",
+      "id": "you",
+      "k": "list",
+      "rows": [{"id": "you", "title": "Ada Lind", "detail": "ada@lind.example", "face": {"id": "acc_ada", "name": "Ada Lind"}, "href": "/settings/you"}]
+    },
+    {
+      "id": "phone",
       "k": "list",
       "rows": [
-        {"id": "s1", "title": "The valley", "detail": "Follows your weather", "turn": {"id": "valley", "on": true}},
-        {"id": "s2", "title": "Pages drawn by this iPhone", "turn": {"id": "native", "on": true}},
-        {"id": "s3", "title": "Pages that build themselves", "turn": {"id": "make", "on": true}}
+        {"id": "iphone", "title": "This iPhone", "glyph": "gear", "href": "/settings/iphone", "detail": "Widgets, sharing, notifications and Health"},
+        {"id": "notifications", "title": "Notifications", "glyph": "bell", "href": "/settings/notifications", "end": "On"},
+        {"id": "look", "title": "Look and icon", "glyph": "sun", "href": "/settings/look", "end": "Dark"}
       ]
     },
     {
-      "id": "more",
+      "id": "here",
       "k": "list",
       "rows": [
-        {"id": "s4", "title": "Notifications", "glyph": "bell", "href": "/settings/notices"},
-        {"id": "s5", "title": "Mail", "glyph": "mail", "href": "/settings/mail"},
-        {"id": "s6", "title": "Who can get in", "glyph": "key", "href": "/settings/access"}
+        {"id": "s1", "title": "The valley", "detail": "Follows your weather", "turn": {"id": "valley", "on": true}},
+        {"id": "s2", "title": "Pages drawn by this iPhone", "turn": {"id": "native", "on": true}}
       ]
     },
-    {"id": "out", "k": "list", "rows": [{"id": "s7", "title": "Your devices", "detail": "This iPhone and one other", "glyph": "lock", "href": "/settings/devices"}]}
+    {
+      "id": "life:day",
+      "k": "list",
+      "fold": "Your day",
+      "rows": [
+        {"id": "rules", "title": "Rules", "glyph": "repeat", "href": "/settings/rules", "detail": "What InFlite may do by itself"},
+        {"id": "changes", "title": "Changes", "glyph": "undo", "href": "/settings/changes", "detail": "What’s changed, and undoing it"},
+        {"id": "likes", "title": "How I like things", "glyph": "clock", "href": "/settings/likes"}
+      ]
+    },
+    {
+      "id": "life:people",
+      "k": "list",
+      "fold": "People and sharing",
+      "rows": [
+        {"id": "chats", "title": "Chats", "glyph": "chat", "href": "/settings/chats"},
+        {"id": "spaces", "title": "Spaces", "glyph": "people", "href": "/settings/spaces", "detail": "What you share, and with whom"},
+        {"id": "invitations", "title": "Invitations", "glyph": "plus", "href": "/settings/invitations"}
+      ]
+    },
+    {
+      "id": "life:rows",
+      "k": "list",
+      "rows": [
+        {"id": "mail", "title": "Mail", "glyph": "mail", "href": "/settings/mail"},
+        {"id": "fitness", "title": "Fitness", "glyph": "fitness", "href": "/settings/fitness"}
+      ]
+    },
+    {
+      "id": "rest:links",
+      "k": "list",
+      "rows": [{"id": "connections", "title": "Connections", "glyph": "link", "href": "/settings/connections", "end": "3"}]
+    },
+    {
+      "id": "rest:ai",
+      "k": "list",
+      "fold": "Assistants and jobs",
+      "rows": [
+        {"id": "assistants", "title": "Assistants", "glyph": "chat", "href": "/settings/assistants"},
+        {"id": "jobs", "title": "Jobs", "glyph": "repeat", "href": "/settings/jobs"},
+        {"id": "tools", "title": "Tools", "glyph": "gear", "href": "/settings/tools"}
+      ]
+    },
+    {
+      "id": "rest:privacy",
+      "k": "list",
+      "fold": "Privacy",
+      "rows": [
+        {"id": "access", "title": "What can get in", "glyph": "key", "href": "/settings/access"},
+        {"id": "recovery", "title": "Ways back in", "glyph": "lock", "href": "/settings/recovery"},
+        {"id": "export", "title": "Take a copy", "glyph": "file", "href": "/settings/export"},
+        {"id": "delete", "title": "Delete your account", "glyph": "close", "href": "/settings/delete"}
+      ]
+    },
+    {
+      "id": "rest:storage",
+      "k": "list",
+      "fold": "Storage and Bin",
+      "rows": [{"id": "storage", "title": "Storage", "glyph": "folder", "href": "/settings/storage"}, {"id": "bin", "title": "Bin", "glyph": "bin", "href": "/bin"}]
+    },
+    {
+      "id": "help:help",
+      "k": "list",
+      "fold": "Help and about",
+      "rows": [
+        {"id": "about", "title": "About InFlite", "glyph": "bird", "href": "/about"},
+        {"id": "report", "title": "Report a problem", "glyph": "alert", "acts": [{"id": "report", "label": "Report it"}]}
+      ]
+    },
+    {"id": "out", "k": "acts", "acts": [{"id": "out", "label": "Sign out", "kind": "plain"}]}
   ]
 }

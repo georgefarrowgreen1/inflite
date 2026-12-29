@@ -12,16 +12,56 @@
     "ground": 0
   },
   "parts": [
-    {"id": "left", "k": "figures", "items": [{"label": "Left until payday", "value": "£1,240"}]},
+    {"id": "whole", "k": "figures", "items": [{"label": "Left in October", "value": "£412"}]},
+    {
+      "id": "month",
+      "k": "bars",
+      "title": "In and out: October. £412 more in than out",
+      "rows": [{"name": "In", "value": "£1,240", "part": 1}, {"name": "Out", "value": "£828", "part": 0.67}]
+    },
     {
       "id": "due",
       "k": "list",
+      "title": "Coming up",
+      "rows": [{"id": "d1", "title": "Rent", "detail": "Friday", "end": "£950"}, {"id": "d2", "title": "Phone", "detail": "Monday", "end": "£22"}]
+    },
+    {
+      "id": "latest",
+      "k": "list",
+      "title": "Latest",
+      "end": {"id": "payments", "label": "See all", "href": "/money/payments"},
       "rows": [
-        {"id": "d1", "title": "Rent", "detail": "Friday", "end": "£950"},
-        {"id": "d2", "title": "Phone", "detail": "Monday", "end": "£22"},
-        {"id": "d3", "title": "Nothing else due"}
+        {"id": "paid:1", "title": "Northside Cycles", "detail": "Yesterday", "end": "£48", "href": "/item/m_1"},
+        {"id": "paid:2", "title": "Bakery", "detail": "Monday", "end": "£6.40", "href": "/item/m_2"}
       ]
     },
-    {"id": "went", "k": "acts", "acts": [{"id": "where", "label": "See where it went", "href": "/money/spent"}]}
+    {
+      "id": "rest",
+      "k": "list",
+      "title": "Everything in Money",
+      "rows": [
+        {"id": "part:bills", "title": "Bills", "glyph": "money", "href": "/money/bills"},
+        {"id": "part:subscriptions", "title": "Subscriptions", "glyph": "repeat", "href": "/money/subscriptions"},
+        {"id": "part:payments", "title": "In and out", "glyph": "list", "href": "/money/payments"},
+        {"id": "part:held", "title": "Investments", "glyph": "up", "href": "/money/held"},
+        {"id": "part:accounts", "title": "Accounts", "glyph": "library", "href": "/money/accounts"},
+        {"id": "part:bin", "title": "Bin", "glyph": "bin", "href": "/bin?kind=money"}
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "id": "add",
+      "label": "Add",
+      "glyph": "plus",
+      "acts": [
+        {"id": "add:bill", "label": "A bill", "glyph": "money"},
+        {"id": "add:subscription", "label": "A subscription", "glyph": "repeat"},
+        {"id": "add:payment", "label": "A payment", "glyph": "plus"},
+        {"id": "add:account", "label": "An account", "glyph": "library"},
+        {"id": "add:holding", "label": "An investment", "glyph": "money"},
+        {"id": "statement", "label": "Payments from a statement", "glyph": "file"}
+      ]
+    }
   ]
 }

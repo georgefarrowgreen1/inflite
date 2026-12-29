@@ -1,6 +1,6 @@
 {
   "at": "/mail",
-  "title": "Three to answer",
+  "title": "Inbox",
   "look": "strip",
   "scene": {
     "view": "shore",
@@ -13,38 +13,93 @@
   },
   "parts": [
     {
-      "id": "answer",
+      "id": "show",
+      "k": "choose",
+      "label": "What to show",
+      "on": "all",
+      "items": [{"id": "all", "label": "All"}, {"id": "unread", "label": "Unread"}, {"id": "flagged", "label": "Flagged"}, {"id": "files", "label": "With files"}]
+    },
+    {
+      "id": "known",
       "k": "list",
       "rows": [
         {
           "id": "e1",
           "title": "Priya Shah",
-          "detail": "Lunch, one o’clock?",
+          "detail": "Lunch, one o’clock?\nThe place by the bridge, if it’s dry.",
           "end": "12:10",
           "tone": "unread",
           "href": "/mail/t_1",
           "right": {"id": "archive:t_1", "label": "Archive", "glyph": "archive"},
-          "left": {"id": "later:t_1", "label": "Later", "glyph": "clock"}
-        },
+          "left": {"id": "later:t_1", "label": "Later", "glyph": "clock"},
+          "face": {"id": "p_priya", "name": "Priya Shah"}
+        }
+      ]
+    },
+    {
+      "id": "seen",
+      "k": "list",
+      "title": "Read",
+      "rows": [
         {
           "id": "e2",
           "title": "Northside Cycles",
-          "detail": "Your wheel’s ready",
+          "detail": "Your wheel’s ready\nWe’re open until six today.",
           "end": "11:32",
           "href": "/mail/t_2",
-          "right": {"id": "archive:t_2", "label": "Archive", "glyph": "archive"}
+          "right": {"id": "archive:t_2", "label": "Archive", "glyph": "archive"},
+          "face": {"id": "m_northside", "name": "Northside Cycles"}
         },
         {
           "id": "e3",
           "title": "Dan",
-          "detail": "The boiler man’s coming Tuesday",
+          "detail": "The boiler man’s coming Tuesday\nCan you let him in?",
           "end": "09:05",
           "href": "/mail/t_3",
-          "right": {"id": "archive:t_3", "label": "Archive", "glyph": "archive"}
+          "right": {"id": "archive:t_3", "label": "Archive", "glyph": "archive"},
+          "face": {"id": "p_dan", "name": "Dan"}
         }
       ]
     },
-    {"id": "rest", "k": "say", "text": "Everything else can wait.", "quiet": true}
+    {
+      "id": "new",
+      "k": "list",
+      "title": "New to you",
+      "rows": [
+        {
+          "id": "e4",
+          "title": "parcel-help.example",
+          "detail": "Not who it says: Your parcel is waiting\nUnread · New to you",
+          "end": "08:12",
+          "tone": "late",
+          "glyph": "alert",
+          "href": "/mail/t_4"
+        }
+      ]
+    },
+    {
+      "id": "halves",
+      "k": "list",
+      "rows": [
+        {"id": "updates", "title": "Updates", "detail": "12 unread", "glyph": "list", "href": "/mail/box/updates"},
+        {"id": "out", "title": "4 kept out today", "detail": "Look through them in Spam", "glyph": "spam", "href": "/mail/box/spam"}
+      ]
+    },
+    {"id": "all", "k": "acts", "acts": [{"id": "readall", "label": "Mark all as read", "glyph": "check"}]},
+    {
+      "id": "boxes",
+      "k": "list",
+      "fold": "Everything else in Mail",
+      "rows": [
+        {"id": "box:later", "title": "Later", "href": "/mail/box/later"},
+        {"id": "box:sent", "title": "Sent", "href": "/mail/box/sent"},
+        {"id": "box:archive", "title": "Archive", "href": "/mail/box/archive"}
+      ]
+    }
   ],
-  "acts": [{"id": "write", "label": "Write", "glyph": "edit", "href": "/mail/new"}]
+  "acts": [
+    {"id": "search", "label": "Search mail", "glyph": "search", "href": "/mail?whole=1"},
+    {"id": "write", "label": "New message", "glyph": "edit", "href": "/mail/new"}
+  ],
+  "says": "1 unread"
 }

@@ -39,20 +39,69 @@
       {"at": 24, "cloud": 0.15, "rain": 0, "snow": 0, "see": 14, "wind": 5, "temp": 7}
     ]
   },
+  "acts": [
+    {
+      "id": "add",
+      "label": "Add",
+      "glyph": "plus",
+      "acts": [
+        {"id": "add:event", "label": "Event", "glyph": "calendar"},
+        {"id": "add:todo", "label": "To-do", "glyph": "check"},
+        {"id": "add:note", "label": "Note", "glyph": "note"},
+        {"id": "add:list", "label": "List", "glyph": "list"},
+        {"id": "add:files", "label": "File or scan", "glyph": "file"},
+        {"id": "add:route", "label": "Route", "glyph": "route"},
+        {"id": "add:trip", "label": "Trip", "glyph": "trip"}
+      ]
+    },
+    {"id": "settings", "label": "Settings", "glyph": "gear", "href": "/settings"}
+  ],
   "parts": [
     {
-      "id": "next",
+      "id": "arc",
+      "k": "arc",
+      "items": [
+        {"id": "e1", "at": 9, "time": "09:00", "title": "Ring the school", "detail": "Ten minutes", "glyph": "check", "href": "/item/made-up-1"},
+        {"id": "e2", "at": 12.5, "time": "12:30", "title": "Lakeside loop", "detail": "31 km, 1 hour 20", "glyph": "bike", "href": "/item/made-up-2"},
+        {"id": "e3", "at": 15.75, "time": "15:45", "title": "Dentist", "detail": "Mill Street", "glyph": "pin", "href": "/item/made-up-3"},
+        {"id": "e4", "at": 19.75, "time": "19:45", "title": "Film with Dan", "detail": "The Regent", "face": {"id": "p_dan", "name": "Dan Hale"}, "href": "/item/made-up-4"}
+      ]
+    },
+    {"id": "now", "k": "acts", "acts": [{"id": "now:tomorrow", "label": "See tomorrow", "href": "/day/2030-10-16"}]},
+    {
+      "id": "sky",
       "k": "list",
-      "rows": [{"id": "e1", "title": "Call the builder", "detail": "Tomorrow", "end": "10:00", "glyph": "people", "href": "/item/made-up-1"}]
+      "rows": [{"id": "sky", "title": "Dry all night", "detail": "Low 6°.", "glyph": "moon", "end": "8°", "href": "/weather"}]
     },
     {
-      "id": "rest",
-      "k": "list",
-      "title": "Tomorrow",
-      "rows": [
-        {"id": "e2", "title": "Lakeside loop", "detail": "31 km, 1 hour 20", "end": "12:30", "glyph": "bike", "href": "/item/made-up-2"},
-        {"id": "e3", "title": "Film with Dan", "detail": "The Regent", "end": "19:45", "glyph": "people", "href": "/item/made-up-3"}
+      "id": "hours",
+      "k": "hours",
+      "items": [
+        {"at": 22, "time": "22:00", "glyph": "moon", "says": "Clear", "temp": "8°"},
+        {"at": 23, "time": "23:00", "glyph": "moon", "says": "Clear", "temp": "8°"},
+        {"at": 24, "time": "00:00", "glyph": "moon", "says": "Clear", "temp": "7°"}
       ]
+    },
+    {
+      "id": "early",
+      "k": "list",
+      "fold": "4 earlier today",
+      "rows": [
+        {"id": "e1", "title": "Ring the school", "detail": "Ten minutes", "end": "09:00", "glyph": "check", "tone": "past", "href": "/item/made-up-1"},
+        {"id": "e2", "title": "Lakeside loop", "detail": "31 km, 1 hour 20", "end": "12:30", "glyph": "bike", "tone": "past", "href": "/item/made-up-2"},
+        {"id": "e3", "title": "Dentist", "detail": "Mill Street", "end": "15:45", "glyph": "pin", "tone": "past", "href": "/item/made-up-3"},
+        {"id": "e4", "title": "Film with Dan", "detail": "The Regent", "end": "19:45", "face": {"id": "p_dan", "name": "Dan Hale"}, "tone": "past", "href": "/item/made-up-4"}
+      ]
+    },
+    {
+      "id": "coming",
+      "k": "list",
+      "title": "Coming up",
+      "rows": [
+        {"id": "c1", "title": "Tomorrow", "detail": "Call the builder 10:00, Bridge night 19:30", "end": "14°", "glyph": "part", "href": "/day/2030-10-16"},
+        {"id": "c2", "title": "Thursday", "detail": "Nothing planned", "end": "9°", "glyph": "rain", "href": "/day/2030-10-17"}
+      ],
+      "end": {"id": "week", "label": "Week", "href": "/week"}
     }
   ]
 }

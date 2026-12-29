@@ -4,7 +4,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import type { Item } from '@inflite/contract'; import { encode } from '@inflite/fit/route/line.ts';
 import { ASKS } from '../src/parts/asks.ts'; import { addDays, instantOn } from '../src/parts/words.ts'; import { answer } from '../src/screens/ask/answers.ts'; import { helpersOf } from '../src/screens/ask/hive.ts'; import { understand } from '../src/screens/ask/read.ts';
 import type { Answer, Fit, Forecast, Records } from '../src/screens/ask/records.ts'; import type { Turn } from '../src/screens/ask/talk.ts';
-import { NEXT, VIEWS, actsOf, askPaper, askedOf, checked, drySaid, hasMore, headed, heardHere, leaves, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, topicOf, wentPart, type Made, type Menu, type More, type State } from '../src/native/ask-parts.ts';
+import { NEXT, VIEWS, actsOf, askPaper, askedOf, checked, drySaid, hasMore, headed, heardHere, leaves, linesOf, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, signOf, topicOf, wentPart, type Made, type Menu, type More, type State } from '../src/native/ask-parts.ts';
 import { MOST, isNative, type Paper, type Part } from '../src/native/paper.ts'; import { TODAY, ZONE, clock, forecast, records, things } from './ask-world.ts';
 
 const HIVE = join(import.meta.dirname, '../../packages/hive/roof'), hive = helpersOf(await import(join(HIVE, 'local-router.js')), await import(join(HIVE, 'local-capabilities.js')));
@@ -106,6 +106,15 @@ test('a page always fits, has one button that stands out at most, and only goes 
       const p = askPaper(state({ turns: [turn({ asked: q, answer: a })], made: { menu: m, picked } }))!.paper, json = JSON.stringify(p); assert.ok(json.length < MOST); assert.ok((json.match(/"kind":"go"/g) ?? []).length < 2, q); assert.equal(new Set(p.parts.map((x) => x.id)).size, p.parts.length, q); for (const [, href] of json.matchAll(/"href":"([^"]*)"/g)) assert.match(href!, /^\/(?!\/)/); assert.equal(p.parts.at(-1)!.k, 'field'); assert.ok(p.title.length < 130 && !/undefined|NaN/.test(json), q);
     }
   }
+});
+
+test('in the glass look: a glyph beside what could be asked, two buttons at most with the one that stands out last, and nothing lost', () => {
+  assert.deepEqual(['Am I ready for Saturday?', 'Where did my money go?', 'I can’t sleep', 'Somewhere dry on Sunday?', 'Will it rain tomorrow?', 'Any new mail?', 'Remind me to water the plants tomorrow at 6pm', 'When am I free this week?', 'Whose birthday is next?', 'something nobody understands'].map(signOf), ['bike', 'money', 'moon', 'sun', 'weather', 'mail', 'bell', 'calendar', 'people', 'search']);
+  const first = (glass: boolean) => (askPaper(state({ openers: [{ line: 'I can’t sleep', as: 'I can’t sleep' }], glass }))!.paper.parts.find((x) => x.id === 'openers') as Extract<Part, { k: 'acts' }>).acts[0]; assert.deepEqual(first(true), { id: 'open:0', label: 'I can’t sleep', glyph: 'moon' }); assert.deepEqual(first(false), { id: 'open:0', label: 'I can’t sleep' });
+  const lines = (a: Partial<Answer>, topic: Menu['topic'], next: string[]) => linesOf(actsOf({ say: 'x', used: [], ...a }, topic, next)).map((x) => [x.id, ...(x as Extract<Part, { k: 'acts' }>).acts.map((y) => y.id)]), choice = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `${i}`, as: `What’s on tomorrow ${i}` })), next = { label: 'Open Weather', href: '/weather' };
+  assert.deepEqual(lines({ choices: choice(1), next }, 'out', []), [['acts', 'next', 'choice:0']]); assert.deepEqual(lines({ choices: choice(2), next }, 'day', []), [['acts', 'choice:0', 'choice:1'], ['then', 'next']]); assert.deepEqual(lines({ choices: choice(4), next }, 'day', []), [['acts', 'next'], ['then', 'choice:0', 'choice:1', 'choice:2', 'choice:3']]); assert.deepEqual(lines({ next }, 'money', ['What’s next?', 'What’s on tomorrow?']), [['acts', 'next'], ['then', 'then:0', 'then:1']]); assert.deepEqual(lines({}, 'night', []), []);
+  const made: Made = { menu: { topic: 'other', offers: [], must: [] }, picked: { parts: [], view: 'reeds' } }, { paper, asks } = askPaper(state({ turns: [turn({ answer: { say: 'Yes.', used: [] } })], made, glass: true }))!; assert.deepEqual(paper.parts.map((x) => x.id), ['then', 'ask']); for (const x of (paper.parts[0] as Extract<Part, { k: 'acts' }>).acts) { assert.ok(asks[x.id]); assert.ok(x.glyph); }
+  assert.deepEqual([true, false].map((glass) => askPaper(state({ turns: [turn({ busy: 'looking' })], glass }))!.paper.acts?.map((x) => x.id)), [['new'], undefined], 'the way to start afresh is there while it looks too');
 });
 
 const PAPERS = join(import.meta.dirname, '../../ios/Fixtures/papers'), MINE = ['ask', 'ask-ready', 'ask-money', 'ask-sleep', 'ask-dry'];

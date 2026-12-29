@@ -1,7 +1,7 @@
 {
   "at": "/fitness",
-  "title": "Ready for a hard one",
-  "says": "You’ve slept well three nights running.",
+  "title": "Fresh, and ready for a long one",
+  "says": "Your heart’s been calm for three nights.",
   "look": "full",
   "scene": {
     "view": "ridge",
@@ -13,8 +13,66 @@
     "ground": 0
   },
   "parts": [
-    {"id": "fit", "k": "line", "title": "Fitness, last six weeks", "value": "+9%", "points": [41, 42, 44, 43, 46, 47, 46, 49, 50], "says": "Fitness rising over six weeks"},
-    {"id": "next", "k": "list", "rows": [{"id": "n1", "title": "Long ride", "detail": "3 hours, dry until five", "end": "Sat", "glyph": "bike", "href": "/fitness/plan"}]},
-    {"id": "to", "k": "acts", "acts": [{"id": "season", "label": "Your season", "href": "/fitness/season"}, {"id": "routes", "label": "Routes", "href": "/fitness/routes"}]}
+    {
+      "id": "what",
+      "k": "list",
+      "rows": [{"id": "what", "title": "Long ride", "detail": "Tomorrow, dry until five", "end": "3 h", "glyph": "bike", "href": "/fitness/plan"}]
+    },
+    {
+      "id": "week",
+      "k": "bars",
+      "title": "This week",
+      "stand": true,
+      "rows": [
+        {"name": "Mon", "value": "Easy spin, 50 min, done", "part": 0.28},
+        {"name": "Tue", "value": "Hills, 1 h 30, done", "part": 0.5},
+        {"name": "Wed", "value": "Rest", "part": 0},
+        {"name": "Thu", "value": "Three by twelve, 1 h 50, done", "part": 0.61},
+        {"name": "Fri", "value": "Rest", "part": 0},
+        {"name": "Sat", "value": "Long ride, 3 h, still to come", "part": 1, "ahead": true},
+        {"name": "Sun", "value": "Easy spin, 1 h 15, still to come", "part": 0.42, "ahead": true}
+      ]
+    },
+    {"id": "week:sum", "k": "say", "text": "Fells build, week 5 of 16. 3 of 5 sessions done.", "quiet": true},
+    {
+      "id": "year",
+      "k": "line",
+      "title": "Fells Century",
+      "value": "Eleven weeks to go",
+      "detail": "You’re on course. Rest on Friday helps.",
+      "points": [36, 38, 37, 41, 40, 44, 46, 48, 50, 51, 53, 54, 55],
+      "ahead": 5,
+      "says": "Your year in fitness, from September to December. It’s 44 now, and about 55 for Fells Century on 29 December.",
+      "ends": ["September", "29 December"]
+    },
+    {
+      "id": "why",
+      "k": "list",
+      "title": "Why",
+      "rows": [
+        {"id": "why:sleep", "title": "Sleep", "detail": "As you usually do", "end": "7 h 40", "glyph": "moon"},
+        {"id": "why:rest", "title": "Resting heart rate", "detail": "Two under your usual", "end": "48", "glyph": "heart"}
+      ],
+      "end": {"id": "say", "label": "Say how you feel"}
+    },
+    {
+      "id": "to",
+      "k": "list",
+      "rows": [
+        {"id": "plan", "title": "Your week", "detail": "Fells build, week 5 of 16", "glyph": "calendar", "href": "/fitness/plan"},
+        {"id": "season", "title": "Your season", "glyph": "flag", "href": "/fitness/season"},
+        {"id": "routes", "title": "Routes", "glyph": "route", "href": "/fitness/routes"},
+        {"id": "astra", "title": "Astra", "detail": "Ride indoors", "glyph": "astra", "href": "/astra"},
+        {"id": "progress", "title": "Progress", "glyph": "fitness", "href": "/fitness/progress"}
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "id": "aside",
+      "label": "More",
+      "glyph": "more",
+      "acts": [{"id": "ill", "label": "I’m ill", "glyph": "ill"}, {"id": "hurt", "label": "Something hurts", "glyph": "plaster"}]
+    }
   ]
 }

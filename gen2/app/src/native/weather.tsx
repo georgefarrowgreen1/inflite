@@ -14,6 +14,7 @@ import { LookFor, putIn, useChosen, useMore, wantsNone } from '../screens/weathe
 import { CommuteSheet } from '../screens/weather/tips.tsx';
 import { UnitsSheet, units } from '../screens/weather/units.tsx';
 import { older } from './bits.ts';
+import { glassy } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { ofForecast, sceneOf } from './scene.ts';
@@ -24,7 +25,7 @@ const Weather: Maker = ({ at, query, say }) => {
   const mine = !!me.value && !Object.keys(query).length, u = units.value, clock = useNow(), { now, zone } = clock, kept = useKept(), r = useRoute('weather.get', mine ? asking(null, u) : null, { every: 10 * 60e3, hold: true }), more = useMore(r.data), chosen = useChosen(), shell = useShellSaid(at), onWay = useOnItsWay('weather'), [what, look] = useState<What>('temp'), [far, showFar] = useState(false), [every, showAll] = useState(false);
   const f = r.data && asOf(r.data, now), mineIs = chosen.data?.choices, page = mineIs?.page ?? here.value.page, commute = mineIs?.commute ?? here.value.commute, record = useRoute('weather.record', f ? { query: toKm({ lat: f.lat, lon: f.lon }) } : null, { fresh: 36e5 }).data?.record, home = f && kept.all.find((p) => p.home && near(p, f)), place = home?.label ?? f?.place ?? '', idOf = (p: (typeof kept.all)[number]) => p.id ?? `${p.lat},${p.lon}`;
   const got = f && weatherPaper({
-    f, now, u, seen: seen.value, what, far, every, page, commute, more: { data: more.data, at: more.at, error: !!more.error && !more.waiting }, chosen: chosen.data, none: wantsNone(chosen.data, more.data), record, place, zone: me.value?.zone ?? zone, online: online.value, stale: !!r.stale || !!r.error,
+    f, now, u, seen: seen.value, what, far, every, page, commute, more: { data: more.data, at: more.at, error: !!more.error && !more.waiting }, chosen: chosen.data, none: wantsNone(chosen.data, more.data), record, place, zone: me.value?.zone ?? zone, online: online.value, stale: !!r.stale || !!r.error, glass: glassy(),
     places: kept.all.map((p) => ({ id: idOf(p), label: p.label, home: p.home, href: p.home ? '/weather' : toKept(p), now: p.now, mine: !!p.id && !!p.mine })), lost: kept.known && !kept.all.some((p) => p.home), notes: [...shell, ...older(r, online.value, clock)], scene: sceneOf(ofForecast(f, now), viewOf(f.ground), now),
   });
   const run = (p: Press) => (value?: string) => {

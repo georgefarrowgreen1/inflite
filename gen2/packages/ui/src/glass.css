@@ -1,0 +1,240 @@
+/* InFlite in glass: how every web page looks inside the iPhone app, so that one of these and one the app draws itself are the same hand's (ios/Native/NATIVE.md,
+   section 0; ios/Native/Frame/{Glow,Glass,Stage,PageMenu}.swift have the same colours and sizes). It's a file of its own that only the app ever asks for
+   (app/src/native/skin.ts), and every rule in it is under `data-in="glass"`: a browser never fetches it, and nothing here may be needed by one.
+
+   The lake and its frost are the app's, behind this page, so the page and what opens over it whole have no ground of their own. What sits on them is a card: a
+   breath of white, flat. Only what floats is glass: the menu, the corner's buttons, what opens over something else. One warm colour, and never lime. */
+:root[data-in="glass"] {
+  /* the one warm colour, and what's written on it; the same as words, which has to be read on a light card as well */
+  --lime: #ffbe7a; --on-lime: #2b1400; --lime-tint: light-dark(#ffb66b66, #ffbe7a3d); --link: light-dark(#8a4306, #ffbe7a);
+  /* what things sit on. `--surface` is a card on the frost, and `--ground` what's solid: a page's own colour, for what has to hide what's under it */
+  --ground: light-dark(#f1f1f5, #15131f); --surface: light-dark(#ffffffa8, #ffffff16); --sunk: light-dark(#10131c0f, #ffffff14); --quiet: light-dark(#10131c14, #ffffff29); --btn: light-dark(#10131c14, #ffffff29); --chip: light-dark(#10131c0f, #ffffff1f);
+  --solid: light-dark(#ffffff, #25233a); --card: light-dark(#ffffffa8, #ffffff16); --field: light-dark(#ffffff8c, #ffffff1a); --raised: light-dark(#ffffff, #ffffff3d);
+  --ink: light-dark(#10131c, #ffffff); --mut: light-dark(#161a2ac7, #ebedffc7); --line: light-dark(#10131c1f, #ffffff1f); --hair: light-dark(#10131c1f, #ffffff1f);
+  --paper: light-dark(#ffffff, #ffffff16); --letter-card: light-dark(#2a2446, #ffffff1f);
+  --me: #cfe9ff; --on-me: #0d1b2a;
+  --rain: light-dark(#2f87a3, #7cc4d8); --dry: light-dark(#10131c1f, #ffffff29); --good: light-dark(#17703f, #7fdba0); --bad: light-dark(#a92330, #ffb0ae); --bad-tint: light-dark(#ee5b6229, #ee5b6247); --warn: light-dark(#8a4306, #ffd08a); --warn-tint: light-dark(#ffb66b59, #ffbe7a33); --late: light-dark(#a3391b, #ffb199);
+  /* how hard: from the sun down to the dark red over the hills, or up to its light */
+  --effort-1: light-dark(#f0c07a, #7d6340); --effort-2: light-dark(#eba24e, #b3803c); --effort-3: light-dark(#e07b36, #e89f45); --effort-4: light-dark(#d65b45, #ee7f4a); --effort-5: light-dark(#bb3f4c, #f07076); --effort-6: light-dark(#932b45, #f29aa6); --effort-7: light-dark(#6d1f3a, #f8c6cd);
+  --focus: light-dark(#b8650c, #ffbe7a); --scrim: light-dark(#14183033, #04040f73); --shade: 0 8px 24px -12px #00000040; --lift: 0 20px 50px -20px #00000066;
+  /* Apple's own letters, at Apple's sizes: 13, 15, 17, 18, 22, 28, 44, where a rem is the reader's own body text (17) */
+  --font: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace; --bold: 600;
+  --t1: .765rem; --t2: .882rem; --t3: 1rem; --t4: 1.06rem; --t5: 1.294rem; --t6: 1.647rem; --t7: 2.59rem; --title: min(2rem, 11.5vw); --part: 1.176rem;
+  --r-tile: 16px; --r-field: 16px; --r-card: 26px; --r-sheet: 34px; --r-dock: 31px;
+  /* glass, for what floats: hardly a tint, a blur of what's under it, and an edge the light catches */
+  --glass: light-dark(#ffffff8f, #2c314f80); --glass-more: light-dark(#f7f7fbd1, #24233bcc); --glass-sheet: light-dark(#f0f0f5e0, #1c1a2ed6); --blur: blur(18px) saturate(185%); --blur-more: blur(36px) saturate(180%);
+  --bright: inset 1px 1.2px .6px light-dark(#ffffff, #ffffff73), inset -1px -1px .6px light-dark(#ffffffcc, #ffffff33), inset 0 0 16px light-dark(#ffffff00, #ffffff12);
+  --float: var(--bright), 0 8px 26px light-dark(#141e3c24, #0000003d);
+  /* a warm button has the same light on it, and a little of its own round it */
+  --glow: inset 0 1.2px .6px #ffffffb3, inset 0 -1px .6px #ffffff59, 0 6px 20px light-dark(#b8651a3d, #ffbe7a33);
+  /* where the menu is, which is where the app's own has it */
+  --menu-at: max(8px, env(safe-area-inset-bottom) - 12px); --menu: 62px; --corner: 46px;
+  background: transparent;
+
+  &, body { background: transparent; }
+  body { letter-spacing: -.011em; }
+  ::selection { background: #ffbe7a59; }
+
+  /* ---- what's under and over ---- */
+  .i-lake-edge { background: none; }
+  /* (over the lake nothing's painted out, so a page that opens over a list is by itself) */
+  @media (max-width: 699.98px) {
+    .i-frame:has(> .i-pane[data-open]) > :is(.i-list, .i-dock) { visibility: hidden; }
+    .i-pane { background: none; padding-block-start: calc(env(safe-area-inset-top) + 3px); }
+  }
+  /* (beside its list, on a phone that's on its side, it's a sheet of glass) */
+  @media (min-width: 700px) { .i-pane { background: var(--glass-sheet); backdrop-filter: var(--blur-more); border-color: var(--line); } .i-side { background: var(--sunk); border: 0; } }
+  &::view-transition-group(i-page) { background: none; }
+  .i-list { padding-block: calc(env(safe-area-inset-top) + 3px) calc(var(--menu-at) + var(--menu) + 34px); }
+  .i-whole > main > .i-stack { padding-block-start: calc(env(safe-area-inset-top) + 3px); }
+
+  /* what runs under the clock and the corner's buttons softens away, as in Apple's own, and over what's at the foot. There's nothing to see of it until something's there */
+  .i-pane::before, .i-slim > div::before, :is(.i-chat-bar, .i-pen-dock, .i-ask-box, .i-ride-page > .i-ride-foot, .i-option-foot)::before { content: ""; pointer-events: none; backdrop-filter: blur(14px); mask: linear-gradient(#000 60%, transparent); }
+  .i-pane::before { position: fixed; z-index: 7; inset: 0 0 auto; height: calc(env(safe-area-inset-top) + 62px); }
+  @media (min-width: 700px) { .i-pane::before { content: none; } }
+  .i-slim > div { background: none; border: 0; padding-block: calc(env(safe-area-inset-top) + 14px) 14px; font-size: var(--t3); isolation: isolate; }
+  .i-slim > div::before { position: absolute; z-index: -1; inset: 0 0 -14px; }
+  :is(.i-chat-bar, .i-pen-dock, .i-ask-box, .i-ride-page > .i-ride-foot, .i-option-foot) { background: none; &::before { position: absolute; z-index: -1; inset: -14px calc(-1 * var(--s4)) 0; mask-image: linear-gradient(transparent, #000 34px); } }
+  .i-today-cols::after { content: none; }
+
+  /* ---- a page's top ---- */
+  .i-round { width: var(--tap); height: var(--tap); }
+  .i-round svg { width: 21px; height: 21px; }
+  .i-back { margin: 0; }
+  .i-pane > .i-back { position: sticky; z-index: 9; inset-block-start: 0; width: var(--corner); height: var(--corner); margin-block-end: 10px; }
+  /* (what has a head of its own has the way back in it) */
+  .i-pane:has(> :is(.i-chat, .i-library-note)) > .i-back { height: 0; margin: 0; }
+  /* the way back, and the corner's own */
+  :is(.i-back, .i-title, .i-title-end, .i-title-end > .i-anchor, .i-detail-h > .i-anchor) > .i-round:not([data-kind="go"]) { width: var(--corner); height: var(--corner); margin: 0; background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); }
+  :is(.i-title-end, .i-title-end > .i-anchor) > .i-round[data-kind="go"] { width: var(--corner); height: var(--corner); box-shadow: var(--glow); }
+  .i-title-end { gap: 10px; }
+  .i-title-end .i-av { width: var(--corner); height: var(--corner); font-size: 17px; }
+  .i-title { padding: 6px 4px 18px; align-items: center; }
+  .i-title h1, .i-menu-title { font-size: var(--title); font-weight: 700; letter-spacing: -.022em; line-height: 1.1; }
+  .i-title > div > p { font-size: var(--t2); margin-top: 4px; }
+  /* (with a way back that's a line of its own with whatever's in the corner, and the title has the next to itself) */
+  .i-title:has(> .i-round:first-child) { display: grid; grid-template-columns: 1fr auto; padding-block-start: 0; gap: 14px 10px; > .i-round:first-child { grid-area: 1 / 1; } > .i-title-is { grid-area: 2 / 1 / 3 / 3; } > .i-title-end { grid-area: 1 / 2; } }
+  .i-title:has(+ .i-parts) { min-height: 0; }
+  .i-menu-title svg { width: 22px; height: 22px; }
+
+  .i-detail-h h2 { font-size: var(--title); letter-spacing: -.022em; line-height: 1.1; }
+  .i-detail-h { padding-inline: 4px; }
+  .i-detail-h p { font-size: var(--t3); }
+  :is(.i-detail-h > :is(.i-anchor, .i-btn), .i-pane .i-title-end) { position: relative; z-index: 8; }
+  .i-detail-h > .i-anchor { margin: var(--up, 0) -4px 0 0; }
+  :is(.i-back + .i-detail, .i-back + * > .i-detail:first-child) { --up: calc(-10px - var(--corner)); }
+
+  /* a part's title */
+  .i-lb { padding: 22px 6px 10px; font-size: var(--part); font-weight: 700; letter-spacing: -.01em; }
+  .i-lb:has(.i-btn) { padding-block: 12px 0; }
+  .i-sheet .i-lb, .i-detail > div > .i-lb { padding-inline: 6px; }
+  .i-detail .i-lb { padding-block-start: 8px; } .i-detail .i-stack > :not(:first-child):is(.i-lb, :has(> .i-lb:first-child)):not(.i-stack) { &.i-lb, > .i-lb:first-child { padding-block-start: 22px; } }
+
+  .i-today-head { margin-block: 8px 8px; padding-inline: 6px; h2 { font-size: var(--part); font-weight: 700; letter-spacing: -.01em; } .i-btn { font-size: var(--t2); } }
+  .i-today-row :is(.i-tile, .i-av) { width: 40px; height: 40px; } .i-today-row .i-tile { width: 34px; height: 34px; }
+
+  /* its parts, along the top: glass, with the one that's open raised in it */
+  .i-parts[data-row] { gap: 2px; margin-inline: calc(-1 * var(--s4)); padding: 0 var(--s4) var(--s4); }
+  .i-parts a { min-height: var(--tap); padding-inline: 14px; border-radius: 22px; font-size: var(--t2); color: var(--ink); }
+  .i-parts a[aria-current]::before { background: var(--lime); }
+  .i-parts a[aria-current] { color: var(--on-lime); }
+
+  /* ---- the menu, where the app has it ---- */
+  .i-dock { inset-inline: 20px; bottom: var(--menu-at); max-width: 460px; height: var(--menu); padding: 0; border: 0; border-radius: 0; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--menu); column-gap: 0; }
+  .i-dock::before { inset: 0 calc(var(--menu) + 10px) 0 0; border: 0; border-radius: calc(var(--menu) / 2); background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); }
+  .i-dock a { min-height: 0; margin-block: 4px; border-radius: 27px; gap: 2px; font-size: min(.647rem, 13px); font-weight: 600; letter-spacing: 0; color: var(--ink); }
+  .i-dock a:first-child { margin-inline-start: 4px; } .i-dock a:nth-child(3) { margin-inline-end: 4px; }
+  .i-dock a svg { width: 25px; height: 25px; }
+  .i-dock a[aria-current]::before { background: light-dark(#10131c1a, #ffffff33); }
+  .i-dock a:last-child { width: var(--menu); height: var(--menu); margin: 0; border-radius: 50%; background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); }
+  .i-dock a:last-child { margin-inline-start: 10px; }
+  .i-dock { grid-template-columns: repeat(3, minmax(0, 1fr)) calc(var(--menu) + 10px); }
+  .i-dock a:last-child[aria-current]::before { content: none; }
+  .i-dock a:last-child > span + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .i-dock .i-orb { --orb: 36px; }
+  /* (it stays as large as the app's own is when a page opens, so that it never jumps between the two) */
+  .i-dock[data-small] { max-width: 460px; padding: 0; } .i-dock[data-small] a { min-height: 0; } .i-dock[data-small] a:not(:last-child) > * + span { position: static; opacity: 1; }
+
+  /* ---- buttons ---- */
+  .i-btn { font-size: var(--t2); padding-inline: 18px; font-weight: 600; }
+  .i-btn:not([data-kind]) { background: var(--quiet); }
+  .i-btn:is([data-kind="go"], [data-kind="sun"], [data-kind="on"]) { background: var(--lime); color: var(--on-lime); }
+  .i-btn:is([data-kind="go"], [data-kind="sun"]) { box-shadow: var(--glow); }
+  .i-btn[data-kind="plain"] { padding-inline: var(--s2); }
+  .i-btn[aria-pressed] { min-height: var(--tap); padding-inline: 16px; }
+  /* (the one for the page, as tall as the app's own) */
+  :is(.i-acts-main, .i-sheet > footer, .i-end) > .i-btn, .i-btn[data-wide] { min-height: 50px; font-size: var(--t3); }
+  :is(.i-acts-main, .i-sheet > footer, .i-end) > .i-btn[data-kind="go"], .i-btn[data-wide]:is([data-kind="go"], [data-kind="sun"]) { min-height: 54px; }
+  .i-acts-main { gap: 9px; > .i-btn { flex: 1 1 auto; } > .i-btn[data-kind="plain"] { flex: 0 1 auto; } }
+  .i-round { background: var(--quiet); }
+  :is(.i-card, .i-li, .i-sheet, .i-say) .i-round:not([data-kind]) { background: var(--quiet); }
+  .i-round[data-kind="go"] { background: var(--lime); color: var(--on-lime); } .i-round[data-kind="plain"] { background: none; }
+  .i-unread { background: var(--lime); color: var(--on-lime); }
+
+  /* ---- cards and rows ---- */
+  /* (what's on a page that's opened, or in a sheet, is on the same card as anywhere) */
+  .i-pane, .i-sheet { --ground: var(--card); }
+  .i-card { padding: 14px 16px; }
+  .i-card[data-on] { outline-color: var(--lime); }
+  .i-li { padding: 10px 16px; gap: 14px; border-bottom: 0; }
+  /* (the line between two begins where their titles do) */
+  .i-li + .i-li::after { content: ""; position: absolute; inset: 0 16px auto 16px; height: 1px; background: var(--hair); pointer-events: none; }
+  .i-li:has(> :is(.i-av, .i-tile, .i-glyph, .i-check):first-child) + .i-li::after { inset-inline-start: 68px; } .i-li:has(> .i-check:first-child) + .i-li::after { inset-inline-start: 56px; }
+  .i-li p { font-size: var(--t2); }
+  .i-li-end { font-size: var(--t2); }
+  .i-now::after { background: var(--lime); opacity: .8; }
+  .i-src { font-size: var(--t1); padding: 3px 10px; }
+  .i-skel { border-color: var(--hair); }
+
+  /* a face: the same two colours for the same person as in the app (Glow.face) */
+  .i-av {
+    --hue-red: linear-gradient(135deg, #45b0b5, #1d6a92); --hue-blue: linear-gradient(135deg, #f09a45, #d9484f); --hue-teal: linear-gradient(135deg, #4aa5cf, #2a63c4); --hue-violet: linear-gradient(135deg, #e582b4, #7a55c9);
+    --hue-amber: linear-gradient(135deg, #4bbd8c, #16776a); --hue-slate: linear-gradient(135deg, #ee6f8b, #a93a86); --hue-green: linear-gradient(135deg, #7c93ee, #4a4fc0); --hue-navy: linear-gradient(135deg, #e0a53a, #b05f14);
+    width: 40px; height: 40px; font-weight: 650;
+  }
+  .i-av[data-size="large"] { width: 74px; height: 74px; } .i-av[data-size="small"] { width: 26px; height: 26px; }
+
+  /* what a thing is, on a colour of its own (Glow.pair). skin.ts has each glyph say which */
+  :is(.i-tile > .i-glyph, .i-li > .i-glyph:first-child) { color: #fff; background: linear-gradient(var(--tile, #7f869d, #5b6178)); }
+  .i-tile { width: 34px; height: 34px; border-radius: 10px; background: none; margin-inline: 3px; > .i-glyph { width: 100%; height: 100%; padding: 7px; } }
+  .i-tile[data-size="large"] { width: 72px; height: 72px; border-radius: 20px; margin: 0; > .i-glyph { width: 100%; height: 100%; padding: 18px; } }
+  :is(:is(.i-pane, .i-sheet) :is(.i-ls, .i-card), .i-li[data-on]) .i-tile { background: none; }
+  .i-tile:has(> img) { width: 40px; height: 40px; margin-inline: 0; }
+  .i-li > .i-glyph:first-child { width: 34px; height: 34px; padding: 7px; border-radius: 10px; margin-inline: 3px; }
+  [data-of="amber"] { --tile: #d98a1c, #b8650c; } [data-of="red"] { --tile: #ee5b62, #c4333d; } [data-of="teal"] { --tile: #2f9fae, #17707f; } [data-of="blue"] { --tile: #4a8fe8, #2462c4; } [data-of="green"] { --tile: #2ba272, #157a56; } [data-of="violet"] { --tile: #8f78e6, #6347c2; } [data-of="warm"] { --tile: #f0813a, #d9484f; } [data-of="pink"] { --tile: #e0609a, #b83a76; }
+
+  /* ---- fields and choices ---- */
+  .i-in { min-height: 48px; padding: 11px 16px; border-color: transparent; background: var(--field); font-size: max(16px, var(--t3)); }
+  :is(.i-pane, .i-sheet) .i-in { background: var(--field); }
+  :is(.i-in, .i-say, .i-mail-to > .i-in):is(:focus-visible, :focus-within) { outline-width: 2px; outline-offset: 0; }
+  .i-in[aria-invalid="true"] { border-color: var(--bad); }
+  .i-field { gap: 7px; } .i-field > :is(label, .i-lab) { padding-inline-start: 6px; }
+  .i-say { border-color: transparent; }
+  .i-seg { background: var(--quiet); padding: 4px; border-radius: 26px; gap: 0; button { min-height: var(--tap); border-radius: 22px; color: var(--ink); } button[aria-checked="true"]::before { background: var(--chosen, var(--raised)); box-shadow: 0 2px 8px light-dark(#10131c24, #0000001f); } }
+  .i-sw { width: 52px; height: 32px; border-radius: 16px; border: 0; background: light-dark(#78788040, #78788080); &::after { width: 28px; height: 28px; box-shadow: 0 2px 6px #0003; } &:checked { background: var(--lime); } }
+  .i-check { width: 26px; height: 26px; border-radius: 50%; border-width: 2px; border-color: var(--mut); &:checked { background: var(--lime); border-color: var(--lime); } &::after { border-color: var(--on-lime); } }
+
+  /* ---- what opens over something else ---- */
+  .i-pop { min-width: min(264px, 74vw); font-weight: 400; padding: 8px; border: 0; border-radius: 28px; background: var(--glass-more); backdrop-filter: var(--blur-more); box-shadow: var(--bright), 0 18px 50px -8px #0000004d; }
+  .i-pop :is(button, a) { min-height: 46px; padding-inline: 14px; border-radius: 20px; gap: 14px; font-size: var(--t3); }
+  .i-pop :is(button:hover, a:hover, :focus-visible) { background: var(--quiet); }
+  .i-pop :is([aria-current], [aria-checked="true"]) { color: var(--link); }
+  .i-toast { inset-inline: 20px; min-height: 50px; padding: 4px 6px 4px 18px; border-radius: 25px; background: var(--glass-more); color: var(--ink); backdrop-filter: var(--blur-more); box-shadow: var(--float); > span { font-size: var(--t2); font-weight: 500; padding-block: 9px; } .i-btn:not([data-kind]) { background: none; color: var(--link); font-weight: 700; padding-inline: 12px; } }
+  .i-sheet { background: var(--glass-sheet); backdrop-filter: var(--blur-more); box-shadow: var(--bright); > header { padding: 24px 16px 8px 22px; } > header h2 { font-size: var(--t5); } > div { padding-inline: 16px; } > footer { padding-inline: 16px; border: 0; } }
+  .i-sheet::before { background: light-dark(#10131c40, #ffffff59); }
+  .i-sheet .i-toast { margin-inline: 16px; background: var(--quiet); backdrop-filter: none; box-shadow: none; .i-btn:not([data-kind]) { background: none; } }
+
+  /* ---- what's said ---- */
+  .i-banner { padding: 14px 16px; background: var(--card); }
+  .i-banner[data-tone="bad"] { background: var(--bad-tint); }
+  .i-empty > b { font-size: var(--part); letter-spacing: -.01em; }
+
+  /* ---- writing: a letter, a note, a chat ---- */
+  .i-pen:not([data-inline]) { margin-block-start: calc(-3px - env(safe-area-inset-top)); box-shadow: none; }
+  .i-pen { --pen: transparent; }
+  .i-pen:not([data-inline]) { .i-pen-top { inset-block-start: calc(-3px - env(safe-area-inset-top)); } .i-pen-dock { inset-block-end: calc(var(--keys, 0px) - var(--s7) - env(safe-area-inset-bottom)); } }
+  .i-pen-top { padding-block-start: calc(env(safe-area-inset-top) + 3px); margin-inline: 0; > .i-round, > .i-anchor > .i-round { width: var(--corner); height: var(--corner); background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); } > .i-btn { min-height: var(--corner); font-size: var(--t3); padding: 8px 20px; } }
+  .i-pen-lines .i-field .i-in, .i-pen-lines .i-mail-to > .i-in, .i-pen-in .i-mail-write { background: none; }
+  .i-pen-lines .i-field { border-color: var(--line); &:focus-within { border-bottom-color: var(--lime); } }
+  .i-pen-lines .i-in { padding-inline: 0; } .i-pen-in .i-mail-write { padding: 4px 0 0; }
+  .i-pen-bar, .i-pen-dock > .i-library-tools { border: 0; }
+  .i-library-tools:not([data-top], [data-bar]), .i-library-bar { background: var(--glass-more); border: 0; backdrop-filter: var(--blur-more); box-shadow: var(--float); }
+  .i-library-tools:not([data-top], [data-bar]) { bottom: calc(var(--menu-at) + var(--keys, 0px)); }
+  .i-library-bar { bottom: calc(var(--menu-at) + var(--menu) + 10px); }
+  .i-library-tool:is([aria-pressed="true"], [aria-expanded="true"]) { background: var(--lime); color: var(--on-lime); }
+  .i-pane[data-open] > .i-library-note > .i-library-head { position: sticky; z-index: 8; inset-block-start: 0; min-height: var(--corner); padding-inline-start: calc(var(--corner) + 12px); margin-inline-end: 0; }
+  .i-library-name { font-size: var(--title); letter-spacing: -.022em; }
+  .i-chat-head { min-height: var(--corner); padding: 0 0 0 calc(var(--corner) + 12px); margin: 0; inset-block-start: 0; background: none; border: 0; z-index: 8; &::before { content: none; } }
+  .i-chat-bar { padding-block-end: max(12px, env(safe-area-inset-bottom)); }
+  :is(.i-chat-bar, .i-ask-box, .i-say-dock) .i-say { background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); border: 0; border-radius: 27px; }
+  :is(.i-chat-acts, .i-chat-marks > span) { --ground: var(--quiet); --surface: transparent; }
+  .i-ride-page > .i-ride-foot { padding-block-end: calc(var(--menu-at) + 4px); }
+
+  /* what a head or a name stays put over, and what lies on a map or a picture, can't be a breath of white */
+  .i-chart-table thead th, .i-talk-name { background: var(--glass-sheet); backdrop-filter: var(--blur-more); }
+  .i-chart-too, .i-map, .i-map-spots { --surface: var(--solid); --ground: var(--solid); }
+  :is(.i-map-chip, .i-map-tools, .i-map-card), .i-weather-wait .i-banner, .i-talk-down { background: var(--glass-more); backdrop-filter: var(--blur); box-shadow: var(--float); }
+  .i-map-tools .i-round:not([data-kind="go"])[class] { background: none; }
+  .i-map-beside > .i-map-panel { background: var(--glass-sheet); backdrop-filter: var(--blur-more); box-shadow: var(--bright); }
+  .i-map-beside { --dock: calc(var(--menu-at) + var(--menu) + 12px); }
+  /* (words cut out of a colour are as solid as they'd be there) */
+  .i-slide[data-bad][data-on], .i-route-pin:is([data-start], [data-wrong]), .i-talk-down b, .i-talk-msg[data-pull="on"] > .i-talk-pull, .i-talk-x svg, .i-train-strip s { color: var(--solid); }
+  .i-invest-line:not([data-held]) { background: none; } .i-invest-line { --surface: var(--solid); --ground: var(--solid); > .i-li { --row: transparent; } }
+  .i-ride-page > header { gap: 14px; align-items: center; > .i-round { width: var(--corner); height: var(--corner); margin: 0; background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--float); } h1 { font-size: var(--title); letter-spacing: -.022em; } }
+  .i-ride-page { padding-block-start: calc(env(safe-area-inset-top) + 3px); }
+  /* (what covers the whole screen is a page of its own) */
+  .i-effort-whole, .i-ride { --ground: light-dark(#f1f1f5, #15131f); }
+  .i-asked, .i-b1-copy > div { background: none; } .i-asked .i-btn, .i-asked h1 { letter-spacing: -.022em; }
+  .i-b1-copy > div { background: var(--card); border: 0; }
+
+  /* ---- what's lit, chosen or marked ---- */
+  .i-fitness-grip[aria-pressed="true"], .i-ride-bar, .i-map-pin, .i-route-pin, .i-ways [aria-pressed="true"], .i-train-month [data-mark], .i-train-scale button[aria-checked="true"], .i-month [data-on] .i-month-day { background: var(--lime); color: var(--on-lime); }
+}
+/* someone who's asked for less to be seen through, or for more contrast, has it solid, as in the app */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-in="glass"] { --surface: light-dark(#ffffff, #2a273b); --card: light-dark(#ffffff, #2a273b); --field: light-dark(#ffffff, #2a273b); --raised: light-dark(#ffffff, #56516e); --glass: light-dark(#ffffff, #3a3650); --glass-more: light-dark(#ffffff, #3a3650); --glass-sheet: light-dark(#f1f1f5, #1c1a2b); --blur: none; --blur-more: none; --bright: inset 0 0 0 1px var(--line); }
+}
+@media (prefers-contrast: more) { :root[data-in="glass"] { --ink: light-dark(#000000, #ffffff); --mut: light-dark(#2b2f3b, #e6e8f5); --line: light-dark(#6f7380, #b9bccb); --hair: light-dark(#9a9da8, #8a8ea3); .i-in { border-color: var(--line); } } }
+/* (these give way to whatever else says where it goes) */
+:where(:root[data-in="glass"]) .i-toast { bottom: calc(var(--menu-at) + var(--menu) + 10px); }
+:where(:root[data-in="glass"] .i-frame:has(> .i-pane[data-open])) .i-toast { bottom: calc(var(--menu-at) + 10px); }

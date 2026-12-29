@@ -1,0 +1,16 @@
+// What each thing in the +'s menu does: opens the web's own sheet for that kind, over whatever's here. `addActs(glassy())` goes in a paper's `acts`, and
+// `...addDoes({ … })` in what its presses do.
+import { load } from '../data.ts';
+import { AddSheet } from '../parts/add.tsx';
+import type { Draft } from '../parts/draft.ts';
+import type { Does } from './made.ts';
+import { sheet, tried } from './wires.tsx';
+export { ADDS, addActs, type Adds } from './add-acts.ts';
+
+/** `over`: what a new one starts with, as { day } or { space }. `space`: where a file goes, unless it's theirs alone. (An older app presses `add` itself, and is asked which.) */
+export const addDoes = (o: { over?: Partial<Draft>; space?: string } = {}): Does => {
+  const over = o.over || o.space ? { ...o.over, ...(o.space ? { space: o.space } : {}) } : undefined, add = (kind?: 'event' | 'todo' | 'note' | 'list' | 'trip') => () => sheet((shut) => <AddSheet kind={kind} over={over} onClose={shut} />);
+  // (these two aren't asked for until they're wanted, so that Today opens no slower for them)
+  const kept = (which: 'files' | 'route') => () => tried(async () => { const { BringSheet, FilesSheet } = await load(() => import('../screens/library/sheets.tsx')); sheet((shut) => which === 'files' ? <FilesSheet files={[]} space={o.space} onClose={shut} /> : <BringSheet files={[]} onClose={shut} />); });
+  return { add: add(), 'add:event': add('event'), 'add:todo': add('todo'), 'add:note': add('note'), 'add:list': add('list'), 'add:trip': add('trip'), 'add:files': kept('files'), 'add:route': kept('route') };
+};

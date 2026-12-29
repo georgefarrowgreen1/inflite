@@ -1,40 +1,100 @@
 import SwiftUI
 
-/// How something’s gone over time, as one line. `says` is the same for someone who can’t see it.
+/// How something’s gone over time, as one line, and where it’s going, dotted. `says` is the same for someone who can’t see it.
 struct LinePartView: View {
   private let part: LinePart
   @State private var drawn: Double = 0
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.onCard) private var onCard
 
   init(_ part: LinePart) { self.part = part }
 
+  /// The last that’s been measured: what’s to come is dotted from there.
+  private var now: Int {
+    let last = max(0, part.points.count - 1)
+    return min(last, max(0, part.ahead ?? last))
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      PartHead(title: part.title, value: part.value, detail: part.detail)
-      ZStack {
-        LineShape(points: part.points)
-          .trim(from: 0, to: still ? 1 : drawn)
-          .stroke(Ink.main, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-        LineEnd(points: part.points).fill(Ink.main).opacity(still || drawn >= 1 ? 1 : 0)
+    VStack(alignment: .leading, spacing: 8) {
+      if onCard {
+        PartHead(title: part.title, value: part.value, detail: part.detail)
+        chart
+      } else {
+        PartTitle(title: part.title)
+        VStack(alignment: .leading, spacing: 10) {
+          chart
+          if part.value != nil || part.detail != nil { said }
+        }
+        .padding(Room.card)
+        .card()
       }
-      .frame(height: 74)
-      .padding(.horizontal, 6)
-      .onAppear { withAnimation(.easeOut(duration: 0.9)) { drawn = 1 } }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel([part.title, part.value, part.detail].compactMap { $0 }.joined(separator: ", "))
+    .accessibilityValue(part.says)
+  }
+
+  private var chart: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      LineChart(points: part.points, now: now, drawn: still ? 1 : drawn)
+        .frame(height: 96)
+        .firstSeen { withAnimation(still ? nil : .easeInOut(duration: 1.1)) { drawn = 1 } }
       if let ends = part.ends, ends.count == 2 {
         HStack {
           Text(ends[0])
           Spacer(minLength: 8)
-          Text(ends[1])
+          Text(ends[1]).multilineTextAlignment(.trailing)
         }
         .font(.footnote)
         .foregroundStyle(Ink.soft)
       }
     }
-    .padding(Room.card)
-    .card()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel([part.title, part.value, part.detail].compactMap { $0 }.joined(separator: ", "))
-    .accessibilityValue(part.says)
+  }
+
+  private var said: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if let value = part.value {
+        Text(value)
+          .font(.body.weight(.semibold))
+          .monospacedDigit()
+          .foregroundStyle(Ink.main)
+          .contentTransition(still ? .identity : .numericText())
+          .animation(still ? nil : Animation.small, value: value)
+      }
+      if let detail = part.detail { Text(detail).font(.subheadline).foregroundStyle(Ink.soft) }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// The line itself: warm for what’s been, a dot at now, and dots on from there.
+private struct LineChart: View {
+  let points: [Double?]
+  let now: Int
+  let drawn: Double
+
+  private var hasMore: Bool { now < points.count - 1 }
+
+  var body: some View {
+    ZStack {
+      LineArea(points: points, from: 0, to: now)
+        .fill(LinearGradient(colors: [Glow.gold.opacity(0.42), Glow.gold.opacity(0)], startPoint: .top, endPoint: .bottom))
+        .opacity(drawn)
+      if hasMore {
+        LineShape(points: points, from: now, to: points.count - 1)
+          .stroke(Ink.soft, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [0.1, 8]))
+          .opacity(drawn)
+      }
+      LineShape(points: points, from: 0, to: now)
+        .trim(from: 0, to: drawn)
+        .stroke(LinearGradient(colors: [Glow.gold, Glow.coral], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+      LineDot(points: points, at: now)
+        .fill(Color.white)
+        .overlay { LineDot(points: points, at: now).stroke(hasMore ? Glow.gold : Glow.coral, lineWidth: 3) }
+        .opacity(drawn >= 1 ? 1 : 0)
+    }
+    .padding(.horizontal, 7)
   }
 }
 
@@ -80,80 +140,62 @@ private struct Spread {
       }
       // (level all along: in the middle, and not on the floor)
       let up: CGFloat = tall > 0 ? CGFloat((point - low) / tall) : 0.5
-      out.append(CGPoint(x: rect.minX + rect.width * CGFloat(i) / across, y: rect.maxY - 6 - (rect.height - 12) * up))
+      out.append(CGPoint(x: rect.minX + rect.width * CGFloat(i) / across, y: rect.maxY - 9 - (rect.height - 18) * up))
     }
     at = out
+  }
+
+  /// Those from one to another, in as many pieces as there are gaps between them.
+  func runs(_ from: Int, _ to: Int) -> [[CGPoint]] {
+    var out: [[CGPoint]] = [], run: [CGPoint] = []
+    for (i, point) in at.enumerated() where i >= from && i <= to {
+      if let point {
+        run.append(point)
+      } else if !run.isEmpty {
+        out.append(run)
+        run = []
+      }
+    }
+    if !run.isEmpty { out.append(run) }
+    return out
   }
 }
 
 private struct LineShape: Shape {
   let points: [Double?]
+  let from: Int
+  let to: Int
 
   func path(in rect: CGRect) -> Path {
     var path = Path()
-    var pen = false
-    for point in Spread(points, in: rect).at {
-      guard let point else {
-        pen = false
-        continue
-      }
-      if pen { path.addLine(to: point) } else { path.move(to: point) }
-      pen = true
+    for run in Spread(points, in: rect).runs(from, to) { path.addLines(run) }
+    return path
+  }
+}
+
+/// What’s under the line.
+private struct LineArea: Shape {
+  let points: [Double?]
+  let from: Int
+  let to: Int
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    for run in Spread(points, in: rect).runs(from, to) {
+      guard run.count > 1, let first = run.first, let last = run.last else { continue }
+      path.addLines([CGPoint(x: first.x, y: rect.maxY)] + run + [CGPoint(x: last.x, y: rect.maxY)])
+      path.closeSubpath()
     }
     return path
   }
 }
 
-private struct LineEnd: Shape {
+private struct LineDot: Shape {
   let points: [Double?]
+  let at: Int
 
   func path(in rect: CGRect) -> Path {
-    guard let last = Spread(points, in: rect).at.last(where: { $0 != nil }), let at = last else { return Path() }
-    return Path(ellipseIn: CGRect(x: at.x - 6, y: at.y - 6, width: 12, height: 12))
-  }
-}
-
-// MARK: - Bars
-
-struct BarsPartView: View {
-  private let part: BarsPart
-  @State private var grown = false
-  @Environment(\.accessibilityReduceMotion) private var still
-
-  init(_ part: BarsPart) { self.part = part }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      if let title = part.title {
-        Text(title).font(.body.weight(.semibold)).foregroundStyle(Ink.main).accessibilityAddTraits(.isHeader)
-      }
-      ForEach(Array(part.rows.enumerated()), id: \.offset) { _, bar in one(bar) }
-    }
-    .padding(Room.card)
-    .card()
-    .onAppear { withAnimation(still ? nil : .easeOut(duration: 0.7)) { grown = true } }
-  }
-
-  private func one(_ bar: BarsPart.Bar) -> some View {
-    let part = CGFloat(min(1, max(0, bar.part)))
-    return VStack(spacing: 5) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(bar.name).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-        Text(bar.value).font(.callout.weight(.semibold)).monospacedDigit()
-      }
-      .foregroundStyle(Ink.main)
-      Capsule()
-        .fill(Ink.fill)
-        .frame(height: 8)
-        .overlay(alignment: .leading) {
-          GeometryReader { room in
-            Capsule().fill(Ink.main).frame(width: part == 0 ? 0 : max(8, room.size.width * (grown || still ? part : 0)))
-          }
-        }
-        .animation(still ? nil : Animation.small, value: bar.part)
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(bar.name)
-    .accessibilityValue(bar.value)
+    guard let place = Spread(points, in: rect).runs(0, at).last?.last else { return Path() }
+    return Path(ellipseIn: CGRect(x: place.x - 6, y: place.y - 6, width: 12, height: 12))
   }
 }

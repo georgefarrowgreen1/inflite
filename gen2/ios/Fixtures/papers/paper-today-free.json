@@ -39,15 +39,64 @@
       {"at": 24, "cloud": 0.05, "rain": 0, "snow": 0, "see": 25, "wind": 4, "temp": 18}
     ]
   },
+  "acts": [
+    {
+      "id": "add",
+      "label": "Add",
+      "glyph": "plus",
+      "acts": [
+        {"id": "add:event", "label": "Event", "glyph": "calendar"},
+        {"id": "add:todo", "label": "To-do", "glyph": "check"},
+        {"id": "add:note", "label": "Note", "glyph": "note"},
+        {"id": "add:list", "label": "List", "glyph": "list"},
+        {"id": "add:files", "label": "File or scan", "glyph": "file"},
+        {"id": "add:route", "label": "Route", "glyph": "route"},
+        {"id": "add:trip", "label": "Trip", "glyph": "trip"}
+      ]
+    },
+    {"id": "settings", "label": "Settings", "glyph": "gear", "href": "/settings"}
+  ],
   "parts": [
     {"id": "warn", "k": "say", "text": "Heat warning until nine this evening. Keep water with you."},
+    {"id": "arc", "k": "arc", "items": []},
     {
-      "id": "go",
+      "id": "now",
       "k": "acts",
-      "acts": [
-        {"id": "ride", "label": "Find a ride", "glyph": "bike", "href": "/fitness/routes"},
-        {"id": "plan", "label": "Plan the day", "kind": "go", "href": "/ask"}
+      "acts": [{"id": "ride", "label": "Find a ride", "glyph": "bike", "href": "/fitness/routes"}, {"id": "plan", "label": "Plan the day", "kind": "go", "href": "/ask"}]
+    },
+    {
+      "id": "sky",
+      "k": "list",
+      "rows": [{"id": "sky", "title": "Dry all day", "detail": "High 31°.", "glyph": "sun", "end": "24°", "href": "/weather"}]
+    },
+    {
+      "id": "hours",
+      "k": "hours",
+      "items": [
+        {"at": 10, "time": "10:00", "glyph": "sun", "says": "Sunny", "temp": "24°"},
+        {"at": 11, "time": "11:00", "glyph": "sun", "says": "Sunny", "temp": "26°"},
+        {"at": 12, "time": "12:00", "glyph": "sun", "says": "Sunny", "temp": "28°"},
+        {"at": 13, "time": "13:00", "glyph": "sun", "says": "Sunny", "temp": "29°"},
+        {"at": 14, "time": "14:00", "glyph": "sun", "says": "Sunny", "temp": "30°"},
+        {"at": 15, "time": "15:00", "glyph": "sun", "says": "Sunny", "temp": "31°"},
+        {"at": 16, "time": "16:00", "glyph": "sun", "says": "Sunny", "temp": "30°"},
+        {"at": 17, "time": "17:00", "glyph": "sun", "says": "Sunny", "temp": "29°"},
+        {"at": 18, "time": "18:00", "glyph": "sun", "says": "Sunny", "temp": "28°"},
+        {"at": 19, "time": "19:00", "glyph": "sun", "says": "Sunny", "temp": "26°"},
+        {"at": 20, "time": "20:00", "glyph": "sun", "says": "Sunny", "temp": "24°"},
+        {"at": 21, "time": "21:00", "glyph": "sun", "says": "Sunny", "temp": "22°"}
       ]
+    },
+    {
+      "id": "coming",
+      "k": "list",
+      "title": "Coming up",
+      "rows": [
+        {"id": "c1", "title": "Tomorrow", "detail": "Swim 07:30, Picnic 13:00", "end": "29°", "glyph": "sun", "href": "/day/2030-07-20"},
+        {"id": "c2", "title": "Sunday", "detail": "Nothing planned", "end": "26°", "glyph": "part", "href": "/day/2030-07-21"},
+        {"id": "c3", "title": "Monday", "detail": "Dentist 09:15", "end": "22°", "glyph": "rain", "href": "/day/2030-07-22"}
+      ],
+      "end": {"id": "week", "label": "Week", "href": "/week"}
     }
   ]
 }

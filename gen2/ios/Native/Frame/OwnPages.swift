@@ -58,13 +58,16 @@ struct OwnPages: View {
 
   private var paper: Paper? { native.papers[front] }
   private var look: Paper.Look { paper?.look ?? heldLook }
-  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") }
+  /// Not over a conversation, whose own box is at the foot.
+  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !front.hasPrefix("/people/chat/") && !front.hasPrefix("/people/group/") }
   // (a ride’s left by its own button: a slip of the hand would stop it)
   /// What’s next today, over the menu on the places that are lists.
   private var hasStrip: Bool { hasMenu && !type.isAccessibilitySize && PageMenu.strips(front) && PageMenu.next(native) != nil }
   /// Over the lake a page is light by day and dark otherwise. A list goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
     let its = native.papers[path]
+    // (Ask dims the lake, whatever the hour)
+    if path == "/ask" { return .dark }
     guard (its?.look ?? heldLook) == .full else { return scheme }
     let isBright = SceneSums.isBright(its?.scene ?? heldScene)
     return (path == front ? isLit ?? isBright : isBright) ? .light : .dark

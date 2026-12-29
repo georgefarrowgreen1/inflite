@@ -1,16 +1,26 @@
 import Accessibility
 import SwiftUI
 
+/// Where a question’s got to.
+enum AskPhase: Equatable { case ready, thinking, answer }
+
 /// Ask: what they need, then a page made to answer it, its parts arriving one after the other. The page says what’s on it and why; which
-/// of the three this is comes from the paper. The box to ask in is always at its foot.
+/// of the three this is comes from the paper. The one orb goes through all of it, and the box to ask in is always at its foot.
 struct AskPage: View {
   private let paper: Paper
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ paper: Paper) { self.paper = paper }
 
   private var isThinking: Bool { paper.waiting == true }
+  /// With something to start afresh from, it’s an answer.
+  private var phase: AskPhase {
+    if isThinking { return .thinking }
+    let hasAnswer: Bool = paper.acts?.contains(where: { $0.id == "new" }) ?? false
+    return hasAnswer ? .answer : .ready
+  }
   private var box: (id: String, part: FieldPart)? {
     for part in paper.parts { if case .field(let field) = part.what { return (part.id, field) } }
     return nil
@@ -21,82 +31,122 @@ struct AskPage: View {
       return true
     }
   }
-  /// Another answer’s a page of its own, so its parts arrive as the first one’s did.
-  private var key: String { ([paper.title, isThinking ? "…" : ""] + parts.map { $0.id }).joined(separator: "\u{1F}") }
+  /// Another answer’s a page of its own, so its parts arrive as the first one’s did. What only changes on a page doesn’t bring it all in again.
+  private var key: String {
+    switch phase {
+    case .ready: return "ready"
+    case .thinking: return "thinking \(paper.title)"
+    case .answer: return "answer \(paper.title)"
+    }
+  }
 
   var body: some View {
-    PageScroll(paper) {
-      Group {
-        if isThinking {
-          AskThinking(says: paper.says, parts: parts)
-        } else {
-          AskParts(parts: parts, hasMore: paper.hasMore)
-        }
+    AskScroll {
+      AskRising(phase: phase)
+      ZStack(alignment: .top) {
+        words
+          .id(key)
+          .transition(.asymmetric(insertion: .identity, removal: .opacity))
       }
-      .id(key)
     }
+    .animation(still ? .easeInOut(duration: 0.2) : Animation.menu, value: key)
     .safeAreaInset(edge: .bottom, spacing: 8) { foot }
+    .background { AskDusk(isBright: SceneSums.isBright(paper.scene)) }
+    .environment(\.paperLook, paper.look)
+    // (the lake’s dimmed here at any hour, so what’s over it is always as it is after dark)
+    .environment(\.colorScheme, .dark)
     // (asked from the end of a long answer: the next begins at its top)
     .onChange(of: isThinking) { _, now in if now && shows { stage.toTop += 1 } }
-    .modifier(TellsAnswer(title: paper.title, says: paper.says, isThinking: isThinking))
+    .modifier(TellsAnswer(title: paper.title, says: paper.says, phase: phase))
+  }
+
+  @ViewBuilder private var words: some View {
+    switch phase {
+    case .ready: AskReady(title: paper.title, says: paper.says, parts: parts, hasMore: paper.hasMore)
+    case .thinking: AskThinking(title: paper.title, says: paper.says, parts: parts)
+    case .answer: AskAnswer(title: paper.title, says: paper.says, parts: parts, hasMore: paper.hasMore)
+    }
   }
 
   @ViewBuilder private var foot: some View {
     if let box {
-      FieldPartView(box.part, id: box.id)
-        .environment(\.paperLook, paper.look)
+      FieldPartView(box.part, id: box.id, isAsk: true)
         .frame(maxWidth: Room.widest)
         .padding(.horizontal, Room.side)
-        .padding(.bottom, 4)
+        .padding(.bottom, 6)
     }
   }
 }
 
-/// What the page is made of, each part a moment after the one above it.
-private struct AskParts: View {
+// MARK: - The three
+
+/// What they could ask, under the orb.
+private struct AskReady: View {
+  let title: String
+  let says: String?
   let parts: [Part]
   let hasMore: Bool
 
   var body: some View {
     VStack(spacing: Room.between) {
-      ForEach(Array(parts.enumerated()), id: \.element.id) { nth, part in
-        PartView(part).modifier(Arrives(nth: nth))
-      }
-      if hasMore { SeeAll().modifier(Arrives(nth: parts.count)) }
+      AskTitle(title: title, says: says, isMiddle: true).padding(.top, 8).padding(.bottom, 12)
+      ForEach(Array(parts.enumerated()), id: \.element.id) { nth, part in AskPart(part: part, nth: nth + 1) }
+      if hasMore { SeeAll() }
     }
   }
 }
 
-/// While it looks: the orb, busy, and a way to stop where there is one.
+/// While it looks: what they asked, what it’s doing, and a quiet way to stop where there is one.
 private struct AskThinking: View {
+  let title: String
   let says: String?
   let parts: [Part]
+  @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    VStack(spacing: 34) {
-      AskOrb(size: 68, busy: true).accessibilityElement().accessibilityLabel(says ?? "Looking")
-      ForEach(parts) { part in PartView(part) }
+    VStack(spacing: 22) {
+      AskTitle(title: title, says: says, isMiddle: true).padding(.top, 8)
+      ForEach(parts) { part in
+        if case .acts(let p) = part.what { AskStops(acts: p.acts).transition(.opacity) } else { PartView(part) }
+      }
     }
     .frame(maxWidth: .infinity)
-    .padding(.bottom, 40)
+    .animation(still ? nil : Animation.small, value: parts)
   }
 }
 
-/// Comes up into its place, after those before it. There at once for someone who asked for less motion.
-private struct Arrives: ViewModifier {
-  let nth: Int
-  @State private var here = false
-  @Environment(\.accessibilityReduceMotion) private var still
+/// The answer: what it comes to, then what it’s made of, each part a moment after the one above it.
+private struct AskAnswer: View {
+  let title: String
+  let says: String?
+  let parts: [Part]
+  let hasMore: Bool
 
-  func body(content: Content) -> some View {
-    content
-      .opacity(here || still ? 1 : 0)
-      .offset(y: here || still ? 0 : 26)
-      .onAppear {
-        guard !here else { return }
-        let way: Animation? = still ? nil : Animation.spring(response: 0.55, dampingFraction: 0.82).delay(min(0.6, Double(nth) * 0.075))
-        withAnimation(way) { here = true }
-      }
+  var body: some View {
+    VStack(spacing: 12) {
+      AskTitle(title: title, says: says, isMiddle: false).padding(.top, 2).padding(.bottom, 4).modifier(AskArrives(nth: 0))
+      ForEach(Array(parts.enumerated()), id: \.element.id) { nth, part in AskPart(part: part, nth: nth + 1) }
+      if hasMore { SeeAll().modifier(AskArrives(nth: parts.count + 1)) }
+    }
+  }
+}
+
+/// A part of either. What could be asked is lines over the lake, and not buttons on slabs.
+private struct AskPart: View {
+  let part: Part
+  let nth: Int
+
+  private var asks: [Act]? {
+    guard part.id == "openers" || part.id == "then", case .acts(let p) = part.what else { return nil }
+    return p.acts
+  }
+
+  var body: some View {
+    if let asks {
+      AskLines(acts: asks, nth: nth)
+    } else {
+      PartView(part).modifier(AskArrives(nth: nth))
+    }
   }
 }
 
@@ -104,14 +154,14 @@ private struct Arrives: ViewModifier {
 private struct TellsAnswer: ViewModifier {
   let title: String
   let says: String?
-  let isThinking: Bool
+  let phase: AskPhase
   @Environment(\.pageShows) private var shows
 
   func body(content: Content) -> some View {
     content
-      .sensoryFeedback(.success, trigger: isThinking) { was, now in was && !now && shows }
-      .onChange(of: isThinking) { was, now in
-        guard was, !now, shows else { return }
+      .sensoryFeedback(.success, trigger: phase) { was, now in was == .thinking && now == .answer && shows }
+      .onChange(of: phase) { was, now in
+        guard was == .thinking, now == .answer, shows else { return }
         let words: String = [title, says].compactMap { $0 }.joined(separator: ". ")
         AccessibilityNotification.Announcement(words).post()
       }

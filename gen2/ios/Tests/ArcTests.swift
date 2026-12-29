@@ -1,0 +1,83 @@
+import XCTest
+
+/// The sun’s way over the lake on Today, and the day’s things along it.
+final class ArcTests: XCTestCase {
+  private let arc = ArcSums(width: 342, height: 126)
+
+  func testTheWay() {
+    XCTAssertEqual(arc.along(5), 0)
+    XCTAssertEqual(arc.along(24), 342)
+    XCTAssertEqual(arc.along(2), 0, "it waits at the start of it")
+    XCTAssertEqual(arc.down(12.2), 0, accuracy: 1e-9)
+    XCTAssertEqual(arc.down(24), 126, accuracy: 1e-9)
+    XCTAssertEqual(arc.down(5), 57.8, accuracy: 0.5)
+    for h in stride(from: 5.0, through: 23.5, by: 0.5) { XCTAssertEqual(arc.hour(arc.along(h)), h, accuracy: 1e-6) }
+    XCTAssertEqual(arc.hour(-40), 5)
+    XCTAssertLessThan(arc.hour(900), 24)
+    XCTAssertEqual([16.33, 0, 25.5, 9 + 1.0 / 12].map(ArcSums.clock), ["16:20", "00:00", "01:30", "09:05"])
+  }
+
+  func testThingsWithRoomAreAtTheirOwnTime() {
+    let at = arc.beads([13, 7, 19.5], now: 12)
+    XCTAssertEqual(at.map(\.at), [1, 0, 2])
+    XCTAssertEqual(at.map(\.x), [arc.along(7), arc.along(13), arc.along(19.5)])
+    XCTAssertEqual(at[1].y, arc.down(13), accuracy: 1e-9)
+    XCTAssertEqual(arc.beads([], now: 12), [])
+  }
+
+  func testThingsTooNearAreSideBySide() {
+    let two = arc.beads([13, 14], now: 12)
+    XCTAssertEqual(two[1].x - two[0].x, 44, accuracy: 1e-9)
+    XCTAssertEqual((two[0].x + two[1].x) / 2, arc.along(13.5), accuracy: 1e-9)
+    for hours in [[23, 23.5, 23.9], [5, 5, 5.1], [6, 9, 9.5, 10, 12, 12, 18, 23.9]] {
+      let all = arc.beads(hours, now: 0)
+      XCTAssertEqual(all.count, hours.count)
+      XCTAssertGreaterThanOrEqual(all[0].x, 0)
+      XCTAssertLessThanOrEqual(all[all.count - 1].x, 342)
+      for (a, b) in zip(all, all.dropFirst()) { XCTAssertGreaterThanOrEqual(b.x - a.x, 44 - 1e-9) }
+    }
+  }
+
+  func testAFullDayKeepsWhatIsToCome() {
+    let hours = (0..<14).map { 6 + Double($0) }
+    XCTAssertEqual(arc.beads(hours, now: 15).map { hours[$0.at] }, [12, 13, 14, 15, 16, 17, 18, 19])
+    XCTAssertEqual(arc.beads(hours, now: 6).map { hours[$0.at] }, [6, 7, 8, 9, 10, 11, 12, 13])
+    XCTAssertEqual(ArcSums(width: 100, height: 40).beads(hours, now: 30).count, 3)
+  }
+
+  func testTheyStepBackForTheSun() {
+    let one = ArcSums.Place(at: 0, x: 100, y: 20)
+    let away = (x: 300.0, y: 90.0, wide: 48.0, high: 17.0)
+    XCTAssertEqual(ArcSums.seen(one, sun: (100, 20), tag: away), 0)
+    XCTAssertEqual(ArcSums.seen(one, sun: (150, 20), tag: away), 1)
+    XCTAssertEqual(ArcSums.seen(one, sun: (150, 20), tag: (120, 24, 48, 17)), 0)
+  }
+
+  func testWhatIsNext() {
+    XCTAssertEqual(ArcSums.next([19.5, 7, 13], at: 8), 2)
+    XCTAssertEqual(ArcSums.next([19.5, 7, 13], at: 13), 2, "at its own time it’s still that")
+    XCTAssertEqual(ArcSums.next([19.5, 7, 13], at: 13.1), 0)
+    XCTAssertNil(ArcSums.next([19.5, 7, 13], at: 23))
+    XCTAssertNil(ArcSums.next([], at: 8))
+  }
+
+  func testHowWarm() {
+    let hours = [10.0, 11, 12].map { Sky(at: $0, cloud: 0, rain: 0, snow: 0, see: 30, wind: 0, temp: $0 - 11) }
+    XCTAssertEqual(ArcSums.isCelsius([(9, "4°"), (10, "−1°")], hours), true)
+    XCTAssertEqual(ArcSums.isCelsius([(12, "34°")], hours), false)
+    XCTAssertNil(ArcSums.isCelsius([], hours))
+    XCTAssertEqual(ArcSums.warmth(10, hours, celsius: true), "−1°")
+    XCTAssertEqual(ArcSums.warmth(12.5, hours, celsius: false), "34°")
+    XCTAssertNil(ArcSums.warmth(9, hours, celsius: true))
+    XCTAssertNil(ArcSums.warmth(14, hours, celsius: true))
+  }
+
+  func testSunOrMoon() {
+    XCTAssertFalse(ArcSums.isMoon(13, up: 7.5, down: 18.1))
+    XCTAssertTrue(ArcSums.isMoon(6, up: 7.5, down: 18.1))
+    XCTAssertTrue(ArcSums.isMoon(22, up: 7.5, down: 18.1))
+    XCTAssertFalse(ArcSums.isMoon(0.2, up: 3.5, down: 0.5), "it sets after midnight")
+    XCTAssertTrue(ArcSums.isMoon(2, up: 3.5, down: 0.5))
+    XCTAssertTrue(ArcSums.isMoon(23, up: nil, down: nil))
+  }
+}

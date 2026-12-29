@@ -16,15 +16,15 @@ struct ValleyIn {
   float4 sunc;     // 96: its colour; how bright the picture’s made
   float4 zen;      // 112: overhead; how much night
   float4 hor;      // 128: at the horizon; how much of the view’s height this is, from the top
-  float4 glow;     // 144: round the sun
+  float4 glow;     // 144: round the sun; how much dusk
   float4 green;    // 160: the leaves; how far they’ve turned
   float4 air;      // 176: wind, how far the clouds have blown, the snow line, how much of the moon’s lit
   float4 land;     // 192: dry, flooded, leaves out, how many days
   float4 size;     // 208: pixels across, down; the moon’s lit side; how far up the climb is lit
   float4 fit;      // 224: how much of the mirrored picture was drawn on, across, down; how much of the traced shadow to use
-  float4 ahead;    // 240
-  float4 across;   // 256
-  float4 above;    // 272
+  float4 ahead;    // 240: and which way the sun is, east
+  float4 across;   // 256: and south
+  float4 above;    // 272: and whether the moon’s own face is drawn
   float4 wk[7];    // 288: each day’s cloud, mist, rain and snow
   float4 ed[2];    // 400: where each day ends, across
 };
@@ -64,6 +64,29 @@ static inline float fb(float2 p, int n, texture2d<float> grain) {
   }
   return s;
 }
+// The same for what’s seen large: the sky, the mist and the water. What a sampler finds between two grains it finds in 256 steps, and where
+// one grain’s hundreds of pixels wide those are lines, one octave’s across the next’s: a weave over the whole sky. So the four are fetched as
+// they are and gone between here, and by a curve whose bend’s smooth too, so that no grain’s own square can be made out.
+static inline float nf(float2 p, texture2d<float> grain) {
+  float2 i = floor(p);
+  float2 f = p - i;
+  f = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f);
+  i = i - 256.0f * floor(i / 256.0f);
+  float4 g = grain.gather(grain_s, (i + 1.0f) / 256.0f);
+  float2 v = mix(float2(g.w, g.x), float2(g.z, g.y), f.x);
+  return mix(v.x, v.y, f.y);
+}
+static inline float ff(float2 p, int n, texture2d<float> grain) {
+  float a = 0.5f;
+  float s = 0.0f;
+  for (int i = 0; i < n; i++) {
+    s += a * nf(p, grain);
+    // (turned a little more than a right angle’s third each time, and never quite twice as fine, so that no two octaves’ squares lie the same way)
+    p = float2(1.638f * p.x - 1.147f * p.y, 1.147f * p.x + 1.638f * p.y) + 3.7f;
+    a *= 0.5f;
+  }
+  return s;
+}
 static inline float2 guv(float2 p) { return float2((p.x + 7.0f) / 14.0f, (0.9f - p.y) / 14.0f); }
 static inline float high(texture2d<float> heights, float2 p) { return heights.sample(flat_s, guv(p), level(0.0f)).r * 3.0f - 0.09f; }
 
@@ -76,9 +99,11 @@ static inline float4 weather(float x, constant ValleyIn& u) {
   }
   return u.wk[6];
 }
-static inline float3 grey(float3 c, float k) {
+// What a grey sky does to a colour. (Under a low sun, or one just gone, less: even a whole lid of cloud’s violet then, and not the grey of midday.)
+static inline float3 grey(float3 c, float k, constant ValleyIn& u) {
+  k *= 1.0f - 0.55f * u.glow.w;
   float g = dot(c, float3(0.3f, 0.5f, 0.2f));
-  return mix(c, float3(g * 0.92f, g * 0.98f, g * 1.06f) * mix(1.0f, 0.8f, k), k);
+  return mix(c, float3(g * 0.79f, g * 0.92f, g * 1.31f) * mix(1.0f, 0.8f, k), k);
 }
 static inline float3 tone(float3 c, constant ValleyIn& u) {
   c *= u.sunc.w;
@@ -89,65 +114,106 @@ static inline float3 tone(float3 c, constant ValleyIn& u) {
   c = mix(c, float3(dot(c, float3(0.3f, 0.6f, 0.1f))), 0.06f);
   return pow(clamp(c, 0.0f, 1.0f), float3(1.0f / 2.2f));
 }
+// Half a step of the screen’s own 256, more or less, another at each pixel and even over any few of them: a slow sky has no bands in it.
+static inline float3 fine(float3 c, float2 at) {
+  return c + (fract(52.9829189f * fract(dot(floor(at), float2(0.06711056f, 0.00583715f)))) - 0.5f) / 255.0f;
+}
 // The mirrored picture keeps the light itself, squeezed into eight bits, for the water to use.
 static inline float3 squeezed(float3 c) { return sqrt(clamp(c * 0.22f, 0.0f, 1.0f)); }
 
 // MARK: - The sky and the air
 
+// A star or none in a small square of the sky, each somewhere of its own in it, and how bright.
+static inline float star(float2 g, float wide, float size, float few, float tm) {
+  float2 i = floor(g);
+  float h = hs(i);
+  if (h < few) return 0.0f;
+  float e = fract(h * 91.7f);
+  float2 o = fract(g) - (0.3f + 0.4f * float2(fract(h * 311.0f), fract(h * 1733.0f)));
+  o.x *= wide;
+  float r = dot(o, o) / (size * size);
+  return exp(-r * 2.2f) * (0.25f + 0.95f * e * e * e) * (0.86f + 0.14f * sin(tm * (0.9f + e * 2.0f) + e * 60.0f));
+}
 static float3 sky(float3 d, float4 w, constant ValleyIn& u, texture2d<float> grain) {
   float3 S = u.sun.xyz;
   float y = max(d.y, 0.0f);
-  float gr = ramp(0.35f, 1.0f, w.x);
-  float3 h = grey(u.hor.xyz, gr * 0.85f) * (1.0f - w.z * 0.42f);
-  float3 z = mix(grey(u.zen.xyz, gr * 0.8f), h, gr * 0.6f) * (1.0f - w.z * 0.22f);
-  float s = max(dot(d, S), 0.0f);
+  float gr = ramp(0.35f, 1.0f, w.x) * (1.0f - 0.35f * u.glow.w);
+  float night = u.zen.w;
+  float3 h = grey(u.hor.xyz, gr * 0.85f, u) * (1.0f - w.z * 0.30f);
+  float3 z = mix(grey(u.zen.xyz, gr * 0.8f, u), h, gr * 0.6f) * (1.0f - w.z * 0.22f);
   float3 c = mix(h, z, 1.0f - exp(-y * 3.6f));
   float q = 1.0f - gr * 0.95f;
-  c += u.glow.xyz * q * (pow(s, 3.0f) * 0.22f + pow(s, 10.0f) * 0.45f + pow(s, 64.0f) * 0.6f) * (1.0f - 0.6f * ramp(0.0f, 0.6f, y));
-  float night = u.zen.w;
-  if (night > 0.5f) {
-    float3 mr = normalize(cross(S, float3(0.0f, 1.0f, 0.0f)));
-    float3 mu = cross(mr, S);
-    float2 m = float2(dot(d, mr), dot(d, mu)) / 0.0125f;
-    float r2 = dot(m, m);
-    if (s > 0.0f && r2 < 1.0f) {
-      float lit = ramp(-0.06f, 0.06f, m.x * u.size.z - (1.0f - 2.0f * u.air.w) * sqrt(max(0.0f, 1.0f - m.y * m.y)));
-      c += q * float3(0.30f, 0.31f, 0.30f) * (0.72f + 0.4f * ns(m * 2.3f + 4.0f, grain)) * ramp(1.0f, 0.86f, r2) * lit;
+  // (once it’s the moon that lights the valley, what’s left of the day’s still where the sun went)
+  float2 way = float2(u.ahead.w, u.across.w);
+  float s = max(dot(d, night > 0.5f ? float3(way.x, 0.0f, way.y) : S), 0.0f);
+  float s3 = s * s * s;
+  c += u.glow.xyz * q * (s3 * 0.13f + pow(s, 10.0f) * 0.34f + pow(s, 64.0f) * 0.6f) * (1.0f - 0.8f * ramp(0.0f, 0.55f, y));
+  // Dusk and first light: what the sun left along the bottom of the sky, gold going up into rose, and strongest where it went.
+  float dusk = u.glow.w * (1.0f - gr * 0.8f);
+  if (dusk > 0.005f) {
+    float round = 0.45f + 0.55f * ramp(-0.4f, 1.0f, dot(d.xz, way));
+    c += dusk * round * (u.glow.xyz * exp(-y * 9.0f) * 0.55f + float3(0.060f, 0.022f, 0.066f) * exp(-y * 4.2f));
+  }
+  float moon = 0.0f;
+  if (night > 0.02f) {
+    if (night > 0.5f) {
+      float3 mr = normalize(cross(S, float3(0.0f, 1.0f, 0.0f)));
+      float3 mu = cross(mr, S);
+      float2 m = float2(dot(d, mr), dot(d, mu)) / 0.0165f;
+      float r2 = dot(m, m);
+      float ms = dot(d, S);
+      if (ms > 0.0f && r2 < 1.0f) {
+        float lit = ramp(-0.10f, 0.10f, m.x * u.size.z - (1.0f - 2.0f * u.air.w) * sqrt(max(0.0f, 1.0f - m.y * m.y)));
+        moon = (0.055f + lit * (0.78f + 0.34f * nf(m * 1.9f + 4.0f, grain)) * (0.80f + 0.20f * sqrt(1.0f - r2))) * ramp(1.0f, 0.90f, r2) * u.above.w * ramp(0.97f, 0.66f, w.x) * ramp(0.50f, 0.68f, night);
+      }
+      // (its light in the air round it: close, and a wide faint one)
+      ms = max(ms, 0.0f);
+      c += u.sunc.xyz * (pow(ms, 1500.0f) * 0.42f * u.above.w + pow(ms, 160.0f) * 0.13f + pow(ms, 14.0f) * 0.05f) * u.air.w * (1.0f - gr * 0.55f);
     }
-    c += u.sunc.xyz * q * pow(s, 700.0f) * 0.32f * u.air.w;
+    float2 g = float2(atan2(d.x, -d.z), asin(clamp(d.y, -1.0f, 1.0f)));
+    float wide = sqrt(max(0.0f, 1.0f - d.y * d.y));
+    float st = star(g * 210.0f, wide, 0.115f, 0.86f, u.sun.w) * 0.55f + star(g * 74.0f + 17.0f, wide, 0.052f, 0.90f, u.sun.w) * 1.7f;
+    c += st * q * q * ramp(0.25f, 0.95f, night) * ramp(0.02f, 0.22f, y) * float3(0.30f, 0.34f, 0.42f);
   } else {
     c += u.sunc.xyz * q * (ramp(0.99992f, 0.99997f, s) * 14.0f + pow(s, 900.0f) * 1.1f);
   }
-  if (night > 0.02f) {
-    float2 g = float2(atan2(d.x, -d.z), asin(clamp(d.y, -1.0f, 1.0f))) * 190.0f;
-    float t = hs(floor(g));
-    c += night * q * step(0.978f, t) * ramp(0.40f, 0.05f, length(fract(g) - 0.5f)) * float3(0.28f, 0.32f, 0.42f) * (0.4f + fract(t * 77.0f)) * ramp(0.02f, 0.25f, y);
-  }
-  if (d.y > 0.012f) {
+  float veil = 0.0f;
+  if (d.y > 0.004f) {
     float drift = u.air.y;
-    float2 flat = float2(d.x, d.z) / d.y;
+    float2 flat = float2(d.x, d.z) / (d.y + 0.07f);
     float2 p = float2(u.eye.x, u.eye.z) + flat * 2.4f;
-    float far = exp(-length(flat) * 0.085f);
-    float2 a = p * float2(0.17f, 0.27f) + float2(-drift * 0.02f, 1.7f);
-    float wa = fb(a * 1.7f + 3.0f, 3, grain);
-    float n = fb(a + wa * 0.75f, 6, grain);
-    float n2 = fb(a + wa * 0.75f + float2(S.x, S.z) * 0.10f, 4, grain);
-    float cv = mix(0.62f, 0.16f, w.x);
-    float k = ramp(cv, cv + 0.20f, n);
-    float li = clamp(0.62f + (n - n2) * 3.4f, 0.0f, 1.0f);
-    float3 lit = u.sunc.xyz * 0.21f * (1.0f - gr * 0.86f) + h * 0.72f + u.glow.xyz * pow(s, 3.0f) * 0.6f * (1.0f - gr);
-    float3 dk = mix(z, h, 0.55f) * mix(0.95f, 0.62f, gr);
+    float far = exp(-dot(flat, flat) * 0.012f) * ramp(0.004f, 0.07f, d.y);
+    float3 lit = u.sunc.xyz * mix(0.21f, 0.34f, night) * (1.0f - gr * 0.86f) * (1.0f - 0.35f * u.glow.w) + h * 0.72f + u.glow.xyz * (s3 * 0.32f + 0.10f + 0.10f * dusk) * (1.0f - gr);
+    // (a lid with the sun low under it is dark, and lit from beneath along where it’s gone)
+    float up = night > 0.5f ? 0.0f : S.y;
+    float even = (1.0f - ramp(0.02f, 0.26f, up)) * (1.0f - night);
+    lit = mix(lit, grey(lit, 1.0f, u) * (1.0f - 0.42f * max(even, u.glow.w)) + u.glow.xyz * even * (0.045f + 0.16f * s3) * exp(-y * 3.0f), gr);
+    // High and thin: long streaks across the wind, in drifts.
+    float2 l = float2(0.79f * p.x + 0.61f * p.y, 0.79f * p.y - 0.61f * p.x);
+    float wa = ff(l * float2(0.52f, 0.95f) + float2(5.0f - drift * 0.02f, 4.0f), 3, grain);
+    float ci = gr > 0.98f ? 0.0f : ff(l * float2(0.50f, 3.60f) + float2(wa * 1.2f - drift * 0.018f, 9.0f + wa * 2.4f), 5, grain);
+    ci = ramp(0.36f, 0.72f, ci + (wa - 0.5f) * 0.35f) * ramp(0.32f, 0.60f, wa) * ramp(0.0f, 0.30f, w.x) * (1.0f - gr);
+    c = mix(c, lit * 1.04f, ci * far * mix(0.86f, 0.55f, night));
+    veil = ci * far * 0.5f;
+    // Low and whole: heaps by day, a lid when it’s grey, and next to none in a clear night or evening.
+    float2 a = p * float2(0.30f, 0.46f) + float2(-drift * 0.02f, 1.7f) + wa * 0.5f;
+    float n = ff(a, 6, grain);
+    float n2 = ff(a + float2(S.x, S.z) * 0.12f, 3, grain) + 0.031f;
+    float cv = mix(0.60f, 0.16f, w.x) + 0.16f * (1.0f - gr) * (1.0f - ramp(0.10f, 0.40f, up) * (1.0f - night));
+    // (in the evening the lid’s open along the bottom, where the light comes from)
+    float k = ramp(cv, cv + mix(0.10f, 0.22f, gr), n) * mix(1.0f, ramp(0.10f, 0.42f, y + (wa - 0.5f) * 0.25f), u.glow.w * 0.85f);
+    float li = clamp(0.62f + (n - n2) * mix(3.4f, 5.0f, gr) + gr * (wa - 0.44f) * 1.6f, 0.0f, 1.0f);
+    float3 dk = mix(z, h, 0.55f) * mix(0.95f, 0.58f, gr);
     c = mix(c, mix(dk, lit, li * (1.0f - 0.45f * ramp(0.5f, 0.95f, n) * (0.5f + gr * 0.5f))), k * far * 0.94f);
-    float ci = ramp(0.45f, 0.95f, fb(p * float2(0.07f, 0.34f) + float2(-drift * 0.007f, 9.0f), 5, grain)) * (1.0f - gr);
-    c = mix(c, lit * 1.02f, ci * far * 0.5f);
+    veil = max(veil, k * far * 0.93f);
   }
-  return c;
+  return c + moon * float3(0.42f, 0.43f, 0.42f) * (1.0f - veil);
 }
 // The sky with the mist that lies along the bottom of it.
 static float3 overhead(float3 d, float4 w, constant ValleyIn& u, texture2d<float> grain) {
   float3 c = sky(float3(d.x, abs(d.y), d.z), w, u, grain);
   float e = max(d.y, 0.0f);
-  return mix(c, grey(u.hor.xyz, ramp(0.35f, 1.0f, w.x) * 0.85f) * 0.97f, clamp(w.y * 1.25f * exp(-e * mix(16.0f, 3.5f, w.y)), 0.0f, 0.97f));
+  return mix(c, grey(u.hor.xyz, ramp(0.35f, 1.0f, w.x) * 0.85f, u) * 0.97f, clamp(w.y * 1.25f * exp(-e * mix(16.0f, 3.5f, w.y)), 0.0f, 0.97f));
 }
 // What the air between does to a colour: haze, then the mist that lies on the water. `eye` is where it’s seen from.
 static float3 air(float3 c, float3 p, float4 w, float3 eye, constant ValleyIn& u, texture2d<float> grain) {
@@ -160,15 +226,15 @@ static float3 air(float3 c, float3 p, float4 w, float3 eye, constant ValleyIn& u
   float dy = y1 - y0;
   float H = 1.4f;
   float thin = abs(dy) < 0.001f ? exp(-y0 / H) : H * (exp(-y0 / H) - exp(-y1 / H)) / dy;
-  float tau = t * (0.030f + 0.05f * w.x * w.x + 0.16f * w.z + 0.13f * w.w) * thin;
+  float tau = t * (0.024f + 0.05f * w.x * w.x + 0.16f * w.z + 0.13f * w.w) * thin;
   float s = max(dot(v, u.sun.xyz), 0.0f);
-  float3 h = grey(u.hor.xyz, ramp(0.35f, 1.0f, w.x) * 0.85f) * (1.0f - w.z * 0.42f);
+  float3 h = grey(u.hor.xyz, ramp(0.35f, 1.0f, w.x) * 0.85f, u) * (1.0f - w.z * 0.30f);
   float3 hc = mix(h, u.zen.xyz, 0.16f) + u.glow.xyz * pow(s, 6.0f) * 0.3f * (1.0f - w.x);
-  c = mix(hc * float3(0.90f, 0.96f, 1.05f), c, exp(-tau));
+  c = mix(hc * float3(0.90f, 0.96f, 1.05f) * (1.0f - 0.45f * u.glow.w * (1.0f - w.y)), c, exp(-tau));
   float M = 0.035f + 0.16f * w.y;
   float low = abs(dy) < 0.0005f ? exp(-y0 / M) : M * (exp(-y0 / M) - exp(-y1 / M)) / dy;
   float m = w.y * w.y * 14.0f * t * low;
-  if (m > 0.0001f) m *= 0.25f + 1.5f * fb(float2(p.x, p.z) * float2(1.6f, 2.6f) + float2(u.sun.w * 0.012f, 0.0f), 4, grain);
+  if (m > 0.0001f) m *= 0.25f + 1.5f * ff(float2(p.x, p.z) * float2(1.6f, 2.6f) + float2(u.sun.w * 0.012f, 0.0f), 4, grain);
   return mix(c, h * 0.96f + u.sunc.xyz * 0.05f, 1.0f - exp(-m));
 }
 static inline float shade(float2 p, constant ValleyIn& u, texture2d<float> shadow, texture2d<float> traced) {
@@ -245,12 +311,12 @@ static float3 ground(float3 p, float3 eye, float4 w, float4 nm, float3 tint, con
   c *= mix(1.0f, 0.45f, ramp(0.0035f, 0.0f, p.y - lvl));
   float snl = u.air.z;
   float wh = max(ramp(0.2f, 0.6f, w.w), ramp(snl - 0.10f, snl + 0.16f, p.y + (a - 0.5f) * 0.3f));
-  c = mix(c, float3(0.74f, 0.78f, 0.84f), wh * ramp(0.35f, 0.72f, n.y + a * 0.35f - 0.18f) * (1.0f - fo * 0.45f) * ramp(0.0f, 0.004f, p.y - lvl));
+  c = mix(c, float3(0.74f, 0.78f, 0.84f), wh * mix(ramp(0.56f, 0.86f, n.y + a * 0.5f - 0.25f), ramp(0.42f, 0.80f, n.y + a * 0.35f - 0.18f), ramp(0.2f, 0.6f, w.w)) * (1.0f - fo * 0.45f) * ramp(0.0f, 0.004f, p.y - lvl));
   c *= 1.0f - w.z * 0.28f;
   float gr = ramp(0.35f, 1.0f, w.x);
   float sh = shade(xz, u, shadow, traced);
   float l = max(dot(n, S), 0.0f);
-  float3 am = mix(grey(u.hor.xyz, gr * 0.8f), grey(u.zen.xyz, gr * 0.8f), 0.5f) * (0.62f + 0.5f * n.y) * mix(0.55f, 1.0f, nm.b);
+  float3 am = mix(grey(u.hor.xyz, gr * 0.8f, u), grey(u.zen.xyz, gr * 0.8f, u), 0.5f) * (0.62f + 0.5f * n.y) * (1.0f - 0.38f * u.glow.w * (1.0f - gr)) * mix(0.55f, 1.0f, nm.b);
   float3 k = c * (u.sunc.xyz * l * sh * (1.0f - gr * 0.93f) * 0.95f + am * (1.0f + gr * 0.35f) + u.hor.xyz * 0.03f);
   return air(k, p, w, eye, u, grain);
 }
@@ -262,7 +328,7 @@ fragment float4 valley_ground_f(GroundOut in [[stage_in]], constant ValleyIn& u 
   float4 nm = facing.sample(smooth_s, g);
   float3 tint = colour.sample(smooth_s, g).rgb;
   float3 c = ground(in.p, u.eye.xyz, weather(in.at.x / u.size.x, u), nm, tint, u, shadow, traced, grain);
-  return float4(tone(c, u), 1.0f);
+  return float4(fine(tone(c, u), in.at.xy), 1.0f);
 }
 // The same, in the mirrored picture: only what stands out of the water. What it leaves in alpha is nothing, so the water can tell the trees.
 fragment float4 valley_ground_mirror_f(GroundOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> facing [[texture(0)]],
@@ -274,7 +340,7 @@ fragment float4 valley_ground_mirror_f(GroundOut in [[stage_in]], constant Valle
   // (and a little of the bank under it, so no sky shows between the two)
   if (in.p.y < u.eye.w - 0.0015f) discard_fragment();
   float3 c = ground(in.p, u.eye.xyz, weather(in.at.x / u.size.x, u), nm, tint, u, shadow, traced, grain);
-  return float4(squeezed(c), 0.0f);
+  return float4(fine(squeezed(c), in.at.xy), 0.0f);
 }
 
 // MARK: - The trees
@@ -359,7 +425,7 @@ static float4 tree(TreeOut in, constant ValleyIn& u, texture2d<float> atlas, tex
   float3 n = normalize(in.nr);
   float l = max(dot(n, S) * 0.7f + 0.3f, 0.0f) * 0.8f;
   float back = pow(max(dot(normalize(in.p - u.eye.xyz), S), 0.0f), 6.0f) * 0.5f;
-  float3 am = mix(grey(u.hor.xyz, gr * 0.8f), grey(u.zen.xyz, gr * 0.8f), 0.45f) * 0.95f;
+  float3 am = mix(grey(u.hor.xyz, gr * 0.8f, u), grey(u.zen.xyz, gr * 0.8f, u), 0.45f) * 0.95f * (1.0f - 0.38f * u.glow.w * (1.0f - gr));
   float3 k = c * in.ao * (u.sunc.xyz * (l + back) * in.sha * (1.0f - gr * 0.93f) + am * (1.0f + gr * 0.3f));
   return float4(air(k, in.p, w, u.eye.xyz, u, grain), a);
 }
@@ -391,11 +457,11 @@ vertex WholeOut valley_whole_v(uint id [[vertex_id]]) {
 }
 fragment float4 valley_sky_f(WholeOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> grain [[texture(6)]]) {
   float3 d = normalize(u.ahead.xyz + u.across.xyz * in.q.x + u.above.xyz * in.q.y);
-  return float4(tone(overhead(d, weather(in.at.x / u.size.x, u), u, grain), u), 1.0f);
+  return float4(fine(tone(overhead(d, weather(in.at.x / u.size.x, u), u, grain), u), in.at.xy), 1.0f);
 }
 fragment float4 valley_sky_mirror_f(WholeOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> grain [[texture(6)]]) {
   float3 d = normalize(u.ahead.xyz + u.across.xyz * in.q.x + u.above.xyz * in.q.y);
-  return float4(squeezed(overhead(d, weather(in.at.x / u.size.x, u), u, grain)), 0.0f);
+  return float4(fine(squeezed(overhead(d, weather(in.at.x / u.size.x, u), u, grain)), in.at.xy), 0.0f);
 }
 
 // MARK: - The lake
@@ -419,6 +485,7 @@ struct Lie {
   float dp;     // how deep
   float3 n;     // which way it faces
   float2 s;     // where in the mirrored picture it looks, 0 to 1, up from the bottom
+  float glint;  // how much of the sun’s or the moon’s own light it throws at the eye
 };
 static Lie lie(float3 p, float2 at, float4 w, constant ValleyIn& u, texture2d<float> heights, texture2d<float> grain) {
   Lie o;
@@ -428,18 +495,23 @@ static Lie lie(float3 p, float2 at, float4 w, constant ValleyIn& u, texture2d<fl
   float3 v = p - u.eye.xyz;
   float t = max(length(v), 0.00001f);
   v /= t;
-  float wi = (0.30f + 1.5f * wind + 0.5f * w.z) * (0.35f + 0.9f * ramp(0.35f, 0.7f, fb(xz * float2(1.3f, 3.2f) + tm * 0.01f, 3, grain)));
+  float wi = (0.30f + 1.5f * wind + 0.5f * w.z) * (0.35f + 0.9f * ramp(0.35f, 0.7f, ff(xz * float2(1.3f, 3.2f) + tm * 0.01f, 3, grain)));
   float fd = 1.0f / (1.0f + t * 2.2f);
   float2 a = xz * float2(26.0f, 75.0f);
   float2 b = xz * float2(170.0f, 330.0f);
-  float n1 = ns(a + float2(tm * 0.10f, tm * 0.22f), grain) - 0.5f;
-  float n2 = ns(a * 1.7f + float2(9.0f - tm * 0.12f, tm * 0.19f), grain) - 0.5f;
-  float n3 = ns(b + float2(tm * 0.5f, -tm * 0.4f), grain) - 0.5f;
-  float n4 = ns(b * 1.3f + float2(-tm * 0.4f, tm * 0.6f), grain) - 0.5f;
-  float2 r = float2(n1 + n2 * 0.7f + (n3 + n4) * 0.8f * fd, n2 + n1 * 0.5f + (n4 - n3) * 0.8f * fd) * wi;
+  float n1 = nf(a + float2(tm * 0.10f, tm * 0.22f), grain) - 0.5f;
+  float n2 = nf(float2(1.6f * a.x + 0.5f * a.y, 1.7f * a.y - 0.4f * a.x) + float2(9.0f - tm * 0.12f, tm * 0.19f), grain) - 0.5f;
+  float n3 = nf(b + float2(tm * 0.5f, -tm * 0.4f), grain) - 0.5f;
+  float n4 = nf(float2(1.2f * b.x - 0.3f * b.y, 1.3f * b.y + 0.4f * b.x) + float2(-tm * 0.4f, tm * 0.6f), grain) - 0.5f;
+  float2 r = float2((n1 + n2 * 0.7f) * 0.75f + (n3 + n4) * 0.9f * fd, (n2 + n1 * 0.5f) * 0.75f + (n4 - n3) * 0.9f * fd) * wi;
   float2 e = xz * float2(900.0f, 2100.0f);
-  float n5 = ns(e + float2(tm * 0.9f, -tm * 0.7f), grain) + ns(e * 1.9f + float2(-tm * 0.8f, tm * 1.2f), grain) - 1.0f;
+  float n5 = nf(e + float2(tm * 0.9f, -tm * 0.7f), grain) + nf(float2(1.8f * e.x + 0.4f * e.y, 1.9f * e.y - 0.5f * e.x) + float2(-tm * 0.8f, tm * 1.2f), grain) - 1.0f;
   r += float2(n5 * 0.8f, n5) * exp(-t * 14.0f) * wi * 1.4f;
+  // A low sun’s or the moon’s path over it: straight under it, wider the rougher it is, and broken up by the ripples.
+  float2 to = u.sun.xz / max(length(u.sun.xz), 0.001f);
+  float aside = v.x * to.y - v.z * to.x;
+  float rough = 0.05f + 0.10f * wind;
+  o.glint = exp(-aside * aside / (rough * rough)) * step(0.0f, dot(v.xz, to)) * ramp(0.02f, 0.62f, (n1 + n2) * 0.45f + (n3 + n4) * 0.8f + n5 * 0.5f * exp(-t * 14.0f) + 0.12f);
   float2 s = float2(at.x / u.size.x, 1.0f - at.y / u.size.y);
   float2 still = s;
   float gz = clamp(-v.y, 0.0f, 1.0f);
@@ -464,32 +536,40 @@ static Lie lie(float3 p, float2 at, float4 w, constant ValleyIn& u, texture2d<fl
   return o;
 }
 // The lake’s light, given what it mirrors, and how much of it covers the ground at its edge.
-static float4 lake(float3 p, Lie l, float3 rf, float4 w, constant ValleyIn& u, texture2d<float> grain) {
+static float4 lake(float3 p, Lie l, float3 rf, float3 shone, float2 at, float4 w, constant ValleyIn& u, texture2d<float> grain) {
   float flood = u.land.y;
   float f = 0.02f + 0.98f * pow(1.0f - clamp(dot(-l.v, l.n), 0.0f, 1.0f), 5.0f);
   f = clamp(f * 1.05f + 0.015f, 0.0f, 1.0f);
   float gr = ramp(0.35f, 1.0f, w.x);
   float3 li = u.sunc.xyz * max(u.sun.y, 0.0f) * (1.0f - gr * 0.9f) + mix(u.hor.xyz, u.zen.xyz, 0.5f);
-  float3 shallow = float3(0.045f, 0.115f, 0.115f) * mix(float3(1.0f), float3(2.4f, 1.25f, 0.65f), flood);
-  float3 middle = float3(0.007f, 0.030f, 0.040f) * mix(float3(1.0f), float3(9.0f, 1.9f, 0.65f), flood);
+  float3 shallow = float3(0.032f, 0.100f, 0.128f) * mix(float3(1.0f), float3(2.4f, 1.25f, 0.65f), flood);
+  float3 middle = float3(0.006f, 0.027f, 0.050f) * mix(float3(1.0f), float3(9.0f, 1.9f, 0.65f), flood);
   float3 deep = mix(shallow, middle, ramp(0.0f, 0.022f, l.dp)) * li * 0.62f;
   deep = mix(float3(0.17f, 0.16f, 0.12f) * li * 0.6f, deep, ramp(-0.0005f, 0.006f, l.dp));
-  float3 c = mix(deep, rf, f);
+  float3 c = mix(deep, rf, f) + shone;
   if (w.z > 0.05f) {
     float2 q = float2(p.x, p.z) * 900.0f;
     c += w.z * 0.05f * u.hor.xyz * step(0.93f, hs(floor(q) + floor(u.sun.w * 7.0f))) * exp(-l.t * 9.0f) * ramp(0.03f, 0.08f, l.t);
   }
-  return float4(tone(air(c, p, w, u.eye.xyz, u, grain), u), ramp(-0.0002f, 0.0010f, l.dp));
+  return float4(fine(tone(air(c, p, w, u.eye.xyz, u, grain), u), at), ramp(-0.0002f, 0.0010f, l.dp));
+}
+// The sun’s or the moon’s light off the water: as strong as the light is, less through cloud, and none where a mountain’s in its way.
+static inline float3 shining(float3 p, Lie l, float4 w, constant ValleyIn& u, texture2d<float> shadow, texture2d<float> traced) {
+  float low = ramp(0.62f, 0.12f, u.sun.y);
+  if (l.glint * low < 0.004f) return float3(0.0f);
+  float much = mix(0.16f, 1.15f * u.air.w, step(0.5f, u.zen.w));
+  return u.sunc.xyz * l.glint * low * much * (1.0f - 0.94f * ramp(0.35f, 1.0f, w.x)) * shade(float2(p.x, p.z), u, shadow, traced);
 }
 static inline float4 mirrored(float2 s, constant ValleyIn& u, texture2d<float> mirror) {
   return mirror.sample(flat_s, float2(s.x, 1.0f - s.y) * u.fit.xy, level(0.0f));
 }
 fragment float4 valley_water_f(WaterOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> heights [[texture(3)]],
-                               texture2d<float> mirror [[texture(5)]], texture2d<float> grain [[texture(6)]]) {
+                               texture2d<float> mirror [[texture(5)]], texture2d<float> grain [[texture(6)]], texture2d<float> shadow [[texture(1)]],
+                               texture2d<float> traced [[texture(7)]]) {
   float4 w = weather(in.at.x / u.size.x, u);
   Lie l = lie(in.p, in.at.xy, w, u, heights, grain);
   float3 rf = mirrored(l.s, u, mirror).rgb;
-  return lake(in.p, l, rf * rf / 0.22f, w, u, grain);
+  return lake(in.p, l, rf * rf / 0.22f, shining(in.p, l, w, u, shadow, traced), in.at.xy, w, u, grain);
 }
 
 // The same water, with a ray sent from it to see what it really mirrors: the ground and the sky, exactly, from where the water is. The ray
@@ -525,7 +605,7 @@ fragment float4 valley_water_rays_f(WaterOut in [[stage_in]], constant ValleyIn&
     }
     rf = mix(clamp(c, 0.0f, 1.0f / 0.22f), rf, trees);
   }
-  return lake(in.p, l, rf, w, u, grain);
+  return lake(in.p, l, rf, shining(in.p, l, w, u, shadow, traced), in.at.xy, w, u, grain);
 }
 
 // MARK: - Shadows, over the whole ground from above
@@ -587,10 +667,13 @@ fragment float4 valley_fall_f(WholeOut in [[stage_in]], constant ValleyIn& u [[b
   if (w.z > 0.01f) {
     for (int i = 0; i < 3; i++) {
       float n = float(i);
-      float z = 60.0f + 42.0f * n;
-      float2 k = float2((s.x * r + s.y * 0.05f) * z * 1.7f, s.y * (3.6f + n * 1.5f) - tm * (4.2f + n));
-      float h = hs(floor(k) + n * 7.0f);
-      b += w.z * 0.11f * step(0.82f, h) * ramp(0.5f, 0.05f, abs(fract(k.x) - 0.5f)) * ramp(1.0f, 0.2f, fract(k.y));
+      // (each column falls at a pace of its own, so no two drops keep in step and no row of them shows)
+      float x = (s.x * r + s.y * 0.05f) * (74.0f + 64.0f * n);
+      float own = hs(float2(floor(x), 3.0f + n * 7.0f));
+      float y = s.y * (3.4f + n * 1.7f + own * 1.6f) - tm * (3.4f + n * 0.8f + own * 1.3f) + own * 37.0f;
+      float h = hs(float2(floor(x) + n * 13.0f, floor(y)));
+      float in_ = fract(y);
+      b += w.z * (0.17f - 0.035f * n) * step(0.66f, h) * (0.45f + 0.55f * fract(h * 57.0f)) * ramp(0.42f, 0.0f, abs(fract(x) - 0.5f)) * ramp(0.35f, 0.96f, in_) * ramp(1.0f, 0.985f, in_);
     }
   }
   if (w.w > 0.01f) {
@@ -633,7 +716,7 @@ fragment float4 valley_way_f(WayOut in [[stage_in]], constant ValleyIn& u [[buff
   float far = abs(in.side);
   float core = clamp((1.0f - far) / edge + 0.5f, 0.0f, 1.0f);
   float halo = 1.0f - clamp((far - 1.0f) / 2.0f, 0.0f, 1.0f);
-  float3 c = mix(float3(0.69f, 0.90f, 0.18f), tone(u.hor.xyz, u), m * 0.75f);
+  float3 c = mix(mix(float3(0.984f, 0.863f, 0.333f), float3(0.945f, 0.480f, 0.330f), clamp(in.d * 1.1f, 0.0f, 1.0f)), tone(u.hor.xyz, u), m * 0.75f);
   return float4(c, max(core, halo * halo * 0.55f * (1.0f - m)));
 }
 

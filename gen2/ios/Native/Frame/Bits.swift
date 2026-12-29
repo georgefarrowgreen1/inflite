@@ -194,6 +194,8 @@ private struct Abreast: Layout {
 struct CornerButton: View {
   let act: Act
   @State private var asks = false
+  /// The one in its menu that asks first.
+  @State private var asked: Act?
   @EnvironmentObject private var native: Native
 
   var body: some View {
@@ -204,7 +206,12 @@ struct CornerButton: View {
   private func menu(_ acts: [Act]) -> some View {
     Menu {
       ForEach(acts) { act in
-        Button { native.press(act) } label: {
+        Button(role: act.kind == .danger ? .destructive : nil) {
+          if act.sure == nil { native.press(act) } else {
+            asked = act
+            asks = true
+          }
+        } label: {
           if let glyph = act.glyph { Label(act.label, systemImage: Glyph.symbol(glyph)) } else { Text(act.label) }
         }
         .disabled(act.off == true)
@@ -214,6 +221,7 @@ struct CornerButton: View {
     }
     .menuOrder(.fixed)
     .accessibilityLabel(act.label)
+    .modifier(Asking(act: asked ?? act, asks: $asks))
   }
 
   private var button: some View {

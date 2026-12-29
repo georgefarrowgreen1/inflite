@@ -10,12 +10,12 @@ import { addDays } from '../parts/words.ts';
 import { canSend } from '../screens/fitness/answer.tsx';
 import { Asked } from '../screens/fitness/change.tsx';
 import { HurtSheet, IllSheet } from '../screens/fitness/off.tsx';
-import { dropBreak, felt, giveBack, laterOn, move, notToday, setBreak, tell, useAfter, useAstra, useFitness, useFitnessHome, useForm, useLately, useSources, useTraining, waits } from '../screens/fitness/reads.ts';
+import { dropBreak, felt, giveBack, laterOn, move, notToday, setBreak, tell, useAfter, useAstra, useFitness, useFitnessHome, useForm, useLately, useSeason, useSources, useTraining, waits } from '../screens/fitness/reads.ts';
 import { betterOf, offSaid, stillOf } from '../screens/fitness/season-words.ts';
 import { asNow, comingSaid, lateOf, linesOf, mondayOf, sendSaid, stoppedOf, todayOf, trainers } from '../screens/fitness/week.ts';
 import { older } from './bits.ts';
 import { fitnessPaper, type Press } from './fitness-paper.ts';
-import { useScene } from './here.ts';
+import { glassy, useScene } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
@@ -24,12 +24,12 @@ import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 const Fitness: Maker = (p) => { const { is, error } = useFitnessHome(); return !me.value || Object.keys(p.query).length || is === 'older' || !is && error ? <Not say={p.say} wait={false} /> : !is ? <Not say={p.say} wait /> : <Front {...p} />; };
 export default Fitness;
 function Front({ at, say }: MakerProps) {
-  const clock = useNow(), { today, zone, now } = clock, f = useFitness(), from = mondayOf(today), w = useTraining(from), lately = useLately(), sources = useSources(), form = useForm(addDays(today, -41), addDays(today, 1)), scene = useScene('ridge'), astra = useAstra() === 'here', shell = useShellSaid(at);
+  const clock = useNow(), { today, zone, now } = clock, f = useFitness(), from = mondayOf(today), w = useTraining(from), lately = useLately(), sources = useSources(), form = useForm(addDays(today, -41), addDays(today, 1)), scene = useScene('ridge'), astra = useAstra() === 'here', shell = useShellSaid(at), glass = glassy(), year = useSeason(glass);
   const [telling, tells] = useState<Partial<Check> | null>(null), [later, wait] = useState(laterOn), [busy, does_] = useState(false), [kept, keep] = useState(''), sessions = w.data?.days.flatMap((x) => x.sessions) ?? [], d = f.data && asNow(f.data, sessions, changes.value, zone, today), all = sources.data?.connections, role = me.value?.role;
   const week = w.data ? linesOf(w.data, zone, today, changes.value) : null, done = lately.data ? lateOf(lately.data.activities, week ?? [], zone, Infinity) : null, t = d && todayOf(d), it = t?.is === 'done' ? done?.find((x) => x.id === t.at) : undefined, after = useAfter(it?.id ?? null).data, s = t?.is === 'session' ? t.session : null, plan = w.data?.plan;
   const got = d && fitnessPaper({
     f: d, fresh: f.data!.today.day === today, today, now, zone, online: online.value, astra, week, ahead: sessions, weekLost: !!w.error && !w.waiting, done, after, kept: !!after?.changed && kept === it?.id, form: form.data?.days ?? [], waits: !!s && waits(s.id), telling, later: later === today, busy, owner: role === 'owner', guest: role === 'guest', notes: [...shell, ...older(f, online.value, clock)],
-    ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}),
+    ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}), glass, season: year.data?.season ?? null,
   });
   // (one thing at a time, and what went wrong with it is said in passing)
   const run = async <T,>(go: () => Promise<T>) => { if (busy) return { ok: false as const }; does_(true); try { return await tried(go); } finally { does_(false); } }, check = d?.today.check, off = d?.today.off;

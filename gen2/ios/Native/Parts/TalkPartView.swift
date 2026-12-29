@@ -11,7 +11,11 @@ struct TalkPartView: View {
 
   /// Faces only where there’s more than one of them to tell apart.
   private var hasFaces: Bool { part.items.contains { $0.who != nil } }
-  private var comes: AnyTransition { still ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: AnyTransition.opacity) }
+  /// A new one springs out of the side it’s said from.
+  private func comes(_ said: TalkPart.Said) -> AnyTransition {
+    if still { return AnyTransition.opacity }
+    return AnyTransition.scale(scale: 0.8, anchor: said.me ? .bottomTrailing : .bottomLeading).combined(with: AnyTransition.opacity)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -19,12 +23,12 @@ struct TalkPartView: View {
       ForEach(TalkRow.all(part.items)) { row in
         TalkSaidView(row: row, hasFaces: hasFaces)
           .equatable()
-          .transition(comes)
+          .transition(comes(row.said))
       }
     }
     .scrollTargetLayout()
     // (only for one that’s come at the foot. Earlier ones are just there)
-    .animation(still ? nil : Animation.small, value: part.items.last?.id)
+    .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.72), value: part.items.last?.id)
   }
 
   private func earlier(_ more: Act) -> some View {
@@ -48,6 +52,7 @@ struct TalkSaidView: View, Equatable {
   let hasFaces: Bool
   @EnvironmentObject private var native: Native
   @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.layoutDirection) private var direction
   @State private var selects = false
 
   nonisolated static func == (a: TalkSaidView, b: TalkSaidView) -> Bool { a.row == b.row && a.hasFaces == b.hasFaces }
@@ -58,22 +63,14 @@ struct TalkSaidView: View, Equatable {
 
   var body: some View {
     VStack(spacing: 0) {
-      if let day = said.day {
-        Text(day)
-          .font(.footnote.weight(.semibold))
-          .foregroundStyle(Ink.soft)
-          .frame(maxWidth: .infinity)
-          .padding(.top, 18)
-          .padding(.bottom, 10)
-          .accessibilityAddTraits(.isHeader)
-      }
+      if let day = said.day { TalkDay(words: day) }
       HStack(alignment: .bottom, spacing: 8) {
         if said.me { Spacer(minLength: type.isAccessibilitySize ? 16 : 56) } else if hasFaces { face }
         whole
         if !said.me { Spacer(minLength: type.isAccessibilitySize ? 16 : hasFaces ? 32 : 56) }
       }
     }
-    .padding(.top, row.first ? 10 : 3)
+    .padding(.top, row.first ? 12 : 3)
     .sheet(isPresented: $selects) { SelectText(text: text) }
   }
 
@@ -116,7 +113,7 @@ struct TalkSaidView: View, Equatable {
   private var words: some View {
     Text(TalkLinks.of(text))
       .font(.body)
-      .multilineTextAlignment(.leading)
+      .multilineTextAlignment(TalkLinks.isRightToLeft(text) == (direction == .rightToLeft) ? .leading : .trailing)
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, 15)
       .padding(.vertical, 10)
@@ -128,7 +125,7 @@ struct TalkSaidView: View, Equatable {
       if said.me {
         words.foregroundStyle(TalkLinks.onMine).tint(TalkLinks.onMine).background(TalkLinks.mine, in: shape)
       } else {
-        words.foregroundStyle(Ink.main).tint(Look.link).card(22)
+        words.foregroundStyle(Ink.main).tint(Glow.words).card(22)
       }
     }
     .contentShape(.contextMenuPreview, shape)
@@ -152,8 +149,8 @@ struct TalkSaidView: View, Equatable {
     let size = pictureSize
     let shown = Picture(said.pic)
       .frame(width: size.width, height: size.height)
-      .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-      .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+      .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     if let other = said.other {
       Button { native.open(other.href) } label: { shown }
         .buttonStyle(Pressing(small: 0.985))
@@ -215,12 +212,53 @@ struct TalkSaidView: View, Equatable {
   }
 }
 
+/// The day over the first thing said on it, what happened there, and where they’d left off, a line each.
+private struct TalkDay: View {
+  let words: String
+
+  private var lines: [String] { words.split(separator: "\n").map { String($0) } }
+
+  var body: some View {
+    VStack(spacing: 6) {
+      ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+        if line == "New" { fresh(line) } else {
+          Text(line)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Ink.soft)
+            .multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+        }
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.top, 20)
+    .padding(.bottom, 8)
+  }
+
+  /// From here on they haven’t read it.
+  private func fresh(_ line: String) -> some View {
+    HStack(spacing: 10) {
+      Rectangle().fill(Glow.words).frame(height: 1).opacity(0.5)
+      Text(line).font(.footnote.weight(.bold)).foregroundStyle(Glow.words).fixedSize().accessibilityAddTraits(.isHeader)
+      Rectangle().fill(Glow.words).frame(height: 1).opacity(0.5)
+    }
+  }
+}
+
 /// Addresses in what’s been said, and where each goes.
 enum TalkLinks {
   enum Goes: Equatable { case here(String), outside, no }
 
-  static let mine = Color(red: 0.812, green: 0.914, blue: 1)
-  static let onMine = Color(red: 0.051, green: 0.106, blue: 0.165)
+  /// What they’ve said themselves is the evening’s own colour, from the light in the sky down. The words on it are eight times as dark or
+  /// more, all the way down.
+  static let mine = LinearGradient(colors: [Glow.hex(0xffcf94), Glow.hex(0xf99a62)], startPoint: .top, endPoint: .bottom)
+  static let onMine = Glow.onAccent
+
+  /// Whether it’s in a language that’s written from the right, by the first letter in it.
+  static func isRightToLeft(_ text: String) -> Bool {
+    guard let first = text.unicodeScalars.first(where: { $0.properties.isAlphabetic }) else { return false }
+    return (0x0590...0x08ff).contains(first.value) || (0xfb1d...0xfdff).contains(first.value) || (0xfe70...0xfefc).contains(first.value)
+  }
 
   private static let finder = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 

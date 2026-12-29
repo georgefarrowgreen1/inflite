@@ -14,17 +14,105 @@
   },
   "parts": [
     {
-      "id": "new",
+      "id": "places",
+      "k": "tiles",
+      "items": [
+        {"id": "app:weather", "name": "Weather", "glyph": "weather", "value": "12°", "detail": "Dry until tonight", "href": "/weather", "lake": true},
+        {
+          "id": "app:fitness",
+          "name": "Fitness",
+          "glyph": "fitness",
+          "value": "3 of 5",
+          "detail": "sessions done",
+          "href": "/fitness",
+          "line": [41, 41.5, 42, 41.8, 43, 44.2, 44, 45.1, 46.3, 46]
+        },
+        {"id": "app:money", "name": "Money", "glyph": "money", "value": "£412", "detail": "left this month", "href": "/money", "ring": 0.34},
+        {"id": "app:mail", "name": "Mail", "glyph": "mail", "value": "2 new", "detail": "Priya Shah and Dan", "href": "/mail"}
+      ]
+    },
+    {
+      "id": "recent",
+      "k": "cards",
+      "title": "Recent",
+      "items": [
+        {
+          "id": "card:garden",
+          "title": "Ideas for the garden",
+          "detail": "Note, 6 May",
+          "glyph": "note",
+          "words": ["Move the roses to the south wall", "A bench by the pond", "Herbs near the back door, where they’re easy to reach"],
+          "href": "/library/i_garden"
+        },
+        {
+          "id": "card:shop",
+          "title": "Saturday shop",
+          "detail": "List",
+          "glyph": "list",
+          "words": ["Tomatoes", "Bread flour", "Olive oil", "Coffee"],
+          "href": "/library/i_shop"
+        },
+        {
+          "id": "card:coast",
+          "title": "Coast ride",
+          "detail": "Route, 42 km",
+          "glyph": "route",
+          "line": "ezwkIxcyRlCz@p@`F`@`GuCxNaDdN_AjJuC|LmCpLgCrLaGrMsFhLiEdLaFhKsEpMkFnPkGzKoGxJiG`IkEjAaFvDyFrFeDDmD^iBqB|@aL?oG[sEPuGeB{Bo@}ElB_LpAeKpC}LjE{MzBiMpDwN~FmNzFoN~G{JnGeFpFyHfFiG|EiFfG_KtEiDvC@`EyBjCRvCIdGeE",
+          "href": "/library/i_coast"
+        },
+        {"id": "card:sealed", "title": "Sealed note", "detail": "Sealed", "glyph": "lock", "href": "/library/i_sealed"},
+        {"id": "card:boiler", "title": "Boiler instructions", "detail": "File, 28 September", "glyph": "file", "href": "/library/i_boiler"}
+      ]
+    },
+    {
+      "id": "kind",
+      "k": "choose",
+      "label": "What to show",
+      "on": "all",
+      "items": [
+        {"id": "all", "label": "Everything"},
+        {"id": "note", "label": "Notes"},
+        {"id": "list", "label": "Lists"},
+        {"id": "file", "label": "Files"},
+        {"id": "route", "label": "Routes"},
+        {"id": "trip", "label": "Trips"}
+      ]
+    },
+    {
+      "id": "kept",
       "k": "list",
+      "title": "Everything",
+      "end": {"id": "more", "label": "Show more"},
       "rows": [
         {"id": "l1", "title": "Ideas for the garden", "detail": "Note, 6 May", "glyph": "note", "href": "/library/i_garden"},
         {"id": "l2", "title": "First frost", "detail": "Photo, 2 January", "glyph": "sun", "href": "/library/i_frost"},
         {"id": "l3", "title": "Coast ride", "detail": "Ride, 14 October", "glyph": "bike", "href": "/library/i_coast"},
         {"id": "l4", "title": "Slow tomato sauce", "detail": "Recipe, 3 October", "glyph": "note", "href": "/library/i_sauce"},
         {"id": "l5", "title": "Boiler instructions", "detail": "File, 28 September", "glyph": "file", "href": "/library/i_boiler"}
-      ],
-      "end": {"id": "all", "label": "See all of Library", "href": "/library/all"}
+      ]
+    },
+    {
+      "id": "rest",
+      "k": "list",
+      "rows": [{"id": "bin", "title": "Bin", "detail": "What you remove waits here for 30 days", "glyph": "bin", "href": "/bin"}]
     }
   ],
-  "acts": [{"id": "search", "label": "Search", "glyph": "search", "href": "/library/search"}, {"id": "new", "label": "New", "glyph": "plus", "href": "/library/new"}]
+  "acts": [
+    {"id": "search", "label": "Search", "glyph": "search", "href": "/search"},
+    {
+      "id": "add",
+      "label": "Add",
+      "glyph": "plus",
+      "acts": [
+        {"id": "add:event", "label": "Event", "glyph": "calendar"},
+        {"id": "add:todo", "label": "To-do", "glyph": "check"},
+        {"id": "add:note", "label": "Note", "glyph": "note"},
+        {"id": "add:list", "label": "List", "glyph": "list"},
+        {"id": "add:files", "label": "File or scan", "glyph": "file"},
+        {"id": "add:route", "label": "Route", "glyph": "route"},
+        {"id": "add:trip", "label": "Trip", "glyph": "trip"},
+        {"id": "add:folder", "label": "Folder", "glyph": "folder"}
+      ]
+    }
+  ]
 }

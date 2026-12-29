@@ -1,13 +1,14 @@
 import Accessibility
 import SwiftUI
-import UIKit
 
-/// A conversation. Who it’s with stays at the top, over their weather where they share where they are. The newest is at the foot, and
-/// stays in view as more come unless they’ve gone back up to read.
+/// A conversation, over the lake’s frost. Who it’s with stays at the top, in glass, and the box to write in at the foot. The newest is at
+/// the foot, and stays in view as more come unless they’ve gone back up to read.
 struct ChatPage: View {
   private let paper: Paper
   private let talk: TalkPart?
-  private let boxes: [Part]
+  private let box: Part?
+  private let who: FacesPart.One?
+  private let add: Act?
   private let rest: [Part]
 
   @State private var position = ScrollPosition(idType: String.self, edge: .bottom)
@@ -16,65 +17,58 @@ struct ChatPage: View {
   @State private var hasNew = false
   /// The first there was when earlier ones were last asked for, so that they’re only asked for once.
   @State private var asked: String?
-  @State private var isTyping = false
   @State private var place = ThreadPlace()
   @EnvironmentObject private var native: Native
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 
+  /// Who it’s with and what else can be sent have places of their own; the rest is one after the other, as it’s said.
   init(_ paper: Paper) {
     self.paper = paper
-    var talk: TalkPart?, boxes: [Part] = [], rest: [Part] = []
+    var talk: TalkPart?, box: Part?, who: FacesPart.One?, add: Act?, rest: [Part] = []
     for part in paper.parts {
       switch part.what {
       case .talk(let p):
         talk = p
         rest.append(part)
-      case .field: boxes.append(part)
+      case .field where box == nil: box = part
+      case .faces(let p) where part.id == "who": who = p.items.first
+      case .acts(let p) where part.id == "add": add = p.acts.first
       case .other: break
       default: rest.append(part)
       }
     }
     self.talk = talk
-    self.boxes = boxes
+    self.box = box
+    self.who = who
+    self.add = add
     self.rest = rest
   }
 
   private var items: [TalkPart.Said] { talk?.items ?? [] }
-  private var sheetShape: UnevenRoundedRectangle { UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      // (while they type, the thread needs the room more)
-      PaperHead(title: paper.title, says: isTyping ? nil : paper.says)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, Room.side)
-        .padding(.top, isTyping ? 4 : 14)
-        .padding(.bottom, isTyping ? 12 : 22)
-      VStack(spacing: 0) {
-        thread
-        if !boxes.isEmpty {
-          VStack(spacing: 8) { ForEach(boxes) { part in PartView(part) } }
-            .padding(.horizontal, Room.side)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
-            .frame(maxWidth: Room.widest)
-        }
+    thread
+      .safeAreaInset(edge: .bottom, spacing: 6) { foot }
+      .overlay(alignment: .top) { ChatTop(paper: paper, who: who).offset(y: -PageTop.tall) }
+      .environment(\.paperLook, paper.look == .plain ? .plain : .strip)
+      .task {
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        place.isReady = true
       }
-      .frame(maxWidth: .infinity)
-      .background { sheetShape.fill(Look.ground).ignoresSafeArea(.all, edges: .bottom) }
+      .onChange(of: items) { was, now in came(TalkChange.of(was, now), now) }
+      .onChange(of: stage.toTop) { _, _ in if shows { toFoot() } }
+      .onChange(of: shows, initial: true) { _, _ in tell() }
+  }
+
+  @ViewBuilder private var foot: some View {
+    if let box, case .field(let field) = box.what {
+      FieldPartView(field, id: box.id, add: add)
+        .frame(maxWidth: Room.widest)
+        .padding(.horizontal, Room.side)
+        .padding(.bottom, 8)
     }
-    .environment(\.paperLook, paper.look == .plain ? .plain : .strip)
-    .animation(still ? nil : Animation.small, value: isTyping)
-    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in if shows { isTyping = true } }
-    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
-    .task {
-      try? await Task.sleep(nanoseconds: 700_000_000)
-      place.isReady = true
-    }
-    .onChange(of: items) { was, now in came(TalkChange.of(was, now), now) }
-    .onChange(of: stage.toTop) { _, _ in if shows { toFoot() } }
   }
 
   // MARK: The thread
@@ -95,7 +89,8 @@ struct ChatPage: View {
     .scrollDismissesKeyboard(.interactively)
     .defaultScrollAnchor(.bottom, for: .initialOffset)
     .defaultScrollAnchor(.bottom, for: .sizeChanges)
-    .defaultScrollAnchor(.top, for: .alignment)
+    // (only a few of them are by the box, with the lake over them)
+    .defaultScrollAnchor(.bottom, for: .alignment)
     .scrollPosition($position, anchor: .bottom)
     .onScrollPhaseChange { _, now in
       place.isTheirs = now == .tracking || now == .interacting || now == .decelerating
@@ -105,9 +100,21 @@ struct ChatPage: View {
       ThreadPlace.Seen(
         top: scroll.contentOffset.y + scroll.contentInsets.top, tall: scroll.contentSize.height,
         room: scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom)
-    } action: { was, now in moved(was, now) }
-    .clipShape(sheetShape)
+    } action: { was, now in
+      moved(was, now)
+      place.top = now.top
+      tell()
+    }
     .overlay(alignment: .bottomTrailing) { if !isAtFoot { down } }
+  }
+
+  /// The frost comes up, and the top softens, as soon as there’s more over what’s seen; the same as on any page that’s scrolled.
+  private func tell() {
+    guard shows else { return }
+    let step: Double = (min(1, max(0, Double(place.top) / 130)) * 10).rounded() / 10
+    if stage.veil != step { stage.veil = step }
+    let up: Bool = step > 0.55
+    if stage.sheetUp != up { stage.sheetUp = up }
   }
 
   /// Back to the newest.
@@ -120,7 +127,7 @@ struct ChatPage: View {
       .foregroundStyle(Ink.main)
       .padding(.horizontal, hasNew ? 14 : 0)
       .frame(minWidth: Look.tap, minHeight: Look.tap)
-      .glass(22)
+      .glass(22, live: true)
     }
     .buttonStyle(Pressing(small: 0.9))
     .padding(.trailing, Room.side)
@@ -177,6 +184,8 @@ struct ChatPage: View {
     /// How much of it is below what’s seen.
     var under: CGFloat { tall - top - room }
   }
+  /// How much of it is over what’s seen.
+  var top: CGFloat = 0
   var isTheirs = false
   /// They’ve scrolled it themselves, so what’s before may be wanted.
   var hasMoved = false

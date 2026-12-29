@@ -13,6 +13,7 @@
     "ground": 0
   },
   "parts": [
+    {"id": "who", "k": "faces", "items": [{"id": "who", "name": "Sam", "face": {"id": "p_sam", "name": "Sam"}, "on": true, "href": "/people/chat/p_sam/about"}]},
     {
       "id": "talk",
       "k": "talk",
@@ -31,8 +32,8 @@
       "k": "list",
       "rows": [{"id": "walk", "title": "Walk with Sam", "detail": "Saturday 14th, 10:00", "glyph": "people", "acts": [{"id": "walk-add", "label": "Add to both days", "kind": "go"}]}]
     },
+    {"id": "add", "k": "acts", "acts": [{"id": "whole", "label": "Photos, voice and more", "glyph": "plus", "href": "/people/chat/p_sam?whole=1"}]},
     {"id": "say", "k": "field", "hint": "Message", "send": "Send"}
   ],
-  "acts": [{"id": "about", "label": "About this chat", "glyph": "more", "href": "/people/p_sam"}],
   "up": {"href": "/people", "label": "People"}
 }

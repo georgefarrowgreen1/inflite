@@ -91,18 +91,20 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     // (nor are these: each is asked for only when it's what the lake looks like. As one string, as below)
     const lakes = join(root, 'app/pictures'), lake = Object.fromEntries(readdirSync(lakes).map((f) => { const b = readFileSync(join(lakes, f)), to = `/assets/${f.replace('.', `-${eight(b)}.`)}`; writeFileSync(join(tmp, to), b); return [f.replace(/^lake-|\.webp$/g, ''), to]; })), { strip, ...lights } = lake;
     const made = await astra({ out: tmp, quick, say });
+    const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
+    // (how InFlite looks in the iPhone app, which is all that ever asks for it: app/src/native/skin.ts. It isn't in `files` either)
+    const glass = named('glass', 'css', (await build({ entryPoints: [join(root, 'packages/ui/src/glass.css')], bundle: true, minify: !quick, write: false, legalComments: 'none', logLevel: 'error' })).outputFiles[0].text);
     const how = { absWorkingDir: root, bundle: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', legalComments: 'none', plugins: [facts], logLevel: 'error' }, node = { 'process.env.NODE_ENV': quick ? '"development"' : '"production"' };
     // (a worker is a file of its own, made first so that the app knows its name)
     const work = await build({ ...how, entryPoints: { 'fit-work': 'app/src/parts/fit/work.ts' }, define: node }), worker = Object.keys(work.metafile.outputs)[0];
     // (Astra's addresses go in as one string: esbuild gives anything larger a file of its own, which a first visit then loads)
     const scripts = (only) => build({
       ...how, entryPoints: { app: start }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', chunkNames: '[name]-[hash]', external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'],
-      define: { ...node, INFLITE_ALONE: JSON.stringify(only), INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)), LAKE_FILES: JSON.stringify(JSON.stringify(lights)), LAKE_STRIP: JSON.stringify(strip) },
+      define: { ...node, INFLITE_ALONE: JSON.stringify(only), INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)), LAKE_FILES: JSON.stringify(JSON.stringify(lights)), LAKE_STRIP: JSON.stringify(strip), GLASS_FILE: JSON.stringify(glass) },
     });
     const js = await scripts(''), by = Object.fromEntries(await Promise.all(Object.keys(ALONE).map(async (id) => [id, await scripts(id)])));
     for (const x of [js, ...Object.values(by)]) noEmpty(x.metafile.outputs);
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
-    const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');
     // (in the page itself, so that it's there when nothing else is. It may hold no </script>)
     const inside = (await build({ stdin: { contents: `import './app/public/theme.js'; import './packages/ui/src/opening.ts';`, resolveDir: root }, bundle: true, format: 'iife', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: true, write: false, legalComments: 'none', logLevel: 'error' })).outputFiles[0].text.trim(); if (/<\/script|<!--/i.test(inside)) throw new Error('What’s written into the page would end its own script.');

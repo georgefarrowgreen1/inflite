@@ -9,6 +9,8 @@ import UIKit.UIGestureRecognizerSubclass
   static let shared = ValleyPlace()
   @Published var top: CGPoint?
   @Published var you: CGPoint?
+  /// A page that draws the moon itself, on its own arc, says so, and the lake’s own isn’t drawn as well. Its light on the water stays.
+  var hasOwnMoon = false { didSet { if hasOwnMoon != oldValue { ValleyStage.shared.moonChanged() } } }
 
   fileprivate func say(_ top: CGPoint?, _ you: CGPoint?) {
     if Self.differs(self.top, top) { self.top = top }
@@ -69,8 +71,16 @@ private struct ValleyCanvasView: UIViewRepresentable {
   fileprivate let picture = CAMetalLayer()
   private let sky = CAGradientLayer()
   private var isStrip = false
-  /// It’s covered, or it’s the web page that shows: nothing’s drawn.
-  fileprivate var rests = false { didSet { if rests != oldValue { ValleyStage.shared.rested(self) } } }
+  /// It’s covered, or under frost: nothing’s drawn but what it still owes.
+  fileprivate var rests = false {
+    didSet {
+      guard rests != oldValue else { return }
+      if rests { owes = true }
+      ValleyStage.shared.rested(self)
+    }
+  }
+  /// It rests without a whole, settled picture of what it shows. It gets that one, and then it rests.
+  fileprivate var owes = true
   /// What’s wanted here.
   fileprivate private(set) var want = ValleyState()
   private var asked: (scene: Scene, hour: Double?, day: Int?)?
@@ -101,6 +111,7 @@ private struct ValleyCanvasView: UIViewRepresentable {
     asked = (scene, hour, day)
     self.isStrip = isStrip
     want = SceneSums.state(scene, hour: hour, day: day, strip: isStrip)
+    owes = true
     if !isDrawn { paint(want) }
     ValleyStage.shared.changed(self, quick: quick)
   }
@@ -129,7 +140,10 @@ private struct ValleyCanvasView: UIViewRepresentable {
     CATransaction.commit()
     let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
     guard size.width >= 8, size.height >= 8 else { return }
-    if picture.drawableSize != size { picture.drawableSize = size }
+    if picture.drawableSize != size {
+      picture.drawableSize = size
+      owes = true
+    }
     ValleyStage.shared.sized(self)
   }
 
@@ -203,9 +217,14 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
   private var hasState = false
   private var quick = false
   private struct Held { weak var canvas: ValleyCanvas? }
-  /// Everywhere it could be drawn, the newest last: only that one is.
+  /// Everywhere it could be drawn, the newest last. Only one’s live: the newest that isn’t resting.
   private var canvases: [Held] = []
-  private var front: ValleyCanvas? { canvases.last(where: { $0.canvas != nil })?.canvas }
+  private var front: ValleyCanvas? {
+    let all: [ValleyCanvas] = canvases.compactMap(\.canvas)
+    return all.last(where: { !$0.rests }) ?? all.last(where: { $0.owes }) ?? all.last
+  }
+  /// The one that `want` is of.
+  private weak var aimed: ValleyCanvas?
   private weak var touched: UIWindow?
   private var finger = false
 
@@ -254,6 +273,7 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
   }
   @objc private func back() {
     isAway = false
+    for held in canvases { held.canvas?.owes = true }
     wake()
   }
   @objc private func eased() { wake() }
@@ -277,14 +297,13 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
       window.addGestureRecognizer(finger)
     }
     load()
-    aim(canvas, quick: false)
+    turn()
+    wake()
   }
   fileprivate func leave(_ canvas: ValleyCanvas) {
-    let was = front
     canvases.removeAll { $0.canvas == nil || $0.canvas === canvas }
-    guard was === canvas else { return }
-    if let now = front {
-      aim(now, quick: false)
+    if front != nil {
+      turn()
     } else {
       link?.isPaused = true
       // (said a moment later: a view may be going just now, and this is something others watch)
@@ -292,13 +311,26 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
     }
   }
   /// It’s been covered, or isn’t any more.
-  fileprivate func rested(_ canvas: ValleyCanvas) { if canvas === front, !canvas.rests { wake() } }
-  fileprivate func changed(_ canvas: ValleyCanvas, quick: Bool) { if canvas === front { aim(canvas, quick: quick) } }
+  fileprivate func rested(_ canvas: ValleyCanvas) {
+    turn()
+    wake()
+  }
+  /// To the one that’s in front now, if that’s another.
+  private func turn() {
+    if let front, front !== aimed { aim(front, quick: false) }
+  }
+  fileprivate func moonChanged() {
+    guard let aimed else { return }
+    aim(aimed, quick: false)
+  }
+  fileprivate func changed(_ canvas: ValleyCanvas, quick: Bool) { if canvas === front { aim(canvas, quick: quick) } else { wake() } }
 
   /// It’s got its size. If the valley’s ready it’s drawn there and then, so a new page never opens on a bare sky.
   fileprivate func sized(_ canvas: ValleyCanvas) {
     stale = true
-    if canvas === front, let renderer, !canvas.isDrawn, !isAway, !canvas.rests {
+    if !canvas.isDrawn, !isAway, canvas.rests {
+      once(canvas, together: true)
+    } else if canvas === front, let renderer, !canvas.isDrawn, !isAway {
       settle()
       canvas.picture.presentsWithTransaction = true
       if renderer.show(state, shot(canvas, Self.moving[step(0)]), on: canvas.picture, together: true) { canvas.drew(atOnce: true) }
@@ -309,7 +341,9 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
 
   /// Goes towards what a place wants.
   private func aim(_ canvas: ValleyCanvas, quick: Bool) {
+    aimed = canvas
     want = canvas.want
+    want.face = ValleyPlace.shared.hasOwnMoon ? 0 : 1
     self.quick = quick
     lift()
     if !hasState {
@@ -327,6 +361,21 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
     lift()
     if isStill { _ = SceneSums.step(&state, towards: want, by: 0, still: true) }
     clear()
+  }
+  /// The one whole picture that a resting place is owed: of its own scene as it’ll stay, whatever the live one’s on its way to.
+  private func once(_ canvas: ValleyCanvas, together: Bool = false) {
+    guard let renderer, canvas.owes, canvas.window != nil, canvas.picture.drawableSize.width >= 8 else { return }
+    var its = state
+    var goal = canvas.want
+    goal.face = ValleyPlace.shared.hasOwnMoon ? 0 : 1
+    goal.camera = SceneSums.lifted(goal.camera, ground: renderer.ground.at(goal.camera.at.x, goal.camera.at.z), level: goal.level)
+    _ = SceneSums.step(&its, towards: goal, by: 0, still: true)
+    canvas.picture.presentsWithTransaction = together
+    if renderer.show(its, shot(canvas, Self.resting[step(1)]), on: canvas.picture, together: together) {
+      canvas.owes = false
+      canvas.drew(atOnce: together)
+    }
+    canvas.picture.presentsWithTransaction = false
   }
   /// On the way from one place to another, over whatever’s between.
   private func clear() {
@@ -371,7 +420,7 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
   private func wake() {
     stale = true
     moved = CACurrentMediaTime()
-    guard !isAway, !failed, let front, !front.rests else { return }
+    guard !isAway, !failed, let front, !front.rests || canvases.contains(where: { $0.canvas?.owes == true }) else { return }
     if link == nil {
       let link = CADisplayLink(target: self, selector: #selector(tick))
       link.add(to: .main, forMode: .common)
@@ -402,16 +451,33 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
   }
 
   @objc private func tick() {
-    guard let canvas = front, !isAway, !canvas.rests else {
+    guard let canvas = front, !isAway, !canvas.rests || canvas.owes else {
       link?.isPaused = true
       return
     }
+    if canvas !== aimed { aim(canvas, quick: false) }
     let now = CACurrentMediaTime()
+    if canvas.rests, now - moved > 6 {
+      // (nobody’s seen it in all that time: it’s asked for again when it’s uncovered)
+      link?.isPaused = true
+      return
+    }
+    // Another place that’s come to rest and never got its picture has it now, in this turn’s stead.
+    if let other = canvases.compactMap(\.canvas).first(where: { $0 !== canvas && $0.rests && $0.owes && $0.isSeen }), renderer != nil {
+      once(other)
+      if !other.owes { return }
+    }
     let dt = min(0.05, max(0, now - last))
     // Nothing to draw with, or nobody to see it: it only looks now and then whether that’s changed.
     guard let renderer, canvas.picture.drawableSize.width >= 8, canvas.isSeen else {
       last = now
       often(10)
+      return
+    }
+    // One that’s never been drawn, or that rests with nothing to move, is just there. One that came to rest on its way goes on until it’s arrived.
+    if canvas.rests, !canvas.isDrawn || isStill {
+      once(canvas)
+      last = now
       return
     }
     if isStill {
@@ -441,6 +507,7 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
     if renderer.show(state, shot(canvas, look), on: canvas.picture) {
       stale = false
       canvas.drew(atOnce: false)
+      if !going { canvas.owes = false }
     }
     judge(renderer, resting ? 1 : 0, canvas, now)
   }

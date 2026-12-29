@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { load, me, online, useRoute } from '../data.ts';
 import { act } from '../parts/acts.tsx';
-import { AddSheet } from '../parts/add.tsx';
 import { ahead } from '../parts/days.ts';
 import { useDays, useShown, useTicks } from '../parts/days.tsx';
 import { faceOf } from '../parts/faces.ts';
@@ -12,11 +11,14 @@ import { useHome } from '../parts/rooms.tsx';
 import { putAway } from '../parts/setup.tsx';
 import ShowsSheet from '../parts/shows.tsx';
 import { NONE } from '../parts/shows.ts';
+import { dayAt } from '../parts/words.ts';
+import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
+import { glassy } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { useNeeds } from './needs.tsx';
 import { AGAIN, lost } from './page-bits.ts';
-import { ofDay, sceneOf } from './scene.ts';
+import { ofDay, sceneOf, skyOf } from './scene.ts';
 import { todayPaper, type Press } from './today-paper.ts';
 import { picOf, sheet, useOnItsWay, usePaper, useShellSaid } from './wires.tsx';
 
@@ -25,16 +27,18 @@ const Today: Maker = ({ at, query, say }) => {
   const all = r.data?.days, days = all ? show([...all, ...n.data?.days ?? []]) : [], d = days.find((x) => x.date === today), needs = useNeeds(!!d?.moments.length);
   const some = days.some((x) => x.moments.some((m) => m.with?.length || m.type === 'person')), people = useRoute('people.list', some ? {} : null, { fresh: 60e3 }).data?.people, accountOf = (id: string) => people?.find((x) => x.id === id)?.account;
   const [writing, set] = useState<typeof import('../parts/write-to.ts') | null>(null), write = (id: string) => writing?.writeTo(id, accountOf(id)) ?? `/people/${id}`; useEffect(() => { if (some && !writing) void load.quietly(() => import('../parts/write-to.ts')).then((m) => set(m), () => {}); }, [some]);
+  // (in glass the sun's dragged from the morning on, so the hours that have been are drawn too)
+  const glass = glassy(), adds = addDoes({ over: { day: today } }), known = ofDay(d, r.at || now, me.value?.home?.lat), still = sceneOf(known, 'shore', now), scene = still && glass ? { ...still, hours: known!.hours.filter((h) => dayAt(known!.zone, h.at) === today).map((h) => skyOf(h)) } : still;
   const got = d && folds.ready ? todayPaper({
     days, now, today, zone: clock.zone, known: !!n.data || !n.waiting, shows: me.value?.day ?? NONE, astra, connects: putAway(), missing: r.data?.missing, write, isOn, every: !!folds.is('to-do'), face: (id, name) => { const pic = picOf(faceOf(accountOf(id))); return { id, name, ...(pic ? { pic } : {}) }; },
-    scene: sceneOf(ofDay(d, r.at || now, me.value?.home?.lat), 'shore', now), notes: [...shell, ...older(r, online.value, clock)], needs: needs.parts, onWay,
+    scene, glassy: glass, notes: [...shell, ...older(r, online.value, clock)], needs: needs.parts, onWay,
   }) : null;
   const run = (p: Press) => () => {
-    if (p === 'add') return sheet((shut) => <AddSheet over={{ day: today }} onClose={shut} />); if (p === 'choose') return sheet((shut) => <ShowsSheet onClose={shut} />); if (p === 'every') return folds.set('to-do', !folds.is('to-do'));
+    if (p === 'add') return adds.add!(); if (p === 'choose') return sheet((shut) => <ShowsSheet onClose={shut} />); if (p === 'every') return folds.set('to-do', !folds.is('to-do'));
     // (somewhere that isn't InFlite opens where the phone opens such things, and this page stays where it is)
     if ('out' in p) { location.href = p.out; return; } if ('tick' in p) return ticks(p.tick, p.act); return act(p.act, p.title);
   };
-  const does: Does = { ...needs.does, [AGAIN]: () => r.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])) }, err = !r.data && !r.waiting ? r.error : null;
+  const does: Does = { ...adds, ...needs.does, [AGAIN]: () => r.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])) }, err = !r.data && !r.waiting ? r.error : null;
   // (/new and the like are this page with a sheet open, which is the web's to show)
   usePaper(say, !me.value || Object.keys(query).length ? null : err ? lost('Your day', err, online.value) : got?.paper, does); return null;
 };

@@ -7,7 +7,8 @@
   "acts": [{"id": "new", "label": "New conversation", "glyph": "plus"}],
   "parts": [
     {"id": "went", "k": "bars", "title": "What it went on", "rows": [{"name": "Home", "value": "£610", "part": 1}, {"name": "Food", "value": "£286", "part": 0.47}, {"name": "Trains", "value": "£174", "part": 0.29}, {"name": "Eating out", "value": "£98", "part": 0.16}, {"name": "Everything else", "value": "£72", "part": 0.12}]},
-    {"id": "acts", "k": "acts", "acts": [{"id": "next", "label": "Open Money", "href": "/money"}, {"id": "then:0", "label": "What did I spend last month?"}]},
+    {"id": "acts", "k": "acts", "acts": [{"id": "next", "label": "Open Money", "href": "/money"}]},
+    {"id": "then", "k": "acts", "acts": [{"id": "then:0", "label": "What bills are due this week?", "glyph": "money"}, {"id": "then:1", "label": "What did I spend last month?", "glyph": "money"}]},
     {"id": "before", "k": "list", "fold": "What you asked before", "rows": [{"id": "was:a", "title": "What’s next?", "detail": "Dentist is at 15:30"}]},
     {"id": "ask", "k": "field", "hint": "Ask something else", "send": "Ask"}
   ]

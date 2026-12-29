@@ -21,6 +21,22 @@
       {"at": 16, "cloud": 0.567, "rain": 0, "snow": 0.13, "see": 16.0, "wind": 7.33, "temp": -1.7}
     ]
   },
+  "acts": [
+    {
+      "id": "add",
+      "label": "Add",
+      "glyph": "plus",
+      "acts": [
+        {"id": "add:event", "label": "Event", "glyph": "calendar"},
+        {"id": "add:todo", "label": "To-do", "glyph": "check"},
+        {"id": "add:note", "label": "Note", "glyph": "note"},
+        {"id": "add:list", "label": "List", "glyph": "list"},
+        {"id": "add:files", "label": "File or scan", "glyph": "file"},
+        {"id": "add:route", "label": "Route", "glyph": "route"},
+        {"id": "add:trip", "label": "Trip", "glyph": "trip"}
+      ]
+    }
+  ],
   "parts": [
     {
       "id": "days",
@@ -35,7 +51,8 @@
           "href": "/day/2030-10-14",
           "glyph": "sun",
           "high": "15°",
-          "low": "5°"
+          "low": "5°",
+          "from": 0.32, "to": 0.58
         },
         {
           "day": "2030-10-15",
@@ -46,7 +63,8 @@
           "href": "/day/2030-10-15",
           "glyph": "fog",
           "high": "15°",
-          "low": "6°"
+          "low": "6°",
+          "from": 0.34, "to": 0.58
         },
         {
           "day": "2030-10-16",
@@ -57,7 +75,8 @@
           "href": "/day/2030-10-16",
           "glyph": "rain",
           "high": "9°",
-          "low": "7°"
+          "low": "7°",
+          "from": 0.37, "to": 0.42
         },
         {
           "day": "2030-10-17",
@@ -68,7 +87,8 @@
           "href": "/day/2030-10-17",
           "glyph": "rain",
           "high": "9°",
-          "low": "7°"
+          "low": "7°",
+          "from": 0.37, "to": 0.42
         },
         {
           "day": "2030-10-18",
@@ -79,7 +99,8 @@
           "href": "/day/2030-10-18",
           "glyph": "sun",
           "high": "15°",
-          "low": "5°"
+          "low": "5°",
+          "from": 0.32, "to": 0.58
         },
         {
           "day": "2030-10-19",
@@ -90,7 +111,8 @@
           "href": "/day/2030-10-19",
           "glyph": "sun",
           "high": "31°",
-          "low": "16°"
+          "low": "16°",
+          "from": 0.61, "to": 1.0
         },
         {
           "day": "2030-10-20",
@@ -101,10 +123,39 @@
           "href": "/day/2030-10-20",
           "glyph": "part",
           "high": "-1°",
-          "low": "-7°"
+          "low": "-7°",
+          "from": 0.0, "to": 0.16
         }
       ],
       "on": "2030-10-19"
+    },
+    {
+      "id": "day:2030-10-17",
+      "k": "list",
+      "fold": "Thursday 17 October",
+      "rows": [
+        {"id": "2030-10-17:11", "title": "Stand-up", "detail": "With Sam", "end": "09:30", "glyph": "people", "href": "/item/made-up-11", "tone": "past"},
+        {"id": "2030-10-17:12", "title": "Review the plans", "detail": "With Sam", "end": "11:00", "glyph": "people", "href": "/item/made-up-12", "tone": "past"},
+        {"id": "2030-10-17:13", "title": "Dentist", "detail": "Mill Street", "end": "15:45", "glyph": "pin", "href": "/item/made-up-13", "tone": "past"},
+        {"id": "2030-10-17:14", "title": "Choir", "detail": "St Mary’s", "end": "18:00", "glyph": "pin", "href": "/item/made-up-14", "tone": "past"}
+      ]
+    },
+    {
+      "id": "day:2030-10-18",
+      "k": "list",
+      "fold": "Friday 18 October",
+      "rows": [
+        {"id": "2030-10-18:15", "title": "Lunch with Priya", "detail": "The Heron", "end": "13:00", "glyph": "pin", "href": "/item/made-up-15", "tone": "past"},
+        {"id": "2030-10-18:16", "title": "Post the parcel", "end": "To do", "glyph": "check", "href": "/item/made-up-16", "tone": "past"}
+      ]
+    },
+    {
+      "id": "day:2030-10-19",
+      "k": "list",
+      "title": "Saturday 19 October, today",
+      "rows": [
+        {"id": "2030-10-19:17", "title": "Lakeside loop", "detail": "Long ride, 3 hours", "end": "09:00", "glyph": "bike", "href": "/item/made-up-17"}
+      ]
     },
     {
       "id": "more",

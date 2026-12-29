@@ -24,6 +24,10 @@ struct ValleyLight: Equatable {
   var night = 0.0
   /// Towards the sun, or the moon.
   var towards = SIMD3<Double>(0, 1, 0)
+  /// Which way the sun is along the ground, east and south, up or not.
+  var way = SIMD2<Double>(0, -1)
+  /// How much the sky still glows (or glows already) with the sun below it.
+  var dusk = 0.0
 }
 
 /// Everything that can move from one scene to the next. The drawing is always of one of these.
@@ -39,6 +43,8 @@ struct ValleyState: Equatable {
   /// How much of the moon is lit, and which side: 1 the right, -1 the left.
   var moon = 0.72
   var side = 1.0
+  /// Whether its own face is drawn: 0 where the page has one of its own over the lake.
+  var face = 1.0
   /// 0 to 1, as the drawing takes them.
   var cloud = 0.3
   var fog = 0.0
@@ -81,7 +87,7 @@ enum SceneSums {
 
   static func camera(_ view: Scene.View) -> ValleyCamera {
     switch view {
-    case .shore: return ValleyCamera(at: V3(0.5, 0.0085, 0.28), yaw: -1, pitch: 3, fov: 62)
+    case .shore: return ValleyCamera(at: V3(0.5, 0.0085, 0.28), yaw: -8, pitch: 8.75, fov: 50)
     case .wood: return ValleyCamera(at: V3(0.62, 0.007, -0.55), yaw: 36, pitch: 4, fov: 64)
     case .reeds: return ValleyCamera(at: V3(0.56, 0.013, -0.62), yaw: 18, pitch: 3, fov: 64)
     case .bank: return ValleyCamera(at: V3(0.5, 0.045, 0.28), yaw: -6, pitch: -5, fov: 66)
@@ -176,7 +182,7 @@ enum SceneSums {
     var s = ValleyState()
     let year = year(scene.month)
     s.camera = camera(scene.view)
-    if strip { s.camera.pitch = min(s.camera.pitch, -9) }
+    if strip { s.camera.pitch = min(s.camera.pitch, -0.3 * (s.camera.fov - 35)) }
     s.leaf = year.leaf
     s.gold = year.gold
     s.green = year.green
@@ -253,21 +259,25 @@ enum SceneSums {
     }
   }
   private static let stands: [Stand] = [
-    Stand(-9, V3(0.0035, 0.008, 0.024), V3(0.016, 0.028, 0.060), V3(0.085, 0.11, 0.165), V3(0.02, 0.03, 0.06), 4.3),
-    Stand(-4, V3(0.022, 0.036, 0.105), V3(0.17, 0.10, 0.13), V3(0.02, 0.02, 0.04), V3(0.30, 0.10, 0.06), 2.7),
-    Stand(0, V3(0.075, 0.095, 0.27), V3(0.92, 0.40, 0.22), V3(2.2, 0.66, 0.18), V3(2.3, 0.72, 0.17), 0.92),
-    Stand(5, V3(0.10, 0.17, 0.43), V3(0.92, 0.57, 0.36), V3(3.7, 1.60, 0.62), V3(1.7, 0.72, 0.24), 0.78),
-    Stand(15, V3(0.085, 0.215, 0.56), V3(0.56, 0.70, 0.80), V3(3.7, 3.0, 2.25), V3(0.5, 0.40, 0.28), 0.74),
-    Stand(50, V3(0.055, 0.175, 0.52), V3(0.44, 0.63, 0.84), V3(4.2, 3.9, 3.45), V3(0.3, 0.28, 0.24), 0.72),
+    Stand(-14, V3(0.0035, 0.0063, 0.0186), V3(0.0120, 0.0168, 0.0405), V3(0.085, 0.11, 0.165), V3(0.004, 0.003, 0.006), 4.3),
+    Stand(-10, V3(0.0042, 0.0058, 0.0205), V3(0.0160, 0.0165, 0.0400), V3(0.02, 0.02, 0.04), V3(0.082, 0.029, 0.040), 3.9),
+    Stand(-6, V3(0.0088, 0.0100, 0.0370), V3(0.050, 0.035, 0.064), V3(0.02, 0.02, 0.04), V3(0.42, 0.130, 0.085), 3.0),
+    Stand(-3, V3(0.024, 0.025, 0.086), V3(0.20, 0.095, 0.110), V3(0.40, 0.12, 0.05), V3(1.05, 0.31, 0.105), 1.9),
+    Stand(0, V3(0.076, 0.074, 0.235), V3(0.80, 0.37, 0.29), V3(2.2, 0.62, 0.18), V3(2.3, 0.70, 0.19), 0.94),
+    Stand(5, V3(0.105, 0.150, 0.430), V3(0.92, 0.57, 0.42), V3(3.7, 1.55, 0.60), V3(1.7, 0.72, 0.24), 0.80),
+    Stand(15, V3(0.092, 0.235, 0.640), V3(0.54, 0.74, 0.96), V3(3.7, 3.0, 2.25), V3(0.5, 0.40, 0.28), 0.74),
+    Stand(50, V3(0.070, 0.215, 0.660), V3(0.44, 0.70, 1.05), V3(4.2, 3.9, 3.45), V3(0.3, 0.28, 0.24), 0.72),
   ]
+  /// How far the sun goes under in an hour, in degrees, once it’s set.
+  private static let sinking = 8.0
 
   static func light(_ hours: Double, up: Double, down: Double, top: Double, polar: Double = 0) -> ValleyLight {
     var t = hours.truncatingRemainder(dividingBy: 24)
     if t < 0 { t += 24 }
     // (where it sets after midnight, the small hours still belong to the day before)
-    if t < up - 1, t + 24 < down + 1 { t += 24 }
+    if t < up - 2, t + 24 < down + 2 { t += 24 }
     let whole = max(0.01, down - up)
-    var high = t > up - 1 && t < down + 1 ? sin(Double.pi * (t - up) / whole) * top * (t < up || t > down ? 46 / max(1, top) : 1) : -14
+    var high = t < up ? (t - up) * sinking : t > down ? (down - t) * sinking : sin(Double.pi * (t - up) / whole) * top
     if polar != 0 {
       let far = polar > 0 ? 14 - 10 * cos(t / 12 * Double.pi) : -6.5 - 3 * cos(t / 12 * Double.pi)
       high = mix(high, far, min(1, abs(polar)))
@@ -278,11 +288,11 @@ enum SceneSums {
     let a = stands[i]
     let b = stands[i + 1]
     let f = clamp((el - a.el) / (b.el - a.el))
-    let night = clamp((-el - 2.5) / 5)
+    let night = clamp((-el - 3) / 8)
     let k = clamp((t - up) / whole)
-    let round = abs(polar) > 0.5 ? 128 + 15 * t : k < 0.5 ? mix(128, 268, k / 0.5) : mix(268, 341, (k - 0.5) / 0.5)
-    let az = (night > 0.5 ? 14 : round) * rad
-    let h = (night > 0.5 ? 25 : max(el, 0.6)) * rad
+    let round = abs(polar) > 0.5 ? 128 + 15 * t : k < 0.5 ? mix(128, 268, k / 0.5) : mix(268, 345, (k - 0.5) / 0.5)
+    let az = (night > 0.5 ? 0.5 : round) * rad
+    let h = (night > 0.5 ? 24.5 : max(el, 0.6)) * rad
     var out = ValleyLight()
     out.zenith = mix(a.zenith, b.zenith, f)
     out.horizon = mix(a.horizon, b.horizon, f)
@@ -291,9 +301,16 @@ enum SceneSums {
     out.night = night
     out.sun = night > 0.5 ? stands[0].sun * ((night - 0.5) * 2) : mix(a.sun, b.sun, f) * (night > 0 ? 1 - night * 2 : 1)
     out.towards = V3(cos(h) * sin(az), sin(h), -cos(h) * cos(az))
+    out.way = SIMD2<Double>(sin(round * rad), -cos(round * rad))
+    out.dusk = clamp((4 - el) / 7) * clamp((el + 13) / 5)
     return out
   }
-  static func light(_ s: ValleyState) -> ValleyLight { light(s.t, up: s.up, down: s.down, top: s.top, polar: s.polar) }
+  static func light(_ s: ValleyState) -> ValleyLight {
+    var l = light(s.t, up: s.up, down: s.down, top: s.top, polar: s.polar)
+    // (a thin moon lights less)
+    if l.night > 0.5 { l.sun *= mix(0.45, 1, s.moon) }
+    return l
+  }
 
   // MARK: - From one scene to the next
 
@@ -332,6 +349,7 @@ enum SceneSums {
     ease(&s.polar, want.polar, a, &moving)
     ease(&s.moon, want.moon, a, &moving)
     s.side = want.side
+    ease(&s.face, want.face, a, &moving)
     ease(&s.cloud, want.cloud, a, &moving)
     ease(&s.fog, want.fog, a, &moving)
     ease(&s.rain, want.rain, a, &moving)
@@ -402,7 +420,7 @@ enum SceneSums {
     var zen = F4()
     /// At the horizon; how much of the view’s height this is.
     var hor = F4()
-    /// Round the sun.
+    /// Round the sun; how much dusk.
     var glow = F4()
     /// The leaves’ colour; how far they’ve turned.
     var green = F4()
@@ -414,7 +432,8 @@ enum SceneSums {
     var size = F4()
     /// How much of the mirrored picture’s texture was drawn on, across and down; how much of the traced shadow to use.
     var fit = F4(1, 1, 0, 0)
-    /// Ways to look: ahead, right and up, so that ahead + right × x + up × y goes through that part of the picture.
+    /// Ways to look: ahead, right and up, so that ahead + right × x + up × y goes through that part of the picture. With each, one more:
+    /// which way the sun is, east and south, and whether the moon’s own face is drawn.
     var ahead = F4(), right = F4(), above = F4()
     var wk0 = F4(), wk1 = F4(), wk2 = F4(), wk3 = F4(), wk4 = F4(), wk5 = F4(), wk6 = F4()
     var ed0 = F4(), ed1 = F4()
@@ -456,14 +475,14 @@ enum SceneSums {
     o.sunc = four(l.sun, l.exposure)
     o.zen = four(l.zenith, l.night)
     o.hor = four(l.horizon, frame.part)
-    o.glow = four(l.glow, 0)
+    o.glow = four(l.glow, l.dusk)
     o.green = four(s.green, s.gold)
     o.air = SIMD4<Float>(Float(s.wind), Float(s.drift), Float(s.snowline), Float(s.moon))
     o.land = SIMD4<Float>(Float(s.dry), Float(s.flood), Float(s.leaf), Float(max(1, s.week.count)))
     o.size = SIMD4<Float>(Float(across), Float(down), Float(s.side), Float(s.reach))
-    o.ahead = four(f + u * (th * mid), 0)
-    o.right = four(r * (th * frame.aspect), 0)
-    o.above = four(u * (th * frame.part), 0)
+    o.ahead = four(f + u * (th * mid), l.way.x)
+    o.right = four(r * (th * frame.aspect), l.way.y)
+    o.above = four(u * (th * frame.part), s.face)
     let one = SIMD4<Double>(s.cloud, s.fog, s.rain, s.snow)
     let day = { (i: Int) -> SIMD4<Float> in
       let v = i < s.week.count ? one + (s.week[i] - one) * s.split : one
@@ -501,8 +520,8 @@ enum SceneSums {
     let l = light(s)
     let k = clamp((s.cloud - 0.35) / 0.65)
     let dull = k * k * (3 - 2 * k)
-    let grey = { (c: V3, n: Double) -> V3 in mix(c, V3(0.92, 0.98, 1.06) * (dot(c, V3(0.3, 0.5, 0.2)) * mix(1, 0.8, n)), n) }
-    let horizon = grey(l.horizon, dull * 0.85) * (1 - s.rain * 0.42)
+    let grey = { (c: V3, n: Double) -> V3 in mix(c, V3(0.79, 0.92, 1.31) * (dot(c, V3(0.3, 0.5, 0.2)) * mix(1, 0.8, n)), n) }
+    let horizon = grey(l.horizon, dull * 0.85) * (1 - s.rain * 0.30)
     let zenith = mix(grey(l.zenith, dull * 0.8), horizon, dull * 0.6) * (1 - s.rain * 0.22)
     return [0.5, 0.25, 0.08, 0, -0.12, -0.5].map { y in
       tone(mix(horizon, zenith, 1 - exp(-abs(y) * 3.6)) * (y < 0 ? 0.72 : 1), l.exposure)

@@ -7,7 +7,7 @@
   "acts": [{"id": "new", "label": "New conversation", "glyph": "plus"}],
   "parts": [
     {"id": "routes", "k": "list", "title": "Your routes", "rows": [{"id": "high", "title": "Fell loop", "detail": "41 km", "end": "Dry", "glyph": "route", "href": "/fitness/routes/itm_fell"}, {"id": "low", "title": "River loop", "detail": "36 km", "end": "Wet by 11:00", "glyph": "route", "href": "/fitness/routes/itm_river"}]},
-    {"id": "acts", "k": "acts", "acts": [{"id": "choice:0", "label": "Plan it, Sunday at 09:00", "kind": "go"}, {"id": "next", "label": "Open Weather", "href": "/weather"}]},
+    {"id": "acts", "k": "acts", "acts": [{"id": "next", "label": "Open Weather", "href": "/weather"}, {"id": "choice:0", "label": "Plan it, Sunday at 09:00", "kind": "go"}]},
     {"id": "ask", "k": "field", "hint": "Ask something else", "send": "Ask"}
   ]
 }

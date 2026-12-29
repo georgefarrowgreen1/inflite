@@ -16,6 +16,7 @@ import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
 import type { Act, Paper } from './native/paper.ts';
+import { wasGlass, wear } from './native/skin.ts';
 import type { Mark } from './parts/ride/db.ts';
 import { go, isPlace } from './router.ts';
 export { inApp };
@@ -43,8 +44,8 @@ export interface Asks {
   /** readings as base64, 88 bytes each (parts/ride/db.ts), at most 1 MB at a time. `next`: what to ask `from` then; `whole`: that's all of it, and then `marks` are there, with what all the bytes come to once it's finished */
   'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }]; /** this device's page has all of it, so the app may let it go */ 'ride.done': [{ id: string }, null];
   /** `find` answers when there's something new, or in a few seconds: ask again for as long as the list is open. `use` and `forget` take an `id` */ 'ride.sensors': [{ how: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
-  /** (from here on, only an app whose `can.native` says so: ios/NATIVE.md) Where this page is; a page for it to draw; a place it has none for; a small picture; something said in passing; and whether its own pages are used */
-  'native.at': [{ path: string }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
+  /** (from here on, only an app whose `can.native` says so: ios/NATIVE.md) Where this page is; a page for it to draw; a place it has none for; a small picture; something said in passing; and whether its own pages are used. `clear`: this page is see-through (native/skin.ts), so the app puts the lake and its frost behind it */
+  'native.at': [{ path: string; clear?: true }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
   /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
   'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
 }
@@ -211,6 +212,8 @@ export function begin(): void {
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
   // (Weather by itself is never in the app, so has none of these)
   if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
+  // (until the app's said which it is, it's as it was last time. It doesn't say on the way in, where nobody's signed in yet)
+  effect(() => { const h = hello.value; wear(h ? (h.can.native ?? 0) >= 2 && h.native === 'on' : wasGlass(), online.value); });
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
   effect(() => {
     if (state.value !== 'out' || !online.value) return;

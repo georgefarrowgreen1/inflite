@@ -8,7 +8,7 @@
   "parts": [
     {"id": "fitness", "k": "line", "title": "Fitness", "value": "50", "detail": "Up 6", "points": [44.0, 44.6, 45.1, 45.5, 45.8, 45.9, 45.8, 45.7, 45.4, 45.2, 45.0, 44.9, 44.9, 45.2, 45.5, 46.0, 46.6, 47.2, 47.7, 48.2, 48.5, 48.6, 48.6, 48.5, 48.3, 48.0, 47.8, 47.7, 47.7, 47.8, 48.2, 48.6, 49.2, 49.7, 50.3, 50], "says": "Your fitness over five weeks, from 44 to 50", "ends": ["Five weeks ago", "Today"]},
     {"id": "session", "k": "list", "rows": [{"id": "ride", "title": "Long ride", "detail": "3 hours, dry until 16:00", "end": "Saturday", "glyph": "bike", "href": "/week"}]},
-    {"id": "acts", "k": "acts", "acts": [{"id": "choice:0", "label": "Make Friday a rest day", "kind": "go"}, {"id": "choice:1", "label": "Leave it as it is"}]},
+    {"id": "acts", "k": "acts", "acts": [{"id": "choice:1", "label": "Leave it as it is"}, {"id": "choice:0", "label": "Make Friday a rest day", "kind": "go"}]},
     {"id": "ask", "k": "field", "hint": "Ask something else", "send": "Ask"}
   ]
 }

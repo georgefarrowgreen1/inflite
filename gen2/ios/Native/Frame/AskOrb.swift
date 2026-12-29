@@ -24,12 +24,23 @@ struct AskOrb: View {
     let size: CGFloat
     let pace: Double
     @State private var since = Date()
+    /// How far it had got when it last changed its pace, so that it goes on from there.
+    @State private var had: Double = 0
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-      TimelineView(.animation(paused: phase == .background)) { now in Drawn(size: size, t: max(0, now.date.timeIntervalSince(since)) * pace) }
+      TimelineView(.animation(paused: phase == .background)) { now in Drawn(size: size, t: had + max(0, now.date.timeIntervalSince(since)) * pace) }
         // (it wakes afresh when they come back, so that its time never grows too long to count finely)
-        .onChange(of: phase) { was, _ in if was == .background { since = Date() } }
+        .onChange(of: phase) { was, _ in
+          guard was == .background else { return }
+          since = Date()
+          had = 0
+        }
+        .onChange(of: pace) { was, _ in
+          let now = Date()
+          had += max(0, now.timeIntervalSince(since)) * was
+          since = now
+        }
     }
   }
 
