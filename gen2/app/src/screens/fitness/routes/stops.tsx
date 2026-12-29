@@ -8,12 +8,10 @@ import { failed, type CallFailed } from '../../../data.ts';
 import { piece } from '../../../parts/map/engine.ts';
 import { placesBy, type Found, type Kind } from '../../../parts/map/poi.ts';
 import { More, NeedsConnection } from '../../../parts/state.tsx';
-import { distance, height } from '../../../parts/words.ts';
+import { whereSaid } from '../route.ts';
 
 const KINDS: [Kind, string][] = [['cafe', 'Cafés'], ['pub', 'Pubs'], ['shop', 'Shops'], ['water', 'Water'], ['toilet', 'Toilets'], ['bike', 'Bike shops'], ['station', 'Stations']], MOST = 40, PAGE = 12;
 const kindSaid = (kind: Stop['kind']) => stopSaid({ kind }), same = (a: Stop, b: Stop) => a.kind === b.kind && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
-/** "Café, 31 km in, 80 m from the route" */
-const whereSaid = (s: Stop & { off?: number }) => [...(s.label ? [kindSaid(s.kind)] : []), `${distance(s.at)} in`, ...(s.off === undefined ? [] : [s.off < 15 ? 'on the route' : `${height(Math.round(s.off / 10) * 10)} from the route`])].join(', ');
 /** What a map is given for them: each by its name, or by its kind when it has none. */
 export const stopPoints = (stops: readonly Stop[]): MapPoint[] => stops.map((s) => ({ id: `stop ${s.kind} ${s.lat} ${s.lon}`, at: [s.lat, s.lon], kind: 'stop', label: s.label ? `${kindSaid(s.kind)}: ${s.label}` : kindSaid(s.kind), ...(s.kind === 'water' ? { glyph: 'drop' } : s.kind === 'bike' ? { glyph: 'bike' } : {}) }));
 

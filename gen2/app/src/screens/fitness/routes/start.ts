@@ -3,12 +3,14 @@ import type { AnswerOf } from '@inflite/contract';
 import type { WindPart } from '@inflite/ui';
 import { apart, lengthOf, type Line } from '@inflite/fit/route/line.ts';
 import { hourAt, wind, type Forecast, type Spot } from '@inflite/fit/route/sample.ts';
-import { chanceOf } from '../../../parts/sky.ts';
+import type { Moment } from '../../../parts/kinds.ts'; import { chanceOf } from '../../../parts/sky.ts';
 import { addDays, cap, daysFrom, degrees, distance, instantOn, MIN, speed, timeAt, type Units } from '../../../parts/words.ts';
 
 export type Along = AnswerOf<'routes.along'>; type Hour = Along['spots'][number]['hours'][number];
 /** Something in the diary, in ms. */
 export interface Busy { at: number; until: number; title: string }
+/** What's in the diary at a time, but for the ride itself. */
+export const busyIn = (days: { moments: Pick<Moment, 'slot' | 'at' | 'until' | 'item' | 'title'>[] }[], ride?: string): Busy[] => days.flatMap((d) => d.moments).flatMap((m) => m.slot === 'timed' && m.at && (!ride || m.item !== ride) ? [{ at: Date.parse(m.at), until: m.until ? Date.parse(m.until) : Date.parse(m.at) + 30 * MIN, title: m.title || 'something' }] : []);
 /** `asked`: the places the forecast was asked for at, as `along.spots` has them. */
 export interface Riding { line: Line; distance: number; minutes: number; asked: readonly Spot[]; along: Along; busy: readonly Busy[] }
 export interface Look {

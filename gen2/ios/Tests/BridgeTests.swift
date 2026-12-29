@@ -117,6 +117,22 @@ final class BridgeTests: XCTestCase {
         let hello = try XCTUnwrap(said["hello"] as? [String: Any])
         event = .state(try JSONDecoder.inflite.decode(HelloAnswer.self, from: JSONSerialization.data(withJSONObject: hello)))
       case "ride": event = .ride(try JSONDecoder().decode(RideNow.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(said["now"]))))
+      case "press": event = .press(at: try XCTUnwrap(said["at"] as? String), id: try XCTUnwrap(said["id"] as? String), value: said["value"] as? String)
+      case "back": event = .back
+      case "trainer":
+        let now = try XCTUnwrap(said["now"] as? [String: Any])
+        let first = try XCTUnwrap((now["found"] as? [[String: Any]])?.first)
+        let found = TrainerNow.Found(id: try XCTUnwrap(UUID(uuidString: first["id"] as? String ?? "")), name: first["name"] as? String ?? "", state: first["state"] as? String ?? "", steers: first["steers"] as? Bool ?? false)
+        var trainer = TrainerNow()
+        trainer.found = [found]
+        trainer.watts = now["watts"] as? Double
+        trainer.cadence = now["cadence"] as? Double
+        trainer.speed = now["speed"] as? Double
+        trainer.heart = now["heart"] as? Double
+        trainer.range = now["range"] as? [Double]
+        trainer.aim = ((now["aim"] as? [String: Any])?["grade"] as? Double).map { TrainerAim.grade($0) }
+        event = .trainer(trainer)
+      case "tv": event = .tv(here: try XCTUnwrap(said["here"] as? Bool), on: try XCTUnwrap(said["on"] as? Bool))
       default: return XCTFail("nothing the app says")
       }
       XCTAssertEqual(event.words as NSDictionary, said as NSDictionary)

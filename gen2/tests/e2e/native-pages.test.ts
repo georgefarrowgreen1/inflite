@@ -32,7 +32,7 @@ async function paper(path: string): Promise<Paper> {
   await p.waitForFunction((at) => !!drawn.papers[at], path, { timeout: 12_000 }); let was = ''; for (let i = 0; i < 40; i++) { const now = await p.evaluate((at) => JSON.stringify(drawn.papers[at]), path); if (now === was && i > 2) break; was = now; await p.waitForTimeout(250); }
   const it = JSON.parse(was) as Paper; writeFileSync(`${OUT}/${path.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'today'}.json`, JSON.stringify(it, null, 1)); return it;
 }
-const rows = (x: Paper): Row[] => x.parts.flatMap((q) => q.kind === 'list' ? q.rows : []), words = (x: Paper) => JSON.stringify(x);
+const rows = (x: Paper): Row[] => x.parts.flatMap((q) => q.k === 'list' ? q.rows : []), words = (x: Paper) => JSON.stringify(x);
 /** What must hold of every one: what's pressed is there to press, nothing's said twice by the same id, and there's one main thing to do at most. */
 function sound(x: Paper, at: string): void {
   assert.equal(x.at, at); assert.ok(x.title.trim(), 'no title'); assert.ok(x.parts.length || x.says, 'nothing on it');
@@ -46,8 +46,8 @@ for (const at of ['/', '/week', '/weather', '/fitness', '/fitness/season', '/fit
 });
 test('Mail, for somebody who has it', { timeout: 40_000 }, async () => { await go('/mail'); const x = await paper('/mail'); sound(x, '/mail'); assert.ok(rows(x).length); assert.deepEqual(c.maya.device.errors.splice(0), []); });
 test('a to-do ticked on Today is done, and can be undone from what’s said', { timeout: 40_000 }, async () => {
-  const it = await c.maya.make({ type: 'task', title: 'Post the parcel', allDay: c.today, data: {} } as never); await go('/'); await p.waitForFunction((id) => JSON.stringify(drawn.papers['/'] ?? '').includes(id), it.id); const x = await paper('/'), row = rows(x).find((r) => r.id.includes(it.id)); assert.ok(row?.tick === false, JSON.stringify(row));
-  await press('/', row.id, 'on'); await p.waitForFunction((id) => hands.data.items.byId(id).peek()?.done, it.id); await p.evaluate(() => { drawn.heard = []; });
+  const it = await c.maya.make({ type: 'task', title: 'Post the parcel', allDay: c.today, data: {} } as never); await go('/'); await p.waitForFunction((id) => JSON.stringify(drawn.papers['/'] ?? '').includes(id), it.id); const x = await paper('/'), row = rows(x).find((r) => r.id.includes(it.id)); assert.ok(row?.tick && !row.tick.on, JSON.stringify(row));
+  await press('/', row.tick.id, 'on'); await p.waitForFunction((id) => globalThis.drawn && JSON.stringify(drawn.papers['/']).includes(id) === false || !!(JSON.parse(JSON.stringify(drawn.papers['/'])) as { parts: { k: string; rows?: { id: string; tick?: { on: boolean } }[] }[] }).parts.some((x) => x.rows?.some((r) => r.id.includes(id) && r.tick?.on)), it.id); await p.evaluate(() => { drawn.heard = []; });
 });
 test('where the app has no page it’s told so, and turning its pages off stops all of it', { timeout: 40_000 }, async () => {
   await go('/calendar'); await p.waitForFunction(() => drawn.path === '/calendar' && drawn.papers['/calendar'] === null); await go('/library'); await paper('/library'); await p.goto('/settings/iphone').catch(() => {}); 

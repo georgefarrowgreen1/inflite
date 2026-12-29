@@ -3,7 +3,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
 import { astra, clear, go, heading, press, ridden, rides, until, type Astra, type Maya } from './astra-hands.ts';
 
-interface Heard { do: string; how?: string; on?: boolean; grade?: number; watts?: number; free?: true; path?: string; key?: string; jpeg?: string; paper?: { at: string; title: string; says?: string; parts: { id: string; k: string; acts?: { id: string }[]; items?: { value: string }[]; rows?: { id: string; title: string; acts?: { id: string }[] }[] }[] } }
+interface Heard { do: string; how?: string; on?: boolean; grade?: number; watts?: number; free?: true; path?: string; key?: string; jpeg?: string; paper?: { at: string; title: string; says?: string; parts: { id: string; k: string; acts?: { id: string }[]; items?: { value: string }[]; rows?: { id: string; title: string; detail?: string; acts?: { id: string }[] }[] }[] } }
 interface AstraApp { heard: Heard[]; tv: { here: boolean; on: boolean }; aim: object | undefined; state: 'found' | 'on'; says(d: object): void }
 const ID = '6f1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c33';
 const standIn = (id: string) => {
@@ -30,7 +30,7 @@ test('a trainer’s chosen in Astra by the app, felt on the road, and the ride g
   await until(acts, (x) => x === 'pause,lap'); await until(() => part('/astra/ride', 'now'), (x) => x?.items?.[0]?.value === '200'); await pressed('/astra/ride', 'pause'); await heading(p, 'Ride paused'); await until(acts, (x) => x === 'finish,resume'); assert.equal(await app((x) => x.tv.on), true);
   await pressed('/astra/ride', 'resume'); await until(acts, (x) => x === 'pause,lap'); await ridden(p, 2); await pressed('/astra/ride', 'pause'); await until(acts, (x) => x === 'finish,resume'); await pressed('/astra/ride', 'finish'); await until(() => app((x) => x.tv.on), (x) => !x); assert.equal(await app((x) => x.aim), undefined, 'nothing’s left on');
   await press(p, 'Save ride'); await clear(p); await until(() => rides(m), (x) => x.length === 1);
-  await go(p, '/'); await go(p, '/astra'); await until(() => part('/astra', 'kit'), (x) => x?.rows?.[0]?.acts?.[0]?.id === 'look:trainer'); await until(() => heard('native.pic'), (x) => x.some((y) => y.key === 'astra:world' && y.jpeg!.length > 1000 && y.jpeg!.length <= 200_000));
-  await pressed('/astra', 'look:trainer'); await until(() => part('/astra', 'near'), (x) => !!x?.rows?.some((r) => r.title === 'Kestrel 5')); await pressed('/astra', `forget:trainer:${ID}`); await until(() => heard('trainer'), (x) => x.at(-1)?.how === 'forget' || x.some((y) => y.how === 'forget')); await until(async () => (await part('/astra', 'kit'))!.rows![0]!, (r) => r.acts?.[0]?.id === 'look:trainer' && !(r as { left?: object }).left);
+  await go(p, '/'); await go(p, '/astra'); await until(() => part('/astra', 'kit'), (x) => /^Kestrel 5\. /.test(x?.rows?.[0]?.detail ?? '')); await until(() => heard('native.pic'), (x) => x.some((y) => y.key === 'astra:world' && y.jpeg!.length > 1000 && y.jpeg!.length <= 200_000));
+  await pressed('/astra', 'look:trainer'); await until(() => part('/astra', 'near'), (x) => !!x?.rows?.some((r) => r.title === 'Kestrel 5')); await pressed('/astra', `forget:trainer:${ID}`); await until(() => heard('trainer'), (x) => x.some((y) => y.how === 'forget')); await until(async () => (await part('/astra', 'kit'))!.rows![0]!, (r) => !r.detail!.includes('Kestrel'));
   assert.deepEqual(m.errors.splice(0), []); await m.close();
 });

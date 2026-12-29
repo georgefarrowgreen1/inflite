@@ -14,14 +14,14 @@ import { LEVELS, spanOf } from '../../../parts/sky.ts';
 import { Older } from '../../../parts/state.tsx';
 import { useWhyNot } from '../../../parts/where.tsx';
 import { addDays, ago, cap, dateName, dayAt, dayName, dayShort, instantOn, MIN, timeAt, units } from '../../../parts/words.ts';
-import { backSaid, bestOf, bestSaid, clashOf, comesInto, lightSaid, lookAt, quarters, saidOf, windSaid, type Along, type Busy, type Riding } from './start.ts';
+import { backSaid, bestOf, bestSaid, busyIn, clashOf, comesInto, lightSaid, lookAt, quarters, saidOf, windSaid, type Along, type Riding } from './start.ts';
 
 /** `ride`: the planned ride it's for, which can be moved from here. `onPlan`: without one, a ride can be planned for the time chosen. */
 export function RideWeather({ way, minutes, ride, onPlan }: { way: RouteWay; minutes: number; ride?: string; onPlan?: (starts: string) => void }) {
   const { now, zone, today } = useNow(), { item } = useItem(ride ?? null), mine = item?.type === 'activity' && item.data.planned && !item.data.done && item.starts && Date.parse(item.starts) > now ? item : null, own = mine ? dayAt(zone, mine.starts!) : null, [picked, pick] = useState<string | null>(null), day = picked && picked >= today ? picked : own ?? today;
   const line = useMemo(() => simpler(way.line, 15), [way.line]), asked = useMemo(() => spots(line), [line]), r = useRoute('routes.along', ride && item === undefined ? null : { body: { day, spots: asked.map(({ lat, lon }) => ({ lat, lon })) } }, { fresh: 15 * MIN, every: 30 * MIN });
   // (their whole week, as Day and Week ask for it, so that it's on this device already)
-  const week = mondayOf(day), diary = useDays({ from: week, to: addDays(week, 7) }).data, busy = useMemo((): Busy[] => (diary?.days ?? []).flatMap((d) => d.moments).flatMap((m) => m.slot === 'timed' && m.at && (!ride || m.item !== ride) ? [{ at: Date.parse(m.at), until: m.until ? Date.parse(m.until) : Date.parse(m.at) + 30 * MIN, title: m.title || 'something' }] : []), [diary, ride]);
+  const week = mondayOf(day), diary = useDays({ from: week, to: addDays(week, 7) }).data, busy = useMemo(() => busyIn(diary?.days ?? [], ride), [diary, ride]);
   const days = [...new Set([...Array.from({ length: 7 }, (_, i) => addDays(today, i)), ...(own ? [own] : []), day])].sort();
   const choose = <Select label="Day" value={day} onChange={pick} options={days.map((d) => ({ value: d, label: d === own ? `${dayName(d, today)}, the ride’s day` : dayName(d, today) }))} />;
   if (!asked.length) return <Text>There’s no line to look along.</Text>; if (ride && item === undefined) return <Waiting lines={4} label="Looking at the weather" />;
@@ -32,6 +32,14 @@ export function RideWeather({ way, minutes, ride, onPlan }: { way: RouteWay; min
 }
 
 type Ride = NonNullable<ReturnType<typeof useItem>['item']>;
+/** The ride, at another time. `minutes`: how long it's likely to take, for one that doesn't say. */
+export async function moveRide(mine: Ride, starts: string, minutes: number, zone: string): Promise<void> {
+  const on = dayShort(dayAt(zone, starts), dayAt(zone, Date.now())), said = `“${mine.title}” is ${/^t/.test(on) ? '' : 'on '}${on} at ${timeAt(zone, starts)}`;
+  // (the connection can have gone without anything having noticed yet: then it's kept and goes later, as it does when that's known)
+  const tried = online.value, there = tried && await call('fitness.move', { params: { id: mine.id }, body: { starts } }).catch((e: unknown) => { if (e instanceof CallFailed && e.code === 'offline') return null; throw e; });
+  if (there) { void refresh((_, service) => service === 'core'); say(said, () => { void putBack(there.journal); }); }
+  else { const long = mine.ends ? Date.parse(mine.ends) - Date.parse(mine.starts!) : minutes * MIN; did(said, items.change(mine.id, { starts, ends: new Date(Date.parse(starts) + long).toISOString() }, tried ? mine : undefined, tried)); }
+}
 /** One day of it. */
 function Then({ a, riding: r, now, mine, own, onPlan, onDay, onMoved }: { a: Along; riding: Riding; now: number; mine: Ride | null; /** the ride's own time, when it's on this day */ own?: string; onPlan?: (starts: string) => void; onDay: (day: string) => void; onMoved: () => void }) {
   const [time, set] = useState<string | null>(null), doing = useDoing(), fixed = useWhyNot(mine), { zone, day } = a, here = dayAt(zone, now), range = quarters(r, day, now, own), u = units.value;
@@ -39,13 +47,7 @@ function Then({ a, riding: r, now, mine, own, onPlan, onDay, onMoved }: { a: Alo
   if (!range) return <><Text live>{day <= here ? 'There’s no daylight left today.' : 'There’s no daylight that day.'}</Text>{day <= here && <Line><Button onClick={() => onDay(addDays(here, 1))}>Look at tomorrow</Button></Line>}</>;
   // (a time that's gone by while this was open is no longer one to leave at)
   const usual = own ?? best[0]?.time ?? (range.first > '10:00' ? range.first : range.last < '10:00' ? range.last : '10:00'), at = time && time >= range.first ? time : usual, starts = instantOn(zone, day, at), l = lookAt(r, Date.parse(starts)), light = lightSaid(r, l), clash = clashOf(r, l), when = `${day === here ? '' : `${dayShort(day, here)} at `}${at}`;
-  const move = () => void doing.run(async () => {
-    const said = `“${mine!.title}” is ${/^t/.test(dayShort(day, here)) ? '' : 'on '}${dayShort(day, here)} at ${at}`;
-    // (the connection can have gone without anything having noticed yet: then it's kept and goes later, as it does when that's known)
-    const tried = online.value, there = tried && await call('fitness.move', { params: { id: mine!.id }, body: { starts } }).catch((e: unknown) => { if (e instanceof CallFailed && e.code === 'offline') return null; throw e; });
-    if (there) { void refresh((_, service) => service === 'core'); say(said, () => { void putBack(there.journal); }); }
-    else { const long = mine!.ends ? Date.parse(mine!.ends) - Date.parse(mine!.starts!) : r.minutes * MIN; did(said, items.change(mine!.id, { starts, ends: new Date(Date.parse(starts) + long).toISOString() }, tried ? mine! : undefined, tried)); } set(null); onMoved();
-  });
+  const move = () => void doing.run(async () => { await moveRide(mine!, starts, r.minutes, zone); set(null); onMoved(); });
   return <><Text live strong>{saidOf(r, l, u)}</Text>
     <StartSlider label="Leave at" value={at} first={range.first} last={range.last} onChange={set} {...own ? { mark: { at: own, label: 'The ride’s time' } } : {}} />{l.parts.length > 0 && <WindStrip parts={l.parts} summary={windSaid(l.parts, u)} />}
     {light && <Text>{light}</Text>}{clash && <Text>{`You have ${clash.title} at ${timeAt(zone, clash.at)}.`}</Text>}

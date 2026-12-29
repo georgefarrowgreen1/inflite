@@ -8,7 +8,7 @@ import type { FitBrief, Fitness } from '@inflite/contract';
 import { changes } from '../../data.ts'; import { at as where, go, type ScreenProps } from '../../router.ts';
 import { sizeOf, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, More, Older } from '../../parts/state.tsx'; import { Turning, useStay } from '../../parts/weeks.tsx';
 import { addDays, cap, count, dateName, dayAt, dayName, daysFrom, dayShort, monthName, timeAt, weekdayName } from '../../parts/words.ts';
-import { DoneRow, Small, Start, ofLine } from './bits.tsx'; import { Asked, carry, menuOf, useSpots, type Ask } from './change.tsx'; import { bothOf, useDone, useFitness, useForm, usePlan, useTraining, waits } from './reads.ts'; import { Top } from './top.tsx';
+import { DoneRow, Small, Start } from './bits.tsx'; import { ofLine } from './starts.ts'; import { Asked, carry, menuOf, useSpots, type Ask } from './change.tsx'; import { bothOf, useDone, useFitness, useForm, usePlan, useTraining, waits } from './reads.ts'; import { Top } from './top.tsx';
 import { askedDay, fitsSaid, headSaid, lightSaid, linesOf, loadOf, matchSaid, minutesOf, mondayOf, monthLoad, planWeeks, spotsOf, weekDetail, weekName, weeksChart, type FullDay, type Line as Entry, type Spot, type Week } from './week.ts';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], VIEWS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }] as const;

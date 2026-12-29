@@ -23,5 +23,15 @@ for theme in light dark; do
     xcrun simctl spawn "$phone" launchctl list | grep -qF "$id" || { echo "$name: the app stopped"; bad=1; }
   done
 done
-cp ~/Library/Logs/DiagnosticReports/InFlite* "$out/" 2>/dev/null; cp -r "$RUNNER_TEMP"/valley "$out/" 2>/dev/null
+# Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact
+sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
+import json,sys
+_,body=open(sys.argv[1]).read().split("\n",1); d=json.loads(body); t=d["threads"][d.get("faultingThread",0)]
+print("CRASH",sys.argv[1].split("/")[-1],d.get("procLaunch"),d.get("exception",{}).get("type"),str(d.get("termination",{}).get("indicator")),str(d.get("asi",""))[:400])
+for x in t["frames"][:22]: print("CRASH   ",d["usedImages"][x["imageIndex"]].get("name"),str(x.get("symbol",x.get("imageOffset")))[:200],x.get("sourceFile",""),x.get("sourceLine",""))
+P
+done
+small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
+for f in "$out"/*.jpg; do [ -f "$f" ] && small "$f" "$(basename "$f")" 390; done
+for f in "$out"/valley/*.png; do [ -f "$f" ] && small "$f" "valley-$(basename "$f" .png).jpg" 390; done
 exit $bad

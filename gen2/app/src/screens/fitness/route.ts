@@ -87,3 +87,5 @@ export function wrongSaid(e: unknown): string {
 }
 /** Its places by name, when they have them: "Through Fenwick, Harlow Green and Long Wood" */
 export const throughSaid = (way: RouteWay): string => { const all = [...new Set((way.through ?? []).flatMap((t) => t.label ? [t.label] : []))]; return all.length ? `Through ${all.length > 5 ? `${all.slice(0, 5).join(', ')} and more` : listOf(all)}` : ''; };
+/** "Café, 31 km in, 80 m from the route" */
+export const whereSaid = (s: Stop & { off?: number }) => [...(s.label ? [stopSaid({ kind: s.kind })] : []), `${distance(s.at)} in`, ...(s.off === undefined ? [] : [s.off < 15 ? 'on the route' : `${height(Math.round(s.off / 10) * 10)} from the route`])].join(', ');

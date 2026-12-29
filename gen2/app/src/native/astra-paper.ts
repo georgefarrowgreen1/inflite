@@ -66,7 +66,7 @@ export interface Front { door: Door; /** what's said once, or because of how thi
 export function frontPaper(f: Front): Page {
   return {
     title: f.door.title, look: 'full', ...(f.door.says && { says: f.door.says }), up: { href: '/', label: 'Today' },
-    acts: [{ id: 'devices', label: 'Trainer and sensors', href: '/astra/ride?area=Devices' }, { id: 'display', label: 'Display and sound', href: '/astra/ride?area=Display' }, { id: 'garage', label: 'Garage', href: '/astra/garage' }],
+    acts: [{ id: 'devices', label: 'Trainer and sensors', glyph: 'gauge', href: '/astra/ride?area=Devices' }, { id: 'display', label: 'Display and sound', glyph: 'gear', href: '/astra/ride?area=Display' }, { id: 'garage', label: 'Garage', glyph: 'bike', href: '/astra/garage' }],
     parts: [
       ...f.shell, { id: 'door', k: 'acts', acts: f.door.acts }, ...f.notes.flatMap((t, i) => quietly(`note:${i}`, t)), ...(f.kit ? kitParts(f.kit) : []), ...list('riding', f.riding, { title: 'Riding now' }),
       ...list('roads', f.roads.rows, { title: f.roads.title, end: { id: 'roads:all', label: 'Every route', href: '/astra/ride' } }),

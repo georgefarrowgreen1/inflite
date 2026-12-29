@@ -11,16 +11,19 @@
   {
    "id": "devices",
    "label": "Trainer and sensors",
+   "glyph": "gauge",
    "href": "/astra/ride?area=Devices"
   },
   {
    "id": "display",
    "label": "Display and sound",
+   "glyph": "gear",
    "href": "/astra/ride?area=Display"
   },
   {
    "id": "garage",
    "label": "Garage",
+   "glyph": "bike",
    "href": "/astra/garage"
   }
  ],
