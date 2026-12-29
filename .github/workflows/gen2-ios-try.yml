@@ -14,7 +14,8 @@ defaults:
     working-directory: gen2/ios
 jobs:
   look:
-    runs-on: macos-15
+    # (a branch that ends in -26 asks for the other kind of Mac: whichever's free first will do)
+    runs-on: ${{ endsWith(github.ref_name, '-26') && 'macos-26' || 'macos-15' }}
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
