@@ -1,0 +1,9 @@
+name: Which Mac is free
+on: { push: { branches: ['test/which-mac*'] } }
+permissions: {}
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { mac: [macos-14, macos-15, macos-15-intel, macos-26] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 3
+    steps: [{ run: 'sw_vers; ls -d /Applications/Xcode_26*.app; xcrun metal --version || true' }]
