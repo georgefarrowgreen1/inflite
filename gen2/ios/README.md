@@ -8,7 +8,7 @@ This file is the working contract between the app, the page and the services. Ch
 
 | Target | Kind | What it does | Bundle id |
 | --- | --- | --- | --- |
-| `InFlite` | app | The web view, the bridge, Health, Apple’s model, notifications, recording | `$(INFLITE_BUNDLE_ID)` |
+| `InFlite` | app | The web view, the bridge, the pages it draws itself, Health, Apple’s model, notifications, recording, an indoor trainer and a TV | `$(INFLITE_BUNDLE_ID)` |
 | `InFliteWidgets` | widget extension | Next up, weather, and a ride on the lock screen | `….widgets` |
 | `InFliteShare` | share extension | Text, links, pictures and files, to Library or a task; training files to Fitness | `….share` |
 | `InFliteNotices` | notification service extension | Opens a locked notification on the phone, so Apple never sees its words | `….notices` |
@@ -64,6 +64,9 @@ ios/
     RideBeats.swift             A  what sensors say, read (pure, tested)
     Assets.xcassets/            A  the icon (1024, no transparency) and launch colour
     PrivacyInfo.xcprivacy       A
+  Native/                       the app only: the pages it draws itself, the valley, the trainer and the TV. NATIVE.md there is their contract
+    Sums/                          the pure parts (tested)
+  Fixtures/papers/                 what the page says for each, for both ends and the gallery. Never in a release
   Health/                       the app only
     HealthHands.swift           B  asking, reading and waking
     HealthDays.swift            B  sums and shapes (pure, tested)
@@ -355,6 +358,8 @@ export type FromApp =
   | { t: 'ride'; now: RideNow };    // once a second in front, and whenever something’s pressed
 ```
 
+What the pages it draws itself say and hear (`native.…`, `make.pick`, `trainer`, `tv`, and `press`, `back`, `trainer` and `tv` the other way) is in `Native/NATIVE.md`, section 1. The rules here hold for those too.
+
 ### Kept in step
 
 `Fixtures/bridge.json` is read by both ends’ tests:
@@ -431,6 +436,12 @@ Fitness’s recorder is a screen of the page’s, and works in any browser with 
 - **Aloud** the app says what the page gave it words for, over whatever’s playing, which is quieter meanwhile. The page doesn’t speak as well.
 - **Following a route**: the page’s own rules, in `RideFollow`, held to `Fixtures/follow.json`. Only leaving it and coming back are said: turns are the page’s.
 - **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them.
+
+### An indoor trainer, and a TV
+
+- **The trainer** is one that speaks the Bluetooth standard for them (FTMS). `Native/Trainer/Trainer.swift` finds it, listens, and tells it a power or a slope, only while a ride’s on in Astra and only within what the trainer says it can do. Astra’s own rules decide what it’s told.
+- **It’s let go of** when the ride ends, and when Astra’s left, the page goes, they sign out or the app closes: nobody’s left pedalling against a hill that isn’t there.
+- **The TV**: over AirPlay or a cable, the page itself moves to the other screen and the phone keeps the ride’s controls. When the TV goes, or the page does, it comes back to the phone. Nothing’s recorded or sent anywhere else.
 
 ### Apple’s model
 
@@ -631,7 +642,7 @@ Widgets and the share sheet use `Look` and nothing else: no colour, size or spac
 
 ## 12. Not in this app
 
-iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; answering from a notification; Siri and Shortcuts; trainers, and any sensor being told what to do; recording that begins with the app closed; background refresh of the page; and native versions of any web screen.
+iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; answering from a notification; Siri and Shortcuts; any sensor but a trainer being told what to do; recording that begins with the app closed; background refresh of the page; and pages of the app’s own for anything not named in `Native/NATIVE.md`.
 
 ## 13. Making it
 
