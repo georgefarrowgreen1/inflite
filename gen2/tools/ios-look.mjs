@@ -35,6 +35,10 @@ ${COLOURS.map(colour).join('\n')}
 
 ${[1, 2, 3, 4, 5, 6, 7].map((i) => `  static let space${i}: CGFloat = ${px(`s${i}`)}`).join('\n')}
   static let corner: CGFloat = ${px('r-card')}
+  /// The orb’s six colours, in order round it: red, green and blue of each, from nothing to one.
+  static let orb: [Float] = [
+${[1, 2, 3, 4, 5, 6].map((i) => `    ${[0, 2, 4].map((at) => (parseInt(pair(`orb-${i}`, need(`orb-${i}`))[0].slice(at, at + 2), 16) / 255).toFixed(4)).join(', ')},`).join('\n')}
+  ]
   /// The least anything that can be tapped is, each way.
   static let tap: CGFloat = ${px('tap')}
 

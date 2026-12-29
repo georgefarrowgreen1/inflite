@@ -27,6 +27,15 @@ enum Look {
   static let space6: CGFloat = 28
   static let space7: CGFloat = 40
   static let corner: CGFloat = 20
+  /// The orb’s six colours, in order round it: red, green and blue of each, from nothing to one.
+  static let orb: [Float] = [
+    0.4353, 0.7020, 0.7765,
+    0.9451, 0.6039, 0.7059,
+    0.9333, 0.3569, 0.3843,
+    0.9529, 0.6314, 0.2314,
+    0.9843, 0.8627, 0.3333,
+    0.9725, 0.9373, 0.7686,
+  ]
   /// The least anything that can be tapped is, each way.
   static let tap: CGFloat = 44
 

@@ -1,0 +1,51 @@
+import SwiftUI
+
+/// The orb: it always means Ask, and never appears for any other reason. It’s the web’s own (packages/ui/src/orb-live.ts), drawn by the phone:
+/// at rest until it’s awake, and quicker while it’s busy.
+struct AskOrb: View {
+  let size: CGFloat
+  var awake = true
+  var busy = false
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.pageShows) private var shows
+
+  private var moves: Bool { awake && shows && !still && !ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+  var body: some View {
+    ZStack {
+      if moves { Awake(size: size, pace: busy ? 3 : 1).transition(.opacity) } else { Drawn(size: size, t: 0).transition(.opacity) }
+    }
+    .frame(width: size, height: size)
+    .animation(.easeOut(duration: 0.4), value: moves)
+    .accessibilityHidden(true)
+  }
+
+  private struct Awake: View {
+    let size: CGFloat
+    let pace: Double
+    @State private var since = Date()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+      TimelineView(.animation(paused: phase == .background)) { now in Drawn(size: size, t: max(0, now.date.timeIntervalSince(since)) * pace) }
+        // (it wakes afresh when they come back, so that its time never grows too long to count finely)
+        .onChange(of: phase) { was, _ in if was == .background { since = Date() } }
+    }
+  }
+
+  private struct Drawn: View {
+    let size: CGFloat
+    let t: Double
+    @Environment(\.displayScale) private var scale
+
+    /// Room round it to swell into.
+    private var room: CGFloat { size * 1.3 }
+
+    var body: some View {
+      Rectangle()
+        .frame(width: room, height: room)
+        .colorEffect(ShaderLibrary.askOrb(.float(room), .float(scale), .float(t), .floatArray(Look.orb)))
+        .allowsHitTesting(false)
+    }
+  }
+}

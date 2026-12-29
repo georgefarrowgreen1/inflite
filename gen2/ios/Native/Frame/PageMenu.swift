@@ -40,8 +40,7 @@ struct PageMenu: View {
         .frame(height: Room.menu)
         .glass(Room.menu / 2)
         Button { go("/ask") } label: {
-          SunOrb()
-            .frame(width: 30, height: 30)
+          AskOrb(size: 32, awake: isIn("/ask"))
             .frame(width: Room.menu, height: Room.menu)
             .glass(Room.menu / 2)
         }

@@ -14,7 +14,7 @@ defaults:
     working-directory: gen2/ios
 jobs:
   look:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -27,7 +27,7 @@ jobs:
           brew install --quiet xcodegen
           xcodegen generate
           if ! xcodebuild build-for-testing -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath "$RUNNER_TEMP/made" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1; then
+            -derivedDataPath "$RUNNER_TEMP/made" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1; then
             grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | cut -c1-400 | head -80; tail -5 "$RUNNER_TEMP/build.log" | cut -c1-300; exit 1
           fi
           grep -E "ios/Native/.*warning:" "$RUNNER_TEMP/build.log" | sort -u | cut -c1-300 | head -40 || true

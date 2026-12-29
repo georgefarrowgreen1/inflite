@@ -67,38 +67,18 @@ private struct AskParts: View {
   }
 }
 
-/// While it looks: the sun, breathing slowly, and a way to stop where there is one.
+/// While it looks: the orb, busy, and a way to stop where there is one.
 private struct AskThinking: View {
   let says: String?
   let parts: [Part]
-  @Environment(\.accessibilityReduceMotion) private var still
-  @Environment(\.pageShows) private var shows
 
   var body: some View {
     VStack(spacing: 34) {
-      orb.accessibilityElement().accessibilityLabel(says ?? "Looking")
+      AskOrb(size: 68, busy: true).accessibilityElement().accessibilityLabel(says ?? "Looking")
       ForEach(parts) { part in PartView(part) }
     }
     .frame(maxWidth: .infinity)
     .padding(.bottom, 40)
-  }
-
-  @ViewBuilder private var orb: some View {
-    if still || !shows {
-      sun
-    } else {
-      sun.phaseAnimator([0.9, 1.06]) { sun, size in
-        sun.scaleEffect(size)
-      } animation: { _ in
-        .easeInOut(duration: 1.7)
-      }
-    }
-  }
-
-  private var sun: some View {
-    SunOrb()
-      .frame(width: 68, height: 68)
-      .shadow(color: .black.opacity(0.28), radius: 14, y: 5)
   }
 }
 

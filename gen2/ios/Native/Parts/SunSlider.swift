@@ -92,7 +92,7 @@ struct SunSlider: View {
   }
 }
 
-/// InFlite’s sun: on Ask, and on the slider.
+/// The sun that’s dragged along the slider.
 struct SunOrb: View {
   var body: some View {
     GeometryReader { room in

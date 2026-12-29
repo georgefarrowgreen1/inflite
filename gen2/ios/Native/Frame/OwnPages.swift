@@ -140,6 +140,7 @@ struct OwnPages: View {
     }
     .offset(y: hasMenu ? down : 0)
     .animation(still ? nil : Animation.small, value: native.said)
+    .environment(\.pageShows, shows)
     .environment(\.paperLook, look)
     .environment(\.colorScheme, look == .full ? ColorScheme.dark : scheme)
   }
