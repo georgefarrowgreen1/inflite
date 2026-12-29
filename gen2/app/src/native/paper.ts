@@ -62,7 +62,7 @@ export type Part = { id: string } & (
   | { k: 'cards'; title?: string; /** things as they look, side by side */ items: { id: string; title: string; detail?: string; glyph: string; pic?: string; /** the first of what's written in it */ words?: string[]; /** a route's shape, encoded, five places */ line?: string; href: string }[] }
   | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string }[] }
   // (from here on, only where `can.native` is 3 or more: what a page read by reader.ts is made of. Whatever's typed is told as it's typed, by `id`; `id:enter` is Return, and `id:out` that they've gone on from it)
-  | { k: 'head'; text: string; acts?: Act[] }
+  | { k: 'head'; text: string; says?: string; href?: string; press?: string; acts?: Act[] }
   | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string }
   | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
   | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }

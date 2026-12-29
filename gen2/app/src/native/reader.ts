@@ -104,6 +104,8 @@ export function read(root: Element, eyes: Eyes): Read {
     const it = can('type', label, (v) => { if (v !== undefined) typeIn(e, v); }); does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
     return [{ id: it, k: 'input', ...its, kind: e instanceof HTMLTextAreaElement ? 'long' : (e.type as 'text'), value: e.value, ...max, ...(e.placeholder ? { holds: e.placeholder } : {}), ...(e.getAttribute('autocomplete') ? { fill: e.getAttribute('autocomplete')! } : {}), ...(e.inputMode ? { keys: e.inputMode } : {}), ...(e instanceof HTMLInputElement && e.min ? { min: e.min } : {}), ...(e instanceof HTMLInputElement && e.max ? { max: e.max } : {}), ...(after ? { after } : {}) }];
   }
+  /** A heading, and where it leads if it does. */
+  const heading = (e: Element, all: Act[] = [], more = ''): Part => { const text = said(e), on = e.matches(PRESS) ? e : e.querySelector(PRESS), to = on ? inside(on) : undefined; return { id: id('head', text), k: 'head', text, ...(more ? { says: more } : {}), ...(to ? { href: to } : on ? { press: can('open', text, press(on)) } : {}), ...(all.length ? { acts: all } : {}) }; };
   const say = (text: string, more: Partial<Extract<Part, { k: 'say' }>> = {}): Part => ({ ...more, id: id('say', text), k: 'say', text });
   const choose = (e: Element): Part => { const all = [...e.querySelectorAll('[role="radio"], [role="tab"], a, button')].filter((x) => !unseen(x)), on = all.findIndex((x) => x.getAttribute('aria-checked') === 'true' || x.getAttribute('aria-selected') === 'true' || !!x.getAttribute('aria-current')), label = called(e), it = can('choose', e.getAttribute('aria-label') ?? '', (v) => (all[Number(v)] as HTMLElement | undefined)?.click()); return { id: it, k: 'choose', label: e.getAttribute('aria-label') ?? label, items: all.map((x, i) => ({ id: String(i), label: called(x) })), on: String(on) }; };
 
@@ -134,7 +136,7 @@ export function read(root: Element, eyes: Eyes): Read {
     };
     go(e, 1); return shapes.length || words.length ? { id: id('drawn', label || said(e)), k: 'drawn', w: one(box.width), h: one(box.height), says: label || said(e), shapes, words, ...(spots.length ? { spots } : {}) } : null;
   }
-  const DRAWN = '[role="img"]:not(.i-glyph):not(img), svg:not(.i-glyph), .i-wx, .i-train-bars, .i-train-heat, .i-train-strip, .i-train-month, .i-train-load, .i-train-cols';
+  const DRAWN = 'table.i-day-month, [role="img"]:not(.i-glyph):not(img), svg:not(.i-glyph), .i-wx, .i-train-bars, .i-train-heat, .i-train-strip, .i-train-month, .i-train-load, .i-train-cols';
 
   /** Everything in it, in order. */
   const inner = (e: Element): Part[] => { const out: Part[] = []; let loose: Node[] = []; const flush = () => { if (!loose.length) return; const rs = loose.flatMap((n) => n.nodeType === 3 ? [{ t: (n.textContent ?? '').replace(/\s+/g, ' ') }] : runs(wrapped(n as Element))); loose = []; add(out, words(rs)); };
@@ -154,7 +156,7 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches(LOST)) { lost.push(e.matches('.i-map, .maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];
-    if (has(e, 'i-lb')) { const end = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act), t = said(e.querySelector('h2')) || tidy([...texts(e)].join(' ')); return t ? [{ id: id('head', t), k: 'head', text: t, ...(end.length ? { acts: end } : {}) }] : acts(end); }
+    if (has(e, 'i-lb')) { const h = e.querySelector('h1, h2, h3, h4') ?? [...e.children].find((x) => !x.matches(PRESS) && said(x)), end = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x) && !h?.contains(x)).map(act), t = h ? said(h) : '', more = [...texts(e)].filter((x) => !t.includes(x)).join(' '); return h && t ? [heading(h, end, more)] : more ? [say(more, { quiet: true }), ...acts(end)] : acts(end); }
     if (e.matches('[role="radiogroup"]') && e.querySelector('.i-li, input[type="radio"]')) return list([...e.querySelectorAll('.i-li')].filter((x) => !unseen(x)).map((x) => { const b = x.querySelector<HTMLElement>('[role="radio"], input[type="radio"]'), it = row(x); if (!b) return it; const { acts: _, tick: __, ...of } = it, title = said(x.querySelector('.i-li-b > b, .i-li-b > :first-child')) || called(b); return { ...of, title, press: can('open', title, press(b)), ...(b.getAttribute('aria-checked') === 'true' || (b as HTMLInputElement).checked ? { chosen: true } : { chosen: false }), ...(off(b) ? { off: true } : {}) }; }));
     if (e.matches('.i-seg, [role="radiogroup"], [role="tablist"], nav.i-parts')) return [choose(e)];
     if (e.matches('.i-field') || e.matches(FIELD) && !e.matches('[type="checkbox"], [type="radio"]')) return field(e);
@@ -179,7 +181,7 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches('table')) return list([...e.querySelectorAll('tr')].filter((r) => r.querySelector('td')).map((r) => { const [a, ...b] = [...r.children].map(said); return { id: id('row', a ?? ''), title: a ?? '', ...(b.length ? { end: b.join('  ') } : {}) }; }));
     // (words, however they're marked up, are one thing to read)
     if (!e.querySelector(BLOCK) && !e.querySelector('input') && said(e)) {
-      const h = /^h[1-4]$/.test(e.localName), size = /--t(\d)/.exec(e.getAttribute('style') ?? '')?.[1], c = getComputedStyle(e), tone = e.getAttribute('data-tone'); if (h && !has(e, 'i-text')) return [{ id: id('head', said(e)), k: 'head', text: said(e) }];
+      const h = /^h[1-4]$/.test(e.localName), size = /--t(\d)/.exec(e.getAttribute('style') ?? '')?.[1], c = getComputedStyle(e), tone = e.getAttribute('data-tone'); if (h && !has(e, 'i-text')) return [heading(e)];
       const p = words(runs(e), { ...(tone === 'mut' || e.matches('.i-note, small') ? { quiet: true } : {}), ...(tone === 'bad' || has(e, 'i-err') ? { tone: 'bad' as const } : tone === 'good' ? { tone: 'good' as const } : {}), ...(size && size !== '3' ? { size: Number(size) } : {}), ...(Number(c.fontWeight) >= 600 ? { strong: true } : {}), ...(e.localName === 'li' ? { dot: e.parentElement?.localName === 'ol' ? `${[...e.parentElement.children].indexOf(e) + 1}.` : '•' } : {}), ...(e.localName === 'blockquote' ? { quote: true } : {}), ...(e.localName === 'pre' ? { code: true } : {}) }); return p ? [p] : [];
     }
     return inner(e);
