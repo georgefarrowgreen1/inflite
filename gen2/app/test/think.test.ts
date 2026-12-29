@@ -3,7 +3,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { clock, HOSTILE, hostile, records, things } from './ask-world.ts';
 import { understand } from '../src/screens/ask/read.ts'; import { propose } from '../src/screens/ask/planner.ts'; import { answer } from '../src/screens/ask/answers.ts';
-import { factsFor, hear, kept, named, numbersIn, onlySaid, sumUp, talk, toRead, unsure, untrue, worded, world, type Model } from '../src/screens/ask/think.ts';
+import { factsFor, hear, kept, named, numbersIn, onlySaid, stray, sumUp, talk, toRead, unsure, untrue, worded, world, type Model } from '../src/screens/ask/think.ts';
 
 const never = new AbortController().signal, r = records(), asked: { how: string; text: string }[] = [], says = (...all: (string | null)[]): Model => { let n = 0; return async (how, text) => { asked.push({ how, text }); assert.ok(how.length <= 2000 && text.length <= 6000, `${how.length} and ${text.length} letters`); return all[Math.min(n++, all.length - 1)]!; }; }, un = (s: string) => unsure(understand(s, clock, {}), s);
 const facts = await factsFor(r, '', ['I ride on Sundays']);
@@ -53,4 +53,11 @@ test('with no model at all: a day made lighter, a bill, a day out and what was w
   const plan = async (q: string, w = r) => { const i = understand(q, clock, {}); assert.equal(i.kind, 'plan', q); let n = 0; const p = await propose(i as never, w, { typed: q, facts: [], id: () => `k${n++}` }); return 'no' in p ? p.no.say : `${p.plan.steps.map((s) => s.say).join(' ')} ${p.plan.notes.join(' ')}`; }, say = async (q: string) => { const i = understand(q, clock, {}); assert.equal(i.kind, 'ask', q); return (await answer(i as never, r, { typed: q, facts: [] })).say; };
   assert.match(await plan('I’m shattered, what can I skip today?'), /^Renew the passport.*Yoga and Dinner at Tom’s stay where they are\.$/); assert.match(await plan('make tomorrow less busy'), /^Tempo ride.*Water bill stays where it is\.$/); assert.match(await plan('Make Thursday less busy'), /only you know whether Dentist could/); assert.match(await plan('lighten Friday', records({ things: [] })), /nothing.*to take out/);
   assert.match(await say('did I pay the water bill'), /^Water bill is £42\.10, due/); assert.match(await say('is Saturday any good for a long ride'), /^Saturday 26 December, 11:00/); assert.match(await say('sort out my Thursday'), /Dentist/); assert.match(await say('can you squeeze a run in before the dentist'), /^Today, 11:30/); assert.deepEqual(understand('what did I write about the garden', clock, {}), { kind: 'find', q: 'garden', question: false });
+});
+test('a time is one thing: its hour and its minutes being there, apart, isn’t enough', () => {
+  const day = 'Now: Tuesday, 15:09\nTomorrow: 18:00 to 19:00 Pottery class\nTraining: the best time is 15:30 to 17:00. 7 rides, 4.5 km';
+  for (const [said, not] of [['Pottery class is at 07:15.', '07:15'], ['It’s at 18:30.', '18:30'], ['Go out at 5:09.', '5:09'], ['That’s 9 rides.', '9'], ['That’s 30 minutes.', '30'], ['It’s at 6am.', '6am'], ['It’s at 7.15pm.', '7.15pm']] as const) assert.equal(stray(said, day), not, said);
+  for (const said of ['It’s at 18:00.', 'It’s at 6pm.', 'It’s 6 pm to 7pm.', 'Go at 3.30pm, for 7 rides and 4.5 km.', 'It starts at 15:30.', 'You have seven rides.', 'At 18, then.']) assert.equal(stray(said, day), undefined, said);
+  assert.equal(stray('At 18:00', 'at 6pm'), undefined); assert.equal(stray('At 00:30', '12.30am'), undefined); assert.equal(stray('In 1:30:00', 'a run of 1:30'), '1:30:00'); assert.equal(stray('“Ten” is 10', '10:00'), undefined);
+  assert.equal(untrue('Pottery class is at 07:15.', day.split('\n'), ''), '“07:15” isn’t in FACTS');
 });
