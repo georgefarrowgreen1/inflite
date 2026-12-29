@@ -104,6 +104,11 @@ test('an answer is to when it was, not to when it’s been moved to since', asyn
   const reply = (seq: number) => eml({ From: 'Tom Reed <tom@reed.example>', Subject: 'Accepted', 'Message-ID': `<r${seq}@reed.example>`, 'Authentication-Results': proved('reed.example'), 'Content-Type': 'text/calendar; method=REPLY; charset=utf-8', body: `BEGIN:VCALENDAR\nMETHOD:REPLY\nBEGIN:VEVENT\nUID:itm_ride@inflite.ai\nSEQUENCE:${seq}\nATTENDEE;PARTSTAT=ACCEPTED:mailto:tom@reed.example\nEND:VEVENT\nEND:VCALENDAR` }), said = async () => (await w.t.ok(anyone, 'coming.look', { body: { code } })).answer;
   await w.deliver(reply(0), 'ada@inflite.ai', 'tom@reed.example'); assert.equal(await said(), null); await w.deliver(reply(1), 'ada@inflite.ai', 'tom@reed.example'); assert.equal(await said(), 'yes');
 });
+test('what somebody other than whoever asked has changed isn’t in the email, and by itself sends none', async () => {
+  const { w } = await made(); await moves(w, { title: 'Win a prize', place: 'bad.example', starts: at(9), kept: ['title', 'place', 'when'] }); await moves(w, { gone: true, kept: ['gone'] }); assert.equal(w.sent.length, 1, 'nobody’s told');
+  await moves(w, { title: 'Win a prize', place: 'bad.example', starts: at(5), kept: ['title', 'place'] }); assert.equal(w.sent.length, 2); assert.match(w.sent[1]!.subject, /^Moved: Ride,/); assert.doesNotMatch(w.sent[1]!.html + w.sent[1]!.text, /prize|bad\.example/); assert.match(w.sent[1]!.text!, /The Old Mill/);
+  await moves(w, { starts: at(5), gone: true }); assert.match(w.sent[2]!.subject, /^Called off: Ride/); await moves(w, { starts: at(5), gone: false, kept: ['gone'] }); assert.equal(w.sent.length, 3, 'put back by somebody else, it’s as they were last told');
+});
 test('moved into the past by mistake and put right, nobody’s told; moved from there to another day, they are', async () => {
   const { w } = await made(); await moves(w, { starts: at(-3) }); await moves(w); assert.equal(w.sent.length, 1); await moves(w, { starts: at(-3) }); await moves(w, { starts: at(5) }); assert.equal(w.sent.length, 2); assert.match(w.sent[1]!.subject, /^Moved: Ride/);
 });

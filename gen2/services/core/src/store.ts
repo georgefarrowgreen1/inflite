@@ -4,6 +4,7 @@
 // space, none does.
 import { Instant, Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem, whyFixed } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
+import { keptBack } from './asked.ts';
 import { broke, type Ctx } from './env.ts';
 import { STRAVA, alone, outside } from './fitness/alone.ts';
 import { follow } from './fitness/arrive.ts';
@@ -172,6 +173,7 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
   const rows = writes.map(({ now: r }, i) => ({ json: nest({ ...r, back: count.get(r.space)! - nth[i]! }, { links: r.links, data: r.data, because: r.because }) }));
   const cols = COLS.map((c) => c === 'seq' ? `(SELECT s.seq FROM spaces_seq s WHERE s.space = ${DUE}'$.space')) - ${DUE}'$.back')` : `${DUE}'$.${c}')`).join(', ');
   for (const part of parts(rows)) run(`INSERT INTO items (${COLS.join(', ')}) SELECT ${cols} FROM json_each(?1) w WHERE true ON CONFLICT (id) DO UPDATE SET ${COLS.filter((c) => c !== 'id' && c !== 'created').map((c) => `${c} = excluded.${c}`).join(', ')}`, part);
+  all.push(...keptBack(db, writes));
   if (left.length) run(`INSERT INTO moved (space, item, seq) SELECT ${DUE}'$[0]'), ${DUE}'$[1]'), s.seq - ${DUE}'$[2]') FROM json_each(?1) w JOIN spaces_seq s ON s.space = ${DUE}'$[0]') WHERE true ON CONFLICT (space, item) DO UPDATE SET seq = excluded.seq`, JSON.stringify(left.map((l) => [l.space, l.item, count.get(l.space)! - l.nth])));
   const names = (r: Row) => r.deleted === null ? [...new Set([...linksOf(r), ...namedIn(r.type, JSON.parse(r.data))])] : [], tied = writes.filter(({ was, now }) => (was ? names(was).join() : '') !== names(now).join());
   if (tied.length) {
@@ -349,6 +351,8 @@ function ownDay(d: Dated, was: Dated, zone: string): void {
   const to = dayOf(d.due), from = dayOf(was.due), next = nextDay({ ...r, count: undefined, until: undefined }, to, to);
   if (r.every === 'year' && to.slice(5, 7) !== from.slice(5, 7) || to < from && next !== null && next <= from) { const { day: _, ...rest } = r; d.repeat = rest; }
 }
+/** Whether its owner has asked people to it by email is only its owner's to say: the emails go from their address (asked.ts). */
+function askedAs(c: Ctx, was: Row, d: Record<string, unknown>): void { if (was.owner === c.actor.account) return; const had = dataOf<'event'>(was).asked; if (had) d.asked = had; else delete d.asked; }
 /** The row a patch would leave. Moving only the start keeps the length. */
 export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
   const n = { ...r }, at = (v: string | null) => v === null ? null : ms(v);
@@ -359,6 +363,7 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
   if (p.allDayUntil !== undefined) n.all_day_until = p.allDayUntil;
   if (p.data) {
     const d = { ...dataOf(r) as Record<string, unknown> }; for (const [k, v] of Object.entries(p.data)) if (v === null) delete d[k]; else d[k] = v;
+    if (r.type === 'event' && 'asked' in p.data) askedAs(c, r, d);
     if (r.type === 'event' && p.data.poll) d.poll = votesOnly(p.data.poll as Poll, dataOf<'event'>(r).poll);
     if (r.type === 'document' && p.data.sealed) { if (p.data.body == null) delete d.body; if (p.data.checks == null) delete d.checks; }
     // (the last buy or sale taken off leaves none, unless they say how many there are: that number was only ever what the list came to)
@@ -398,6 +403,7 @@ async function staysWith(c: Ctx, was: Row, now: Row, back: boolean): Promise<voi
 }
 /** The end of every change to one item: what it's called, what its source is told, and what sealing takes away. */
 export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?: string, undoes: string | null = null): Promise<Done> {
+  if (now.type === 'event' && was.type === 'event' && dataOf<'event'>(was).asked !== dataOf<'event'>(now).asked) { const d = { ...dataOf(now) as Record<string, unknown> }; askedAs(c, was, d); now.data = JSON.stringify(d); }
   // (undoing something from before an alert was last changed leaves the alert)
   const aside = contentOf(now) === contentOf(was); await keepAlerts(c.env.DB, undoes !== null && !aside && now.version + 1 !== was.version ? null : c.actor.account, was, now);
   yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw fixed(c, was);
