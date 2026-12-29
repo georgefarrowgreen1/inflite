@@ -6,7 +6,7 @@ The iPhone app draws these pages itself, over a valley that’s drawn live and s
 
 ## 1. What’s said
 
-Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held together by `Fixtures/papers.json`. The bridge’s own rules (README, section 6) hold for every message.
+Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held together by `Fixtures/papers/paper-*.json`. The bridge’s own rules (README, section 6) hold for every message.
 
 | `do`, from the page | |
 | --- | --- |
@@ -83,4 +83,4 @@ Every page finds `Native` as `@EnvironmentObject var native: Native`, and only e
 
 ## 4. Seeing it
 
-`-IFGallery <name>` (a Debug build only) opens the app on the paper of that name in `Fixtures/papers.json`, with no page and nobody signed in: `{ "today": Paper, … }`, one or more for each path, all made up. The Mac check takes a picture of each, light and dark.
+`-IFGallery <name>` (a Debug build only) opens the app on `Fixtures/papers/paper-<name>.json`, one `Paper`, with no web page and nobody signed in. One or more for each path, all made up, by whoever draws the page. The Mac check takes a picture of each, light and dark.

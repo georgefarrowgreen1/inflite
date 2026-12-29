@@ -1,5 +1,5 @@
 // A page the iPhone app draws itself. The page here works out what's on it, in words, and the app draws it: what's said, what's private and
-// what each button does stay in one place. ios/Native/Paper.swift says the same, and ios/Fixtures/papers.json holds both to it.
+// what each button does stay in one place. ios/Native/Paper.swift says the same, and ios/Fixtures/papers holds both to it.
 // The rules are in ios/NATIVE.md: change that first.
 
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */

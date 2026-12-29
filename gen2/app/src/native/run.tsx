@@ -40,7 +40,7 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
   if (!isNative(path)) return null; const p = path.split('/');
   for (const way of NATIVE) { const w = way.split('/'); if (w.length === p.length && w.every((x, i) => x === p[i] || x === ':id')) return w.includes(':id') ? { way, id: p[w.indexOf(':id')]! } : { way }; } return null;
 }
-class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }
+class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }
 function One({ url, shows }: { url: string; shows: boolean }) {
   const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && PAGES[f.way], live = useRef(true);
   useEffect(() => { live.current = true; if (!open) { none(path); return; } void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => none(path)); return () => { live.current = false; }; }, [path, open]);

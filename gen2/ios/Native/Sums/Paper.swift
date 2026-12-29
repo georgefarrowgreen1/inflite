@@ -1,6 +1,6 @@
 import Foundation
 
-/// A page the app draws itself, as the web page gives it. app/src/native/paper.ts says the same, and Fixtures/papers.json holds
+/// A page the app draws itself, as the web page gives it. app/src/native/paper.ts says the same, and Fixtures/papers holds
 /// both to it. The rules are in NATIVE.md. Pure, and tested.
 struct Sky: Codable, Equatable {
   /// Hours after midnight where they are.

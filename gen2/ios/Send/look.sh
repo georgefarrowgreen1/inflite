@@ -1,5 +1,5 @@
 #!/bin/bash
-# On GitHub's Mac, after building: the tests, then a picture of every page in Fixtures/papers.json (Native/NATIVE.md, section 4).
+# On GitHub's Mac, after building: the tests, then a picture of every page in Fixtures/papers (Native/NATIVE.md, section 4).
 set -uo pipefail
 made="$RUNNER_TEMP/made"; out="$RUNNER_TEMP/pictures"; mkdir -p "$out"
 phone=$(xcrun simctl list devices available --json | python3 -c '
@@ -16,7 +16,7 @@ app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libe
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
-  for name in $(python3 -c 'import json;print(*json.load(open("Fixtures/papers.json")))'); do
+  for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ $theme = dark ] && ! grep -qE "^(today|money|chat|settings|mail)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
     sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
