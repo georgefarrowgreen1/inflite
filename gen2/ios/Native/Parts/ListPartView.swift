@@ -38,7 +38,7 @@ struct ListPartView: View {
   }
 
   private func hairline(_ row: PaperRow) -> some View {
-    Rectangle().fill(Ink.line).frame(height: 0.5).padding(.leading, row.glyph == nil && row.face == nil && row.pic == nil ? Room.card : 50)
+    Rectangle().fill(Ink.line).frame(height: 0.5).padding(.leading, row.glyph == nil && row.face == nil && row.pic == nil && row.tick == nil ? Room.card : Room.card + Room.lead + 12)
   }
 
   private func foldButton(_ words: String) -> some View {
@@ -77,7 +77,7 @@ private struct ListEnd: View {
         Spacer(minLength: 12)
         if act.href != nil { Glyph("next", size: 16) }
       }
-      .foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main))
+      .foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Glow.words))
       .padding(.horizontal, Room.card)
       .padding(.vertical, 11)
       .frame(minHeight: 48)

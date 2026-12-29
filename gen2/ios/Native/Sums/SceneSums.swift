@@ -224,6 +224,16 @@ enum SceneSums {
     return s
   }
 
+  /// Whether it’s broad day there, so that glass and cards over the lake are light with dark words on them. The low sun of a morning or an
+  /// evening is dark enough for white ones.
+  static func isBright(_ scene: Scene?, hour: Double? = nil) -> Bool {
+    guard let scene else { return false }
+    if let days = scene.days, !days.isEmpty { return true }
+    guard let up = scene.up, let down = scene.down else { return scene.month > 3 && scene.month < 9.2 }
+    let end = down > up ? down : down + 24, t = hour ?? scene.now.at, edge = min(1.1, (end - up) / 4)
+    return t >= up + edge && t <= end - edge
+  }
+
   // MARK: - The light
 
   private struct Stand {

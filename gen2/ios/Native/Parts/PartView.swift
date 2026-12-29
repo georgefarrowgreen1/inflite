@@ -17,6 +17,9 @@ struct PartView: View {
     case .choose(let p): ChoosePartView(p, id: part.id)
     case .hours(let p): HoursPartView(p)
     case .days(let p): DaysPartView(p)
+    case .tiles(let p): TilesPartView(p)
+    case .cards(let p): CardsPartView(p)
+    case .faces(let p): FacesPartView(p)
     case .breathe: BreathePartView()
     default: PartOfPages(part: part)
     }
@@ -42,15 +45,17 @@ private struct PartOfPages: View {
 struct PartTitle: View {
   let title: String
   @Environment(\.paperLook) private var look
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     Text(title)
-      .font(.headline)
+      .font(.title3.weight(.bold))
+      .tracking(-0.2)
       .foregroundStyle(Ink.main)
-      .shadow(color: .black.opacity(look == .full ? 0.35 : 0), radius: 7, y: 1)
+      .shadow(color: .black.opacity(look == .full && scheme == .dark ? 0.35 : 0), radius: 7, y: 1)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 4)
-      .padding(.top, 8)
+      .padding(.horizontal, 6)
+      .padding(.top, 14)
       .accessibilityAddTraits(.isHeader)
   }
 }
@@ -60,6 +65,7 @@ struct PartTitle: View {
 struct SayPartView: View {
   private let part: SayPart
   @Environment(\.paperLook) private var look
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.onCard) private var onCard
 
   init(_ part: SayPart) { self.part = part }
@@ -75,7 +81,7 @@ struct SayPartView: View {
       words.padding(.horizontal, Room.card).padding(.vertical, 13).card()
     } else {
       words
-        .shadow(color: .black.opacity(look == .full && !onCard ? 0.4 : 0), radius: 6, y: 1)
+        .shadow(color: .black.opacity(look == .full && !onCard && scheme == .dark ? 0.4 : 0), radius: 6, y: 1)
         .padding(.horizontal, 4)
     }
   }
@@ -211,11 +217,11 @@ struct Chip: View {
       .frame(maxWidth: isWide ? .infinity : nil, minHeight: Look.tap)
     if isOn {
       words
-        .foregroundStyle(look == .full ? Look.navy : Look.ground)
-        .background(look == .full ? Color.white : Look.ink, in: Capsule())
+        .foregroundStyle(Glow.onAccent)
+        .background(Glow.accent, in: Capsule())
         .contentShape(Capsule())
     } else if look == .full && !onCard {
-      words.foregroundStyle(Ink.main).glass(22)
+      words.foregroundStyle(Ink.main).glass(22, live: true)
     } else {
       words.foregroundStyle(Ink.main).background(Ink.fill, in: Capsule()).contentShape(Capsule())
     }

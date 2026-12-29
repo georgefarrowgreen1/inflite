@@ -117,8 +117,8 @@ import WebKit
     case .rideSensorsUse(let id): return try await RideSensors.shared.use(id, for: someone())
     case .rideSensorsForget(let id): return try RideSensors.shared.forget(id, for: someone())
 
-    case .nativeAt(let path):
-      Native.shared.at(path)
+    case .nativeAt(let path, let clear):
+      Native.shared.at(path, clear: clear)
       return NSNull()
     case .nativePaper(let paper):
       guard who != nil else { throw BridgeCode.refused }
@@ -181,7 +181,7 @@ import WebKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 1, trainer: true),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 2, trainer: true),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

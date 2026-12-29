@@ -24,6 +24,7 @@ export interface Act {
   /** what the app says was pressed */ id: string; label: string; /** `go`: the one that stands out, one at most on a page */ kind?: 'go' | 'plain' | 'danger'; glyph?: string;
   /** somewhere in InFlite. The app shows its own page for it, or this one's */ href?: string;
   /** asked first */ sure?: { title: string; detail?: string; label: string }; off?: boolean;
+  /** (from an app whose `can.native` is 2) it opens these, as a menu, and does nothing itself */ acts?: Act[];
 }
 export interface Face { id: string; name: string; /** a picture the app has been given, by `native.pic` */ pic?: string }
 export interface Row {
@@ -34,20 +35,25 @@ export interface Row {
 }
 /** `id` is the same from one paper to the next, so what changes moves and what doesn't stays. */
 export type Part = { id: string } & (
-  | { k: 'list'; title?: string; rows: Row[]; end?: Act; /** folded away until it's pressed */ fold?: string }
+  | { k: 'list'; title?: string; rows: Row[]; end?: Act; /** folded away until it's pressed */ fold?: string; /** one letter of a long list, which the page's edge has a way straight to */ letter?: boolean }
   | { k: 'say'; text: string; quiet?: boolean }
   | { k: 'figures'; items: { label: string; value: string; detail?: string }[] }
-  | { k: 'line'; title: string; value?: string; detail?: string; points: (number | null)[]; /** what it shows, for someone who can't see it */ says: string; ends?: [string, string] }
-  | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number }[] }
+  | { k: 'line'; title: string; value?: string; detail?: string; points: (number | null)[]; /** what it shows, for someone who can't see it */ says: string; ends?: [string, string]; /** which of the points what's to come starts at: dotted from there */ ahead?: number }
+  | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number; /** still to come */ ahead?: boolean }[]; /** side by side, standing up: the days of a week */ stand?: boolean }
   | { k: 'acts'; acts: Act[] }
   | { k: 'choose'; label: string; items: { id: string; label: string }[]; on: string }
   | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean }
   | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act }
   | { k: 'hours'; items: { at: number; time: string; glyph: string; says: string; temp: string; rain?: string }[] }
-  | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string }[]; on?: string }
+  | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string; /** how cold and how warm, each 0 to 1 of all the days there are */ from?: number; to?: number }[]; on?: string }
   | { k: 'map'; /** encoded, five places */ line: string; says: string; fly?: boolean; /** metres up, evenly along it */ heights?: number[] }
   | { k: 'peaks'; /** the race, and them */ top: string; you: string }
   | { k: 'breathe' }
+  // (from here on, only for an app whose `can.native` is 2 or more: ./here.ts has `glassy()`. An older one would only say there's more to see)
+  | { k: 'arc'; /** the day's things with a time, along the sun's way over the lake */ items: { id: string; /** hours after midnight */ at: number; time: string; title: string; detail?: string; glyph?: string; face?: Face; href: string }[] }
+  | { k: 'tiles'; /** a few places, each with the one thing worth knowing about it */ items: { id: string; name: string; glyph: string; value?: string; detail?: string; href: string; /** the lake as it is now behind it */ lake?: boolean; line?: number[]; /** 0 to 1 */ ring?: number }[] }
+  | { k: 'cards'; title?: string; /** things as they look, side by side */ items: { id: string; title: string; detail?: string; glyph: string; pic?: string; /** the first of what's written in it */ words?: string[]; /** a route's shape, encoded, five places */ line?: string; href: string }[] }
+  | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string }[] }
 );
 export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string } }
 

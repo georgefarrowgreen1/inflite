@@ -19,6 +19,8 @@ import UIKit
   @Published var said: Said?
   @Published private(set) var pictures: [String: UIImage] = [:]
   @Published private(set) var isOn: Bool
+  /// The web page that shows is see-through, for the lake and its frost to be behind that too.
+  @Published private(set) var isClear = false
   /// Whose papers these are.
   private(set) var whose: String?
   private var without: Set<String> = []
@@ -34,7 +36,8 @@ import UIKit
 
   // MARK: - What the page says
 
-  func at(_ path: String) {
+  func at(_ path: String, clear: Bool? = nil) {
+    if let clear, clear != isClear { isClear = clear }
     guard path != self.path else { return }
     self.path = path
   }
@@ -52,7 +55,10 @@ import UIKit
     isOn = on
   }
   /// The web page was loaded again. What was drawn stays until it says otherwise.
-  func pageGone() { without = [] }
+  func pageGone() {
+    without = []
+    if isClear { isClear = false }
+  }
   /// Someone else, or nobody: nothing of theirs stays.
   func forget(whose now: String? = nil) {
     papers = [:]

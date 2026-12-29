@@ -54,7 +54,8 @@ enum PageAsk: Equatable {
   case rideSensorsUse(UUID)
   case rideSensorsForget(UUID)
   /// The app’s own pages (Native/NATIVE.md): where the page is, one for the app to draw, a place it has none for, a picture and something said
-  case nativeAt(String)
+  /// `clear`: the page there is see-through.
+  case nativeAt(String, clear: Bool)
   case nativePaper(Paper)
   case nativeNone(String)
   case nativePic(key: String, jpeg: Data)
@@ -131,7 +132,7 @@ enum PageAsk: Equatable {
       case "forget": return .rideSensorsForget(try one(m))
       default: throw BridgeCode.wrong
       }
-    case "native.at": return .nativeAt(try text(m, "path", place))
+    case "native.at": return .nativeAt(try text(m, "path", place), clear: m["clear"] == nil ? false : try yes(m, "clear"))
     case "native.paper":
       guard let paper = m["paper"] else { throw BridgeCode.wrong }
       return .nativePaper(try Paper.read(paper))

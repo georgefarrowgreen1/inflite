@@ -7,10 +7,12 @@ struct WebScreen: View {
   @ObservedObject var web: Web
   /// The app’s own page is over it. It stays where it is and goes on running, and isn’t touched or read out.
   var isCovered = false
+  /// The lake’s behind it, and seen through it.
+  var isClear = false
 
   var body: some View {
     ZStack {
-      Look.ground.ignoresSafeArea()
+      if !isClear { Look.ground.ignoresSafeArea() }
       WebHold(web: web)
         .ignoresSafeArea()
         .allowsHitTesting(!isCovered)
@@ -121,6 +123,14 @@ private struct WebHold: UIViewRepresentable {
   }
 
   func heard() { listening = true }
+
+  /// Whether what’s behind the web page is seen through it (Native/Frame/NativeScreen.swift), or it’s on the plain ground.
+  func clear(_ on: Bool) {
+    let back = on ? UIColor.clear : UIColor(Look.ground)
+    view.backgroundColor = back
+    view.scrollView.backgroundColor = back
+    view.underPageBackgroundColor = back
+  }
 
   // MARK: - Making it
 

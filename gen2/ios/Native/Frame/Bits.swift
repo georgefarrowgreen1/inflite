@@ -40,10 +40,10 @@ struct FaceView: View {
       if let pic = face.pic, native.pictures[pic] != nil {
         Picture(pic)
       } else {
-        Circle().fill(Ink.fill)
+        Circle().fill(Glow.face(face.id))
         Text(initials)
           .font(.system(size: size * 0.38, weight: .semibold))
-          .foregroundStyle(Ink.main)
+          .foregroundStyle(.white)
       }
     }
     .frame(width: size, height: size)
@@ -80,7 +80,7 @@ struct ActButton: View {
 
   private var words: AnyShapeStyle {
     switch act.kind ?? .plain {
-    case .go: return AnyShapeStyle(Look.onLime)
+    case .go: return AnyShapeStyle(Glow.onAccent)
     case .danger: return AnyShapeStyle(Look.bad)
     case .plain: return AnyShapeStyle(Ink.main)
     }
@@ -97,7 +97,7 @@ struct ActButton: View {
     .foregroundStyle(words)
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
-    .frame(maxWidth: .infinity, minHeight: 48)
+    .frame(maxWidth: .infinity, minHeight: act.kind == .go ? 54 : 48)
   }
 
   var body: some View {
@@ -116,13 +116,17 @@ struct ActButton: View {
 private struct ActBack: ViewModifier {
   let isGo: Bool
   let isGlass: Bool
-  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 24, style: .continuous) }
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: isGo ? 27 : 24, style: .continuous) }
 
   func body(content: Content) -> some View {
     if isGo {
-      content.background(Look.lime, in: shape).contentShape(shape)
+      content
+        .background(Glow.accent, in: shape)
+        .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.1), .white.opacity(0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+        .shadow(color: Glow.accent.opacity(0.28), radius: 14, y: 6)
+        .contentShape(shape)
     } else if isGlass {
-      content.glass(24)
+      content.glass(24, live: true)
     } else {
       content.background(Ink.fill, in: shape).contentShape(shape)
     }
@@ -193,6 +197,26 @@ struct CornerButton: View {
   @EnvironmentObject private var native: Native
 
   var body: some View {
+    if let acts = act.acts, !acts.isEmpty { menu(acts) } else { button }
+  }
+
+  /// Apple’s own menu, which opens out of the button.
+  private func menu(_ acts: [Act]) -> some View {
+    Menu {
+      ForEach(acts) { act in
+        Button { native.press(act) } label: {
+          if let glyph = act.glyph { Label(act.label, systemImage: Glyph.symbol(glyph)) } else { Text(act.label) }
+        }
+        .disabled(act.off == true)
+      }
+    } label: {
+      CornerLabel(glyph: act.glyph ?? "plus")
+    }
+    .menuOrder(.fixed)
+    .accessibilityLabel(act.label)
+  }
+
+  private var button: some View {
     Button {
       if act.sure != nil { asks = true } else { native.press(act) }
     } label: {
@@ -217,7 +241,7 @@ struct CornerLabel: View {
     }
     .foregroundStyle(Ink.main)
     .padding(.horizontal, words == nil ? 0 : 14)
-    .frame(minWidth: Look.tap, minHeight: Look.tap)
-    .glass(22)
+    .frame(minWidth: 46, minHeight: 46)
+    .glass(23, live: true)
   }
 }

@@ -36,38 +36,34 @@ struct SeeAll: View {
   }
 }
 
-/// The title of a page, and what’s said under it.
+/// The title of a page, and what’s said under it. It’s always over the lake, so it’s always white.
 struct PaperHead: View {
   let title: String
   var says: String?
-  @Environment(\.paperLook) private var look
   @Environment(\.headRoom) private var corner
-
-  /// On a sheet the title’s over the valley, above it.
-  private var over: Bool { look != .plain }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       Text(title)
         .font(.largeTitle.weight(.bold))
-        .tracking(-0.8)
+        .tracking(-0.7)
         .lineSpacing(-2)
         .accessibilityAddTraits(.isHeader)
       if let says, !says.isEmpty {
-        Text(says).font(.callout.weight(.medium)).opacity(over ? 0.95 : 0.8)
+        Text(says).font(.body).opacity(0.95)
       }
     }
-    .foregroundStyle(over ? Color.white : Look.ink)
-    .shadow(color: Color(red: 0.04, green: 0.06, blue: 0.15).opacity(over ? 0.55 : 0), radius: 9, y: 1)
+    .foregroundStyle(Color.white)
+    .shadow(color: Color(red: 0.04, green: 0.05, blue: 0.13).opacity(0.5), radius: 10, y: 1)
     .multilineTextAlignment(.leading)
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, 8)
-    .padding(.trailing, max(8, corner))
+    .padding(.leading, 4)
+    .padding(.trailing, max(4, corner))
   }
 }
 
-/// A page that scrolls: over the valley, on a sheet with a strip of valley above it, or on the plain ground.
+/// A page that scrolls: over the whole lake, or over its frost with the title on the lake above that.
 struct PageScroll<Inside: View>: View {
   private let paper: Paper
   private let title: String
@@ -76,6 +72,8 @@ struct PageScroll<Inside: View>: View {
   private let inside: Inside
   @State private var head: CGFloat = 0
   @State private var offset: Double = 0
+  /// Where they last turned round, for the menu to draw in and come back by.
+  @State private var turned: Double = 0
   @State private var position = ScrollPosition(edge: .top)
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
@@ -104,11 +102,13 @@ struct PageScroll<Inside: View>: View {
       .defaultScrollAnchor(low ? .bottom : .top, for: .sizeChanges)
       .scrollPosition($position)
       .onScrollGeometryChange(for: Double.self) { scroll in
-        // (in steps, as the window’s told of each)
-        (Double(scroll.contentOffset.y + scroll.contentInsets.top) / 12).rounded() * 12
+        // (in steps, as the window’s told of each; a bounce at either end isn’t scrolling)
+        let end = max(0, scroll.contentSize.height + scroll.contentInsets.top + scroll.contentInsets.bottom - scroll.containerSize.height)
+        return (min(end, max(0, Double(scroll.contentOffset.y + scroll.contentInsets.top))) / 12).rounded() * 12
       } action: { _, now in
         offset = now
         tell()
+        if shows, !low { turned = stage.reads(to: now, since: turned) }
       }
     }
     .environment(\.paperLook, paper.look)
@@ -130,23 +130,12 @@ struct PageScroll<Inside: View>: View {
       .padding(.horizontal, Room.side)
       .padding(.bottom, 4)
       .frame(minHeight: room.height)
-    case .strip:
-      VStack(spacing: 0) {
-        PaperHead(title: title, says: says)
-          .padding(.horizontal, Room.side)
-          .padding(.top, 14)
-          .padding(.bottom, 22)
-          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
-        VStack(spacing: Room.between) { inside }
-          .padding(.horizontal, Room.side)
-          .padding(.top, 20)
-          .padding(.bottom, 12)
-          .frame(maxWidth: .infinity, minHeight: max(0, room.height - head), alignment: .top)
-          .background(alignment: .top) { sheet }
-      }
-    case .plain:
+    case .strip, .plain:
       VStack(spacing: Room.between) {
-        PaperHead(title: title, says: says).padding(.top, 14).padding(.bottom, 6)
+        PaperHead(title: title, says: says)
+          .padding(.top, 10)
+          .padding(.bottom, paper.look == .strip ? 22 : 10)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
         inside
       }
       .padding(.horizontal, Room.side)
@@ -155,23 +144,15 @@ struct PageScroll<Inside: View>: View {
     }
   }
 
-  /// It goes on under the menu and past the end, so the valley’s never seen below it.
-  private var sheet: some View {
-    UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
-      .fill(Look.ground)
-      .padding(.bottom, -1200)
-      .padding(.horizontal, tall == .compact ? -400 : 0)
-  }
-
   /// Some valley’s always seen between the title and what’s under it, unless the words need the room.
   private func gap(_ room: CGSize) -> CGFloat { type.isAccessibilitySize || tall == .compact ? 20 : room.height * 0.26 }
 
   private func tell() {
     guard shows else { return }
-    let veil: Double = paper.look == .full && !low ? min(1, max(0, offset / 260)) : 0
+    let veil: Double = low ? 0 : min(1, max(0, offset / (paper.look == .full ? 260 : 130)))
     let step = (veil * 10).rounded() / 10
     if stage.veil != step { stage.veil = step }
-    let up = paper.look == .strip && head > 0 && offset > Double(head) - 10
+    let up = !low && step > 0.55
     if stage.sheetUp != up { stage.sheetUp = up }
   }
 }

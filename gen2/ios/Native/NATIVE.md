@@ -4,13 +4,28 @@ The iPhone app draws these pages itself, over a valley that’s drawn live and s
 
 **The web page does the thinking.** It’s always at the same place as the app, under what the app draws, with the sign-in, the keys, the queue for when there’s no connection and the words. For a page the app can draw it says a `Paper`: what’s on it, already worded. The app draws that and says what’s pressed. So nothing new can be reached, no chat’s key leaves the page, and a page can change without an app update. What it can’t draw, or was never told, is the web page itself, so nobody’s ever stuck. `native.use` turns it all off, from Settings, and InFlite is as it was.
 
+## 0. How it looks: “InFlite in glass”
+
+The owner’s approved design (29 December) for **every page and every element in the iPhone app**. The website doesn’t change: a web page that’s shown in the app has a skin of its own there (`packages/ui/src/glass.css`, only ever fetched in the app).
+
+1. **Glass is only what floats**: the menu, the corner’s buttons, the one next thing on Today, tags, beads, a strip of hours or figures over the lake, a row of choices, Ask’s box, what’s said in passing. `.glass(corner, live: true)` for what’s pressed. It’s clear: nothing tints it but `Glass.swift`. Never on a card, nor on other glass.
+2. **Lists are calm**: `.card()`, flat, corner 26, over frost. Hairlines start where the titles do.
+3. **The colour comes from the sky.** One warm one, `Glow.accent` with `Glow.onAccent` on it, for the one main button, a tick, what’s chosen; `Glow.words` for the same as words. Pictures and lines are `Glow.done` / `Glow.along` / `Glow.lake`. **No lime** (`Look.lime`) anywhere in the app’s own pages.
+4. **The lake is behind every page**: sharp on Today, Weather, Fitness and a route (`full`), and coming up into frost on lists (`strip`) and settings (`plain`). There are no sheets with a flat ground any more. As a page scrolls, the frost comes up.
+5. **Light or dark** is `colorScheme`, which is right already: over the lake it goes by the light there (broad day: light glass, dark words), on a list by the phone. So use `Ink`, never plain white, but for a page’s title and what’s under it (`PaperHead`), which are over the lake’s top and always white.
+6. **Titles** 34 bold; a part’s title is `PartTitle` (20 bold); a row is 17 semibold with 15 under it, its end 15 and quieter. Only Apple’s text styles, so that they grow.
+7. **What’s at the start of a row** is `Room.lead` (40) wide: a face, a picture, a tick, or `GlyphTile` (an icon on its own colour). Titles always line up.
+8. **Things grow into their page.** Anything big that opens one (a tile, a card, the next thing) has `.grows()`. Springs, not eases: `Animation.small`, `.menu`, `.page`. Numbers roll, lines draw themselves once, bars stand up. With Reduce Motion nothing moves, it only fades.
+9. The menu draws in as they read down and comes back as they scroll up (`Stage.reads`); on People and Library what’s next today is over it.
+10. Few words. Nothing is said twice on a page. No empty half of a page: if there’s nothing to say, say so where the eye is.
+
 ## 1. What’s said
 
 Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held together by `Fixtures/papers/paper-*.json`. The bridge’s own rules (README, section 6) hold for every message.
 
 | `do`, from the page | |
 | --- | --- |
-| `native.at { path }` | Where the page is, each time that changes. The path alone |
+| `native.at { path, clear? }` | Where the page is, each time that changes. The path alone. `clear`: this page has the app’s skin on and is see-through, so the app puts the lake and its frost behind it |
 | `native.paper { paper }` | What’s on it, whole, each time that changes. At most 256 KB. `refused` with nobody signed in |
 | `native.none { path }` | It has none for that: the web page shows |
 | `native.pic { key, jpeg }` | A picture that a `Face`, a row or a message names. Small, once each |
@@ -35,7 +50,8 @@ Rules both keep:
 4. The menu, Settings and anything that sends, pays or deletes never move or rearrange themselves. What can’t be undone has `sure`.
 5. One `go` button on a page at most. Words are plain, short and the same as the web’s own.
 6. What a page shows works with VoiceOver, the largest text, Reduce Motion, Reduce Transparency and Increase Contrast. Anything tapped is 44 points.
-7. A part this app hasn’t got is left out and the page says “See all of it”, which shows the web page.
+7. `can.native` is 2 from the glass look on: `arc`, `tiles`, `cards`, `faces`, a menu on an act (`acts`) and the small extras beside them are only for such an app (`glassy()` in `app/src/native/here.ts`), and an older one still gets a whole page without them.
+8. A part this app hasn’t got is left out and the page says “See all of it”, which shows the web page.
 
 ## 2. What it needs
 
@@ -70,10 +86,10 @@ struct NativeScreen: View { init(web: Web, native: Native) }      // the whole w
 struct PartView: View { init(_ part: Part) }                       // any part. Those of `pages` are MapPartView(_: MapPart), PeaksPartView(_: PeaksPart), TalkPartView(_: TalkPart), FieldPartView(_: FieldPart, id: String)
 struct PaperPage: View { init(_ paper: Paper) }                    // the usual way to lay one out: PageScroll with PartView for each part, and “See all of it” when there’s more
 struct PageScroll<Inside: View>: View { init(_ paper: Paper, title: String? = nil, says: String? = nil, low: Bool = false, @ViewBuilder inside: () -> Inside) }
-//   the title and what’s said under it, then Inside, scrolling: over the valley (full), on a sheet with a strip of valley above it (strip), or on the ground (plain). It draws no valley itself.
+//   the title and what’s said under it, then Inside, scrolling: over the whole lake (full), or over its frost with the title on the lake above that (strip), or frosted nearly from the top (plain). It draws no valley itself.
 //   `title`/`says` to say something else than the paper does. `low`: opened at its foot, as a chat is. Inside is a VStack already: give it the parts, one after the other
-extension View { func glass(_ corner: CGFloat = 26) -> some View } // Liquid Glass, or a material before iOS 26, or solid with Reduce Transparency and Increase Contrast
-extension View { func card(_ corner: CGFloat = 26) -> some View }  // what a part sits on: glass over the valley, the surface colour on a sheet. Put the padding inside it (Room.card)
+extension View { func glass(_ corner: CGFloat = 26, live: Bool = false) -> some View } // Liquid Glass, or a material before iOS 26, or solid with Reduce Transparency and Increase Contrast
+extension View { func card(_ corner: CGFloat = 26) -> some View }  // what a list sits on: calm and flat. Put the padding inside it (Room.card)
 struct Glyph: View { init(_ name: String, size: CGFloat = 22) }    // InFlite’s own names (packages/ui glyphs), as SF Symbols. Not said by VoiceOver
 struct FaceView: View { init(_ face: Face, size: CGFloat = 44) }; struct ActButton: View { init(_ act: Act) }; struct RowView: View { init(_ row: PaperRow) }
 struct Picture: View { init(_ key: String?) }                      // native.pictures[key], filling its frame, or nothing yet
@@ -90,7 +106,7 @@ enum Room { static let side: CGFloat = 16; static let card: CGFloat = 16; static
 @MainActor final class TVScreen { static let shared; func show(_ on: Bool) throws -> [String: Any] }
 ```
 
-Room for the menu, the back button and the corner’s acts is already in the page’s safe area, so what’s at the foot of a page (a chat’s field) is `.safeAreaInset(edge: .bottom) { … }` round its `PageScroll`, and it’s right with the keyboard up too. `NativeScreen` draws `paper.up` and `paper.acts`, so a page doesn’t. A page over the valley (`full`) is always in the dark colours, and its words are white; `strip` and `plain` are light or dark as the phone is.
+Room for the menu, the back button and the corner’s acts is already in the page’s safe area, so what’s at the foot of a page (a chat’s field) is `.safeAreaInset(edge: .bottom) { … }` round its `PageScroll`, and it’s right with the keyboard up too. `NativeScreen` draws `paper.up` and `paper.acts`, so a page doesn’t. `strip` and `plain` are light or dark as the phone is.
 
 How three pages lay out what they’re given, so say it in this order:
 

@@ -63,6 +63,7 @@ struct TopScroll<Head: View, Foot: View, Rest: View>: View {
 
   @State private var position = ScrollPosition(edge: .top)
   @State private var offset: Double = 0
+  @State private var turned: Double = 0
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
@@ -88,10 +89,12 @@ struct TopScroll<Head: View, Foot: View, Rest: View>: View {
       .scrollIndicators(.hidden)
       .scrollPosition($position)
       .onScrollGeometryChange(for: Double.self) { scroll in
-        (Double(scroll.contentOffset.y + scroll.contentInsets.top) / 12).rounded() * 12
+        let end = max(0, scroll.contentSize.height + scroll.contentInsets.top + scroll.contentInsets.bottom - scroll.containerSize.height)
+        return (min(end, max(0, Double(scroll.contentOffset.y + scroll.contentInsets.top))) / 12).rounded() * 12
       } action: { _, now in
         offset = now
         tell()
+        if shows { turned = stage.reads(to: now, since: turned) }
       }
     }
     .environment(\.paperLook, paper.look)
@@ -105,6 +108,6 @@ struct TopScroll<Head: View, Foot: View, Rest: View>: View {
     guard shows else { return }
     let step = (min(1, max(0, offset / 260)) * 10).rounded() / 10
     if stage.veil != step { stage.veil = step }
-    if stage.sheetUp { stage.sheetUp = false }
+    if stage.sheetUp != (step > 0.55) { stage.sheetUp = step > 0.55 }
   }
 }

@@ -109,7 +109,7 @@ final class WebHome: UIView {
 
   init() {
     super.init(frame: .zero)
-    backgroundColor = UIColor(Look.ground)
+    backgroundColor = .clear
     TVScreen.shared.home = self
     if !TVScreen.shared.isShowing { take() }
   }

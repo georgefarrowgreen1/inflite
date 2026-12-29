@@ -7,6 +7,7 @@ struct RowView: View {
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.nearHour) private var near
+  @Environment(\.arrows) private var arrows
   @State private var pulled: CGFloat = 0
   @State private var asks = false
   @State private var asking: Act?
@@ -69,7 +70,7 @@ struct RowView: View {
       if let tick = row.tick { TickButton(on: mine ?? tick.on, title: row.title) { press(tick) } }
       if let turn = row.turn {
         Toggle(isOn: Binding(get: { mine ?? turn.on }, set: { _ in press(turn) })) { words }
-          .tint(Look.lime)
+          .tint(Glow.gold)
       } else if let href = row.href {
         Button { if abs(pulled) < 4 { native.open(href) } } label: { words.contentShape(Rectangle()) }
           .buttonStyle(Pressing(small: 0.985))
@@ -92,21 +93,28 @@ struct RowView: View {
         titles.frame(maxWidth: .infinity, alignment: .leading)
         end
       }
-      if row.chosen == true { Glyph("check", size: 18).foregroundStyle(Ink.main) }
+      if isUnread { Circle().fill(Glow.words).frame(width: 9, height: 9).accessibilityLabel("New") }
+      if row.chosen == true { Glyph("check", size: 18).foregroundStyle(Glow.words) }
+      if arrows, row.href != nil, row.end == nil, row.chosen != true { Glyph("next", size: 15).foregroundStyle(Ink.soft).opacity(0.7) }
     }
     .accessibilityAddTraits(row.chosen == true ? .isSelected : [])
   }
 
+  /// All as wide as each other, so that titles line up down the page.
   @ViewBuilder private var lead: some View {
-    if isUnread { Circle().fill(Look.link).frame(width: 9, height: 9).accessibilityLabel("New") }
-    if let face = row.face {
-      FaceView(face)
-    } else if let pic = row.pic {
-      Picture(pic)
-        .frame(width: 48, height: 48)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    } else if let glyph = row.glyph {
-      Glyph(glyph).foregroundStyle(isLate ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main))
+    if row.face != nil || row.pic != nil || row.glyph != nil {
+      Group {
+        if let face = row.face {
+          FaceView(face, size: Room.lead)
+        } else if let pic = row.pic {
+          Picture(pic)
+            .frame(width: Room.lead, height: Room.lead)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        } else if let glyph = row.glyph {
+          GlyphTile(glyph, isLate: isLate)
+        }
+      }
+      .frame(minWidth: Room.lead)
     }
   }
 
@@ -114,6 +122,7 @@ struct RowView: View {
     VStack(alignment: .leading, spacing: 2) {
       Text(row.title)
         .font(.body.weight(isUnread ? .bold : .semibold))
+        .tracking(-0.2)
         .foregroundStyle(Ink.main)
         .strikethrough(row.tick != nil && (mine ?? row.tick?.on ?? false), color: nil)
       if let detail = row.detail {
@@ -129,9 +138,9 @@ struct RowView: View {
   @ViewBuilder private var end: some View {
     if let end = row.end {
       Text(end)
-        .font(.callout.weight(.semibold))
+        .font(.subheadline.weight(isUnread ? .semibold : .regular))
         .monospacedDigit()
-        .foregroundStyle(isLate ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main))
+        .foregroundStyle(isLate ? AnyShapeStyle(Look.bad) : isUnread ? AnyShapeStyle(Glow.words) : AnyShapeStyle(Ink.soft))
         .contentTransition(still ? .identity : .numericText())
         .animation(still ? nil : Animation.small, value: end)
     }
@@ -150,12 +159,12 @@ struct RowView: View {
   private func side(_ act: Act, _ edge: Alignment) -> some View {
     let isBad = act.kind == .danger
     return ZStack(alignment: edge) {
-      Rectangle().fill(isBad ? Look.bad : Look.lime).opacity(isReady ? 1 : 0.72)
+      Rectangle().fill(isBad ? Glow.hex(0xc4333d) : Glow.accent).opacity(isReady ? 1 : 0.72)
       VStack(spacing: 2) {
         if let glyph = act.glyph { Glyph(glyph, size: 20) }
         Text(act.label).font(.caption.weight(.semibold)).lineLimit(1)
       }
-      .foregroundStyle(isBad ? Look.surface : Look.onLime)
+      .foregroundStyle(isBad ? Color.white : Glow.onAccent)
       .scaleEffect(isReady ? 1.08 : 1)
       .animation(still ? nil : Animation.small, value: isReady)
       .padding(.horizontal, Room.card)
@@ -207,11 +216,11 @@ struct TickButton: View {
   var body: some View {
     Button(action: does) {
       ZStack {
-        Circle().strokeBorder(Ink.main, lineWidth: 2).opacity(on ? 0 : 0.7)
-        Circle().fill(Look.lime).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
+        Circle().strokeBorder(Ink.soft, lineWidth: 2).opacity(on ? 0 : 1)
+        Circle().fill(Glow.accent).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
         Image(systemName: "checkmark")
           .font(.system(size: 13, weight: .bold))
-          .foregroundStyle(Look.onLime)
+          .foregroundStyle(Glow.onAccent)
           .scaleEffect(on ? 1 : 0.2)
           .opacity(on ? 1 : 0)
       }
@@ -221,7 +230,7 @@ struct TickButton: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .padding(.horizontal, -9)
+    .padding(.horizontal, (Room.lead - Look.tap) / 2)
     .sensoryFeedback(.success, trigger: on) { _, now in now }
     .accessibilityLabel(title)
     .accessibilityValue(on ? "Done" : "Not done")

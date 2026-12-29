@@ -60,7 +60,7 @@ struct ComingPage: View {
   var body: some View {
     ProgressView()
       .controlSize(.large)
-      .tint(Look.mut)
+      .tint(Color.white)
       .opacity(isSlow ? 1 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .accessibilityLabel("Opening")

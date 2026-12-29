@@ -12,10 +12,30 @@ import SwiftUI
   @Published var whole: String?
   /// How far the page has been scrolled over the valley, 0 to 1: it’s dimmed as words come up over it.
   @Published var veil: Double = 0
-  /// A sheet has reached the top of the screen, so the clock’s over that and not the valley.
+  /// The page has been scrolled so far that the clock’s over frost and not the lake.
   @Published var sheetUp = false
+  /// They’re reading down a page, so the menu draws in to one round button. It comes back as they scroll up.
+  @Published var tucked = false
+  /// Where the thing that was just pressed is, on the screen, for its page to grow out of. Taken once.
+  var from: CGRect?
+
   /// Goes up when the place they’re already at is pressed in the menu: back to its top.
   @Published var toTop = 0
+
+  /// They’ve scrolled this far, and last turned round there: the menu draws in on the way down and comes back on the way up. What’s given
+  /// back is where to count from next.
+  func reads(to now: Double, since: Double) -> Double {
+    let far = now - since
+    if now < 40 || far < -36 {
+      if tucked { tucked = false }
+      return now
+    }
+    if far > 48 {
+      if !tucked { tucked = true }
+      return now
+    }
+    return tucked ? max(since, now) : min(since, now)
+  }
 
   /// Another page: nothing the last one asked for stays.
   func clear() {
@@ -23,6 +43,7 @@ import SwiftUI
     if day != nil { day = nil }
     if veil != 0 { veil = 0 }
     if sheetUp { sheetUp = false }
+    if tucked { tucked = false }
   }
 }
 
@@ -35,24 +56,28 @@ extension EnvironmentValues {
   @Entry var pageShows: Bool = true
   /// What the title leaves at its end for the corner’s acts, where there’s no back button and it’s beside them.
   @Entry var headRoom: CGFloat = 0
-  /// It’s on a card already: glass never goes on glass.
+  /// It’s on a card already: glass never goes on a card, nor on glass.
   @Entry var onCard: Bool = false
   /// The hour the sun’s been dragged to, for what’s near it to stand out.
   @Entry var nearHour: Double? = nil
+  /// Rows that open something end in a small arrow, where there’s nothing else at their end.
+  @Entry var arrows: Bool = false
 }
 
-/// The colour of words and lines, right on the valley, on a sheet and on the plain ground.
+/// The colour of words and lines, by whether what’s behind them is light or dark. (`colorScheme` is the page’s own: over the
+/// lake it goes by the light there, and on a list by the phone.)
 enum Ink: ShapeStyle {
   case main, soft, line, fill
 
   func resolve(in environment: EnvironmentValues) -> Color {
-    let over = environment.paperLook == .full
+    let dark = environment.colorScheme == .dark
     let strong = environment.colorSchemeContrast == .increased
+    let night = Color(red: 0.063, green: 0.075, blue: 0.11)
     switch self {
-    case .main: return over ? Color.white : Look.ink
-    case .soft: return over ? Color.white.opacity(strong ? 1 : 0.88) : Look.mut
-    case .line: return over ? Color.white.opacity(strong ? 0.8 : 0.2) : Look.line
-    case .fill: return over ? Color.white.opacity(0.2) : Look.sunk
+    case .main: return dark ? Color.white : night
+    case .soft: return dark ? Color(red: 0.92, green: 0.93, blue: 1).opacity(strong ? 1 : 0.76) : Color(red: 0.086, green: 0.102, blue: 0.165).opacity(strong ? 1 : 0.76)
+    case .line: return dark ? Color.white.opacity(strong ? 0.8 : 0.12) : night.opacity(strong ? 0.8 : 0.12)
+    case .fill: return dark ? Color.white.opacity(0.16) : night.opacity(0.08)
     }
   }
 }
@@ -63,6 +88,10 @@ enum Room {
   static let between: CGFloat = 10
   /// The menu’s own height.
   static let menu: CGFloat = 62
+  /// What’s next, in a strip over the menu.
+  static let strip: CGFloat = 48
+  /// What’s at the start of a row: a face, a tick, an icon. The same for all, so that titles line up.
+  static let lead: CGFloat = 40
   /// Nothing’s laid out wider than this, however wide the phone is held.
   static let widest: CGFloat = 640
 }
@@ -71,4 +100,6 @@ extension Animation {
   /// How a page comes and goes.
   static let page: Animation = .spring(response: 0.42, dampingFraction: 0.92)
   static let small: Animation = .spring(response: 0.32, dampingFraction: 0.78)
+  /// The menu drawing in and out, and what floats finding its place.
+  static let menu: Animation = .spring(response: 0.46, dampingFraction: 0.74)
 }

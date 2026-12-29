@@ -20,6 +20,8 @@ struct OwnPages: View {
   @State private var typing = false
   @State private var heldScene: Scene?
   @State private var heldLook: Paper.Look = .full
+  /// Whether it’s broad day at the hour the sun’s been dragged to, while it has been.
+  @State private var isLit: Bool?
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.colorScheme) private var scheme
   @Environment(\.scenePhase) private var phase
@@ -30,6 +32,9 @@ struct OwnPages: View {
 
   private struct Layer: Identifiable, Equatable {
     let id: String
+    /// Where on the screen it grew out of, if it did: it goes back in there too.
+    var from: UnitPoint?
+    var size: Double = 1
     /// How far aside, in screens, and how much of it’s seen.
     var x: Double = 0
     var seen: Double = 1
@@ -55,6 +60,15 @@ struct OwnPages: View {
   private var look: Paper.Look { paper?.look ?? heldLook }
   private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") }
   // (a ride’s left by its own button: a slip of the hand would stop it)
+  /// What’s next today, over the menu on the places that are lists.
+  private var hasStrip: Bool { hasMenu && !type.isAccessibilitySize && PageMenu.strips(front) && PageMenu.next(native) != nil }
+  /// Over the lake a page is light by day and dark otherwise. A list goes by the phone.
+  private func tone(_ path: String) -> ColorScheme {
+    let its = native.papers[path]
+    guard (its?.look ?? heldLook) == .full else { return scheme }
+    let isBright = SceneSums.isBright(its?.scene ?? heldScene)
+    return (path == front ? isLit ?? isBright : isBright) ? .light : .dark
+  }
   private var canGoBack: Bool { front != "/astra/ride" && (!Trail.isPlace(front) || paper?.up != nil) }
 
   var body: some View {
@@ -64,12 +78,19 @@ struct OwnPages: View {
       let down: CGFloat = low > 20 ? 12 : -8
       ZStack {
         Backdrop(scene: paper == nil ? heldScene : paper?.scene, look: look, rests: !shows || phase == .background)
+          .environment(\.colorScheme, tone(front))
         ForEach(layers) { layer in
-          page(layer, menu: hasMenu ? Room.menu - down + 12 : 0)
+          page(layer, menu: hasMenu ? Room.menu - down + 12 + (hasStrip ? Room.strip + 10 : 0) : 0)
+            .scaleEffect(layer.size, anchor: layer.from ?? .center)
             .offset(x: CGFloat(layer.x) * (room.size.width + room.safeAreaInsets.leading + room.safeAreaInsets.trailing))
             .opacity(layer.seen)
             .accessibilitySortPriority(2)
         }
+        SoftFeet(look: look, height: Room.menu + low + 34)
+          .opacity(hasMenu ? 1 : 0)
+          .environment(\.colorScheme, tone(front))
+          .frame(maxHeight: .infinity, alignment: .bottom)
+          .ignoresSafeArea()
         VStack(spacing: 0) {
           topBar.accessibilitySortPriority(3)
           Spacer(minLength: 0)
@@ -80,7 +101,11 @@ struct OwnPages: View {
       .contentShape(Rectangle())
       .gesture(EdgePull(isOn: shows && canGoBack, began: { pullBegan() }, moved: { pullMoved($0) }, ended: { pullEnded($0) }))
     }
-    .background { ClockWords(isOver: shows && look != .plain, scheme: scheme) }
+    .background { ClockWords(isOver: shows, scheme: tone(front)) }
+    .onReceive(stage.$hour) { hour in
+      let now = hour.map { SceneSums.isBright(paper?.scene ?? heldScene, hour: $0) }
+      if now != isLit { withAnimation(.easeInOut(duration: 0.35)) { isLit = now } }
+    }
     .onChange(of: native.path) { _, now in follow(now) }
     .onChange(of: paper, initial: true) { _, now in
       guard let now else { return }
@@ -109,7 +134,7 @@ struct OwnPages: View {
     .environment(\.paperLook, look)
     .environment(\.headRoom, beside ?? 0)
     .environment(\.pageShows, isFront && shows)
-    .environment(\.colorScheme, look == .full ? ColorScheme.dark : scheme)
+    .environment(\.colorScheme, tone(layer.id))
     .allowsHitTesting(isFront && !pulls)
     .accessibilityHidden(!isFront)
   }
@@ -118,6 +143,7 @@ struct OwnPages: View {
     TopBar(paper: paper, look: look, back: canGoBack ? BackWay(label: backLabel, go: { goBack() }) : nil)
       .id(front)
       .transition(.opacity)
+      .environment(\.colorScheme, tone(front))
   }
 
   private var backLabel: String {
@@ -142,7 +168,7 @@ struct OwnPages: View {
     .animation(still ? nil : Animation.small, value: native.said)
     .environment(\.pageShows, shows)
     .environment(\.paperLook, look)
-    .environment(\.colorScheme, look == .full ? ColorScheme.dark : scheme)
+    .environment(\.colorScheme, tone(front))
   }
 
   // MARK: - Going between them
@@ -170,11 +196,14 @@ struct OwnPages: View {
   private func come(_ path: String, _ move: Trail.Move) {
     turn += 1
     let mine = turn, was = front
+    // (out of what was pressed, where that’s known; back into it on the way back)
+    let from: UnitPoint? = still || move != .deeper ? nil : pressedAt(), into = move == .back && !still ? layers.first { $0.id == was }?.from : nil
+    stage.from = nil
     quietly {
       layers.removeAll { $0.id == path }
       switch move {
-      case .deeper: layers.append(Layer(id: path, x: 1, seen: 1))
-      case .back: layers.insert(Layer(id: path, x: Self.aside, seen: 0), at: layers.firstIndex { $0.id == was } ?? layers.endIndex)
+      case .deeper: layers.append(from == nil ? Layer(id: path, x: 1, seen: 1) : Layer(id: path, from: from, size: 0.62, x: 0, seen: 0))
+      case .back: layers.insert(Layer(id: path, x: into == nil ? Self.aside : 0, seen: 0), at: layers.firstIndex { $0.id == was } ?? layers.endIndex)
       case .across, .none: layers.append(Layer(id: path, x: 0, seen: 0))
       }
     }
@@ -185,7 +214,13 @@ struct OwnPages: View {
       withAnimation(move == .deeper || move == .back ? Animation.page : .easeInOut(duration: 0.24)) {
         for i in layers.indices where layers[i].id != path && layers[i].id != was { layers[i].seen = 0 }
         put(path, 0, 1)
-        put(was, move == .deeper ? Self.aside : move == .back ? 1 : 0, move == .back ? 1 : 0)
+        if from != nil {
+          put(was, 0, 0)
+        } else if into != nil {
+          put(was, 0, 0, size: 0.62)
+        } else {
+          put(was, move == .deeper ? Self.aside : move == .back ? 1 : 0, move == .back ? 1 : 0)
+        }
         front = path
         stage.clear()
       } completion: {
@@ -200,10 +235,17 @@ struct OwnPages: View {
     if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.ScreenChanged().post() }
   }
 
-  private func put(_ path: String, _ x: Double, _ seen: Double) {
+  /// Where on the screen what was just pressed is.
+  private func pressedAt() -> UnitPoint? {
+    guard let rect = stage.from, let all = Screen.window?.bounds, all.width > 0, all.height > 0 else { return nil }
+    return UnitPoint(x: min(1, max(0, rect.midX / all.width)), y: min(1, max(0, rect.midY / all.height)))
+  }
+
+  private func put(_ path: String, _ x: Double, _ seen: Double, size: Double = 1) {
     guard let i = layers.firstIndex(where: { $0.id == path }) else { return }
     layers[i].x = x
     layers[i].seen = seen
+    layers[i].size = size
   }
 
   /// Only the one in front is seen, and only so many are kept: those they could still go back to.
@@ -213,6 +255,7 @@ struct OwnPages: View {
       let isFront = layers[i].id == front
       layers[i].x = isFront ? 0 : Self.aside
       layers[i].seen = isFront ? 1 : 0
+      layers[i].size = 1
     }
     if let at = layers.firstIndex(where: { $0.id == front }), at != layers.count - 1 {
       let its = layers.remove(at: at)
@@ -307,45 +350,49 @@ struct OwnPages: View {
   }
 }
 
-/// The back button and the corner’s acts, over the valley or over a sheet that’s come up under them, and what keeps words that are
-/// scrolled up from running into the clock.
+/// The back button and the corner’s acts, over the lake or over frost, and what softens words that are scrolled up under them.
 private struct TopBar: View {
   let paper: Paper?
   let look: Paper.Look
   let back: BackWay?
   @EnvironmentObject private var stage: Stage
-  @Environment(\.colorScheme) private var scheme
-
-  private var isOver: Bool { look == .full || look == .strip && !stage.sheetUp }
 
   var body: some View {
     PageTop(paper: paper, back: back)
       .opacity(PageTop.has(paper, back: back != nil) ? 1 : 0)
-      .environment(\.paperLook, isOver ? .full : look)
-      .environment(\.colorScheme, isOver ? ColorScheme.dark : scheme)
-      .background(alignment: .top) { shade }
-  }
-
-  private var shade: some View {
-    let night = Color(red: 0.043, green: 0.063, blue: 0.149)
-    let much: Double = look == .full ? stage.veil : look == .strip && !stage.sheetUp ? 0 : 1
-    let colour = look == .full ? night.opacity(0.7) : Look.ground
-    return LinearGradient(stops: [.init(color: colour, location: 0), .init(color: colour, location: 0.55), .init(color: colour.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-      .padding(.horizontal, -200)
-      .ignoresSafeArea(.container, edges: .top)
-      .opacity(much)
-      .animation(.easeOut(duration: 0.18), value: much)
-      .allowsHitTesting(false)
+      .environment(\.paperLook, look)
+      .background(alignment: .top) {
+        GeometryReader { room in
+          SoftEdge(edge: .top, height: room.size.height + room.safeAreaInsets.top + 16)
+            .offset(y: -room.safeAreaInsets.top)
+        }
+        .opacity(min(1, stage.veil * 1.6))
+        .animation(.easeOut(duration: 0.18), value: stage.veil)
+        .allowsHitTesting(false)
+      }
   }
 }
 
-/// White over the valley; as the phone has it over a sheet.
+/// The same behind the menu: always on a list, and over the lake only once they’ve scrolled.
+private struct SoftFeet: View {
+  let look: Paper.Look
+  let height: CGFloat
+  @EnvironmentObject private var stage: Stage
+
+  var body: some View {
+    SoftEdge(edge: .bottom, height: height)
+      .opacity(look == .full ? stage.veil : 1)
+      .animation(.easeOut(duration: 0.18), value: stage.veil)
+  }
+}
+
+/// White over the lake, which is always a little darker up there; dark once a light page is scrolled up under the clock.
 private struct ClockWords: View {
   let isOver: Bool
   let scheme: ColorScheme
   @EnvironmentObject private var stage: Stage
 
-  private var isWhite: Bool { isOver && !stage.sheetUp }
+  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp) }
 
   var body: some View {
     Color.clear

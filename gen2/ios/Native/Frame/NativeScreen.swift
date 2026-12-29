@@ -21,6 +21,8 @@ struct NativeScreen: View {
 
   private var isTroubled: Bool { if case .trouble = web.state { return true } else { return false } }
   private var covers: Bool { native.isOn && !isTroubled && whole != native.path && (native.paper != nil || native.isComing) }
+  /// The web page is see-through, so the lake and its frost are behind it as they are behind the app’s own.
+  private var isUnder: Bool { native.isOn && native.isClear && !isTroubled }
   /// Just opened, and the page hasn’t said who’s here.
   private var opens: Bool {
     native.isOn && isKnown && !began && !isSlow && !isTroubled && native.whose == nil && NativePaths.has(native.path)
@@ -36,7 +38,8 @@ struct NativeScreen: View {
 
   private var window: some View {
     ZStack {
-      WebScreen(web: web, isCovered: covers || opens)
+      if isUnder { Backdrop(scene: native.papers["/"]?.scene, look: .plain, rests: covers) }
+      WebScreen(web: web, isCovered: covers || opens, isClear: isUnder)
       if (began || covers) && native.isOn {
         OwnPages(native: native, shows: covers)
           // (somebody else: nothing the last person had opened or typed stays)
@@ -56,6 +59,7 @@ struct NativeScreen: View {
     }
     .environmentObject(native)
     .environmentObject(Stage.shared)
+    .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
     .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
     .animation(.easeInOut(duration: 0.25), value: opens)
     .onReceive(Stage.shared.$whole) { now in whole = now }

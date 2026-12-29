@@ -53,6 +53,8 @@ struct Act: Codable, Equatable, Identifiable {
   var href: String?
   var sure: Sure?
   var off: Bool?
+  /// It opens these, as a menu, and does nothing itself.
+  var acts: [Act]?
 }
 
 struct Face: Codable, Equatable {
@@ -90,6 +92,8 @@ struct ListPart: Codable, Equatable {
   var rows: [PaperRow]
   var end: Act?
   var fold: String?
+  /// One letter of a long list, which the page’s edge has a way straight to.
+  var letter: Bool?
 }
 struct SayPart: Codable, Equatable {
   var text: String
@@ -110,15 +114,21 @@ struct LinePart: Codable, Equatable {
   var points: [Double?]
   var says: String
   var ends: [String]?
+  /// From here on it’s what’s to come, and dotted: which of the points.
+  var ahead: Int?
 }
 struct BarsPart: Codable, Equatable {
   struct Bar: Codable, Equatable {
     var name: String
     var value: String
     var part: Double
+    /// Still to come: planned, and not done.
+    var ahead: Bool?
   }
   var title: String?
   var rows: [Bar]
+  /// Side by side, standing up: the days of a week.
+  var stand: Bool?
 }
 struct ActsPart: Codable, Equatable { var acts: [Act] }
 struct ChoosePart: Codable, Equatable {
@@ -177,6 +187,9 @@ struct DaysPart: Codable, Equatable {
     var glyph: String?
     var high: String?
     var low: String?
+    /// How warm and how cold, each 0 to 1 of all the days there are.
+    var from: Double?
+    var to: Double?
   }
   var items: [Day]
   var on: String?
@@ -186,6 +199,67 @@ struct MapPart: Codable, Equatable {
   var says: String
   var fly: Bool?
   var heights: [Double]?
+}
+/// The day’s things with a time, along the sun’s own way over the lake.
+struct ArcPart: Codable, Equatable {
+  struct Bead: Codable, Equatable, Identifiable {
+    var id: String
+    /// Hours after midnight.
+    var at: Double
+    var time: String
+    var title: String
+    var detail: String?
+    var glyph: String?
+    var face: Face?
+    var href: String
+  }
+  var items: [Bead]
+}
+/// A few places, each with the one thing worth knowing about it.
+struct TilesPart: Codable, Equatable {
+  struct Tile: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var glyph: String
+    var value: String?
+    var detail: String?
+    var href: String
+    /// The lake as it is now, behind it.
+    var lake: Bool?
+    /// A small line, or how much of a ring, 0 to 1.
+    var line: [Double]?
+    var ring: Double?
+  }
+  var items: [Tile]
+}
+/// Things as they look, side by side to be pushed along.
+struct CardsPart: Codable, Equatable {
+  struct Card: Codable, Equatable, Identifiable {
+    var id: String
+    var title: String
+    var detail: String?
+    var glyph: String
+    var pic: String?
+    /// The first of what’s written in it, a line each.
+    var words: [String]?
+    /// The shape of a route, encoded, five places.
+    var line: String?
+    var href: String
+  }
+  var title: String?
+  var items: [Card]
+}
+/// The few they’re in touch with most.
+struct FacesPart: Codable, Equatable {
+  struct One: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var face: Face
+    /// They’re there now.
+    var on: Bool?
+    var href: String
+  }
+  var items: [One]
 }
 struct PeaksPart: Codable, Equatable {
   var top: String
@@ -197,6 +271,7 @@ struct Part: Decodable, Equatable, Identifiable {
   enum What: Equatable {
     case list(ListPart), say(SayPart), figures(FiguresPart), line(LinePart), bars(BarsPart), acts(ActsPart), choose(ChoosePart), field(FieldPart)
     case talk(TalkPart), hours(HoursPart), days(DaysPart), map(MapPart), peaks(PeaksPart), breathe, other
+    case arc(ArcPart), tiles(TilesPart), cards(CardsPart), faces(FacesPart)
   }
   let id: String
   let what: What
@@ -226,6 +301,10 @@ struct Part: Decodable, Equatable, Identifiable {
     case "map": what = .map(try MapPart(from: decoder))
     case "peaks": what = .peaks(try PeaksPart(from: decoder))
     case "breathe": what = .breathe
+    case "arc": what = .arc(try ArcPart(from: decoder))
+    case "tiles": what = .tiles(try TilesPart(from: decoder))
+    case "cards": what = .cards(try CardsPart(from: decoder))
+    case "faces": what = .faces(try FacesPart(from: decoder))
     default: what = .other
     }
   }
