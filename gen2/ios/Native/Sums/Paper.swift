@@ -344,7 +344,7 @@ struct Paper: Decodable, Equatable {
 /// The paths the app has pages of its own for. Everything else is the web page.
 enum NativePaths {
   static let all = [
-    "/", "/week", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
+    "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
     "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.

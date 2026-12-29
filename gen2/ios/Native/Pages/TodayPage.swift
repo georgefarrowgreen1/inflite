@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The day: what’s said of it, its things along the sun’s way over the lake, and the one that’s next. The sun’s dragged through the hours, and
+/// The day, today or any other: what’s said of it, its things along the sun’s way over the lake, and the one that’s next. The sun’s dragged through the hours, and
 /// what’s said and what’s next go with it. The rest of the day is under that.
 struct TodayPage: View {
   private let paper: Paper
@@ -17,6 +17,9 @@ struct TodayPage: View {
     var high: CGFloat = 844
     var top: CGFloat = 99
   }
+
+  /// Any other day has the same page, and no “now” on it: the sun waits at the hour the page says.
+  private var isToday: Bool { paper.at == "/" }
 
   init(_ paper: Paper) { self.paper = paper }
 
@@ -60,8 +63,8 @@ struct TodayPage: View {
   private func arc(_ day: TodayParts, _ then: ArcPart.Bead?) -> some View {
     let scene = paper.scene, skies = scene?.hours ?? []
     return SunArc(
-      items: day.beads, skies: skies, up: scene?.up, down: scene?.down, now: scene?.now.at ?? Self.clockNow, celsius: ArcSums.isCelsius(day.warmths, skies),
-      then: then.map { "then \($0.title)" }, rise: rise, hour: $hour)
+      items: day.beads, skies: skies, up: scene?.up, down: scene?.down, now: scene?.now.at ?? (isToday ? Self.clockNow : 12), celsius: ArcSums.isCelsius(day.warmths, skies),
+      then: then.map { "then \($0.title)" }, rise: rise, isToday: isToday, hour: $hour)
   }
 
   /// With no weather there’s no hour in the page either, so the sun’s where the phone’s own clock has it.
@@ -87,9 +90,9 @@ struct TodayPage: View {
   private var nowButton: some View {
     HStack {
       Spacer(minLength: 0)
-      Button { withAnimation(still ? nil : Animation.page) { hour = nil } } label: { Chip(label: "Now", isOn: false) }
+      Button { withAnimation(still ? nil : Animation.page) { hour = nil } } label: { Chip(label: isToday ? "Now" : "Whole day", isOn: false) }
         .buttonStyle(Pressing())
-        .accessibilityHint("Back to how it is now")
+        .accessibilityHint(isToday ? "Back to how it is now" : "Back to all of the day")
     }
     .transition(.opacity)
   }

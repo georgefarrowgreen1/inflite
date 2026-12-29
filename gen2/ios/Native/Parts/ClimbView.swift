@@ -76,7 +76,7 @@ struct ClimbView: View {
           ClimbTag(item: here)
             .alignmentGuide(.leading) { d in d.width / 2 }
             .alignmentGuide(.top) { d in d.height + 16 }
-            .offset(x: min(max(place.x, 82), max(82, room.size.width - 82)), y: place.y)
+            .offset(x: min(max(place.x, 96), max(96, room.size.width - 96)), y: place.y)
         }
         Circle()
           .fill(Color.white)

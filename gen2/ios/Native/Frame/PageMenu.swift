@@ -27,7 +27,7 @@ struct PageMenu: View {
   /// Which of the three a page belongs to. Ask is none of them.
   static func place(_ path: String) -> String {
     if path.hasPrefix("/people") { return "/people" }
-    if path == "/" || path == "/week" || path.hasPrefix("/settings") || path.hasPrefix("/day") { return "/" }
+    if path == "/" || path.hasPrefix("/week") || path.hasPrefix("/settings") || path.hasPrefix("/day") { return "/" }
     return path == "/ask" ? "" : "/library"
   }
   /// The two that are lists have what’s next over the menu.

@@ -17,6 +17,8 @@ struct SunArc: View {
   let then: String?
   /// From its top to its lower end.
   let rise: CGFloat
+  /// Any other day has all of its things still to come, and an hour to go back to in place of now.
+  var isToday = true
   @Binding var hour: Double?
 
   @State private var holds = false
@@ -72,7 +74,7 @@ struct SunArc: View {
   // MARK: - The day’s things
 
   private func beads(_ arc: ArcSums, _ sun: CGPoint, _ tag: CGPoint) -> some View {
-    let places = arc.beads(items.map(\.at), now: now)
+    let places = arc.beads(items.map(\.at), now: isToday ? now : ArcSums.first)
     let its = (x: Double(sun.x - Self.side), y: Double(sun.y - Self.over))
     let words = (x: Double(tag.x - Self.side), y: Double(tag.y - Self.over), wide: warmth == nil ? 36.0 : 50.0, high: 17.0)
     return ForEach(places.filter { $0.at < items.count }, id: \.at) { place in
@@ -106,7 +108,7 @@ struct SunArc: View {
         @unknown default: break
         }
       }
-      .accessibilityAction(named: "Back to now") { goBack() }
+      .accessibilityAction(named: isToday ? "Back to now" : "Back to the whole day") { goBack() }
   }
 
   private func drag(_ x: CGFloat, _ arc: ArcSums) {

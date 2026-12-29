@@ -18,3 +18,6 @@ test('in glass: how warm each day is beside the others, and the + is a menu; an 
   const days = Array.from({ length: 7 }, (_, i) => day(i)); days[5]!.weather!.day!.high = 21.6; days[6]!.weather!.day!.low = 9.6; const p = paper(days, { glassy: true }), d = of(p, 'days')[0]!.items; assert.deepEqual(d.map((x) => [x.from, x.to]), [[undefined, undefined], [undefined, undefined], [undefined, undefined], [0, .58], [0, .58], [0, 1], [.45, .58]]);
   assert.equal(p.acts![0]!.acts!.length, 7); const old = paper(days); assert.ok(of(old, 'days')[0]!.items.every((x) => x.from === undefined)); assert.equal(old.acts![0]!.acts, undefined); assert.ok(of(paper(days, { glassy: true, bare: true }), 'days')[0]!.items.every((x) => x.from === undefined && !x.high));
 });
+test('any other week is said by name, and leads back to this one', () => {
+  const p = weekPaper({ from: addDays(FROM, 7), days: Array.from({ length: 7 }, (_, i) => ({ ...day(i + 7), weather: null })), now: Date.parse(at(TODAY, '12:00')), today: TODAY, zone: ZONE, missing: [], notes: [], glassy: true }); assert.deepEqual([p.title, p.says], ['Next week', '19 to 25 October. Nothing planned.']); assert.equal(of(p, 'days')[0]!.on, '2026-10-19'); assert.deepEqual(of(p, 'acts')[0]!.acts.map((x) => x.href), ['/week', '/week/2026-10-26', '/month']);
+});

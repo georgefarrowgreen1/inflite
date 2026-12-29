@@ -66,7 +66,7 @@ export interface Paper {
 }
 
 /** The paths the app has pages of its own for. Anything else is this page. `:id` is one part of a path. */
-export const NATIVE = ['/', '/week', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra', '/astra/ride'] as const;
+export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra', '/astra/ride'] as const;
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

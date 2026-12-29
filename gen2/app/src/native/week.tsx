@@ -4,7 +4,7 @@ import { mondayOf } from '../parts/days.ts';
 import { useDays } from '../parts/days.tsx';
 import { useNow } from '../parts/now.ts';
 import { lacking } from '../parts/week.ts';
-import { addDays } from '../parts/words.ts';
+import { addDays, isDay } from '../parts/words.ts';
 import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
 import { glassy } from './here.ts';
@@ -14,10 +14,10 @@ import { ofDay, sceneOf, weekOf } from './scene.ts';
 import { weekPaper } from './week-paper.ts';
 import { usePaper, useShellSaid } from './wires.tsx';
 
-const Week: Maker = ({ at, query, say }) => {
-  const clock = useNow(), { now, today, zone } = clock, from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), shell = useShellSaid(at), days = r.data?.days ?? [], bare = !!me.value?.day?.off.includes('weather'), up = { href: '/', label: 'Today' };
-  const seven = bare ? undefined : weekOf(from, days), scene = seven && sceneOf(ofDay(days.find((d) => d.date === today), r.at || now, me.value?.home?.lat), 'shore', now, { days: seven });
-  const paper = !me.value || Object.keys(query).length ? null : r.data ? weekPaper({ from, days, now, today, zone, bare, glassy: glassy(), missing: lacking(r.data.missing), notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}) }) : r.error && !r.waiting ? lost('This week', r.error, online.value, { up }) : undefined;
-  usePaper(say, paper, { ...addDoes({ over: { day: today } }), [AGAIN]: () => r.refresh() }); return null;
+const Week: Maker = ({ at, id, query, say }) => {
+  const clock = useNow(), { now, today, zone } = clock, asked = id ?? today, ok = isDay(asked), from = mondayOf(ok ? asked : today), here = from === mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), shell = useShellSaid(at), home = useDays({ from: mondayOf(today), to: addDays(mondayOf(today), 7) }), days = r.data?.days ?? [], bare = !!me.value?.day?.off.includes('weather'), up = { href: '/', label: 'Today' };
+  const seven = bare ? undefined : weekOf(from, days), scene = seven && sceneOf(ofDay(home.data?.days.find((d) => d.date === today), home.at || now, me.value?.home?.lat), 'shore', now, { days: seven });
+  const paper = !me.value || !ok || Object.keys(query).length ? null : r.data ? weekPaper({ from, days, now, today, zone, bare, glassy: glassy(), missing: lacking(r.data.missing), notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}) }) : r.error && !r.waiting ? lost(here ? 'This week' : 'That week', r.error, online.value, { up }) : undefined;
+  usePaper(say, paper, { ...addDoes({ over: { day: here ? today : from } }), [AGAIN]: () => r.refresh() }); return null;
 };
 export default Week;

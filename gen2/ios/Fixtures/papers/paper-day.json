@@ -1,0 +1,608 @@
+{
+ "at": "/day/2026-10-16",
+ "title": "Tomorrow",
+ "says": "Friday 16 October. Starts at 07:30 with Swim.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 7.5,
+   "cloud": 0.45,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 12,
+   "temp": 7.5576465376942
+  },
+  "month": 9.48,
+  "up": 7.43,
+  "down": 18.02,
+  "moon": 0.17,
+  "hours": [
+   {
+    "at": 0,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 1,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 2,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 3,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 4,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 5,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 6,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 6
+   },
+   {
+    "at": 7,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 7.5576465376942
+   },
+   {
+    "at": 8,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 9.037186173822906
+   },
+   {
+    "at": 9,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 10.364428613011135
+   },
+   {
+    "at": 10,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 11.472820377276209
+   },
+   {
+    "at": 11,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 12.306782075316935
+   },
+   {
+    "at": 12,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 12.824495385272765
+   },
+   {
+    "at": 13,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 13
+   },
+   {
+    "at": 14,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 12.824495385272765
+   },
+   {
+    "at": 15,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 12.306782075316935
+   },
+   {
+    "at": 16,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 11.472820377276209
+   },
+   {
+    "at": 17,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 10.364428613011137
+   },
+   {
+    "at": 18,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 9.037186173822908
+   },
+   {
+    "at": 19,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 7.557646537694199
+   },
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 6.000000000000001
+   },
+   {
+    "at": 21,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 4.442353462305803
+   },
+   {
+    "at": 22,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 2.962813826177094
+   },
+   {
+    "at": 23,
+    "cloud": 0.9,
+    "rain": 1.2,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 1.6355713869888628
+   }
+  ]
+ },
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:event",
+     "label": "Event",
+     "glyph": "calendar"
+    },
+    {
+     "id": "add:todo",
+     "label": "To-do",
+     "glyph": "check"
+    },
+    {
+     "id": "add:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "add:list",
+     "label": "List",
+     "glyph": "list"
+    },
+    {
+     "id": "add:files",
+     "label": "File or scan",
+     "glyph": "file"
+    },
+    {
+     "id": "add:route",
+     "label": "Route",
+     "glyph": "route"
+    },
+    {
+     "id": "add:trip",
+     "label": "Trip",
+     "glyph": "trip"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "arc",
+   "k": "arc",
+   "items": [
+    {
+     "id": "Swim",
+     "at": 7.5,
+     "time": "07:30",
+     "title": "Swim",
+     "glyph": "pin",
+     "href": "/item/Swim"
+    },
+    {
+     "id": "Lunch",
+     "at": 13,
+     "time": "13:00",
+     "title": "Lunch",
+     "face": {
+      "id": "per_sam",
+      "name": "Sam"
+     },
+     "href": "/item/Lunch"
+    },
+    {
+     "id": "Choir",
+     "at": 19,
+     "time": "19:00",
+     "title": "Choir",
+     "glyph": "clock",
+     "href": "/item/Choir"
+    }
+   ]
+  },
+  {
+   "id": "next",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Swim",
+     "title": "Swim",
+     "end": "07:30",
+     "href": "/item/Swim",
+     "glyph": "pin"
+    }
+   ]
+  },
+  {
+   "id": "later",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Lunch",
+     "title": "Lunch",
+     "end": "13:00",
+     "href": "/item/Lunch",
+     "face": {
+      "id": "per_sam",
+      "name": "Sam"
+     }
+    },
+    {
+     "id": "Choir",
+     "title": "Choir",
+     "end": "19:00",
+     "href": "/item/Choir",
+     "glyph": "clock"
+    }
+   ],
+   "title": "Later tomorrow"
+  },
+  {
+   "id": "to-do",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Post the parcel",
+     "title": "Post the parcel",
+     "href": "/item/Post%20the%20parcel",
+     "tick": {
+      "id": "tick:Post the parcel",
+      "on": false
+     }
+    }
+   ],
+   "title": "1 to do"
+  },
+  {
+   "id": "sky",
+   "k": "list",
+   "rows": [
+    {
+     "id": "sky",
+     "title": "Rain from 17:00",
+     "detail": "High 13°.",
+     "glyph": "rain",
+     "end": "13°",
+     "href": "/weather"
+    }
+   ]
+  },
+  {
+   "id": "hours",
+   "k": "hours",
+   "items": [
+    {
+     "at": 0,
+     "time": "00:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 1,
+     "time": "01:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 2,
+     "time": "02:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 3,
+     "time": "03:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 4,
+     "time": "04:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 5,
+     "time": "05:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 6,
+     "time": "06:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "6°"
+    },
+    {
+     "at": 7,
+     "time": "07:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "8°"
+    },
+    {
+     "at": 8,
+     "time": "08:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "9°"
+    },
+    {
+     "at": 9,
+     "time": "09:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "10°"
+    },
+    {
+     "at": 10,
+     "time": "10:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "11°"
+    },
+    {
+     "at": 11,
+     "time": "11:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "12°"
+    },
+    {
+     "at": 12,
+     "time": "12:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "13°"
+    },
+    {
+     "at": 13,
+     "time": "13:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "13°"
+    },
+    {
+     "at": 14,
+     "time": "14:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "13°"
+    },
+    {
+     "at": 15,
+     "time": "15:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "12°"
+    },
+    {
+     "at": 16,
+     "time": "16:00",
+     "glyph": "part",
+     "says": "Partly cloudy",
+     "temp": "11°"
+    },
+    {
+     "at": 17,
+     "time": "17:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "10°",
+     "rain": "80%"
+    },
+    {
+     "at": 18,
+     "time": "18:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "9°",
+     "rain": "80%"
+    },
+    {
+     "at": 19,
+     "time": "19:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "8°",
+     "rain": "80%"
+    },
+    {
+     "at": 20,
+     "time": "20:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "6°",
+     "rain": "80%"
+    },
+    {
+     "at": 21,
+     "time": "21:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "4°",
+     "rain": "80%"
+    },
+    {
+     "at": 22,
+     "time": "22:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "3°",
+     "rain": "80%"
+    },
+    {
+     "at": 23,
+     "time": "23:00",
+     "glyph": "rain",
+     "says": "Rain",
+     "temp": "2°",
+     "rain": "80%"
+    }
+   ]
+  },
+  {
+   "id": "whole",
+   "k": "list",
+   "rows": [
+    {
+     "id": "Half-term",
+     "title": "Half-term",
+     "href": "/item/Half-term",
+     "glyph": "day"
+    }
+   ],
+   "title": "All day"
+  },
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "before",
+     "label": "Today",
+     "glyph": "back",
+     "href": "/"
+    },
+    {
+     "id": "after",
+     "label": "Saturday",
+     "glyph": "next",
+     "href": "/day/2026-10-17"
+    },
+    {
+     "id": "week",
+     "label": "Week",
+     "glyph": "calendar",
+     "href": "/week/2026-10-16"
+    }
+   ]
+  }
+ ]
+}

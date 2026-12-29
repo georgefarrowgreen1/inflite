@@ -43,7 +43,11 @@ private struct OwnPageOfOne: View {
   let paper: Paper
 
   var body: some View {
-    if paper.at.hasPrefix("/fitness/routes/") {
+    if paper.at.hasPrefix("/day/") {
+      TodayPage(paper)
+    } else if paper.at.hasPrefix("/week/"), paper.look == .full {
+      WeekPage(paper)
+    } else if paper.at.hasPrefix("/fitness/routes/") {
       RoutePage(paper)
     } else if paper.at.hasPrefix("/people/") {
       ChatPage(paper)

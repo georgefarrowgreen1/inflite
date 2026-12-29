@@ -11,6 +11,8 @@ import { ofDay, sceneOf } from './scene.ts';
 
 /** Whether the app has the glass look, and the parts of a page that came with it (paper.ts). */
 export const glassy = (): boolean => (hello.value?.can.native ?? 0) >= 2;
+/** Whether it draws any day and any week, and not only this one. An older app shows the web's own page for those. */
+export const daily = (): boolean => (hello.value?.can.native ?? 0) >= 3;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

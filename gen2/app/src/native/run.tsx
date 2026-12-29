@@ -9,7 +9,7 @@ import { load, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { at, back } from '../router.ts';
 import { coverOf } from './cover.ts';
-import { glassy } from './here.ts';
+import { daily, glassy } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
@@ -57,7 +57,7 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
 }
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }
 function One({ url, shows }: { url: string; shows: boolean }) {
-  const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && PAGES[f.way], live = useRef(true);
+  const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && PAGES[f.way], live = useRef(true);
   useEffect(() => { live.current = true; ready.delete(path); if (!open) { none(path); return; } void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => none(path)); return () => { live.current = false; ready.delete(path); if (early?.path === path) forget(); }; }, [path, open]);
   if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d) => { if (live.current) said(path, p, d); }} /></Safe>;
 }

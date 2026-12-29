@@ -5,7 +5,9 @@ import type { Maker } from './made.ts';
 
 export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ default: Maker }>>> = {
   '/': () => load.quietly(() => import('./today.tsx')),
+  '/day/:id': () => load.quietly(() => import('./day.tsx')),
   '/week': () => load.quietly(() => import('./week.tsx')),
+  '/week/:id': () => load.quietly(() => import('./week.tsx')),
   '/weather': () => load.quietly(() => import('./weather.tsx')),
   '/fitness': () => load.quietly(() => import('./fitness.tsx')),
   '/fitness/season': () => load.quietly(() => import('./season.tsx')),
