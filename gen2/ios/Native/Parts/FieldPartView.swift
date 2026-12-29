@@ -40,7 +40,7 @@ struct FieldPartView: View {
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 8) {
-      TextField(part.hint, text: $typed, axis: .vertical)
+      TextField(part.hint, text: $typed, prompt: Text(part.hint).foregroundStyle(Ink.soft), axis: .vertical)
         .lineLimit(1...5)
         .font(.body)
         .foregroundStyle(Ink.main)
@@ -73,6 +73,8 @@ struct FieldPartView: View {
           Glyph("send", size: 20).foregroundStyle(sends == nil ? AnyShapeStyle(Ink.soft) : AnyShapeStyle(Look.onLime))
         }
       }
+      // (its round stays the size it is, so what's in it stops growing before it would fill it)
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       .frame(width: 38, height: 38)
       .animation(still ? nil : Animation.small, value: sends == nil)
       .padding(5)
