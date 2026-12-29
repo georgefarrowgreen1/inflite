@@ -10,6 +10,8 @@ declare global { var home: Home }
 const root = resolve(import.meta.dirname, '../..'), src = join(root, 'app/src'), HOME = 'https://in.example', EARLY = 'https://2.in.example', LIST = '/library?kind=note';
 /** What each file to come gives, once `made` names it. */
 const PRETEND: Record<string, string> = {
+  // (the iPhone app's own Library asks its screen for more than is pretended here)
+  'native/library.tsx': `export default () => null;`,
   'screens/contact.tsx': `export default made('contact') && (() => <Title title="Write to us" />);`, 'screens/stayed.tsx': `export default made('stayed') && (({ params }) => <Title title={'Left: ' + params.what} />);`,
   'screens/welcome.tsx': `export default ({ params }) => <Title title={'The way in: ' + params.step} />;`, 'screens/leaving.tsx': `export default made('leaving') && (() => <Title title="Your account goes on 5 January" />);`,
   'screens/library.tsx': `export default () => <Title title="Library" />;`, 'screens/note.tsx': `export default ({ params }) => <Title title={'Note ' + params.id} />;`, 'screens/item.tsx': `export default ({ params }) => <Title title={'Item ' + params.id} />;`,
