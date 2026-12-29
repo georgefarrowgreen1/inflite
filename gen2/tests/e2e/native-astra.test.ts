@@ -23,3 +23,7 @@ test('the garage: the bike and rider to draw, turned about, and what they’ve c
 test('each of the others, all of it read', { timeout: 100_000 }, async () => {
   for (const area of ['Ride', 'Devices', 'Display']) { let x = await paper(GARAGE); const c = choice(x, 'Ride settings'); await press(GARAGE, c.id, c.of(area)); x = await paper(GARAGE, (y) => all(y.parts).some((q) => q.k === 'choose' && q.label === 'Ride settings' && q.items.find((i) => i.id === q.on)?.label === area)); whole(x); assert.ok(x.parts.length > 2); assert.ok(acts(x).some((b) => b.kind === 'go'), 'nothing to set off with'); }
 });
+test('setting off gives the screen to the ride, and its own way back leaves the setting up', { timeout: 110_000 }, async () => {
+  const p = m.page; await p.evaluate(() => pretend.says({ t: 'back' })); await p.waitForFunction(() => !document.querySelector('dialog.as-studio[open]')); await go(p, RIDE); const x = await paper(RIDE, (y) => y.acts?.[0]?.kind === 'go'); assert.equal(x.title, 'Set up ride');
+  await press(RIDE, x.acts![0]!.id); await p.waitForFunction((at) => pretend.papers[at] === null && !document.querySelector('dialog.as-studio[open]'), RIDE, { timeout: 60_000 }); await p.waitForTimeout(1500); assert.equal(await p.evaluate((at) => pretend.papers[at], RIDE), null);
+});
