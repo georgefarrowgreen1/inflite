@@ -120,7 +120,7 @@ private struct ValleyCanvasView: UIViewRepresentable {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     sky.colors = SceneSums.gradient(s).map { UIColor(red: CGFloat($0.x), green: CGFloat($0.y), blue: CGFloat($0.z), alpha: 1).cgColor }
-    sky.locations = [0, 0.25, 0.42, 0.5, 0.6, 1]
+    sky.locations = [0, 0.3, 0.55, 0.66, 0.72, 1]
     CATransaction.commit()
   }
 

@@ -49,7 +49,7 @@ enum Glow {
 struct GlyphTile: View {
   private let glyph: String
   private let isLate: Bool
-  @ScaledMetric(relativeTo: .body) private var size: CGFloat
+  @ScaledMetric private var size: CGFloat
 
   init(_ glyph: String, size: CGFloat = 32, isLate: Bool = false) {
     self.glyph = glyph

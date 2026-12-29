@@ -260,11 +260,11 @@ enum SceneSums {
   }
   private static let stands: [Stand] = [
     Stand(-14, V3(0.0035, 0.0063, 0.0186), V3(0.0120, 0.0168, 0.0405), V3(0.085, 0.11, 0.165), V3(0.004, 0.003, 0.006), 4.3),
-    Stand(-10, V3(0.0042, 0.0058, 0.0205), V3(0.0160, 0.0165, 0.0400), V3(0.02, 0.02, 0.04), V3(0.082, 0.029, 0.040), 3.9),
+    Stand(-10, V3(0.0042, 0.0058, 0.0205), V3(0.0160, 0.0165, 0.0400), V3(0.02, 0.02, 0.04), V3(0.082, 0.029, 0.040), 3.6),
     Stand(-6, V3(0.0088, 0.0100, 0.0370), V3(0.050, 0.035, 0.064), V3(0.02, 0.02, 0.04), V3(0.42, 0.130, 0.085), 3.0),
     Stand(-3, V3(0.024, 0.025, 0.086), V3(0.20, 0.095, 0.110), V3(0.40, 0.12, 0.05), V3(1.05, 0.31, 0.105), 1.9),
     Stand(0, V3(0.076, 0.074, 0.235), V3(0.80, 0.37, 0.29), V3(2.2, 0.62, 0.18), V3(2.3, 0.70, 0.19), 0.94),
-    Stand(5, V3(0.105, 0.150, 0.430), V3(0.92, 0.57, 0.42), V3(3.7, 1.55, 0.60), V3(1.7, 0.72, 0.24), 0.80),
+    Stand(5, V3(0.105, 0.150, 0.430), V3(0.92, 0.57, 0.42), V3(3.8, 1.42, 0.46), V3(1.7, 0.72, 0.24), 0.80),
     Stand(15, V3(0.092, 0.235, 0.640), V3(0.54, 0.74, 0.96), V3(3.7, 3.0, 2.25), V3(0.5, 0.40, 0.28), 0.74),
     Stand(50, V3(0.070, 0.215, 0.660), V3(0.44, 0.70, 1.05), V3(4.2, 3.9, 3.45), V3(0.3, 0.28, 0.24), 0.72),
   ]
@@ -274,8 +274,8 @@ enum SceneSums {
   static func light(_ hours: Double, up: Double, down: Double, top: Double, polar: Double = 0) -> ValleyLight {
     var t = hours.truncatingRemainder(dividingBy: 24)
     if t < 0 { t += 24 }
-    // (where it sets after midnight, the small hours still belong to the day before)
-    if t < up - 2, t + 24 < down + 2 { t += 24 }
+    // (the small hours belong to whichever’s nearer: the evening before, or the morning)
+    if t < up, t + 24 - down < up - t { t += 24 }
     let whole = max(0.01, down - up)
     var high = t < up ? (t - up) * sinking : t > down ? (down - t) * sinking : sin(Double.pi * (t - up) / whole) * top
     if polar != 0 {
@@ -520,11 +520,20 @@ enum SceneSums {
     let l = light(s)
     let k = clamp((s.cloud - 0.35) / 0.65)
     let dull = k * k * (3 - 2 * k)
-    let grey = { (c: V3, n: Double) -> V3 in mix(c, V3(0.79, 0.92, 1.31) * (dot(c, V3(0.3, 0.5, 0.2)) * mix(1, 0.8, n)), n) }
+    let grey = { (c: V3, much: Double) -> V3 in
+      let n = much * (1 - 0.55 * l.dusk)
+      return mix(c, V3(0.79, 0.92, 1.31) * (dot(c, V3(0.3, 0.5, 0.2)) * mix(1, 0.8, n)), n)
+    }
     let horizon = grey(l.horizon, dull * 0.85) * (1 - s.rain * 0.30)
     let zenith = mix(grey(l.zenith, dull * 0.8), horizon, dull * 0.6) * (1 - s.rain * 0.22)
-    return [0.5, 0.25, 0.08, 0, -0.12, -0.5].map { y in
-      tone(mix(horizon, zenith, 1 - exp(-abs(y) * 3.6)) * (y < 0 ? 0.72 : 1), l.exposure)
+    // (what the sun left along the bottom, as the drawn sky has it)
+    let left = l.dusk * (1 - dull * 0.8) * 0.7
+    let rose = V3(0.060, 0.022, 0.066)
+    return [0.5, 0.25, 0.08, 0, -0.12, -0.5].map { (y: Double) -> V3 in
+      let high = abs(y)
+      let sky: V3 = mix(horizon, zenith, 1 - exp(-high * 3.6))
+      let glow: V3 = l.glow * (exp(-high * 9) * 0.55) + rose * exp(-high * 4.2)
+      return tone((sky + glow * left) * (y < 0 ? 0.72 : 1), l.exposure)
     }
   }
 }

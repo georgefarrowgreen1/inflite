@@ -108,10 +108,13 @@ enum Room { static let side: CGFloat = 16; static let card: CGFloat = 16; static
 
 Room for the menu, the back button and the corner’s acts is already in the page’s safe area, so what’s at the foot of a page (a chat’s field) is `.safeAreaInset(edge: .bottom) { … }` round its `PageScroll`, and it’s right with the keyboard up too. `NativeScreen` draws `paper.up` and `paper.acts`, so a page doesn’t. `strip` and `plain` are light or dark as the phone is.
 
-How three pages lay out what they’re given, so say it in this order:
+Some pages lay out what they’re given by its `id`, so say it in this order, with these names. A part a page doesn’t know by name is drawn like any other, after the rest:
 
-- **Today**: `title` is the big line and `says` what’s under it; then any `say` parts (a warning first); then what matters next, a `list` of one or two rows, an `acts`, or the one and then the other. Those and the sun are the first screen; everything after is under it. The sun needs `scene.hours`; a row whose `end` is a time (`15:00`) lights up as the sun passes it.
-- **Weather**: `title` is how warm it is (`10°`) and `says` what it’s doing. `say` parts come first, over it. Then `hours`, whose `at` are the hours of `scene.hours`: dragging the sun shows that hour’s own `temp` and `says`. Then `days` and the rest.
+- **Today**: `title` and `says`; any `say` parts (a warning first); `arc`, the day’s things on the sun’s way; `next`, a list of one row, which the menu reads as well; `now`, its buttons; then everything under the first screen. Which of the arc’s own things is said as the sun’s dragged is the app’s choice (`Sums/ArcSums.swift`), and what’s said of each is the paper’s.
+- **Weather**: `title` is how warm it is (`10°`) and `says` what it’s doing. `say` parts come first, then `now`, then `hours`, whose `at` are the hours of `scene.hours`: pressing one, or drawing a finger over the lake, shows that hour’s own `temp` and `says`. Then `days:all`, and the rest.
+- **One route**: `figures`, `along` (what’s on the way), `go` (its one button), then the map.
+- **Ask**: `openers`, `then` (what else could be asked) and the act `new`. **A chat**: `who` and `add`. There’s no menu over a conversation.
+- **Settings**: a row’s group is what’s before the `:` in its part’s `id`.
 - **Your week**: `scene.days` and a `days` part’s `items` are the same days in the same order. `on` is open at first. Other parts are under the strips; `say` parts are under the title. At the largest text sizes it’s a list of days.
 
 The open one of `scene.days` is four parts wide and the others one, each edge closing on where it’s going by `1 - exp(-7t)`: `WeekPage` lays its seven buttons over them by the same sums (`SceneSums.swift`). With no `day`, all seven are the same.

@@ -40,6 +40,9 @@ struct WeatherAnswer: Codable, Equatable {
     let date: String
     let high: Double
     let low: Double
+    var sky: String?
+    var sunrise: Date?
+    var sunset: Date?
   }
   let place: String
   let zone: String
@@ -80,6 +83,28 @@ struct SkyPlan: Equatable {
   let say: String?
   let place: String
   let from: String?
+}
+
+/// The hours and days after this one, for a widget with the room.
+struct SkySoon: Equatable {
+  struct Hour: Equatable, Identifiable {
+    let id: Date
+    /// "14:00"
+    let time: String
+    let temp: String
+    let label: String
+    let symbol: String
+  }
+  struct Day: Equatable, Identifiable {
+    let id: String
+    /// "Tuesday"
+    let name: String
+    let symbol: String?
+    let high: String
+    let low: String
+  }
+  let hours: [Hour]
+  let days: [Day]
 }
 
 // MARK: Asking
@@ -215,6 +240,45 @@ enum WidgetAnswers {
     )
   }
 
+  /// The hours to come and the days after today, as InFlite gave them.
+  static func soon(_ kept: Kept<WeatherAnswer>, at now: Date, fahrenheit: Bool) -> SkySoon {
+    let answer = kept.value
+    guard let zone = TimeZone(identifier: answer.zone) else { return SkySoon(hours: [], days: []) }
+    let today = date(now, zone)
+    let hours: [SkySoon.Hour] = answer.hours.filter { $0.at > now }.prefix(6).map { hour in
+      SkySoon.Hour(id: hour.at, time: clock(hour.at, zone, "HH:mm"), temp: degrees(hour.temp, fahrenheit: fahrenheit), label: hour.label, symbol: symbol(hour.sky))
+    }
+    let days: [SkySoon.Day] = answer.days.filter { $0.date > today }.prefix(4).map { day in
+      SkySoon.Day(id: day.date, name: weekday(day.date), symbol: day.sky.map { symbol($0) }, high: degrees(day.high, fahrenheit: fahrenheit), low: degrees(day.low, fahrenheit: fahrenheit))
+    }
+    return SkySoon(hours: hours, days: days)
+  }
+
+  // MARK: The sky behind them
+
+  /// The sky to draw at a given time, from the forecast that’s kept, if it’s theirs. By the clock and the time of year without one.
+  static func sky(_ kept: Kept<WeatherAnswer>?, for account: String?, at now: Date) -> HourSky {
+    guard let kept, kept.account == account, let zone = TimeZone(identifier: kept.value.zone) else { return HourSky.at(now) }
+    let today = kept.value.days.first { $0.date == date(now, zone) }
+    let hour = kept.value.hours.first { $0.at <= now && now < $0.at.addingTimeInterval(3600) }
+    return HourSky.at(now, sunrise: today?.sunrise, sunset: today?.sunset, weather: hour?.sky, zone: zone)
+  }
+
+  /// The same times, and those when the sky’s colours have changed enough to be drawn again.
+  static func withSky(_ turns: [Date], _ kept: Kept<WeatherAnswer>?, for account: String?) -> [Date] {
+    guard let first = turns.first else { return turns }
+    let end = max(turns.last ?? first, first.addingTimeInterval(12 * 3600))
+    let steps = stride(from: first.timeIntervalSince1970, to: end.timeIntervalSince1970, by: 1200).map { Date(timeIntervalSince1970: $0) }
+    var was = sky(kept, for: account, at: first)
+    var all = Set(turns)
+    for at in steps {
+      let now = sky(kept, for: account, at: at)
+      if now.differs(from: was) { all.insert(at) }
+      if now.differs(from: was) || turns.contains(at) { was = now }
+    }
+    return all.sorted()
+  }
+
   /// As each of the next twelve hours begins, and once it's old.
   static func turns(_ kept: Kept<WeatherAnswer>, after now: Date) -> [Date] {
     let end = now.addingTimeInterval(12 * 3600)
@@ -255,6 +319,18 @@ enum WidgetAnswers {
   }
 
   static func zone(_ answer: DayAnswer) -> TimeZone? { answer.days.first.flatMap { TimeZone(identifier: $0.zone) } }
+
+  /// "Tuesday", from "2026-12-22"
+  private static func weekday(_ date: String) -> String {
+    let format = DateFormatter()
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.calendar = Calendar(identifier: .gregorian)
+    format.timeZone = TimeZone(identifier: "UTC")
+    format.dateFormat = "yyyy-MM-dd"
+    guard let day = format.date(from: date) else { return date }
+    format.dateFormat = "EEEE"
+    return format.string(from: day)
+  }
 
   static func date(_ at: Date, _ zone: TimeZone) -> String { clock(at, zone, "yyyy-MM-dd") }
 

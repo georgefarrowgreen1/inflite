@@ -230,7 +230,9 @@ static float3 air(float3 c, float3 p, float4 w, float3 eye, constant ValleyIn& u
   float s = max(dot(v, u.sun.xyz), 0.0f);
   float3 h = grey(u.hor.xyz, ramp(0.35f, 1.0f, w.x) * 0.85f, u) * (1.0f - w.z * 0.30f);
   float3 hc = mix(h, u.zen.xyz, 0.16f) + u.glow.xyz * pow(s, 6.0f) * 0.3f * (1.0f - w.x);
-  c = mix(hc * float3(0.90f, 0.96f, 1.05f) * (1.0f - 0.45f * u.glow.w * (1.0f - w.y)), c, exp(-tau));
+  // (blue by day; under a low sun as red as its light)
+  float red = (1.0f - ramp(0.02f, 0.24f, u.sun.y)) * (1.0f - w.x) * max(0.0f, 1.0f - 2.0f * u.zen.w);
+  c = mix(hc * mix(float3(0.80f, 0.96f, 1.14f), float3(1.06f, 0.74f, 0.62f), red) * (1.0f - 0.45f * u.glow.w * (1.0f - w.y)), c, exp(-tau));
   float M = 0.035f + 0.16f * w.y;
   float low = abs(dy) < 0.0005f ? exp(-y0 / M) : M * (exp(-y0 / M) - exp(-y1 / M)) / dy;
   float m = w.y * w.y * 14.0f * t * low;
@@ -542,7 +544,7 @@ static float4 lake(float3 p, Lie l, float3 rf, float3 shone, float2 at, float4 w
   f = clamp(f * 1.05f + 0.015f, 0.0f, 1.0f);
   float gr = ramp(0.35f, 1.0f, w.x);
   float3 li = u.sunc.xyz * max(u.sun.y, 0.0f) * (1.0f - gr * 0.9f) + mix(u.hor.xyz, u.zen.xyz, 0.5f);
-  float3 shallow = float3(0.032f, 0.100f, 0.128f) * mix(float3(1.0f), float3(2.4f, 1.25f, 0.65f), flood);
+  float3 shallow = float3(0.024f, 0.088f, 0.130f) * mix(float3(1.0f), float3(2.4f, 1.25f, 0.65f), flood);
   float3 middle = float3(0.006f, 0.027f, 0.050f) * mix(float3(1.0f), float3(9.0f, 1.9f, 0.65f), flood);
   float3 deep = mix(shallow, middle, ramp(0.0f, 0.022f, l.dp)) * li * 0.62f;
   deep = mix(float3(0.17f, 0.16f, 0.12f) * li * 0.6f, deep, ramp(-0.0005f, 0.006f, l.dp));

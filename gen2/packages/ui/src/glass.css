@@ -49,7 +49,7 @@
   .i-whole > main > .i-stack { padding-block-start: calc(env(safe-area-inset-top) + 3px); }
 
   /* what runs under the clock and the corner's buttons softens away, as in Apple's own, and over what's at the foot. There's nothing to see of it until something's there */
-  .i-pane::before, .i-slim > div::before, :is(.i-chat-bar, .i-pen-dock, .i-ask-box, .i-ride-page > .i-ride-foot, .i-option-foot)::before { content: ""; pointer-events: none; backdrop-filter: blur(14px); mask: linear-gradient(#000 60%, transparent); }
+  .i-pane::before, .i-slim > div::before, :is(.i-chat-bar, .i-pen-dock, .i-ask-box, .i-ride-page > .i-ride-foot, .i-option-foot)::before { content: ""; pointer-events: none; backdrop-filter: blur(16px); mask: linear-gradient(#000 calc(100% - 28px), transparent); }
   .i-pane::before { position: fixed; z-index: 7; inset: 0 0 auto; height: calc(env(safe-area-inset-top) + 62px); }
   @media (min-width: 700px) { .i-pane::before { content: none; } }
   .i-slim > div { background: none; border: 0; padding-block: calc(env(safe-area-inset-top) + 14px) 14px; font-size: var(--t3); isolation: isolate; }
@@ -86,7 +86,8 @@
 
   /* a part's title */
   .i-lb { padding: 22px 6px 10px; font-size: var(--part); font-weight: 700; letter-spacing: -.01em; }
-  .i-lb:has(.i-btn) { padding-block: 12px 0; }
+  .i-lb:has(.i-btn) { padding-block: 12px 0; } .i-lb:has(.i-btn:not([data-kind="plain"])) { padding-block-end: 8px; }
+  .i-talk-top { border-color: transparent; }
   .i-sheet .i-lb, .i-detail > div > .i-lb { padding-inline: 6px; }
   .i-detail .i-lb { padding-block-start: 8px; } .i-detail .i-stack > :not(:first-child):is(.i-lb, :has(> .i-lb:first-child)):not(.i-stack) { &.i-lb, > .i-lb:first-child { padding-block-start: 22px; } }
 
@@ -228,7 +229,8 @@
   .i-b1-copy > div { background: var(--card); border: 0; }
 
   /* ---- what's lit, chosen or marked ---- */
-  .i-fitness-grip[aria-pressed="true"], .i-ride-bar, .i-map-pin, .i-route-pin, .i-ways [aria-pressed="true"], .i-train-month [data-mark], .i-train-scale button[aria-checked="true"], .i-month [data-on] .i-month-day { background: var(--lime); color: var(--on-lime); }
+  .i-fitness-grip[aria-pressed="true"], .i-ride-bar, .i-map-pin, .i-route-pin, .i-ways [aria-pressed="true"], .i-train-month [data-mark], .i-train-scale button[aria-checked="true"], .i-month [data-on] .i-month-day, .i-season-pick button[aria-checked="true"] { background: var(--lime); color: var(--on-lime); }
+  .i-option-one .i-seg { --chosen: var(--lime); --on-chosen: var(--on-lime); }
 }
 /* someone who's asked for less to be seen through, or for more contrast, has it solid, as in the app */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

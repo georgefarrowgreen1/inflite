@@ -41,21 +41,52 @@ final class ValleyTests: XCTestCase {
 
   func testTheLightThroughADay() {
     let day = SceneSums.light(13.2, up: 7, down: 18, top: 40)
-    same(day.zenith, V3(0.06425, 0.18734, 0.53234))
+    same(day.zenith, V3(0.07679, 0.22117, 0.65383))
     same(day.sun, V3(4.04576, 3.62237, 3.07983))
-    same(day.towards, V3(-0.76864, 0.63207, -0.09834))
+    same(day.towards, V3(-0.76774, 0.63207, -0.10517))
     XCTAssertEqual(day.exposure, 0.72617, accuracy: 1e-4)
     let dusk = SceneSums.light(20.2, up: 5, down: 20.5, top: 46)
-    same(dusk.horizon, V3(0.92, 0.49504, 0.29827))
+    same(dusk.horizon, V3(0.86709, 0.48181, 0.36268))
     let dawn = SceneSums.light(4.7, up: 5, down: 20.5, top: 46)
-    same(dawn.sun, V3(0.59664, 0.18762, 0.07246))
-    XCTAssertEqual(dawn.night, 0.05906, accuracy: 1e-4)
+    same(dawn.sun, V3(0.76, 0.22, 0.076))
+    XCTAssertEqual(dawn.night, 0)
+    XCTAssertEqual(dawn.dusk, 0.91429, accuracy: 1e-4)
     let night = SceneSums.light(2, up: 5, down: 20.5, top: 46)
     XCTAssertEqual(night.night, 1)
     same(night.sun, V3(0.085, 0.11, 0.165))
     XCTAssertEqual(SceneSums.light(26, up: 5, down: 20.5, top: 46), night)
     // Where the sun sets after midnight, it’s still up then.
     XCTAssertEqual(SceneSums.light(0.2, up: 2, down: 24.5, top: 50).night, 0)
+  }
+
+  /// December, a little after five: an hour and eight minutes after sunset. It’s deep violet over what the sun left, and never flat grey.
+  func testDusk() {
+    let l = SceneSums.light(17.08, up: 8.1, down: 15.95, top: 14)
+    XCTAssertGreaterThan(l.dusk, 0.5)
+    XCTAssertGreaterThan(l.night, 0.5)
+    XCTAssertLessThan(l.night, 1)
+    XCTAssertGreaterThan(l.zenith.z, l.zenith.x * 3)
+    XCTAssertGreaterThan(l.glow.x, l.glow.y * 2)
+    // (the glow’s where the sun went, though it’s the moon that lights the ground)
+    XCTAssertEqual(l.way.x, sin(345 * Double.pi / 180), accuracy: 1e-6)
+    XCTAssertGreaterThan(l.towards.y, 0.4)
+    // Under cloud it’s still violet: more blue in it than green, and more red.
+    var under = scene(sky(17.08, cloud: 0.8), month: 11.92)
+    (under.up, under.down) = (8.1, 15.95)
+    let top = SceneSums.gradient(SceneSums.state(under))[1]
+    XCTAssertGreaterThan(top.z, top.y * 1.15)
+    XCTAssertGreaterThan(top.x, top.y)
+    // From the sun’s going down to night nothing jumps.
+    var was = SceneSums.light(15.9, up: 8.1, down: 15.95, top: 14)
+    for i in 1...120 {
+      let now = SceneSums.light(15.9 + Double(i) / 60, up: 8.1, down: 15.95, top: 14)
+      XCTAssertLessThan(abs(now.zenith.x * now.exposure - was.zenith.x * was.exposure), 0.006)
+      XCTAssertLessThan(abs(now.dusk - was.dusk), 0.03)
+      XCTAssertLessThan(abs(now.sun.x - was.sun.x), 0.12)
+      was = now
+    }
+    XCTAssertEqual(was.dusk, 0, accuracy: 0.01)
+    XCTAssertEqual(was.night, 1)
   }
 
   func testWhereTheSunNeverSetsOrRises() {
@@ -118,6 +149,12 @@ final class ValleyTests: XCTestCase {
     s.moon = 0.75
     XCTAssertEqual(SceneSums.state(s).side, -1)
     XCTAssertEqual(SceneSums.state(s).moon, 0.5, accuracy: 1e-9)
+    // A thin one lights less.
+    s.now.at = 1
+    s.moon = 0.5
+    let full = SceneSums.light(SceneSums.state(s)).sun.z
+    s.moon = 0.05
+    XCTAssertLessThan(SceneSums.light(SceneSums.state(s)).sun.z, full * 0.6)
   }
 
   func testAWeek() {
@@ -182,6 +219,15 @@ final class ValleyTests: XCTestCase {
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.ahead), 240)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.wk0), 288)
     XCTAssertEqual(MemoryLayout<SceneSums.Uniforms>.offset(of: \.ed0), 400)
+    // Which way the sun is, how much dusk and whether the moon’s face is drawn go in what was spare.
+    var dusk = SceneSums.state(scene(sky(19.6)))
+    dusk.face = 0
+    let l = SceneSums.light(dusk)
+    let given = SceneSums.uniforms(dusk, l, frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 10, down: 20)
+    XCTAssertEqual(given.glow.w, Float(l.dusk))
+    XCTAssertEqual(given.ahead.w, Float(l.way.x))
+    XCTAssertEqual(given.right.w, Float(l.way.y))
+    XCTAssertEqual(given.above.w, 0)
     var s = ValleyState()
     s.camera = ValleyCamera(at: V3(0, 1, 0), yaw: 0, pitch: 0, fov: 60)
     let whole = SceneSums.uniforms(s, SceneSums.light(s), frame: SceneSums.Frame(aspect: 0.5, part: 1), across: 100, down: 200)
@@ -247,6 +293,10 @@ final class ValleyTests: XCTestCase {
       ("midday", scene(sky(13.2, cloud: 0.5)), nil, 1),
       ("sunset", scene(sky(18.2, see: 20), from: .low), nil, 1),
       ("night", scene(sky(1.5, cloud: 0.12, see: 12, wind: 2, temp: 7), from: .low), nil, 1),
+      ("dusk", scene(sky(19.6, see: 30)), nil, 1),
+      ("dusk-cloud", scene(sky(19.6, cloud: 0.8, see: 30)), nil, 1),
+      ("evening", scene(sky(18.2, cloud: 0.35, see: 30)), nil, 1),
+      ("moon", scene(sky(23, cloud: 0.15, see: 30, temp: 7)), nil, 1),
       ("rain", scene(sky(13, cloud: 0.97, rain: 5, see: 5.2, wind: 53, temp: 9), month: 10.2), nil, 1),
       ("snow", scene(sky(11, cloud: 0.87, snow: 1.3, see: 5, temp: -2.5), month: 0.6), nil, 1),
       ("mist", scene(sky(8, cloud: 0.4, see: 0.8, wind: 2, temp: 8), from: .wood, month: 8.9), nil, 1),

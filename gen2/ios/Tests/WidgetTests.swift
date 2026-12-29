@@ -87,6 +87,56 @@ final class WidgetTests: XCTestCase {
     XCTAssertEqual(WidgetAnswers.turns(sky, after: at("2026-12-21T09:20:00Z")).map(\.inflite), ["2026-12-21T09:20:00Z", "2026-12-21T10:00:00Z", "2026-12-21T12:20:00Z"])
   }
 
+  func testTheHoursAndDaysToCome() throws {
+    let text = weatherText.replacingOccurrences(of: #""say":""}]"#, with: #""say":""},{"date":"2026-12-22","high":6,"low":1,"mm":0,"wind":5,"sky":"sun","say":""}]"#)
+    let sky = try kept(text, as: WeatherAnswer.self)
+    let soon = WidgetAnswers.soon(sky, at: at("2026-12-21T09:20:00Z"), fahrenheit: false)
+    XCTAssertEqual(soon.hours.map(\.time), ["10:00"])
+    XCTAssertEqual(soon.hours.first?.temp, "−1°")
+    XCTAssertEqual(soon.days, [SkySoon.Day(id: "2026-12-22", name: "Tuesday", symbol: "sun.max.fill", high: "6°", low: "1°")])
+    XCTAssertEqual(WidgetAnswers.soon(sky, at: at("2026-12-21T11:00:00Z"), fahrenheit: false).hours, [])
+  }
+
+  // MARK: The sky behind them
+
+  func testTheSkyIsTheHours() throws {
+    let text = weatherText.replacingOccurrences(of: #""sky":"rain","say":"""#, with: #""sky":"rain","sunrise":"2026-12-21T08:04:00Z","sunset":"2026-12-21T15:53:00Z","say":"""#)
+    let sky = try kept(text, as: WeatherAnswer.self)
+    XCTAssertEqual(WidgetAnswers.sky(sky, for: "acc_ada", at: at("2026-12-21T10:10:00Z")), HourSky.at(10.0 + 1 / 6, up: 8 + 4 / 60.0, down: 15 + 53 / 60.0, weather: "rain"))
+    // (someone else’s forecast isn’t used, not even for its colour)
+    XCTAssertEqual(WidgetAnswers.sky(sky, for: "acc_tom", at: at("2026-12-21T10:10:00Z")), HourSky.at(at("2026-12-21T10:10:00Z")))
+    let turns = WidgetAnswers.turns(sky, after: at("2026-12-21T14:00:00Z"))
+    let all = WidgetAnswers.withSky(turns, sky, for: "acc_ada")
+    XCTAssertEqual(all.first, turns.first)
+    XCTAssertTrue(Set(turns).isSubset(of: Set(all)))
+    XCTAssertGreaterThan(all.count, 5)
+    XCTAssertLessThan(all.count, 40)
+    XCTAssertEqual(all, all.sorted())
+  }
+
+  func testWhiteWordsAreReadOnEverySky() {
+    for weather in [nil, "part", "cloud", "fog", "rain", "storm", "snow"] as [String?] {
+      for i in 0..<240 {
+        let sky = HourSky.at(Double(i) / 10, up: 8, down: 16, weather: weather)
+        XCTAssertEqual(sky.sky.count, 4)
+        for shade in sky.sky + [sky.hill, sky.water] {
+          // (the quieter words, which let a little of it through)
+          let words = shade.mixed(HourSky.Shade(1, 1, 1), 0.86).light
+          XCTAssertGreaterThanOrEqual((words + 0.05) / (shade.light + 0.05), 4.45)
+        }
+      }
+    }
+    XCTAssertEqual(HourSky.at(0.5, up: 8, down: 16), HourSky.at(23, up: 8, down: 16))
+    XCTAssertEqual(HourSky.at(16, up: 8, down: 16).stars, 0)
+    XCTAssertEqual(HourSky.at(17, up: 8, down: 16).stars, 0.5)
+    // Under cloud it’s blue rather than grey.
+    let dull = HourSky.at(12, up: 8, down: 16, weather: "cloud").sky[1]
+    XCTAssertGreaterThan(dull.blue, dull.red * 1.3)
+    let june = HourSky.usual(172), december = HourSky.usual(355)
+    XCTAssertGreaterThan(june.down - june.up, 15)
+    XCTAssertLessThan(december.down - december.up, 9)
+  }
+
   func testDegrees() {
     XCTAssertEqual(WidgetAnswers.degrees(-0.4, fahrenheit: false), "0°")
     XCTAssertEqual(WidgetAnswers.degrees(-3, fahrenheit: false), "−3°")
