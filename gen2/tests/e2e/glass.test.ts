@@ -48,3 +48,6 @@ test('nothing in it is lime, too faint, too small to press or off the side', { t
     assert.deepEqual(wrong, []);
   } finally { await x.shut(); }
 });
+test('somebody added is taken back from their own page, which says they’ve gone', { timeout: 60_000 }, async () => {
+  const x = await phone(); try { await x.go(`/item/${c.ids.tomPerson}`); await x.p.getByRole('button', { name: /Undo/ }).first().click(); await x.p.getByRole('link', { name: 'Go to People' }).waitFor(); assert.equal(await x.p.getByText('This screen stopped working').count(), 0); } finally { await x.shut(); }
+});
