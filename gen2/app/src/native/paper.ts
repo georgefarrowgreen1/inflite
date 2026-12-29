@@ -24,24 +24,31 @@ export interface Act {
   /** what the app says was pressed */ id: string; label: string; /** `go`: the one that stands out, one at most on a page */ kind?: 'go' | 'plain' | 'danger'; glyph?: string;
   /** somewhere in InFlite. The app shows its own page for it, or this one's */ href?: string;
   /** asked first */ sure?: { title: string; detail?: string; label: string }; off?: boolean;
-  /** (from an app whose `can.native` is 2) it opens these, as a menu, and does nothing itself */ acts?: Act[];
+  /** (from an app whose `can.native` is 2) it opens these, as a menu, and does nothing itself */ acts?: Act[]; /** (3) one of several that can each be on, and is */ on?: boolean;
 }
-export interface Face { id: string; name: string; /** a picture the app has been given, by `native.pic` */ pic?: string }
+export interface Face { id: string; name: string; /** a picture the app has been given, by `native.pic` */ pic?: string; /** (3) its colour, `#rrggbbaa` */ ink?: string }
+/** (3) Some words of a sentence: `press` or `href` where they lead somewhere */
+export interface Run { t: string; b?: boolean; i?: boolean; code?: boolean; /** struck through */ gone?: boolean; href?: string; press?: string }
+/** (3) Something drawn on this page, as its shapes and its words, from its top left corner. Colours are `#rrggbbaa`, or two of them with a > between for one that fades down into the other. `d` is moves, lines, curves and closings only (path.ts). */
+export interface Drawn {
+  w: number; h: number; /** for someone who can't see it */ says: string; shapes: { d: string; fill?: string; line?: string; wide?: number; dash?: number[]; round?: boolean }[];
+  /** `x` is its start, its middle or its end, and `y` its middle */ words: { text: string; x: number; y: number; size: number; ink: string; bold?: boolean; from?: 'middle' | 'end' }[]; /** what on it can be pressed */ spots?: { id: string; label: string; x: number; y: number; w: number; h: number; href?: string }[];
+}
 export interface Row {
   id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string;
   /** `late` stands out, `past` steps back, `unread` is bold with a dot */ tone?: 'late' | 'past' | 'unread';
-  href?: string; tick?: { id: string; on: boolean }; /** a switch */ turn?: { id: string; on: boolean };
-  /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is */ chosen?: boolean;
+  href?: string; /** (3) what's told when it's pressed, where it isn't somewhere to go */ press?: string; tick?: { id: string; on: boolean; off?: boolean }; /** a switch */ turn?: { id: string; on: boolean; off?: boolean };
+  /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is. (3) false: one that isn't, of a few */ chosen?: boolean; /** (3) it can't be pressed now */ off?: boolean;
 }
 /** `id` is the same from one paper to the next, so what changes moves and what doesn't stays. */
 export type Part = { id: string } & (
   | { k: 'list'; title?: string; rows: Row[]; end?: Act; /** folded away until it's pressed */ fold?: string; /** one letter of a long list, which the page's edge has a way straight to */ letter?: boolean }
-  | { k: 'say'; text: string; quiet?: boolean }
+  | { k: 'say'; text: string; quiet?: boolean; /** (3, all of these) the same words, where some are bold or lead somewhere */ runs?: Run[]; strong?: boolean; tone?: 'bad' | 'good'; /** 1 the smallest to 7, and 3 is what's usual */ size?: number; /** a list's mark before it: •, or 2. */ dot?: string; quote?: boolean; code?: boolean }
   | { k: 'figures'; items: { label: string; value: string; detail?: string }[] }
   | { k: 'line'; title: string; value?: string; detail?: string; points: (number | null)[]; /** what it shows, for someone who can't see it */ says: string; ends?: [string, string]; /** which of the points what's to come starts at: dotted from there */ ahead?: number }
   | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number; /** still to come */ ahead?: boolean }[]; /** side by side, standing up: the days of a week */ stand?: boolean }
   | { k: 'acts'; acts: Act[] }
-  | { k: 'choose'; label: string; items: { id: string; label: string }[]; on: string }
+  | { k: 'choose'; label: string; /** (3) over it */ title?: string; items: { id: string; label: string }[]; on: string }
   | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean }
   | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act }
   | { k: 'hours'; items: { at: number; time: string; glyph: string; says: string; temp: string; rain?: string }[] }
@@ -54,6 +61,19 @@ export type Part = { id: string } & (
   | { k: 'tiles'; /** a few places, each with the one thing worth knowing about it */ items: { id: string; name: string; glyph: string; value?: string; detail?: string; href: string; /** the lake as it is now behind it */ lake?: boolean; line?: number[]; /** 0 to 1 */ ring?: number }[] }
   | { k: 'cards'; title?: string; /** things as they look, side by side */ items: { id: string; title: string; detail?: string; glyph: string; pic?: string; /** the first of what's written in it */ words?: string[]; /** a route's shape, encoded, five places */ line?: string; href: string }[] }
   | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string }[] }
+  // (from here on, only where `can.native` is 3 or more: what a page read by reader.ts is made of. Whatever's typed is told as it's typed, by `id`; `id:enter` is Return, and `id:out` that they've gone on from it)
+  | { k: 'head'; text: string; acts?: Act[] }
+  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string }
+  | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
+  | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }
+  | { k: 'note'; text: string; bad?: boolean; acts?: Act[] }
+  | { k: 'none'; title: string; text?: string; acts?: Act[] }
+  | { k: 'going'; label: string; /** 0 to 1; left out while nobody knows */ part?: number; said?: string }
+  | { k: 'code'; /** to be copied exactly */ label: string; text: string; hint?: string; acts?: Act[] }
+  | { k: 'fold'; label: string; open: boolean; press: string; parts: Part[] }
+  | { k: 'card'; parts: Part[]; says?: string; href?: string; press?: string; chosen?: boolean }
+  | { k: 'image'; pic: string; says: string; /** its width over its height */ shape: number }
+  | ({ k: 'drawn' } & Drawn)
 );
 export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string } }
 

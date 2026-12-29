@@ -1,0 +1,192 @@
+// Reads any page or sheet of InFlite's as a paper, for the iPhone app to draw: every page is made of @inflite/ui's parts, so what's on it can be read off it.
+// It's for whatever has no maker of its own (pages.ts). What it finds: the words, the rows, what's typed in, what's pressed; and a picture that's drawn
+// here is said as its shapes and words, so that it's drawn there too. What it can't read (a map, a letter, somewhere to write by hand) makes it say so, and the web page shows.
+import { pathOf, wayOf } from './path.ts';
+import type { Does } from './made.ts';
+import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
+
+/** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
+export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
+export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined }
+
+const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .i-map, .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
+const BLOCK = `div, section, article, header, footer, nav, ul, ol, dl, table, form, fieldset, p, h1, h2, h3, h4, figure, details, blockquote, pre, svg, img, ${FIELD}, button, progress`;
+const has = (e: Element, c: string) => e.classList.contains(c), tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** Nothing of it can be seen. (What's only for a screen reader is said by whatever it belongs to.) */
+const unseen = (e: Element) => has(e, 'i-sr') || (e as HTMLElement).offsetWidth === 1 && (e as HTMLElement).offsetHeight === 1 || (e as HTMLElement).hidden || !e.getClientRects().length && getComputedStyle(e).display !== 'contents' || getComputedStyle(e).visibility === 'hidden';
+/** What's written in it, as it's seen. */
+export function said(e: Node | null | undefined): string {
+  if (!e) return ''; let out = '';
+  const go = (n: Node) => { for (const c of n.childNodes) { if (c.nodeType === 3) out += c.textContent; else if (c instanceof Element && !(c instanceof SVGElement) && !has(c, 'i-sr') && !(c as HTMLElement).hidden) { const block = c.matches(`${BLOCK}, br, small, dt, dd, li`); if (block) out += ' '; go(c); if (block) out += ' '; } } };
+  if (e.nodeType === 3) out = e.textContent ?? ''; else go(e); return tidy(out);
+}
+/** What it's called: by its label, or its words, or what only a screen reader's told. */
+const called = (e: Element): string => { const by = e.getAttribute('aria-labelledby'); return tidy(e.getAttribute('aria-label') ?? (by ? by.split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ') : '')) || said(e) || tidy(e.textContent ?? '') || e.getAttribute('title') || ''; };
+/** Somewhere in InFlite that's a page. */
+const inside = (e: Element): string | undefined => { const to = e.getAttribute('href'); return e.localName === 'a' && to?.startsWith('/') && !to.startsWith('//') && !e.hasAttribute('download') && (e.getAttribute('target') ?? '_self') === '_self' ? to : undefined; };
+const off = (e: Element) => (e as HTMLButtonElement).disabled === true || e.getAttribute('aria-disabled') === 'true';
+
+type Typed = HTMLInputElement | HTMLTextAreaElement;
+/** Types something into a field, as if it were typed. */
+export function typeIn(e: Typed, value: string): void {
+  const list = e.localName === 'select', of = list ? HTMLSelectElement : e instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement; Object.getOwnPropertyDescriptor(of.prototype, 'value')!.set!.call(e, value);
+  if (!list) e.dispatchEvent(new InputEvent('input', { bubbles: true, data: null, inputType: 'insertReplacementText' })); if (list || !/^(text|email|url|search|password|tel|textarea)$/.test(e.type)) e.dispatchEvent(new Event('change', { bubbles: true }));
+}
+/** Return, in a field: whoever listens for it, or the form it's in. */
+function enter(e: HTMLElement): void { if (e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))) (e as HTMLInputElement).form?.requestSubmit(); }
+const leave = (e: HTMLElement) => { e.dispatchEvent(new FocusEvent('blur')); e.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); };
+
+/** `#rrggbbaa` of a colour as it's worked out, or nothing for one that isn't there. */
+export function inked(c: string | null | undefined, much = 1): string | undefined {
+  const color = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)/.exec(c ?? ''), rgb = /^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[, /]+([\d.]+)(%)?)?\)/.exec(c ?? ''); if (!color && !rgb) return undefined;
+  const [r, g, b] = (color ?? rgb!).slice(1, 4).map((x) => Math.round(Math.min(255, Number(x) * (color ? 255 : 1)))) as [number, number, number], raw = (color ?? rgb!)[4], a = Math.max(0, Math.min(1, (raw === undefined ? 1 : Number(raw) / (rgb?.[5] ? 100 : 1)) * much));
+  return a < 0.01 ? undefined : `#${[r, g, b, Math.round(a * 255)].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Reads what's in `root`. */
+export function read(root: Element, eyes: Eyes): Read {
+  const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = []; let waiting = false;
+  const id = (kind: string, name: string) => { const k = `${kind}:${tidy(name).slice(0, 60)}`, n = (used.get(k) ?? 0) + 1; used.set(k, n); return n > 1 ? `${k}:${n}` : k; };
+  const can = (kind: string, name: string, f: (v?: string) => unknown) => { const it = id(kind, name); does[it] = f; return it; };
+  const glyphOf = (e: Element | null | undefined) => { const g = e?.matches('svg.i-glyph') ? e : e?.querySelector('svg.i-glyph'); return g ? eyes.glyph(g.innerHTML) : undefined; };
+  const press = (e: Element) => () => { (e as HTMLElement).click?.(); };
+
+  function act(e: Element): Act {
+    const label = called(e), kind = e.getAttribute('data-kind'), glyph = glyphOf(e), href = inside(e), pops = e.getAttribute('aria-haspopup') === 'menu';
+    return { id: can('press', label, press(e)), label, ...(kind === 'go' || kind === 'sun' ? { kind: 'go' as const } : kind === 'bad' ? { kind: 'danger' as const } : {}), ...(glyph ? { glyph } : {}), ...(href && !pops ? { href } : {}), ...(off(e) ? { off: true } : {}), ...(e.getAttribute('aria-pressed') === 'true' || kind === 'on' ? { on: true } : {}) };
+  }
+  const flag = (e: HTMLInputElement, kind: string) => ({ id: can(kind, called(e), () => { e.click(); }), on: e.checked, ...(off(e) ? { off: true } : {}) });
+  const face = (e: Element, name: string): Pick<Row, 'face' | 'glyph' | 'pic'> => {
+    const img = e.querySelector('img'), pic = img ? eyes.pic(img) : undefined, glyph = glyphOf(e); if (has(e, 'i-tile')) return pic ? { pic } : glyph ? { glyph } : {};
+    if (glyph && !pic) return { glyph }; const ink = inked(getComputedStyle(e).backgroundColor); const f: Face = { id: name, name: said(e).length > 0 && said(e).length <= 2 ? said(e) : name, ...(pic ? { pic } : {}), ...(ink ? { ink } : {}) }; return { face: f };
+  };
+  /** One line of a list, whatever it's made of: what it's called, what's under that, what's at its end, and what can be pressed on it. */
+  function row(e: Element): Row {
+    const lead = e.querySelector(':scope > .i-av, :scope > .i-tile, :scope > .i-orb, :scope > svg.i-glyph, :scope > span > .i-av'), open = e.matches(PRESS) ? e : e.querySelector('.i-open'), tick = e.querySelector<HTMLInputElement>('input.i-check'), turn = e.querySelector<HTMLInputElement>('input.i-sw');
+    const main = open && said(open) && !e.matches(PRESS) ? open : e.querySelector('b, strong, .i-li-b > :first-child, dt') ?? undefined, whole = [...texts(e)], title = main && said(main) || (tick || turn ? called(tick ?? turn!) : whole[0]) || called(e);
+    const under = e.querySelector('.i-li-b > p, .i-li-b > small, small, .i-checks-b > small'), endAt = e.querySelector(':scope > .i-li-end, :scope > .i-option-value, :scope > .i-checks-end, :scope > label > .i-checks-is, :scope > div > .i-checks-is, dd');
+    const presses = [...e.querySelectorAll(PRESS)].filter((x) => x !== open && x !== e && !unseen(x) && !x.closest('.i-later') && !x.parentElement?.closest(`${PRESS}`)), unread = e.querySelector('.i-unread'), sealed = e.querySelector('[aria-label="Sealed"]');
+    const at = (x: Element | null) => x ? tidy([...texts(x)].join(' ')) : '', end = [at(endAt), ...[...e.querySelectorAll(':scope > .i-option-mark')].map(at)].filter(Boolean).join(' '), had = new Set([title, at(under), end].filter(Boolean));
+    // (and anything else that's written on it goes under its name, so that nothing's lost)
+    const rest = whole.filter((t) => !title.includes(t) && ![...had].some((h) => h.includes(t))), detail = [at(under), ...rest].filter((x) => x && x !== title).join(' · '), href = open ? inside(open) : undefined, state = e.querySelector('[data-state]')?.getAttribute('data-state');
+    const kind = `row:${tidy(href ?? '') || title}`; return {
+      id: id('row', href ?? title), title, ...(detail ? { detail } : {}), ...(end ? { end } : {}), ...(lead ? face(lead, title) : {}), ...(sealed && !end ? { end: 'Sealed' } : {}),
+      ...(unread ? { tone: 'unread' as const } : e.querySelector('[data-tone="bad"], [data-bad]') || state === 'stuck' ? { tone: 'late' as const } : e.getAttribute('data-done') !== null && !tick ? { tone: 'past' as const } : {}),
+      ...(href ? { href } : open && !off(open) ? { press: can('open', kind, press(open)) } : {}), ...(tick ? { tick: flag(tick, 'tick') } : {}), ...(turn ? { turn: flag(turn, 'turn') } : {}), ...(e.getAttribute('data-on') !== null || e.getAttribute('aria-current') || e.getAttribute('aria-checked') === 'true' ? { chosen: true } : {}),
+      ...(presses.length ? { acts: presses.map(act) } : {}),
+    };
+  }
+  /** Every piece of writing in it that's seen, apart from what's on a button in it. */
+  function* texts(e: Element): Generator<string> {
+    for (const c of e.childNodes) {
+      if (c.nodeType === 3) { const t = tidy(c.textContent ?? ''); if (t) yield t; continue; } if (!(c instanceof Element) || c instanceof SVGElement || unseen(c)) continue;
+      if (c.matches('.i-av, .i-tile, .i-later, .i-pop') || !e.matches(PRESS) && c.matches(PRESS) && !has(c, 'i-open') || c.matches(FIELD)) continue;
+      if (![...c.children].some((x) => !(x instanceof SVGElement) && x.matches(`${BLOCK}, small, span, b, dt, dd, li, time, i`))) { const t = said(c); if (t) yield t; } else yield* texts(c);
+    }
+  }
+  /** Words as they're written: which are bold, which lead somewhere. */
+  function runs(e: Element): Run[] {
+    const out: Run[] = []; const go = (n: Node, of: Omit<Run, 't'>) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) { const t = (c.textContent ?? '').replace(/\s+/g, ' '); if (!t) continue; const last = out.at(-1); if (last && last.b === of.b && last.i === of.i && last.press === of.press && last.href === of.href) last.t += t; else out.push({ t, ...of }); continue; }
+        if (!(c instanceof Element) || c instanceof SVGElement || has(c, 'i-sr') || (c as HTMLElement).hidden) continue; if (c.localName === 'br') { out.push({ t: '\n', ...of }); continue; }
+        const more = { ...of }; if (c.matches('b, strong')) more.b = true; if (c.matches('i, em')) more.i = true; if (c.matches('code, kbd')) more.code = true; if (c.matches('s, del')) more.gone = true; if (c.matches(PRESS)) { const to = inside(c); if (to) more.href = to; else more.press = can('press', called(c), press(c)); } go(c, more);
+      }
+    }; go(e, {}); if (out[0]) out[0].t = out[0].t.trimStart(); const last = out.at(-1); if (last) last.t = last.t.trimEnd(); return out.filter((r) => r.t);
+  }
+
+  function field(box: Element): Part[] {
+    const e = (box.matches(FIELD) ? box : box.querySelector(FIELD)) as Typed | null, seg = box.querySelector('.i-seg'), label = said(box.querySelector('label:not(.i-in), .i-lab, legend')) || (e ? tidy(box.querySelector('label')?.textContent ?? '') || called(e) || e.getAttribute('placeholder') || '' : '');
+    const error = said(box.querySelector('.i-err')), hint = tidy([...box.querySelectorAll('.i-hint')].map(said).join(' ')); if (seg) return [{ ...choose(seg), title: label } as Part, ...(error || hint ? [say(error || hint, { quiet: true, ...(error ? { tone: 'bad' as const } : {}) })] : [])]; if (!e) return inner(box);
+    const its = { label, ...(error ? { error } : {}), ...(hint ? { hint } : {}), ...(off(e) ? { off: true } : {}) };
+    if (e.localName === 'select') { const every = [...(e as unknown as HTMLSelectElement).options], it = can('pick', label, (v) => { if (v !== undefined) typeIn(e, v); }); return [{ id: it, k: 'pick', ...its, on: e.value, items: every.filter((o) => !o.hidden).map((o) => ({ id: o.value, label: tidy(o.label) })) }]; }
+    if (e.type === 'range') { const it = can('slide', label, (v) => { if (v !== undefined) typeIn(e, v); }), n = (k: string, or: number) => { const v = Number.parseFloat(e.getAttribute(k) ?? ''); return Number.isFinite(v) ? v : or; }; return [{ id: it, k: 'slide', ...its, value: Number(e.value), from: n('min', 0), to: n('max', 100), step: n('step', 1), ...(e.getAttribute('aria-valuetext') ? { says: e.getAttribute('aria-valuetext')! } : {}) }]; }
+    const it = can('type', label, (v) => { if (v !== undefined) typeIn(e, v); }); does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
+    return [{ id: it, k: 'input', ...its, kind: e instanceof HTMLTextAreaElement ? 'long' : (e.type as 'text'), value: e.value, ...max, ...(e.placeholder ? { holds: e.placeholder } : {}), ...(e.getAttribute('autocomplete') ? { fill: e.getAttribute('autocomplete')! } : {}), ...(e.inputMode ? { keys: e.inputMode } : {}), ...(e instanceof HTMLInputElement && e.min ? { min: e.min } : {}), ...(e instanceof HTMLInputElement && e.max ? { max: e.max } : {}), ...(after ? { after } : {}) }];
+  }
+  const say = (text: string, more: Partial<Extract<Part, { k: 'say' }>> = {}): Part => ({ ...more, id: id('say', text), k: 'say', text });
+  const choose = (e: Element): Part => { const all = [...e.querySelectorAll('[role="radio"], [role="tab"], a, button')].filter((x) => !unseen(x)), on = all.findIndex((x) => x.getAttribute('aria-checked') === 'true' || x.getAttribute('aria-selected') === 'true' || !!x.getAttribute('aria-current')), label = called(e), it = can('choose', e.getAttribute('aria-label') ?? '', (v) => (all[Number(v)] as HTMLElement | undefined)?.click()); return { id: it, k: 'choose', label: e.getAttribute('aria-label') ?? label, items: all.map((x, i) => ({ id: String(i), label: called(x) })), on: String(on) }; };
+
+  /** A picture that's drawn here, as its shapes and its words, and whatever on it can be pressed. */
+  function drawn(e: Element): Part | null {
+    const box = e.getBoundingClientRect(); if (box.width < 4 || box.height < 4) return null; const one = (v: number) => Math.round(v * 10) / 10 || 0, shapes: Drawn['shapes'] = [], words: Drawn['words'] = [], spots: NonNullable<Drawn['spots']> = [];
+    const label = tidy(e.getAttribute('aria-label') ?? '') || tidy(e.querySelector('title, figcaption, .i-sr')?.textContent ?? '');
+    const paint = (v: string, much: number): string | undefined => { const by = /url\(["']?#([^"')]+)/.exec(v); if (!by) return inked(v, much); const g = document.getElementById(by[1]!), stops = [...g?.querySelectorAll('stop') ?? []].map((s) => { const c = getComputedStyle(s); return inked(c.stopColor, Number(c.stopOpacity) * much) ?? '#00000000'; }); return stops.length ? `${stops[0]!}>${stops.at(-1)!}` : undefined; };
+    const write = (text: string, r: { x: number; y: number }, c: CSSStyleDeclaration, much: number, ink: string | undefined, from: 'start' | 'middle' | 'end') => { if (text && ink) words.push({ text, x: one(r.x - box.x), y: one(r.y - box.y), size: one(Number.parseFloat(c.fontSize)), ink, ...(Number(c.fontWeight) >= 600 ? { bold: true } : {}), ...(from !== 'start' ? { from } : {}) }); void much; };
+    const go = (n: Element, much: number) => {
+      if (n.matches('.i-sr, defs, title, desc, clipPath, mask, symbol') || (n as HTMLElement).hidden) return; const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden') return; much *= Number(c.opacity); if (much < 0.02) return; const r = n.getBoundingClientRect();
+      if (n !== e && n.matches(PRESS) || n.matches('[role="slider"], input[type="range"]')) { if (n.matches(PRESS)) { const to = inside(n), its = called(n); spots.push({ x: one(r.x - box.x), y: one(r.y - box.y), w: one(r.width), h: one(r.height), label: its, id: can('press', its, press(n)), ...(to ? { href: to } : {}) }); } }
+      if (n instanceof SVGGraphicsElement && !(n instanceof SVGSVGElement)) {
+        const m = n.getScreenCTM(); if (!m) return; const by = { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - box.x, f: m.f - box.y }, scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+        if (n.localName === 'text') { const b = n.getBoundingClientRect(), a = c.textAnchor as 'start' | 'middle' | 'end'; write(tidy(n.textContent ?? ''), { x: a === 'middle' ? b.x + b.width / 2 : a === 'end' ? b.right : b.x, y: b.y + b.height / 2 }, { fontSize: `${Number.parseFloat(c.fontSize) * scale}px`, fontWeight: c.fontWeight } as CSSStyleDeclaration, much, inked(c.fill, much * Number(c.fillOpacity)), a); return; }
+        if (n.localName === 'image' || n.localName === 'foreignObject') { lost.push(n.localName); return; } const d = pathOf(n.localName, (k) => n.getAttribute(k) ?? (['cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height'].includes(k) ? c.getPropertyValue(k) : null));
+        if (d) { const fill = c.fill === 'none' ? undefined : paint(c.fill, much * Number(c.fillOpacity)), line = c.stroke === 'none' ? undefined : paint(c.stroke, much * Number(c.strokeOpacity)), way = fill || line ? wayOf(d, by) : ''; if (way) shapes.push({ d: way, ...(fill ? { fill } : {}), ...(line ? { line, wide: one(Number.parseFloat(c.strokeWidth) * (c.vectorEffect === 'non-scaling-stroke' ? 1 : scale)) } : {}), ...(line && c.strokeDasharray !== 'none' ? { dash: c.strokeDasharray.split(/[ ,]+/).map((x) => one(Number.parseFloat(x) * scale)) } : {}), ...(line && c.strokeLinecap === 'round' ? { round: true } : {}) }); }
+        for (const k of n.children) go(k, much); return;
+      }
+      if (!(n instanceof SVGElement) && r.width > 0 && r.height > 0) {
+        const fill = inked(c.backgroundColor, much), line = Number.parseFloat(c.borderTopWidth) > 0 && c.borderTopStyle !== 'none' ? inked(c.borderTopColor, much) : undefined, x = r.x - box.x, y = r.y - box.y, w = r.width, h = r.height, round = Math.min(Number.parseFloat(c.borderTopLeftRadius) * (c.borderTopLeftRadius.endsWith('%') ? w / 100 : 1) || 0, w / 2, h / 2);
+        const grad = /gradient\((.*)\)/.exec(c.backgroundImage)?.[1]?.match(/rgba?\([^)]+\)|color\([^)]+\)/g), fade = grad ? `${inked(grad[0], much) ?? '#00000000'}>${inked(grad.at(-1), much) ?? '#00000000'}` : undefined;
+        if (fill || line || fade) shapes.push({ d: wayOf(pathOf('rect', (k) => String({ x, y, width: w, height: h, rx: round, ry: round }[k] ?? ''))), ...(fill || fade ? { fill: fade ?? fill! } : {}), ...(line ? { line, wide: one(Number.parseFloat(c.borderTopWidth)) } : {}) });
+        if (n instanceof HTMLImageElement) { lost.push('a picture in a drawing'); return; }
+        for (const t of n.childNodes) if (t.nodeType === 3 && tidy(t.textContent ?? '')) { const at = document.createRange(); at.selectNodeContents(t); const b = at.getBoundingClientRect(), a = c.textAlign === 'center' ? 'middle' : c.textAlign === 'right' || c.textAlign === 'end' ? 'end' : 'start'; write(tidy(t.textContent!), { x: a === 'middle' ? b.x + b.width / 2 : a === 'end' ? b.right : b.x, y: b.y + b.height / 2 }, c, much, inked(c.color, much), a); }
+      }
+      for (const k of n.children) go(k, much);
+    };
+    go(e, 1); return shapes.length || words.length ? { id: id('drawn', label || said(e)), k: 'drawn', w: one(box.width), h: one(box.height), says: label || said(e), shapes, words, ...(spots.length ? { spots } : {}) } : null;
+  }
+  const DRAWN = '[role="img"]:not(.i-glyph):not(img), svg:not(.i-glyph), .i-wx, .i-train-bars, .i-train-heat, .i-train-strip, .i-train-month, .i-train-load, .i-train-cols';
+
+  /** Everything in it, in order. */
+  const inner = (e: Element): Part[] => { const out: Part[] = []; let loose: Node[] = []; const flush = () => { if (!loose.length) return; const rs = loose.flatMap((n) => n.nodeType === 3 ? [{ t: (n.textContent ?? '').replace(/\s+/g, ' ') }] : runs(wrapped(n as Element))); loose = []; add(out, words(rs)); };
+    for (const c of e.childNodes) { if (c.nodeType === 3) { if (tidy(c.textContent ?? '')) loose.push(c); continue; } if (!(c instanceof Element) || unseen(c)) continue; if (loose.length && !c.matches(BLOCK) && !c.querySelector(BLOCK)) { loose.push(c); continue; } flush(); for (const p of part(c)) add(out, p); } flush(); return out; };
+  const wrapped = (e: Element): Element => { const s = { childNodes: [e] }; return s as unknown as Element; };
+  const words = (rs: Run[], more: Partial<Extract<Part, { k: 'say' }>> = {}): Part | null => { const text = rs.map((r) => r.t).join('').trim(); if (!text) return null; const plain = rs.every((r) => Object.keys(r).length === 1); return say(text, { ...(plain ? {} : { runs: rs }), ...more }); };
+  /** Rows by rows become one list, buttons by buttons one row of them, and figures by figures one strip. */
+  function add(out: Part[], p: Part | null): void {
+    if (!p) return; const last = out.at(-1); if (last?.k === 'list' && p.k === 'list' && !p.title && !last.fold && !p.fold) { last.rows.push(...p.rows); return; } if (last?.k === 'acts' && p.k === 'acts') { last.acts.push(...p.acts); return; } if (last?.k === 'figures' && p.k === 'figures') { last.items.push(...p.items); return; } out.push(p);
+  }
+  const list = (rows: Row[]): Part[] => rows.length ? [{ id: id('list', rows[0]!.title), k: 'list', rows }] : [];
+  const acts = (all: Act[]): Part[] => all.length ? [{ id: id('acts', all[0]!.label), k: 'acts', acts: all }] : [];
+
+  function part(e: Element): Part[] {
+    if (e !== own && has(e, 'i-title') && !unseen(e)) { const t = said(e.querySelector('h1')), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return t ? [{ id: id('head', t), k: 'head', text: t, ...(its.length ? { acts: its } : {}) }] : acts(its); }
+    if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
+    if (e.matches(LOST)) { lost.push(e.matches('.i-map, .maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
+    if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
+    if (has(e, 'i-orb')) return [];
+    if (has(e, 'i-lb')) { const end = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act), t = said(e.querySelector('h2')) || tidy([...texts(e)].join(' ')); return t ? [{ id: id('head', t), k: 'head', text: t, ...(end.length ? { acts: end } : {}) }] : acts(end); }
+    if (e.matches('[role="radiogroup"]') && e.querySelector('.i-li, input[type="radio"]')) return list([...e.querySelectorAll('.i-li')].filter((x) => !unseen(x)).map((x) => { const b = x.querySelector<HTMLElement>('[role="radio"], input[type="radio"]'), it = row(x); if (!b) return it; const { acts: _, tick: __, ...of } = it, title = said(x.querySelector('.i-li-b > b, .i-li-b > :first-child')) || called(b); return { ...of, title, press: can('open', title, press(b)), ...(b.getAttribute('aria-checked') === 'true' || (b as HTMLInputElement).checked ? { chosen: true } : { chosen: false }), ...(off(b) ? { off: true } : {}) }; }));
+    if (e.matches('.i-seg, [role="radiogroup"], [role="tablist"], nav.i-parts')) return [choose(e)];
+    if (e.matches('.i-field') || e.matches(FIELD) && !e.matches('[type="checkbox"], [type="radio"]')) return field(e);
+    if (e.matches('input.i-sw')) return list([{ id: id('row', called(e)), title: called(e), turn: flag(e as HTMLInputElement, 'turn') }]);
+    if (e.matches('input[type="checkbox"], input[type="radio"]')) return list([{ id: id('row', called(e)), title: called(e), tick: flag(e as HTMLInputElement, 'tick') }]);
+    if (e.matches('.i-li, li:has(> .i-checks-in)') || e.matches('label') && e.querySelector('input[type="checkbox"]')) return e.querySelector(`.i-field, .i-in, .i-seg, ${DRAWN}`) && !e.querySelector(':scope > .i-li-b') ? inner(e) : list([row(e)]);
+    if (e.matches('dl')) return list([...e.querySelectorAll('dt')].filter((d) => !unseen(d)).map((d) => { const v = d.nextElementSibling, name = said(d), to = v?.querySelector(PRESS), text = v ? tidy([...texts(v)].join(' ')) || said(v) : '', href = to ? inside(to) : undefined; return { id: id('fact', name), title: name, ...(text.length > 28 ? { detail: text } : text ? { end: text } : {}), ...(href ? { href } : to ? { press: can('open', name, press(to)) } : {}) }; }));
+    if (e.matches('.i-figs, .i-fig')) return [{ id: id('figures', said(e)), k: 'figures', items: (has(e, 'i-fig') ? [e] : [...e.querySelectorAll('.i-fig')]).map((f) => ({ value: said(f.querySelector('b')), label: said(f.querySelector('span')) })) }];
+    if (has(e, 'i-empty')) { const its = [...e.querySelectorAll(PRESS)].map(act), t = said(e.querySelector('b')); return [{ id: id('none', t), k: 'none', title: t, ...(e.querySelector('p') ? { text: said(e.querySelector('p')) } : {}), ...(its.length ? { acts: its } : {}) }]; }
+    if (has(e, 'i-banner')) { const t = said(e.querySelector('span')) || said(e), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return [{ id: id('note', t), k: 'note', text: t, ...(e.getAttribute('data-tone') === 'bad' ? { bad: true } : {}), ...(its.length ? { acts: its } : {}) }]; }
+    if (e.matches('.i-progress, progress')) { const p = (e.matches('progress') ? e : e.querySelector('progress')) as HTMLProgressElement | null, t = p?.getAttribute('aria-label') ?? said(e), more = p?.getAttribute('aria-valuetext'); return [{ id: id('going', t), k: 'going', label: t, ...(p && p.position >= 0 ? { part: p.position } : {}), ...(more ? { said: more } : {}) }]; }
+    if (has(e, 'i-b1-copy')) { const code = said(e.querySelector('code')), its = [...e.querySelectorAll('button')].map(act), hint = said(e.querySelector('p')); return [{ id: id('code', code), k: 'code', label: said(e.querySelector('span')), text: code, ...(hint ? { hint } : {}), ...(its.length ? { acts: its } : {}) }]; }
+    if (has(e, 'i-fold') || e.matches('details')) { const b = e.querySelector('.i-fold-b, summary'), open = b?.getAttribute('aria-expanded') === 'true' || (e as HTMLDetailsElement).open === true, t = b ? said(b) : ''; return [{ id: id('fold', t), k: 'fold', label: t, open, press: can('fold', t, () => (b as HTMLElement | null)?.click()), parts: open ? inner(e).filter((p) => !(p.k === 'acts' && p.acts.every((a) => a.label === t))) : [] }]; }
+    if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? acts([act(b)]) : inner(e); }
+    if (e.matches(DRAWN)) { const p = drawn(e); return p ? [p] : []; }
+    if (e instanceof HTMLImageElement) { const key = eyes.pic(e); if (!key) { if (e.complete && e.naturalWidth) lost.push('picture'); return []; } const r = e.getBoundingClientRect(); return [{ id: id('image', key), k: 'image', pic: key, says: e.alt, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }]; }
+    if (e.matches(PRESS)) {
+      const pic = e.querySelector(`${DRAWN}, img`); if (pic && !has(e, 'i-btn') && !has(e, 'i-round')) { const to = inside(e); return [{ id: id('card', called(e)), k: 'card', parts: inner(e), says: called(e), ...(to ? { href: to } : { press: can('open', called(e), press(e)) }) }]; }
+      return e.matches('.i-btn, .i-round, .i-about') || [...texts(e)].length < 2 ? acts([act(e)]) : list([row(e)]);
+    }
+    if (e.matches('.i-card, .i-moment')) { const card = has(e, 'i-moment') ? e.querySelector('.i-card') ?? e : e, whole = card.getAttribute('data-whole') !== null ? card.querySelector(':scope > .i-open') : null, parts = inner(e), href = whole ? inside(whole) : undefined; if (!parts.length) return []; return [{ id: id('card', said(e).slice(0, 40)), k: 'card', parts, ...(href ? { href } : whole ? { press: can('open', said(whole), press(whole)) } : {}), ...(card.getAttribute('data-on') !== null ? { chosen: true } : {}) }]; }
+    if (e.matches('table')) return list([...e.querySelectorAll('tr')].filter((r) => r.querySelector('td')).map((r) => { const [a, ...b] = [...r.children].map(said); return { id: id('row', a ?? ''), title: a ?? '', ...(b.length ? { end: b.join('  ') } : {}) }; }));
+    // (words, however they're marked up, are one thing to read)
+    if (!e.querySelector(BLOCK) && !e.querySelector('input') && said(e)) {
+      const h = /^h[1-4]$/.test(e.localName), size = /--t(\d)/.exec(e.getAttribute('style') ?? '')?.[1], c = getComputedStyle(e), tone = e.getAttribute('data-tone'); if (h && !has(e, 'i-text')) return [{ id: id('head', said(e)), k: 'head', text: said(e) }];
+      const p = words(runs(e), { ...(tone === 'mut' || e.matches('.i-note, small') ? { quiet: true } : {}), ...(tone === 'bad' || has(e, 'i-err') ? { tone: 'bad' as const } : tone === 'good' ? { tone: 'good' as const } : {}), ...(size && size !== '3' ? { size: Number(size) } : {}), ...(Number(c.fontWeight) >= 600 ? { strong: true } : {}), ...(e.localName === 'li' ? { dot: e.parentElement?.localName === 'ol' ? `${[...e.parentElement.children].indexOf(e) + 1}.` : '•' } : {}), ...(e.localName === 'blockquote' ? { quote: true } : {}), ...(e.localName === 'pre' ? { code: true } : {}) }); return p ? [p] : [];
+    }
+    return inner(e);
+  }
+
+  const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || said(root.querySelector('h1, h2'));
+  const says = dialog ? '' : said(its?.querySelector(':scope > p')), corner: Act[] = []; if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
+  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of inner(c)) add(parts, p); return { title, parts, acts: [], does, waiting, lost }; }
+  return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };
+}
