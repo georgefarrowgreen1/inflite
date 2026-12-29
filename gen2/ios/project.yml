@@ -154,6 +154,8 @@ targets:
               public.filename-extension: [tcx]
               public.mime-type: application/vnd.garmin.tcx+xml
         NSHealthShareUsageDescription: InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.
+        # (Apple asks for this of any app that can use Health. InFlite never writes to it, so iOS never shows it.)
+        NSHealthUpdateUsageDescription: InFlite only reads from Health. It never adds or changes anything there.
         NSCameraUsageDescription: To take a picture you’re adding or sending.
         NSMicrophoneUsageDescription: To dictate to Ask, or record something you’re sending.
         NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words.
