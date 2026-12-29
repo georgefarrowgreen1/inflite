@@ -78,7 +78,7 @@ jobs:
         run: |
           key="$RUNNER_TEMP/AuthKey.p8"
           trap 'rm -f "$key"' EXIT
-          (umask 077; printf '%s\n' "$APP_STORE_KEY" > "$key")
+          python3 Send/key.py "$key"
           unset APP_STORE_KEY
           apple=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           archive="$RUNNER_TEMP/InFlite.xcarchive"
