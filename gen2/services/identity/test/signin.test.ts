@@ -152,6 +152,10 @@ test('it says nothing private in the log when the first generation’s down', as
 });
 
 /* ---- looking at whose the older InFlite's sign-in is ---- */
+test('whoever’s just signed in there and then signs out here is asked for the passkey they have, and not sent there again', async () => {
+  const w = world(), g = w.gen1.add({ authAt: Date.now() - MIN }); await w.gen1.passkey(g, new Authenticator()); const mine = await who(w, await carryOn(w, g)), has = async () => (await looks(w, g.cookie) as { body: { passkey?: boolean } }).body.passkey;
+  assert.equal(await has(), undefined); await w.t.call(mine, 'signout'); assert.equal(await has(), true);
+});
 const looks = (w: World, cookie?: string, as: Actor | null = null) => handle('identity', handlers, w.env, { route: 'signin.gen1.look', actor: as, params: {}, query: {}, body: undefined, request: 'req_1', origin: 'https://2.inflite.ai', agent: 'Test', headers: cookie ? { gen1: cookie } : {} } as never), NOBODY = { name: null, known: false, same: false, at: null };
 test('whoever’s cookie it is, looking signs nobody in and sets nothing', async () => {
   const w = world(), at = Date.now() - 5 * MIN, g = w.gen1.add({ authAt: at }), tables = ['accounts', 'sessions', 'passkeys', 'events', 'notices', 'owed'], all = async () => JSON.stringify(await Promise.all(tables.map(async (x) => (await w.db.prepare(`SELECT * FROM ${x}`).all()).results))), before = await all();

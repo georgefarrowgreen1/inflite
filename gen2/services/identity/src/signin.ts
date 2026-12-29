@@ -21,8 +21,9 @@ export async function enter(c: Any & { actor: C<'signin.finish'>['actor'] }, a: 
 /** Whether a sign-in there isn't enough to come in with: they've a passkey for this address, and haven't shown who they are there in the last few minutes. Whoever has the phone in their hand
  *  would be in otherwise, past a passkey they couldn't give. (Not here yet, it's the ones they have there that say) */
 async function onlyByPasskey(c: Any, from: Pick<Adopted, 'id' | 'authAt' | 'passkeys'>): Promise<boolean> {
-  if (c.now.getTime() - from.authAt < FRESH) return false;
-  const here = await c.env.DB.prepare('SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL').bind(from.id, c.env.RP_ID).first<{ has: number }>();
+  const here = await c.env.DB.prepare('SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has, a.gen1_since AS since FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL').bind(from.id, c.env.RP_ID).first<{ has: number; since: number }>();
+  // (nor is one from before they signed out here, however lately that was)
+  if (c.now.getTime() - from.authAt < FRESH && !(here && here.since > 0 && here.since >= from.authAt)) return false;
   return here ? !!here.has : from.passkeys.some((p) => p.rp === c.env.RP_ID);
 }
 /** The first-generation sign-in services will need, ready before the first screen asks for anything. One we have is looked at after. */
