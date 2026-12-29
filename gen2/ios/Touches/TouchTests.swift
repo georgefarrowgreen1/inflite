@@ -69,6 +69,38 @@ import XCTest
     XCTAssertTrue(app.textFields.firstMatch.exists || app.textViews.firstMatch.exists)
   }
 
+  /// (only on this branch) What a press on Back does, at once and once it's still, on a chat and on settings.
+  func testMeasureBack() {
+    var out: [String] = []
+    func note(_ s: String) { out.append(s) }
+    func at(_ e: XCUIElement) -> String { e.exists ? "\(NSCoder.string(for: e.frame)) hit=\(e.isHittable)" : "none" }
+    func here() -> String { "told=\(told) sam=\(words("Aviemore, snowing").exists) people=\(words("Two to answer").exists)" }
+    for wait in [6.0, 2.0, 0.0] {
+      app.buttons["People"].tap()
+      sees("Two to answer")
+      RunLoop.current.run(until: Date().addingTimeInterval(2))
+      press("Sam")
+      _ = back.waitForExistence(timeout: 10)
+      let began = Date()
+      if wait > 0 { RunLoop.current.run(until: Date().addingTimeInterval(wait)) }
+      let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'"))
+      note("wait \(wait): \(all.count) backs, \(at(back)) label=\(back.label) [\(here())]")
+      back.tap()
+      note("tapped by \(String(format: "%.1f", Date().timeIntervalSince(began))): \(says("back")) [\(here())]")
+      if told != "back" {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 39, dy: back.exists ? back.frame.midY : 86)).tap()
+        note("by place: \(says("back")) [\(here())]")
+      }
+      if words("Aviemore, snowing").exists { RunLoop.current.run(until: Date().addingTimeInterval(4)); back.tap(); note("again: \(says("back")) [\(here())]") }
+      if app.buttons["People"].exists == false { pullFromTheEdge(); RunLoop.current.run(until: Date().addingTimeInterval(4)) }
+    }
+    app.buttons["Today"].tap()
+    press("Settings")
+    RunLoop.current.run(until: Date().addingTimeInterval(4))
+    note("settings: \(at(back))"); back.tap(); note("settings back: \(says("back")) told=\(told)")
+    XCTFail("MEASURED " + out.joined(separator: " // "))
+  }
+
   // MARK: - On a page
 
   func testTodayIsScrolledAndTicked() {
