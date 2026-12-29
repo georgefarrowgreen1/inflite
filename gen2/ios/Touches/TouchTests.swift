@@ -50,6 +50,25 @@ import XCTest
     XCTAssertTrue(says("press close"), told)
   }
 
+  func testAnEmailIsWritten() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "read-write"]
+    app.launch()
+    let page = app.textViews["Message"].firstMatch
+    XCTAssertTrue(page.waitForExistence(timeout: 20))
+    app.buttons["Take out Priya"].tap()
+    XCTAssertTrue(says("press out:Priya"), told)
+    // (at the end of what’s there, on the line under it)
+    page.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.97)).tap()
+    page.typeText("\n- Milk\nBread")
+    XCTAssertTrue(tells("\"k\":\"bullet\",\"runs\":[{\"t\":\"Milk\"}]},{\"k\":\"bullet\",\"runs\":[{\"t\":\"Bread\"}]"), told)
+    app.buttons["Bold"].tap()
+    page.typeText(" rolls")
+    XCTAssertTrue(tells("{\"b\":true,\"t\":\" rolls\"}"), told)
+    app.buttons["Done writing"].tap()
+    XCTAssertTrue(app.buttons["Bold"].waitForNonExistence(timeout: 5))
+  }
+
   func testTheWayIn() {
     app.terminate()
     app.launchArguments = ["-IFGallery", "sign-in"]
@@ -146,6 +165,15 @@ import XCTest
 
   private var told: String { app.staticTexts["heard"].label }
 
+  /// (somewhere in all that was said)
+  private func tells(_ part: String) -> Bool {
+    let till = Date().addingTimeInterval(5)
+    while Date() < till {
+      if told.contains(part) { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+    }
+    return false
+  }
   private func says(_ start: String, _ end: String = "") -> Bool {
     // (compared here: a predicate that asks for something ending in nothing finds nothing)
     let till = Date().addingTimeInterval(5)

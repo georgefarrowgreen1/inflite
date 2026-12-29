@@ -1,0 +1,161 @@
+{
+ "at": "/mail/new",
+ "title": "New email",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "type:To",
+   "k": "people",
+   "label": "To",
+   "items": [
+    {
+     "id": "out:Priya",
+     "label": "Priya"
+    },
+    {
+     "id": "out:sam@reyes.example",
+     "label": "sam@reyes.example"
+    }
+   ],
+   "value": "",
+   "options": [],
+   "acts": [
+    {
+     "id": "press:Cc",
+     "label": "Cc"
+    }
+   ]
+  },
+  {
+   "id": "type:Subject",
+   "k": "input",
+   "label": "Subject",
+   "kind": "text",
+   "value": "Saturday"
+  },
+  {
+   "id": "write:Message",
+   "k": "write",
+   "label": "Message",
+   "holds": "Write something",
+   "lines": [
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "Hello both,"
+      }
+     ]
+    },
+    {
+     "k": "heading",
+     "runs": [
+      {
+       "t": "The plan"
+      }
+     ]
+    },
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "Shall we ride to the "
+      },
+      {
+       "t": "lake",
+       "b": true
+      },
+      {
+       "t": "? It’s "
+      },
+      {
+       "t": "flat",
+       "i": true
+      },
+      {
+       "t": " nearly all the way, and "
+      },
+      {
+       "t": "the café",
+       "href": "https://cafe.example"
+      },
+      {
+       "t": " is open."
+      }
+     ]
+    },
+    {
+     "k": "bullet",
+     "runs": [
+      {
+       "t": "Leave at nine"
+      }
+     ]
+    },
+    {
+     "k": "bullet",
+     "deep": 1,
+     "runs": [
+      {
+       "t": "or half past, if it’s icy"
+      }
+     ]
+    },
+    {
+     "k": "number",
+     "runs": [
+      {
+       "t": "Lights"
+      }
+     ]
+    },
+    {
+     "k": "number",
+     "runs": [
+      {
+       "t": "A spare tube"
+      }
+     ]
+    },
+    {
+     "k": "quote",
+     "runs": [
+      {
+       "t": "Whatever suits you."
+      }
+     ]
+    },
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "See you then"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "acts:1",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Add files",
+     "label": "Add files",
+     "glyph": "attach"
+    },
+    {
+     "id": "press:Add a time",
+     "label": "Add a time",
+     "glyph": "clock"
+    },
+    {
+     "id": "press:Send",
+     "label": "Send",
+     "kind": "go",
+     "glyph": "send"
+    }
+   ]
+  }
+ ]
+}

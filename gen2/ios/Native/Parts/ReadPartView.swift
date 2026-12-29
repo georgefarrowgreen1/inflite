@@ -30,6 +30,8 @@ private struct ReadPartMore: View {
     case .card(let p): CardPartView(part: p)
     case .image(let p): ImagePartView(part: p)
     case .drawn(let p): DrawnPartView(p)
+    case .write(let p): WritePartView(part: p, id: part.id)
+    case .people(let p): PeoplePartView(part: p, id: part.id)
     default: EmptyView()
     }
   }
@@ -199,7 +201,7 @@ private struct Labelled<Inside: View>: View {
   }
 }
 
-private struct Boxed: ViewModifier {
+struct Boxed: ViewModifier {
   var isBad = false
   @Environment(\.onCard) private var onCard
 

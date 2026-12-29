@@ -64,7 +64,11 @@ paper at its own path. So is **any** day and any week (`/day/2026-12-31`, `/week
   `type:Name:out` that they’ve gone on from it. `focus` is the field to type in at once.
 - **What’s over a page** (a sheet, a question, a menu) is a paper at `/~over`, `menu: true` for a menu, and `native.none { path: "/~over" }` once it’s gone. While there is one, presses are `at: "/~over"`.
   Pulling it away presses `close`. The page may answer with the sheet again, as it does to ask about something typed and not kept.
-- **What can’t be read** is left to the web page, whole, by `native.none`: a map that’s drawn on, a letter or a note being written, Astra’s 3D garage.
+- **What can’t be read** is left to the web page, whole, by `native.none`: a map that’s drawn on, Astra’s 3D garage.
+- **A note or an email being written** is `write`: its lines (`app/src/native/lines.ts`, `Sums/WriteSums.swift`), each with its sort, how far in and its runs. The app
+  shows them in a text view of its own (`Parts/WriteBox.swift`) with its own bar of styles, and presses the part’s id with all the lines, as JSON, at each change. The page
+  makes them its own words again, element by element, and never as HTML. What the app can’t show the inside of (a picture, a table, a rule) is a `thing`: a number, which
+  the page puts its own piece back for. The page’s Style, Bold, Italic and Link are left out, since the bar has them. Who an email’s to is `people`.
 
 ### The way in
 

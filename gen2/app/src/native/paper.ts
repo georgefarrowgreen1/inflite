@@ -3,6 +3,7 @@
 // The rules are in ios/NATIVE.md: change that first.
 
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
+import type { WroteLine } from './lines.ts';
 export interface Sky {
   /** hours after midnight where they are */ at: number; /** 0 to 1 */ cloud: number; /** millimetres an hour, melted */ rain: number; snow: number;
   /** how far it can be seen, in km */ see: number; /** km an hour */ wind: number; /** °C, whatever's chosen to read it in */ temp: number;
@@ -63,6 +64,10 @@ export type Part = { id: string } & (
   | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string }[] }
   // (from here on, only where `can.native` is 3 or more: what a page read by reader.ts is made of. Whatever's typed is told as it's typed, by `id`; `id:enter` is Return, and `id:out` that they've gone on from it)
   | { k: 'head'; text: string; says?: string; href?: string; press?: string; acts?: Act[] }
+  /** What's being written, a line at a time (`lines.ts`): its bold, its lists and where its words lead are the app's own to change, and it says it all again as it does. */
+  | { k: 'write'; label: string; holds?: string; lines: WroteLine[] }
+  /** Who it's to: each can be taken out by its `id`, and `options` are people they know who are like what's typed. */
+  | { k: 'people'; label: string; items: { id: string; label: string; bad?: boolean }[]; value: string; options: { id: string; label: string; detail?: string }[]; error?: string; acts?: Act[] }
   | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string }
   | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
   | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }

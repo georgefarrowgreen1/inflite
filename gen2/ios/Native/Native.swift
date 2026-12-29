@@ -108,7 +108,15 @@ import UIKit
   func enter(_ act: Act) {
     if let href = act.href { open(href) } else { Web.shared.tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
   }
-  func press(_ id: String, value: String? = nil) { Web.shared.tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value)) }
+  /// What’s been written and not said yet, which goes before anything else does.
+  var unsent: (() -> Void)?
+  func press(_ id: String, value: String? = nil) {
+    if let first = unsent {
+      unsent = nil
+      first()
+    }
+    Web.shared.tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value))
+  }
   /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.
   func shut() {
     guard over != nil else { return }

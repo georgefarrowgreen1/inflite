@@ -1,0 +1,41 @@
+{
+ "at": "/mail/new",
+ "title": "New email",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "type:To",
+   "k": "people",
+   "label": "To",
+   "items": [
+    {
+     "id": "out:Priya",
+     "label": "Priya"
+    },
+    {
+     "id": "out:sam@reyes.example",
+     "label": "sam@reyes.example"
+    }
+   ],
+   "value": "to",
+   "options": [
+    {
+     "id": "who:Tom",
+     "label": "Tom Reyes",
+     "detail": "tom@reyes.example"
+    },
+    {
+     "id": "who:Toby",
+     "label": "Toby Hart",
+     "detail": "toby@hart.example"
+    }
+   ],
+   "acts": [
+    {
+     "id": "press:Cc",
+     "label": "Cc"
+    }
+   ]
+  }
+ ]
+}

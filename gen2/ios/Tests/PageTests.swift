@@ -27,7 +27,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPagesReadOffTheWebAreAllDrawn() throws {
-    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu"] {
+    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu", "read-write", "read-who"] {
       let one = try paper(name)
       XCTAssertFalse(one.parts.isEmpty, name)
       func look(_ parts: [Part]) {
@@ -67,6 +67,40 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(echo.came("", over: "Bl"), "")
     XCTAssertTrue(Echo.isReturn("milk", "milk\n"))
     XCTAssertFalse(Echo.isReturn("milk", "mil\nk"))
+  }
+
+  func testWhatsWrittenIsSaidBack() {
+    let lines = [
+      WroteLine(k: "heading", runs: [WroteRun(t: "Said again")]), WroteLine(k: "text", runs: [WroteRun(t: "It’s the "), WroteRun(t: "valve", b: true), WroteRun(t: "\nas we thought")]),
+      WroteLine(k: "text", runs: []), WroteLine(k: "bullet", runs: [WroteRun(t: "Ring them")]), WroteLine(k: "bullet", deep: 1, runs: [WroteRun(t: "before nine", i: true)]),
+      WroteLine(k: "thing", thing: 7, pic: "a", says: "The boiler"), WroteLine(k: "text", runs: [WroteRun(t: "their page", href: "https://alder.example/a"), WroteRun(t: " and so on")]), WroteLine(k: "bullet", runs: []),
+    ]
+    let all = WriteSums.text(lines)
+    XCTAssertEqual(WriteSums.lines(all, last: LineMark("bullet")), lines)
+    XCTAssertEqual(WriteSums.lines(all, last: LineMark()).last, WroteLine(k: "text", runs: []))
+    XCTAssertEqual(WriteSums.lines(WriteSums.text([]), last: LineMark()), [WroteLine(k: "text", runs: [])])
+    // (typed on either side of a picture, it’s a line of its own still)
+    all.replaceCharacters(in: NSRange(location: (all.string as NSString).range(of: WriteSums.object).location, length: 0), with: NSAttributedString(string: "Here"))
+    XCTAssertEqual(WriteSums.lines(all, last: LineMark()).filter { $0.k == "thing" }.count, 1)
+    XCTAssertEqual(WriteSums.key(lines), WriteSums.key(lines.map { l in
+      var l = l
+      l.pic = nil
+      return l
+    }))
+  }
+
+  func testAListIsNumbered() {
+    let marks = [LineMark("number"), LineMark("number"), LineMark("number", 1), LineMark("bullet", 1), LineMark("number"), LineMark(), LineMark("number")]
+    XCTAssertEqual(WriteSums.numbers(marks), [1, 2, 1, 1, 3, 0, 1])
+    XCTAssertEqual(WriteSums.begins("-"), LineMark("bullet"))
+    XCTAssertNil(WriteSums.begins("a"))
+  }
+
+  func testALinkLeadsSomewhere() {
+    XCTAssertEqual(WriteSums.leads(" alder.example/a "), "https://alder.example/a")
+    XCTAssertEqual(WriteSums.leads("sam@reyes.example"), "mailto:sam@reyes.example")
+    XCTAssertEqual(WriteSums.leads("tel:07700900100"), "tel:07700900100")
+    for not in ["", "nowhere", "javascript:alert(1)", "two words.com"] { XCTAssertNil(WriteSums.leads(not), not) }
   }
 
   func testDaysMeanWhatTheySay() throws {

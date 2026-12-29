@@ -2,6 +2,7 @@
 // It's for whatever has no maker of its own (pages.ts). What it finds: the words, the rows, what's typed in, what's pressed; and a picture that's drawn
 // here is said as its shapes and words, so that it's drawn there too. What it can't read (a map, a letter, somewhere to write by hand) makes it say so, and the web page shows.
 import { pathOf, wayOf } from './path.ts';
+import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 
@@ -9,6 +10,7 @@ import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
 export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined }
 
+const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
 const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .i-map, .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
 const BLOCK = `div, section, article, header, footer, nav, ul, ol, dl, table, form, fieldset, p, h1, h2, h3, h4, figure, details, blockquote, pre, svg, img, ${FIELD}, button, progress`;
 const has = (e: Element, c: string) => e.classList.contains(c), tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -104,6 +106,13 @@ export function read(root: Element, eyes: Eyes): Read {
     const it = can('type', label, (v) => { if (v !== undefined) typeIn(e, v); }); does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
     return [{ id: it, k: 'input', ...its, kind: e instanceof HTMLTextAreaElement ? 'long' : (e.type as 'text'), value: e.value, ...max, ...(e.placeholder ? { holds: e.placeholder } : {}), ...(e.getAttribute('autocomplete') ? { fill: e.getAttribute('autocomplete')! } : {}), ...(e.inputMode ? { keys: e.inputMode } : {}), ...(e instanceof HTMLInputElement && e.min ? { min: e.min } : {}), ...(e instanceof HTMLInputElement && e.max ? { max: e.max } : {}), ...(after ? { after } : {}) }];
   }
+  /** Who a letter's to. */
+  function to(box: Element): Part {
+    const e = box.querySelector('input')!, label = said(box.querySelector('label')), error = said(box.querySelector('.i-err')), it = can('type', label, (v) => { if (v !== undefined) typeIn(e, v); }), acts = [...box.querySelectorAll('.i-in > button')].filter((x) => !unseen(x)).map(act); does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e);
+    const items = [...box.querySelectorAll('.i-mail-token')].map((t) => { const name = said(t.querySelector('span')), b = t.querySelector('button')!; return { id: can('out', name, press(b)), label: name, ...(t.getAttribute('data-bad') !== null ? { bad: true } : {}) }; });
+    const options = [...box.querySelectorAll('[role="option"]')].filter((x) => !unseen(x)).slice(0, 8).map((x) => { const name = said(x.querySelector('b')), detail = said(x.querySelector('span')); return { id: can('who', `${name} ${detail}`, press(x)), label: name, ...(detail && detail !== name ? { detail } : {}) }; });
+    return { id: it, k: 'people', label, items, value: e.value, options, ...(error ? { error } : {}), ...(acts.length ? { acts } : {}) };
+  }
   /** A heading, and where it leads if it does. */
   const heading = (e: Element, all: Act[] = [], more = ''): Part => { const text = said(e), on = e.matches(PRESS) ? e : e.querySelector(PRESS), to = on ? inside(on) : undefined; return { id: id('head', text), k: 'head', text, ...(more ? { says: more } : {}), ...(to ? { href: to } : on ? { press: can('open', text, press(on)) } : {}), ...(all.length ? { acts: all } : {}) }; };
   const say = (text: string, more: Partial<Extract<Part, { k: 'say' }>> = {}): Part => ({ ...more, id: id('say', text), k: 'say', text });
@@ -153,6 +162,10 @@ export function read(root: Element, eyes: Eyes): Read {
   function part(e: Element): Part[] {
     if (e !== own && has(e, 'i-title') && !unseen(e)) { const t = said(e.querySelector('h1')), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return t ? [{ id: id('head', t), k: 'head', text: t, ...(its.length ? { acts: its } : {}) }] : acts(its); }
     if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
+    // (the app has its own bold, lists and links over its keyboard)
+    if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
+    if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
+    if (e.matches('.i-mail-to')) return [to(e)];
     if (e.matches(LOST)) { lost.push(e.matches('.i-map, .maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];
@@ -170,7 +183,7 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches('.i-progress, progress')) { const p = (e.matches('progress') ? e : e.querySelector('progress')) as HTMLProgressElement | null, t = p?.getAttribute('aria-label') ?? said(e), more = p?.getAttribute('aria-valuetext'); return [{ id: id('going', t), k: 'going', label: t, ...(p && p.position >= 0 ? { part: p.position } : {}), ...(more ? { said: more } : {}) }]; }
     if (has(e, 'i-b1-copy')) { const code = said(e.querySelector('code')), its = [...e.querySelectorAll('button')].map(act), hint = said(e.querySelector('p')); return [{ id: id('code', code), k: 'code', label: said(e.querySelector('span')), text: code, ...(hint ? { hint } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (has(e, 'i-fold') || e.matches('details')) { const b = e.querySelector('.i-fold-b, summary'), open = b?.getAttribute('aria-expanded') === 'true' || (e as HTMLDetailsElement).open === true, t = b ? said(b) : ''; return [{ id: id('fold', t), k: 'fold', label: t, open, press: can('fold', t, () => (b as HTMLElement | null)?.click()), parts: open ? inner(e).filter((p) => !(p.k === 'acts' && p.acts.every((a) => a.label === t))) : [] }]; }
-    if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? acts([act(b)]) : inner(e); }
+    if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? b.matches('.i-library-tool') && STYLES.test(called(b)) ? [] : acts([act(b)]) : inner(e); }
     if (e.matches(DRAWN)) { const p = drawn(e); return p ? [p] : []; }
     if (e instanceof HTMLImageElement) { const key = eyes.pic(e); if (!key) { if (e.complete && e.naturalWidth) lost.push('picture'); return []; } const r = e.getBoundingClientRect(); return [{ id: id('image', key), k: 'image', pic: key, says: e.alt, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }]; }
     if (e.matches(PRESS)) {

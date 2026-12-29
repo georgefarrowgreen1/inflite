@@ -430,7 +430,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case talk(TalkPart), hours(HoursPart), days(DaysPart), map(MapPart), peaks(PeaksPart), breathe, other
     case arc(ArcPart), tiles(TilesPart), cards(CardsPart), faces(FacesPart)
     case head(HeadPart), input(InputPart), pick(PickPart), slide(SlidePart), note(NotePart), none(NonePart), going(GoingPart), code(CodePart)
-    case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart)
+    case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart)
   }
   let id: String
   let what: What
@@ -483,6 +483,8 @@ struct Part: Decodable, Equatable, Identifiable {
     case "card": return .card(try CardPart(from: decoder))
     case "image": return .image(try ImagePart(from: decoder))
     case "drawn": return .drawn(try DrawnPart(from: decoder))
+    case "write": return .write(try WritePart(from: decoder))
+    case "people": return .people(try PeoplePart(from: decoder))
     default: return .other
     }
   }
