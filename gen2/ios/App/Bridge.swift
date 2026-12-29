@@ -29,6 +29,8 @@ import WebKit
   func pageGone() {
     AppleModel.shared.stop()
     PagePicker.shared.stop()
+    Trainer.shared.pageGone()
+    TVScreen.shared.comeBack()
     Native.shared.pageGone()
     Self.told = nil
     who = nil
@@ -50,7 +52,11 @@ import WebKit
       return await Self.sayHello()
     case .out:
       // (on purpose, and told how many rides aren’t in InFlite. Any other way of being signed out leaves them here for whose they are)
-      if let theirs = who ?? Keychain().pass?.account { RideRecorder.shared.forget(theirs) }
+      if let theirs = who ?? Keychain().pass?.account {
+        RideRecorder.shared.forget(theirs)
+        Trainer.shared.forget(theirs)
+      }
+      TVScreen.shared.comeBack()
       who = nil
       Native.shared.forget()
       Here.signOut()

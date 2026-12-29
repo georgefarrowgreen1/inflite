@@ -8,17 +8,17 @@ export interface Kept { id: string; type: 'person' | 'event' | 'task' | 'place' 
 export interface LibraryIn {
   at: string; title: string; about: string; kinds: { id: string; label: string }[]; kind: string; /** whose: only where there's anyone to share with */ whose: { id: string; label: string }[]; space: string; label: string;
   pinned: Kept[]; items: Kept[]; next: boolean; busy: boolean; /** the next page couldn't be read */ stuck: string; /** nothing in it: what to say, and what to do */ none: [string, string]; /** it's narrowed to one space */ narrowed: boolean;
-  /** on this device, and in their Drive */ here: ReadonlySet<string>; there: ReadonlySet<string>; may: (space: string) => boolean; /** sealed notes can't be opened here until they've shown it's them */ locked: boolean;
+  /** on this device, and in their Drive */ here: ReadonlySet<string>; there: ReadonlySet<string>; may: (space: string) => boolean; /** sealed notes can't be opened here until they've shown it's them */ locked: boolean; /** what those this device has opened are called, as the web's page shows */ opened: ReadonlyMap<string, { title: string; gist?: string }>;
   apps: { id: string; name: string }[]; room: { text: string; bin: boolean } | null; stopped: string | null; coming: { title: string; says: string } | null; uploads: { id: number; name: string; said: string; again: boolean }[]; online: boolean; guest: boolean; notes: Part[];
 }
 export const SEALED = 'Sealed note';
 /** `top`: it's among what's kept at the top. */
-export function keptRow(x: Kept, o: Pick<LibraryIn, 'here' | 'there' | 'may'>, pinned: boolean, top = false): Row {
-  const said = x.sealed ? 'Only your devices can open this' : x.detail, where = o.there.has(x.id) ? said ? `${said}, in Drive` : 'In Drive' : said, detail = o.here.has(x.id) ? where ? `${where}, on this device` : 'On this device' : where;
-  return { id: `${top ? 'top' : 'kept'}:${x.id}`, title: x.sealed ? SEALED : x.title || 'Untitled', ...(detail ? { detail } : {}), ...(x.end ? { end: x.end } : {}), glyph: x.sealed ? 'lock' : glyphOf(x), href: hrefOf(x), right: pinned ? { id: `unpin:${x.id}`, label: 'Take it from the top', glyph: 'minus' } : { id: `pin:${x.id}`, label: 'Keep at the top', glyph: 'up' }, ...(o.may(x.space) ? { left: { id: `bin:${x.id}`, label: 'Remove', glyph: 'bin', kind: 'danger' } } : {}) };
+export function keptRow(x: Kept, o: Pick<LibraryIn, 'here' | 'there' | 'may' | 'opened'>, pinned: boolean, top = false): Row {
+  const own = x.sealed ? o.opened.get(x.id) : undefined, said = x.sealed ? own?.gist || 'Only your devices can open this' : x.detail, where = o.there.has(x.id) ? said ? `${said}, in Drive` : 'In Drive' : said, detail = o.here.has(x.id) ? where ? `${where}, on this device` : 'On this device' : where;
+  return { id: `${top ? 'top' : 'kept'}:${x.id}`, title: x.sealed ? own?.title || SEALED : x.title || 'Untitled', ...(detail ? { detail } : {}), ...(x.end ? { end: x.end } : {}), glyph: x.sealed ? 'lock' : glyphOf(x), href: hrefOf(x), right: pinned ? { id: `unpin:${x.id}`, label: 'Take it from the top', glyph: 'minus' } : { id: `pin:${x.id}`, label: 'Keep at the top', glyph: 'up' }, ...(o.may(x.space) ? { left: { id: `bin:${x.id}`, label: 'Remove', glyph: 'bin', kind: 'danger' } } : {}) };
 }
 export function libraryPaper(o: LibraryIn): Omit<Paper, 'at'> {
-  const at = new Set(o.pinned.map((x) => x.id)), sealed = [...o.pinned, ...o.items].some((x) => x.sealed);
+  const at = new Set(o.pinned.map((x) => x.id)), sealed = o.locked && [...o.pinned, ...o.items].some((x) => x.sealed);
   const adds: Act[] = [...(o.kind === 'route' ? [{ id: 'plan', label: 'Plan a route', glyph: 'route', href: '/fitness/routes/new' }, { id: 'add:route', label: 'A route from a file', glyph: 'attach' }] : []), { id: 'add:note', label: 'A note', glyph: 'note' }, { id: 'add:list', label: 'A list', glyph: 'list' }, ...(o.guest ? [] : [{ id: 'add:files', label: 'Files', glyph: 'file' }]), { id: 'add:folder', label: 'A folder', glyph: 'folder' }, { id: 'add:trip', label: 'A trip', glyph: 'trip' }];
   return { title: o.title, says: o.about, look: 'strip', parts: [...o.notes,
     ...(o.room ? list('room', [{ id: 'room', title: o.room.text, glyph: 'file', tone: 'late', acts: [...(o.room.bin ? [{ id: 'room:bin', label: 'Open the Bin', href: '/bin?kind=file' }] : []), { id: 'room:storage', label: 'Storage', href: '/settings/storage' }] }]) : []),
@@ -29,7 +29,7 @@ export function libraryPaper(o: LibraryIn): Omit<Paper, 'at'> {
     ...list('uploads', o.uploads.map((u) => ({ id: `up:${u.id}`, title: u.name, detail: u.said, glyph: 'file', acts: [...(u.again ? [{ id: `up:again:${u.id}`, label: 'Try again' }] : []), { id: `up:stop:${u.id}`, label: 'Stop' }] })), { title: o.online ? 'On their way up' : 'Waiting for a connection' }),
     ...list('top', o.pinned.map((x) => keptRow(x, o, true, true)), { title: 'At the top' }), ...list('kept', o.items.map((x) => keptRow(x, o, at.has(x.id))), { title: o.label, ...more('more', o.next && !o.busy) }), ...quietly('more:busy', o.busy ? 'Loading' : o.stuck),
     ...(!o.items.length ? list('none', [o.narrowed ? { id: 'none', title: 'Nothing here', detail: 'Nothing of this kind is kept here. Show everything to see the rest.' } : { id: 'none', title: o.none[0], detail: o.none[1] }]) : []),
-    ...(sealed ? list('sealed', [{ id: 'sealed', title: o.locked ? 'Open your sealed notes here' : 'See what your sealed notes are called', glyph: 'lock', href: wholeOf(o.at) }]) : []),
+    ...(sealed ? list('sealed', [{ id: 'sealed', title: 'Open your sealed notes here', glyph: 'lock', href: wholeOf(o.at) }]) : []),
     { id: 'add', k: 'acts', acts: adds }, ...list('rest', [{ id: 'bin', title: 'Bin', detail: 'What you remove waits here for 30 days', glyph: 'bin', href: o.kind === 'all' ? '/bin' : `/bin?kind=${o.kind}` }])],
     acts: [{ id: 'search', label: 'Search', glyph: 'search', href: '/search' }, { id: 'add:note', label: 'Write a note', glyph: 'plus' }] };
 }

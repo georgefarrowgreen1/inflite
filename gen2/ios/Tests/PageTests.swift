@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["season", "routes", "route", "people", "chat", "group", "library", "mail", "money", "settings", "fitness"] {
+    for name in ["season", "routes", "route", "people", "chat", "group", "library", "mail", "money", "settings", "fitness", "astra", "astra-ride"] {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)

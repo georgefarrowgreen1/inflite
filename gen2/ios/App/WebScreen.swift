@@ -27,11 +27,12 @@ struct WebScreen: View {
 private struct WebHold: UIViewRepresentable {
   let web: Web
 
-  func makeUIView(context: Context) -> WKWebView {
+  /// Where the web view lives. While a ride’s on the TV it’s over there, and this says so (Native/Trainer/TVScreen.swift).
+  func makeUIView(context: Context) -> WebHome {
     web.begin()
-    return web.view
+    return WebHome()
   }
-  func updateUIView(_ view: WKWebView, context: Context) {}
+  func updateUIView(_ view: WebHome, context: Context) {}
 }
 
 /// The web view, and what it may do. There’s one for as long as the app runs.
@@ -312,8 +313,9 @@ extension Web: WKUIDelegate {
 
 /// Where the app shows anything of its own over the page.
 @MainActor enum Screen {
+  /// The phone’s own, never a TV’s.
   static var window: UIWindow? {
-    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.filter { $0.session.role == .windowApplication }
     let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     return scene?.keyWindow ?? scene?.windows.first
   }
@@ -365,7 +367,7 @@ extension Look {
   @MainActor static func use(_ look: PageLook) {
     UserDefaults.standard.set(look.rawValue, forKey: kept)
     let style: UIUserInterfaceStyle = look == .light ? .light : look == .dark ? .dark : .unspecified
-    for scene in UIApplication.shared.connectedScenes {
+    for scene in UIApplication.shared.connectedScenes where scene.session.role == .windowApplication {
       (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
     }
   }

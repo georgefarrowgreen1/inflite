@@ -11,6 +11,7 @@ import { keptHere } from '../parts/kept-files.ts';
 import { useMayMail } from '../parts/may-mail.tsx';
 import { useNow } from '../parts/now.ts';
 import { pin } from '../parts/pins.ts';
+import { gistOf } from '../parts/note.ts';
 import { key, useOpened } from '../parts/sealed.ts';
 import { uploads } from '../parts/uploads.ts';
 import { useSpaces } from '../parts/where.tsx';
@@ -32,7 +33,7 @@ const remove = (id: string) => tried(async () => {
 const Library: Maker = ({ at, query, say }) => {
   const [kind, title, about] = SECTIONS.find(([k]) => k === query.kind) ?? SECTIONS[0]!, { spaces, ready, may, nameOf } = useSpaces(), wants = query.space, space = wants && (wants === 'me' || spaces.some((s) => s.id === wants)) ? wants : undefined, ask = { kind, space }, clock = useNow(), shell = useShellSaid(at), guest = me.value?.role === 'guest', mail = useMayMail(), files = kind === 'all' || kind === 'file';
   const first = useRoute('library.get', { query: ask }), room = useRoute('files.room', me.value && !guest ? {} : null, { fresh: 60e3 }).data, moves = useRoute('moves.list', {}, { fresh: 60e3 }).data, [shut, put] = useKept<string>('moves.shut'), stuck = guest || !files ? undefined : stoppedOf(moves), what = stuck && `${stuck.id} ${stuck.parts.map((p) => p.note).join(' ')}`, coming = useOnItsWay('files', !guest && files && !space), there = useInDrive();
-  const rest = usePages<Got>(first.data?.next, (x) => x.next, (cursor) => useRoute('library.get', { query: { ...ask, cursor } }), `${kind} ${space ?? ''} ${first.data?.next ?? ''}`), all: Kept[] = [...first.data?.items ?? [], ...rest.pages.flatMap((p) => p.items)]; useOpened(first.data, all.some((x) => x.sealed));
+  const rest = usePages<Got>(first.data?.next, (x) => x.next, (cursor) => useRoute('library.get', { query: { ...ask, cursor } }), `${kind} ${space ?? ''} ${first.data?.next ?? ''}`), all: Kept[] = [...first.data?.items ?? [], ...rest.pages.flatMap((p) => p.items)], words = useOpened(first.data, [...first.data?.pinned ?? [], ...all].some((x) => x.sealed)), opened = new Map([...words].map(([id, w]) => [id, { title: w.title, gist: gistOf(w) }]));
   const to = (k: string, s?: string) => { const q = new URLSearchParams({ ...(k === 'all' ? {} : { kind: k }), ...(s ? { space: s } : {}) }).toString(); go(`${at}${q ? `?${q}` : ''}`, { replace: true }); }, shared = spaces.filter((s) => s.kind !== 'private'), into = space && may(space) ? space : undefined;
   const add = (k: AddKind) => sheet((off) => <AddSheet kind={k} over={into ? { space: into } : undefined} onClose={off} />);
   const does: Does = {
@@ -45,7 +46,7 @@ const Library: Maker = ({ at, query, say }) => {
   const known = Object.keys(query).every((k) => k === 'kind' || k === 'space') && (!query.kind || query.kind === kind) && (!wants || !ready || space === wants), lost = !!first.error && !first.waiting && !first.data;
   useStrip(say, 'wood', !known || lost || !me.value ? null : !first.data || wants && !ready ? undefined : libraryPaper({
     at, title, about, kind, kinds: SECTIONS.map(([id, label]) => ({ id, label: id === 'all' ? 'Everything' : label })), whose: shared.length ? [{ id: 'all', label: 'Everything' }, { id: 'me', label: 'Only yours' }, ...shared.map((s) => ({ id: s.id, label: s.name }))] : [], space: space ?? 'all', label: space ? space === 'me' ? 'Only yours' : nameOf(space) : 'Recent',
-    pinned: first.data.pinned, items: all, next: rest.more, busy: rest.busy, stuck: rest.error, none: [NONE[kind][0], NONE[kind][1]], narrowed: !!space, here: keptHere.value, there: new Set(there.keys()), may, locked: key.value !== 'open',
+    pinned: first.data.pinned, items: all, next: rest.more, busy: rest.busy, stuck: rest.error, none: [NONE[kind][0], NONE[kind][1]], narrowed: !!space, here: keptHere.value, there: new Set(there.keys()), may, opened, locked: key.value !== 'open',
     apps: kind !== 'all' ? [] : [{ id: 'weather', name: 'Weather' }, { id: 'fitness', name: 'Fitness' }, { id: 'money', name: 'Money' }, ...(mail ? [{ id: 'mail', name: 'Mail' }] : [])], room: room && files && room.used >= .9 * room.limit ? { text: roomSaid(room), bin: room.bin > 0 } : null,
     stopped: stuck && shut !== undefined && shut !== what ? `${stuck.id === 'files' ? 'Some of your files' : 'Your photo'} couldn’t be brought from the older InFlite.` : null, coming: stuck ? null : coming, online: online.value, guest, notes: [...shell, ...older(first, online.value, clock)],
     uploads: uploads.value.map((u) => { const up = `${Math.round(u.done * 100)}% up`; return { id: u.id, name: u.name, again: !!u.again, said: u.error ? u.error.message : u.paused ? `Waiting for your connection${u.done ? `, ${up}` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : up }; }),

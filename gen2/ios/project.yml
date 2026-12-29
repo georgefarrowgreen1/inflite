@@ -132,8 +132,9 @@ targets:
             CFBundleURLSchemes:
               - $(INFLITE_SCHEME)
         LSRequiresIPhoneOS: true
+        # (the second is a TV’s, for a ride in Astra)
         UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: false
+          UIApplicationSupportsMultipleScenes: true
         UILaunchScreen:
           UIColorName: Ground
         UISupportedInterfaceOrientations:
@@ -178,7 +179,7 @@ targets:
         NSLocationWhenInUseUsageDescription: To show the weather where you are, and to record your rides, runs and walks when you ask.
         NSLocationTemporaryUsageDescriptionDictionary:
           Ride: To measure how far you go while you record, InFlite needs to know exactly where you are.
-        NSBluetoothAlwaysUsageDescription: To read your heart-rate strap and power meter while you record.
+        NSBluetoothAlwaysUsageDescription: To read your heart-rate strap and power meter while you record, and to use your indoor trainer.
         NSMotionUsageDescription: To measure how much you climb while you record.
         NSPhotoLibraryAddUsageDescription: To save a picture to Photos.
         # ITSAppUsesNonExemptEncryption is left out on purpose: the owner answers that at the first upload.

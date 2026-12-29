@@ -32,6 +32,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   private var last: (url: URL, at: Date)?
   private var checked = Date.distantPast
 
+  /// A TV gets a scene of its own, for a ride. The phone’s is SwiftUI’s.
+  func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+    let its = UISceneConfiguration(name: nil, sessionRole: session.role)
+    if session.role == .windowExternalDisplayNonInteractive { its.delegateClass = TVScene.self }
+    return its
+  }
+
   func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     UNUserNotificationCenter.current().delegate = ear
     #if DEBUG

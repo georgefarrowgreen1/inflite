@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
 import { load, state } from '../data.ts';
-import { ask, hello } from '../native.ts';
+import { ask, hello, tv } from '../native.ts';
 import { at, back } from '../router.ts';
 import { coverOf } from './cover.ts';
 import type { Does, Maker, SendPic } from './made.ts';
@@ -33,8 +33,8 @@ export const covered = cover.on;
 /** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
  *  over whatever's there, but only of a page that shows, so it waits a moment for the app to have heard. */
 function watch(): void {
-  let asking = 0, was = false; const look = () => { const is = asking > 0 || !!document.querySelector('dialog[open]'); if (is === was) return; was = is; void cover.open(is); };
-  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); look();
+  let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || !!document.querySelector('dialog[open]')); if (is === was) return; was = is; void cover.open(is); };
+  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(look); look();
   const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
   for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; look(); try { await Promise.race([cover.open(true), new Promise((ok) => setTimeout(ok, 300))]); return await go(o); } finally { asking--; look(); } }; }
 }

@@ -3,7 +3,7 @@
 import type { ReadPiece, ReadPoint } from '@inflite/ui';
 import type { MapPoint, MapLine } from '@inflite/ui/map/map.tsx';
 import { NotARoute } from '@inflite/fit/route/check.ts'; import { climbs, heightAt, type Climb } from '@inflite/fit/route/climb.ts'; import { mainRoads, shares } from '@inflite/fit/route/ground.ts'; import { alongs, apart, at as spotAt, upTo, type Line, type Point } from '@inflite/fit/route/line.ts'; import type { RouteWay } from '@inflite/fit/route/route.ts';
-import { cap, distance, height, listOf, longWay } from '../../parts/words.ts';
+import { stopSaid } from '@inflite/fit/route/notes.ts'; import type { Stop } from '@inflite/fit/route/route.ts'; import { cap, distance, height, listOf, longWay } from '../../parts/words.ts';
 
 export type { Line } from '@inflite/fit/route/line.ts';
 const rad = Math.PI / 180, LOOP = 150;

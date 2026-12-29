@@ -54,7 +54,8 @@ struct OwnPages: View {
   private var paper: Paper? { native.papers[front] }
   private var look: Paper.Look { paper?.look ?? heldLook }
   private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") }
-  private var canGoBack: Bool { !Trail.isPlace(front) || paper?.up != nil }
+  // (a ride’s left by its own button: a slip of the hand would stop it)
+  private var canGoBack: Bool { front != "/astra/ride" && (!Trail.isPlace(front) || paper?.up != nil) }
 
   var body: some View {
     GeometryReader { room in
