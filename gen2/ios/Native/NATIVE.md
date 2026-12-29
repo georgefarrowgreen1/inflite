@@ -58,13 +58,16 @@ Rules both keep:
 `can.native` 3 is this. A page nothing’s made for is read off the web’s own, from what’s on it (`app/src/native/reader.ts`, kept up by `reads.ts`), and said as a
 paper at its own path. So is **any** day and any week (`/day/2026-12-31`, `/week/2026-12-28`), by the same makers as today’s.
 
-- **What’s in it**: `head`, `input`, `pick`, `slide`, `note`, `none`, `going`, `code`, `image`, `drawn`, and `fold` and `card`, which hold parts of their own (all in
+- **What’s in it**: `head`, `input`, `pick`, `slide`, `note`, `none`, `going`, `code`, `image`, `drawn`, `chart`, and `fold` and `card`, which hold parts of their own (all in
   `app/src/native/paper.ts`). `drawn` is a chart, a month or a route’s climb as its shapes and words, from its top left corner, with what can be pressed on it as `spots`.
 - **Ids** say what’s done: `press:`, `open:`, `tick:`, `turn:`, `choose:`, `pick:`, `slide:`, `fold:`, `type:`. Typing is told a letter at a time as `type:Name`; `type:Name:enter` is Return and
   `type:Name:out` that they’ve gone on from it. `focus` is the field to type in at once.
 - **What’s over a page** (a sheet, a question, a menu) is a paper at `/~over`, `menu: true` for a menu, and `native.none { path: "/~over" }` once it’s gone. While there is one, presses are `at: "/~over"`.
   Pulling it away presses `close`. The page may answer with the sheet again, as it does to ask about something typed and not kept.
-- **What can’t be read** is left to the web page, whole, by `native.none`: a map that’s drawn on, Astra’s 3D garage.
+- **What can’t be read** is left to the web page, whole, by `native.none`: Astra’s 3D garage.
+- **A map** is `chart` (`app/src/native/chart.ts`, `Sums/ChartSums.swift`, `Parts/ChartPartView.swift`): its lines, its places and where it’s looked at from. The app draws the land
+  itself, and while it does the page doesn’t. What a finger does is one press of the part’s id with a few words of JSON: `point`, `tap`, `move` a place, `hold` a line and pull it.
+  The page works out what that means (which line was under it, which point of it) and says the map again.
 - **A note or an email being written** is `write`: its lines (`app/src/native/lines.ts`, `Sums/WriteSums.swift`), each with its sort, how far in and its runs. The app
   shows them in a text view of its own (`Parts/WriteBox.swift`) with its own bar of styles, and presses the part’s id with all the lines, as JSON, at each change. The page
   makes them its own words again, element by element, and never as HTML. What the app can’t show the inside of (a picture, a table, a rule) is a `thing`: a number, which

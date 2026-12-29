@@ -1,0 +1,109 @@
+{
+ "at": "/fitness/routes/new",
+ "title": "Plan a route",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "chart:Where the route goes",
+   "k": "chart",
+   "label": "Where the route goes",
+   "size": "fill",
+   "lines": [
+    {
+     "id": "way",
+     "line": "ctkkInumQsg@rb@cj@bhAkz@r]kp@sg@_Ig_Bb`@{pAvy@c[zw@~a@vt@ngA",
+     "wide": 1,
+     "hold": true
+    }
+   ],
+   "points": [
+    {
+     "id": "a",
+     "at": [
+      54.4597,
+      -3.0244
+     ],
+     "kind": "start",
+     "label": "Start: The bridge",
+     "moves": true
+    },
+    {
+     "id": "b",
+     "at": [
+      54.4905,
+      -3.0402
+     ],
+     "kind": "number",
+     "label": "Place 2: The old mill",
+     "n": 2,
+     "picked": true,
+     "moves": true
+    },
+    {
+     "id": "c",
+     "at": [
+      54.4868,
+      -3.0117
+     ],
+     "kind": "stop",
+     "label": "The tea room",
+     "glyph": "pin"
+    }
+   ],
+   "view": {
+    "is": "fit",
+    "key": "a"
+   },
+   "chip": "9.6 km, 140 m up",
+   "taps": true,
+   "picks": true,
+   "acts": [
+    {
+     "id": "press:Undo",
+     "label": "Undo",
+     "glyph": "undo"
+    },
+    {
+     "id": "press:Redo",
+     "label": "Redo",
+     "glyph": "redo",
+     "off": true
+    }
+   ]
+  },
+  {
+   "id": "figures:9.6",
+   "k": "figures",
+   "items": [
+    {
+     "value": "9.6 km",
+     "label": "distance"
+    },
+    {
+     "value": "140 m",
+     "label": "climbing"
+    },
+    {
+     "value": "31 min",
+     "label": "about how long"
+    }
+   ]
+  },
+  {
+   "id": "choose:What sort",
+   "k": "choose",
+   "label": "What sort",
+   "items": [
+    {
+     "id": "0",
+     "label": "A loop"
+    },
+    {
+     "id": "1",
+     "label": "To a place"
+    }
+   ],
+   "on": "0"
+  }
+ ]
+}

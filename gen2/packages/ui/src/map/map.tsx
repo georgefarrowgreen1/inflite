@@ -9,6 +9,7 @@ import { HOME, finder, fit, good, moved, nearest, path, perMetre, placer, type B
 import type { Engine, Said } from './engine.d.ts';
 import { BUSY, DASHES, EDGE, stretches, wideAt } from './layers.ts';
 import { PATIENCE, able, live, overdue, picture, sit, type Live, type Seat } from './live.ts';
+import { begins, elsewhere, seenAs } from './seen.ts';
 import { isDark, useDark } from './theme.ts';
 
 export type { Engine, Land } from './engine.d.ts';
@@ -66,17 +67,21 @@ function Credit({ more, w }: { more?: string; w?: number }) {
   useEffect(() => { if (open !== 'once') return; const t = setTimeout(() => { if (!box.current?.contains(document.activeElement)) set((was) => was === 'once' ? '' : was); }, SHOWN); return () => clearTimeout(t); }, [open]);
   return <div class="i-map-credit" ref={box}>{open && <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>{more && `. ${more}`}</p>}<button type="button" aria-label="Whose map this is" aria-expanded={!!open} onClick={() => set(open ? '' : 'on')}><span aria-hidden="true">i</span></button></div>;
 }
+/** Not while it's drawn elsewhere. It's found out as it comes, and only ever begins: one that's drawing goes on. */
+const useDrawn = (): boolean => { const [on, set] = useState(() => !elsewhere()); useEffect(() => { if (on) return; if (!elsewhere()) { set(true); return; } return begins(() => set(true)); }, [on]); return on; };
 /** Tries again when the connection's back. */
 const useBack = (when: boolean, f: () => void) => { const now = useRef(f); now.current = f; useEffect(() => { if (!when) return; const go = () => now.current(); addEventListener('online', go); return () => removeEventListener('online', go); }, [when]); };
 
 /* ---- a picture ---- */
 function Still(p: Props) {
+  const drawn = useDrawn();
   const [shot, set] = useState<{ src: string; dark: boolean } | null>(null), [was, now] = useState<'coming' | 'here' | 'none'>('coming'), [go, again] = useState(0), can = able(), host = useRef<HTMLDivElement>(null), box = useBox(host, can && was !== 'none'), dark = useDark(), take = useRef(!!p.pressed),
     /* (one taken in the other light would glare: its shape until there's one in this) */ src = shot?.dark === dark ? shot.src : '', is = was === 'here' && !src ? 'coming' : was, { points, dots } = useMemo(() => shared(p), [p.points, p.dots]), view = useSame(p.view);
   const camera = useMemo(() => { if (!box) return null; const m = p.size === 'row' ? 12 : 28, foot = host.current?.querySelector<HTMLElement>('.i-map-foot')?.offsetHeight ?? 0; return view.is === 'at' ? { at: view.at, zoom: view.zoom } : fit(everything(p), box, { top: p.chip ? 64 : m, right: m, bottom: foot ? 28 + foot : 26, left: m }) ?? fit(HOME, box, { top: 8, right: 8, bottom: 8, left: 8 }); }, [box, view, p.size, p.lines, p.points, p.dots, !p.chip, !p.foot]), retry = () => { now('coming'); again(go + 1); }; useBack(is === 'none', retry);
   useLayoutEffect(() => { if (take.current && is === 'coming') takeFocus(host.current?.querySelector('.i-map-open')); if (is === 'here') take.current = false; }, [is]);
   // (while the next one's taken the last one stays. One that's being made wider is taken when it's stopped, not at every width on the way)
-  useEffect(() => { if (!box || !camera || !can) return; let gone = false; const t = setTimeout(() => { picture(p.engine, { lines: p.lines, dots, box, camera, dark, ...(p.kept ? { deep: p.kept.to } : {}) }).then((u) => { if (!gone) { set({ src: u, dark }); now('here'); } }, () => { if (gone) return; if (host.current?.contains(document.activeElement)) take.current = true; now('none'); }); }, src ? 200 : 0); return () => { gone = true; clearTimeout(t); }; }, [camera, dark, go, p.lines, dots, can]);
+  useEffect(() => { if (!box || !camera || !can || !drawn) return; let gone = false; const t = setTimeout(() => { picture(p.engine, { lines: p.lines, dots, box, camera, dark, ...(p.kept ? { deep: p.kept.to } : {}) }).then((u) => { if (!gone) { set({ src: u, dark }); now('here'); } }, () => { if (gone) return; if (host.current?.contains(document.activeElement)) take.current = true; now('none'); }); }, src ? 200 : 0); return () => { gone = true; clearTimeout(t); }; }, [camera, dark, go, p.lines, dots, can, drawn]);
+  useLayoutEffect(() => seenAs(host.current, p));
   if (!can || is === 'none') return p.size === 'row' ? <>{p.instead}</> : <MapLost take={take.current} onAgain={can ? () => { take.current = true; retry(); } : undefined}>{p.instead}</MapLost>;
   const where = camera && box ? placer(camera, box) : null, pins = where && p.size !== 'row' ? asOne(points, onStart(points, where)) : [], spot = where && p.cursor && good(p.cursor) ? where(p.cursor) : null, over = <>{src && <img src={src} alt="" class="i-map-shot" onError={() => { set(null); now('none'); }} />}{camera && box && is !== 'here' && !src && <Shape lines={p.lines} camera={camera} box={box} />}</>;
   return <div class="i-map" data-size={p.size} data-is={is} data-still ref={host}>{p.onOpen ? <button type="button" class="i-map-open" onClick={p.onOpen} aria-label={`${p.label}. Open the map`}>{over}</button> : <div class="i-map-open" role="img" aria-label={p.label} tabIndex={-1}>{over}</div>}
@@ -128,9 +133,9 @@ function Open(p: Props & { /** a button they pressed made way for it */ pressed:
   useLayoutEffect(place);
 
   /* -- the engine -- */
-  const ready = !!box && is !== 'none';
+  const ready = !!box && is !== 'none', here = useDrawn();
   useEffect(() => {
-    if (!ready || stage.current === 'resting') return; let gone = false, mine: Live | null = null, up = () => {}; const from = performance.now(), off = overdue(PATIENCE, () => { if (!mine) fail(); }), fail = () => { if (gone) return; held(); stop(); set('none'); };
+    if (!ready || !here || stage.current === 'resting') return; let gone = false, mine: Live | null = null, up = () => {}; const from = performance.now(), off = overdue(PATIENCE, () => { if (!mine) fail(); }), fail = () => { if (gone) return; held(); stop(); set('none'); };
     /* (what comes in its place has the keys if it had) */ const held = () => { if (frame.current?.contains(document.activeElement)) takes.current = true; };
     const stop = () => { off(); up(); gone = true; if (mine) { if (it.current === mine) it.current = null; mine.remove(); } };
     void p.engine().then(async (engine) => {
@@ -146,7 +151,7 @@ function Open(p: Props & { /** a button they pressed made way for it */ pressed:
       l.ready.then(() => { if (gone) return; off(); set('here'); setTimeout(() => { if (!gone) { keep(''); shape(null); } }, 400); /* (once it has faded in over them) */ }, fail);
     }).catch(fail);
     return () => { if (!gone) stop(); };
-  }, [ready, go]);
+  }, [ready, go, here]);
   useEffect(() => { it.current?.draw({ lines: p.lines, dots }); }, [p.lines, dots]); useEffect(() => { it.current?.light(dark); }, [dark]); useEffect(() => { it.current?.map.getCanvas().setAttribute('aria-label', p.label); }, [p.label]);
   /** Its picture, by the one that takes them. */
   const shoot = () => { const q = now.current, b = at.current, c = cam.current; if (b && c) picture(q.engine, { lines: q.lines, dots: shared(q).dots, box: b, camera: c, dark: isDark(), ...(q.kept ? { deep: q.kept.to } : {}) }).then((u) => { if (stage.current === 'resting' && at.current === b) keep(u); }, () => {}); };
@@ -194,6 +199,7 @@ function Open(p: Props & { /** a button they pressed made way for it */ pressed:
   const show = (a: At) => { const c = cam.current, b = at.current; if (!c || !b) return; const u = panel(), [x, y] = placer(c, b)(a); if (x > u.left + 20 && x < b.w - 20 && y > 20 && y < b.h - u.bottom - 20) return; hand.current = true; look({ ...c, at: finder({ ...c, at: a }, b)([(b.w - u.left) / 2, (b.h + u.bottom) / 2]) }, 'ease'); };
   const closer = (by: number) => { const c = cam.current; if (!c) return; wake(); const zoom = Math.max(0, Math.min(18, Math.round((c.zoom + by) * 4) / 4)); if (follows && !hand.current) { zoomed.current = zoom; const w = want(); if (w) look(w, 'ease'); } else { hand.current = true; look({ ...c, zoom }, 'ease'); } };
 
+  useLayoutEffect(() => seenAs(frame.current, p));
   if (is === 'none') return p.size === 'row' ? <>{p.instead}</> : <MapLost take={takes.current} onAgain={able() ? () => { takes.current = true; retry(); } : undefined}>{p.instead}</MapLost>;
   const holds = (id: string) => (e: HTMLElement | null) => { if (e) els.current.set(id, e); else els.current.delete(id); }, me = p.me && good(p.me.at) ? p.me : null, waiting = is === 'coming';
   return <section class="i-map" data-size={p.size} data-is={is} aria-label={p.label} ref={frame} onPointerDown={(e) => { seat.current.seen = performance.now(); take(e); }} onPointerMove={hover} onPointerLeave={() => { over.current = null; offer(null); }}>

@@ -32,6 +32,7 @@ private struct ReadPartMore: View {
     case .drawn(let p): DrawnPartView(p)
     case .write(let p): WritePartView(part: p, id: part.id)
     case .people(let p): PeoplePartView(part: p, id: part.id)
+    case .chart(let p): ChartPartView(part: p, id: part.id)
     default: EmptyView()
     }
   }

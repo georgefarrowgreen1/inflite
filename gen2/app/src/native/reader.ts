@@ -2,6 +2,7 @@
 // It's for whatever has no maker of its own (pages.ts). What it finds: the words, the rows, what's typed in, what's pressed; and a picture that's drawn
 // here is said as its shapes and words, so that it's drawn there too. What it can't read (a map, a letter, somewhere to write by hand) makes it say so, and the web page shows.
 import { pathOf, wayOf } from './path.ts';
+import { chartOf, done, mapped } from './chart.ts';
 import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
@@ -11,7 +12,7 @@ export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]
 export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined }
 
 const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
-const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .i-map, .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
+const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
 const BLOCK = `div, section, article, header, footer, nav, ul, ol, dl, table, form, fieldset, p, h1, h2, h3, h4, figure, details, blockquote, pre, svg, img, ${FIELD}, button, progress`;
 const has = (e: Element, c: string) => e.classList.contains(c), tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** Nothing of it can be seen. (What's only for a screen reader is said by whatever it belongs to.) */
@@ -166,7 +167,13 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
     if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
     if (e.matches('.i-mail-to')) return [to(e)];
-    if (e.matches(LOST)) { lost.push(e.matches('.i-map, .maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
+    // (over what's said about it, however the page has them)
+    if (has(e, 'i-map-beside')) { const map = e.querySelector('.i-map'), about = e.querySelector('.i-map-panel-in'); return [...(map ? part(map) : []), ...(about ? inner(about) : [])]; }
+    if (has(e, 'i-map')) {
+      const p = mapped(e); if (!p) return []; const label = p.label, foot = e.querySelector('.i-map-card'), its = [...e.querySelectorAll('.i-map-tools > *')].flatMap((x) => x.matches(PRESS) ? [x] : [...x.querySelectorAll(PRESS)]).filter((x) => !unseen(x) && !/^(Closer|Farther away|Show it all)$/.test(called(x)) && !(p.me && called(x) === 'Where I am')).map(act);
+      return [{ id: can('chart', label, (v) => done(e, v)), ...chartOf(e, p, { ink: inked, foot: foot ? inner(foot) : [], acts: its }) }];
+    }
+    if (e.matches(LOST)) { lost.push(e.matches('.maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];
     if (has(e, 'i-lb')) { const h = e.querySelector('h1, h2, h3, h4') ?? [...e.children].find((x) => !x.matches(PRESS) && said(x)), end = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x) && !h?.contains(x)).map(act), t = h ? said(h) : '', more = [...texts(e)].filter((x) => !t.includes(x)).join(' '); return h && t ? [heading(h, end, more)] : more ? [say(more, { quiet: true }), ...acts(end)] : acts(end); }

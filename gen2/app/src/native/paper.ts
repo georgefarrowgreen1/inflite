@@ -4,6 +4,15 @@
 
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
 import type { WroteLine } from './lines.ts';
+type Spot = [lat: number, lon: number];
+export interface Chart {
+  size: 'row' | 'card' | 'fill';
+  /** encoded, five places. `ink` only where its colour means something; `behind` is less than the others, `busy` a dark edge under them */
+  lines: { id: string; line: string; wide: number; ink?: string; dash?: 'long' | 'dots' | 'short'; behind?: true; busy?: true; hold?: true }[];
+  points: { id: string; at: Spot; kind: 'start' | 'end' | 'number' | 'stop' | 'place' | 'photo' | 'person'; label: string; n?: number; glyph?: string; picked?: boolean; wrong?: boolean; moves?: boolean }[]; dots?: { id: string; at: Spot }[];
+  /** `fit` shows all of it, again when there's a new `key` */ view: { is: 'fit'; key: string } | { is: 'at'; at: Spot; zoom: number } | { is: 'follow'; zoom?: number; turn?: boolean };
+  me?: { at: Spot; near: number; course?: number }; cursor?: Spot; chip?: string; /** the land can be pressed */ taps?: boolean; /** its points can */ picks?: boolean; acts?: Act[]; /** at its foot */ foot?: Part[];
+}
 export interface Sky {
   /** hours after midnight where they are */ at: number; /** 0 to 1 */ cloud: number; /** millimetres an hour, melted */ rain: number; snow: number;
   /** how far it can be seen, in km */ see: number; /** km an hour */ wind: number; /** °C, whatever's chosen to read it in */ temp: number;
@@ -64,6 +73,8 @@ export type Part = { id: string } & (
   | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string }[] }
   // (from here on, only where `can.native` is 3 or more: what a page read by reader.ts is made of. Whatever's typed is told as it's typed, by `id`; `id:enter` is Return, and `id:out` that they've gone on from it)
   | { k: 'head'; text: string; says?: string; href?: string; press?: string; acts?: Act[] }
+  /** A map that can be moved, and what's on it can be pressed, dragged and put there: `chart.ts` says what comes back. */
+  | ({ k: 'chart'; label: string } & Chart)
   /** What's being written, a line at a time (`lines.ts`): its bold, its lists and where its words lead are the app's own to change, and it says it all again as it does. */
   | { k: 'write'; label: string; holds?: string; lines: WroteLine[] }
   /** Who it's to: each can be taken out by its `id`, and `options` are people they know who are like what's typed. */

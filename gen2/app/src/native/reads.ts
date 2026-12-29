@@ -1,5 +1,6 @@
 // Keeps reading the page as it changes, for whatever the iPhone app has no page of its own made for (reader.ts), and whatever opens over any page: a sheet, a question
 // or a menu, which it shows as one of its own. Only run.tsx uses it, and only for an app whose `can.native` is 3 or more.
+import { drawElsewhere } from '@inflite/ui/map/seen.ts';
 import { render, h } from 'preact';
 import { Glyph, glyphNames } from '@inflite/ui';
 import type { Does } from './made.ts';
@@ -36,8 +37,8 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
     clearTimeout(due); due = undefined; was = performance.now(); const over = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
     if (over) { if (!over.matches('.i-sheet')) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(paperOf(r, { focus: focusOf(over, r) }), { ...r.does, close: () => { const c = over.querySelector<HTMLElement>(':scope > header .i-round'); if (c) c.click(); else over.dispatchEvent(new Event('cancel', { cancelable: true })); } }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {});
-    if (!to.wanted()) return; const pane = document.querySelector<HTMLElement>('#pane'), root = pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main'), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
-    const r = read(root, eyes); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;
+    if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main'), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
+    const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;
     // (a page that's on its way has a moment to come before it's said to be waiting, and one that has nothing on it at all isn't one to draw)
     if (none && !r.waiting && !r.title) { if (was - since > 1500) to.page(null, {}); else soon(300); return; } if (none && r.waiting && was - since < 350) { soon(120); return; }
     to.page(paperOf(r, over ? {} : { focus: focusOf(root, r) }), r.does);
@@ -45,6 +46,6 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
   function soon(ms = 0): void { if (due) return; due = setTimeout(look, Math.max(ms, 40, 110 - (performance.now() - was))); }
   const any = () => soon(), typed = (e: Event) => { if ((e.target as Element).matches?.(FIELD)) typing = e.target as Element; soon(); }, left = () => { typing = null; };
   const see = new MutationObserver((all) => { if (all.some((m) => !(m.target as Element).closest?.('.i-dock, .i-toast'))) soon(); }); see.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
-  const heard = [['input', any], ['change', any], ['transitionend', any], ['animationend', any], ['load', any], ['focusin', typed], ['resize', any]] as const; for (const [n, f] of heard) addEventListener(n, f, true); look();
-  return { now: look, soon: () => soon(), stop: () => { clearTimeout(due); see.disconnect(); left(); for (const [n, f] of heard) removeEventListener(n, f, true); } };
+  const heard = [['input', any], ['change', any], ['transitionend', any], ['animationend', any], ['load', any], ['mapped', any], ['focusin', typed], ['resize', any]] as const; for (const [n, f] of heard) addEventListener(n, f, true); look();
+  return { now: look, soon: () => soon(), stop: () => { drawElsewhere(false); clearTimeout(due); see.disconnect(); left(); for (const [n, f] of heard) removeEventListener(n, f, true); } };
 }

@@ -69,6 +69,22 @@ import XCTest
     XCTAssertTrue(app.buttons["Bold"].waitForNonExistence(timeout: 5))
   }
 
+  func testAMapIsPressedAndSeenLarger() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "read-chart"]
+    app.launch()
+    let stop = app.buttons["The tea room"].firstMatch
+    XCTAssertTrue(stop.waitForExistence(timeout: 20))
+    stop.tap()
+    XCTAssertTrue(tells("\"t\":\"point\""), told)
+    app.buttons["Undo"].tap()
+    XCTAssertTrue(says("press press:Undo"), told)
+    app.buttons["See the map larger"].tap()
+    XCTAssertTrue(app.buttons["Close the map"].waitForExistence(timeout: 5))
+    app.buttons["Close the map"].tap()
+    XCTAssertTrue(app.buttons["See the map larger"].waitForExistence(timeout: 5))
+  }
+
   func testTheWayIn() {
     app.terminate()
     app.launchArguments = ["-IFGallery", "sign-in"]
