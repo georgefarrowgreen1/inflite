@@ -72,6 +72,9 @@ jobs:
           printf 'INFLITE_TEAM_ID = %s\nINFLITE_BUILD = %s\nINFLITE_VERSION = %s\n' "$TEAM" "$BUILD" "$(plutil -extract version raw -o - ../package.json)" > Config/Team.xcconfig
           brew install --quiet xcodegen
           xcodegen generate
+      - name: What the valley is made with
+        if: steps.set.outputs.all
+        run: bash gen2/ios/Send/metal.sh
       - name: Sign it and send it
         if: steps.set.outputs.all
         working-directory: gen2/ios

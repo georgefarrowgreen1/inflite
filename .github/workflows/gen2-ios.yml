@@ -56,6 +56,8 @@ jobs:
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26[.]'
+      - name: What the valley is made with
+        run: bash gen2/ios/Send/metal.sh
       - name: The app’s colours are the design system’s
         working-directory: gen2
         run: node tools/ios-look.mjs --check
