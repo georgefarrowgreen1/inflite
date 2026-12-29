@@ -108,7 +108,7 @@ Owner’s own values are never made up. A build without them still compiles for 
 | `INFLITE_SCHEME` | same | `inflite` | `inflite-next` | fixed |
 | `INFLITE_NAME` | same | `InFlite` | `InFlite Next` | fixed |
 | `INFLITE_APNS` | per configuration in `project.yml` | `development` in Debug, `production` in Release | same | fixed |
-| `INFLITE_VERSION`, `INFLITE_BUILD` | `Base.xcconfig` | `2.0.1`, `1` | same | the release workflow sets the build number |
+| `INFLITE_VERSION`, `INFLITE_BUILD` | `Base.xcconfig` | `2.0.1`, `1` | same | the release workflow sets both, the version from `package.json` |
 
 An xcconfig file treats `//` as a comment, so only hosts are written there, never addresses.
 
