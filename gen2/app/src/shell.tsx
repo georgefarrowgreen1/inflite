@@ -160,9 +160,11 @@ function Page() {
 
 /* ---- working with no connection, and new versions ---- */
 const reload = () => void written().then(() => location.reload());
+/** In the middle of something that starting again would lose. */
+const busy = () => holding.peek() || at.peek().whole || document.querySelector('dialog[open], :is(input, textarea, [contenteditable]):focus');
 /** This address has been given back to the first generation, and the next page is the other one: as soon as nothing's being written, chosen or ridden. What's
  *  still to be sent doesn't hold it up. Nothing answers for InFlite 2 here now, so it stays on this device, for when the address is InFlite 2's again. */
-const giveBack = () => { if (holding.peek() || at.peek().whole || document.querySelector('dialog[open], :is(input, textarea, [contenteditable]):focus')) setTimeout(giveBack, 2000); else reload(); };
+const giveBack = () => { if (busy()) setTimeout(giveBack, 2000); else reload(); };
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker; let mine = false, given = false, hid = 0;
@@ -175,7 +177,7 @@ export async function offline(): Promise<void> {
     // (whatever's just been done is said first, and only one thing's said at a time)
     offer(); whenFree(() => { setTimeout(offer, 6000); }); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') { hid = Date.now(); return; } const away = Date.now() - hid; if (away > 30 * 60e3 && !holding.peek() && !document.activeElement?.matches('input, textarea, [contenteditable]')) take(); if (away > 60e3) void r.update().catch(() => {});
+      if (document.visibilityState === 'hidden') { hid = Date.now(); return; } const away = Date.now() - hid; if (away > 30 * 60e3 && !busy()) take(); if (away > 60e3) void r.update().catch(() => {});
     });
   } catch { /* it works without, just not offline */ }
 }

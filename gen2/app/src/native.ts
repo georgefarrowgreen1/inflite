@@ -209,7 +209,8 @@ export function begin(): void {
     quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
-  effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
+  // (Weather by itself is never in the app, so has none of these)
+  if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
   effect(() => {
     if (state.value !== 'out' || !online.value) return;
