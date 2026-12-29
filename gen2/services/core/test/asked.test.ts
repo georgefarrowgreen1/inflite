@@ -44,5 +44,5 @@ test('called off by somebody else, nobody’s told it is', async () => {
 test('only its owner says that people were asked to it: turned off and on again by somebody else, nothing’s let through', async () => {
   const { env, ev, due, row } = await together(); await alter(env, tom, ev.id, { version: 1, title: 'Bad', data: { asked: null } }); await alter(env, tom, ev.id, { version: 2, title: 'Worse', data: { asked: true } }); assert.deepEqual((await due()).kept, ['title']);
   await alter(env, ada, ev.id, { version: 3, data: { asked: null } }); assert.deepEqual(await row(), [], 'nothing’s kept of one that nobody’s asked to any more');
-  const other = await add(env, ada, { type: 'event', title: 'Swim', starts: at('2026-12-19', '09:30'), space: 'spc_home', data: {} }); assert.equal((await alter(env, tom, other.id, { version: 1, title: 'Swim early', data: { asked: true } })).data.asked, undefined);
+  const other = await add(env, ada, { type: 'event', title: 'Swim', starts: at('2026-12-19', '09:30'), space: 'spc_home', data: {} }); assert.equal(((await alter(env, tom, other.id, { version: 1, title: 'Swim early', data: { asked: true } })).data as { asked?: boolean }).asked, undefined);
 });
