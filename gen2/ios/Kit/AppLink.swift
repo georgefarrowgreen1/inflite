@@ -5,6 +5,8 @@ enum AppLink {
   /// The service’s own addresses, the first generation’s, and files. None of them is a page to open.
   private static let closed: Set<String> = [
     "v2", "oauth", "mcp", "apps", "api", "gen1", "frame", "assets", "hive", ".well-known",
+    // (the older InFlite’s, at the same address: tools/doors.mjs)
+    "auth", "account", "identity-recovery",
   ]
 
   /// inflite://open/item/itm_1, for a widget to open. Anything that isn’t a page of ours opens the day.

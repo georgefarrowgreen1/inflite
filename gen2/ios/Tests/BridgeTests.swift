@@ -68,15 +68,15 @@ final class BridgeTests: XCTestCase {
   }
 
   func testWhoIsHeard() {
-    func allows(_ main: Bool = true, _ scheme: String = "https", _ host: String = "2.inflite.ai", _ port: Int = 0) -> Bool {
-      BridgeOrigin.allows(mainFrame: main, scheme: scheme, host: host, port: port, site: "2.inflite.ai")
+    func allows(_ main: Bool = true, _ scheme: String = "https", _ host: String = "inflite.ai", _ port: Int = 0) -> Bool {
+      BridgeOrigin.allows(mainFrame: main, scheme: scheme, host: host, port: port, site: "inflite.ai")
     }
     XCTAssertTrue(allows())
-    XCTAssertTrue(allows(true, "https", "2.inflite.ai", 443))
+    XCTAssertTrue(allows(true, "https", "inflite.ai", 443))
     XCTAssertFalse(allows(false), "a frame")
     XCTAssertFalse(allows(true, "http"))
-    XCTAssertFalse(allows(true, "https", "2.inflite.ai", 8443))
-    for host in ["inflite.ai", "a.2.inflite.ai", "2-next.inflite.ai", "2.inflite.ai.example", ""] { XCTAssertFalse(allows(true, "https", host), host) }
+    XCTAssertFalse(allows(true, "https", "inflite.ai", 8443))
+    for host in ["2.inflite.ai", "a.inflite.ai", "2-next.inflite.ai", "inflite.ai.example", ""] { XCTAssertFalse(allows(true, "https", host), host) }
     XCTAssertFalse(BridgeOrigin.allows(mainFrame: true, scheme: "https", host: "", port: 0, site: ""))
   }
 

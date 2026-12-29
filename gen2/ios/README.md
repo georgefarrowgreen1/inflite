@@ -103,7 +103,7 @@ Owner’s own values are never made up. A build without them still compiles for 
 | --- | --- | --- | --- | --- |
 | `INFLITE_TEAM_ID` | `Config/Team.xcconfig`, or the release workflow | empty | empty | **the owner’s** |
 | `INFLITE_BUNDLE_ID` | `Live` / `Staging.xcconfig` | `ai.inflite.app` | `ai.inflite.app.next` | the owner may change it before the first upload |
-| `INFLITE_SITE_HOST` | same | `2.inflite.ai` | `2-next.inflite.ai` | fixed |
+| `INFLITE_SITE_HOST` | same | `inflite.ai` | `2-next.inflite.ai` | fixed |
 | `INFLITE_PASSKEY_HOST` | same | `inflite.ai` | `2-next.inflite.ai` | must equal identity’s `RP_ID` |
 | `INFLITE_SCHEME` | same | `inflite` | `inflite-next` | fixed |
 | `INFLITE_NAME` | same | `InFlite` | `InFlite Next` | fixed |
@@ -161,12 +161,12 @@ People sign in on the web page inside the app, with the same passkey as anywhere
 
 | | Live | Staging |
 | --- | --- | --- |
-| Passkeys | `webcredentials:inflite.ai`, `webcredentials:2.inflite.ai` | `webcredentials:2-next.inflite.ai` |
-| Links | `applinks:2.inflite.ai` | `applinks:2-next.inflite.ai` |
+| Passkeys | `webcredentials:inflite.ai` | `webcredentials:2-next.inflite.ai` |
+| Links | `applinks:inflite.ai` | `applinks:2-next.inflite.ai` |
 
-Live passkeys belong to `inflite.ai` (identity’s `RP_ID`), so Apple must find the file there and not only at `2.inflite.ai`. The first generation serves `inflite.ai` until that address comes to InFlite 2 (`tools/doors.mjs`, the step called `home`), and the file comes with it. No route is ever written in a `wrangler.jsonc`: `tools/switch.mjs` lays them, and the lint refuses one anywhere else.
+Live passkeys belong to `inflite.ai` (identity’s `RP_ID`), which is also where the app opens, so Apple finds one file there for both. No route is ever written in a `wrangler.jsonc`: `tools/switch.mjs` lays them, and the lint refuses one anywhere else.
 
-**What the front door serves** at `/.well-known/apple-app-site-association`: JSON, status 200, no redirect, no sign-in. `services/web/src/pages.ts` already makes it from `APPLE_APP`. On the host `inflite.ai` it answers only this path, and with `webcredentials` only: links to the first generation must not open the new app. Any other request that reaches the service with that host gets 404. Apple fetches the file through its own cache, so a change can take a day to be seen.
+**What the front door serves** at `/.well-known/apple-app-site-association`: JSON, status 200, no redirect, no sign-in. `services/web/src/pages.ts` already makes it from `APPLE_APP`. The older InFlite’s own paths there (`/auth`, `/account`, `/identity-recovery`) are left out, so links to them open in Safari. Apple fetches the file through its own cache, so a change can take a day to be seen.
 
 **Passkeys from the first generation’s older address** can’t be used by the app. In that case the page’s existing ways in are used: a recovery key, or another device that’s signed in. The page already offers these.
 
@@ -454,8 +454,8 @@ Web notifications don’t work in an app’s web view, so without this the app w
 ```swift
 // Kit/Settings.swift
 enum Settings {
-  static let host: String          // "2.inflite.ai"
-  static let site: URL             // https://2.inflite.ai
+  static let host: String          // "inflite.ai"
+  static let site: URL             // https://inflite.ai
   static let scheme: String
   static let group: String
   static let appBundle: String

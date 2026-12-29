@@ -17,7 +17,7 @@ final class KitTests: XCTestCase {
   // MARK: - Settings and links
 
   func testSettings() {
-    XCTAssertTrue(["2.inflite.ai", "2-next.inflite.ai"].contains(Settings.host), Settings.host)
+    XCTAssertTrue(["inflite.ai", "2-next.inflite.ai"].contains(Settings.host), Settings.host)
     XCTAssertEqual(Settings.site.absoluteString, "https://\(Settings.host)")
     XCTAssertEqual(Settings.staging, Settings.host == "2-next.inflite.ai")
     XCTAssertEqual(Settings.scheme, Settings.staging ? "inflite-next" : "inflite")
@@ -34,8 +34,8 @@ final class KitTests: XCTestCase {
   func testNotPagesOfOurs() {
     for path in [
       "", "day", "//news.example", "/\\news.example", "/v2", "/v2/me", "/V2/me", "/%76%32/me", "/oauth/agree", "/mcp", "/apps/fitness", "/api/a", "/gen1/a", "/frame/mail",
-      "/assets/a", "/hive/a", "/.well-known/a", "/sw.js", "/icon-180.png", "/item/../v2/me", "/item/%2e%2e/v2/me", "/item/a%2F..%2F..%2Fv2", "/item//v2", "/item/a%5Cb", "/ v2",
-      "/item/a\nb", "https://2.inflite.ai/day",
+      "/assets/a", "/hive/a", "/.well-known/a", "/auth/", "/account/a", "/identity-recovery", "/sw.js", "/icon-180.png", "/item/../v2/me", "/item/%2e%2e/v2/me", "/item/a%2F..%2F..%2Fv2", "/item//v2", "/item/a%5Cb", "/ v2",
+      "/item/a\nb", "https://inflite.ai/day",
     ] { XCTAssertNil(AppLink.path(path), path) }
     XCTAssertNil(AppLink.path("/" + String(repeating: "a", count: 2000)), "too long")
   }
@@ -165,7 +165,7 @@ final class KitTests: XCTestCase {
   private func api(_ vault: Vault) throws -> Api {
     let c = URLSessionConfiguration.ephemeral
     c.protocolClasses = [Answers.self]
-    return Api(vault: vault, shelf: shelf, session: URLSession(configuration: c), site: try XCTUnwrap(URL(string: "https://2.inflite.ai")))
+    return Api(vault: vault, shelf: shelf, session: URLSession(configuration: c), site: try XCTUnwrap(URL(string: "https://inflite.ai")))
   }
 
   private func fault(_ what: () async throws -> Void) async -> ApiFault? {
@@ -182,7 +182,7 @@ final class KitTests: XCTestCase {
     let got = try await api(vault).get("/v2/day", ["from": "2026-12-21T00:00:00+01:00", "to": "a b"], as: Thing.self)
     XCTAssertEqual(got, Thing(name: "Soup"))
     let asked = try XCTUnwrap(Answers.asked.first)
-    XCTAssertEqual(asked.url?.absoluteString, "https://2.inflite.ai/v2/day?from=2026-12-21T00:00:00%2B01:00&to=a%20b")
+    XCTAssertEqual(asked.url?.absoluteString, "https://inflite.ai/v2/day?from=2026-12-21T00:00:00%2B01:00&to=a%20b")
     XCTAssertEqual(asked.value(forHTTPHeaderField: "Authorization"), "Bearer if2_ada")
     XCTAssertNil(asked.value(forHTTPHeaderField: "Cookie"))
   }

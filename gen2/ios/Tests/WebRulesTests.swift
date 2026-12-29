@@ -1,13 +1,13 @@
 import XCTest
 
 final class WebRulesTests: XCTestCase {
-  private let site = "2.inflite.ai"
+  private let site = "inflite.ai"
   private func way(_ url: String, _ frame: WebRules.Frame = .main, download: Bool = false, tapped: Bool = false) -> WebRules.Way {
     WebRules.where(URL(string: url), frame: frame, download: download, tapped: tapped, site: site)
   }
 
   func testOurOwnPage() {
-    for url in ["https://2.inflite.ai/", "https://2.inflite.ai/item/itm_1?a=1#b", "https://2.inflite.ai:443/", "HTTPS://2.INFLITE.AI/"] {
+    for url in ["https://inflite.ai/", "https://inflite.ai/item/itm_1?a=1#b", "https://inflite.ai:443/", "HTTPS://INFLITE.AI/"] {
       XCTAssertEqual(way(url), .load, url)
       XCTAssertEqual(way(url, .newWindow), .loadHere, url)
     }
@@ -15,26 +15,26 @@ final class WebRulesTests: XCTestCase {
 
   func testOurFilesOpenOverThePage() {
     // (in the page’s place they’d fill the screen, with no way back)
-    for url in ["https://2.inflite.ai/v2/files/itm_1", "https://2.inflite.ai/v2/mail/files/fil_1?a=1", "https://2.inflite.ai/v2/openapi.json"] {
+    for url in ["https://inflite.ai/v2/files/itm_1", "https://inflite.ai/v2/mail/files/fil_1?a=1", "https://inflite.ai/v2/openapi.json"] {
       XCTAssertEqual(way(url, .newWindow, tapped: true), .save, url)
       XCTAssertEqual(way(url, .main, tapped: true), .save, url)
       XCTAssertEqual(way(url, .inside), .load, "\(url) shown in the page")
     }
-    let back = "https://2.inflite.ai/v2/connections/apple-health/back"
+    let back = "https://inflite.ai/v2/connections/apple-health/back"
     XCTAssertEqual(way("\(back)?code=1&state=2"), .load, "back from another service, which leads to a page")
     XCTAssertEqual(way("\(back)/more"), .save)
-    XCTAssertEqual(way("https://2.inflite.ai/v2"), .load)
+    XCTAssertEqual(way("https://inflite.ai/v2"), .load)
   }
 
   func testAnotherSiteOpensOutside() {
-    for url in ["https://inflite.ai/", "https://2-next.inflite.ai/", "https://2.inflite.ai.example/", "https://2.inflite.ai:8443/", "https://2.inflite.ai@news.example/"] {
+    for url in ["https://2.inflite.ai/", "https://2-next.inflite.ai/", "https://inflite.ai.example/", "https://inflite.ai:8443/", "https://inflite.ai@news.example/"] {
       XCTAssertEqual(way(url), .outside, url)
       XCTAssertEqual(way(url, .newWindow), .outside, url)
     }
   }
 
   func testAnOlderAddressOpensOutsideOnceItsTapped() {
-    for url in ["http://news.example/", "HTTP://news.example/a?b=c", "http://2.inflite.ai/"] {
+    for url in ["http://news.example/", "HTTP://news.example/a?b=c", "http://inflite.ai/"] {
       XCTAssertEqual(way(url, tapped: true), .outside, url)
       XCTAssertEqual(way(url, .newWindow, tapped: true), .outside, url)
       XCTAssertEqual(way(url), .refuse, "\(url) with no tap")
@@ -45,16 +45,16 @@ final class WebRulesTests: XCTestCase {
   }
 
   func testAFrameInsideThePage() {
-    for url in ["https://2.inflite.ai/frame/mail", "https://maps.example/", "about:blank", "about:srcdoc", "blob:https://2.inflite.ai/1"] {
+    for url in ["https://inflite.ai/frame/mail", "https://maps.example/", "about:blank", "about:srcdoc", "blob:https://inflite.ai/1"] {
       XCTAssertEqual(way(url, .inside), .load, url)
     }
     for url in ["http://news.example/", "file:///etc/hosts", "data:text/html,hello", "javascript:void(0)"] { XCTAssertEqual(way(url, .inside), .refuse, url) }
   }
 
   func testDownloads() {
-    for url in ["https://2.inflite.ai/v2/files/itm_1", "blob:https://2.inflite.ai/1", "data:text/plain,hello"] { XCTAssertEqual(way(url, download: true), .save, url) }
+    for url in ["https://inflite.ai/v2/files/itm_1", "blob:https://inflite.ai/1", "data:text/plain,hello"] { XCTAssertEqual(way(url, download: true), .save, url) }
     XCTAssertEqual(way("https://news.example/a.pdf", download: true), .outside)
-    XCTAssertEqual(way("blob:https://2.inflite.ai/1"), .refuse)
+    XCTAssertEqual(way("blob:https://inflite.ai/1"), .refuse)
   }
 
   func testOtherApps() {
@@ -74,7 +74,7 @@ final class WebRulesTests: XCTestCase {
   }
 
   func testAnswers() {
-    let ours = URL(string: "https://2.inflite.ai/v2/files/itm_1")
+    let ours = URL(string: "https://inflite.ai/v2/files/itm_1")
     func answer(_ url: URL?, main: Bool = true, status: Int = 200, shows: Bool = true, attached: Bool = false) -> WebRules.Answer {
       WebRules.answer(url, main: main, status: status, shows: shows, attached: attached, site: site)
     }

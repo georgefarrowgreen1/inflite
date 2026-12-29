@@ -22,7 +22,7 @@ function wellKnown(w: World, path: string): Response | null {
     case '/.well-known/passkey-endpoints': return json({ enroll: `${w.own}/settings`, manage: `${w.own}/settings` });
     case '/.well-known/oauth-protected-resource': case '/.well-known/oauth-protected-resource/mcp': return open(resourceInfo(w.own, resourcesOf(w.own).mcp));
     case '/.well-known/oauth-protected-resource/v2': return open(resourceInfo(w.own, resourcesOf(w.own).api));
-    case '/.well-known/apple-app-site-association': return w.env.APPLE_APP ? json({ applinks: { details: [{ appIDs: [w.env.APPLE_APP], components: [...['/v2/*', '/oauth/*', '/mcp', '/apps/*', '/api/*', '/gen1/*', '/frame/*', '/assets/*', '/hive/*', '/.well-known/*'].map((x) => ({ '/': x, exclude: true })), { '/': '/*' }] }] }, webcredentials: { apps: [w.env.APPLE_APP] } }) : null;
+    case '/.well-known/apple-app-site-association': return w.env.APPLE_APP ? json({ applinks: { details: [{ appIDs: [w.env.APPLE_APP], components: [...['/v2/*', '/oauth/*', '/mcp', '/apps/*', '/api/*', '/gen1/*', '/frame/*', '/assets/*', '/hive/*', '/.well-known/*', /* (the older InFlite's, at the same address) */ '/auth*', '/account*', '/identity-recovery*'].map((x) => ({ '/': x, exclude: true })), { '/': '/*' }] }] }, webcredentials: { apps: [w.env.APPLE_APP] } }) : null;
     default: return null;
   }
 }

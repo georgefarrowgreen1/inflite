@@ -166,7 +166,7 @@ targets:
         # ITSAppUsesNonExemptEncryption is left out on purpose: the owner answers that at the first upload.
     entitlements:
       properties:
-        # (on staging the first two are the same host, which does no harm)
+        # (the first two are the same host, which does no harm)
         com.apple.developer.associated-domains:
           - webcredentials:$(INFLITE_PASSKEY_HOST)
           - webcredentials:$(INFLITE_SITE_HOST)
