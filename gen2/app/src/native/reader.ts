@@ -91,7 +91,8 @@ export function read(root: Element, eyes: Eyes): Read {
   /** Words as they're written: which are bold, which lead somewhere. */
   function runs(e: Element): Run[] {
     const out: Run[] = []; const go = (n: Node, of: Omit<Run, 't'>) => {
-      for (const c of n.childNodes) {
+      /* (set apart by how they're laid out, where there's no space written between them) */ const apart = n instanceof Element && /flex|grid/.test(getComputedStyle(n).display); for (const c of n.childNodes) {
+        const before = out.at(-1); if (apart && before && !/\s$/.test(before.t) && c.nodeType === 1) before.t += ' ';
         if (c.nodeType === 3) { const t = (c.textContent ?? '').replace(/\s+/g, ' '); if (!t) continue; const last = out.at(-1); if (last && last.b === of.b && last.i === of.i && last.press === of.press && last.href === of.href) last.t += t; else out.push({ t, ...of }); continue; }
         if (!(c instanceof Element) || c instanceof SVGElement || has(c, 'i-sr') || (c as HTMLElement).hidden) continue; if (c.localName === 'br') { out.push({ t: '\n', ...of }); continue; }
         const more = { ...of }; if (c.matches('b, strong')) more.b = true; if (c.matches('i, em')) more.i = true; if (c.matches('code, kbd')) more.code = true; if (c.matches('s, del')) more.gone = true; if (c.matches(PRESS)) { const to = inside(c); if (to) more.href = to; else more.press = can('press', called(c), press(c)); } go(c, more);
@@ -195,6 +196,10 @@ export function read(root: Element, eyes: Eyes): Read {
     if (has(e, 'i-b1-copy')) { const code = said(e.querySelector('code')), its = [...e.querySelectorAll('button')].map(act), hint = said(e.querySelector('p')); return [{ id: id('code', code), k: 'code', label: said(e.querySelector('span')), text: code, ...(hint ? { hint } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (has(e, 'i-fold') || e.matches('details')) { const b = e.querySelector('.i-fold-b, summary'), open = b?.getAttribute('aria-expanded') === 'true' || (e as HTMLDetailsElement).open === true, t = b ? said(b) : ''; return [{ id: id('fold', t), k: 'fold', label: t, open, press: can('fold', t, () => (b as HTMLElement | null)?.click()), parts: open ? inner(e).filter((p) => !(p.k === 'acts' && p.acts.every((a) => a.label === t))) : [] }]; }
     if (has(e, 'i-anchor')) { const b = e.querySelector('[aria-haspopup]'); return b ? b.matches('.i-library-tool') && STYLES.test(called(b)) ? [] : acts([act(b)]) : inner(e); }
+    // (a chart, with what's written up its side and along it, and then the way along it)
+    if (has(e, 'i-chart-body') && !e.matches(DRAWN)) { const p = drawn(e), along = e.querySelector('input[type="range"]'); return [...(p ? [p] : []), ...(along ? field(along) : [])]; }
+    // (somebody's letters by themselves, beside what says who it is)
+    if (has(e, 'i-av')) return [];
     if (e.matches(DRAWN)) { const p = drawn(e); return p ? [p] : []; }
     if (e instanceof HTMLImageElement) { const key = eyes.pic(e); if (!key) { if (e.complete && e.naturalWidth) lost.push('picture'); return []; } const r = e.getBoundingClientRect(); return [{ id: id('image', key), k: 'image', pic: key, says: e.alt, shape: Math.round(r.width / Math.max(1, r.height) * 100) / 100 }]; }
     if (e.matches(PRESS)) {

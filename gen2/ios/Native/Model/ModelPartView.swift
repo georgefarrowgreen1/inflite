@@ -107,6 +107,8 @@ private struct ModelCanvasView: UIViewRepresentable {
   private var began: CFTimeInterval?
   private var link: CADisplayLink?
   private var isShown = false
+  /// One’s being drawn. The next waits for it, so that a finger never does.
+  private var isDrawing = false
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -171,6 +173,7 @@ private struct ModelCanvasView: UIViewRepresentable {
   }
 
   @objc private func tick(_ link: CADisplayLink) {
+    guard !isDrawing else { return }
     if let began {
       let part = min(1, max(0, (link.targetTimestamp - began) / 0.55))
       seen = from.towards(to, 1 - pow(1 - part, 3))
@@ -182,7 +185,11 @@ private struct ModelCanvasView: UIViewRepresentable {
     }
     guard let renderer, picture.drawableSize.width > 1, let drawable = picture.nextDrawable() else { return }
     let shape = Double(picture.drawableSize.width / picture.drawableSize.height)
-    renderer.draw(record, ModelSums.eye(seen, angle: angle, shape: shape), rider: to != ModelSums.View("bike"), on: drawable.texture) { $0.present(drawable) }
+    isDrawing = true
+    renderer.draw(record, ModelSums.eye(seen, angle: angle, shape: shape), rider: to != ModelSums.View("bike"), on: drawable.texture) { [weak self] buffer in
+      buffer.present(drawable)
+      buffer.addCompletedHandler { _ in Task { @MainActor in self?.isDrawing = false } }
+    }
     if !isShown {
       isShown = true
       picture.opacity = 1

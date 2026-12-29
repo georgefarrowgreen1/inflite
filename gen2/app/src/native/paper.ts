@@ -34,7 +34,7 @@ export interface Act {
   /** what the app says was pressed */ id: string; label: string; /** `go`: the one that stands out, one at most on a page */ kind?: 'go' | 'plain' | 'danger'; glyph?: string;
   /** somewhere in InFlite. The app shows its own page for it, or this one's */ href?: string;
   /** asked first */ sure?: { title: string; detail?: string; label: string }; off?: boolean;
-  /** (from an app whose `can.native` is 2) it opens these, as a menu, and does nothing itself */ acts?: Act[]; /** (3) one of several that can each be on, and is */ on?: boolean;
+  /** (from an app whose `can.native` is 2) it opens these, as a menu, and does nothing itself */ acts?: Act[]; /** (3) one of several that can each be on, and is */ on?: boolean; /** (3) only its glyph's drawn, and its label's said */ small?: boolean;
 }
 export interface Face { id: string; name: string; /** a picture the app has been given, by `native.pic` */ pic?: string; /** (3) its colour, `#rrggbbaa` */ ink?: string }
 /** (3) Some words of a sentence: `press` or `href` where they lead somewhere */

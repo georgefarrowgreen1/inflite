@@ -32,7 +32,9 @@ function metal() {
   try {
     const half = (name) => {
       const from = join(dir, `${name}.wgsl`), to = join(dir, `${name}.metal`); writeFileSync(from, shader[name]); const r = spawnSync(naga, ['--metal-version', '3.0', '--entry-point', 'main', '--compact', from, to], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.error ? `There's no naga: ${r.error.message}` : r.stderr);
-      const text = readFileSync(to, 'utf8').replace(/([&\s])(\w+) \[\[user\(fake0\)\]\]/g, (_, lead, n) => { if (!NUMBERS[n]) throw new Error(`Nothing's said of ${n}`); return `${lead}${n} [[${NUMBERS[n]}]]`; }).replace(/\bdraw\.actor\b/g, 'int(modelActor)').replace(/\bdraw\.instanced\b/g, 'uint(modelInstanced)');
+      let text = readFileSync(to, 'utf8').replace(/([&\s])(\w+) \[\[user\(fake0\)\]\]/g, (_, lead, n) => { if (!NUMBERS[n]) throw new Error(`Nothing's said of ${n}`); return `${lead}${n} [[${NUMBERS[n]}]]`; }).replace(/\bdraw\.actor\b/g, 'int(modelActor)').replace(/\bdraw\.instanced\b/g, 'uint(modelInstanced)');
+      // (the engine draws upside down, and turns it over as it puts it on the screen. Here it's drawn once, the right way up)
+      if (name === 'vertex') { const over = /^ *gl_Position\.y = -\(_e\d+_(?:\d+)?\.y\);\n/gm; if (text.match(over)?.length !== 1) throw new Error("It isn't turned over as it was"); text = text.replace(over, ''); }
       const start = text.search(/^struct _mslBufferSizes/m), entry = text.search(new RegExp(`^${name === 'vertex' ? 'vertex' : 'fragment'} main_Output main_\\(`, 'm')), ins = text.lastIndexOf('struct main_Input', entry); if (start < 0 || entry < 0 || ins < 0) throw new Error(`${name} isn't as it was`);
       return `namespace model_${name} {\n${text.slice(start, entry).trimEnd()}\n}\n${text.slice(entry).replace(/^(vertex|fragment) main_Output main_\(/, `$1 model_${name}::main_Output model_${name}_main(`).replace(/\{\n/, '{\n    using namespace model_' + name + ';\n').replace(/^(, |\s*)(main_Input|constant Draw&|constant Scene&|constant _mslBufferSizes&|device type_\d+ const&)/gm, (_, a, b) => `${a}${b.replace(/(main_Input|Draw|Scene|_mslBufferSizes|type_\d+)/, `model_${name}::$1`)}`)}`;
     };

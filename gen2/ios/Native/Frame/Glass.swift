@@ -64,9 +64,12 @@ private struct CardBack: ViewModifier {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.isInSheet) private var isInSheet
 
   /// Over the lake itself it’s deeper than over frost, so that the smallest words are read over snow and dark water alike.
   private var back: Color {
+    // (a sheet’s white itself, so what’s on it is a little darker)
+    if isInSheet && scheme != .dark { return Color(red: 0.063, green: 0.075, blue: 0.11).opacity(0.055) }
     if solid || contrast == .increased { return Look.surface }
     if scheme == .dark { return look == .full ? Color(red: 0.094, green: 0.078, blue: 0.165).opacity(0.62) : Color.white.opacity(0.085) }
     return Color.white.opacity(look == .full ? 0.76 : 0.66)

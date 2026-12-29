@@ -4,31 +4,23 @@
  "look": "plain",
  "parts": [
   {
-   "id": "acts:The month before",
-   "k": "acts",
+   "id": "head:December",
+   "k": "head",
+   "text": "December",
    "acts": [
     {
      "id": "press:The month before",
      "label": "The month before",
      "glyph": "back",
-     "href": "/month/2026-11"
-    }
-   ]
-  },
-  {
-   "id": "head:December",
-   "k": "head",
-   "text": "December"
-  },
-  {
-   "id": "acts:The month after",
-   "k": "acts",
-   "acts": [
+     "href": "/month/2026-11",
+     "small": true
+    },
     {
      "id": "press:The month after",
      "label": "The month after",
      "glyph": "next",
-     "href": "/month/2027-01"
+     "href": "/month/2027-01",
+     "small": true
     }
    ]
   },
@@ -786,181 +778,45 @@
    ]
   },
   {
-   "id": "card:09:30 Dentist",
-   "k": "card",
-   "parts": [
+   "id": "planspress:Dentist",
+   "k": "list",
+   "rows": [
     {
-     "id": "say:09:30",
-     "k": "say",
-     "text": "09:30"
+     "id": "press:Dentist",
+     "title": "Dentist",
+     "end": "09:30",
+     "href": "/item/itm_r4rj4z6p53xpwa3zmj4n"
     },
     {
-     "id": "card:Dentist",
-     "k": "card",
-     "parts": [
-      {
-       "id": "acts:Dentist",
-       "k": "acts",
-       "acts": [
-        {
-         "id": "press:Dentist",
-         "label": "Dentist",
-         "href": "/item/itm_r4rj4z6p53xpwa3zmj4n"
-        }
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "card:14:20 Tom’s pigeon landed",
-   "k": "card",
-   "parts": [
-    {
-     "id": "say:14:20",
-     "k": "say",
-     "text": "14:20"
+     "id": "press:Tom’s pigeon landed",
+     "title": "Tom’s pigeon landed",
+     "end": "14:20",
+     "href": "/item/itm_76fbnzpgdg9j1efgvz0c"
     },
     {
-     "id": "card:Tom’s pigeon landed",
-     "k": "card",
-     "parts": [
-      {
-       "id": "acts:Tom’s pigeon landed",
-       "k": "acts",
-       "acts": [
-        {
-         "id": "press:Tom’s pigeon landed",
-         "label": "Tom’s pigeon landed",
-         "href": "/item/itm_76fbnzpgdg9j1efgvz0c"
-        }
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "card:17:30 Endurance ride, 75 min",
-   "k": "card",
-   "parts": [
-    {
-     "id": "say:17:30",
-     "k": "say",
-     "text": "17:30"
+     "id": "press:Endurance ride, 75 min",
+     "title": "Endurance ride, 75 min",
+     "end": "17:30",
+     "href": "/item/itm_66wcb0a5k38wgppvx558"
     },
     {
-     "id": "card:Endurance ride, 75 min",
-     "k": "card",
-     "parts": [
-      {
-       "id": "acts:Endurance ride, 75 min",
-       "k": "acts",
-       "acts": [
-        {
-         "id": "press:Endurance ride, 75 min",
-         "label": "Endurance ride, 75 min",
-         "href": "/item/itm_66wcb0a5k38wgppvx558"
-        }
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "card:18:00 Yoga",
-   "k": "card",
-   "parts": [
-    {
-     "id": "say:18:00",
-     "k": "say",
-     "text": "18:00"
+     "id": "press:Yoga",
+     "title": "Yoga",
+     "end": "18:00",
+     "href": "/item/itm_11weyqb8tmbgh2txsfgk?on=2026-12-29"
     },
     {
-     "id": "card:Yoga",
-     "k": "card",
-     "parts": [
-      {
-       "id": "acts:Yoga",
-       "k": "acts",
-       "acts": [
-        {
-         "id": "press:Yoga",
-         "label": "Yoga",
-         "href": "/item/itm_11weyqb8tmbgh2txsfgk?on=2026-12-29"
-        }
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "card:19:00 Dinner at Tom’s Leave at 18:35 T",
-   "k": "card",
-   "parts": [
-    {
-     "strong": true,
-     "id": "say:19:00",
-     "k": "say",
-     "text": "19:00"
+     "id": "press:Dinner at Tom’s",
+     "title": "Dinner at Tom’s",
+     "detail": "Leave at 18:35\nT",
+     "end": "19:00",
+     "href": "/item/itm_nncfb5207p0aw99nkszh"
     },
     {
-     "id": "card:Dinner at Tom’s Leave at 18:35 T",
-     "k": "card",
-     "parts": [
-      {
-       "id": "acts:Dinner at Tom’s",
-       "k": "acts",
-       "acts": [
-        {
-         "id": "press:Dinner at Tom’s",
-         "label": "Dinner at Tom’s",
-         "href": "/item/itm_nncfb5207p0aw99nkszh"
-        }
-       ]
-      },
-      {
-       "id": "say:Leave at 18:35",
-       "k": "say",
-       "text": "Leave at 18:35"
-      },
-      {
-       "id": "say:T",
-       "k": "say",
-       "text": "T"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "card:20:10 Ring the engineer",
-   "k": "card",
-   "parts": [
-    {
-     "id": "say:20:10",
-     "k": "say",
-     "text": "20:10"
-    },
-    {
-     "id": "card:Ring the engineer",
-     "k": "card",
-     "parts": [
-      {
-       "id": "acts:Ring the engineer",
-       "k": "acts",
-       "acts": [
-        {
-         "id": "press:Ring the engineer",
-         "label": "Ring the engineer",
-         "href": "/item/itm_c2s5fv46pxen2vnkd083"
-        }
-       ]
-      }
-     ]
+     "id": "press:Ring the engineer",
+     "title": "Ring the engineer",
+     "end": "20:10",
+     "href": "/item/itm_c2s5fv46pxen2vnkd083"
     }
    ]
   },

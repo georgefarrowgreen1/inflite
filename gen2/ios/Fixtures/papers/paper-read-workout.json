@@ -4,11 +4,6 @@
  "look": "plain",
  "parts": [
   {
-   "id": "head:Write a workout",
-   "k": "head",
-   "text": "Write a workout"
-  },
-  {
    "id": "type:Name",
    "k": "input",
    "label": "Name",

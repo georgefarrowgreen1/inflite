@@ -43,6 +43,13 @@ final class ModelTests: XCTestCase {
       seen["\(focus)-\(Int(angle))"] = much
       XCTAssertGreaterThan(much, 0.03, focus)
       XCTAssertLessThan(much, 0.8, focus)
+      // (the right way up: its shadow’s under it, not over it)
+      var shadow = (sum: 0, many: 0)
+      var solid = (sum: 0, many: 0)
+      for (i, at) in stride(from: 3, to: bytes.count, by: 4).enumerated() {
+        if bytes[at] > 200 { solid = (solid.sum + i / 880, solid.many + 1) } else if bytes[at] > 20 { shadow = (shadow.sum + i / 880, shadow.many + 1) }
+      }
+      if focus != "rider" { XCTAssertGreaterThan(shadow.sum / max(1, shadow.many), solid.sum / max(1, solid.many) + 40, focus) }
       try keep(bytes, "model-\(focus)-\(Int(angle))")
     }
     // (without the rider there’s less of it)

@@ -4,11 +4,6 @@
  "look": "plain",
  "parts": [
   {
-   "id": "head:Notifications",
-   "k": "head",
-   "text": "Notifications"
-  },
-  {
    "id": "list:Notifications on this device",
    "k": "list",
    "rows": [

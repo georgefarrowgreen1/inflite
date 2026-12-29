@@ -92,8 +92,9 @@ import XCTest
     let model = app.descendants(matching: .any)["model"].firstMatch
     XCTAssertTrue(model.waitForExistence(timeout: 20))
     model.swipeLeft()
-    XCTAssertTrue(says("press turn:rider"), told)
-    app.buttons["Bike"].firstMatch.tap()
+    XCTAssertTrue(says("press turn:rider "), told)
+    // (there’s a “Bike” further down as well, to pick which)
+    app.buttons["Top"].firstMatch.tap()
     XCTAssertTrue(says("press choose:Inspect model"), told)
   }
 

@@ -3543,7 +3543,6 @@ void main_1_(
     metal::float4 _e171_1 = gl_Position;
     gl_Position.z = (_e169_1.z + _e171_1.w) * 0.5;
     metal::float4 _e177_ = gl_Position;
-    gl_Position.y = -(_e177_.y);
     return;
 }
 

@@ -80,8 +80,8 @@ function One({ url, shows }: { url: string; shows: boolean }) {
 let inSaid: string | undefined;
 const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(paper) : ''; if (json === inSaid) return; inSaid = json; quietly(paper ? ask('native.paper', { paper }) : ask('native.none', { path: WAY_IN })); };
 function All() {
-  const url = at.value.path, path = plain(url), on = state.value === 'in' && hello.value?.native === 'on', clear = worn.value;
-  const way = glassy() && hello.value?.native === 'on' ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
+  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && used, clear = worn.value && used;
+  const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }) })); }, [path, on, clear]);
   const reader = on && daily();

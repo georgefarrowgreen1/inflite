@@ -4,9 +4,9 @@
  "look": "plain",
  "parts": [
   {
-   "id": "head:Today",
+   "id": "head:Tomorrow",
    "k": "head",
-   "text": "Today"
+   "text": "Tomorrow"
   },
   {
    "id": "say:Reading. Dry until 17:00, then rain.",
@@ -19,7 +19,7 @@
    "text": "By the hour"
   },
   {
-   "id": "card:Temp Rain Wind 20:008°. Light rain. 4°6°",
+   "id": "card:Temp Rain Wind 00:005°. Partly cloudy. 0",
    "k": "card",
    "parts": [
     {
@@ -45,66 +45,117 @@
     {
      "runs": [
       {
-       "t": "20:00",
+       "t": "00:00 ",
        "b": true
       },
       {
-       "t": "8°. Light rain."
+       "t": "5°. Partly cloudy."
       }
      ],
-     "id": "say:20:008°. Light rain.",
+     "id": "say:00:00 5°. Partly cloudy.",
      "k": "say",
-     "text": "20:008°. Light rain."
+     "text": "00:00 5°. Partly cloudy."
     },
     {
-     "id": "say:4°6°8°10°12°",
-     "k": "say",
-     "text": "4°6°8°10°12°"
-    },
-    {
-     "id": "drawn:",
+     "id": "drawn:0°5°10°15° 00:0006:0012:0018:00",
      "k": "drawn",
-     "w": 283.6,
-     "h": 168,
-     "says": "",
+     "w": 330,
+     "h": 198.1,
+     "says": "0°5°10°15° 00:0006:0012:0018:00",
      "shapes": [
       {
-       "d": "M0 168L283.6 168",
+       "d": "M46.4 176L330 176",
        "line": "#e6e5e1ff",
        "wide": 1
       },
       {
-       "d": "M0 126L283.6 126",
+       "d": "M46.4 120L330 120",
        "line": "#e6e5e1ff",
        "wide": 1
       },
       {
-       "d": "M0 84L283.6 84",
+       "d": "M46.4 64L330 64",
        "line": "#e6e5e1ff",
        "wide": 1
       },
       {
-       "d": "M0 42L283.6 42",
+       "d": "M46.4 8L330 8",
        "line": "#e6e5e1ff",
        "wide": 1
       },
       {
-       "d": "M0 0L283.6 0",
-       "line": "#e6e5e1ff",
-       "wide": 1
-      },
-      {
-       "d": "M35.5 168L35.5 84L106.4 105L177.3 126L248.2 142.8L248.2 168Z",
+       "d": "M52.3 176L52.3 125.6L64.1 130.1L75.9 131.2L87.7 130.1L99.6 125.6L111.4 117.8L123.2 108.8L135 97.6L146.8 86.4L158.6 75.2L170.5 64L182.3 55L194.1 47.2L205.9 42.7L217.7 41.6L229.5 42.7L241.4 47.2L253.2 55L265 64L276.8 75.2L288.6 86.4L300.4 97.6L312.3 108.8L324.1 117.8L324.1 176Z",
        "fill": "#2f7bd624"
       },
       {
-       "d": "M35.5 84L106.4 105L177.3 126L248.2 142.8",
+       "d": "M52.3 125.6L64.1 130.1L75.9 131.2L87.7 130.1L99.6 125.6L111.4 117.8L123.2 108.8L135 97.6L146.8 86.4L158.6 75.2L170.5 64L182.3 55L194.1 47.2L205.9 42.7L217.7 41.6L229.5 42.7L241.4 47.2L253.2 55L265 64L276.8 75.2L288.6 86.4L300.4 97.6L312.3 108.8L324.1 117.8",
        "line": "#171a18ff",
        "wide": 2,
        "round": true
+      },
+      {
+       "d": "M51.3 8L53.3 8L53.3 176L51.3 176Z",
+       "fill": "#5a8bffff"
       }
      ],
-     "words": []
+     "words": [
+      {
+       "text": "0°",
+       "x": 0,
+       "y": 175.9,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "5°",
+       "x": 0,
+       "y": 119.9,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "10°",
+       "x": 0,
+       "y": 63.9,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "15°",
+       "x": 0,
+       "y": 7.9,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "00:00",
+       "x": 33.7,
+       "y": 189,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "06:00",
+       "x": 104.6,
+       "y": 189,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "12:00",
+       "x": 175.5,
+       "y": 189,
+       "size": 13,
+       "ink": "#5d6460ff"
+      },
+      {
+       "text": "18:00",
+       "x": 246.4,
+       "y": 189,
+       "size": 13,
+       "ink": "#5d6460ff"
+      }
+     ]
     },
     {
      "id": "slide:Temperature by the hour",
@@ -112,16 +163,16 @@
      "label": "Temperature by the hour",
      "value": 0,
      "from": 0,
-     "to": 3,
+     "to": 23,
      "step": 1,
-     "says": "20:00: 8°. Light rain."
+     "says": "00:00: 5°. Partly cloudy."
     },
     {
      "quiet": true,
      "size": 2,
-     "id": "say:Highest 8° at 20:00. Lowest 5° at 23:00.",
+     "id": "say:Highest 12° at 14:00. Lowest 4° at 02:00.",
      "k": "say",
-     "text": "Highest 8° at 20:00. Lowest 5° at 23:00."
+     "text": "Highest 12° at 14:00. Lowest 4° at 02:00."
     }
    ]
   },
@@ -152,7 +203,7 @@
     {
      "id": "fact:Moon",
      "title": "Moon",
-     "end": "Last quarter, 68% lit"
+     "end": "Last quarter, 58% lit"
     }
    ]
   },
@@ -165,8 +216,13 @@
      "label": "Where the weather comes from"
     },
     {
-     "id": "press:Tomorrow",
-     "label": "Tomorrow"
+     "id": "press:Today",
+     "label": "Today",
+     "glyph": "back"
+    },
+    {
+     "id": "press:Thursday",
+     "label": "Thursday"
     }
    ]
   }

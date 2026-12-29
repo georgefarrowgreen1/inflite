@@ -6,7 +6,8 @@ import { Glyph, glyphNames } from '@inflite/ui';
 import type { Does } from './made.ts';
 import type { Paper } from './paper.ts';
 import { ENGINE, STUDIO } from './engine.ts';
-import { inked, read, type Eyes, type Read } from './reader.ts';
+import { inked, read as readAll, type Eyes, type Read } from './reader.ts';
+import { tidied } from './tidy.ts';
 
 /** Where what's open over a page is said to be. */
 export const SHEET = '/~over';
@@ -24,6 +25,9 @@ function glyph(inner: string): string | undefined {
 }
 /** A picture's key: the same for the same picture, and short however long its address is. */
 export function keyFor(src: string): string { let a = 5381, b = 52711; for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) ^ c; } return `read:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; }
+
+/** What's there, as the app sets it out. */
+const read = (root: Element, eyes: Eyes): Read => tidied(readAll(root, eyes), root.matches('dialog, [role="menu"]') && !root.matches(STUDIO));
 
 /** What's read, as a paper. Nothing in it that's undefined, and nothing said of it but what's there. */
 export const paperOf = (r: Read, o: { menu?: boolean; focus?: string } = {}): Omit<Paper, 'at'> => ({ title: r.title, ...(r.says ? { says: r.says } : {}), look: 'plain', parts: r.parts, ...(r.acts.length ? { acts: r.acts } : {}), ...(r.waiting ? { waiting: true } : {}), ...(o.menu ? { menu: true } : {}), ...(o.focus ? { focus: o.focus } : {}) });
