@@ -434,11 +434,17 @@ Fitness’s recorder is a screen of the page’s, and works in any browser with 
 
 ### Apple’s model
 
-One more choice in Ask’s “On this device” page: “Apple’s model. Already on this iPhone. Nothing to download.” Shown only when `can.model` isn’t `cannot`. `off` says to turn on Apple Intelligence in iOS Settings; `getting` says the iPhone is still fetching it.
+Ask uses it unless it’s been turned off in “On this device”, and in place of any model that’s downloaded: where a phone can have Apple’s, no other is offered. The page shows it only when `can.model` isn’t `cannot`. `off` says to turn on Apple Intelligence in iOS Settings; `getting` says the iPhone is still fetching it.
 
-It does the one job Hive’s downloaded model does: a sentence or two from what Ask has already found. `instructions` are Hive’s own for that job, `text` is the same prompt, and the answer goes through Hive’s same check (`checkedInsight`) before anyone sees it. An answer that fails the check isn’t shown.
+The app only passes words to and fro (`model.run`, `model.stop`). What’s asked is the page’s business, so it can get better without a new version of the app:
 
-If it’s chosen and can’t answer: Hive’s downloaded model if that’s there, and otherwise Ask as it is without one. Nothing in InFlite ever needs it.
+- **Hearing.** Ask’s own rules come first. What they aren’t sure of, the model puts another way, in one line, and the rules read that. A name, number or thing nobody mentioned means it isn’t used. Ask says what it heard.
+- **Talking.** It’s given the next week, the weather, their training and the last few things said. A time, day, name or number that isn’t there, or a claim to have done something, means it’s asked once more, and then not shown. A change is only ever a plan that waits for a yes, and only of something they spoke of.
+- **Reading.** One note or email they named, summed up from what it says. A sentence with a number or name that isn’t in it is left out (a name that starts a sentence can’t be told from any other word).
+- **Writing.** A message they’ve asked for is put as they’d write it. Their own words stay if it would say more, or less.
+- **Finding**, as before: a sentence from what a search found, through Hive’s own check (`checkedInsight`).
+
+Whenever it can’t answer, Ask does what it does without one. Nothing in InFlite ever needs it.
 
 ### Notifications
 

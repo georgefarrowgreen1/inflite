@@ -34,7 +34,7 @@ final class BridgeTests: XCTestCase {
   func testEveryAskHasARightOneAndAWrongOne() throws {
     let all: Set<String> = [
       "hello", "token.set", "out", "health.ask", "health.on", "health.off", "health.now", "model.run", "model.stop", "notices.ask", "notices.off",
-      "shares.take", "shares.done", "connect.open", "look", "settings", "files.take", "files.read", "files.done",
+      "shares.take", "shares.done", "connect.open", "look", "icon", "settings", "files.take", "files.read", "files.done",
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }

@@ -6,6 +6,7 @@ import { inApp } from '../../parts/in-app.ts';
 import { load } from '../../load.ts';
 import { hive, type Pack, type Tier } from './hive.ts';
 import type { Used } from './records.ts';
+import type { Model } from './think.ts';
 
 export interface Size { tier: Tier; bytes: number; size: string; here: boolean }
 /** `cannot`: this browser hasn't what it takes, and `why` says so. */
@@ -13,15 +14,16 @@ export type Engine = { state: 'cannot' | 'missing'; why: string } | { state: 'of
 export const engine = signal<Engine | null>(null);
 let going: AbortController | null = null;
 const able = () => isSecureContext && 'Worker' in globalThis && 'caches' in globalThis && 'WebAssembly' in globalThis && !!navigator.locks;
-/** Apple's own model, where this is the iPhone app and the phone can have it; null anywhere else. Used only once it's chosen, which is this phone's own setting. */
+/** Apple's own model, where this is the iPhone app and the phone can have it; null anywhere else. Used unless it's been turned off, which is this phone's own setting, and in place of any that's downloaded. */
 export const apple = signal<{ state: 'ready' | 'getting' | 'off'; chosen: boolean } | null>(null);
-const CHOSEN = 'ask:apple', chosen = () => { try { return localStorage.getItem(CHOSEN) === 'yes'; } catch { return false; } };
-export function chooseApple(on: boolean): void { try { if (on) localStorage.setItem(CHOSEN, 'yes'); else localStorage.removeItem(CHOSEN); } catch { /* storage is off: it lasts as long as this page */ } const a = apple.peek(); if (a) apple.value = { ...a, chosen: on }; }
+const CHOSEN = 'ask:apple', chosen = () => { try { return localStorage.getItem(CHOSEN) !== 'no'; } catch { return true; } };
+export function chooseApple(on: boolean): void { try { if (on) localStorage.removeItem(CHOSEN); else localStorage.setItem(CHOSEN, 'no'); } catch { /* storage is off: it lasts as long as this page */ } const a = apple.peek(); if (a) apple.value = { ...a, chosen: on }; }
 async function lookApple(): Promise<void> {
   if (!inApp()) return; const h = await load.quietly(() => import('../../native.ts')).then((n) => n.latest()).catch(() => null), state = h?.can.model ?? 'cannot', had = apple.peek(); apple.value = state === 'cannot' ? null : { state, chosen: had?.chosen ?? chosen() };
 }
 /** Whether anything here could put what's found into a sentence. */
-export const canWrite = () => (apple.peek()?.chosen && apple.peek()?.state === 'ready') || engine.peek()?.state === 'on';
+export const canWrite = () => apple.peek() ? appleOn() : engine.peek()?.state === 'on';
+const appleOn = () => !!apple.peek()?.chosen && apple.peek()?.state === 'ready';
 /** `waited`: someone's opened the page that's about it. */
 export async function look(waited = false): Promise<Engine> { return (await Promise.all([lookEngine(waited), lookApple()]))[0]; }
 async function lookEngine(waited: boolean): Promise<Engine> {
@@ -44,16 +46,23 @@ export async function removeModel(): Promise<void> { stop(); const [model, stora
 /** One line of evidence for each thing found: what it's called and what it says. */
 export const evidence = (found: Used[]): string[] => found.slice(0, 5).map((u) => `${u.title}: ${u.detail ?? ''}`.replace(/\s+/g, ' ').trim().slice(0, 300));
 /** The question answered from what was found; '' when it isn't there, or what was said didn't pass Hive's checks; null when nothing
- *  here could try. Anything found that reads like an instruction is left out of what's read. Apple's model first, if it's chosen. */
+ *  here could try. Anything found that reads like an instruction is left out of what's read. Apple's model, where there is one. */
 export async function grounded(question: string, found: Used[], signal: AbortSignal): Promise<string | null> {
   if (!canWrite()) return null; const data = await hive('data'), rows = data ? evidence(found).filter((f) => data.insightPrompt({ topic: 'library', facts: f, combined: [f] }, question)) : []; if (!data || !rows.length) return ''; const text = data.insightPrompt({ topic: 'library', facts: rows.join('\n'), combined: rows }, question); if (!text) return '';
-  const a = apple.peek(); if (a?.chosen && a.state === 'ready') { const said = await byApple(text, signal); if (said !== null) return said; }
+  if (apple.peek()) return byApple(text, signal);
   if (engine.peek()?.state !== 'on') return null; const tool = await hive('tool'); if (!tool) return null;
   try { return (await tool.sharedLocalChat().run({ task: 'insight', text }, signal)).text.trim(); } catch (e) { if (signal.aborted) return ''; throw new Error(await told(e)); }
 }
 /** The same words Hive gives its own model, and the same check of what comes back. Null when it couldn't answer, for whatever reason. */
 async function byApple(text: string, signal: AbortSignal): Promise<string | null> {
-  const [model, native] = await Promise.all([hive('model'), load.quietly(() => import('../../native.ts')).catch(() => null)]), instructions = model?.localTasks.insight[0]; if (signal.aborted) return ''; if (!model || !native || !instructions || instructions.length > 2000 || text.length > 6000) return null;
-  const id = crypto.randomUUID(); let stopped = () => {}; const stop = new Promise<string>((ok) => { stopped = () => { native.ask('model.stop', { id }).catch(() => {}); ok(''); }; }); signal.addEventListener('abort', stopped);
-  try { return await Promise.race([stop, native.ask('model.run', { id, instructions, text }).then((r) => signal.aborted ? '' : model.checkedInsight(text, r.text))]); } catch { return signal.aborted ? '' : null; } finally { signal.removeEventListener('abort', stopped); }
+  const model = await hive('model'), instructions = model?.localTasks.insight[0]; if (!model || !instructions) return null;
+  const said = await runApple(instructions, text, signal); return said && model.checkedInsight(text, said);
 }
+/** Asks Apple's model one thing. '' once it's been stopped, and null when it couldn't answer. */
+async function runApple(instructions: string, text: string, signal: AbortSignal): Promise<string | null> {
+  const native = await load.quietly(() => import('../../native.ts')).catch(() => null); if (signal.aborted) return ''; if (!native || instructions.length > 2000 || text.length > 6000) return null;
+  const id = crypto.randomUUID(); let stopped = () => {}; const stop = new Promise<string>((ok) => { stopped = () => { native.ask('model.stop', { id }).catch(() => {}); ok(''); }; }); signal.addEventListener('abort', stopped);
+  try { return await Promise.race([stop, native.ask('model.run', { id, instructions, text }).then((r) => signal.aborted ? '' : r.text)]); } catch { return signal.aborted ? '' : null; } finally { signal.removeEventListener('abort', stopped); }
+}
+/** Apple's model, for whatever Ask would have it do; null where there's none, or it's been turned off. */
+export async function thinker(): Promise<Model | null> { if (inApp() && !apple.peek()) await lookApple(); return appleOn() ? runApple : null; }

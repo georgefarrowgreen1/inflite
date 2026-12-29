@@ -25,7 +25,7 @@ export type Part =
   | { do: 'bill'; title: string; amount: number; currency: string; when: When } | { do: 'birthday'; who: string; when: When } | { do: 'trip'; title: string; place: string; when: When }
   | { do: 'restore'; meant: Meant; /** the clause it was asked in */ text: string; all?: boolean; /** only the last so many to go */ last?: number }
   /* more than one thing at a time (./jobs.ts): what's loose put into a week, what to pack for a trip, a bill made into something to do */
-  | { do: 'week'; when: When } | { do: 'pack'; q?: string } | { do: 'owed'; q: string };
+  | { do: 'week'; when: When } | /** less in a day: what can wait goes to a quieter one */ { do: 'ease'; when: When } | { do: 'pack'; q?: string } | { do: 'owed'; q: string };
 export type Sport = 'ride' | 'run' | 'swim' | 'walk' | 'strength' | 'other';
 export type Intent =
   | { kind: 'go'; href: string; label: string; /** what's said of it, when it's more than that it's open */ say?: string } | { kind: 'open'; q: string } | { kind: 'undo' } | { kind: 'fresh' } | { kind: 'yes' } | { kind: 'no' } | { kind: 'help' } | { kind: 'small'; of: Small } | { kind: 'thanks' }

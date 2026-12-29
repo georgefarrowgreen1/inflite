@@ -1,6 +1,6 @@
 // What's behind Ask: what it remembers, the model this device can run, and what was asked before.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Card, Choice, Detail, Empty, Field, Glyph, Label, Line, Progress, RoundButton, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
+import { Button, Card, Choice, Detail, Empty, Field, Glyph, Label, Line, Progress, RoundButton, Row, Rows, Sheet, Stack, Switch, Text, Waiting, say } from '@inflite/ui';
 import { online, useRoute } from '../../data.ts';
 import { useUnlock } from '../../parts/locked.tsx';
 import { useNow } from '../../parts/now.ts';
@@ -41,12 +41,14 @@ function FactSheet({ of: f, onClose, onForget }: { of: Fact; onClose: () => void
 /* ---- the model ---- */
 const NAMES: Record<Tier, string> = { compact: 'Small', standard: 'Medium', plus: 'Large' };
 const SAYS: Record<Tier, string> = { compact: 'The quickest, and the least able. It suits an older phone.', standard: 'Better sentences. It suits a recent phone or any laptop.', plus: 'The best of the three. It needs this device’s graphics chip, which it has.' };
-export function DevicePage() { useEffect(() => { void look(true); }, []); return apple.value ? <Stack gap={4}><Apple of={apple.value} /><Downloaded /></Stack> : <Downloaded />; }
-const APPLE = { ready: 'Already on this iPhone. Nothing to download.', off: 'It comes with Apple Intelligence, which is off. Turn that on in Settings on this iPhone, then come back.', getting: 'This iPhone is still fetching it. Come back in a while.' };
-/** In the iPhone app, on a phone that can have it. */
+export function DevicePage() { useEffect(() => { void look(true); }, []); return apple.value ? <Apple of={apple.value} /> : <Downloaded />; }
+const APPLE = { ready: 'It’s already on this iPhone, so there’s nothing to download.', off: 'It comes with Apple Intelligence, which is off. Turn that on in Settings on this iPhone, then come back.', getting: 'This iPhone is still fetching it. Ask uses it as soon as it’s here.' };
+/** In the iPhone app, on a phone that can have it: it's used in place of any that's downloaded, so none's offered. */
 function Apple({ of: a }: { of: NonNullable<typeof apple.value> }) {
-  const flip = () => { chooseApple(!a.chosen); say(a.chosen ? 'Ask doesn’t use Apple’s model now' : 'Ask uses Apple’s model now'); };
-  return <Card title="Apple’s model" actions={a.chosen ? <Button onClick={flip}>Stop using it</Button> : a.state === 'ready' ? <Button onClick={flip}>Use it</Button> : undefined}><Stack gap={2}><Text>{APPLE[a.state]}</Text>{a.chosen && <Text size={2}>{a.state === 'ready' ? 'Ask uses it. What it says is checked against what was found, and isn’t shown if it doesn’t match.' : 'You’ve chosen it, so Ask uses it as soon as it’s here.'}</Text>}</Stack></Card>;
+  const e = engine.value, old = e && 'sizes' in e ? e.sizes.filter((s) => s.here) : [];
+  return <Stack gap={4}><Text tone="mut">Ask understands the way you say things, can talk something over with you, and can sum up a note or an email. Nothing you say or it reads leaves this iPhone to be answered.</Text>
+    <Card title="Apple’s model" actions={<Switch label="Use Apple’s model" on={a.chosen} onChange={(on) => { chooseApple(on); say(on ? 'Ask uses Apple’s model' : 'Ask doesn’t use Apple’s model now'); }} />}><Stack gap={2}><Text>{APPLE[a.state]}</Text><Text size={2}>{a.chosen ? 'Dates, names and amounts are checked against your records before you see them. It can still get things wrong.' : 'Ask still finds things, answers from your records and makes plans.'}</Text></Stack></Card>
+    {old.length > 0 && <Card title="The one you downloaded" actions={<Button onClick={() => { void removeModel().then(() => say('Removed from this device')); }}>Remove it</Button>}><Text>{`Ask doesn’t need it here now. Removing it frees ${old.map((s) => s.size).join(' and ')}.`}</Text></Card>}</Stack>;
 }
 function Downloaded() {
   const e = engine.value, [tier, pick] = useState<Tier | null>(null), [sure, ask] = useState(false);

@@ -5,7 +5,7 @@ import { CallFailed, HELLO, app, at, bridge, fresh, me, online, plug, settle, si
 import { NewItem } from '@inflite/contract';
 import type { Asks, FromApp, Hello, ToSeal } from '../src/native.ts';
 // (after the world is in place)
-const { inApp } = await import('../src/parts/in-app.ts'), native = await import('../src/native.ts'), { apple, chooseApple, grounded, look } = await import('../src/screens/ask/engine.ts');
+const { inApp } = await import('../src/parts/in-app.ts'), native = await import('../src/native.ts'), { apple, chooseApple, grounded, look, thinker } = await import('../src/screens/ask/engine.ts');
 
 interface Fixture { good: { say: string; message: Record<string, unknown> }[]; bad: { say: string; message: Record<string, unknown>; code: string }[]; hello: Hello; toSeal: ToSeal; events: FromApp[] }
 const F = JSON.parse(readFileSync(join(import.meta.dirname, '../../ios/Fixtures/bridge.json'), 'utf8')) as Fixture;
@@ -84,13 +84,13 @@ test('signing in to a service: shown by the app, with only that service’s way 
   app.does['connect.open'] = () => { throw new Error('stopped'); }; await native.signInTo('https://service.example/a', 'strava'); app.does['connect.open'] = () => { throw new Error('failed'); }; await assert.rejects(native.signInTo('https://service.example/a', 'strava'), { code: 'cannot' }); await fresh();
 });
 test('notifications already on are kept in step at the start', async () => { app.hello.notices = 'on'; await signIn(); assert.equal(at.notified, 1); await fresh(); await signIn(); assert.equal(at.notified, 0); await fresh(); });
-test('Apple’s model: only once it’s chosen, through Hive’s own checks, and never needed', async () => {
+test('Apple’s model: used unless it’s been turned off, through Hive’s own checks, and never needed', async () => {
   const has = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => has.get(k) ?? null, setItem: (k: string, v: string) => { has.set(k, v); }, removeItem: (k: string) => { has.delete(k); } } });
   const found = [{ id: 'itm_1', title: 'Boiler service', detail: 'Tuesday 6 January, 9:00, with Harlow Heating', href: '/item/itm_1' }] as Parameters<typeof grounded>[1], q = 'when is the boiler service?', ask = (s = new AbortController().signal) => grounded(q, found, s), GOOD = 'The boiler service is on Tuesday 6 January at 9:00 with Harlow Heating.'; await signIn(); app.does['model.run'] = () => ({ text: GOOD });
-  await look(); assert.deepEqual(apple.value, { state: 'ready', chosen: false }); assert.equal(await ask(), null, 'nothing’s chosen'); assert.equal(app.asked('model.run').length, 0); chooseApple(true); assert.equal(await ask(), GOOD);
+  await look(); assert.deepEqual(apple.value, { state: 'ready', chosen: true }); chooseApple(false); assert.equal(await ask(), null, 'it’s off'); assert.equal(await thinker(), null); assert.equal(app.asked('model.run').length, 0); chooseApple(true); assert.equal(await ask(), GOOD);
   const sent = app.asked('model.run')[0] as unknown as { id: string; instructions: string; text: string }, { localTasks } = await import(join(import.meta.dirname, '../../packages/hive/roof/local-model.js')) as { localTasks: { insight: [string] } }; assert.equal(sent.instructions, localTasks.insight[0]); assert.ok(sent.text.includes('Boiler service')); assert.ok(sent.text.length <= 6000 && sent.instructions.length <= 2000); assert.ok(sent.id.length > 0);
   app.does['model.run'] = () => ({ text: 'It is on Friday 9 January at 14:30 for £250.' }); assert.equal(await ask(), '', 'what the check won’t pass isn’t shown'); for (const why of ['off', 'busy', 'failed', 'unknown']) { app.does['model.run'] = () => { throw new Error(why); }; assert.equal(await ask(), null, `${why}: as if there weren’t one`); }
   const stop = new AbortController(); app.does['model.run'] = () => new Promise(() => {}); const going = ask(stop.signal); await settle(); stop.abort(); assert.equal(await going, ''); await settle(); assert.deepEqual(app.asked('model.stop').map((m) => m.id), [app.asked('model.run').at(-1)!.id]); const n = app.asked('model.run').length; assert.equal(await ask(stop.signal), ''); assert.equal(app.asked('model.run').length, n);
-  for (const model of ['off', 'getting', 'cannot']) { app.hello.can.model = model; await look(); assert.equal(await ask(), null); assert.deepEqual(apple.value, model === 'cannot' ? null : { state: model, chosen: true }); } chooseApple(false); assert.equal(has.size, 0); await fresh();
+  for (const model of ['off', 'getting', 'cannot']) { app.hello.can.model = model; await look(); assert.equal(await ask(), null); assert.deepEqual(apple.value, model === 'cannot' ? null : { state: model, chosen: true }); } chooseApple(false); assert.equal(has.get('ask:apple'), 'no'); chooseApple(true); assert.equal(has.size, 0); await fresh();
 });
 test('nothing here says what a pass or a key is', () => { assert.equal(HELLO.pass, null); assert.doesNotMatch(readFileSync(join(import.meta.dirname, '../src/native.ts'), 'utf8'), /localStorage|console\./); });

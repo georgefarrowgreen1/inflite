@@ -12,7 +12,7 @@ import { NO_MAIL, mayMail } from '../../parts/mail-access.ts';
 import { nowHere } from '../../parts/now.ts';
 import { go } from '../../router.ts';
 import { answer, find } from './answers.ts';
-import { canWrite, engine, grounded, look } from './engine.ts';
+import { apple, canWrite, engine, grounded, look, thinker } from './engine.ts';
 import { helpers, hive, type Kept, type Threads } from './hive.ts';
 import { settle } from './invest.ts';
 import { facts, forget, memory, recall, remember } from './memory.ts';
@@ -24,10 +24,12 @@ import { smallSaid } from './small.ts';
 import { propose, revised } from './planner.ts';
 import { best, fits, flat, owes, usedOf, type Answer, type Plan, type Step } from './records.ts';
 import { reads, type Reads } from './reads.ts';
-import { keywords, orInvested, understand, type Intent } from './read.ts';
+import { keywords, orInvested, understand, type Intent, type Part } from './read.ts';
+import { FEELS, toRead, unsure, worded } from './think.ts';
+import { readFor, thought } from './thought.ts';
 
 export interface Offer { /** its plan in InFlite, or a name of its own when it was made with no connection */ id: string; /** what InFlite marked that plan with */ mark?: string; here: boolean; title: string; steps: Step[]; notes: string[]; /** when it was asked for */ made: number; on?: string; off: string[]; state: 'open' | 'busy' | 'done' | 'undone' | 'gone'; asked: string; plan?: Plan; changes?: Change[]; /** the things it changes, as it was written from them */ from?: Item[] }
-export interface Turn { id: string; asked: string; at: number; busy?: 'looking' | 'reading'; answer?: Answer; /** what it rests on */ foot?: string; go?: { label: string; href: string }; offer?: Offer; unlock?: string; model?: boolean; wrong?: string; /** kept without its answer: it's from an earlier day */ before?: boolean }
+export interface Turn { id: string; asked: string; at: number; busy?: 'looking' | 'reading' | 'thinking'; answer?: Answer; /** what it rests on */ foot?: string; go?: { label: string; href: string }; offer?: Offer; unlock?: string; model?: boolean; /** changes a model offered, in words that would ask for them */ suggests?: string[]; wrong?: string; /** kept without its answer: it's from an earlier day */ before?: boolean }
 export interface Talk { id: string; title?: string; created: number; turns: Turn[] }
 const fresh = (): Talk => ({ id: crypto.randomUUID(), created: Date.now(), turns: [] });
 export const talk = signal<Talk>(fresh());
@@ -40,7 +42,7 @@ export const patchOffer = (id: string, p: Partial<Offer>) => { const o = talk.pe
 /* ---- kept on this device ---- */
 export const threads = async (): Promise<Threads | null> => { const who = me.peek()?.account, h = who && await hive('history'); return h ? h.localHistory(who, () => me.peek()?.account === who) : null; };
 /** An answer that came from someone's records is kept as its question, and so is one that asks which of them is meant. What was said without them is kept whole. */
-export const keptOf = (t: Turn): Kept | null => t.before ? { prompt: t.asked, app: 'records', at: t.at } : t.busy ? null : t.offer || t.answer?.used.length || t.answer?.choices || !t.answer ? { prompt: t.asked, app: t.offer ? 'plan' : 'records', at: t.at } : { prompt: t.asked, answer: t.answer.say, at: t.at };
+export const keptOf = (t: Turn): Kept | null => t.before ? { prompt: t.asked, app: 'records', at: t.at } : t.busy ? null : t.offer || t.model || t.answer?.used.length || t.answer?.choices || !t.answer ? { prompt: t.asked, app: t.offer ? 'plan' : 'records', at: t.at } : { prompt: t.asked, answer: t.answer.say, at: t.at };
 async function save() { const t = talk.peek(), turns = t.turns.map(keptOf).filter((x): x is Kept => !!x); if (turns.length) { await (await threads())?.save({ id: t.id, created: t.created, turns }).catch(() => { /* a private window keeps none */ }); void lookBack(); } }
 /** What was asked before, newest first. null until it's been looked for; 'off' where this browser won't keep any. */
 export interface Past { id: string; title: string; updated: number; count: number }
@@ -61,15 +63,32 @@ export async function ask(text: string): Promise<void> {
   const asked = text.trim().slice(0, 2000); if (!asked) return; const id = newId('key'), at = Date.now(), before = talk.peek().turns; talk.value = { ...talk.peek(), turns: [...before, { id, asked, at, busy: 'looking' }] };
   try { patch(id, { busy: undefined, ...await reply(id, asked, before) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save();
 }
-export async function again(id: string): Promise<void> { const t = talk.peek().turns.find((x) => x.id === id); if (!t) return; patch(id, { busy: 'looking', wrong: undefined, answer: undefined, before: undefined, offer: undefined, unlock: undefined }); try { patch(id, { busy: undefined, ...await reply(id, t.asked, talk.peek().turns.filter((x) => x.id !== id)) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save(); }
+export async function again(id: string): Promise<void> { const t = talk.peek().turns.find((x) => x.id === id); if (!t) return; patch(id, { busy: 'looking', wrong: undefined, answer: undefined, before: undefined, offer: undefined, unlock: undefined, suggests: undefined, model: undefined, foot: undefined }); try { patch(id, { busy: undefined, ...await reply(id, t.asked, talk.peek().turns.filter((x) => x.id !== id)) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save(); }
 export const stop = () => stopping?.abort();
 const footOf = (r: Reads) => [r.offline ? 'From what this device has kept. You’re offline.' : '', ...r.short].filter(Boolean).join(' ') || undefined;
 
+/** Rules first, as they're quick and sure. What they aren't sure of goes to Apple's model, where there is one, and if nothing good comes of that their own answer stands. */
 async function reply(id: string, asked: string, before: Turn[]): Promise<Partial<Turn>> {
-  const r = reads(), hived = await helpers(), i = await settle(understand(asked, r.clock, { was: last, hive: hived }), orInvested(asked, r.clock, last), r), open = before.findLast((t) => t.offer?.state === 'open'); if (i.kind !== 'yes' && i.kind !== 'no') last = i;
+  const m = await thinker(), was = last; if (!m) return byRules(id, asked, before); const r = reads(), i = understand(asked, r.clock, { was, hive: await helpers() }), mine = stopping = new AbortController(), { signal } = mine, on = (busy: Turn['busy']) => { if (!signal.aborted) patch(id, { busy }); }, stopped = (): Partial<Turn> => say('Stopped.');
+  const offered = before.at(-1)?.suggests; if (i.kind === 'yes' && offered?.length && !before.some((t) => t.offer?.state === 'open')) { const parts = offered.flatMap((l) => { const p = understand(l, r.clock); return p.kind === 'plan' ? p.parts : []; }); return byRules(id, offered.join(', then '), before, { kind: 'plan', parts }); }
+  if (toRead(asked)) { on('reading'); const read = await readFor(m, asked, r, signal); if (signal.aborted) return stopped(); if (read) return read; on('looking'); }
+  const sure = !unsure(i, asked), first = sure ? await byRules(id, asked, before, sure && i.kind === 'plan' ? await better(i, m, signal, on) : undefined) : null; if (first && !first.answer?.none) return first; if (signal.aborted) return stopped();
+  on('thinking'); const words = i.kind === 'find' ? i.q : asked, found = i.kind === 'find' ? (await find(words, r).catch(() => null))?.used.slice(0, 4) ?? [] : [], got = await thought({ m, asked, before, r, known: await facts(), found, signal,
+    again: async (w, next) => { const out = await byRules(id, w, before, next.kind === 'plan' ? await better(next, m, signal, on) : next, true); return out.offer || out.go || out.answer && !out.answer.none && (next.kind !== 'find' || out.answer.used.length) ? out : null; },
+    put: (parts, w) => byRules(id, w, before, { kind: 'plan', parts: parts as [Part, ...Part[]] }, true).catch(() => null) });
+  if (signal.aborted) return stopped(); if (got) return got; last = was; if (first) return first;
+  // (what was found word for word in something they said isn't an answer to it)
+  if (i.kind === 'find' && !i.question || i.kind === 'plan' && FEELS.test(asked)) { const choices = await near(asked, r, { hive: await helpers(), anyway: true }); return say('Ask couldn’t find a good answer to that. Try putting it another way.', choices ? { choices } : {}); }
+  return byRules(id, asked, before);
+}
+/** A message is put as they'd write it, unless they gave the very words. */
+async function better(i: Extract<Intent, { kind: 'plan' }>, m: NonNullable<Awaited<ReturnType<typeof thinker>>>, signal: AbortSignal, on: (busy: Turn['busy']) => void): Promise<Intent> { const parts: Part[] = []; for (const p of i.parts) { if (p.do === 'message' && p.text && !/["“”]/.test(p.text)) { on('thinking'); parts.push({ ...p, text: await worded(m, p.text, signal) }); } else parts.push(p); } on('looking'); return { ...i, parts }; }
+/** `as` is what it's already been taken to mean; `heard`, that it isn't quite what was typed, so nothing's offered in place of an answer. */
+async function byRules(id: string, asked: string, before: Turn[], as?: Intent, heard = false): Promise<Partial<Turn>> {
+  const r = reads(), hived = await helpers(), i = await settle(as ?? understand(asked, r.clock, { was: last, hive: hived }), orInvested(asked, r.clock, last), r), open = before.findLast((t) => t.offer?.state === 'open'); if (i.kind !== 'yes' && i.kind !== 'no') last = i;
   const answered = (a: Answer): Partial<Turn> => ({ answer: a, foot: footOf(r) });
   /** Nothing answers it, so what's nearest is offered beside saying so. */
-  const nearest = async (a: Answer, anyway = true): Promise<Partial<Turn>> => { if (a.used.length || a.choices) return answered(a); const choices = await near(asked, r, { hive: hived, anyway }); return answered(choices ? { ...a, choices, detail: a.detail ?? 'These are the nearest things Ask can do.' } : a); };
+  const nearest = async (a: Answer, anyway = true): Promise<Partial<Turn>> => { if (heard || a.used.length || a.choices) return answered(a); const choices = await near(asked, r, { hive: hived, anyway }); return answered(choices ? { ...a, choices, detail: a.detail ?? 'These are the nearest things Ask can do.' } : a); };
   // (Mail isn't there to open, or to be asked about, for whoever hasn't got it)
   if ((i.kind === 'go' && /^\/mail(?:\/|$)/.test(i.href) || i.kind === 'ask' && (i.about === 'mail' || i.about === 'write')) && !await mayMail()) return say(me.peek()?.role === 'guest' ? 'Mail is for members, so there’s none here to open.' : NO_MAIL);
   switch (i.kind) {
@@ -90,9 +109,9 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
     }
     case 'find': {
       const all = await find(i.q, r); if (!i.question) return nearest(all, false); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();
-      if (canWrite() && a.used.length) { stopping = new AbortController(); patch(id, { busy: 'reading' }); const said = await grounded(asked, a.used, stopping.signal).catch((e: unknown) => { if (r.offline) return ''; throw e; }); if (stopping.signal.aborted) return answered({ ...a, say: 'Stopped. This is what was found.' }); if (said !== null) return said ? { answer: { say: said, used: a.used }, foot: 'Put into words on this device, from what’s below. Check anything that matters.', model: true } : answered({ ...a, say: 'What’s here doesn’t answer that, and Ask won’t guess. This is the nearest.' }); }
+      if (canWrite() && a.used.length) { stopping = new AbortController(); patch(id, { busy: 'reading' }); const said = await grounded(asked, a.used, stopping.signal).catch((e: unknown) => { if (r.offline) return ''; throw e; }); if (stopping.signal.aborted) return answered({ ...a, say: 'Stopped. This is what was found.' }); if (said !== null) return said ? { answer: { say: said, used: a.used }, foot: apple.peek() ? footOf(r) : 'Put into words on this device, from what’s below. Check anything that matters.', model: true } : answered({ ...a, say: 'What’s here doesn’t answer that, and Ask won’t guess. This is the nearest.' }); }
       if (!a.used.length) return nearest({ say: 'Nothing here answers that. Ask only knows what’s in your InFlite.', used: [] });
-      return answered({ ...a, say: `Ask can’t answer that from your records, but ${a.used.length === 1 ? 'this looks' : 'these look'} close.`, ...(e?.state === 'off' ? { next: { label: 'What a model would add', href: '/ask/device' } } : {}) });
+      return answered({ ...a, say: `Ask can’t answer that from your records, but ${a.used.length === 1 ? 'this looks' : 'these look'} close.`, ...(e?.state === 'off' && !canWrite() ? { next: { label: 'What a model would add', href: '/ask/device' } } : {}) });
     }
   }
 }
