@@ -25,8 +25,7 @@ jobs:
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
           export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer
           bash "$GITHUB_WORKSPACE/gen2/ios/Send/metal.sh"
-          brew install --quiet xcodegen
-          xcodegen generate
+          bash Send/project.sh
           if ! xcodebuild build-for-testing -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/made" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1; then
             grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | cut -c1-400 | head -80; tail -5 "$RUNNER_TEMP/build.log" | cut -c1-300; exit 1

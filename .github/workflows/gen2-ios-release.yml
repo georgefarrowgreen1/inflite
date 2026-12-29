@@ -17,6 +17,8 @@ on:
     paths: [gen2/ios/**, .github/workflows/gen2-ios-release.yml]
 permissions:
   contents: read
+  # (to see how this run's own checks went)
+  actions: read
 concurrency:
   group: gen2-ios-release
   cancel-in-progress: false
@@ -31,10 +33,10 @@ jobs:
       mac: macos-15-intel
   send:
     name: Send ${{ inputs.app || 'InFlite' }}
-    needs: checks
+    # It's made while it's being checked, and only signed and sent once every check has passed.
     # (macos-15 has the same Xcodes, for when GitHub is short of these. On 29 December 2026 it was short of each in turn.)
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 90
     environment: inflite2-app-store
     env:
       SCHEME: ${{ inputs.app || 'InFlite' }}
@@ -70,11 +72,32 @@ jobs:
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
           # (the app's version is the release's own)
           printf 'INFLITE_TEAM_ID = %s\nINFLITE_BUILD = %s\nINFLITE_VERSION = %s\n' "$TEAM" "$BUILD" "$(plutil -extract version raw -o - ../package.json)" > Config/Team.xcconfig
-          brew install --quiet xcodegen
-          xcodegen generate
+          bash Send/project.sh
       - name: What the valley is made with
         if: steps.set.outputs.all
         run: bash gen2/ios/Send/metal.sh
+      - name: Make it
+        if: steps.set.outputs.all
+        working-directory: gen2/ios
+        run: |
+          archive="$RUNNER_TEMP/InFlite.xcarchive"
+          make=(archive -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" -destination 'generic/platform=iOS' -archivePath "$archive")
+          # It's made unsigned, with what each part may do written in by hand, and signed once, for TestFlight, in the last step. Signing it
+          # here too would be for the team's own phones: a copy nobody uses, and a certificate whose key goes with this Mac, so that Apple
+          # refuses the next build (29 December 2026).
+          xcodebuild "${make[@]}" CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix="$TEAM." > "$RUNNER_TEMP/archive.log" 2>&1 || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
+      - name: Has every check passed?
+        if: steps.set.outputs.all
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # (nothing said of them isn't a pass, and neither is anything but "success")
+          for i in $(seq 140); do
+            said=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" -q '[.jobs[]|select(.name|startswith("checks"))|.conclusion//"waiting"]|join(" ")') || said=
+            case " $said " in "  "|*" waiting "*) sleep 30 ;; *) break ;; esac
+          done
+          echo "Checks: ${said:-none}"
+          [ -n "$said" ] && for one in $said; do [ "$one" = success ] || { echo "::error::Not sent: the checks didn't pass ($said)."; exit 1; }; done
       - name: Sign it and send it
         if: steps.set.outputs.all
         working-directory: gen2/ios
@@ -87,11 +110,6 @@ jobs:
           unset APP_STORE_KEY
           apple=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           archive="$RUNNER_TEMP/InFlite.xcarchive"
-          make=(archive -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" -destination 'generic/platform=iOS' -archivePath "$archive")
-          # It's made unsigned, with what each part may do written in by hand, and signed once, for TestFlight, in the last step. Signing it
-          # here too would be for the team's own phones: a copy nobody uses, and a certificate whose key goes with this Mac, so that Apple
-          # refuses the next build (29 December 2026).
-          xcodebuild "${make[@]}" CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix="$TEAM." > "$RUNNER_TEMP/archive.log" 2>&1 || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
           app=$(ls -d "$archive"/Products/Applications/*.app)
           sign() {
             local id may="$RUNNER_TEMP/$1.entitlements" base

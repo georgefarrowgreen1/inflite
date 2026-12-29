@@ -64,8 +64,7 @@ jobs:
       - name: Make the project
         working-directory: gen2/ios
         run: |
-          brew install --quiet xcodegen
-          xcodegen generate
+          bash Send/project.sh
           xcodebuild -list -project InFlite.xcodeproj
       - name: Choose an iPhone
         run: |
