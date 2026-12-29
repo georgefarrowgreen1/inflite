@@ -20,6 +20,8 @@ struct SeasonPage: View {
   var body: some View {
     PaperPage(paper)
       .environment(\.arrows, true)
+      // (room for how far up they are, as well as the top)
+      .environment(\.skyRoom, peaks == nil ? 0.26 : 0.44)
       .background {
         if let peaks {
           GeometryReader { room in PeaksNames(part: peaks, size: room.size) }

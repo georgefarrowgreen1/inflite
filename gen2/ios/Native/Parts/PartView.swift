@@ -44,19 +44,33 @@ private struct PartOfPages: View {
 /// What’s over a part that isn’t in its card.
 struct PartTitle: View {
   let title: String
-  @Environment(\.paperLook) private var look
-  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     Text(title)
       .font(.title3.weight(.bold))
       .tracking(-0.2)
-      .foregroundStyle(Ink.main)
-      .shadow(color: .black.opacity(look == .full && scheme == .dark ? 0.35 : 0), radius: 7, y: 1)
+      .modifier(OnLake(quiet: false))
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, 6)
       .padding(.top, 14)
       .accessibilityAddTraits(.isHeader)
+  }
+}
+
+/// Words with nothing behind them but the lake: white over the picture, as a page’s title is, and the page’s own ink once its frost is up.
+private struct OnLake: ViewModifier {
+  let quiet: Bool
+  @EnvironmentObject private var stage: Stage
+  @Environment(\.paperLook) private var look
+  @Environment(\.onCard) private var onCard
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    let over = look == .full && !onCard, isWhite = over && (scheme == .dark || !stage.sheetUp)
+    content
+      .foregroundStyle(isWhite ? AnyShapeStyle(Color.white.opacity(quiet ? 0.95 : 1)) : AnyShapeStyle(quiet ? Ink.soft : Ink.main))
+      .shadow(color: Color(red: 0.04, green: 0.05, blue: 0.13).opacity(isWhite ? 0.55 : 0), radius: 7, y: 1)
+      .animation(.easeInOut(duration: 0.2), value: isWhite)
   }
 }
 
@@ -65,7 +79,6 @@ struct PartTitle: View {
 struct SayPartView: View {
   private let part: SayPart
   @Environment(\.paperLook) private var look
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.onCard) private var onCard
 
   init(_ part: SayPart) { self.part = part }
@@ -74,14 +87,13 @@ struct SayPartView: View {
     let quiet = part.quiet == true
     let words = Text(part.text)
       .font(quiet ? Font.footnote : Font.body)
-      .foregroundStyle(quiet ? Ink.soft : Ink.main)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
     if look == .full && !quiet && !onCard {
-      words.padding(.horizontal, Room.card).padding(.vertical, 13).card()
+      words.foregroundStyle(Ink.main).padding(.horizontal, Room.card).padding(.vertical, 13).card()
     } else {
       words
-        .shadow(color: .black.opacity(look == .full && !onCard && scheme == .dark ? 0.4 : 0), radius: 6, y: 1)
+        .modifier(OnLake(quiet: quiet))
         .padding(.horizontal, 4)
     }
   }
@@ -193,7 +205,7 @@ struct ChoosePartView: View {
         withAnimation(still ? nil : Animation.small) { mine = item.id }
         native.press(id, value: item.id)
       } label: {
-        Chip(label: item.label, isOn: item.id == on, isWide: wide)
+        Chip(label: item.label, isOn: item.id == on, isWide: wide, isWhole: true)
       }
       .buttonStyle(Pressing())
       .accessibilityAddTraits(item.id == on ? .isSelected : [])
@@ -206,6 +218,8 @@ struct Chip: View {
   let label: String
   let isOn: Bool
   var isWide = false
+  /// All of its words are always there: in a row of the same widths, one with more to say takes the room it needs.
+  var isWhole = false
   @Environment(\.paperLook) private var look
   @Environment(\.onCard) private var onCard
 
@@ -213,6 +227,7 @@ struct Chip: View {
     let words = Text(label)
       .font(.subheadline.weight(.semibold))
       .lineLimit(1)
+      .fixedSize(horizontal: isWhole, vertical: false)
       .padding(.horizontal, 15)
       .frame(maxWidth: isWide ? .infinity : nil, minHeight: Look.tap)
     if isOn {

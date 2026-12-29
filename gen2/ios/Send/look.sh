@@ -36,6 +36,9 @@ done
 xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 for name in today people chat money astra astra-ride weather sign-in; do
   xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
+  # (one that’s still busy by then may never come: what it’s busy with)
+  sleep 4; pid=$(pgrep -nx InFlite); busy=$(ps -o %cpu= -p "${pid:-0}" | cut -d. -f1 | tr -d ' ')
+  [ "${busy:-0}" -gt 80 ] && { echo "$name at the largest size: busy ($busy%)"; sample "$pid" 2 -file "$out/$name-busy.txt" > /dev/null 2>&1; sed -n '/Call graph/,$p' "$out/$name-busy.txt" | head -150 | cut -c1-240 | sed 's/^/BUSY /'; }
 done
 # Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact
 sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'

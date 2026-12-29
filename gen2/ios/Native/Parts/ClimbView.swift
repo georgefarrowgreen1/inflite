@@ -40,7 +40,7 @@ struct ClimbView: View {
   var body: some View {
     VStack(spacing: 0) {
       // (room over the line for what the dot says)
-      Color.clear.frame(height: 58)
+      Color.clear.frame(height: 66)
       picture.frame(height: Self.tall)
     }
     .contentShape(Rectangle())
@@ -111,9 +111,11 @@ private struct ClimbTag: View {
       if let name = item.detail { Text(name).font(.subheadline.weight(.semibold)).lineLimit(1) }
       Text("\(item.value), \(item.label)").font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1).opacity(0.95)
     }
-    .foregroundStyle(Color.white)
-    .shadow(color: Color(red: 0.04, green: 0.05, blue: 0.13).opacity(0.6), radius: 6, y: 1)
+    .foregroundStyle(Ink.main)
     .fixedSize()
+    .padding(.horizontal, 13)
+    .padding(.vertical, 6)
+    .glass(18)
     // (it’s a name on a picture: at the largest sizes it’d cover it. VoiceOver and the page have it in words)
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }

@@ -77,6 +77,7 @@ struct PageScroll<Inside: View>: View {
   @State private var position = ScrollPosition(edge: .top)
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
+  @Environment(\.skyRoom) private var sky
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.verticalSizeClass) private var tall
@@ -145,7 +146,7 @@ struct PageScroll<Inside: View>: View {
   }
 
   /// Some valley’s always seen between the title and what’s under it, unless the words need the room.
-  private func gap(_ room: CGSize) -> CGFloat { type.isAccessibilitySize || tall == .compact ? 20 : room.height * 0.26 }
+  private func gap(_ room: CGSize) -> CGFloat { type.isAccessibilitySize || tall == .compact ? 20 : room.height * sky }
 
   private func tell() {
     guard shows else { return }
