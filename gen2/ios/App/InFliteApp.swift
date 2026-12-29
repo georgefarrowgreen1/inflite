@@ -9,7 +9,7 @@ import WidgetKit
 
   var body: some Scene {
     WindowGroup {
-      WebScreen(web: Web.shared)
+      NativeScreen(web: Web.shared, native: Native.shared)
         .onOpenURL { delegate.open($0) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
           if let url = activity.webpageURL { delegate.open(url) }

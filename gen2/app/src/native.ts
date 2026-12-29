@@ -15,13 +15,14 @@ import { CallFailed, call, confirmThen, failed, items, load, me, online, refresh
 import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
+import type { Act, Paper } from './native/paper.ts';
 import type { Mark } from './parts/ride/db.ts';
 import { go, isPlace } from './router.ts';
 export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** it finds and steers an indoor trainer */ trainer?: boolean }; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -42,13 +43,21 @@ export interface Asks {
   /** readings as base64, 88 bytes each (parts/ride/db.ts), at most 1 MB at a time. `next`: what to ask `from` then; `whole`: that's all of it, and then `marks` are there, with what all the bytes come to once it's finished */
   'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }]; /** this device's page has all of it, so the app may let it go */ 'ride.done': [{ id: string }, null];
   /** `find` answers when there's something new, or in a few seconds: ask again for as long as the list is open. `use` and `forget` take an `id` */ 'ride.sensors': [{ how: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
+  /** (from here on, only an app whose `can.native` says so: ios/NATIVE.md) Where this page is; a page for it to draw; a place it has none for; a small picture; something said in passing; and whether its own pages are used */
+  'native.at': [{ path: string }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
+  /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
+  'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
 }
 /** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
 export interface RideNow { id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished'; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null; /** which of `steps` */ step?: number; rows: number; /** ms: the phone stopped the app then, which is why it's paused */ cut?: number; /** readings the phone hasn't room for. It holds them and keeps trying */ unkept?: number }
 /** One part of a workout. `watts`: from and to. */
 export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
-export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow };
+export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow }
+  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean };
+export interface Offer { id: string; what: string }
+/** An indoor trainer. `aim`: what it was last told, if it took it. */
+export interface TrainerNow { found: { id: string; name: string; state: 'found' | 'on' | 'away'; steers: boolean }[]; watts?: number; cadence?: number; speed?: number; aim?: { watts: number } | { grade: number } | { free: true } }
 
 /* ---- asking ---- */
 const WHY = {
@@ -181,7 +190,14 @@ function heard(e: Event) {
   else if (d.t === 'shares') void takeShares();
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
   else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
+  else if (d.t === 'press' || d.t === 'back') { const p = d as Extract<FromApp, { t: 'press' }>; void drawing?.then((n) => d.t === 'back' ? n.wentBack() : n.pressed(p.at, p.id, p.value)); }
+  else if (d.t === 'trainer' && d.now) trainer.value = d.now as TrainerNow;
+  else if (d.t === 'tv') { const t = d as Extract<FromApp, { t: 'tv' }>; tv.value = { here: t.here === true, on: t.on === true }; }
 }
+/** The app's own pages, once it's said it has some. */
+let drawing: Promise<typeof import('./native/run.tsx')> | undefined;
+/** The trainer, and a screen to show the ride on, as the app last said. */
+export const trainer = signal<TrainerNow | null>(null), tv = signal<{ here: boolean; on: boolean }>({ here: false, on: false });
 /** Once, by main.tsx, and only in the app. */
 let begun = false;
 export function begin(): void {
@@ -193,6 +209,7 @@ export function begin(): void {
     quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
+  effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
   effect(() => {
     if (state.value !== 'out' || !online.value) return;

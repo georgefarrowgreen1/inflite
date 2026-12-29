@@ -1,0 +1,42 @@
+name: InFlite for iPhone, a quick look
+# While the app's own pages are being built: does it build, do its tests pass, and what does each page look like?
+on:
+  push:
+    branches: ['test/native*']
+permissions:
+  contents: read
+concurrency:
+  group: gen2-ios-try-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: gen2/ios
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer
+          brew install --quiet xcodegen
+          xcodegen generate
+          if ! xcodebuild build-for-testing -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/made" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | cut -c1-400 | head -80; tail -5 "$RUNNER_TEMP/build.log" | cut -c1-300; exit 1
+          fi
+          grep -E "ios/Native/.*warning:" "$RUNNER_TEMP/build.log" | sort -u | cut -c1-300 | head -40 || true
+      - name: Test, and take a picture of each page
+        run: bash Send/look.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: look
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 5

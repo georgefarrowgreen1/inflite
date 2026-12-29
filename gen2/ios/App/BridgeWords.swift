@@ -53,15 +53,29 @@ enum PageAsk: Equatable {
   case rideSensorsFind
   case rideSensorsUse(UUID)
   case rideSensorsForget(UUID)
+  /// The app’s own pages (Native/NATIVE.md): where the page is, one for the app to draw, a place it has none for, a picture and something said
+  case nativeAt(String)
+  case nativePaper(Paper)
+  case nativeNone(String)
+  case nativePic(key: String, jpeg: Data)
+  case nativeSaid(String, Act?)
+  case nativeUse(Bool)
+  case makePick(MakePick)
+  case trainerFind
+  case trainerUse(UUID)
+  case trainerForget(UUID)
+  case trainerAim(TrainerAim)
+  case tv(Bool)
 
   static let most = 64 * 1024
   /// A ride may bring the line of a long route with it.
   static let mostToStart = 256 * 1024
+  private static let big: Set<String> = ["ride.start", "native.paper", "native.pic"]
 
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
     guard let m = body as? [String: Any], JSONSerialization.isValidJSONObject(m),
-      let size = try? JSONSerialization.data(withJSONObject: m, options: [.withoutEscapingSlashes]).count, size < (m["do"] as? String == "ride.start" ? mostToStart : most)
+      let size = try? JSONSerialization.data(withJSONObject: m, options: [.withoutEscapingSlashes]).count, size <= (big.contains(m["do"] as? String ?? "") ? mostToStart : most)
     else { throw BridgeCode.wrong }
     guard number(m["v"]) == 1 else { throw BridgeCode.wrong }
     guard let what = m["do"] as? String else { throw BridgeCode.wrong }
@@ -117,11 +131,54 @@ enum PageAsk: Equatable {
       case "forget": return .rideSensorsForget(try one(m))
       default: throw BridgeCode.wrong
       }
+    case "native.at": return .nativeAt(try text(m, "path", place))
+    case "native.paper":
+      guard let paper = m["paper"] else { throw BridgeCode.wrong }
+      return .nativePaper(try Paper.read(paper))
+    case "native.none": return .nativeNone(try text(m, "path", place))
+    case "native.pic":
+      guard let jpeg = Data(base64Encoded: try words(m, "jpeg", 200_000)) else { throw BridgeCode.wrong }
+      return .nativePic(key: try text(m, "key", id), jpeg: jpeg)
+    case "native.said":
+      let act = try m["act"].map { given -> Act in
+        guard JSONSerialization.isValidJSONObject(given), let data = try? JSONSerialization.data(withJSONObject: given), let act = try? JSONDecoder().decode(Act.self, from: data)
+        else { throw BridgeCode.wrong }
+        return act
+      }
+      return .nativeSaid(try words(m, "text", 500), act)
+    case "native.use": return .nativeUse(try yes(m, "on"))
+    case "make.pick":
+      let pick = MakePick(id: try text(m, "id", id), question: try words(m, "question", 500), parts: try offers(m, "parts", 30), views: try offers(m, "views", 12))
+      return .makePick(pick)
+    case "trainer":
+      switch m["how"] as? String {
+      case "find": return .trainerFind
+      case "use": return .trainerUse(try one(m))
+      case "forget": return .trainerForget(try one(m))
+      case "aim":
+        if let w = number(m["watts"]), (0...2000).contains(w) { return .trainerAim(.watts(w)) }
+        if let g = number(m["grade"]), (-30...30).contains(g) { return .trainerAim(.grade(g)) }
+        if m["free"] as? Bool == true { return .trainerAim(.free) }
+        throw BridgeCode.wrong
+      default: throw BridgeCode.wrong
+      }
+    case "tv": return .tv(try yes(m, "on"))
     default: throw BridgeCode.unknown
     }
   }
 
   private static let id = "[A-Za-z0-9_.:-]{1,100}"
+  /// Somewhere in InFlite: a path, with nothing after it.
+  private static let place = "/(?!/)[^?#\\\\\\s]{0,300}"
+
+  private static func yes(_ m: [String: Any], _ name: String) throws -> Bool {
+    guard let n = m[name] as? NSNumber, n === kCFBooleanTrue || n === kCFBooleanFalse else { throw BridgeCode.wrong }
+    return n.boolValue
+  }
+  private static func offers(_ m: [String: Any], _ name: String, _ most: Int) throws -> [MakePick.Offer] {
+    guard let given = m[name] as? [[String: Any]], (1...most).contains(given.count) else { throw BridgeCode.wrong }
+    return try given.map { MakePick.Offer(id: try text($0, "id", id), what: try words($0, "what", 200)) }
+  }
   /// As the page makes one, from when it began and whose it is. It’s what its files are called here.
   private static let ride = "itm_ride-[0-9]{10,16}-[0-9a-f]{12}"
 
@@ -193,6 +250,10 @@ struct HelloAnswer: Codable, Equatable {
     let model: String
     /// It records with the screen off. An app from before that doesn’t say.
     let ride: Bool?
+    /// It draws pages of its own: which version of Paper it reads. Nil in an app from before.
+    var native: Int?
+    /// It finds and steers an indoor trainer.
+    var trainer: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String
@@ -212,8 +273,10 @@ struct HelloAnswer: Codable, Equatable {
   let waiting: Int
   /// Which HomeIcon it has. An app from before they could be chosen doesn’t say, nor does a phone that can’t change it.
   let icon: String?
+  /// on or off: whether its own pages are used, where it has them. Nil in an app from before.
+  var native: String?
 
-  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil) {
+  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil) {
     v = 1
     self.app = app
     self.ios = ios
@@ -223,9 +286,10 @@ struct HelloAnswer: Codable, Equatable {
     self.notices = notices
     self.waiting = waiting
     self.icon = icon
+    self.native = native
   }
 
-  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon }
+  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native }
 
   /// (written out, so that no pass is said as null and not left out)
   func encode(to encoder: Encoder) throws {
@@ -239,6 +303,7 @@ struct HelloAnswer: Codable, Equatable {
     try c.encode(notices, forKey: .notices)
     try c.encode(waiting, forKey: .waiting)
     try c.encodeIfPresent(icon, forKey: .icon)
+    try c.encodeIfPresent(native, forKey: .native)
   }
 
   /// As the web view hands it to the page.
@@ -271,6 +336,13 @@ enum FromApp {
   case state(HelloAnswer)
   /// Once a second in front, and whenever something’s pressed.
   case ride(RideNow)
+  /// One of the app’s own pages: something on it was pressed or typed, or they went back.
+  case press(at: String, id: String, value: String?)
+  case back
+  /// Four times a second at most while one’s joined, and when that changes.
+  case trainer(TrainerNow)
+  /// Whether there’s a screen to show the ride on, and whether it’s there.
+  case tv(here: Bool, on: Bool)
 
   var words: [String: Any] {
     switch self {
@@ -278,6 +350,13 @@ enum FromApp {
     case .shares: return ["t": "shares"]
     case .state(let hello): return ["t": "state", "hello": hello.words]
     case .ride(let now): return ["t": "ride", "now": now.words]
+    case .press(let at, let id, let value):
+      var out = ["t": "press", "at": at, "id": id]
+      if let value { out["value"] = value }
+      return out
+    case .back: return ["t": "back"]
+    case .trainer(let now): return ["t": "trainer", "now": now.words]
+    case .tv(let here, let on): return ["t": "tv", "here": here, "on": on]
     }
   }
 }

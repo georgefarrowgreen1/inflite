@@ -1,0 +1,79 @@
+import SwiftUI
+import UIKit
+
+/// The app’s own pages: which one shows, what’s on each, and what’s pressed. The web page is always where they are, and says so:
+/// this only draws it, and tells it what’s done. NATIVE.md has the rules.
+@MainActor final class Native: ObservableObject {
+  static let shared = Native()
+
+  struct Said: Equatable {
+    var text: String
+    var act: Act?
+  }
+
+  /// Where the page is.
+  @Published private(set) var path = "/"
+  /// What’s on each page they’ve been to since it was opened.
+  @Published private(set) var papers: [String: Paper] = [:]
+  /// Told in passing, over whatever shows, with a way to undo it.
+  @Published var said: Said?
+  @Published private(set) var pictures: [String: UIImage] = [:]
+  @Published private(set) var isOn: Bool
+  /// Whose papers these are.
+  private(set) var whose: String?
+  private var without: Set<String> = []
+
+  private static let kept = "native.off"
+
+  private init() { isOn = !UserDefaults.standard.bool(forKey: Self.kept) }
+
+  /// What the app draws now, or nil where the web page is what shows.
+  var paper: Paper? { isOn && !without.contains(path) ? papers[path] : nil }
+  /// Its own page is on its way: it’s somewhere the app draws, and the page hasn’t said what’s on it yet.
+  var isComing: Bool { isOn && paper == nil && NativePaths.has(path) && !without.contains(path) && whose != nil }
+
+  // MARK: - What the page says
+
+  func at(_ path: String) {
+    guard path != self.path else { return }
+    self.path = path
+  }
+  func take(_ paper: Paper) {
+    without.remove(paper.at)
+    if papers[paper.at] != paper { papers[paper.at] = paper }
+  }
+  func none(_ path: String) {
+    without.insert(path)
+    papers[path] = nil
+  }
+  func take(picture: Data, _ key: String) { if let image = UIImage(data: picture) { pictures[key] = image } }
+  func use(_ on: Bool) {
+    UserDefaults.standard.set(!on, forKey: Self.kept)
+    isOn = on
+  }
+  /// The web page was loaded again. What was drawn stays until it says otherwise.
+  func pageGone() { without = [] }
+  /// Someone else, or nobody: nothing of theirs stays.
+  func forget(whose now: String? = nil) {
+    papers = [:]
+    pictures = [:]
+    said = nil
+    whose = now
+  }
+
+  // MARK: - What they do
+
+  /// Anything pressed on a page. One that goes somewhere goes there; anything else is the web page’s to do.
+  func press(_ act: Act, value: String? = nil) {
+    if let href = act.href { open(href) } else { press(act.id, value: value) }
+  }
+  func press(_ id: String, value: String? = nil) { Web.shared.tell(.press(at: path, id: id, value: value)) }
+  func open(_ href: String) {
+    guard href.hasPrefix("/"), !href.hasPrefix("//") else { return }
+    // (its own page is shown at once if it’s been there before; the web page follows)
+    let to = String(href.prefix { $0 != "?" && $0 != "#" })
+    if papers[to] != nil, to == href { path = to }
+    Web.shared.tell(.go(href))
+  }
+  func back() { Web.shared.tell(.back) }
+}

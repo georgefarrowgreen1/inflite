@@ -93,6 +93,10 @@ targets:
         buildPhase: resources
       - path: Health
       - path: Kit
+      - path: Native
+        excludes: [NATIVE.md, Valley/Ground]
+      - path: Native/Valley/Ground
+        buildPhase: resources
       - path: Sharing
       - path: Widgets/RideShown.swift
       - path: Widgets/RideLock.swift
@@ -255,6 +259,7 @@ targets:
       - path: Health/HealthDays.swift
       - path: Widgets/WidgetAnswers.swift
       - path: Notices/OpenNotice.swift
+      - path: Native/Sums
       - path: Fixtures
         buildPhase: resources
     settings:

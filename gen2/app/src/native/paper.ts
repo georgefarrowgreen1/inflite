@@ -1,0 +1,65 @@
+// A page the iPhone app draws itself. The page here works out what's on it, in words, and the app draws it: what's said, what's private and
+// what each button does stay in one place. ios/Native/Paper.swift says the same, and ios/Fixtures/papers.json holds both to it.
+// The rules are in ios/NATIVE.md: change that first.
+
+/** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
+export interface Sky {
+  /** hours after midnight where they are */ at: number; /** 0 to 1 */ cloud: number; /** millimetres an hour, melted */ rain: number; snow: number;
+  /** how far it can be seen, in km */ see: number; /** km an hour */ wind: number; /** °C, whatever's chosen to read it in */ temp: number;
+}
+/** Where the valley's looked at from. */
+export type View = 'shore' | 'wood' | 'bank' | 'reeds' | 'high' | 'ridge' | 'low';
+/** The valley behind a page. It means the weather, the time and the season, and nothing else ever. */
+export interface Scene {
+  view: View; now: Sky;
+  /** 0 to 12, as 9.45 is the middle of October; six months on, south of the equator */ month: number;
+  /** hours after midnight, or null for a day without one */ up: number | null; down: number | null; /** 0 new, 0.5 full, 1 new again */ moon: number;
+  /** the last months' rain against what's usual: -1 a drought, 0 as usual, 1 very wet. Left out where it isn't known */ ground?: number;
+  /** the hours of the day it can be drawn through, in order */ hours?: Sky[];
+  /** a day each, side by side, at its worst hour of daylight */ days?: Sky[];
+  /** a way up the mountain: how far they are, and how far they'd get, each 0 to 1 of it */ climb?: { done: number; reach: number };
+}
+
+export interface Act {
+  /** what the app says was pressed */ id: string; label: string; /** `go`: the one that stands out, one at most on a page */ kind?: 'go' | 'plain' | 'danger'; glyph?: string;
+  /** somewhere in InFlite. The app shows its own page for it, or this one's */ href?: string;
+  /** asked first */ sure?: { title: string; detail?: string; label: string }; off?: boolean;
+}
+export interface Face { id: string; name: string; /** a picture the app has been given, by `native.pic` */ pic?: string }
+export interface Row {
+  id: string; title: string; detail?: string; /** at its end: a time, an amount */ end?: string; glyph?: string; face?: Face; pic?: string;
+  /** `late` stands out, `past` steps back, `unread` is bold with a dot */ tone?: 'late' | 'past' | 'unread';
+  href?: string; tick?: { id: string; on: boolean }; /** a switch */ turn?: { id: string; on: boolean };
+  /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is */ chosen?: boolean;
+}
+/** `id` is the same from one paper to the next, so what changes moves and what doesn't stays. */
+export type Part = { id: string } & (
+  | { k: 'list'; title?: string; rows: Row[]; end?: Act; /** folded away until it's pressed */ fold?: string }
+  | { k: 'say'; text: string; quiet?: boolean }
+  | { k: 'figures'; items: { label: string; value: string; detail?: string }[] }
+  | { k: 'line'; title: string; value?: string; detail?: string; points: (number | null)[]; /** what it shows, for someone who can't see it */ says: string; ends?: [string, string] }
+  | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number }[] }
+  | { k: 'acts'; acts: Act[] }
+  | { k: 'choose'; label: string; items: { id: string; label: string }[]; on: string }
+  | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean }
+  | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act }
+  | { k: 'hours'; items: { at: number; time: string; glyph: string; says: string; temp: string; rain?: string }[] }
+  | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string }[]; on?: string }
+  | { k: 'map'; /** encoded, five places */ line: string; says: string; fly?: boolean; /** metres up, evenly along it */ heights?: number[] }
+  | { k: 'peaks'; /** the race, and them */ top: string; you: string }
+  | { k: 'breathe' }
+);
+export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string } }
+
+export interface Paper {
+  /** the path it's for, as the app asked for it */ at: string; title: string; says?: string;
+  /** the whole page over the valley, a strip of it at the top, or none */ look: 'full' | 'strip' | 'plain'; scene?: Scene;
+  parts: Part[]; /** in the corner */ acts?: Act[]; /** where back goes, if it isn't one of the three places */ up?: { href: string; label: string };
+  /** nothing's known yet: the app shows it's opening */ waiting?: boolean;
+}
+
+/** The paths the app has pages of its own for. Anything else is this page. `:id` is one part of a path. */
+export const NATIVE = ['/', '/week', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra'] as const;
+export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
+/** As much as one paper may be, as JSON. */
+export const MOST = 256 * 1024;

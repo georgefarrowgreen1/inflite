@@ -1,0 +1,279 @@
+import Foundation
+
+/// A page the app draws itself, as the web page gives it. app/src/native/paper.ts says the same, and Fixtures/papers.json holds
+/// both to it. The rules are in NATIVE.md. Pure, and tested.
+struct Sky: Codable, Equatable {
+  /// Hours after midnight where they are.
+  var at: Double
+  /// 0 to 1.
+  var cloud: Double
+  /// Millimetres an hour, melted.
+  var rain: Double
+  var snow: Double
+  /// How far it can be seen, in km.
+  var see: Double
+  /// Km an hour.
+  var wind: Double
+  /// °C.
+  var temp: Double
+}
+
+struct Scene: Codable, Equatable {
+  enum View: String, Codable { case shore, wood, bank, reeds, high, ridge, low }
+  struct Climb: Codable, Equatable {
+    var done: Double
+    var reach: Double
+  }
+  var view: View
+  var now: Sky
+  /// 0 to 12, already six months on south of the equator.
+  var month: Double
+  var up: Double?
+  var down: Double?
+  /// 0 new, 0.5 full, 1 new again.
+  var moon: Double
+  /// -1 a drought, 0 as usual, 1 very wet; nil where it isn’t known.
+  var ground: Double?
+  var hours: [Sky]?
+  var days: [Sky]?
+  var climb: Climb?
+}
+
+struct Act: Codable, Equatable, Identifiable {
+  enum Kind: String, Codable { case go, plain, danger }
+  struct Sure: Codable, Equatable {
+    var title: String
+    var detail: String?
+    var label: String
+  }
+  var id: String
+  var label: String
+  var kind: Kind?
+  var glyph: String?
+  var href: String?
+  var sure: Sure?
+  var off: Bool?
+}
+
+struct Face: Codable, Equatable {
+  var id: String
+  var name: String
+  var pic: String?
+}
+
+struct Flag: Codable, Equatable {
+  var id: String
+  var on: Bool
+}
+
+struct PaperRow: Codable, Equatable, Identifiable {
+  enum Tone: String, Codable { case late, past, unread }
+  var id: String
+  var title: String
+  var detail: String?
+  var end: String?
+  var glyph: String?
+  var face: Face?
+  var pic: String?
+  var tone: Tone?
+  var href: String?
+  var tick: Flag?
+  var turn: Flag?
+  var acts: [Act]?
+  var right: Act?
+  var left: Act?
+  var chosen: Bool?
+}
+
+struct ListPart: Codable, Equatable {
+  var title: String?
+  var rows: [PaperRow]
+  var end: Act?
+  var fold: String?
+}
+struct SayPart: Codable, Equatable {
+  var text: String
+  var quiet: Bool?
+}
+struct FiguresPart: Codable, Equatable {
+  struct Item: Codable, Equatable {
+    var label: String
+    var value: String
+    var detail: String?
+  }
+  var items: [Item]
+}
+struct LinePart: Codable, Equatable {
+  var title: String
+  var value: String?
+  var detail: String?
+  var points: [Double?]
+  var says: String
+  var ends: [String]?
+}
+struct BarsPart: Codable, Equatable {
+  struct Bar: Codable, Equatable {
+    var name: String
+    var value: String
+    var part: Double
+  }
+  var title: String?
+  var rows: [Bar]
+}
+struct ActsPart: Codable, Equatable { var acts: [Act] }
+struct ChoosePart: Codable, Equatable {
+  struct Item: Codable, Equatable, Identifiable {
+    var id: String
+    var label: String
+  }
+  var label: String
+  var items: [Item]
+  var on: String
+}
+struct FieldPart: Codable, Equatable {
+  var hint: String
+  var send: String
+  var text: String?
+  var busy: Bool?
+}
+struct TalkPart: Codable, Equatable {
+  struct Other: Codable, Equatable {
+    var label: String
+    var href: String
+  }
+  struct Said: Codable, Equatable, Identifiable {
+    var id: String
+    var me: Bool
+    var who: Face?
+    var text: String?
+    var pic: String?
+    var time: String
+    var day: String?
+    var state: String?
+    var other: Other?
+  }
+  var items: [Said]
+  var more: Act?
+}
+struct HoursPart: Codable, Equatable {
+  struct Hour: Codable, Equatable {
+    var at: Double
+    var time: String
+    var glyph: String
+    var says: String
+    var temp: String
+    var rain: String?
+  }
+  var items: [Hour]
+}
+struct DaysPart: Codable, Equatable {
+  struct Day: Codable, Equatable {
+    var day: String
+    var short: String
+    var name: String
+    var says: String
+    var count: Int
+    var href: String
+    var glyph: String?
+    var high: String?
+    var low: String?
+  }
+  var items: [Day]
+  var on: String?
+}
+struct MapPart: Codable, Equatable {
+  var line: String
+  var says: String
+  var fly: Bool?
+  var heights: [Double]?
+}
+struct PeaksPart: Codable, Equatable {
+  var top: String
+  var you: String
+}
+
+/// One part of a page. `other` is a kind this app hasn’t got: a newer page’s. It’s left out, and the page says there’s more.
+struct Part: Decodable, Equatable, Identifiable {
+  enum What: Equatable {
+    case list(ListPart), say(SayPart), figures(FiguresPart), line(LinePart), bars(BarsPart), acts(ActsPart), choose(ChoosePart), field(FieldPart)
+    case talk(TalkPart), hours(HoursPart), days(DaysPart), map(MapPart), peaks(PeaksPart), breathe, other
+  }
+  let id: String
+  let what: What
+
+  init(id: String, _ what: What) {
+    self.id = id
+    self.what = what
+  }
+
+  private enum Keys: String, CodingKey { case id, k }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    id = try c.decode(String.self, forKey: .id)
+    switch try c.decode(String.self, forKey: .k) {
+    case "list": what = .list(try ListPart(from: decoder))
+    case "say": what = .say(try SayPart(from: decoder))
+    case "figures": what = .figures(try FiguresPart(from: decoder))
+    case "line": what = .line(try LinePart(from: decoder))
+    case "bars": what = .bars(try BarsPart(from: decoder))
+    case "acts": what = .acts(try ActsPart(from: decoder))
+    case "choose": what = .choose(try ChoosePart(from: decoder))
+    case "field": what = .field(try FieldPart(from: decoder))
+    case "talk": what = .talk(try TalkPart(from: decoder))
+    case "hours": what = .hours(try HoursPart(from: decoder))
+    case "days": what = .days(try DaysPart(from: decoder))
+    case "map": what = .map(try MapPart(from: decoder))
+    case "peaks": what = .peaks(try PeaksPart(from: decoder))
+    case "breathe": what = .breathe
+    default: what = .other
+    }
+  }
+}
+
+struct Paper: Decodable, Equatable {
+  enum Look: String, Codable { case full, strip, plain }
+  struct Up: Codable, Equatable {
+    var href: String
+    var label: String
+  }
+  var at: String
+  var title: String
+  var says: String?
+  var look: Look
+  var scene: Scene?
+  var parts: [Part]
+  var acts: [Act]?
+  var up: Up?
+  var waiting: Bool?
+
+  static let most = 256 * 1024
+
+  /// Whether any of it is a kind this app can’t draw.
+  var hasMore: Bool { parts.contains { $0.what == .other } }
+
+  static func read(_ json: Any) throws -> Paper {
+    guard JSONSerialization.isValidJSONObject(json) else { throw BridgeCode.wrong }
+    let data = try JSONSerialization.data(withJSONObject: json)
+    guard data.count <= most, let paper = try? JSONDecoder().decode(Paper.self, from: data), NativePaths.has(paper.at) else { throw BridgeCode.wrong }
+    return paper
+  }
+}
+
+/// The paths the app has pages of its own for. Everything else is the web page.
+enum NativePaths {
+  static let all = [
+    "/", "/week", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
+    "/library", "/ask", "/mail", "/money", "/settings", "/astra",
+  ]
+  static func has(_ path: String) -> Bool {
+    let p = path.components(separatedBy: "/")
+    return all.contains { way in
+      let w = way.components(separatedBy: "/")
+      guard w.count == p.count else { return false }
+      return zip(w, p).allSatisfy { want, got in
+        want == got || want == ":id" && !["new", "ask", "mail"].contains(got) && got.range(of: "\\A[A-Za-z0-9_.:~-]+\\z", options: .regularExpression) != nil
+      }
+    }
+  }
+}

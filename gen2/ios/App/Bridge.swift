@@ -28,6 +28,8 @@ import WebKit
   /// The page was loaded again or ended: nobody’s waiting for what it asked.
   func pageGone() {
     AppleModel.shared.stop()
+    PagePicker.shared.stop()
+    Native.shared.pageGone()
     Self.told = nil
     who = nil
   }
@@ -36,6 +38,7 @@ import WebKit
     switch ask {
     case .hello(let account):
       Here.match(account)
+      if account == nil || account != Native.shared.whose { Native.shared.forget(whose: account) }
       who = account
       let hello = await Self.sayHello()
       if account != nil { Self.offerShares() }
@@ -49,6 +52,7 @@ import WebKit
       // (on purpose, and told how many rides aren’t in InFlite. Any other way of being signed out leaves them here for whose they are)
       if let theirs = who ?? Keychain().pass?.account { RideRecorder.shared.forget(theirs) }
       who = nil
+      Native.shared.forget()
       Here.signOut()
       Self.told = await Self.hello()
       return NSNull()
@@ -107,6 +111,32 @@ import WebKit
     case .rideSensorsUse(let id): return try await RideSensors.shared.use(id, for: someone())
     case .rideSensorsForget(let id): return try RideSensors.shared.forget(id, for: someone())
 
+    case .nativeAt(let path):
+      Native.shared.at(path)
+      return NSNull()
+    case .nativePaper(let paper):
+      guard who != nil else { throw BridgeCode.refused }
+      Native.shared.take(paper)
+      return NSNull()
+    case .nativeNone(let path):
+      Native.shared.none(path)
+      return NSNull()
+    case .nativePic(let key, let jpeg):
+      Native.shared.take(picture: jpeg, key)
+      return NSNull()
+    case .nativeSaid(let text, let act):
+      Native.shared.said = act.map { Native.Said(text: text, act: $0) } ?? Native.Said(text: text, act: nil)
+      return NSNull()
+    case .nativeUse(let on):
+      Native.shared.use(on)
+      return await Self.sayHello()
+    case .makePick(let pick): return try await PagePicker.shared.pick(pick).words
+    case .trainerFind: return try await Trainer.shared.find(for: someone()).words
+    case .trainerUse(let id): return try await Trainer.shared.use(id, for: someone()).words
+    case .trainerForget(let id): return try Trainer.shared.forget(id, for: someone()).words
+    case .trainerAim(let aim): return try await Trainer.shared.aim(aim).words
+    case .tv(let on): return try TVScreen.shared.show(on)
+
     case .connectOpen(let url, let back):
       let came = try await connect.open(url, back: back)
       Web.shared.comeBack(came)
@@ -145,10 +175,11 @@ import WebKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 1, trainer: true),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
-      icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil)
+      icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,
+      native: Native.shared.isOn ? "on" : "off")
   }
 
   private static func sayHello() async -> [String: Any] {
