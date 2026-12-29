@@ -1,5 +1,5 @@
-// Every glyph says what colour its tile is, where InFlite is in glass (skin.ts, which comes for this only then: a glyph's a drawing, and nothing that has no
-// screen can load one).
+// Every glyph says what colour its tile is, where InFlite is in glass (skin.ts). It comes with what tells the app of its pages
+// (run.tsx), which is there whenever that is: a file to itself would cost the first load one more, as what it's made of is in that.
 import { options } from 'preact';
 import { Glyph, type GlyphName } from '@inflite/ui';
 

@@ -218,6 +218,8 @@
   .i-map-tools .i-round:not([data-kind="go"])[class] { background: none; }
   .i-map-beside > .i-map-panel { background: var(--glass-sheet); backdrop-filter: var(--blur-more); box-shadow: var(--bright); }
   .i-map-beside { --dock: calc(var(--menu-at) + var(--menu) + 12px); }
+  /* (on a picture, which is as dark in the light) */
+  .i-today-hero, .i-season, .i-ride-door { --quiet: #ffffff38; --btn: #ffffff38; }
   /* (words cut out of a colour are as solid as they'd be there) */
   .i-slide[data-bad][data-on], .i-route-pin:is([data-start], [data-wrong]), .i-talk-down b, .i-talk-msg[data-pull="on"] > .i-talk-pull, .i-talk-x svg, .i-train-strip s { color: var(--solid); }
   .i-invest-line:not([data-held]) { background: none; } .i-invest-line { --surface: var(--solid); --ground: var(--solid); > .i-li { --row: transparent; } }
@@ -229,7 +231,7 @@
   .i-b1-copy > div { background: var(--card); border: 0; }
 
   /* ---- what's lit, chosen or marked ---- */
-  .i-fitness-grip[aria-pressed="true"], .i-ride-bar, .i-map-pin, .i-route-pin, .i-ways [aria-pressed="true"], .i-train-month [data-mark], .i-train-scale button[aria-checked="true"], .i-month [data-on] .i-month-day, .i-season-pick button[aria-checked="true"] { background: var(--lime); color: var(--on-lime); }
+  .i-fitness-grip[aria-pressed="true"], .i-ride-bar, .i-ways [aria-pressed="true"], .i-train-month [data-mark], .i-train-scale button[aria-checked="true"], .i-month [data-on] .i-month-day, .i-season-pick button[aria-checked="true"] { background: var(--lime); color: var(--on-lime); }
   .i-option-one .i-seg { --chosen: var(--lime); --on-chosen: var(--on-lime); }
 }
 /* someone who's asked for less to be seen through, or for more contrast, has it solid, as in the app */
@@ -238,5 +240,6 @@
 }
 @media (prefers-contrast: more) { :root[data-in="glass"] { --ink: light-dark(#000000, #ffffff); --mut: light-dark(#2b2f3b, #e6e8f5); --line: light-dark(#6f7380, #b9bccb); --hair: light-dark(#9a9da8, #8a8ea3); .i-in { border-color: var(--line); } } }
 /* (these give way to whatever else says where it goes) */
+:where(:root[data-in="glass"]) :is(.i-map-pin, .i-route-pin) { background: var(--lime); color: var(--on-lime); }
 :where(:root[data-in="glass"]) .i-toast { bottom: calc(var(--menu-at) + var(--menu) + 10px); }
 :where(:root[data-in="glass"] .i-frame:has(> .i-pane[data-open])) .i-toast { bottom: calc(var(--menu-at) + 10px); }

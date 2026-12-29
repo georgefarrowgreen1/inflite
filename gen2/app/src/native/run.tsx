@@ -13,6 +13,7 @@ import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
 import { worn } from './skin.ts';
+import { tell } from './tiles.ts';
 
 const does = new Map<string, Does>(), pics = new Set<string>();
 const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
@@ -58,7 +59,7 @@ function One({ url, shows }: { url: string; shows: boolean }) {
 function All() {
   const url = at.value.path, path = plain(url), on = state.value === 'in' && hello.value?.native === 'on', clear = worn.value;
   // (in the glass look this page is see-through, and the lake behind it is the app's)
-  useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }) })); }, [path, on, clear]);
+  useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }) })); }, [path, on, clear]);
   useEffect(() => { if (on && !isNative(path)) none(path); cover.moved(); }, [path, on]);
   useEffect(() => { if (on) return; cover.clear(); does.clear(); }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows /></> : null;
