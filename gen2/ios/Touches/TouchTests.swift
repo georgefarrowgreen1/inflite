@@ -118,8 +118,14 @@ import XCTest
   private var told: String { app.staticTexts["heard"].label }
 
   private func says(_ start: String, _ end: String = "") -> Bool {
-    let its = NSPredicate(format: "identifier == 'heard' AND label BEGINSWITH %@ AND label ENDSWITH %@", start, end)
-    return app.staticTexts.matching(its).firstMatch.waitForExistence(timeout: 5)
+    // (compared here: a predicate that asks for something ending in nothing finds nothing)
+    let till = Date().addingTimeInterval(5)
+    while true {
+      let now = told
+      if now.hasPrefix(start) && now.hasSuffix(end) { return true }
+      if Date() > till { return false }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+    }
   }
   private func words(_ text: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND identifier != 'heard'", text)).firstMatch
