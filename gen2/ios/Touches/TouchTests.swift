@@ -37,6 +37,20 @@ import XCTest
     sees("Lunch with Priya at one")
   }
 
+  func testTheWayIn() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "sign-in"]
+    app.launch()
+    let main = app.buttons["Sign in with a passkey"]
+    XCTAssertTrue(main.waitForExistence(timeout: 20))
+    main.tap()
+    XCTAssertTrue(says("press in"), told)
+    app.buttons["Use another device"].tap()
+    XCTAssertTrue(says("press phone"), told)
+    app.buttons["I can’t get in"].tap()
+    XCTAssertTrue(says("go /recover"), told)
+  }
+
   func testDeeperAndDeeper() {
     press("Settings")
     sees("Pages drawn by this iPhone")

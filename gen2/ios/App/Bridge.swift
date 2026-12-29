@@ -121,7 +121,7 @@ import WebKit
       Native.shared.at(path, clear: clear)
       return NSNull()
     case .nativePaper(let paper):
-      guard who != nil else { throw BridgeCode.refused }
+      guard who != nil || paper.at == NativePaths.wayIn else { throw BridgeCode.refused }
       Native.shared.take(paper)
       return NSNull()
     case .nativeNone(let path):

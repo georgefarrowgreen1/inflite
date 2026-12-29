@@ -62,6 +62,7 @@ export interface Paper {
   /** the whole page over the valley, a strip of it at the top, or none */ look: 'full' | 'strip' | 'plain'; scene?: Scene;
   parts: Part[]; /** in the corner */ acts?: Act[]; /** where back goes, if it isn't one of the three places */ up?: { href: string; label: string };
   /** nothing's known yet: the app shows it's opening */ waiting?: boolean;
+  /** only the way in (way-in.ts): what's typed out over the lake, one after another */ hello?: string[];
 }
 
 /** The paths the app has pages of its own for. Anything else is this page. `:id` is one part of a path. */

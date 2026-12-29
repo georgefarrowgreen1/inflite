@@ -37,6 +37,9 @@
 
   /* ---- what's under and over ---- */
   .i-lake-edge { background: none; }
+  /* (the way in: its lake's the app's own, and each step after the first is a sheet of glass over it) */
+  .i-lake-sky { display: none; } body:has(.i-lake) { background: transparent; }
+  .i-lake > .i-welcome:not([data-front]) > div { background: var(--glass-sheet); backdrop-filter: var(--blur-more); box-shadow: var(--float); }
   /* (over the lake nothing's painted out, so a page that opens over a list is by itself) */
   @media (max-width: 699.98px) {
     .i-frame:has(> .i-pane[data-open]) > :is(.i-list, .i-dock) { visibility: hidden; }

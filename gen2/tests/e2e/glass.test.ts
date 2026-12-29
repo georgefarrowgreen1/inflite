@@ -1,7 +1,7 @@
 // “InFlite in glass”: how the web's own pages look inside the iPhone app (packages/ui/src/glass.css). It's on for an app that has the lake behind its pages, and
 // says so; and a browser, an older app and one whose own pages are turned off have none of it.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { lookAt } from '../../tools/shots.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { lookAt } from '../../tools/shots.mjs'; import { PHONE, device, join as join_ } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 
 interface App { heard: { do: string; path?: string; clear?: boolean }[]; says(d: object): void; hello: Record<string, unknown> }
@@ -50,4 +50,16 @@ test('nothing in it is lime, too faint, too small to press or off the side', { t
 });
 test('somebody added is taken back from their own page, which says they’ve gone', { timeout: 60_000 }, async () => {
   const x = await phone(); try { await x.go(`/item/${c.ids.tomPerson}`); await x.p.getByRole('button', { name: /Undo/ }).first().click(); await x.p.getByRole('link', { name: 'Go to People' }).waitFor(); assert.equal(await x.p.getByText('This screen stopped working').count(), 0); } finally { await x.shut(); }
+});
+test('the way in is the app’s own page: what’s pressed there is done here, and it goes once they’re in', { timeout: 90_000 }, async () => {
+  type Told = App['heard'][0] & { paper?: { at: string; waiting?: boolean; hello?: string[]; scene?: object; parts: { k: string; acts?: { id: string; label: string; off?: boolean }[] }[] } };
+  const d = await device(b, s, { ...PHONE }), p = d.page; try {
+    await join_(d, await s.invite(), 'Ines'); await d.context.addInitScript(standIn, 2); await p.evaluate(() => hands.session.signOut()); await p.goto('/library');
+    const ins = async () => (await app(p, (a) => a.heard) as Told[]).filter((m) => (m.paper?.at ?? m.path) === '/signin' && m.do !== 'native.at'), last = async (what: (m: Told) => boolean) => { for (let i = 0; ; i++) { const m = (await ins()).at(-1); if (m && what(m)) return m; if (i > 100) throw new Error(JSON.stringify((await ins()).slice(-3))); await p.waitForTimeout(100); } };
+    const acts = (m: Told) => m.paper?.parts.find((x) => x.k === 'acts')?.acts ?? [], first = await last((m) => acts(m).length > 0 && !m.paper!.waiting); assert.deepEqual(acts(first).map((a) => a.id), ['in', 'phone'] /* (nobody here comes from the older InFlite) */); assert.ok(first.paper!.hello!.length > 5 && first.paper!.scene);
+    // (a step after it is this page's own, over the same lake, and going back there it's the app's again)
+    await app(p, (a) => { a.says({ t: 'press', at: '/signin', id: 'phone' }); }); await last((m) => m.do === 'native.none'); await p.getByRole('heading', { name: 'Use another device' }).waitFor(); await p.waitForFunction(() => document.documentElement.dataset.in === 'glass'); assert.deepEqual((await lookAt(p, 'phone', 'way-in-step', OUT)).wrong, []); assert.deepEqual(await limes(p), []);
+    await p.getByRole('button', { name: 'Back', exact: true }).click(); await last((m) => acts(m).length > 0 && !m.paper!.waiting);
+    await app(p, (a) => { a.says({ t: 'press', at: '/signin', id: 'in' }); }); await last((m) => m.do === 'native.none'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); assert.equal(new URL(p.url()).pathname, '/library');
+  } finally { await d.context.close(); }
 });

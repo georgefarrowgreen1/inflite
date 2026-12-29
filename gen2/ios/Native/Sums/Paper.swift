@@ -325,6 +325,8 @@ struct Paper: Decodable, Equatable {
   var acts: [Act]?
   var up: Up?
   var waiting: Bool?
+  /// Only the way in: what’s typed out over the lake, one after another.
+  var hello: [String]?
 
   static let most = 256 * 1024
 
@@ -334,7 +336,7 @@ struct Paper: Decodable, Equatable {
   static func read(_ json: Any) throws -> Paper {
     guard JSONSerialization.isValidJSONObject(json) else { throw BridgeCode.wrong }
     let data = try JSONSerialization.data(withJSONObject: json)
-    guard data.count <= most, let paper = try? JSONDecoder().decode(Paper.self, from: data), NativePaths.has(paper.at) else { throw BridgeCode.wrong }
+    guard data.count <= most, let paper = try? JSONDecoder().decode(Paper.self, from: data), NativePaths.has(paper.at) || paper.at == NativePaths.wayIn else { throw BridgeCode.wrong }
     return paper
   }
 }
@@ -345,6 +347,8 @@ enum NativePaths {
     "/", "/week", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
     "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
   ]
+  /// The way in. It’s over wherever they were going, so it’s none of these.
+  static let wayIn = "/signin"
   static func has(_ path: String) -> Bool {
     let p = path.components(separatedBy: "/")
     return all.contains { way in

@@ -27,14 +27,14 @@ for theme in light dark; do
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|weather*|fitness|route|ask*|season|week) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (all of the list first: grep stopping early would look like the app had)
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
 # The largest words an iPhone has, on the pages with the most on them
 xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for name in today people chat money astra astra-ride weather; do
+for name in today people chat money astra astra-ride weather sign-in; do
   xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
 done
 # Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact

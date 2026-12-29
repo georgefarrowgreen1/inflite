@@ -20,12 +20,15 @@ struct NativeScreen: View {
   }
 
   private var isTroubled: Bool { if case .trouble = web.state { return true } else { return false } }
+  /// The way in, over all of it.
+  private var wayIn: Paper? { native.isOn && !isTroubled ? native.wayIn : nil }
   private var covers: Bool { native.isOn && !isTroubled && whole != native.path && (native.paper != nil || native.isComing) }
   /// The web page is see-through, so the lake and its frost are behind it as they are behind the app’s own.
   private var isUnder: Bool { native.isOn && native.isClear && !isTroubled }
   /// Just opened, and the page hasn’t said who’s here.
   private var opens: Bool {
-    native.isOn && isKnown && !began && !isSlow && !isTroubled && native.whose == nil && NativePaths.has(native.path)
+    // (with nobody known here, that’s until it’s said where it is: it may be the way in, or a page of its own)
+    native.isOn && !began && !isSlow && !isTroubled && native.whose == nil && (isKnown ? NativePaths.has(native.path) : !native.hasSpoken)
   }
 
   var body: some View {
@@ -38,18 +41,19 @@ struct NativeScreen: View {
 
   private var window: some View {
     ZStack {
-      if isUnder { Backdrop(scene: native.papers["/"]?.scene, look: .plain, rests: covers) }
-      WebScreen(web: web, isCovered: covers || opens, isClear: isUnder)
+      if isUnder { Backdrop(scene: native.papers["/"]?.scene ?? native.lakeIn, look: native.whose == nil && native.lakeIn != nil ? .full : .plain, rests: covers || wayIn != nil) }
+      WebScreen(web: web, isCovered: covers || opens || wayIn != nil, isClear: isUnder)
       if (began || covers) && native.isOn {
-        OwnPages(native: native, shows: covers)
+        OwnPages(native: native, shows: covers && wayIn == nil)
           // (somebody else: nothing the last person had opened or typed stays)
           .id(native.whose ?? "")
           .opacity(covers ? 1 : 0)
-          .allowsHitTesting(covers)
-          .accessibilityHidden(!covers)
+          .allowsHitTesting(covers && wayIn == nil)
+          .accessibilityHidden(!covers || wayIn != nil)
       } else if opens {
         OpeningSky().transition(.opacity)
       }
+      if let wayIn { SignInPage(paper: wayIn) { native.enter($0) }.transition(.opacity) }
       if !covers, whole != nil, let said = native.said {
         VStack {
           Spacer(minLength: 0)
@@ -62,6 +66,7 @@ struct NativeScreen: View {
     .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
     .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
     .animation(.easeInOut(duration: 0.25), value: opens)
+    .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: wayIn == nil)
     .onReceive(Stage.shared.$whole) { now in whole = now }
     .onChange(of: covers, initial: true) { _, now in
       if now { began = true }
@@ -105,8 +110,8 @@ private struct OpeningSky: View {
 private struct StatusSky: View {
   var body: some View {
     Color.clear
-      .onAppear { StatusWords.shared.use(white: true) }
-      .onDisappear { StatusWords.shared.use(white: false) }
+      .onAppear { StatusWords.shared.use(white: true, by: "opening") }
+      .onDisappear { StatusWords.shared.use(white: false, by: "opening") }
   }
 }
 
@@ -119,9 +124,9 @@ private struct GalleryScreen: View {
   var body: some View {
     ZStack {
       Look.ground.ignoresSafeArea()
-      if isReady { OwnPages(native: native, shows: true) }
+      if paper.at == NativePaths.wayIn { SignInPage(paper: paper) { native.enter($0) } } else if isReady { OwnPages(native: native, shows: true) }
       #if DEBUG
-        if !Gallery.others.isEmpty { HeardWords(heard: Gallery.heard) }
+        if !Gallery.others.isEmpty || paper.at == NativePaths.wayIn { HeardWords(heard: Gallery.heard) }
       #endif
     }
     .environmentObject(native)

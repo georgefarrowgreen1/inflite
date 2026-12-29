@@ -56,11 +56,11 @@ struct OfflineScreen: View {
     .environment(\.colorScheme, .dark)
     .task(id: isSeen) {
       guard isSeen else { return }
-      StatusWords.shared.use(white: true)
+      StatusWords.shared.use(white: true, by: "offline")
       // (once more, when the opening screen has faded and taken its own word back)
       try? await Task.sleep(nanoseconds: 500_000_000)
-      if !Task.isCancelled { StatusWords.shared.use(white: true) }
+      if !Task.isCancelled { StatusWords.shared.use(white: true, by: "offline") }
     }
-    .onDisappear { if isSeen { StatusWords.shared.use(white: false) } }
+    .onDisappear { if isSeen { StatusWords.shared.use(white: false, by: "offline") } }
   }
 }

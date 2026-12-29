@@ -9,11 +9,13 @@ import { load, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { at, back } from '../router.ts';
 import { coverOf } from './cover.ts';
+import { glassy } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
 import { worn } from './skin.ts';
 import { tell } from './tiles.ts';
+import { WAY_IN, wayIn } from './way-in.ts';
 
 const does = new Map<string, Does>(), pics = new Set<string>();
 const quietly = (p: Promise<unknown>) => { p.catch(() => {}); }, plain = (url: string) => url.split(/[?#]/)[0]!;
@@ -42,7 +44,7 @@ function watch(): void {
 }
 
 /** Something pressed on one of the app's pages, or typed on it. */
-export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } void does.get(path)?.[id]?.(value); }
+export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } void (path === WAY_IN ? wayIn.peek()?.does : does.get(path))?.[id]?.(value); }
 export const wentBack = (): void => { back(); };
 
 /** Which of NATIVE it is, and its `:id`. */
@@ -56,8 +58,12 @@ function One({ url, shows }: { url: string; shows: boolean }) {
   useEffect(() => { live.current = true; if (!open) { none(path); return; } void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => none(path)); return () => { live.current = false; }; }, [path, open]);
   if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d) => { if (live.current) said(path, p, d); }} /></Safe>;
 }
+/** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
+let inSaid: string | undefined;
+const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(paper) : ''; if (json === inSaid) return; inSaid = json; quietly(paper ? ask('native.paper', { paper }) : ask('native.none', { path: WAY_IN })); };
 function All() {
   const url = at.value.path, path = plain(url), on = state.value === 'in' && hello.value?.native === 'on', clear = worn.value;
+  const way = glassy() && hello.value?.native === 'on' ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }) })); }, [path, on, clear]);
   useEffect(() => { if (on && !isNative(path)) none(path); cover.moved(); }, [path, on]);

@@ -399,8 +399,8 @@ private struct ClockWords: View {
 
   var body: some View {
     Color.clear
-      .onChange(of: isWhite, initial: true) { _, now in StatusWords.shared.use(white: now) }
-      .onDisappear { StatusWords.shared.use(white: false) }
+      .onChange(of: isWhite, initial: true) { _, now in StatusWords.shared.use(white: now, by: "pages") }
+      .onDisappear { StatusWords.shared.use(white: false, by: "pages") }
       .accessibilityHidden(true)
   }
 }

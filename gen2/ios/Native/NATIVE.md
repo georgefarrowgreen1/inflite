@@ -53,6 +53,14 @@ Rules both keep:
 7. `can.native` is 2 from the glass look on: `arc`, `tiles`, `cards`, `faces`, a menu on an act (`acts`) and the small extras beside them are only for such an app (`glassy()` in `app/src/native/here.ts`), and an older one still gets a whole page without them.
 8. A part this app hasn’t got is left out and the page says “See all of it”, which shows the web page.
 
+### The way in
+
+Signing in shows at whatever address somebody was going to, so it isn’t one of the paths. While it’s there and `can.native` is 2, the page says a paper at
+`/signin` (`app/src/native/way-in.ts`), with nobody signed in, and `native.none { path: "/signin" }` as it goes. The app draws it over everything
+(`Pages/SignInPage.swift`): `hello` is typed out, the `say` parts are what went wrong, the `acts` part is its buttons and the corner’s `acts` the quieter
+ones under them. `waiting` is while it’s signing them in, or before it’s known what’ll be on it. The web page stays shown underneath, since the phone only
+asks for a passkey for a page that is. Every step after it is the web page’s own, in its skin, over the same lake.
+
 ## 2. What it needs
 
 iOS 18 or later. Behind `if #available(iOS 26, *)`: Liquid Glass (`glassEffect`), Apple’s model. Ray tracing only where `supportsRaytracing` and the chip’s built for it (Apple9 family or later); everyone else gets the same picture by shadow map and mirrored drawing. No packages from anyone else.

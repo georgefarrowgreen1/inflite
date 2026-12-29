@@ -1,0 +1,63 @@
+{
+ "at": "/signin",
+ "title": "Sign in to InFlite",
+ "says": "Your face, your fingerprint or your device’s PIN signs you in.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 16.17,
+   "cloud": 0.25,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 4,
+   "temp": 11
+  },
+  "month": 9.42,
+  "up": 6.75,
+  "down": 17.17,
+  "moon": 0.11
+ },
+ "hello": [
+  "Good evening",
+  "Lovely light out there",
+  "Shall we go in?"
+ ],
+ "parts": [
+  {
+   "id": "acts",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "in",
+     "label": "Sign in with a passkey",
+     "glyph": "key",
+     "kind": "go"
+    },
+    {
+     "id": "phone",
+     "label": "Use another device",
+     "glyph": "computer"
+    },
+    {
+     "id": "older",
+     "label": "Carry on from the older InFlite",
+     "glyph": "clock"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "stuck",
+   "label": "I can’t get in",
+   "href": "/recover"
+  },
+  {
+   "id": "join",
+   "label": "I have an invitation",
+   "href": "/join"
+  }
+ ]
+}

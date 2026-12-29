@@ -21,6 +21,12 @@ import UIKit
   @Published private(set) var isOn: Bool
   /// The web page that shows is see-through, for the lake and its frost to be behind that too.
   @Published private(set) var isClear = false
+  /// The way in, for as long as nobody’s signed in and the page is there. It’s over everything else, whatever the path.
+  @Published private(set) var wayIn: Paper?
+  /// The page has said where it is since it was loaded, so what’s there is known.
+  @Published private(set) var hasSpoken = false
+  /// The lake they came in by, for the steps after it.
+  private(set) var lakeIn: Scene?
   /// Whose papers these are.
   private(set) var whose: String?
   private var without: Set<String> = []
@@ -38,14 +44,24 @@ import UIKit
 
   func at(_ path: String, clear: Bool? = nil) {
     if let clear, clear != isClear { isClear = clear }
+    if !hasSpoken { hasSpoken = true }
     guard path != self.path else { return }
     self.path = path
   }
   func take(_ paper: Paper) {
+    if paper.at == NativePaths.wayIn {
+      if let scene = paper.scene { lakeIn = scene }
+      if wayIn != paper { wayIn = paper }
+      return
+    }
     without.remove(paper.at)
     if papers[paper.at] != paper { papers[paper.at] = paper }
   }
   func none(_ path: String) {
+    if path == NativePaths.wayIn {
+      if wayIn != nil { wayIn = nil }
+      return
+    }
     without.insert(path)
     papers[path] = nil
   }
@@ -58,6 +74,8 @@ import UIKit
   func pageGone() {
     without = []
     if isClear { isClear = false }
+    if wayIn != nil { wayIn = nil }
+    hasSpoken = false
   }
   /// Someone else, or nobody: nothing of theirs stays.
   func forget(whose now: String? = nil) {
@@ -72,6 +90,10 @@ import UIKit
   /// Anything pressed on a page. One that goes somewhere goes there; anything else is the web page’s to do.
   func press(_ act: Act, value: String? = nil) {
     if let href = act.href { open(href) } else { press(act.id, value: value) }
+  }
+  /// Pressed on the way in, which isn’t at the path the page is.
+  func enter(_ act: Act) {
+    if let href = act.href { open(href) } else { Web.shared.tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
   }
   func press(_ id: String, value: String? = nil) { Web.shared.tell(.press(at: path, id: id, value: value)) }
   func open(_ href: String) {

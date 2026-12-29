@@ -6,6 +6,8 @@ import UIKit
 @MainActor final class StatusWords {
   static let shared = StatusWords()
   private var window: UIWindow?
+  /// What wants them white. One page goes as the next comes, in either order.
+  private var wanted: Set<String> = []
 
   private final class Clear: UIViewController {
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -17,8 +19,9 @@ import UIKit
     }
   }
 
-  func use(white: Bool) {
-    guard white else {
+  func use(white: Bool, by who: String) {
+    if white { wanted.insert(who) } else { wanted.remove(who) }
+    guard !wanted.isEmpty else {
       window?.isHidden = true
       return
     }
