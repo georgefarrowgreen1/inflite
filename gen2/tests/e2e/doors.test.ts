@@ -11,6 +11,8 @@ const root = resolve(import.meta.dirname, '../..'), src = join(root, 'app/src'),
 /** Every one of Fitness's and Astra's screens, once `made` names what it's in, saying which it is and what it was given. */
 const ROOM = /^screens\/(?:(fitness|astra)\/(?!older\/)(?:routes\/)?[\w-]+)\.tsx$/;
 const PRETEND: Record<string, string> = {
+  // (the iPhone app draws none of its own pages here: they'd ask the screens for more than is pretended)
+  'native/pages.ts': `export const PAGES = {};`,
   'parts/ride/bar.tsx': `export default made('bar') && (() => <Banner action={<Button href="/fitness/record">Open</Button>}>Recording, 1:12:04, 31.4 km</Banner>);`,
   'screens/settings/fitness.tsx': `export const Fitness = made('settings') && (() => <Text>Your maps</Text>), useFitness = (on) => on && made('settings') ? 'Your numbers, maps and recording' : null;`,
   'screens/astra/left.ts': `export const left = async (who) => globalThis.astras?.[who] ?? 0, forget = async (who) => { delete globalThis.astras[who]; };`,
