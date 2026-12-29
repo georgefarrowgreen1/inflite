@@ -24,6 +24,7 @@ jobs:
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
           export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer
+          bash "$GITHUB_WORKSPACE/gen2/ios/Send/metal.sh"
           brew install --quiet xcodegen
           xcodegen generate
           if ! xcodebuild build-for-testing -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "generic/platform=iOS Simulator" \
