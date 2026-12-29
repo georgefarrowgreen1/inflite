@@ -12,6 +12,8 @@ final class ShareController: UIViewController {
     self.model = model
 
     let sheet = UIHostingController(rootView: ShareSheet(model: model))
+    // (white words over a sky, and a dark keyboard, whichever the phone’s set to)
+    overrideUserInterfaceStyle = .dark
     addChild(sheet)
     sheet.view.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(sheet.view)

@@ -19,5 +19,18 @@ enum WidgetSays {
 /// A line of small print in a widget: something to do, or how old it is.
 struct WidgetNote: View {
   let words: String
-  var body: some View { Text(words).font(Look.text(2)).foregroundStyle(Look.mut) }
+  var body: some View { Text(words).font(Look.text(2)).foregroundStyle(OnSky.quiet) }
+}
+
+/// What a widget’s about, over the sky.
+struct WidgetHead: View {
+  let words: String
+  var body: some View {
+    Text(words)
+      .font(Look.text(1).bold())
+      .foregroundStyle(OnSky.accent)
+      .lineLimit(1)
+      .widgetAccentable()
+      .accessibilityAddTraits(.isHeader)
+  }
 }

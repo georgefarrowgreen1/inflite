@@ -19,7 +19,7 @@ struct WebScreen: View {
         .accessibilityHidden(web.state != .up || isCovered)
       switch web.state {
       case .opening: if !isCovered { ProgressView().accessibilityLabel("Opening InFlite") }
-      case .trouble(let why): OfflineScreen(why: why) { web.again() }
+      case .trouble(let why): OfflineScreen(why: why, isSeen: !isCovered) { web.again() }
       case .up: EmptyView()
       }
     }

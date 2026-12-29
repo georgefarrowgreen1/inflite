@@ -25,9 +25,9 @@ xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override 
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
-    [ $theme = dark ] && ! grep -qE "^(today|money|chat|settings|mail)$" <<< "$name" && continue
+    [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|weather*|fitness|route|ask*|season|week) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (all of the list first: grep stopping early would look like the app had)
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done

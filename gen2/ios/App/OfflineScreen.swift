@@ -3,6 +3,8 @@ import SwiftUI
 /// What’s shown when the page can’t be: a first opening with no connection, or a page that didn’t come.
 struct OfflineScreen: View {
   let why: Web.Trouble
+  /// It’s what’s on the screen, with none of the app’s own pages over it: then the clock’s white, as the sky’s deep.
+  var isSeen = false
   let again: () -> Void
 
   private var title: String { why == .offline ? "No connection" : "InFlite didn’t open" }
@@ -10,39 +12,55 @@ struct OfflineScreen: View {
     why == .offline ? "InFlite needs a connection the first time it’s opened." : "Something went wrong here. Wait a moment, then try again."
   }
 
+  @State private var sky = HourSky.at(Date())
+
   var body: some View {
     ZStack {
-      Look.ground.ignoresSafeArea()
+      SkyPicture(sky: sky).ignoresSafeArea()
       ScrollView {
-        VStack(spacing: Look.space4) {
+        VStack(spacing: Look.space3) {
           Image(systemName: why == .offline ? "wifi.slash" : "exclamationmark.circle")
-            .font(Look.text(7))
-            .foregroundStyle(Look.mut)
+            .font(Look.text(6).weight(.semibold))
+            .foregroundStyle(OnSky.accent)
+            .padding(.bottom, Look.space1)
             .accessibilityHidden(true)
           Text(title)
-            .font(Look.text(5).weight(.semibold))
-            .foregroundStyle(Look.ink)
+            .font(Look.text(5).bold())
+            .foregroundStyle(OnSky.words)
             .accessibilityAddTraits(.isHeader)
           Text(more)
             .font(Look.text(4))
-            .foregroundStyle(Look.mut)
+            .foregroundStyle(OnSky.quiet)
           Button(action: again) {
             Text("Try again")
               .font(Look.text(4).weight(.semibold))
-              .foregroundStyle(Look.onLime)
+              .foregroundStyle(OnSky.onAccent)
               .padding(.horizontal, Look.space6)
-              .frame(minHeight: Look.tap)
-              .background(Look.lime, in: Capsule())
+              .padding(.vertical, Look.space2)
+              .frame(minHeight: 50)
+              .background(OnSky.accent, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
           }
-          .buttonStyle(.plain)
+          .buttonStyle(Pressing())
           .padding(.top, Look.space2)
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
         .padding(Look.space6)
+        .frame(maxWidth: 420)
+        .skyGlass(30)
+        .padding(Look.space5)
+        .frame(maxWidth: .infinity)
       }
       .defaultScrollAnchor(.center)
       .scrollBounceBehavior(.basedOnSize)
     }
+    .environment(\.colorScheme, .dark)
+    .task(id: isSeen) {
+      guard isSeen else { return }
+      StatusWords.shared.use(white: true)
+      // (once more, when the opening screen has faded and taken its own word back)
+      try? await Task.sleep(nanoseconds: 500_000_000)
+      if !Task.isCancelled { StatusWords.shared.use(white: true) }
+    }
+    .onDisappear { if isSeen { StatusWords.shared.use(white: false) } }
   }
 }

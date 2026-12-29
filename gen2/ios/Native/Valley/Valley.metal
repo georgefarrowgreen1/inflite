@@ -2,9 +2,11 @@
 #include <metal_raytracing>
 using namespace metal;
 
-// The valley, drawn. The approved design’s own shaders (WebGL), line for line, so the two are the same picture: what it writes is already
-// as it’s shown on the screen, so nothing here is in or out of sRGB. Two things differ from there. A picture’s top is at 0 here and not its
-// bottom, and depth runs from 1 (near) to 0 (far). Kilometres; north is -z.
+// The valley, drawn. What it writes is already as it’s shown on the screen, so nothing here is in or out of sRGB. A picture’s top is at 0,
+// and depth runs from 1 (near) to 0 (far). Kilometres; north is -z.
+//
+// Whatever’s wide and soft (cloud, mist, the water’s swell) reads the noise with `ff` and `nf` and never through the sampler: that one blends in
+// only 256 steps, and over hundreds of pixels the steps show as a woven pattern. For the same reason `fine` spreads the last rounding of a colour.
 //
 // Plain on purpose: every number’s a float, and every member of what Swift gives is four of them, so there’s no padding to get wrong.
 

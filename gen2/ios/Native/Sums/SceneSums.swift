@@ -1,7 +1,7 @@
 import Foundation
 
-/// The valley’s sums: what a `Scene` looks like, as numbers the drawing takes. The approved design’s own (its `sky`, `year`, `light`, `cam`
-/// and the rates it moves at), so the two are the same picture. Pure, and tested. Distances are kilometres, north is -z, and up is y.
+/// The valley’s sums: what a `Scene` looks like, as numbers the drawing takes: the sky, the time of year, the light, where
+/// it’s seen from, and how fast it moves from one to another. Pure, and tested. Distances are kilometres, north is -z, and up is y.
 
 /// Where it’s looked at from.
 struct ValleyCamera: Equatable {

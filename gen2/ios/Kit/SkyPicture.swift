@@ -55,18 +55,18 @@ struct SkyPicture: View {
   }
 }
 
-/// The ridge over the lake as the valley’s own heights have it, from the shore.
-private struct SkyRidge: Shape {
-  private static let heights: [CGFloat] = [
-    0.65, 0.65, 0.65, 0.66, 0.68, 0.68, 0.68, 0.69, 0.68, 0.69, 0.74, 0.78, 0.80, 0.83, 0.86, 0.88, 0.88, 0.91, 0.94, 0.91, 0.90, 0.92, 0.89, 0.89, 0.90, 0.90, 0.93, 0.95, 0.95, 0.99, 1.0,
-    1.0, 0.99, 0.96, 0.93, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.61, 0.58, 0.56, 0.56, 0.55, 0.56, 0.56, 0.57, 0.55, 0.59, 0.64, 0.67, 0.70, 0.74, 0.78, 0.82, 0.88, 0.91, 0.90, 0.89,
-  ]
+/// The ridge over the lake as the valley’s own heights have it, from the shore: how high it stands, from left to right.
+private let ridgeHeights: [CGFloat] = [
+  0.65, 0.65, 0.65, 0.66, 0.68, 0.68, 0.68, 0.69, 0.68, 0.69, 0.74, 0.78, 0.80, 0.83, 0.86, 0.88, 0.88, 0.91, 0.94, 0.91, 0.90, 0.92, 0.89, 0.89, 0.90, 0.90, 0.93, 0.95, 0.95, 0.99, 1.0,
+  1.0, 0.99, 0.96, 0.93, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.61, 0.58, 0.56, 0.56, 0.55, 0.56, 0.56, 0.57, 0.55, 0.59, 0.64, 0.67, 0.70, 0.74, 0.78, 0.82, 0.88, 0.91, 0.90, 0.89,
+]
 
+private struct SkyRidge: Shape {
   func path(in rect: CGRect) -> Path {
     var path = Path()
     path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-    let step: CGFloat = rect.width / CGFloat(Self.heights.count - 1)
-    for (i, height) in Self.heights.enumerated() {
+    let step: CGFloat = rect.width / CGFloat(ridgeHeights.count - 1)
+    for (i, height) in ridgeHeights.enumerated() {
       // (the heights stand out more than they do from so far off)
       let up: CGFloat = (height - 0.4) / 0.6
       path.addLine(to: CGPoint(x: rect.minX + CGFloat(i) * step, y: rect.maxY - rect.height * up))

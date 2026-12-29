@@ -10,8 +10,9 @@ struct RideActivity: Widget {
       RideOnLock(ride: context.attributes, now: Self.now(context.state, context.isStale))
         .padding(.horizontal, Look.space4)
         .padding(.vertical, Look.space3)
-        .activityBackgroundTint(Look.surface)
-        .activitySystemActionForegroundColor(Look.ink)
+        .background { RideSky() }
+        .activityBackgroundTint(Self.deep)
+        .activitySystemActionForegroundColor(OnSky.words)
         .widgetURL(Self.page)
     } dynamicIsland: { context in
       let ride = context.attributes, now = Self.now(context.state, context.isStale)
@@ -32,10 +33,12 @@ struct RideActivity: Widget {
         RideMarkImage(sport: ride.sport, state: now.state)
       }
       .widgetURL(Self.page)
-      .keylineTint(Look.lime)
+      .keylineTint(OnSky.accent)
     }
   }
 
+  /// Round the edges, and all of it on a dimmed screen.
+  private static let deep = Color(red: 0.055, green: 0.086, blue: 0.22)
   private static let page = AppLink.url("/fitness/record")
 
   /// Nothing’s been heard for a while: iOS ended the app, and nobody was left to say so.
@@ -43,6 +46,14 @@ struct RideActivity: Widget {
     var now = state
     if stale, state.state != .finished { now.state = .cut }
     return now
+  }
+}
+
+/// The sky of the hour it was last drawn in. Left out where the screen’s dimmed.
+private struct RideSky: View {
+  @Environment(\.isLuminanceReduced) private var isDim
+  var body: some View {
+    if !isDim { SkyPicture(sky: HourSky.at(Date()), shore: 0.82) }
   }
 }
 
@@ -56,7 +67,7 @@ private struct RideOnLock: View {
         RideMarkImage(sport: ride.sport, state: now.state)
         Text(now.state == .paused ? ride.signs.paused : ride.signs.name)
           .font(Look.text(2).bold())
-          .foregroundStyle(Look.ink)
+          .foregroundStyle(OnSky.words)
           .lineLimit(1)
         Spacer(minLength: Look.space2)
         if now.state == .on || now.state == .paused { RideButtons(ride: ride, now: now) }
@@ -84,10 +95,11 @@ private struct RideFigure<Value: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(label).font(Look.text(1)).foregroundStyle(Look.mut).lineLimit(1)
+      Text(label).font(Look.text(1)).foregroundStyle(OnSky.quiet).lineLimit(1)
       value()
         .font(Look.text(5).bold())
-        .foregroundStyle(Look.ink)
+        .fontDesign(.rounded)
+        .foregroundStyle(OnSky.words)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.6)
@@ -119,7 +131,7 @@ private struct RideStepLine: View {
         if let ends = now.stepEnds, ends > Date() { Text(timerInterval: Date()...ends, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 72) }
       }
       .font(Look.text(2))
-      .foregroundStyle(Look.mut)
+      .foregroundStyle(OnSky.quiet)
       .accessibilityElement(children: .combine)
     }
   }
@@ -127,7 +139,7 @@ private struct RideStepLine: View {
 
 private struct RideNote: View {
   let words: String
-  var body: some View { Text(words).font(Look.text(2)).foregroundStyle(Look.mut).lineLimit(2) }
+  var body: some View { Text(words).font(Look.text(2)).foregroundStyle(OnSky.quiet).lineLimit(2) }
 }
 
 /// Finishing needs a pause first, so it’s never one tap by accident.
@@ -137,11 +149,11 @@ private struct RideButtons: View {
 
   var body: some View {
     switch now.state {
-    case .on: button(ride.signs.pause, "pause", Look.onLime, Look.lime)
+    case .on: button(ride.signs.pause, "pause", OnSky.onAccent, OnSky.accent)
     case .paused:
       HStack(spacing: Look.space2) {
-        button(ride.signs.finish, "end", Look.ink, Look.sunk)
-        button(ride.signs.resume, "resume", Look.onLime, Look.lime)
+        button(ride.signs.finish, "end", OnSky.words, Color.white.opacity(0.2))
+        button(ride.signs.resume, "resume", OnSky.onAccent, OnSky.accent)
       }
     case .cut: RideNote(words: ride.signs.cut)
     case .finished: RideNote(words: ride.signs.ended)
@@ -175,7 +187,7 @@ private struct RideMarkImage: View {
   }
   var body: some View {
     Image(systemName: name)
-      .foregroundStyle(Look.link)
+      .foregroundStyle(OnSky.accent)
       .accessibilityHidden(true)
   }
 }

@@ -60,7 +60,7 @@ struct GlyphTile: View {
   var body: some View {
     let across = min(size, 52)
     if Glow.plain.contains(glyph) {
-      Image(systemName: Glyph.symbol(glyph) + ".fill").symbolRenderingMode(.multicolor).font(.system(size: across * 0.66)).frame(width: across, height: across).accessibilityHidden(true)
+      Image(systemName: Glyph.symbol(glyph) + (glyph == "wind" ? "" : ".fill")).symbolRenderingMode(.multicolor).font(.system(size: across * 0.66)).frame(width: across, height: across).accessibilityHidden(true)
     } else {
       let two = isLate ? (Glow.hex(0xee5b62), Glow.hex(0xc4333d)) : Glow.pair(glyph)
       Image(systemName: Glyph.symbol(glyph))

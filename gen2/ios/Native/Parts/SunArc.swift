@@ -22,6 +22,7 @@ struct SunArc: View {
   @State private var holds = false
   @State private var spot = SunSpot()
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.pageShows) private var shows
 
   /// Room over the top of it, under its lower end for the hour, and at either side of it.
   static let over: CGFloat = 26
@@ -34,6 +35,9 @@ struct SunArc: View {
 
   var body: some View {
     GeometryReader { room in laid(room.size.width) }
+      // (the sky behind leaves its own moon out while this one’s there)
+      .onChange(of: shows, initial: true) { _, now in ValleyPlace.shared.hasOwnMoon = now }
+      .onDisappear { ValleyPlace.shared.hasOwnMoon = false }
       .frame(height: Self.over + rise + Self.under)
       .sensoryFeedback(.selection, trigger: Int(at)) { _, _ in holds }
   }

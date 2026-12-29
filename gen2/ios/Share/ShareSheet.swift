@@ -1,4 +1,4 @@
-// The sheet: Library or a task, what it's called, and when it's due. What's shared is kept on the phone first and sent
+// The sheet: Library or a task, what it’s called, and when it’s due. What’s shared is kept on the phone first and sent
 // after, so closing the sheet early loses nothing.
 import SwiftUI
 import UIKit
@@ -6,7 +6,7 @@ import UIKit
 @MainActor final class ShareModel: ObservableObject {
   enum Stage: Equatable {
     case reading, asking, sending
-    /// It's finished. Something sent closes by itself; anything else waits to be read.
+    /// It’s finished. Something sent closes by itself; anything else waits to be read.
     case said(String, more: String?, sent: Bool)
   }
   enum Due: String, CaseIterable, Identifiable {
@@ -33,7 +33,7 @@ import UIKit
   var places: [(SharedThing.Place, String)] { (draft?.training == .activity ? [(.fitness, "Fitness")] : []) + [(.library, "Library"), (.task, "Task")] }
 
   func read(_ items: [NSExtensionItem]) async {
-    // (nothing's copied for someone who isn't signed in)
+    // (nothing’s copied for someone who isn’t signed in)
     guard vault.pass != nil else {
       stage = .said("Sign in to InFlite first.", more: "If you’re signed in already, open InFlite and look in its settings, under This iPhone.", sent: false)
       return
@@ -63,7 +63,7 @@ import UIKit
       stage = .said("That couldn’t be saved.", more: "This iPhone may be full.", sent: false)
       return
     }
-    // (it's no longer a draft, so closing the sheet leaves it alone)
+    // (it’s no longer a draft, so closing the sheet leaves it alone)
     self.draft = nil
     stage = ending(for: thing, await Sharing.goesAtOnce(thing) ? Sharing.sendSoon(thing.id, within: 25) : thing.toSend ? .waiting : .sent)
     if case .said(_, more: _, sent: true) = stage {
@@ -96,7 +96,7 @@ import UIKit
       files[0] = SharedFile(name: Sharing.fileName(name, was: one.name), mime: one.mime, size: one.size, stored: one.stored)
     }
     if let words = text {
-      // A task's notes are shorter than a note, so long words go with it as a file.
+      // A task’s notes are shorter than a note, so long words go with it as a file.
       if place == .task, words.utf16.count + (draft.link?.utf16.count ?? 0) + 1 > Sharing.longestNotes {
         let bytes = Data(words.utf8)
         do { try bytes.write(to: draft.folder.appendingPathComponent("words"), options: .completeFileProtectionUntilFirstUserAuthentication) } catch { return nil }
@@ -130,51 +130,58 @@ import UIKit
 
 struct ShareSheet: View {
   @ObservedObject var model: ShareModel
+  @State private var sky = HourSky.at(Date())
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: Look.space5) {
         Text("Share to InFlite")
-          .font(Look.text(5).bold())
+          .font(Look.text(6).bold())
           .accessibilityAddTraits(.isHeader)
         switch model.stage {
-        case .reading: ProgressView("Getting it ready").frame(maxWidth: .infinity, minHeight: Look.tap)
+        case .reading: ProgressView("Getting it ready").tint(OnSky.words).frame(maxWidth: .infinity, minHeight: Look.tap)
         case .asking: asking
-        case .sending: ProgressView("Saving").frame(maxWidth: .infinity, minHeight: Look.tap)
+        case .sending: ProgressView("Saving").tint(OnSky.words).frame(maxWidth: .infinity, minHeight: Look.tap)
         case .said(let what, more: let more, sent: _): said(what, more)
         }
       }
       .padding(Look.space5)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
+    .scrollBounceBehavior(.basedOnSize)
     .font(Look.text(4))
-    .foregroundStyle(Look.ink)
-    .background(Look.ground.ignoresSafeArea())
+    .foregroundStyle(OnSky.words)
+    .tint(OnSky.accent)
+    .background { SkyPicture(sky: sky, shore: 0.84).ignoresSafeArea() }
+    // (the keyboard and the cursor too: the sky’s always deep)
+    .environment(\.colorScheme, .dark)
   }
 
   @ViewBuilder private var asking: some View {
     ShareChoice(label: "Where to put it", all: model.places, value: $model.place)
     if model.isNamed {
       VStack(alignment: .leading, spacing: Look.space2) {
-        Text("Title").font(Look.text(2)).foregroundStyle(Look.mut).accessibilityHidden(true)
+        Text("Title").font(Look.text(2)).foregroundStyle(OnSky.quiet).accessibilityHidden(true)
         TextField("Title", text: $model.title)
           .padding(.horizontal, Look.space4)
           .frame(minHeight: Look.tap)
-          .background(Look.surface, in: RoundedRectangle(cornerRadius: Look.corner))
+          .skyGlass(Look.corner)
       }
     }
     if model.place == .task {
       VStack(alignment: .leading, spacing: Look.space2) {
-        Text("Due").font(Look.text(2)).foregroundStyle(Look.mut).accessibilityHidden(true)
+        Text("Due").font(Look.text(2)).foregroundStyle(OnSky.quiet).accessibilityHidden(true)
         ShareChoice(label: "Due", all: ShareModel.Due.allCases.map { ($0, $0.rawValue) }, value: $model.due)
       }
     }
-    if let holds { Text(holds).font(Look.text(2)).foregroundStyle(Look.mut) }
-    Button { Task { await model.save() } } label: { ShareLabel(words: model.place == .task ? "Add task" : model.place == .fitness ? "Add to Fitness" : "Save to Library", ink: Look.onLime, ground: Look.lime) }
-    Button { model.leave() } label: { ShareLabel(words: "Cancel", ink: Look.link, ground: Look.ground) }
+    if let holds { Text(holds).font(Look.text(2)).foregroundStyle(OnSky.quiet) }
+    Button { Task { await model.save() } } label: { ShareLabel(words: model.place == .task ? "Add task" : model.place == .fitness ? "Add to Fitness" : "Save to Library", look: .main) }
+      .buttonStyle(.plain)
+    Button { model.leave() } label: { ShareLabel(words: "Cancel", look: .glass) }
+      .buttonStyle(.plain)
   }
 
-  /// What's going, when the title doesn't say.
+  /// What’s going, when the title doesn’t say.
   private var holds: String? {
     guard let draft = model.draft else { return nil }
     var said: [String] = []
@@ -187,41 +194,51 @@ struct ShareSheet: View {
   @ViewBuilder private func said(_ what: String, _ more: String?) -> some View {
     VStack(alignment: .leading, spacing: Look.space2) {
       Text(what)
-      if let more { Text(more).foregroundStyle(Look.mut) }
+      if let more { Text(more).foregroundStyle(OnSky.quiet) }
     }
     .accessibilityElement(children: .combine)
     .onAppear { UIAccessibility.post(notification: .announcement, argument: [what, more].compactMap { $0 }.joined(separator: " ")) }
-    Button { model.leave() } label: { ShareLabel(words: "Done", ink: Look.onLime, ground: Look.lime) }
+    Button { model.leave() } label: { ShareLabel(words: "Done", look: .main) }
+      .buttonStyle(.plain)
   }
 }
 
-/// A button's words, across the sheet.
+/// A button’s words, across the sheet.
 private struct ShareLabel: View {
+  /// The one that finishes it, one that’s chosen, and any other.
+  enum Kind { case main, chosen, glass }
   let words: String
-  let ink: Color
-  let ground: Color
+  let look: Kind
 
   var body: some View {
-    Text(words)
+    let label = Text(words)
       .font(Look.text(4).bold())
-      .foregroundStyle(ink)
+      .foregroundStyle(look == .main ? OnSky.onAccent : look == .chosen ? Color(red: 0.08, green: 0.10, blue: 0.22) : OnSky.words)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, Look.space3)
       .padding(.vertical, Look.space2)
-      .frame(maxWidth: .infinity, minHeight: Look.tap)
-      .background(ground, in: Capsule())
-      .contentShape(Capsule())
+      .frame(maxWidth: .infinity, minHeight: look == .main ? 50 : Look.tap)
+    if look == .glass {
+      label.skyGlass(Look.tap / 2, live: true)
+    } else {
+      label.background(look == .main ? OnSky.accent : Color.white, in: RoundedRectangle(cornerRadius: 25, style: .continuous)).contentShape(Rectangle())
+    }
   }
 }
 
-/// A few choices, one of them chosen.
+/// A few choices, one of them chosen. One under another with the largest text.
 private struct ShareChoice<Value: Hashable>: View {
   let label: String
   let all: [(Value, String)]
   @Binding var value: Value
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    HStack(spacing: Look.space2) {
+    let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Look.space2)) : AnyLayout(HStackLayout(spacing: Look.space2))
+    row {
       ForEach(all, id: \.0) { one, name in
-        Button { value = one } label: { ShareLabel(words: name, ink: value == one ? Look.onNavy : Look.ink, ground: value == one ? Look.navy : Look.sunk) }
+        Button { value = one } label: { ShareLabel(words: name, look: value == one ? .chosen : .glass) }
+          .buttonStyle(.plain)
           .accessibilityAddTraits(value == one ? .isSelected : [])
       }
     }

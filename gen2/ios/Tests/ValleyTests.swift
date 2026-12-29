@@ -4,7 +4,7 @@ import ImageIO
 import Metal
 import XCTest
 
-/// The valley: that a scene’s sums are the approved design’s own, that the ground’s the ground, and that Metal draws it. The pictures are kept,
+/// The valley: that a scene’s sums are what they were when its pictures were agreed, that the ground’s the ground, and that Metal draws it. The pictures are kept,
 /// to look at: in VALLEY_OUT, or the temporary folder’s `valley`.
 final class ValleyTests: XCTestCase {
   private typealias V3 = SIMD3<Double>
@@ -24,7 +24,7 @@ final class ValleyTests: XCTestCase {
     return Scene(view: view, now: now, month: month, up: year.up, down: year.down, moon: 0.33, ground: ground, hours: hours, days: days, climb: climb)
   }
 
-  // MARK: - The sums (the figures are what the web page’s own code gives)
+  // MARK: - The sums (the figures are those the agreed pictures were drawn with)
 
   func testTheTimeOfYear() {
     let spring = SceneSums.year(3)

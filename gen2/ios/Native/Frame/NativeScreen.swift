@@ -94,7 +94,7 @@ struct NativeScreen: View {
 private struct OpeningSky: View {
   var body: some View {
     ZStack {
-      PlainSky().ignoresSafeArea()
+      SkyPicture(sky: HourSky.at(Date())).ignoresSafeArea()
       ProgressView().controlSize(.large).tint(Color.white).accessibilityLabel("Opening InFlite")
     }
     .environment(\.colorScheme, .dark)
