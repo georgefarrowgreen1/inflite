@@ -85,30 +85,25 @@ jobs:
           apple=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           archive="$RUNNER_TEMP/InFlite.xcarchive"
           make=(archive -project InFlite.xcodeproj -scheme "$SCHEME" -configuration "$CONFIG" -destination 'generic/platform=iOS' -archivePath "$archive")
-          if ! xcodebuild "${make[@]}" "${apple[@]}" > "$RUNNER_TEMP/archive.log" 2>&1; then
-            grep -E 'error:' "$RUNNER_TEMP/archive.log" | sort -u | head -20 || true
-            grep -q 'no devices' "$RUNNER_TEMP/archive.log" || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
-            # Apple signs a first copy for the team's own phones, and this team has none. That copy is never used, so it's
-            # made unsigned, with what each part may do written in by hand. The next step signs it for TestFlight.
-            echo "::notice::No iPhone is registered with the team, so the app is signed once, for TestFlight alone."
-            rm -rf "$archive"
-            xcodebuild "${make[@]}" CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix="$TEAM." > "$RUNNER_TEMP/archive.log" 2>&1 || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
-            app=$(ls -d "$archive"/Products/Applications/*.app)
-            sign() {
-              local id may="$RUNNER_TEMP/$1.entitlements" base
-              id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$2/Info.plist")
-              base=$(/usr/libexec/PlistBuddy -c 'Print :IFAppBundle' "$2/Info.plist")
-              sed -e "s/\$(AppIdentifierPrefix)/$TEAM./g" -e "s/\$(INFLITE_BUNDLE_ID)/$base/g" -e 's/$(INFLITE_APNS)/production/g' \
-                -e "s/\$(INFLITE_SITE_HOST)/$(/usr/libexec/PlistBuddy -c 'Print :IFSiteHost' "$2/Info.plist")/g" \
-                -e "s/\$(INFLITE_PASSKEY_HOST)/$(/usr/libexec/PlistBuddy -c 'Print :IFPasskeyHost' "$2/Info.plist")/g" "Generated/$1.entitlements" > "$may"
-              ! grep -q '\$(' "$may" || { echo "::error::Something in $1's permissions wasn't filled in."; exit 1; }
-              /usr/libexec/PlistBuddy -c "Add :application-identifier string $TEAM.$id" -c "Add :com.apple.developer.team-identifier string $TEAM" "$may"
-              codesign --force --sign - --entitlements "$may" --generate-entitlement-der "$2"
-            }
-            for part in "$app"/PlugIns/*.appex; do sign "$(basename "$part" .appex)" "$part"; done
-            sign "$(basename "$app" .app)" "$app"
-            codesign --verify --deep --strict "$app"
-          fi
+          # It's made unsigned, with what each part may do written in by hand, and signed once, for TestFlight, in the last step. Signing it
+          # here too would be for the team's own phones: a copy nobody uses, and a certificate whose key goes with this Mac, so that Apple
+          # refuses the next build (29 December 2026).
+          xcodebuild "${make[@]}" CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix="$TEAM." > "$RUNNER_TEMP/archive.log" 2>&1 || { tail -40 "$RUNNER_TEMP/archive.log"; exit 1; }
+          app=$(ls -d "$archive"/Products/Applications/*.app)
+          sign() {
+            local id may="$RUNNER_TEMP/$1.entitlements" base
+            id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$2/Info.plist")
+            base=$(/usr/libexec/PlistBuddy -c 'Print :IFAppBundle' "$2/Info.plist")
+            sed -e "s/\$(AppIdentifierPrefix)/$TEAM./g" -e "s/\$(INFLITE_BUNDLE_ID)/$base/g" -e 's/$(INFLITE_APNS)/production/g' \
+              -e "s/\$(INFLITE_SITE_HOST)/$(/usr/libexec/PlistBuddy -c 'Print :IFSiteHost' "$2/Info.plist")/g" \
+              -e "s/\$(INFLITE_PASSKEY_HOST)/$(/usr/libexec/PlistBuddy -c 'Print :IFPasskeyHost' "$2/Info.plist")/g" "Generated/$1.entitlements" > "$may"
+            ! grep -q '\$(' "$may" || { echo "::error::Something in $1's permissions wasn't filled in."; exit 1; }
+            /usr/libexec/PlistBuddy -c "Add :application-identifier string $TEAM.$id" -c "Add :com.apple.developer.team-identifier string $TEAM" "$may"
+            codesign --force --sign - --entitlements "$may" --generate-entitlement-der "$2"
+          }
+          for part in "$app"/PlugIns/*.appex; do sign "$(basename "$part" .appex)" "$part"; done
+          sign "$(basename "$app" .app)" "$app"
+          codesign --verify --deep --strict "$app"
           plist="$RUNNER_TEMP/send.plist"
           /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' -c 'Add :destination string upload' \
             -c 'Add :signingStyle string automatic' -c "Add :teamID string $TEAM" \

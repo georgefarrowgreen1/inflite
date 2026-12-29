@@ -397,7 +397,7 @@ There are two apps, and each needs steps 3 and 4 to itself: `ai.inflite.app.next
 
    Then put the app group in each one.
 
-   Optional: under Devices, add your iPhone. With none, the release workflow signs the app for TestFlight alone. It asks for the phone’s UDID. Connect the phone to any computer with a cable, and open it in Finder on a Mac, or in Apple Devices on Windows. Click the line under the phone’s name until it shows the UDID, and copy it.
+   Optional: under Devices, add your iPhone. The release workflow signs the app for TestFlight alone, so it isn’t needed for that. It asks for the phone’s UDID. Connect the phone to any computer with a cable, and open it in Finder on a Mac, or in Apple Devices on Windows. Click the line under the phone’s name until it shows the UDID, and copy it.
 4. For each app, in App Store Connect, add an app with that bundle id. Then, once for both, under Users and Access, Integrations, make a team key with the Admin role. It can be downloaded once.
 5. On GitHub, make the environment `inflite2-app-store` with yourself as a required reviewer. Give it the variables `INFLITE_TEAM_ID`, `APP_STORE_KEY_ID` and `APP_STORE_ISSUER`, and the secret `APP_STORE_KEY`, the text of the `.p8` file.
 6. Set `APPLE_APP` to `<team id>.<bundle id>` in both `services/web/wrangler.jsonc` and `services/live/wrangler.jsonc` (**builder**: the two must match, and staging has its own), and release. A team id isn’t a secret. Never add a route to a `wrangler.jsonc`: the checks refuse it. InFlite Next needs nothing more, as staging already answers at its own address.
