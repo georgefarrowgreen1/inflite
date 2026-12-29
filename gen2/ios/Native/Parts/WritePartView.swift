@@ -38,7 +38,7 @@ private struct WriteBox: UIViewRepresentable {
     box.says = part.holds
     box.changed = { lines in
       let words = WriteSums.said(lines)
-      func send() {
+      @MainActor func send() {
         keeper.wait?.cancel()
         keeper.wait = nil
         native.unsent = nil

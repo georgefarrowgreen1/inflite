@@ -109,7 +109,7 @@ import UIKit
     if let href = act.href { open(href) } else { Web.shared.tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
   }
   /// What’s been written and not said yet, which goes before anything else does.
-  var unsent: (() -> Void)?
+  var unsent: (@MainActor () -> Void)?
   func press(_ id: String, value: String? = nil) {
     if let first = unsent {
       unsent = nil
