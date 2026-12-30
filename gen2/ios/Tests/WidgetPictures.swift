@@ -58,12 +58,27 @@ import XCTest
       let theme = isNight ? "dark" : "light", lake = Lake.made(isNight: isNight), wet = Lake.made(isNight: isNight, isWet: !isNight)
       for shot in shots where !(shot.isWet && isNight) {
         let its = shot.isWet ? wet : lake
-        try draw(shot, its, "\(shot.name)-\(theme)") { LakeBack(sky: its.sky, part: shot.part, isCalm: shot.isCalm) }
+        try draw(shot, its, "\(shot.name)-\(theme)") { LakeBack(sky: its.sky, doing: its.doing, part: shot.part, isCalm: shot.isCalm) }
         // (iOS takes the lake away on a tinted or clear Home Screen, and on its side while it charges)
         if isNight { try draw(shot, its, "\(shot.name)-tinted-\(theme)", ink: .tinted) { Color(red: 0.16, green: 0.14, blue: 0.24) } }
-        else { try draw(shot, its, "\(shot.name)-words-\(theme)", type: .accessibility3) { LakeBack(sky: its.sky, part: shot.part, isCalm: shot.isCalm) } }
+        else { try draw(shot, its, "\(shot.name)-words-\(theme)", type: .accessibility3) { LakeBack(sky: its.sky, doing: its.doing, part: shot.part, isCalm: shot.isCalm) } }
       }
       for shot in locked { try draw(shot, lake, "\(shot.name)-\(theme)", ink: .lock) { Color(red: 0.2, green: 0.17, blue: 0.3) } }
+    }
+  }
+
+  /// Every kind of weather there is, as it’d be about noon.
+  func testEveryWeatherIsDrawn() throws {
+    let noon = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "Europe/London"), year: 2026, month: 12, day: 30, hour: 11)))
+    for (kind, much, says) in [("rain", 0.2, "Rain until eleven"), ("rain", 1, "Rain until six"), ("storm", 0.9, "Storms until five"), ("snow", 0.6, "Snow until two"), ("fog", 0, "Mist until ten"), ("cloud", 0, "Dry all day"), ("part", 0, "Dry all day"), ("sun", 0, "Dry all day")] as [(String, Double, String)] {
+      var lake = Lake.example
+      lake.sky = HourSky.at(noon, weather: kind, zone: TimeZone(identifier: "Europe/London") ?? .current)
+      lake.doing = SkyDoing(kind: kind, much: much)
+      lake.outlook = says
+      for (name, family) in [("small", WidgetFamily.systemSmall), ("medium", .systemMedium)] {
+        let shot = Shot(name: "sky", family: family, part: .sky) { AnyView(WeatherFaceView(lake: $0, family: family)) }
+        try draw(shot, lake, "sky-\(kind)\(much == 1 ? "-hard" : "")-\(name)-light") { LakeBack(sky: lake.sky, doing: lake.doing, part: .sky) }
+      }
     }
   }
 
