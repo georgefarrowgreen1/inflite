@@ -52,7 +52,7 @@ private struct PartOfWhole: View {
     case .blocks(let p): BlocksPartView(p)
     case .beat(let p): BeatPartView(p)
     case .dots(let p): DotsPartView(p)
-    case .track(let p): TrackPartView(p)
+    case .track(let p): TrackPartView(p, id: part.id)
     default: EmptyView()
     }
   }
