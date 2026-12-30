@@ -204,9 +204,12 @@ struct OwnPages: View {
           .opacity(menu > 0 ? 1 : 0)
           .frame(maxHeight: .infinity, alignment: .bottom)
       }
-      TopBar(paper: its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
-        .padding(.leading, edges.leading)
-        .padding(.trailing, edges.trailing)
+      // (one that rests behind another has no buttons of its own: hidden or not, the phone still offers them to whatever reads or presses for somebody)
+      if isFront || !isStill {
+        TopBar(paper: its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
+          .padding(.leading, edges.leading)
+          .padding(.trailing, edges.trailing)
+      }
     }
     .foregroundStyle(Ink.main)
     .environment(\.paperLook, look(layer.id))
