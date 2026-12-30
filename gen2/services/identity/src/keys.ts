@@ -47,7 +47,7 @@ export const passkeys = {
       if (!await sure(db, [
         must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, a.epoch), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id), opened && must(db, LET_IN, a.id, c.actor.access), first && must(db, FIRST, a.id, c.actor.access, c.env.RP_ID), old && must(db, 'SELECT 1 FROM passkeys WHERE id = ?1 AND account = ?2', old.id, a.id),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, by, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(p.id, a.id, p.key, p.alg, p.count, p.rp, plain(c.agent ? device(c.agent) : '') || null, c.actor.access, now),
-        ...(b.wrap ? await saveWrap(db, a.id, b.wrap, now) : []), ...(old ? drop(db, a.id, old.id) : []),
+        ...(b.wrap ? await saveWrap(db, a.id, b.wrap, now) : []), ...(old ? drop(db, a.id, old.id, true, true) : []),
         noted(db, a.id, old ? 'Replaced a passkey' : 'Added a passkey', c.place, now),
       ])) throw new Refused('changed_elsewhere', LATE);
     } catch (e) { if (taken(e, 'passkeys.id')) throw new Refused('already_done', 'That passkey is already here.', { field: 'passkey' }); if (taken(e, 'wraps.')) throw new Refused('already_done'); throw e; }
@@ -74,9 +74,9 @@ function device(agent: string) {
   const on = /iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : /Android/.test(agent) ? 'Android' : /Mac OS X|Macintosh/.test(agent) ? 'Mac' : /Windows/.test(agent) ? 'Windows' : /CrOS/.test(agent) ? 'Chromebook' : /Linux/.test(agent) ? 'Linux' : '';
   return on && `Made on ${on}`;
 }
-/** Off the account for good: one that came from the first generation isn't brought back by the next sign-in. */
-export const drop = (db: D1Database, account: string, id: string, wrap = true) => [
-  db.prepare('INSERT OR IGNORE INTO removed (id, account) SELECT id, account FROM passkeys WHERE id = ?1 AND account = ?2 AND (carried = 1 OR EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND a.gen1 IS NOT NULL))').bind(id, account),
+/** Off the account for good: one that came from the first generation isn't brought back by the next sign-in. `swapped`: a new one took its place, so nobody's said it isn't to be trusted. */
+export const drop = (db: D1Database, account: string, id: string, wrap = true, swapped = false) => [
+  db.prepare('INSERT OR IGNORE INTO removed (id, account, swapped) SELECT id, account, ?3 FROM passkeys WHERE id = ?1 AND account = ?2 AND (carried = 1 OR EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND a.gen1 IS NOT NULL))').bind(id, account, swapped ? 1 : 0),
   ...(wrap ? [db.prepare("DELETE FROM wraps WHERE account = ? AND kind = 'passkey' AND whose = ?").bind(account, id)] : []), db.prepare('DELETE FROM passkeys WHERE id = ? AND account = ?').bind(id, account),
 ];
 

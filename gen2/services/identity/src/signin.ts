@@ -21,7 +21,7 @@ export async function enter(c: Any & { actor: C<'signin.finish'>['actor'] }, a: 
 /** Whether a sign-in there isn't enough to come in with: they've a passkey for this address, and haven't shown who they are there in the last few minutes. Whoever has the phone in their hand
  *  would be in otherwise, past a passkey they couldn't give. (Not here yet, it's the ones they have there that say) */
 async function onlyByPasskey(c: Any, from: Pick<Adopted, 'id' | 'authAt' | 'passkeys'>): Promise<false | string> {
-  const here = await c.env.DB.prepare(`SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has, a.gen1_since AS since, ${ownWay('a.id', '?2')} AND EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.id IN (SELECT value FROM json_each(?3))) AS off FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL`)
+  const here = await c.env.DB.prepare(`SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has, a.gen1_since AS since, ${ownWay('a.id', '?2')} AND EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.swapped = 0 AND r.id IN (SELECT value FROM json_each(?3))) AS off FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL`)
     .bind(from.id, c.env.RP_ID, JSON.stringify(from.passkeys.map((p) => p.id))).first<{ has: number; since: number; off: number }>();
   // (one taken off here still works there, and what comes from there doesn't say which was used: so none of it does, however lately, while they've a way in of their own)
   if (here?.off) return 'A passkey was removed from this account, so the older InFlite can’t let anybody in to it any more. Sign in with a passkey you still have, or your recovery key.';
