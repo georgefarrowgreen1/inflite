@@ -71,13 +71,15 @@ enum PageAsk: Equatable {
   case tv(Bool)
   /// the week’s training for the widgets, or none; and what was pressed on a notification that only the page can do
   case widgetsKeep(account: String, TrainingGiven?)
+  /// what the iPhone’s own search can find, in place of what it had
+  case findsKeep(account: String, [FindGiven])
   case actsTake
   case actsDone([UUID])
 
   static let most = 64 * 1024
   /// A ride may bring the line of a long route with it.
   static let mostToStart = 256 * 1024
-  private static let big: Set<String> = ["ride.start", "native.paper", "native.pic"]
+  private static let big: Set<String> = ["ride.start", "native.paper", "native.pic", "finds.keep"]
 
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
@@ -176,6 +178,9 @@ enum PageAsk: Equatable {
       if m["training"] is NSNull { return .widgetsKeep(account: account, nil) }
       guard let given = m["training"], let training = TrainingGiven.read(given) else { throw BridgeCode.wrong }
       return .widgetsKeep(account: account, training)
+    case "finds.keep":
+      guard let given = m["finds"], let finds = FindGiven.read(given) else { throw BridgeCode.wrong }
+      return .findsKeep(account: try text(m, "account", id), finds)
     case "acts.take": return .actsTake
     case "acts.done": return .actsDone(try some(m))
     default: throw BridgeCode.unknown
@@ -271,6 +276,8 @@ struct HelloAnswer: Codable, Equatable {
     var trainer: Bool?
     /// It can say how fast it is on this phone.
     var pace: Bool?
+    /// What the page gives it can be found from the Home Screen.
+    var finds: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

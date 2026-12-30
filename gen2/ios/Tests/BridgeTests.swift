@@ -37,7 +37,7 @@ final class BridgeTests: XCTestCase {
       "shares.take", "shares.done", "connect.open", "look", "icon", "settings", "files.take", "files.read", "files.done",
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "pace", "make.pick", "trainer", "tv",
-      "widgets.keep", "acts.take", "acts.done",
+      "widgets.keep", "finds.keep", "acts.take", "acts.done",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
     XCTAssertEqual(try asked("good"), all)

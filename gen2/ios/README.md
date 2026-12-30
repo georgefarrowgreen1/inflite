@@ -345,6 +345,7 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
 | `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
 | `widgets.keep` | `{ account, training }`: the week for the widget of it (`app/src/native/training.ts`), or null for none. `account` must be whoever `hello` last named, or `refused`. `start` and `page` must be InFlite’s own pages. Only when `hello.training` says there’s such a widget, as the page opens or is come back to, and every ten minutes at most |
+| `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most |
 | `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |
 | `acts.done` | `{ ids }`, one to twenty: done, or no longer there to do |
 
@@ -437,6 +438,8 @@ One lake is behind all of them: Weather has its sky, Today its peaks and To-dos 
 - The last answer is kept in the App Group and shown when there’s no connection, with “From 9:40” once it’s over three hours old. No home set: “Choose a place in Weather”. No pass: “Open InFlite to finish setting up”.
 - Titles, places and times are `.privacySensitive()`, so a locked phone can hide them. **Money is left out altogether**, whatever the answer has. A sealed item’s title comes already neutral from the service: show it as it comes.
 - On a tinted or clear Home Screen, and in StandBy, iOS takes the lake away. Nothing that has words on it is solid then, as it would be one colour with them (`LakeInk`). The orb keeps its colours.
+- **Siri and Shortcuts** (`App/SiriActs.swift`): What’s on, Next ride, Add a to-do, Start a ride, Ask. The first three need no app open and use the widgets’ pass, once the phone’s unlocked; what they say is `App/SiriWords.swift`. Any of them can go on the Action button. Money’s left out, as it is on a widget.
+- **The iPhone’s own search** (`App/Finds.swift`): what `finds.keep` gave, kept so that it can’t be read while the phone’s locked. It all goes when the pass does, or when somebody else signs in.
 - **Controls** (iOS 18): Ask, Start ride, New event, New to-do, New note. Each only opens the app at its page: nothing’s begun or added until they’re there.
 - **To look at them**: `WidgetPictures` draws each at its real size, and `Send/look.sh` collects them as `widget-<name>-<light|dark>`: light is by day, dark by night.
 

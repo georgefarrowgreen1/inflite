@@ -55,6 +55,8 @@
     {"say": "a trainer: aim", "message": {"v": 1, "do": "trainer", "how": "aim", "grade": 4.5}},
     {"say": "the ride on the TV", "message": {"v": 1, "do": "tv", "on": true}},
     {"say": "the week’s training, for the widgets", "message": {"v": 1, "do": "widgets.keep", "account": "acc_ada", "training": {"days": [{"date": "2026-12-21", "planned": 1, "done": 1, "minutes": 60}, {"date": "2026-12-22", "planned": 1, "done": 0, "minutes": 180}], "next": [{"id": "itm_s", "date": "2026-12-22", "title": "Long ride", "detail": "68 km, 3 h", "sport": "ride", "start": "/fitness/record?session=itm_s", "page": "/fitness/session/itm_s", "shape": [0.4, 0.65, 0.65, 0.4]}]}}},
+    {"say": "what can be found from the Home Screen", "message": {"v": 1, "do": "finds.keep", "account": "acc_ada", "finds": [{"path": "/note/itm_1", "kind": "note", "title": "Soup for Sunday"}, {"path": "/item/itm_2", "kind": "plan", "title": "Dentist", "says": "Tuesday 22 December at 09:30"}, {"path": "/people/per_1", "kind": "person", "title": "Tom"}]}},
+    {"say": "nothing to find", "message": {"v": 1, "do": "finds.keep", "account": "acc_ada", "finds": []}},
     {"say": "no training to show", "message": {"v": 1, "do": "widgets.keep", "account": "acc_ada", "training": null}},
     {"say": "what was pressed on a notification", "message": {"v": 1, "do": "acts.take"}},
     {"say": "and it’s done", "message": {"v": 1, "do": "acts.done", "ids": ["0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a"]}}
@@ -141,6 +143,8 @@
     {"say": "a slope nobody could ride", "message": {"v": 1, "do": "trainer", "how": "aim", "grade": 80}, "code": "wrong"},
     {"say": "the TV, neither way", "message": {"v": 1, "do": "tv"}, "code": "wrong"},
     {"say": "training that begins on another site", "message": {"v": 1, "do": "widgets.keep", "account": "acc_ada", "training": {"days": [], "next": [{"id": "itm_s", "date": "2026-12-22", "title": "Long ride", "detail": "", "sport": "ride", "start": "https://other.example/", "page": "/fitness", "shape": []}]}}, "code": "wrong"},
+    {"say": "a find that opens another site", "message": {"v": 1, "do": "finds.keep", "account": "acc_ada", "finds": [{"path": "//other.example/", "kind": "note", "title": "Soup"}]}, "code": "wrong"},
+    {"say": "a find of a sort there isn’t", "message": {"v": 1, "do": "finds.keep", "account": "acc_ada", "finds": [{"path": "/money", "kind": "bill", "title": "Rent"}]}, "code": "wrong"},
     {"say": "nothing said of the training", "message": {"v": 1, "do": "widgets.keep", "account": "acc_ada"}, "code": "wrong"},
     {"say": "more than one version", "message": {"v": 2, "do": "acts.take"}, "code": "wrong"},
     {"say": "none that’s done", "message": {"v": 1, "do": "acts.done", "ids": []}, "code": "wrong"}

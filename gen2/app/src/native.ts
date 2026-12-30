@@ -16,6 +16,7 @@ import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
 import type { NoticeAct } from './native/acts.ts';
+import type { Find } from './native/finds.ts';
 import type { Act, Paper } from './native/paper.ts';
 import type { TrainingGiven } from './native/training.ts';
 import { wasGlass, wear } from './native/skin.ts';
@@ -25,7 +26,7 @@ export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -50,7 +51,7 @@ export interface Asks {
   'native.at': [{ path: string; clear?: true }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
   /** (only an app whose `can.pace` says so) how fast it is here, in a line. `copy`: all of it is copied as well, for them to send */ 'pace': [{ copy?: true }, { says: string }];
   /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
-  /** the week for its widget of training, as they're to show it, or null for none; what was pressed on a notification that only this page can do; and those it's done */ 'widgets.keep': [{ account: string; training: TrainingGiven | null }, null]; 'acts.take': [{}, { acts: NoticeAct[] }]; 'acts.done': [{ ids: string[] }, null];
+  /** the week for its widget of training, as they're to show it, or null for none; what was pressed on a notification that only this page can do; and those it's done */ 'widgets.keep': [{ account: string; training: TrainingGiven | null }, null]; /** (only an app whose `can.finds` says so) what the iPhone's own search can find, in place of what it had */ 'finds.keep': [{ account: string; finds: Find[] }, null]; 'acts.take': [{}, { acts: NoticeAct[] }]; 'acts.done': [{ ids: string[] }, null];
   'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
 }
 /** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
@@ -198,6 +199,18 @@ async function giveTraining(): Promise<void> {
     if (me.peek()?.account === who.account) await ask('widgets.keep', { account: who.account, training });
   } catch { gave = 0; }
 }
+let found = 0;
+/** What the iPhone's own search can find of theirs. As InFlite's opened or come back to, once the page is still, and no more than every ten minutes. (What's sealed is sealed from the start, so nothing here has to be taken back) */
+async function giveFinds(): Promise<void> {
+  const who = me.peek(), h = hello.peek(), ours = () => state.peek() === 'in' && me.peek()?.account === who?.account; if (!h?.can.finds || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - found < 6e5) return; found = Date.now();
+  try {
+    await new Promise((r) => setTimeout(r, FINDS_AFTER.ms)); if (!ours()) return;
+    const { findsOf } = await load.quietly(() => import('./native/finds.ts')), finds = await findsOf({ people: () => call('people.list'), events: (from, cursor) => call('items.list', { query: { type: 'event', from, limit: 100, cursor } }), library: (kind, cursor) => call('library.get', { query: { kind, limit: 100, cursor } }) }, who.zone, Date.now());
+    if (ours()) await ask('finds.keep', { account: who.account, finds });
+  } catch { found = 0; }
+}
+/** (after Today has been drawn, so that it never waits for this) */
+export const FINDS_AFTER = { ms: 6000 };
 let acting: Promise<void> | null = null;
 /** What was pressed on a notification: done here, signed in and with the keys to chat, which the app has neither of. */
 const takeActs = (): Promise<void> => acting ??= (async () => {
@@ -229,11 +242,12 @@ export function begin(): void {
   const who = computed(() => state.value === 'in' ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
   effect(() => { quietly(ask('look', { theme: theme.value })); });
   effect(() => {
-    const account = who.value; tried = ''; gave = 0; sharesLocked.value = false; if (!account) return;
+    const account = who.value; tried = ''; gave = found = 0; sharesLocked.value = false; if (!account) return;
     quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
-  effect(() => { if (who.value && hello.value?.training) void giveTraining(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void giveTraining(); });
+  effect(() => { if (who.value && hello.value?.training) void giveTraining(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void giveTraining(); void giveFinds(); } });
+  effect(() => { if (who.value && hello.value?.can.finds) void giveFinds(); });
   // (Weather by itself is never in the app, so has none of these)
   if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
   // (until the app's said which it is, it's as it was last time. It doesn't say on the way in, where nobody's signed in yet)

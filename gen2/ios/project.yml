@@ -268,6 +268,7 @@ targets:
       - path: Sharing
       - path: App/WebRules.swift
       - path: App/BridgeWords.swift
+      - path: App/SiriWords.swift
       - path: App/RideRows.swift
       - path: App/RideSums.swift
       - path: App/RideFollow.swift

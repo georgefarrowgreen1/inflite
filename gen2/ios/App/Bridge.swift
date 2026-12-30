@@ -171,6 +171,10 @@ import WidgetKit
       if let training { shelf.keep(training, as: TrainingGiven.name, account: account, vault: Keychain()) } else { shelf.drop(TrainingGiven.name) }
       WidgetCenter.shared.reloadTimelines(ofKind: "training")
       return NSNull()
+    case .findsKeep(let account, let finds):
+      guard account == who else { throw BridgeCode.refused }
+      Finds.keep(finds, for: account)
+      return NSNull()
     case .actsTake:
       let theirs = try someone()
       return ["acts": NoticeActs.all().account == theirs ? NoticeActs.all().acts.map(\.words) : []]
@@ -217,7 +221,7 @@ import WidgetKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 5, trainer: true, pace: true),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 5, trainer: true, pace: true, finds: Finds.can),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

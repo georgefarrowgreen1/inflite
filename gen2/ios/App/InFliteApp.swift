@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -13,6 +14,10 @@ import WidgetKit
         .onOpenURL { delegate.open($0) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
           if let url = activity.webpageURL { delegate.open(url) }
+        }
+        // (something found from the Home Screen)
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+          if let path = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, AppLink.path(path) != nil { delegate.open(AppLink.url(path)) }
         }
     }
     .onChange(of: phase) { _, now in
@@ -106,6 +111,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   private func settle(changed: Bool = false) {
     let holds = Keychain().pass != nil, notes = UserDefaults.standard
     if UIApplication.shared.isProtectedDataAvailable {
+      Finds.match(Keychain().pass?.account)
       if !holds {
         HealthHands.shared.turnOff()
         // (signed out, perhaps from another device: nothing of theirs stays where the next person could see it)
