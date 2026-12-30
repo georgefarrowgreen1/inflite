@@ -3,6 +3,7 @@ import SwiftUI
 /// The usual way to lay a page out: its title, then its parts, one after the other, and its one main button at the foot where a thumb is.
 struct PaperPage: View {
   private let paper: Paper
+  @Environment(\.arrows) private var arrows
 
   init(_ paper: Paper) { self.paper = paper }
 
@@ -12,6 +13,8 @@ struct PaperPage: View {
       .safeAreaInset(edge: .bottom, spacing: 0) {
         if let foot, !foot.acts.isEmpty { FootBar(acts: foot.acts).environment(\.paperLook, paper.look) }
       }
+      // (settings all say which of them open)
+      .environment(\.arrows, arrows || paper.at.hasPrefix("/settings"))
   }
 }
 

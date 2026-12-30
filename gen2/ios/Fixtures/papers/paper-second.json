@@ -1,0 +1,42 @@
+{
+ "at": "/astra/phone",
+ "title": "Second screen",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "parts": [
+  {
+   "id": "tv",
+   "k": "tv",
+   "over": "On your computer, open",
+   "big": "inflite.ai/astra",
+   "title": "Waiting for your ride.",
+   "text": "Open Astra on your computer and it’ll show up here."
+  },
+  {
+   "id": "does",
+   "k": "list",
+   "rows": [
+    {
+     "id": "send",
+     "title": "Send a route to your ride",
+     "detail": "It waits for you on your other screens.",
+     "glyph": "route",
+     "press": "send"
+    },
+    {
+     "id": "tell",
+     "title": "Tell me when this phone’s locked",
+     "detail": "Climbs and junctions, as notifications while you ride.",
+     "glyph": "bell",
+     "turn": {
+      "id": "tell",
+      "on": false
+     }
+    }
+   ]
+  }
+ ]
+}

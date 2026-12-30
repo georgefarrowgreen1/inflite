@@ -1,6 +1,7 @@
 // What the second screen says, worked out without a browser: a ride's readings, its interval, its junctions and what came of what was asked, in words and in the units someone reads.
 import type { Block, Frame, Signal } from '@inflite/astra/rules/pair.js';
 import type { Effort, RideReading, RideStep } from '@inflite/ui';
+import type { Seen } from './pair-phone.ts';
 import { distance, height, inHeight, lengthName, longWay, units } from '../../parts/words.ts';
 
 /** A road on from a junction: how it turns (0 is straight on, and less is left; null, if it isn't known), how long it is, how far up, and its steepest, in per cent. `home`: how long it is to where they began by it, and what that leaves of the time they gave themselves. */
@@ -35,7 +36,8 @@ export const READ = {
   up: (f: Frame): RideReading => { const v = Math.round(inHeight(f.climb)).toLocaleString('en-GB'), ft = units.value.distance === 'mi'; return { value: v, unit: ft ? 'ft climbed' : 'm climbed', said: `${v} ${ft ? 'feet' : 'metres'} climbed` }; },
   slope: (f: Frame): RideReading => { const n = Math.abs(f.grade) < .5 ? 0 : f.grade, v = Math.abs(n).toFixed(1).replace(/\.0$/, ''); return { value: `${n < 0 ? '−' : ''}${v}%`, unit: 'slope', said: n ? `${v}% ${n < 0 ? 'down' : 'up'}` : 'Flat' }; },
 };
-const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** "3rd" */
+export const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 /** Who's near: a place, if there is one, and the nearest wheels. Never who. */
 export function pack(f: Frame): RideReading[] | null {
   const p = f.pack; if (!p || !p.count && p.left === undefined) return null; const side = (up: boolean) => p.wheels.filter((w) => up ? w.gap >= 0 : w.gap < 0).sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap))[0], a = side(true), b = side(false);
@@ -82,4 +84,17 @@ export function laps() {
     /** "Lap 2: 4:10, 2.4 km, 212 W" */
     done(): string { if (!from || !last) return 'Lap marked'; const said = `Lap ${++n}: ${[clock(last.seconds - from.seconds), distance(last.metres - from.metres), timed ? `${Math.round(work / timed)} W` : ''].filter(Boolean).join(', ')}`; from = last; work = timed = 0; return said; },
   };
+}
+
+/* ---- with no ride to show ---- */
+export const SEND = { title: 'Send a route to your ride', detail: 'It waits for you on your other screens.' };
+/** Why there's no ride here, and what's to be done about it: somewhere to go, or this phone taking its place again. */
+export function awaySaid(s: Pick<Seen, 'link' | 'paused'>, gone: boolean, off: boolean, late: boolean): { title: string; words: string; act?: { label: string; href?: string } } {
+  if (s.link === 'many') return { title: 'This phone was let go', words: 'More phones were opened beside your ride than it can show. This was the first of them.', act: { label: 'Use this one' } };
+  if (s.link === 'signed-out') return { title: 'You’re signed out', words: 'Sign in again to see your ride here. It goes on without this phone.', act: { label: 'Sign in', href: '/' } };
+  if (off) return { title: 'You’re offline', words: 'Your ride goes on without this phone. It’ll show up here again once you’re connected.' };
+  if (late) return { title: 'InFlite can’t be reached', words: 'Your ride goes on without this phone. It’s being tried again.' };
+  // (the screen it's on closes its line once it's stopped, so this is all that's known)
+  if (gone) return s.paused ? { title: 'You paused your ride.', words: 'If you carry on, it’ll show up here by itself.' } : { title: 'Your ride’s ended, or lost its connection.', words: 'If it goes on, it’ll show up here by itself.' };
+  return { title: 'Waiting for your ride.', words: 'Open Astra on your computer and it’ll show up here.' };
 }

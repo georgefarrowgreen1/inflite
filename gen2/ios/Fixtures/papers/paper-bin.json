@@ -1,0 +1,141 @@
+{
+ "at": "/bin",
+ "title": "Bin",
+ "says": "Each goes for good when its days run out",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "group:Today",
+   "k": "gone",
+   "title": "Today",
+   "rows": [
+    {
+     "id": "one:itm_1 1798617600000",
+     "title": "Paint colours",
+     "detail": "Note",
+     "glyph": "note",
+     "left": 30,
+     "part": 1,
+     "said": "Note, removed today. 30 days left",
+     "back": {
+      "id": "back:itm_1 1798617600000",
+      "label": "Put back",
+      "glyph": "undo"
+     }
+    },
+    {
+     "id": "one:itm_2 1798617600000",
+     "title": "Coffee with Sam",
+     "detail": "Event",
+     "glyph": "day",
+     "left": 30,
+     "part": 1,
+     "said": "Event, removed today. 30 days left",
+     "back": {
+      "id": "back:itm_2 1798617600000",
+      "label": "Put back",
+      "glyph": "undo"
+     }
+    }
+   ]
+  },
+  {
+   "id": "group:Last week",
+   "k": "gone",
+   "title": "Last week",
+   "rows": [
+    {
+     "id": "one:itm_3 1798012800000",
+     "title": "Camping",
+     "detail": "List, 12 things",
+     "glyph": "list",
+     "left": 23,
+     "part": 0.7666666666666667,
+     "said": "List, removed 23 December. 23 days left",
+     "back": {
+      "id": "back:itm_3 1798012800000",
+      "label": "Put back",
+      "glyph": "undo"
+     }
+    },
+    {
+     "id": "one:itm_4 1797840000000",
+     "title": "Old insurance",
+     "detail": "File, PDF, 2.1 MB",
+     "glyph": "file",
+     "left": 21,
+     "part": 0.7,
+     "said": "File, removed 21 December. 21 days left",
+     "back": {
+      "id": "back:itm_4 1797840000000",
+      "label": "Put back",
+      "glyph": "undo"
+     }
+    }
+   ]
+  },
+  {
+   "id": "group:Nearly gone",
+   "k": "gone",
+   "title": "Nearly gone",
+   "rows": [
+    {
+     "id": "one:itm_5 1796371200000",
+     "title": "Canal loop",
+     "detail": "Route, 24 km",
+     "glyph": "route",
+     "left": 4,
+     "part": 0.13333333333333333,
+     "said": "Route, removed 4 December. 4 days left",
+     "back": {
+      "id": "back:itm_5 1796371200000",
+      "label": "Put back",
+      "glyph": "undo"
+     }
+    },
+    {
+     "id": "one:itm_6 1796198400000",
+     "title": "Ideas",
+     "detail": "Note",
+     "glyph": "note",
+     "left": 2,
+     "part": 0.06666666666666667,
+     "said": "Note, removed 2 December. 2 days left",
+     "back": {
+      "id": "back:itm_6 1796198400000",
+      "label": "Put back",
+      "glyph": "undo"
+     }
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "say",
+   "text": "Not here, because they can’t be put back: chat messages that were taken back, what a sealed note said before it was changed, and anything a connected service removed itself.",
+   "quiet": true
+  }
+ ],
+ "acts": [
+  {
+   "id": "empty",
+   "label": "Empty it"
+  },
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "choose",
+     "label": "Choose several",
+     "glyph": "check"
+    }
+   ]
+  }
+ ]
+}

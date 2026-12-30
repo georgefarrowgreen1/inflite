@@ -26,7 +26,7 @@ struct PageMenu: View {
     Place(href: "/", name: "Today", glyph: "sun.max"), Place(href: "/people", name: "People", glyph: "person.2"), Place(href: "/fitness", name: "Fitness", glyph: "mountain.2"),
     Place(href: "/library", name: "Library", glyph: "books.vertical"),
   ]
-  private static let home = ["/week", "/day", "/month", "/weather", "/settings", "/new", "/item", "/bin", "/coming"]
+  private static let home = ["/week", "/day", "/month", "/weather", "/settings", "/new", "/item", "/coming"]
   private static let fit = ["/fitness", "/astra"]
 
   /// Which of the four a page belongs to. Ask is none of them.

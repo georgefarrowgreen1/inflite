@@ -1,0 +1,120 @@
+{
+  "at": "/~over",
+  "title": "Add",
+  "look": "plain",
+  "focus": "type:Say it",
+  "parts": [
+    {
+      "id": "adding",
+      "k": "adding",
+      "say": {
+        "id": "type:Say it",
+        "label": "Say it",
+        "value": "Dinner with Tom on Friday at seven",
+        "holds": "Lunch with Priya on Saturday at one",
+        "most": 500,
+        "marks": [
+          [
+            12,
+            15
+          ],
+          [
+            19,
+            34
+          ]
+        ]
+      },
+      "card": {
+        "title": "Dinner with Tom",
+        "glyph": "calendar",
+        "leaf": {
+          "week": "Fri",
+          "day": "1",
+          "month": "January"
+        },
+        "when": "19:00 to 21:00",
+        "who": [
+          {
+            "id": "p1",
+            "name": "Tom Marsh"
+          }
+        ],
+        "foot": {
+          "glyph": "moon",
+          "text": "1° and clear. You’re free"
+        },
+        "moves": [],
+        "press": "open:row:Say more about it"
+      },
+      "kinds": [
+        {
+          "press": "choose:What it is",
+          "label": "Plan",
+          "glyph": "calendar",
+          "value": "0",
+          "on": true
+        },
+        {
+          "press": "choose:What it is",
+          "label": "To-do",
+          "glyph": "check",
+          "value": "1"
+        },
+        {
+          "press": "choose:What it is",
+          "label": "Note",
+          "glyph": "note",
+          "value": "2"
+        },
+        {
+          "press": "choose:What it is",
+          "label": "List",
+          "glyph": "list",
+          "value": "3"
+        },
+        {
+          "press": "open:row:Route",
+          "label": "Route",
+          "glyph": "route"
+        },
+        {
+          "press": "open:row:Trip",
+          "label": "Trip",
+          "glyph": "trip"
+        },
+        {
+          "press": "open:row:File or scan",
+          "label": "File",
+          "glyph": "file"
+        },
+        {
+          "press": "open:row:Person",
+          "label": "Person",
+          "glyph": "people"
+        }
+      ],
+      "more": [
+        {
+          "press": "open:row:Bill",
+          "label": "Bill",
+          "glyph": "money"
+        },
+        {
+          "press": "open:row:Place",
+          "label": "Place",
+          "glyph": "pin"
+        },
+        {
+          "press": "open:row:Say more about it",
+          "label": "All of it",
+          "glyph": "edit"
+        }
+      ],
+      "main": {
+        "id": "press:Add it",
+        "label": "Add it",
+        "kind": "go"
+      }
+    }
+  ]
+}

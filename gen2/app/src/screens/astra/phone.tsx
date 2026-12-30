@@ -1,17 +1,23 @@
 // The second screen: a phone on the handlebars, beside a ride that's on another screen. It has no engine and no world in it, only a line to the ride (./pair-phone.ts),
 // what a ride's moment says in words (./phone-say.ts), and its roads (packages/astra/engine/phone.js), which are fetched the first time there's a ride to show.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals'; import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, ClimbAhead, Empty, Line, Option, Options, Pages, RideScreen, RoundButton, Row, Rows, Sheet, Source, Stack, Switch, Text, Title } from '@inflite/ui';
 import { Drawn, Ways } from '@inflite/ui/more/ways.tsx';
 import type { Command, Frame, Signal } from '@inflite/astra/rules/pair.js';
 import { addressOf, call, failed, load, online, seen as looking } from '../../data.ts'; import { useTitle, type ScreenProps } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx'; import { notifyingSaid, useKept, useNotifying } from '../../parts/you.tsx';
 import { files } from './files.ts'; import { howIs, phoneLine, type How, type PhoneLine, type Seen } from './pair-phone.ts';
-import { READ, ahead, cells, laps, near, nextSaid, onto, step, wayDetail, type PhoneSide } from './phone-say.ts';
+import { READ, SEND, ahead, awaySaid, cells, laps, near, nextSaid, onto, step, wayDetail, type PhoneSide } from './phone-say.ts';
 
 const open = () => phoneLine({ open: () => new WebSocket(`${location.origin.replace(/^http/, 'ws')}${addressOf('astra.pair', { query: { as: 'phone' } })}`), now: Date.now, later: (f, ms) => { const t = setTimeout(f, ms); return () => clearTimeout(t); }, chance: Math.random });
 const canBuzz = () => typeof navigator.vibrate === 'function';
+
+/** This phone beside the ride, for whoever else draws it (../../native/second.tsx, on the iPhone, where this page is under the app's own): there's one line to a ride, one count of its laps, and one of each sheet. */
+export interface Beside { line: PhoneLine; roads: PhoneSide | null; lost: boolean; again: () => void; lap: ReturnType<typeof laps>; tell: boolean; setTell: (on: boolean) => void; show: (what: 'settings' | 'send') => void }
+export const beside = signal<Beside | null>(null);
+/** What's just been said over the readings: the next junction, or what came of something. */
+export const aloud = signal<string>('');
 
 /** The roads: asked for once they're wanted. */
 function useRoads(want: boolean): { roads: PhoneSide | null; lost: boolean; again: () => void } {
@@ -35,6 +41,7 @@ export default function Phone(_: ScreenProps) {
   useEffect(() => { if (on) line.look(); }, [on]); useEffect(() => { if (!on && tell !== undefined) line.away(tell === true); }, [on, tell]); useEffect(() => () => line.stop(), []);
   // (one that was told to go doesn't come back by itself, whatever its connection does)
   useEffect(() => { if (on && online.value && s.link === 'lost') line.look(); }, [online.value]);
+  useEffect(() => { beside.value = { line, roads, lost, again, lap, tell: tell === true, setTell, show }; }, [roads, lost, tell]); useEffect(() => () => { beside.value = null; aloud.value = ''; }, []);
   const extra = <>{sheet === 'settings' && <Settings tell={tell === true} setTell={setTell} buzz={buzz !== false} setBuzz={setBuzz} onSend={() => show('send')} onClose={() => show(null)} />}{sheet === 'send' && <Send onClose={() => show(null)} />}</>;
   if (there && s.frame) return <><Riding line={line} seen={s} frame={s.frame} how={how} now={now} roads={roads} lost={lost} again={again} lap={lap} alerts={alerts} buzz={buzz !== false} onSettings={() => show('settings')} />{extra}</>;
   return <><Away seen={s} gone={how === 'gone'} line={line} onSend={() => show('send')} tell={tell === true} setTell={setTell} />{extra}</>;
@@ -42,28 +49,20 @@ export default function Phone(_: ScreenProps) {
 
 /* ---- with no ride to show ---- */
 function Away({ seen: s, gone, line, onSend, tell, setTell }: { seen: Seen; gone: boolean; line: PhoneLine; onSend: () => void; tell: boolean; setTell: (on: boolean) => void }) {
-  const off = !online.value, late = useLate(s.link === 'lost' || s.link === 'opening');
-  const [title, words, act] = s.link === 'many' ? ['This phone was let go', 'More phones were opened beside your ride than it can show. This was the first of them.', <Button kind="go" onClick={() => line.look()}>Use this one</Button>] as const
-    : s.link === 'signed-out' ? ['You’re signed out', 'Sign in again to see your ride here. It goes on without this phone.', <Button kind="go" href="/">Sign in</Button>] as const
-    : off ? ['You’re offline', 'Your ride goes on without this phone. It’ll show up here again once you’re connected.', null] as const
-    : late ? ['InFlite can’t be reached', 'Your ride goes on without this phone. It’s being tried again.', null] as const
-    // (the screen it's on closes its line once it's stopped, so this is all that's known)
-    : gone && s.paused ? ['You paused your ride.', 'If you carry on, it’ll show up here by itself.', null] as const
-    : gone ? ['Your ride’s ended, or lost its connection.', 'If it goes on, it’ll show up here by itself.', null] as const
-    : ['Waiting for your ride.', 'Open Astra on your computer and it’ll show up here.', null] as const;
-  return <Stack><Title title="Second screen" back={{ label: 'Astra', href: '/astra' }} /><div role="status"><Empty title={title} action={act}>{words}</Empty></div>
-    {s.link !== 'signed-out' && <Rows><Row wrap title="Send a route to your ride" detail="It waits for you on your other screens." onOpen={onSend} /></Rows>}
+  const { title, words, act } = awaySaid(s, gone, !online.value, useLate(s.link === 'lost' || s.link === 'opening')), does = act && <Button kind="go" {...(act.href ? { href: act.href } : { onClick: () => line.look() })}>{act.label}</Button>;
+  return <Stack><Title title="Second screen" back={{ label: 'Astra', href: '/astra' }} /><div role="status"><Empty title={title} action={does}>{words}</Empty></div>
+    {s.link !== 'signed-out' && <Rows><Row wrap title={SEND.title} detail={SEND.detail} onOpen={onSend} /></Rows>}
     <Tell on={tell} set={setTell} /></Stack>;
 }
 /** Whether something's gone on for longer than a moment. */
-function useLate(on: boolean, ms = 6000): boolean { const [late, set] = useState(false); useEffect(() => { if (!on) return set(false); const t = setTimeout(() => set(true), ms); return () => clearTimeout(t); }, [on]); return on && late; }
+export function useLate(on: boolean, ms = 6000): boolean { const [late, set] = useState(false); useEffect(() => { if (!on) return set(false); const t = setTimeout(() => set(true), ms); return () => clearTimeout(t); }, [on]); return on && late; }
 
 /* ---- riding ---- */
 const FRESH = 700;
 function Riding({ line, seen, frame: f, how, now, roads, lost, again, lap, alerts, buzz, onSettings }: { line: PhoneLine; seen: Seen; frame: Frame; how: How; now: number; roads: PhoneSide | null; lost: boolean; again: () => void; lap: ReturnType<typeof laps>; alerts: { turn: ReturnType<PhoneSide['turnAlerts']>; wheel: ReturnType<PhoneSide['wheelAlerts']> } | null; buzz: boolean; onSettings: () => void }) {
   const doing = useDoing(), stopping = useDoing(), [note, tellNote] = useState<{ said: string } | null>(null), [page, turn] = useState(0), [far, setFar] = useState(false), [saying, speak] = useState(false), at = Math.max(0, now - seen.at), live = how === 'live';
   // (what came of something, over the readings for a moment: at the foot it would be on top of what's pressed next)
-  const tellAloud = (said: string) => tellNote({ said }); useEffect(() => { if (!note) return; const t = setTimeout(() => tellNote(null), 5000); return () => clearTimeout(t); }, [note]);
+  const tellAloud = (said: string) => tellNote({ said }); useEffect(() => { aloud.value = note?.said ?? ''; if (!note) return; const t = setTimeout(() => tellNote(null), 5000); return () => clearTimeout(t); }, [note]);
   const j = useMemo(() => roads?.junction(f) ?? null, [roads, f]), [met, meet] = useState('');
   useEffect(() => { lap.hear(f, seen.nth); if (!alerts) return; const turning = alerts.turn(seen.nth, f, at), wheel = alerts.wheel(seen.nth, f, at, now); if (turning && j) tellAloud(nextSaid(j)); if (wheel && !turning) tellAloud('The wheel in front is getting away'); const b = turning ?? wheel; if (b && buzz && canBuzz()) navigator.vibrate(b); }, [f]);
   // (one junction's buttons take another's place while a thumb's on its way down, so for a moment they can't be pressed)
@@ -89,14 +88,17 @@ const Junction = ({ j, value, disabled, onPick }: { j: NonNullable<ReturnType<Ph
 
 /* ---- this phone's own ---- */
 /** Being told of climbs and junctions with the phone locked. It's asked for only here, by the switch. */
-function Tell({ on, set }: { on: boolean; set: (on: boolean) => void }) {
-  const notes = useNotifying(), doing = useDoing(), able = notes.state, is = on && able === 'on', cannot = able && !['on', 'off', 'lost'].includes(able);
+export function useTell(on: boolean, set: (on: boolean) => void) {
+  const notes = useNotifying(), doing = useDoing(), able = notes.state, is = on && able === 'on', cannot = !!able && !['on', 'off', 'lost'].includes(able);
   const change = (to: boolean) => { if (!to) return set(false); void doing.run(async () => { const now = able === 'on' ? able : await notes.turn(true); if (now === 'on') set(true); }, 'on'); };
-  return <Stack gap={2}><Rows><Row wrap title="Tell me when this phone’s locked" detail={cannot ? notifyingSaid(able) : is ? 'Climbs and junctions come as notifications while you ride.' : 'Climbs and junctions, as notifications while you ride.'} end={cannot ? undefined : <Switch label="Tell me when this phone’s locked" on={doing.busy ? true : is} disabled={!able} onChange={change} />} /></Rows><Trouble of={doing.error} /></Stack>;
+  return { change, cannot, off: !able, on: doing.busy ? true : is, error: doing.error, title: 'Tell me when this phone’s locked', detail: cannot ? notifyingSaid(able!) : is ? 'Climbs and junctions come as notifications while you ride.' : 'Climbs and junctions, as notifications while you ride.' };
+}
+function Tell({ on, set }: { on: boolean; set: (on: boolean) => void }) {
+  const t = useTell(on, set); return <Stack gap={2}><Rows><Row wrap title={t.title} detail={t.detail} end={t.cannot ? undefined : <Switch label={t.title} on={t.on} disabled={t.off} onChange={t.change} />} /></Rows><Trouble of={t.error} /></Stack>;
 }
 const Settings = ({ tell, setTell, buzz, setBuzz, onSend, onClose }: { tell: boolean; setTell: (on: boolean) => void; buzz: boolean; setBuzz: (on: boolean) => void; onSend: () => void; onClose: () => void }) => <Sheet title="This phone" onClose={onClose}><Stack>
   <Tell on={tell} set={setTell} />{canBuzz() && <Rows><Row wrap title="Buzz before a junction" detail={`At ${near(150)}, and again just before it. Also when the wheel in front gets away.`} end={<Switch label="Buzz before a junction" on={buzz} onChange={setBuzz} />} /></Rows>}
-  <Rows><Row wrap title="Send a route to your ride" detail="It waits for you on your other screens." onOpen={onSend} /></Rows></Stack></Sheet>;
+  <Rows><Row wrap title={SEND.title} detail={SEND.detail} onOpen={onSend} /></Rows></Stack></Sheet>;
 
 /** One route at a time waits, for ten minutes, wherever this person opens Astra next. */
 function Send({ onClose }: { onClose: () => void }) {
@@ -107,7 +109,7 @@ function Send({ onClose }: { onClose: () => void }) {
     catch (e) { if (failed(e).code !== 'changed_elsewhere') throw e; const { next } = await call('astra.next'); if (!next) { await call('astra.next.send', { body: { route, dir: 1 } }); done(route); } else clash({ route, id: next.id }); }
   }, route);
   const name = (id: string) => roads?.routeName(id) ?? 'your route';
-  return <Sheet title="Send a route to your ride" onClose={onClose} footer={sent ? <Button kind="go" onClick={onClose}>Done</Button> : undefined}><Stack>
+  return <Sheet title={SEND.title} onClose={onClose} footer={sent ? <Button kind="go" onClick={onClose}>Done</Button> : undefined}><Stack>
     {sent ? <Banner>{`Sent. It’s waiting on your other screens for 10 minutes.`}</Banner> : there ? <><Text>Another route’s waiting already. Send this one instead?</Text><Line><Button kind="go" disabled={!!doing.busy} onClick={() => send(there.route, there.id)}>{`Send ${name(there.route)}`}</Button><Button onClick={() => clash(null)}>Leave it</Button></Line></>
       : lost ? <Banner action={<Button onClick={again}>Try again</Button>}>The routes didn’t arrive.</Banner> : !roads ? <Text tone="mut">Fetching the routes</Text>
       : <Rows>{roads.routes.map((r) => <Row key={r.id} title={r.name} detail={doing.busy === r.id ? 'Sending' : r.kind} onOpen={() => send(r.id)} />)}</Rows>}

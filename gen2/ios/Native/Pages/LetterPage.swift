@@ -14,7 +14,8 @@ struct LetterPage: View {
   private var isLetter: Bool { paper.parts.contains { $0.id.hasPrefix("from:") } }
 
   var body: some View {
-    if isLetter { letter } else { PaperPage(paper) }
+    // (one that’s being written in answer is written as a new one is)
+    if isLetter { letter } else if LetterWritten(paper.parts) != nil { WriteMailPage(paper) } else { PaperPage(paper) }
   }
 
   private var letter: some View {

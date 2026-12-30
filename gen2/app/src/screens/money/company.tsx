@@ -7,37 +7,43 @@ import type { AnswerOf } from '@inflite/contract';
 import { did, failed, items, kept, me, online, useRoute } from '../../data.ts'; import { closePane, go, useTitle } from '../../router.ts';
 import { useNow } from '../../parts/now.ts'; import { Failed, Gone, Ready } from '../../parts/state.tsx'; import { Kept, LookOnly, MoveSheet, useWhyNot } from '../../parts/where.tsx'; import { Because, History } from '../../parts/why.tsx'; import { ago, coins, count, dateName, dayAt, money } from '../../parts/words.ts';
 import { HoldingSheet, follow, learn, pathOf, spent } from './add.tsx'; import { AlertSheet, alertSaid, ownAlert } from './alert.tsx'; import { useAgain } from './invest.tsx'; import { FormSheet } from './sheets.tsx'; import { TradeSheet } from './trade.tsx';
-import { EXPLAINED, accountOf, gainOf, manySaid, moveSaid, priceLine, pricedSaid, shareSaid, sidePrice, whatSaid, type Over } from './held.ts';
+import { EXPLAINED, accountOf, boughtIn, gainOf, manySaid, moveSaid, partOf, priceLine, pricedSaid, sidePrice, whatSaid, type Over } from './held.ts';
 import { askew, cameTo, many, ordered, pooled, priceSaid, quotedOf, short, splitAsk, splitName, splitPatch, tradeSaid, type Trade } from './trades.ts';
 import { ageSaid, holdingsOf, isCash, isSold, watchingOf, type Answer, type Cash, type Holding } from './sums.ts';
 
-type Told = AnswerOf<'money.company'>; type Doing = { is: 'buy' | 'sell' | 'change' | 'own' | 'alert' | 'share' | 'history' | 'remove' } | { is: 'trade'; id: string };
+export type Told = AnswerOf<'money.company'>; type Doing = { is: 'buy' | 'sell' | 'change' | 'own' | 'alert' | 'share' | 'history' | 'remove' } | { is: 'trade'; id: string };
 export default function Company({ id, symbol }: { id?: string; symbol?: string }) {
   const all = useRoute('money.get', {}), wants = symbol?.trim().toUpperCase();
   return <Ready of={all} what="This investment" lines={6}>{(m) => {
-    const mine = m.kept.filter(isCash).filter((i) => i.data.kind === 'holding' || i.data.kind === 'watch'), item = id ? mine.find((i) => i.id === id) : wants ? mine.filter((i) => i.data.symbol === wants).sort((a, b) => Number(isSold(a)) - Number(isSold(b)) || Number(b.data.kind === 'holding') - Number(a.data.kind === 'holding'))[0] : undefined, symbolOf = item ? item.data.symbol : wants;
-    if (!item && !wants) return <Gone what="That investment" href="/money/held" back="Go to Investments" />; const every = holdingsOf(m, !online.value), of = [...every, ...watchingOf(m)].find((h) => item ? h.item?.id === item.id : h.symbol === symbolOf);
+    const x = whichOf(m, id, wants, !online.value); if (!x) return <Gone what="That investment" href="/money/held" back="Go to Investments" />; const { item, of, every, symbol: symbolOf } = x;
     return symbolOf ? <Priced key={symbolOf} m={m} item={item} of={of} all={every} symbol={symbolOf} /> : <Written item={item!} of={of} all={every} />;
   }}</Ready>;
 }
 
+/** Which of theirs it is, by its item or else by its symbol, and everything they hold. Null: there's no such one, and nothing to look up. */
+export function whichOf(m: Answer, id: string | undefined, wants: string | undefined, away: boolean): { item?: Cash; of?: Holding; every: Holding[]; symbol?: string } | null {
+  const mine = m.kept.filter(isCash).filter((i) => i.data.kind === 'holding' || i.data.kind === 'watch'), item = id ? mine.find((i) => i.id === id) : wants ? mine.filter((i) => i.data.symbol === wants).sort((a, b) => Number(isSold(a)) - Number(isSold(b)) || Number(b.data.kind === 'holding') - Number(a.data.kind === 'holding'))[0] : undefined, symbol = item ? item.data.symbol : wants;
+  if (!item && !wants) return null; const every = holdingsOf(m, away); return { item, symbol, every, of: [...every, ...watchingOf(m)].find((h) => item ? h.item?.id === item.id : h.symbol === symbol) };
+}
+
 /* ---- what every one of them has ---- */
+/** What taking one away is asked with, and doing it. */
+export const removeAsk = (item: Cash) => { const held = item.data.kind === 'holding'; return { title: held ? `Remove ${item.title}?` : `Stop following ${item.title}?`, label: held ? 'Remove it' : 'Stop following', detail: `${held ? 'It goes from your investments, with what you’ve bought and sold of it. If you’ve sold it all, add a sale instead, and what it paid you is kept.' : 'It goes from what you follow, with any alert on it.'}${item.space === 'me' ? '' : ' It goes for everyone who shares it.'} You can undo it afterwards.` }; };
+export const removeIt = (item: Cash): void => { try { did(item.data.kind === 'holding' ? `“${item.title}” is removed` : `You’re not following “${item.title}” any more`, items.remove(item.id)); closePane(); } catch (e) { say(failed(e).message); } };
+/** Follows one that isn't theirs, and goes to it. */
+export const followIt = (symbol: string, c: Told | undefined): void => { try { const n = follow({ symbol, name: c?.name ?? symbol, quoted: c?.quoted }); go(pathOf({ item: n, symbol }), { replace: true, still: true }); } catch (e) { say(failed(e).message); } };
 /** The sheets, and what's behind its menu. */
 function useDoing(item: Cash | undefined, now: number | null, quoted: string, symbolIs: string, name: string, /** what it's known to be sold in */ sells?: string | null) {
   const [doing, set] = useState<Doing | null>(null), fixed = useWhyNot(item), older = item?.source === 'gen1-markets', shut = () => set(null), held = item?.data.kind === 'holding', symbol = item?.data.symbol, own = item ? boughtIn(item.data, quoted) : quoted, each = own === quoted ? now : null;
-  const remove = () => { try { did(held ? `“${item!.title}” is removed` : `You’re not following “${item!.title}” any more`, items.remove(item!.id)); closePane(); } catch (e) { say(failed(e).message); } shut(); }, trade = doing?.is === 'trade' ? item?.data.trades?.find((t) => t.id === doing.id) : undefined;
+  const remove = () => { removeIt(item!); shut(); }, asks = item && doing?.is === 'remove' ? removeAsk(item) : undefined, trade = doing?.is === 'trade' ? item?.data.trades?.find((t) => t.id === doing.id) : undefined;
   const more: MenuItem[] = !item ? [] : [...(fixed || !held || isSold(item) ? [] : [{ label: 'Change', glyph: 'edit' as const, onPick: () => set({ is: 'change' }) }]), ...(fixed || older ? [] : [{ label: 'Share with a space', glyph: 'people' as const, onPick: () => set({ is: 'share' }) }]), { label: 'Its history', glyph: 'clock', onPick: () => set({ is: 'history' }) }, ...(fixed ? [] : [{ label: held ? 'Remove' : 'Stop following', glyph: 'bin' as const, onPick: () => set({ is: 'remove' }) }])];
   const sheet = !doing ? null : doing.is === 'own' ? <HoldingSheet item={item} pick={item ? undefined : { symbol: symbolIs, name }} now={now} sells={sells} onClose={shut} onDone={(id) => { if (!item) go(pathOf({ item: { id }, symbol: symbolIs }), { replace: true, still: true }); }} /> : !item ? null
     : doing.is === 'buy' || doing.is === 'sell' ? <TradeSheet item={item} sale={doing.is === 'sell'} now={each} quoted={own} onClose={shut} /> : doing.is === 'trade' ? trade ? <TradeSheet key={trade.id} item={item} was={trade} now={each} quoted={own} onClose={shut} /> : null
     : doing.is === 'change' ? symbol ? <HoldingSheet item={item} now={now} sells={sells} onClose={shut} /> : <FormSheet form="holding" item={item} onClose={shut} /> : doing.is === 'alert' ? <AlertSheet item={item} now={now} quoted={quoted} sells={sells} onClose={shut} /> : doing.is === 'share' ? <MoveSheet item={item} onClose={shut} /> : doing.is === 'history' ? <Past item={item} onClose={shut} />
-    : <Sheet title={held ? `Remove ${item.title}?` : `Stop following ${item.title}?`} onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" onClick={remove}>{held ? 'Remove it' : 'Stop following'}</Button></>}><Text>{`${held ? 'It goes from your investments, with what you’ve bought and sold of it. If you’ve sold it all, add a sale instead, and what it paid you is kept.' : 'It goes from what you follow, with any alert on it.'}${item.space === 'me' ? '' : ' It goes for everyone who shares it.'} You can undo it afterwards.`}</Text></Sheet>;
+    : <Sheet title={asks!.title} onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" onClick={remove}>{asks!.label}</Button></>}><Text>{asks!.detail}</Text></Sheet>;
   return { set, fixed, older, more, sheet };
 }
-/** Buys and sales that are there already stay in the money they were written in. */
-const boughtIn = (d: Cash['data'], quoted: string) => d.trades?.length && d.quoted ? d.quoted : quoted;
-function Past({ item, onClose }: { item: Cash; onClose: () => void }) { const of = useRoute('items.get', { params: { id: item.id } }); return <Sheet title="Its history" onClose={onClose}><Ready of={of} what="Its history" empty={(d) => !d.history.length} none={<Text>Nothing has changed since it was added.</Text>}>{(d) => <History entries={d.history} label={null} few={20} onUndone={() => { void of.refresh(); }} />}</Ready></Sheet>; }
-/** How much of all they hold it is: "12%", "Under 1%". */
-const partOf = (h: Holding | undefined, all: Holding[]) => { const total = all.filter((x) => x.currency === h?.currency).reduce((n, x) => n + (x.value ?? 0), 0); return h?.value && total > h.value ? shareSaid(h.value / total) : ''; };
+export function Past({ item, onClose }: { item: Cash; onClose: () => void }) { const of = useRoute('items.get', { params: { id: item.id } }); return <Sheet title="Its history" onClose={onClose}><Ready of={of} what="Its history" empty={(d) => !d.history.length} none={<Text>Nothing has changed since it was added.</Text>}>{(d) => <History entries={d.history} label={null} few={20} onUndone={() => { void of.refresh(); }} />}</Ready></Sheet>; }
 
 /* ---- one with a price ---- */
 function Priced({ m, item, of, all, symbol }: { m: Answer; item?: Cash; of?: Holding; all: Holding[]; symbol: string }) {
@@ -54,7 +60,7 @@ function Priced({ m, item, of, all, symbol }: { m: Answer; item?: Cash; of?: Hol
       {item && !fixed && !older && c && <SplitAsked item={item} splits={c.splits} made={made} quoted={boughtIn(item.data, quoted)} name={name} />}
       {wrong && <Banner tone="bad">{askew(wrong, today)}</Banner>}
       <Drawn symbol={symbol} quoted={quoted} trades={d?.trades} open={session === 'open' || session === 'delayed'} />
-      {!owned && !fixed && <Line>{!item && <Button kind="go" onClick={() => { try { const n = follow({ symbol, name: c?.name ?? symbol, quoted: c?.quoted }); go(pathOf({ item: n, symbol }), { replace: true, still: true }); } catch (e) { say(failed(e).message); } }}>Follow</Button>}{buyable && <Button onClick={() => set({ is: 'own' })}>I own this</Button>}</Line>}
+      {!owned && !fixed && <Line>{!item && <Button kind="go" onClick={() => followIt(symbol, c)}>Follow</Button>}{buyable && <Button onClick={() => set({ is: 'own' })}>I own this</Button>}</Line>}
       {(theirs || sold) && <Yours of={of} item={item} all={all} sold={sold} price={price} quoted={quoted} act={!item || fixed ? null : older ? <Button onClick={() => set({ is: 'change' })}>Change</Button> : <><Button kind={sold ? undefined : 'go'} onClick={() => set({ is: 'buy' })}>Add a buy</Button>{!sold && <Button onClick={() => set({ is: 'sell' })}>Add a sale</Button>}</>} />}
       {older && !fixed && <Text size={2} tone="mut">This is still kept in the older InFlite. How many you have and what they cost can be changed here, and the rest of it once your investments have moved.</Text>}
       {!item && of && <Text size={2} tone="mut">This comes from the older InFlite, and is changed there until your investments have moved.</Text>}
@@ -92,11 +98,14 @@ function Trades({ all, quoted, onOpen }: { all: Trade[]; quoted: string; onOpen?
   return <div><Label>Buys and sales</Label><Rows>{seen.map((t) => { const n = cameTo(t, quoted); return <Row key={t.id} wrap title={tradeSaid(t, quoted)} detail={`${t.id === 'start' ? 'Since ' : ''}${dateName(t.on, today)}`} onOpen={onOpen && (() => onOpen(t.id))} end={n === null ? undefined : <Text as="span" size={2} num>{money(n, quoted)}</Text>} />; })}</Rows>{list.length > seen.length && <Button kind="plain" onClick={() => show(true)}>{`Show all ${list.length}`}</Button>}</div>;
 }
 /** A split since they bought it changes how many they have, which only they can say. No is remembered on this device. */
-function SplitAsked({ item, splits, made, quoted, name }: { item: Cash; splits: Told['splits']; made: string; quoted: string; name: string }) {
+export function useSplit(item: Cash | undefined, splits: Told['splits'], made: string, quoted: string, name: string): { says: string; yes: () => void; no: () => void } | null {
   const { today } = useNow(), [no, set] = useState<Record<string, string[]> | null>(null); useEffect(() => { void kept.get<Record<string, string[]>>('money.splits').catch(() => undefined).then((x) => set(x ?? {})); }, []);
-  const ask = no && splitAsk(item.data, made, splits, today, no[item.id]); if (!ask) return null; const own = ownAlert(item), told = own && (own.above !== undefined || own.below !== undefined);
+  const ask = item && no && splitAsk(item.data, made, splits, today, no[item.id]); if (!ask) return null; const own = ownAlert(item), told = own && (own.above !== undefined || own.below !== undefined);
   const yes = () => { try { did(`You have ${many(ask.now)} now${told ? `, and the prices in your alert are ${ask.times >= 1 ? `divided by ${many(ask.times)}` : 'changed to match'} too` : ''}`, items.change(item.id, { data: splitPatch(item.data, ask, made, quoted, me.value?.account ?? '') })); } catch (e) { say(failed(e).message); } };
-  return <Banner action={<Line gap={2}><Button onClick={yes}>Yes</Button><Button onClick={() => { const next = { ...no, [item.id]: [...no[item.id] ?? [], ask.on] }; set(next); void kept.set('money.splits', next).catch(() => {}); }}>No</Button></Line>}>{`${name} split ${splitName(ask.times)} on ${dateName(ask.on, today)}. Did your ${many(ask.was)} become ${many(ask.now)}?`}</Banner>;
+  return { says: `${name} split ${splitName(ask.times)} on ${dateName(ask.on, today)}. Did your ${many(ask.was)} become ${many(ask.now)}?`, yes, no: () => { const next = { ...no, [item.id]: [...no[item.id] ?? [], ask.on] }; set(next); void kept.set('money.splits', next).catch(() => {}); } };
+}
+function SplitAsked({ item, splits, made, quoted, name }: { item: Cash; splits: Told['splits']; made: string; quoted: string; name: string }) {
+  const ask = useSplit(item, splits, made, quoted, name); return ask && <Banner action={<Line gap={2}><Button onClick={ask.yes}>Yes</Button><Button onClick={ask.no}>No</Button></Line>}>{ask.says}</Banner>;
 }
 
 /* ---- what's known of it ---- */

@@ -1,7 +1,7 @@
 // Every page the iPhone app has none of its own made for is read off the web's (app/src/native/reader.ts): what's on it, what's typed in it, and whatever
 // opens over it. With a pretend app, and a real household.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Browser, Page } from 'playwright'; import type { Act, Paper, Part, Row } from '../../app/src/native/paper.ts';
+import type { Browser, Page } from 'playwright'; import type { Actor, RouteName, ServiceBinding } from '@inflite/contract'; import type { Act, Paper, Part, Row } from '../../app/src/native/paper.ts';
 import { launch } from '../../tools/browser.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 
@@ -20,6 +20,11 @@ const named = (x: Paper, label: string): Act => { const a = acts(x).find((y) => 
 for (const at of ['/bin', '/new', '/search', '/month', '/people/{nanPerson}', '/item/{dental}', '/list/{shopping}', '/file/{warranty}', '/trip/{lisbon}', '/space/{home}', '/mail/box/sent', '/money/payments', '/fitness/progress', '/fitness/plan', '/fitness/workouts', '/settings/you', '/settings/notifications', '/settings/connections', '/about']) test(`${at} is read as it is`, { timeout: 40_000 }, async () => {
   const to = at.replace(/\{(\w+)\}/, (_, n: string) => n === 'nanPerson' ? c.ids.tomPerson : (c.ids as unknown as Record<string, string>)[n]!); await go(to); const x = await paper(to), json = JSON.stringify(x); assert.ok(x.title.trim() && x.parts.length, json.slice(0, 600)); assert.doesNotMatch(json, /undefined|\[object|NaN|Invalid Date/);
   const ids = all(x.parts).map((y) => y.id); assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'the same id twice'); const r = rows(x).map((y) => y.id); assert.deepEqual(r.filter((id, i) => r.indexOf(id) !== i), [], 'the same row twice'); assert.deepEqual(c.maya.device.errors.splice(0), []);
+});
+test('what an assistant suggests says its title once, and what to heed is a warning', { timeout: 40_000 }, async () => {
+  const as = { account: c.maya.account, name: c.maya.name, role: 'owner', via: 'app', access: 'app_claude', scopes: ['day:read', 'items:read', 'plans:write'], fresh: false, zone: 'Europe/London', app: 'Claude', known: true, mailed: true, acts: 'ask' } as Actor, ask = async (route: RouteName, actor: Actor, body: object) => { const r = await (await s.mf.getWorker('core') as unknown as ServiceBinding).call({ route, actor, params: {}, query: {}, body, request: 'req_claude', origin: '' } as unknown as Parameters<ServiceBinding['call']>[0]); assert.ok(r.ok, JSON.stringify(r)); return r.body as { id: string; open: string }; };
+  const job = `/ask/job/${(await ask('jobs.suggest', { ...as, via: 'system' }, { name: 'Pay the bills', say: 'Every Friday.', days: [5], at: '18:00', client: 'cl_claude', mailed: true })).id}`, like = (await ask('likes.suggest', as, { say: 'Lunch before one' })).open.replace(/^https?:\/\/[^/]+/, '');
+  for (const at of [job, like]) { await go(at); const x = await paper(at, (y) => all(y.parts).some((q) => q.k === 'input')); assert.ok(x.parts.some((q) => q.k === 'note' && q.bad && /read Mail/.test(q.text)), JSON.stringify(x)); assert.ok(!all(x.parts).some((q) => (q.k === 'say' || q.k === 'head') && q.text === x.title), JSON.stringify(x)); }
 });
 test('a switch is pressed, and stays', { timeout: 40_000 }, async () => {
   const at = '/settings/notifications'; await go(at); const x = await paper(at, (y) => rows(y).some((r) => r.turn && !r.turn.off)), r = rows(x).find((y) => y.turn && !y.turn.off)!; await press(at, r.turn!.id, 'on'); await paper(at, (y) => rows(y).find((z) => z.turn?.id === r.turn!.id)?.turn?.on === !r.turn!.on); await press(at, r.turn!.id, 'on'); await paper(at, (y) => rows(y).find((z) => z.turn?.id === r.turn!.id)?.turn?.on === r.turn!.on);

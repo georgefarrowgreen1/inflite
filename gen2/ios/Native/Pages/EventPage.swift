@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// One of Astra’s events. Where the page is read off the web’s own, it’s laid out as any other is.
+/// One ride or race with others: how long there is, over its own hills, whoever’s in it, and how it stands once it’s on.
 struct EventPage: View {
   private let paper: Paper
 
   init(_ paper: Paper) { self.paper = paper }
 
-  var body: some View { PaperPage(paper) }
+  var body: some View { StudioEvents(paper: paper) }
 }

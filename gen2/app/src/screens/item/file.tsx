@@ -67,8 +67,10 @@ function factsIn(item: AFile, folder: Item | null | undefined, here: Here['state
 
 /* ---- what's in it ---- */
 const NOT_HERE = 'This one can’t be shown here. Download it to open it.';
+/** Why it can't be opened just now, with no connection. */
+export const awaySaid = (here: Here['state'] | null) => `The file itself needs a connection. ${here === 'full' ? 'There isn’t room to keep it on this device yet.' : here ? 'It’ll open here once it’s on this device.' : canKeep.value ? 'Choose “Keep on this device”, and once you’re online again it’ll open here without one.' : 'What InFlite knows about it is here.'}`;
 function Inside({ item, here, onOpen }: { item: AFile; here: Here['state'] | null; onOpen: () => void }) {
-  if (!inReach(item)) return <Text tone="mut">{`The file itself needs a connection. ${here === 'full' ? 'There isn’t room to keep it on this device yet.' : here ? 'It’ll open here once it’s on this device.' : canKeep.value ? 'Choose “Keep on this device”, and once you’re online again it’ll open here without one.' : 'What InFlite knows about it is here.'}`}</Text>;
+  if (!inReach(item)) return <Text tone="mut">{awaySaid(here)}</Text>;
   const src = shownAt(item), how = showsAs(item.data.mime); if (!src) return <Waiting lines={3} label="Opening the file" />;
   if (isWords(item.data.mime, item.title)) return (item.data.size ?? 0) > LONGEST ? how ? null : <Text tone="mut">It’s too long to read here. Download it to open it.</Text> : <Words item={item} />;
   // (pages are read in a tab of their own, which its main button opens: a browser's viewer, with its own tools, never goes inside this)

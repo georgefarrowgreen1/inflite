@@ -4,9 +4,11 @@
 import { pathOf, wayOf } from './path.ts';
 import { chartOf, done, mapped } from './chart.ts';
 import { ENGINE, enginePart, setsOff, type Tools } from './engine.ts';
+import { rest8 } from './here.ts';
 import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
+import { NOTES, noted } from './tidy.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
@@ -21,7 +23,7 @@ const unseen = (e: Element) => has(e, 'i-sr') || (e as HTMLElement).offsetWidth 
 /** What's written in it, as it's seen. */
 export function said(e: Node | null | undefined): string {
   if (!e) return ''; let out = '';
-  const go = (n: Node) => { for (const c of n.childNodes) { if (c.nodeType === 3) out += c.textContent; else if (c instanceof Element && !(c instanceof SVGElement) && !has(c, 'i-sr') && !(c as HTMLElement).hidden) { const block = c.matches(`${BLOCK}, br, small, dt, dd, li`); if (block) out += ' '; go(c); if (block) out += ' '; } } };
+  const go = (n: Node) => { for (const c of n.childNodes) { if (c.nodeType === 3) out += c.textContent; else if (c instanceof Element && !(c instanceof SVGElement) && !c.matches('.i-sr, .i-reach-mark') && !(c as HTMLElement).hidden) { const block = c.matches(`${BLOCK}, br, small, dt, dd, li`); if (block) out += ' '; go(c); if (block) out += ' '; } } };
   if (e.nodeType === 3) out = e.textContent ?? ''; else go(e); return tidy(out);
 }
 /** What it's called: by its label, or its words, or what only a screen reader's told. */
@@ -84,7 +86,7 @@ export function read(root: Element, eyes: Eyes): Read {
   function* texts(e: Element): Generator<string> {
     for (const c of e.childNodes) {
       if (c.nodeType === 3) { const t = tidy(c.textContent ?? ''); if (t) yield t; continue; } if (!(c instanceof Element) || c instanceof SVGElement || unseen(c)) continue;
-      if (c.matches('.i-av, .i-tile, .i-later, .i-pop') || !e.matches(PRESS) && c.matches(PRESS) && !has(c, 'i-open') || c.matches(FIELD)) continue;
+      if (c.matches('.i-av, .i-tile, .i-later, .i-pop, .i-reach-mark') || !e.matches(PRESS) && c.matches(PRESS) && !has(c, 'i-open') || c.matches(FIELD)) continue;
       if (![...c.children].some((x) => !(x instanceof SVGElement) && x.matches(`${BLOCK}, small, span, b, dt, dd, li, time, i`))) { const t = said(c); if (t) yield t; } else yield* texts(c);
     }
   }
@@ -168,7 +170,7 @@ export function read(root: Element, eyes: Eyes): Read {
 
   function part(e: Element): Part[] {
     if (e !== own && has(e, 'i-title') && !unseen(e)) { const t = said(e.querySelector('h1')), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return t ? [{ id: id('head', t), k: 'head', text: t, ...(its.length ? { acts: its } : {}) }] : acts(its); }
-    if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
+    if (unseen(e) || e === own || e.matches('.i-slim, .i-back, .i-reach-mark, .i-live, .i-pop, .i-dock, .i-side, script, style, template, input[type="file"], hr')) return [];
     // (the app has its own bold, lists and links over its keyboard)
     if (e.matches('.i-library-tool') && STYLES.test(called(e))) return [];
     if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
@@ -199,7 +201,7 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches('dl')) return list([...e.querySelectorAll('dt')].filter((d) => !unseen(d)).map((d) => { const v = d.nextElementSibling, name = said(d), to = v?.querySelector(PRESS), text = v ? tidy([...texts(v)].join(' ')) || said(v) : '', href = to ? inside(to) : undefined; return { id: id('fact', name), title: name, ...(text.length > 28 ? { detail: text } : text ? { end: text } : {}), ...(href ? { href } : to ? { press: can('open', name, press(to)) } : {}) }; }));
     if (e.matches('.i-figs, .i-fig')) return [{ id: id('figures', said(e)), k: 'figures', items: (has(e, 'i-fig') ? [e] : [...e.querySelectorAll('.i-fig')]).map((f) => ({ value: said(f.querySelector('b')), label: said(f.querySelector('span')) })) }];
     if (has(e, 'i-empty')) { const its = [...e.querySelectorAll(PRESS)].map(act), t = said(e.querySelector('b')); return [{ id: id('none', t), k: 'none', title: t, ...(e.querySelector('p') ? { text: said(e.querySelector('p')) } : {}), ...(its.length ? { acts: its } : {}) }]; }
-    if (has(e, 'i-banner')) { const t = said(e.querySelector('span')) || said(e), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return [{ id: id('note', t), k: 'note', text: t, ...(e.getAttribute('data-tone') === 'bad' ? { bad: true } : {}), ...(its.length ? { acts: its } : {}) }]; }
+    if (e.matches(NOTES)) { const t = has(e, 'i-banner') && said(e.querySelector('span')) || said(e), its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act); return [{ id: id('note', t), ...noted(e, t, its) }]; }
     if (e.matches('.i-progress, progress')) { const p = (e.matches('progress') ? e : e.querySelector('progress')) as HTMLProgressElement | null, t = p?.getAttribute('aria-label') ?? said(e), more = p?.getAttribute('aria-valuetext'); return [{ id: id('going', t), k: 'going', label: t, ...(p && p.position >= 0 ? { part: p.position } : {}), ...(more ? { said: more } : {}) }]; }
     if (has(e, 'i-b1-copy')) { const code = said(e.querySelector('code')), its = [...e.querySelectorAll('button')].map(act), hint = said(e.querySelector('p')); return [{ id: id('code', code), k: 'code', label: said(e.querySelector('span')), text: code, ...(hint ? { hint } : {}), ...(its.length ? { acts: its } : {}) }]; }
     if (has(e, 'i-fold') || e.matches('details')) { const b = e.querySelector('.i-fold-b, summary'), open = b?.getAttribute('aria-expanded') === 'true' || (e as HTMLDetailsElement).open === true, t = b ? said(b) : ''; return [{ id: id('fold', t), k: 'fold', label: t, open, press: can('fold', t, () => (b as HTMLElement | null)?.click()), parts: open ? inner(e).filter((p) => !(p.k === 'acts' && p.acts.every((a) => a.label === t))) : [] }]; }
@@ -228,6 +230,8 @@ export function read(root: Element, eyes: Eyes): Read {
 
   const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2') ?? root.querySelector('h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
   const says = dialog ? '' : said(its?.querySelector(':scope > p')); if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
-  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools ? part(c) : inner(c)) add(parts, p); const off = tools && setsOff(root); return { title, parts, acts: off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [], does, waiting, lost }; }
+  if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools ? part(c) : inner(c)) add(parts, p); const off = tools && setsOff(root), sets = off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [];
+    // (the garage has it at its foot, in an app that draws that as a page of its own)
+    if (sets.length && rest8() && parts.some((p) => p.k === 'model')) return { title, parts: [...parts, { id: 'foot', k: 'acts', acts: sets }], acts: [], does, waiting, lost }; return { title, parts, acts: sets, does, waiting, lost }; }
   return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };
 }

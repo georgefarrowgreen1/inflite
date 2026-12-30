@@ -22,7 +22,7 @@ import { go, useTitle, type ScreenProps } from '../../router.ts';
 type From = Gone['of'];
 interface Asked { kind?: Exclude<Sort, 'mail'>; q?: string }
 interface Got { rows: Gone[]; next: string | null; error?: CallFailed; again?: () => void }
-const things = (rows: Extract<Gone, { of: 'thing' }>['row'][]): Gone[] => rows.map((row) => ({ of: 'thing', row })), letters = (rows: Extract<Gone, { of: 'letter' }>['row'][]): Gone[] => rows.map((row) => ({ of: 'letter', row }));
+export const things = (rows: Extract<Gone, { of: 'thing' }>['row'][]): Gone[] => rows.map((row) => ({ of: 'thing', row })), letters = (rows: Extract<Gone, { of: 'letter' }>['row'][]): Gone[] => rows.map((row) => ({ of: 'letter', row }));
 /** One page after another of either list, each asked for where the one before it ends now. */
 function Page({ of, ask, cursor, left, n, onPage }: { of: From; ask: Asked; cursor: string; left: number; n: number; onPage: (of: From, n: number, got: Got | null) => void }) {
   const o = { hold: true, keep: !ask.q }, a = useRoute('bin.list', of === 'thing' ? { query: { ...ask, cursor } } : null, o), b = useRoute('mail.list', of === 'letter' ? { query: { box: 'bin', q: ask.q, cursor } } : null, o), error = of === 'thing' ? a.error : b.error, next = (of === 'thing' ? a.data : b.data)?.next;
@@ -31,10 +31,10 @@ function Page({ of, ask, cursor, left, n, onPage }: { of: From; ask: Asked; curs
 }
 
 /** (what's held over from the question before is no answer to this one, once this one couldn't be answered) */
-const its = <T,>(r: Read<T>): Read<T> => r.error && !r.at ? { ...r, data: undefined, waiting: false } : r;
-const areas = (...of: Service[]) => { if (of.includes('core')) void items.fetch(); return refresh((_, s) => of.includes(s)); };
-const forGood = async (g: Gone): Promise<void> => { try { await (g.of === 'letter' ? call('mail.erase', { params: { id: g.row.id } }) : call('bin.remove', { params: { id: g.row.id } })); } catch (e) { if (failed(e).code !== 'not_found') throw e; } };
-const opensAt = (g: Gone) => g.of === 'letter' ? `/mail/${encodeURIComponent(g.row.id)}` : hrefOf(g.row);
+export const its = <T,>(r: Read<T>): Read<T> => r.error && !r.at ? { ...r, data: undefined, waiting: false } : r;
+export const areas = (...of: Service[]) => { if (of.includes('core')) void items.fetch(); return refresh((_, s) => of.includes(s)); };
+export const forGood = async (g: Gone): Promise<void> => { try { await (g.of === 'letter' ? call('mail.erase', { params: { id: g.row.id } }) : call('bin.remove', { params: { id: g.row.id } })); } catch (e) { if (failed(e).code !== 'not_found') throw e; } };
+export const opensAt = (g: Gone) => g.of === 'letter' ? `/mail/${encodeURIComponent(g.row.id)}` : hrefOf(g.row);
 
 export default function TheBin({ query, pane }: ScreenProps) {
   const mails = useMayMail(), asks = sortOf(query.kind), sort = !mails && asks === 'mail' ? undefined : asks, [q, setQ] = useState(''), words = useSettled(q.trim().slice(0, 100)), finds = online.value ? words : '', narrow = useNarrow(), { nameOf } = useSpaces(), { zone, now } = useNow(), around = { zone, now, placeOf: nameOf }; useTitle('Bin');
@@ -97,9 +97,9 @@ function Chosen({ of, back, onSure }: { of: Gone[]; back: (of: Gone[]) => Promis
   const { busy, run, error, clear } = useDoing(); useEffect(() => { if (error) { say(error.message); clear(); } }, [error]);
   return <><Button kind="go" disabled={!of.length || !!busy} onClick={() => { void run(() => back(of)); }}>{busy ? 'Putting back' : 'Put back'}</Button><Button kind="bad" disabled={!of.some(isMine) || !!busy || !online.value} onClick={onSure}>Remove for good</Button></>;
 }
-const isMine = (g: Gone) => g.of === 'letter' || g.row.mine;
+export const isMine = (g: Gone) => g.of === 'letter' || g.row.mine;
 /** One of them: what it was, and what can be done with it. */
-function OneSheet({ g, with: all, says, back, onSure, onClose }: { g: Gone; with: Gone[]; says: string; back: (of: Gone[]) => Promise<void>; onSure: () => void; onClose: () => void }) {
+export function OneSheet({ g, with: all, says, back, onSure, onClose }: { g: Gone; with: Gone[]; says: string; back: (of: Gone[]) => Promise<void>; onSure: () => void; onClose: () => void }) {
   const { zone, now } = useNow(), { nameOf } = useSpaces(), { busy, error, run } = useDoing(), today = dayAt(zone, now), shared = g.of === 'thing' && g.row.space !== 'me', on = (at: string | number) => `${cap(dayShort(dayAt(zone, at), today))} at ${timeAt(zone, at)}`, off = !!busy;
   const who = g.of === 'thing' ? g.row.who ? ` by ${g.row.who}` : shared ? ' by you' : '' : '', facts: [string, ComponentChildren][] = g.of === 'letter' ? [['What it was', `Mail${g.row.from ? ` ${/^To /.test(g.row.from) ? plain(g.row.from).replace(/^To/, 'to') : `from ${plain(g.row.from)}`}` : ''}`], ...(g.row.was ? [['Where it was', cap(g.row.was)] as [string, string]] : []), ...(g.row.binned ? [['Removed', on(g.row.binned)] as [string, string]] : [])]
     : [['What it was', [kindName(g.row), !g.row.sealed && g.row.type === 'document' && g.row.kind !== 'folder' && g.row.detail].filter(Boolean).join(', ')], ['Where it was', [g.row.folder, shared ? nameOf(g.row.space) : !g.row.folder && 'Yours alone'].filter(Boolean).join(', in ')], ['Removed', `${on(g.row.removed)}${who}`]];
@@ -109,7 +109,7 @@ function OneSheet({ g, with: all, says, back, onSure, onClose }: { g: Gone; with
     {all.length > 1 && <Button wide disabled={off} onClick={() => { void run(() => back(all), 'all'); }}>{busy === 'all' ? 'Putting them back' : `Put back all ${all.length} removed together`}</Button>}<Away /></Stack></Sheet>;
 }
 /** Nothing's gone for good without this. */
-function SureSheet({ of: all, erase, onClose }: { of: Gone[]; erase: (of: Gone[]) => Promise<void>; onClose: () => void }) {
+export function SureSheet({ of: all, erase, onClose }: { of: Gone[]; erase: (of: Gone[]) => Promise<void>; onClose: () => void }) {
   const of = all.filter(isMine), { spaces } = useSpaces(), { busy, error, run } = useDoing(), one = of.length === 1 && all.length === 1 ? of[0]! : null, files = of.filter((g) => g.of === 'thing' && g.row.kind === 'file').length, folders = of.filter((g) => g.of === 'thing' && g.row.inside > 0), inside = folders.reduce((n, g) => n + (g.of === 'thing' ? g.row.inside : 0), 0);
   // (what others put in a folder of a space this person doesn't run isn't theirs to remove)
   const others = folders.some((g) => g.of === 'thing' && g.row.space !== 'me' && spaces.find((s) => s.id === g.row.space)?.role !== 'owner'), it = of.length === 1 ? 'it' : 'them';
@@ -118,7 +118,7 @@ function SureSheet({ of: all, erase, onClose }: { of: Gone[]; erase: (of: Gone[]
     {of.length < all.length && <Text tone="mut">{`${count(all.length - of.length, 'thing')} you chose ${all.length - of.length === 1 ? 'was' : 'were'} added by others, so ${all.length - of.length === 1 ? 'it stays' : 'they stay'} until ${all.length - of.length === 1 ? 'its' : 'their'} 30 days are up.`}</Text>}<NeedsConnection>Removing for good needs a connection.</NeedsConnection></Stack></Sheet>;
 }
 /** All of it, whichever part was open: how many of each, and only what was there when this was opened. */
-function EmptySheet({ mails, onClose }: { mails: boolean; onClose: () => void }) {
+export function EmptySheet({ mails, onClose }: { mails: boolean; onClose: () => void }) {
   const things = useRoute('bin.list', { query: {} }), post = useRoute('mail.list', mails ? { query: { box: 'bin' } } : null), room = useRoute('files.room', {}, { fresh: 5000 }), { busy, run } = useDoing(), [wrong, tell] = useState<CallFailed[]>([]), opened = useRef(Date.now()).current;
   useEffect(() => { void things.refresh(); }, []); useEffect(() => { if (mails) void post.refresh(); }, [mails]);
   // (it's about what was there when this was opened, by InFlite's own clock and never this device's: something removed on another device since isn't lost to a press that's about the rest)

@@ -1,0 +1,142 @@
+{
+ "at": "/settings/jobs",
+ "title": "Two things left for you",
+ "says": "From the jobs you’ve set up",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "acts": [
+  {
+   "id": "new",
+   "label": "Write your own",
+   "glyph": "plus",
+   "href": "/ask/job/new"
+  }
+ ],
+ "parts": [
+  {
+   "id": "left:run_week",
+   "k": "ticks",
+   "title": "Plan my week",
+   "says": "From Claude, ready since 07:00",
+   "href": "/ask/left/run_week",
+   "orb": true,
+   "rows": [
+    {
+     "id": "line:pln_week/1",
+     "title": "Add “Long ride”",
+     "detail": "Sunday 3 January, 10:00 to 13:00",
+     "glyph": "fitness",
+     "on": true
+    },
+    {
+     "id": "line:pln_week/2",
+     "title": "Add “Lunch with Priya”",
+     "detail": "Saturday 2 January, 13:00",
+     "glyph": "day",
+     "on": true
+    }
+   ],
+   "note": {
+    "title": "Claude’s note",
+    "text": "“Saturday’s wet until three, so the long ride’s on Sunday.”"
+   },
+   "foot": "InFlite wrote these lines itself, from what each would do. The note is Claude’s own words.",
+   "acts": [
+    {
+     "id": "keep",
+     "label": "Keep 2",
+     "kind": "go"
+    },
+    {
+     "id": "none",
+     "label": "Keep none"
+    }
+   ]
+  },
+  {
+   "id": "left",
+   "k": "list",
+   "rows": [
+    {
+     "id": "left:run_shop",
+     "title": "Shopping for four",
+     "detail": "Eleven things, ready to look at",
+     "glyph": "repeat",
+     "href": "/ask/left/run_shop"
+    }
+   ]
+  },
+  {
+   "id": "waits",
+   "k": "list",
+   "rows": [
+    {
+     "id": "job_idea",
+     "title": "Tidy up my notes",
+     "detail": "Saturdays, 09:00. Claude suggested it. Read it first",
+     "glyph": "repeat",
+     "href": "/ask/job/job_idea"
+    }
+   ],
+   "title": "Suggested"
+  },
+  {
+   "id": "mine",
+   "k": "list",
+   "rows": [
+    {
+     "id": "job_week",
+     "title": "Plan my week",
+     "detail": "Sundays, 18:00. Left you 2 things",
+     "glyph": "clock",
+     "href": "/settings/jobs/job_week"
+    },
+    {
+     "id": "job_shop",
+     "title": "Shopping for four",
+     "detail": "Tuesdays, 17:00. Left you 11 things",
+     "glyph": "repeat",
+     "href": "/settings/jobs/job_shop"
+    },
+    {
+     "id": "job_trip",
+     "title": "Get ready for a trip",
+     "detail": "Mondays, 09:00. Nothing to say last time",
+     "glyph": "trip",
+     "href": "/settings/jobs/job_trip"
+    },
+    {
+     "id": "job_look",
+     "title": "Look back at my training",
+     "detail": "Weekdays, 07:00. No assistant is doing it yet",
+     "glyph": "repeat",
+     "href": "/settings/jobs/job_look"
+    }
+   ],
+   "title": "Your jobs"
+  },
+  {
+   "id": "starts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "list",
+     "title": "Keep my list tidy",
+     "detail": "Finds what’s old, done or there twice",
+     "glyph": "check",
+     "href": "/ask/job/new?start=list"
+    }
+   ],
+   "title": "More you could add"
+  },
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "They run in your assistant, on its plan. Claude needs a paid one for this. InFlite never does them itself, and costs nothing.",
+   "quiet": true
+  }
+ ]
+}

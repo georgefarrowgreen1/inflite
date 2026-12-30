@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The bin. Where the page is read off the web’s own, it’s laid out as any other is.
+/// The bin: what’s nearly gone is faint, and each has its days in a ring (KeptGone). It’s laid out as any other page is.
 struct BinPage: View {
   private let paper: Paper
 

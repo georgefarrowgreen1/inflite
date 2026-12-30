@@ -8,6 +8,7 @@ import type { Paper } from './paper.ts';
 import { ENGINE, STUDIO } from './engine.ts';
 import { inked, read as readAll, type Eyes, type Read } from './reader.ts';
 import { whole } from './here.ts';
+import { added } from './letter-add.ts';
 import { signed, tidied } from './tidy.ts';
 
 /** Where what's open over a page is said to be. */
@@ -50,7 +51,7 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
   const focusOf = (root: Element, r: Read): string | undefined => { const on = typing; if (!on || !root.contains(on)) return undefined; const all = [...root.querySelectorAll(FIELD)].filter((x) => x.getClientRects().length), n = all.indexOf(on), ids: string[] = []; const go = (ps: Read['parts']) => { for (const p of ps) { if (p.k === 'input' || p.k === 'people') ids.push(p.id); if ('parts' in p) go(p.parts); } }; go(r.parts); return ids.length === all.length ? ids[n] : undefined; };
   function look(): void {
     clearTimeout(due); due = undefined; was = performance.now(); const top = [...document.querySelectorAll<HTMLElement>(OPEN)].at(-1), studio = top?.matches(STUDIO) ? top : null, over = studio ? undefined : top, menu = over ? null : [...document.querySelectorAll<HTMLElement>(MENU)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
-    if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(paperOf(r, { focus: focusOf(over, r) }), { ...r.does, close: () => { const c = over.querySelector<HTMLElement>(':scope > header .i-round, header button[aria-label="Close"], button[aria-label="Close"]'); if (c) c.click(); else over.dispatchEvent(new Event('cancel', { cancelable: true })); } }); } }
+    if (over) { if (!over.matches(`.i-sheet, ${ENGINE}`)) to.over(false, {}); else { const r = read(over, eyes); if (r.lost.length) to.over(false, {}); else if (!r.waiting || r.parts.length) to.over(added(paperOf(r, { focus: focusOf(over, r) }), over), { ...r.does, close: () => { const c = over.querySelector<HTMLElement>(':scope > header .i-round, header button[aria-label="Close"], button[aria-label="Close"]'); if (c) c.click(); else over.dispatchEvent(new Event('cancel', { cancelable: true })); } }); } }
     else if (menu) { const r = read(menu, eyes); to.over({ ...paperOf(r, { menu: true }), title: menu.getAttribute('aria-label') ?? '' }, { ...r.does, close: () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } }); } else to.over(null, {});
     if (!to.wanted()) return drawElsewhere(false); const pane = document.querySelector<HTMLElement>('#pane'), root = document.querySelector<HTMLElement>(`${STUDIO}[open]`) ?? (pane?.getClientRects().length ? pane : document.querySelector<HTMLElement>('#main')), path = location.pathname; if (path !== at) { at = path; since = was; } if (!root) return;
     const r = read(root, eyes); /* (the app draws the maps on a page that's its own) */ drawElsewhere(!r.lost.length); if (r.lost.length) return to.page(null, {}); const none = !r.parts.length;

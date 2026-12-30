@@ -1,0 +1,134 @@
+{
+ "at": "/mail/new",
+ "title": "Lunch next week?",
+ "look": "plain",
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "acts:Close",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Close",
+     "label": "Close",
+     "glyph": "close"
+    },
+    {
+     "id": "press:Send",
+     "label": "Send",
+     "kind": "go"
+    }
+   ]
+  },
+  {
+   "id": "type:To",
+   "k": "people",
+   "label": "To",
+   "items": [
+    {
+     "id": "out:Priya Shah",
+     "label": "Priya Shah"
+    }
+   ],
+   "value": "",
+   "options": [],
+   "acts": [
+    {
+     "id": "press:Cc, Bcc and From",
+     "label": "Cc, Bcc and From",
+     "glyph": "down"
+    }
+   ]
+  },
+  {
+   "id": "type:Subject",
+   "k": "input",
+   "label": "Subject",
+   "kind": "long",
+   "value": "Lunch next week?",
+   "most": 500,
+   "holds": "Subject",
+   "fill": "off"
+  },
+  {
+   "id": "write:Message",
+   "k": "write",
+   "label": "Message",
+   "holds": "Write your message",
+   "lines": [
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "Hi Priya,"
+      }
+     ]
+    },
+    {
+     "k": "text"
+    },
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "Lovely to hear from you. How about lunch on Thursday at 12:30, at the new place on Mill Street?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "say:Lunch, Thursday at 12:30You’re free, and it’s dry",
+   "k": "say",
+   "text": "Lunch, Thursday at 12:30You’re free, and it’s dry",
+   "runs": [
+    {
+     "t": "Lunch, Thursday at 12:30",
+     "b": true
+    },
+    {
+     "t": "You’re free, and it’s dry"
+    }
+   ]
+  },
+  {
+   "id": "acts:Let Priya say yes or no",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Let Priya say yes or no",
+     "label": "Let Priya say yes or no",
+     "on": true
+    },
+    {
+     "id": "press:No thanks",
+     "label": "No thanks",
+     "glyph": "close"
+    },
+    {
+     "id": "press:Add files",
+     "label": "Add files",
+     "glyph": "attach"
+    },
+    {
+     "id": "press:Add a time",
+     "label": "Add a time",
+     "glyph": "calendar"
+    },
+    {
+     "id": "press:More",
+     "label": "More",
+     "glyph": "more"
+    }
+   ]
+  },
+  {
+   "id": "say:Saved",
+   "k": "say",
+   "text": "Saved"
+  }
+ ]
+}

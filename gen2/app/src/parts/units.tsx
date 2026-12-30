@@ -11,6 +11,9 @@ type Of<K extends keyof Reads> = { value: Reads[K]; label: string }[];
 const TEMPS: Of<'temp'> = [{ value: 'c', label: 'Celsius' }, { value: 'f', label: 'Fahrenheit' }], SPEEDS: Of<'speed'> = [{ value: 'kmh', label: 'km/h' }, { value: 'mph', label: 'mph' }, { value: 'ms', label: 'm/s' }, { value: 'kn', label: 'Knots' }];
 const RAINS: Of<'rain'> = [{ value: 'mm', label: 'Millimetres' }, { value: 'in', label: 'Inches' }], LONGS: Of<'distance'> = [{ value: 'km', label: 'Kilometres' }, { value: 'mi', label: 'Miles' }];
 const PRESSES: Of<'pressure'> = [{ value: 'hpa', label: 'hPa (mbar)' }, { value: 'inhg', label: 'inHg' }, { value: 'mmhg', label: 'mmHg' }];
+/** All of them, for a page that lays them out itself. (The iPhone app's: ../native/look.tsx) */
+export const UNITS: { id: keyof Reads; label: string; options: { value: string; label: string }[] }[] = [{ id: 'temp', label: 'Temperature', options: TEMPS }, { id: 'speed', label: 'Wind', options: SPEEDS }, { id: 'rain', label: 'Rain', options: RAINS }, { id: 'distance', label: 'Distance', options: LONGS }, { id: 'pressure', label: 'Pressure', options: PRESSES }];
+export const UNITS_SAID = 'Everywhere in InFlite, on all your devices. With miles, heights are in feet.';
 /** In Look, and in Weather's own sheet, which has its own heading (`label={null}`). Signed out, they're kept on this device. */
 export function Units({ label = 'Units' }: { label?: string | null }) {
   const who = me.value, put = useLatest((units: Reads) => changeYou({ units })), u = put.shown ?? units.value, set = (x: Partial<Reads>) => { const next = { ...u, ...x }; if (who) put.put(next); else keepHere(next); };

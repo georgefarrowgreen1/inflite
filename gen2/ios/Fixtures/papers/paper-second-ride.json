@@ -1,0 +1,252 @@
+{
+ "at": "/astra/phone",
+ "title": "Second screen",
+ "look": "full",
+ "acts": [
+  {
+   "id": "say",
+   "label": "Say something",
+   "glyph": "chat",
+   "acts": [
+    {
+     "id": "say:wave",
+     "label": "Hello"
+    },
+    {
+     "id": "say:nice",
+     "label": "Nice work"
+    }
+   ]
+  },
+  {
+   "id": "settings",
+   "label": "This phone",
+   "glyph": "gear"
+  }
+ ],
+ "says": "Harbour road",
+ "parts": [
+  {
+   "id": "now",
+   "k": "figures",
+   "items": [
+    {
+     "label": "Power",
+     "value": "212",
+     "detail": "watts"
+    },
+    {
+     "label": "Speed",
+     "value": "31.0",
+     "detail": "km/h"
+    },
+    {
+     "label": "Heart rate",
+     "value": "148",
+     "detail": "heart rate"
+    },
+    {
+     "label": "Slope",
+     "value": "4.2%",
+     "detail": "slope"
+    }
+   ]
+  },
+  {
+   "id": "zone",
+   "k": "blocks",
+   "says": "How hard it is",
+   "items": [
+    {
+     "wide": 1,
+     "high": 1,
+     "zone": 3,
+     "label": "Tempo"
+    }
+   ]
+  },
+  {
+   "id": "trace",
+   "k": "line",
+   "title": "Power",
+   "points": [
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    200,
+    201
+   ],
+   "says": "Your power, just now"
+  },
+  {
+   "id": "roads",
+   "k": "list",
+   "title": "Next junction in 420 m",
+   "rows": [
+    {
+     "id": "road:k:0",
+     "title": "Harbour road",
+     "detail": "3.2 km, 90 m up. 7% at its steepest",
+     "glyph": "left",
+     "chosen": true
+    },
+    {
+     "id": "road:k:1",
+     "title": "High road",
+     "detail": "3.2 km, 90 m up. 7% at its steepest",
+     "glyph": "right"
+    }
+   ]
+  },
+  {
+   "id": "gears",
+   "k": "gears",
+   "value": "7",
+   "label": "gear",
+   "easier": {
+    "id": "gear:down",
+    "label": "Easier gear",
+    "glyph": "minus"
+   },
+   "harder": {
+    "id": "gear:up",
+    "label": "Harder gear",
+    "glyph": "plus"
+   }
+  },
+  {
+   "id": "view",
+   "k": "choose",
+   "label": "The road",
+   "items": [
+    {
+     "id": "climb",
+     "label": "Climb"
+    },
+    {
+     "id": "map",
+     "label": "Map"
+    },
+    {
+     "id": "all",
+     "label": "All roads"
+    }
+   ],
+   "on": "climb"
+  },
+  {
+   "id": "ahead",
+   "k": "line",
+   "title": "The road ahead",
+   "value": "44 m up",
+   "detail": "next 1 km",
+   "points": [
+    0,
+    1.1,
+    2.2,
+    3.3,
+    4.4,
+    5.5,
+    6.6,
+    7.7,
+    8.8,
+    9.9,
+    11,
+    12.1,
+    13.2,
+    14.3,
+    15.4,
+    16.5,
+    17.6,
+    18.7,
+    19.8,
+    20.9,
+    22,
+    23.1,
+    24.2,
+    25.3,
+    26.4,
+    27.5,
+    28.6,
+    29.7,
+    30.8,
+    31.9,
+    33,
+    34.1,
+    35.2,
+    36.3,
+    37.4,
+    38.5,
+    39.6,
+    40.7,
+    41.8,
+    42.9,
+    44
+   ],
+   "says": "The road ahead: 44 m up in the next 1 km"
+  },
+  {
+   "id": "more:0",
+   "k": "figures",
+   "items": [
+    {
+     "label": "km",
+     "value": "12.4"
+    },
+    {
+     "label": "time",
+     "value": "25:01"
+    },
+    {
+     "label": "m climbed",
+     "value": "212"
+    }
+   ]
+  },
+  {
+   "id": "does",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "lap",
+     "label": "Lap",
+     "glyph": "lap"
+    },
+    {
+     "id": "pause",
+     "label": "Pause",
+     "glyph": "pause"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ }
+}

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Look and icon. Where the page is read off the web’s own, it’s laid out as any other is.
+/// Light or dark, the app’s icon, and what it’s all said in. One that’s read off the web’s own is laid out as any other is.
 struct LookPage: View {
   private let paper: Paper
 

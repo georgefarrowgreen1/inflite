@@ -1,0 +1,673 @@
+{
+ "at": "/money/company",
+ "title": "Harbour Foods",
+ "look": "plain",
+ "up": {
+  "href": "/money/held",
+  "label": "Investments"
+ },
+ "parts": [
+  {
+   "id": "stock",
+   "k": "stock",
+   "name": "Harbour Foods",
+   "letter": "H",
+   "ink": 1,
+   "detail": "You don’t own any",
+   "big": "£8.42",
+   "beside": {
+    "text": "Down 10p today, 1.2%",
+    "tone": "down"
+   },
+   "line": {
+    "says": "£9.60 at the start, and £8.42 at the end.",
+    "points": [
+     {
+      "at": "31 December 2025",
+      "value": "£9.60",
+      "part": 0.793
+     },
+     {
+      "at": "4 January",
+      "value": "£9.57",
+      "part": 0.778
+     },
+     {
+      "at": "7 January",
+      "value": "£9.54",
+      "part": 0.763
+     },
+     {
+      "at": "11 January",
+      "value": "£9.46",
+      "part": 0.722
+     },
+     {
+      "at": "14 January",
+      "value": "£9.46",
+      "part": 0.722
+     },
+     {
+      "at": "18 January",
+      "value": "£9.53",
+      "part": 0.758
+     },
+     {
+      "at": "21 January",
+      "value": "£9.55",
+      "part": 0.768
+     },
+     {
+      "at": "25 January",
+      "value": "£9.63",
+      "part": 0.808
+     },
+     {
+      "at": "28 January",
+      "value": "£9.67",
+      "part": 0.828
+     },
+     {
+      "at": "1 February",
+      "value": "£9.55",
+      "part": 0.768
+     },
+     {
+      "at": "4 February",
+      "value": "£9.57",
+      "part": 0.778
+     },
+     {
+      "at": "8 February",
+      "value": "£9.68",
+      "part": 0.833
+     },
+     {
+      "at": "11 February",
+      "value": "£9.65",
+      "part": 0.818
+     },
+     {
+      "at": "15 February",
+      "value": "£9.73",
+      "part": 0.859
+     },
+     {
+      "at": "18 February",
+      "value": "£9.70",
+      "part": 0.843
+     },
+     {
+      "at": "22 February",
+      "value": "£9.33",
+      "part": 0.657
+     },
+     {
+      "at": "25 February",
+      "value": "£9.13",
+      "part": 0.556
+     },
+     {
+      "at": "1 March",
+      "value": "£9.06",
+      "part": 0.52
+     },
+     {
+      "at": "4 March",
+      "value": "£8.92",
+      "part": 0.449
+     },
+     {
+      "at": "8 March",
+      "value": "£9.11",
+      "part": 0.545
+     },
+     {
+      "at": "11 March",
+      "value": "£9.32",
+      "part": 0.652
+     },
+     {
+      "at": "15 March",
+      "value": "£9.13",
+      "part": 0.556
+     },
+     {
+      "at": "18 March",
+      "value": "£9.13",
+      "part": 0.556
+     },
+     {
+      "at": "22 March",
+      "value": "£9.21",
+      "part": 0.596
+     },
+     {
+      "at": "25 March",
+      "value": "£9.15",
+      "part": 0.566
+     },
+     {
+      "at": "29 March",
+      "value": "£9.56",
+      "part": 0.773
+     },
+     {
+      "at": "1 April",
+      "value": "£10.01",
+      "part": 1
+     },
+     {
+      "at": "5 April",
+      "value": "£9.93",
+      "part": 0.96
+     },
+     {
+      "at": "8 April",
+      "value": "£9.90",
+      "part": 0.944
+     },
+     {
+      "at": "12 April",
+      "value": "£9.71",
+      "part": 0.848
+     },
+     {
+      "at": "15 April",
+      "value": "£9.16",
+      "part": 0.571
+     },
+     {
+      "at": "19 April",
+      "value": "£9.15",
+      "part": 0.566
+     },
+     {
+      "at": "22 April",
+      "value": "£9.31",
+      "part": 0.646
+     },
+     {
+      "at": "26 April",
+      "value": "£9.08",
+      "part": 0.53
+     },
+     {
+      "at": "29 April",
+      "value": "£9.07",
+      "part": 0.525
+     },
+     {
+      "at": "3 May",
+      "value": "£8.88",
+      "part": 0.429
+     },
+     {
+      "at": "6 May",
+      "value": "£8.27",
+      "part": 0.121
+     },
+     {
+      "at": "10 May",
+      "value": "£8.31",
+      "part": 0.141
+     },
+     {
+      "at": "13 May",
+      "value": "£8.68",
+      "part": 0.328
+     },
+     {
+      "at": "17 May",
+      "value": "£8.85",
+      "part": 0.414
+     },
+     {
+      "at": "20 May",
+      "value": "£9.44",
+      "part": 0.712
+     },
+     {
+      "at": "23 May",
+      "value": "£9.77",
+      "part": 0.879
+     },
+     {
+      "at": "27 May",
+      "value": "£9.40",
+      "part": 0.692
+     },
+     {
+      "at": "31 May",
+      "value": "£9.41",
+      "part": 0.697
+     },
+     {
+      "at": "3 June",
+      "value": "£9.54",
+      "part": 0.763
+     },
+     {
+      "at": "7 June",
+      "value": "£9.42",
+      "part": 0.702
+     },
+     {
+      "at": "10 June",
+      "value": "£9.80",
+      "part": 0.894
+     },
+     {
+      "at": "13 June",
+      "value": "£9.94",
+      "part": 0.965
+     },
+     {
+      "at": "17 June",
+      "value": "£9.29",
+      "part": 0.636
+     },
+     {
+      "at": "21 June",
+      "value": "£8.91",
+      "part": 0.444
+     },
+     {
+      "at": "24 June",
+      "value": "£8.54",
+      "part": 0.258
+     },
+     {
+      "at": "28 June",
+      "value": "£8.03",
+      "part": 0
+     },
+     {
+      "at": "1 July",
+      "value": "£8.34",
+      "part": 0.157
+     },
+     {
+      "at": "5 July",
+      "value": "£8.73",
+      "part": 0.354
+     },
+     {
+      "at": "8 July",
+      "value": "£8.58",
+      "part": 0.278
+     },
+     {
+      "at": "12 July",
+      "value": "£8.72",
+      "part": 0.348
+     },
+     {
+      "at": "15 July",
+      "value": "£8.71",
+      "part": 0.343
+     },
+     {
+      "at": "19 July",
+      "value": "£8.42",
+      "part": 0.197
+     },
+     {
+      "at": "22 July",
+      "value": "£8.90",
+      "part": 0.439
+     },
+     {
+      "at": "26 July",
+      "value": "£9.49",
+      "part": 0.737
+     },
+     {
+      "at": "29 July",
+      "value": "£9.60",
+      "part": 0.793
+     },
+     {
+      "at": "2 August",
+      "value": "£9.88",
+      "part": 0.934
+     },
+     {
+      "at": "5 August",
+      "value": "£9.74",
+      "part": 0.864
+     },
+     {
+      "at": "8 August",
+      "value": "£9.04",
+      "part": 0.51
+     },
+     {
+      "at": "12 August",
+      "value": "£8.91",
+      "part": 0.444
+     },
+     {
+      "at": "16 August",
+      "value": "£8.92",
+      "part": 0.449
+     },
+     {
+      "at": "19 August",
+      "value": "£8.70",
+      "part": 0.338
+     },
+     {
+      "at": "23 August",
+      "value": "£8.88",
+      "part": 0.429
+     },
+     {
+      "at": "26 August",
+      "value": "£8.77",
+      "part": 0.374
+     },
+     {
+      "at": "29 August",
+      "value": "£8.17",
+      "part": 0.071
+     },
+     {
+      "at": "2 September",
+      "value": "£8.06",
+      "part": 0.015
+     },
+     {
+      "at": "6 September",
+      "value": "£8.13",
+      "part": 0.051
+     },
+     {
+      "at": "9 September",
+      "value": "£8.16",
+      "part": 0.066
+     },
+     {
+      "at": "12 September",
+      "value": "£8.73",
+      "part": 0.354
+     },
+     {
+      "at": "16 September",
+      "value": "£9.11",
+      "part": 0.545
+     },
+     {
+      "at": "20 September",
+      "value": "£8.97",
+      "part": 0.475
+     },
+     {
+      "at": "23 September",
+      "value": "£9.04",
+      "part": 0.51
+     },
+     {
+      "at": "27 September",
+      "value": "£9",
+      "part": 0.49
+     },
+     {
+      "at": "30 September",
+      "value": "£8.82",
+      "part": 0.399
+     },
+     {
+      "at": "3 October",
+      "value": "£9.10",
+      "part": 0.54
+     },
+     {
+      "at": "7 October",
+      "value": "£9.26",
+      "part": 0.621
+     },
+     {
+      "at": "11 October",
+      "value": "£9.01",
+      "part": 0.495
+     },
+     {
+      "at": "14 October",
+      "value": "£8.89",
+      "part": 0.434
+     },
+     {
+      "at": "18 October",
+      "value": "£8.60",
+      "part": 0.288
+     },
+     {
+      "at": "21 October",
+      "value": "£8.20",
+      "part": 0.086
+     },
+     {
+      "at": "25 October",
+      "value": "£8.26",
+      "part": 0.116
+     },
+     {
+      "at": "28 October",
+      "value": "£8.39",
+      "part": 0.182
+     },
+     {
+      "at": "1 November",
+      "value": "£8.37",
+      "part": 0.172
+     },
+     {
+      "at": "4 November",
+      "value": "£8.52",
+      "part": 0.247
+     },
+     {
+      "at": "7 November",
+      "value": "£8.50",
+      "part": 0.237
+     },
+     {
+      "at": "11 November",
+      "value": "£8.35",
+      "part": 0.162
+     },
+     {
+      "at": "15 November",
+      "value": "£8.46",
+      "part": 0.217
+     },
+     {
+      "at": "18 November",
+      "value": "£8.59",
+      "part": 0.283
+     },
+     {
+      "at": "22 November",
+      "value": "£8.64",
+      "part": 0.308
+     },
+     {
+      "at": "25 November",
+      "value": "£8.77",
+      "part": 0.374
+     },
+     {
+      "at": "28 November",
+      "value": "£8.75",
+      "part": 0.364
+     },
+     {
+      "at": "2 December",
+      "value": "£8.60",
+      "part": 0.288
+     },
+     {
+      "at": "6 December",
+      "value": "£8.55",
+      "part": 0.263
+     },
+     {
+      "at": "9 December",
+      "value": "£8.50",
+      "part": 0.237
+     },
+     {
+      "at": "12 December",
+      "value": "£8.46",
+      "part": 0.217
+     },
+     {
+      "at": "16 December",
+      "value": "£8.47",
+      "part": 0.222
+     },
+     {
+      "at": "19 December",
+      "value": "£8.46",
+      "part": 0.217
+     },
+     {
+      "at": "23 December",
+      "value": "£8.44",
+      "part": 0.207
+     },
+     {
+      "at": "27 December",
+      "value": "£8.43",
+      "part": 0.202
+     },
+     {
+      "at": "30 December",
+      "value": "£8.42",
+      "part": 0.197
+     }
+    ]
+   },
+   "spans": {
+    "on": "year",
+    "items": [
+     {
+      "id": "day",
+      "label": "Day"
+     },
+     {
+      "id": "week",
+      "label": "Week"
+     },
+     {
+      "id": "month",
+      "label": "Month"
+     },
+     {
+      "id": "year",
+      "label": "Year"
+     },
+     {
+      "id": "five",
+      "label": "5 years"
+     }
+    ]
+   },
+   "more": "Priced at 14:18"
+  },
+  {
+   "id": "sits",
+   "k": "sits",
+   "title": "Where it sits this year",
+   "rows": [
+    {
+     "id": "year",
+     "low": "£7.10, lowest",
+     "high": "highest, £10.55",
+     "at": 0.383,
+     "says": "Over a year: lowest £7.10, highest £10.55, and £8.42 now"
+    },
+    {
+     "id": "day",
+     "label": "A day",
+     "low": "£8.38, lowest",
+     "high": "highest, £8.56",
+     "at": 0.222,
+     "says": "Over a day: lowest £8.38, highest £8.56, and £8.42 now"
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "k": "about",
+   "title": "What it is",
+   "name": "Share, London",
+   "code": "HBF.L",
+   "items": [
+    {
+     "value": "4.1%",
+     "label": "paid out a year"
+    },
+    {
+     "value": "34.5p",
+     "label": "a share, over a year"
+    }
+   ]
+  },
+  {
+   "id": "begin",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "own",
+     "label": "I own this"
+    },
+    {
+     "id": "follow",
+     "label": "Keep an eye on it",
+     "kind": "go",
+     "glyph": "eye"
+    }
+   ]
+  },
+  {
+   "id": "pays",
+   "k": "list",
+   "rows": [
+    {
+     "id": "pays:last",
+     "title": "Last one",
+     "detail": "9 October",
+     "end": "12p a share"
+    }
+   ],
+   "title": "Dividends"
+  },
+  {
+   "id": "pays:but",
+   "k": "say",
+   "text": "That’s what it has paid, and no promise of what it will.",
+   "quiet": true
+  },
+  {
+   "id": "news",
+   "k": "list",
+   "rows": [
+    {
+     "id": "news:https://news.example/2",
+     "title": "Fish fingers, but not as you know them",
+     "detail": "Market Day. Yesterday",
+     "press": "news:0"
+    }
+   ],
+   "title": "In the news"
+  },
+  {
+   "id": "advice",
+   "k": "say",
+   "text": "Prices are made up. InFlite shows prices. It doesn’t give advice, and never buys or sells.",
+   "quiet": true
+  }
+ ]
+}

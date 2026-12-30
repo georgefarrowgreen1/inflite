@@ -1,0 +1,191 @@
+{
+ "at": "/astra/event/ast_1",
+ "title": "Head of the lake",
+ "look": "plain",
+ "up": {
+  "href": "/astra/events",
+  "label": "Events"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More for Head of the lake",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "more:0",
+     "label": "See that day",
+     "glyph": "day",
+     "href": "/day/2026-12-30"
+    },
+    {
+     "id": "more:1",
+     "label": "Cancel event",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "event",
+   "k": "event",
+   "name": "Head of the lake",
+   "lead": "Race, with four of you",
+   "starts": 1798657200000,
+   "when": "Today at 19:00, 55 km, 1,365 m up",
+   "says": "Head of the lake, race. Race, with four of you. Today at 19:00, 55 km, 1,365 m up. Col du Soleil",
+   "faces": [
+    {
+     "id": "acc_priya",
+     "name": "Priya Rao"
+    },
+    {
+     "id": "acc_tom",
+     "name": "Tom Hale"
+    },
+    {
+     "id": "acc_amir",
+     "name": "Amir Saleh"
+    }
+   ],
+   "heights": [
+    0,
+    63,
+    129,
+    195,
+    259,
+    323,
+    387,
+    451,
+    494,
+    551,
+    614,
+    665,
+    726,
+    782,
+    832,
+    886,
+    938,
+    982,
+    1034,
+    1071,
+    1082,
+    1074,
+    1017,
+    1039,
+    1156,
+    1265,
+    1230,
+    1144,
+    1082,
+    1006,
+    925,
+    865,
+    800,
+    716,
+    641,
+    565,
+    483,
+    400,
+    317,
+    233,
+    149,
+    65,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "high": "m",
+   "acts": [
+    {
+     "id": "out",
+     "label": "Leave"
+    }
+   ]
+  },
+  {
+   "id": "in",
+   "k": "list",
+   "rows": [
+    {
+     "id": "in:acc_priya",
+     "title": "Priya Rao",
+     "face": {
+      "id": "acc_priya",
+      "name": "Priya Rao"
+     }
+    },
+    {
+     "id": "in:acc_tom",
+     "title": "Tom Hale",
+     "face": {
+      "id": "acc_tom",
+      "name": "Tom Hale"
+     }
+    },
+    {
+     "id": "in:acc_amir",
+     "title": "Amir Saleh",
+     "face": {
+      "id": "acc_amir",
+      "name": "Amir Saleh"
+     }
+    },
+    {
+     "id": "in:acc_me",
+     "title": "You",
+     "face": {
+      "id": "acc_me",
+      "name": "Robin Lane"
+     }
+    }
+   ],
+   "title": "4 riding"
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:Course",
+     "title": "Course",
+     "end": "The long pass"
+    },
+    {
+     "id": "fact:Arranged by",
+     "title": "Arranged by",
+     "end": "Priya Rao"
+    }
+   ],
+   "title": "About it"
+  },
+  {
+   "id": "how",
+   "k": "say",
+   "text": "First over the line wins.",
+   "quiet": true
+  }
+ ]
+}

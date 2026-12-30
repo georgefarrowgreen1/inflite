@@ -1,4 +1,5 @@
 // What InFlite is connected to: what each may do, when it last read, what it has read and changed, and stopping it.
+import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, Waiting, say, useNarrow } from '@inflite/ui';
 import { callIt } from '@inflite/contract/whence.ts';
@@ -17,10 +18,13 @@ import { Gone, NeedsConnection, Ready } from '../parts/state.tsx';
 import { ago, cap, count, dateName, dayAt } from '../parts/words.ts';
 
 const again = () => refresh((n, s) => s === 'live' || n === 'access.list' || n === 'day.get');
+/** What came of signing in to one, for as long as this page says it: the iPhone app's own page for it says it too (../native/connections.tsx). */
+export const cameBack = signal<Record<string, string> | null>(null);
 export default function Connections({ params, query }: ScreenProps) {
-  const guest = me.value?.role === 'guest', all = useRoute('connections.list', guest ? null : {}), { now, zone } = useNow(), [back, came] = useState<Record<string, string> | null>(null); useTitle('Connections');
+  const guest = me.value?.role === 'guest', all = useRoute('connections.list', guest ? null : {}), { now, zone } = useNow(), back = cameBack.value; useTitle('Connections');
   // (said once: the address is put back, so that opening it again doesn't say it again)
-  useEffect(() => { if (query.on || query.not) { came(query); go(at.peek().path.split('?')[0]!, { replace: true }); void again(); } }, [query.on, query.not]);
+  useEffect(() => { if (query.on || query.not) { cameBack.value = query; go(at.peek().path.split('?')[0]!, { replace: true }); void again(); } }, [query.on, query.not]);
+  useEffect(() => () => { cameBack.value = null; }, []);
   // (somewhere to keep files, not something that's read: it's looked after with them)
   const files = params.id === DRIVE && !guest; useEffect(() => { if (files) go('/settings/storage', { replace: true }); }, [files]); if (files) return <Waiting label="Opening Storage" />;
   if (guest) return <Detail title="Connections"><Empty title="Guests can’t connect anything">You see what’s shared with you. To connect your own calendars, ask whoever invited you to make you a member.</Empty></Detail>;

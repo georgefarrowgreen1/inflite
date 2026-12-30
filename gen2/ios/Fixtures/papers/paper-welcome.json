@@ -1,0 +1,68 @@
+{
+ "at": "/welcome",
+ "title": "Hello, Priya. What’s in your days?",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 9.5,
+   "cloud": 0.25,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 4,
+   "temp": 11
+  },
+  "month": 11.94,
+  "up": 8,
+  "down": 15.92,
+  "moon": 0.71
+ },
+ "parts": [
+  {
+   "id": "first",
+   "k": "first",
+   "big": "Hello, Priya. What’s in your days?",
+   "steps": 3,
+   "at": 1,
+   "says": "These show on Today. Leave out what you don’t want.",
+   "next": {
+    "id": "next",
+    "label": "Next",
+    "kind": "go"
+   },
+   "pills": [
+    {
+     "id": "shows:weather",
+     "label": "Weather",
+     "on": true,
+     "glyph": "part"
+    },
+    {
+     "id": "shows:birthdays",
+     "label": "Birthdays",
+     "on": true,
+     "glyph": "heart"
+    },
+    {
+     "id": "shows:trips",
+     "label": "Trips",
+     "on": true,
+     "glyph": "trip"
+    },
+    {
+     "id": "shows:training",
+     "label": "Training",
+     "on": true,
+     "glyph": "fitness"
+    },
+    {
+     "id": "shows:money",
+     "label": "Money",
+     "on": false,
+     "glyph": "money"
+    }
+   ]
+  }
+ ]
+}

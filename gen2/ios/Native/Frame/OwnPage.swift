@@ -73,7 +73,7 @@ private struct OwnPageOfRest: View {
     case "/weather/map": RainPage(paper)
     case "/welcome": WelcomePage(paper)
     default:
-      if paper.at.hasPrefix("/money/held/") { HeldPage(paper) } else if paper.at.hasPrefix("/file/") { FilePage(paper) } else if paper.at.hasPrefix("/space/") { SpacePage(paper) } else if paper.at.hasSuffix("/about"), paper.at.hasPrefix("/people/") { AboutChatPage(paper) } else { OwnPageOfLast(paper: paper) }
+      if paper.at.hasPrefix("/money/held/") { HoldingPage(paper) } else if paper.at.hasPrefix("/file/") { FilePage(paper) } else if paper.at.hasPrefix("/space/") { SpacePage(paper) } else if paper.at.hasSuffix("/about"), paper.at.hasPrefix("/people/") { AboutChatPage(paper) } else { OwnPageOfLast(paper: paper) }
     }
   }
 }

@@ -1,0 +1,145 @@
+{
+ "at": "/settings/jobs/job_week",
+ "title": "Plan my week",
+ "says": "A job for Claude",
+ "look": "plain",
+ "up": {
+  "href": "/settings/jobs",
+  "label": "Jobs"
+ },
+ "parts": [
+  {
+   "id": "rota",
+   "k": "rota",
+   "says": "Every Sunday",
+   "days": [
+    {
+     "id": "day:1",
+     "short": "M",
+     "label": "Monday",
+     "on": false
+    },
+    {
+     "id": "day:2",
+     "short": "T",
+     "label": "Tuesday",
+     "on": false
+    },
+    {
+     "id": "day:3",
+     "short": "W",
+     "label": "Wednesday",
+     "on": false
+    },
+    {
+     "id": "day:4",
+     "short": "T",
+     "label": "Thursday",
+     "on": false
+    },
+    {
+     "id": "day:5",
+     "short": "F",
+     "label": "Friday",
+     "on": false
+    },
+    {
+     "id": "day:6",
+     "short": "S",
+     "label": "Saturday",
+     "on": false
+    },
+    {
+     "id": "day:7",
+     "short": "S",
+     "label": "Sunday",
+     "on": true
+    }
+   ],
+   "at": "18:00",
+   "press": "time"
+  },
+  {
+   "id": "about",
+   "k": "list",
+   "rows": [
+    {
+     "id": "words",
+     "title": "What to do",
+     "detail": "Plan two rides, what’s on my list, and room for family. Leave one day clear.",
+     "glyph": "edit",
+     "press": "words"
+    },
+    {
+     "id": "sees",
+     "title": "It can see",
+     "detail": "What Claude can see now, and no more",
+     "glyph": "eye",
+     "href": "/settings/access/app_1"
+    },
+    {
+     "id": "who",
+     "title": "Who does it",
+     "detail": "Claude",
+     "glyph": "people",
+     "press": "who"
+    }
+   ]
+  },
+  {
+   "id": "runs",
+   "k": "list",
+   "rows": [
+    {
+     "id": "run_week",
+     "title": "Wednesday 30, 06:56",
+     "detail": "Left 2 things. You kept none",
+     "glyph": "check",
+     "href": "/ask/left/run_week"
+    },
+    {
+     "id": "run_w2",
+     "title": "Sunday 20, 18:02",
+     "detail": "Left 4 things. You kept 3",
+     "glyph": "check",
+     "href": "/ask/left/run_w2"
+    },
+    {
+     "id": "run_w3",
+     "title": "Sunday 13, 18:01",
+     "detail": "Nothing to say",
+     "glyph": "check"
+    }
+   ],
+   "title": "What came of it"
+  },
+  {
+   "id": "nothing",
+   "k": "note",
+   "text": "It changes nothing by itself. What it finds is left for you, to keep or not. While it’s doing a job, that’s so even if it may do your own things at once.\n\nInFlite only knows it’s a job if Claude says so as it starts. To be certain, leave Claude on “Asks you first” in What can get in.",
+   "acts": [
+    {
+     "id": "access",
+     "label": "What can get in",
+     "href": "/settings/access/app_1"
+    }
+   ]
+  },
+  {
+   "id": "stop",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "stop",
+     "label": "Stop this job",
+     "kind": "danger",
+     "sure": {
+      "title": "Stop “Plan my week”?",
+      "detail": "It’s taken off your list, and Claude can’t start it again. Turn it off in Claude too, or it’ll go on trying.",
+      "label": "Stop it"
+     }
+    }
+   ]
+  }
+ ]
+}

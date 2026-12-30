@@ -40,7 +40,7 @@ function useGoogle() {
 const Off = ({ of, children }: { of: ReturnType<typeof useGoogle>; children: string }) => <Button kind="sun" wide disabled={of.busy || !online.value} onClick={() => { void of.start(); }}>{of.busy ? 'Opening Google' : children}</Button>;
 
 /** What it means, before Google's own page. `why`: it was tried, and this is what came of it. */
-function Ask({ why, onClose }: { why?: string; onClose: () => void }) {
+export function Ask({ why, onClose }: { why?: string; onClose: () => void }) {
   const google = useGoogle();
   return <Sheet title="Keep files in Google Drive" onClose={onClose} footer={<Off of={google}>{why ? 'Try again' : 'Continue to Google'}</Off>}><Stack gap={3}>
     {why && !google.busy && !google.error && <Banner tone="bad">{why}</Banner>}<Trouble of={google.error} />
@@ -55,7 +55,7 @@ function Yes({ r, d, onClose }: { r: Room; d: Its; onClose: () => void }) {
     <Well wide warm on name={d.who} used={d.used !== undefined && d.limit !== undefined ? sizeName(Math.max(0, d.limit - d.used)) : undefined} of={d.used !== undefined && d.limit !== undefined ? 'free' : 'Ready for your files'} share={d.used !== undefined && d.limit ? d.used / d.limit : .3} />
     <Text>New files go to your Drive from now on.</Text>{some && <><Text>{ask}</Text>{tight && <Text size={2} tone="mut">{tight}</Text>}<Trouble of={doing.error} /><NeedsConnection /><Button wide disabled={!!doing.busy} onClick={onClose}>{d.here.count === 1 ? 'Leave it here' : 'Leave them here'}</Button></>}</Stack></Sheet>;
 }
-function End({ r, d, is, onClose }: { r: Room; d: Its; is: Stands; onClose: () => void }) {
+export function End({ r, d, is, onClose }: { r: Room; d: Its; is: Stands; onClose: () => void }) {
   const doing = useDoing(), off = !!doing.busy || !online.value, { fits, say: room } = backSaid(r, d);
   const back = async () => { if ((await doing.run(() => call('drive.set', { body: { do: 'back' } }), 'back')).ok) { onClose(); await again(); } };
   const end = async () => { if ((await doing.run(() => confirmThen(() => call('connections.end', { params: { id: DRIVE }, query: { keep: '1' } as never })), 'end')).ok) { onClose(); say('Google Drive is disconnected'); await again(); } };
@@ -93,7 +93,7 @@ export function Drive({ r, is, came, onSeen }: { r: Room; is: Stands; came: Reco
     {is === 'on' && !moving && !n && <div><Label>Kept in InFlite</Label><Text size={2} tone="mut">{staysSaid(r, d!)}</Text></div>}
     {d!.state !== 'back' && <Button wide disabled={off} onClick={() => set('end')}>Disconnect</Button>}{sheets}</>;
 }
-function Move({ r, d, onClose }: { r: Room; d: Its; onClose: () => void }) {
+export function Move({ r, d, onClose }: { r: Room; d: Its; onClose: () => void }) {
   const doing = useDoing(), { ask, tight, go } = moveSaid(r, d), move = async () => { if ((await doing.run(() => call('drive.set', { body: { do: 'all' } }))).ok) { onClose(); await again(); } };
   return <Sheet title="Move them to your Drive?" onClose={onClose} footer={<Button kind="sun" wide disabled={!!doing.busy || !online.value} onClick={() => { void move(); }}>{go}</Button>}><Stack gap={3}><Text>{ask.replace(/^.*?\? /, '')}</Text>{tight && <Text size={2} tone="mut">{tight}</Text>}<Text size={2} tone="mut">Each one is checked there before it leaves here.</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>;
 }

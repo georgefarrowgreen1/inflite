@@ -225,11 +225,13 @@ import UIKit
   }
   /// What’s been written and not said yet, which goes before anything else does.
   @ObservationIgnored var unsent: (@MainActor () -> Void)?
+  private func sendWritten() {
+    guard let first = unsent else { return }
+    unsent = nil
+    first()
+  }
   func press(_ id: String, value: String? = nil) {
-    if let first = unsent {
-      unsent = nil
-      first()
-    }
+    sendWritten()
     tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value))
   }
   /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.
@@ -240,6 +242,7 @@ import UIKit
   }
   func open(_ href: String) {
     guard href.hasPrefix("/"), !href.hasPrefix("//") else { return }
+    sendWritten()
     // (its own page is shown at once, as it was if they’ve been there before; the web page follows)
     let to = String(href.prefix { $0 != "?" && $0 != "#" })
     if isOn, whose != nil || Gallery.paper != nil, NativePaths.has(to), !without.contains(to), to == href || papers[to] == nil, to != path { head(to) }
@@ -249,9 +252,13 @@ import UIKit
   func go(_ href: String?, _ id: String?) {
     if let id, over != nil || href == nil { press(id) } else if let href { open(href) }
   }
-  func back() { tell(.back) }
+  func back() {
+    sendWritten()
+    tell(.back)
+  }
   /// Back to a page that’s known: it’s there at once.
   func back(to path: String) {
+    sendWritten()
     head(path)
     back()
   }

@@ -1,6 +1,44 @@
-// About a chat, for the app to draw.
-import type { Maker } from './made.ts';
-import { Not } from './wires.tsx';
+// About a chat, for the app to draw. It's read from what's open on this device, as the web's page is (../screens/chat/about.tsx), changes the same things and opens its sheets. A chat that's over, one with somebody who's blocked or whose key has changed, or a group whose list doesn't match, is the web's, which says what's wrong.
+import type { ComponentChildren } from 'preact'; import { useEffect, useRef, useState } from 'preact/hooks'; import { Sheet, say as pass } from '@inflite/ui';
+import { allOf, chats, fade, forward, keywarn, lookingBack, mine, say as send, setChat, standing, useTalk, usePhoto, type Card, type Chat as Of } from '../chat/index.ts'; import { home } from '../chat/home.ts'; import { failed, online } from '../data.ts';
+import { AddToGroup } from '../parts/chats.tsx'; import { useBlocked } from '../parts/chats-here.tsx'; import { nowHere, useNow } from '../parts/now.ts'; import { chatHref, lookingBackSaid, quietFor, standingSaid } from '../parts/talk.ts'; import { dateName, dayAt } from '../parts/words.ts'; import { at as where, go } from '../router.ts';
+import { Had, Picture, Rename } from '../screens/chat/about.tsx'; import { MakeCard } from '../screens/chat/cards.tsx'; import { Large } from '../screens/chat/photos.tsx'; import { ChatPick } from '../screens/chat/pick.tsx'; import { Block, Report } from '../screens/chat/report.tsx'; import { Safety } from '../screens/chat/safety.tsx'; import { Leaving } from '../screens/chat/sure.tsx'; import { Everyone, Member, aboutThem, useHue } from '../screens/chat/who.tsx'; import { whoSaid } from '../screens/chat/words.ts';
+import { quietly } from './bits.ts'; import { FADE, HERE, PICS, QUIET, chatAboutPaper, type SharedOne } from './chat-about-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { sendPic } from './run.tsx'; import { Not, picOf, sheet as open, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => <Not say={p.say} wait={false} />;
+const Page: Maker = (p) => {
+  const all = home.value === 'here' ? chats.value : null, c = all?.find((x) => x.id === p.id), odd = Object.keys(p.query).length > 0, soon = home.value === null || home.value === 'here' && !all && (standing.value === 'opening' || standing.value === 'ready');
+  return c && !odd && c.kind === (p.at.startsWith('/people/group/') ? 'group' : 'friend') ? <About key={c.id} {...p} chat={c} /> : <Not say={p.say} wait={soon && !odd} />;
+};
 export default Page;
+/** One of the web's sheets, shut when something in it leads somewhere else: on the web it goes with its page. */
+function Till({ shut, children }: { shut: () => void; children: ComponentChildren }) { const from = useRef(where.value.path); useEffect(() => { if (where.value.path !== from.current) shut(); }, [where.value.path]); return <>{children}</>; }
+const sheet = (made: (shut: () => void) => ComponentChildren) => open((shut) => <Till shut={shut}>{made(shut)}</Till>);
+type One = Awaited<ReturnType<typeof allOf>>[number];
+/** Gives the app one photo, once it's been opened here. It stays between this page and the app, by the name the chat's own page has for it. */
+function Pic({ line, file, on }: { line: string; file: string; on: (file: string) => void }) { const src = usePhoto(line, file); useEffect(() => { if (src) { sendPic(`chat:${file}`, src); on(file); } }, [src]); return null; }
+/** (somebody's list may only be late, and that's worth a moment) */
+function useLate(is: boolean): boolean { const [on, set] = useState(false); useEffect(() => { if (!is) return set(false); const t = setTimeout(() => set(true), 1500); return () => clearTimeout(t); }, [is]); return is && on; }
+
+function About({ at, say, chat }: MakerProps & { chat: Of }) {
+  const id = chat.id, clock = useNow(), talk = useTalk(id), hue = useHue(), blocked = useBlocked(), shell = useShellSaid(at), group = chat.kind === 'group', them = group ? undefined : chat.people[0], late = useLate(talk.who.state === 'looking'), back = lookingBack.value, stands = standingSaid(standing.value, online.value, true), shut = !!stands && stands.way !== 'again' && stands.way !== 'none';
+  const [got, set] = useState<{ photos: One[]; files: number; links: number } | null>(null), [here, have] = useState<ReadonlySet<string>>(new Set()), [every, all] = useState(false), gone = useRef(false); useEffect(() => () => { gone.current = true; }, []);
+  const ok = !!talk.chat && !shut && !chat.over && !chat.keyChanged && !chat.people.some((p) => p.keyChanged || blocked.has(p.account)) && talk.who.state !== 'wrong' && !late && !talk.who.unknown.length && !keywarn.value.mine;
+  // (again when anything's said, changed or taken back, as the web's does)
+  const said = talk.lines.map((l) => l.not === 'back' ? '' : `${l.id}${l.edited ?? ''}${l.going ? '~' : ''}`).join(); useEffect(() => { let on = true; void Promise.all([allOf(id, 'photos'), allOf(id, 'files'), allOf(id, 'links')]).then(([photos, files, links]) => { if (on) set({ photos, files: files.length, links: new Set(links.map((x) => x.link)).size }); }, () => {}); return () => { on = false; }; }, [id, said, back]);
+  // (nothing that's to be seen once, or that InFlite hasn't got any more)
+  const some = (got?.photos ?? []).filter((x) => x.file && !x.file.once && !x.file.gone).slice(0, PICS), pics = some.map((x): SharedOne => { const film = x.file!.kind === 'video'; return { line: x.line, file: x.file!.id, here: here.has(x.file!.id), film, says: x.file!.alt || `${film ? 'Film' : 'Photo'} from ${dateName(dayAt(clock.zone, x.at), clock.today)}` }; });
+  const face = (p: { account: string; name: string; avatar: string | null }) => { const pic = picOf(p.avatar ?? undefined); return { id: hue(p.account), name: p.name, ...(pic ? { pic } : {}) }; }, its = group ? picOf(chat.avatar ?? undefined) : undefined, me = mine.value, runs = me && chat.runs === me.account;
+  const away = () => { if (!gone.current) go('/people', { replace: true }); }, on = (line: string) => sheet((shut) => <ChatPick title="Forward" onSend={(to, words) => forward([line], to, words)} onClose={shut} />), card = (is: 'event' | 'times') => () => sheet((shut) => <MakeCard is={is} onDone={(c: Card) => { void tried(() => send(id, { t: '', card: c })).then((x) => { if (x.ok) go(chatHref(id, group)); }); }} onClose={shut} />);
+  const does: Does = {
+    add: () => sheet((shut) => <AddToGroup id={id} had={chat.people.map((p) => p.account)} onClose={shut} />), 'plan:event': card('event'), 'plan:times': card('times'), all: () => sheet((shut) => <Sheet title="Shared here" onClose={shut}><Had chat={chat} on href={chatHref(id, group)} said={said} /></Sheet>), every: () => all(true),
+    [HERE]: () => sheet((shut) => <Everyone chat={chat} who={talk.who} onClose={shut} />), [FADE]: (v) => { if (v !== '0' && v !== '1' && v !== '7' || v === String(chat.fade ?? 0)) return; void tried(() => fade(id, v === '0' ? null : v === '1' ? 1 : 7)); },
+    name: () => sheet((shut) => <Rename chat={chat} onClose={shut} />), picture: () => sheet((shut) => <Picture chat={chat} onClose={shut} />), leave: () => sheet((shut) => <Leaving chat={chat} onDone={away} onClose={shut} />), end: () => sheet((shut) => <Leaving chat={chat} onDone={away} onClose={shut} />),
+    ...(them ? { check: () => sheet((shut) => <Safety account={them.account} onClose={shut} />), block: () => sheet((shut) => <Block account={them.account} name={chat.name} onClose={shut} />), report: () => sheet((shut) => <Report account={them.account} chat={id} onClose={shut} />) } : {}),
+  };
+  for (const q of quietFor(chat, clock)) does[`${QUIET}${q.is}`] = () => { const to = quietFor(chat, nowHere()).find((x) => x.is === q.is)?.to; if (to) void setChat(id, to).catch((e) => pass(failed(e).message)); };
+  for (const p of chat.people) does[`who:${p.account}`] = () => sheet((shut) => <Member chat={chat} who={talk.who} account={p.account} onClose={shut} />);
+  for (const x of some) does[`see:${x.line}:${x.file!.id}`] = () => sheet((shut) => <Large chat={id} line={x.line} file={x.file!.id} onForward={(l) => on(l)} onClose={shut} />);
+  usePaper(say, talk.chat === undefined ? undefined : !ok ? null : chatAboutPaper({ chat, who: talk.who, clock, says: group ? whoSaid(chat, talk.who) : them ? aboutThem(them, clock) : '', face, aboutOf: (p) => [chat.runs === p.account ? 'Runs this group' : '', p.came ? aboutThem(p, clock) : 'Hasn’t opened the new InFlite yet'].filter(Boolean).join('. '), ...(its ? { pic: its } : {}), ...(group && me ? { me: { name: 'You', face: face({ ...me, name: 'You' }), runs: !!runs } } : {}),
+    shared: got && { pics, files: got.files, links: got.links }, back: lookingBackSaid(back), every, off: !online.value, notes: [...shell, ...quietly('standing', stands && online.value && `${stands.title}. ${stands.text}`)] }), does);
+  return <>{pics.filter((x) => !x.film).map((x) => <Pic key={x.file} line={x.line} file={x.file} on={(f) => have((was) => was.has(f) ? was : new Set([...was, f]))} />)}</>;
+}

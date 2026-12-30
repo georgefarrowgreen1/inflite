@@ -1,0 +1,43 @@
+// One investment of theirs as the app has it (../src/native/invest-paper.ts). Made-up ones.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { AnswerOf } from '@inflite/contract';
+import { fixture } from './native-fit-made.ts'; import { isPaper } from './native-good.ts'; import { NOW, Z, ask, base, company, held, holding, line, story, trades } from './native-invest-made.ts';
+import { drawnOf, investPaper, type InvestIn } from '../src/native/invest-paper.ts'; import type { Part } from '../src/native/paper.ts';
+
+const payout = (on: string, amount: number) => ({ item: 'itm_north', title: 'Northlake Energy', own: true, on, each: .14, units: 120, amount, special: false });
+const income = { got: [payout('2025-11-20', 900), payout('2026-05-22', 1400), payout('2026-11-20', 1700)], coming: [{ ...payout('2027-05-21', 1700), sure: false }], payers: [{ item: 'itm_north', title: 'Northlake Energy', own: true, year: 5040, yield: 2.7, onCost: 3, health: null }] } as unknown as AnswerOf<'money.income'>;
+const news = { offered: true, credit: 'Headlines are made up.', stories: [story('New wind farm gets the go-ahead', 'The Morning Post', '2026-12-30T08:10:00.000Z', 1), story('Results are due on 14 January', 'Market Day', '2026-12-29T17:00:00.000Z', 2), story('Who keeps the lights on', 'The Ledger', '2026-12-22T09:00:00.000Z', 3), story('A colder winter than most', 'Market Day', '2026-12-18T09:00:00.000Z', 4)] };
+const item = holding(), others = held(undefined, { key: 'x', name: 'Harbour Foods', value: 620000 });
+const made = (o: Partial<InvestIn> = {}) => investPaper({ ...base, symbol: 'NLE.L', name: 'Northlake Energy', item, of: held(item), every: [held(item), others], c: company(), line: line(12.9, 15.53, 1.1, 1, trades), income, news, ask, alert: 'You’ll be told if it goes below £14.', ...o });
+const part = <K extends Part['k']>(ps: Part[], id: string, k: K) => { const x = ps.find((y) => y.id === id); return x?.k === k ? x as Extract<Part, { k: K }> : undefined; };
+
+test('what it’s worth is at the top, what it’s made since, and a line with where they bought and sold', () => {
+  const p = made(), s = part(p.parts, 'stock', 'stock')!; fixture('held', { at: '/money/held/itm_north', ...p });
+  assert.deepEqual([s.name, s.detail, s.big, s.under, s.beside, s.each], ['Northlake Energy', '120 shares. ISA, Broker', '£1,863.60', { text: 'Up £213.14, 13%, since you bought it', tone: 'up' }, undefined, 'each']); assert.equal(s.more, 'Up 11p today, 0.7%. Priced at 14:18');
+  assert.ok(s.line!.points.every((x) => x.part >= 0 && x.part <= 1)); assert.equal(s.line!.points.at(-1)!.value, '£15.53'); assert.deepEqual(s.line!.marks!.map((m) => [m.text, m.sale]), [['Bought 70 at £13.20', undefined], ['Bought 60 at £14.40', undefined], ['Sold 10 at £14.95', true]]); assert.deepEqual(s.spans!.items.map((i) => i.label), ['Day', 'Week', 'Month', 'Year', '5 years']);
+});
+test('what’s theirs, what it’s paid this year, and nothing that isn’t known', () => {
+  const p = made().parts; assert.deepEqual(part(p, 'mine', 'mine')!.items, [{ value: '£13.75', label: 'each, on average' }, { value: '£15.53', label: 'now' }, { value: '£31', label: 'paid out this year' }]); assert.deepEqual(part(p, 'facts', 'list')!.rows.map((r) => [r.title, r.end]), [['Of all you hold', '23%'], ['Dividends', '£58.40 so far'], ['Made by selling', '£11.96']]);
+  const bare = holding({ each: undefined, trades: undefined, held: undefined, account: undefined }), q = made({ item: bare, of: held(bare, { back: null }), every: [held(bare)], income: undefined, news: undefined, alert: null }); assert.equal(part(q.parts, 'stock', 'stock')!.under, undefined); assert.deepEqual(part(q.parts, 'mine', 'mine')!.items.map((i) => i.label), ['now']); assert.match(part(q.parts, 'mine', 'mine')!.says!, /isn’t written down/); assert.ok(!q.parts.some((x) => x.id === 'facts' || x.id === 'news' || x.id === 'trades')); isPaper({ at: '/money/held/itm_north', ...q });
+});
+test('everything there is to do with one is there: buying, selling, what it’s told of, and its menu', () => {
+  const p = made(), menu = p.acts![0]!.acts!; assert.deepEqual(menu.map((a) => a.id), ['change', 'share', 'history', 'remove']); assert.equal(menu.at(-1)!.sure, ask); assert.deepEqual(part(p.parts, 'trade', 'acts')!.acts.map((a) => [a.id, a.kind]), [['sell', undefined], ['buy', 'go']]); assert.deepEqual(part(p.parts, 'trades', 'list')!.rows.map((r) => r.press), ['trade:c', 'trade:b', 'trade:a']); assert.equal(part(p.parts, 'alert', 'list')!.rows[0]!.press, 'alert');
+  assert.deepEqual(part(p.parts, 'news', 'list')!.rows.map((r) => r.press), ['news:0', 'news:1', 'news:2']); assert.equal(part(p.parts, 'news', 'list')!.end!.id, 'news:all'); assert.equal(part(made({ allNews: true }).parts, 'news', 'list')!.rows.length, 4); assert.equal(part(p.parts, 'pays', 'list')!.rows.find((r) => r.id === 'pays:next')!.end, 'About £17');
+});
+test('one that can only be looked at has nothing to change, and says why', () => {
+  const p = made({ fixed: 'Tom shares this, and only they can change it.', alert: null, item: holding({}, { space: 'spc_home' }) }); assert.deepEqual(p.acts![0]!.acts!.map((a) => a.id), ['history']); assert.equal(part(p.parts, 'trade', 'acts'), undefined); assert.ok(part(p.parts, 'trades', 'list')!.rows.every((r) => !r.press)); assert.equal(part(p.parts, 'fixed', 'note')!.text, 'Tom shares this, and only they can change it.'); assert.equal(part(p.parts, 'alert', 'list')!.rows[0]!.press, undefined);
+  const old = made({ older: true, item: holding({ trades: undefined }, { source: 'gen1-markets' }) }); assert.deepEqual(part(old.parts, 'trade', 'acts')!.acts.map((a) => a.id), ['change']); assert.ok(part(old.parts, 'moving', 'say'));
+});
+test('one that’s all sold has its price, and what selling made', () => {
+  const gone = holding({ units: 0, trades: [trades[0]!, { id: 'z', on: '2026-11-02', units: -70, price: 15 }] }), p = made({ item: gone, of: undefined, sold: true }), s = part(p.parts, 'stock', 'stock')!; assert.deepEqual([s.detail, s.big, s.under], ['You have none now', '£15.53', { text: 'Made £126 by selling', tone: 'up' }]); assert.equal(part(p.parts, 'mine', 'mine'), undefined); assert.deepEqual(part(p.parts, 'trade', 'acts')!.acts.map((a) => a.id), ['buy']); assert.equal(part(p.parts, 'alert', 'list'), undefined); isPaper({ at: '/money/held/itm_north', ...p });
+});
+test('with no price just now, and nothing to draw, it says so', () => {
+  const p = made({ c: undefined, of: held(item, { price: null, value: null, day: null, at: null, back: null }), line: undefined, none: 'What its price has done comes when you’re online.', online: false, news: undefined, income: undefined }), s = part(p.parts, 'stock', 'stock')!; assert.deepEqual([s.big, s.more, s.none, s.waits], ['No price', 'Its price comes when you’re online', 'What its price has done comes when you’re online.', undefined]); isPaper({ at: '/money/held/itm_north', ...p });
+  assert.equal(part(made({ c: undefined, of: held(item, { price: null, value: null }), line: undefined }).parts, 'stock', 'stock')!.big, 'One moment'); const split = made({ split: 'Northlake Energy split 2 for 1 on 1 December. Did your 120 become 240?' }).parts[0]!; assert.deepEqual(split.k === 'note' && split.acts!.map((a) => a.id), ['split:no', 'split:yes']);
+});
+test('one that’s only written down is worth what they wrote', () => {
+  const own = holding({ symbol: undefined, quoted: undefined, trades: undefined, each: undefined, amount: 240000, units: 310, cost: 200000 }, { title: 'Harbour bond' }), of = held(own, { symbol: '', units: 310, value: 240000, price: null, live: false, cost: 200000, at: '2026-12-01T12:00:00.000Z' }), p = investPaper({ ...base, written: true, symbol: '', name: 'Harbour bond', item: own, of, every: [of], ask }), s = part(p.parts, 'stock', 'stock')!;
+  assert.deepEqual([s.big, s.detail, s.under!.text, s.spans, s.waits], ['£2,400', '310 units. ISA, Broker', 'Up £400, 20%, since you bought it', undefined, undefined]); assert.deepEqual(part(p.parts, 'trade', 'acts')!.acts.map((a) => a.id), ['change']); isPaper({ at: '/money/held/itm_north', ...p });
+});
+test('a day’s line has the last close beside it, and one that’s hardly moved isn’t a cliff', () => {
+  const day = drawnOf({ quoted: 'GBP', before: 9.03, points: [{ at: '2026-12-30T08:00:00.000Z', price: 9.04 }, { at: '2026-12-30T14:20:00.000Z', price: 9.05 }] }, 'day', NOW, Z)!; assert.equal(day.close!.text, '£9.03 at the last close'); assert.ok(day.points.every((x) => x.part > .4 && x.part < .6)); assert.deepEqual(day.points.map((x) => x.at), ['08:00', '14:20']); assert.equal(drawnOf({ quoted: 'GBP', before: null, points: [] }, 'day', NOW, Z), null);
+});
