@@ -9,7 +9,7 @@ import type {} from './hands.ts';
 const OUT = process.env.PAPERS; let s: Stack, b: Browser, c: Scene, p: Page;
 before(async () => {
   if (OUT) mkdirSync(OUT, { recursive: true }); s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u) => outside(u), vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'], context: { ...PHONE } }); p = c.maya.device.page;
-  await c.maya.device.context.addInitScript(() => { sessionStorage.setItem('pretend.native', '4'); }); await c.maya.device.context.addInitScript(standIn);
+  await c.maya.device.context.addInitScript(() => { sessionStorage.setItem('pretend.native', sessionStorage.getItem('pretend.native') ?? '4'); }); await c.maya.device.context.addInitScript(standIn);
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 // (each as if from somewhere of its own: more pages are opened here in a minute than anyone would)
@@ -44,6 +44,16 @@ test('the places in the menu, and what’s kept in them', { timeout: 110_000 }, 
   for (const at of [`/note/${c.ids.note}`, `/list/${c.ids.shopping}`]) good(at, await paper(at), true);
   // (Fitness is a place of its own now, so there's nowhere up from it)
   assert.equal((await paper('/fitness')).up, undefined);
+});
+test('an app that can draw it has the weather a day at a time, and another day pressed is all about that day', { timeout: 60_000 }, async () => {
+  const older = await paper('/weather'); assert.ok(!kinds(older).has('sky')); await p.evaluate(() => { sessionStorage.setItem('pretend.native', '5'); });
+  try {
+    const skyOf = (x: Paper) => x.parts.find((q) => q.k === 'sky'), x = await paper('/weather', (y) => Boolean(skyOf(y))); good('/weather', x); const was = skyOf(x)!, next = was.days[1]!;
+    assert.equal(was.on, was.days[0]!.day); assert.ok(was.days.length > 4); assert.ok(kinds(x).has('dials'));
+    await p.evaluate((date) => { pretend.says({ t: 'press', at: '/weather', id: 'day', value: date }); }, next.day);
+    await p.waitForFunction((date) => pretend.papers['/weather']?.parts.some((q) => q.k === 'sky' && q.on === date), next.day); const now = await p.evaluate(() => pretend.papers['/weather']!); good('/weather/next', now);
+    const its = skyOf(now)!; assert.notEqual(now.title, x.title); assert.ok(its.at! >= 24, 'it opens at an hour of that day'); assert.notDeepEqual(all(now.parts).filter((q) => q.k === 'dials'), all(x.parts).filter((q) => q.k === 'dials')); assert.equal(await p.evaluate(() => location.pathname), '/weather');
+  } finally { await p.evaluate(() => { sessionStorage.setItem('pretend.native', '4'); }); }
 });
 test('a heart nobody’s set up says how to, and isn’t a page that isn’t there', { timeout: 40_000 }, async () => { const x = await paper('/fitness/heart'); good('/fitness/heart', x); assert.doesNotMatch(x.title, /nothing here/i); });
 test('a letter in plain words keeps its lines', { timeout: 60_000 }, async () => {
