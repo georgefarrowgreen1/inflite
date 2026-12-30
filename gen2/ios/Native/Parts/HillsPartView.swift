@@ -29,6 +29,8 @@ struct HillsView: View {
   @State private var week: Int
   @State private var hasCome = false
   @State private var isTheirs = false
+  /// How tall its words are, about: two lines and one, as large as they’ve asked for.
+  @ScaledMetric(relativeTo: .largeTitle) private var words: CGFloat = 108
   @EnvironmentObject private var native: Native
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
@@ -42,6 +44,9 @@ struct HillsView: View {
     _slide = State(initialValue: SlideSums(at: Double(on), low: 0, high: Double(max(0, part.items.count - 1))))
     _week = State(initialValue: on)
   }
+
+  /// The highest the land goes: clear of what’s said, with room between them for the pin over it.
+  private func lie(_ size: CGSize) -> HillsLie { HillsLie(size: size, crest: min(size.height * 0.76, top + min(words, 150) + 70)) }
 
   private static var now: Double { Date().timeIntervalSinceReferenceDate }
 
@@ -77,9 +82,9 @@ struct HillsView: View {
     let at = slide.at(now), near = min(part.items.count - 1, max(0, Int(at.rounded())))
     return GeometryReader { room in
       ZStack(alignment: .topLeading) {
-        HillsLand(land: land, on: part.on, at: at)
-        HillsPins(part: part, land: land, at: at, size: room.size)
-        HillsSpot().position(x: room.size.width / 2, y: HillsDraw.top(land.at(at), room.size))
+        HillsLand(land: land, on: part.on, at: at, crest: lie(room.size).crest)
+        HillsPins(part: part, land: land, at: at, lie: lie(room.size))
+        HillsSpot().position(x: room.size.width / 2, y: lie(room.size).top(land.at(at)))
       }
       .onTapGesture { place in tap(at + Double(place.x - room.size.width / 2) / HillsDraw.week) }
     }
@@ -199,7 +204,7 @@ private struct HillsPins: View {
   let part: HillsPart
   let land: LandSums
   let at: Double
-  let size: CGSize
+  let lie: HillsLie
 
   private struct Pin: Identifiable {
     let id: Int
@@ -207,7 +212,7 @@ private struct HillsPins: View {
   }
   /// (only those near enough to be seen)
   private var pins: [Pin] {
-    let far = Double(size.width) / HillsDraw.week / 2 + 1.6
+    let far = Double(lie.size.width) / HillsDraw.week / 2 + 1.6
     return part.items.enumerated().compactMap { n, hill in
       guard abs(Double(n) - at) < far else { return nil }
       if let flag = hill.flag { return Pin(id: n, name: flag) }
@@ -229,7 +234,7 @@ private struct HillsPins: View {
       .fixedSize()
       .glass(17)
       .dynamicTypeSize(...DynamicTypeSize.xLarge)
-      .position(x: HillsDraw.across(Double(pin.id), at, size), y: HillsDraw.top(land.at(Double(pin.id)), size) - 44)
+      .position(x: HillsDraw.across(Double(pin.id), at, lie.size), y: lie.top(land.at(Double(pin.id))) - 44)
     }
     .allowsHitTesting(false)
   }
@@ -240,11 +245,23 @@ private struct HillsLand: View {
   let land: LandSums
   let on: Int
   let at: Double
+  let crest: CGFloat
 
   var body: some View {
-    Canvas { scene, size in HillsDraw.draw(&scene, size, land: land, on: Double(on), at: at) }
+    Canvas { scene, size in HillsDraw.draw(&scene, HillsLie(size: size, crest: crest), land: land, on: Double(on), at: at) }
       .accessibilityHidden(true)
   }
+}
+
+/// Where the land lies in its picture: its highest at the crest, and its lowest a little up from the foot.
+private struct HillsLie {
+  let size: CGSize
+  let crest: CGFloat
+
+  static let foot = 0.13
+  /// How much of the picture’s height is between the two.
+  var span: Double { max(0.06, 1 - Self.foot - Double(crest / max(1, size.height))) }
+  func top(_ part: Double) -> CGFloat { size.height * CGFloat(1 - Self.foot - span * part) }
 }
 
 private enum HillsDraw {
@@ -252,20 +269,20 @@ private enum HillsDraw {
   static let week = 76.0
 
   static func across(_ n: Double, _ at: Double, _ size: CGSize) -> CGFloat { size.width / 2 + CGFloat((n - at) * week) }
-  static func top(_ part: Double, _ size: CGSize) -> CGFloat { size.height * CGFloat(1 - 0.21 - 0.36 * part) }
 
-  static func draw(_ scene: inout GraphicsContext, _ size: CGSize, land: LandSums, on: Double, at: Double) {
+  static func draw(_ scene: inout GraphicsContext, _ lie: HillsLie, land: LandSums, on: Double, at: Double) {
+    let size = lie.size, foot = HillsLie.foot, span = lie.span
     // (two ranges behind it, further off, so they go by more slowly)
-    let far = range(size, at: at, speed: 0.6) { n in 0.22 + 0.05 * sin(n * 2.3) + 0.24 * land.at(n) + 0.12 }
+    let far = range(size, at: at, speed: 0.6) { n in foot + 0.13 + 0.045 * sin(n * 2.3) + 0.67 * span * land.at(n) }
     scene.fill(far, with: .color(Glow.hex(0xa84f6a).opacity(0.62)))
-    let mid = range(size, at: at, speed: 0.8) { n in 0.24 + 0.045 * sin(n * 1.7 + 1) + 0.27 * land.at(n) }
+    let mid = range(size, at: at, speed: 0.8) { n in foot + 0.04 + 0.04 * sin(n * 1.7 + 1) + 0.75 * span * land.at(n) }
     scene.fill(mid, with: .color(Glow.hex(0x6c3263).opacity(0.8)))
-    let near = range(size, at: at, speed: 1) { n in 0.21 + 0.36 * land.at(n) }
+    let near = range(size, at: at, speed: 1) { n in foot + span * land.at(n) }
     scene.fill(near, with: .linearGradient(Gradient(colors: [Glow.hex(0x432052), Glow.hex(0x1a0e2c)]), startPoint: CGPoint(x: 0, y: size.height * 0.4), endPoint: CGPoint(x: 0, y: size.height)))
     let last = Double(land.weeks.count - 1)
     guard last > 0 else { return }
-    scene.stroke(line(size, land, at, from: on, to: last), with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [0.1, 9]))
-    scene.stroke(line(size, land, at, from: 0, to: min(on, last)), with: .color(Glow.hex(0xffc884)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+    scene.stroke(line(lie, land, at, from: on, to: last), with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [0.1, 9]))
+    scene.stroke(line(lie, land, at, from: 0, to: min(on, last)), with: .color(Glow.hex(0xffc884)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
   }
 
   /// Only as much of it as is seen.
@@ -283,15 +300,15 @@ private enum HillsDraw {
     return path
   }
 
-  private static func line(_ size: CGSize, _ land: LandSums, _ at: Double, from: Double, to: Double) -> Path {
-    let half = Double(size.width) / 2 / week + 0.3
+  private static func line(_ lie: HillsLie, _ land: LandSums, _ at: Double, from: Double, to: Double) -> Path {
+    let half = Double(lie.size.width) / 2 / week + 0.3
     // (from a whole step of its own, so that its dots stay where they are as it’s slid)
     let step = 0.0625, start = from + max(0, ((at - half - from) / step).rounded(.down)) * step, end = min(to, at + half)
     var path = Path()
     guard end > start else { return path }
     var n = start, first = true
     while n < end + step {
-      let here = min(n, end), place = CGPoint(x: across(here, at, size), y: top(land.at(here), size))
+      let here = min(n, end), place = CGPoint(x: across(here, at, lie.size), y: lie.top(land.at(here)))
       if first { path.move(to: place) } else { path.addLine(to: place) }
       first = false
       n += step

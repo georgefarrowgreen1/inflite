@@ -77,6 +77,8 @@ struct TodayPage: View {
     .onChange(of: stage.hour) { _, now in if shows, hour != now { withAnimation(still ? nil : Animation.page) { hour = now } } }
     // (it’s now again after they’ve been somewhere else)
     .onChange(of: shows, initial: true) { _, now in
+      // (it begins with the wheel turned to now: where there’s no wheel, that’s only part of the way down)
+      if now, !moved, !isWheel { goBack(quietly: true) }
       if now { tell() } else if hour != nil { goBack(quietly: true) }
     }
     .onChange(of: stage.toTop) { _, _ in if shows { goBack(quietly: false) } }
