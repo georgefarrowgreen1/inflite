@@ -116,10 +116,17 @@ test('signed out of from the first generation: whoever rested on it alone is out
 });
 test('once a passkey’s been taken off here, a sign-in from the first generation isn’t enough, however lately it was made: it may have been that one', async () => {
   const w = world(), on = new Authenticator(), g = w.gen1.add({ authAt: Date.now() }), one = await w.gen1.passkey(g, on), { cookie } = await carryOn(w, g); await confirm(w, { cookie, on });
-  const a = await who(w, { cookie }), s = await w.t.ok(a, 'passkey.start'), n = new Authenticator(); await w.t.ok(a, 'passkey.finish', { body: { ceremony: s.ceremony, credential: await n.make(s.options), replaces: one } });
+  const a = await who(w, { cookie }), s = await w.t.ok(a, 'passkey.start'), n = new Authenticator(); await w.t.ok(a, 'passkey.finish', { body: { ceremony: s.ceremony, credential: await n.make(s.options) } }); await w.t.ok(a, 'passkey.remove', { params: { id: one } });
   g.authAt = Date.now() + 1000; const r = await carryOn(w, g); assert.equal(code(r.r as never), 'signed_out'); assert.equal(r.cookie, ''); assert.equal(code(await signIn(w, on, { pick: one })), 'not_found'); assert.ok((await signIn(w, n)).ok, 'the one they kept signs them in');
   // (with nothing else to come in by, it's the only way they have)
   await w.db.prepare('DELETE FROM passkeys').run(); assert.equal(code((await carryOn(w, g)).r as never), 'fine');
+});
+test('one swapped for a new one, as everybody’s is when they come, doesn’t shut the older way in', async () => {
+  const w = world(), on = new Authenticator(), g = w.gen1.add({ authAt: Date.now() }), one = await w.gen1.passkey(g, on), { cookie } = await carryOn(w, g); await confirm(w, { cookie, on });
+  const a = await who(w, { cookie }), s = await w.t.ok(a, 'passkey.start'), n = new Authenticator(); await w.t.ok(a, 'passkey.finish', { body: { ceremony: s.ceremony, credential: await n.make(s.options), replaces: one } });
+  g.authAt = Date.now() + 1000; assert.equal(code((await carryOn(w, g)).r as never), 'fine'); assert.equal(code(await signIn(w, on, { pick: one })), 'not_found', 'though it’s still no use here itself');
+  // (one that was swapped, then another taken away: that one may be what's signing in there)
+  const two = await w.gen1.passkey(g, on); await carryOn(w, g); await w.t.ok(a, 'passkey.remove', { params: { id: two } }); g.authAt = Date.now() + 2000; assert.equal(code((await carryOn(w, g)).r as never), 'signed_out');
 });
 test('somebody taken out by whoever runs InFlite doesn’t come back by the first generation, and a guest comes back as one', async () => {
   const w = world(), system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false }), of = async (id: string) => w.row<{ id: string; role: string; lowered: number }>('SELECT id, role, lowered FROM accounts WHERE gen1 = ?', id);
