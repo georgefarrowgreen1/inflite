@@ -14,6 +14,7 @@ struct RoomPurseView: View {
   @Environment(\.isRoomCopy) private var isCopy
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var type
 
   private static let tall: CGFloat = 190
   private var sums: PurseSums {
@@ -176,16 +177,31 @@ struct RoomPurseView: View {
 
   // MARK: What’s to be paid
 
+  private func when(_ bill: RoomPurse.Bill) -> some View {
+    Text(bill.when).font(.subheadline).foregroundStyle(bill.late == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.soft))
+  }
+
   private var bills: some View {
     VStack(spacing: 0) {
       ForEach(part.bills) { bill in
         Button { native.open(bill.href) } label: {
           HStack(spacing: 14) {
             Circle().strokeBorder(RoomInk.ring, lineWidth: 3).frame(width: 14, height: 14)
-            Text(bill.title).font(.body).foregroundStyle(Ink.main).multilineTextAlignment(.leading)
-            Spacer(minLength: 6)
-            Text(bill.when).font(.subheadline).foregroundStyle(bill.late == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.soft))
-            Text(bill.amount).font(.body.weight(.bold)).monospacedDigit().foregroundStyle(Ink.main)
+            if type.isAccessibilitySize {
+              VStack(alignment: .leading, spacing: 2) {
+                Text(bill.title).font(.body).foregroundStyle(Ink.main)
+                Text(bill.amount).font(.body.weight(.bold)).monospacedDigit().foregroundStyle(Ink.main)
+                when(bill)
+              }
+              .multilineTextAlignment(.leading)
+              .padding(.vertical, 8)
+              Spacer(minLength: 0)
+            } else {
+              Text(bill.title).font(.body).foregroundStyle(Ink.main).multilineTextAlignment(.leading)
+              Spacer(minLength: 6)
+              when(bill)
+              Text(bill.amount).font(.body.weight(.bold)).monospacedDigit().foregroundStyle(Ink.main)
+            }
           }
           .padding(.horizontal, 2)
           .frame(minHeight: 48)

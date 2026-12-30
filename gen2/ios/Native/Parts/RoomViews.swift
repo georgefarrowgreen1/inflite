@@ -202,6 +202,10 @@ private struct RoomSheetsView: View {
   let hand: RoomHand?
   @Environment(Native.self) private var native
   @Environment(\.isRoomCopy) private var isCopy
+  @Environment(\.dynamicTypeSize) private var type
+  /// (as wide as their names want, in the largest words)
+  private var wide: CGFloat { type.isAccessibilitySize ? 230 : 112 }
+  private var lines: Int { type.isAccessibilitySize ? 2 : 1 }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -229,10 +233,10 @@ private struct RoomSheetsView: View {
     Button { native.open(item.href) } label: {
       VStack(alignment: .leading, spacing: 2) {
         RoomSheet(item: item).frame(width: 112, height: 142).clipShape(shape).overlay { shape.strokeBorder(Ink.line, lineWidth: 1) }
-        Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).lineLimit(1).padding(.top, 7)
-        if let detail = item.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft).lineLimit(1) }
+        Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).lineLimit(lines).padding(.top, 7)
+        if let detail = item.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft).lineLimit(lines) }
       }
-      .frame(width: 112, alignment: .leading)
+      .frame(width: wide, alignment: .leading)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing())
@@ -245,9 +249,9 @@ private struct RoomSheetsView: View {
     Button { native.press(add) } label: {
       VStack(alignment: .leading, spacing: 2) {
         shape.fill(Ink.fill).frame(width: 112, height: 142).overlay { Glyph(add.glyph ?? "plus", size: 28).foregroundStyle(Ink.main) }
-        Text(add.label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).lineLimit(1).padding(.top, 7)
+        Text(add.label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).lineLimit(lines).padding(.top, 7)
       }
-      .frame(width: 112, alignment: .leading)
+      .frame(width: wide, alignment: .leading)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing())
