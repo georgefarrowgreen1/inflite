@@ -10,7 +10,7 @@ The owner’s approved design (30 December) for **every page of the iPhone app**
 
 **The idea: everything opens out of what was touched, and can be held and thrown back.** The month, a week and a day are one place seen from further away or nearer. Nothing appears from nowhere.
 
-1. **Pages are plain and easy to read.** `Room.ground` behind, `Room.paper` for a card (`.card()`), hairlines from where the titles start. The lake is only behind Today, a day, a week, Weather, Ask, Astra and the way in (`look: full`); every other page is `plain`. Nothing sheer, nothing frosted, no picture behind words but in a hero.
+1. **Pages are plain and easy to read.** `Room.ground` behind, `Room.paper` for a card (`.card()`), hairlines from where the titles start. The lake is only behind Today, any one day, Weather, Ask, Astra and the way in (`look: full`); every other page is `plain`, the week and the month as well. Nothing sheer, nothing frosted, no picture behind words but in a hero.
 2. **Glass is only what floats**: the menu, the corner’s buttons, a control over the lake or a map. Never on a card, never on other glass.
 3. **A page about one thing begins with a hero** (`paper.hero`, `HeroScroll`, `HeroView`, `ThingPage`): its colour (`Glow.of`), its route or its picture, up behind the clock, let out as it’s pulled; its name on the page under it. Lists begin with a large title that tucks itself into the bar (`PageScroll`; the frame does the bar).
 4. **What’s pressed is what opens.** Everything that leads to a page has `.grows(href, corner:)`, with where it goes, on the very thing that’s pressed (the row, the bubble, the hill). The frame does the rest: opening, pulling down, the edge, the pinch, closing back into it.
@@ -128,8 +128,12 @@ struct NativeScreen: View { init(web: Web, native: Native) }      // the whole w
 struct PartView: View { init(_ part: Part) }                       // any part. Those of `pages` are MapPartView(_: MapPart), PeaksPartView(_: PeaksPart), TalkPartView(_: TalkPart), FieldPartView(_: FieldPart, id: String)
 struct PaperPage: View { init(_ paper: Paper) }                    // the usual way to lay one out: PageScroll with PartView for each part, and “See all of it” when there’s more
 struct PageScroll<Inside: View>: View { init(_ paper: Paper, title: String? = nil, says: String? = nil, low: Bool = false, @ViewBuilder inside: () -> Inside) }
-//   the title and what’s said under it, then Inside, scrolling: over the whole lake (full), or over its frost with the title on the lake above that (strip), or frosted nearly from the top (plain). It draws no valley itself.
-//   `title`/`says` to say something else than the paper does. `low`: opened at its foot, as a chat is. Inside is a VStack already: give it the parts, one after the other
+//   the title and what’s said under it, then Inside, scrolling. The title tucks itself up into the bar. `low`: opened at its foot, as a chat is. Inside is a VStack already: give it the parts, one after the other
+struct HeroScroll<Hero, Inside>: View { init(_ paper: Paper, tall: CGFloat = 392, titled: Bool = true, @ViewBuilder hero: () -> Hero, @ViewBuilder inside: () -> Inside) }
+//   begins with something as wide as the phone, up behind the clock. `titled: false` where the page says its name itself
+struct HeroView: View { init(_ hero: Hero) }; struct ThingPage: View { init(_ paper: Paper, tall: CGFloat = 320) }   // paper.hero drawn; and the usual page about one thing: hero, name, parts
+extension View { func grows(_ href: String? = nil, corner: CGFloat = 20) -> some View }   // on whatever’s pressed to open a page: it opens out of this, and closes into it. `corner` is how round this is
+extension Stage { func touched(_ rect: CGRect, corner: Double) }    // the same, for something that isn’t a view: in the screen’s points, just before native.open
 extension View { func glass(_ corner: CGFloat = 26, live: Bool = false) -> some View } // Liquid Glass, or a material before iOS 26, or solid with Reduce Transparency and Increase Contrast
 extension View { func card(_ corner: CGFloat = 26) -> some View }  // what a list sits on: calm and flat. Put the padding inside it (Room.card)
 struct Glyph: View { init(_ name: String, size: CGFloat = 22) }    // InFlite’s own names (packages/ui glyphs), as SF Symbols. Not said by VoiceOver
