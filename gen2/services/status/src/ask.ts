@@ -1,7 +1,7 @@
 // How anything asked of the status page is taken: from where, how often, how much of it, and how it's refused. The page's own addresses and the
 // owner's (./routes.ts, ./owner.ts) both go by this.
 import { Refused, statusOf } from '@inflite/contract';
-import { newId } from '@inflite/server';
+import { newId, readJson } from '@inflite/server';
 import { broke, type Env } from './env.ts';
 
 /** One IPv6 home is a /64: whoever has one has all of it, however it's written. */
@@ -17,7 +17,7 @@ type Shape<T> = { safeParse(x: unknown): { success: true; data: T } | { success:
 export async function given<T>(r: Request, s: Shape<T>, most: number): Promise<T> {
   if (!/^application\/json\s*(;|$)/i.test(r.headers.get('content-type') ?? '')) throw new Refused('bad_request', 'Send that as JSON.'); if (Number(r.headers.get('content-length') ?? 0) > most) throw new Refused('too_big');
   let n = 0, text = '', is: unknown; const dec = new TextDecoder(); for await (const x of (r.body ?? []) as AsyncIterable<Uint8Array>) { n += x.length; if (n > most) throw new Refused('too_big'); text += dec.decode(x, { stream: true }); }
-  try { is = JSON.parse(text + dec.decode()); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
+  try { is = readJson(text + dec.decode()); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
   const got = s.safeParse(is); if (!got.success) throw new Refused('bad_request', undefined, { field: String(got.error.issues[0]?.path[0] ?? '') }); return got.data;
 }
 /** What was refused, as this page's script is told it. Anything else that broke is for the log, and they're told `or`. */

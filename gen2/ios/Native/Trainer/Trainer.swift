@@ -147,7 +147,9 @@ import UIKit
       await letGo()
       return now
     }
-    guard isUp, point != nil, let can else { throw BridgeCode.off }
+    // (gone for a moment with something on: what’s asked for now is what it has when it’s back)
+    let isBlinking = !isUp && wentAt != nil && took != nil
+    guard isUp && point != nil || isBlinking, let can else { throw BridgeCode.off }
     switch aim {
     case .watts: guard can.power else { throw BridgeCode.off }
     case .grade: guard can.slope else { throw BridgeCode.off }
@@ -155,6 +157,7 @@ import UIKit
     }
     guard !isBack, Self.isRiding else { throw BridgeCode.refused }
     want = TrainerSums.within(aim, powers)
+    if isBlinking { return now }
     asked += 1
     let mine = asked, end = ContinuousClock.now + .seconds(Self.answers + 0.5)
     work()

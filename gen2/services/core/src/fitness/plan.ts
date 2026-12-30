@@ -11,6 +11,7 @@ import { CHANGED, said as line } from '../journal.ts';
 import { cap, count, dateName, dayName, lengthOf, listOf } from '../views/say.ts';
 import { forecast, homeOf, type Forecast } from '../views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, instantOn, offsetAt, startOf, weekday, zoneOr } from '../views/when.ts';
+import { purseFor } from '../weather/budget.ts';
 import { light, type Point } from '../weather/sun.ts';
 import { breaksFor } from './breaks.ts';
 import { fitnessHome } from './home.ts';
@@ -49,7 +50,7 @@ export function hoursOf(f: Forecast, spot: Point, day: string): { offset: number
   }) };
 }
 /** The wet days ahead at home, each by its own clock. */
-export const wetOf = async (c: Ctx): Promise<string[]> => { try { const home = await homeOf(c.env, c.actor, +c.now); if (!home) return []; const f = await forecast(c.env, home, +c.now, 'held'); const days = new Map<string, Forecast['hours']>(); for (const h of f.hours) { const d = dayAt(f.zone, Date.parse(h.at)); days.set(d, [...days.get(d) ?? [], h]); } return [...days].filter(([d, hours]) => wetDays(hoursOf({ ...f, hours }, home, d))[d]).map(([d]) => d); } catch { return []; } };
+export const wetOf = async (c: Ctx): Promise<string[]> => { try { const home = await homeOf(c.env, c.actor, +c.now); if (!home) return []; const f = await forecast(c.env, home, +c.now, purseFor(c.actor, true)); const days = new Map<string, Forecast['hours']>(); for (const h of f.hours) { const d = dayAt(f.zone, Date.parse(h.at)); days.set(d, [...days.get(d) ?? [], h]); } return [...days].filter(([d, hours]) => wetDays(hoursOf({ ...f, hours }, home, d))[d]).map(([d]) => d); } catch { return []; } };
 /** What they've done, each on the day it was for them, with the load it has here. `of`: which of it, for what isn't to be seen yet. */
 export async function doneOf(db: D1Database, me: string, zone: string, today: string, of = 'i.deleted IS NULL'): Promise<Act[]> {
   const { results } = await db.prepare(`SELECT a.item AS id, i.title AS name, a.start, a.day, a.sport, a.indoor, a.load, a.seconds, a.sums FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND ${of}`).bind(me, addDays(today, -BACK), today).all<{ id: string; name: string; start: number; day: string; sport: Sport; indoor: number; load: number; seconds: number; sums: string }>();

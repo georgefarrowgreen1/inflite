@@ -62,7 +62,7 @@ class Device extends EventTarget {
   private async write(bytes: Uint8Array) {
     const op = bytes[0]!, aim = aimOf(bytes), answer = (code: number) => { this.point.say(view(128, op, code)); };
     if (aim === undefined) return answer(2); if (!this.gatt.connected) throw new Error(GONE); if (!aim) return answer(1);
-    try { const n = await this.d.ask('trainer', aim); this.last = n; this.told = !('free' in aim) && !!n.aim; this.lost = 0; answer(n.aim || 'free' in aim ? 1 : 4); } catch (e) { answer((e as { code?: string }).code === 'refused' ? 5 : 4); }
+    try { const n = await this.d.ask('trainer', aim); this.last = n; this.told = !('free' in aim) && !!n.aim; this.lost = 0; answer(n.aim || 'free' in aim ? 1 : 4); } catch (e) { const { code } = e as { code?: string }; /* (it's only gone for a moment, which is never the trainer saying no) */ if (code === 'off') throw new Error(GONE); answer(code === 'refused' ? 5 : 4); }
   }
   private stop() { this.off(); this.off = () => {}; this.gatt.connected = false; }
   private leave() { if (!this.gatt.connected) return; const steered = this.told; this.told = false; this.stop(); if (steered) void this.d.ask('trainer', { how: 'aim', free: true }).catch(() => {}); }

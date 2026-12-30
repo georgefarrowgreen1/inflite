@@ -81,9 +81,12 @@ struct PlannerPanel: View {
 
   private var grip: some View {
     Button { turns() } label: {
-      Capsule().fill(Ink.line).frame(width: 38, height: 5).frame(maxWidth: .infinity).frame(height: 22).contentShape(Rectangle())
+      Capsule().fill(Ink.line).frame(width: 38, height: 5).frame(maxWidth: .infinity).frame(height: 22).frame(height: Look.tap, alignment: .top).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    // (as much to press as a finger needs, over the top of the words under it)
+    .padding(.bottom, 22 - Look.tap)
+    .zIndex(1)
     .accessibilityLabel(plan.more)
     .accessibilityValue(isTall ? "Open" : "Closed")
   }

@@ -44,11 +44,34 @@ private struct WelcomeWhole: View {
       .scrollBounceBehavior(.basedOnSize)
       .scrollIndicators(.hidden)
     }
+    .background { WelcomeDusk() }
     .environment(\.paperLook, .full)
     .environment(\.colorScheme, .dark)
     .animation(.easeInOut(duration: still ? 0.18 : 0.4), value: first.at)
     // (there’s nowhere to be pulled back to from here)
     .onChange(of: shows, initial: true) { _, now in if now { stage.isAtTop = false } }
     .onChange(of: first.at) { _, _ in AccessibilityNotification.ScreenChanged().post() }
+  }
+}
+
+/// The lake a little darker where the words are, however pale the sky is there. The largest words may be anywhere on it, so it’s all of it then.
+private struct WelcomeDusk: View {
+  @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  private var much: Double { contrast == .increased ? 0.7 : 0.52 }
+
+  var body: some View {
+    LinearGradient(
+      stops: [
+        .init(color: LateInk.shade.opacity(much), location: 0), .init(color: LateInk.shade.opacity(much), location: 0.56),
+        .init(color: LateInk.shade.opacity(type > .xLarge ? much : 0.2), location: 0.84), .init(color: LateInk.shade.opacity(type > .xLarge ? much : 0.2), location: 1),
+      ], startPoint: .top, endPoint: .bottom
+    )
+    // (wider than the page, so that no edge of it’s seen as the page goes aside)
+    .padding(.horizontal, -400)
+    .ignoresSafeArea()
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }

@@ -25,6 +25,8 @@ struct PlannerOver: View {
         if let busy = plan.busy { PlannerBusyView(busy: busy).transition(comes) }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
+      // (Apple’s own words are at the foot of the map, and are always to be seen)
+      .padding(.bottom, 18)
       if !isQuiet { tools }
     }
     .animation(still ? .easeInOut(duration: 0.15) : Animation.small, value: plan.card)

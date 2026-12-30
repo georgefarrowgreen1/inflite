@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 import UIKit
 
@@ -67,6 +68,8 @@ struct NativeScreen: View {
     .environment(native)
     .environment(Stage.shared)
     .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
+    // (once, wherever it’s shown)
+    .onChange(of: native.said) { _, now in if let now, covers || whole != nil { AccessibilityNotification.Announcement(now.text).post() } }
     .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
     .animation(.easeInOut(duration: 0.25), value: opens)
     .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: wayIn == nil)

@@ -1,7 +1,7 @@
 // The one way in. Every request is one of: a route in the contract, an outside app signing in, an assistant, one of the
 // first generation's screens, or the app itself.
 import { Refused, statusOf, type Actor, type RouteName } from '@inflite/contract';
-import { newId } from '@inflite/server';
+import { newId, readJson } from '@inflite/server';
 import { across, acrossBytes } from './across.ts';
 import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, used, type OAuth } from './apps.ts';
 import { jobs } from './jobs.ts';
@@ -61,7 +61,7 @@ async function bodyOf(r: Request, n: RouteName): Promise<unknown> {
   if (!specOf(n).body || r.method === 'GET' || r.method === 'HEAD') return undefined;
   const b = await readUpTo(r, mostOf(n)); if (!b.length) return undefined;
   if (!/^application\/json\s*(;|$)/i.test(r.headers.get('content-type') ?? '')) throw new Refused('bad_request', 'Send that as JSON.');
-  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
+  try { return readJson(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
 }
 const PASS = ['content-type', 'content-length', 'range', 'if-none-match', 'if-range'], SHOW = ['content-type', 'content-length', 'content-disposition', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-security-policy', 'location', 'retry-after', 'content-language'];
 async function bytes(w: World, r: Request, n: RouteName, a: Actor | null, given: Input): Promise<Response> {

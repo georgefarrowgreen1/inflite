@@ -11,6 +11,7 @@ import { busy } from '../views/busy.ts';
 import { dayName } from '../views/say.ts';
 import { forecast, homeOf, oldSince } from '../views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, instantOn, startOf, timeAt, wallAt, weekday, zoneOr } from '../views/when.ts';
+import { purseFor } from '../weather/budget.ts';
 import { ask, kept, type WeatherEnv } from '../weather/forecast.ts';
 import { itemOf, putRows, rowFor, shapeOf, usualId } from './kept.ts';
 import { numbersOn, personOf, replanned } from './plan.ts';
@@ -41,7 +42,7 @@ export function usualOf(rides: Rode[], today: string, past: Past | null): Usual[
 async function pastWet(c: Ctx, home: { lat: number; lon: number }, today: string): Promise<Past | null> {
   const cell = (v: number) => Math.round(v / .05) * .05, lat = cell(home.lat).toFixed(2), lon = cell(home.lon).toFixed(2);
   try {
-    const d = await kept(c.env.DB, `wet:${lat},${lon}:${today}`, +c.now, DAY, DAY, () => ask(c.env.DB, `${(c.env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,weather_code&past_days=${BACK}&forecast_days=1&timezone=auto&timeformat=unixtime`, 'held')) as { timezone?: string; hourly?: { time?: number[]; precipitation?: (number | null)[]; weather_code?: (number | null)[] } };
+    const d = await kept(c.env.DB, `wet:${lat},${lon}:${today}`, +c.now, DAY, DAY, () => ask(c.env.DB, `${(c.env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,weather_code&past_days=${BACK}&forecast_days=1&timezone=auto&timeformat=unixtime`, purseFor(c.actor, true))) as { timezone?: string; hourly?: { time?: number[]; precipitation?: (number | null)[]; weather_code?: (number | null)[] } };
     const zone = zoneOr(d.timezone), out: Past = {}; for (const [i, t] of (d.hourly?.time ?? []).entries()) { const rain = d.hourly?.precipitation?.[i], code = d.hourly?.weather_code?.[i]; if (!Number.isFinite(t) || rain == null && code == null) continue; const w = wallAt(zone, t * 1000), day = new Date(w).toISOString().slice(0, 10); if (day < today) (out[day] ??= {})[new Date(w).getUTCHours()] = isWet({ t: t * 1000, rain, code }); }
     return Object.keys(out).length ? out : null;
   } catch { return null; }

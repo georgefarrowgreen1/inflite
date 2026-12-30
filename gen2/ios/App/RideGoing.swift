@@ -64,6 +64,7 @@ final class RideGoing {
 
   /// Milliseconds: longer than this with no place and there’s no signal; and how long the last speed’s taken over.
   private static let silent = 12_000.0, over = 15_000.0
+  private static let day = 86_400_000.0
   /// Milliseconds: once no place has come for the first, a sensor’s kept by itself each second, and with none only the time,
   /// so that a phone that stops never loses more than the last.
   private static let waits = 3_000.0, alone = 900.0, bare = 5_000.0
@@ -120,7 +121,9 @@ final class RideGoing {
     let whole = Int(sums.metres / figures.unit)
     if whole > units {
       units = whole
-      say += told("far", ["n": String(whole)])
+      let far = told("far", ["n": String(whole)])
+      // (the page’s words are for many of them)
+      say += whole == 1 ? far.map { $0.replacingOccurrences(of: "1 miles", with: "1 mile") } : far
     }
     if follow != nil, let lat = reading.lat, let lon = reading.lon, let acc = reading.acc {
       let was = follow!.on
@@ -172,6 +175,8 @@ final class RideGoing {
   /// Something they pressed. What can’t follow from how it is now is let go by: it was pressed twice, or in two places.
   @discardableResult func press(_ what: RideMark.What, at: Double) -> Bool {
     switch (what, state) {
+    // (after a day it’s another ride: the page counts nothing that comes so long after the rest, so it can only be finished)
+    case (.resume, .paused) where at - last > Self.day: return false
     // (never at the very moment of another mark: a gap and a pause together say that the phone stopped the app)
     case (.pause, .on): mark(what, at: max(at, last + 1))
     case (.lap, .on), (.resume, .paused), (.end, .on): mark(what, at: at)

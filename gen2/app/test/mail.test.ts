@@ -1,7 +1,7 @@
 // What Mail works out for itself, without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, claimed, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
+import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, claimed, doings, doneSaid, formatted, foundAs, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
 import { TALLEST, bare, heightNow, linkTo, own, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@inflite.ai' };
@@ -16,6 +16,9 @@ test('later: only times still to come, soonest first, on the person’s own cloc
 });
 test('a name can’t turn the line round, or hide anything in it', () => {
   assert.equal(plain('Bank\u202e txt.exe'), 'Bank txt.exe'); assert.equal(plain('  a\u200b\n b '), 'a b'); assert.equal(plain('נועה'), '\u2068נועה\u2069', 'right to left stays in its own place'); assert.equal(nameOf({ name: '\u202e', address: 'x@y.example' }), 'x@y.example'); assert.equal(nameOf({ name: '', address: '' }), 'Unknown sender');
+});
+test('one found among other things says who it’s really from, and what the guard made of it first', () => {
+  const r = { from: 'Your Bank', address: 'help@bank-secure.example', subject: 'Sign in', preview: '', labels: [] as string[], wary: undefined }; assert.deepEqual(foundAs(r), { from: 'Your Bank', says: 'Sign in' }); assert.deepEqual(foundAs({ ...r, labels: ['Unverified'] }), { from: 'Your Bank', says: 'Unverified: Sign in' }); assert.deepEqual(foundAs({ ...r, wary: { is: 'alike' } as never }), { from: 'bank-secure.example', says: 'Not who it says: Sign in' });
 });
 test('people as they’re typed or pasted', () => {
   assert.deepEqual(people('Maya Lane <maya@lane.example>, tom@reed.example; "Lane, Ada" <ada@lane.example>'), [maya, { name: '', address: 'tom@reed.example' }, { name: 'Lane, Ada', address: 'ada@lane.example' }]);

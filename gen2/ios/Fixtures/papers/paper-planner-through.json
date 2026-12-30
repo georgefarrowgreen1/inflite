@@ -618,7 +618,7 @@
     },
     {
      "id": "p2",
-     "title": "The boathouse",
+     "title": "1. The boathouse",
      "glyph": "pin",
      "detail": "11 km in",
      "press": "place:p2",
@@ -631,7 +631,7 @@
     },
     {
      "id": "p3",
-     "title": "Hawes Tarn",
+     "title": "2. Hawes Tarn",
      "glyph": "pin",
      "detail": "23 km in, 260 m from the nearest road",
      "press": "place:p3",
@@ -644,7 +644,7 @@
     },
     {
      "id": "p4",
-     "title": "The old mill",
+     "title": "3. The old mill",
      "glyph": "pin",
      "detail": "33 km in",
      "press": "place:p4",

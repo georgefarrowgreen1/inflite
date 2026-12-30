@@ -87,7 +87,9 @@ private struct WebHold: UIViewRepresentable {
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
   func open(_ url: URL) {
     guard let page = AppLink.page(for: url), let parts = URLComponents(url: page, resolvingAgainstBaseURL: true) else { return }
-    Native.shared.leads(to: parts.path)
+    Native.shared.sendWritten()
+    // (as the page says where it is)
+    Native.shared.leads(to: parts.percentEncodedPath)
     guard begun else {
       next = page
       return

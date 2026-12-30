@@ -75,6 +75,20 @@ final class WriteText: UITextView, UITextViewDelegate {
     }
   }
 
+  /// The page has the pictures in it by now: only what each is changes, and not a letter round it.
+  func know(_ lines: [WroteLine]) {
+    let its = Dictionary(lines.compactMap { l in l.thing.flatMap { n in l.pic.map { (n, ($0, l.says)) } } }, uniquingKeysWith: { a, _ in a })
+    guard !its.isEmpty else { return }
+    var found: [(NSRange, String, String?)] = []
+    textStorage.enumerateAttribute(WriteSums.thing, in: NSRange(location: 0, length: textStorage.length)) { n, range, _ in
+      if let n = n as? Int, let (pic, says) = its[n], textStorage.attribute(WriteSums.pic, at: range.location, effectiveRange: nil) as? String != pic { found.append((range, pic, says)) }
+    }
+    for (range, pic, says) in found {
+      textStorage.addAttributes([WriteSums.pic: pic, .attachment: WriteThing(pic: pic, says: says)], range: range)
+      if let says { textStorage.addAttribute(WriteSums.says, value: says, range: range) }
+    }
+  }
+
   // MARK: Its lines
 
   private var words: NSString { textStorage.string as NSString }
@@ -179,7 +193,11 @@ final class WriteText: UITextView, UITextViewDelegate {
     if isFirstResponder { follow() }
   }
   func textViewDidBeginEditing(_ view: UITextView) { showHint() }
-  func textViewDidEndEditing(_ view: UITextView) { showHint() }
+  func textViewDidEndEditing(_ view: UITextView) {
+    showHint()
+    // (what was being said, or made up of several keys, may have ended with nothing more typed)
+    tell()
+  }
 
   /// (by the way a keyboard does, so that shaking the phone can take it back)
   private func swap(_ range: NSRange, _ with: String) {
@@ -197,7 +215,7 @@ final class WriteText: UITextView, UITextViewDelegate {
   override func paste(_ sender: Any?) {
     guard let words = UIPasteboard.general.string else { return }
     let one = words.trimmingCharacters(in: .whitespacesAndNewlines), low = one.lowercased()
-    if low.hasPrefix("https://") || low.hasPrefix("http://"), let to = WriteSums.leads(one) { lead(to) } else { insertText(words.replacingOccurrences(of: "\r\n", with: "\n")) }
+    if low.hasPrefix("https://") || low.hasPrefix("http://"), let to = WriteSums.leads(one) { lead(to) } else { insertText(words.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "[\r\u{2029}]", with: "\n", options: .regularExpression)) }
   }
 
   /// Keeps the line that’s being written in sight, in whatever it’s scrolled in.
@@ -310,6 +328,55 @@ final class WriteText: UITextView, UITextViewDelegate {
       tail.sizeToFit()
       if caret.origin.y.isFinite { tail.frame.origin = CGPoint(x: WriteLook.inset(last) - tail.bounds.width - 8, y: caret.midY - tail.bounds.height / 2) }
     }
+  }
+}
+
+/// What’s written in one and the page’s own word of it, kept together: every change is told to the page, and what comes back is only put in the box where it’s news to it.
+@MainActor final class WriteKeeps {
+  private var echo = Echo()
+  private var said: [WroteLine]?
+  /// The page has this, or is about to.
+  private var told = ""
+  private var wait: Task<Void, Never>?
+
+  /// (a long one isn’t told again at every letter, and is before anything else is pressed)
+  func tell(_ lines: [WroteLine], id: String, native: Native, every pause: Int) {
+    let key = WriteSums.key(lines), words = WriteSums.said(lines)
+    guard key != told || wait != nil else { return }
+    wait?.cancel()
+    func send() {
+      wait?.cancel()
+      wait = nil
+      native.unsent = nil
+      told = key
+      echo.sent(key)
+      native.press(id, value: words)
+    }
+    if words.utf8.count < 6000 { return send() }
+    native.unsent = send
+    wait = Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(pause))
+      if !Task.isCancelled { send() }
+    }
+  }
+  func hear(_ lines: [WroteLine], in box: WriteText, pictures: [String: UIImage]) {
+    defer { box.see(pictures) }
+    guard said != lines else { return }
+    let key = WriteSums.key(lines), was = said.map { WriteSums.key($0) }
+    said = lines
+    if was == nil {
+      box.show(lines, pictures: pictures)
+      told = WriteSums.key(box.lines)
+      return
+    }
+    // (only a picture’s come: what’s been typed since is newer than these words)
+    guard key != was, wait == nil else { return box.know(lines) }
+    let isNews = echo.came(key, over: WriteSums.key(box.lines)) != nil
+    if echo.isStill { told = key }
+    if isNews {
+      box.show(lines, pictures: pictures)
+      told = WriteSums.key(box.lines)
+    } else { box.know(lines) }
   }
 }
 

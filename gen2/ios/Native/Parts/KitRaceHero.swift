@@ -66,31 +66,21 @@ struct RaceHero: View {
   }
 }
 
-/// The sky, and two ranges far off. It never changes, so it’s one drawing.
+/// The lake’s own mountains, on a clear autumn evening after the sun’s gone. It’s the same for every race and never moves, so it’s drawn once.
 private struct RaceDusk: View {
+  private static let evening = Scene(
+    view: .shore, now: Sky(at: 19.6, cloud: 0.3, rain: 0, snow: 0, see: 30, wind: 10, temp: 14), month: 9.45, up: 6.66, down: 18.54, moon: 0.33)
+  private static let night = Glow.hex(0x1c0e28)
+
   var body: some View {
     ZStack {
+      ValleyView(scene: Self.evening).environment(\.valleyRests, true)
+      // (so that what’s said over it is read, however bright the cloud)
       LinearGradient(
-        stops: [.init(color: Glow.hex(0x2a1c4b), location: 0), .init(color: Glow.hex(0x5d2f5f), location: 0.38), .init(color: Glow.hex(0xb9566a), location: 0.66), .init(color: Glow.hex(0xf0a070), location: 0.92)],
+        stops: [.init(color: Self.night.opacity(0.46), location: 0), .init(color: Self.night.opacity(0.32), location: 0.58), .init(color: Self.night.opacity(0), location: 0.8)],
         startPoint: .top, endPoint: .bottom)
-      Canvas { scene, size in
-        scene.fill(range(size, 0.36, 0.05, 2.1), with: .color(Glow.hex(0x8d4568).opacity(0.55)))
-        scene.fill(range(size, 0.27, 0.045, 5.3), with: .color(Glow.hex(0x552a58).opacity(0.7)))
-      }
     }
     .accessibilityHidden(true)
-  }
-
-  private nonisolated func range(_ size: CGSize, _ foot: Double, _ high: Double, _ from: Double) -> Path {
-    var path = Path()
-    path.move(to: CGPoint(x: 0, y: size.height))
-    for i in 0...80 {
-      let n = Double(i) / 80, up = foot + high * (sin(n * 7 + from) + 0.5 * sin(n * 17 + from * 2) + 0.25 * sin(n * 31))
-      path.addLine(to: CGPoint(x: size.width * CGFloat(n), y: size.height * CGFloat(1 - up)))
-    }
-    path.addLine(to: CGPoint(x: size.width, y: size.height))
-    path.closeSubpath()
-    return path
   }
 }
 

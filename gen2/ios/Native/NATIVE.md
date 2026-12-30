@@ -29,7 +29,7 @@ Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held t
 
 | `do`, from the page | |
 | --- | --- |
-| `native.at { path, clear? }` | Where the page is, each time that changes. The path alone. `clear`: this page has the app’s skin on and is see-through, so the app puts the lake and its frost behind it |
+| `native.at { path, clear?, stays? }` | Where the page is, each time that changes. The path alone. `clear`: this page has the app’s skin on and is see-through, so the app puts the lake and its frost behind it. `stays`: back from here is the same path with less asked of it (one person in Settings › People, and then all of them), so the app heads nowhere else |
 | `native.paper { paper }` | What’s on it, whole, each time that changes. At most 256 KB. `refused` with nobody signed in |
 | `native.none { path }` | It has none for that: the web page shows |
 | `native.pic { key, jpeg }` | A picture that a `Face`, a row or a message names. Small, once each |

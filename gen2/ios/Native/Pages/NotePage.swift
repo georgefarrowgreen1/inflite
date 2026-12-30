@@ -45,7 +45,7 @@ struct NotePage: View {
           Group {
             switch one.piece {
             case .tools(let says, let acts): NoteTools(says: says, acts: acts)
-            case .name(let id, let part): NoteField(part: part, id: id).font(.largeTitle.weight(.bold)).padding(.horizontal, NoteRoom.side).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
+            case .name(let id, let part): NoteField(part: part, id: id, kind: .name).font(.largeTitle.weight(.bold)).padding(.horizontal, NoteRoom.side).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
             case .line(let line): NoteLine(line: line)
             case .add(let id, let part): NoteAdd(part: part, id: id)
             case .part(let part): NoteBit(part: part)
@@ -127,7 +127,7 @@ private struct NoteLine: View {
       }
       .disabled(line.tick.off == true)
       .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
-      NoteField(part: line.words, id: line.id)
+      NoteField(part: line.words, id: line.id, kind: .line)
         .font(.body)
         .strikethrough(isOn, color: Color.secondary)
         .opacity(isOn ? 0.55 : 1)
@@ -162,7 +162,7 @@ private struct NoteAdd: View {
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 10) {
       Glyph("plus", size: 18).foregroundStyle(Ink.soft).frame(width: Room.lead)
-      NoteField(part: part, id: id).font(.body).padding(.vertical, 11)
+      NoteField(part: part, id: id, kind: .add).font(.body).padding(.vertical, 11)
     }
     .padding(.leading, NoteRoom.side)
     .frame(minHeight: 48)
@@ -172,10 +172,13 @@ private struct NoteAdd: View {
 
 /// Somewhere to write that’s the page itself, with no box round it. What’s typed goes to the page a letter at a time, as in any field.
 private struct NoteField: View {
+  /// What Return does, and what becomes of several lines at once.
+  enum Kind { case name, line, add }
   let part: InputPart
   let id: String
+  let kind: Kind
   @State private var typed = ""
-  @State private var echo = Echo()
+  @State private var telling = Telling()
   @State private var began = false
   @FocusState private var isIn: Bool
   @Environment(Native.self) private var native
@@ -188,7 +191,7 @@ private struct NoteField: View {
         .foregroundStyle(Ink.main)
         .tint(Glow.words)
         .focused($isIn)
-        .onSubmit { native.press("\(id):enter") }
+        .onSubmit { enter(typed) }
         .accessibilityLabel(part.label)
       if let error = part.error { Text(error).font(.footnote).foregroundStyle(Look.bad) }
     }
@@ -197,27 +200,45 @@ private struct NoteField: View {
     .onAppear {
       guard !began else { return }
       began = true
+      telling.begins(part.value)
       typed = part.value
       if focusOn == id { isIn = true }
     }
     .onChange(of: focusOn) { _, now in if now == id { isIn = true } }
-    .onChange(of: part.value) { _, now in if let says = echo.came(now, over: typed) { typed = says } }
-    .onChange(of: typed) { was, now in tell(was, now) }
+    .onChange(of: part.value) { _, now in if let says = telling.hears(now, over: typed) { typed = says } }
+    .onChange(of: [id, part.value]) { was, now in
+      // (it’s come to be known by something else since what’s here was told to it, as a page that was kept from before may be)
+      guard began, was[0] != now[0], was[1] == now[1], typed != now[1] else { return }
+      telling.begins(now[1])
+      tell(typed)
+    }
+    .onChange(of: typed) { was, now in if began { change(was, now) } }
     .onChange(of: isIn) { _, now in if !now, isOver == (native.over != nil) { native.press("\(id):out") } }
   }
 
-  private func tell(_ was: String, _ now: String) {
-    guard began, now != part.value || was != now else { return }
-    if Echo.isReturn(was, now) {
-      typed = was
-      return native.press("\(id):enter")
+  private func change(_ was: String, _ now: String) {
+    switch NoteSums.typed(now, over: was) {
+    case .words(let words): tell(words)
+    case .enter(let words): enter(words)
+    case .many(_, let each) where kind == .name: tell(each.joined(separator: " "))
+    case .many(let all, let each):
+      // (the page makes a line of each)
+      if telling.tells(all) { native.press(id, value: all) }
+      typed = kind == .add ? "" : each[0]
+      telling.expects(typed)
     }
-    if let most = part.most, now.utf16.count > most {
-      typed = String(now.prefix(most))
-      return
-    }
-    guard now != part.value || !echo.isStill else { return }
-    echo.sent(now)
-    native.press(id, value: now)
+  }
+  private func tell(_ words: String) {
+    let fits = part.most.map { Echo.cut(words, to: $0) } ?? words
+    if typed != fits { typed = fits }
+    if telling.tells(fits) { native.press(id, value: fits) }
+  }
+  private func enter(_ words: String) {
+    // (all that’s written is there before it’s left)
+    tell(words)
+    native.press("\(id):enter")
+    guard kind == .add, !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    typed = ""
+    telling.expects("")
   }
 }

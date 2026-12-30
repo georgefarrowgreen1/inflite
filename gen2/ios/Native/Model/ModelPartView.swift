@@ -25,17 +25,15 @@ struct ModelPartView: View {
       .contentShape(Rectangle())
       // (up and down are the page’s own)
       .gesture(
-        DragGesture(minimumDistance: 12)
-          .onChanged { drag in
-            let start = from ?? angle
-            from = start
-            mine = start - Double(drag.translation.width) * 0.6
-          }
-          .onEnded { drag in
-            let start = from ?? angle
-            from = nil
-            left(start - Double(drag.predictedEndTranslation.width) * 0.6)
-          }
+        SidePull(right: true, left: true) { x in
+          let start = from ?? angle
+          from = start
+          mine = start - Double(x) * 0.6
+        } ended: { x in
+          let start = from ?? angle
+          from = nil
+          left(start - Double(x) * 0.6)
+        }
       )
       .onChange(of: part.angle) { _, _ in if from == nil { mine = nil } }
       .accessibilityElement()
@@ -169,7 +167,7 @@ private struct ModelCanvasView: UIViewRepresentable {
 
   /// It’s drawn at the screen’s next turn, and at each after it while it’s on its way somewhere.
   private func wake() {
-    guard link == nil, window != nil, renderer != nil, bounds.width > 1 else { return }
+    guard link == nil, window != nil, renderer != nil, bounds.width > 1, bounds.height > 1 else { return }
     let link = CADisplayLink(target: self, selector: #selector(tick))
     link.add(to: .main, forMode: .common)
     self.link = link
@@ -182,17 +180,19 @@ private struct ModelCanvasView: UIViewRepresentable {
       seen = from.towards(to, 1 - pow(1 - part, 3))
       if part == 1 { self.began = nil }
     }
+    // (with nothing to draw it on this time, it’s tried again at the next)
+    guard let renderer, picture.drawableSize.width > 1, let drawable = picture.nextDrawable() else { return }
     if began == nil {
       link.invalidate()
       self.link = nil
     }
-    guard let renderer, picture.drawableSize.width > 1, let drawable = picture.nextDrawable() else { return }
     let shape = Double(picture.drawableSize.width / picture.drawableSize.height)
     isDrawing = true
-    renderer.draw(record, ModelSums.eye(seen, angle: angle, shape: shape), rider: to != ModelSums.View("bike"), on: drawable.texture) { [weak self] buffer in
+    let isSent = renderer.draw(record, ModelSums.eye(seen, angle: angle, shape: shape), rider: to != ModelSums.View("bike"), on: drawable.texture) { [weak self] buffer in
       buffer.present(drawable)
       buffer.addCompletedHandler { _ in Task { @MainActor in self?.isDrawing = false } }
     }
+    guard isSent else { return isDrawing = false }
     if !isShown {
       isShown = true
       picture.opacity = 1

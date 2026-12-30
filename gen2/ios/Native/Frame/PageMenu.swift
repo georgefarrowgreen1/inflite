@@ -1,4 +1,3 @@
-import Accessibility
 import SwiftUI
 
 /// The four places and Ask, floating at the foot. A finger slides along them, and they’re gone to where it’s lifted. While they read down a page
@@ -16,6 +15,8 @@ struct PageMenu: View {
   /// Which the finger’s over, and where it is, while it slides along.
   @State private var over: Int?
   @State private var slid: CGFloat = 0
+  /// (the phone can take a finger away, to go home: then nothing says that it ended)
+  @GestureState private var slides = false
 
   private struct Place {
     let href: String
@@ -91,6 +92,7 @@ struct PageMenu: View {
     .glass(Room.menu / 2, live: true)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isSmall, $0 > 120 { wide = $0 } }
     .highPriorityGesture(slide, including: isSmall ? .subviews : .all)
+    .onChange(of: slides) { _, now in if !now { over = nil } }
   }
 
   /// What’s under the one they’re at: it goes with the finger, and is a little bigger while it does.
@@ -107,17 +109,19 @@ struct PageMenu: View {
     }
   }
 
+  private func nth(_ x: CGFloat) -> Int { min(Self.places.count - 1, max(0, Int((x - 4) / each))) }
   private var slide: some Gesture {
     DragGesture(minimumDistance: 10)
+      .updating($slides) { _, now, _ in now = true }
       .onChanged { drag in
-        let n = min(Self.places.count - 1, max(0, Int((drag.location.x - 4) / each)))
+        let n = nth(drag.location.x)
         slid = min(CGFloat(Self.places.count - 1) * each, max(0, drag.location.x - 4 - each / 2))
         if over != n { over = n }
       }
-      .onEnded { _ in
-        let n = over
+      .onEnded { drag in
+        let to = Self.places[nth(drag.location.x)].href
         over = nil
-        if let n, Self.places[n].href != isIn || path != Self.places[n].href { native.open(Self.places[n].href) }
+        if path != to { native.open(to) }
       }
   }
 
@@ -206,9 +210,10 @@ private struct MoreActs: View {
             native.press(act)
           }
         } label: {
-          if let glyph = act.glyph { Label(act.label, systemImage: Glyph.symbol(glyph)) } else { Text(act.label) }
+          MenuWords(act: act)
         }
         .disabled(act.off == true)
+        .accessibilityAddTraits(act.on == true ? .isSelected : [])
       }
     } label: {
       CornerLabel(glyph: "more")
@@ -254,7 +259,6 @@ struct SaidView: View {
     .frame(maxWidth: 460)
     .padding(.horizontal, 20)
     .task(id: said) {
-      AccessibilityNotification.Announcement(said.text).post()
       // (longer for someone who has to find the way to undo it by ear)
       try? await Task.sleep(nanoseconds: spoken || switched ? 20_000_000_000 : 5_000_000_000)
       if !Task.isCancelled, native.said == said { native.said = nil }

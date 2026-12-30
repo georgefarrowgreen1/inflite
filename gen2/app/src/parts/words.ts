@@ -24,10 +24,12 @@ function offset(zone: string, at: number) {
   if (q > 111_112) { if (offsets.size > 4999) offsets.clear(); offsets.set(key, is); } return is;
 }
 const wall = (zone: string, at: string | number) => { const t = ms(at); return new Date(t + offset(zone, t)); };
+/** (never beyond the last day there's a way to write: a clock that's ahead can be past it) */
+const LAST = Date.UTC(9999, 11, 31), dayOf = (t: number) => new Date(Math.min(LAST, t)).toISOString().slice(0, 10);
 /** The day an instant falls on there: "2026-12-26". */
-export const dayAt = (zone: string, at: string | number) => wall(zone, at).toISOString().slice(0, 10);
+export const dayAt = (zone: string, at: string | number) => dayOf(+wall(zone, at));
 /** What the clocks read there: "09:00". */
-export const timeAt = (zone: string, at: string | number) => wall(zone, at).toISOString().slice(11, 16);
+export const timeAt = (zone: string, at: string | number) => wall(zone, at).toISOString().slice(-13, -8);
 /** The instant those clocks read this. Where they read it twice, the first time; where they skip it, as long after as was skipped. */
 export function instantOn(zone: string, day: string, time: string): string {
   const w = Date.parse(`${day}T${time}:00Z`), before = offset(zone, w - DAY), after = offset(zone, w + DAY), a = w - before, b = w - after;
@@ -37,7 +39,7 @@ export function instantOn(zone: string, day: string, time: string): string {
 /* ---- days ---- */
 const start = (day: string) => Date.parse(`${day}T00:00:00Z`);
 export const isDay = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(start(s)) && new Date(start(s)).toISOString().slice(0, 10) === s;
-export const addDays = (day: string, n: number) => new Date(start(day) + n * DAY).toISOString().slice(0, 10);
+export const addDays = (day: string, n: number) => dayOf(start(day) + n * DAY);
 export const daysFrom = (a: string, b: string) => Math.round((start(b) - start(a)) / DAY);
 /** Monday is 1, Sunday is 7. */
 export const weekday = (day: string) => (new Date(start(day)).getUTCDay() + 6) % 7 + 1;

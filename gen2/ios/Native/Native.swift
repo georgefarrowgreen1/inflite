@@ -30,11 +30,17 @@ import UIKit
   /// Told in passing, over whatever shows, with a way to undo it.
   var said: Said?
   /// Each picture is watched by itself: one that comes is drawn where it’s shown, and nowhere else.
-  @MainActor @Observable fileprivate final class Pic { var image: UIImage? }
+  @MainActor @Observable fileprivate final class Pic {
+    var image: UIImage?
+    /// The same, not unpacked: what’s left of it when the phone’s short of room.
+    @ObservationIgnored var small: UIImage?
+  }
   @ObservationIgnored private var pics: [String: Pic] = [:]
   private(set) var isOn: Bool
   /// The web page that shows is see-through, for the lake and its frost to be behind that too.
   private(set) var isClear = false
+  /// Back from here is still this page, less what was asked of it: the web page goes, and this has nowhere else to be.
+  private(set) var stays = false
   /// The way in, for as long as nobody’s signed in and the page is there. It’s over everything else, whatever the path.
   private(set) var wayIn: Paper?
   /// What’s open over the page: a sheet, a question or a menu. While there’s one, it’s what’s pressed.
@@ -55,7 +61,12 @@ import UIKit
 
   private static let kept = "native.off"
 
-  private init() { isOn = !UserDefaults.standard.bool(forKey: Self.kept) }
+  private init() {
+    isOn = !UserDefaults.standard.bool(forKey: Self.kept)
+    NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.pack() }
+    }
+  }
 
   /// What the app draws now, or nil where the web page is what shows.
   var paper: Paper? { isOn && !without.contains(path) ? papers[path] : nil }
@@ -64,7 +75,8 @@ import UIKit
 
   // MARK: - What the page says
 
-  func at(_ path: String, clear: Bool? = nil) {
+  func at(_ path: String, clear: Bool? = nil, stays: Bool = false) {
+    if stays != self.stays { self.stays = stays }
     if let clear, clear != isClear { isClear = clear }
     let isFirst = !hasSpoken
     if isFirst {
@@ -89,6 +101,7 @@ import UIKit
   }
   /// Shown at once, before the web page gets there. If it never does, this comes back to where it is.
   private func head(_ to: String) {
+    if stays { stays = false }
     heading.append(to)
     if path != to { path = to }
     // (while the web page is still opening it hasn’t been told, so there’s nothing to be late yet)
@@ -106,8 +119,8 @@ import UIKit
   }
   private func tell(_ what: FromApp) {
     if hasSpoken { return Web.shared.tell(what) }
-    // (typing says the whole of it each time, so a few are enough)
-    if early.count >= 8 { early.removeFirst() }
+    // (typing says the whole of it each time, and mustn’t push out what was pressed before it)
+    if early.count >= 60 { early.removeFirst() }
     early.append(what)
   }
   /// The app’s just been opened, and this is how Today was left.
@@ -118,7 +131,16 @@ import UIKit
   }
   /// Opened by a link, before the web page is there: it’s on its way to that, and not to Today.
   func leads(to path: String) {
-    guard isOn, !hasSpoken, whose != nil, NativePaths.has(path), path != self.path else { return }
+    guard !hasSpoken else { return }
+    // (it’s the last thing they asked for, so wherever they were going before it doesn’t matter now)
+    early.removeAll {
+      switch $0 {
+      case .go, .back: return true
+      default: return false
+      }
+    }
+    heading = []
+    guard isOn, whose != nil, NativePaths.has(path), path != self.path else { return }
     self.path = path
   }
   func take(_ paper: Paper) {
@@ -173,16 +195,22 @@ import UIKit
   func take(picture: Data, _ key: String) {
     let its = pic(key)
     Task { @MainActor in
-      let image = await Self.unpacked(picture)
+      let (small, image) = await Self.unpacked(picture)
       // (someone else, by now: what it was for has gone)
-      if let image, pics[key] === its { its.image = image }
+      guard let image, pics[key] === its else { return }
+      its.small = small
+      its.image = image
     }
   }
+  /// The phone’s short of room. The page sends each picture only once, so they’re kept, but as they came: one that shows is unpacked again as it’s drawn.
+  private func pack() {
+    for its in pics.values where its.image !== its.small { its.image = its.small }
+  }
   /// A very large one is left for the phone to unpack as it’s drawn, and to let go of when it’s short of room.
-  private nonisolated static func unpacked(_ picture: Data) async -> UIImage? {
-    guard let image = UIImage(data: picture) else { return nil }
-    if image.size.width * image.scale * image.size.height * image.scale > 3_000_000 { return image }
-    return await image.byPreparingForDisplay() ?? image
+  private nonisolated static func unpacked(_ picture: Data) async -> (small: UIImage?, image: UIImage?) {
+    guard let image = UIImage(data: picture) else { return (nil, nil) }
+    if image.size.width * image.scale * image.size.height * image.scale > 3_000_000 { return (image, image) }
+    return (image, await image.byPreparingForDisplay() ?? image)
   }
 
   func use(_ on: Bool) {
@@ -192,6 +220,7 @@ import UIKit
   /// The web page was loaded again. What was drawn stays until it says otherwise.
   func pageGone() {
     without = []
+    if stays { stays = false }
     if isClear { isClear = false }
     if wayIn != nil { wayIn = nil }
     if over != nil { over = nil }
@@ -204,6 +233,10 @@ import UIKit
     for its in pics.values { its.image = nil }
     pics = [:]
     early = []
+    unsent = nil
+    // (pictures of what they pressed, for a page to open out of)
+    Stage.shared.from = nil
+    Stage.shared.spots = [:]
     Drafts.shared.clear()
     KeptToday.forget()
     said = nil
@@ -223,9 +256,9 @@ import UIKit
   func enter(_ act: Act) {
     if let href = act.href { open(href) } else { tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
   }
-  /// What’s been written and not said yet, which goes before anything else does.
+  /// What’s been written and not said yet, which goes before anything else does, or the app’s left.
   @ObservationIgnored var unsent: (@MainActor () -> Void)?
-  private func sendWritten() {
+  func sendWritten() {
     guard let first = unsent else { return }
     unsent = nil
     first()

@@ -2,7 +2,7 @@
 // yes, and the ways to answer at the foot. Only letters that are words, from people they know, get this far: the web's own page has anything there's more to say of. Pure.
 import { linked } from '@inflite/ui/more/linked.ts';
 import { monthName } from '../parts/words.ts';
-import { list, quietly } from './bits.ts';
+import { list, quietly, upTo } from './bits.ts';
 import type { Act, Face, Paper, Part, Row, Run } from './paper.ts';
 
 export interface OneLetter { id: string; open: boolean; mine: boolean; name: string; face: Face; address: string; to: string; time: string; /** what it answers, which is folded away */ words: string; quoted?: string; unfolded: boolean; /** where an answer would go, when that isn't to them */ elsewhere: string; details: string; tools: Act[] }
@@ -15,7 +15,7 @@ function saying(id: string, text: string, out: Record<string, string>, quiet = f
   const runs = linked(text, (a) => `/mail/new?to=${encodeURIComponent(a)}`).map((b, i): Run => { if (!b.href) return { t: b.text }; if (b.href.startsWith('/')) return { t: b.text, href: b.href }; const press = `link:${id}:${i}`; out[press] = b.href; return { t: b.text, press }; });
   return { id, k: 'say', text, ...(quiet ? { quiet } : {}), ...(runs.some((r) => r.href || r.press) ? { runs } : {}) };
 }
-const shutRow = (m: OneLetter): Row => ({ id: `one:${m.id}`, title: m.name, detail: m.words.slice(0, 120).replace(/\s+/g, ' ') || 'There are no words in this message.', end: m.time, face: m.face, press: `open:${m.id}` });
+const shutRow = (m: OneLetter): Row => ({ id: `one:${m.id}`, title: m.name, detail: upTo(m.words, 120).replace(/\s+/g, ' ') || 'There are no words in this message.', end: m.time, face: m.face, press: `open:${m.id}` });
 export function letterPaper(o: LetterIn): { paper: Omit<Paper, 'at'>; out: Record<string, string> } {
   const out: Record<string, string> = {}, parts: Part[] = [], yes = o.free?.acts[0], shut: Row[] = [], put = () => { if (shut.length) parts.push(...list(`shut:${shut[0]!.id.slice(4)}`, shut.splice(0))); };
   for (const m of o.all) {

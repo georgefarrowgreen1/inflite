@@ -51,6 +51,8 @@ private struct MonthDay: View {
   let day: MonthPart.Day
   @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 38
 
+  @Environment(\.colorSchemeContrast) private var contrast
+
   private var isOn: Bool { day.on == true }
 
   var body: some View {
@@ -64,7 +66,7 @@ private struct MonthDay: View {
       HStack(spacing: 3) { ForEach(Array(day.marks.prefix(3).enumerated()), id: \.offset) { _, mark in Circle().fill(Glow.of(mark)).frame(width: 6, height: 6) } }
         .frame(height: 6)
     }
-    .opacity(day.out == true ? 0.36 : 1)
+    .opacity(day.out != true ? 1 : contrast == .increased ? 0.7 : 0.36)
     .frame(maxWidth: .infinity)
   }
 }

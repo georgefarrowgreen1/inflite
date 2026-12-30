@@ -8,6 +8,7 @@ struct LetterPeople: View {
   let isFirst: Bool
   let focus: FocusState<String?>.Binding
   @State private var typed = ""
+  @State private var telling = Telling()
   @State private var isOpen = false
   @Environment(Native.self) private var native
   @Environment(\.isOver) private var isOver
@@ -74,8 +75,15 @@ struct LetterPeople: View {
       .focused(focus, equals: id)
       .frame(minHeight: 46)
       .accessibilityLabel(part.label)
-      .modifier(LetterKeeps(id: id, value: part.value, typed: $typed))
+      .modifier(LetterKeeps(id: id, value: part.value, typed: $typed, telling: $telling))
+      .onChange(of: part.items.count) { was, now in
+        // (a list of addresses put in at once is taken as it comes, and the page never had it in the field)
+        guard now > was, part.value.isEmpty, typed.contains(where: { ",;".contains($0) }) else { return }
+        telling.begins("")
+        typed = ""
+      }
       .onSubmit {
+        if telling.tells(typed) { native.press(id, value: typed) }
         native.press("\(id):enter")
         focus.wrappedValue = typed.isEmpty ? nil : id
       }

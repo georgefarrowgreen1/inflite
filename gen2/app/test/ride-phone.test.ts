@@ -65,3 +65,7 @@ test('an older app falls back to the page and says why', async () => {
   const { d, t } = await open({ can: false }); assert.deepEqual(await t.r.before(), { room: 'forgets', old: 'Update InFlite in the App Store to record with the screen off.' }); await t.r.start({ sport: 'ride' }); await t.go(20); assert.deepEqual([t.r.now.value!.where, t.watching(), app.asked('ride.start').length, (await d.db.rides('acc_maya'))[0]!.where, t.holding.value], ['page', 1, 0, 'page', 'Your ride is being recorded.']);
   const b = d.tab('acc_tom'); assert.equal((await b.r.before()).old, null, 'and a browser has nothing to update');
 });
+test('paused for more than a day, it can be finished and not carried on with, whether or not its readings have come', async () => {
+  const { w, d, t } = await open(); await t.r.start({ sport: 'ride' }); const r = w.rides[0]!; r.readings.push(...along(1, 50)); r.marks.push(mark(51, 'pause')); w.says(r); await d.pass(60e3); await t.r.carryOn(); assert.equal(t.r.now.value!.state, 'on');
+  r.marks.push({ at: r.marks.at(-1)!.at + 1, is: 'pause' }); w.says(r); d.clock.wall += 9e7; d.clock.ticks += 9e7; await assert.rejects(t.r.carryOn(), /more than a day ago/); assert.equal(w.rides[0]!.marks.at(-1)!.is, 'pause'); await t.r.finish(); await settle(); assert.equal(t.r.done.value!.of.now().ms > 50e3, true);
+});

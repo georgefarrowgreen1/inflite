@@ -106,6 +106,10 @@ test('what touches a day', () => {
 test('every day of a year holds each daily repeat once, in every zone', () => {
   for (const z of [LON, NYC, LHI]) for (const time of ['00:00', '01:30', '02:15', '23:45']) { const starts = instantOn(z, '2026-01-01', time); for (const d of eachDay('2026-01-01', '2027-01-01')) assert.equal(happens({ starts }, z, windowOf(z, d, addDays(d, 1)), { repeat: { every: 'day', interval: 1 } }).length, 1, `${z} ${time} ${d}`); }
 });
+test('a clock that’s past the last day there’s a way to write is still on it, and a repeat from there is over', () => {
+  const s = at('9999-12-31T23:30:00Z'); assert.equal(dayAt('Asia/Tokyo', s), '9999-12-31'); assert.equal(timeAt('Asia/Tokyo', s), '08:30'); assert.equal(addDays('9999-12-31', 1), '9999-12-31');
+  for (const every of ['day', 'week', 'month', 'year'] as const) assert.deepEqual(happens({ starts: s }, 'Asia/Tokyo', windowOf(LON, '2026-12-30', '2027-01-01'), { repeat: { every, interval: 1 } }), [], every);
+});
 test('birthdays: with and without a year, and on 29 February', () => {
   assert.deepEqual(nextBirthday('1990-12-21', '2026-12-21'), { date: '2026-12-21', turns: 36 }); assert.deepEqual(nextBirthday('1990-12-20', '2026-12-21'), { date: '2027-12-20', turns: 37 }); assert.deepEqual(nextBirthday('--01-05', '2026-12-21'), { date: '2027-01-05' }); assert.deepEqual(nextBirthday('---01-05', '2026-12-21'), { date: '2027-01-05' });
   assert.deepEqual(nextBirthday('2000-02-29', '2027-01-01'), { date: '2027-02-28', turns: 27 }); assert.deepEqual(nextBirthday('2000-02-29', '2028-01-01'), { date: '2028-02-29', turns: 28 }); assert.equal(birthdayOf('1990-02-30'), null); assert.equal(birthdayOf(undefined), null); assert.equal(wallOf('2026-01-01'), Date.UTC(2026, 0, 1));

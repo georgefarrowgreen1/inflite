@@ -55,6 +55,24 @@ enum NoteSums {
     return out
   }
 
+  /// What’s been typed in one of its lines.
+  enum Typed: Equatable {
+    case words(String)
+    /// Return, and what the line says by then: a word may have been put right as it was pressed.
+    case enter(String)
+    /// Several lines at once, which were pasted: all of it, and each.
+    case many(String, [String])
+  }
+  static func typed(_ now: String, over was: String) -> Typed {
+    let now = now.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "[\r\u{2028}\u{2029}]", with: "\n", options: .regularExpression)
+    guard now.contains("\n") else { return .words(now) }
+    let joined = now.replacingOccurrences(of: "\n", with: "")
+    // (pressed in the middle of the line, nothing else has changed)
+    if now.utf16.count == joined.utf16.count + 1, now.hasSuffix("\n") || joined == was { return .enter(joined) }
+    let each = now.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    return each.count > 1 ? .many(now, each) : .words(each.first ?? "")
+  }
+
   private static func isGrip(_ act: Act) -> Bool { act.glyph == "grip" }
   private static func ticks(_ what: Part.What?) -> Flag? {
     guard case .list(let list)? = what, list.title == nil, list.rows.count == 1, let row = list.rows.first, row.detail == nil, row.href == nil else { return nil }

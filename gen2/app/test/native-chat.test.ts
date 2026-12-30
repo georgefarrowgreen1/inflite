@@ -41,6 +41,8 @@ test('in the glass look who it’s with is at the top with their face, and what 
   const g = paper(group, [], { glass: true }); assert.deepEqual([part(g, 'faces')!.items[0]!.face, part(g, 'faces')!.items[0]!.on, part(g, 'faces')!.items[0]!.href], [{ id: 'cht_2', name: 'Sunday riders' }, undefined, '/people/group/cht_2/about']);
   // (nobody’s said where they are)
   assert.equal(paper({ ...one, people: [{ ...tom, online: false, lastSeen: null }] }, [], { glass: true }).says, 'Sealed'); const was = paper(one, [line(tom, 5)]); assert.deepEqual([was.parts.map((x) => x.id), was.acts!.map((x) => x.id)], [['talk', 'say'], ['whole', 'about']], 'an older app has it as it was');
+  // (the newest presses it, so that what’s been typed goes with them)
+  const add = part(paper(one, [], { glass: true, whole: true }), 'acts', 'add')!.acts[0]!; assert.deepEqual([add.id, add.href], ['whole', undefined]);
 });
 
 const walk = { is: 'event' as const, title: 'Walk round the lake', starts: '2026-12-26T10:00:00Z', ends: '2026-12-26T13:00:00Z', place: 'The bridge' }, invite = (o: Partial<Line> = {}, card: object = walk) => line(tom, 5, { body: { v: 1, card } as Line['body'], ...o }), mark = (by: Them, say: 'yes' | 'maybe' | 'no') => ({ by: by.account, name: by.name, mine: by === maya, mark: { say } });

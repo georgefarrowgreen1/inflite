@@ -50,7 +50,8 @@ struct Segments: View {
         .foregroundStyle(isOn ? Ink.main : Ink.soft)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 38)
-        .contentShape(Rectangle())
+        // (and the edge round it, so that it’s as tall to touch as anything else)
+        .contentShape(Rectangle().inset(by: -3))
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(item.id == on ? .isSelected : [])

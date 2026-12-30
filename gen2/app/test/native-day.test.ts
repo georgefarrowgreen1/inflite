@@ -17,6 +17,10 @@ test('tomorrow has its first thing on the card, the rest along the sun’s way a
   const later = part(p, 'later') as Extract<Part, { k: 'list' }>; assert.equal(later.title, 'Later tomorrow'); assert.deepEqual(later.rows.map((r) => [r.title, r.end, r.face?.name]), [['Lunch', '13:00', 'Sam'], ['Choir', '19:00', undefined]]); assert.deepEqual(rows(p, 'whole').map((r) => r.title), ['Half-term']);
   const hours = part(p, 'hours') as Extract<Part, { k: 'hours' }>; assert.deepEqual([hours.items.length, hours.items[0]!.at, hours.items[23]!.at], [24, 0, 23]); assert.deepEqual(rows(p, 'sky').map((r) => [r.title, r.end]), [['Rain from 17:00', '13°']]); assert.deepEqual(p.up, { href: '/', label: 'Today' });
 });
+test('what began the night before goes on, and isn’t said to be all day', () => {
+  const night = m('Sleeper train', { slot: 'all-day', at: at('22:00', T), until: at('07:10'), detail: 'Until 07:10' }), whole = (all: Moment[]) => { const x = part(paper(day(all)).paper, 'whole'); return x?.k === 'list' ? [x.title, x.rows.length] : []; };
+  assert.deepEqual([whole([night]), whole([night, m('Half-term', { slot: 'all-day' })])], [['Goes on', 1], ['All day', 2]]);
+});
 test('every day leads to the ones beside it, and today is Today', () => {
   const ends = (d: string) => (part(paper(day([], d)).paper, 'turn') as Extract<Part, { k: 'acts' }>).acts.map((x) => [x.label, x.href]); assert.deepEqual(ends(D), [['Today', '/'], ['Saturday', '/day/2026-10-17'], ['Week', '/week/2026-10-16']]); assert.deepEqual(ends('2026-10-17').slice(0, 2), [['Tomorrow', `/day/${D}`], ['Sunday', '/day/2026-10-18']]); assert.deepEqual(ends('2026-10-14').slice(0, 2), [['Tuesday', '/day/2026-10-13'], ['Today', '/']]);
 });

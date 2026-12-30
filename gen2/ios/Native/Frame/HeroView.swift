@@ -8,6 +8,8 @@ struct HeroView: View {
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var isIn = false
+  /// (scrolled away, it keeps still)
+  @State private var isSeen = true
 
   init(_ hero: Hero) { self.hero = hero }
 
@@ -18,7 +20,7 @@ struct HeroView: View {
       if let pic = hero.pic, native.picture(pic) != nil {
         Color.black.overlay { Picture(pic) }.clipped()
       } else {
-        Field(one: pair.0, two: pair.1, moves: shows && !still)
+        Field(one: pair.0, two: pair.1, moves: shows && isSeen && !still)
         if let line = hero.line {
           let shape = HeroLine(line)
           shape.trim(from: 0, to: isIn ? 1 : 0).stroke(Color.black.opacity(0.22), style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)).offset(y: 3).padding(.horizontal, 54).padding(.top, 110).padding(.bottom, 84)
@@ -39,7 +41,10 @@ struct HeroView: View {
       foot
     }
     .onAppear { withAnimation(still ? nil : .spring(response: hero.line == nil ? 0.7 : 1.4, dampingFraction: hero.line == nil ? 0.7 : 1).delay(0.12)) { isIn = true } }
+    .onScrollVisibilityChange(threshold: 0.01) { isSeen = $0 }
     .accessibilityElement(children: .combine)
+    // (with no words it’d be an empty stop on the way down the page)
+    .accessibilityHidden(!words)
   }
 
   private var words: Bool { hero.big != nil || hero.says != nil }

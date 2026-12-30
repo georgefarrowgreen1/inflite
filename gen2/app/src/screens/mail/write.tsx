@@ -50,9 +50,14 @@ export function Write({ start, bring, title, inline, under, onWrite, onClose, on
   const line = useRef(start.line ?? newId('key')).current, whole = useRef((x: Draft) => x); whole.current = (x) => { const { chase, ...rest } = x; return { ...rest, line, ...(chase && Date.parse(chase) > Date.now() ? { chase } : {}), from: mine?.address ?? x.from }; };
 
   /* kept as it's typed, and once more on leaving */
-  const keep = () => { if (over.current || now.current === begun.current) return; begun.current = now.current; if (untouched(now.current) && !now.current.to.length && !now.current.subject.trim()) return; void keepDraft(whole.current(now.current)).then(() => flush()); };
+  // (`left`: a whole address that's been typed and not yet put with the others goes with it as well. It stays as it's typed here, since they may not have finished it)
+  const half = useRef(typed), aside = useRef(false); half.current = typed;
+  const keep = (left = false) => {
+    const more = left ? (Object.keys(NAMES) as Kind[]).filter((k) => isAddress(half.current[k].trim())) : []; if (over.current || now.current === begun.current && !more.length && !aside.current) return; begun.current = now.current; aside.current = more.length > 0;
+    const x = more.reduce<Draft>((to, k) => ({ ...to, [k]: once([...to[k], ...people(half.current[k])]) }), now.current); if (untouched(x) && !x.to.length && !x.subject.trim()) return; void keepDraft(whole.current(x)).then(() => flush());
+  };
   useEffect(() => { if (d === begun.current) return; const t = setTimeout(keep, 1200); return () => clearTimeout(t); }, [d]);
-  useEffect(() => { const away = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', away); addEventListener('beforeunload', keep); return () => { document.removeEventListener('visibilitychange', away); removeEventListener('beforeunload', keep); keep(); }; }, []);
+  useEffect(() => { const leave = () => keep(true), away = () => { if (document.visibilityState === 'hidden') leave(); }; document.addEventListener('visibilitychange', away); addEventListener('beforeunload', leave); return () => { document.removeEventListener('visibilitychange', away); removeEventListener('beforeunload', leave); leave(); }; }, []);
   useEffect(() => { if (answering || start.to.length) writer.current?.focus(); }, []);
   const held = post.value.some((j) => j.do === 'draft' && j.draft.id === d.id), kept = d === start ? '' : d !== begun.current ? '' : held ? online.value ? 'Saving' : 'Kept here' : 'Saved';
   const plans = usePlan({ d, set, clock, zone });
@@ -62,7 +67,7 @@ export function Write({ start, bring, title, inline, under, onWrite, onClose, on
   /* people */
   const add = (k: Kind, s: string) => { set({ [k]: once([...now.current[k], ...people(s)]) }); setTyped((t) => ({ ...t, [k]: '' })); setWrong((w) => ({ ...w, to: undefined })); };
   const options = (k: Kind): TokenOption[] => offered(known, typed[k], [...d.to, ...d.cc, ...d.bcc]).map((w) => ({ key: w.address, name: plain(w.name) || w.address, detail: w.address }));
-  const field = (k: Kind) => <Tokens key={k} label={NAMES[k]} tokens={d[k].map((w) => ({ key: w.address, name: plain(w.name) || plain(w.address), title: w.address, bad: !isAddress(w.address) }))} value={typed[k]} onInput={(v) => setTyped((t) => ({ ...t, [k]: v }))} onAdd={(v) => add(k, v)} onRemove={(key) => { set({ [k]: now.current[k].filter((w) => w.address !== key) }); setWrong((w) => ({ ...w, to: undefined })); }} options={options(k)}
+  const field = (k: Kind) => <Tokens key={k} label={NAMES[k]} tokens={d[k].map((w) => ({ key: w.address, name: plain(w.name) || plain(w.address), title: w.address, bad: !isAddress(w.address) }))} value={typed[k]} whole={isAddress(typed[k].trim())} onInput={(v) => setTyped((t) => ({ ...t, [k]: v }))} onAdd={(v) => add(k, v)} onRemove={(key) => { set({ [k]: now.current[k].filter((w) => w.address !== key) }); setWrong((w) => ({ ...w, to: undefined })); }} options={options(k)}
     onPick={(key) => { const w = known.find((x) => x.address === key); if (w) set({ [k]: once([...now.current[k], w]) }); setTyped((t) => ({ ...t, [k]: '' })); }} error={k === 'to' ? wrong.to : undefined} autoFocus={k === 'to' && !answering && !start.to.length} end={k === 'to' ? <RoundButton glyph="down" label="Cc, Bcc and From" kind="plain" expanded={copies} onClick={() => setCopies(!copies)} /> : undefined} />;
 
   /* files */

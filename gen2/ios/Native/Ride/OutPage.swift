@@ -42,6 +42,8 @@ private struct OutGoing: View {
 
   private var isOn: Bool { ride.state == .on }
   private var isDark: Bool { ride.dim == true || isLocked && ride.state != .ready }
+  /// With a way or a session to follow they go on looking at it for hours and touch nothing, so the phone’s to leave the screen on. With neither it goes off as it would, and it’s all recorded just the same.
+  private var isWatched: Bool { isOn && shows && (isLocked || ride.land?.way != nil || ride.session != nil) }
 
   var body: some View {
     ZStack {
@@ -50,6 +52,9 @@ private struct OutGoing: View {
     .animation(still ? nil : .easeInOut(duration: 0.3), value: isDark)
     // (there’s nothing to unlock once it isn’t going)
     .onChange(of: ride.state) { _, now in if now != .on { isLocked = false } }
+    // (only what this turned on is turned off: a TV has its own reasons)
+    .onChange(of: isWatched, initial: true) { was, now in if was || now { UIApplication.shared.isIdleTimerDisabled = now } }
+    .onDisappear { if isWatched { UIApplication.shared.isIdleTimerDisabled = false } }
     .onChange(of: ride.shown) { _, now in withAnimation(still ? nil : Animation.page) { faces.become(now) } }
     .onChange(of: ride.told) { _, now in if shows, let now { AccessibilityNotification.Announcement(now).post() } }
     .sensoryFeedback(.impact(weight: .heavy), trigger: ride.pill?.now == true) { _, now in now }

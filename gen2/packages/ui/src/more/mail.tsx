@@ -84,14 +84,14 @@ export const ToolBar = ({ children, label }: Kids & { label: string }) => <div c
 export interface Token { key: string; name: string; title?: string; bad?: boolean }
 export interface TokenOption { key: string; name: string; detail?: string }
 /** People, typed or picked, each one taken out by its own button or by Backspace. `onAdd` is given whatever was typed. */
-export function Tokens({ label, tokens, value, onInput, onAdd, onRemove, options, onPick, error, end, autoFocus }: { label: string; tokens: Token[]; value: string; onInput: (v: string) => void; onAdd: (v: string) => void; onRemove: (key: string) => void; options: TokenOption[]; onPick: (key: string) => void; error?: string; end?: ComponentChildren; autoFocus?: boolean }) {
+export function Tokens({ label, tokens, value, onInput, onAdd, onRemove, options, onPick, whole, error, end, autoFocus }: { label: string; tokens: Token[]; value: string; /** it's an address as it stands, so Enter puts in that, and not somebody whose address only begins with it */ whole?: boolean; onInput: (v: string) => void; onAdd: (v: string) => void; onRemove: (key: string) => void; options: TokenOption[]; onPick: (key: string) => void; error?: string; end?: ComponentChildren; autoFocus?: boolean }) {
   const id = useId(), input = useRef<HTMLInputElement>(null), [on, setOn] = useState(0), [open, setOpen] = useState(false), shown = open && options.length > 0, now = Math.min(on, options.length - 1);
   const add = () => { if (value.trim()) onAdd(value); setOpen(false); }, pick = (k: string) => { onPick(k); setOn(0); setOpen(false); input.current?.focus(); };
   const key = (e: KeyboardEvent) => {
     if (e.isComposing) return;
     if (shown && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOn((now + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length); }
     else if (e.key === 'Escape' && shown) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
-    else if (e.key === 'Enter' || ((e.key === ',' || e.key === ';') && value.trim())) { e.preventDefault(); if (shown && e.key === 'Enter' && value.trim()) pick(options[now]!.key); else add(); }
+    else if (e.key === 'Enter' || ((e.key === ',' || e.key === ';') && value.trim())) { e.preventDefault(); if (shown && e.key === 'Enter' && value.trim() && !(whole && !now)) pick(options[now]!.key); else add(); }
     else if (e.key === 'Backspace' && !value && tokens.length) { e.preventDefault(); onRemove(tokens[tokens.length - 1]!.key); }
   };
   return <div class="i-field i-mail-to" data-bad={!!error || undefined}><label id={`${id}n`} onClick={() => input.current?.focus()}>{label}</label>

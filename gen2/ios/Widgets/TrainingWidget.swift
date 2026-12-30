@@ -33,17 +33,26 @@ struct TrainFaceView: View {
   }
 
   private func small(_ train: TrainFace) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      WeekBars(bars: train.bars).frame(height: 32).accessibilityElement().accessibilityLabel("\(train.done) of \(train.of) sessions done this week")
-      Spacer(minLength: Look.space2)
+    // (the largest words need the whole width, so what’s pressed is up beside the week)
+    let isLarge = type.isAccessibilitySize
+    return VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: Look.space3) {
+        WeekBars(bars: train.bars).frame(height: 32).accessibilityElement().accessibilityLabel("\(train.done) of \(train.of) sessions done this week")
+        if isLarge { play(train) }
+      }
+      Spacer(minLength: isLarge ? 0 : Look.space2)
       HStack(alignment: .bottom, spacing: Look.space2) {
         words(train).frame(maxWidth: .infinity, alignment: .leading)
-        if let start = train.start { Button(intent: OpenPlace(start)) { LakeButton(symbol: "play.fill") }.buttonStyle(.plain).accessibilityLabel("Start") }
+        if !isLarge { play(train) }
       }
     }
     .padding(.horizontal, train.start == nil ? Look.space4 : 14)
-    .padding(.top, 18)
-    .padding(.bottom, 14)
+    .padding(.top, isLarge ? 14 : 18)
+    .padding(.bottom, isLarge ? 10 : 14)
+  }
+
+  @ViewBuilder private func play(_ train: TrainFace) -> some View {
+    if let start = train.start { Button(intent: OpenPlace(start)) { LakeButton(symbol: "play.fill") }.buttonStyle(.plain).accessibilityLabel("Start") }
   }
 
   private func medium(_ train: TrainFace) -> some View {
@@ -64,8 +73,8 @@ struct TrainFaceView: View {
 
   private func words(_ train: TrainFace) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-      Text(train.title).font(family == .systemSmall ? Look.text(4).bold() : Look.text(5).bold()).lineLimit(1).minimumScaleFactor(0.7)
-      if !train.under.isEmpty { Text(train.under).font(Look.text(2)).lineLimit(1).minimumScaleFactor(0.75) }
+      Text(train.title).font(family == .systemSmall ? Look.text(4).bold() : Look.text(5).bold()).lineLimit(family == .systemSmall && type.isAccessibilitySize ? 2 : 1).minimumScaleFactor(type.isAccessibilitySize ? 0.6 : 0.7)
+      if !train.under.isEmpty { Text(train.under).font(Look.text(2)).lineLimit(1).minimumScaleFactor(type.isAccessibilitySize ? 0.6 : 0.75) }
     }
     .overLake(ink)
     .privacySensitive()

@@ -71,6 +71,8 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
     db.prepare(`UPDATE items SET space = ?2, seq = 0 WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL`).bind(space, account),
     ...unsplit(db, space, account, +c.now),
     unseenIn(db, space, account),
+    // (a file from before it was kept who put it there is told by whose it is, so that's written down while it still says: where a photo was taken stays theirs to know)
+    db.prepare("UPDATE stored SET who = ?2 WHERE account = ?2 AND who = '' AND key IN (SELECT json_extract(data, '$.file') FROM items WHERE space = ?1 AND owner = ?2 AND type = 'document' UNION SELECT v.key FROM versions v JOIN items i ON i.id = v.item WHERE i.space = ?1 AND i.owner = ?2)").bind(space, account),
     // (whoever runs the space looks after what's left, so nothing in it belongs to someone who can't see it)
     db.prepare('UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2').bind(space, account, runs.account),
     db.prepare('DELETE FROM members WHERE space = ?1 AND account = ?2').bind(space, account),

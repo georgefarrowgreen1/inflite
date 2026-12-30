@@ -12,6 +12,32 @@ final class LetterTests: XCTestCase {
     return try JSONDecoder().decode([Part].self, from: Data(all.utf8))
   }
 
+  func testNothingTypedIsToldTwiceOrTakenBack() {
+    var it = Telling()
+    it.begins("")
+    XCTAssertTrue(it.tells("Mil"))
+    XCTAssertTrue(it.tells("Milk"))
+    XCTAssertFalse(it.tells("Milk"))
+    // (its word of what was typed earlier comes after more has been)
+    XCTAssertNil(it.hears("Mil", over: "Milk"))
+    XCTAssertNil(it.hears("Milk", over: "Milk"))
+    // (added, so it’s ready for another: neither what it had nor its being emptied is news)
+    XCTAssertTrue(it.tells("Tea"))
+    it.expects("")
+    XCTAssertTrue(it.tells("E"))
+    XCTAssertNil(it.hears("Tea", over: "E"))
+    XCTAssertNil(it.hears("", over: "E"))
+    XCTAssertNil(it.hears("E", over: "E"))
+    // (changed there)
+    XCTAssertEqual(it.hears("Eggs", over: "E"), "Eggs")
+    XCTAssertFalse(it.tells("Eggs"))
+    XCTAssertTrue(it.tells("Egg"))
+  }
+  func testWhatsPastedIsOneLineAndFits() {
+    XCTAssertEqual(LetterSums.line("Lunch \n Saturday\r\nat one", room: nil), "Lunch Saturday at one")
+    XCTAssertEqual(LetterSums.line("ab👍🏽c", room: 5), "ab")
+    XCTAssertEqual(LetterSums.line("Lunch", room: 0), "")
+  }
   func testAnEmailIsFound() throws {
     let its = try XCTUnwrap(LetterWritten(try paper("mail-new").parts))
     XCTAssertEqual(its.who.map(\.its.label), ["To"])

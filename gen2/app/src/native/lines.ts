@@ -3,7 +3,8 @@
 export interface WroteRun { t: string; b?: true; i?: true; u?: true; s?: true; code?: true; href?: string }
 export interface WroteLine { k: 'text' | 'heading' | 'small' | 'quote' | 'bullet' | 'number' | 'thing'; /** how far in, in a list in a list */ deep?: number; runs?: WroteRun[]; thing?: number; /** the key of its picture, as `native.pic` sends it */ pic?: string; says?: string }
 
-const things = new Map<number, Element>(), ids = new WeakMap<Element, number>(); let next = 0;
+// (each time InFlite's opened they're numbered from somewhere else, so that a number the app still has from before is never another's)
+const things = new Map<number, Element>(), ids = new WeakMap<Element, number>(); let next = Math.floor(Math.random() * 1e6) * 1e3;
 const keep = (e: Element) => { let n = ids.get(e); if (n === undefined) { n = ++next; ids.set(e, n); } things.set(n, e); if (things.size > 500) things.delete(things.keys().next().value!); return n; };
 const FORMS: Record<string, keyof Omit<WroteRun, 't' | 'href'>> = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's', code: 'code' }, KINDS: Record<string, WroteLine['k']> = { p: 'text', div: 'text', h1: 'heading', h2: 'heading', h3: 'small', h4: 'small', h5: 'small', h6: 'small' };
 const alike = (a: WroteRun, b: WroteRun) => a.b === b.b && a.i === b.i && a.u === b.u && a.s === b.s && a.code === b.code && a.href === b.href;
@@ -46,7 +47,12 @@ export function pageOf(lines: WroteLine[]): DocumentFragment {
   }
   return all;
 }
+/** What the app says is there and isn't known by that number is from before this was opened: it's whichever there is that the app says nothing of, in the same order, so that no picture's lost. */
+function found(at: HTMLElement, lines: WroteLine[]): WroteLine[] {
+  const lost = (l: WroteLine) => l.k === 'thing' && !things.has(l.thing ?? 0); if (!lines.some(lost)) return lines; const said = new Set(lines.map((l) => l.thing)), left = (linesOf(at, () => undefined) ?? []).flatMap((l) => l.k === 'thing' && !said.has(l.thing) ? [l.thing!] : []);
+  return lines.map((l) => { const n = lost(l) ? left.shift() : undefined; return n === undefined ? l : { ...l, thing: n }; });
+}
 /** Puts them in place of what's there, as if they'd been typed. */
 export function wrote(at: HTMLElement, said: string): void {
-  let lines: unknown; try { lines = JSON.parse(said); } catch { return; } if (!Array.isArray(lines) || lines.length > 5000) return; at.replaceChildren(pageOf(lines as WroteLine[])); at.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: null }));
+  let lines: unknown; try { lines = JSON.parse(said); } catch { return; } if (!Array.isArray(lines) || lines.length > 5000) return; at.replaceChildren(pageOf(found(at, lines as WroteLine[]))); at.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: null }));
 }

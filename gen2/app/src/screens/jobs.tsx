@@ -145,7 +145,8 @@ function Left({ run: id }: { run: string }) {
   // (each is done as any plan is, one after another. One with nothing kept in it is turned down whole, and what couldn't be done says why)
   const keep = () => run(async () => { const now = await approveAll(open, (p, s) => on.some((l) => l.id === `${p.id}/${s}`), approving, (e) => failed(e).message); for (const p of open) if (!on.some((l) => l.id.startsWith(`${p.id}/`))) await call('plans.dismiss', { params: { id: p.id } }); had(now); await renew(); }, undefined, 'keep');
   const none = () => run(async () => { for (const p of open) await call('plans.dismiss', { params: { id: p.id } }); had([]); await renew(); }, undefined, 'none');
-  const back = () => run(async () => { for (const c of came ?? []) if (c.plan) await undoPlan(c.id, { quiet: true }); had([]); await renew(); }, () => say('Put back'), 'back');
+  // (one that couldn't be put back has said why, and is still there to be)
+  const back = () => { const not: Came[] = []; run(async () => { for (const c of came ?? []) if (c.plan && !await undoPlan(c.id, { quiet: true })) not.push(c); had(not); await renew(); }, () => { if (!not.length) say('Put back'); }, 'back'); };
   const asks = votes.length > 0 && <div><Label>{votes.length === 1 ? 'A vote to look at' : 'Votes to look at'}</Label><Rows>{votes.map((p) => <Thing key={p.id} wrap glyph="people" title={`“${p.steps[0]!.item?.title ?? p.title}”`} detail={p.steps[0]!.say} end={<Next />} href={`/ask/plan/${p.id}`} />)}</Rows></div>;
   // (what one of these runs into that the assistant can't see, said while it's ticked)
   const into = open.flatMap((p) => (hidden.of[p.id] ?? []).flatMap((x) => on.some((l) => l.id === `${p.id}/${x.step}`) ? [<Heed key={`${p.id}/${x.step}/${x.start}`}>{clashSaid(x, p.steps, p.from!.name, clock)}</Heed>] : []));

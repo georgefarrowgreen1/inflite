@@ -8,10 +8,10 @@ import Foundation
     try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("today.json")
   }
 
-  /// `paper` as the page sent it.
+  /// `paper` as the page sent it. Only for whoever’s pass is here: nobody else’s would be opened on.
   static func keep(_ paper: JSONSent, for account: String) {
     line.async {
-      guard var file, let json = paper.body as? [String: Any], JSONSerialization.isValidJSONObject(json), let data = try? JSONSerialization.data(withJSONObject: json),
+      guard Keychain().pass?.account == account, var file, let json = paper.body as? [String: Any], JSONSerialization.isValidJSONObject(json), let data = try? JSONSerialization.data(withJSONObject: json),
         let all = try? JSONEncoder().encode(KeptPage(account: account, at: Date(), paper: data))
       else { return }
       guard (try? all.write(to: file, options: [.atomic, .completeFileProtection])) != nil else { return }
