@@ -59,7 +59,10 @@ import UIKit
   func at(_ path: String, clear: Bool? = nil) {
     if let clear, clear != isClear { isClear = clear }
     let isFirst = !hasSpoken
-    if isFirst { hasSpoken = true }
+    if isFirst {
+      hasSpoken = true
+      Pace.shared.ready()
+    }
     web = path
     if isFirst, !early.isEmpty {
       let waiting = early

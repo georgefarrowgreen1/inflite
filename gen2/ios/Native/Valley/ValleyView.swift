@@ -177,7 +177,7 @@ private struct ValleyCanvasView: UIViewRepresentable {
 }
 
 /// Notices a finger anywhere on the screen, and never takes it from anything.
-private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
+final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   var down: (Bool) -> Void = { _ in }
 
   init() {

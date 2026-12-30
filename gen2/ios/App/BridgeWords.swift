@@ -61,6 +61,8 @@ enum PageAsk: Equatable {
   case nativePic(key: String, jpeg: Data)
   case nativeSaid(String, Act?)
   case nativeUse(Bool)
+  /// How fast it is here, in a line; and all of it copied, for them to send
+  case pace(copy: Bool)
   case makePick(MakePick)
   case trainerFind
   case trainerUse(UUID)
@@ -151,6 +153,7 @@ enum PageAsk: Equatable {
         return act
       }
       return .nativeSaid(try words(m, "text", 500), act)
+    case "pace": return .pace(copy: m["copy"] == nil ? false : try yes(m, "copy"))
     case "native.use": return .nativeUse(try yes(m, "on"))
     case "make.pick":
       let pick = MakePick(id: try text(m, "id", id), question: try words(m, "question", 500), parts: try offers(m, "parts", 30), views: try offers(m, "views", 12))
@@ -266,6 +269,8 @@ struct HelloAnswer: Codable, Equatable {
     var native: Int?
     /// It finds and steers an indoor trainer.
     var trainer: Bool?
+    /// It can say how fast it is on this phone.
+    var pace: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

@@ -1,6 +1,6 @@
 // What only the iPhone app has: widgets and sharing, its own notifications, and Health straight from the phone. Loaded only
 // inside the app (usePhone in ./in-app.ts): a browser never runs it.
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, IconPicks, Label, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import { me } from '../data.ts';
 import { type HomeIcon, ask, healthOn, hello, latest, makePass, passHere, plainly, sharesLocked, takeShares } from '../native.ts';
@@ -42,6 +42,11 @@ function Drawn() {
   const doing = useDoing(), h = hello.value; if (!h?.can.native) return null; const put = (on: boolean) => { if (!doing.busy) void doing.run(() => plainly(ask('native.use', { on }))).then((r) => { if (r.ok) hello.value = r.got; }); };
   return <><Rows><Row wrap title="Pages drawn by this iPhone" detail="Your main pages are the app’s own. Turned off, they look as they do on the web." end={<Switch label="Pages drawn by this iPhone" on={h.native === 'on'} disabled={!!doing.busy} onChange={put} />} /></Rows><Trouble of={doing.error} /></>;
 }
+/** How fast the app is here, and all the figures copied for whoever's putting it right. Nothing in an app that doesn't know. */
+function Pace() {
+  const doing = useDoing(), can = hello.value?.can.pace, [says, set] = useState(''); useEffect(() => { if (can) void ask('pace', {}).then((r) => set(r.says), () => {}); }, [can]); if (!says) return null;
+  return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(() => plainly(ask('pace', { copy: true }))).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
+}
 /** "This iPhone", in Settings. */
 export function ThisIphone() {
   const h = hello.value, who = me.value, notifying = useNotifying(), doing = useDoing(), { today, zone } = useNow(); useEffect(() => { void latest(); }, []); if (!h || !who) return <Text tone="mut">The app isn’t answering. Close InFlite and open it again.</Text>;
@@ -52,5 +57,5 @@ export function ThisIphone() {
       {pass && <Text size={2} tone="mut">Signing out here ends them. So does ending “Widgets and sharing, iPhone” in What can get in, which also stops this iPhone sending Health.</Text>}</Stack></div>
     <div><Label>Notifications</Label><ThisDevice of={notifying} /></div>
     {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}</Stack></div>}
-    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><Drawn /><PhoneSettings /></Stack></div></Stack>;
+    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><Pace /><Drawn /><PhoneSettings /></Stack></div></Stack>;
 }

@@ -276,6 +276,7 @@ struct OwnPages: View {
     let mine = turn, was = front, fades = isFull(was) || isFull(path)
     stage.from = nil
     isStill = false
+    Pace.shared.moves()
     quietly {
       layers.removeAll { $0.id == path }
       for i in layers.indices where layers[i].id != was { layers[i].seen = 0 }
@@ -321,6 +322,7 @@ struct OwnPages: View {
     let shares = isFull(was) && isFull(path)
     let how = shares ? Trail.Move.across : move
     isStill = false
+    Pace.shared.moves()
     quietly {
       layers.removeAll { $0.id == path }
       // (whatever else was on its way is where it was going)
@@ -426,12 +428,14 @@ struct OwnPages: View {
     turn += 1
     held = to
     isStill = false
+    Pace.shared.moves()
     Screen.window?.endEditing(true)
     guard !still else { return }
     let into = spot(path: front)
     quietly {
       tidy()
       isStill = false
+    Pace.shared.moves()
       layers.removeAll { $0.id == to }
       layers.insert(Layer(id: to, depth: 1), at: max(0, layers.count - 1))
       change(front) {

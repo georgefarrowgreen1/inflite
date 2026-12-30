@@ -11,6 +11,8 @@ enum Strain {
 
     @MainActor static func run() async {
       let native = Native.shared, watch = Frames()
+      try? FileManager.default.removeItem(at: URL.documentsDirectory.appending(path: "strain.txt"))
+      write("STRAIN began")
       await wait(4)
       for path in ["/library", "/people", "/fitness", "/mail", "/"] { native.at(path); await wait(1.5) }
       await wait(3)
@@ -41,14 +43,20 @@ enum Strain {
       watch.begin()
       await wait(5)
       say("rest", busy: now() - busy, rows: rows - drawn, frames: watch.end())
-      print("STRAIN done")
+      write("STRAIN done")
     }
 
     /// How long this thread, the one that moves the screen, has been at work.
     private static func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
     private static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
     private static func say(_ what: String, busy: Double, rows: Int, frames: (late: Int, longest: Double)) {
-      print("STRAIN \(what): busy \(Int(busy)) ms, \(rows) rows drawn, \(frames.late) late, longest \(Int(frames.longest)) ms")
+      write("STRAIN \(what): busy \(Int(busy)) ms, \(rows) rows drawn, \(frames.late) late, longest \(Int(frames.longest)) ms")
+    }
+    /// (into a file of its own: what an app prints doesn’t always get as far as whoever opened it)
+    private static func write(_ line: String) {
+      let file = URL.documentsDirectory.appending(path: "strain.txt")
+      let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+      try? (before + line + "\n").write(to: file, atomically: true, encoding: .utf8)
     }
     @MainActor private static func made() -> Data {
       let size = CGSize(width: 480, height: 480)

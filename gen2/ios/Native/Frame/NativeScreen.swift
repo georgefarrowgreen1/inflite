@@ -71,7 +71,11 @@ struct NativeScreen: View {
     .animation(.easeInOut(duration: 0.25), value: opens)
     .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: wayIn == nil)
     .onChange(of: covers, initial: true) { _, now in
-      if now { began = true }
+      if now {
+        began = true
+        Pace.shared.opened()
+      }
+      Pace.shared.watch(Screen.window)
       // (a field in the one that’s going keeps the keyboard up otherwise)
       Screen.window?.endEditing(true)
     }

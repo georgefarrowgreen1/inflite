@@ -35,6 +35,7 @@ Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held t
 | `native.pic { key, jpeg }` | A picture that a `Face`, a row or a message names. Small, once each |
 | `native.said { text, act? }` | Something said in passing, with a way to undo it |
 | `native.use { on }` | Whether these pages are used. The answer is a new `hello` |
+| `pace { copy? }` | How fast the app is on this iPhone, in a line: `{ says }`. With `copy: true` all its figures are on the clipboard too, for them to send. Only where `hello` says `can.pace` |
 | `make.pick { id, question, parts, views }` | Ask: which parts, in which order, and which view → `{ parts: [id], view: id }`. `off` with no model: the page then chooses |
 | `trainer { how }` | `find`, `use`, `forget`, or `aim` with `watts`, `grade` or `free` → `TrainerNow` |
 | `tv { on }` | Shows the page on the other screen, with the phone as its controls → `{ here, on }`. `off` with none |
@@ -169,3 +170,12 @@ Every page finds `Native` as `@EnvironmentObject var native: Native`, (and `Stag
 ## 4. Seeing it
 
 `-IFGallery <name>` (a Debug build only) opens the app on `Fixtures/papers/paper-<name>.json`, one `Paper`, with no web page and nobody signed in. One or more for each path, all made up, by whoever draws the page. The Mac check takes a picture of each, light and dark.
+
+## Staying fast
+
+- **A view reads only what it draws.** `Native` and `Stage` are `@Observable`, taken with `@Environment(Native.self)`: a view is drawn again when something it read has changed, and not for anything else. What nothing draws is `@ObservationIgnored`. A picture is asked for by its key (`native.picture(key)`), so one arriving draws only where it goes.
+- **Nothing heavy on the thread that moves the screen.** Papers are read and pictures unpacked away from it, and put in place in the order they came.
+- **What moves costs nothing to draw.** A blur, or a shadow of something with a shape of its own, is worked out again each time it moves: make it one picture first (`drawingGroup()`), as People’s faces do.
+- **What’s covered rests.** The lake is drawn plainly under frost and stops under a page; the web page is hidden once it’s covered, and goes on running.
+- **Today opens as it was left** (`Frame/KeptToday.swift`), for the same person, on the same day, within twelve hours, and the page puts it right a moment later. It’s locked with the phone, never backed up, and gone when they sign out.
+- **Measuring.** `-IFGallery all -IFStrain 1` in a Debug build goes about between made-up pages and writes how much work that was (`Frame/Strain.swift`; a branch with `strain` in its name does only that). On somebody’s own iPhone, `Frame/Pace.swift` keeps a week of how long it took to open and how late the screen was, by sort of page. It stays on the phone unless they copy it.

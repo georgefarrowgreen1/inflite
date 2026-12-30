@@ -155,6 +155,7 @@ import WidgetKit
     case .nativeSaid(let text, let act):
       Native.shared.said = act.map { Native.Said(text: text, act: $0) } ?? Native.Said(text: text, act: nil)
       return NSNull()
+    case .pace(let copy): return ["says": Pace.shared.says(copy: copy)]
     case .nativeUse(let on):
       Native.shared.use(on)
       return await Self.sayHello()
@@ -216,7 +217,7 @@ import WidgetKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 4, trainer: true),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 4, trainer: true, pace: true),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     #endif
     firstOpening()
     KeptToday.open()
+    Pace.shared.begin()
     NotificationCenter.default.addObserver(forName: Here.changed, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.settle(changed: true) }
     }
