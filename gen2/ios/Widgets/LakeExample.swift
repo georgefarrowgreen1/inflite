@@ -35,7 +35,7 @@ extension Lake {
     }
     let ahead = ["rain", "part", "sun", "cloud"].enumerated().map { i, sky in WeatherAnswer.Day(date: "2026-05-\(13 + i)", high: Double(14 - i), low: Double(6 - i), sky: sky) }
     let weather = WeatherAnswer(
-      place: "Keswick", zone: zone.identifier, say: "", now: .init(temp: isNight ? 4 : 8, sky: skies[0], label: "Bright spells"), hours: hours,
+      place: "Keswick", zone: zone.identifier, say: "", now: .init(temp: isNight ? 4 : 8, sky: skies[0], label: isNight ? "Clear" : "Bright spells"), hours: hours,
       days: [.init(date: "2026-05-12", high: 14, low: 4, sky: skies[0], sunrise: at(5, 12), sunset: at(21, 1))] + ahead, updated: now)
     let training = TrainingGiven(
       days: [("11", 1, 1, 40), ("12", 1, 1, 60), ("13", 0, 0, 0), ("14", 1, 1, 75), ("15", 0, 0, 0), ("16", 1, 0, 180), ("17", 1, 0, 45)].map { .init(date: "2026-05-\($0.0)", planned: $0.1, done: $0.2, minutes: $0.3) },
