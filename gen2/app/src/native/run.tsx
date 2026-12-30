@@ -74,7 +74,7 @@ export const wentBack = (): void => { const x = held && document.querySelector<H
 
 /** Which of NATIVE it is, and its `:id`. */
 export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string } | null {
-  if (!isNative(path)) return null; const p = path.split('/');
+  if (!isNative(path)) return null; const p = path.split('/'), own = NATIVE.find((n) => n === path); if (own) return { way: own }; /* (one that's said in full is that one: /mail/new isn't a letter called "new") */
   for (const way of NATIVE) { const w = way.split('/'); if (w.length === p.length && w.every((x, i) => x === p[i] || x === ':id')) return w.includes(':id') ? { way, id: p[w.indexOf(':id')]! } : { way }; } return null;
 }
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }

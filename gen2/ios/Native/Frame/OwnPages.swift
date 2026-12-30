@@ -72,7 +72,8 @@ struct OwnPages: View {
   /// Not over a conversation, whose own box is at the foot.
   private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) && !isAlone(front) }
   /// One workout and planning a route have the whole screen, with what there is to press at their own foot.
-  private func isAlone(_ path: String) -> Bool { isWorkout(path) || native.papers[path]?.parts.contains { if case .planner = $0.what { true } else { false } } == true }
+  private func isAlone(_ path: String) -> Bool { isWorkout(path) || isPlanner(path) }
+  private func isPlanner(_ path: String) -> Bool { native.papers[path]?.isPlanner == true }
   /// It’s dark whatever the hour.
   private func isWorkout(_ path: String) -> Bool { path.hasPrefix("/fitness/workouts/") && native.papers[path]?.parts.contains { if case .plan = $0.what { true } else { false } } == true }
   /// Recording: the whole screen’s its own, with nothing over it, and it’s left by its own button.
@@ -432,8 +433,9 @@ struct OwnPages: View {
   }
 
   /// Pulled down from its top. Not a place in the menu, a conversation, or what’s over the lake.
-  private var canPull: Bool { canGoBack(front) && !isFull(front) && !NativePaths.isChat(front) && Trail.near(front) != 0 }
-  private var canPinch: Bool { canGoBack(front) && !NativePaths.isChat(front) && (Trail.near(front) != nil || !isFull(front)) }
+  // (planning a route, a finger moves the map)
+  private var canPull: Bool { canGoBack(front) && !isPlanner(front) && !isFull(front) && !NativePaths.isChat(front) && Trail.near(front) != 0 }
+  private var canPinch: Bool { canGoBack(front) && !isPlanner(front) && !NativePaths.isChat(front) && (Trail.near(front) != nil || !isFull(front)) }
 
   private func holdBegan() {
     guard let to = behind(front) else { return }
