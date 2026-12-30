@@ -44,7 +44,7 @@ for (const [who, native] of [['a browser', undefined], ['an app from before', 1]
 });
 test('nothing in it is lime, too faint, too small to press or off the side', { timeout: 110_000 }, async () => {
   const x = await phone(2), wrong: string[] = []; try {
-    for (const [name, to] of [['library', '/library'], ['trip', `/item/${c.ids.lisbon}`], ['likes', '/settings/likes'], ['money', '/money'], ['new', '/new/event']] as const) { await x.go(to); await x.worn(); wrong.push(...(await limes(x.p)).map((w) => `${name}: lime: ${w}`), ...(await lookAt(x.p, 'phone', name, OUT)).wrong.map((w: string) => `${name}: ${w}`)); }
+    for (const [name, to] of [['library', '/library'], ['trip', `/item/${c.ids.lisbon}`], ['likes', '/settings/likes'], ['money', '/money'], ['new', '/new/event']] as const) { await x.go(to); await x.worn(); for (let i = 0; i < 40 && (await limes(x.p)).length; i++) await x.p.waitForTimeout(100) /* (what's chosen fades from the one colour to the other) */; wrong.push(...(await limes(x.p)).map((w) => `${name}: lime: ${w}`), ...(await lookAt(x.p, 'phone', name, OUT)).wrong.map((w: string) => `${name}: ${w}`)); }
     assert.deepEqual(wrong, []);
   } finally { await x.shut(); }
 });
