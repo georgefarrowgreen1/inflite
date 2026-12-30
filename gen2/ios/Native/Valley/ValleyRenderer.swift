@@ -377,11 +377,16 @@ final class ValleyRenderer {
 
   // MARK: - A picture
 
-  /// Draws on a layer. `together` shows it with whatever else changes on the screen just now. False if it’s still busy with others, or can’t.
+  /// Draws on a layer. `together` shows it with whatever else changes on the screen just now, and waits for it if it must. `next` has the one after
+  /// this got ready too. False if it’s still busy with others, has nothing to draw on yet, or can’t: it’s asked again at the next turn.
   @discardableResult
-  func show(_ s: ValleyState, _ shot: Shot, on layer: CAMetalLayer, together: Bool = false) -> Bool {
+  func show(_ s: ValleyState, _ shot: Shot, on sheets: ValleySheets, together: Bool = false, next: Bool = false) -> Bool {
     guard gate.wait(timeout: .now()) == .success else { return false }
-    guard let buffer = begin(s, shot), let drawable = layer.nextDrawable() else {
+    guard let drawable = together ? sheets.now() : sheets.take() else {
+      gate.signal()
+      return false
+    }
+    guard let buffer = begin(s, shot) else {
       // (nothing that was asked for will be drawn, the shadows with it)
       lit = SIMD4<Int32>(repeating: Int32.min)
       gate.signal()
@@ -395,6 +400,7 @@ final class ValleyRenderer {
     } else {
       buffer.present(drawable)
       buffer.commit()
+      if next { sheets.ask() }
     }
     return true
   }

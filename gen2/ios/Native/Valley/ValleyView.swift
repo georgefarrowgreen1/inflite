@@ -69,13 +69,17 @@ private struct ValleyCanvasView: UIViewRepresentable {
 /// One place it’s drawn: a layer for Metal, over a plain sky of the same light for the moment before there’s a valley.
 @MainActor final class ValleyCanvas: UIView {
   fileprivate let picture = CAMetalLayer()
+  fileprivate private(set) lazy var sheets = ValleySheets(picture)
   private let sky = CAGradientLayer()
   private var isStrip = false
   /// It’s covered, or under frost: nothing’s drawn but what it still owes.
   fileprivate var rests = false {
     didSet {
       guard rests != oldValue else { return }
-      if rests { owes = true }
+      if rests {
+        owes = true
+        sheets.drop()
+      }
       ValleyStage.shared.rested(self)
     }
   }
@@ -271,6 +275,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   }
   @objc private func away() {
     isAway = true
+    for one in canvases { one.canvas?.sheets.drop() }
     link?.isPaused = true
     finger = false
     renderer?.rest()
@@ -337,7 +342,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     } else if canvas === front, let renderer, !canvas.isDrawn, !isAway {
       settle()
       canvas.picture.presentsWithTransaction = true
-      if renderer.show(state, shot(canvas, Self.moving[step(0)]), on: canvas.picture, together: true) { canvas.drew(atOnce: true) }
+      if renderer.show(state, shot(canvas, Self.moving[step(0)]), on: canvas.sheets, together: true) { canvas.drew(atOnce: true) }
       canvas.picture.presentsWithTransaction = false
     }
     wake()
@@ -375,7 +380,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     goal.camera = SceneSums.lifted(goal.camera, ground: renderer.ground.at(goal.camera.at.x, goal.camera.at.z), level: goal.level)
     _ = SceneSums.step(&its, towards: goal, by: 0, still: true)
     canvas.picture.presentsWithTransaction = together
-    if renderer.show(its, shot(canvas, Self.resting[step(1)]), on: canvas.picture, together: together) {
+    if renderer.show(its, shot(canvas, Self.resting[step(1)]), on: canvas.sheets, together: together) {
       canvas.owes = false
       canvas.drew(atOnce: together)
     }
@@ -492,7 +497,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
       }
       settle()
       place(canvas)
-      if renderer.show(state, shot(canvas, Self.resting[step(1)]), on: canvas.picture) {
+      if renderer.show(state, shot(canvas, Self.resting[step(1)]), on: canvas.sheets) {
         stale = false
         canvas.drew(atOnce: false)
       }
@@ -510,7 +515,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     let falls = ValleyRenderer.falls(state)
     often(isFrosted ? 30 : resting && falls && look.scale >= 1.5 ? 60 : resting && !falls && now - moved > 30 ? 20 : look.rate)
     place(canvas)
-    if renderer.show(state, shot(canvas, look), on: canvas.picture) {
+    if renderer.show(state, shot(canvas, look), on: canvas.sheets, next: true) {
       stale = false
       canvas.drew(atOnce: false)
       if !going { canvas.owes = false }

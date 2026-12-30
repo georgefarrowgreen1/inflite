@@ -174,7 +174,7 @@ Every page finds `Native` as `@EnvironmentObject var native: Native`, (and `Stag
 ## Staying fast
 
 - **A view reads only what it draws.** `Native` and `Stage` are `@Observable`, taken with `@Environment(Native.self)`: a view is drawn again when something it read has changed, and not for anything else. What nothing draws is `@ObservationIgnored`. A picture is asked for by its key (`native.picture(key)`), so one arriving draws only where it goes.
-- **Nothing heavy on the thread that moves the screen.** Papers are read and pictures unpacked away from it, and put in place in the order they came.
+- **Nothing heavy on the thread that moves the screen.** Papers are read and pictures unpacked away from it, and put in place in the order they came. Nor does it wait for the lake: what the lake’s drawn on is asked for elsewhere (`Valley/ValleySheets.swift`), and a turn with none to hand is passed over.
 - **What moves costs nothing to draw.** A blur, or a shadow of something with a shape of its own, is worked out again each time it moves: make it one picture first (`drawingGroup()`), as People’s faces do.
 - **What’s covered rests.** The lake is drawn plainly under frost and stops under a page; the web page is hidden once it’s covered, and goes on running.
 - **Today opens as it was left** (`Frame/KeptToday.swift`), for the same person, on the same day, within twelve hours, and the page puts it right a moment later. It’s locked with the phone, never backed up, and gone when they sign out.
