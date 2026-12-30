@@ -128,6 +128,8 @@ import XCTest
   /// A pull that’s let go of early leaves them where they were.
   func testHalfAPull() {
     app.buttons["People"].tap()
+    // (there’s a Sam on Today as well)
+    sees("Bring proper boots")
     press("Sam")
     sees("Aviemore, snowing")
     let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
@@ -168,6 +170,8 @@ import XCTest
 
   func testAMessageIsTypedAndSent() {
     app.buttons["People"].tap()
+    // (there’s a Sam on Today as well)
+    sees("Bring proper boots")
     press("Sam")
     let box = app.textViews["Message"].exists ? app.textViews["Message"] : app.textFields["Message"]
     XCTAssertTrue(box.waitForExistence(timeout: 5))
