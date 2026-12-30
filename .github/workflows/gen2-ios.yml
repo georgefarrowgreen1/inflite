@@ -55,7 +55,7 @@ jobs:
           export DEVELOPER_DIR="$newest/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
-          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26[.]'
+          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^2[67][.]'
       - name: What the valley is made with
         run: bash gen2/ios/Send/metal.sh
       - name: The app’s colours are the design system’s
@@ -72,7 +72,7 @@ jobs:
             const all = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
             const runtimes = Object.keys(all).filter((k) => /iOS-2[67]-/.test(k)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).reverse();
             const phone = runtimes.flatMap((k) => all[k]).find((d) => /^iPhone/.test(d.name));
-            if (!phone) throw new Error("There is no iPhone with iOS 26 here.");
+            if (!phone) throw new Error("There is no iPhone with iOS 26 or 27 here.");
             console.error(phone.name); console.log("PHONE=" + phone.udid);
           ' >> "$GITHUB_ENV"
       - name: Build the app, its extensions and the tests
