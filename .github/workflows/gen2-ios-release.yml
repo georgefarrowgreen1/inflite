@@ -68,7 +68,7 @@ jobs:
         if: steps.set.outputs.all
         working-directory: gen2/ios
         run: |
-          newest=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
+          newest=$(ls -d /Applications/Xcode_2[67].*.app | grep -vi beta | sort -V | tail -1)
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
           # (the app's version is the release's own)
           printf 'INFLITE_TEAM_ID = %s\nINFLITE_BUILD = %s\nINFLITE_VERSION = %s\n' "$TEAM" "$BUILD" "$(plutil -extract version raw -o - ../package.json)" > Config/Team.xcconfig
