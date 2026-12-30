@@ -109,6 +109,8 @@ private struct GarageBike: View {
       .contentTransition(.opacity)
       .animation(.easeInOut(duration: still ? 0.15 : 0.3), value: its.name + its.says)
       .padding(.top, 6)
+      // The light spreads past the bike, and would dim its name.
+      .zIndex(1)
       ModelPartView(part: its.model, id: its.modelId, isBare: true, tall: 400)
         .background { light }
         .padding(.horizontal, -Room.side)

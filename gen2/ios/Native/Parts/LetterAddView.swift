@@ -50,6 +50,8 @@ struct LetterAddView: View {
       .scrollIndicators(.hidden)
       .scrollBounceBehavior(.basedOnSize)
       .frame(height: min(said, max(84, room * 0.36)))
+      // Said to take what’s left beside the button: words asked how wide they’d like to be answer the same however they’re asked, and were given half.
+      .frame(maxWidth: .infinity)
       Button { native.shut() } label: { Glyph("close", size: 17).foregroundStyle(Color.white).frame(width: 44, height: 44).glass(22, live: true) }
         .buttonStyle(Pressing())
         .accessibilityLabel("Close")
