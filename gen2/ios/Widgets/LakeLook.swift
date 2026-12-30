@@ -19,6 +19,7 @@ extension EnvironmentValues {
 struct LakeBack: View {
   enum Part { case sky, peaks, water }
   let sky: HourSky
+  var doing: SkyDoing?
   var part: Part = .peaks
   /// darker all over, for words anywhere
   var isCalm = false
@@ -28,16 +29,26 @@ struct LakeBack: View {
       switch part {
       case .sky:
         heavens(to: 1)
-        clouds
+        weather(isWhole: true)
       case .peaks:
         heavens(to: 0.8)
-        clouds
+        weather(isWhole: false)
         peaks
       case .water: water
       }
       LinearGradient(stops: shade, startPoint: .top, endPoint: .bottom)
+      if part == .sky, !isCalm, let doing { LakeSun(sky: sky, doing: doing) }
     }
     .accessibilityHidden(true)
+  }
+
+  /// What it’s doing. Without any that’s to be seen from here, a few thin clouds.
+  @ViewBuilder private func weather(isWhole: Bool) -> some View {
+    if !isCalm, let doing, ["rain", "storm", "snow", "fog"].contains(doing.kind) || isWhole && doing.kind == "cloud" {
+      LakeFall(sky: sky, doing: doing, isWhole: isWhole)
+    } else if !(isWhole && !isCalm && doing?.kind == "sun") {
+      clouds
+    }
   }
 
   private func heavens(to end: CGFloat) -> some View {

@@ -284,6 +284,7 @@ targets:
       - path: Widgets/TickIntent.swift
       - path: Widgets/OrbStill.swift
       - path: Widgets/LakeLook.swift
+      - path: Widgets/LakeFall.swift
       - path: Widgets/LakeProvider.swift
       - path: Widgets/LakeExample.swift
       - path: Widgets/DayWidget.swift

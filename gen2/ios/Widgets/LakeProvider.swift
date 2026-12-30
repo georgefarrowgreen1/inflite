@@ -108,7 +108,7 @@ struct LakeWidget<Face: View>: View {
   var body: some View {
     face(family)
       .environment(\.lakeInk, ink)
-      .containerBackground(for: .widget) { LakeBack(sky: lake.sky, part: part, isCalm: isCalm) }
+      .containerBackground(for: .widget) { LakeBack(sky: lake.sky, doing: lake.doing, part: part, isCalm: isCalm) }
       .widgetURL(AppLink.url(opens))
   }
 }

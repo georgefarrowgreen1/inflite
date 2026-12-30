@@ -99,6 +99,14 @@ struct WeatherAnswer: Codable, Equatable {
 
 // MARK: What's shown
 
+/// What’s falling, or what’s up there.
+struct SkyDoing: Equatable {
+  /// the contract’s word for it: sun, moon, part, cloud, rain, snow, storm or fog
+  var kind: String
+  /// how hard it’s falling, from nothing to one
+  var much: Double
+}
+
 struct DayPlan: Equatable {
   struct Row: Equatable, Identifiable {
     let id: String
@@ -344,17 +352,26 @@ enum WidgetAnswers {
     return HourSky.at(now, sunrise: today?.sunrise, sunset: today?.sunset, weather: hour?.sky, zone: zone)
   }
 
-  /// The same times, and those when the sky’s colours have changed enough to be drawn again.
+  /// What it’s doing outside at a given time, by the same hours as the words about it. Nil when that’s not known, or no longer.
+  static func doing(_ kept: Kept<WeatherAnswer>?, for account: String?, at now: Date) -> SkyDoing? {
+    guard let kept, kept.account == account else { return nil }
+    if let hour = kept.value.hours.first(where: { $0.at <= now && now < $0.at.addingTimeInterval(3600) }) { return SkyDoing(kind: hour.sky, much: min(1, max(0.15, (hour.mm ?? 1) / 4))) }
+    return now.timeIntervalSince(kept.value.updated) > 5400 ? nil : SkyDoing(kind: kept.value.now.sky, much: 0.4)
+  }
+
+  /// The same times, and those when the sky’s colours have changed enough to be drawn again, or it’s begun to rain or stopped.
   static func withSky(_ turns: [Date], _ kept: Kept<WeatherAnswer>?, for account: String?) -> [Date] {
     guard let first = turns.first else { return turns }
     let end = max(turns.last ?? first, first.addingTimeInterval(12 * 3600))
-    let steps = stride(from: first.timeIntervalSince1970, to: end.timeIntervalSince1970, by: 1200).map { Date(timeIntervalSince1970: $0) }
-    var was = sky(kept, for: account, at: first)
+    // (and as each hour of the forecast begins, which is when the weather can change)
+    let hours = (kept?.value.hours.map(\.at) ?? []).filter { $0 > first && $0 < end }
+    let steps = Set(stride(from: first.timeIntervalSince1970, to: end.timeIntervalSince1970, by: 1200).map { Date(timeIntervalSince1970: $0) } + hours + turns).sorted()
+    var was = sky(kept, for: account, at: first), before = doing(kept, for: account, at: first)?.kind
     var all = Set(turns)
     for at in steps {
-      let now = sky(kept, for: account, at: at)
-      if now.differs(from: was) { all.insert(at) }
-      if now.differs(from: was) || turns.contains(at) { was = now }
+      let now = sky(kept, for: account, at: at), kind = doing(kept, for: account, at: at)?.kind, isNew = now.differs(from: was) || kind != before
+      if isNew { all.insert(at) }
+      if isNew || turns.contains(at) { (was, before) = (now, kind) }
     }
     return all.sorted()
   }

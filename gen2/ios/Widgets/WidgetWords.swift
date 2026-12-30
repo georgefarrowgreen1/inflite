@@ -86,6 +86,7 @@ struct Lake: Equatable {
   var soon = SkySoon(hours: [], days: [])
   var train: TrainFace?
   var sky: HourSky
+  var doing: SkyDoing?
   /// "From 9:40"
   var from: String?
   /// why there’s nothing to show
@@ -110,7 +111,7 @@ struct LakeHeld {
 
   func at(_ now: Date) -> Lake {
     let theirs = sky
-    var lake = Lake(sky: WidgetAnswers.sky(theirs, for: account, at: now), note: note)
+    var lake = Lake(sky: WidgetAnswers.sky(theirs, for: account, at: now), doing: WidgetAnswers.doing(theirs, for: account, at: now), note: note)
     if let theirs {
       lake.weather = WidgetAnswers.plan(theirs, at: now, fahrenheit: fahrenheit)
       lake.soon = WidgetAnswers.soon(theirs, at: now, fahrenheit: fahrenheit)

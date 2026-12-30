@@ -167,6 +167,20 @@ final class LakeTests: XCTestCase {
     XCTAssertNil(held.at(at("2026-12-21T08:05:00Z")).outlook)
   }
 
+  /// The picture’s of the same weather as the words over it.
+  func testWhatsFallingIsDrawn() throws {
+    let kept = try weather(["rain", "rain", "rain", "cloud", "snow"]), held = LakeHeld(account: "acc_ada", weather: kept)
+    XCTAssertEqual(held.at(at("2026-12-21T08:10:00Z")).doing, SkyDoing(kind: "rain", much: 0.25))
+    XCTAssertEqual(held.at(at("2026-12-21T10:47:00Z")).doing, SkyDoing(kind: "rain", much: 0.75))
+    XCTAssertEqual(held.at(at("2026-12-21T10:47:00Z")).outlook, "Rain until eleven")
+    XCTAssertEqual(held.at(at("2026-12-21T11:00:00Z")).doing?.kind, "cloud")
+    XCTAssertEqual(held.at(at("2026-12-21T12:30:00Z")).doing?.kind, "snow")
+    XCTAssertTrue(held.turns(after: at("2026-12-21T10:47:00Z")).contains(at("2026-12-21T11:00:00Z")), "it’s drawn again as it stops")
+    XCTAssertNil(held.at(at("2026-12-21T20:00:00Z")).doing, "the forecast’s run out")
+    XCTAssertNil(WidgetAnswers.doing(kept, for: "acc_tom", at: at("2026-12-21T08:10:00Z")))
+    XCTAssertNil(WidgetAnswers.doing(nil, for: "acc_ada", at: at("2026-12-21T08:10:00Z")))
+  }
+
   func testRainThatsNearlyHere() throws {
     let rain = try XCTUnwrap(WidgetWords.rain(try weather(["cloud", "rain", "rain", "rain", "cloud"]).value, at: at("2026-12-21T08:10:00Z")))
     XCTAssertEqual(rain.title, "Rain from nine")
