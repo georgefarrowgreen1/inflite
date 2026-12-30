@@ -34,8 +34,8 @@ test('a new app’s pages are in glass, and it’s told they’re see-through', 
   const x = await phone(2); try {
     await x.go(`/item/${c.ids.dinner}`); await x.worn(); assert.equal(x.asked.length, 1); const at = `/item/${c.ids.dinner}`; await x.p.waitForFunction((at) => (globalThis as unknown as { app: App }).app.heard.some((m) => m.do === 'native.at' && m.path === at && m.clear === true), at);
     assert.deepEqual(await x.p.evaluate(() => [document.documentElement, document.body, document.getElementById('pane')!].map((e) => getComputedStyle(e).backgroundImage + (e === document.documentElement ? '' : getComputedStyle(e).backgroundColor))), ['none', 'nonergba(0, 0, 0, 0)', 'nonergba(0, 0, 0, 0)']);
-    // (its own pages turned off, all of it goes, and the app's told that too)
-    await app(x.p, (a) => { a.heard = []; a.says({ t: 'state', hello: { ...a.hello, native: 'off' } }); }); await x.p.waitForFunction(() => !document.documentElement.dataset.in); assert.ok(!(await app(x.p, (a) => a.heard)).some((m) => m.clear));
+    // (its own pages turned off, all of it goes, and the app's told that too. It says so from then on, whatever it's asked)
+    await app(x.p, (a) => { a.heard = []; a.hello.native = 'off'; a.says({ t: 'state', hello: { ...a.hello } }); }); await x.p.waitForFunction(() => !document.documentElement.dataset.in); assert.ok(!(await app(x.p, (a) => a.heard)).some((m) => m.clear));
     await x.go('/library'); await x.p.waitForTimeout(400); assert.equal(await x.skin(), 'glass', 'the page asks the app afresh, and it’s on there');
   } finally { await x.shut(); }
 });
