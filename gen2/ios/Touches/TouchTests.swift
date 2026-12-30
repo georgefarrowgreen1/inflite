@@ -16,6 +16,22 @@ import XCTest
 
   // MARK: - Going about
 
+  private func note(_ what: String) { XCTFail("NOTE \(what)") }
+  private func all(_ what: String) {
+    var its: [String] = []
+    if let shot = try? app.snapshot() {
+      var left: [XCUIElementSnapshot] = [shot]
+      while !left.isEmpty { let one = left.removeFirst(); left.append(contentsOf: one.children); if one.elementType == .button { its.append("\(one.label.prefix(22)) \(Int(one.frame.minX)),\(Int(one.frame.minY))") } }
+    }
+    note("\(what): told=\(told) \(its.count) buttons: \(its.joined(separator: " | "))")
+  }
+  func testBackA() {
+    continueAfterFailure = true
+    all("today")
+    app.buttons["People"].tap(); sees("Two to answer"); all("people")
+    press("Sam"); sees("Aviemore, snowing"); all("chat"); back.tap(); sleep(3); all("chat, back")
+    press("Settings"); sees("Pages drawn by this iPhone"); all("settings"); back.tap(); sleep(3); all("settings, back")
+  }
   func testTheMenuAndBack() {
     app.buttons["People"].tap()
     sees("Two to answer")

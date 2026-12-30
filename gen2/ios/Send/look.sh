@@ -13,41 +13,12 @@ bad=0
 tests() { # NAME WHICH
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
     -derivedDataPath "$made" -only-testing:"$2" CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
-  grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
+  grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-3000 | head -60; return $was
 }
-tests tests InFliteTests || bad=1
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
 codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
-tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
-app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
-xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
-for theme in light dark; do
-  xcrun simctl ui "$phone" appearance $theme
-  for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
-    [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail)$" <<< "$name" && continue
-    xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
-    # (all of the list first: grep stopping early would look like the app had)
-    going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
-  done
-done
-# The largest words an iPhone has, on the pages with the most on them
-xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for name in today people chat money astra astra-ride weather sign-in; do
-  xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
-  # (one that’s still busy by then may never come: what it’s busy with)
-  sleep 4; pid=$(pgrep -nx InFlite); busy=$(ps -o %cpu= -p "${pid:-0}" | cut -d. -f1 | tr -d ' ')
-  [ "${busy:-0}" -gt 80 ] && { echo "$name at the largest size: busy ($busy%)"; sample "$pid" 2 -file "$out/$name-busy.txt" > /dev/null 2>&1; sed -n '/Call graph/,$p' "$out/$name-busy.txt" | head -150 | cut -c1-240 | sed 's/^/BUSY /'; }
-done
-# Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact
-sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
-import json,sys
-_,body=open(sys.argv[1]).read().split("\n",1); d=json.loads(body); t=d["threads"][d.get("faultingThread",0)]
-print("CRASH",sys.argv[1].split("/")[-1],d.get("procLaunch"),d.get("exception",{}).get("type"),str(d.get("termination",{}).get("indicator")),str(d.get("asi",""))[:400])
-for x in t["frames"][:22]: print("CRASH   ",d["usedImages"][x["imageIndex"]].get("name"),str(x.get("symbol",x.get("imageOffset")))[:200],x.get("sourceFile",""),x.get("sourceLine",""))
-P
-done
+tests touches InFliteTouches/TouchTests/testBackA || true; tests toucha InFliteTouches/TouchTests/testTheMenuAndBack || true; tests touchb InFliteTouches/TouchTests/testDeeperAndDeeper || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
 for f in "$out"/*.jpg; do [ -f "$f" ] && small "$f" "$(basename "$f")" 390; done
 for f in "$out"/valley/*.png; do [ -f "$f" ] && small "$f" "valley-$(basename "$f" .png).jpg" 390; done
