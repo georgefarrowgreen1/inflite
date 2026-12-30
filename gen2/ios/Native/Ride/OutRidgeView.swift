@@ -10,7 +10,7 @@ struct OutRidgeView: View {
   var body: some View {
     Canvas { context, size in
       let foot = size.height - 26
-      func spot(_ p: OutRidge.Place) -> CGPoint { CGPoint(x: p.x * size.width, y: foot - p.y * tall) }
+      func spot(_ p: OutRidge.Place) -> CGPoint { CGPoint(x: CGFloat(p.x) * size.width, y: foot - CGFloat(p.y) * tall) }
       guard let ridge else {
         context.fill(Path(CGRect(x: 0, y: foot, width: size.width, height: size.height - foot)), with: .color(OutInk.panel))
         return
@@ -41,7 +41,8 @@ struct OutRidgeView: View {
 
   private func label(_ word: String, _ top: OutRidge.Place) -> some View {
     GeometryReader { room in
-      let wide: CGFloat = 104
+      let half: CGFloat = 60, side: CGFloat = room.size.width, x: CGFloat = min(side - half, max(half, CGFloat(top.x) * side))
+      let y: CGFloat = room.size.height - 50 - CGFloat(top.y) * tall
       Text(word)
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Ink.main)
@@ -50,7 +51,7 @@ struct OutRidgeView: View {
         .padding(.horizontal, 10)
         .frame(height: 26)
         .background(OutInk.panel.opacity(0.88), in: Capsule())
-        .position(x: min(room.size.width - wide / 2 - 8, max(wide / 2 + 8, top.x * room.size.width)), y: room.size.height - 26 - top.y * tall - 24)
+        .position(x: x, y: y)
     }
   }
 }

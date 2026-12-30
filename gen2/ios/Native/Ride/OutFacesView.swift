@@ -166,7 +166,7 @@ private struct OutSlope: View {
 
   private var ridge: OutRidge? { OutRidge(OutPart.Hills(heights: climb.heights, far: climb.long, along: climb.along, shows: climb.long, top: nil), least: 12) }
   private func place(_ ridge: OutRidge, _ x: Double) -> OutRidge.Place { ridge.places.min { abs($0.x - x) < abs($1.x - x) } ?? ridge.me }
-  private func spot(_ p: OutRidge.Place, _ size: CGSize, _ tall: CGFloat) -> CGPoint { CGPoint(x: p.x * size.width, y: 56 + (1 - p.y) * tall) }
+  private func spot(_ p: OutRidge.Place, _ size: CGSize, _ tall: CGFloat) -> CGPoint { CGPoint(x: CGFloat(p.x) * size.width, y: CGFloat(56) + CGFloat(1 - p.y) * tall) }
   private func word(_ text: String, _ font: Font, _ ink: Color?, _ at: CGPoint, _ size: CGSize) -> some View {
     Text(text).font(font).foregroundStyle(ink.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Ink.soft)).lineLimit(1).fixedSize()
       .position(x: min(size.width - 30, max(34, at.x)), y: max(12, at.y))
