@@ -1,0 +1,235 @@
+{
+ "at": "/search",
+ "title": "Search",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "q",
+   "k": "find",
+   "label": "Search",
+   "value": "norway",
+   "holds": "A name, a word or two",
+   "most": 200
+  },
+  {
+   "id": "best",
+   "k": "best",
+   "name": "Norway",
+   "says": "Trip, 9 to 16 May, with Tom",
+   "href": "/trip/itm_1",
+   "hero": {
+    "sort": "trip",
+    "glyph": "trip"
+   }
+  },
+  {
+   "id": "sort",
+   "k": "sorts",
+   "label": "What to show",
+   "on": "all",
+   "items": [
+    {
+     "id": "all",
+     "label": "All",
+     "n": 9
+    },
+    {
+     "id": "Sealed, found on this device",
+     "label": "Sealed",
+     "n": 1
+    },
+    {
+     "id": "Trips",
+     "label": "Trips",
+     "n": 1
+    },
+    {
+     "id": "Days",
+     "label": "Days",
+     "n": 2
+    },
+    {
+     "id": "Notes and lists",
+     "label": "Notes and lists",
+     "n": 1
+    },
+    {
+     "id": "Files",
+     "label": "Files",
+     "n": 2
+    },
+    {
+     "id": "People",
+     "label": "People",
+     "n": 1
+    },
+    {
+     "id": "Chats, found on this device",
+     "label": "Chats",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "id": "group:Sealed, found on this device",
+   "k": "found",
+   "title": "Sealed, found on this device",
+   "rows": [
+    {
+     "id": "sealed:itm_9",
+     "title": "Codes",
+     "words": [
+      {
+       "t": "Norway",
+       "on": true
+      },
+      {
+       "t": " cabin door 0000"
+      }
+     ],
+     "end": "Note",
+     "glyph": "lock",
+     "href": "/note/itm_9"
+    }
+   ]
+  },
+  {
+   "id": "group:Days",
+   "k": "found",
+   "title": "Days",
+   "rows": [
+    {
+     "id": "found:itm_2",
+     "title": "Fly to Norway",
+     "detail": "Sunday 9 May, 10:20",
+     "end": "Event",
+     "glyph": "day",
+     "href": "/item/itm_2"
+    },
+    {
+     "id": "found:itm_3",
+     "title": "Norway passports",
+     "detail": "Friday 8 January",
+     "end": "To-do",
+     "glyph": "check",
+     "href": "/item/itm_3"
+    }
+   ]
+  },
+  {
+   "id": "group:Files",
+   "k": "found",
+   "title": "Files",
+   "rows": [
+    {
+     "id": "found:itm_6",
+     "title": "Norway ferry times.pdf",
+     "detail": "PDF, 240 KB",
+     "end": "File",
+     "glyph": "file",
+     "href": "/file/itm_6"
+    }
+   ]
+  },
+  {
+   "id": "group:Chats, found on this device",
+   "k": "found",
+   "title": "Chats, found on this device",
+   "rows": [
+    {
+     "id": "chat:1",
+     "title": "Tom Lee",
+     "words": [
+      {
+       "t": "Shall we book "
+      },
+      {
+       "t": "Norway",
+       "on": true
+      },
+      {
+       "t": " tonight?"
+      }
+     ],
+     "end": "Yesterday",
+     "face": {
+      "id": "per_tom",
+      "name": "Tom Lee"
+     },
+     "href": "/people/chat/c1"
+    }
+   ]
+  },
+  {
+   "id": "group:Words inside",
+   "k": "found",
+   "title": "Words inside",
+   "rows": [
+    {
+     "id": "found:itm_4",
+     "title": "Packing",
+     "words": [
+      {
+       "t": "The warm coat for "
+      },
+      {
+       "t": "Norway",
+       "on": true
+      },
+      {
+       "t": ", and boots"
+      }
+     ],
+     "end": "Note",
+     "glyph": "note",
+     "href": "/note/itm_4"
+    },
+    {
+     "id": "found:itm_5",
+     "title": "Harbour house",
+     "words": [
+      {
+       "t": "Three nights in "
+      },
+      {
+       "t": "Norway",
+       "on": true
+      },
+      {
+       "t": ", from 9 May"
+      }
+     ],
+     "end": "File",
+     "glyph": "file",
+     "href": "/file/itm_5"
+    },
+    {
+     "id": "found:itm_7",
+     "title": "Priya Shah",
+     "words": [
+      {
+       "t": "Lives in "
+      },
+      {
+       "t": "Norway",
+       "on": true
+      },
+      {
+       "t": " half the year"
+      }
+     ],
+     "end": "Person",
+     "face": {
+      "id": "itm_7",
+      "name": "Priya Shah"
+     },
+     "href": "/people/itm_7"
+    }
+   ]
+  }
+ ]
+}

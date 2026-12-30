@@ -1,0 +1,173 @@
+{
+ "at": "/settings/storage",
+ "title": "Storage",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "room",
+   "k": "room",
+   "name": "Room left",
+   "value": "588",
+   "unit": "MB of 1 GB",
+   "says": "588 MB left of 1 GB",
+   "items": [
+    {
+     "id": "files",
+     "name": "Files",
+     "value": "350 MB",
+     "hue": "orange",
+     "part": 0.35
+    },
+    {
+     "id": "versions",
+     "name": "Earlier versions",
+     "value": "48 MB",
+     "hue": "blue",
+     "part": 0.048
+    },
+    {
+     "id": "bin",
+     "name": "In the Bin",
+     "value": "14 MB",
+     "hue": "violet",
+     "part": 0.014
+    }
+   ]
+  },
+  {
+   "id": "takes",
+   "k": "set",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Files",
+     "end": "350 MB",
+     "tile": {
+      "hue": "orange"
+     },
+     "href": "/library"
+    },
+    {
+     "id": "versions",
+     "title": "Earlier versions",
+     "end": "48 MB",
+     "tile": {
+      "hue": "blue"
+     }
+    },
+    {
+     "id": "bin",
+     "title": "In the Bin",
+     "end": "14 MB",
+     "tile": {
+      "hue": "violet"
+     }
+    }
+   ]
+  },
+  {
+   "id": "clear",
+   "k": "set",
+   "rows": [
+    {
+     "id": "empty",
+     "title": "Empty the Bin",
+     "detail": "Gets 14 MB back",
+     "href": "/bin"
+    },
+    {
+     "id": "clear",
+     "title": "Clear earlier versions",
+     "detail": "Gets 48 MB back",
+     "press": "clear"
+    }
+   ]
+  },
+  {
+   "id": "places",
+   "k": "set",
+   "title": "Where new files go",
+   "rows": [
+    {
+     "id": "inflite",
+     "title": "InFlite",
+     "on": true
+    },
+    {
+     "id": "drive",
+     "title": "Google Drive",
+     "detail": "Keep your files in your own Google Drive, and still open them here.",
+     "act": {
+      "id": "drive:ask",
+      "label": "Connect"
+     }
+    }
+   ]
+  },
+  {
+   "id": "largest",
+   "k": "list",
+   "rows": [
+    {
+     "id": "itm_1",
+     "title": "The Lakes, all of it.mp4",
+     "detail": "12 December",
+     "end": "84 MB",
+     "glyph": "file",
+     "href": "/file/itm_1"
+    },
+    {
+     "id": "itm_2",
+     "title": "House plans.pdf",
+     "detail": "12 December",
+     "end": "22 MB",
+     "glyph": "file",
+     "href": "/file/itm_2"
+    }
+   ],
+   "title": "Largest"
+  },
+  {
+   "id": "here",
+   "k": "set",
+   "title": "On this iPhone",
+   "says": "These open with no connection.",
+   "rows": [
+    {
+     "id": "here",
+     "title": "6 files",
+     "end": "31 MB"
+    },
+    {
+     "id": "itm_2",
+     "title": "House plans.pdf",
+     "detail": "22 MB",
+     "tile": {
+      "hue": "amber",
+      "glyph": "file"
+     },
+     "href": "/file/itm_2",
+     "act": {
+      "id": "off:itm_2",
+      "label": "Take off"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "off",
+     "label": "Take them all off",
+     "sure": {
+      "title": "Take them all off this iPhone?",
+      "detail": "They stay in your Library.",
+      "label": "Take them off"
+     }
+    }
+   ]
+  }
+ ]
+}

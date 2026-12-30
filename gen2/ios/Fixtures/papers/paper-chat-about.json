@@ -1,0 +1,245 @@
+{
+ "at": "/people/group/cht_1/about",
+ "title": "Saturday riders",
+ "says": "You, Tom, Priya and Sam",
+ "look": "plain",
+ "up": {
+  "href": "/people/group/cht_1",
+  "label": "Saturday"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "Change this group",
+   "glyph": "edit",
+   "acts": [
+    {
+     "id": "name",
+     "label": "Change its name",
+     "glyph": "edit"
+    },
+    {
+     "id": "picture",
+     "label": "Change its picture",
+     "glyph": "image"
+    },
+    {
+     "id": "leave",
+     "label": "Leave",
+     "glyph": "back",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "crowd",
+   "k": "crowd",
+   "faces": [
+    {
+     "id": "per_acc_tom",
+     "name": "Tom Hale"
+    },
+    {
+     "id": "per_acc_priya",
+     "name": "Priya Nair"
+    },
+    {
+     "id": "per_acc_sam",
+     "name": "Sam Birch"
+    }
+   ]
+  },
+  {
+   "id": "quicks",
+   "k": "quicks",
+   "items": [
+    {
+     "id": "quiet",
+     "label": "Quiet",
+     "glyph": "bell",
+     "acts": [
+      {
+       "id": "quiet:hour",
+       "label": "For an hour"
+      },
+      {
+       "id": "quiet:tomorrow",
+       "label": "Until tomorrow"
+      },
+      {
+       "id": "quiet:always",
+       "label": "Always"
+      },
+      {
+       "id": "quiet:named",
+       "label": "Only when I’m mentioned"
+      }
+     ]
+    },
+    {
+     "id": "find",
+     "label": "Find",
+     "glyph": "search",
+     "href": "/people/group/cht_1?whole=1&find=1"
+    },
+    {
+     "id": "plan",
+     "label": "Plan",
+     "glyph": "calendar",
+     "acts": [
+      {
+       "id": "plan:event",
+       "label": "An event",
+       "glyph": "day"
+      },
+      {
+       "id": "plan:times",
+       "label": "Find a time",
+       "glyph": "clock"
+      }
+     ]
+    },
+    {
+     "id": "add",
+     "label": "Add",
+     "glyph": "plus"
+    }
+   ]
+  },
+  {
+   "id": "shared",
+   "k": "shared",
+   "title": "Shared here",
+   "pics": [
+    {
+     "id": "see:msg_0:cfl_0",
+     "pic": "chat:cfl_0",
+     "says": "Up at the tarn"
+    },
+    {
+     "id": "see:msg_1:cfl_1",
+     "pic": "chat:cfl_1",
+     "says": "Photo from yesterday"
+    },
+    {
+     "id": "see:msg_2:cfl_2",
+     "pic": "chat:cfl_2",
+     "says": "Photo from 27 December"
+    },
+    {
+     "id": "see:msg_3:cfl_3",
+     "film": true,
+     "says": "Film from 26 December"
+    }
+   ],
+   "end": {
+    "id": "all",
+    "label": "See all"
+   }
+  },
+  {
+   "id": "files",
+   "k": "list",
+   "rows": [
+    {
+     "id": "files",
+     "title": "Files and links",
+     "detail": "3 files, 1 link",
+     "glyph": "file",
+     "press": "all"
+    }
+   ]
+  },
+  {
+   "id": "kept",
+   "k": "list",
+   "rows": [
+    {
+     "id": "here",
+     "title": "Sealed",
+     "detail": "Only the four of you can read it",
+     "glyph": "lock",
+     "press": "here"
+    },
+    {
+     "id": "days",
+     "title": "Messages go after 30 days",
+     "glyph": "clock"
+    }
+   ]
+  },
+  {
+   "id": "fade",
+   "k": "choose",
+   "title": "Go sooner, once they’re read",
+   "label": "Go sooner, once they’re read",
+   "on": "0",
+   "items": [
+    {
+     "id": "0",
+     "label": "No"
+    },
+    {
+     "id": "1",
+     "label": "After a day"
+    },
+    {
+     "id": "7",
+     "label": "After a week"
+    }
+   ]
+  },
+  {
+   "id": "faded",
+   "k": "say",
+   "text": "Everyone in it will see if you change this.",
+   "quiet": true
+  },
+  {
+   "id": "people",
+   "k": "list",
+   "title": "Who’s here",
+   "rows": [
+    {
+     "id": "me",
+     "title": "You",
+     "face": {
+      "id": "acc_maya",
+      "name": "You"
+     },
+     "detail": "You run this group"
+    },
+    {
+     "id": "who:acc_tom",
+     "title": "Tom Hale",
+     "face": {
+      "id": "per_acc_tom",
+      "name": "Tom Hale"
+     },
+     "press": "who:acc_tom",
+     "detail": "Here now"
+    },
+    {
+     "id": "who:acc_priya",
+     "title": "Priya Nair",
+     "face": {
+      "id": "per_acc_priya",
+      "name": "Priya Nair"
+     },
+     "press": "who:acc_priya"
+    },
+    {
+     "id": "who:acc_sam",
+     "title": "Sam Birch",
+     "face": {
+      "id": "per_acc_sam",
+      "name": "Sam Birch"
+     },
+     "press": "who:acc_sam"
+    }
+   ]
+  }
+ ]
+}

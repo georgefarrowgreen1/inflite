@@ -1,0 +1,16 @@
+// Made-up companies and what's held of them, for the tests of the app's pages for one (native-held.test.ts, native-company.test.ts).
+import type { AnswerOf } from '@inflite/contract';
+import { drawnOf, type InvestIn } from '../src/native/invest-paper.ts'; import type { Cash, Holding } from '../src/screens/money/sums.ts'; import type { Trade } from '../src/screens/money/trades.ts';
+import { addDays } from '../src/parts/words.ts';
+
+export const NOW = Date.parse('2026-12-30T14:20:00.000Z'), TODAY = '2026-12-30', Z = 'Europe/London';
+export const trades: Trade[] = [{ id: 'a', on: '2026-02-03', units: 70, price: 13.2 }, { id: 'b', on: '2026-06-05', units: 60, price: 14.4 }, { id: 'c', on: '2026-10-14', units: -10, price: 14.95 }];
+export const holding = (data: Partial<Cash['data']> = {}, o: Partial<Cash> = {}): Cash => ({ id: 'itm_north', type: 'money', title: 'Northlake Energy', space: 'me', source: 'inflite', created: '2026-02-03T10:00:00.000Z', updated: '2026-10-14T10:00:00.000Z', data: { kind: 'holding', amount: 0, currency: 'GBP', symbol: 'NLE.L', quoted: 'GBP', units: 120, each: 13.7538, held: 'isa', account: 'Broker', trades, ...data }, ...o }) as unknown as Cash;
+export const held = (item: Cash | undefined, o: Partial<Holding> = {}): Holding => ({ key: 'itm_north', name: 'Northlake Energy', units: 120, symbol: 'NLE.L', currency: 'GBP', value: 186360, day: .7, at: '2026-12-30T14:18:00.000Z', item, live: true, price: 15.53, quoted: 'GBP', session: 'open', stale: false, back: 5840, ...o });
+export const company = (o: Partial<AnswerOf<'money.company'>> = {}): AnswerOf<'money.company'> => ({ symbol: 'NLE.L', name: 'Northlake Energy', kind: 'share', quoted: 'GBP', where: 'London', price: 15.53, change: .11, percent: .71, day: { low: 15.38, high: 15.6 }, year: { low: 12.86, high: 16.02 }, at: '2026-12-30T14:18:00.000Z', session: 'open', stale: false, credit: 'Prices are made up.', dividend: { year: .42, each: .14, last: '2026-11-20' }, splits: [], item: null, ...o });
+/** A price a day, wandering from one to another. */
+export const wander = (from: number, to: number, n: number, swing: number, seed: number) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return { at: `${addDays(TODAY, Math.round((t - 1) * 364))}T16:30:00.000Z`, price: +(from + (to - from) * t + swing * (Math.sin(i * .37 + seed) * .55 + Math.sin(i * .93 + seed * 2) * .3 + Math.sin(i * 2.1 + seed) * .15) * Math.sin(Math.PI * Math.min(1, t * 1.02))).toFixed(2) }; });
+export const story = (title: string, by: string, at: string, n: number) => ({ title, url: `https://news.example/${n}`, by, at, about: ['NLE.L'], also: n === 1 ? [{ by: 'The Ledger', url: 'https://ledger.example/1' }] : [] });
+export const line = (from: number, to: number, swing: number, seed: number, its: Trade[] = []) => drawnOf({ quoted: 'GBP', before: null, points: wander(from, to, 105, swing, seed) }, 'year', NOW, Z, its)!;
+export const base: Pick<InvestIn, 'over' | 'fixed' | 'older' | 'sold' | 'alert' | 'kept' | 'online' | 'now' | 'zone' | 'today' | 'notes'> = { over: 'year', fixed: null, older: false, sold: false, alert: null, kept: 'Private. Only you can see it.', online: true, now: NOW, zone: Z, today: TODAY, notes: [] };
+export const ask = { title: 'Remove Northlake Energy?', label: 'Remove it', detail: 'You can undo it afterwards.' };

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What Ask remembers. Where the page is read off the web’s own, it’s laid out as any other is.
+/// What Ask remembers, a line each (`Parts/TrustLikesView`). Where the page is read off the web’s own, it’s laid out as any other is.
 struct LikesPage: View {
   private let paper: Paper
 

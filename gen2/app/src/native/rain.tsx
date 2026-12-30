@@ -1,6 +1,34 @@
-// The rain map, for the app to draw.
-import type { Maker } from './made.ts';
-import { Not } from './wires.tsx';
+// The rain map, for the app to draw over Apple's own. It asks for what the web's page does (../screens/weather/map.tsx), makes the rain into pictures here (./rain-frames.ts), and opens its sheets. The map's other layers, and what a tap on it reads, are still the web's: that's `whole`.
+// Weather can be opened by anyone, and with nobody signed in it's the web's.
+import { useEffect, useRef, useState } from 'preact/hooks'; import { Label, Sheet, Stack } from '@inflite/ui';
+import { me, online, useRoute } from '../data.ts'; import { useNow } from '../parts/now.ts'; import { allFound, heard, hereSoFar, LATELY, seen, stillOn, whole, type Found } from '../parts/rain-map.ts'; import { asOf, found as foundAt, soonSays, spotHref, type Fcast } from '../parts/sky.ts';
+import { WhoMadeIt } from '../screens/weather/credits.tsx'; import { WarningsHere } from '../screens/weather/on-map.tsx'; import { Find, Places, asking, useKept, useSpot, type Kept } from '../screens/weather/places.tsx'; import { uncheckedSaid } from '../screens/weather/telling.ts'; import { units } from '../screens/weather/units.tsx';
+import { wholeOf } from './bits.ts'; import type { Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { drawRain } from './rain-frames.ts'; import { quartersOf, rainPaper, type Drawn } from './rain-paper.ts'; import { go } from '../router.ts'; import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => <Not say={p.say} wait={false} />;
+const Page: Maker = (p) => !me.value || p.query.whole ? <Not say={p.say} wait={false} /> : <TheRain {...p} />;
 export default Page;
+type Spot = { lat: number; lon: number };
+const TEN = 10 * 60e3, to2 = (n: number) => Math.round(n * 100) / 100, /** a tenth of a degree or so: what's round a place is made again only once it's another place */ about = (s: Spot) => `${s.lat.toFixed(1)},${s.lon.toFixed(1)}`, /** more than this from where the pictures are of, and there'd be an edge to them */ away = (a: Spot, b: Spot) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) > .55;
+/** Another place, on the map and not in the forecast it came from. */
+function Elsewhere({ all, here, onClose }: { all: Kept[]; here?: Spot; onClose: () => void }) {
+  const open = (to: string) => { onClose(); go(to.replace(/^\/weather(?=$|\?)/, '/weather/map')); }; return <Sheet title="Places" onClose={onClose}><Stack gap={5}><Find onFound={open} />{all.length > 0 && <div><Label>Your places</Label><Places all={all} here={here} onOpen={open} /></div>}</Stack></Sheet>;
+}
+/** The app has two sets of these: the one that shows, and the one that's being made. */
+let bank = 0;
+function TheRain({ at, query, shows, say }: MakerProps) {
+  const u = units.value, kept = useKept(), { spot } = useSpot(query, kept.all), r = useRoute('weather.get', asking(spot, u)), { now } = useNow(), shell = useShellSaid(at), last = useRef<Fcast | undefined>(undefined); if (r.data) last.current = r.data; else if (r.error && !r.waiting) last.current = undefined; const f = last.current && asOf(last.current, now);
+  // (warnings are for the middle of the map, wherever it's been moved to, as the web's are; and so is the rain, once that's far enough from here)
+  const [middle, moved] = useState<Spot | null>(null), here = f && `${f.lat},${f.lon}`, was = useRef(here); if (was.current !== here) { was.current = here; if (middle) moved(null); } const spotIs = middle ?? f, ask = spotIs && { lat: to2(spotIs.lat), lon: to2(spotIs.lon) }, w = useRoute('weather.warnings', ask ? { query: ask } : null, { every: 5 * 60e3, keep: false, hold: true });
+  const own = w.at ? w.data : undefined, missed = !!w.error && (!own || now - w.at > LATELY), found = useRef<Found>(new Map()).current, any = own ?? (w.error ? undefined : w.data); if (ask && own && !w.stale) heard(found, ask, w.at, own);
+  const inForce = own && whole(own) ? stillOn(own.warnings, now) : ask ? hereSoFar(found, ask, now) : [], note = any && !any.covered ? 'InFlite doesn’t read official warnings for this part of the map.' : missed || own?.checked === false ? uncheckedSaid(missed ? undefined : own?.unread, inForce.length > 0) : '';
+  const [drawn, set] = useState<(Drawn & { of: string }) | null>(null), [failed, fail] = useState(false), [turn, again] = useState(0), centre = f && (middle && away(f, middle) ? middle : { lat: f.lat, lon: f.lon }), of = centre && about(centre), ten = Math.floor(now / TEN);
+  useEffect(() => {
+    if (!f || !centre || !of || !shows || !online.value) return; let mine = true; const to = bank = 1 - bank, place = { lat: f.lat, lon: f.lon }, home = of === about(place); fail(false);
+    void drawRain(centre, quartersOf(f, Date.now()).map((q) => q.at), { bank: to, soon: soonSays(f.soon, now)?.falls !== false, miles: u.distance === 'mi', going: () => mine }).then((x) => { if (!mine || !x) return; const { said, ...rest } = x; set({ ...rest, of }); if (said && home) seen.value = { ...place, at: Date.now(), says: said }; }, () => { if (mine) fail(true); }); return () => { mine = false; };
+  }, [here, of, ten, turn, shows, online.value, !!f]);
+  const q = new URLSearchParams(query).toString(), up = { href: '/weather', label: 'Weather' }, paper = f && online.value ? rainPaper({ f, now, u, seen: seen.value, drawn, lost: failed, warnings: allFound(found, now), here: inForce, note, others: kept.all.map((p) => ({ ...p, href: spotHref(p.home ? {} : p.id ? { place: p.id } : { ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label }, 'map') })), query: q, off: !online.value, notes: shell }) : undefined;
+  const off = { title: 'You’re offline', says: 'The map needs a connection.', look: 'plain' as const, up, parts: [] };
+  usePaper(say, !online.value ? off : paper ?? (r.error && !r.waiting ? lost('The map', r.error, online.value, { up }) : undefined), {
+    [AGAIN]: () => { void r.refresh(); again((n) => n + 1); }, places: () => sheet((shut) => <Elsewhere all={kept.all} here={f} onClose={shut} />), made: () => sheet((shut) => <WhoMadeIt onClose={shut} />), warnings: () => f && inForce.length > 0 && sheet((shut) => <WarningsHere all={inForce} f={f} now={now} onClose={shut} />),
+    moved: (v) => { const [lat, lon] = (v ?? '').split(',').map(Number); if (!f || lat === undefined || lon === undefined || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85) return; const to = { lat, lon }; moved(Math.hypot(lat - f.lat, lon - f.lon) < .05 ? null : to); } }); return null;
+}

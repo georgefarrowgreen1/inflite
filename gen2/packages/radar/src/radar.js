@@ -60,7 +60,7 @@ async function mapIn(el, opts) {
   return (await import("./mapleaf.js")).leafMap(el, opts);
 }
 // The models' next two hours of rain on the grid (kept for 15 minutes): { times (ms), rain[k][point] (mm/h), snow[k][point] }
-async function modelRain(g) {
+export async function modelRain(g) {
   const key = `radarfc:${g.id}`;
   try { const kept = JSON.parse(localStorage.getItem(key) || "null"); if (kept && Date.now() - kept.at < MODEL_TTL) return kept; } catch (_) {}
   const q = new URLSearchParams({ latitude: g.lats.join(","), longitude: g.lons.join(","), minutely_15: "precipitation,snowfall", forecast_minutely_15: "9", timezone: "GMT" });
@@ -87,7 +87,7 @@ async function modelRain(g) {
 }
 // The models' rain on the grid by the hour, from this hour to twelve or so on (kept for half an hour), for after the next
 // two hours: { times (ms: each hour's middle, its rain being the hour up to its time), rain[k][point] (mm/h), snow[k][point] }
-async function modelHours(g) {
+export async function modelHours(g) {
   const key = `radarhr:${g.id}`;
   try { const kept = JSON.parse(localStorage.getItem(key) || "null"); if (kept && Date.now() - kept.at < 2 * MODEL_TTL && kept.rain?.[0]?.length === g.n * g.n) return kept; } catch (_) {}
   const q = new URLSearchParams({ latitude: g.lats.join(","), longitude: g.lons.join(","), hourly: "precipitation,snowfall", forecast_hours: "14", timezone: "GMT" });
@@ -146,7 +146,7 @@ const canvasFor = (g, rates, snow, edges = false) => {
 };
 // (the grid the models' hours are on: about 550 km across about the place, 13 × 13, so the hours after the next two
 // cover the map as it's usually seen, not just a box about the place; the next two's, finer, is 220 km)
-const hourGrid = (lat, lon) => grid(lat, lon, 13, 2.5, 6);
+export const hourGrid = (lat, lon) => grid(lat, lon, 13, 2.5, 6);
 // How the radar is smoothed (rainmap.js rainValues): crisp edges in the radar's own bands, soft edges with
 // colours that flow, or (as here) clean edges with flowing colour
 const LOOKS = { contours: { edge: [0.22, 0.45], soft: 0.4 }, gradient: { edge: [0.04, 0.6], soft: 2.5 }, both: { edge: [0.16, 0.5], soft: 1.4 } };
@@ -315,7 +315,7 @@ function letGo() {
 }
 
 // How the rain about a place is moving (rainmap.js driftOf), from the latest radar frame and the one 20 minutes before
-async function driftAt(host, past, lat, lon) {
+export async function driftAt(host, past, lat, lon) {
   const a = past[past.length - 3], b = past[past.length - 1], tile = (fr) => (x, y) => tileCodes(`${host}${fr.path}/${SRC}/${NATIVE - 1}/${x}/${y}/2/1_1.png`);
   const [A, B] = await Promise.all([squareAt(lat, lon, tile(a)), squareAt(lat, lon, tile(b))]);
   return driftOf(A, B, (b.time - a.time) / 60);

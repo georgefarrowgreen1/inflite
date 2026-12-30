@@ -33,29 +33,40 @@ export function nearlySaid(r: Room): string | null {
   if (r.used <= r.limit * .9) return null; const left = r.limit - r.used, first = left < 0 ? `Your files take ${sizeName(-left)} more than you have room for, so you can’t add another yet.` : !left ? 'There’s no room left for files.' : `There’s ${sizeName(left)} left for files.`, clear = listOf(clearable(r));
   return `${first} ${clear ? `${clear.charAt(0).toUpperCase()}${clear.slice(1)}, so clear ${r.bin > 0 && r.versions > 0 ? 'those' : r.bin > 0 ? 'that' : 'them'} first.` : 'Removing something large, then emptying the Bin, makes the most.'}`;
 }
-function InAll({ r, of }: { r: Room; of: Read<Room> }) {
-  const [asking, ask] = useState(false), doing = useDoing(), files = Math.max(0, r.used - r.versions - r.bin), near = nearlySaid(r), share = (n: number) => r.limit > 0 ? n / r.limit : 0;
+/** Asked first. (The iPhone app's own page opens it too: ../../native/storage.tsx) */
+export function ClearEarlier({ r, of, onClose }: { r: Room; of: Read<Room>; onClose: () => void }) {
+  const doing = useDoing();
   // (only what was there when it was looked at, by InFlite's clock and not this device's: a file replaced since keeps what it was before)
-  const clear = async () => { const got = await doing.run(() => call('versions.empty', { body: { before: r.now } })); if (!got.ok) return; ask(false); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
+  const clear = async () => { const got = await doing.run(() => call('versions.empty', { body: { before: r.now } })); if (!got.ok) return; onClose(); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
+  return <Sheet title="Clear earlier versions?" onClose={onClose} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>;
+}
+function InAll({ r, of }: { r: Room; of: Read<Room> }) {
+  const [asking, ask] = useState(false), files = Math.max(0, r.used - r.versions - r.bin), near = nearlySaid(r), share = (n: number) => r.limit > 0 ? n / r.limit : 0;
   // (the water over this says how full it is: this is what there is to clear, when there's something)
   if (!near && !r.bin && !r.versions) return r.count || r.drive ? null : <Text size={2} tone="mut">Files you add, and pictures in your notes, are counted here.</Text>;
   if (!r.bin && !r.versions) return <Banner tone="bad">{near}</Banner>;
   return <><Card><Stack gap={3}><Meter label={`${sizeName(r.used)} used`} said={`of ${sizeName(r.limit)}`} parts={[{ share: share(files), name: `Files, ${sizeName(files)}` }, ...(r.versions > 0 ? [{ share: share(r.versions), name: `Earlier versions, ${sizeName(r.versions)}` }] : []), ...(r.bin > 0 ? [{ share: share(r.bin), name: `The Bin, ${sizeName(r.bin)}` }] : [])]} />
     {near && <Banner tone="bad">{near}</Banner>}
-    {r.bin > 0 && <Button wide href="/bin">Open the Bin</Button>}{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => { doing.clear(); ask(true); }}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
-    {asking && <Sheet title="Clear earlier versions?" onClose={() => ask(false)} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>}</>;
+    {r.bin > 0 && <Button wide href="/bin">Open the Bin</Button>}{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => ask(true)}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
+    {asking && <ClearEarlier r={r} of={of} onClose={() => ask(false)} />}</>;
 }
 function Largest({ all }: { all: Room['largest'] }) {
   const { zone, today } = useNow(); if (!all.length) return null;
   return <div><Label>Largest</Label><Rows>{all.map((x) => <Thing key={x.id} glyph={glyphOf(x)} title={x.title || 'Untitled'} detail={`${sizeName(x.size)}, ${dateName(dayAt(zone, Date.parse(x.updated)), today)}`} href={hrefOf(x)} />)}</Rows></div>;
 }
 
+type Asked = NonNullable<ReturnType<typeof onDevice>>['asked'][number];
+/** How something that's been asked for stands on this device: how much of it's here, and why the rest isn't. */
+export function keptSaid(r: Asked, on: boolean): string {
+  const state = r.state === 'here' ? '' : r.state === 'full' ? 'there isn’t room for the rest' : on ? 'on its way' : 'the rest come once you’re connected', has = r.folder ? r.files ? `${count(r.files, 'file')}, ${sizeName(r.size)}` : r.state === 'here' ? 'Nothing in it yet' : '' : r.size || r.state === 'here' ? sizeName(r.size) : '';
+  const more = !has && r.state === 'full' ? 'there isn’t room for it' : !has && !on ? 'it comes once you’re connected' : state; return has && more ? `${has}, ${more}` : has || more.charAt(0).toUpperCase() + more.slice(1);
+}
+export const hereSaid = (some: boolean) => some ? 'These open with no connection. What you’ve only opened stays while there’s room; what you’ve asked for stays until you take it off.' : 'Nothing’s kept on this device yet. What you open stays for a while, and you can keep a file or a folder here from its own page.';
 function OnThisDevice() {
   const here = onDevice(); if (!canKeep.value) return <div><Label>On this device</Label><Text tone="mut">{NO_KEEPING}</Text></div>; if (!here) return <div><Label>On this device</Label><Waiting lines={2} label="Looking at this device" /></div>;
-  const some = here.files > 0 || here.asked.length > 0, stateOf = (r: typeof here.asked[number]) => r.state === 'here' ? '' : r.state === 'full' ? 'there isn’t room for the rest' : online.value ? 'on its way' : 'the rest come once you’re connected';
-  const said = (r: typeof here.asked[number]) => { const has = r.folder ? r.files ? `${count(r.files, 'file')}, ${sizeName(r.size)}` : r.state === 'here' ? 'Nothing in it yet' : '' : r.size || r.state === 'here' ? sizeName(r.size) : '', more = !has && r.state === 'full' ? 'there isn’t room for it' : !has && !online.value ? 'it comes once you’re connected' : stateOf(r); return has && more ? `${has}, ${more}` : has || more.charAt(0).toUpperCase() + more.slice(1); };
-  return <div><Label>On this device</Label><Stack gap={3}>{some ? <Text live>{`${count(here.files, 'file')}, ${sizeName(here.size)}`}</Text> : null}<Text size={2} tone="mut">{some ? 'These open with no connection. What you’ve only opened stays while there’s room; what you’ve asked for stays until you take it off.' : 'Nothing’s kept on this device yet. What you open stays for a while, and you can keep a file or a folder here from its own page.'}</Text>
-    {here.asked.length > 0 && <Rows>{here.asked.map((r) => <Thing key={r.id} glyph={r.folder ? 'folder' : 'file'} title={r.title || 'Untitled'} detail={said(r)} href={r.folder ? `/library/folder/${r.id}` : `/file/${r.id}`} end={<Button label={`Take off “${r.title || 'Untitled'}”`} onClick={() => { void takeOff(r); }}>Take off</Button>} />)}</Rows>}
+  const some = here.files > 0 || here.asked.length > 0;
+  return <div><Label>On this device</Label><Stack gap={3}>{some ? <Text live>{`${count(here.files, 'file')}, ${sizeName(here.size)}`}</Text> : null}<Text size={2} tone="mut">{hereSaid(some)}</Text>
+    {here.asked.length > 0 && <Rows>{here.asked.map((r) => <Thing key={r.id} glyph={r.folder ? 'folder' : 'file'} title={r.title || 'Untitled'} detail={keptSaid(r, online.value)} href={r.folder ? `/library/folder/${r.id}` : `/file/${r.id}`} end={<Button label={`Take off “${r.title || 'Untitled'}”`} onClick={() => { void takeOff(r); }}>Take off</Button>} />)}</Rows>}
     {some && <><Button wide onClick={() => { void takeAllOff(); }}>Take them all off</Button><Text size={2} tone="mut">They stay in your Library.</Text></>}</Stack></div>;
 }
 

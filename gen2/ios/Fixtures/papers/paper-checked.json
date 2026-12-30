@@ -1,0 +1,103 @@
+{
+ "at": "/ask/checked/pln_1",
+ "title": "Your week round the lake",
+ "says": "What was checked. Planned by Claude",
+ "look": "plain",
+ "up": {
+  "href": "/ask",
+  "label": "Ask"
+ },
+ "parts": [
+  {
+   "id": "times",
+   "k": "chosen",
+   "title": "InFlite found a better time for 1",
+   "rows": [
+    {
+     "id": "time:1",
+     "glyph": "bike",
+     "title": "Long ride",
+     "now": "Sunday at 10:00",
+     "more": "Dry until 15:00.",
+     "had": "Claude had Saturday at 09:00. Rain.",
+     "from": 0.188,
+     "to": 0.708,
+     "marks": [
+      {
+       "at": 0.25,
+       "t": "Sat"
+      },
+      {
+       "at": 0.75,
+       "t": "Sun"
+      }
+     ]
+    },
+    {
+     "id": "time:2",
+     "glyph": "day",
+     "title": "Lunch with Priya",
+     "now": "Tuesday at 13:00",
+     "more": "Leave at 12:35."
+    }
+   ]
+  },
+  {
+   "id": "none",
+   "k": "list",
+   "rows": [
+    {
+     "id": "none:3",
+     "title": "Swim",
+     "detail": "The days it could be on are full.",
+     "glyph": "fitness"
+    }
+   ],
+   "title": "One has no time that works"
+  },
+  {
+   "id": "looked",
+   "k": "looked",
+   "title": "Looked at for all 3",
+   "rows": [
+    {
+     "id": "list",
+     "title": "What’s already in your day",
+     "glyph": "calendar",
+     "href": "/day/2027-01-01",
+     "not": "Only what Claude can see"
+    },
+    {
+     "id": "clock",
+     "title": "Time to get there",
+     "glyph": "route",
+     "not": "Not for “Lunch with Priya”: it isn’t a place you’ve saved"
+    },
+    {
+     "id": "sun",
+     "title": "Weather and daylight",
+     "glyph": "cloud",
+     "href": "/weather"
+    },
+    {
+     "id": "edit",
+     "title": "How you like things",
+     "glyph": "heart",
+     "href": "/settings/likes"
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "plan",
+     "label": "See the plan",
+     "kind": "go",
+     "href": "/ask/plan/pln_1"
+    }
+   ]
+  }
+ ]
+}

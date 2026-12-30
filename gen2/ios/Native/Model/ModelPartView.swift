@@ -6,6 +6,9 @@ import SwiftUI
 struct ModelPartView: View {
   let part: ModelPart
   let id: String
+  /// On a page that’s its own ground, it stands on that, and is as tall as it’s given.
+  var isBare = false
+  var tall: CGFloat = 330
   /// Which way they’re turned here, while it isn’t what the page has.
   @State private var mine: Double?
   @State private var from: Double?
@@ -16,9 +19,9 @@ struct ModelPartView: View {
 
   var body: some View {
     Turning(record: part.record, focus: part.focus, angle: angle, still: still)
-      .frame(height: 330)
-      .background { ground }
-      .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+      .frame(height: tall)
+      .background { if !isBare { ground } }
+      .clipShape(RoundedRectangle(cornerRadius: isBare ? 0 : 26, style: .continuous))
       .contentShape(Rectangle())
       // (up and down are the page’s own)
       .gesture(

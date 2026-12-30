@@ -55,7 +55,7 @@ function Whole({ chat, who, said }: { chat: Chat; who: WhoIsHere; said: string }
 /* ---- what's been put in it ---- */
 type One = Awaited<ReturnType<typeof allOf>>[number];
 const idOf = (x: One) => `${x.line} ${x.file?.id ?? x.link}`, siteOf = (href: string) => { try { return new URL(href).hostname.replace(/^www\./, '') || href; } catch { return href; } };
-function Had({ chat, on: writes, href, said }: { chat: Chat; /** more can be sent */ on: boolean; href: string; said: string }) {
+export function Had({ chat, on: writes, href, said }: { chat: Chat; /** more can be sent */ on: boolean; href: string; said: string }) {
   const [got, set] = useState<{ photos: One[]; files: One[]; links: One[] } | null>(null), [error, fail] = useState<CallFailed | null>(null), [large, open] = useState<One | null>(null), [sending, send] = useState(''), clock = useNow(), back = lookingBack.value, when = (at: number) => dateName(dayAt(clock.zone, at), clock.today);
   useEffect(() => { let on = true; void Promise.all([allOf(chat.id, 'photos'), allOf(chat.id, 'files'), allOf(chat.id, 'links')]).then(([photos, files, links]) => { if (on) { set({ photos, files, links: links.filter((x, i) => links.findIndex((y) => y.link === x.link) === i) }); fail(null); } }, (e) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [chat.id, said, back]);
   const find = (x: One) => <RoundButton glyph="chat" kind="plain" label={`See where it was said: ${x.file?.name ?? siteOf(x.link ?? '')}`} href={`${href}?at=${encodeURIComponent(x.line)}`} />, none = got && !got.photos.length && !got.files.length && !got.links.length;
@@ -98,11 +98,11 @@ function Fades({ chat }: { chat: Chat }) {
 }
 
 /* ---- what a group's called, and its picture ---- */
-function Rename({ chat, onClose }: { chat: Chat; onClose(): void }) {
+export function Rename({ chat, onClose }: { chat: Chat; onClose(): void }) {
   const [name, set] = useState(chat.name), [none, need] = useState(false), does = useDoing(), now = name.trim(), save = async () => { if (!now) return need(true); if (now === chat.name) return onClose(); if ((await does.run(() => rename(chat.id, now))).ok) { onClose(); say(`It’s called ${now} now, for everyone in it`); } };
   return <Sheet title="Change its name" onClose={onClose} footer={<><Trouble of={does.error} /><NeedsConnection /><Button kind="go" disabled={!!does.busy || !online.value} onClick={() => { void save(); }}>Save</Button></>}><Field label="What’s it called?" value={name} onInput={(v) => { set(v); need(false); }} maxLength={60} hint="Everyone in it sees the new name." error={none ? 'Give it a name.' : undefined} onEnter={() => { void save(); }} /></Sheet>;
 }
-function Picture({ chat, onClose }: { chat: Chat; onClose(): void }) {
+export function Picture({ chat, onClose }: { chat: Chat; onClose(): void }) {
   const does = useDoing(), put = async (f: File) => { if ((await does.run(() => picture(chat.id, f))).ok) { onClose(); say('Everyone in it has the new picture'); } };
   return <Sheet title="Change its picture" onClose={onClose} footer={<><Trouble of={does.error} /><NeedsConnection /><FileButton kind="go" glyph="image" accept="image/*" disabled={!!does.busy || !online.value} onPick={([f]) => { if (f) void put(f); }}>{does.busy ? 'Sending it' : 'Choose a picture'}</FileButton></>}><Line gap={3}><Avatar size="large" id={chat.id} name={chat.name} src={chat.avatar ?? undefined} group /><Text>The middle of it is used, in a round. Everyone in the group sees it.</Text></Line></Sheet>;
 }

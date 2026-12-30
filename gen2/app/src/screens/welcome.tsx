@@ -20,6 +20,7 @@ import { hellos, hourAt } from '../parts/hellos.ts';
 import { inApp } from '../parts/in-app.ts';
 import { lakeOf, lightOf } from '../parts/lake.ts';
 import { Invited, type Landing } from '../parts/invited.tsx';
+import { useFirstly } from '../native/first.ts';
 import { sceneIn, wayIn as said, wayInPaper } from '../native/way-in.ts';
 import { nowHere, useNow } from '../parts/now.ts';
 import { dayAt } from '../parts/words.ts';
@@ -238,12 +239,13 @@ function OpenHere({ onDone }: { onDone: () => void }) {
 
 /* ---- the last two steps ---- */
 function WaysBack({ to }: { to: (s: Step) => void }) {
-  const has = me.value?.has, unwritten = useUnwritten(), { data } = useRoute('access.list', {}, { keep: false }), other = (data?.access.filter((a) => a.kind === 'device').length ?? 0) > 1, spare = !!has?.recovery && unwritten === false, some = other || spare || !!has?.trusted;
+  const has = me.value?.has, unwritten = useUnwritten(), { data } = useRoute('access.list', {}, { keep: false }), other = (data?.access.filter((a) => a.kind === 'device').length ?? 0) > 1, spare = !!has?.recovery && unwritten === false, some = other || spare || !!has?.trusted; useFirstly({ is: 'back', device: other, key: spare, trusted: !!has?.trusted, to });
   return <Page title="Choose a way back in" lead="If you lose this device, any of these restores everything, including old messages." actions={some ? <Button kind="go" wide onClick={() => to('day')}>Continue</Button> : <Button wide onClick={() => to('day')}>Do this later</Button>}>
     <Options><Option title="Another device" done={other} onOpen={() => to('back-device')} /><Option title="A recovery key" done={spare} onOpen={() => to('back-key')} /><Option title="Someone you trust" done={!!has?.trusted} onOpen={() => to('back-trust')} /></Options></Page>;
 }
 function StartYourDay({ onOpen, next }: { onOpen: () => void; next: string }) {
   const who = me.value!, may = who?.role !== 'guest', [open, set] = useState<'home' | 'calendar' | 'morning' | null>(null), [picked, pick] = useState(''), notifying = useNotifying(), doing = useDoing(), { data } = useRoute('connections.list', may ? {} : null), calendars = data?.connections.filter((c) => c.kind === 'calendar' && c.state !== 'soon') ?? [], on = calendars.filter(connected), one = calendars.find((c) => c.id === picked), shut = () => { set(null); pick(''); };
+  useFirstly(who ? { is: 'day', home: who.home?.label, calendars: may ? on.map((c) => c.account ?? c.name) : undefined, morning: who.morning ?? undefined, open: set, next, go: onOpen } : null);
   if (!who) return null;
   return <Page title="Start your day" lead="Turn on what’s useful. Everything can wait." actions={<Button kind="go" wide onClick={onOpen}>{next}</Button>}>
     <Options><Option title={who.home ? `Home: ${who.home.label}` : 'Say where home is'} done={!!who.home} onOpen={() => set('home')} />{may && <Option title={on.length ? `Calendar: ${on.map((c) => c.account ?? c.name).join(', ')}` : 'Connect a calendar'} done={!!on.length} onOpen={() => set('calendar')} />}<Option title={who.morning ? `Morning summary at ${who.morning}` : 'Morning summary'} done={!!who.morning} onOpen={() => set('morning')} /></Options>

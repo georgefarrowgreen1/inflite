@@ -1,0 +1,205 @@
+{
+ "at": "/astra/events",
+ "title": "Events",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "acts": [
+  {
+   "id": "new",
+   "label": "New event",
+   "glyph": "plus"
+  }
+ ],
+ "parts": [
+  {
+   "id": "event",
+   "k": "event",
+   "name": "Head of the lake",
+   "lead": "Next, with four of you",
+   "starts": 1798657200000,
+   "when": "Today at 19:00, 55 km, 1,365 m up",
+   "says": "Head of the lake, race. Next, with four of you. Today at 19:00, 55 km, 1,365 m up. Col du Soleil",
+   "faces": [
+    {
+     "id": "acc_priya",
+     "name": "Priya Rao"
+    },
+    {
+     "id": "acc_tom",
+     "name": "Tom Hale"
+    },
+    {
+     "id": "acc_amir",
+     "name": "Amir Saleh"
+    }
+   ],
+   "heights": [
+    0,
+    63,
+    129,
+    195,
+    259,
+    323,
+    387,
+    451,
+    494,
+    551,
+    614,
+    665,
+    726,
+    782,
+    832,
+    886,
+    938,
+    982,
+    1034,
+    1071,
+    1082,
+    1074,
+    1017,
+    1039,
+    1156,
+    1265,
+    1230,
+    1144,
+    1082,
+    1006,
+    925,
+    865,
+    800,
+    716,
+    641,
+    565,
+    483,
+    400,
+    317,
+    233,
+    149,
+    65,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "high": "m",
+   "href": "/astra/event/ast_1",
+   "acts": [
+    {
+     "id": "see",
+     "label": "You’re in",
+     "kind": "go",
+     "glyph": "check",
+     "href": "/astra/event/ast_1"
+    },
+    {
+     "id": "day",
+     "label": "See that day",
+     "glyph": "calendar",
+     "href": "/day/2026-12-30"
+    }
+   ]
+  },
+  {
+   "id": "yours",
+   "k": "meets",
+   "title": "Yours",
+   "rows": [
+    {
+     "id": "ast_2",
+     "day": "Tmrw",
+     "time": "18:30",
+     "title": "Steady Thursday",
+     "detail": "Riviera coast, 6 riding",
+     "says": "Steady Thursday. Tomorrow at 18:30. Group ride, Riviera coast, from Priya Rao. 6 riding",
+     "pace": "easy",
+     "href": "/astra/event/ast_2"
+    }
+   ]
+  },
+  {
+   "id": "open",
+   "k": "meets",
+   "title": "Open to you",
+   "rows": [
+    {
+     "id": "ast_3",
+     "day": "Sat",
+     "time": "10:00",
+     "title": "Up and over",
+     "detail": "Azure Heights, 2 riding",
+     "says": "Up and over. Saturday at 10:00. Hill climb, Azure Heights, from Priya Rao. 2 riding",
+     "pace": "hard",
+     "href": "/astra/event/ast_3"
+    },
+    {
+     "id": "ast_4",
+     "day": "8 Jan",
+     "time": "19:15",
+     "title": "Against the clock",
+     "detail": "Coast to coast, nobody yet",
+     "says": "Against the clock. 8 January at 19:15. Time trial, Coast to coast, from Priya Rao. Nobody yet",
+     "pace": "steady",
+     "href": "/astra/event/ast_4"
+    }
+   ]
+  },
+  {
+   "id": "been",
+   "k": "list",
+   "rows": [
+    {
+     "id": "been:ast_0",
+     "title": "Before the holidays",
+     "detail": "Race, Col du Soleil, from Priya Rao. 5 riders",
+     "end": "20 December",
+     "glyph": "flag",
+     "tone": "past",
+     "href": "/astra/event/ast_0"
+    }
+   ],
+   "title": "Been"
+  },
+  {
+   "id": "meets",
+   "k": "list",
+   "rows": [
+    {
+     "id": "meet:spc_1",
+     "title": "The Sunday lot",
+     "detail": "Harbour café",
+     "glyph": "people",
+     "press": "meet:spc_1"
+    },
+    {
+     "id": "meet:spc_2",
+     "title": "Work",
+     "detail": "No café yet",
+     "glyph": "people"
+    }
+   ],
+   "title": "Where you meet"
+  }
+ ]
+}

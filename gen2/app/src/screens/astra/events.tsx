@@ -15,7 +15,7 @@ import { cafes, courseOf } from './courses.ts';
 import { detailOf, parted, ridersSaid, whenShort, type Listed } from './event-words.ts';
 import { MakeEvent } from './make.tsx';
 
-type Base = AnswerOf<'astra.events'>['bases'][number];
+export type Base = AnswerOf<'astra.events'>['bases'][number];
 const FEW = 10, NEW = '/astra/events?new=yes';
 export const eventHref = (id: string) => `/astra/event/${encodeURIComponent(id)}`;
 
@@ -35,7 +35,7 @@ const Events: ComponentType<ScreenProps> = ({ pane, query }) => {
 export default Events;
 
 /** The café on the coast road where a space's rides gather. */
-function Meet({ of: b, onClose }: { of: Base; onClose: () => void }) {
+export function Meet({ of: b, onClose }: { of: Base; onClose: () => void }) {
   const [road, pick] = useState(String(b.cafe ?? '')), doing = useDoing(), cafe = cafes.find((c) => String(c.road) === road);
   const save = async () => { if ((await doing.run(() => call('astra.base', { params: { space: b.space }, body: { cafe: cafe?.road ?? null } }))).ok) { say(cafe ? `${b.name} meets at ${cafe.name}` : `${b.name} has nowhere to meet now`); void refresh((n) => n === 'astra.events'); onClose(); } };
   return <Sheet title={`Where ${b.name} meets`} onClose={onClose} footer={<Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { void save(); }}>Save</Button>}><Stack><Select label="Café" value={road} onChange={pick} hint="Everyone in the space can see it." options={[{ value: '', label: 'Nowhere yet' }, ...cafes.map((c) => ({ value: String(c.road), label: c.name }))]} /><NeedsConnection>Choosing one needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;

@@ -1,0 +1,163 @@
+{
+ "at": "/settings/connections",
+ "title": "Connections",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "on",
+   "k": "set",
+   "says": "Read in the last hour.",
+   "rows": [
+    {
+     "id": "garmin",
+     "title": "Garmin",
+     "detail": "Rides, runs and swims from your Garmin",
+     "tile": {
+      "hue": "blue",
+      "text": "G"
+     },
+     "href": "/settings/connections/garmin",
+     "state": {
+      "text": "On",
+      "tone": "on"
+     }
+    },
+    {
+     "id": "apple-health",
+     "title": "Apple Health",
+     "detail": "Sleep, heart rate and workouts, sent by a Shortcut",
+     "tile": {
+      "hue": "red",
+      "text": "A"
+     },
+     "href": "/settings/connections/apple-health",
+     "state": {
+      "text": "On",
+      "tone": "on"
+     }
+    },
+    {
+     "id": "google-drive",
+     "title": "Google Drive",
+     "detail": "Keeps your files",
+     "tile": {
+      "hue": "gold",
+      "text": "D"
+     },
+     "href": "/settings/storage",
+     "state": {
+      "text": "On",
+      "tone": "on"
+     }
+    }
+   ]
+  },
+  {
+   "id": "off",
+   "k": "set",
+   "title": "You can add",
+   "says": "Each one reads only what it says, and you can stop it at any time.",
+   "rows": [
+    {
+     "id": "wahoo",
+     "title": "Wahoo",
+     "detail": "Rides from your Wahoo, and workouts and routes to it",
+     "tile": {
+      "hue": "slate",
+      "text": "W"
+     },
+     "href": "/settings/connections/wahoo",
+     "act": {
+      "id": "add:wahoo",
+      "label": "Add",
+      "href": "/settings/connections/wahoo"
+     }
+    },
+    {
+     "id": "strava",
+     "title": "Strava",
+     "detail": "Rides, runs and swims you’ve recorded",
+     "tile": {
+      "hue": "orange",
+      "text": "S"
+     },
+     "href": "/settings/connections/strava",
+     "act": {
+      "id": "add:strava",
+      "label": "Add",
+      "href": "/settings/connections/strava"
+     }
+    },
+    {
+     "id": "calendar-link",
+     "title": "Calendar link",
+     "detail": "Any calendar with a link, to read",
+     "tile": {
+      "hue": "violet",
+      "text": "C"
+     },
+     "href": "/settings/connections/calendar-link",
+     "act": {
+      "id": "add:calendar-link",
+      "label": "Add",
+      "href": "/settings/connections/calendar-link"
+     }
+    }
+   ]
+  },
+  {
+   "id": "soon",
+   "k": "set",
+   "title": "Waiting on someone else",
+   "rows": [
+    {
+     "id": "gmail",
+     "title": "Gmail",
+     "detail": "Coming once Google has reviewed how InFlite handles mail.",
+     "tile": {
+      "hue": "red",
+      "text": "G"
+     }
+    }
+   ]
+  },
+  {
+   "id": "once",
+   "k": "set",
+   "title": "Just once",
+   "rows": [
+    {
+     "id": "file",
+     "title": "Bring in a file",
+     "detail": "A calendar (.ics) or contacts (.vcf)",
+     "tile": {
+      "hue": "amber",
+      "glyph": "file"
+     },
+     "press": "file"
+    }
+   ]
+  },
+  {
+   "id": "in",
+   "k": "set",
+   "title": "What can get in",
+   "rows": [
+    {
+     "id": "access",
+     "title": "One assistant",
+     "detail": "Sees day and tasks, notes, people and training",
+     "tile": {
+      "hue": "grey",
+      "text": "Aa"
+     },
+     "href": "/settings/access"
+    }
+   ]
+  }
+ ]
+}

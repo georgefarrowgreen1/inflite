@@ -11,13 +11,13 @@ export function QrCode({ value, label }: { value: string; label: string }) {
   return <svg class="i-b1-qr" viewBox={`0 0 ${n} ${n}`} role="img" aria-label={label} shape-rendering="crispEdges"><rect width={n} height={n} /><path d={rows.map((r, y) => r.map((on, x) => on ? `M${x + 4} ${y + 4}h1v1h-1z` : '').join('')).join('')} /></svg>;
 }
 /** Something to be copied or written down exactly: a key, a token, an address. `large` when it's to be copied by hand. */
-export function CopyBox({ label, value, hint, large, prose }: { label: string; value: string; hint?: string; large?: boolean; /** it's something to read, in lines of its own */ prose?: boolean }) {
+export function CopyBox({ label, value, hint, large, prose, secret }: { label: string; value: string; hint?: string; large?: boolean; /** it's something to read, in lines of its own */ prose?: boolean; /** only ever shown here: the iPhone app never has it to draw itself */ secret?: boolean }) {
   const id = useId(), code = useRef<HTMLElement>(null), [said, say] = useState('');
   const copy = async () => {
     // (a browser that won't copy by itself still leaves it chosen, ready for the keyboard or a long press)
     try { await navigator.clipboard.writeText(value); say('Copied'); } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents(code.current!); s?.removeAllRanges(); s?.addRange(r); say('It’s selected. Copy it from there.'); }
   };
-  return <div class="i-b1-copy" role="group" aria-labelledby={id}><span id={id}>{label}</span><div data-large={large || undefined} data-prose={prose || undefined}><code ref={code} translate={false}>{value}</code><Button onClick={() => { void copy(); }} label={prose ? undefined : `Copy: ${label}`}>{said === 'Copied' ? 'Copied' : prose ? 'Copy this' : 'Copy'}</Button></div><p aria-live="polite">{said && said !== 'Copied' ? said : hint}<span class="i-sr">{said === 'Copied' ? ' Copied' : ''}</span></p></div>;
+  return <div class="i-b1-copy" role="group" data-secret={secret || undefined} aria-labelledby={id}><span id={id}>{label}</span><div data-large={large || undefined} data-prose={prose || undefined}><code ref={code} translate={false}>{value}</code><Button onClick={() => { void copy(); }} label={prose ? undefined : `Copy: ${label}`}>{said === 'Copied' ? 'Copied' : prose ? 'Copy this' : 'Copy'}</Button></div><p aria-live="polite">{said && said !== 'Copied' ? said : hint}<span class="i-sr">{said === 'Copied' ? ' Copied' : ''}</span></p></div>;
 }
 /** One of a few things to do next, each opening a step of its own. `done`: it's been done, and can be done again. */
 export function Option({ title, detail, glyph, done, onOpen, href, expanded, disabled }: { title: ComponentChildren; detail?: ComponentChildren; glyph?: GlyphName; done?: boolean; onOpen?: () => void; href?: string; expanded?: boolean; disabled?: boolean }) {

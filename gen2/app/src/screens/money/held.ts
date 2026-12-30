@@ -90,6 +90,10 @@ export function mixOf(all: Holding[], by: 'holding' | 'kind' | 'account', kinds:
 export const drawnOf = (all: Holding[], left: AnswerOf<'money.worth'>['left']): string => { const n = all.filter((h) => h.value !== null && !left.some((x) => x.name === h.name)).length; return !left.length ? 'What it’s worth' : n === 1 ? 'What this one is worth' : `What these ${n} are worth`; };
 export const lineLeaves = (left: AnswerOf<'money.worth'>['left']): string => `This line leaves out ${listOf(left.length > 4 ? [...left.slice(0, 3).map((x) => x.name), count(left.length - 3, 'other')] : left.map((x) => x.name))}.`;
 export const shareSaid = (n: number) => n > 0 && n < .005 ? 'Under 1%' : `${Math.round(n * 100)}%`;
+/** How much of all they hold one is: "12%", "Under 1%". Nothing when it's all there is. */
+export const partOf = (h: Holding | undefined, all: Holding[]): string => { const total = all.filter((x) => x.currency === h?.currency).reduce((n, x) => n + (x.value ?? 0), 0); return h?.value && total > h.value ? shareSaid(h.value / total) : ''; };
+/** Buys and sales that are there already stay in the money they were written in. */
+export const boughtIn = (d: Cash['data'], quoted: string): string => d.trades?.length && d.quoted ? d.quoted : quoted;
 /** At most three things someone may not have seen for themselves. Each is a figure, and none of them says what to do. */
 export function knowing(all: Holding[], isa: Answer['isa'], today: string, kinds: Record<string, Kind | undefined> = {}): string[] {
   const out: string[] = [], main = all.find((h) => h.value)?.currency, held = all.filter((h) => h.value && h.currency === main), total = held.reduce((n, h) => n + h.value!, 0), top = [...held].sort((a, b) => b.value! - a.value!)[0], abroad = new Map<string, number>();

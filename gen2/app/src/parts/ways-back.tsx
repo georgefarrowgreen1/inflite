@@ -18,7 +18,7 @@ const again = () => refresh((n) => n === 'access.list' || n === 'me.get' || n ==
 /** A code that's shown once. It isn't gone from until they say it's been written down. */
 export function WriteDown({ code, onDone, busy, done = 'Continue' }: { code: string; onDone: () => void; busy?: boolean; done?: string }) {
   const [kept, set] = useState(false);
-  return <Stack><CopyBox label="Your recovery key" value={code} large hint="Write it on paper, or put it in a password manager. InFlite can’t show it again, or find it for you." />
+  return <Stack><CopyBox label="Your recovery key" value={code} large secret hint="Write it on paper, or put it in a password manager. InFlite can’t show it again, or find it for you." />
     <Rows><TickRow label="I’ve kept it somewhere safe" on={kept} onChange={set} /></Rows>
     <Button kind="go" wide disabled={!kept || busy} onClick={onDone}>{done}</Button></Stack>;
 }

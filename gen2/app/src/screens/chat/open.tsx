@@ -1,5 +1,5 @@
 // A conversation, open: who it's with, what's been said, and the box to answer in. What's said about it is about.tsx, at /about after its address.
-// `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them, and `query.write` puts the cursor there: Reply on a notification.
+// `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them, and `query.write` puts the cursor there: Reply on a notification. `query.find` begins looking through it.
 import { chatDays } from '@inflite/client';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -36,7 +36,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   // (the box follows the newest of it whatever's being looked at, and going back there is at once)
   const base = useTalk(id), talk = useTalk(id, at), { lines, who } = talk, { data } = useRoute('people.list', {}, { fresh: 60e3 }), them = chat.people[0], changed = chat.over ? [] : chat.people.filter((p) => p.keyChanged);
   const hue = useHue(), person = group || !them ? undefined : data?.people.find((p) => p.account === them.account), called = first(chat.name);
-  const [foot, setFoot] = useState({ at: false, far: false }), hold = useRef<TalkHold | null>(null), [re, setRe] = useState(chat.draft ? base.draft.re : undefined), [changing, change] = useState<Changing>(), [doing, set] = useState<Doing>(null), [picked, pick] = useState<string[] | null>(null), [searching, search] = useState(false);
+  const [foot, setFoot] = useState({ at: false, far: false }), hold = useRef<TalkHold | null>(null), [re, setRe] = useState(chat.draft ? base.draft.re : undefined), [changing, change] = useState<Changing>(), [doing, set] = useState<Doing>(null), [picked, pick] = useState<string[] | null>(null), [searching, search] = useState(!!query.find);
   useTitle(chat.name);
 
   /* ---- what's drawn: once its words are open, or it'd be drawn twice ---- */

@@ -17,12 +17,12 @@ import { courseOf } from './courses.ts';
 import { KINDS, LEGS, REASONS, RIDERS, cancellingSaid, inTeams, leavingSaid, lengthSaid, mayJoin, ranked, relaySaid, ridersSaid, stageOf, stranger, tableOf, teamOf, teams, whenSaid, whenShort, winners, type Reason } from './event-words.ts';
 import { eventHref } from './events.tsx';
 
-type Got = AnswerOf<'astra.event'>; type Team = 1 | 2;
+export type Got = AnswerOf<'astra.event'>; type Team = 1 | 2;
 /** How often it's asked for while it's being ridden. (A note comes when someone joins or finishes, but not for every metre.) */
-const EVERY = 10e3;
-const LIST = '/astra/events', rideHref = (id: string, watch?: string) => `/astra/ride?event=${encodeURIComponent(id)}${watch ? `&watch=${encodeURIComponent(watch)}` : ''}`;
+export const EVERY = 10e3;
+export const LIST = '/astra/events', rideHref = (id: string, watch?: string) => `/astra/ride?event=${encodeURIComponent(id)}${watch ? `&watch=${encodeURIComponent(watch)}` : ''}`;
 /** "Last seen at 09:40", "Last seen 5 min ago" */
-const seenSaid = (s: string) => `Last seen ${/^\d\d:/.test(s) ? 'at ' : ''}${s.charAt(0).toLowerCase()}${s.slice(1)}. It may have changed.`;
+export const seenSaid = (s: string) => `Last seen ${/^\d\d:/.test(s) ? 'at ' : ''}${s.charAt(0).toLowerCase()}${s.slice(1)}. It may have changed.`;
 const Gone = () => <Empty title="There’s no event here" action={<Button href={LIST}>See your events</Button>}>It may have been cancelled.</Empty>;
 
 const Event: ComponentType<ScreenProps> = ({ params, pane }) => {
@@ -31,8 +31,13 @@ const Event: ComponentType<ScreenProps> = ({ params, pane }) => {
 };
 export default Event;
 
-function One({ of: d, at }: { of: Got; at: number }) {
-  const { event: e, rows } = d, { now, zone } = useNow(), { spaces } = useSpaces(), doing = useDoing(), [open, set] = useState<'' | 'cancel' | 'captains' | 'leave' | 'review'>(''), shut = () => set(''), away = !online.value;
+/** What's opened over it, which whoever draws the page puts there (./One, and ../../native/event.tsx for the iPhone app). */
+export type Opens = 'cancel' | 'captains' | 'leave' | 'review';
+/** The buttons beside its name. `does` is told nothing and says for itself what came of it. */
+export interface Main { id: string; label: string; go?: true; href?: string; off?: boolean; does?: () => void }
+/** One of them, and all that can be done with it: `opens` is asked to show what has to be answered first. */
+export function useOne({ of: d, opens }: { of: Got; opens: (what: Opens) => void }) {
+  const { event: e, rows } = d, { now, zone } = useNow(), doing = useDoing(), away = !online.value;
   const stage = stageOf(e, now, rows), course = courseOf(e.course, e.kind), sided = inTeams(e), account = me.value?.account ?? '', mine = rows.find((r) => r.me), first = d.rounds?.[0] ?? e, last = d.rounds?.at(-1) ?? e;
   // (a championship's joined whole, so it's open until its last round is, and teams are settled once its first has started)
   const joinable = mayJoin(last, now), settled = Date.parse(first.starts) <= now, legs = e.kind === 'relay' ? LEGS : RIDERS, room = (t: Team) => rows.filter((r) => r.team === t && !r.me).length < legs, full = !mine && (rows.length >= RIDERS || sided && !room(1) && !room(2)), fewer: Team = rows.filter((r) => r.team === 2).length < rows.filter((r) => r.team === 1).length && room(2) || !room(1) ? 2 : 1;
@@ -41,27 +46,43 @@ function One({ of: d, at }: { of: Got; at: number }) {
   const lost = mine ? leavingSaid(e, mine, settled) : '';
   // (Undo outlasts this screen, so it says for itself what came of it)
   const back = async (team: Team) => { try { await call('astra.event.enter', { params: { id: e.id }, body: { team } }); say(`You’re back in ${e.title}`); } catch (x) { say(failed(x).message); } await again(); };
-  const leave = async () => { const team = e.entered; if ((await doing.run(() => call('astra.event.leave', { params: { id: e.id } }), 'out')).ok) { shut(); say(`You’ve left ${e.title}`, team && !lost ? () => { void back(team); } : undefined); } await again(); }, out = () => { if (lost) set('leave'); else void leave(); };
+  const leave = async (shut?: () => void) => { const team = e.entered; if ((await doing.run(() => call('astra.event.leave', { params: { id: e.id } }), 'out')).ok) { shut?.(); say(`You’ve left ${e.title}`, team && !lost ? () => { void back(team); } : undefined); } await again(); }, out = () => { if (lost) opens('leave'); else void leave(); };
   const lead = rows.find((r) => !r.me && r.finish === null && r.metres > 0 && !stranger(r.account)), toRide = !!mine && mine.finish === null && d.slot !== 'full' && (stage === 'soon' || stage === 'on');
   const more: MenuItem[] = [{ label: 'See that day', glyph: 'day', href: `/day/${dayAt(zone, e.starts)}` },
     ...(mine && sided && !settled && room(mine.team === 1 ? 2 : 1) && !away ? [{ label: `Move to the ${teamOf(mine.team === 1 ? 2 : 1).name.toLowerCase()} team`, glyph: 'repeat' as const, onPick: () => { const to = mine.team === 1 ? 2 : 1; void enter(to, `You’re in the ${teamOf(to).name.toLowerCase()} team now${mine.captain ? ', and not its captain' : ''}`); } }] : []),
-    ...(e.mine && !away && e.series && joinable ? [{ label: 'Choose captains', glyph: 'people' as const, onPick: () => set('captains') }] : []),
-    ...(e.mine && !away && e.kind !== 'group' && rows.some((r) => r.finish !== null) ? [{ label: 'Review a finish', glyph: 'check' as const, onPick: () => set('review') }] : []),
+    ...(e.mine && !away && e.series && joinable ? [{ label: 'Choose captains', glyph: 'people' as const, onPick: () => opens('captains') }] : []),
+    ...(e.mine && !away && e.kind !== 'group' && rows.some((r) => r.finish !== null) ? [{ label: 'Review a finish', glyph: 'check' as const, onPick: () => opens('review') }] : []),
     ...(mine && mine.finish === null && stage === 'on' && !away ? [{ label: 'Leave', onPick: out }] : []),
-    ...(e.mine && !away && joinable && (stage !== 'over' || !!d.rounds) ? [{ label: 'Cancel event', glyph: 'bin' as const, onPick: () => set('cancel') }] : [])];
-  const join = !mine && joinable && !full && (sided ? <>{([1, 2] as const).filter(room).map((t) => <Button key={t} kind={t === fewer ? 'go' : undefined} disabled={away || !!doing.busy} onClick={() => { void enter(t, `You’re in, on the ${teamOf(t).name.toLowerCase()} team. It’s in your calendar.`); }}>{doing.busy === `in${t}` ? 'Joining' : `Join ${teamOf(t).name.toLowerCase()}`}</Button>)}</> : <Button kind="go" disabled={away || !!doing.busy} onClick={() => { void enter(1, 'You’re in. It’s in your calendar.'); }}>{doing.busy ? 'Joining' : 'Join'}</Button>);
-  const main = [join, toRide && <Button key="ride" kind="go" href={rideHref(e.id)}>{stage === 'on' ? 'Ride now' : 'Get ready'}</Button>, stage === 'on' && !toRide && lead && <Button key="watch" href={rideHref(e.id, lead.account)}>Watch</Button>, mine && joinable && (stage === 'before' || stage === 'soon') && <Button key="out" disabled={away || !!doing.busy} onClick={out}>{doing.busy === 'out' ? 'Leaving' : 'Leave'}</Button>].filter(Boolean);
-  const space = e.space && spaces.find((s) => s.id === e.space)?.name, relay = e.kind === 'relay' ? relaySaid(d.slot, rows) : '', going = stage === 'on' || stage === 'over';
-  return <><Detail title={e.title} lead={whenSaid(e, stage, now, zone)} more={more} main={main.length ? <>{main}</> : undefined} from={away && at ? seenSaid(ago(at, now, zone)) : undefined}><Stack>
+    ...(e.mine && !away && joinable && (stage !== 'over' || !!d.rounds) ? [{ label: 'Cancel event', glyph: 'bin' as const, onPick: () => opens('cancel') }] : [])];
+  const off = away || !!doing.busy, main: Main[] = [
+    ...(mine || !joinable || full ? [] : sided ? ([1, 2] as const).filter(room).map((t): Main => ({ id: `in${t}`, label: doing.busy === `in${t}` ? 'Joining' : `Join ${teamOf(t).name.toLowerCase()}`, ...(t === fewer ? { go: true } : {}), off, does: () => { void enter(t, `You’re in, on the ${teamOf(t).name.toLowerCase()} team. It’s in your calendar.`); } })) : [{ id: 'in1', label: doing.busy ? 'Joining' : 'Join', go: true, off, does: () => { void enter(1, 'You’re in. It’s in your calendar.'); } } satisfies Main]),
+    ...(toRide ? [{ id: 'ride', label: stage === 'on' ? 'Ride now' : 'Get ready', go: true, href: rideHref(e.id) } satisfies Main] : []), ...(stage === 'on' && !toRide && lead ? [{ id: 'watch', label: 'Watch', href: rideHref(e.id, lead.account) } satisfies Main] : []),
+    ...(mine && joinable && (stage === 'before' || stage === 'soon') ? [{ id: 'out', label: doing.busy === 'out' ? 'Leaving' : 'Leave', off, does: out } satisfies Main] : [])];
+  return { stage, course, sided, account, mine, last, joinable, settled, full, away, now, zone, doing, lost, leave, more, main, relay: e.kind === 'relay' ? relaySaid(d.slot, rows) : '', going: stage === 'on' || stage === 'over' };
+}
+export type One = ReturnType<typeof useOne>;
+/** What has to be answered first, or done by whoever arranged it. */
+export function Over({ what, of: d, one: { settled, last, lost, doing, away, leave }, onClose: shut }: { what: Opens; of: Got; one: Pick<One, 'settled' | 'last' | 'lost' | 'doing' | 'away' | 'leave'>; onClose: () => void }) {
+  if (what === 'cancel') return <Cancel of={d} begun={settled} last={d.event.id === last.id} onClose={shut} />; if (what === 'captains') return <Captains of={d} onClose={shut} />; if (what === 'review') return <Review of={d} onClose={shut} />;
+  return <Sheet title={`Leave ${d.event.title}?`} onClose={shut} footer={<><Button onClick={shut}>Stay in it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void leave(shut); }}>Leave</Button></>}><Stack><Text>{lost}</Text><NeedsConnection>Leaving needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>;
+}
+/** What there is to know of it, and what sort it is. */
+export function factsOf(d: Got, course: ReturnType<typeof courseOf>, space: string | undefined): [name: string, value: string, long?: 'long'][] {
+  const e = d.event; return [['Course', course?.name ?? 'A road of someone’s own'], ...(course ? [['Length', lengthSaid(e.kind, course)] as [string, string]] : []), [e.series ? 'Round' : 'Ride', e.series ? `${(e.round ?? 0) + 1} of 4: ${KINDS[e.kind].name.toLowerCase()}` : KINDS[e.kind].name], ...(space ? [['With', space] as [string, string]] : []), ['Arranged by', e.mine ? 'You' : e.host.name], ...(d.plan && !d.captain ? [['Your team’s plan', plans[d.plan as keyof typeof plans] ?? d.plan, 'long'] as [string, string, 'long']] : [])];
+}
+
+function One({ of: d, at }: { of: Got; at: number }) {
+  const [open, set] = useState<'' | Opens>(''), shut = () => set(''), { event: e, rows } = d, { spaces } = useSpaces(), one = useOne({ of: d, opens: set }), { stage, course, account, mine, joinable, full, away, now, zone, doing, more, main, relay, going } = one, space = e.space ? spaces.find((s) => s.id === e.space)?.name : undefined;
+  return <><Detail title={e.title} lead={whenSaid(e, stage, now, zone)} more={more} main={main.length ? <>{main.map((m) => <Button key={m.id} kind={m.go && 'go'} href={m.href} disabled={m.off} onClick={m.does}>{m.label}</Button>)}</> : undefined} from={away && at ? seenSaid(ago(at, now, zone)) : undefined}><Stack>
     {full && joinable && <Text>This event is full.</Text>}{relay && stage !== 'over' && <Text strong>{relay}</Text>}
     {!mine && joinable && !full && <NeedsConnection>Joining waits until you’re connected.</NeedsConnection>}{mine && stage === 'before' && <NeedsConnection>Changing this waits until you’re connected.</NeedsConnection>}<Trouble of={doing.error} />
     {going && <Stand of={d} stage={stage} account={account} />}
     {e.series && d.rounds && <Championship of={d} rounds={d.rounds} account={account} />}
     {e.series && d.captain && mayJoin(e, now) && <Plan of={d} />}
     <Stack gap={3}>{course && <RouteLine {...course.line} label={`The shape of ${course.name}, ${lengthSaid(e.kind, course)}`} />}
-      <Facts items={[['Course', course?.name ?? 'A road of someone’s own'], ...(course ? [['Length', lengthSaid(e.kind, course)] as [string, string]] : []), [e.series ? 'Round' : 'Ride', e.series ? `${(e.round ?? 0) + 1} of 4: ${KINDS[e.kind].name.toLowerCase()}` : KINDS[e.kind].name], ...(space ? [['With', space] as [string, string]] : []), ['Arranged by', e.mine ? 'You' : e.host.name], ...(d.plan && !d.captain ? [['Your team’s plan', plans[d.plan as keyof typeof plans] ?? d.plan, 'long'] as [string, string, 'long']] : [])]} /><Text size={2} tone="mut">{KINDS[e.kind].how}</Text></Stack>
+      <Facts items={factsOf(d, course, space)} /><Text size={2} tone="mut">{KINDS[e.kind].how}</Text></Stack>
     {!going && <In of={d} account={account} />}</Stack></Detail>
-    {open === 'cancel' && <Cancel of={d} begun={settled} last={e.id === last.id} onClose={shut} />}{open === 'leave' && mine && <Sheet title={`Leave ${e.title}?`} onClose={shut} footer={<><Button onClick={shut}>Stay in it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void leave(); }}>Leave</Button></>}><Stack><Text>{lost}</Text><NeedsConnection>Leaving needs a connection.</NeedsConnection><Trouble of={doing.error} /></Stack></Sheet>}{open === 'captains' && <Captains of={d} onClose={shut} />}{open === 'review' && <Review of={d} onClose={shut} />}</>;
+    {open && (open !== 'leave' || mine) && <Over what={open} of={d} one={one} onClose={shut} />}</>;
 }
 
 /** Before it: who's in, by team where there are two. After qualifying, in the order they'll start. */
@@ -77,15 +98,23 @@ function Stand({ of: { event: e, rows }, stage, account }: { of: Got; stage: 'be
   return <>{sides && <div><Label>Teams</Label><Standings rows={teams(e.kind, rows)} /></div>}<div><Label>{sides ? 'Riders' : stage === 'on' ? 'How it stands' : e.kind === 'group' ? 'Who rode' : 'Results'}</Label><Standings rows={ranked(e, rows, stage)} you={account} /></div></>;
 }
 /** Its four rounds and its table. Who's best on a sprint and up a hill comes from the rounds that are one. */
-function Championship({ of: { event: e, rows, table }, rounds, account }: { of: Got; rounds: AstraEvent[]; account: string }) {
-  const { now, zone } = useNow(), begun = (kind: AstraEvent['kind']) => { const r = rounds.find((x) => x.kind === kind); return r && Date.parse(r.starts) <= now ? r : undefined; }, crit = begun('crit'), hill = begun('hill'), other = (r?: AstraEvent) => r && r.id !== e.id ? { params: { id: r.id } } : null;
-  const sprint = useRoute('astra.event', other(crit), { fresh: 60e3 }), climb = useRoute('astra.event', other(hill), { fresh: 60e3 }), won = (r: AstraEvent | undefined, got?: Got) => r ? winners(r.id === e.id ? rows : got?.rows) : [], scored = table?.some((t) => t.points > 0);
+export function useTable({ event: e, rows, table, rounds = [] }: Got, now: number) {
+  const begun = (kind: AstraEvent['kind']) => { const r = rounds.find((x) => x.kind === kind); return r && Date.parse(r.starts) <= now ? r : undefined; }, crit = begun('crit'), hill = begun('hill'), other = (r?: AstraEvent) => r && r.id !== e.id ? { params: { id: r.id } } : null;
+  const sprint = useRoute('astra.event', other(crit), { fresh: 60e3 }), climb = useRoute('astra.event', other(hill), { fresh: 60e3 }), won = (r: AstraEvent | undefined, got?: Got) => r ? winners(r.id === e.id ? rows : got?.rows) : [];
+  return { rows: table?.length ? tableOf(table, won(crit, sprint.data), won(hill, climb.data)) : [], scored: !!table?.some((t) => t.points > 0) };
+}
+function Championship({ of: d, rounds, account }: { of: Got; rounds: AstraEvent[]; account: string }) {
+  const { now, zone } = useNow(), e = d.event, { rows: table, scored } = useTable(d, now);
   return <><div><Label>Rounds</Label><Rows>{rounds.map((r) => { const c = courseOf(r.course, r.kind); return <Row key={r.id} lead={c && <RouteLine {...c.line} size="mark" />} title={`${(r.round ?? 0) + 1}. ${KINDS[r.kind].name}`} detail={c?.name} end={r.id !== e.id && stageOf(r, now) === 'over' ? 'Done' : whenShort(r, now, zone)} href={eventHref(r.id)} on={r.id === e.id} />; })}</Rows></div>
-    {table && table.length > 0 && <div><Label>The table</Label><Standings rows={tableOf(table, won(crit, sprint.data), won(hill, climb.data))} you={account} />{!scored && <Text size={2} tone="mut">Points come from the second round on. Qualifying only sets where each starts.</Text>}</div>}</>;
+    {table.length > 0 && <div><Label>The table</Label><Standings rows={table} you={account} />{!scored && <Text size={2} tone="mut">{UNSCORED}</Text>}</div>}</>;
+}
+export const UNSCORED = 'Points come from the second round on. Qualifying only sets where each starts.', NO_PLAN = { value: '', label: 'No plan' }, PLANS = [NO_PLAN, ...Object.entries(plans).map(([value, label]) => ({ value, label }))], PLAN_HINT = 'You’re the captain, so you choose. Only your team sees it.';
+/** Their team's plan, and changing it. */
+export function usePlan(e: AstraEvent) {
+  return useLatest(async (to: string) => { await call('astra.event.plan', { params: { id: e.id }, body: { plan: to || null } }); say(to ? 'Your team can see the plan' : 'No plan now'); await refresh((n) => n === 'astra.event'); });
 }
 function Plan({ of: { event: e, plan } }: { of: Got }) {
-  const put = useLatest(async (to: string) => { await call('astra.event.plan', { params: { id: e.id }, body: { plan: to || null } }); say(to ? 'Your team can see the plan' : 'No plan now'); await refresh((n) => n === 'astra.event'); });
-  return <Stack gap={2}><Select label="Your team’s plan" value={put.shown ?? plan ?? ''} onChange={put.put} hint="You’re the captain, so you choose. Only your team sees it." options={[{ value: '', label: 'No plan' }, ...Object.entries(plans).map(([value, label]) => ({ value, label }))]} /><NeedsConnection>Choosing a plan needs a connection.</NeedsConnection><Trouble of={put.error} /></Stack>;
+  const put = usePlan(e); return <Stack gap={2}><Select label="Your team’s plan" value={put.shown ?? plan ?? ''} onChange={put.put} hint={PLAN_HINT} options={PLANS} /><NeedsConnection>Choosing a plan needs a connection.</NeedsConnection><Trouble of={put.error} /></Stack>;
 }
 
 /* ---- for whoever arranged it ---- */

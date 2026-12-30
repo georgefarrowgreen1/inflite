@@ -1,0 +1,524 @@
+{
+ "at": "/astra/times",
+ "title": "Col du Soleil",
+ "says": "55 km, 1,365 m up",
+ "look": "plain",
+ "up": {
+  "href": "/astra",
+  "label": "Astra"
+ },
+ "acts": [
+  {
+   "id": "share",
+   "label": "Who can see your time",
+   "glyph": "people",
+   "acts": [
+    {
+     "id": "share:friends",
+     "label": "Friends can see it, and ride against it",
+     "on": true
+    },
+    {
+     "id": "share:me",
+     "label": "Only you",
+     "on": false
+    }
+   ]
+  },
+  {
+   "id": "ride",
+   "label": "Ride it",
+   "glyph": "play",
+   "href": "/astra/ride?route=pass1"
+  }
+ ],
+ "parts": [
+  {
+   "id": "when",
+   "k": "choose",
+   "label": "Which times",
+   "items": [
+    {
+     "id": "week",
+     "label": "This week"
+    },
+    {
+     "id": "all",
+     "label": "All time"
+    }
+   ],
+   "on": "all"
+  },
+  {
+   "id": "chase",
+   "k": "chase",
+   "says": "Col du Soleil, 55 km, 1,365 m up. Five times, quickest first",
+   "heights": [
+    0,
+    63,
+    129,
+    195,
+    259,
+    323,
+    387,
+    451,
+    494,
+    551,
+    614,
+    665,
+    726,
+    782,
+    832,
+    886,
+    938,
+    982,
+    1034,
+    1071,
+    1082,
+    1074,
+    1017,
+    1039,
+    1156,
+    1265,
+    1230,
+    1144,
+    1082,
+    1006,
+    925,
+    865,
+    800,
+    716,
+    641,
+    565,
+    483,
+    400,
+    317,
+    233,
+    149,
+    65,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "high": "m",
+   "on": "acc_tom",
+   "mine": {
+    "value": "24:54",
+    "label": "your best"
+   },
+   "place": {
+    "value": "3rd",
+    "label": "of five"
+   },
+   "rivals": [
+    {
+     "id": "acc_priya",
+     "place": "1",
+     "name": "Priya Rao",
+     "face": {
+      "id": "acc_priya",
+      "name": "Priya Rao"
+     },
+     "end": "23:41",
+     "detail": "27 December",
+     "far": 0.94,
+     "gap": {
+      "value": "1:13",
+      "label": "behind Priya"
+     },
+     "act": {
+      "id": "chase:acc_priya",
+      "label": "Chase Priya",
+      "href": "/astra/ride?route=pass1&against=acc_priya"
+     }
+    },
+    {
+     "id": "acc_tom",
+     "place": "2",
+     "name": "Tom Hale",
+     "face": {
+      "id": "acc_tom",
+      "name": "Tom Hale"
+     },
+     "end": "24:42",
+     "detail": "27 December",
+     "far": 0.773,
+     "gap": {
+      "value": "12 sec",
+      "label": "behind Tom"
+     },
+     "act": {
+      "id": "chase:acc_tom",
+      "label": "Chase Tom",
+      "href": "/astra/ride?route=pass1&against=acc_tom"
+     }
+    },
+    {
+     "id": "acc_me",
+     "place": "3",
+     "name": "You",
+     "face": {
+      "id": "acc_me",
+      "name": "Robin Lane"
+     },
+     "end": "24:54",
+     "detail": "27 December",
+     "me": true,
+     "far": 0.74,
+     "act": {
+      "id": "chase:acc_me",
+      "label": "Chase your own time",
+      "href": "/astra/ride?route=pass1&against=acc_me"
+     }
+    },
+    {
+     "id": "acc_amir",
+     "place": "4",
+     "name": "Amir Saleh",
+     "face": {
+      "id": "acc_amir",
+      "name": "Amir Saleh"
+     },
+     "end": "26:01",
+     "detail": "27 December",
+     "far": 0.556,
+     "gap": {
+      "value": "1:07",
+      "label": "ahead of Amir"
+     },
+     "act": {
+      "id": "chase:acc_amir",
+      "label": "Chase Amir",
+      "href": "/astra/ride?route=pass1&against=acc_amir"
+     }
+    },
+    {
+     "id": "acc_sam",
+     "place": "5",
+     "name": "Sam Beck",
+     "face": {
+      "id": "acc_sam",
+      "name": "Sam Beck"
+     },
+     "end": "28:40",
+     "detail": "27 December",
+     "far": 0.12,
+     "gap": {
+      "value": "3:46",
+      "label": "ahead of Sam"
+     },
+     "act": {
+      "id": "chase:acc_sam",
+      "label": "Chase Sam",
+      "href": "/astra/ride?route=pass1&against=acc_sam"
+     }
+    }
+   ]
+  },
+  {
+   "id": "course",
+   "k": "pick",
+   "label": "Course",
+   "on": "pass1",
+   "items": [
+    {
+     "id": "serra",
+     "label": "Alta Serra"
+    },
+    {
+     "id": "summit4",
+     "label": "Azure Heights"
+    },
+    {
+     "id": "pass2",
+     "label": "Ben Torran"
+    },
+    {
+     "id": "pass6",
+     "label": "Cima Stellare"
+    },
+    {
+     "id": "region5",
+     "label": "Cley to Blakeney"
+    },
+    {
+     "id": "coastlands",
+     "label": "Coast to coast"
+    },
+    {
+     "id": "summit1",
+     "label": "Col de Lumière"
+    },
+    {
+     "id": "region6",
+     "label": "Col des Neiges"
+    },
+    {
+     "id": "pass1",
+     "label": "Col du Soleil"
+    },
+    {
+     "id": "pines",
+     "label": "Colle dei Pini"
+    },
+    {
+     "id": "pass4",
+     "label": "Copper Mesa"
+    },
+    {
+     "id": "region4",
+     "label": "Corniche d’Azur"
+    },
+    {
+     "id": "pass3",
+     "label": "Crown of Skye"
+    },
+    {
+     "id": "crystal",
+     "label": "Crystal Pass"
+    },
+    {
+     "id": "summit7",
+     "label": "Crystal Pass, Icefall"
+    },
+    {
+     "id": "dolomites",
+     "label": "Dolomites"
+    },
+    {
+     "id": "summit5",
+     "label": "Dolomites, Sella Vento"
+    },
+    {
+     "id": "traverse",
+     "label": "Eight summits"
+    },
+    {
+     "id": "falcon",
+     "label": "Falcon crest"
+    },
+    {
+     "id": "bianca",
+     "label": "Forca Bianca"
+    },
+    {
+     "id": "glacier",
+     "label": "Glacier pass"
+    },
+    {
+     "id": "summit3",
+     "label": "Glacier Ridge"
+    },
+    {
+     "id": "divide",
+     "label": "Great Divide"
+    },
+    {
+     "id": "moor",
+     "label": "Highland crossing"
+    },
+    {
+     "id": "region2",
+     "label": "Koppenberg lanes"
+    },
+    {
+     "id": "region1",
+     "label": "Lago di Vela"
+    },
+    {
+     "id": "lake",
+     "label": "Lake Alba"
+    },
+    {
+     "id": "summit0",
+     "label": "Monte Astra"
+    },
+    {
+     "id": "lungo",
+     "label": "Monte Lungo"
+    },
+    {
+     "id": "skyline",
+     "label": "Neon circuit"
+    },
+    {
+     "id": "north",
+     "label": "Northern Highlands"
+    },
+    {
+     "id": "summit6",
+     "label": "Northern Highlands, Cairn Mòr"
+    },
+    {
+     "id": "pass0",
+     "label": "Opal Bay"
+    },
+    {
+     "id": "orchard",
+     "label": "Orchards and meadows"
+    },
+    {
+     "id": "pass7",
+     "label": "Passo Aurora"
+    },
+    {
+     "id": "cervo",
+     "label": "Passo del Cervo"
+    },
+    {
+     "id": "mesa",
+     "label": "Red rock express"
+    },
+    {
+     "id": "rivieraBay",
+     "label": "Riviera Bay"
+    },
+    {
+     "id": "riviera",
+     "label": "Riviera coast"
+    },
+    {
+     "id": "pass5",
+     "label": "Sapphire Bay"
+    },
+    {
+     "id": "grandTour",
+     "label": "Seven regions"
+    },
+    {
+     "id": "solara",
+     "label": "Solara Canyon"
+    },
+    {
+     "id": "summit8",
+     "label": "Solara, Ember Mesa"
+    },
+    {
+     "id": "summit2",
+     "label": "Stelara Pass"
+    },
+    {
+     "id": "classics",
+     "label": "Stones and pines"
+    },
+    {
+     "id": "bays",
+     "label": "Two bays"
+    },
+    {
+     "id": "region7",
+     "label": "Valle dei Salti"
+    },
+    {
+     "id": "volcano",
+     "label": "Volcano Circuit"
+    },
+    {
+     "id": "region3",
+     "label": "Whispering Pines"
+    }
+   ]
+  },
+  {
+   "id": "own",
+   "k": "list",
+   "rows": [
+    {
+     "id": "own:pass1",
+     "title": "The long pass",
+     "detail": "27 December, friends can see it",
+     "end": "24:54",
+     "glyph": "clock",
+     "press": "own:pass1",
+     "chosen": true
+    },
+    {
+     "id": "own:riviera",
+     "title": "Riviera",
+     "detail": "only on this device so far",
+     "end": "41:50",
+     "glyph": "clock",
+     "press": "own:riviera"
+    }
+   ],
+   "title": "Your times"
+  },
+  {
+   "id": "wins",
+   "k": "figures",
+   "items": [
+    {
+     "value": "3",
+     "label": "races won"
+    },
+    {
+     "value": "5",
+     "label": "peaks climbed"
+    }
+   ]
+  },
+  {
+   "id": "medals",
+   "k": "list",
+   "rows": [
+    {
+     "id": "medal:Kestrel Pass, under 25 minutes",
+     "title": "Kestrel Pass, under 25 minutes",
+     "glyph": "flag"
+    },
+    {
+     "id": "medal:First over the high road",
+     "title": "First over the high road",
+     "glyph": "flag"
+    }
+   ],
+   "title": "Medals"
+  },
+  {
+   "id": "tours",
+   "k": "list",
+   "rows": [
+    {
+     "id": "tour:grand",
+     "title": "Grand Crossing",
+     "detail": "Stage 4 of 16",
+     "glyph": "route",
+     "acts": [
+      {
+       "id": "tour:grand:on",
+       "label": "Carry on",
+       "href": "/astra/ride?tour=grand"
+      }
+     ]
+    },
+    {
+     "id": "tour:skyline",
+     "title": "High passes",
+     "detail": "All 16 stages done",
+     "glyph": "route"
+    }
+   ],
+   "title": "Tours"
+  }
+ ]
+}

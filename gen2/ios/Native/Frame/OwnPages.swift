@@ -71,8 +71,12 @@ struct OwnPages: View {
   private func isSky(_ path: String) -> Bool { path == "/weather" && native.papers[path]?.isSky == true }
   /// Not over a conversation, whose own box is at the foot.
   private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) && !isAlone(front) }
-  /// One workout and planning a route have the whole screen, with what there is to press at their own foot.
-  private func isAlone(_ path: String) -> Bool { isWorkout(path) || isPlanner(path) }
+  /// One workout, planning a route, the rain and the first time in have the whole screen, with what there is to press at their own foot.
+  private func isAlone(_ path: String) -> Bool { isWorkout(path) || isPlanner(path) || isRain(path) || path == "/welcome" }
+  /// Astra’s garage, events, times and the big screen are as dark as her valley is, where they’re drawn by the app.
+  private func isStudio(_ path: String) -> Bool { path.hasPrefix("/astra/") && native.papers[path]?.parts.contains { if case .studio = $0.what { true } else { false } } == true }
+  /// The rain map, which is dark and all of the screen. One that’s read off the web is as any page is.
+  private func isRain(_ path: String) -> Bool { path == "/weather/map" && native.papers[path]?.parts.contains { if case .late(.rain) = $0.what { true } else { false } } == true }
   private func isPlanner(_ path: String) -> Bool { native.papers[path]?.isPlanner == true }
   /// It’s dark whatever the hour.
   private func isWorkout(_ path: String) -> Bool { path.hasPrefix("/fitness/workouts/") && native.papers[path]?.parts.contains { if case .plan = $0.what { true } else { false } } == true }
@@ -83,7 +87,7 @@ struct OwnPages: View {
   /// Over the lake a page is light by day and dark otherwise. Any other goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
     // (Ask dims the lake, whatever the hour, and the weather’s cards are the colour of the sky)
-    if path == "/ask" || isSky(path) || isWorkout(path) { return .dark }
+    if path == "/ask" || isSky(path) || isWorkout(path) || isRain(path) || isStudio(path) { return .dark }
     if isOut(path), let ride = native.papers[path]?.ride, isFull(path) || ride.dim == true { return .dark }
     guard isFull(path) else { return scheme }
     let isBright = SceneSums.isBright(native.papers[path]?.scene ?? heldScene)

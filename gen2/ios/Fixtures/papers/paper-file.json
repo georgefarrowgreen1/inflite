@@ -1,0 +1,123 @@
+{
+ "at": "/file/itm_1",
+ "title": "Harbour house",
+ "says": "Text, 240 KB",
+ "look": "plain",
+ "up": {
+  "href": "/library?kind=file",
+  "label": "Files"
+ },
+ "parts": [
+  {
+   "id": "leaf",
+   "k": "leaf",
+   "name": "Harbour house",
+   "says": "Text, 240 KB",
+   "glyph": "file",
+   "words": "Harbour house\n\nYour booking\nThree nights, from Sunday 9 May\n\nSea room, two guests   £312\nBreakfast              Included\nBikes, two days        £48\n\nPaid                   £360",
+   "open": {
+    "id": "open",
+    "label": "Open it"
+   }
+  },
+  {
+   "id": "about",
+   "k": "list",
+   "rows": [
+    {
+     "id": "with:itm_2",
+     "title": "Goes with Norway",
+     "detail": "9 to 16 May",
+     "glyph": "trip",
+     "href": "/trip/itm_2"
+    },
+    {
+     "id": "fact:Kept in:0",
+     "title": "Kept in your Google Drive",
+     "detail": "Text, 240 KB",
+     "glyph": "cloud",
+     "press": "way:Kept in:0"
+    },
+    {
+     "id": "fact:In:0",
+     "title": "In Travel",
+     "detail": "The folder it’s in",
+     "glyph": "folder",
+     "href": "/library/folder/itm_9"
+    },
+    {
+     "id": "fact:Added",
+     "title": "Added",
+     "detail": "20 December",
+     "glyph": "clock"
+    }
+   ]
+  },
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "Private to you.",
+   "quiet": true
+  },
+  {
+   "id": "history",
+   "k": "list",
+   "rows": [
+    {
+     "id": "past:jrn_1",
+     "title": "You added this",
+     "detail": "You, 20 December.",
+     "acts": [
+      {
+       "id": "undo:jrn_1",
+       "label": "Undo"
+      }
+     ]
+    }
+   ],
+   "fold": "History"
+  }
+ ],
+ "acts": [
+  {
+   "id": "share",
+   "label": "Share it",
+   "glyph": "share",
+   "acts": [
+    {
+     "id": "send:0",
+     "label": "Send it by mail",
+     "glyph": "mail"
+    },
+    {
+     "id": "send:1",
+     "label": "Share",
+     "glyph": "share"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "menu:0",
+     "label": "Replace it",
+     "glyph": "repeat"
+    },
+    {
+     "id": "menu:1",
+     "label": "Earlier versions",
+     "glyph": "clock"
+    },
+    {
+     "id": "menu:2",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

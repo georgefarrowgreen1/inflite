@@ -1246,6 +1246,8 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
       const field=label(name,choice);
       if(i===0||i===1||i===4){
         const dot=h("i.as-swatch",{"aria-hidden":"true"});
+        // (each colour with its name, for whatever shows them as themselves: app/src/native/engine.ts)
+        list[i].forEach((_,j)=>{choice.options[j].dataset.ink=(i===1?skinColour:kitColour)(j);});
         field.firstChild.prepend(dot);swatches.set(i,dot);
       }
       rack.append(field);

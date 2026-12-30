@@ -7,7 +7,13 @@ struct KeptMoreView: View {
 
   var body: some View {
     switch part {
-    case .kept(let p): Text(p.says)
+    case .find(let p): KeptFind(part: p, id: id)
+    case .best(let p): KeptBest(part: p)
+    case .sorts(let p): KeptSorts(part: p, id: id)
+    case .found(let p): KeptFound(part: p)
+    case .leaf(let p): KeptLeaf(part: p)
+    case .within(let p): KeptWithin(part: p)
+    case .gone(let p): KeptGone(part: p)
     }
   }
 }

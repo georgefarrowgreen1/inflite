@@ -1,0 +1,146 @@
+{
+ "at": "/settings/recovery",
+ "title": "Ways back in",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "passkeys",
+   "k": "set",
+   "rows": [
+    {
+     "id": "psk_1",
+     "title": "This iPhone",
+     "detail": "Passkey, used just now",
+     "tile": {
+      "hue": "teal",
+      "glyph": "key"
+     },
+     "press": "way:psk_1"
+    },
+    {
+     "id": "psk_2",
+     "title": "The computer at home",
+     "detail": "Passkey, used on 27 December",
+     "tile": {
+      "hue": "teal",
+      "glyph": "key"
+     },
+     "press": "way:psk_2"
+    }
+   ],
+   "ends": [
+    {
+     "id": "add",
+     "label": "Add a passkey",
+     "glyph": "plus"
+    }
+   ]
+  },
+  {
+   "id": "devices",
+   "k": "set",
+   "title": "Signed in now",
+   "rows": [
+    {
+     "id": "ses_1",
+     "title": "This iPhone",
+     "detail": "Here",
+     "tile": {
+      "hue": "steel",
+      "glyph": "iphone"
+     }
+    },
+    {
+     "id": "ses_2",
+     "title": "Computer",
+     "detail": "Yesterday at 21:40",
+     "tile": {
+      "hue": "steel",
+      "glyph": "desktop"
+     },
+     "act": {
+      "id": "out:ses_2",
+      "label": "Sign out"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "id": "access",
+     "label": "Everything that can get in",
+     "href": "/settings/access"
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "k": "set",
+   "title": "If you’re locked out",
+   "says": "If you lose this device, any of these brings back everything, including old messages. Have at least two. InFlite can’t open your account for you.",
+   "rows": [
+    {
+     "id": "wrp_1",
+     "title": "Tom can help",
+     "detail": "Someone you trust",
+     "tile": {
+      "hue": "indigo",
+      "glyph": "people"
+     },
+     "press": "way:wrp_1"
+    },
+    {
+     "id": "wrp_2",
+     "title": "Recovery key",
+     "detail": "Made on 2 December",
+     "tile": {
+      "hue": "amber",
+      "glyph": "file"
+     },
+     "press": "way:wrp_2"
+    }
+   ],
+   "ends": [
+    {
+     "id": "trusted",
+     "label": "Choose someone you trust",
+     "glyph": "plus"
+    },
+    {
+     "id": "recovery",
+     "label": "Make a new recovery key",
+     "glyph": "plus"
+    }
+   ]
+  },
+  {
+   "id": "key",
+   "k": "set",
+   "title": "Your key",
+   "rows": [
+    {
+     "id": "key",
+     "title": "Replace your account key",
+     "detail": "For a lost device, or a recovery key someone’s seen",
+     "tile": {
+      "hue": "gold",
+      "glyph": "key"
+     },
+     "href": "/settings/key"
+    },
+    {
+     "id": "words",
+     "title": "amber boat cedar drum elm fern",
+     "detail": "When someone chooses you to help them back in, they see six words. They should be these.",
+     "tile": {
+      "hue": "grey",
+      "glyph": "lock"
+     }
+    }
+   ]
+  }
+ ]
+}

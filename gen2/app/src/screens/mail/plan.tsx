@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button, Field, Grid, Label, Line, PenNote, PlanAsk, PlanCard, Sheet, Slip, Stack, say } from '@inflite/ui';
 import { answer, did, items, newId, online, useItem } from '../../data.ts';
 import type { BodyOf, NewItem } from '@inflite/contract';
+import { hello } from '../../native.ts';
 import { plain, shortName, type Draft, type Who } from '../../parts/mail.ts';
 import { clash, dryFor, spotPlan, spotPromise, threeTimes, type Doing, type Spot } from '../../parts/spot.ts';
 import { addDays, dateName, dayAt, dayShort, daysName, instantOn, isDay, timeAt, weekdayName } from '../../parts/words.ts';
@@ -75,10 +76,12 @@ export function usePlan({ d, set, clock, zone }: { d: Draft; set: (p: Partial<Dr
     setBusy(true); try { const times = await freeTimes(spot.doing, spot.from, spot.to, zone, clock); if (times.length > 1) put({ ...base, times }); else open({ ...base, times }); } catch { open(base); } finally { setBusy(false); }
   };
   const dismiss = (what: string) => refuse((x) => [...x, what]), who = one ? name ?? 'them' : 'them all';
+  // (the app has a whole button for it, from 8 on, so what it does is on it)
+  const asks = hello.value?.native === 'on' && (hello.value.can.native ?? 0) >= 8 ? `Let ${name ?? 'them'} say yes or no` : undefined;
   const slip = moved ? <Slip key="moved" glyph={moved.doing.glyph} title={saidOf(moved, today)} detail={`The card says ${dayShort(dayAt(zone, plan!.starts!), today)} at ${timeAt(zone, plan!.starts!)}`} action="Change it" onDo={() => { put({ ...plan!, starts: moved.starts!, ends: moved.ends }); }} onNo={() => dismiss('moved')} />
     : !spot ? null : spot.kind === 'todo' ? <Slip key={spot.title} glyph="check" title={spot.title} detail={`${/^[a-z]/.test(dayShort(spot.day, today)) ? dayShort(spot.day, today).replace(/^./, (x) => x.toUpperCase()) : dayShort(spot.day, today)}, as a to-do for you`} action="Add" onDo={() => { void add(); }} onNo={() => dismiss(spot.title)} />
       : spot.kind === 'times' ? <Slip key="times" glyph={spot.doing.glyph} title={`${spot.doing.title}, ${spot.name}`} detail={`Offer ${name ?? 'them'} times you’re free`} action={busy ? 'Looking' : 'Offer'} busy={busy} onDo={() => { void add(); }} onNo={() => dismiss('times')} />
-        : <Slip key="plan" glyph={spot.doing.glyph} title={saidOf(spot, today)} detail={known} action={spot.starts ? 'Add' : 'Set a time'} onDo={() => { void add(); }} onNo={() => dismiss('plan')} />;
+        : <Slip key="plan" glyph={spot.doing.glyph} title={saidOf(spot, today)} detail={known} action={spot.starts ? asks ?? 'Add' : 'Set a time'} onDo={() => { void add(); }} onNo={() => dismiss('plan')} />;
   const said = plan && planSaid(plan, today), ask = (on: boolean) => { const was = latest.current.plan!; set({ plan: { ...was, ask: on } }); if (was.item) items.change(was.item, { data: { asked: on ? true : null } } as Parameters<typeof items.change>[1]); };
   const card = said && <div><PlanCard {...said} onOut={out}><Button kind="plain" onClick={() => open(plan)}>Change it</Button></PlanCard>{plan.times ? <PenNote>{`${name ?? 'They'} ${name ? 'picks' : 'pick'} one, and it goes in your day.`}</PenNote> : <PlanAsk label={to.length ? `Ask ${who} if they’re coming` : 'Ask if they’re coming'} on={plan.ask} onChange={ask} />}</div>;
   return { slip, card, sheet: sheet && <PlanSheet from={sheet} one={!!one} zone={zone} today={today} now={clock} onClose={() => open(null)} onSave={put} fresh={!plan} />, open: () => open(plan ?? (spot && spot.kind !== 'todo' ? { title: spot.doing.title, ...(spot.kind === 'plan' ? spot.starts ? { starts: spot.starts, ends: spot.ends } : { allDay: spot.day } : {}), ...(spot.place ? { place: spot.place } : {}) } : {})), state: plan?.item ? 'In your day' : undefined };

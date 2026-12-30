@@ -1,6 +1,50 @@
-// One file, for the app to draw.
-import type { Maker } from './made.ts';
-import { Not } from './wires.tsx';
+// One file, for the app to draw. What can be done with it is what the web's own page has (../screens/item/file.tsx), and by the same: its sheets are that page's. Anything else that's kept has a page of its own.
+import { useEffect, useState } from 'preact/hooks'; import { say as pass } from '@inflite/ui'; import type { Brief } from '@inflite/contract';
+import { did, failed, items, load, me, online, useItem, useRoute } from '../data.ts'; import { putBack } from '../parts/acts.tsx'; import { AddSheet } from '../parts/add.tsx'; import { ChangeSheet, changesHere } from '../parts/change.tsx'; import { factsOf, footOf, leadOf, showsAs, webOf } from '../parts/facts.ts'; import { useSendChat } from '../parts/item.tsx'; import { bytesOf, hereOf, srcOf } from '../parts/kept-files.ts'; import { glyphOf, hrefOf, type Entry } from '../parts/kinds.ts'; import { addKindOf } from '../parts/draft.ts'; import { LinkSheet } from '../parts/link.tsx'; import { useNames } from '../parts/names.ts'; import { useNow } from '../parts/now.ts'; import { removedSaid } from '../parts/removed.ts'; import { writable } from '../parts/rights.ts'; import { changedSaid, stillNews } from '../parts/said.ts'; import { uploads } from '../parts/uploads.ts'; import { MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx'; import { closePane } from '../router.ts';
+import { ask } from '../native.ts'; import { WithFile, awaySaid, inReach, saveAs, shownAt, type Filed } from '../screens/item/file.tsx'; import { LONGEST, isWords, sentAs, shortOf, wordsOf, type AFile } from '../screens/item/plain.ts';
+import { older } from './bits.ts'; import { READS, filePaper, menuId, sendId, wayId, type Inside } from './file-paper.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import type { MenuOne } from './plan-paper.ts'; import { small } from './small.ts'; import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => <Not say={p.say} wait={false} />;
+const UP = { href: '/library?kind=file', label: 'Files' };
+const Page: Maker = (p) => {
+  const ok = !!me.value && !!p.id && !Object.keys(p.query).length, { item } = useItem(ok ? p.id! : null), of = useRoute('items.get', ok ? { params: { id: p.id! } } : null), clock = useNow(), its = item && item.type === 'document' && item.data.kind === 'file' && !item.sealed ? item as AFile : null;
+  if (!ok || item && !its) return <Not say={p.say} wait={false} />; if (!its) return item === null || of.error && !of.waiting ? <Lost say={p.say} error={item === null ? { code: 'not_found', message: '' } : of.error!} again={() => of.refresh()} /> : <Not say={p.say} wait />;
+  return <One key={p.id} {...p} item={its} linked={of.data?.linked ?? []} history={of.data?.history ?? []} notes={older(of, online.value, clock, 'file:again')} again={() => of.refresh()} />;
+};
 export default Page;
+function Lost({ say, error, again }: { say: MakerProps['say']; error: { code: string; message: string }; again: () => unknown }) { usePaper(say, lost('This file', error, online.value, { up: UP }), { [AGAIN]: again }); return null; }
+
+/** As large as may be sent, for looking at closely. */
+const HEAVY = 200_000, sent = new Set<string>();
+async function larger(key: string, src: string): Promise<void> { if (sent.has(key)) return; sent.add(key); try { for (const most of [1500, 1150, 850]) { const jpeg = await small(src, most); if (jpeg.length > HEAVY) continue; await ask('native.pic', { key, jpeg }); return; } } catch { sent.delete(key); } }
+/** What's written in it: undefined while it's coming, and null when it isn't words after all. */
+function useWords(item: AFile, on: boolean): { text: string | null | undefined; error: string } {
+  const [is, set] = useState<{ text?: string | null; error: string }>({ error: '' }), net = online.value;
+  useEffect(() => { if (!on) return; const stop = new AbortController(); void bytesOf(item, stop.signal).then((f) => f.arrayBuffer()).then((b) => { if (!stop.signal.aborted) set({ text: wordsOf(new Uint8Array(b)), error: '' }); }, (e: unknown) => { if (!stop.signal.aborted) set({ error: failed(e).message }); }); return () => stop.abort(); }, [on, item.data.file, net]); return { text: is.text, error: is.error };
+}
+type Its = MakerProps & { item: AFile; linked: Brief[]; history: Entry[]; notes: ReturnType<typeof older>; again: () => Promise<void> };
+/** (what a file adds to its page, and the sheets of it, are the web's own) */
+function One(p: Its) { const { item } = p, fixed = useWhyNot(item), folder = useItem(item.data.folder ?? null).item; return <WithFile item={item} folder={folder} fixed={!!fixed} onShare={() => sheet((shut) => <MoveSheet item={item} onClose={shut} />)}>{(f) => <Say {...p} f={f} />}</WithFile>; }
+const SENDS = new Set(['Send it by mail', 'Share']);
+function Say({ at, say, item, linked, history, notes, again, f }: Its & { f: Filed }) {
+  const clock = useNow(), { now, zone } = clock, a = { now, zone }, own = me.value?.account ?? '', { spaces } = useSpaces(), fixed = useWhyNot(item), names = useNames(), shell = useShellSaid(at), chat = useSendChat(item), [all, every] = useState(false), can = inReach(item), here = hereOf(item.id), kept = !!item.data.file, how = showsAs(item.data.mime), src = shownAt(item), page = kept ? undefined : webOf(item.data.outside);
+  const written = can && isWords(item.data.mime, item.title), reads = written && (item.data.size ?? 0) <= LONGEST, words = useWords(item, reads), pic = can && how === 'picture' ? picOf(src) : undefined; useEffect(() => { if (pic && src) void larger(pic, src); }, [pic]);
+  const inside = ((): Inside => {
+    if (page) return { is: 'kind' }; if (!can) return { is: 'kind', note: awaySaid(here && (here.asked || here.folder) ? here.state : null) }; if (pic) return { is: 'pic', pic };
+    if (reads && !words.error && words.text !== null) { if (words.text === undefined) return { is: 'coming' }; if (!words.text.trim()) return { is: 'kind', note: 'There’s nothing written in it.' }; const short = shortOf(words.text), long = words.text.slice(0, READS); return { is: 'words', words: all ? long : short.slice(0, READS), more: short !== words.text, all }; }
+    return { is: 'kind', ...(words.error ? { note: words.error } : {}) };
+  })();
+  const facts = [...factsOf(item, a, { linked }), ...f.facts], said = new Set(facts.flatMap((x) => (x.ways ?? []).map((w) => w.href))), moves = writable(spaces).length > 0, does_ = (m: { label: string; glyph?: string; href?: string; onPick?: () => unknown }): MenuOne & { does?: () => unknown } => ({ label: m.label, ...(m.glyph ? { glyph: m.glyph } : {}), ...(m.href ? { href: m.href } : {}), ...(m.onPick ? { does: m.onPick } : {}) });
+  const who = !fixed && moves ? [{ label: 'Who can see it', glyph: 'people', does: () => sheet((shut) => <MoveSheet item={item} onClose={shut} />) }] : [], sends = [...f.more.filter((m) => SENDS.has(m.label)).map(does_), ...chat.entry.map(does_), ...who], saves = srcOf(item), name = sentAs(item.title, item.data.mime);
+  const change = !fixed && (addKindOf(item) || changesHere(item)) ? [{ label: 'Change', glyph: 'edit', does: () => sheet((shut) => changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} onClose={shut} onDone={shut} />) }] : [];
+  // (the web's own way of looking at a picture has the others that are kept beside it)
+  const beside = pic ? [{ label: 'See the ones kept with it', glyph: 'image', does: async () => { try { const { Pictures } = await load(() => import('../screens/item/pictures.tsx')); sheet((shut) => <Pictures item={item} onClose={shut} />); } catch (e) { pass(failed(e).message); } } }] : [];
+  const menu: (MenuOne & { does?: () => unknown })[] = [...change, ...beside, ...(can && saves && pic ? [{ label: 'Save it or print it', glyph: 'fell', does: () => saveAs(saves, name) }] : []), ...f.more.filter((m) => !SENDS.has(m.label)).map(does_), ...(fixed ? [] : [{ label: 'Link something', glyph: 'link', does: () => sheet((shut) => <LinkSheet item={item} onClose={shut} />) }, { label: 'Remove', glyph: 'bin', danger: true, does: () => { did(removedSaid(`“${item.title}”`), items.remove(item.id)); closePane(); } }])];
+  const because = stillNews(item.because, now) ? item.because : undefined, whyNot = useWhyNot(because?.by === 'rule' ? { space: item.space } : item), back = async (journal: string) => { if (await putBack(journal)) void again(); }, ups = uploads.value.filter((u) => u.replaces === item.id), folder = facts.find((x) => x.name === 'In')?.ways?.[0];
+  const does: Does = { 'file:again': again, words: () => every(!all), open: () => { if (page) location.href = page; else if (saves) saveAs(saves, name); }, 'because:undo': () => because?.journal ? back(because.journal) : undefined, ...Object.fromEntries(sends.flatMap((m, i) => m.does ? [[sendId(i), m.does]] : [])), ...Object.fromEntries(menu.flatMap((m, i) => m.does ? [[menuId(i), m.does]] : [])), ...Object.fromEntries(history.map((e) => [`undo:${e.id}`, () => back(e.id)])),
+    ...Object.fromEntries(facts.flatMap((x) => (x.ways ?? []).flatMap((w, i) => w.out ? [[wayId(x, i), () => { location.href = w.href; }]] : []))), ...Object.fromEntries(ups.flatMap((u) => [[`up:stop:${u.id}`, () => u.stop()], ...(u.again ? [[`up:again:${u.id}`, () => u.again!()]] : [])])) };
+  usePaper(say, filePaper({
+    id: item.id, title: item.title || 'Untitled', lead: leadOf(item, a, { linked }), glyph: glyphOf(item), inside, ...(page ? { open: { label: 'Open it where it’s kept', glyph: 'link' } } : can && saves && !pic ? { open: { label: 'Open it' } } : {}), facts, linked: linked.filter((x) => !said.has(hrefOf(x))), sends, menu, history, foot: footOf(item, spaces, own), up: folder ? { href: folder.href, label: folder.label } : UP, clock: a, notes: [...shell, ...notes],
+    ...(because ? { because: { text: changedSaid(because, zone, now, item.owner && item.owner !== own ? names.of(item.owner) : undefined), undo: !!because.undo && !!because.journal && !whyNot } } : {}), ...(fixed ? { fixed } : {}),
+    ups: ups.map((u) => { const up = `${Math.round(u.done * 100)}% up`; return { id: u.id, name: u.name, again: !!u.again, wrong: !!u.error, said: u.error ? u.error.message : u.paused ? `Waiting for your connection${u.done ? `, ${up}` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : up }; }),
+  }), does); return <>{chat.sheet}</>;
+}

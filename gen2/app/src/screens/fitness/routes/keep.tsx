@@ -14,7 +14,8 @@ interface Of { id: string; title: string; line: Line }
 const about = (bytes: number) => `About ${sizeName(Math.max(1, Math.round(bytes / 1e6)) * 1e6)}`;
 /** `had`: there's one here already, that was being fetched afresh. */
 const wrong = (e: NonNullable<GoingMap['error']>, had = false) => e === 'full' ? 'There isn’t room on this device for this map. Take another off, or make some room, then try again.' : e === 'large' ? 'This route’s too long to keep a map of on this device.' : e === 'down' || online.value ? `The map isn’t answering, so ${had ? 'the one here is still the last one' : 'it isn’t all here yet'}. Try again in a few minutes.` : `The connection went, so ${had ? 'the map here is still the last one' : 'the map isn’t all here yet'}. It carries on once you’re connected.`;
-const stop = (id: string) => { maps.stop(id); say('Stopped. None of it was kept'); }, takeOff = (id: string, title: string) => { void maps.takeOff(id).then(() => say(`The map of “${title}” is off this device`)); };
+const stop = (id: string) => { maps.stop(id); say('Stopped. None of it was kept'); };
+export const takeOff = (id: string, title: string) => { void maps.takeOff(id).then(() => say(`The map of “${title}” is off this device`)); };
 
 function Going({ id, going, about: of }: { id: string; going: GoingMap; about: number }) {
   const again = !!maps.rows.value?.get(id)?.whole; return <Stack gap={2}><Progress label="Keeping the map" value={going.done} said={going.size ? `${sizeName(going.size)} so far` : about(of)} /><Beside><Button label="Stop keeping the map" onClick={() => { if (again) maps.stop(id); else stop(id); }}>Stop</Button></Beside></Stack>;
@@ -43,9 +44,13 @@ export function MapHere({ id, title, line }: Of) {
   return maps.gone.value.has(id) ? said('The map isn’t on this device any more.', keep('Keep it again'), <Button key="ok" onClick={() => { void maps.takeOff(id); }}>Leave it off</Button>) : null;
 }
 
+/** How much of one is here. */
+export const mapSaid = (r: KeptMap, zone: string, today: string): string => { const g = maps.going.value.get(r.id); return g && !g.error ? `${Math.round(g.done * 100)}% here` : r.whole ? `${sizeName(r.size)}, from ${dateName(dayAt(zone, r.day), today)}` : 'Not all of it’s here'; };
+/** Every map that's here, the last looked at first. (The iPhone app's own page for Storage has them too) */
+export const mapsHere = (): KeptMap[] => [...maps.rows.value?.values() ?? []].sort((a, b) => b.used - a.used);
+export const MAPS_SAID = 'These open with no connection. The one you’ve gone longest without looking at makes room for a new one.';
 /** Every map that's here, for Storage in Settings. Nothing when there are none. */
 export function KeptMaps() {
-  const { zone, today } = useNow(), all = [...maps.rows.value?.values() ?? []].sort((a, b) => b.used - a.used); useEffect(() => { void maps.look().catch(() => {}); }, []); if (!all.length) return null;
-  const said = (r: KeptMap) => { const g = maps.going.value.get(r.id); return g && !g.error ? `${Math.round(g.done * 100)}% here` : r.whole ? `${sizeName(r.size)}, from ${dateName(dayAt(zone, r.day), today)}` : 'Not all of it’s here'; };
-  return <div><Label>Maps on this device</Label><Stack gap={3}><Text live>{`${count(all.length, 'map')}, ${sizeName(maps.size.value)}`}</Text><Rows>{all.map((r) => <Row key={r.id} title={r.title} detail={said(r)} href={`/fitness/routes/${encodeURIComponent(r.id)}`} end={<Button label={`Take off the map of “${r.title}”`} onClick={() => takeOff(r.id, r.title)}>Take off</Button>} />)}</Rows><Text size={2} tone="mut">These open with no connection. The one you’ve gone longest without looking at makes room for a new one.</Text></Stack></div>;
+  const { zone, today } = useNow(), all = mapsHere(); useEffect(() => { void maps.look().catch(() => {}); }, []); if (!all.length) return null;
+  return <div><Label>Maps on this device</Label><Stack gap={3}><Text live>{`${count(all.length, 'map')}, ${sizeName(maps.size.value)}`}</Text><Rows>{all.map((r) => <Row key={r.id} title={r.title} detail={mapSaid(r, zone, today)} href={`/fitness/routes/${encodeURIComponent(r.id)}`} end={<Button label={`Take off the map of “${r.title}”`} onClick={() => takeOff(r.id, r.title)}>Take off</Button>} />)}</Rows><Text size={2} tone="mut">{MAPS_SAID}</Text></Stack></div>;
 }

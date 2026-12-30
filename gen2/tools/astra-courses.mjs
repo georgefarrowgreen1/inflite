@@ -49,5 +49,18 @@ export const courseNames = {
 ${Object.entries(made()).map(([k, [name, kind, climb]]) => `  ${k}: [${q(name)}, ${q(kind)}, ${climb}],`).join('\n')}
 };
 `;
+/** How high each is, start to finish, in whole metres over its lowest: as many places as a hill needs to look like itself across a phone. */
+const PLACES = 64, evenly = (p) => { const low = Math.min(...p.map((x) => x[1])), out = []; for (let i = 0, j = 0; i <= PLACES; i++) { const to = p.at(-1)[0] * i / PLACES; while (j < p.length - 2 && p[j + 1][0] < to) j++; const [a, z] = [p[j], p[j + 1]]; out.push(Math.round(a[1] + (z[1] - a[1]) * Math.min(1, Math.max(0, (to - a[0]) / Math.max(1e-9, z[0] - a[0]))) - low)); } return out; };
+export const hills = () => Object.fromEntries(courseList().map(([key]) => {
+  const i = summits.findIndex((s) => s.key === key); if (i >= 0) { let far = 0; const { line } = summitCourse(i); return [key, evenly(line.map((p, n) => { if (n) far += Math.hypot(p[0] - line[n - 1][0], p[2] - line[n - 1][2]); return [far, p[1]]; }))]; }
+  const { length } = plan(key), st = spawn(key), p = [], step = length / 900; for (let n = 0; n <= 900; n++) { p.push([n * step, at(st).y]); if (n < 900) travel(st, step); } return [key, evenly(p)];
+}));
+export const rising = () => `// Made by tools/astra-courses.mjs from the engine's own roads, and not by hand.
+/** How high each course is, evenly from its start to its finish, in metres over its lowest. The iPhone app's pages for events and times are drawn from it. */
+export const HILLS: Record<string, readonly number[]> = {
+${Object.entries(hills()).map(([k, all]) => `  ${k}: [${all.join(', ')}],`).join('\n')}
+};
+`;
+export const RISING = resolve(import.meta.dirname, '../app/src/native/studio-hills.ts');
 export const NAMES = resolve(import.meta.dirname, '../packages/astra/rules/course-names.js');
-if (import.meta.main) for (const [file, words] of [[FILE, written()], [NAMES, named()]]) { writeFileSync(file, words); console.log(`Wrote ${file}.`); }
+if (import.meta.main) for (const [file, words] of [[FILE, written()], [NAMES, named()], [RISING, rising()]]) { writeFileSync(file, words); console.log(`Wrote ${file}.`); }

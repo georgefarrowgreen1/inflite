@@ -1,14 +1,13 @@
 // Jobs: what an assistant does for someone while they're away. The list, one job, the page where every word of one is read before it's
 // theirs, and what one left for them to keep or not. The assistant keeps the clock and starts it: InFlite only holds the words and what came of them.
 import { useRef, useState } from 'preact/hooks';
-import { Asker, AppMark, Banner, Button, Card, CopyLine, Detail, Field, Glyph, Heed, Label, Line, ReachTick, Row, Rows, Select, Sheet, Stack, Text, Thing, say, type GlyphName } from '@inflite/ui';
+import { Asker, AppMark, Banner, Button, Card, CopyLine, Detail, Field, Glyph, Heed, Label, Line, ReachTick, Row, Rows, Select, Sheet, Stack, Text, Thing, say } from '@inflite/ui';
 import { call, failed, online, refresh, useRoute } from '../data.ts';
 import { go, useTitle, type ScreenProps } from '../router.ts';
 import { approving, undoPlan } from '../parts/acts.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import type { Way } from '../parts/getting-in.ts';
 import { DAYS, STARTS, byLine, calledSaid, cameSaid, clockSaid, everySaid, halves, kept, leftOff, lineFor, mayHave, missedSaid, ranSaid, standsSaid, whenSaid, type Job } from '../parts/jobs-said.ts';
-import { glyphOf } from '../parts/kinds.ts';
 import { LiveOnly } from '../parts/not-kept.tsx';
 import { useNow } from '../parts/now.ts';
 import { Page } from '../parts/page.tsx';
@@ -20,13 +19,12 @@ import { UNSURE, clashSaid } from '../parts/checked-said.ts';
 import { useClashes } from './ask/clashes.ts';
 import { approveAll, type Came } from './ask/together.ts';
 import { isVote } from './ask/votes.ts';
-import { gone, onto } from './ask/leave-out.ts';
-import type { Plan, Step } from './ask/records.ts';
+import { glyphFor, linesOf } from './jobs-left.ts';
 
 const LIST = '/settings/jobs', LONG = 1000, NAME = 60, at = (id: string) => `${LIST}/${id}`, Next = () => <Glyph name="next" />;
 const again = () => refresh((n) => n === 'jobs.list'), useJobs = () => useRoute('jobs.list', {}, { keep: false });
 /** Those that could be given one. */
-function useThose() { const { now } = useNow(), r = useRoute('access.list', {}); return { of: r, all: r.data?.access ?? [], able: (r.data?.access ?? []).filter((w) => mayHave(w, now)) }; }
+export function useThose() { const { now } = useNow(), r = useRoute('access.list', {}); return { of: r, all: r.data?.access ?? [], able: (r.data?.access ?? []).filter((w) => mayHave(w, now)) }; }
 export default function Jobs({ params, query }: ScreenProps) {
   return params.run ? <Left key={params.run} run={params.run} /> : params.job ? <Reading key={params.job + (query.to ?? '')} id={params.job} start={query.start} to={query.to} /> : params.id ? <One key={params.id} id={params.id} /> : <Mine />;
 }
@@ -62,7 +60,7 @@ function Back({ of }: { of: Job[] }) {
 
 /* ---- when it's for ---- */
 type Words = Pick<Job, 'name' | 'say' | 'days' | 'at'>;
-function When({ of, clock, onClose, onDone, doing }: { of: Words; clock: string | null; onClose: () => void; onDone: (to: Pick<Words, 'days' | 'at'>) => void; doing?: ReturnType<typeof useDoing> }) {
+export function When({ of, clock, onClose, onDone, doing }: { of: Words; clock: string | null; onClose: () => void; onDone: (to: Pick<Words, 'days' | 'at'>) => void; doing?: ReturnType<typeof useDoing> }) {
   const [days, pick] = useState(of.days), [time, set] = useState(of.at), ready = days.length > 0 && !!time;
   return <Sheet title="When" onClose={onClose} footer={<Button kind="go" disabled={!ready || !!doing?.busy} onClick={() => onDone({ days: [...days].sort((a, b) => a - b), at: time })}>Done</Button>}><Stack><Line gap={2}>{DAYS.map((name, i) => <Button key={name} pressed={days.includes(i + 1)} onClick={() => pick(days.includes(i + 1) ? days.filter((d) => d !== i + 1) : [...days, i + 1])}>{name}</Button>)}</Line>
     <Field label="At" type="time" value={time} onInput={set} hint={clock ? `This job goes by ${clock}.` : undefined} />{ready && <Text size={2} tone="mut" live>{`${everySaid(days)}, ${time}`}</Text>}{doing && <Foot of={doing} />}</Stack></Sheet>;
@@ -127,18 +125,18 @@ function Its({ of: j }: { of: Job }) {
     {j.runs.length > 0 && <div><Label>{missed ? 'Before that' : 'What came of it'}</Label><Rows>{j.runs.map((r) => <Thing key={r.id} wrap glyph={r.ended ? 'check' : 'clock'} title={ranSaid(r, zone)} detail={cameSaid(r)} {...(r.ended && (r.put || r.note) ? { href: `/ask/left/${r.id}`, end: <Next /> } : {})} />)}</Rows></div>}
     {it?.reach?.acts === 'own' && <Nothing own={it} />}<Button kind="bad" wide onClick={() => set('stop')}>Stop this job</Button>{!open && <Foot of={doing} />}</Stack>
     {open === 'when' ? <When of={j} clock={clock} onClose={shut} onDone={put} doing={doing} /> : open === 'words' ? <Say of={j} onClose={shut} onDone={(x) => put({ say: x })} doing={doing} off={off} />
-      : open === 'who' ? <Sheet title="Who does it" onClose={shut} footer={<Button onClick={shut}>Close</Button>}><Stack>{others.length ? <><Text>You’ll read the job again first, with what that one can see.</Text><Rows>{others.map((x) => <Row key={x.id} wrap lead={<AppMark name={x.name} known={!!x.known} />} title={calledSaid({ name: x.name, known: !!x.known })} detail={x.id === j.app?.id ? 'It had this before' : undefined} end={<Next />} href={`/ask/job/${j.id}?to=${encodeURIComponent(x.id)}`} />)}</Rows></> : <Text>{on ? 'It’s the only assistant you have that can.' : 'None of your assistants can do this yet.'}</Text>}<Button href="/settings/assistants" wide>Connect another</Button></Stack></Sheet>
+      : open === 'who' ? <Who of={j} others={others} onClose={shut} />
         : open === 'stop' && <Sheet title={`Stop “${j.name}”?`} onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" disabled={off} onClick={() => run(() => call('jobs.end', { params: { id: j.id } }), () => { go(LIST, { replace: true }); say('Stopped'); })}>Stop it</Button></>}><Stack><Text>{`It’s taken off your list, and ${name} can’t start it again. ${on ? `Turn it off in ${name} too, or it’ll go on trying.` : ''}`}</Text><Foot of={doing} /></Stack></Sheet>}</Detail>;
 }
-function Say({ of, onClose, onDone, doing, off }: { of: Job; onClose: () => void; onDone: (say: string) => void; doing: ReturnType<typeof useDoing>; off: boolean }) {
+/** Who else could do it. Pressing one leads to the page where all of it's read again, and nothing's given until they say so there. */
+export function Who({ of: j, others, onClose }: { of: Job; others: Way[]; onClose: () => void }) {
+  return <Sheet title="Who does it" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}><Stack>{others.length ? <><Text>You’ll read the job again first, with what that one can see.</Text><Rows>{others.map((x) => <Row key={x.id} wrap lead={<AppMark name={x.name} known={!!x.known} />} title={calledSaid({ name: x.name, known: !!x.known })} detail={x.id === j.app?.id ? 'It had this before' : undefined} end={<Next />} href={`/ask/job/${j.id}?to=${encodeURIComponent(x.id)}`} />)}</Rows></> : <Text>{j.state === 'on' ? 'It’s the only assistant you have that can.' : 'None of your assistants can do this yet.'}</Text>}<Button href="/settings/assistants" wide>Connect another</Button></Stack></Sheet>;
+}
+export function Say({ of, onClose, onDone, doing, off }: { of: Job; onClose: () => void; onDone: (say: string) => void; doing: ReturnType<typeof useDoing>; off: boolean }) {
   const [words, set] = useState(of.say); return <Sheet title="What to do" onClose={onClose} footer={<Button kind="go" disabled={off || !words.trim()} onClick={() => onDone(words.trim())}>Save</Button>}><Stack>{of.by && <Text size={2} tone="mut">{`${calledSaid(of.by)} wrote this first.${of.by.mailed ? ' It has been able to read Mail, so it could have come from an email.' : ''}`}</Text>}<Field label="What to do" rows={8} maxLength={LONG} value={words} onInput={set} /><Foot of={doing} /></Stack></Sheet>;
 }
 
 /* ---- what one left ---- */
-const DOES: Partial<Record<Step['do'], GlyphName>> = { remove: 'bin', draft: 'mail', 'move-session': 'fitness', training: 'fitness', rsvp: 'check', change: 'edit' };
-const glyphFor = (s: Step): GlyphName => s.do === 'create' && s.item ? glyphOf(s.item as Parameters<typeof glyphOf>[0]) : DOES[s.do] ?? 'edit';
-/** Which plans of a run's are still to be answered, and what each line of theirs is. A line whose time has gone can't be kept, so it isn't ticked. */
-const linesOf = (plans: Plan[], clock: { now: number; zone: string; today: string }) => plans.flatMap((p) => (p.steps as Step[]).map((s) => ({ id: `${p.id}/${s.id}`, about: onto(s) && `${onto(s)}`, step: s, over: gone(s, Date.parse(p.created), clock) })));
 function Left({ run: id }: { run: string }) {
   const jobs = useJobs(), plans = useRoute('plans.list', {}, { hold: true }), clock = useNow(), j = jobs.data?.jobs.find((x) => x.runs.some((r) => r.id === id)), r = j?.runs.find((x) => x.id === id), its = plans.data?.plans.filter((p) => p.run === id), left = its?.filter((p) => p.state === 'proposed') ?? [], /** who one of these is put to is chosen on its own page */ votes = left.filter(isVote), open = left.filter((p) => !isVote(p)), hidden = useClashes(open.filter((p) => p.from)), [unticked, leave] = useState<string[]>([]), shown = useRef<string[] | null>(null), [came, had] = useState<Came[] | null>(null), { doing, off: cut, run } = useDo();
   const app = j?.app && r ? calledSaid(j.app) : its?.find((p) => p.from)?.from?.name, whose = app ?? 'The assistant', title = 'Left for you', lines = linesOf(open, clock), off = leftOff(lines, shown.current, unticked), on = lines.filter((l) => !l.over && !off.includes(l.id)), lead = byLine({ name: j?.name, app }, r ?? (its?.[0] && { started: its[0].created }), clock), last = { href: j ? at(j.id) : LIST, said: j ? 'See this job' : 'See your jobs' };

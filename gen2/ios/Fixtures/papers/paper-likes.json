@@ -1,0 +1,231 @@
+{
+ "at": "/settings/likes",
+ "title": "What Ask knows",
+ "says": "Every assistant you let in is told. Take any away.",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "add",
+   "k": "jot",
+   "hint": "I like …",
+   "send": "Add it",
+   "note": "Every assistant you let in can read it, so leave out anything private.",
+   "most": 200
+  },
+  {
+   "id": "times",
+   "k": "likes",
+   "title": "Your days",
+   "rows": [
+    {
+     "id": "before",
+     "words": [
+      {
+       "t": "Nothing before "
+      },
+      {
+       "t": "08:00",
+       "on": true
+      }
+     ],
+     "press": "before",
+     "away": {
+      "id": "away:before",
+      "label": "Take away: Nothing before 08:00",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "room",
+     "words": [
+      {
+       "t": "15 minutes",
+       "on": true
+      },
+      {
+       "t": " between things"
+      }
+     ],
+     "press": "room",
+     "away": {
+      "id": "away:room",
+      "label": "Take away: 15 minutes between things",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "clear:7:18:00:22:00",
+     "words": [
+      {
+       "t": "Keep "
+      },
+      {
+       "t": "Sunday evenings",
+       "on": true
+      },
+      {
+       "t": " clear"
+      }
+     ],
+     "press": "clear",
+     "away": {
+      "id": "away:clear:7:18:00:22:00",
+      "label": "Take away: Keep Sunday evenings clear",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "clear:12345:12:30:13:15",
+     "words": [
+      {
+       "t": "Keep clear "
+      },
+      {
+       "t": "weekdays, 12:30 to 13:15",
+       "on": true
+      }
+     ],
+     "press": "clear",
+     "away": {
+      "id": "away:clear:12345:12:30:13:15",
+      "label": "Take away: Keep clear weekdays, 12:30 to 13:15",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "clear",
+     "words": [
+      {
+       "t": "Another time to keep clear"
+      }
+     ],
+     "none": "",
+     "press": "clear"
+    }
+   ],
+   "foot": "InFlite checks these itself."
+  },
+  {
+   "id": "words",
+   "k": "likes",
+   "title": "In your words",
+   "rows": [
+    {
+     "id": "word:lik_1",
+     "words": [
+      {
+       "t": "Nothing before "
+      },
+      {
+       "t": "nine",
+       "on": true
+      },
+      {
+       "t": " on a "
+      },
+      {
+       "t": "Monday",
+       "on": true
+      }
+     ],
+     "press": "word:lik_1",
+     "away": {
+      "id": "away:word:lik_1",
+      "label": "Take away: Nothing before nine on a Monday",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "word:lik_2",
+     "words": [
+      {
+       "t": "Long rides on a "
+      },
+      {
+       "t": "Saturday",
+       "on": true
+      }
+     ],
+     "press": "word:lik_2",
+     "away": {
+      "id": "away:word:lik_2",
+      "label": "Take away: Long rides on a Saturday",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "word:lik_3",
+     "words": [
+      {
+       "t": "Never on the main road"
+      }
+     ],
+     "press": "word:lik_3",
+     "away": {
+      "id": "away:word:lik_3",
+      "label": "Take away: Never on the main road",
+      "glyph": "close",
+      "kind": "danger",
+      "sure": {
+       "title": "Take this away?",
+       "detail": "“Never on the main road”",
+       "label": "Take it away"
+      }
+     },
+     "detail": "Claude suggested it, and you said yes"
+    }
+   ]
+  },
+  {
+   "id": "waiting",
+   "k": "asked",
+   "title": "Asked, not yet kept",
+   "rows": [
+    {
+     "id": "lik_9",
+     "words": [
+      {
+       "t": "Prefers the window seat"
+      }
+     ],
+     "says": "Claude suggested it, at 08:12.",
+     "told": "Every assistant you let in will be told this, now and later.",
+     "href": "/ask/like/lik_9",
+     "acts": [
+      {
+       "id": "yes:lik_9",
+       "label": "Yes, keep it"
+      },
+      {
+       "id": "no:lik_9",
+       "label": "No"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "never",
+   "k": "say",
+   "quiet": true,
+   "size": 2,
+   "text": "These say what you like. They never let an assistant do more. That’s in What can get in.",
+   "runs": [
+    {
+     "t": "These say what you like. They never let an assistant do more. That’s in "
+    },
+    {
+     "t": "What can get in",
+     "href": "/settings/access"
+    },
+    {
+     "t": "."
+    }
+   ]
+  }
+ ]
+}

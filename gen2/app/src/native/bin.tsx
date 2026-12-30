@@ -1,6 +1,43 @@
-// The bin, for the app to draw.
-import type { Maker } from './made.ts';
-import { Not } from './wires.tsx';
+// The bin, for the app to draw. It asks for what the web's own page does (../screens/library/bin.tsx), puts back and removes for good as it does, and opens its sheets.
+import { useEffect, useMemo, useState } from 'preact/hooks'; import { say as pass } from '@inflite/ui'; import type { AnswerOf } from '@inflite/contract';
+import { me, online, useRoute } from '../data.ts'; import { SORTS, backSaid, calledIn, inOrder, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, sortOf, together, type Gone, type Sort } from '../parts/bin.ts';
+import { useMayMail } from '../parts/may-mail.tsx'; import { useNow } from '../parts/now.ts'; import { useSettled } from '../parts/pick.tsx'; import { each, putBack } from '../parts/put-back.ts'; import { useSpaces } from '../parts/where.tsx'; import { count } from '../parts/words.ts'; import { go } from '../router.ts';
+import { EmptySheet, OneSheet, SureSheet, areas, forGood, isMine, its, letters, opensAt, things } from '../screens/library/bin.tsx';
+import { backId, binPaper, openId } from './bin-paper.ts'; import { missing, older } from './bits.ts'; import type { Does, Maker, MakerProps } from './made.ts'; import { AGAIN, lost } from './page-bits.ts'; import { Not, sheet, tried, usePages, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = (p) => <Not say={p.say} wait={false} />;
+const Page: Maker = (p) => { const { kind, ...rest } = p.query; return !me.value || Object.keys(rest).length || kind !== undefined && !sortOf(kind) ? <Not say={p.say} wait={false} /> : <All key={kind ?? ''} {...p} />; };
 export default Page;
+type Things = AnswerOf<'bin.list'>; type Letters = AnswerOf<'mail.list'>;
+/** How long one part of it's waited for before the other's shown without it. */
+const LATE = 2500;
+function All({ at, query, say }: MakerProps) {
+  const mails = useMayMail(), asks = sortOf(query.kind), sort = !mails && asks === 'mail' ? undefined : asks, [q, setQ] = useState(''), words = useSettled(q.trim().slice(0, 100)), on = online.value, finds = on ? words : '', { nameOf } = useSpaces(), clock = useNow(), { zone, now } = clock, around = { zone, now, placeOf: nameOf }, shell = useShellSaid(at);
+  const kind = sort && sort !== 'mail' ? sort : undefined, ask = { ...(kind ? { kind } : {}), ...(finds ? { q: finds } : {}) }, key = `${sort ?? ''} ${finds}`, o = { hold: true, keep: !finds }, base = useRoute('bin.list', { query: {} }), own = its(useRoute('bin.list', sort === 'mail' ? null : { query: ask }, o)), b = its(useRoute('mail.list', !mails || kind ? null : { query: { box: 'bin', ...(finds ? { q: finds } : {}) } }, o));
+  // (with no connection, a sort that was never opened here is in the whole of it, which may have been)
+  const a = !on && kind && base.data && base.at > own.at ? { ...base, data: { ...base.data, items: base.data.items.filter((row) => itsKind({ of: 'thing', row }) === kind) } } : own, asked = [...(sort === 'mail' ? [] : [a]), ...(!mails || kind ? [] : [b])];
+  const as = usePages<Things>(sort === 'mail' ? null : a.data?.next, (x) => x.next, (cursor) => useRoute('bin.list', { query: { ...ask, cursor } }, o), `things ${key}`), bs = usePages<Letters>(!mails || kind ? null : b.data?.next, (x) => x.next, (cursor) => useRoute('mail.list', { query: { box: 'bin', ...(finds ? { q: finds } : {}), cursor } }, o), `letters ${key}`);
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set()), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [late, setLate] = useState(false); useEffect(() => { setLate(false); const t = setTimeout(() => setLate(true), LATE); return () => clearTimeout(t); }, [key]);
+  const { rows, next } = useMemo(() => {
+    const all = [...(sort !== 'mail' && a.data ? [{ of: as, rows: things([...a.data.items, ...as.pages.flatMap((x) => x.items)]), next: as.more }] : []), ...(mails && !kind && b.data ? [{ of: bs, rows: letters([...b.data.threads, ...bs.pages.flatMap((x) => x.threads)]), next: bs.more }] : [])], r = inOrder(all);
+    return { rows: r.rows.filter((g) => !done.has(keyOf(g)) && (!words || finds || looksFor(words)(g))), next: r.more.map((i) => all[i]!.of) };
+  }, [a.data, b.data, as.pages.length, bs.pages.length, as.more, bs.more, done, key, words]);
+  const some = chosen ? rows.filter((g) => chosen.has(keyOf(g))) : [], waits = asked.filter((x) => x.data === undefined && x.waiting), gone = asked.filter((x) => x.data === undefined && !x.waiting && x.error), ready = waits.length < asked.length && gone.length < asked.length && (!waits.length || late);
+
+  const left = (of: Gone[]) => { setDone((was) => new Set([...was, ...of.map(keyOf)])); choose(null); void areas(...new Set(of.map((g) => g.of === 'letter' ? 'mail' as const : 'core' as const))); };
+  const back = async (of: Gone[]) => {
+    const all = await putBack(of), ok = all.filter((x) => !x.error); if (!ok.length && of.length === 1) throw all[0]!.error; if (ok.length) left(ok.map((x) => x.g));
+    if (of.length === 1) { const { g, got } = all[0]!; pass(backSaid(g, got!, around), () => go(opensAt(g)), 'Open it'); } else pass(manyBackSaid(ok.length, ok.filter((x) => (x.got as { folder?: boolean }).folder === false).map((x) => x.g), all.length - ok.length, all.find((x) => x.error)?.error?.message));
+  };
+  const erase = async (of: Gone[]) => { const all = await each(of, forGood), ok = all.filter((x) => !x.error); if (!ok.length) throw all[0]!.error; left(ok.map((x) => x.g)); pass(of.length === 1 ? `${calledIn(of[0]!)} is gone for good.` : `${count(ok.length, 'thing')} ${ok.length === 1 ? 'is' : 'are'} gone for good.${ok.length < all.length ? ` ${all.length - ok.length} couldn’t be removed. ${all.find((x) => x.error)!.error!.message}` : ''}`); };
+  const sure = (of: Gone[]) => sheet((shut) => <SureSheet of={of} erase={async (x) => { await erase(x); shut(); }} onClose={shut} />);
+  const one = (g: Gone) => sheet((shut) => <OneSheet g={g} with={together(rows, g)} says={leftSaid(g, around)} back={async (x) => { await back(x); shut(); }} onSure={() => sure([g])} onClose={shut} />), turn = (g: Gone) => { const to = new Set(chosen); if (!to.delete(keyOf(g))) to.add(keyOf(g)); choose(to); }, to = (k?: string) => go(`/bin${k && k !== 'all' ? `?kind=${k}` : ''}`, { replace: true });
+  const does: Does = { find: (v) => setQ(v ?? ''), sort: (v) => { if (v && v !== (sort ?? 'all')) to(v); }, every: () => to(), more: () => next.forEach((x) => x.on()), empty: () => sheet((shut) => <EmptySheet mails={mails} onClose={shut} />), choose: () => choose(chosen ? null : new Set()), all: () => choose(new Set(some.length === rows.length ? [] : rows.map(keyOf))), back: () => some.length ? tried(() => back(some)) : undefined, erase: () => some.some(isMine) ? sure(some) : undefined, [AGAIN]: () => Promise.all(asked.filter((x) => x.error).map((x) => x.refresh())),
+    ...Object.fromEntries(rows.flatMap((g) => [[openId(g), () => chosen ? turn(g) : one(g)], [backId(g), () => tried(() => back([g]))]])) };
+  const kinds = base.data?.kinds ?? [], sorts = (Object.keys(SORTS) as Sort[]).flatMap((id): { id: Sort; n?: number }[] => { const n = kinds.find((x) => x.kind === id)?.count; return id === 'mail' ? mails ? [{ id, ...(!sort && !finds && b.data?.count ? { n: b.data.count } : {}) }] : [] : n || id === 'file' || id === sort ? [{ id, ...(n ? { n } : {}) }] : []; });
+  // (one of the two being down never hides the other)
+  const what = (x: typeof asked[number]) => x === b ? 'The mail that’s in the Bin' : mails ? 'What’s in the Bin besides mail' : 'What’s in the Bin', said = ready ? gone.map((x, i) => ({ id: `lost:${i}`, title: x.error!.code === 'offline' && !on ? `${what(x)} hasn’t been opened on this device before, so it isn’t shown.` : `${what(x)} couldn’t be opened. ${x.error!.message}`, glyph: 'cloud', tone: 'late' as const, acts: [{ id: AGAIN, label: 'Try again' }] })) : [], stale = asked.find((x) => x.data !== undefined && x.error);
+  usePaper(say, gone.length === asked.length ? lost('The Bin', gone[0]!.error!, on, { up: { href: '/library', label: 'Library' } }) : !ready ? undefined : binPaper({
+    rows, around, ...(sort ? { sort } : {}), sorts, q, words, all: kinds.reduce((n, k) => n + k.count, 0) + (b.data?.threads.length ?? 0), more: next.length > 0, busy: next.some((x) => x.busy), stuck: next.map((x) => x.error).find(Boolean) ?? '', ...(waits.length ? { waiting: waits[0] === b ? 'Opening the mail that’s in it' : 'Opening the rest' } : {}), chosen, mine: some.some(isMine), off: !on,
+    notes: [...shell, ...(stale ? older(stale, on, clock) : []), ...(said.length ? [{ id: 'lost', k: 'list' as const, rows: said }] : []), ...(on && b.data && !kind ? missing(b.data.missing) : [])],
+  }), does); return <>{as.draws}{bs.draws}</>;
+}

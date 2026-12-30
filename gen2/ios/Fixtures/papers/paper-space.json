@@ -1,0 +1,171 @@
+{
+ "at": "/space/spc_home",
+ "title": "Home",
+ "says": "You, Tom and Priya",
+ "look": "plain",
+ "hero": {
+  "sort": "mail",
+  "glyph": "home",
+  "faces": [
+   {
+    "id": "acc_tom",
+    "name": "Tom Lee"
+   },
+   {
+    "id": "acc_priya",
+    "name": "Priya Shah"
+   }
+  ]
+ },
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "news",
+   "k": "list",
+   "rows": [
+    {
+     "id": "news:jrn_1",
+     "title": "Tom ticked off “Milk”",
+     "detail": "Tom Lee, 20 min ago",
+     "face": {
+      "id": "acc_tom",
+      "name": "Tom Lee"
+     },
+     "href": "/list/itm_1"
+    },
+    {
+     "id": "news:jrn_3",
+     "title": "Priya added “Boiler service”",
+     "detail": "Priya Shah, at 06:41",
+     "face": {
+      "id": "acc_priya",
+      "name": "Priya Shah"
+     },
+     "href": "/item/itm_6"
+    }
+   ],
+   "title": "Since you last looked"
+  },
+  {
+   "id": "kept",
+   "k": "within",
+   "title": "In here",
+   "items": [
+    {
+     "id": "itm_1",
+     "name": "Shopping",
+     "says": "6 left",
+     "glyph": "list",
+     "href": "/list/itm_1"
+    },
+    {
+     "id": "itm_2",
+     "name": "Kitchen",
+     "says": "Changed today",
+     "glyph": "note",
+     "href": "/note/itm_2"
+    },
+    {
+     "id": "itm_3",
+     "name": "Boiler warranty",
+     "says": "PDF, 240 KB",
+     "glyph": "file",
+     "href": "/file/itm_3"
+    },
+    {
+     "id": "itm_4",
+     "name": "Round the tarn",
+     "says": "24 km",
+     "glyph": "route",
+     "href": "/fitness/routes/itm_4"
+    }
+   ],
+   "end": {
+    "id": "library",
+    "label": "See all of it",
+    "href": "/space/spc_home?show=library"
+   }
+  },
+  {
+   "id": "soon",
+   "k": "list",
+   "rows": [
+    {
+     "id": "soon:2026-12-30:itm_7",
+     "title": "Bins out",
+     "detail": "Today",
+     "glyph": "check",
+     "href": "/item/itm_7",
+     "tick": {
+      "id": "tick:itm_7",
+      "on": false
+     }
+    },
+    {
+     "id": "soon:2027-01-04:itm_6",
+     "title": "Boiler service",
+     "detail": "Monday 4 January, 09:00",
+     "glyph": "day",
+     "href": "/item/itm_6"
+    }
+   ],
+   "title": "Coming up",
+   "end": {
+    "id": "calendar",
+    "label": "Open the calendar",
+    "href": "/space/spc_home?show=calendar"
+   }
+  },
+  {
+   "id": "who",
+   "k": "list",
+   "rows": [
+    {
+     "id": "who:acc_me",
+     "title": "Amir Khan (you)",
+     "detail": "Runs it",
+     "face": {
+      "id": "acc_me",
+      "name": "Amir Khan"
+     }
+    },
+    {
+     "id": "who:acc_tom",
+     "title": "Tom Lee",
+     "detail": "Can change things",
+     "face": {
+      "id": "acc_tom",
+      "name": "Tom Lee"
+     },
+     "href": "/people/per_tom"
+    },
+    {
+     "id": "who:acc_priya",
+     "title": "Priya Shah",
+     "detail": "Can change things",
+     "face": {
+      "id": "acc_priya",
+      "name": "Priya Shah"
+     },
+     "href": "/people/per_priya"
+    }
+   ],
+   "title": "3 people",
+   "end": {
+    "id": "people",
+    "label": "Invite someone, or change who’s here",
+    "href": "/space/spc_home?show=people"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add to Home",
+   "glyph": "plus"
+  }
+ ]
+}

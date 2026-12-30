@@ -14,7 +14,12 @@ struct OverSheet: View {
   private var all: CGFloat { tall + head + foot }
   private var isMenu: Bool { paper.menu == true }
 
+  /// Adding something is over the lake; every other sheet’s as tall as what’s in it.
   var body: some View {
+    if let own = paper.adding { LetterAddView(its: own.its, others: paper.parts.filter { $0.id != own.id }, begins: paper.focus == own.its.say.id) } else { usual }
+  }
+
+  @ViewBuilder private var usual: some View {
     let its = isMenu ? nil : FootActs(paper.parts, sheet: true)
     VStack(spacing: 0) {
       if !paper.title.isEmpty || !isMenu { top }

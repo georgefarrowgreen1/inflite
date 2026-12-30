@@ -1,0 +1,142 @@
+{
+ "at": "/settings/look",
+ "title": "Look and icon",
+ "look": "plain",
+ "up": {
+  "href": "/settings",
+  "label": "Settings"
+ },
+ "parts": [
+  {
+   "id": "theme",
+   "k": "looks",
+   "label": "Light or dark",
+   "on": "auto",
+   "items": [
+    {
+     "id": "light",
+     "label": "Light"
+    },
+    {
+     "id": "dark",
+     "label": "Dark"
+    },
+    {
+     "id": "auto",
+     "label": "Automatic"
+    }
+   ]
+  },
+  {
+   "id": "follows",
+   "k": "say",
+   "text": "Automatic follows this iPhone. Text follows the size you’ve chosen in its settings.",
+   "quiet": true
+  },
+  {
+   "id": "icon",
+   "k": "icons",
+   "title": "Icon",
+   "on": "porcelain",
+   "items": [
+    {
+     "id": "porcelain",
+     "label": "Porcelain"
+    },
+    {
+     "id": "daybreak",
+     "label": "Daybreak"
+    },
+    {
+     "id": "petal",
+     "label": "Petal"
+    }
+   ]
+  },
+  {
+   "id": "units",
+   "k": "set",
+   "title": "Units",
+   "says": "Everywhere in InFlite, on all your devices.",
+   "rows": [
+    {
+     "id": "temp",
+     "title": "Temperature",
+     "pick": {
+      "id": "unit:temp",
+      "on": "c",
+      "items": [
+       {
+        "id": "c",
+        "label": "Celsius"
+       },
+       {
+        "id": "f",
+        "label": "Fahrenheit"
+       }
+      ]
+     }
+    },
+    {
+     "id": "distance",
+     "title": "Distance",
+     "pick": {
+      "id": "unit:distance",
+      "on": "km",
+      "items": [
+       {
+        "id": "km",
+        "label": "Kilometres"
+       },
+       {
+        "id": "mi",
+        "label": "Miles"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "today",
+   "k": "set",
+   "rows": [
+    {
+     "id": "shows",
+     "title": "What Today shows",
+     "detail": "Everything",
+     "press": "shows"
+    }
+   ]
+  },
+  {
+   "id": "beside",
+   "k": "list",
+   "rows": [
+    {
+     "id": "in:weather",
+     "title": "Weather",
+     "turn": {
+      "id": "pin:weather",
+      "on": true
+     }
+    },
+    {
+     "id": "in:astra",
+     "title": "Astra",
+     "turn": {
+      "id": "pin:astra",
+      "on": false
+     }
+    }
+   ],
+   "fold": "Beside the places"
+  },
+  {
+   "id": "wide",
+   "k": "say",
+   "text": "On a wide screen, these are in the bar on the left.",
+   "quiet": true
+  }
+ ]
+}
