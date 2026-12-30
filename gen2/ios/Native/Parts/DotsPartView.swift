@@ -6,7 +6,7 @@ struct DotsPartView: View {
   @State private var picked: Int?
   @State private var began: Int?
   @State private var wide: CGFloat = 1
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ part: DotsPart) { self.part = part }

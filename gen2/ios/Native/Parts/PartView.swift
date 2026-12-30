@@ -77,7 +77,7 @@ struct PartTitle: View {
 /// Words with nothing behind them but the lake: white over the picture, as a page’s title is, and the page’s own ink once its frost is up.
 private struct OnLake: ViewModifier {
   let quiet: Bool
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.paperLook) private var look
   @Environment(\.onCard) private var onCard
   @Environment(\.colorScheme) private var scheme
@@ -200,7 +200,7 @@ struct ChoosePartView: View {
   private let id: String
   /// What’s just been chosen, until the page says so itself.
   @State private var mine: String?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
 
   init(_ part: ChoosePart, id: String) {

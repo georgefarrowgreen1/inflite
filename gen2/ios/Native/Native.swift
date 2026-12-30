@@ -1,9 +1,13 @@
+import Observation
 import SwiftUI
 import UIKit
 
 /// The app’s own pages: which one shows, what’s on each, and what’s pressed. The web page is always where they are, and says so:
 /// this only draws it, and tells it what’s done. NATIVE.md has the rules.
-@MainActor final class Native: ObservableObject {
+///
+/// A view is drawn again only when something it read here changes: a row that only presses reads nothing, and a face reads its own picture. So
+/// anything that changes often and isn’t drawn is marked as not watched.
+@MainActor @Observable final class Native {
   static let shared = Native()
 
   struct Said: Equatable {
@@ -12,30 +16,34 @@ import UIKit
   }
 
   /// Where the page is.
-  @Published private(set) var path = "/"
+  private(set) var path = "/"
   /// What’s on each page they’ve been to since it was opened.
-  @Published private(set) var papers: [String: Paper] = [:]
+  private(set) var papers: [String: Paper] = [:]
   /// Told in passing, over whatever shows, with a way to undo it.
-  @Published var said: Said?
-  @Published private(set) var pictures: [String: UIImage] = [:]
-  @Published private(set) var isOn: Bool
+  var said: Said?
+  /// Each picture is watched by itself: one that comes is drawn where it’s shown, and nowhere else.
+  @MainActor @Observable fileprivate final class Pic { var image: UIImage? }
+  @ObservationIgnored private var pics: [String: Pic] = [:]
+  private(set) var isOn: Bool
   /// The web page that shows is see-through, for the lake and its frost to be behind that too.
-  @Published private(set) var isClear = false
+  private(set) var isClear = false
   /// The way in, for as long as nobody’s signed in and the page is there. It’s over everything else, whatever the path.
-  @Published private(set) var wayIn: Paper?
+  private(set) var wayIn: Paper?
   /// What’s open over the page: a sheet, a question or a menu. While there’s one, it’s what’s pressed.
-  @Published private(set) var over: Paper?
+  private(set) var over: Paper?
   /// The page has said where it is since it was loaded, so what’s there is known.
-  @Published private(set) var hasSpoken = false
+  private(set) var hasSpoken = false
   /// The lake they came in by, for the steps after it.
   private(set) var lakeIn: Scene?
   /// Whose papers these are.
   private(set) var whose: String?
   private var without: Set<String> = []
   /// Where the web page is, and where it’s been asked to go and hasn’t yet: this goes there at once, and is told if it couldn’t.
-  private var web = "/"
-  private var heading: [String] = []
-  private var headed = 0
+  @ObservationIgnored private var web = "/"
+  @ObservationIgnored private var heading: [String] = []
+  @ObservationIgnored private var headed = 0
+  /// What was pressed before the page was there to hear it. It’s told as soon as it is.
+  @ObservationIgnored private var early: [FromApp] = []
 
   private static let kept = "native.off"
 
@@ -50,8 +58,15 @@ import UIKit
 
   func at(_ path: String, clear: Bool? = nil) {
     if let clear, clear != isClear { isClear = clear }
-    if !hasSpoken { hasSpoken = true }
+    let isFirst = !hasSpoken
+    if isFirst { hasSpoken = true }
     web = path
+    if isFirst, !early.isEmpty {
+      let waiting = early
+      early = []
+      for one in waiting { Web.shared.tell(one) }
+      if !heading.isEmpty, heading.last != path { return waits() }
+    }
     if let its = heading.firstIndex(of: path) {
       // (on its way through, if they’ve pressed something else since)
       heading.removeSubrange(...its)
@@ -64,15 +79,36 @@ import UIKit
   /// Shown at once, before the web page gets there. If it never does, this comes back to where it is.
   private func head(_ to: String) {
     heading.append(to)
+    if path != to { path = to }
+    // (while the web page is still opening it hasn’t been told, so there’s nothing to be late yet)
+    if hasSpoken { waits() }
+  }
+  private func waits() {
     headed += 1
     let mine = headed
-    if path != to { path = to }
     Task { @MainActor [weak self] in
       try? await Task.sleep(nanoseconds: 2_500_000_000)
       guard let self, self.headed == mine, !self.heading.isEmpty else { return }
       self.heading = []
       if self.path != self.web { self.path = self.web }
     }
+  }
+  private func tell(_ what: FromApp) {
+    if hasSpoken { return Web.shared.tell(what) }
+    // (typing says the whole of it each time, so a few are enough)
+    if early.count >= 8 { early.removeFirst() }
+    early.append(what)
+  }
+  /// The app’s just been opened, and this is how Today was left.
+  func open(on paper: Paper, whose account: String) {
+    guard isOn, whose == nil, papers.isEmpty else { return }
+    whose = account
+    papers = [paper.at: paper]
+  }
+  /// Opened by a link, before the web page is there: it’s on its way to that, and not to Today.
+  func leads(to path: String) {
+    guard isOn, !hasSpoken, whose != nil, NativePaths.has(path), path != self.path else { return }
+    self.path = path
   }
   func take(_ paper: Paper) {
     if paper.at == NativePaths.wayIn {
@@ -99,7 +135,32 @@ import UIKit
     without.insert(path)
     papers[path] = nil
   }
-  func take(picture: Data, _ key: String) { if let image = UIImage(data: picture) { pictures[key] = image } }
+
+  // MARK: - Pictures
+
+  private func pic(_ key: String) -> Pic {
+    if let its = pics[key] { return its }
+    let its = Pic()
+    pics[key] = its
+    return its
+  }
+  func picture(_ key: String) -> UIImage? { pic(key).image }
+  /// It’s unpacked here and not as it’s first drawn, which would hold up whatever’s moving.
+  func take(picture: Data, _ key: String) {
+    let its = pic(key)
+    Task { @MainActor in
+      let image = await Self.unpacked(picture)
+      // (someone else, by now: what it was for has gone)
+      if let image, pics[key] === its { its.image = image }
+    }
+  }
+  /// A very large one is left for the phone to unpack as it’s drawn, and to let go of when it’s short of room.
+  private nonisolated static func unpacked(_ picture: Data) async -> UIImage? {
+    guard let image = UIImage(data: picture) else { return nil }
+    if image.size.width * image.scale * image.size.height * image.scale > 3_000_000 { return image }
+    return await image.byPreparingForDisplay() ?? image
+  }
+
   func use(_ on: Bool) {
     UserDefaults.standard.set(!on, forKey: Self.kept)
     isOn = on
@@ -115,7 +176,11 @@ import UIKit
   /// Someone else, or nobody: nothing of theirs stays.
   func forget(whose now: String? = nil) {
     papers = [:]
-    pictures = [:]
+    for its in pics.values { its.image = nil }
+    pics = [:]
+    early = []
+    Drafts.shared.clear()
+    KeptToday.forget()
     said = nil
     over = nil
     heading = []
@@ -131,16 +196,16 @@ import UIKit
   }
   /// Pressed on the way in, which isn’t at the path the page is.
   func enter(_ act: Act) {
-    if let href = act.href { open(href) } else { Web.shared.tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
+    if let href = act.href { open(href) } else { tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
   }
   /// What’s been written and not said yet, which goes before anything else does.
-  var unsent: (@MainActor () -> Void)?
+  @ObservationIgnored var unsent: (@MainActor () -> Void)?
   func press(_ id: String, value: String? = nil) {
     if let first = unsent {
       unsent = nil
       first()
     }
-    Web.shared.tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value))
+    tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value))
   }
   /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.
   func shut() {
@@ -153,13 +218,13 @@ import UIKit
     // (its own page is shown at once, as it was if they’ve been there before; the web page follows)
     let to = String(href.prefix { $0 != "?" && $0 != "#" })
     if isOn, whose != nil || Gallery.paper != nil, NativePaths.has(to), !without.contains(to), to == href || papers[to] == nil, to != path { head(to) }
-    Web.shared.tell(.go(href))
+    tell(.go(href))
   }
   /// Something that leads somewhere, or is only pressed. In a sheet it’s always the page’s to follow, where it can be pressed.
   func go(_ href: String?, _ id: String?) {
     if let id, over != nil || href == nil { press(id) } else if let href { open(href) }
   }
-  func back() { Web.shared.tell(.back) }
+  func back() { tell(.back) }
   /// Back to a page that’s known: it’s there at once.
   func back(to path: String) {
     head(path)

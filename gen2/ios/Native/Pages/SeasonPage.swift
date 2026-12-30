@@ -6,7 +6,7 @@ struct SeasonPage: View {
   private let paper: Paper
   private let peaks: PeaksPart?
   private let hills: HillsPart?
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
 
   init(_ paper: Paper) {
     var rest = paper, peaks: PeaksPart?, hills: HillsPart?

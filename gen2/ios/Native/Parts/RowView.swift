@@ -30,7 +30,7 @@ extension Glow {
 /// One thing in a list: opened, ticked, switched, or pulled to a side for what’s behind it.
 struct RowView: View {
   private let row: PaperRow
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.arrows) private var arrows

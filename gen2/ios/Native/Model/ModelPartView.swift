@@ -9,7 +9,7 @@ struct ModelPartView: View {
   /// Which way they’re turned here, while it isn’t what the page has.
   @State private var mine: Double?
   @State private var from: Double?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   private var angle: Double { mine ?? part.angle }

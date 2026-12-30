@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 /// What’s being typed in each box, so that it’s still there when they come back to the page. Only in memory, and gone with everything
@@ -6,13 +5,8 @@ import SwiftUI
 @MainActor final class Drafts {
   static let shared = Drafts()
   private var typed: [String: String] = [:]
-  private var ear: AnyCancellable?
 
-  private init() {
-    ear = Native.shared.$papers.sink { [weak self] papers in
-      if papers.isEmpty { MainActor.assumeIsolated { self?.typed = [:] } }
-    }
-  }
+  func clear() { typed = [:] }
 
   subscript(_ key: String) -> String? {
     get { typed[key] }
@@ -34,7 +28,7 @@ struct FieldPartView: View {
   /// How many have been sent, for a tap under the finger each time.
   @State private var sent = 0
   @FocusState private var isIn: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false) {

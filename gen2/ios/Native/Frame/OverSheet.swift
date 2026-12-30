@@ -6,7 +6,7 @@ struct OverSheet: View {
   @State private var tall: CGFloat = 0
   @State private var head: CGFloat = 0
   @State private var foot: CGFloat = 0
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
 
   /// As tall as what’s in it, and never so tall that the page behind is gone.
@@ -104,7 +104,7 @@ private struct MenuRows: View {
 private struct MenuRow: View {
   let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   private var isBad: Bool { act.kind == .danger || act.glyph == "bin" }
 

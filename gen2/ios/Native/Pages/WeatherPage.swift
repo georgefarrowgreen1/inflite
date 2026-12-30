@@ -12,7 +12,7 @@ struct WeatherPage: View {
   private let days: DaysPart?
   private let daysMore: [Act]
   private let rest: [Part]
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.verticalSizeClass) private var tall

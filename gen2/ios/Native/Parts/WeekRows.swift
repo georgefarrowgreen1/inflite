@@ -3,7 +3,7 @@ import SwiftUI
 /// A week, a day to a row: each its own sky along its hours, with what’s on it set out where it comes, and its name and a line under that. Pressed, it opens.
 struct WeekRows: View {
   let part: DaysPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     VStack(spacing: 9) {

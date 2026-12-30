@@ -248,6 +248,10 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
   private static let resting = [
     Look(scale: 1.5, rays: true, rate: 30), Look(scale: 1.5, rays: false, rate: 30), Look(scale: 1.25, rays: false, rate: 30), Look(scale: 1, rays: false, rate: 30),
   ]
+  /// Under frost nothing small can be seen, so a plain one is as good.
+  private static let frosted = Look(scale: 1, rays: false, rate: 30)
+  /// All of it’s under frost, where it can be seen at all.
+  var isFrosted = false { didSet { if isFrosted != oldValue { wake() } } }
   /// Which of those, moving and at rest; when a better one may be tried again; and how many of the best a warm iPhone goes without.
   private var steps = [0, 0]
   private var hold = [0.0, 0.0]
@@ -441,6 +445,7 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
     case 120: link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
     case 60: link.preferredFrameRateRange = CAFrameRateRange(minimum: 48, maximum: 60, preferred: 60)
     case 30: link.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
+    case 20: link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 24, preferred: 20)
     default: link.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
     }
   }
@@ -500,16 +505,17 @@ private final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelega
     last = now
     if going || finger { moved = now }
     let resting = now - moved > 2.5
-    let look = resting ? Self.resting[step(1)] : Self.moving[step(0)]
-    // (rain at thirty a second is a row of dashes)
-    often(resting && ValleyRenderer.falls(state) && look.scale >= 1.5 ? 60 : look.rate)
+    let look = isFrosted ? Self.frosted : resting ? Self.resting[step(1)] : Self.moving[step(0)]
+    // (rain at thirty a second is a row of dashes. Water that nobody’s touched for a while goes a little slower, to spare the battery)
+    let falls = ValleyRenderer.falls(state)
+    often(isFrosted ? 30 : resting && falls && look.scale >= 1.5 ? 60 : resting && !falls && now - moved > 30 ? 20 : look.rate)
     place(canvas)
     if renderer.show(state, shot(canvas, look), on: canvas.picture) {
       stale = false
       canvas.drew(atOnce: false)
       if !going { canvas.owes = false }
     }
-    judge(renderer, resting ? 1 : 0, canvas, now)
+    if !isFrosted { judge(renderer, resting ? 1 : 0, canvas, now) }
   }
 
   private func step(_ which: Int) -> Int { min((which == 0 ? Self.moving : Self.resting).count - 1, max(steps[which], warm)) }

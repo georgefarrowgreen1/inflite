@@ -2,11 +2,19 @@ import Accessibility
 import SwiftUI
 import UIKit
 
+/// The hour as the sun’s dragged, for the pages to hear without being drawn again each time.
+private struct HourEar: View {
+  let hears: (Double?) -> Void
+  @Environment(Stage.self) private var stage
+
+  var body: some View { Color.clear.accessibilityHidden(true).onChange(of: stage.hour) { _, now in hears(now) } }
+}
+
 /// The app’s own pages: the one that shows, the ones behind it, and how one opens out of another. A page opens out of what was touched and closes
 /// back into it; pulled down, in from the edge or pinched, it’s in the hand and can be thrown away. The lake is behind the pages that are over
 /// it, and goes with them. The menu stays where it is.
 struct OwnPages: View {
-  @ObservedObject var native: Native
+  let native: Native
   /// False while the web page shows: they stay ready, and draw nothing.
   let shows: Bool
 
@@ -103,7 +111,7 @@ struct OwnPages: View {
   private var listening: some View {
     GeometryReader { proxy in inHand(Space(proxy)) }
       .background { ClockWords(isOver: shows, isFull: isFull(front), scheme: tone(front)) }
-      .onReceive(stage.$hour) { (hour: Double?) in lights(hour) }
+      .background { HourEar(hears: lights) }
       .onChange(of: native.path) { (_: String, now: String) in follow(now) }
       .onChange(of: paper?.scene, initial: true) { (_: Scene?, now: Scene?) in if let now { heldScene = now } }
   }
@@ -192,7 +200,7 @@ struct OwnPages: View {
     let hasTop = PageTop.has(its, back: hasBack) || !isFull(layer.id)
     return ZStack(alignment: .top) {
       ZStack {
-        if let its { OwnPage(paper: its) } else { ComingPage() }
+        if let its { OwnPage(paper: its).equatable() } else { ComingPage() }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .safeAreaPadding(.top, edges.top + (hasTop ? PageTop.tall : 0))
@@ -522,7 +530,7 @@ private struct TopBar: View {
   let isFull: Bool
   let top: CGFloat
   let back: BackWay?
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -569,7 +577,7 @@ private struct ClockWords: View {
   let isOver: Bool
   let isFull: Bool
   let scheme: ColorScheme
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
 
   private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp && (isFull || stage.hero)) }
 

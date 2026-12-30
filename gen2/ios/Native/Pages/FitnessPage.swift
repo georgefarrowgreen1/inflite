@@ -85,7 +85,7 @@ struct NextUp {
 
 private struct NextView: View {
   let next: NextUp
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -135,7 +135,7 @@ private struct NextLabel: View {
 /// How their body is, a few figures abreast. Their heart beats at its own rate.
 private struct BodyTiles: View {
   let part: TilesPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {

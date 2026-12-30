@@ -9,6 +9,8 @@ struct WebScreen: View {
   var isCovered = false
   /// The lake’s behind it, and seen through it.
   var isClear = false
+  /// It’s been covered for a moment.
+  @State private var isUnder = false
 
   var body: some View {
     ZStack {
@@ -17,6 +19,15 @@ struct WebScreen: View {
         .ignoresSafeArea()
         .allowsHitTesting(!isCovered)
         .accessibilityHidden(web.state != .up || isCovered)
+        // (it goes on running. Once what covers it has come up, there’s no need for the phone to put it together underneath as well. This is
+        // where it lives and not the page itself, which may be on a TV)
+        .opacity(isCovered && isUnder ? 0.01 : 1)
+        .task(id: isCovered) {
+          isUnder = false
+          guard isCovered else { return }
+          try? await Task.sleep(nanoseconds: 700_000_000)
+          if !Task.isCancelled { isUnder = true }
+        }
       switch web.state {
       case .opening: if !isCovered { ProgressView().accessibilityLabel("Opening InFlite") }
       case .trouble(let why): OfflineScreen(why: why, isSeen: !isCovered) { web.again() }
@@ -76,6 +87,7 @@ private struct WebHold: UIViewRepresentable {
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
   func open(_ url: URL) {
     guard let page = AppLink.page(for: url), let parts = URLComponents(url: page, resolvingAgainstBaseURL: true) else { return }
+    Native.shared.leads(to: parts.path)
     guard begun else {
       next = page
       return

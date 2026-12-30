@@ -19,7 +19,7 @@ struct TodayPage: View {
   @State private var holds = false
   /// They’ve turned the wheel, or the sun: until then it’s at rest, wherever that is.
   @State private var moved = false
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type

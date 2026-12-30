@@ -12,7 +12,7 @@ struct TalkPlanView: View {
   @State private var changes = false
   /// How many times it’s been answered, to be felt each time.
   @State private var answered = 0
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
 

@@ -6,7 +6,7 @@ struct Backdrop: View {
   let scene: Scene?
   let look: Paper.Look
   let rests: Bool
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @State private var last: Scene?
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -20,7 +20,7 @@ struct Backdrop: View {
             .opacity(scene == nil ? 0 : 1)
         }
         Dusk(look: look)
-        Frost(look: look, veil: stage.veil)
+        FrostOver(look: look)
       } else { Room.ground }
     }
     .ignoresSafeArea()
@@ -45,6 +45,18 @@ private struct Dusk: View {
         .init(color: night.opacity(0.36 + more), location: 0), .init(color: night.opacity(0.22 + more), location: 0.16), .init(color: night.opacity(more), location: 0.34),
         .init(color: night.opacity(more), location: 1),
       ], startPoint: .top, endPoint: .bottom)
+  }
+}
+
+/// (by itself, so that scrolling draws only this again)
+private struct FrostOver: View {
+  let look: Paper.Look
+  @Environment(Stage.self) private var stage
+
+  var body: some View {
+    Frost(look: look, veil: stage.veil)
+      .onChange(of: stage.veil > 0.97, initial: true) { _, now in ValleyStage.shared.isFrosted = now }
+      .onDisappear { ValleyStage.shared.isFrosted = false }
   }
 }
 

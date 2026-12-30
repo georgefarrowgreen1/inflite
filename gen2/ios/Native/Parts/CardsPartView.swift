@@ -42,7 +42,7 @@ private struct CardView: View {
   let card: CardsPart.Card
   let wide: CGFloat
   let isIn: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
 

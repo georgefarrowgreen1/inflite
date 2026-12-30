@@ -4,12 +4,12 @@ import UIKit
 /// A picture the page has sent, by its key: filling its frame, or nothing until it comes.
 struct Picture: View {
   private let key: String?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   init(_ key: String?) { self.key = key }
 
   var body: some View {
-    if let key, let image = native.pictures[key] {
+    if let key, let image = native.picture(key) {
       Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
     } else {
       Rectangle().fill(Ink.fill).accessibilityHidden(true)
@@ -21,7 +21,7 @@ struct Picture: View {
 struct FaceView: View {
   private let face: Face
   private let size: CGFloat
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   init(_ face: Face, size: CGFloat = 44) {
     self.face = face
@@ -37,7 +37,7 @@ struct FaceView: View {
 
   var body: some View {
     ZStack {
-      if let pic = face.pic, native.pictures[pic] != nil {
+      if let pic = face.pic, native.picture(pic) != nil {
         Picture(pic)
       } else {
         Circle().fill(Glow.face(face.id))
@@ -56,7 +56,7 @@ struct FaceView: View {
 struct Asking: ViewModifier {
   let act: Act
   @Binding var asks: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   func body(content: Content) -> some View {
     content.confirmationDialog(act.sure?.title ?? act.label, isPresented: $asks, titleVisibility: .visible) {
@@ -72,7 +72,7 @@ struct Asking: ViewModifier {
 struct ActButton: View {
   private let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.paperLook) private var look
   @Environment(\.onCard) private var onCard
 
@@ -203,7 +203,7 @@ struct CornerButton: View {
   @State private var asks = false
   /// The one in its menu that asks first.
   @State private var asked: Act?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     if let acts = act.acts, !acts.isEmpty { menu(acts) } else { button }

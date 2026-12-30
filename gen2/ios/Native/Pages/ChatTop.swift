@@ -8,7 +8,7 @@ struct ChatTop: View {
     for part in paper.parts { if case .faces(let its) = part.what, part.id == "who" { return its.items.first } }
     return nil
   }
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   /// What’s at the wider of its two sides, as it’s in the very middle: the back button, or what’s in the corner.

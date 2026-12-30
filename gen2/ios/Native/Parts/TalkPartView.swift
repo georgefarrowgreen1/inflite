@@ -4,7 +4,7 @@ import UIKit
 /// What’s been said, oldest first. It scrolls with whatever it’s in: ChatPage keeps its foot in view.
 struct TalkPartView: View {
   private let part: TalkPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ part: TalkPart) { self.part = part }
@@ -51,7 +51,7 @@ struct TalkPartView: View {
 struct TalkSaidView: View, Equatable {
   let row: TalkRow
   let hasFaces: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.layoutDirection) private var direction
   @Environment(\.accessibilityReduceMotion) private var still
@@ -179,7 +179,7 @@ struct TalkSaidView: View, Equatable {
         native.press("see:\(said.id)")
       } label: { shown.matchedTransitionSource(id: said.id, in: spot) }
         .buttonStyle(Pressing(small: 0.985))
-        .disabled(said.pic.map { native.pictures[$0] == nil } ?? true)
+        .disabled(said.pic.map { native.picture($0) == nil } ?? true)
         .contextMenu { more }
         .accessibilityLabel(text.isEmpty ? row.spoken : "Picture")
         .accessibilityAddTraits(.isImage)
@@ -189,7 +189,7 @@ struct TalkSaidView: View, Equatable {
   /// It opens out of where it is, or only appears.
   @ViewBuilder private var large: some View {
     if let key = said.pic {
-      let its = PicView(key: key, spoken: row.spoken).environmentObject(native)
+      let its = PicView(key: key, spoken: row.spoken).environment(native)
       if still { its } else { its.navigationTransition(.zoom(sourceID: said.id, in: spot)) }
     }
   }
@@ -197,7 +197,7 @@ struct TalkSaidView: View, Equatable {
   /// As it is, within reason. Room’s kept for one that hasn’t come.
   private var pictureSize: CGSize {
     let wide: CGFloat = 236
-    guard let key = said.pic, let image = native.pictures[key], image.size.width > 0, image.size.height > 0 else { return CGSize(width: wide, height: 177) }
+    guard let key = said.pic, let image = native.picture(key), image.size.width > 0, image.size.height > 0 else { return CGSize(width: wide, height: 177) }
     let tall = wide * image.size.height / image.size.width
     return tall > 320 ? CGSize(width: max(140, 320 / tall * wide), height: 320) : CGSize(width: wide, height: max(90, tall))
   }

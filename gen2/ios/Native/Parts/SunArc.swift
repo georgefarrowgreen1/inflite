@@ -27,7 +27,7 @@ struct SunArc: View {
   @State private var spot = SunSpot()
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.pageShows) private var shows
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   /// Room over the top of it, under its lower end for the hour, and at either side of it.
   static let over: CGFloat = 26
@@ -158,7 +158,7 @@ private struct SunWay: Shape {
 /// One of the day’s things, small and round: it opens its page.
 private struct Bead: View {
   let bead: ArcPart.Bead
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button { native.open(bead.href) } label: {

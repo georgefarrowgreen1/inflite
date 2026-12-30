@@ -24,8 +24,8 @@ struct AstraPage: View {
 
 /// Astra has its own worlds, so it’s never the valley: a picture the page sends, or the dark until it comes.
 private struct AstraWorld: View {
-  @EnvironmentObject private var native: Native
-  @EnvironmentObject private var stage: Stage
+  @Environment(Native.self) private var native
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.accessibilityReduceTransparency) private var solid
@@ -33,7 +33,7 @@ private struct AstraWorld: View {
 
   static let night = Color(red: 0.051, green: 0.063, blue: 0.125)
 
-  private var image: UIImage? { solid ? nil : native.pictures["astra:world"] }
+  private var image: UIImage? { solid ? nil : native.picture("astra:world") }
 
   var body: some View {
     let strong = contrast == .increased
@@ -350,7 +350,7 @@ private struct AstraSaid: ViewModifier {
 /// The roads at the next junction. One’s taken already if nothing’s pressed, and it says which.
 private struct AstraRoads: View {
   let part: ListPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   /// What’s just been pressed, shown until the ride says so itself.
   @State private var mine: String?
   /// One junction’s roads have just taken another’s place, maybe under a thumb on its way down: they can’t be pressed for a moment.
@@ -480,7 +480,7 @@ private struct AstraActs: View {
 /// A round one, with its word under it.
 private struct AstraRound: View {
   let act: Act
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     let isGo = act.kind == .go
@@ -512,7 +512,7 @@ private struct AstraHold: View {
   /// The ring’s filling or emptying, so it’s drawn all the while.
   @State private var turns = false
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   private static var now: Double { Date().timeIntervalSinceReferenceDate }
@@ -583,7 +583,7 @@ private struct AstraHold: View {
 private struct AstraAct: View {
   let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   private var front: Color { act.kind == .go ? Glow.onAccent : act.kind == .danger ? Look.bad : Color.white }
   private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 38, style: .continuous) }

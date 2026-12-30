@@ -21,7 +21,7 @@ struct TilesPartView: View {
 /// One of them. It says nothing of itself until the page knows: a name, and no figure.
 private struct TileView: View {
   let tile: TilesPart.Tile
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
 

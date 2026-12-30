@@ -6,13 +6,13 @@ struct PicView: View {
   let key: String
   /// Whose it is, for whoever’s listening.
   let spoken: String
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     ZStack(alignment: .topTrailing) {
       Color.black.ignoresSafeArea()
-      if let image = native.pictures[key] {
+      if let image = native.picture(key) {
         PicZoom(image: image)
           .ignoresSafeArea()
           .accessibilityElement()

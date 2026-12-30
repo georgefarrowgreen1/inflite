@@ -18,7 +18,7 @@ struct LibraryPage: View {
 /// It looks like somewhere to write, and opens where that is.
 private struct FindField: View {
   let act: Act
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button { native.press(act) } label: {

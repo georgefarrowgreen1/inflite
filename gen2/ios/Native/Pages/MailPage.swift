@@ -24,7 +24,7 @@ struct MailPage: View {
 
 private struct LettersView: View {
   let list: ListPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -78,7 +78,7 @@ private struct ThrownRow: View {
   @State private var asking: Act?
   @State private var asks = false
   @State private var pace = Pace()
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   private static let far: CGFloat = 120

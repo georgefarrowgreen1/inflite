@@ -10,7 +10,7 @@ struct WeekHeat: View {
   let open: Int?
   let press: (Int) -> Void
   @State private var seen = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {

@@ -61,7 +61,7 @@ struct PartStack: View {
 
 private struct HeadPartView: View {
   let part: HeadPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.onCard) private var onCard
 
   var body: some View {
@@ -101,7 +101,7 @@ private struct HeadPartView: View {
 struct SmallAct: View {
   let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button {
@@ -128,7 +128,7 @@ struct SmallAct: View {
 /// Words with some of them bold, or leading somewhere.
 struct RunsText: View {
   let part: SayPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   private var font: Font {
     if part.code == true { return .system(.footnote, design: .monospaced) }
@@ -191,7 +191,7 @@ private struct InputPartView: View {
   @State private var echo = Echo()
   @State private var began = false
   @FocusState private var isIn: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.focusOn) private var focusOn
   @Environment(\.isOver) private var isOver
 
@@ -353,7 +353,7 @@ private struct PickPartView: View {
   let part: PickPart
   let id: String
   @State private var mine: String?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.inRows) private var inRows
   @Environment(\.dynamicTypeSize) private var type
 
@@ -436,7 +436,7 @@ private struct SlidePartView: View {
   let part: SlidePart
   let id: String
   @State private var mine: Double?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off) {
@@ -554,7 +554,7 @@ private struct CodePartView: View {
 
 private struct FoldPartView: View {
   let part: FoldPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.onCard) private var onCard
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -571,7 +571,7 @@ private struct FoldPartView: View {
 
 private struct CardPartView: View {
   let part: CardPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.onCard) private var onCard
   private var isPressed: Bool { part.href != nil || part.press != nil }
 

@@ -11,7 +11,7 @@ struct SaidPartView: View {
   @State private var began = false
   /// Where each understood word is written.
   @State private var words: [Int: CGRect] = [:]
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.focusOn) private var focusOn
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -53,7 +53,7 @@ private struct SaidBit: View {
   let from: CGRect?
   @State private var place: CGRect?
   @State private var isThere = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   /// How much larger it’s written up there.

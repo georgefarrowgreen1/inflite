@@ -7,7 +7,7 @@ struct ChartPartView: View {
   let part: ChartPart
   let id: String
   @State private var isLarge = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     ChartMap(part: part, id: id, isLarge: false) { isLarge = true }
@@ -16,7 +16,7 @@ struct ChartPartView: View {
       .fullScreenCover(isPresented: $isLarge) {
         ChartMap(part: part, id: id, isLarge: true) { isLarge = false }
           .ignoresSafeArea(edges: .horizontal)
-          .environmentObject(native)
+          .environment(native)
           .environment(\.paperLook, .full)
           .accessibilityAction(.escape) { isLarge = false }
       }
@@ -51,7 +51,7 @@ private struct ChartMap: View {
   @State private var carry: Carry?
   /// They’ve moved it themselves, so it stays where they’ve put it until something else is asked for.
   @State private var isTheirs = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   private var moves: Bool { isLarge || part.size == "fill" }

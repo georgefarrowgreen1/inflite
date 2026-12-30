@@ -4,9 +4,9 @@ import UIKit
 /// The whole window. The web page is always in it and always running; the app’s own pages go over it where there are any.
 struct NativeScreen: View {
   @ObservedObject private var web: Web
-  @ObservedObject private var native: Native
+  private let native: Native
   /// The page they asked to see all of, or that was too long coming.
-  @State private var whole: String?
+  private var whole: String? { Stage.shared.whole }
   /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
   @State private var began = false
   /// Somebody’s signed in on this phone, as far as it knows before the page says.
@@ -62,15 +62,14 @@ struct NativeScreen: View {
       }
     }
     .sheet(isPresented: Binding(get: { covers && native.over != nil }, set: { if !$0, covers { native.shut() } })) {
-      if let over = native.over { OverSheet(paper: over).environmentObject(native).environmentObject(Stage.shared) }
+      if let over = native.over { OverSheet(paper: over).environment(native).environment(Stage.shared) }
     }
-    .environmentObject(native)
-    .environmentObject(Stage.shared)
+    .environment(native)
+    .environment(Stage.shared)
     .onChange(of: isUnder, initial: true) { _, now in web.clear(now) }
     .animation(.easeInOut(duration: still ? 0.12 : 0.25), value: covers)
     .animation(.easeInOut(duration: 0.25), value: opens)
     .animation(.easeInOut(duration: still ? 0.15 : 0.5), value: wayIn == nil)
-    .onReceive(Stage.shared.$whole) { now in whole = now }
     .onChange(of: covers, initial: true) { _, now in
       if now { began = true }
       // (a field in the one that’s going keeps the keyboard up otherwise)
@@ -121,7 +120,7 @@ private struct StatusSky: View {
 /// One made-up page, by itself.
 private struct GalleryScreen: View {
   let paper: Paper
-  @ObservedObject var native: Native
+  let native: Native
   @State private var isReady = false
 
   var body: some View {
@@ -133,10 +132,10 @@ private struct GalleryScreen: View {
       #endif
     }
     .sheet(isPresented: Binding(get: { native.over != nil }, set: { if !$0 { native.shut() } })) {
-      if let over = native.over { OverSheet(paper: over).environmentObject(native).environmentObject(Stage.shared) }
+      if let over = native.over { OverSheet(paper: over).environment(native).environment(Stage.shared) }
     }
-    .environmentObject(native)
-    .environmentObject(Stage.shared)
+    .environment(native)
+    .environment(Stage.shared)
     .onAppear {
       // (what’s over a page has one under it)
       if paper.at == NativePaths.over { native.at("/library") } else { native.at(paper.at) }

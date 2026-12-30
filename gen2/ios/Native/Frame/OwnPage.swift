@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Which page draws a paper, by its path.
-struct OwnPage: View {
+struct OwnPage: View, Equatable {
   let paper: Paper
 
   /// The ones that are laid over the whole valley are laid out the usual way without it.

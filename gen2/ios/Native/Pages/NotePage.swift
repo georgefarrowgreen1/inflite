@@ -82,7 +82,7 @@ private struct NoteTools: View {
 private struct NoteTool: View {
   let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button { if act.sure != nil { asks = true } else { native.press(act) } } label: {
@@ -114,7 +114,7 @@ private struct NoteLine: View {
   let line: NoteSums.Line
   /// What’s just been pressed, shown until the page says so itself.
   @State private var mine: Bool?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   private var isOn: Bool { mine ?? line.tick.on }
 
@@ -178,7 +178,7 @@ private struct NoteField: View {
   @State private var echo = Echo()
   @State private var began = false
   @FocusState private var isIn: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.focusOn) private var focusOn
   @Environment(\.isOver) private var isOver
 

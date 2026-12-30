@@ -4,7 +4,7 @@ import SwiftUI
 struct TurnPage: View {
   private let paper: Paper
   @State private var pulled: CGFloat = 0
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

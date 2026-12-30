@@ -39,7 +39,7 @@ private struct RouteRows: View {
 
 private struct RouteRow: View {
   let card: CardsPart.Card
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button { native.open(card.href) } label: {

@@ -17,8 +17,8 @@ struct ChatPage: View {
   /// The first there was when earlier ones were last asked for, so that they’re only asked for once.
   @State private var asked: String?
   @State private var place = ThreadPlace()
-  @EnvironmentObject private var native: Native
-  @EnvironmentObject private var stage: Stage
+  @Environment(Native.self) private var native
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

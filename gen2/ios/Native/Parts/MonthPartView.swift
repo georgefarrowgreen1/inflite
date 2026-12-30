@@ -3,7 +3,7 @@ import SwiftUI
 /// The weeks of a month. A week’s what’s pressed, and it opens out of its row; a mark under a day is one sort of thing that’s on it.
 struct MonthPartView: View {
   private let part: MonthPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   init(_ part: MonthPart) { self.part = part }
 

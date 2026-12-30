@@ -3,7 +3,7 @@ import SwiftUI
 /// The one thing that’s next, on glass over the lake: its page grows out of it.
 struct SessionGlass: View {
   let row: PaperRow
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     if let href = row.href {

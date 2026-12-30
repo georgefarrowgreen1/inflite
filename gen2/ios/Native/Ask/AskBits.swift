@@ -127,7 +127,7 @@ struct AskLines: View {
 private struct AskLine: View {
   let act: Act
   let at: Int
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @ScaledMetric(relativeTo: .body) private var size: CGFloat = 18
 
   var body: some View {
@@ -211,7 +211,7 @@ struct AskedWords: View {
 /// A quiet way to stop, only as wide as its word.
 struct AskStops: View {
   let acts: [Act]
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     HStack(spacing: 8) {
@@ -256,7 +256,7 @@ struct AskArrives: ViewModifier {
 /// The lake a little darker behind Ask, for white words anywhere on it: more of it in broad day, and as they scroll.
 struct AskDusk: View {
   let isBright: Bool
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.colorSchemeContrast) private var contrast
 
   private var much: Double { min(0.88, (isBright ? 0.55 : 0.34) + stage.veil * 0.12 + (contrast == .increased ? 0.2 : 0)) }
@@ -279,7 +279,7 @@ struct AskScroll<Inside: View>: View {
   /// Where they last turned round, for the menu to draw in and come back by.
   @State private var turned: Double = 0
   @State private var position = ScrollPosition(edge: .top)
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

@@ -31,7 +31,7 @@ struct HillsView: View {
   @State private var isTheirs = false
   /// How tall its words are, about: two lines and one, as large as they’ve asked for.
   @ScaledMetric(relativeTo: .largeTitle) private var words: CGFloat = 108
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

@@ -46,7 +46,7 @@ private struct LetterPart: View {
 /// Who it’s from, and the address it’s really from, always; with what can be done with this one of them behind its button.
 private struct FromLine: View {
   let row: PaperRow
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
@@ -93,7 +93,7 @@ private struct ToolsMenu: View {
   let acts: [Act]
   @State private var asks = false
   @State private var asked: Act?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Menu {
@@ -180,7 +180,7 @@ private struct Answers: View {
 private struct AnswerButton: View {
   let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   private var isGo: Bool { act.kind == .go }
 

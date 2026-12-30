@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
       precondition(ear.responds(to: NSSelectorFromString("userNotificationCenter:willPresentNotification:withCompletionHandler:")))
     #endif
     firstOpening()
+    KeptToday.open()
     NotificationCenter.default.addObserver(forName: Here.changed, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.settle(changed: true) }
     }

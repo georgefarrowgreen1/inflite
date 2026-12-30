@@ -4,7 +4,7 @@ import SwiftUI
 /// shape drawing itself; whose it is. `HeroScroll` lets it out as they pull and drifts it as they scroll.
 struct HeroView: View {
   let hero: Hero
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var isIn = false
@@ -15,7 +15,7 @@ struct HeroView: View {
 
   var body: some View {
     ZStack {
-      if let pic = hero.pic, native.pictures[pic] != nil {
+      if let pic = hero.pic, native.picture(pic) != nil {
         Color.black.overlay { Picture(pic) }.clipped()
       } else {
         Field(one: pair.0, two: pair.1, moves: shows && !still)

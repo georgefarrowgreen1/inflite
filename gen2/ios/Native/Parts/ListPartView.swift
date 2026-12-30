@@ -84,7 +84,7 @@ struct FoldRow: View {
 private struct ListEnd: View {
   let act: Act
   @State private var asks = false
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button {

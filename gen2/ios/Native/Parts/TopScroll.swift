@@ -17,7 +17,7 @@ struct TopScroll<Head: View, Foot: View, Rest: View>: View {
   @State private var position = ScrollPosition(edge: .top)
   @State private var offset: Double = 0
   @State private var turned: Double = 0
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

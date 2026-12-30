@@ -106,7 +106,7 @@ private struct SettingsRows: View {
 /// Who they are: their photo, their name and what they sign in as. Pressed, it’s the page about them.
 private struct AccountTop: View {
   let row: PaperRow
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button { native.go(row.href, row.press) } label: {

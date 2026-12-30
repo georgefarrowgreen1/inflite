@@ -84,7 +84,7 @@ private struct PersonActs: View {
 
 private struct PersonAct: View {
   let act: Act
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     if let href = act.href { button.grows(href, corner: 22) } else { button }

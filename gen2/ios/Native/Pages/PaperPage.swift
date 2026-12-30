@@ -29,8 +29,8 @@ struct PaperParts: View {
 
 /// The web page itself, for what this app hasn’t got.
 struct SeeAll: View {
-  @EnvironmentObject private var native: Native
-  @EnvironmentObject private var stage: Stage
+  @Environment(Native.self) private var native
+  @Environment(Stage.self) private var stage
 
   var body: some View {
     Button { stage.whole = native.path } label: {
@@ -78,7 +78,7 @@ struct PageScroll<Inside: View>: View {
   /// Where they last turned round, for the menu to draw in and come back by.
   @State private var turned: Double = 0
   @State private var position = ScrollPosition(edge: .top)
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.skyRoom) private var sky
   @Environment(\.dynamicTypeSize) private var type
@@ -173,7 +173,7 @@ struct HeroScroll<Hero: View, Inside: View>: View {
   @State private var offset: Double = 0
   @State private var turned: Double = 0
   @State private var position = ScrollPosition(edge: .top)
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

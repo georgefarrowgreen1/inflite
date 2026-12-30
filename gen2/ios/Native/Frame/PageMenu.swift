@@ -5,8 +5,8 @@ import SwiftUI
 /// it draws in to one round button; it comes back as they scroll up, or when it’s pressed.
 struct PageMenu: View {
   let path: String
-  @EnvironmentObject private var native: Native
-  @EnvironmentObject private var stage: Stage
+  @Environment(Native.self) private var native
+  @Environment(Stage.self) private var stage
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.accessibilityVoiceOverEnabled) private var spoken
   @Environment(\.accessibilitySwitchControlEnabled) private var switched
@@ -161,7 +161,7 @@ struct BackWay {
 struct PageTop: View {
   let paper: Paper?
   let back: BackWay?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   /// Two at most by themselves; the rest are behind “More”.
   private var acts: [Act] { paper?.acts ?? [] }
@@ -193,7 +193,7 @@ private struct MoreActs: View {
   let acts: [Act]
   @State private var asks = false
   @State private var asking: Act?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Menu {
@@ -221,7 +221,7 @@ private struct MoreActs: View {
 /// Something said in passing: over the menu, with a way to undo it, and gone by itself.
 struct SaidView: View {
   let said: Native.Said
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityVoiceOverEnabled) private var spoken
   @Environment(\.accessibilitySwitchControlEnabled) private var switched
 

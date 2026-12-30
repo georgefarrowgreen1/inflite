@@ -12,7 +12,7 @@ struct TrackPartView: View {
   @State private var drawn = false
   @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 60
   @ScaledMetric(relativeTo: .title) private var low: CGFloat = 34
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ part: TrackPart, id: String? = nil, isLow: Bool = false) {

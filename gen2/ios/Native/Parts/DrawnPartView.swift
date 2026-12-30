@@ -3,7 +3,7 @@ import SwiftUI
 /// Something the page draws, drawn here from the same shapes and words: a chart, a month, a route’s climb. As sharp as the screen is, and what can be pressed on it can be here.
 struct DrawnPartView: View {
   private let part: DrawnPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.onCard) private var onCard
 
   init(_ part: DrawnPart) { self.part = part }

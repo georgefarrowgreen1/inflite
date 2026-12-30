@@ -37,7 +37,7 @@ struct WheelRow: View {
   let row: Row
   /// It’s one of a wheel’s, all as high as each other. If not it’s as high as its words.
   let isWheel: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
   @ScaledMetric(relativeTo: .body) private var wide: CGFloat = 58

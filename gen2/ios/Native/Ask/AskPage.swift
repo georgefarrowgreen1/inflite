@@ -8,7 +8,7 @@ enum AskPhase: Equatable { case ready, thinking, answer }
 /// of the three this is comes from the paper. The one orb goes through all of it, and the box to ask in is always at its foot.
 struct AskPage: View {
   private let paper: Paper
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 

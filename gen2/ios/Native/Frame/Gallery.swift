@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// `-IFGallery <name>`: one made-up page, drawn as it would be, with no web page and nobody signed in. `all` has one of each, to go

@@ -9,7 +9,7 @@ struct PeoplePage: View {
   @State private var turned: Double = 0
   /// They’ve gone on past whoever’s at the top, to where a letter’s wanted.
   @State private var isDown = false
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.accessibilityVoiceOverEnabled) private var listens

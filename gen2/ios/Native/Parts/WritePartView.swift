@@ -5,11 +5,12 @@ import UIKit
 struct WritePartView: View {
   let part: WritePart
   let id: String
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.inRows) private var inRows
 
   var body: some View {
-    let box = WriteBox(part: part, id: id, native: native, pictures: native.pictures).frame(minHeight: inRows ? 300 : 220, alignment: .top)
+    let keys = Set(part.lines.compactMap(\.pic)), pictures = Dictionary(uniqueKeysWithValues: keys.compactMap { key in native.picture(key).map { (key, $0) } })
+    let box = WriteBox(part: part, id: id, native: native, pictures: pictures).frame(minHeight: inRows ? 300 : 220, alignment: .top)
     if inRows { box.padding(.horizontal, Room.card).padding(.vertical, 6) } else { box.modifier(Boxed()) }
   }
 }
@@ -75,7 +76,7 @@ struct PeoplePartView: View {
   @State private var echo = Echo()
   @State private var began = false
   @FocusState private var isIn: Bool
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.focusOn) private var focusOn
   @Environment(\.isOver) private var isOver
   @Environment(\.inRows) private var inRows

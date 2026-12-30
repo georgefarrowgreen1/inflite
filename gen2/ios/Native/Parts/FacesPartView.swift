@@ -41,7 +41,7 @@ private struct FaceButton: View {
   let one: FacesPart.One
   let size: CGFloat
   let lines: Int
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   var body: some View {
     Button { native.open(one.href) } label: {

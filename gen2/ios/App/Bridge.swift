@@ -17,13 +17,34 @@ import WidgetKit
     guard message.webView === Web.shared.view,
       BridgeOrigin.allows(mainFrame: from.isMainFrame, scheme: origin.protocol, host: origin.host, port: origin.port, site: Settings.host)
     else { return (nil, BridgeCode.refused.rawValue) }
+    if let name = (message.body as? [String: Any])?["do"] as? String, name.hasPrefix("native.") { return await inLine(JSONSent(body: message.body)) }
+    return await settled(Result { try PageAsk.read(message.body) })
+  }
+  private func settled(_ ask: Result<PageAsk, Error>) async -> (Any?, String?) {
     do {
-      let ask = try PageAsk.read(message.body)
+      let ask = try ask.get()
       Web.shared.heard()
       return (try await answer(ask), nil)
     } catch {
       return (nil, (error as? BridgeCode ?? .failed).rawValue)
     }
+  }
+
+  /// What the app’s own pages are made of is read away from the thread that moves the screen, as a page can be a long one and it comes just as
+  /// it’s opening. They’re answered in the order they came, whichever’s read first, and only for whoever was here when they did.
+  private var line: Task<Void, Never>?
+  private func inLine(_ sent: JSONSent) async -> (Any?, String?) {
+    let before = line, whose = who
+    let read = Task.detached(priority: .userInitiated) { Result { try PageAsk.read(sent.body) } }
+    let mine = Task { @MainActor () -> (Any?, String?) in
+      let ask = await read.value
+      await before?.value
+      guard who == whose else { return (nil, BridgeCode.refused.rawValue) }
+      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptToday.keep(JSONSent(body: its), for: whose) }
+      return await settled(ask)
+    }
+    line = Task { _ = await mine.value }
+    return await mine.value
   }
 
   /// The page was loaded again or ended: nobody’s waiting for what it asked.

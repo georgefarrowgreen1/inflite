@@ -11,7 +11,7 @@ struct HoursPartView: View {
   @State private var more: CGFloat = 0
   /// It’s in their hand, or still going from it.
   @State private var runs = false
-  @EnvironmentObject private var stage: Stage
+  @Environment(Stage.self) private var stage
   @Environment(\.paperLook) private var look
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
@@ -136,7 +136,7 @@ private struct HourView: View {
 /// A day to a row: what it’s like, how much is in it, and how warm it’ll be beside the others.
 struct DaysPartView: View {
   private let part: DaysPart
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
 
   init(_ part: DaysPart) { self.part = part }
 

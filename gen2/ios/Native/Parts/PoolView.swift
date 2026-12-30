@@ -10,7 +10,7 @@ struct PoolView: View {
   @State private var moves = false
   /// Which is under a finger.
   @State private var held: String?
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.accessibilityVoiceOverEnabled) private var listens
@@ -133,12 +133,12 @@ private struct PoolFace: View, Equatable {
   let r: CGFloat
   let isHeld: Bool
   let press: (String) -> Void
-  @EnvironmentObject private var native: Native
+  @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
   nonisolated static func == (a: PoolFace, b: PoolFace) -> Bool { a.one == b.one && a.r == b.r && a.isHeld == b.isHeld }
 
-  private var hasPic: Bool { one.face.pic.map { native.pictures[$0] != nil } ?? false }
+  private var hasPic: Bool { one.face.pic.map { native.picture($0) != nil } ?? false }
   private var isNew: Bool { (one.count ?? 0) > 0 }
 
   var body: some View {
@@ -159,7 +159,10 @@ private struct PoolFace: View, Equatable {
     }
     .frame(width: r * 2, height: r * 2)
     .clipShape(Circle())
-    .background { Circle().fill(Glow.face(one.face.id)).blur(radius: 11).opacity(0.42).offset(y: 9).padding(5) }
+    .background {
+      // (made into one picture, once: a blur that moves is worked out again each time)
+      Circle().fill(Glow.face(one.face.id)).padding(5).blur(radius: 11).opacity(0.42).padding(26).drawingGroup().padding(-26).offset(y: 9)
+    }
     .overlay { if isNew { Circle().strokeBorder(Glow.accent, lineWidth: 2.5).padding(-4.5) } }
     .overlay(alignment: .topTrailing) { if let n = one.count, n > 1 { count(n) } }
     .overlay(alignment: .bottomTrailing) { if one.on == true { dot } }
