@@ -105,6 +105,11 @@ targets:
       - path: Sharing
       - path: Widgets/RideShown.swift
       - path: Widgets/RideLock.swift
+      # (what’s pressed on a notification or a control is done here)
+      - path: Widgets/WidgetAnswers.swift
+      - path: Widgets/WidgetWords.swift
+      - path: Widgets/Ticks.swift
+      - path: Widgets/Places.swift
     dependencies:
       - target: InFliteWidgets
       - target: InFliteShare
@@ -271,6 +276,21 @@ targets:
       - path: Widgets/RideShown.swift
       - path: Health/HealthDays.swift
       - path: Widgets/WidgetAnswers.swift
+      - path: Widgets/WidgetWords.swift
+      - path: Widgets/Ticks.swift
+      - path: App/NoticeActs.swift
+      # (and the widgets as they’re drawn, for pictures of them)
+      - path: Widgets/Places.swift
+      - path: Widgets/TickIntent.swift
+      - path: Widgets/OrbStill.swift
+      - path: Widgets/LakeLook.swift
+      - path: Widgets/LakeProvider.swift
+      - path: Widgets/LakeExample.swift
+      - path: Widgets/DayWidget.swift
+      - path: Widgets/WeatherWidget.swift
+      - path: Widgets/TodoWidget.swift
+      - path: Widgets/TrainingWidget.swift
+      - path: Widgets/AskWidget.swift
       - path: Notices/OpenNotice.swift
       - path: Native/Sums
       - path: Native/Valley/ValleyGround.swift

@@ -1,140 +1,94 @@
-// The weather at home: now, today’s high and low, and a sentence where there’s room.
+// The weather at home: how warm it is, whether it’ll be dry, and the rain itself when it’s nearly here.
 import SwiftUI
 import WidgetKit
 
-struct WeatherEntry: TimelineEntry {
-  enum Shown { case plan(SkyPlan), note(String) }
-  let date: Date
-  let shown: Shown
-  /// the hours and days to come
-  let soon: SkySoon
-  /// what’s behind it
-  let sky: HourSky
-}
-
-struct WeatherProvider: TimelineProvider {
-  /// Made up, for choosing a widget and while the first answer is on its way.
-  static let example = SkyPlan(temp: "12°", label: "Bright spells", symbol: WidgetAnswers.symbol("part"), high: "14°", low: "6°", say: "Dry until this evening.", place: "Home", from: nil)
-
-  static let soon = SkySoon(
-    hours: [hour(13, "13°", "part"), hour(14, "14°", "part"), hour(15, "13°", "sun"), hour(16, "11°", "sun"), hour(17, "10°", "moon"), hour(18, "9°", "cloud")],
-    days: [day("Tuesday", "sun", "13°", "5°"), day("Wednesday", "rain", "11°", "7°"), day("Thursday", "part", "12°", "6°"), day("Friday", "cloud", "10°", "4°")])
-  private static func hour(_ n: Int, _ temp: String, _ sky: String) -> SkySoon.Hour {
-    SkySoon.Hour(id: Date(timeIntervalSince1970: Double(n) * 3600), time: "\(n):00", temp: temp, label: "", symbol: WidgetAnswers.symbol(sky))
-  }
-  private static func day(_ name: String, _ sky: String, _ high: String, _ low: String) -> SkySoon.Day {
-    SkySoon.Day(id: name, name: name, symbol: WidgetAnswers.symbol(sky), high: high, low: low)
-  }
-  static let none = SkySoon(hours: [], days: [])
-
-  /// As the phone is set, for temperatures.
-  private var fahrenheit: Bool { UnitTemperature(forLocale: .current, usage: .weather) == .fahrenheit }
-
-  func placeholder(in context: Context) -> WeatherEntry {
-    let now = Date()
-    return WeatherEntry(date: now, shown: .plan(Self.example), soon: Self.soon, sky: HourSky.at(now, weather: "part"))
-  }
-
-  func getSnapshot(in context: Context, completion: @escaping (WeatherEntry) -> Void) {
-    if context.isPreview { return completion(placeholder(in: context)) }
-    let now = Date(), kept = Shelf().read(WidgetAnswers.weatherName, as: WeatherAnswer.self)
-    guard let kept else { return completion(WeatherEntry(date: now, shown: .note(WidgetSays.setUp), soon: Self.none, sky: HourSky.at(now))) }
-    completion(entry(kept, at: now, otherwise: WidgetSays.setUp))
-  }
-
-  private func entry(_ kept: Kept<WeatherAnswer>, at: Date, otherwise: String) -> WeatherEntry {
-    let shown = WidgetAnswers.plan(kept, at: at, fahrenheit: fahrenheit).map(WeatherEntry.Shown.plan) ?? .note(otherwise)
-    return WeatherEntry(date: at, shown: shown, soon: WidgetAnswers.soon(kept, at: at, fahrenheit: fahrenheit), sky: WidgetAnswers.sky(kept, for: kept.account, at: at))
-  }
-
-  func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherEntry>) -> Void) {
-    let fahrenheit = self.fahrenheit
-    Task {
-      let answer = await WidgetAnswers.weather(fahrenheit: fahrenheit, api: Api(), shelf: Shelf(), vault: Keychain()), now = Date()
-      let note: (String) -> [WeatherEntry] = { words in [WeatherEntry(date: now, shown: .note(words), soon: Self.none, sky: HourSky.at(now))] }
-      let entries: [WeatherEntry]
-      switch answer {
-      case .noPass: entries = note(WidgetSays.setUp)
-      case .refused: entries = note(WidgetSays.noPlace)
-      case .nothing: entries = note(WidgetSays.away)
-      case .kept(let kept):
-        entries = WidgetAnswers.withSky(WidgetAnswers.turns(kept, after: now), kept, for: kept.account).map { at in entry(kept, at: at, otherwise: WidgetSays.away) }
-      }
-      completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(WidgetAnswers.again))))
-    }
-  }
-}
-
 struct WeatherWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "weather", provider: WeatherProvider()) { WeatherWidgetView(entry: $0) }
-      .configurationDisplayName("Weather")
-      .description("The weather at home.")
-      .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    // (its name on people’s Home Screens already, so it stays)
+    StaticConfiguration(kind: "weather", provider: LakeProvider(wants: .weather)) { entry in
+      LakeWidget(lake: entry.lake, part: .sky, opens: "/weather") { WeatherFaceView(lake: entry.lake, family: $0) }
+    }
+    .configurationDisplayName("Weather")
+    .description("The weather at home.")
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    .contentMarginsDisabled()
   }
 }
 
-struct WeatherWidgetView: View {
-  let entry: WeatherEntry
-  @Environment(\.widgetFamily) private var family
-  @Environment(\.widgetRenderingMode) private var mode
+struct WeatherFaceView: View {
+  let lake: Lake
+  let family: WidgetFamily
+  @Environment(\.lakeInk) private var ink
   @Environment(\.dynamicTypeSize) private var type
+  @ScaledMetric(relativeTo: .largeTitle) private var tall: CGFloat = 68
 
   var body: some View {
-    content
-      .containerBackground(for: .widget) { SkyPicture(sky: entry.sky, shore: family == .systemLarge ? 0.86 : 0.8) }
-      .widgetURL(AppLink.url("/weather"))
-  }
-
-  @ViewBuilder private var content: some View {
-    switch (entry.shown, family) {
-    case (.note(let words), .accessoryInline): Text(words)
-    case (.note(let words), .accessoryCircular): Image(systemName: "cloud.fill").font(Look.text(5)).accessibilityLabel(words)
-    case (.note(let words), .accessoryRectangular): Text(words).font(Look.text(1)).frame(maxWidth: .infinity, alignment: .leading)
-    case (.note(let words), _): WidgetNote(words: words).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    case (.plan(let sky), .accessoryInline): Label("\(sky.temp) \(sky.label)", systemImage: sky.symbol)
-    case (.plan(let sky), .accessoryCircular): round(sky)
-    case (.plan(let sky), .accessoryRectangular): locked(sky)
-    case (.plan(let sky), .systemMedium): medium(sky)
-    case (.plan(let sky), .systemLarge): large(sky)
-    case (.plan(let sky), _): small(sky)
+    if let sky = lake.weather {
+      switch family {
+      case .accessoryInline: Label("\(sky.temp) \(lake.outlook ?? sky.label)", systemImage: sky.symbol)
+      case .accessoryCircular: round(sky)
+      case .accessoryRectangular: locked(sky)
+      case .systemMedium: if let rain = lake.rain, !type.isAccessibilitySize { raining(rain) } else { medium(sky) }
+      case .systemLarge: large(sky)
+      default: small(sky)
+      }
+    } else {
+      LakeNote(words: lake.note ?? WidgetSays.away, family: family)
     }
   }
+
+  private func says(_ sky: SkyPlan) -> String { lake.outlook ?? sky.label }
+  private func spoken(_ sky: SkyPlan) -> String { ["\(sky.temp), \(sky.label)", lake.outlook, sky.from].compactMap { $0 }.joined(separator: ". ") }
 
   // MARK: The Home Screen
 
-  /// The sentence goes first when there isn’t the room, then how it’s changing.
+  private func number(_ sky: SkyPlan) -> some View {
+    Text(sky.temp).font(.system(size: min(tall, 84), weight: .thin)).tracking(-3).lineLimit(1).minimumScaleFactor(0.5)
+  }
+
   private func small(_ sky: SkyPlan) -> some View {
-    ViewThatFits(in: .vertical) {
-      now(sky, say: 3, span: true)
-      now(sky, say: 2, span: true)
-      now(sky, say: 0, span: true)
-      now(sky, say: 0, span: false)
+    VStack(alignment: .leading, spacing: 0) {
+      number(sky)
+      Spacer(minLength: 0)
+      Text(says(sky)).font(Look.text(4).weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
+      if let from = sky.from { Text(from).font(Look.text(1)) }
     }
+    .overLake(ink)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .padding(.horizontal, 14)
+    .padding(.top, 6)
+    .padding(.bottom, 14)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(spoken(sky))
+  }
+
+  private func head(_ sky: SkyPlan) -> some View {
+    HStack(spacing: 14) {
+      number(sky).layoutPriority(1)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(says(sky)).font(Look.text(4).weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
+        if let from = sky.from { Text(from).font(Look.text(1)) }
+      }
+      Spacer(minLength: 0)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(spoken(sky))
   }
 
   private func medium(_ sky: SkyPlan) -> some View {
     ViewThatFits(in: .vertical) {
-      VStack(alignment: .leading, spacing: Look.space2) {
-        now(sky, say: 1, span: true, wide: true)
+      VStack(spacing: 0) {
+        head(sky)
         Spacer(minLength: 0)
         hours
       }
-      VStack(alignment: .leading, spacing: Look.space2) {
-        now(sky, say: 0, span: true, wide: true)
-        Spacer(minLength: 0)
-        hours
-      }
-      VStack(alignment: .leading, spacing: Look.space2) {
-        now(sky, say: 0, span: false, wide: true)
-        Spacer(minLength: 0)
-        hours
-      }
-      now(sky, say: 1, span: true, wide: true)
-      now(sky, say: 0, span: false, wide: true)
+      head(sky)
     }
+    .overLake(ink)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .padding(.horizontal, Look.space4)
+    .padding(.top, 6)
+    .padding(.bottom, 14)
   }
 
   private func large(_ sky: SkyPlan) -> some View {
@@ -142,50 +96,41 @@ struct WeatherWidgetView: View {
       long(sky, days: 4)
       long(sky, days: 3)
       long(sky, days: 2)
-      long(sky, days: 0)
-      now(sky, say: 3, span: true, wide: true)
-      now(sky, say: 0, span: true, wide: true)
+      head(sky)
     }
+    .overLake(ink)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .padding(.horizontal, Look.space4)
+    .padding(.top, Look.space2)
+    .padding(.bottom, 10)
   }
 
   private func long(_ sky: SkyPlan, days: Int) -> some View {
-    VStack(alignment: .leading, spacing: Look.space3) {
-      now(sky, say: 2, span: true, wide: true)
-      if !entry.soon.hours.isEmpty { hours }
-      if days > 0, !entry.soon.days.isEmpty {
-        VStack(spacing: Look.space2) {
-          ForEach(entry.soon.days.prefix(days)) { day in line(day) }
+    VStack(spacing: Look.space3) {
+      head(sky)
+      hours
+      Spacer(minLength: 0)
+      if !lake.soon.days.isEmpty {
+        VStack(spacing: 0) {
+          ForEach(lake.soon.days.prefix(days)) { day in line(day).frame(minHeight: 40) }
         }
-        .padding(.top, Look.space1)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 2)
+        .background { LakeGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)) }
+        .padding(.horizontal, -6)
       }
-    }
-  }
-
-  private func now(_ sky: SkyPlan, say: Int, span: Bool, wide: Bool = false) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      WidgetHead(words: sky.place).privacySensitive()
-      HStack(alignment: .center, spacing: Look.space2) {
-        Text(sky.temp).font(.system(.largeTitle, design: .rounded).weight(.semibold)).foregroundStyle(OnSky.words).lineLimit(1).minimumScaleFactor(0.7)
-        picture(sky.symbol).font(Look.text(5))
-        if wide, !type.isAccessibilitySize { Text(sky.label).font(Look.text(3).weight(.medium)).foregroundStyle(OnSky.words).lineLimit(1) }
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("\(sky.temp), \(sky.label)")
-      if span, let words = range(sky) { WidgetNote(words: words).accessibilityLabel(spoken(sky) ?? words) }
-      if say > 0, let words = sky.say { Text(words).font(Look.text(1)).foregroundStyle(OnSky.words).lineLimit(say) }
-      if let from = sky.from { WidgetNote(words: from) }
     }
   }
 
   private var hours: some View {
     HStack(alignment: .top, spacing: 0) {
-      ForEach(entry.soon.hours.prefix(type.isAccessibilitySize ? 3 : 6)) { hour in
-        VStack(spacing: 3) {
-          Text(hour.time).font(.caption2).foregroundStyle(OnSky.quiet).monospacedDigit()
-          picture(hour.symbol).font(Look.text(3)).frame(minHeight: 20)
-          Text(hour.temp).font(Look.text(1).weight(.semibold)).foregroundStyle(OnSky.words)
+      ForEach(lake.soon.hours.prefix(type.isAccessibilitySize ? 3 : 6)) { hour in
+        VStack(spacing: Look.space1) {
+          Text(hour.time.prefix(2)).monospacedDigit()
+          Image(systemName: hour.symbol).symbolRenderingMode(.hierarchical).font(Look.text(3)).frame(minHeight: 20)
+          Text(hour.temp).monospacedDigit()
         }
+        .font(Look.text(1).weight(.semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
@@ -197,10 +142,10 @@ struct WeatherWidgetView: View {
 
   private func line(_ day: SkySoon.Day) -> some View {
     HStack(spacing: Look.space2) {
-      Text(day.name).font(Look.text(2).weight(.medium)).foregroundStyle(OnSky.words)
+      Text(day.name).font(Look.text(3).weight(.semibold))
       Spacer(minLength: Look.space2)
-      if let symbol = day.symbol { picture(symbol).font(Look.text(2)) }
-      Text("\(day.low) to \(day.high)").font(Look.text(2)).foregroundStyle(OnSky.quiet).monospacedDigit().frame(minWidth: 84, alignment: .trailing)
+      if let symbol = day.symbol { Image(systemName: symbol).symbolRenderingMode(.hierarchical).font(Look.text(2)) }
+      Text("\(day.low) to \(day.high)").font(Look.text(3)).monospacedDigit().frame(minWidth: 90, alignment: .trailing)
     }
     .lineLimit(1)
     .minimumScaleFactor(0.7)
@@ -208,13 +153,25 @@ struct WeatherWidgetView: View {
     .accessibilityLabel("\(day.name). Low \(day.low), high \(day.high)")
   }
 
-  /// In its own colours over the sky, and in shades of one where the Home Screen’s tinted or clear.
-  private func picture(_ symbol: String) -> some View {
-    Image(systemName: symbol)
-      .symbolRenderingMode(mode == .fullColor ? .multicolor : .hierarchical)
-      .foregroundStyle(OnSky.words)
-      .widgetAccentable()
+  /// How hard it’ll rain over the next four hours.
+  private func raining(_ rain: RainFace) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(rain.title).font(Look.text(5).bold()).lineLimit(1).minimumScaleFactor(0.7)
+      Text(rain.under).font(Look.text(2)).lineLimit(1).minimumScaleFactor(0.75)
+      RainLine(amounts: rain.amounts).padding(.top, Look.space2)
+      HStack(spacing: 0) {
+        ForEach(Array(rain.hours.enumerated()), id: \.offset) { i, hour in
+          Text(hour).font(Look.text(1).weight(.semibold)).monospacedDigit()
+          if i < rain.hours.count - 1 { Spacer(minLength: 0) }
+        }
+      }
+      .padding(.top, Look.space1)
       .accessibilityHidden(true)
+    }
+    .overLake(ink)
+    .padding(.horizontal, 18)
+    .padding(.vertical, 14)
+    .accessibilityElement(children: .combine)
   }
 
   // MARK: The Lock Screen
@@ -228,26 +185,32 @@ struct WeatherWidgetView: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(["\(sky.temp), \(sky.label)", sky.from].compactMap { $0 }.joined(separator: ". "))
+    .accessibilityLabel(spoken(sky))
   }
 
   private func locked(_ sky: SkyPlan) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Label("\(sky.temp) \(sky.label)", systemImage: sky.symbol).font(Look.text(2).bold()).lineLimit(1).widgetAccentable()
-      if let span = range(sky) { Text(span).font(Look.text(2)).accessibilityLabel(spoken(sky) ?? span) }
-      if let last = sky.from ?? sky.say { Text(last).font(Look.text(1)).lineLimit(1) }
+      if let outlook = lake.outlook { Text(outlook).font(Look.text(2)).lineLimit(sky.from == nil ? 2 : 1) }
+      if let from = sky.from { Text(from).font(Look.text(1)) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(spoken(sky))
   }
+}
 
-  /// "6° to 14°"
-  private func range(_ sky: SkyPlan) -> String? {
-    guard let high = sky.high, let low = sky.low else { return nil }
-    return "\(low) to \(high)"
-  }
-  private func spoken(_ sky: SkyPlan) -> String? {
-    guard let high = sky.high, let low = sky.low else { return nil }
-    return "Low \(low), high \(high)"
+struct RainLine: View {
+  let amounts: [Double]
+  @Environment(\.lakeInk) private var ink
+
+  var body: some View {
+    GeometryReader { room in
+      let size: CGSize = room.size
+      let points: [CGPoint] = amounts.enumerated().map { i, v in CGPoint(x: size.width * CGFloat(i) / CGFloat(max(1, amounts.count - 1)), y: size.height * (0.94 - 0.86 * CGFloat(v))) }
+      SmoothLine.path(points, down: size.height).fill(LinearGradient(colors: [Color(red: 0.78, green: 0.88, blue: 1).opacity(ink == .full ? 0.7 : 0.3), Color(red: 0.78, green: 0.88, blue: 1).opacity(0)], startPoint: .top, endPoint: .bottom))
+      SmoothLine.path(points).stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+    }
+    .accessibilityHidden(true)
   }
 }

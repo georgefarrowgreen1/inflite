@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import WebKit
+import WidgetKit
 
 /// Hears the page and answers it. Everything here has already been checked by BridgeWords, and nothing it answers holds
 /// the pass or a key.
@@ -141,6 +142,19 @@ import WebKit
     case .trainerUse(let id): return try await Trainer.shared.use(id, for: someone()).words
     case .trainerForget(let id): return try Trainer.shared.forget(id, for: someone()).words
     case .trainerAim(let aim): return try await Trainer.shared.aim(aim).words
+    case .widgetsKeep(let account, let training):
+      guard account == who else { throw BridgeCode.refused }
+      let shelf = Shelf()
+      guard shelf.read(TrainingGiven.name, as: TrainingGiven.self)?.value != training else { return NSNull() }
+      if let training { shelf.keep(training, as: TrainingGiven.name, account: account, vault: Keychain()) } else { shelf.drop(TrainingGiven.name) }
+      WidgetCenter.shared.reloadTimelines(ofKind: "training")
+      return NSNull()
+    case .actsTake:
+      let theirs = try someone()
+      return ["acts": NoticeActs.all().account == theirs ? NoticeActs.all().acts.map(\.words) : []]
+    case .actsDone(let ids):
+      NoticeActs.done(ids)
+      return NSNull()
     case .tv(let on): return try TVScreen.shared.show(on)
 
     case .connectOpen(let url, let back):
@@ -185,7 +199,14 @@ import WebKit
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,
-      native: Native.shared.isOn ? "on" : "off")
+      native: Native.shared.isOn ? "on" : "off", training: await hasTraining() ? true : nil)
+  }
+
+  /// Whether they’ve put a widget of their training on this phone. Without one the page isn’t asked for any.
+  private static func hasTraining() async -> Bool {
+    await withCheckedContinuation { next in
+      WidgetCenter.shared.getCurrentConfigurations { found in next.resume(returning: ((try? found.get()) ?? []).contains { $0.kind == "training" }) }
+    }
   }
 
   private static func sayHello() async -> [String: Any] {
@@ -205,5 +226,6 @@ import WebKit
 
   static func offerShares() {
     if !Sharing.toSeal().isEmpty || !Sharing.toFitness().isEmpty { Web.shared.tell(.shares) }
+    if !NoticeActs.all().acts.isEmpty { Web.shared.tell(.acts) }
   }
 }

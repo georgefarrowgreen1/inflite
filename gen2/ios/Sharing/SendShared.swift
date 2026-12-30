@@ -62,7 +62,9 @@ extension Sharing {
 
   /// A task may belong in Next up. (There are no widgets to refresh where the app isn't, as in tests.)
   static func refreshWidgets() {
-    if Bundle.main.object(forInfoDictionaryKey: "IFAppBundle") != nil { WidgetCenter.shared.reloadAllTimelines() }
+    guard Bundle.main.object(forInfoDictionaryKey: "IFAppBundle") != nil else { return }
+    Shelf().stir()
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   // MARK: From the share sheet

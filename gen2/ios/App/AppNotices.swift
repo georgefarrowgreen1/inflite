@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// Notifications: iOS’s permission, this phone’s address with Apple, and the keys that open what’s sent. The keys are made
 /// here and the private one never leaves, so neither Apple nor anyone on the way can read a notification.
@@ -65,7 +66,33 @@ import UserNotifications
   }
 
   /// Takes away those already on the lock screen and in Notification Centre.
-  func clear() { UNUserNotificationCenter.current().removeAllDeliveredNotifications() }
+  func clear() {
+    UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    // (those they asked to be told again in an hour)
+    UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+  }
+
+  // MARK: - What’s on them
+
+  /// The buttons each kind has. What changes something needs the phone unlocked, and what only the page can do opens it.
+  func buttons() {
+    func one(_ press: NoticeKind.Press, _ title: String, _ options: UNNotificationActionOptions) -> UNNotificationAction { UNNotificationAction(identifier: press.rawValue, title: title, options: options) }
+    func set(_ kind: NoticeKind, _ actions: [UNNotificationAction]) -> UNNotificationCategory { UNNotificationCategory(identifier: kind.category, actions: actions, intentIdentifiers: [], options: []) }
+    UNUserNotificationCenter.current().setNotificationCategories([
+      set(.todo(""), [one(.done, "Done", .authenticationRequired), one(.hour, "In an hour", []), one(.tomorrow, "Tomorrow", .authenticationRequired)]),
+      set(.chat(""), [one(.reply, "Reply", .foreground), one(.read, "Mark as read", .authenticationRequired)]),
+      set(.meet(""), [one(.yes, "Yes", .foreground), one(.no, "Not now", .authenticationRequired)]),
+      set(.warning, [one(.see, "See it", .foreground)]),
+    ])
+  }
+
+  /// The same notification again: in an hour, or at once with what went wrong.
+  func again(_ content: UNNotificationContent, in seconds: TimeInterval, saying body: String? = nil) async {
+    guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return }
+    if let body { copy.body = body }
+    let when = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "again-\(content.threadIdentifier)", content: copy, trigger: when))
+  }
 
   private func stop() {
     if notes.string(forKey: Self.given) != nil {
@@ -119,9 +146,32 @@ import UserNotifications
   }
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+    let content = response.notification.request.content, said = response.notification.date
     // (one that couldn’t be opened says nowhere to go, so InFlite opens as it was left)
-    guard let to = response.notification.request.content.userInfo["url"] as? String, let path = AppLink.path(to) else { return }
-    Web.shared.open(AppLink.url(path))
+    let path = (content.userInfo["url"] as? String).flatMap(AppLink.path)
+    guard let press = NoticeKind.Press(rawValue: response.actionIdentifier) else {
+      if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let path { Web.shared.open(AppLink.url(path)) }
+      return
+    }
+    switch (press, NoticeKind.of(url: path, tag: content.userInfo["tag"] as? String)) {
+    case (.done, .todo(let item)):
+      if await Ticks.set(Ticking(item: item, version: 1), done: true) { WidgetCenter.shared.reloadAllTimelines() }
+      else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it isn’t ticked. Try again, or open InFlite") }
+    case (.tomorrow, .todo(let item)):
+      if await Ticks.putOff(item, said: said) { WidgetCenter.shared.reloadAllTimelines() }
+      else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it’s still today’s. Try again, or open InFlite") }
+    case (.hour, .todo): await AppNotices.shared.again(content, in: 3600)
+    case (.reply, .chat): if let path { Web.shared.open(AppLink.url(NoticeKind.writing(path))) }
+    case (.read, .chat(let chat)): later(NoticeAct(is: .read, of: chat, at: said))
+    case (.yes, .meet(let who)): later(NoticeAct(is: .yes, of: who, at: said))
+    case (.no, .meet(let who)): later(NoticeAct(is: .no, of: who, at: said))
+    case (_, _): if let path { Web.shared.open(AppLink.url(path)) }
+    }
+  }
+
+  /// Something only the page can do, signed in as it is: at once if it’s there, and when it next is if not.
+  private func later(_ act: NoticeAct) {
+    NoticeActs.keep(act)
+    Web.shared.tell(.acts)
   }
 }

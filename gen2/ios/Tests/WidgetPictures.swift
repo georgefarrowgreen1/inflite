@@ -1,0 +1,89 @@
+import SwiftUI
+import WidgetKit
+import XCTest
+
+/// Every widget at its real sizes, made up, by day and by night, tinted, and with the largest words, to look at: in the folder
+/// VALLEY_OUT names, as widget-<name>-<light|dark>.png. Without one they’re only drawn, which finds any that can’t be.
+@MainActor final class WidgetPictures: XCTestCase {
+  private struct Shot {
+    let name: String
+    let family: WidgetFamily
+    let part: LakeBack.Part
+    var isCalm = false
+    var isWet = false
+    let face: (Lake) -> AnyView
+  }
+
+  // (an iPhone 402 points wide, as the Pro is)
+  private func size(_ family: WidgetFamily) -> CGSize {
+    switch family {
+    case .systemMedium: return CGSize(width: 364, height: 170)
+    case .systemLarge: return CGSize(width: 364, height: 382)
+    case .accessoryCircular: return CGSize(width: 76, height: 76)
+    case .accessoryRectangular: return CGSize(width: 172, height: 76)
+    case .accessoryInline: return CGSize(width: 257, height: 26)
+    default: return CGSize(width: 170, height: 170)
+    }
+  }
+
+  private var shots: [Shot] {
+    var all: [Shot] = []
+    let home: [(String, WidgetFamily)] = [("small", .systemSmall), ("medium", .systemMedium), ("large", .systemLarge)]
+    for (name, family) in home {
+      all.append(Shot(name: "today-\(name)", family: family, part: .peaks) { AnyView(DayFaceView(lake: $0, family: family)) })
+      all.append(Shot(name: "weather-\(name)", family: family, part: .sky) { AnyView(WeatherFaceView(lake: $0, family: family)) })
+    }
+    for (name, family) in home.prefix(2) {
+      all.append(Shot(name: "todos-\(name)", family: family, part: .water, isCalm: true) { AnyView(TodoFaceView(lake: $0, family: family)) })
+      all.append(Shot(name: "training-\(name)", family: family, part: .peaks, isCalm: true) { AnyView(TrainFaceView(lake: $0, family: family)) })
+      all.append(Shot(name: "ask-\(name)", family: family, part: .sky, isCalm: true) { _ in AnyView(AskFaceView(family: family)) })
+    }
+    all.append(Shot(name: "rain-medium", family: .systemMedium, part: .sky, isWet: true) { AnyView(WeatherFaceView(lake: $0, family: .systemMedium)) })
+    return all
+  }
+
+  private var locked: [Shot] {
+    [
+      Shot(name: "lock-today", family: .accessoryRectangular, part: .sky) { AnyView(DayFaceView(lake: $0, family: .accessoryRectangular)) },
+      Shot(name: "lock-today-inline", family: .accessoryInline, part: .sky) { AnyView(DayFaceView(lake: $0, family: .accessoryInline)) },
+      Shot(name: "lock-weather", family: .accessoryRectangular, part: .sky) { AnyView(WeatherFaceView(lake: $0, family: .accessoryRectangular)) },
+      Shot(name: "lock-weather-round", family: .accessoryCircular, part: .sky) { AnyView(WeatherFaceView(lake: $0, family: .accessoryCircular)) },
+      Shot(name: "lock-todos-round", family: .accessoryCircular, part: .sky) { AnyView(TodoFaceView(lake: $0, family: .accessoryCircular)) },
+      Shot(name: "lock-training-round", family: .accessoryCircular, part: .sky) { AnyView(TrainFaceView(lake: $0, family: .accessoryCircular)) },
+    ]
+  }
+
+  func testEveryWidgetIsDrawn() throws {
+    for isNight in [false, true] {
+      let theme = isNight ? "dark" : "light", lake = Lake.made(isNight: isNight), wet = Lake.made(isNight: isNight, isWet: !isNight)
+      for shot in shots where !(shot.isWet && isNight) {
+        let its = shot.isWet ? wet : lake
+        try draw(shot, its, "\(shot.name)-\(theme)") { LakeBack(sky: its.sky, part: shot.part, isCalm: shot.isCalm) }
+        // (iOS takes the lake away on a tinted or clear Home Screen, and on its side while it charges)
+        if isNight { try draw(shot, its, "\(shot.name)-tinted-\(theme)", ink: .tinted) { Color(red: 0.16, green: 0.14, blue: 0.24) } }
+        else { try draw(shot, its, "\(shot.name)-words-\(theme)", type: .accessibility3) { LakeBack(sky: its.sky, part: shot.part, isCalm: shot.isCalm) } }
+      }
+      for shot in locked { try draw(shot, lake, "\(shot.name)-\(theme)", ink: .lock) { Color(red: 0.2, green: 0.17, blue: 0.3) } }
+    }
+  }
+
+  private func draw<Back: View>(_ shot: Shot, _ lake: Lake, _ name: String, ink: LakeInk = .full, type: DynamicTypeSize = .large, @ViewBuilder back: () -> Back) throws {
+    let size = size(shot.family)
+    let whole = ZStack {
+      back()
+      shot.face(lake).environment(\.lakeInk, ink)
+    }
+    .frame(width: size.width, height: size.height)
+    .clipShape(RoundedRectangle(cornerRadius: min(26, size.height / 2), style: .continuous))
+    .foregroundStyle(Color.white)
+    .environment(\.dynamicTypeSize, type)
+    .environment(\.colorScheme, name.hasSuffix("dark") ? .dark : .light)
+    let drawing = ImageRenderer(content: whole)
+    drawing.scale = 3
+    let picture = try XCTUnwrap(drawing.uiImage?.pngData(), name)
+    guard let folder = ProcessInfo.processInfo.environment["VALLEY_OUT"] else { return }
+    let place = URL(fileURLWithPath: folder, isDirectory: true)
+    try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+    try picture.write(to: place.appendingPathComponent("widget-\(name).png"))
+  }
+}

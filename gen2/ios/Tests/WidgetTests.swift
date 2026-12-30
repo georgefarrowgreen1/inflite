@@ -63,14 +63,14 @@ final class WidgetTests: XCTestCase {
   func testItMovesOnByItself() throws {
     let day = try kept(dayText, as: DayAnswer.self)
     XCTAssertEqual(WidgetAnswers.turns(day, after: at("2026-12-21T09:20:00Z")).map(\.inflite), [
-      "2026-12-21T09:20:00Z", "2026-12-21T11:00:00Z", "2026-12-21T12:20:00Z", "2026-12-21T14:00:00Z", "2026-12-21T23:00:00Z", "2026-12-22T00:00:00Z", "2026-12-22T09:00:00Z",
+      "2026-12-21T09:20:00Z", "2026-12-21T10:00:00Z", "2026-12-21T11:00:00Z", "2026-12-21T12:20:00Z", "2026-12-21T14:00:00Z", "2026-12-22T00:00:00Z", "2026-12-22T09:00:00Z",
     ])
   }
 
   func testTheDaysAskedForAreWhereThePersonIs() {
     let now = at("2026-12-21T12:30:00Z")
-    XCTAssertEqual(WidgetAnswers.days(from: now, zone: TimeZone(identifier: "Europe/London")!), ["from": "2026-12-21", "to": "2026-12-23"])
-    XCTAssertEqual(WidgetAnswers.days(from: now, zone: TimeZone(identifier: "Pacific/Auckland")!), ["from": "2026-12-22", "to": "2026-12-24"])
+    XCTAssertEqual(WidgetAnswers.days(from: now, zone: TimeZone(identifier: "Europe/London")!), ["from": "2026-12-21", "to": "2026-12-28"])
+    XCTAssertEqual(WidgetAnswers.days(from: now, zone: TimeZone(identifier: "Pacific/Auckland")!), ["from": "2026-12-22", "to": "2026-12-29"])
   }
 
   // MARK: The weather

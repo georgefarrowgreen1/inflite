@@ -20,6 +20,7 @@ import WidgetKit
       case .active: delegate.front()
       case .background:
         RideRecorder.shared.settle()
+        Shelf().stir()
         WidgetCenter.shared.reloadAllTimelines()
       default: break
       }
@@ -50,6 +51,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     NotificationCenter.default.addObserver(forName: Here.changed, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.settle(changed: true) }
     }
+    AppNotices.shared.buttons()
+    PlaceHands.open = { path in if AppLink.path(path) != nil { Web.shared.open(AppLink.url(path)) } }
     HealthHands.shared.begin()
     RideRecorder.shared.begin()
     Downloads.tidy()

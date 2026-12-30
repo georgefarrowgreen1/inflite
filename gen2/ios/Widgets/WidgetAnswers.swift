@@ -11,17 +11,59 @@ struct DayAnswer: Codable, Equatable {
     let type: String
     /// timed, all-day or to-do
     let slot: String
-    let at: Date?
+    var at: Date?
     let until: Date?
     let title: String
-    let past: Bool?
+    var past: Bool?
+    /// (from here on, whatever isn't said is left out, as it is by an answer kept from before it was asked for)
+    var detail: String?
+    /// a to-do's day, which is earlier than the day it's on when it's late
+    var due: String?
+    /// when to set off
+    var leave: Date?
+    var `where`: String?
+    var with: [Person]?
+    var session: Session?
+    var actions: [Act]?
+  }
+  struct Person: Codable, Equatable { let name: String }
+  struct Sky: Codable, Equatable {
+    struct All: Codable, Equatable {
+      let sky: String
+      let high: Double
+      let low: Double
+      var sunrise: Date?
+      var sunset: Date?
+    }
+    let place: String
+    let hours: [WeatherAnswer.Hour]
+    var day: All?
+  }
+  struct Session: Codable, Equatable {
+    let sport: String
+    var indoor: Bool?
+  }
+  /// What can be done from the day itself. Only a to-do's tick is used, and only the version it's of.
+  struct Act: Codable, Equatable {
+    struct Body: Codable, Equatable {
+      var version: Int?
+      init(version: Int?) { self.version = version }
+      init(from decoder: Decoder) throws {
+        let box = try? decoder.container(keyedBy: CodingKeys.self)
+        version = (try? box?.decodeIfPresent(Int.self, forKey: .version)) ?? nil
+      }
+    }
+    let kind: String
+    var body: Body?
   }
   struct Day: Codable, Equatable {
     let date: String
     let zone: String
-    let moments: [Line]
+    var moments: [Line]
+    /// the weather that day at home, which comes with it
+    var weather: Sky?
   }
-  let days: [Day]
+  var days: [Day]
 }
 
 struct WeatherAnswer: Codable, Equatable {
@@ -35,6 +77,8 @@ struct WeatherAnswer: Codable, Equatable {
     let temp: Double
     let sky: String
     let label: String
+    /// how much rain, in millimetres
+    var mm: Double?
   }
   struct Day: Codable, Equatable {
     let date: String
@@ -63,6 +107,14 @@ struct DayPlan: Equatable {
     let time: String?
     /// where a tap goes
     let path: String
+    var symbol = "calendar"
+    var starts: Date?
+    var ends: Date?
+    var leave: Date?
+    var place: String?
+    var detail: String?
+    /// a to-do that can be ticked from here, as it's known: the thing itself and its version
+    var tick: Ticking?
   }
   /// what's left of today, in the order it comes
   let rows: [Row]
@@ -70,6 +122,11 @@ struct DayPlan: Equatable {
   let tomorrow: Row?
   /// "From 9:40", once it's old
   let from: String?
+}
+
+struct Ticking: Equatable {
+  let item: String
+  let version: Int
 }
 
 struct SkyPlan: Equatable {
@@ -126,6 +183,18 @@ enum WidgetAnswers {
   static let old: TimeInterval = 3 * 3600
   static let again: TimeInterval = 1800
 
+  /// What's kept, if there's no need to ask: another widget's answer from the last half hour, unless something was changed on this
+  /// iPhone since. So however many widgets there are, InFlite's asked once.
+  static func held<Value: Codable>(_ name: String, as type: Value.Type, shelf: Shelf, vault: Vault, now: Date = Date()) -> Kept<Value>? {
+    guard let kept = shelf.read(name, as: type), kept.account == vault.pass?.account, fresh(kept.at, now: now, stirred: shelf.stirred) else { return nil }
+    return kept
+  }
+  static func fresh(_ at: Date, now: Date, stirred: Date?) -> Bool {
+    at <= now && now.timeIntervalSince(at) < again - 60 && (stirred.map { $0 < at } ?? true)
+  }
+  /// When to ask next: half an hour after it was last asked, so that every widget asks at the same time and the first asks for them all.
+  static func next(_ asked: Date?, now: Date) -> Date { max(now.addingTimeInterval(300), min(asked ?? now, now).addingTimeInterval(again)) }
+
   static func ask<Value: Codable>(_ path: String, _ query: [String: String] = [:], as type: Value.Type, name: String, api: Api, shelf: Shelf, vault: Vault) async -> WidgetAnswer<Value> {
     guard let account = vault.pass?.account else { return .noPass }
     do {
@@ -156,9 +225,9 @@ enum WidgetAnswers {
     await ask("/v2/weather", ["temp": fahrenheit ? "f" : "c"], as: WeatherAnswer.self, name: weatherName, api: api, shelf: shelf, vault: vault)
   }
 
-  /// `to` is the day after the last one wanted.
+  /// A week, for what's to be done in it. `to` is the day after the last one wanted.
   static func days(from now: Date, zone: TimeZone) -> [String: String] {
-    ["from": date(now, zone), "to": date(midnight(after: midnight(after: now, zone), zone), zone)]
+    ["from": date(now, zone), "to": date((0..<7).reduce(now) { at, _ in midnight(after: at, zone) }, zone)]
   }
 
   // MARK: The day at a given time
@@ -176,21 +245,31 @@ enum WidgetAnswers {
   }
 
   /// Timed things first, then all day, then to-dos, without what's over.
-  private static func left(of day: DayAnswer.Day, at now: Date) -> [DayAnswer.Line] {
-    let going = day.moments.filter { $0.past != true && (over($0).map { $0 > now } ?? true) }
+  static func left(of day: DayAnswer.Day, at now: Date) -> [DayAnswer.Line] {
+    // (money's never on a screen that anyone might see, whatever the pass may read)
+    let going = day.moments.filter { $0.type != "money" && $0.past != true && (over($0).map { $0 > now } ?? true) }
     let timed = going.filter { $0.slot == "timed" }.sorted { ($0.at ?? .distantFuture) < ($1.at ?? .distantFuture) }
     return timed + going.filter { $0.slot == "all-day" } + going.filter { $0.slot != "timed" && $0.slot != "all-day" }
   }
 
   /// When it's over, as the day itself has it: a thing with no end is over once it's begun.
-  private static func over(_ line: DayAnswer.Line) -> Date? {
+  static func over(_ line: DayAnswer.Line) -> Date? {
     guard let at = line.at else { return line.until }
     guard let until = line.until, until > at else { return at }
     return until
   }
 
-  private static func row(_ line: DayAnswer.Line, _ zone: TimeZone) -> DayPlan.Row {
-    DayPlan.Row(id: line.id, title: line.title, time: line.slot == "timed" ? line.at.map { clock($0, zone, "HH:mm") } : nil, path: path(line))
+  static func row(_ line: DayAnswer.Line, _ zone: TimeZone) -> DayPlan.Row {
+    let timed = line.slot == "timed"
+    return DayPlan.Row(
+      id: line.id, title: line.title, time: timed ? line.at.map { clock($0, zone, "HH:mm") } : nil, path: path(line), symbol: WidgetWords.symbol(of: line),
+      starts: timed ? line.at : nil, ends: timed ? line.until : nil, leave: line.leave, place: line.where, detail: line.detail, tick: ticking(line))
+  }
+
+  /// One that's theirs to tick: InFlite says so with the line itself.
+  static func ticking(_ line: DayAnswer.Line) -> Ticking? {
+    guard line.type == "task", let item = line.item, let act = line.actions?.first(where: { $0.kind == "done" || $0.kind == "undo" }) else { return nil }
+    return Ticking(item: item, version: act.body?.version ?? 1)
   }
 
   /// Where the app opens it, as app/src/parts/kinds.ts has it.
@@ -208,11 +287,12 @@ enum WidgetAnswers {
     }
   }
 
-  /// When what's shown changes by itself: as each thing ends, at midnight, and once it's old.
+  /// When what's shown changes by itself: as each thing begins and ends, when it's time to set off, at midnight, and once it's old.
   static func turns(_ kept: Kept<DayAnswer>, after now: Date) -> [Date] {
     guard let zone = Self.zone(kept.value) else { return [now] }
-    let night = midnight(after: now, zone), ends = kept.value.days.flatMap(\.moments).compactMap(over)
-    return turns(ends + [night, kept.at.addingTimeInterval(old)], after: now, before: midnight(after: night, zone))
+    let night = midnight(after: now, zone), all = kept.value.days.flatMap(\.moments).filter { $0.past != true }
+    let ends = all.compactMap(over), starts = all.compactMap { $0.slot == "timed" ? $0.at : nil }, leaves = all.compactMap(\.leave)
+    return turns(ends + starts + leaves + [night, kept.at.addingTimeInterval(old)], after: now, before: midnight(after: night, zone))
   }
 
   // MARK: The weather at a given time
@@ -321,7 +401,7 @@ enum WidgetAnswers {
   static func zone(_ answer: DayAnswer) -> TimeZone? { answer.days.first.flatMap { TimeZone(identifier: $0.zone) } }
 
   /// "Tuesday", from "2026-12-22"
-  private static func weekday(_ date: String) -> String {
+  static func weekday(_ date: String) -> String {
     let format = DateFormatter()
     format.locale = Locale(identifier: "en_US_POSIX")
     format.calendar = Calendar(identifier: .gregorian)
@@ -334,14 +414,14 @@ enum WidgetAnswers {
 
   static func date(_ at: Date, _ zone: TimeZone) -> String { clock(at, zone, "yyyy-MM-dd") }
 
-  private static func midnight(after now: Date, _ zone: TimeZone) -> Date {
+  static func midnight(after now: Date, _ zone: TimeZone) -> Date {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     let start = calendar.startOfDay(for: now)
     return calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86400))
   }
 
-  private static func clock(_ at: Date, _ zone: TimeZone, _ shape: String) -> String {
+  static func clock(_ at: Date, _ zone: TimeZone, _ shape: String) -> String {
     let format = DateFormatter()
     format.locale = Locale(identifier: "en_US_POSIX")
     format.calendar = Calendar(identifier: .gregorian)

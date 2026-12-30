@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'; import { join } from 'node:path'; i
 const HERE = import.meta.url, HIVE = join(import.meta.dirname, '../../packages/hive/roof'), OURS = /\/app\/src\/(native|session|parts\/in-app|screens\/ask\/engine)\.ts$/;
 registerHooks({ resolve: (s, c, next) => c.parentURL && OURS.test(c.parentURL) && /^(\.\.?\/)*(data|router|session|parts\/rides)\.ts$|^@inflite\/ui$|^\.\/hive\.ts$/.test(s) ? { url: HERE, shortCircuit: true } : next(s, c) });
 Object.assign(globalThis, { location: new URL('https://2.inflite.ai/'), addEventListener: (t: string, f: (e: Event) => void) => { page.addEventListener(t, f); } }); const page = new EventTarget();
-Object.assign(globalThis, { isSecureContext: false, document: { documentElement: { dataset: {} } } });
+Object.assign(globalThis, { isSecureContext: false, document: { documentElement: { dataset: {} }, visibilityState: 'visible', addEventListener: (t: string, f: (e: Event) => void) => { page.addEventListener(t, f); } } });
 const { isPlace } = await import('../src/router.ts'); export { isPlace };
 
 /* ---- the page ---- */

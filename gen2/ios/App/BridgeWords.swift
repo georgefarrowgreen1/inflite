@@ -67,6 +67,10 @@ enum PageAsk: Equatable {
   case trainerForget(UUID)
   case trainerAim(TrainerAim)
   case tv(Bool)
+  /// the week’s training for the widgets, or none; and what was pressed on a notification that only the page can do
+  case widgetsKeep(account: String, TrainingGiven?)
+  case actsTake
+  case actsDone([UUID])
 
   static let most = 64 * 1024
   /// A ride may bring the line of a long route with it.
@@ -164,6 +168,13 @@ enum PageAsk: Equatable {
       default: throw BridgeCode.wrong
       }
     case "tv": return .tv(try yes(m, "on"))
+    case "widgets.keep":
+      let account = try text(m, "account", id)
+      if m["training"] is NSNull { return .widgetsKeep(account: account, nil) }
+      guard let given = m["training"], let training = TrainingGiven.read(given) else { throw BridgeCode.wrong }
+      return .widgetsKeep(account: account, training)
+    case "acts.take": return .actsTake
+    case "acts.done": return .actsDone(try some(m))
     default: throw BridgeCode.unknown
     }
   }
@@ -276,8 +287,10 @@ struct HelloAnswer: Codable, Equatable {
   let icon: String?
   /// on or off: whether its own pages are used, where it has them. Nil in an app from before.
   var native: String?
+  /// There’s a widget of their training on this phone, so the page gives it the week. Left out when there’s none.
+  var training: Bool?
 
-  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil) {
+  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil, training: Bool? = nil) {
     v = 1
     self.app = app
     self.ios = ios
@@ -288,9 +301,10 @@ struct HelloAnswer: Codable, Equatable {
     self.waiting = waiting
     self.icon = icon
     self.native = native
+    self.training = training
   }
 
-  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native }
+  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native, training }
 
   /// (written out, so that no pass is said as null and not left out)
   func encode(to encoder: Encoder) throws {
@@ -305,6 +319,7 @@ struct HelloAnswer: Codable, Equatable {
     try c.encode(waiting, forKey: .waiting)
     try c.encodeIfPresent(icon, forKey: .icon)
     try c.encodeIfPresent(native, forKey: .native)
+    try c.encodeIfPresent(training, forKey: .training)
   }
 
   /// As the web view hands it to the page.
@@ -322,6 +337,11 @@ extension ToSeal {
     if let link { out["link"] = link }
     return out
   }
+}
+
+extension NoticeAct {
+  /// As the page gets it.
+  var words: [String: Any] { ["id": id.uuidString.lowercased(), "is": what.rawValue, "of": of, "at": at.inflite] }
 }
 
 extension ToFitness {
@@ -344,6 +364,8 @@ enum FromApp {
   case trainer(TrainerNow)
   /// Whether there’s a screen to show the ride on, and whether it’s there.
   case tv(here: Bool, on: Bool)
+  /// Something was pressed on a notification.
+  case acts
 
   var words: [String: Any] {
     switch self {
@@ -358,6 +380,7 @@ enum FromApp {
     case .back: return ["t": "back"]
     case .trainer(let now): return ["t": "trainer", "now": now.words]
     case .tv(let here, let on): return ["t": "tv", "here": here, "on": on]
+    case .acts: return ["t": "acts"]
     }
   }
 }

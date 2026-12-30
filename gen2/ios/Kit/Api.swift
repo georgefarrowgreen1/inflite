@@ -10,6 +10,8 @@ enum ApiFault: Error, Equatable {
   /// InFlite is busy, or it’s already being done.
   case later(seconds: Int)
   case refused(status: Int, code: String, message: String)
+  /// It’s been changed since: this is its version now.
+  case moved(to: Int)
 }
 
 /// The few calls native code makes, with the phone’s pass and never the page’s cookie. A path is a whole one,
@@ -45,6 +47,14 @@ struct Api {
 
   func post<In: Encodable, Out: Decodable>(_ path: String, _ body: In, key: String, as: Out.Type) async throws -> Out {
     var r = try request("POST", path)
+    let data = try json(body, in: &r)
+    r.setValue(key, forHTTPHeaderField: "Idempotency-Key")
+    return try await withPass(r, sending: data)
+  }
+
+  /// A change to something that has versions.
+  func patch<In: Encodable, Out: Decodable>(_ path: String, _ body: In, key: String, as: Out.Type) async throws -> Out {
+    var r = try request("PATCH", path)
     let data = try json(body, in: &r)
     r.setValue(key, forHTTPHeaderField: "Idempotency-Key")
     return try await withPass(r, sending: data)
@@ -128,6 +138,7 @@ struct Api {
       let wait = said?.retry ?? Int(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 60
       throw ApiFault.later(seconds: max(1, wait))
     }
+    if said?.code == "changed_elsewhere", let current = said?.current { throw ApiFault.moved(to: current) }
     throw ApiFault.refused(status: status, code: said?.code ?? "", message: said?.message ?? "That can’t be done.")
   }
 
@@ -137,6 +148,7 @@ struct Api {
       let code: String
       let message: String
       let retry: Int?
+      let current: Int?
     }
     let error: Why
   }

@@ -36,6 +36,9 @@ final class NoticeService: UNNotificationServiceExtension {
     var info = content.userInfo
     info["box"] = nil
     if let url = notice.url { info["url"] = url }
+    if let tag = notice.tag { info["tag"] = tag }
+    // (which buttons it has is worked out here, as Apple isn’t told what it’s about)
+    if let kind = NoticeKind.of(url: notice.url, tag: notice.tag) { out.categoryIdentifier = kind.category }
     out.userInfo = info
     return out
   }

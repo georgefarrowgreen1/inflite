@@ -50,5 +50,6 @@ P
 done
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
 for f in "$out"/*.jpg; do [ -f "$f" ] && small "$f" "$(basename "$f")" 390; done
-for f in "$out"/valley/*.png; do [ -f "$f" ] && small "$f" "valley-$(basename "$f" .png).jpg" 390; done
+# (the widgets have names of their own: Tests/WidgetPictures.swift)
+for f in "$out"/valley/*.png; do [ -f "$f" ] || continue; n=$(basename "$f" .png); case $n in widget-*) ;; *) n="valley-$n";; esac; small "$f" "$n.jpg" 390; done
 exit $bad

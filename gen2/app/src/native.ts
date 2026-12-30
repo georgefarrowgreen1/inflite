@@ -15,7 +15,9 @@ import { CallFailed, call, confirmThen, failed, items, load, me, online, refresh
 import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
+import type { NoticeAct } from './native/acts.ts';
 import type { Act, Paper } from './native/paper.ts';
+import type { TrainingGiven } from './native/training.ts';
 import { wasGlass, wear } from './native/skin.ts';
 import type { Mark } from './parts/ride/db.ts';
 import { go, isPlace } from './router.ts';
@@ -23,7 +25,7 @@ export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** it finds and steers an indoor trainer */ trainer?: boolean }; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** it finds and steers an indoor trainer */ trainer?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -47,6 +49,7 @@ export interface Asks {
   /** (from here on, only an app whose `can.native` says so: ios/NATIVE.md) Where this page is; a page for it to draw; a place it has none for; a small picture; something said in passing; and whether its own pages are used. `clear`: this page is see-through (native/skin.ts), so the app puts the lake and its frost behind it */
   'native.at': [{ path: string; clear?: true }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
   /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
+  /** the week for its widget of training, as they're to show it, or null for none; what was pressed on a notification that only this page can do; and those it's done */ 'widgets.keep': [{ account: string; training: TrainingGiven | null }, null]; 'acts.take': [{}, { acts: NoticeAct[] }]; 'acts.done': [{ ids: string[] }, null];
   'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
 }
 /** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
@@ -55,7 +58,7 @@ export interface RideNow { id: string; account: string; sport: string; state: 'o
 export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
 export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow }
-  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean };
+  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' };
 export interface Offer { id: string; what: string }
 /** An indoor trainer. `aim`: what it was last told, if it took it. */
 export interface TrainerNow { found: { id: string; name: string; state: 'found' | 'on' | 'away'; steers: boolean }[]; watts?: number; cadence?: number; speed?: number; /** from a strap joined by `ride.sensors` */ heart?: number; /** the watts it can hold, from and to: left out if it can't hold a power */ range?: [number, number]; aim?: { watts: number } | { grade: number } | { free: true } }
@@ -184,11 +187,30 @@ export async function lookForRide(): Promise<RideNow | null> { if (!ridesHere())
 export async function rideDone(id: string): Promise<void> { await ask('ride.done', { id }); if (riding.peek()?.id === id) riding.value = null; }
 const isRide = (x: unknown): x is RideNow => { const r = x as RideNow | null; return !!r && typeof r === 'object' && typeof r.id === 'string' && typeof r.account === 'string' && ['on', 'paused', 'finished'].includes(r.state) && Number.isFinite(r.ms); };
 
+/* ---- the widgets' training, and what's pressed on a notification ---- */
+let gave = 0;
+/** The week, for a widget of it on this phone: its own pass can't read training. When InFlite's opened or come back to, and no more than every ten minutes. */
+async function giveTraining(): Promise<void> {
+  const who = me.peek(), h = hello.peek(); if (!h?.training || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - gave < 6e5) return; gave = Date.now();
+  try {
+    const { weeksOf } = await load.quietly(() => import('./native/training.ts')), { home } = await call('fitness.get', { query: { look: '1' } }), training = home === 'here' ? await weeksOf((from) => call('fitness.week', { query: { from } }), who.zone, Date.now()) : null;
+    if (me.peek()?.account === who.account) await ask('widgets.keep', { account: who.account, training });
+  } catch { gave = 0; }
+}
+let acting: Promise<void> | null = null;
+/** What was pressed on a notification: done here, signed in and with the keys to chat, which the app has neither of. */
+const takeActs = (): Promise<void> => acting ??= (async () => {
+  if (state.peek() !== 'in' || !me.peek()) return; const { acts } = await ask('acts.take', {}); if (!acts.length) return;
+  const [{ doActs }, chat] = await Promise.all([load.quietly(() => import('./native/acts.ts')), load.quietly(() => import('./chat/index.ts'))]), { done, open } = await doActs(acts, chat);
+  if (done.length) await ask('acts.done', { ids: done }); if (open) go(`/people/chat/${encodeURIComponent(open)}`);
+})().catch(() => {}).finally(() => { acting = null; });
+
 /* ---- what it says ---- */
 function heard(e: Event) {
   const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null; now: unknown }> | null>).detail; if (!d || typeof d !== 'object') return;
   if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash); }
   else if (d.t === 'shares') void takeShares();
+  else if (d.t === 'acts') void takeActs();
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
   else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
   else if (d.t === 'press' || d.t === 'back') { const p = d as Extract<FromApp, { t: 'press' }>; void drawing?.then((n) => d.t === 'back' ? n.wentBack() : n.pressed(p.at, p.id, p.value)); }
@@ -206,10 +228,11 @@ export function begin(): void {
   const who = computed(() => state.value === 'in' ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
   effect(() => { quietly(ask('look', { theme: theme.value })); });
   effect(() => {
-    const account = who.value; tried = ''; sharesLocked.value = false; if (!account) return;
+    const account = who.value; tried = ''; gave = 0; sharesLocked.value = false; if (!account) return;
     quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
+  effect(() => { if (who.value && hello.value?.training) void giveTraining(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void giveTraining(); });
   // (Weather by itself is never in the app, so has none of these)
   if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
   // (until the app's said which it is, it's as it was last time. It doesn't say on the way in, where nobody's signed in yet)

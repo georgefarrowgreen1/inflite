@@ -1,229 +1,211 @@
-// Next up: what’s left of today, and tomorrow’s first once nothing is.
+// Today: what’s next on the way the sun goes, and what’s worth knowing about it.
 import SwiftUI
 import WidgetKit
 
-struct DayEntry: TimelineEntry {
-  enum Shown { case plan(DayPlan), note(String) }
-  let date: Date
-  let shown: Shown
-  /// what’s behind it
-  let sky: HourSky
-}
-
-struct DayProvider: TimelineProvider {
-  /// Made up, for choosing a widget and while the first answer is on its way.
-  static let example = DayPlan(
-    rows: [
-      DayPlan.Row(id: "1", title: "Coffee with Ada", time: "10:30", path: "/"),
-      DayPlan.Row(id: "2", title: "Dentist", time: "14:00", path: "/"),
-      DayPlan.Row(id: "3", title: "Buy bread", time: nil, path: "/"),
-    ],
-    tomorrow: nil, from: nil)
-
-  func placeholder(in context: Context) -> DayEntry {
-    let now = Date()
-    return DayEntry(date: now, shown: .plan(Self.example), sky: HourSky.at(now))
-  }
-
-  func getSnapshot(in context: Context, completion: @escaping (DayEntry) -> Void) {
-    if context.isPreview { return completion(placeholder(in: context)) }
-    // (wanted at once, so it’s from what’s kept)
-    let now = Date(), kept = Shelf().read(WidgetAnswers.dayName, as: DayAnswer.self)
-    completion(DayEntry(date: now, shown: kept.flatMap { WidgetAnswers.plan($0, at: now) }.map(DayEntry.Shown.plan) ?? .note(WidgetSays.setUp), sky: WidgetAnswers.sky(Self.forecast, for: kept?.account, at: now)))
-  }
-
-  /// The weather widget’s last answer, only for the colours of the sky. It isn’t asked for here.
-  private static var forecast: Kept<WeatherAnswer>? { Shelf().read(WidgetAnswers.weatherName, as: WeatherAnswer.self) }
-
-  func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
-    Task {
-      let vault = Keychain(), account = vault.pass?.account
-      let answer = await WidgetAnswers.day(api: Api(), shelf: Shelf(), vault: vault), now = Date(), forecast = Self.forecast
-      var times: [Date] = [now]
-      var shown: (Date) -> DayEntry.Shown = { _ in .note(WidgetSays.away) }
-      switch answer {
-      case .noPass: shown = { _ in .note(WidgetSays.setUp) }
-      case .refused, .nothing: break
-      case .kept(let kept):
-        times = WidgetAnswers.turns(kept, after: now)
-        shown = { at in WidgetAnswers.plan(kept, at: at).map(DayEntry.Shown.plan) ?? .note(WidgetSays.away) }
-      }
-      let entries: [DayEntry] = WidgetAnswers.withSky(times, forecast, for: account).map { at in
-        DayEntry(date: at, shown: shown(at), sky: WidgetAnswers.sky(forecast, for: account, at: at))
-      }
-      completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(WidgetAnswers.again))))
-    }
-  }
-}
-
 struct DayWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "day", provider: DayProvider()) { DayWidgetView(entry: $0) }
-      .configurationDisplayName("Next up")
-      .description("What’s next in your day.")
-      .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+    // (its name on people’s Home Screens already, so it stays)
+    StaticConfiguration(kind: "day", provider: LakeProvider(wants: .day)) { entry in
+      LakeWidget(lake: entry.lake, part: .peaks, opens: entry.lake.day?.path ?? "/") { DayFaceView(lake: entry.lake, family: $0) }
+    }
+    .configurationDisplayName("Today")
+    .description("What’s next, and the rest of your day.")
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+    .contentMarginsDisabled()
   }
 }
 
-struct DayWidgetView: View {
-  let entry: DayEntry
-  @Environment(\.widgetFamily) private var family
+struct DayFaceView: View {
+  let lake: Lake
+  let family: WidgetFamily
+  @Environment(\.lakeInk) private var ink
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    content
-      .containerBackground(for: .widget) { SkyPicture(sky: entry.sky, shore: family == .systemLarge ? 0.86 : 0.8) }
-      .widgetURL(AppLink.url(opens))
-  }
-
-  /// One tap for the whole widget. A wider one has a link for each line as well.
-  private var opens: String {
-    guard case .plan(let plan) = entry.shown, family != .systemMedium, family != .systemLarge else { return "/" }
-    return plan.rows.first?.path ?? plan.tomorrow?.path ?? "/"
-  }
-
-  @ViewBuilder private var content: some View {
-    switch (entry.shown, family) {
-    case (.note(let words), .accessoryInline): Text(words)
-    case (.note(let words), .accessoryRectangular): Text(words).font(Look.text(1)).frame(maxWidth: .infinity, alignment: .leading)
-    case (.note(let words), _): home { WidgetNote(words: words) }
-    case (.plan(let plan), .accessoryInline): inline(plan)
-    case (.plan(let plan), .accessoryRectangular): locked(plan)
-    case (.plan(let plan), .systemMedium) where !plan.rows.isEmpty: medium(plan)
-    case (.plan(let plan), .systemLarge) where !plan.rows.isEmpty: home { large(plan) }
-    case (.plan(let plan), _): home { lines(plan) }
-    }
-  }
-
-  // MARK: The Home Screen
-
-  private func home<Inside: View>(@ViewBuilder _ inside: () -> Inside) -> some View {
-    VStack(alignment: .leading, spacing: Look.space2) {
-      WidgetHead(words: "Next up")
-      inside()
-      Spacer(minLength: 0)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-
-  /// The next thing, with as much of its name as there’s room for.
-  @ViewBuilder private func lines(_ plan: DayPlan) -> some View {
-    if plan.rows.isEmpty {
-      ViewThatFits(in: .vertical) {
-        free(plan, most: 2)
-        free(plan, most: 1)
-        Text("Nothing else today").font(Look.text(3).bold()).foregroundStyle(OnSky.words)
+    if let day = lake.day {
+      switch family {
+      case .accessoryInline: Label([day.time, day.title].compactMap { $0 }.joined(separator: " "), systemImage: day.symbol).privacySensitive()
+      case .accessoryRectangular: locked(day)
+      case .systemMedium: medium(day)
+      case .systemLarge: large(day)
+      default: small(day)
       }
-    } else if let row = plan.rows.first {
-      ViewThatFits(in: .vertical) {
-        first(row, from: plan.from, most: 3)
-        first(row, from: plan.from, most: 2)
-        first(row, from: plan.from, most: 1)
-        first(row, from: nil, most: 1)
-      }
+    } else {
+      LakeNote(words: lake.note ?? WidgetSays.away, family: family)
     }
   }
 
-  private func first(_ row: DayPlan.Row, from: String?, most: Int) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(row.time ?? "Today").font(Look.text(6).bold()).fontDesign(.rounded).foregroundStyle(OnSky.words).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-      Text(row.title).font(Look.text(3).weight(.medium)).foregroundStyle(OnSky.words).lineLimit(most).privacySensitive()
-      if let from { WidgetNote(words: from) }
+  // (with the largest words there’s no room for the way the sun goes)
+  private var hasArc: Bool { !type.isAccessibilitySize }
+
+  private func small(_ day: DayFace) -> some View {
+    ZStack(alignment: .bottomLeading) {
+      if hasArc { DayArc(day: day, base: 0.53, rise: 0.35, inset: 16, isSmall: true) }
+      VStack(alignment: .leading, spacing: 2) {
+        Text(day.small.hasPrefix("Tomorrow") ? day.long : day.title).font(Look.text(4).bold()).lineLimit(hasArc ? 1 : 3).minimumScaleFactor(0.75).privacySensitive()
+        if !day.small.isEmpty { Text(lake.from ?? day.small).font(Look.text(2)).lineLimit(1).minimumScaleFactor(0.75).privacySensitive() }
+      }
+      .overLake(ink)
+      .padding(.horizontal, Look.space4)
+      .padding(.bottom, 14)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     .accessibilityElement(children: .combine)
   }
 
-  private func free(_ plan: DayPlan, most: Int) -> some View {
-    VStack(alignment: .leading, spacing: Look.space2) {
-      Text("Nothing else today").font(Look.text(3).bold()).foregroundStyle(OnSky.words)
-      if let next = plan.tomorrow { tomorrow(next, most: most) }
-      if let from = plan.from { WidgetNote(words: from) }
+  private func medium(_ day: DayFace) -> some View {
+    ZStack(alignment: .bottomLeading) {
+      if hasArc { DayArc(day: day, base: 0.61, rise: 0.44, inset: 20) }
+      HStack(alignment: .lastTextBaseline, spacing: Look.space3) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text(day.title).font(Look.text(5).bold()).lineLimit(hasArc ? 1 : 2).minimumScaleFactor(0.7).privacySensitive()
+          Text(lake.from ?? day.under).font(Look.text(2)).lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
+        }
+        Spacer(minLength: 0)
+        if let time = day.time { Text(time).font(Look.text(5).weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize().privacySensitive() }
+      }
+      .overLake(ink)
+      .padding(.horizontal, 18)
+      .padding(.bottom, 14)
     }
-  }
-
-  private func tomorrow(_ next: DayPlan.Row, most: Int) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      WidgetNote(words: next.time.map { "Tomorrow, \($0)" } ?? "Tomorrow")
-      Text(next.title).font(Look.text(3)).foregroundStyle(OnSky.words).lineLimit(most).privacySensitive()
-    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     .accessibilityElement(children: .combine)
   }
 
-  /// Three lines and no heading, so that each is as tall as it can be to tap. Fewer with the largest text.
-  private func medium(_ plan: DayPlan) -> some View {
-    ViewThatFits(in: .vertical) {
-      list(plan, 3, from: plan.from)
-      list(plan, 2, from: plan.from)
-      list(plan, 1, from: plan.from)
-      list(plan, 1, from: nil)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-
-  private func list(_ plan: DayPlan, _ most: Int, from: String?) -> some View {
+  private func large(_ day: DayFace) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      ForEach(plan.rows.prefix(most)) { row in line(row, isFirst: row.id == plan.rows.first?.id).frame(maxHeight: .infinity) }
-      if let from { WidgetNote(words: from) }
-    }
-  }
-
-  /// The day as it’s left, and tomorrow’s first when there’s room.
-  private func large(_ plan: DayPlan) -> some View {
-    ViewThatFits(in: .vertical) {
-      long(plan, 6, tomorrow: true)
-      long(plan, 5, tomorrow: false)
-      long(plan, 4, tomorrow: false)
-      long(plan, 3, tomorrow: false)
-      long(plan, 2, tomorrow: false)
-      long(plan, 1, tomorrow: false)
-    }
-  }
-
-  private func long(_ plan: DayPlan, _ most: Int, tomorrow shows: Bool) -> some View {
-    let rows: [DayPlan.Row] = Array(plan.rows.prefix(most))
-    return VStack(alignment: .leading, spacing: 0) {
-      ForEach(rows) { row in
-        line(row, isFirst: row.id == rows.first?.id).frame(minHeight: Look.tap)
-        if row.id != rows.last?.id { Rectangle().fill(Color.white.opacity(0.18)).frame(height: 0.5) }
+      VStack(alignment: .leading, spacing: 3) {
+        Text(day.long).font(Look.text(6).bold()).lineLimit(hasArc ? 1 : 2).minimumScaleFactor(0.7).privacySensitive()
+        Text(lake.from ?? lake.outlook ?? day.under).font(Look.text(3)).lineLimit(1).minimumScaleFactor(0.75)
       }
-      if shows, let next = plan.tomorrow { tomorrow(next, most: 1).padding(.top, Look.space3) }
-      if let from = plan.from { WidgetNote(words: from).padding(.top, Look.space2) }
-    }
-  }
-
-  private func line(_ row: DayPlan.Row, isFirst: Bool) -> some View {
-    Link(destination: AppLink.url(row.path)) {
-      HStack(alignment: .firstTextBaseline, spacing: Look.space3) {
-        Text(row.time ?? "Today")
-          .font(Look.text(2).weight(.semibold))
-          .foregroundStyle(OnSky.quiet)
-          .monospacedDigit()
-          .lineLimit(1)
-          .frame(minWidth: type.isAccessibilitySize ? nil : 46, alignment: .leading)
-          .widgetAccentable()
-        Text(row.title).font(Look.text(3).weight(isFirst ? .semibold : .regular)).foregroundStyle(OnSky.words).lineLimit(1).privacySensitive()
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-      .contentShape(Rectangle())
+      .overLake(ink)
+      .padding(.horizontal, 18)
+      .padding(.top, 18)
       .accessibilityElement(children: .combine)
+      if hasArc { DayArc(day: day, base: 0.88, rise: 0.72, inset: 20) } else { Spacer(minLength: Look.space2) }
+      ViewThatFits(in: .vertical) {
+        rows(day.rows, 3)
+        rows(day.rows, 2)
+        rows(day.rows, 1)
+      }
+      .padding(Look.space3 - 2)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  @ViewBuilder private func rows(_ all: [DayPlan.Row], _ most: Int) -> some View {
+    let shown = Array(all.prefix(most))
+    if !shown.isEmpty {
+      VStack(spacing: 0) {
+        ForEach(shown) { row in
+          Group {
+            if let tick = row.tick {
+              Toggle(isOn: false, intent: TickIntent(tick, done: true)) { words(row) }.toggleStyle(TickStyle())
+            } else {
+              Link(destination: AppLink.url(row.path)) {
+                HStack(spacing: Look.space3) {
+                  Image(systemName: row.symbol).font(Look.text(3)).frame(width: 24)
+                  words(row)
+                }
+                .contentShape(Rectangle())
+              }
+            }
+          }
+          .frame(minHeight: 46)
+          .foregroundStyle(OnSky.words)
+          if row.id != shown.last?.id { LakeRule() }
+        }
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 2)
+      .background { LakeGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)) }
+    }
+  }
+
+  private func words(_ row: DayPlan.Row) -> some View {
+    HStack(spacing: Look.space2) {
+      Text(row.title).font(Look.text(3).weight(.semibold)).lineLimit(1).privacySensitive()
+      Spacer(minLength: 0)
+      if let time = row.time { Text(time).font(Look.text(3)).monospacedDigit().lineLimit(1).privacySensitive() }
     }
   }
 
   // MARK: The Lock Screen
 
-  private func locked(_ plan: DayPlan) -> some View {
-    let row = plan.rows.first
-    return VStack(alignment: .leading, spacing: 0) {
-      Text(row.map { $0.time ?? "Today" } ?? "Nothing else today").font(Look.text(2).bold()).widgetAccentable()
-      if let row { Text(row.title).font(Look.text(2)).lineLimit(plan.from == nil ? 2 : 1).privacySensitive() }
-      else if let next = plan.tomorrow { Text("Tomorrow: \(next.title)").font(Look.text(2)).lineLimit(2).privacySensitive() }
-      if let from = plan.from { Text(from).font(Look.text(1)) }
+  private func locked(_ day: DayFace) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Label(day.title, systemImage: day.symbol).font(Look.text(2).bold()).lineLimit(1).widgetAccentable()
+      if let time = day.time { Text(time).font(Look.text(2)).monospacedDigit() }
+      if let last = lake.from ?? (day.under.isEmpty ? nil : day.under) { Text(last).font(Look.text(2)).lineLimit(1) }
     }
+    .privacySensitive()
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
   }
+}
 
-  @ViewBuilder private func inline(_ plan: DayPlan) -> some View {
-    if let row = plan.rows.first { Text([row.time, row.title].compactMap { $0 }.joined(separator: " ")).privacySensitive() } else { Text("Nothing else today") }
+struct LakeRule: View {
+  var body: some View { Rectangle().fill(Color.white.opacity(0.18)).frame(height: 0.5) }
+}
+
+// MARK: The way the sun goes
+
+/// From six in the morning to ten at night: what’s on it, how far the day’s gone, and the sun, or the moon.
+struct DayArc: View {
+  let day: DayFace
+  /// where its ends are from the top, how far it rises, and how far in it starts
+  let base: CGFloat
+  let rise: CGFloat
+  let inset: CGFloat
+  var isSmall = false
+  @Environment(\.lakeInk) private var ink
+
+  var body: some View {
+    GeometryReader { room in
+      let size: CGSize = room.size
+      let sun: CGPoint = point(day.sun, in: size)
+      ZStack(alignment: .topLeading) {
+        way(to: 1, in: size).stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [1, 6]))
+        if !day.isNight { way(to: day.sun, in: size).stroke(ink == .full ? Color(red: 1, green: 0.89, blue: 0.69).opacity(0.85) : Color.white, style: StrokeStyle(lineWidth: 2, lineCap: .round)) }
+        ForEach(day.beads) { bead in
+          // (the small one has room for what’s next, and no more)
+          if !isSmall || bead.along > day.sun { mark(bead.symbol).position(point(bead.along, in: size)) }
+        }
+        light.position(sun)
+      }
+    }
+    .accessibilityHidden(true)
+  }
+
+  private func mark(_ symbol: String) -> some View {
+    Image(systemName: symbol)
+      .font(.system(size: 12, weight: .semibold))
+      .foregroundStyle(OnSky.words)
+      .frame(width: 28, height: 28)
+      .background { LakeGlass(shape: Circle()) }
+  }
+
+  @ViewBuilder private var light: some View {
+    if ink != .full {
+      Circle().fill(Color.white).frame(width: 18, height: 18).widgetAccentable()
+    } else {
+      let rim = day.isNight ? Color(red: 0.725, green: 0.77, blue: 0.886) : Color(red: 1, green: 0.81, blue: 0.49)
+      let glow = day.isNight ? Color(red: 0.78, green: 0.84, blue: 1) : Color(red: 1, green: 0.76, blue: 0.45)
+      ZStack {
+        Circle().fill(RadialGradient(colors: [glow.opacity(0.7), glow.opacity(0)], center: .center, startRadius: 6, endRadius: 30)).frame(width: 60, height: 60)
+        Circle().fill(RadialGradient(colors: [.white, .white, rim], center: UnitPoint(x: 0.42, y: 0.38), startRadius: 2, endRadius: 15)).frame(width: 22, height: 22)
+      }
+    }
+  }
+
+  private func point(_ along: Double, in size: CGSize) -> CGPoint {
+    CGPoint(x: inset + (size.width - inset * 2) * CGFloat(along), y: size.height * (base - rise * CGFloat(sin(Double.pi * along))))
+  }
+  private func way(to end: Double, in size: CGSize) -> Path {
+    var path = Path()
+    path.move(to: point(0, in: size))
+    let steps = max(1, Int(end * 40))
+    for i in 1...steps { path.addLine(to: point(end * Double(i) / Double(steps), in: size)) }
+    return path
   }
 }

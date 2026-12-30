@@ -61,7 +61,7 @@ private let ridgeHeights: [CGFloat] = [
   1.0, 0.99, 0.96, 0.93, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.61, 0.58, 0.56, 0.56, 0.55, 0.56, 0.56, 0.57, 0.55, 0.59, 0.64, 0.67, 0.70, 0.74, 0.78, 0.82, 0.88, 0.91, 0.90, 0.89,
 ]
 
-private struct SkyRidge: Shape {
+struct SkyRidge: Shape {
   func path(in rect: CGRect) -> Path {
     var path = Path()
     path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
@@ -78,7 +78,7 @@ private struct SkyRidge: Shape {
 }
 
 /// A few stars, always the same ones, thinner towards the land.
-private struct SkyStars: Shape {
+struct SkyStars: Shape {
   func path(in rect: CGRect) -> Path {
     var path = Path()
     let many: Int = min(70, Int(rect.width * rect.height / 1500))

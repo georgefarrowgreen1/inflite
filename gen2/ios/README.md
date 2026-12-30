@@ -9,7 +9,7 @@ This file is the working contract between the app, the page and the services. Ch
 | Target | Kind | What it does | Bundle id |
 | --- | --- | --- | --- |
 | `InFlite` | app | The web view, the bridge, the pages it draws itself, Health, Apple’s model, notifications, recording, an indoor trainer and a TV | `$(INFLITE_BUNDLE_ID)` |
-| `InFliteWidgets` | widget extension | Next up, weather, and a ride on the lock screen | `….widgets` |
+| `InFliteWidgets` | widget extension | Today, weather, to-dos, training, and Ask and add; five controls; and a ride on the lock screen | `….widgets` |
 | `InFliteShare` | share extension | Text, links, pictures and files, to Library or a task; training files to Fitness | `….share` |
 | `InFliteNotices` | notification service extension | Opens a locked notification on the phone, so Apple never sees its words | `….notices` |
 | `InFliteTests` | unit tests, with no host app | The parts that need no phone | `….tests` |
@@ -44,6 +44,8 @@ ios/
     AppLink.swift               A  which addresses open in InFlite
     Here.swift                  A  signing this iPhone in and out
     Look.swift                  A  colours and spaces, written by tools/ios-look.mjs
+    NoticeKind.swift            B  which buttons a notification has (pure, tested)
+    TrainingGiven.swift         B  the week’s training, as the page gives it (pure, tested)
   App/                          the app only
     InFliteApp.swift            A  the app, its delegate, links and wake-ups
     WebScreen.swift             A  the web view
@@ -53,7 +55,8 @@ ios/
     AppleModel.swift            A  Foundation Models
     ConnectSheet.swift          A  signing in to another service
     Downloads.swift             A  saving and showing a file
-    AppNotices.swift            A  permission, the device’s address and keys
+    AppNotices.swift            A  permission, the device’s address and keys, and what’s pressed on one
+    NoticeActs.swift            A  what’s pressed that waits for the page (pure, tested)
     OfflineScreen.swift         A  a first opening with no connection
     RideRecorder.swift          A  recording: where it is, how high, the lock screen, the voice
     RideSensors.swift           A  heart rate, power and cadence over Bluetooth
@@ -76,9 +79,17 @@ ios/
     Training.swift              A  what a file from a watch is, and handing it to the page
   Widgets/                      the widget extension
     WidgetsBundle.swift         B
-    DayWidget.swift             B
-    WeatherWidget.swift         B
-    WidgetAnswers.swift         B  reading the answers, and what to show (pure, tested)
+    DayWidget.swift  WeatherWidget.swift  TodoWidget.swift  TrainingWidget.swift  AskWidget.swift    B
+    LakeProvider.swift          B  the one timeline all of them have
+    LakeLook.swift              B  the lake behind them, its glass and buttons, and the orb
+    LakeExample.swift           B  a made-up day, for choosing a widget and for pictures
+    OrbStill.swift              B  the orb at rest (pure, tested)
+    WidgetAnswers.swift         B  reading the answers, and what to show (in the app too; pure, tested)
+    WidgetWords.swift           B  what they say from hour to hour (in the app too; pure, tested)
+    Ticks.swift                 B  ticking a to-do, and putting one off (in the app too; pure, tested)
+    TickIntent.swift            B  the circle beside a to-do
+    Places.swift                B  opening the app at a place (in the app too)
+    Controls.swift              B  Control Centre, the Lock Screen and the Action button
     RideActivity.swift          A  a ride on the lock screen and round the camera
     RideLock.swift              A  what it’s about, and its buttons (in the app too)
     RideShown.swift             A  its words and figures (in the app too; pure, tested)
@@ -91,11 +102,12 @@ ios/
     OpenNotice.swift            B  RFC 8291, opened (pure, tested)
   Tests/
     BridgeTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
-    HealthTests.swift  SharingTests.swift  WidgetTests.swift  NoticeTests.swift  B
+    HealthTests.swift  SharingTests.swift  WidgetTests.swift  LakeTests.swift  NoticeTests.swift  NoticeKindTests.swift  B
+    WidgetPictures.swift        B  every widget as a picture, which Send/look.sh collects
   Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`). Run by the quick look, on `test/native…`
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Widgets/WidgetAnswers.swift`, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `App/NoticeActs.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -191,12 +203,13 @@ Native code never reads the page’s cookie. It has a **pass**: a personal token
 | Route | Permission | For |
 | --- | --- | --- |
 | `GET /v2/me` | `day:read` | Is this phone still signed in? |
-| `GET /v2/day?from&to` | `day:read` | The Next up widget |
+| `GET /v2/day?from&to` | `day:read` | Today and To-dos. It brings the day’s own weather, so neither asks for that |
 | `GET /v2/weather` | `weather:read` | The weather widget |
 | `POST /v2/items` | `items:write` | A task from the share sheet |
+| `PATCH /v2/items/{id}` | `items:write` | A tick on a widget, and Done and Tomorrow on a notification. Only `done`, or `due` and `alert`, are ever sent |
 | `POST /v2/files`, `PUT /v2/files/{id}/parts/{n}`, `POST /v2/files/{id}/finish` | `items:write` | A picture or file from the share sheet |
 
-Every `POST` and `PUT` carries an `Idempotency-Key` that’s the same each time the same thing is tried.
+Every `POST`, `PUT` and `PATCH` carries an `Idempotency-Key` that’s the same each time the same thing is tried.
 
 **Losing it.** Any 401 to the pass (`Here.passEnded`): the app deletes the pass, the Health key, what the widgets kept and anything waiting. So ending “Widgets and sharing, iPhone” in What can get in stops Health from this phone as well, and the page says so. Notifications go on, as whoever ended it may still be signed in: the page knows, and says `hello` with nobody if not. When the page signs out it sends `out`, or if it finds nobody or someone else signed in it says so in `hello`: then the keys for notifications go too.
 
@@ -260,6 +273,7 @@ export interface Hello {
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
   /** shared things not sent yet */ waiting: number;
+  /** there’s a widget of their training on the phone, so it wants the week. Left out when there isn’t */ training?: true;
 }
 /** Something shared as words or a link, for the page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
@@ -330,6 +344,9 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `ride.rows` | 8,000 readings at a time from the `from`th, 88 bytes each, as base64: eleven little-endian 64-bit numbers, `ms lat lon acc ele eleAcc spd head hr pwr cad`, NaN for what isn’t there. The last piece has the marks and, once it’s finished, the SHA-256 of every byte |
 | `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
 | `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
+| `widgets.keep` | `{ account, training }`: the week for the widget of it (`app/src/native/training.ts`), or null for none. `account` must be whoever `hello` last named, or `refused`. `start` and `page` must be InFlite’s own pages. Only when `hello.training` says there’s such a widget, as the page opens or is come back to, and every ten minutes at most |
+| `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |
+| `acts.done` | `{ ids }`, one to twenty: done, or no longer there to do |
 
 The `words` of a ride are all the page’s, so that they’re written in one place. What’s left out has something plain in its place, and what’s said aloud isn’t said.
 
@@ -355,6 +372,7 @@ At most 40, of 200 characters each.
 export type FromApp =
   | { t: 'go'; url: string }        // a path within InFlite, starting with /
   | { t: 'shares' }                 // there’s something to seal
+  | { t: 'acts' }                   // something was pressed on a notification
   | { t: 'state'; hello: Hello }    // something in hello changed: signed out, allowed, gone
   | { t: 'ride'; now: RideNow };    // once a second in front, and whenever something’s pressed
 ```
@@ -401,12 +419,26 @@ Turning it off: `health.off` forgets the key and stops waking. The page then end
 
 ### Widgets
 
-- **Next up.** `GET /v2/day` from today to the day after tomorrow. Small, medium, and the Lock Screen’s rectangular and inline. Shows the first timed moment that isn’t past, with its time and title; medium shows three. All-day things come after timed ones. Nothing left: “Nothing else today”, with tomorrow’s first. The timeline has an entry for each moment’s end, so it moves on with no connection.
-- **Weather.** `GET /v2/weather`. Small, and the Lock Screen’s circular and rectangular: the temperature now, the sky, today’s high and low, and `say` where there’s room. No home set: “Choose a place in Weather”.
-- Asked for again after half an hour at the soonest, and when the app goes to the background. iOS decides when.
-- The last answer is kept in the App Group and shown when there’s no connection, with “From 9:40” once it’s over three hours old.
-- Titles are `.privacySensitive()`, so a locked phone can hide them. A sealed item’s title comes already neutral from the service: show it as it comes.
-- No pass: “Open InFlite to finish setting up”. A tap opens the day, the item, or weather, by `AppLink`.
+One lake is behind all of them: Weather has its sky, Today its peaks and To-dos its water, in the hour’s own colours. A widget is a still picture, so the light changes from entry to entry.
+
+| Kind | Name | Sizes | Shows |
+| --- | --- | --- | --- |
+| `day` | Today | small, medium, large, rectangular, inline | What’s next on the way the sun goes, and one thing worth knowing: when to set off, a coat, free until then. In the evening, tomorrow’s first. Large has the next three too, and to-dos in it can be ticked |
+| `weather` | Weather | small, medium, large, circular, rectangular, inline | How warm it is and whether it’ll be dry, with the hours to come. Medium draws the rain when it’s here or within two hours |
+| `todos` | To-dos | small, medium, circular | Three to tick |
+| `training` | Training | small, medium, circular | The week’s sessions, and what’s next with the shape of it. Start is only there on the day |
+| `ask` | Ask and add | small, medium | Opens Ask, a new event, to-do or note, or recording. It asks for nothing |
+
+- **A `kind` is never changed**: it’s how a widget that’s already on somebody’s phone is known.
+- **One timeline** (`LakeProvider`). There’s an entry as each plan begins and ends, when it’s time to set off, on the hour, at sunrise, sunset and midnight, as the light changes, and once a tick’s been seen: 48 at most, a day ahead.
+- **Asking.** `GET /v2/day` for a week, or `GET /v2/weather`. Whichever widget’s first asks for them all: the answer’s used by the rest for half an hour, unless something’s been changed on this phone (`Shelf.stir`, as the app goes to the background and as what’s shared is sent). iOS decides when.
+- **Training** isn’t asked for: the pass can’t read it, and a stolen one shouldn’t. The page gives the app the week (`widgets.keep`).
+- **Ticking.** `TickIntent` sends `done` with the version the day gave, and once more with the newest if it’s been changed since. iOS shows it at once. What went stays crossed off for fifteen minutes; what didn’t is unticked, and says “Didn’t go” for a minute. The phone has to be unlocked.
+- The last answer is kept in the App Group and shown when there’s no connection, with “From 9:40” once it’s over three hours old. No home set: “Choose a place in Weather”. No pass: “Open InFlite to finish setting up”.
+- Titles, places and times are `.privacySensitive()`, so a locked phone can hide them. **Money is left out altogether**, whatever the answer has. A sealed item’s title comes already neutral from the service: show it as it comes.
+- On a tinted or clear Home Screen, and in StandBy, iOS takes the lake away. Nothing that has words on it is solid then, as it would be one colour with them (`LakeInk`). The orb keeps its colours.
+- **Controls** (iOS 18): Ask, Start ride, New event, New to-do, New note. Each only opens the app at its page: nothing’s begun or added until they’re there.
+- **To look at them**: `WidgetPictures` draws each at its real size, and `Send/look.sh` collects them as `widget-<name>-<light|dark>`: light is by day, dark by night.
 
 ### Sharing
 
@@ -466,6 +498,16 @@ Web notifications don’t work in an app’s web view, so without this the app w
 - The page calls `push.on` with `{ endpoint: "https://api.push.apple.com/3/device/<token>", keys, device: "iPhone, InFlite app" }` (`api.sandbox.push.apple.com` for a Debug build). It ends with the session, as any device’s does.
 - For those two hosts the live service signs with the owner’s Apple key instead of its own, and sends `{ "aps": { "alert": { "title": "InFlite", "body": "Something new for you" }, "sound": "default", "mutable-content": 1 }, "box": "<base64url>" }`. `box` is what a browser would have been sent, locked the same way (RFC 8291, `aes128gcm`).
 - `InFliteNotices` opens the box: `{ title, body?, url?, tag? }`. If it can’t, the general words stay.
+- **Buttons.** `InFliteNotices` says which a notification has, from its `url` and `tag` (`NoticeKind`), so Apple isn’t told what it’s about. What changes something needs the phone unlocked.
+
+| What it’s about | Its buttons | How |
+| --- | --- | --- |
+| A to-do that’s due | Done, In an hour, Tomorrow | With the pass, as a widget’s tick; “In an hour” is this phone’s own. If it didn’t go, the notification comes back and says so |
+| A chat | Reply, Mark as read | Only the page has the keys to chat. So Reply opens the chat with the cursor in its box (`?write=1`), and nothing’s ever sent from the notification. Read waits for the page (`acts.take`) |
+| Someone who asks to chat | Yes, Not now | The page’s, signed in as it is. Yes opens the app |
+| A weather warning | See it | Opens it |
+
+- An invitation made in a chat is sealed with the rest of it, so no notification can say that it’s one: it’s answered in the chat.
 - `push.key` also answers `apple: true` when the service can do this. Without it, the page says notifications in the app aren’t set up yet.
 
 ## 8. Swift between the parts
@@ -514,6 +556,7 @@ enum ApiFault: Error, Equatable {
   case offline
   case later(seconds: Int)                // 429, 5xx, or being done already
   case refused(status: Int, code: String, message: String)
+  case moved(to: Int)                     // 409: changed since, and its version now
 }
 struct Api {
   init(vault: Vault = Keychain(), shelf: Shelf = Shelf(), session: URLSession = Api.quiet, site: URL = Settings.site)
@@ -639,11 +682,11 @@ Health, sharing and the widgets need nothing new.
 
 ## 11. Looks
 
-Widgets and the share sheet use `Look` and nothing else: no colour, size or space written by hand. Text follows the phone’s size setting. Weather uses SF Symbols, one for each `sky`. Everything that can be tapped is at least 44 points and says what it is to VoiceOver. Light and dark both.
+The share sheet uses `Look` and nothing else: no colour, size or space written by hand. Widgets use its text sizes and spaces, with the lake’s own colours over it. Text follows the phone’s size setting. Weather uses SF Symbols, one for each `sky`. Everything that can be tapped is at least 44 points and says what it is to VoiceOver. Light and dark both.
 
 ## 12. Not in this app
 
-iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; answering from a notification; Siri and Shortcuts; any sensor but a trainer being told what to do; recording that begins with the app closed; background refresh of the page; and pages of the app’s own for anything not named in `Native/NATIVE.md`.
+iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; sending a chat message from a notification; Siri and Shortcuts; any sensor but a trainer being told what to do; recording that begins with the app closed; background refresh of the page; and pages of the app’s own for anything not named in `Native/NATIVE.md`.
 
 ## 13. Making it
 

@@ -35,6 +35,18 @@ struct Shelf {
     if vault.pass?.account != account { try? FileManager.default.removeItem(at: at) }
   }
 
+  func drop(_ name: String) { place(name).map { try? FileManager.default.removeItem(at: $0) } }
+
+  /// Something of theirs has been changed on this iPhone, so the widgets ask again rather than show what’s kept.
+  func stir(_ now: Date = Date()) {
+    guard let folder else { return }
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try? Data(now.inflite.utf8).write(to: folder.appendingPathComponent("stirred"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+  }
+  var stirred: Date? {
+    folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent("stirred")) }.flatMap { Date(inflite: String(decoding: $0, as: UTF8.self)) }
+  }
+
   /// Everything, and anything shared that was waiting.
   func clear() {
     guard let folder else { return }

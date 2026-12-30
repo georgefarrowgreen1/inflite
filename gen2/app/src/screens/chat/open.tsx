@@ -1,5 +1,5 @@
 // A conversation, open: who it's with, what's been said, and the box to answer in. What's said about it is about.tsx, at /about after its address.
-// `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them.
+// `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them, and `query.write` puts the cursor there: Reply on a notification.
 import { chatDays } from '@inflite/client';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -76,6 +76,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
       else if (e.key === 'Escape' && !typing) { if (picking.current) { e.preventDefault(); pick(null); } else if (finding.current) { e.preventDefault(); now.current.unsearch(); } }
     }; document.addEventListener('keydown', key, true); return () => document.removeEventListener('keydown', key, true);
   }, []);
+  useEffect(() => { if (query.write && !opening) write(); }, [query.write, opening]);
   // (there's nobody to give the cursor to when the box would bring the keyboard up: it goes back to what opened it)
   const unsearch = () => { search(false); requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>('#pane .i-chat-head [aria-label="Search this chat"]')?.focus(); }); };
   const picking = useRef(false), finding = useRef(false); picking.current = !!picked; finding.current = searching; now.current.unsearch = unsearch;

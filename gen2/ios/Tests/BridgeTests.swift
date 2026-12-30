@@ -37,6 +37,7 @@ final class BridgeTests: XCTestCase {
       "shares.take", "shares.done", "connect.open", "look", "icon", "settings", "files.take", "files.read", "files.done",
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "make.pick", "trainer", "tv",
+      "widgets.keep", "acts.take", "acts.done",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
     XCTAssertEqual(try asked("good"), all)
@@ -53,6 +54,12 @@ final class BridgeTests: XCTestCase {
     XCTAssertEqual(
       try PageAsk.read(["v": 1, "do": "token.set", "account": "acc_ada", "id": "tok_1", "token": token, "expires": "2027-12-21T09:00:00.000Z"] as [String: Any]),
       .tokenSet(Pass(account: "acc_ada", id: "tok_1", token: token, expires: Date(timeIntervalSince1970: 1_829_379_600))))
+  }
+
+  func testWhatsPressedOnANotificationIsPutAsThePageHasIt() {
+    let act = NoticeAct(is: .read, of: "cht_1", at: Date(timeIntervalSince1970: 1_829_379_600), id: UUID(uuidString: "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a")!)
+    XCTAssertEqual(act.words as? [String: String], ["id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a", "is": "read", "of": "cht_1", "at": Date(timeIntervalSince1970: 1_829_379_600).inflite])
+    XCTAssertEqual(FromApp.acts.words as? [String: String], ["t": "acts"])
   }
 
   func testWhatIsNotAMessage() {
@@ -133,6 +140,7 @@ final class BridgeTests: XCTestCase {
         trainer.aim = ((now["aim"] as? [String: Any])?["grade"] as? Double).map { TrainerAim.grade($0) }
         event = .trainer(trainer)
       case "tv": event = .tv(here: try XCTUnwrap(said["here"] as? Bool), on: try XCTUnwrap(said["on"] as? Bool))
+      case "acts": event = .acts
       default: return XCTFail("nothing the app says")
       }
       XCTAssertEqual(event.words as NSDictionary, said as NSDictionary)
