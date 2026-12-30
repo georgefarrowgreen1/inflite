@@ -22,6 +22,8 @@ import XCTest
     press("Sam")
     sees("Aviemore, snowing")
     XCTAssertTrue(says("go /people/chat/p_sam"), told)
+    // (the page behind keeps its own buttons to itself)
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).count, 1, "there’s more than one way back")
     // (the button in the corner, then a pull from the edge)
     back.tap()
     XCTAssertTrue(says("back"), "the back button wasn’t pressed. Told: \(told)")
