@@ -26,7 +26,9 @@ app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libe
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 # How much work the pages are (Native/Frame/Strain.swift)
 its="$(xcrun simctl get_app_container "$phone" "$id" data)/Documents/strain.txt"; rm -f "$its"
-xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery all -IFStrain 1 || echo "STRAIN: it wouldn't open"
+went=$(xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery all -IFStrain 1) || echo "STRAIN: it wouldn't open"
+# (where the time goes while it moves between pages, for a branch that only measures)
+[[ "${GITHUB_REF_NAME:-}" == *strain* ]] && { for n in $(seq 1 60); do grep -q "STRAIN news" "$its" 2> /dev/null && break; sleep 0.5; done; sample "${went##* }" 8 2 -mayDie -file "$out/sample.txt" > /dev/null 2>&1; python3 Send/where.py "$out/sample.txt"; }
 for n in $(seq 1 100); do grep -q "STRAIN done" "$its" 2> /dev/null && break; sleep 2; done; cat "$its" 2> /dev/null || { echo "STRAIN said nothing"; xcrun simctl spawn "$phone" launchctl list | grep "$id" || echo "the app stopped"; }
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] && exit 0
 for theme in light dark; do
