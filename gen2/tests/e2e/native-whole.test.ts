@@ -52,7 +52,7 @@ test('an app that can draw it has the weather a day at a time, and another day p
     assert.equal(was.on, was.days[0]!.day); assert.ok(was.days.length > 4); assert.ok(kinds(x).has('dials'));
     await p.evaluate((date) => { pretend.says({ t: 'press', at: '/weather', id: 'day', value: date }); }, next.day);
     await p.waitForFunction((date) => pretend.papers['/weather']?.parts.some((q) => q.k === 'sky' && q.on === date), next.day); const now = await p.evaluate(() => pretend.papers['/weather']!); good('/weather/next', now);
-    const its = skyOf(now)!; assert.notEqual(now.title, x.title); assert.ok(its.at! >= 24, 'it opens at an hour of that day'); assert.notDeepEqual(all(now.parts).filter((q) => q.k === 'dials'), all(x.parts).filter((q) => q.k === 'dials')); assert.equal(await p.evaluate(() => location.pathname), '/weather');
+    const its = skyOf(now)!; /* (not its title: two days can be as warm as each other) */ assert.ok(its.at! >= 24, 'it opens at an hour of that day'); assert.notDeepEqual(all(now.parts).filter((q) => q.k === 'dials'), all(x.parts).filter((q) => q.k === 'dials')); assert.equal(await p.evaluate(() => location.pathname), '/weather');
   } finally { await p.evaluate(() => { sessionStorage.setItem('pretend.native', '4'); }); }
 });
 test('a heart nobody’s set up says how to, and isn’t a page that isn’t there', { timeout: 40_000 }, async () => { const x = await paper('/fitness/heart'); good('/fitness/heart', x); assert.doesNotMatch(x.title, /nothing here/i); });
