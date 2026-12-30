@@ -31,13 +31,22 @@ enum Gallery {
       switch what {
       case .go(let url):
         let to = String(url.prefix { $0 != "?" && $0 != "#" })
-        if Native.shared.papers[to] != nil { Native.shared.at(to) }
+        if Native.shared.papers[to] != nil {
+          if been.last != to { been.append(to) }
+          Native.shared.at(to)
+        }
         heard.last = "go \(url)"
       case .press(_, let id, let value): heard.last = "press \(id)" + (value.map { " \($0)" } ?? "")
-      case .back: heard.last = "back"
+      case .back:
+        // (the web page goes back too, and says so: the app’s own waits a moment for that, and is where it was if it never comes)
+        if been.count > 1 { been.removeLast() }
+        if let to = been.last { Native.shared.at(to) }
+        heard.last = "back"
       default: break
       }
     }
+    /// Where they’ve been, as the web page would keep it.
+    @MainActor private static var been: [String] = paper.map { [$0.at] } ?? []
     @MainActor static let heard = Heard()
     @MainActor final class Heard: ObservableObject { @Published var last = "nothing" }
   #else
