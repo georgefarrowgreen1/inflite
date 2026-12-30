@@ -18,10 +18,11 @@ struct OutMoreSheet: View {
             line
             row(sensor)
           }
-          if let add = more.add ?? more.adding.map({ Act(id: "", label: $0, off: true) }) {
+          if let add = more.add {
             line
-            adding(add, isLooking: more.adding != nil)
+            adding(add, isLooking: more.looking == true)
           }
+          if let words = more.adding { Text(words).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12) }
           if let says = more.says { Text(says).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12) }
           if let note, note.bad == true { Text(note.text).font(.footnote).foregroundStyle(OutInk.heart).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12) }
           if !more.laps.isEmpty {

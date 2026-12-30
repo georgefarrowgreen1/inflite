@@ -145,6 +145,8 @@ struct OutPart: Decodable, Equatable {
     var sensors: [Sensor]
     var add: Act?
     var adding: String?
+    /// For one that’s to be added.
+    var looking: Bool?
     var laps: [Lap]
     var says: String?
   }

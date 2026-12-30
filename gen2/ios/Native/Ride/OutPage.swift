@@ -71,7 +71,7 @@ private struct OutGoing: View {
     ZStack(alignment: .bottom) {
       behind.ignoresSafeArea()
       pager
-      OutFoot(ride: ride, faces: faces, lock: { isLocked = true }, show: { face in withAnimation(still ? nil : Animation.page) { faces.show(face) } })
+      OutFoot(ride: ride, faces: faces, lock: { isLocked = true }, show: { face in withAnimation(still ? nil : Animation.page) { faces.show(face) } }, more: { isMore = true })
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
         .environment(\.colorScheme, faces.on == .session && ride.session?.low != nil ? .dark : scheme)
     }
@@ -254,6 +254,7 @@ private struct OutFoot: View {
   let faces: OutFaces
   let lock: () -> Void
   let show: (OutPart.Face) -> Void
+  let more: () -> Void
   @Environment(Native.self) private var native
 
   var body: some View {
@@ -261,7 +262,7 @@ private struct OutFoot: View {
       if faces.all.count > 1 { dots }
       if ride.state == .on { rounds } else {
         HStack(spacing: 12) { ForEach(ride.acts) { OutWide(act: $0) } }
-        if let signs = ride.signs, !signs.isEmpty { OutSigns(signs: signs) }
+        if let signs = ride.signs, !signs.isEmpty { OutSigns(signs: signs, more: more) }
       }
     }
     .padding(.horizontal, 20)
@@ -324,16 +325,19 @@ private struct OutFoot: View {
 /// What it can hear: where they are, and what they wear.
 private struct OutSigns: View {
   let signs: [OutPart.Sign]
+  /// Where one’s added.
+  let more: () -> Void
   @Environment(Native.self) private var native
 
   var body: some View {
     HStack(spacing: 16) {
       ForEach(signs) { sign in
-        if let press = sign.press { Button { native.press(press) } label: { one(sign).frame(minHeight: 44) }.buttonStyle(Pressing()) } else { one(sign) }
+        if let go = does(sign) { Button(action: go) { one(sign).frame(minHeight: 44) }.buttonStyle(Pressing()) } else { one(sign) }
       }
     }
     .frame(minHeight: 28)
   }
+  private func does(_ sign: OutPart.Sign) -> (() -> Void)? { sign.press.map { id in { native.press(id) } } ?? (sign.id == "sensors" ? more : nil) }
   private func one(_ sign: OutPart.Sign) -> some View {
     let waits = sign.waits == true, tone: OutPart.Tone? = sign.glyph == "heart" ? .heart : sign.glyph == "bolt" ? .power : nil
     return HStack(spacing: 6) {

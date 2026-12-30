@@ -71,7 +71,7 @@ export interface RideShown {
   session?: { title: string; left: string; says: string; /** the watts it's to be between, and what they're giving */ low?: number; high?: number; now?: number; cells: Fig[]; bits: Bit[]; /** 0 to 1 */ at: number; next: string };
   all?: { main: Fig; detail?: string; pair: Fig[]; cells: Fig[] };
   /** before it starts */ sports?: { on: string; items: { id: string; label: string; glyph: string }[] }; route?: { title: string; detail?: string; /** what it is, in three figures; `detail` is there instead while they aren't known */ cells?: Fig[]; press: string }; plan?: { title: string; detail: string; press: string; bits: Bit[] }; signs?: Sign[];
-  /** behind the corner's button */ more?: { turns: { id: string; label: string; glyph: string; on: boolean }[]; sensors: { id: string; title: string; detail?: string; value?: string; glyph: string; tone?: 'heart' | 'power'; act?: Act }[]; add?: Act; adding?: string; laps: { value: string; label: string; /** 0 to 1 */ part: number; best?: true }[]; says?: string };
+  /** behind the corner's button */ more?: { turns: { id: string; label: string; glyph: string; on: boolean }[]; sensors: { id: string; title: string; detail?: string; value?: string; glyph: string; tone?: 'heart' | 'power'; act?: Act }[]; add?: Act; adding?: string; looking?: true; laps: { value: string; label: string; /** 0 to 1 */ part: number; best?: true }[]; says?: string };
   /** two figures on black: the battery's to last */ dim?: true;
   /** once it's over */ title?: string; says?: string; /** encoded, thinned */ drawn?: string; felt?: { on: number | null; /** a few words for each, 1 to 10 */ words: string[] };
   /** what there is to press at its foot, the main one last */ acts: Act[]; busy?: true;

@@ -189,7 +189,9 @@ targets:
         NSBluetoothAlwaysUsageDescription: To read your heart-rate strap and power meter while you record, and to use your indoor trainer.
         NSMotionUsageDescription: To measure how much you climb while you record.
         NSPhotoLibraryAddUsageDescription: To save a picture to Photos.
-        # ITSAppUsesNonExemptEncryption is left out on purpose: the owner answers that at the first upload.
+        # The owner's own answers to Apple's questions (30 December 2026): standard methods only, and not in France. Apple says that's this, and stops asking.
+        # Before it's ever available in France, or uses a method that isn't a standard one, they're to be asked again.
+        ITSAppUsesNonExemptEncryption: false
     entitlements:
       properties:
         # (the first two are the same host, which does no harm)

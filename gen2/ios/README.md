@@ -165,7 +165,7 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
   - `NSBluetoothAlwaysUsageDescription`: “To read your heart-rate strap and power meter while you record.” Asked the first time someone looks for a sensor.
   - `NSMotionUsageDescription`: “To measure how much you climb while you record.”
   - `NSPhotoLibraryAddUsageDescription`: “To save a picture to Photos.”
-- `ITSAppUsesNonExemptEncryption` is left out: the owner answers it at the first upload.
+- `ITSAppUsesNonExemptEncryption` is `false`: the owner’s own answers to Apple (standard methods only, not in France) come to that. Being available in France would change it.
 
 ## 4. Signing in
 

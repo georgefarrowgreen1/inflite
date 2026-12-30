@@ -10,6 +10,8 @@ export const standIn = () => {
   const it: Pretend = globalThis.pretend = { papers: {}, path: '', says: (detail) => { dispatchEvent(new CustomEvent('inflite:native', { detail })); } };
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async (m: Says & { id?: string; account?: string; expires?: string }) => {
     m = JSON.parse(JSON.stringify(m)) as typeof m; if (m.do === 'native.at') it.path = m.path!; if (m.do === 'native.paper') it.papers[m.paper!.at] = m.paper!; if (m.do === 'native.none') it.papers[m.path!] = null; if (m.do === 'token.set') hello.pass = { account: m.account, id: m.id, expires: m.expires };
-    return m.do === 'hello' || m.do === 'native.use' || m.do === 'token.set' ? JSON.parse(JSON.stringify(hello)) as unknown : m.do === 'shares.take' ? { shares: [] } : null;
+    return m.do === 'hello' || m.do === 'native.use' || m.do === 'token.set' ? JSON.parse(JSON.stringify(hello)) as unknown : m.do === 'shares.take' ? { shares: [] }
+      // (a strap that's theirs, joined by itself, and somebody else's pedals: `sessionStorage` 'pretend.away' is the strap out of hearing)
+      : m.do === 'ride.sensors' ? { bluetooth: 'on', looking: true, sensors: [{ id: 's1', name: 'Chest strap', gives: ['hr'], mine: true, ...(sessionStorage.getItem('pretend.away') ? { state: 'away' } : { state: 'on', now: { hr: 121 } }) }, { id: 's2', name: 'Pedals', gives: ['pwr'], state: 'found' }] } : null;
   } } } } });
 };
