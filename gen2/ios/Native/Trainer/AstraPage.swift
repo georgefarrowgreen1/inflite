@@ -131,18 +131,24 @@ private struct AstraRide: View {
       ScrollView {
         VStack(spacing: 16) {
           place
-          AstraFigures(items: figures, trace: trace)
-          middle
+          AstraFigures(items: figures, trace: isTurning ? nil : trace, isLess: isTurning)
+          if !isTurning, let roads { AstraRoads(part: roads) }
+          others
         }
         .padding(.top, 8)
       }
       .scrollIndicators(.hidden)
       .scrollBounceBehavior(.basedOnSize)
+      if isTurning, let roads { AstraRoads(part: roads).transition(.opacity) }
       AstraActs(acts: acts)
     }
+    .animation(.easeInOut(duration: 0.3), value: isTurning)
     .padding(.horizontal, Room.side)
     .padding(.bottom, 8)
   }
+
+  /// There’s a junction coming, and it won’t wait to be scrolled to: its roads are held over the controls, and the rest makes room.
+  private var isTurning: Bool { roads != nil && !type.isAccessibilitySize }
 
   private var sideways: some View {
     HStack(alignment: .top, spacing: 20) {
@@ -179,6 +185,9 @@ private struct AstraRide: View {
 
   @ViewBuilder private var middle: some View {
     if let roads { AstraRoads(part: roads) }
+    others
+  }
+  private var others: some View {
     ForEach(rest) { part in PartView(part) }
   }
 }
@@ -235,6 +244,8 @@ private struct AstraCount: View {
 private struct AstraFigures: View {
   let items: [FiguresPart.Item]
   let trace: LinePart?
+  /// Something else needs the room.
+  var isLess = false
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.verticalSizeClass) private var tall
   @Environment(\.dynamicTypeSize) private var type
@@ -260,7 +271,7 @@ private struct AstraFigures: View {
   }
 
   private func big(_ item: FiguresPart.Item) -> some View {
-    let size: CGFloat = tall == .compact ? 96 : 150
+    let size: CGFloat = tall == .compact ? 96 : isLess ? 118 : 150
     return VStack(spacing: -4) {
       Text(item.value)
         .font(.system(size: size, weight: .bold))

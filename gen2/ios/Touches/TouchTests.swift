@@ -24,6 +24,7 @@ import XCTest
     XCTAssertTrue(says("go /people/chat/p_sam"), told)
     // (the button in the corner, then a pull from the edge)
     back.tap()
+    XCTAssertTrue(says("back"), "the back button wasn’t pressed. Told: \(told)")
     sees("Two to answer")
     press("Sam")
     sees("Aviemore, snowing")
@@ -222,6 +223,18 @@ import XCTest
     // (a page on its way in from the side isn’t there yet)
     let till = Date().addingTimeInterval(6)
     while Date() < till, !its.exists || its.frame.minX < -1 || its.frame.minX > app.frame.width - 10 { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+    rests(its)
+  }
+  /// A page grows out of what was pressed, and what’s on it isn’t where it’ll be until that’s done: a finger waits to see it stop.
+  private func rests(_ its: XCUIElement) {
+    let till = Date().addingTimeInterval(6)
+    var was = CGRect.null, same = 0
+    while Date() < till, same < 3 {
+      let now = its.exists ? its.frame : .null
+      same = now == was && !now.isNull ? same + 1 : 0
+      was = now
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    }
   }
   private func press(_ text: String, line: UInt = #line) {
     let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch

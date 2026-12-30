@@ -52,7 +52,7 @@ struct FitnessPage: View {
 
   var body: some View {
     if let hills {
-      HeroScroll(paper, tall: 416, titled: false) { HillsView(hills, tall: 416, top: 112) } inside: { inside }
+      HeroScroll(paper, tall: 440, titled: false) { HillsView(hills, tall: 440, top: 112) } inside: { inside }
         .environment(\.arrows, true)
     } else {
       PageScroll(paper) { inside }
