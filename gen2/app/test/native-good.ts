@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
 import { MOST, type Paper } from '../src/native/paper.ts';
 
-const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes'];
+const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride'];
 /** (`read`: it's read off the web's own page, which may have anything there is on it) */
 export function isPaper(p: Paper, read = false): void {
   const ids = p.parts.map((x) => x.id), rows = p.parts.flatMap((x) => x.k === 'list' ? x.rows : []), text = JSON.stringify(p); assert.equal(new Set(ids).size, ids.length, `${p.at}: ${ids.join(' ')}`); const odd = p.parts.find((x) => !read && !KINDS.includes(x.k)); assert.equal(odd, undefined, `${p.at}: ${odd?.k}`);

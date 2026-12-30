@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "astra", "astra-ride"] {
+    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished"] {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
@@ -51,6 +51,86 @@ final class PageTests: XCTestCase {
     let words = Array(its.value.utf16)
     XCTAssertEqual(said.marks.map { String(decoding: words[$0[0]..<$0[1]], as: UTF16.self) }, ["Priya", "Saturday at one"])
     XCTAssertEqual(said.bits.compactMap(\.of).sorted(), [0, 1])
+  }
+
+  func testARideIsAllThere() throws {
+    for (name, faces) in [("on", "road figures"), ("climb", "climb road figures"), ("session", "session road figures"), ("paused", "road"), ("free", "road figures")] {
+      let ride = try XCTUnwrap(try paper("ride-\(name)").ride, name)
+      XCTAssertEqual(ride.shown.map(\.rawValue).joined(separator: " "), faces, name)
+      if let hills = ride.hills { XCTAssertNotNil(OutRidge(hills), name) }
+    }
+    XCTAssertTrue(NativePaths.isMade("/fitness/record"))
+    XCTAssertEqual(try paper("ride-climb").ride?.pill?.turn, nil)
+    XCTAssertEqual(try paper("ride-finished").ride?.felt?.words.count, 10)
+  }
+
+  func testTheRoadAheadIsARidge() throws {
+    // (ten kilometres: flat, then five hundred metres of up at ten in a hundred, then flat)
+    let heights = (0...200).map { i in min(50, max(0, (Double(i) * 50 - 5000) / 10)) }
+    func hills(_ along: Double) -> OutPart.Hills { OutPart.Hills(heights: heights, far: 10_000, along: along, shows: 2000, top: OutPart.Mark(at: 0.55, text: "500 m at 10%")) }
+    let ridge = try XCTUnwrap(OutRidge(hills(0.48)))
+    XCTAssertEqual(ridge.me.x, 0.2, accuracy: 0.001)
+    XCTAssertEqual(ridge.me.y, 0, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(ridge.top).x, 0.55, accuracy: 0.001)
+    // (fifty metres isn’t a mountain, so it doesn’t fill it)
+    XCTAssertEqual(ridge.places.map(\.y).max() ?? 0, 50 / 60, accuracy: 0.001)
+    XCTAssertEqual(ridge.places.first { $0.x > 0.42 }?.steep, .most)
+    XCTAssertEqual(ridge.places.last?.steep, .flat)
+    XCTAssertEqual(ridge.places.filter(\.isBehind).count, 15)
+    // (at either end there’s nothing past it to show)
+    XCTAssertEqual(try XCTUnwrap(OutRidge(hills(0))).me.x, 0)
+    XCTAssertEqual(try XCTUnwrap(OutRidge(hills(1))).me.x, 1)
+    XCTAssertNil(OutRidge(hills(0))?.top)
+    XCTAssertNil(OutRidge(OutPart.Hills(heights: [1], far: 10, along: 0, shows: 10, top: nil)))
+    XCTAssertNil(OutRidge(OutPart.Hills(heights: [1, .nan], far: 10, along: 0, shows: 10, top: nil)))
+  }
+
+  func testPowerIsWater() {
+    XCTAssertEqual(OutLevel.of(205, low: 205, high: 225), 0)
+    XCTAssertEqual(OutLevel.of(215, low: 205, high: 225), 0.5)
+    XCTAssertEqual(OutLevel.of(225, low: 205, high: 225), 1)
+    // (never off the page, however hard or however little)
+    XCTAssertGreaterThan(OutLevel.of(0, low: 205, high: 225), -1.71)
+    XCTAssertLessThan(OutLevel.of(1400, low: 205, high: 225), 1.81)
+    XCTAssertLessThan(OutLevel.of(180, low: 205, high: 225), OutLevel.of(190, low: 205, high: 225))
+    XCTAssertEqual(OutLevel.of(200, low: 200, high: 200), 0.5)
+    XCTAssertTrue(OutLevel.isEnough(205, low: 205))
+    XCTAssertFalse(OutLevel.isEnough(204, low: 205))
+  }
+
+  func testTheWayIsInTwo() throws {
+    let line = try XCTUnwrap(LineSums(bend)), behind = OutLine.cut(line, 0, 0.5), ahead = OutLine.cut(line, 0.5, 1)
+    XCTAssertEqual(behind.last, ahead.first)
+    XCTAssertEqual(behind.first, line.points.first)
+    XCTAssertEqual(ahead.last, line.points.last)
+    XCTAssertEqual(ahead.count, 3)
+    XCTAssertTrue(OutLine.cut(line, 0, 0).isEmpty)
+    let drawn = OutLine.fit(line.points, width: 200, height: 200)
+    XCTAssertEqual(drawn.count, line.points.count)
+    XCTAssertEqual(drawn[0].x, 0, accuracy: 0.001)
+    XCTAssertEqual(drawn[drawn.count - 1].x, 200, accuracy: 0.001)
+    // (north’s up, and it’s half as tall as it’s wide)
+    XCTAssertEqual(drawn[0].y - drawn[drawn.count - 1].y, 100, accuracy: 2)
+    XCTAssertTrue(OutLine.fit([], width: 10, height: 10).isEmpty)
+  }
+
+  func testAClimbHasThePageAsItBegins() {
+    var faces = OutFaces([.road, .figures])
+    faces.step(1)
+    XCTAssertEqual(faces.on, .figures)
+    faces.step(1)
+    XCTAssertEqual(faces.on, .figures)
+    faces.become([.climb, .road, .figures])
+    XCTAssertEqual(faces.on, .climb)
+    // (looking at something else in the middle of one is theirs to choose)
+    faces.step(1)
+    faces.become([.climb, .road, .figures])
+    XCTAssertEqual(faces.on, .road)
+    faces.show(.climb)
+    faces.become([.road, .figures])
+    XCTAssertEqual(faces.on, .road)
+    faces.become([])
+    XCTAssertEqual(faces.on, .road)
   }
 
   func testADrawingIsRead() {

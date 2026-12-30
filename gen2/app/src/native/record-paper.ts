@@ -7,7 +7,7 @@ import type { Lap } from '../parts/ride/machine.ts';
 import type { Signal } from '../parts/ride/page-source.ts';
 import type { Now, StepNow } from '../parts/ride/runner.ts';
 import { clock, doSaid, figure, gpsSaid, into, lasts, shapeOf, went } from '../parts/ride/say.ts';
-import { cap, distance, height, longWay } from '../parts/words.ts';
+import { cap, distance, height, lengthName, longWay } from '../parts/words.ts';
 import { away, saidOf, type Back } from '../screens/fitness/routes/follow-say.ts';
 import type { Bit, Fig, RideShown, Sign } from './paper.ts';
 
@@ -39,11 +39,16 @@ export function climbOf(s: State | null, v: V, zones?: Zones): RideShown['climb'
   const all: Climb[] = s.mind.course.climbs, n = all.findIndex((x) => s.along >= x.from - 1 && s.along <= x.to + 1), it = all[n]; if (!it) return undefined; const long = it.to - it.from, fast = v.spd ?? 0, minutes = fast > .6 ? Math.max(1, Math.round(c.left / fast / 60)) : null, here = gradeAt(h, far, s.along);
   let steep: { at: number; g: number } | null = null; for (let m = Math.max(it.from, s.along) + 100; m < it.to - 50; m += 50) { const g = gradeAt(h, far, m); if (!steep || g > steep.g) steep = { at: m, g }; }
   const [value, unit] = split(c.left);
-  return { title: all.length > 1 ? `Climb ${n + 1} of ${all.length}` : 'The climb', value, unit: `${unit} to the top`, detail: `${height(c.up)} still to climb${minutes ? `, about ${minutes === 1 ? 'a minute' : `${minutes} minutes`}` : ''}`, heights: Array.from({ length: 60 }, (_, i) => tenth(heightAt(h, far, it.from + long * i / 59))), along: four((s.along - it.from) / (long || 1)), grade: `${Math.round(here)}%`,
+  return { title: all.length > 1 ? `Climb ${n + 1} of ${all.length}` : 'The climb', value, unit: `${unit} to the top`, detail: `${height(c.up)} still to climb${minutes ? `, about ${minutes === 1 ? 'a minute' : `${minutes} minutes`}` : ''}`, heights: Array.from({ length: 60 }, (_, i) => tenth(heightAt(h, far, it.from + long * i / 59))), along: four((s.along - it.from) / (long || 1)), long: Math.max(1, Math.round(long)), grade: `${Math.round(here)}%`,
     ...(steep && steep.g >= here + 2 ? { steep: { at: four((steep.at - it.from) / long), text: `${Math.round(steep.g)}% here` } } : {}), cells: [fig(v.sport === 'ride' ? 'speed' : 'pace', v), ...(['hr', 'pwr'] as const).filter((k) => v[k] !== undefined).map((k) => fig(k, v, zones)), ...(v.hr === undefined || v.pwr === undefined ? [fig('climb', v)] : [])].slice(0, 3) };
 }
 /** "1.2" and "km", "340" and "m" */
 const split = (metres: number): [string, string] => { const x = metres < longWay().metres ? away(metres) : distance(metres), i = x.lastIndexOf(' '); return [x.slice(0, i), x.slice(i + 1)]; };
+
+/** How far a route is, how much of it's up, and about how long it'd take. */
+export function routeCells(metres: number, up: number | null | undefined, minutes: number | null): Fig[] {
+  const [far, km] = distance(metres).split(' ') as [string, string], one = longWay().metres, close = metres / one < 100 ? (metres / one).toFixed(1) : far; return [{ id: 'distance', value: close, unit: km, said: distance(metres) }, ...(up === null || up === undefined ? [] : [{ id: 'climb', value: height(up).split(' ')[0]!, unit: `${height(up).split(' ')[1]} up`, said: `${height(up)} up` }]), ...(minutes ? [{ id: 'time', value: `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`, unit: 'about', said: `about ${lengthName(minutes)}` }] : [])];
+}
 
 /* ---- a session ---- */
 const bitsHard = (watts: readonly [number, number] | undefined, most: number) => !!watts && (watts[0] + watts[1]) / 2 >= most * .82;
@@ -52,7 +57,7 @@ export function bitsOf(steps: readonly RideStep[], ftp?: number): Bit[] {
 }
 /** Between what and what, by now: a part that builds asks for more the further into it they are, and nobody can hold one number. */
 export function between({ is, left }: Pick<StepNow, 'is' | 'left'>): [number, number] | null {
-  if (!is.watts) return null; const [a, b] = is.watts, done = 1 - left / (is.seconds * 1000), to = b < a || b > a * 1.2 ? a + (b - a) * done : null, mid = to ?? (a + b) / 2, room = Math.max(8, mid * .05); return to === null && b - a >= room * 2 ? [a, b] : [Math.round(mid - room), Math.round(mid + room)];
+  if (!is.watts) return null; const [a, b] = is.watts, done = 1 - left / (is.seconds * 1000), to = b < a || b > a * 1.2 ? a + (b - a) * done : null, mid = to ?? (a + b) / 2, room = Math.max(8, mid * .05); return to === null && b - a >= 10 ? [a, b] : [Math.round(mid - room), Math.round(mid + room)];
 }
 export function sessionOf(step: StepNow | null, steps: readonly RideStep[], v: V, o: { ftp?: number; /** steadied over a few seconds */ watts?: number; zones?: Zones }): RideShown['session'] {
   if (!step) return undefined; const [low, high] = between(step) ?? [], own = v.pwr === undefined ? undefined : o.watts ?? v.pwr, all = steps.reduce((n, s) => n + s.seconds, 0) / 60 || 1, name = step.is.name.replace(/, (\d+ of \d+)$/, ', $1');
@@ -63,13 +68,13 @@ export function sessionOf(step: StepNow | null, steps: readonly RideStep[], v: V
 
 /* ---- the way ---- */
 /** Metres. A turn that's this near is shown whatever else is, and nearer still it's all there is at the top. */
-export const SOON = 300, NOW = 80; const FAR = 1000, THEN = 400;
+export const SOON = 300, NOW = 80; const FAR = 2000, THEN = 400;
 const SIDE: Record<string, string> = { left: 'left', right: 'right', 'slight-left': 'bear left', 'slight-right': 'bear right', 'sharp-left': 'sharp left', 'sharp-right': 'sharp right', back: 'turn round', roundabout: 'a roundabout' };
 export function pillOf(s: State | null, v: Pick<Now, 'acc' | 'quiet' | 'indoor'>, back?: Back | null): RideShown['pill'] {
   if (!s || v.quiet || v.indoor) return { text: gpsSaid(v), glyph: v.indoor ? 'home' : 'locate' }; const on = s.on === 'off' && back?.state.on === 'on' ? back.state : s, t = on.on === 'on' && !on.against ? on.next : undefined;
   if (t && t.in <= FAR) { const list = on.mind.course.turns, i = list.findIndex(([at]) => Math.abs(at - (on.along + t.in)) < 2), next = i < 0 ? undefined : list[i + 1], then = next && next[0] - (on.along + t.in) <= THEN ? `then ${SIDE[next[1]] ?? 'on'}` : undefined, here = t.in <= 15; return { text: here ? 'Now' : away(t.in), turn: t.turn, ...(t.in <= SOON ? { soon: true as const } : {}), ...(t.in <= NOW ? { now: true as const } : then ? { then } : {}), said: `${cap(SIDE[t.turn] ?? 'turn')} ${here ? 'here' : `in ${away(t.in)}`}${then ? `, ${then}` : ''}` }; }
   if (s.on === 'off') return { text: back ? 'On your way back' : 'Off the route', glyph: 'route' }; const said = saidOf(s).main.replace(/\.$/, '');
-  return { text: said === 'Follow the line on the map' || s.on === 'on' && !s.against && s.climb && said.startsWith('Climb') ? `${distance(s.left)} to go` : said, glyph: s.on === 'done' ? 'flag' : 'route' };
+  return { text: said === 'Follow the line on the map' || said.startsWith('The end in') || s.on === 'on' && !s.against && s.climb && said.startsWith('Climb') ? `${distance(s.left)} to go` : said, glyph: s.on === 'done' ? 'flag' : 'route' };
 }
 
 /* ---- sensors ---- */

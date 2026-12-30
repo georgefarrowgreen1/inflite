@@ -34,21 +34,21 @@ for n in $(seq 1 100); do grep -q "STRAIN done" "$its" 2> /dev/null && break; sl
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
-    [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail)$" <<< "$name" && continue
+    [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (all of the list first: grep stopping early would look like the app had)
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
 # The weather further down, and what its tiles open
 xcrun simctl ui "$phone" appearance light
-for one in "tiles weather -IFDown 640" "more weather -IFDown 1350" "places weather -IFDown 9000" "next-tiles weather-next -IFDown 640" "wind weather -IFOpen wind" "moon weather -IFOpen moon" "rain weather-next -IFOpen rain"; do
+for one in "tiles weather -IFDown 640" "more weather -IFDown 1350" "places weather -IFDown 9000" "next-tiles weather-next -IFDown 640" "wind weather -IFOpen wind" "moon weather -IFOpen moon" "rain weather-next -IFOpen rain" "ride-figures ride-on -IFOpen figures" "ride-locked ride-on -IFOpen lock" "ride-more ride-on -IFOpen more"; do
   set -- $one; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$2" "$3" "$4" > /dev/null; sleep 11; xcrun simctl io "$phone" screenshot --type=jpeg "$out/sky-$1.jpg" > /dev/null 2>&1
 done
 # The largest words an iPhone has, on the pages with the most on them
 xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for name in today people chat money astra astra-ride weather sign-in; do
+for name in today people chat money astra astra-ride weather sign-in ride-on ride-ready; do
   xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null; sleep 5; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-large.jpg" > /dev/null 2>&1
   # (one that’s still busy by then may never come: what it’s busy with)
   sleep 4; pid=$(pgrep -nx InFlite); busy=$(ps -o %cpu= -p "${pid:-0}" | cut -d. -f1 | tr -d ' ')

@@ -45,6 +45,9 @@ struct Glyph: View {
     "gauge": "gauge.with.dots.needle.33percent", "sunrise": "sunrise", "drop": "drop", "emoji": "face.smiling", "video": "video", "locate": "location",
     "larger": "arrow.up.left.and.arrow.down.right", "minus": "minus", "up": "arrow.up", "fell": "arrow.down", "record": "record.circle",
     "bike": "bicycle", "shoes": "figure.walk", "lap": "stopwatch", "flag": "flag", "heart": "heart", "doctor": "cross", "computer": "iphone", "phone": "phone",
+    "bolt": "bolt.fill", "mountain": "mountain.2", "battery": "battery.50percent", "sound": "speaker.wave.2", "walk": "figure.walk", "run": "figure.run",
+    "turn:left": "arrow.turn.up.left", "turn:right": "arrow.turn.up.right", "turn:slight-left": "arrow.up.left", "turn:slight-right": "arrow.up.right",
+    "turn:sharp-left": "arrow.turn.left.down", "turn:sharp-right": "arrow.turn.right.down", "turn:back": "arrow.uturn.down", "turn:roundabout": "arrow.triangle.2.circlepath",
     "ill": "medical.thermometer", "plaster": "bandage",
   ]
 }

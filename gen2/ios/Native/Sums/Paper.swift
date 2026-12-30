@@ -602,6 +602,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case month(MonthPart), hills(HillsPart), blocks(BlocksPart), beat(BeatPart), dots(DotsPart), track(TrackPart)
     case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart), chart(ChartPart), model(ModelPart)
     case sky(SkyPart), dials(DialsPart), lakes(LakesPart)
+    case ride(OutPart)
   }
   let id: String
   let what: What
@@ -672,6 +673,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case "sky": return .sky(try SkyPart(from: decoder))
     case "dials": return .dials(try DialsPart(from: decoder))
     case "lakes": return .lakes(try LakesPart(from: decoder))
+    case "ride": return .ride(try OutPart(from: decoder))
     default: return .other
     }
   }
@@ -709,6 +711,12 @@ struct Paper: Decodable, Equatable {
   /// The weather, a day at a time: white over the lake, whatever the hour.
   var isSky: Bool { parts.contains { if case .sky = $0.what { true } else { false } } }
 
+  /// Recording a ride, which has the whole screen.
+  var ride: OutPart? {
+    for part in parts { if case .ride(let p) = part.what { return p } }
+    return nil
+  }
+
   static func read(_ json: Any) throws -> Paper {
     guard JSONSerialization.isValidJSONObject(json) else { throw BridgeCode.wrong }
     let data = try JSONSerialization.data(withJSONObject: json)
@@ -723,7 +731,7 @@ enum NativePaths {
   static let all = [
     "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
     "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
-    "/month", "/month/:id", "/item/:id", "/people/:id", "/trip/:id", "/mail/:id", "/fitness/heart", "/fitness/activities/:id",
+    "/month", "/month/:id", "/item/:id", "/people/:id", "/trip/:id", "/mail/:id", "/fitness/heart", "/fitness/activities/:id", "/fitness/record",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"
@@ -732,6 +740,7 @@ enum NativePaths {
   static func has(_ path: String) -> Bool {
     path != wayIn && path != over && path.count <= 512 && path.range(of: "\\A/(?!/)[A-Za-z0-9_.:~%@+/-]*\\z", options: .regularExpression) != nil
   }
+  static let record = "/fitness/record"
   static func isChat(_ path: String) -> Bool { path.hasPrefix("/people/chat/") || path.hasPrefix("/people/group/") }
   /// One of those with a page made for it.
   static func isMade(_ path: String) -> Bool {

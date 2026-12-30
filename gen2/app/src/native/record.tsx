@@ -11,17 +11,17 @@ import { AfterMore, useAfter, type AfterIt } from '../parts/ride/after.tsx'; imp
 import type { Review, Said } from '../parts/ride/finish.ts'; import { habit, habits, speak, speaks } from '../parts/ride/habits.ts'; import { recorder } from '../parts/ride/here.ts';
 import { usePlanned } from '../parts/ride/planned.ts'; import { useToday } from '../parts/ride/reads.ts'; import { useFar, useSteps } from '../parts/ride/riding.tsx';
 import type { Now } from '../parts/ride/runner.ts'; import { SPORTS, clock, clockSaid, cutSaid, farName, figure, lapSaid, lostSaid, oneOf, waitedSaid, went } from '../parts/ride/say.ts';
-import { saving } from '../parts/rides.ts'; import { cap, dayAt, dayName, distance, height, lengthName, timeAt } from '../parts/words.ts';
+import { saving } from '../parts/rides.ts'; import { cap, dayAt, dayName, timeAt } from '../parts/words.ts';
 import { minutesLeft } from '../screens/fitness/routes/follow-say.ts'; import { back, findBack, follow, followed, how, leaveBack, readHow, setHow, told as toldWay } from '../screens/fitness/routes/followed.ts'; import { CARE, finish, useRouteWay } from '../screens/fitness/routes/following.tsx';
 import { useFitnessHome } from '../screens/fitness/reads.ts';
 import { ask, plainly } from '../native.ts';
 import { useScene } from './here.ts'; import type { Does, Maker, MakerProps } from './made.ts';
 import type { Act, RideShown } from './paper.ts';
-import { bitsOf, fig, goingOf, hillsOf, lapsShown, sensorRows, signsOf, theirs, type Beat, type Near } from './record-paper.ts';
+import { bitsOf, fig, goingOf, hillsOf, lapsShown, routeCells, sensorRows, signsOf, theirs, type Beat, type Near } from './record-paper.ts';
 import { Not, sheet, usePaper } from './wires.tsx';
 
 type Say = MakerProps['say']; type Note = RideShown['note'];
-const ICON = { ride: 'bike', run: 'shoes', walk: 'walk' } as Record<string, string>, SETTINGS: Act = { id: 'settings', label: 'Open Settings' }, openSettings = () => { void ask('settings', {}).catch(() => {}); };
+const ICON = { ride: 'bike', run: 'run', walk: 'walk' } as Record<string, string>, SETTINGS: Act = { id: 'settings', label: 'Open Settings' }, openSettings = () => { void ask('settings', {}).catch(() => {}); };
 /** What couldn't be done just now, over whatever else there is to say. */
 const refused = (e: CallFailed | null): Note => e ? { text: e.message, bad: true, ...(e.field === 'settings' ? { acts: [SETTINGS] } : {}) } : undefined;
 /** Handed over, with what's the same however it stands. */
@@ -65,11 +65,11 @@ export default Recording;
 /* ---- before it starts ---- */
 function Ready({ say, query, shows }: { say: Say; query: Record<string, string>; shows: boolean }) {
   const p = usePlanned(query), { today, sport, workout, session, its, gone, size, steps, suggested, route, way, noWay, waiting, indoor, can } = p, doing = useDoing(), sensors = useSensors(shows && !can?.old, 1000), place = recorder.place.value, one = oneOf(sport), line = useWay(way), pace = useRoute('fitness.get', {}, { fresh: 36e5 }).data?.pace;
-  const about = useMemo(() => { if (!way) return null; const n = minutesLeft(begin(way), way, { ms: 0, metres: 0, up: 0 }, sport, pace); return Number.isFinite(n) && n > 0 ? lengthName(Math.round(n / 5) * 5 || 5) : null; }, [way, sport, pace]);
+  const minutes = useMemo(() => { if (!way) return null; const n = minutesLeft(begin(way), way, { ms: 0, metres: 0, up: 0 }, sport, pace); return Number.isFinite(n) && n > 0 ? Math.round(n / 5) * 5 || 5 : null; }, [way, sport, pace]);
   const note: Note = refused(doing.error ?? sensors.error) ?? (can?.old ? { text: can.old, bad: true } : !indoor && place.is === 'blocked' ? { text: 'Location is off for InFlite, so there’d be no distance. Allow it in Settings, under InFlite.', bad: true, acts: [SETTINGS] } : can?.room === 'full' ? { text: 'This phone is nearly full. Make some room before a long one.' } : can?.room === 'forgets' ? { text: `This window forgets everything when it’s closed. Save your ${one} before you close it.` } : undefined);
   const ride: RideShown = { state: 'ready', one, sports: { on: sport, items: SPORTS.map(({ value, label }) => ({ id: value, label, glyph: ICON[value] ?? 'bike' })) }, ...(note ? { note } : {}), ...(indoor ? {} : { land: line ? { way: line } : {} }),
     ...(way?.heights && !indoor ? { hills: hillsOf({ heights: way.heights, far: way.distance, along: 0, sport, moving: false }) } : {}),
-    ...(indoor ? {} : { route: { title: way?.title ?? (route && !noWay ? waiting ? 'Finding your route' : 'Your route' : 'No route'), detail: way ? [distance(way.distance), way.climb !== null && `${height(way.climb)} up`, about && `about ${about}`].filter(Boolean).join(', ') : route && !noWay && !waiting ? 'It needs a connection the first time' : noWay ? 'That one’s gone' : 'Go where you like', press: 'pick:route' } }),
+    ...(indoor ? {} : { route: { title: way?.title ?? (route && !noWay ? waiting ? 'Finding your route' : 'Your route' : 'No route'), ...(way ? { cells: routeCells(way.distance, way.climb, minutes) } : { detail: route && !noWay && !waiting ? 'It needs a connection the first time' : noWay ? 'That one’s gone' : 'Go where you like' }), press: 'pick:route' } }),
     ...(sport === 'walk' ? {} : { plan: { title: workout?.name ?? (session ? p.asked.error ? 'Your session' : 'Finding your session' : 'No session'), detail: workout ? `${its ? its.day === today.day ? 'Today’s session' : 'From your plan' : 'A workout'}, ${size}` : session && p.asked.error ? 'What to do in it needs a connection' : gone ? 'That one’s gone' : suggested ? `Today’s is ${suggested.workout.name}` : 'Just go', press: 'pick:plan', bits: workout && steps && steps.length > 1 ? bitsOf(steps, today.ftp) : [] } }),
     signs: signsOf(place, indoor, sensors.near), acts: [{ id: 'start', label: doing.busy ? 'Starting' : 'Start', glyph: 'play', kind: 'go', off: !!doing.busy }], ...(doing.busy ? { busy: true as const } : {}),
     more: { ...sensors.rows, laps: [], turns: [{ id: 'aloud', label: 'Aloud', glyph: 'sound', on: habits.value.aloud }, { id: 'climbs', label: 'Climbs', glyph: 'mountain', on: habits.value.climbs }, { id: 'indoor', label: 'Indoors', glyph: 'home', on: indoor }] } };

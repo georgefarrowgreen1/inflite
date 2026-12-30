@@ -88,6 +88,18 @@ maker says null (`Not`), or the app is an older one, the page is read as any oth
 - The app goes to a page as it’s pressed, before the web page has got there, and back the same way. If the web page doesn’t follow within a moment, the app comes back to it.
 - The menu’s places, the week and the month are made ready once Today has settled (`Warm` in `run.tsx`), with `shows` false.
 
+### Recording a ride
+
+`can.native` 6 is this (`rides()`). `/fitness/record` has one part, `ride` (`RideShown` in `paper.ts`, `OutPart` in Swift), said again each second while it’s going, from before it starts until it’s
+saved. The page has the whole screen: no menu and no bar, and it’s left by its own button (`leave`). `look` is `plain` until it’s over and `full`, over the lake, after.
+
+- **What’s worked out and what’s drawn.** Everything said is a figure or a word, ready to be shown, with `said` beside it for VoiceOver. `Sums/OutSums.swift` works out only shapes: the ridge, the water, the line in two.
+- **`faces`** are what it can be swiped between. The first one is where it opens: a climb or a part of a session goes there by itself as it begins, and as it ends they’re back on the road. One they’ve swiped to stays.
+- **`hills`**: the route’s heights, or with no route the hills so far. `shows` is how much of it there’s room for.
+- **`pill`**: `soon` from 300 m, `now` from 80, when it’s the whole of the top.
+- **`dim`** is saving power: black, and a touch says `wake`. Locking is the app’s own, and nothing’s said of it.
+- **`more.sensors`**: any that somebody’s used before is joined again by itself, from when the page opens and whenever it drops (`ride.sensors { how: 'near' }`). One that’s only nearby says `use:<id>`, and nothing’s joined until they do.
+
 ### The way in
 
 Signing in shows at whatever address somebody was going to, so it isn’t one of the paths. While it’s there and `can.native` is 2, the page says a paper at

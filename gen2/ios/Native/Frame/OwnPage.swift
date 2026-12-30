@@ -67,7 +67,7 @@ private struct OwnPageOfThing: View {
   }
 
   var body: some View {
-    if paper.at == "/month" || kind == "month" { MonthPage(paper) } else if paper.at == "/fitness/heart" { HeartPage(paper) } else {
+    if paper.at == NativePaths.record, paper.ride != nil { OutPage(paper) } else if paper.at == "/month" || kind == "month" { MonthPage(paper) } else if paper.at == "/fitness/heart" { HeartPage(paper) } else {
       switch kind {
       case "item": PlanPage(paper)
       case "people": PersonPage(paper)

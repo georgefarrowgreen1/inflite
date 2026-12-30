@@ -220,6 +220,32 @@ import XCTest
   }
 
   /// Turned on its side and back, on the page with the most on it.
+  func testARideIsRecorded() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "ride-on"]
+    app.launch()
+    app.buttons["Pause"].firstMatch.tap()
+    XCTAssertTrue(says("press pause"), told)
+    app.buttons["Lap"].firstMatch.tap()
+    XCTAssertTrue(says("press lap"), told)
+    XCTAssertFalse(app.buttons["People"].exists, "the menu’s over it")
+    app.swipeLeft()
+    sees("28.2 on average")
+    app.swipeRight()
+    app.buttons["Lock the screen"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Hold to unlock"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Pause"].exists)
+    // (a touch isn’t enough)
+    app.buttons["Hold to unlock"].tap()
+    XCTAssertTrue(app.buttons["Hold to unlock"].exists)
+    app.buttons["Hold to unlock"].press(forDuration: 1.8)
+    XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5), "it’s still locked")
+    app.buttons["Sensors and settings"].tap()
+    XCTAssertTrue(app.buttons["Use it"].waitForExistence(timeout: 5))
+    app.buttons["Use it"].tap()
+    XCTAssertTrue(says("press use:c3"), told)
+  }
+
   func testOnItsSide() {
     XCUIDevice.shared.orientation = .landscapeLeft
     sees("Lunch with Priya at one")
