@@ -33,7 +33,7 @@ private struct FrontDoor: View {
   var body: some View {
     Button { native.open(door.href) } label: {
       VStack(alignment: .leading, spacing: 1) {
-        Spacer(minLength: 62)
+        Spacer(minLength: 66)
         Text(door.title).font(.headline.weight(.bold)).lineLimit(2)
         if let says = door.says { Text(says).font(.footnote.weight(.medium)).opacity(0.94) }
       }
@@ -69,7 +69,7 @@ private struct FrontArt: View {
       case "astra": FrontRoad()
       case "progress": bars
       case "friends": faces
-      case "bikes": Image(systemName: "bicycle").font(.system(size: 54, weight: .regular)).foregroundStyle(Color.white.opacity(0.92)).padding(.top, 17).padding(.trailing, 17)
+      case "bikes": Image(systemName: "bicycle").font(.system(size: 40, weight: .medium)).foregroundStyle(Color.white.opacity(0.92)).padding(.top, 17).padding(.trailing, 17)
       default: EmptyView()
       }
     }

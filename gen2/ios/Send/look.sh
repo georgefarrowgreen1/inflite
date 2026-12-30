@@ -58,12 +58,12 @@ done
 # Fitness further down, and in the largest words an iPhone has
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
-  for one in "mid fitness-front 560" "foot fitness-front 9000" "done fitness-done 430"; do
+  for one in "mid fitness-front 560" "week fitness-front 1010" "foot fitness-front 9000" "done fitness-done 430"; do
     set -- $one; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$2" -IFDown "$3" > /dev/null; sleep 9; xcrun simctl io "$phone" screenshot --type=jpeg "$out/fit-$1-$theme.jpg" > /dev/null 2>&1
   done
 done
 xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "did fitness-done 430"; do
+for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "seven fitness-front 2500" "did fitness-done 430"; do
   set -- $one; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$2" -IFDown "$3" > /dev/null; sleep 8; xcrun simctl io "$phone" screenshot --type=jpeg "$out/fit-$1-large.jpg" > /dev/null 2>&1
 done
 xcrun simctl ui "$phone" content_size large

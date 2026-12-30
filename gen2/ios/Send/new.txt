@@ -2,6 +2,3 @@ fitness-front
 fitness-done
 fitness-rest
 heart
-race
-library
-settings

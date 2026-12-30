@@ -8,6 +8,7 @@ struct FrontBalanceView: View {
   @State private var drawn: Double = 0
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.dynamicTypeSize) private var type
   @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 38
 
   private static let tall: CGFloat = 160
@@ -52,11 +53,12 @@ struct FrontBalanceView: View {
 
   /// The two figures, or what they were on the day under the finger.
   private var figures: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 26) {
+    let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 26))
+    return across {
       figure(part.a, was: 0).foregroundStyle(Ink.main)
       figure(part.b, was: 1).foregroundStyle(Self.tired)
-      Spacer(minLength: 0)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private func figure(_ one: FrontBalance.Figure, was at: Int) -> some View {

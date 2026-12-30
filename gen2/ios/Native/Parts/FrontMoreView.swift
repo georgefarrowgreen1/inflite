@@ -37,9 +37,10 @@ struct FrontTitle: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -12)
-      } else if let end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft) }
+      } else if let end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft).padding(.leading, 4) }
     }
     .padding(.trailing, 4)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -81,17 +82,18 @@ private struct FrontOuting: View {
   let it: FrontOuts.One
   let isWide: Bool
   @State private var isDrawn = false
+  @Environment(\.dynamicTypeSize) private var type
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @ScaledMetric(relativeTo: .title) private var large: CGFloat = 28
 
   var body: some View {
     Button { native.open(it.one.href) } label: {
-      let laid = isWide ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      let laid = isWide && !type.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
       laid {
         OutingMark(one: it.one, thick: 3.4, isDrawn: still || isDrawn, glows: true)
           .frame(width: 104, height: 104)
-          .frame(maxWidth: isWide ? nil : .infinity)
+          .frame(maxWidth: isWide ? nil : .infinity, alignment: .center)
         words
       }
       .padding(16)
@@ -110,10 +112,11 @@ private struct FrontOuting: View {
   private var words: some View {
     VStack(alignment: .leading, spacing: 3) {
       if isWide { Text(it.one.title).font(.headline).foregroundStyle(Ink.main).lineLimit(2) }
-      HStack(alignment: .firstTextBaseline, spacing: 4) {
-        Text(it.one.value).font(.system(size: large, weight: .bold)).tracking(-0.6).foregroundStyle(Ink.main)
+      let across = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
+      across {
+        Text(type.isAccessibilitySize ? [it.one.value, it.one.unit].compactMap { $0 }.joined(separator: " ") : it.one.value).font(.system(size: large, weight: .bold)).tracking(-0.6).foregroundStyle(Ink.main)
         if let unit = it.one.unit {
-          Text(unit).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.soft)
+          if !type.isAccessibilitySize { Text(unit).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.soft) }
           if !isWide { Spacer(minLength: 4) }
           Text(isWide ? "in \(it.time)" : it.time).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main)
         }

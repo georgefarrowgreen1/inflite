@@ -214,7 +214,7 @@ private struct FrontRange: View {
   /// Down into the page’s own colour, so that there’s no edge under it.
   private func ground(_ top: CGFloat) -> LinearGradient {
     let from = max(0, min(0.95, top / max(1, lie.size.height)))
-    return LinearGradient(stops: [.init(color: Glow.hex(hue.body), location: from), .init(color: Glow.hex(hue.body).opacity(1), location: from + (1 - from) * 0.25), .init(color: Room.ground, location: 1)], startPoint: .top, endPoint: .bottom)
+    return LinearGradient(stops: [.init(color: Glow.hex(hue.body), location: from), .init(color: Glow.hex(hue.body), location: from + (1 - from) * 0.38), .init(color: Room.ground, location: 1)], startPoint: .top, endPoint: .bottom)
   }
 
   private var today: some View {
