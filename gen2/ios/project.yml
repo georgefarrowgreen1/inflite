@@ -295,6 +295,7 @@ targets:
       - path: Native/Sums
       - path: Native/Valley/ValleyGround.swift
       - path: Native/Valley/ValleyRenderer.swift
+      - path: Native/Valley/ValleySheets.swift
       - path: Native/Valley/Valley.metal
       - path: Native/Valley/Ground
         buildPhase: resources
