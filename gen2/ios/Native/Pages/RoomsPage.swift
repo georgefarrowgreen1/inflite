@@ -17,6 +17,8 @@ import UIKit
   /// Where the buttons are on it, and the top of each room.
   var row: Double = 120
   var tops: [String: Double] = [:]
+  /// The room that’s being read.
+  var read: Double = 0
   /// Swiped to a side, this far, with another room coming in.
   var slid: Double = 0
   var turn: Turn?
@@ -30,6 +32,8 @@ import UIKit
   @ObservationIgnored var seen: Double = 0
   @ObservationIgnored var wide: Double = 390
   @ObservationIgnored var settles = false
+  /// Where it’s scrolling to by itself.
+  @ObservationIgnored var wants: Double?
   /// What’s slid along by itself, on the screen: a swipe that begins on one is its own.
   @ObservationIgnored var keeps: [String: CGRect] = [:]
   /// Rooms that have come in from a side have drawn themselves already.
@@ -95,7 +99,7 @@ struct RoomsPage: View {
       .task {
         // (`-IFDown 700`: that far down, for its picture; `-IFOpen files`: at that room)
         let down = UserDefaults.standard.double(forKey: "IFDown"), to = UserDefaults.standard.string(forKey: "IFOpen")
-        guard down > 0 || to != nil else { return }
+        guard down > 0 || to != nil || UserDefaults.standard.string(forKey: "IFSwipe") != nil else { return }
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         if let to, let at = rooms.firstIndex(where: { $0.id == to }) { go(at) } else if down > 0 { position.scrollTo(y: CGFloat(down)) }
         // (`-IFSwipe half`, or `whole`: then swiped on to the next)
@@ -130,6 +134,7 @@ struct RoomsPage: View {
     } action: { _, now in
       moved(to: now)
     }
+    .onScrollPhaseChange { _, now in if now == .interacting { hand.wants = nil } }
     .onScrollGeometryChange(for: Double.self) { Double($0.contentSize.height) } action: { _, now in hand.tall = now - hand.foot }
   }
 
@@ -181,21 +186,35 @@ struct RoomsPage: View {
       return
     }
     let to = offset(of: at)
-    makeRoom(to)
+    hand.wants = to
+    guard makeRoom(to) else { return scrollOn(at, to) }
+    Task { @MainActor in
+      // (a moment, for the room under its end to be there)
+      try? await Task.sleep(nanoseconds: 30_000_000)
+      if hand.wants == to { scrollOn(at, to) }
+    }
+  }
+  private func scrollOn(_ at: Int, _ to: Double) {
     withAnimation(still ? nil : Animation.page) {
       if at == RoomsSums.front { position.scrollTo(edge: .top) } else { position.scrollTo(y: CGFloat(to)) }
     }
   }
 
-  private func makeRoom(_ to: Double) {
+  /// Room under the end of the page, where there’s too little for that to come to the top. Whether any had to be made.
+  @discardableResult private func makeRoom(_ to: Double) -> Bool {
     let foot = RoomsSums.foot(to: to, tall: hand.tall, seen: hand.seen)
-    if foot > hand.foot { hand.foot = foot }
+    guard foot > hand.foot else { return false }
+    hand.foot = foot
+    return true
   }
 
   private func moved(to now: Double) {
     if hand.offset != now { hand.offset = now }
+    let read = RoomsSums.place(offset: now, tops: rooms.map { hand.tops[$0.id] ?? .infinity })
+    if hand.read != read { withAnimation(still ? nil : Animation.small) { hand.read = read } }
+    if let wants = hand.wants, abs(wants - now) < 1 { hand.wants = nil }
     // (what was put under the end goes once it can’t be seen)
-    if hand.foot > 0, hand.turn == nil, !hand.settles, now + hand.seen < hand.tall { hand.foot = 0 }
+    if hand.foot > 0, hand.wants == nil, hand.turn == nil, !hand.settles, now + hand.seen < hand.tall { hand.foot = 0 }
     tell()
     if shows, hand.turn == nil { turned = stage.reads(to: max(0, now), since: turned) }
   }
@@ -213,14 +232,12 @@ struct RoomsPage: View {
     !hand.settles && rooms.count > 0 && !hand.keeps.values.contains { $0.contains(at) }
   }
 
-  private var place: Double { RoomsSums.place(offset: hand.offset, tops: rooms.map { hand.tops[$0.id] ?? .infinity }) }
-
   private func pulled(_ x: Double) {
     guard !hand.settles else { return }
     let on = x < 0
     if hand.turn?.on != on || hand.turn == nil {
       let isTop = RoomsSums.drawn(row: hand.row, offset: hand.offset) < 0.5
-      hand.turn = RoomsSums.beside(place: place, isTop: isTop, on: on, count: rooms.count)
+      hand.turn = RoomsSums.beside(place: hand.read, isTop: isTop, on: on, count: rooms.count)
         .map { RoomHand.Turn(to: $0, on: on, offset: offset(of: $0), place: Double(max(0, $0))) }
     }
     if !still { hand.slid = hand.turn == nil ? RoomsSums.gives(x) : x }
@@ -261,6 +278,7 @@ struct RoomsPage: View {
       once.disablesAnimations = true
       withTransaction(once) {
         hand.slid = 0
+        hand.read = turn.place
         hand.turn = nil
       }
       hand.settles = false

@@ -167,13 +167,12 @@ enum RoomsSums {
   /// From one round button to the next.
   static func step(_ wide: Double, _ count: Int) -> Double { count > 1 ? min(80, (wide - round) / Double(count - 1)) : 0 }
 
-  /// Which room’s being read, with a part of the way to the next as its name comes up.
+  /// Which room’s being read: the last whose name has come up near the bar. It’s always one or another, so the bar never stops between two.
   static func place(offset: Double, tops: [Double]) -> Double {
     var place = 0.0
     for (i, top) in tops.enumerated().dropFirst() {
-      let part = within((offset - (top - rest - 120)) / 100)
-      guard part > 0 else { break }
-      place = Double(i) - 1 + part
+      guard offset >= top - rest - 90 else { break }
+      place = Double(i)
     }
     return place
   }

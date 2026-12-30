@@ -14,7 +14,8 @@ final class RoomTests: XCTestCase {
     let tops = [200.0, 600, 1000]
     XCTAssertEqual(RoomsSums.place(offset: 0, tops: tops), 0)
     XCTAssertEqual(RoomsSums.place(offset: 190, tops: tops), 0)
-    XCTAssertEqual(RoomsSums.place(offset: 520, tops: tops), 0.5, accuracy: 0.0001)
+    XCTAssertEqual(RoomsSums.place(offset: 499, tops: tops), 0)
+    XCTAssertEqual(RoomsSums.place(offset: 500, tops: tops), 1)
     XCTAssertEqual(RoomsSums.place(offset: 590, tops: tops), 1)
     XCTAssertEqual(RoomsSums.place(offset: 990, tops: tops), 2)
     XCTAssertEqual(RoomsSums.place(offset: 9000, tops: tops), 2)

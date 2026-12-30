@@ -71,8 +71,7 @@ struct RoomBar: View {
 
   private var place: Double {
     if let held = hand.held { return held }
-    let read = RoomsSums.place(offset: hand.offset, tops: items.prefix(count).map { hand.tops[$0.id] ?? .infinity })
-    return hand.turn.map { RoomsSums.between(read, $0.place, hand.part) } ?? read
+    return hand.turn.map { RoomsSums.between(hand.read, $0.place, hand.part) } ?? hand.read
   }
 
   /// Between its place in the row and its place in the bar.
@@ -178,17 +177,20 @@ private struct RoomButton: View {
   var body: some View {
     Button(action: does) {
       ZStack(alignment: .top) {
-        ZStack {
-          Circle().fill(circle)
-          if isNew { Circle().fill(RoomInk.go) }
-        }
-        .frame(width: CGFloat(spot.tall), height: CGFloat(spot.tall))
-        .opacity(1 - drawn)
         HStack(spacing: 0) {
           Image(systemName: item.glyph == "money" ? "sterlingsign" : Glyph.symbol(item.glyph))
             .font(.system(size: CGFloat(RoomsSums.between(21, 18.5, drawn)), weight: .medium))
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
+            // (behind the glyph itself, which makes way for the name)
+            .background {
+              ZStack {
+                Circle().fill(circle)
+                if isNew { Circle().fill(RoomInk.go) }
+              }
+              .frame(width: CGFloat(spot.tall), height: CGFloat(spot.tall))
+              .opacity(1 - drawn)
+            }
           if spot.name > 0.01 {
             Text(item.label)
               .font(.system(size: 16, weight: .semibold))
@@ -200,7 +202,7 @@ private struct RoomButton: View {
           }
         }
         .frame(width: CGFloat(spot.wide), height: CGFloat(spot.tall))
-        .clipped()
+        .clipShape(Rectangle().inset(by: -8))
         .overlay(alignment: .topTrailing) {
           // (what was amber when it was a circle still says so in the bar)
           if isNew { Circle().fill(RoomInk.amber).frame(width: 7, height: 7).padding(7).opacity(RoomsSums.within((drawn - 0.7) / 0.3) * (1 - spot.name)) }
