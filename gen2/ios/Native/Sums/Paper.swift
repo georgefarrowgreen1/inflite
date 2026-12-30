@@ -195,6 +195,19 @@ struct TalkPart: Codable, Equatable {
     var day: String?
     var state: String?
     var other: Other?
+    var plan: Plan?
+  }
+  /// An invitation, or a plan that’s shared: it’s answered where it is.
+  struct Plan: Codable, Equatable {
+    enum Mine: String, Codable { case yes, maybe, no }
+    var title: String
+    var when: String?
+    var detail: String?
+    var glyph: String?
+    var href: String?
+    var mine: Mine?
+    var says: String?
+    var acts: [Act]?
   }
   var items: [Said]
   var more: Act?
@@ -292,6 +305,11 @@ struct FacesPart: Codable, Equatable {
     /// They’re there now.
     var on: Bool?
     var href: String
+    /// How close they are, 0 to 1, which is how big they’re drawn.
+    var near: Double?
+    var says: String?
+    /// What’s waiting from them.
+    var count: Int?
   }
   var items: [One]
 }
@@ -431,6 +449,119 @@ struct DrawnPart: Codable, Equatable {
   var spots: [Spot]?
 }
 
+// MARK: - What came with the pages built from the ground up
+
+/// The sort of thing a mark’s for, which has its own colour (`Glow.of`).
+enum Mark: String, Codable, Equatable { case event, task, train, person, trip, other }
+/// What a page about one thing begins with, up behind the clock.
+struct Hero: Codable, Equatable {
+  enum Sort: String, Codable { case event, task, train, person, trip, other, note, money, mail, route }
+  var sort: Sort
+  var glyph: String?
+  var face: Face?
+  var faces: [Face]?
+  var pic: String?
+  /// Encoded, five places.
+  var line: String?
+  /// Said large on it, and under that.
+  var big: String?
+  var says: String?
+}
+struct MonthPart: Codable, Equatable {
+  struct Day: Codable, Equatable, Identifiable {
+    var day: String
+    var n: Int
+    var href: String
+    var says: String
+    /// Of the month before or after.
+    var out: Bool?
+    var on: Bool?
+    var marks: [Mark]
+    var id: String { day }
+  }
+  struct Week: Codable, Equatable, Identifiable {
+    var href: String
+    var label: String
+    var days: [Day]
+    var id: String { href + (days.first?.day ?? "") }
+  }
+  var weeks: [Week]
+}
+struct HillsPart: Codable, Equatable {
+  struct Hill: Codable, Equatable {
+    var label: String
+    var value: String
+    var detail: String?
+    /// 0 to 1.
+    var part: Double
+    var ahead: Bool?
+    var flag: String?
+    var href: String?
+  }
+  var title: String?
+  var value: String?
+  var detail: String?
+  var says: String
+  var on: Int
+  var items: [Hill]
+}
+struct BlocksPart: Codable, Equatable {
+  struct Block: Codable, Equatable {
+    var wide: Double
+    /// 0 to 1.
+    var high: Double
+    /// 1 to 7.
+    var zone: Int
+    var label: String
+  }
+  var says: String
+  var items: [Block]
+}
+struct BeatPart: Codable, Equatable {
+  var rate: Double
+  var value: String
+  var label: String
+  var detail: String?
+}
+struct DotsPart: Codable, Equatable {
+  struct Dot: Codable, Equatable {
+    var label: String
+    var value: String
+    var part: Double?
+    var on: Bool?
+  }
+  var title: String
+  var value: String?
+  var detail: String?
+  var says: String
+  var low: Double?
+  var high: Double?
+  var items: [Dot]
+  var href: String?
+}
+struct TrackPart: Codable, Equatable {
+  enum Tone: String, Codable { case up, down }
+  struct Spot: Codable, Equatable {
+    var label: String
+    var value: String
+    var detail: String?
+    var part: Double
+  }
+  struct Choose: Codable, Equatable {
+    struct One: Codable, Equatable, Identifiable {
+      var id: String
+      var label: String
+    }
+    var items: [One]
+    var on: String
+  }
+  var title: String
+  var says: String
+  var items: [Spot]
+  var tone: Tone?
+  var choose: Choose?
+}
+
 /// One part of a page. `other` is a kind this app hasn’t got: a newer page’s. It’s left out, and the page says there’s more.
 struct Part: Decodable, Equatable, Identifiable {
   enum What: Equatable {
@@ -438,6 +569,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case talk(TalkPart), hours(HoursPart), days(DaysPart), map(MapPart), peaks(PeaksPart), breathe, other
     case arc(ArcPart), tiles(TilesPart), cards(CardsPart), faces(FacesPart)
     case head(HeadPart), input(InputPart), pick(PickPart), slide(SlidePart), note(NotePart), none(NonePart), going(GoingPart), code(CodePart)
+    case month(MonthPart), hills(HillsPart), blocks(BlocksPart), beat(BeatPart), dots(DotsPart), track(TrackPart)
     case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart), chart(ChartPart), model(ModelPart)
   }
   let id: String
@@ -495,6 +627,17 @@ struct Part: Decodable, Equatable, Identifiable {
     case "people": return .people(try PeoplePart(from: decoder))
     case "chart": return .chart(try ChartPart(from: decoder))
     case "model": return .model(try ModelPart(from: decoder))
+    default: return try whole(kind, from: decoder)
+    }
+  }
+  private static func whole(_ kind: String, from decoder: Decoder) throws -> What {
+    switch kind {
+    case "month": return .month(try MonthPart(from: decoder))
+    case "hills": return .hills(try HillsPart(from: decoder))
+    case "blocks": return .blocks(try BlocksPart(from: decoder))
+    case "beat": return .beat(try BeatPart(from: decoder))
+    case "dots": return .dots(try DotsPart(from: decoder))
+    case "track": return .track(try TrackPart(from: decoder))
     default: return .other
     }
   }
@@ -521,6 +664,8 @@ struct Paper: Decodable, Equatable {
   var menu: Bool?
   /// The field that’s to be typed in at once, by its id.
   var focus: String?
+  /// What a page about one thing begins with.
+  var hero: Hero?
 
   static let most = 256 * 1024
 
@@ -541,6 +686,7 @@ enum NativePaths {
   static let all = [
     "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
     "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
+    "/month", "/month/:id", "/item/:id", "/people/:id", "/trip/:id", "/mail/:id", "/fitness/heart", "/fitness/activities/:id",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

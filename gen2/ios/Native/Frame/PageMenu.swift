@@ -1,8 +1,8 @@
 import Accessibility
 import SwiftUI
 
-/// The three places and Ask, floating at the foot. While they read down a page it draws in to one round button, and what’s next today goes
-/// between it and Ask; it comes back as they scroll up, or when it’s pressed.
+/// The four places and Ask, floating at the foot. A finger slides along them, and they’re gone to where it’s lifted. While they read down a page
+/// it draws in to one round button; it comes back as they scroll up, or when it’s pressed.
 struct PageMenu: View {
   let path: String
   @EnvironmentObject private var native: Native
@@ -12,7 +12,10 @@ struct PageMenu: View {
   @Environment(\.accessibilitySwitchControlEnabled) private var switched
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.colorScheme) private var scheme
-  @Namespace private var space
+  @State private var wide: CGFloat = 280
+  /// Which the finger’s over, and where it is, while it slides along.
+  @State private var over: Int?
+  @State private var slid: CGFloat = 0
 
   private struct Place {
     let href: String
@@ -20,27 +23,23 @@ struct PageMenu: View {
     let glyph: String
   }
   private static let places = [
-    Place(href: "/", name: "Today", glyph: "day"), Place(href: "/people", name: "People", glyph: "people"),
-    Place(href: "/library", name: "Library", glyph: "library"),
+    Place(href: "/", name: "Today", glyph: "sun.max"), Place(href: "/people", name: "People", glyph: "person.2"), Place(href: "/fitness", name: "Fitness", glyph: "mountain.2"),
+    Place(href: "/library", name: "Library", glyph: "books.vertical"),
   ]
+  private static let home = ["/week", "/day", "/month", "/weather", "/settings", "/new", "/item", "/bin", "/coming"]
+  private static let fit = ["/fitness", "/astra"]
 
-  /// Which of the three a page belongs to. Ask is none of them.
+  /// Which of the four a page belongs to. Ask is none of them.
   static func place(_ path: String) -> String {
+    if path == "/" || home.contains(where: { path.hasPrefix($0) }) { return "/" }
     if path.hasPrefix("/people") { return "/people" }
-    if path == "/" || path.hasPrefix("/week") || path.hasPrefix("/settings") || path.hasPrefix("/day") || path.hasPrefix("/month") || path == "/new" { return "/" }
-    return path == "/ask" ? "" : "/library"
-  }
-  /// The two that are lists have what’s next over the menu.
-  static func strips(_ path: String) -> Bool { path == "/people" || path == "/library" }
-  /// The next thing today, as Today’s own page says it.
-  static func next(_ native: Native) -> PaperRow? {
-    for part in native.papers["/"]?.parts ?? [] where part.id == "next" { if case .list(let list) = part.what { return list.rows.first } }
-    return nil
+    if fit.contains(where: { path.hasPrefix($0) }) { return "/fitness" }
+    return path == "/ask" || path.hasPrefix("/ask/") ? "" : "/library"
   }
 
   private var isIn: String { Self.place(path) }
-  private var isSmall: Bool { stage.tucked && !spoken && !switched && !type.isAccessibilitySize }
-  private var next: PaperRow? { type.isAccessibilitySize || !Self.strips(path) ? nil : Self.next(native) }
+  private var at: Int? { Self.places.firstIndex { $0.href == isIn } }
+  private var isSmall: Bool { stage.tucked && over == nil && !spoken && !switched && !type.isAccessibilitySize }
 
   private func go(_ href: String) {
     if isSmall {
@@ -50,59 +49,86 @@ struct PageMenu: View {
 
   var body: some View {
     GlassTogether(spacing: 8) {
-      VStack(spacing: 10) {
-        if !isSmall, let next { strip(next) }
-        HStack(spacing: 10) {
-          tabs
-          if isSmall { if let next { strip(next) } else { Spacer(minLength: 0) } }
-          orb
-        }
+      HStack(spacing: 10) {
+        tabs
+        if isSmall { Spacer(minLength: 0) }
+        orb
       }
     }
     .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: isSmall)
-    .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: isIn)
     // (as in Apple’s own bars, it stays the size it is and shows itself large when it’s held)
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .frame(maxWidth: 460)
     .padding(.horizontal, 20)
-    .sensoryFeedback(.selection, trigger: isIn)
+    .sensoryFeedback(.selection, trigger: over ?? at)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("InFlite")
   }
 
+  private var each: CGFloat { max(1, (wide - 8) / CGFloat(Self.places.count)) }
+
   private var tabs: some View {
     HStack(spacing: 0) {
-      ForEach(Self.places, id: \.href) { place in
+      ForEach(Array(Self.places.enumerated()), id: \.element.href) { n, place in
         let isOn = isIn == place.href
-        if !isSmall || isOn || isIn.isEmpty && place.href == "/" {
-          Button { go(place.href) } label: { label(place, isOn: isOn) }
+        if !isSmall || isOn || at == nil && n == 0 {
+          Button { go(place.href) } label: { label(place, isOn: over.map { $0 == n } ?? isOn) }
             .buttonStyle(Pressing())
             .accessibilityLabel(place.name)
             .accessibilityAddTraits(isOn ? .isSelected : [])
             .accessibilityShowsLargeContentViewer {
-              Image(systemName: Glyph.symbol(place.glyph))
+              Image(systemName: place.glyph)
               Text(place.name)
             }
             .transition(.opacity)
         }
       }
     }
+    .background(alignment: .leading) { finger }
     .padding(4)
     .frame(width: isSmall ? Room.menu : nil, height: Room.menu)
     .frame(maxWidth: isSmall ? nil : .infinity)
     .glass(Room.menu / 2, live: true)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isSmall, $0 > 120 { wide = $0 } }
+    .highPriorityGesture(slide, including: isSmall ? .subviews : .all)
+  }
+
+  /// What’s under the one they’re at: it goes with the finger, and is a little bigger while it does.
+  @ViewBuilder private var finger: some View {
+    if at != nil || over != nil {
+      Capsule()
+        .fill(scheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.09))
+        .frame(width: isSmall ? Room.menu - 8 : each)
+        .scaleEffect(over == nil ? 1 : 1.08)
+        .offset(x: isSmall ? 0 : over == nil ? CGFloat(at ?? 0) * each : slid)
+        .animation(still ? .easeInOut(duration: 0.15) : over == nil ? Animation.menu : .interactiveSpring(response: 0.18, dampingFraction: 0.86), value: slid)
+        .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: at)
+        .animation(still ? nil : Animation.menu, value: over == nil)
+    }
+  }
+
+  private var slide: some Gesture {
+    DragGesture(minimumDistance: 10)
+      .onChanged { drag in
+        let n = min(Self.places.count - 1, max(0, Int((drag.location.x - 4) / each)))
+        slid = min(CGFloat(Self.places.count - 1) * each, max(0, drag.location.x - 4 - each / 2))
+        if over != n { over = n }
+      }
+      .onEnded { _ in
+        let n = over
+        over = nil
+        if let n, Self.places[n].href != isIn || path != Self.places[n].href { native.open(Self.places[n].href) }
+      }
   }
 
   private func label(_ place: Place, isOn: Bool) -> some View {
     VStack(spacing: 2) {
-      Image(systemName: Glyph.symbol(place.glyph) + (isOn ? ".fill" : "")).font(.system(size: 20, weight: .semibold)).frame(height: 24)
+      Image(systemName: place.glyph).symbolVariant(isOn ? .fill : .none).font(.system(size: 20, weight: .semibold)).frame(height: 24)
+        .symbolEffect(.bounce.up.byLayer, options: .speed(1.4), value: isOn && !still)
       if !isSmall { Text(place.name).font(.caption2.weight(.semibold)).lineLimit(1) }
     }
     .foregroundStyle(Ink.main)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background {
-      if isOn { Capsule().fill(scheme == .dark ? Color.white.opacity(0.2) : Color.black.opacity(0.1)).matchedGeometryEffect(id: "on", in: space) }
-    }
     .contentShape(Rectangle())
   }
 
@@ -113,6 +139,7 @@ struct PageMenu: View {
         .glass(Room.menu / 2, live: true)
     }
     .buttonStyle(Pressing(small: 0.92))
+    .grows("/ask", corner: Room.menu / 2)
     .accessibilityLabel("Ask")
     .accessibilityAddTraits(path == "/ask" ? .isSelected : [])
     .accessibilityShowsLargeContentViewer {
@@ -120,28 +147,13 @@ struct PageMenu: View {
       Text("Ask")
     }
   }
-
-  private func strip(_ row: PaperRow) -> some View {
-    Button { native.open(row.href ?? "/") } label: {
-      HStack(spacing: 10) {
-        if let face = row.face { FaceView(face, size: 26) } else if let glyph = row.glyph { Glyph(glyph, size: 19) }
-        Text(row.title).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-        if let end = row.end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft).lineLimit(1).fixedSize() }
-      }
-      .foregroundStyle(Ink.main)
-      .padding(.horizontal, 16)
-      .frame(height: Room.strip)
-      .glass(Room.strip / 2, live: true)
-    }
-    .buttonStyle(Pressing())
-    .matchedGeometryEffect(id: "next", in: space)
-    .accessibilityLabel("Next, " + [row.title, row.end].compactMap { $0 }.joined(separator: ", "))
-  }
 }
 
 /// The way back from a page.
 struct BackWay {
   let label: String
+  /// Said beside the arrow.
+  var words: String?
   let go: () -> Void
 }
 
@@ -157,18 +169,10 @@ struct PageTop: View {
   private var away: [Act] { acts.count <= 2 ? [] : Array(acts.dropFirst(1)) }
 
   static func has(_ paper: Paper?, back: Bool) -> Bool { back || paper?.acts?.isEmpty == false }
-  /// With no way back, and only round ones in the corner, the title goes beside them and not under them: how much room they need.
-  /// Over the lake the title’s always under them, where there’s room for it to be long.
-  static func beside(_ paper: Paper?, back: Bool) -> CGFloat? {
-    guard !back, paper?.look != .full, let acts = paper?.acts, !acts.isEmpty, acts.count > 2 || acts.allSatisfy({ $0.glyph != nil }) else { return nil }
-    guard acts.count <= 2 || acts[0].glyph != nil else { return nil }
-    return CGFloat(min(2, acts.count)) * (Look.tap + 8)
-  }
-
   var body: some View {
     HStack(spacing: 10) {
       if let back {
-        Button(action: back.go) { CornerLabel(glyph: "back") }
+        Button(action: back.go) { CornerLabel(glyph: "back", words: back.words) }
           .buttonStyle(Pressing())
           .accessibilityLabel(back.label)
           .accessibilitySortPriority(2)

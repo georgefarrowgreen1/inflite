@@ -121,9 +121,9 @@ private struct ActBack: ViewModifier {
   func body(content: Content) -> some View {
     if isGo {
       content
-        .background(Glow.accent, in: shape)
+        .background(Glow.go, in: shape)
         .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.1), .white.opacity(0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
-        .shadow(color: Glow.accent.opacity(0.28), radius: 14, y: 6)
+        .shadow(color: Glow.accent.opacity(0.22), radius: 12, y: 5)
         .contentShape(shape)
     } else if isGlass {
       content.glass(24, live: true)

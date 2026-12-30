@@ -52,7 +52,31 @@ private struct OwnPageOfOne: View {
     } else if NativePaths.isChat(paper.at) {
       ChatPage(paper)
     } else {
-      PaperPage(paper)
+      OwnPageOfThing(paper: paper)
+    }
+  }
+}
+
+/// The pages that came with the app built from the ground up, and then whatever’s read off the web’s.
+private struct OwnPageOfThing: View {
+  let paper: Paper
+  /// The first part of its path, where there’s one more after it.
+  private var kind: String {
+    let bits = paper.at.split(separator: "/")
+    return bits.count == 2 ? String(bits[0]) : bits.count == 3 && bits[1] == "activities" ? "activity" : ""
+  }
+
+  var body: some View {
+    if paper.at == "/month" || kind == "month" { MonthPage(paper) } else if paper.at == "/fitness/heart" { HeartPage(paper) } else {
+      switch kind {
+      case "item": PlanPage(paper)
+      case "people": PersonPage(paper)
+      case "note", "list": NotePage(paper)
+      case "trip": TripPage(paper)
+      case "mail": LetterPage(paper)
+      case "activity": ActivityPage(paper)
+      default: PaperPage(paper)
+      }
     }
   }
 }
@@ -64,7 +88,7 @@ struct ComingPage: View {
   var body: some View {
     ProgressView()
       .controlSize(.large)
-      .tint(Color.white)
+      .tint(Ink.soft)
       .opacity(isSlow ? 1 : 0)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .accessibilityLabel("Opening")

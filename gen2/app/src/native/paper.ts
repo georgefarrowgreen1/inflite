@@ -70,7 +70,7 @@ export type Part = { id: string } & (
   | { k: 'arc'; /** the day's things with a time, along the sun's way over the lake */ items: { id: string; /** hours after midnight */ at: number; time: string; title: string; detail?: string; glyph?: string; face?: Face; href: string }[] }
   | { k: 'tiles'; /** a few places, each with the one thing worth knowing about it */ items: { id: string; name: string; glyph: string; value?: string; detail?: string; href: string; /** the lake as it is now behind it */ lake?: boolean; line?: number[]; /** 0 to 1 */ ring?: number }[] }
   | { k: 'cards'; title?: string; /** things as they look, side by side */ items: { id: string; title: string; detail?: string; glyph: string; pic?: string; /** the first of what's written in it */ words?: string[]; /** a route's shape, encoded, five places */ line?: string; href: string }[] }
-  | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string }[] }
+  | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string; /** (4) how close they are, 0 to 1, which is how big they're drawn; and what's waiting from them */ near?: number; says?: string; count?: number }[] }
   // (from here on, only where `can.native` is 3 or more: what a page read by reader.ts is made of. Whatever's typed is told as it's typed, by `id`; `id:enter` is Return, and `id:out` that they've gone on from it)
   | { k: 'head'; text: string; says?: string; href?: string; press?: string; acts?: Act[] }
   /** A map that can be moved, and what's on it can be pressed, dragged and put there: `chart.ts` says what comes back. */
@@ -91,9 +91,26 @@ export type Part = { id: string } & (
   | { k: 'fold'; label: string; open: boolean; press: string; parts: Part[] }
   | { k: 'card'; parts: Part[]; says?: string; href?: string; press?: string; chosen?: boolean }
   | { k: 'image'; pic: string; says: string; /** its width over its height */ shape: number }
+  // (from here on, only where `can.native` is 4 or more: what came with the pages built from the ground up. `whole()` in ./here.ts)
+  /** A month to look over: every day of its weeks, Monday first, with a mark for each sort of thing on it. A week's `href` is all seven. */
+  | { k: 'month'; weeks: { href: string; label: string; days: { day: string; n: number; href: string; says: string; /** of the month before or after */ out?: boolean; on?: boolean; marks: Mark[] }[] }[] }
+  /** The season as a range of hills, a week to each, that a finger's slid along: what's said of the one it's at goes in place of the figure. `part` is how high, 0 to 1. */
+  | { k: 'hills'; title?: string; value?: string; detail?: string; says: string; on: number; items: { label: string; value: string; detail?: string; part: number; /** still to come */ ahead?: boolean; /** a race that week, said on it */ flag?: string; href?: string }[] }
+  /** What a session or an activity's made of, side by side: how long each is, how hard (0 to 1), and which of the seven zones. */
+  | { k: 'blocks'; says: string; items: { wide: number; high: number; zone: number; label: string }[] }
+  /** Their heart, beating at the rate it says. */
+  | { k: 'beat'; rate: number; value: string; label: string; detail?: string }
+  /** A figure a day, as dots, with what's usual for them as a band behind: all 0 to 1 of what's drawn. */
+  | { k: 'dots'; title: string; value?: string; detail?: string; says: string; low?: number; high?: number; items: { label: string; value: string; part: number | null; on?: boolean }[]; href?: string }
+  /** A figure over time: slid along, it says what it was then. `part` is 0 to 1. */
+  | { k: 'track'; title: string; says: string; items: { label: string; value: string; detail?: string; part: number }[]; tone?: 'up' | 'down'; choose?: { items: { id: string; label: string }[]; on: string } }
   | ({ k: 'drawn' } & Drawn)
 );
-export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string } }
+/** The sort of thing a mark's for, which has its own colour in the app. */
+export type Mark = 'event' | 'task' | 'train' | 'person' | 'trip' | 'other';
+/** (4) What a page about one thing begins with, up behind the clock: a colour of its own, a picture, a route's shape, a face. */
+export interface Hero { sort: Mark | 'note' | 'money' | 'mail' | 'route'; glyph?: string; face?: Face; faces?: Face[]; pic?: string; /** encoded, five places */ line?: string; /** said large on it, and under that */ big?: string; says?: string }
+export interface Said { id: string; me: boolean; who?: Face; text?: string; pic?: string; time: string; /** over it, when the day changes */ day?: string; state?: string; /** anything the app can't draw: opens this page's own */ other?: { label: string; href: string }; /** (4) an invitation, or a plan that's shared: it's answered where it is */ plan?: { title: string; when?: string; detail?: string; glyph?: string; href?: string; /** what they've said */ mine?: 'yes' | 'maybe' | 'no'; says?: string; acts?: Act[] } }
 
 export interface Paper {
   /** the path it's for, as the app asked for it */ at: string; title: string; says?: string;
@@ -102,10 +119,14 @@ export interface Paper {
   /** nothing's known yet: the app shows it's opening */ waiting?: boolean;
   /** only the way in (way-in.ts): what's typed out over the lake, one after another */ hello?: string[];
   /** (3) what's open over a page, at `/~over`: it's a menu, and not a sheet */ menu?: boolean; /** (3) the field that's to be typed in at once, by its `id` */ focus?: string;
+  /** (4) */ hero?: Hero;
 }
 
 /** The paths the app has pages of its own for. Anything else is this page. `:id` is one part of a path. */
-export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra', '/astra/ride'] as const;
+export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra', '/astra/ride',
+  '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id'] as const;
+/** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
+export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

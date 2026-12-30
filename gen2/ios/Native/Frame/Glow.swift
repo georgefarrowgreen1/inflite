@@ -7,7 +7,9 @@ enum Glow {
   static let accent = Color(red: 1, green: 0.745, blue: 0.478)
   static let onAccent = Color(red: 0.169, green: 0.078, blue: 0)
   /// The same, as words or a thin line.
-  static let words = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.745, blue: 0.478, alpha: 1) : UIColor(red: 0.59, green: 0.29, blue: 0.03, alpha: 1) })
+  static let words = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.745, blue: 0.478, alpha: 1) : UIColor(red: 0.62, green: 0.264, blue: 0, alpha: 1) })
+  /// Behind the one main button.
+  static let go = LinearGradient(colors: [hex(0xffc98d), hex(0xffad55)], startPoint: .top, endPoint: .bottom)
   /// What’s been done, from the top of a bar down, and along a line.
   static let done = LinearGradient(colors: [gold, coral], startPoint: .top, endPoint: .bottom)
   static let along = LinearGradient(colors: [sun, gold, coral], startPoint: .leading, endPoint: .trailing)
@@ -16,6 +18,34 @@ enum Glow {
   static func hex(_ h: UInt32) -> Color {
     Color(red: Double((h >> 16) & 0xff) / 255, green: Double((h >> 8) & 0xff) / 255, blue: Double(h & 0xff) / 255)
   }
+
+  /// The two colours of a sort of thing, on its page and under its marks.
+  static func of(_ sort: Hero.Sort) -> (Color, Color) {
+    switch sort {
+    case .event: return (hex(0xee6a5b), hex(0xa82f5c))
+    case .task: return (hex(0x2f9fae), hex(0x145a78))
+    case .train: return (hex(0xf09a3c), hex(0xc9412f))
+    case .person: return (hex(0x2ba272), hex(0x0f5f5c))
+    case .trip: return (hex(0x8f78e6), hex(0x4b34a4))
+    case .note: return (hex(0xe8a23a), hex(0xa4570f))
+    case .money: return (hex(0x2ba272), hex(0x0d4f3e))
+    case .mail: return (hex(0x4a90d9), hex(0x274f9e))
+    case .route: return (hex(0x3f9d6b), hex(0x175a4a))
+    case .other: return (hex(0x7f869d), hex(0x474d63))
+    }
+  }
+  static func of(_ mark: Mark) -> Color {
+    switch mark {
+    case .event: return hex(0xee6a5b)
+    case .task: return hex(0x2f9fae)
+    case .train: return hex(0xe8913a)
+    case .person: return hex(0x2fa37a)
+    case .trip: return hex(0x8f78e6)
+    case .other: return hex(0x8b92a8)
+    }
+  }
+  /// How hard, in seven: easy blue to the very hardest.
+  static func zone(_ n: Int) -> Color { hex([0x8fa3bd, 0x6fb3e6, 0x58b893, 0xf0c13c, 0xf0913c, 0xe5553f, 0xa53fa8][min(6, max(0, n - 1))]) }
 
   /// The two colours behind a glyph. White reads on every one.
   static func pair(_ glyph: String) -> (Color, Color) {

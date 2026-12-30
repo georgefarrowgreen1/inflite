@@ -2,8 +2,9 @@ import Accessibility
 import SwiftUI
 import UIKit
 
-/// The app’s own pages, over the valley: the one that shows, the ones behind it, and how one gives way to another. The menu and the back
-/// button stay where they are.
+/// The app’s own pages: the one that shows, the ones behind it, and how one opens out of another. A page opens out of what was touched and closes
+/// back into it; pulled down, in from the edge or pinched, it’s in the hand and can be thrown away. The lake is behind the pages that are over
+/// it, and goes with them. The menu stays where it is.
 struct OwnPages: View {
   @ObservedObject var native: Native
   /// False while the web page shows: they stay ready, and draw nothing.
@@ -13,37 +14,35 @@ struct OwnPages: View {
   @State private var layers: [Layer]
   /// The page that shows. The web page is there too, or on its way.
   @State private var front: String
-  /// While a finger’s pulling the page aside: what’s coming from behind it, if that’s known.
-  @State private var pulls = false
-  @State private var under: String?
+  /// While it’s in the hand: what’s behind it.
+  @State private var held: String?
+  @State private var room = CGSize(width: 390, height: 844)
   @State private var turn = 0
   @State private var typing = false
   @State private var heldScene: Scene?
-  @State private var heldLook: Paper.Look = .full
+  /// Nothing’s on its way anywhere, so a lake that’s covered needn’t be drawn.
+  @State private var isStill = true
   /// Whether it’s broad day at the hour the sun’s been dragged to, while it has been.
   @State private var isLit: Bool?
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.colorScheme) private var scheme
   @Environment(\.scenePhase) private var phase
-  @Environment(\.dynamicTypeSize) private var type
 
   /// (not watched here: only what draws with it is drawn again as the sun’s dragged)
   private var stage: Stage { Stage.shared }
 
-  private struct Layer: Identifiable, Equatable {
+  private struct Layer: Identifiable {
     let id: String
-    /// Where on the screen it grew out of, if it did: it goes back in there too.
-    var from: UnitPoint?
-    var size: Double = 1
-    /// How far aside, in screens, and how much of it’s seen.
-    var x: Double = 0
+    /// Where it is while it isn’t the whole screen.
+    var hand: Hand?
+    /// How far another has opened over it.
+    var depth: Double = 0
     var seen: Double = 1
+    var from: Touched?
   }
 
   /// As many as are kept ready behind the one that shows, as they were left.
-  private static let most = 5
-  /// How far the page behind is moved aside, in screens.
-  private static let aside = -0.3
+  private static let most = 6
 
   init(native: Native, shows: Bool) {
     self.native = native
@@ -57,105 +56,131 @@ struct OwnPages: View {
   // MARK: - What’s drawn
 
   private var paper: Paper? { native.papers[front] }
-  private var look: Paper.Look { paper?.look ?? heldLook }
+  private func look(_ path: String) -> Paper.Look { native.papers[path]?.look ?? (path == "/" || path.hasPrefix("/day/") || path == "/weather" || path == "/ask" || path.hasPrefix("/astra") ? .full : .plain) }
+  private func isFull(_ path: String) -> Bool { look(path) == .full }
   /// Not over a conversation, whose own box is at the foot.
-  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !front.hasPrefix("/people/chat/") && !front.hasPrefix("/people/group/") }
+  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) }
   // (a ride’s left by its own button: a slip of the hand would stop it. While it’s being set up there’s nothing to stop)
-  private var isRiding: Bool { front == "/astra/ride" && (paper?.look ?? .full) == .full }
-  /// What’s next today, over the menu on the places that are lists.
-  private var hasStrip: Bool { hasMenu && !type.isAccessibilitySize && PageMenu.strips(front) && PageMenu.next(native) != nil }
-  /// Over the lake a page is light by day and dark otherwise. A list goes by the phone.
+  private var isRiding: Bool { front == "/astra/ride" && look(front) == .full }
+  /// Over the lake a page is light by day and dark otherwise. Any other goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
-    let its = native.papers[path]
     // (Ask dims the lake, whatever the hour)
     if path == "/ask" { return .dark }
-    guard (its?.look ?? heldLook) == .full else { return scheme }
-    let isBright = SceneSums.isBright(its?.scene ?? heldScene)
+    guard isFull(path) else { return scheme }
+    let isBright = SceneSums.isBright(native.papers[path]?.scene ?? heldScene)
     return (path == front ? isLit ?? isBright : isBright) ? .light : .dark
   }
-  private var canGoBack: Bool { !isRiding && (!Trail.isPlace(front) || paper?.up != nil) }
+  /// Where back goes: up to the week or the month from a day or a week, and otherwise to wherever they were.
+  private func behind(_ path: String) -> String? {
+    if Trail.near(path) != nil { return native.papers[path]?.up?.href }
+    if Trail.isPlace(path) { return native.papers[path]?.up?.href }
+    return trail.before ?? native.papers[path]?.up?.href
+  }
+  private func canGoBack(_ path: String) -> Bool { !(path == front && isRiding) && (!Trail.isPlace(path) || native.papers[path]?.up != nil) }
 
   var body: some View {
-    GeometryReader { room in
-      let low = room.safeAreaInsets.bottom
+    GeometryReader { space in
+      let edges = space.safeAreaInsets
+      let all = CGSize(width: space.size.width + edges.leading + edges.trailing, height: space.size.height + edges.top + edges.bottom)
+      let low = edges.bottom
       // (the menu’s let down towards the foot of the screen, as in Apple’s own)
       let down: CGFloat = low > 20 ? 12 : -8
-      ZStack {
-        Backdrop(scene: paper == nil ? heldScene : paper?.scene, look: look, rests: !shows || phase == .background)
-          .environment(\.colorScheme, tone(front))
-        ForEach(layers) { layer in
-          page(layer, menu: hasMenu ? Room.menu - down + 12 + (hasStrip ? Room.strip + 10 : 0) : 0)
-            .scaleEffect(layer.size, anchor: layer.from ?? .center)
-            .offset(x: CGFloat(layer.x) * (room.size.width + room.safeAreaInsets.leading + room.safeAreaInsets.trailing))
+      let lake = lakeOf
+      ZStack(alignment: .topLeading) {
+        HeldPage(hand: lake.hand ?? .whole(all), depth: lake.depth, room: all, from: lake.from, ground: Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: lake.rests || !shows || phase == .background), inside: EmptyView())
+          .environment(\.colorScheme, tone(lake.id ?? front))
+          .opacity(lake.seen)
+          .zIndex(Double(lake.at * 2) - 1)
+        ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in
+          HeldPage(hand: layer.hand ?? .whole(all), depth: layer.depth, room: all, from: layer.from, ground: ground(layer.id), inside: page(layer, edges: edges, menu: hasMenu ? Room.menu - down + 12 : 0))
             .opacity(layer.seen)
+            .environment(\.colorScheme, tone(layer.id))
+            .allowsHitTesting(layer.id == front && held == nil)
+            .accessibilityHidden(layer.id != front)
             .accessibilitySortPriority(2)
+            .zIndex(Double(at * 2))
         }
-        SoftFeet(look: look, height: Room.menu + low + 34)
-          .opacity(hasMenu ? 1 : 0)
-          .environment(\.colorScheme, tone(front))
-          .frame(maxHeight: .infinity, alignment: .bottom)
-          .ignoresSafeArea()
-        VStack(spacing: 0) {
-          topBar.accessibilitySortPriority(3)
-          Spacer(minLength: 0)
-          foot(down).accessibilitySortPriority(1)
-        }
+        foot(down)
+          .padding(.bottom, low)
+          .frame(width: all.width, height: all.height, alignment: .bottom)
+          .accessibilitySortPriority(1)
+          .zIndex(1000)
       }
-      .frame(width: room.size.width, height: room.size.height)
+      .frame(width: all.width, height: all.height, alignment: .topLeading)
       .contentShape(Rectangle())
-      .gesture(EdgePull(isOn: shows && canGoBack, began: { pullBegan() }, moved: { pullMoved($0) }, ended: { pullEnded($0) }))
+      .offset(x: -edges.leading, y: -edges.top)
+      .gesture(HoldPull(edge: shows && canGoBack(front), down: shows && canPull, began: { _ in holdBegan() }, moved: { holdMoved($0, $1) }, ended: { pullEnded($0) }))
+      .simultaneousGesture(HoldPinch(isOn: shows && canPinch, began: { holdBegan() }, moved: { pinched($0, $1, $2) }, ended: { holdEnded($0) }))
+      .onChange(of: all, initial: true) { _, now in room = now }
     }
-    .background { ClockWords(isOver: shows, scheme: tone(front)) }
+    .background { ClockWords(isOver: shows, isFull: isFull(front), scheme: tone(front)) }
     .onReceive(stage.$hour) { hour in
       let now = hour.map { SceneSums.isBright(paper?.scene ?? heldScene, hour: $0) }
       if now != isLit { withAnimation(.easeInOut(duration: 0.35)) { isLit = now } }
     }
     .onChange(of: native.path) { _, now in follow(now) }
-    .onChange(of: paper, initial: true) { _, now in
-      guard let now else { return }
-      heldLook = now.look
-      if let scene = now.scene { heldScene = scene }
-    }
+    .onChange(of: paper?.scene, initial: true) { _, now in if let now { heldScene = now } }
     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in types(true) }
     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in types(false) }
-    .accessibilityAction(.escape) { if canGoBack { goBack() } }
+    .accessibilityAction(.escape) { if canGoBack(front) { goBack() } }
   }
 
-  private func page(_ layer: Layer, menu: CGFloat) -> some View {
-    let its = native.papers[layer.id]
-    let look = its?.look ?? heldLook
-    let hasBack = !Trail.isPlace(layer.id) || its?.up != nil
-    let beside: CGFloat? = type.isAccessibilitySize ? nil : PageTop.beside(its, back: hasBack)
-    let hasTop = PageTop.has(its, back: hasBack) && beside == nil
-    let isFront = layer.id == front
-    return ZStack {
-      if let its { OwnPage(paper: its) } else { ComingPage() }
+  @ViewBuilder private func ground(_ path: String) -> some View { if isFull(path) { Color.clear } else { Room.ground } }
+
+  private struct Lake {
+    var id: String?
+    var at = 0
+    var hand: Hand?
+    var depth: Double = 0
+    var seen: Double = 0
+    var from: Touched?
+    var scene: Scene?
+    var rests = true
+  }
+  /// Whose the one lake is: the last page that’s over it. Two that are, one after the other, share it.
+  private var lakeOf: Lake {
+    guard let last = layers.lastIndex(where: { $0.seen > 0 && isFull($0.id) }) ?? layers.lastIndex(where: { isFull($0.id) }) else { return Lake() }
+    var first = last
+    while first > 0, isFull(layers[first - 1].id), layers[first - 1].hand == nil { first -= 1 }
+    let its = layers[last], shares = first < last
+    let covered = layers[(last + 1)...].contains { $0.seen > 0 }
+    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || covered && isStill)
+  }
+
+  private func page(_ layer: Layer, edges: EdgeInsets, menu: CGFloat) -> some View {
+    let its = native.papers[layer.id], isFront = layer.id == front, hasBack = canGoBack(layer.id)
+    let hasTop = PageTop.has(its, back: hasBack) || !isFull(layer.id)
+    return ZStack(alignment: .top) {
+      ZStack {
+        if let its { OwnPage(paper: its) } else { ComingPage() }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .safeAreaPadding(.top, edges.top + (hasTop ? PageTop.tall : 0))
+      .safeAreaPadding(.bottom, edges.bottom + (isFull(layer.id) && layer.id.hasPrefix("/astra") ? 0 : menu))
+      .safeAreaPadding(.leading, edges.leading)
+      .safeAreaPadding(.trailing, edges.trailing)
+      if !isFull(layer.id) {
+        SoftEdge(edge: .bottom, height: Room.menu + edges.bottom + 30)
+          .opacity(menu > 0 ? 1 : 0)
+          .frame(maxHeight: .infinity, alignment: .bottom)
+      }
+      TopBar(paper: its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
+        .padding(.leading, edges.leading)
+        .padding(.trailing, edges.trailing)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .safeAreaPadding(.top, hasTop ? PageTop.tall : 0)
-    .safeAreaPadding(.bottom, menu)
     .foregroundStyle(Ink.main)
-    .environment(\.paperLook, look)
-    .environment(\.headRoom, beside ?? 0)
+    .environment(\.paperLook, look(layer.id))
     .environment(\.focusOn, isFront ? its?.focus : nil)
     .environment(\.pageShows, isFront && shows)
-    .environment(\.colorScheme, tone(layer.id))
-    .allowsHitTesting(isFront && !pulls)
-    .accessibilityHidden(!isFront)
   }
 
-  private var topBar: some View {
-    TopBar(paper: paper, look: look, back: canGoBack ? BackWay(label: backLabel, go: { goBack() }) : nil)
-      .id(front)
-      .transition(.opacity)
-      .environment(\.colorScheme, tone(front))
+  private func backLabel(_ path: String) -> String {
+    if let words = backWords(path) { return "Back to \(words)" }
+    if Trail.near(path) == nil, let before = trail.before, path == front, let title = native.papers[before]?.title, !Trail.isPlace(before) { return "Back to \(title)" }
+    return native.papers[path]?.up.map { "Back to \($0.label)" } ?? "Back"
   }
-
-  private var backLabel: String {
-    if let before = trail.before, let title = native.papers[before]?.title, Trail.isPlace(before) == false { return "Back to \(title)" }
-    if let up = paper?.up { return "Back to \(up.label)" }
-    return "Back"
-  }
+  /// Only from a day or a week is where it goes said beside the arrow.
+  private func backWords(_ path: String) -> String? { Trail.near(path) == nil && path != "/weather" ? nil : native.papers[path]?.up?.label }
 
   private func foot(_ down: CGFloat) -> some View {
     VStack(spacing: 10) {
@@ -171,8 +196,9 @@ struct OwnPages: View {
     }
     .offset(y: hasMenu ? down : 0)
     .animation(still ? nil : Animation.small, value: native.said)
+    .animation(still ? nil : Animation.menu, value: hasMenu)
     .environment(\.pageShows, shows)
-    .environment(\.paperLook, look)
+    .environment(\.paperLook, look(front))
     .environment(\.colorScheme, tone(front))
   }
 
@@ -180,8 +206,9 @@ struct OwnPages: View {
 
   /// The web page is somewhere else, so this goes there too.
   private func follow(_ path: String) {
-    let move = trail.go(to: path)
-    guard NativePaths.has(path), path != front, !pulls else { return }
+    var move = trail.go(to: path)
+    guard NativePaths.has(path), path != front, held == nil else { return }
+    if let was = Trail.near(front), let now = Trail.near(path), was != now { move = now > was ? .deeper : .back } else if move == .across, stage.from != nil, !Trail.isPlace(path) { move = .deeper }
     if shows { come(path, still ? .across : move) } else { settle(path) }
   }
 
@@ -190,7 +217,6 @@ struct OwnPages: View {
     turn += 1
     quietly {
       layers.removeAll { $0.id == path }
-      for i in layers.indices { layers[i].seen = 0 }
       layers.append(Layer(id: path))
       front = path
       stage.clear()
@@ -200,31 +226,44 @@ struct OwnPages: View {
 
   private func come(_ path: String, _ move: Trail.Move) {
     turn += 1
-    let mine = turn, was = front
-    // (out of what was pressed, where that’s known; back into it on the way back)
-    let from: UnitPoint? = still || move != .deeper ? nil : pressedAt(), into = move == .back && !still ? layers.first { $0.id == was }?.from : nil
+    let mine = turn, was = front, from = stage.from, into = spot(path: was)
     stage.from = nil
+    // (over the same lake, the lake stays and only what’s on it changes)
+    let shares = isFull(was) && isFull(path)
+    let how = shares ? Trail.Move.across : move
+    isStill = false
     quietly {
       layers.removeAll { $0.id == path }
-      switch move {
-      case .deeper: layers.append(from == nil ? Layer(id: path, x: 1, seen: 1) : Layer(id: path, from: from, size: 0.62, x: 0, seen: 0))
-      case .back: layers.insert(Layer(id: path, x: into == nil ? Self.aside : 0, seen: 0), at: layers.firstIndex { $0.id == was } ?? layers.endIndex)
-      case .across, .none: layers.append(Layer(id: path, x: 0, seen: 0))
+      // (whatever else was on its way is where it was going)
+      for i in layers.indices where layers[i].id != was {
+        layers[i].seen = 0
+        layers[i].hand = nil
+        layers[i].depth = 0
+      }
+      switch how {
+      case .deeper: layers.append(Layer(id: path, hand: from.map { Hand.on($0.rect, corner: $0.corner) } ?? Hand.aside(room), from: from))
+      case .back: layers.insert(Layer(id: path, depth: 1), at: layers.firstIndex { $0.id == was } ?? layers.endIndex)
+      case .across, .none: layers.append(Layer(id: path, seen: 0))
       }
     }
     Task { @MainActor in
       // (a frame, so that it’s where it starts from before it moves)
-      try? await Task.sleep(nanoseconds: 20_000_000)
+      try? await Task.sleep(nanoseconds: 18_000_000)
       guard turn == mine, trail.now == path else { return }
-      withAnimation(move == .deeper || move == .back ? Animation.page : .easeInOut(duration: 0.24)) {
-        for i in layers.indices where layers[i].id != path && layers[i].id != was { layers[i].seen = 0 }
-        put(path, 0, 1)
-        if from != nil {
-          put(was, 0, 0)
-        } else if into != nil {
-          put(was, 0, 0, size: 0.62)
-        } else {
-          put(was, move == .deeper ? Self.aside : move == .back ? 1 : 0, move == .back ? 1 : 0)
+      withAnimation(how == .deeper || how == .back ? Animation.page : .easeInOut(duration: 0.24)) {
+        switch how {
+        case .deeper:
+          change(path) { $0.hand = nil }
+          change(was) { $0.depth = 1 }
+        case .back:
+          change(path) { $0.depth = 0 }
+          change(was) {
+            if $0.from == nil, let into { $0.from = into }
+            $0.hand = (into ?? $0.from).map { Hand.on($0.rect, corner: $0.corner) } ?? Hand.aside(room)
+          }
+        case .across, .none:
+          change(path) { $0.seen = 1 }
+          if shares { change(was) { $0.seen = 0 } }
         }
         front = path
         stage.clear()
@@ -240,33 +279,33 @@ struct OwnPages: View {
     if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.ScreenChanged().post() }
   }
 
-  /// Where on the screen what was just pressed is.
-  private func pressedAt() -> UnitPoint? {
-    guard let rect = stage.from, let all = Screen.window?.bounds, all.width > 0, all.height > 0 else { return nil }
-    return UnitPoint(x: min(1, max(0, rect.midX / all.width)), y: min(1, max(0, rect.midY / all.height)))
+  /// Where on the screen a page would close into: what opens it, on the page behind, if that’s where it can be seen.
+  private func spot(path: String) -> Touched? {
+    let its = layers.first { $0.id == path }?.from
+    guard var now = stage.spots[path], now.rect.minY > 40, now.rect.maxY < room.height - 40, now.rect.width > 8 else { return its }
+    now.picture = its?.picture
+    return now
   }
 
-  private func put(_ path: String, _ x: Double, _ seen: Double, size: Double = 1) {
+  private func change(_ path: String, _ what: (inout Layer) -> Void) {
     guard let i = layers.firstIndex(where: { $0.id == path }) else { return }
-    layers[i].x = x
-    layers[i].seen = seen
-    layers[i].size = size
+    what(&layers[i])
   }
 
   /// Only the one in front is seen, and only so many are kept: those they could still go back to.
   private func tidy() {
-    layers.removeAll { $0.id != front && !trail.paths.contains($0.id) && !Trail.isPlace($0.id) }
+    layers.removeAll { $0.id != front && !trail.paths.contains($0.id) && !Trail.isPlace($0.id) && $0.id != behind(front) }
     for i in layers.indices {
-      let isFront = layers[i].id == front
-      layers[i].x = isFront ? 0 : Self.aside
-      layers[i].seen = isFront ? 1 : 0
-      layers[i].size = 1
+      layers[i].hand = nil
+      layers[i].depth = 0
+      layers[i].seen = layers[i].id == front ? 1 : 0
     }
     if let at = layers.firstIndex(where: { $0.id == front }), at != layers.count - 1 {
       let its = layers.remove(at: at)
       layers.append(its)
     }
     if layers.count > Self.most { layers.removeFirst(layers.count - Self.most) }
+    isStill = true
   }
 
   private func quietly(_ what: () -> Void) {
@@ -275,51 +314,86 @@ struct OwnPages: View {
     withTransaction(t, what)
   }
 
-  private func types(_ now: Bool) { withAnimation(still ? nil : Animation.small) { typing = now } }
+  private func types(_ now: Bool) {
+    stage.isTyping = now
+    withAnimation(still ? nil : Animation.small) { typing = now }
+  }
 
   // MARK: - Back
 
   private func goBack() {
-    if let before = trail.before {
-      // (its own page is shown at once if it’s known; the web page follows)
-      if native.papers[before] != nil { native.at(before) }
-      native.back()
-    } else if let up = paper?.up {
-      native.open(up.href)
-    } else {
-      native.back()
-    }
+    guard let to = behind(front) else { return native.back() }
+    if to == trail.before { native.back(to: to) } else { native.open(to) }
   }
 
-  private func pullBegan() {
+  /// Pulled down from its top. Not a place in the menu, a conversation, or what’s over the lake.
+  private var canPull: Bool { canGoBack(front) && !isFull(front) && !NativePaths.isChat(front) && Trail.near(front) != 0 }
+  private var canPinch: Bool { canGoBack(front) && !NativePaths.isChat(front) && (Trail.near(front) != nil || !isFull(front)) }
+
+  private func holdBegan() {
+    guard let to = behind(front) else { return }
     turn += 1
-    pulls = true
+    held = to
+    isStill = false
     Screen.window?.endEditing(true)
-    under = (trail.before ?? paper?.up?.href).flatMap { native.papers[$0] == nil ? nil : $0 }
     guard !still else { return }
+    let into = spot(path: front)
     quietly {
       tidy()
-      guard let under else { return }
-      layers.removeAll { $0.id == under }
-      layers.insert(Layer(id: under, x: Self.aside, seen: 0), at: max(0, layers.count - 1))
+      isStill = false
+      layers.removeAll { $0.id == to }
+      layers.insert(Layer(id: to, depth: 1), at: max(0, layers.count - 1))
+      change(front) {
+        $0.from = into
+        $0.hand = .whole(room)
+      }
     }
   }
 
-  private func pullMoved(_ far: Double) {
-    guard pulls, !still else { return }
-    put(front, far, 1)
-    if let under { put(under, Self.aside * (1 - far), far) }
+  private var shares: Bool { held.map { isFull($0) && isFull(front) } ?? false }
+
+  private func holdMoved(_ from: CGPoint, _ by: CGSize) {
+    guard let to = held, !still else { return }
+    let far = min(1, max(0, Double(hypot(max(0, by.width), max(0, by.height))) / 620))
+    if shares { return fades(to, min(1, far * 1.6)) }
+    hold(to, size: 1 - far * 0.42, from: from, now: CGPoint(x: from.x + by.width, y: from.y + by.height))
+  }
+  private func pinched(_ from: CGPoint, _ now: CGPoint, _ size: Double) {
+    guard let to = held, !still else { return }
+    if shares { return fades(to, min(1, max(0, (1 - size) * 1.8))) }
+    hold(to, size: min(1.02, max(0.34, size)), from: from, now: now)
+  }
+  /// What’s under the finger stays under it.
+  private func hold(_ to: String, size: Double, from: CGPoint, now: CGPoint) {
+    let w = Double(room.width) * size, h = Double(room.height) * size
+    change(front) { $0.hand = Hand(x: Double(now.x) - Double(from.x) * size, y: max(-20, Double(now.y) - Double(from.y) * size), w: w, h: h, r: 55 - 15 * min(1, (1 - size) * 8)) }
+    change(to) { $0.depth = max(0, 1 - (1 - size) * 1.5) }
+  }
+  private func fades(_ to: String, _ far: Double) {
+    change(front) { $0.seen = 1 - far }
+    change(to) {
+      $0.depth = 0
+      $0.seen = far
+    }
   }
 
-  private func pullEnded(_ goes: Bool) {
-    guard pulls else { return }
-    pulls = false
-    let was = front, to = under, mine = turn
-    under = nil
+  private func pullEnded(_ speed: CGSize?) {
+    let hand = layers.first { $0.id == front }?.hand
+    let isSmall = shares ? (layers.first { $0.id == front }?.seen ?? 1) < 0.6 : (hand?.w ?? Double(room.width)) < Double(room.width) * 0.872
+    holdEnded(speed.map { isSmall || $0.height > 620 || $0.width > 620 } ?? false)
+  }
+
+  private func holdEnded(_ goes: Bool) {
+    guard let to = held else { return }
+    let was = front, mine = turn, shared = shares
+    held = nil
     guard goes else {
       withAnimation(still ? nil : Animation.page) {
-        put(was, 0, 1)
-        if let to { put(to, Self.aside, 0) }
+        change(was) {
+          $0.hand = nil
+          $0.seen = 1
+        }
+        change(to) { $0.depth = shared ? 0 : 1; if shared { $0.seen = 0 } }
       } completion: {
         arrivedBack(mine)
       }
@@ -329,22 +403,25 @@ struct OwnPages: View {
       goBack()
       return
     }
+    let into = layers.first { $0.id == was }?.from
     withAnimation(Animation.page) {
-      put(was, 1, 1)
-      if let to {
-        put(to, 0, 1)
-        front = to
-        stage.clear()
+      change(was) {
+        if shared { $0.seen = 0 } else { $0.hand = into.map { Hand.on($0.rect, corner: $0.corner) } ?? Hand.aside(room) }
       }
+      change(to) {
+        $0.depth = 0
+        $0.seen = 1
+      }
+      front = to
+      stage.clear()
     } completion: {
-      if to != nil { arrived(mine) }
+      arrived(mine)
     }
-    goBack()
-    guard to == nil else { return }
-    // (what’s behind wasn’t known here. If the web page didn’t go anywhere either, this one comes back)
+    if to == trail.before { native.back(to: to) } else { native.open(to) }
+    // (if the web page didn’t go, it had something to say about it: this is where it is again)
     Task { @MainActor in
-      try? await Task.sleep(nanoseconds: 1_500_000_000)
-      if turn == mine, front == was { settle(was) }
+      try? await Task.sleep(nanoseconds: 3_200_000_000)
+      if turn == mine, native.path != front, NativePaths.has(native.path) { settle(native.path) }
     }
   }
 
@@ -355,52 +432,63 @@ struct OwnPages: View {
   }
 }
 
-/// The back button and the corner’s acts, over the lake or over frost, and what softens words that are scrolled up under them.
+/// The back button, the page’s name once it’s been scrolled away, and the corner’s acts; and what softens words that are scrolled up under them.
 private struct TopBar: View {
   let paper: Paper?
-  let look: Paper.Look
+  let isFront: Bool
+  let isFull: Bool
+  let top: CGFloat
   let back: BackWay?
   @EnvironmentObject private var stage: Stage
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  /// How far it’s been scrolled.
+  private var veil: Double { isFront ? stage.veil : 0 }
+  /// A picture’s behind it, so it’s white on glass.
+  private var isHero: Bool { isFront && stage.hero && veil < 0.6 }
+  private var named: Bool { !isFull && veil > 0.55 }
+  private var isChat: Bool { paper.map { NativePaths.isChat($0.at) } ?? false }
 
   var body: some View {
     ZStack(alignment: .top) {
-      if let paper, NativePaths.isChat(paper.at) { ChatTop(paper: paper) }
+      if let paper {
+        if isChat { ChatTop(paper: paper) } else {
+          Text(paper.title)
+            .font(.body.weight(.semibold))
+            .lineLimit(1)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.horizontal, 120)
+            .frame(maxWidth: .infinity)
+            .frame(height: PageTop.tall)
+            .opacity(named ? 1 : 0)
+            .offset(y: named || still ? 0 : 10)
+            .animation(.easeOut(duration: 0.22), value: named)
+            .accessibilityHidden(true)
+        }
+      }
       PageTop(paper: paper, back: back)
     }
-    .opacity(PageTop.has(paper, back: back != nil) ? 1 : 0)
-    .environment(\.paperLook, look)
+    .padding(.top, top)
+    .environment(\.colorScheme, isHero ? .dark : scheme)
+    .animation(.easeInOut(duration: 0.2), value: isHero)
     .background(alignment: .top) {
-      GeometryReader { room in
-        SoftEdge(edge: .top, height: room.size.height + room.safeAreaInsets.top + 16)
-          .offset(y: -room.safeAreaInsets.top)
-      }
-      .opacity(min(1, stage.veil * 1.6))
-      .animation(.easeOut(duration: 0.18), value: stage.veil)
-      .allowsHitTesting(false)
+      SoftEdge(edge: .top, height: top + PageTop.tall + 26)
+        .opacity(isChat ? 1 : min(1, veil * 1.6))
+        .animation(.easeOut(duration: 0.18), value: veil)
+        .allowsHitTesting(false)
     }
   }
 }
 
-/// The same behind the menu: always on a list, and over the lake only once they’ve scrolled.
-private struct SoftFeet: View {
-  let look: Paper.Look
-  let height: CGFloat
-  @EnvironmentObject private var stage: Stage
-
-  var body: some View {
-    SoftEdge(edge: .bottom, height: height)
-      .opacity(look == .full ? stage.veil : 1)
-      .animation(.easeOut(duration: 0.18), value: stage.veil)
-  }
-}
-
-/// White over the lake, which is always a little darker up there; dark once a light page is scrolled up under the clock.
+/// White over the lake or a picture; and as the phone has it once a page is scrolled up under the clock.
 private struct ClockWords: View {
   let isOver: Bool
+  let isFull: Bool
   let scheme: ColorScheme
   @EnvironmentObject private var stage: Stage
 
-  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp) }
+  private var isWhite: Bool { isOver && (scheme == .dark || !stage.sheetUp && (isFull || stage.hero)) }
 
   var body: some View {
     Color.clear

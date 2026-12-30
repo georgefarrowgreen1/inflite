@@ -36,34 +36,33 @@ struct SeeAll: View {
   }
 }
 
-/// The title of a page, and what’s said under it. It’s always over the lake, so it’s always white.
+/// The title of a page, and what’s said under it. Over the lake it’s always white.
 struct PaperHead: View {
   let title: String
   var says: String?
-  @Environment(\.headRoom) private var corner
+  @Environment(\.paperLook) private var look
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 3) {
       Text(title)
         .font(.largeTitle.weight(.bold))
         .tracking(-0.7)
         .lineSpacing(-2)
+        .foregroundStyle(look == .full ? AnyShapeStyle(Color.white) : AnyShapeStyle(Ink.main))
         .accessibilityAddTraits(.isHeader)
       if let says, !says.isEmpty {
-        Text(says).font(.body).opacity(0.95)
+        Text(says).font(.body).foregroundStyle(look == .full ? AnyShapeStyle(Color.white.opacity(0.92)) : AnyShapeStyle(Ink.soft))
       }
     }
-    .foregroundStyle(Color.white)
-    .shadow(color: Color(red: 0.04, green: 0.05, blue: 0.13).opacity(0.5), radius: 10, y: 1)
+    .shadow(color: Color(red: 0.04, green: 0.05, blue: 0.13).opacity(look == .full ? 0.5 : 0), radius: 10, y: 1)
     .multilineTextAlignment(.leading)
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.leading, 4)
-    .padding(.trailing, max(4, corner))
+    .padding(.horizontal, 4)
   }
 }
 
-/// A page that scrolls: over the whole lake, or over its frost with the title on the lake above that.
+/// A page that scrolls: over the lake, or on plain ground with its title at the top, which tucks itself up into the bar.
 struct PageScroll<Inside: View>: View {
   private let paper: Paper
   private let title: String
@@ -134,8 +133,8 @@ struct PageScroll<Inside: View>: View {
     case .strip, .plain:
       VStack(spacing: Room.between) {
         PaperHead(title: title, says: says)
-          .padding(.top, 10)
-          .padding(.bottom, paper.look == .strip ? 22 : 10)
+          .padding(.top, 6)
+          .padding(.bottom, 8)
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
         inside
       }
@@ -150,10 +149,91 @@ struct PageScroll<Inside: View>: View {
 
   private func tell() {
     guard shows else { return }
-    let veil: Double = low ? 0 : min(1, max(0, offset / (paper.look == .full ? 260 : 130)))
+    stage.isAtTop = !low && offset < 6
+    let veil: Double = low ? 0 : min(1, max(0, offset / (paper.look == .full ? 260 : 72)))
     let step = (veil * 10).rounded() / 10
     if stage.veil != step { stage.veil = step }
     let up = !low && step > 0.55
     if stage.sheetUp != up { stage.sheetUp = up }
+  }
+}
+
+/// A page that begins with a picture, a map or a colour as wide as the phone, up behind the clock. It’s let out as they pull and drifts as they scroll, and the
+/// title is on the page under it. `hero` is given how tall it is just now.
+struct HeroScroll<Hero: View, Inside: View>: View {
+  private let paper: Paper
+  private let tall: CGFloat
+  private let isShort: Bool
+  private let hero: Hero
+  private let inside: Inside
+  @State private var offset: Double = 0
+  @State private var turned: Double = 0
+  @State private var position = ScrollPosition(edge: .top)
+  @EnvironmentObject private var stage: Stage
+  @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  /// `tall` is how far down the screen it goes. `titled` false where the page says its own title, on the picture or somewhere else.
+  init(_ paper: Paper, tall: CGFloat = 392, titled: Bool = true, @ViewBuilder hero: () -> Hero, @ViewBuilder inside: () -> Inside) {
+    self.paper = paper
+    self.tall = tall
+    isShort = !titled
+    self.hero = hero()
+    self.inside = inside()
+  }
+
+  var body: some View {
+    GeometryReader { room in
+      let up = room.safeAreaInsets.top
+      ScrollView {
+        VStack(spacing: Room.between) {
+          hero
+            .frame(width: room.size.width + room.safeAreaInsets.leading + room.safeAreaInsets.trailing, height: tall)
+            .clipped()
+            .visualEffect { [still] its, place in
+              let y = place.frame(in: .scrollView).minY + up
+              return its
+                .scaleEffect(still || y <= 0 ? 1 : 1 + y / tall, anchor: .bottom)
+                .offset(y: still ? 0 : y > 0 ? 0 : -y * 0.45)
+            }
+            .padding(.top, -up)
+            .zIndex(-1)
+          VStack(spacing: Room.between) {
+            if !isShort { PaperHead(title: paper.title, says: paper.says).padding(.top, 18) }
+            inside
+          }
+          .padding(.horizontal, Room.side)
+          .frame(maxWidth: Room.widest)
+          .frame(maxWidth: .infinity)
+          .background(alignment: .top) { Room.ground.frame(height: 3000).padding(.horizontal, -200) }
+        }
+        .padding(.bottom, 12)
+      }
+      .scrollIndicators(.hidden)
+      .scrollDismissesKeyboard(.interactively)
+      .scrollPosition($position)
+      .onScrollGeometryChange(for: Double.self) { scroll in
+        let end = max(0, scroll.contentSize.height + scroll.contentInsets.top + scroll.contentInsets.bottom - scroll.containerSize.height)
+        return (min(end, max(0, Double(scroll.contentOffset.y + scroll.contentInsets.top))) / 12).rounded() * 12
+      } action: { _, now in
+        offset = now
+        tell()
+        if shows { turned = stage.reads(to: now, since: turned) }
+      }
+    }
+    .onChange(of: shows, initial: true) { _, _ in tell() }
+    .onChange(of: stage.toTop) { _, _ in
+      if shows { withAnimation(still ? nil : Animation.page) { position.scrollTo(edge: .top) } }
+    }
+  }
+
+  private func tell() {
+    guard shows else { return }
+    stage.isAtTop = offset < 6
+    let past = Double(tall) - 130, step = (min(1, max(0, (offset - past + 60) / 100)) * 10).rounded() / 10
+    if stage.veil != step { stage.veil = step }
+    let up = step > 0.55
+    if stage.sheetUp != up { stage.sheetUp = up }
+    if !stage.hero { stage.hero = true }
   }
 }

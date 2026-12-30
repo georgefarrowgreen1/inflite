@@ -23,9 +23,15 @@ final class TrailTests: XCTestCase {
     XCTAssertEqual(trail.go(to: "/fitness/season"), .back)
     XCTAssertEqual(trail.go(to: "/library"), .across)
     XCTAssertEqual(trail.before, "/fitness/season")
+    XCTAssertEqual(trail.go(to: "/fitness"), .across)
     for i in 0..<200 { _ = trail.go(to: "/people/chat/p_\(i)") }
     XCTAssertLessThanOrEqual(trail.paths.count, 40)
     XCTAssertEqual(trail.now, "/people/chat/p_199")
+  }
+
+  func testNearerAndFurther() {
+    XCTAssertEqual(["/month", "/month/2026-10", "/week", "/week/2026-10-19", "/", "/day/2026-10-16"].map(Trail.near), [0, 0, 1, 1, 2, 2])
+    XCTAssertNil(Trail.near("/people"))
   }
 
   func testPapersAreAllDrawn() throws {

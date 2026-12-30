@@ -23,4 +23,12 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/settings': () => load.quietly(() => import('./settings.tsx')),
   '/astra': () => load.quietly(() => import('./astra.tsx')),
   '/astra/ride': () => load.quietly(() => import('./astra.tsx')),
+  '/month': () => load.quietly(() => import('./month.tsx')),
+  '/month/:id': () => load.quietly(() => import('./month.tsx')),
+  '/item/:id': () => load.quietly(() => import('./plan.tsx')),
+  '/people/:id': () => load.quietly(() => import('./person.tsx')),
+  '/trip/:id': () => load.quietly(() => import('./trip.tsx')),
+  '/mail/:id': () => load.quietly(() => import('./letter.tsx')),
+  '/fitness/heart': () => load.quietly(() => import('./heart.tsx')),
+  '/fitness/activities/:id': () => load.quietly(() => import('./activity.tsx')),
 };

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// What the page showing asks of the valley behind it, and what the window needs to know of the page.
 @MainActor final class Stage: ObservableObject {
@@ -16,8 +17,16 @@ import SwiftUI
   @Published var sheetUp = false
   /// They’re reading down a page, so the menu draws in to one round button. It comes back as they scroll up.
   @Published var tucked = false
-  /// Where the thing that was just pressed is, on the screen, for its page to grow out of. Taken once.
-  var from: CGRect?
+  /// A picture, a map or a colour is behind the clock and the corner’s buttons, until it’s scrolled away. HeroScroll says so.
+  @Published var hero = false
+  /// The thing that was just pressed, for its page to open out of. Taken once.
+  var from: Touched?
+  /// Where on the screen each thing that opens a page is, by where it goes, for that page to close into.
+  var spots: [String: Touched] = [:]
+  /// The page can be pulled down: it’s at its top. Whatever scrolls says so.
+  var isAtTop = true
+  /// The keyboard’s up.
+  var isTyping = false
 
   /// Goes up when the place they’re already at is pressed in the menu: back to its top.
   @Published var toTop = 0
@@ -44,6 +53,8 @@ import SwiftUI
     if veil != 0 { veil = 0 }
     if sheetUp { sheetUp = false }
     if tucked { tucked = false }
+    if hero { hero = false }
+    isAtTop = true
   }
 }
 
@@ -85,6 +96,9 @@ enum Ink: ShapeStyle {
 }
 
 enum Room {
+  /// What a page is on, and what a card on it is: Apple’s own two, so light and dark and more contrast are right.
+  static let ground = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor.black : UIColor(red: 0.953, green: 0.953, blue: 0.969, alpha: 1) })
+  static let paper = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.106, green: 0.106, blue: 0.125, alpha: 1) : UIColor.white })
   static let side: CGFloat = 16
   static let card: CGFloat = 16
   static let between: CGFloat = 10
@@ -100,7 +114,7 @@ enum Room {
 
 extension Animation {
   /// How a page comes and goes.
-  static let page: Animation = .spring(response: 0.42, dampingFraction: 0.92)
+  static let page: Animation = .spring(response: 0.44, dampingFraction: 0.86)
   static let small: Animation = .spring(response: 0.32, dampingFraction: 0.78)
   /// The menu drawing in and out, and what floats finding its place.
   static let menu: Animation = .spring(response: 0.46, dampingFraction: 0.74)

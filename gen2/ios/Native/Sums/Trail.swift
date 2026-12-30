@@ -4,7 +4,7 @@ import Foundation
 struct Trail: Equatable {
   enum Move: Equatable { case none, deeper, back, across }
 
-  static let places = ["/", "/people", "/library", "/ask"]
+  static let places = ["/", "/people", "/fitness", "/library", "/ask"]
   private static let most = 40
 
   private(set) var paths: [String]
@@ -21,6 +21,12 @@ struct Trail: Equatable {
     let bits = path.split(separator: "/").map { String($0) }
     // (/people/chat/:id is one step from People: nothing’s at /people/chat)
     return bits.first == "people" ? 1 : bits.count
+  }
+  /// The month, a week and a day are one place, seen from further away or nearer: 0, 1 and 2.
+  static func near(_ path: String) -> Int? {
+    if path == "/" || path.hasPrefix("/day/") { return 2 }
+    if path == "/week" || path.hasPrefix("/week/") { return 1 }
+    return path == "/month" || path.hasPrefix("/month/") ? 0 : nil
   }
   static func isPlace(_ path: String) -> Bool { places.contains(path) }
 

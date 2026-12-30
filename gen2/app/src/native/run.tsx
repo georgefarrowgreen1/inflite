@@ -9,10 +9,10 @@ import { load, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { at, back } from '../router.ts';
 import { coverOf } from './cover.ts';
-import { daily, glassy } from './here.ts';
+import { daily, glassy, whole } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
-import { NATIVE, isNative, type Act, type Paper } from './paper.ts';
+import { NATIVE, SINCE4, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO } from './engine.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
@@ -32,6 +32,10 @@ let held: string | undefined;
 /** The pages this one's got to as well: until then, the app shows the page as it kept it. Something pressed on it by then waits for this one, and five seconds at most. */
 const ready = new Set<string>(); let early: { path: string; id: string; value?: string; wait: ReturnType<typeof setTimeout> } | undefined;
 const forget = () => { if (early) clearTimeout(early.wait); early = undefined; }, late = () => { const e = early; forget(); if (e) void does.get(e.path)?.[e.id]?.(e.value); };
+/** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
+const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
+/** Whether a maker says what's on it, and nothing's read there. */
+const made = (path: string): boolean => isNative(path) && !left.has(path) && (whole() || !newest(path));
 const none = (path: string) => { if (early?.path === path) forget(); does.delete(path); cover.put(path, null); };
 function said(path: string, paper: Omit<Paper, 'at'> | null, what: Does = {}) { if (!paper) return none(path); does.set(path, what); cover.put(path, paper); ready.add(path); if (early?.path === path) late(); }
 /** Small, and as a JPEG: the app only ever shows them small. */
@@ -61,7 +65,7 @@ function watch(): void {
 /** Something pressed on one of the app's pages, or typed on it. */
 export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
   // (what's read is read again first, unless it's typing: it's what's there now that's pressed)
-  if (reads && (path === SHEET || path === held || !isNative(path))) { if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { overSaid = 'shut'; reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) { forget(); early = { path, id, ...(value === undefined ? {} : { value }), wait: setTimeout(late, 5000) }; return; } void does.get(path)?.[id]?.(value); }
+  if (reads && (path === SHEET || path === held || !made(path))) { if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { overSaid = 'shut'; reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) { forget(); early = { path, id, ...(value === undefined ? {} : { value }), wait: setTimeout(late, 5000) }; return; } void does.get(path)?.[id]?.(value); }
 // (Astra's own screens are left as they're left there, so that what's changed is kept)
 export const wentBack = (): void => { const x = held && document.querySelector<HTMLElement>(`${STUDIO}[open] .rr-close`); if (x) x.click(); else back(); };
 
@@ -72,9 +76,15 @@ export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string 
 }
 class Safe extends Component<{ path: string; children?: ComponentChildren }> { override state = { gone: false }; static override getDerivedStateFromError() { return { gone: true }; } override componentDidCatch() { none(this.props.path); } override render() { return this.state.gone ? null : this.props.children; } }
 function One({ url, shows }: { url: string; shows: boolean }) {
-  const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && PAGES[f.way], live = useRef(true);
-  useEffect(() => { live.current = true; ready.delete(path); if (!open) { none(path); return; } void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => none(path)); return () => { live.current = false; ready.delete(path); if (early?.path === path) forget(); }; }, [path, open]);
-  if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d) => { if (live.current && (p || path !== held)) said(path, p, d); }} /></Safe>;
+  const path = plain(url), f = useMemo(() => fits(path), [path]), [M, set] = useState<{ is: Maker } | null>(null), query = useMemo(() => Object.fromEntries(new URL(url, location.origin).searchParams), [url]), open = f && (daily() || f.way !== '/day/:id' && f.way !== '/week/:id') && (whole() || !SINCE4.includes(f.way)) && PAGES[f.way], live = useRef(true), leave = () => { if (!f || !SINCE4.includes(f.way)) return none(path); left.add(path); reads?.soon(); };
+  useEffect(() => { live.current = true; ready.delete(path); left.delete(path); if (!open) { leave(); return; } void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => { if (live.current) leave(); }); return () => { live.current = false; ready.delete(path); if (early?.path === path) forget(); }; }, [path, open]);
+  if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d) => { if (!live.current || !p && path === held) return; if (!p && SINCE4.includes(f!.way)) return leave(); left.delete(path); said(path, p, d); }} /></Safe>;
+}
+/** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. */
+const SOON = ['/week', '/people', '/fitness', '/library', '/month'];
+function Warm({ at }: { at: string }) {
+  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => set(n + 1), n < 0 ? 2500 : 4000); return () => clearTimeout(t); }, [n]);
+  return url && url !== at ? <One key={url} url={url} shows={false} /> : null;
 }
 /** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
 let inSaid: string | undefined;
@@ -85,14 +95,14 @@ function All() {
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }) })); }, [path, on, clear]);
   const reader = on && daily();
-  useEffect(() => { if (on && !isNative(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
+  useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);
-    reads = reading({ wanted: () => { const yes = !tv.peek().on && (!isNative(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
+    reads = reading({ wanted: () => { const yes = !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
-  useEffect(() => { if (on) return; cover.clear(); does.clear(); }, [on]);
-  return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows /></> : null;
+  useEffect(() => { if (on) return; cover.clear(); does.clear(); left.clear(); }, [on]);
+  return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm at={path} />}</> : null;
 }
 let root: HTMLElement | undefined;
 export function begin(): void { if (root) return; root = document.createElement('div'); goes.say = cover.say; watch(); render(<All />, root); }

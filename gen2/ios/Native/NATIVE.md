@@ -1,23 +1,27 @@
 # The app’s own pages
 
-The iPhone app draws these pages itself, over a valley that’s drawn live and shows the real weather: Today, Your week, Weather, Fitness, Your season, Routes and one route, People, a chat, Library, Ask, Mail, Money, Settings and Astra. Everything else is the web page, as before. The design is the owner’s, approved: “InFlite for iPhone, the living valley”.
+The iPhone app draws every page itself. The pages it has makers for are said as they are; any other is read off the web’s own page. The design is the owner’s, approved: “InFlite for iPhone, from the ground up”.
 
 **The web page does the thinking.** It’s always at the same place as the app, under what the app draws, with the sign-in, the keys, the queue for when there’s no connection and the words. For a page the app can draw it says a `Paper`: what’s on it, already worded. The app draws that and says what’s pressed. So nothing new can be reached, no chat’s key leaves the page, and a page can change without an app update. What it can’t draw, or was never told, is the web page itself, so nobody’s ever stuck. `native.use` turns it all off, from Settings, and InFlite is as it was.
 
-## 0. How it looks: “InFlite in glass”
+## 0. How it looks: from the ground up
 
-The owner’s approved design (29 December) for **every page and every element in the iPhone app**. The website doesn’t change: a web page that’s shown in the app has a skin of its own there (`packages/ui/src/glass.css`, only ever fetched in the app).
+The owner’s approved design (30 December) for **every page of the iPhone app**. The website doesn’t change. Where this and an older line of this file differ, this is right.
 
-1. **Glass is only what floats**: the menu, the corner’s buttons, the one next thing on Today, tags, beads, a strip of hours or figures over the lake, a row of choices, Ask’s box, what’s said in passing. `.glass(corner, live: true)` for what’s pressed. It’s clear: nothing tints it but `Glass.swift`. Never on a card, nor on other glass.
-2. **Lists are calm**: `.card()`, flat, corner 26, over frost. Hairlines start where the titles do.
-3. **The colour comes from the sky.** One warm one, `Glow.accent` with `Glow.onAccent` on it, for the one main button, a tick, what’s chosen; `Glow.words` for the same as words. Pictures and lines are `Glow.done` / `Glow.along` / `Glow.lake`. **No lime** (`Look.lime`) anywhere in the app’s own pages.
-4. **The lake is behind every page**: sharp on Today, Weather, Fitness and a route (`full`), and coming up into frost on lists (`strip`) and settings (`plain`). There are no sheets with a flat ground any more. As a page scrolls, the frost comes up.
-5. **Light or dark** is `colorScheme`, which is right already: over the lake it goes by the light there (broad day: light glass, dark words), on a list by the phone. So use `Ink`, never plain white, but for a page’s title and what’s under it (`PaperHead`), which are over the lake’s top and always white.
-6. **Titles** 34 bold; a part’s title is `PartTitle` (20 bold); a row is 17 semibold with 15 under it, its end 15 and quieter. Only Apple’s text styles, so that they grow.
-7. **What’s at the start of a row** is `Room.lead` (40) wide: a face, a picture, a tick, or `GlyphTile` (an icon on its own colour). Titles always line up.
-8. **Things grow into their page.** Anything big that opens one (a tile, a card, the next thing) has `.grows()`. Springs, not eases: `Animation.small`, `.menu`, `.page`. Numbers roll, lines draw themselves once, bars stand up. With Reduce Motion nothing moves, it only fades.
-9. The menu draws in as they read down and comes back as they scroll up (`Stage.reads`); on People and Library what’s next today is over it.
-10. Few words. Nothing is said twice on a page. No empty half of a page: if there’s nothing to say, say so where the eye is.
+**The idea: everything opens out of what was touched, and can be held and thrown back.** The month, a week and a day are one place seen from further away or nearer. Nothing appears from nowhere.
+
+1. **Pages are plain and easy to read.** `Room.ground` behind, `Room.paper` for a card (`.card()`), hairlines from where the titles start. The lake is only behind Today, a day, a week, Weather, Ask, Astra and the way in (`look: full`); every other page is `plain`. Nothing sheer, nothing frosted, no picture behind words but in a hero.
+2. **Glass is only what floats**: the menu, the corner’s buttons, a control over the lake or a map. Never on a card, never on other glass.
+3. **A page about one thing begins with a hero** (`paper.hero`, `HeroScroll`, `HeroView`, `ThingPage`): its colour (`Glow.of`), its route or its picture, up behind the clock, let out as it’s pulled; its name on the page under it. Lists begin with a large title that tucks itself into the bar (`PageScroll`; the frame does the bar).
+4. **What’s pressed is what opens.** Everything that leads to a page has `.grows(href, corner:)`, with where it goes, on the very thing that’s pressed (the row, the bubble, the hill). The frame does the rest: opening, pulling down, the edge, the pinch, closing back into it.
+5. **Something on each page to put a finger on**: the sun, the season’s hills, a route’s climbs, the people, two weeks of a heart, a balance over time. It follows the finger at once, says what it’s at in words and figures that roll, ticks (`.sensoryFeedback(.selection)`) and rests when it’s let go. Always with another way (`accessibilityAdjustableAction`, a button).
+6. **Springs**: `Animation.page` for pages, `.small` for what’s pressed, `.menu` for the menu. Things that arrive do it once, quickly (under .5 s) and only the first time a page is seen; nothing loops but the lake, the orb, a heart and a hero’s light. Everything can be interrupted. With Reduce Motion things only fade.
+7. **Type** is Apple’s text styles only, so it grows: 34 bold for a page’s name, `PartTitle` (20 bold), 17 semibold for a row with 15 under it. Figures that matter are big, rounded nowhere, with `monospacedDigit()` where they change.
+8. **Colour**: `Glow.go` with `Glow.onAccent` for the one main button; `Glow.words` for an accent as words; `Glow.of(sort)` for a sort of thing; `Glow.zone(n)` for how hard. **No lime.** Light and dark both, by `Ink`, `Room` and the environment, never by plain white or black but on a hero.
+9. **Fewer words.** Nothing’s said twice on a page. An icon that’s understood needs no label beside it, but always has one for VoiceOver. No page explains itself.
+10. Anything tapped is 44 points. Words are 4.5:1 on what’s behind them. The largest text, VoiceOver, Reduce Motion, Reduce Transparency and Increase Contrast all work.
+
+The menu is four places (Today, People, Fitness, Library) and Ask. A finger slides along it; it draws in to one round button as they read down.
 
 ## 1. What’s said
 
@@ -73,6 +77,15 @@ paper at its own path. So is **any** day and any week (`/day/2026-12-31`, `/week
   shows them in a text view of its own (`Parts/WriteBox.swift`) with its own bar of styles, and presses the part’s id with all the lines, as JSON, at each change. The page
   makes them its own words again, element by element, and never as HTML. What the app can’t show the inside of (a picture, a table, a rule) is a `thing`: a number, which
   the page puts its own piece back for. The page’s Style, Bold, Italic and Link are left out, since the bar has them. Who an email’s to is `people`.
+
+### The pages built from the ground up
+
+`can.native` 4 is this. `/month`, `/item/:id`, `/people/:id`, `/trip/:id`, `/mail/:id`, `/fitness/heart` and `/fitness/activities/:id` have makers of their own (`SINCE4` in `paper.ts`). Where one’s
+maker says null (`Not`), or the app is an older one, the page is read as any other is, so a maker only takes on what it can say whole.
+
+- **`hero`** on a paper; **`plan`** in a message; `near`, `says` and `count` on a face; and the parts `month`, `hills`, `blocks`, `beat`, `dots` and `track`. Only for such an app: `whole()` in `here.ts`.
+- The app goes to a page as it’s pressed, before the web page has got there, and back the same way. If the web page doesn’t follow within a moment, the app comes back to it.
+- The menu’s places, the week and the month are made ready once Today has settled (`Warm` in `run.tsx`), with `shows` false.
 
 ### The way in
 

@@ -1,46 +1,33 @@
 import SwiftUI
 
-/// What’s behind every page: the one lake, which stays as pages change, or a plain sky where the weather isn’t known. On a list it’s sharp
-/// at the top and runs into frost below, for words to be read on; over the whole lake the frost only comes up as they scroll.
+/// What’s behind a page that’s over the lake: the lake, live, or a plain sky where the weather isn’t known. The frost comes up over it as they
+/// scroll. Any other page is on plain ground.
 struct Backdrop: View {
   let scene: Scene?
   let look: Paper.Look
   let rests: Bool
   @EnvironmentObject private var stage: Stage
   @State private var last: Scene?
-  /// Under frost from top to bottom it needn’t move, so it’s drawn once and left.
-  @State private var isSettled = false
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    let known = scene != nil || look != .full
     ZStack(alignment: .top) {
-      PlainSky()
-      if let shown = scene ?? last {
-        ValleyView(scene: shown, hour: scene == nil ? nil : stage.hour, day: scene == nil ? nil : stage.day)
-          .environment(\.valleyRests, rests || isSettled || !known)
-          .opacity(known ? 1 : 0)
-      }
-      Dusk(look: look)
-      Frost(look: look, veil: stage.veil)
+      if look == .full {
+        PlainSky()
+        if let shown = scene ?? last {
+          ValleyView(scene: shown, hour: scene == nil ? nil : stage.hour, day: scene == nil ? nil : stage.day)
+            .environment(\.valleyRests, rests || scene == nil)
+            .opacity(scene == nil ? 0 : 1)
+        }
+        Dusk(look: look)
+        Frost(look: look, veil: stage.veil)
+      } else { Room.ground }
     }
     .ignoresSafeArea()
-    .animation(still ? nil : .easeInOut(duration: 0.4), value: look)
-    .animation(still ? nil : .easeInOut(duration: 0.5), value: known)
+    .animation(still ? nil : .easeInOut(duration: 0.5), value: scene == nil)
     .onChange(of: scene, initial: true) { _, now in if let now { last = now } }
-    .task(id: Rest(plain: look == .plain, scene: scene ?? last)) {
-      isSettled = false
-      guard look == .plain else { return }
-      try? await Task.sleep(nanoseconds: 1_600_000_000)
-      if !Task.isCancelled { isSettled = true }
-    }
     .accessibilityHidden(true)
     .allowsHitTesting(false)
-  }
-
-  private struct Rest: Equatable {
-    let plain: Bool
-    let scene: Scene?
   }
 }
 
@@ -98,6 +85,7 @@ private struct Frost: View {
 struct SoftEdge: View {
   let edge: VerticalEdge
   let height: CGFloat
+  @Environment(\.paperLook) private var look
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceTransparency) private var solid
   @Environment(\.colorSchemeContrast) private var contrast
@@ -107,7 +95,7 @@ struct SoftEdge: View {
     ZStack {
       if solid || contrast == .increased { Look.ground } else {
         Rectangle().fill(.ultraThinMaterial)
-        (scheme == .dark ? Color(red: 0.05, green: 0.05, blue: 0.11) : Color.white).opacity(0.34)
+        if look == .full { (scheme == .dark ? Color(red: 0.05, green: 0.05, blue: 0.11) : Color.white).opacity(0.34) } else { Room.ground.opacity(0.72) }
       }
     }
     .mask {

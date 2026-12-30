@@ -32,6 +32,10 @@ import UIKit
   /// Whose papers these are.
   private(set) var whose: String?
   private var without: Set<String> = []
+  /// Where the web page is, and where it’s been asked to go and hasn’t yet: this goes there at once, and is told if it couldn’t.
+  private var web = "/"
+  private var heading: [String] = []
+  private var headed = 0
 
   private static let kept = "native.off"
 
@@ -47,8 +51,28 @@ import UIKit
   func at(_ path: String, clear: Bool? = nil) {
     if let clear, clear != isClear { isClear = clear }
     if !hasSpoken { hasSpoken = true }
+    web = path
+    if let its = heading.firstIndex(of: path) {
+      // (on its way through, if they’ve pressed something else since)
+      heading.removeSubrange(...its)
+      if !heading.isEmpty { return }
+    }
+    heading = []
     guard path != self.path else { return }
     self.path = path
+  }
+  /// Shown at once, before the web page gets there. If it never does, this comes back to where it is.
+  private func head(_ to: String) {
+    heading.append(to)
+    headed += 1
+    let mine = headed
+    if path != to { path = to }
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 2_500_000_000)
+      guard let self, self.headed == mine, !self.heading.isEmpty else { return }
+      self.heading = []
+      if self.path != self.web { self.path = self.web }
+    }
   }
   func take(_ paper: Paper) {
     if paper.at == NativePaths.wayIn {
@@ -94,6 +118,7 @@ import UIKit
     pictures = [:]
     said = nil
     over = nil
+    heading = []
     whose = now
   }
 
@@ -125,9 +150,9 @@ import UIKit
   }
   func open(_ href: String) {
     guard href.hasPrefix("/"), !href.hasPrefix("//") else { return }
-    // (its own page is shown at once if it’s been there before; the web page follows)
+    // (its own page is shown at once, as it was if they’ve been there before; the web page follows)
     let to = String(href.prefix { $0 != "?" && $0 != "#" })
-    if papers[to] != nil, to == href { path = to }
+    if isOn, whose != nil || Gallery.paper != nil, NativePaths.has(to), !without.contains(to), to == href || papers[to] == nil, to != path { head(to) }
     Web.shared.tell(.go(href))
   }
   /// Something that leads somewhere, or is only pressed. In a sheet it’s always the page’s to follow, where it can be pressed.
@@ -135,4 +160,9 @@ import UIKit
     if let id, over != nil || href == nil { press(id) } else if let href { open(href) }
   }
   func back() { Web.shared.tell(.back) }
+  /// Back to a page that’s known: it’s there at once.
+  func back(to path: String) {
+    head(path)
+    back()
+  }
 }

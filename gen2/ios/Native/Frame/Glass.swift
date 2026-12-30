@@ -6,8 +6,8 @@ extension View {
   func glass(_ corner: CGFloat = 26, live: Bool = false) -> some View { modifier(GlassBack(corner: corner, live: live)) }
   /// What a list sits on: calm and flat, never glass.
   func card(_ corner: CGFloat = 26) -> some View { modifier(CardBack(corner: corner)) }
-  /// Pressed to open a page: the page grows out of where this is.
-  func grows() -> some View { modifier(Grows()) }
+  /// Pressed to open a page: the page opens out of this, and closes into it again. `href` is where it goes, and `corner` how round it is.
+  func grows(_ href: String? = nil, corner: CGFloat = 20) -> some View { modifier(Grows(href: href.map { String($0.prefix { $0 != "?" && $0 != "#" }) }, corner: corner)) }
 }
 
 /// Pieces of glass near each other are drawn as one, and run together as they move.
@@ -66,13 +66,13 @@ private struct CardBack: ViewModifier {
   @Environment(\.accessibilityReduceTransparency) private var solid
   @Environment(\.isInSheet) private var isInSheet
 
-  /// Over the lake itself it’s deeper than over frost, so that the smallest words are read over snow and dark water alike.
+  /// On a page it’s Apple’s own card. Over the lake it’s deep enough for the smallest words to be read over snow and dark water alike.
   private var back: Color {
     // (a sheet’s white itself, so what’s on it is a little darker)
     if isInSheet && scheme != .dark { return Color(red: 0.063, green: 0.075, blue: 0.11).opacity(0.055) }
+    if look != .full { return Room.paper }
     if solid || contrast == .increased { return Look.surface }
-    if scheme == .dark { return look == .full ? Color(red: 0.094, green: 0.078, blue: 0.165).opacity(0.62) : Color.white.opacity(0.085) }
-    return Color.white.opacity(look == .full ? 0.76 : 0.66)
+    return scheme == .dark ? Color(red: 0.094, green: 0.078, blue: 0.165).opacity(0.62) : Color.white.opacity(0.76)
   }
 
   func body(content: Content) -> some View {
@@ -85,12 +85,30 @@ private struct CardBack: ViewModifier {
 }
 
 private struct Grows: ViewModifier {
-  @State private var place: CGRect = .zero
+  let href: String?
+  let corner: CGFloat
+  @State private var place = Place()
+  @Environment(\.pageShows) private var shows
+
+  /// (not watched: it changes at every step of a scroll, and nothing’s drawn by it)
+  private final class Place { var rect: CGRect = .zero }
 
   func body(content: Content) -> some View {
     content
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place = $0 }
-      .simultaneousGesture(TapGesture().onEnded { Stage.shared.from = place })
+      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { now in
+        place.rect = now
+        if let href, shows { Stage.shared.spots[href] = Touched(rect: now, corner: Double(corner)) }
+      }
+      .simultaneousGesture(TapGesture().onEnded { Stage.shared.touched(place.rect, corner: Double(corner)) })
+  }
+}
+
+extension Stage {
+  /// (its picture is taken as it’s pressed, as it’s drawn just then)
+  func touched(_ rect: CGRect, corner: Double) {
+    guard let window = Screen.window, rect.width > 1, rect.height > 1, window.bounds.intersects(rect) else { return }
+    let seen = window.bounds.intersection(rect)
+    from = Touched(rect: seen, corner: corner, picture: window.resizableSnapshotView(from: seen, afterScreenUpdates: false, withCapInsets: .zero))
   }
 }
 
