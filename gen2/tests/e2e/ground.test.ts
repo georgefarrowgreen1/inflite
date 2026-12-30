@@ -2,7 +2,7 @@
 // screen isn't made yet, a screen with nothing round it, an account on its way out, a screen that broke, and the older InFlite's sheet.
 // What's to come is pretended too, so this goes on saying what the shell does once each of them is real.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { join, resolve } from 'node:path';
-import { build, type Plugin } from 'esbuild'; import type { Browser, Page } from 'playwright';
+import { build, type Plugin } from 'esbuild'; import { filled } from './filled.ts'; import type { Browser, Page } from 'playwright';
 import { facts } from '../../tools/build.mjs'; import { launch } from '../../tools/browser.mjs'; import { lookAt } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os';
 
 type Ground = { ask(): void; said: string; go(to: string): void; on: boolean; who(): string | undefined; bytes(file: string | null): Promise<string> };
@@ -20,7 +20,7 @@ const PRETEND: Record<string, string> = {
   'screens/settings/storage.tsx': `export const Storage = made('settings') && (() => <Text>Room</Text>), useStorage = (on) => on && made('settings') ? undefined : null;`,
   'screens/settings/running.tsx': `export const Running = made('settings') && (() => <Text>Parts</Text>), useRunning = (on) => on && made('settings') ? 'Everything’s working' : null;`,
 };
-const pretend: Plugin = { name: 'pretend', setup(b) { b.onLoad({ filter: /app[\\/]src[\\/].*\.tsx$/ }, ({ path }) => { const p = PRETEND[path.slice(src.length + 1).replaceAll('\\', '/')]; return p ? { loader: 'tsx', resolveDir: join(path, '..'), contents: `import { Button, Sheet, Text, Title, say } from '@inflite/ui'; const made = (n) => globalThis.made?.includes(n) ? true : null;\n${p}` } : null; }); } };
+const pretend: Plugin = { name: 'pretend', setup(b) { b.onLoad({ filter: /app[\\/]src[\\/].*\.tsx$/ }, ({ path }) => { const p = PRETEND[path.slice(src.length + 1).replaceAll('\\', '/')]; return p ? { loader: 'tsx', resolveDir: join(path, '..'), contents: filled(path, `import { Button, Sheet, Text, Title, say } from '@inflite/ui'; const made = (n) => globalThis.made?.includes(n) ? true : null;\n${p}`) } : null; }); } };
 const ENTRY = `import { ways, go } from './app/src/router.ts'; import { askOlder } from './app/src/older.ts'; import { me, online, state } from './app/src/data.ts'; import { bytesOf, srcOf } from './app/src/parts/kept-files.ts';
   ways.unshift({ at: '/try/whole', screen: 'week', title: 'Whole', whole: true }); const g = globalThis.ground = { said: '', go, who: () => state.value === 'opening' ? undefined : me.value?.name ?? 'nobody', get on() { return online.value; }, async bytes(file) { const it = { id: 'itm_1', type: 'document', title: 'Ferry.txt', data: { file, mime: 'text/plain' } }; try { const f = await bytesOf(it); return [new URL(srcOf(it), location.href).pathname, f.name, f.type, await f.text()].join(' | '); } catch (e) { return e.message; } }, ask() { g.said = 'asked'; askOlder().then(() => { g.said = 'done'; }, () => { g.said = 'not now'; }); } };
   await import('./app/src/main.tsx');`;
