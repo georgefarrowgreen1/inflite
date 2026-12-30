@@ -243,6 +243,9 @@ import XCTest
     app.buttons["Sensors and settings"].tap()
     XCTAssertTrue(app.buttons["Use it"].waitForExistence(timeout: 5))
     app.buttons["Use it"].tap()
+    // (nothing under what’s open can be read until it’s away)
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+    XCTAssertTrue(app.staticTexts["heard"].waitForExistence(timeout: 5), "it’s still open")
     XCTAssertTrue(says("press use:c3"), told)
   }
 

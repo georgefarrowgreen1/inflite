@@ -43,6 +43,8 @@ struct OutMoreSheet: View {
     .presentationDetents(type.isAccessibilitySize ? [.large] : tall > 0 ? [.height(tall)] : [.medium])
     .presentationDragIndicator(.visible)
     .presentationCornerRadius(34)
+    // (the figures go on changing under it: glass would leave them to be read through its words)
+    .presentationBackground { Room.paper.opacity(0.96) }
     .accessibilityAction(.escape) { dismiss() }
   }
 
