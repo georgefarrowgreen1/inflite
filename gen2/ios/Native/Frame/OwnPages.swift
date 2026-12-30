@@ -78,51 +78,88 @@ struct OwnPages: View {
   }
   private func canGoBack(_ path: String) -> Bool { !(path == front && isRiding) && (!Trail.isPlace(path) || native.papers[path]?.up != nil) }
 
+  /// The whole screen, and what’s kept clear round it.
+  private struct Space {
+    let edges: EdgeInsets
+    let all: CGSize
+    @MainActor init(_ space: GeometryProxy) {
+      edges = space.safeAreaInsets
+      all = CGSize(width: space.size.width + edges.leading + edges.trailing, height: space.size.height + edges.top + edges.bottom)
+    }
+    /// How far the menu’s let down towards the foot of the screen, as in Apple’s own.
+    var down: CGFloat { edges.bottom > 20 ? 12 : -8 }
+  }
+
+  // (in small pieces: it’s too much for the compiler as one)
   var body: some View {
-    GeometryReader { space in
-      let edges = space.safeAreaInsets
-      let all = CGSize(width: space.size.width + edges.leading + edges.trailing, height: space.size.height + edges.top + edges.bottom)
-      let low = edges.bottom
-      // (the menu’s let down towards the foot of the screen, as in Apple’s own)
-      let down: CGFloat = low > 20 ? 12 : -8
-      let lake = lakeOf
-      ZStack(alignment: .topLeading) {
-        HeldPage(hand: lake.hand ?? .whole(all), depth: lake.depth, room: all, from: lake.from, ground: Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: lake.rests || !shows || phase == .background), inside: EmptyView())
-          .environment(\.colorScheme, tone(lake.id ?? front))
-          .opacity(lake.seen)
-          .zIndex(Double(lake.at * 2) - 1)
-        ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in
-          HeldPage(hand: layer.hand ?? .whole(all), depth: layer.depth, room: all, from: layer.from, ground: ground(layer.id), inside: page(layer, edges: edges, menu: hasMenu ? Room.menu - down + 12 : 0))
-            .opacity(layer.seen)
-            .environment(\.colorScheme, tone(layer.id))
-            .allowsHitTesting(layer.id == front && held == nil)
-            .accessibilityHidden(layer.id != front)
-            .accessibilitySortPriority(2)
-            .zIndex(Double(at * 2))
-        }
-        foot(down)
-          .padding(.bottom, low)
-          .frame(width: all.width, height: all.height, alignment: .bottom)
-          .accessibilitySortPriority(1)
-          .zIndex(1000)
-      }
-      .frame(width: all.width, height: all.height, alignment: .topLeading)
+    listening
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in types(true) }
+      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in types(false) }
+      .accessibilityAction(.escape) { if canGoBack(front) { goBack() } }
+  }
+
+  private var listening: some View {
+    GeometryReader { proxy in inHand(Space(proxy)) }
+      .background { ClockWords(isOver: shows, isFull: isFull(front), scheme: tone(front)) }
+      .onReceive(stage.$hour) { (hour: Double?) in lights(hour) }
+      .onChange(of: native.path) { (_: String, now: String) in follow(now) }
+      .onChange(of: paper?.scene, initial: true) { (_: Scene?, now: Scene?) in if let now { heldScene = now } }
+  }
+
+  private func lights(_ hour: Double?) {
+    let now: Bool? = hour.map { SceneSums.isBright(paper?.scene ?? heldScene, hour: $0) }
+    if now != isLit { withAnimation(.easeInOut(duration: 0.35)) { isLit = now } }
+  }
+
+  /// All of it, with the hand that holds it.
+  private func inHand(_ space: Space) -> some View {
+    stack(space)
+      .frame(width: space.all.width, height: space.all.height, alignment: .topLeading)
       .contentShape(Rectangle())
-      .offset(x: -edges.leading, y: -edges.top)
-      .gesture(HoldPull(edge: shows && canGoBack(front), down: shows && canPull, began: { _ in holdBegan() }, moved: { holdMoved($0, $1) }, ended: { pullEnded($0) }))
-      .simultaneousGesture(HoldPinch(isOn: shows && canPinch, began: { holdBegan() }, moved: { pinched($0, $1, $2) }, ended: { holdEnded($0) }))
-      .onChange(of: all, initial: true) { _, now in room = now }
+      .offset(x: -space.edges.leading, y: -space.edges.top)
+      .gesture(pull)
+      .gesture(pinch)
+      .onChange(of: space.all, initial: true) { (_: CGSize, now: CGSize) in room = now }
+  }
+
+  private var pull: HoldPull {
+    HoldPull(edge: shows && canGoBack(front), down: shows && canPull, began: { _ in holdBegan() }, moved: { holdMoved($0, $1) }, ended: { pullEnded($0) })
+  }
+  private var pinch: HoldPinch {
+    HoldPinch(isOn: shows && canPinch, began: { holdBegan() }, moved: { pinched($0, $1, $2) }, ended: { holdEnded($0) })
+  }
+
+  private func stack(_ space: Space) -> some View {
+    ZStack(alignment: .topLeading) {
+      lakeLayer(lakeOf, space)
+      ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in pageLayer(layer, at: at, space) }
+      foot(space.down)
+        .padding(.bottom, space.edges.bottom)
+        .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
+        .accessibilitySortPriority(1)
+        .zIndex(1000)
     }
-    .background { ClockWords(isOver: shows, isFull: isFull(front), scheme: tone(front)) }
-    .onReceive(stage.$hour) { hour in
-      let now = hour.map { SceneSums.isBright(paper?.scene ?? heldScene, hour: $0) }
-      if now != isLit { withAnimation(.easeInOut(duration: 0.35)) { isLit = now } }
-    }
-    .onChange(of: native.path) { _, now in follow(now) }
-    .onChange(of: paper?.scene, initial: true) { _, now in if let now { heldScene = now } }
-    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in types(true) }
-    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in types(false) }
-    .accessibilityAction(.escape) { if canGoBack(front) { goBack() } }
+  }
+
+  private func lakeLayer(_ lake: Lake, _ space: Space) -> some View {
+    let rests: Bool = lake.rests || !shows || phase == .background
+    let ground = Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: rests)
+    return HeldPage(hand: lake.hand ?? .whole(space.all), depth: lake.depth, room: space.all, from: lake.from, ground: ground, inside: EmptyView())
+      .environment(\.colorScheme, tone(lake.id ?? front))
+      .opacity(lake.seen)
+      .zIndex(Double(lake.at * 2 - 1))
+  }
+
+  private func pageLayer(_ layer: Layer, at: Int, _ space: Space) -> some View {
+    let menu: CGFloat = hasMenu ? Room.menu - space.down + 12 : 0
+    let isFront = layer.id == front
+    return HeldPage(hand: layer.hand ?? .whole(space.all), depth: layer.depth, room: space.all, from: layer.from, ground: ground(layer.id), inside: page(layer, edges: space.edges, menu: menu))
+      .opacity(layer.seen)
+      .environment(\.colorScheme, tone(layer.id))
+      .allowsHitTesting(isFront && held == nil)
+      .accessibilityHidden(!isFront)
+      .accessibilitySortPriority(2)
+      .zIndex(Double(at * 2))
   }
 
   @ViewBuilder private func ground(_ path: String) -> some View { if isFull(path) { Color.clear } else { Room.ground } }
