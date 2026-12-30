@@ -33,7 +33,29 @@ private struct OwnPageMore: View {
     case "/mail": MailPage(paper)
     case "/money": MoneyPage(paper)
     case "/settings": SettingsPage(paper)
-    default: OwnPageOfOne(paper: paper)
+    default: OwnPageOfFit(paper: paper)
+    }
+  }
+}
+
+/// The rest of Fitness.
+private struct OwnPageOfFit: View {
+  let paper: Paper
+  private var one: String { paper.at.hasPrefix("/fitness/") && paper.at.split(separator: "/").count == 3 ? String(paper.at.split(separator: "/")[1]) : "" }
+
+  var body: some View {
+    switch paper.at {
+    case "/fitness/plan": FitPlanPage(paper)
+    case "/fitness/workouts": WorkoutsPage(paper)
+    case "/fitness/activities": OutingsPage(paper)
+    case "/fitness/progress": ProgressPage(paper)
+    case "/fitness/numbers": NumbersPage(paper)
+    case "/fitness/races": RacesPage(paper)
+    case "/fitness/gear": GearPage(paper)
+    case "/fitness/friends": FriendsPage(paper)
+    case "/fitness/routes/new": PlannerPage(paper)
+    default:
+      if one == "workouts", NativePaths.isMade(paper.at) { WorkoutPage(paper) } else if one == "races" { RacePage(paper) } else if one == "gear" { GearPage(paper) } else { OwnPageOfOne(paper: paper) }
     }
   }
 }

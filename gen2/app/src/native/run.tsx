@@ -10,10 +10,10 @@ import { load, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { at, back } from '../router.ts';
 import { coverOf } from './cover.ts';
-import { daily, glassy, rides, whole } from './here.ts';
+import { daily, glassy, rides, fits7, whole } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
-import { NATIVE, SINCE4, SINCE6, isNative, type Act, type Paper } from './paper.ts';
+import { NATIVE, SINCE4, SINCE6, SINCE7, isNative, type Act, type Paper } from './paper.ts';
 import { STUDIO } from './engine.ts';
 import { SHEET, reading, studioOpen } from './reads.ts';
 import { worn } from './skin.ts';
@@ -34,7 +34,7 @@ let held: string | undefined;
 const ready = new Set<string>(); let early: { path: string; id: string; value?: string; wait: ReturnType<typeof setTimeout> } | undefined;
 const forget = () => { if (early) clearTimeout(early.wait); early = undefined; }, late = () => { const e = early; forget(); if (e) void does.get(e.path)?.[e.id]?.(e.value); };
 /** Whether this app came after that page did. */
-const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way));
+const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */
 const left = new Set<string>(), newest = (path: string): boolean => SINCE4.includes(fits(path)?.way ?? '');
 /** Whether a maker says what's on it, and nothing's read there. */

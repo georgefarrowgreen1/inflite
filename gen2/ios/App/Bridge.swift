@@ -222,7 +222,7 @@ import WidgetKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 6, trainer: true, pace: true, finds: Finds.can),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 7, trainer: true, pace: true, finds: Finds.can),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

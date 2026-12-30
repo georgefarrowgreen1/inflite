@@ -603,6 +603,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart), chart(ChartPart), model(ModelPart)
     case sky(SkyPart), dials(DialsPart), lakes(LakesPart)
     case ride(OutPart)
+    case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
   }
   let id: String
   let what: What
@@ -674,7 +675,12 @@ struct Part: Decodable, Equatable, Identifiable {
     case "dials": return .dials(try DialsPart(from: decoder))
     case "lakes": return .lakes(try LakesPart(from: decoder))
     case "ride": return .ride(try OutPart(from: decoder))
-    default: return .other
+    default:
+      if let p = try PlanMore.read(kind, from: decoder) { return .plan(p) }
+      if let p = try DoneMore.read(kind, from: decoder) { return .done(p) }
+      if let p = try KitMore.read(kind, from: decoder) { return .kit(p) }
+      if let p = try PlannerMore.read(kind, from: decoder) { return .planner(p) }
+      return .other
     }
   }
 }
@@ -732,6 +738,8 @@ enum NativePaths {
     "/", "/day/:id", "/week", "/week/:id", "/weather", "/fitness", "/fitness/season", "/fitness/routes", "/fitness/routes/:id", "/people", "/people/chat/:id", "/people/group/:id",
     "/library", "/ask", "/mail", "/money", "/settings", "/astra", "/astra/ride",
     "/month", "/month/:id", "/item/:id", "/people/:id", "/trip/:id", "/mail/:id", "/fitness/heart", "/fitness/activities/:id", "/fitness/record",
+    "/fitness/plan", "/fitness/workouts", "/fitness/workouts/:id", "/fitness/activities", "/fitness/progress", "/fitness/numbers",
+    "/fitness/races", "/fitness/races/:id", "/fitness/gear", "/fitness/gear/:id", "/fitness/friends", "/fitness/routes/new",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"

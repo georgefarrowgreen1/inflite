@@ -37,6 +37,10 @@ private struct PartOfPages: View {
     case .talk(let p): TalkPartView(p)
     case .field(let p): FieldPartView(p, id: part.id)
     case .month, .hills, .blocks, .beat, .dots, .track, .dials, .lakes: PartOfWhole(part: part)
+    case .plan(let p): PlanMoreView(part: p, id: part.id)
+    case .done(let p): DoneMoreView(part: p, id: part.id)
+    case .kit(let p): KitMoreView(part: p, id: part.id)
+    case .planner(let p): PlannerMoreView(part: p, id: part.id)
     default: ReadPartView(part: part)
     }
   }
