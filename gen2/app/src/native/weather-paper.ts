@@ -39,7 +39,7 @@ export function weatherPaper(a: Asked): { paper: Page; does: Record<string, Pres
   const order = arranged(a.page), wants = (x: PartId) => order.main.includes(x) || order.side.includes(x);
   const many = a.glass ? WEEK : DAYS, days = a.far ? f.days : f.days.slice(0, many), least = Math.min(...days.map((x) => x.low)), most = Math.max(...days.map((x) => x.high)), share = (t: number) => most > least ? Math.round((t - least) / (most - least) * 1000) / 1000 : 0;
   const made: Record<PartId, () => Part[]> = {
-    tips: () => list('tips', tipsOf(f, now, u, a.commute).map((t) => row(`tip:${t.id}`, t.title, { detail: t.text, glyph: t.glyph })), { title: 'Worth knowing' }),
+    tips: () => list('tips', tipsOf(f, now, u, a.commute).map((t) => row(`tip:${t.id}`, t.title, { detail: t.text, glyph: a.sky && t.id === 'frost' ? 'frost' : t.glyph })), { title: 'Worth knowing' }),
     changed: () => { const c = m && changedOf(m, a.more.at, zone, now); return c ? list('changed', c.days.map((x) => row(`changed:${x.date}`, day(x.date), { detail: x.say })), { fold: c.say }) : []; },
     map: () => one('map', row('map', 'Rain map', { detail: 'Where it’s raining, now and soon', glyph: 'rain', href: spotHref({}, 'map') })),
     // (the next day at a glance is the hours at the top)

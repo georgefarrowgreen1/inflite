@@ -66,6 +66,7 @@ enum Glow {
     switch glyph {
     case "sun", "part": (hex(0x4f9be0), hex(0x2f6fc0))
     case "cloud", "fog", "wind", "snow": (hex(0x7f98b8), hex(0x566f92))
+    case "frost": (hex(0x6fb4e6), hex(0x3f7fb8))
     case "rain", "storm": (hex(0x5d7396), hex(0x394d70))
     case "moon": (hex(0x4b5596), hex(0x272d5c))
     default: nil
@@ -100,7 +101,7 @@ struct GlyphTile: View {
     let sky = isLate ? nil : Glow.sky(glyph)
     let two = sky ?? (isLate ? (Glow.hex(0xee5b62), Glow.hex(0xc4333d)) : Glow.pair(glyph))
     // (there’s no filled wind)
-    let isPicture = sky != nil && glyph != "wind"
+    let isPicture = sky != nil && glyph != "wind" && glyph != "frost"
     Image(systemName: Glyph.symbol(glyph) + (isPicture ? ".fill" : ""))
       .symbolRenderingMode(isPicture ? .multicolor : .monochrome)
       .font(.system(size: across * 0.5, weight: .semibold))

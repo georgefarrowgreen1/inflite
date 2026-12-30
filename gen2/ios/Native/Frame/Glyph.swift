@@ -40,7 +40,7 @@ struct Glyph: View {
     "folder": "folder", "trip": "suitcase", "route": "point.topleft.down.to.point.bottomright.curvepath", "list": "list.bullet", "bird": "bird",
     "mail": "envelope", "chat": "bubble.left", "calendar": "calendar", "image": "photo", "attach": "paperclip", "weather": "cloud",
     "fitness": "waveform.path.ecg", "money": "sterlingsign.circle", "astra": "sparkles", "status": "waveform.path.ecg", "sun": "sun.max", "cloud": "cloud",
-    "rain": "cloud.rain", "snow": "cloud.snow", "storm": "cloud.bolt.rain", "fog": "cloud.fog", "wind": "wind", "moon": "moon.stars", "home": "house",
+    "rain": "cloud.rain", "snow": "cloud.snow", "frost": "snowflake", "storm": "cloud.bolt.rain", "fog": "cloud.fog", "wind": "wind", "moon": "moon.stars", "home": "house",
     "play": "play.fill", "pause": "pause.fill", "part": "cloud.sun", "alert": "exclamationmark.triangle", "eye": "eye", "waves": "water.waves",
     "gauge": "gauge.with.dots.needle.33percent", "sunrise": "sunrise", "drop": "drop", "emoji": "face.smiling", "video": "video", "locate": "location",
     "larger": "arrow.up.left.and.arrow.down.right", "minus": "minus", "up": "arrow.up", "fell": "arrow.down", "record": "record.circle",

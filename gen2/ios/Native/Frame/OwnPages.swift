@@ -577,6 +577,7 @@ private struct TopBar: View {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
         .animation(.easeOut(duration: 0.18), value: veil)
+        .environment(\.overSky, isSky)
         .allowsHitTesting(false)
     }
   }

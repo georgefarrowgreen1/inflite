@@ -533,7 +533,7 @@ private struct MapTile: View {
   var body: some View {
     ZStack(alignment: .bottomLeading) {
       LinearGradient(colors: [Glow.hex(0x2c4c6b), Glow.hex(0x24425f)], startPoint: .top, endPoint: .bottom)
-      if let image { Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity) }
+      if let image { Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity, maxHeight: .infinity).saturation(0.45).transition(.opacity) }
       LinearGradient(colors: [SkyInk.night.opacity(0), SkyInk.night.opacity(0.82)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
       if image != nil {
         Circle().fill(Glow.accent).overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }.frame(width: 15, height: 15).frame(maxWidth: .infinity, maxHeight: .infinity)

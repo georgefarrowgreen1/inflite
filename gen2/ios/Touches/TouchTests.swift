@@ -162,7 +162,7 @@ import XCTest
   /// A day’s pressed, the hours are slid along, and a tile opens all of itself.
   func testTheWeatherIsLookedAbout() {
     app.terminate()
-    app.launchArguments = ["-IFGallery", "weather"]
+    app.launchArguments = ["-IFGallery", "weather", "-IFHeard", "1"]
     app.launch()
     let line = app.descendants(matching: .any)["ribbon"].firstMatch
     XCTAssertTrue(line.waitForExistence(timeout: 20))

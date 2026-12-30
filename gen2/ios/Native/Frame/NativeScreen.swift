@@ -132,7 +132,7 @@ private struct GalleryScreen: View {
       Look.ground.ignoresSafeArea()
       if paper.at == NativePaths.wayIn { SignInPage(paper: paper) { native.enter($0) } } else if isReady { OwnPages(native: native, shows: true) }
       #if DEBUG
-        if !Gallery.others.isEmpty || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
+        if !Gallery.others.isEmpty || UserDefaults.standard.bool(forKey: "IFHeard") || paper.at == NativePaths.wayIn || !NativePaths.isMade(paper.at) { HeardWords(heard: Gallery.heard) }
       #endif
     }
     .sheet(isPresented: Binding(get: { native.over != nil }, set: { if !$0 { native.shut() } })) {
