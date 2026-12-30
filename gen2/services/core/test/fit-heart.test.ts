@@ -1,8 +1,10 @@
 // A heart through the day: sent again and again and only ever counted once, what it says of a night, and that it eases a hard day only with something else.
-import test from 'node:test'; import assert from 'node:assert/strict'; import type { HeartDay } from '@inflite/contract'; import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
+import { after, before, mock, test } from 'node:test'; import assert from 'node:assert/strict'; import type { HeartDay } from '@inflite/contract'; import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 import { joined, nightIn } from '../src/fitness/heart.ts'; import { addDays, dayAt } from '../src/views/when.ts'; import { ada, maya } from './scene.ts'; import { NOW, stage } from './fit-rides.ts';
 
 type S = Awaited<ReturnType<typeof stage>>; const today = dayAt('Europe/London', NOW), day = (n: number) => addDays(today, n), live = background(ada, 'connector');
+// (it’s noon: a night isn’t told of until it’s over, so before six there’d be none of today’s)
+before(() => { mock.timers.enable({ apis: ['Date'], now: Date.parse(`${today}T12:00:00Z`) }); }); after(() => { mock.timers.reset(); });
 /** A night at one rate and a day at another, up to some hour of it. */
 const heart = (n: number, asleep = 50, o: { to?: number; hrv?: number } = {}): HeartDay => ({ day: day(n), beats: Array.from({ length: (o.to ?? 24) * 4 }, (_, q) => [q, 3, (q < 24 ? asleep : 65) - 3, q < 24 ? asleep : 65, (q < 24 ? asleep : 65) + 4]), hrv: [[70, o.hrv ?? 60], [300, (o.hrv ?? 60) + 2], [900, 20]] });
 const send = (s: S, days: HeartDay[], connector = 'apple-health') => s.core.ok(live, 'fitness.heart.apply', { body: { connector, days } }), see = (s: S, n = 0, who = ada) => s.core.ok(who, 'fitness.heart', { params: { day: day(n) } });

@@ -1,6 +1,6 @@
 // The app built from the ground up (`can.native` 4): every page it has a design of its own for, said by the real web page for a real household, is one the app
 // will take, says nothing it shouldn't, and only ever leads somewhere there is.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, writeFileSync } from 'node:fs';
+import { after, before, beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from 'playwright'; import type { Act, Paper, Part, Row } from '../../app/src/native/paper.ts';
 import { isPaper } from '../../app/test/native-good.ts'; import { isOld } from '../../app/src/router.ts';
 import { launch } from '../../tools/browser.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import { standIn } from './pretend.ts';
@@ -12,6 +12,8 @@ before(async () => {
   await c.maya.device.context.addInitScript(() => { sessionStorage.setItem('pretend.native', '4'); }); await c.maya.device.context.addInitScript(standIn);
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
+// (each as if from somewhere of its own: more pages are opened here in a minute than anyone would)
+let visits = 0; beforeEach(async () => { await c.maya.device.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `203.0.113.${++visits}` }); });
 
 const all = (ps: Part[]): Part[] => ps.flatMap((x) => [x, ...('parts' in x ? all(x.parts) : [])]);
 async function paper(path: string, is: (x: Paper) => boolean = () => true): Promise<Paper> {
