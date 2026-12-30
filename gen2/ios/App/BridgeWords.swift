@@ -51,6 +51,7 @@ enum PageAsk: Equatable {
   case rideRows(id: String, from: Int)
   case rideDone(id: String)
   case rideSensorsFind
+  case rideSensorsNear
   case rideSensorsUse(UUID)
   case rideSensorsForget(UUID)
   /// The app’s own pages (Native/NATIVE.md): where the page is, one for the app to draw, a place it has none for, a picture and something said
@@ -136,6 +137,7 @@ enum PageAsk: Equatable {
       // (inside, "do" says what the message is, so what to do about them is "how")
       switch m["how"] as? String {
       case "find": return .rideSensorsFind
+      case "near": return .rideSensorsNear
       case "use": return .rideSensorsUse(try one(m))
       case "forget": return .rideSensorsForget(try one(m))
       default: throw BridgeCode.wrong

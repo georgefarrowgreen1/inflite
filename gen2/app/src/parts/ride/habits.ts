@@ -6,8 +6,8 @@ import type { RideSport } from './machine.ts';
 import type { Heard } from './runner.ts';
 
 /** `knows`: they've read what recording in a browser can't do. */
-export interface Habits { sport: RideSport; aloud: boolean; knows: boolean }
-const KEY = 'inflite:recording', read = (): Habits => { let x: Partial<Habits> = {}; try { x = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Habits> ?? {}; } catch { /* storage is off, or it's not ours: as for anyone new */ } return { sport: (['ride', 'run', 'walk'] as const).find((s) => s === x.sport) ?? 'ride', aloud: x.aloud === true, knows: x.knows === true }; };
+export interface Habits { sport: RideSport; aloud: boolean; knows: boolean; /** each climb is shown by itself as they come to it (the iPhone app's own page) */ climbs: boolean }
+const KEY = 'inflite:recording', read = (): Habits => { let x: Partial<Habits> = {}; try { x = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Habits> ?? {}; } catch { /* storage is off, or it's not ours: as for anyone new */ } return { sport: (['ride', 'run', 'walk'] as const).find((s) => s === x.sport) ?? 'ride', aloud: x.aloud === true, knows: x.knows === true, climbs: x.climbs !== false }; };
 export const habits = signal<Habits>(read());
 export function habit(to: Partial<Habits>): void { habits.value = { ...habits.peek(), ...to }; try { localStorage.setItem(KEY, JSON.stringify(habits.peek())); } catch { /* only this time, then */ } }
 

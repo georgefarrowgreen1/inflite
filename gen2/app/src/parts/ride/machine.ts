@@ -73,6 +73,13 @@ export function machine({ sport, indoor, started }: { sport: RideSport; indoor: 
     lap: (at = last): Lap => ({ ms: ms + (on ? Math.max(0, at - last) : 0) - lapped.ms, metres: live.distance - lapped.metres }),
     /** Whether that one's too short to be one by itself: the file counts whole seconds, and none has gone by, so it's part of the one before. */
     get brief(): boolean { const l = live.laps.at(-1); return !!l && s.t.at(-1)! <= l.start + l.secs; },
+    /** How high it's been over the last so many metres, `n` of them evenly along it, as a line that doesn't shake. Null until there's enough to draw. */
+    heights(metres: number, n: number): { heights: number[]; metres: number } | null {
+      const { dist, ele } = s, to = live.distance, begins = Math.max(0, to - metres), highs: [number, number][] = [], best = close.filter(Boolean).length * 2 >= ele.filter((e) => e !== null).length; let i = dist.length - 1;
+      for (; i >= 0 && dist[i]! >= begins; i--) if (ele[i] !== null && (!best || close[i])) highs.push([dist[i]!, ele[i]!]); highs.reverse(); const from = highs[0]?.[0] ?? 0, all = to - from; if (highs.length < 5 || all < 200) return null;
+      let j = 0; const even = Array.from({ length: n }, (_, k) => { const at = from + all * k / (n - 1); while (j < highs.length - 1 && highs[j + 1]![0] <= at) j++; const [a, x] = highs[j]!, [b, y] = highs[j + 1] ?? highs[j]!; return b > a ? x + (y - x) * Math.min(1, Math.max(0, (at - a) / (b - a))) : x; });
+      return { heights: even.map((_, k) => { const near = even.slice(Math.max(0, k - 2), k + 3); return Math.round(near.reduce((t, x) => t + x, 0) / near.length * 10) / 10; }), metres: all };
+    },
     laps: laps as readonly Lap[], lost: lost as readonly Lost[], fixes: fixes as readonly Fix[],
     get on() { return on; }, /** nothing more can be put in it */ get ended() { return ended; }, get metres() { return live.distance; }, get climb() { return climb; }, get acc() { return acc; }, /** ms: the last thing it heard */ get last() { return heard; }, /** ms: the last place that was believed */ get found() { return found; }, get count() { return count; }, /** whether a sensor said anything at all */ get sensed() { return sensed; },
     /** For a file or a chart: a sample a second at most, its time counted from the start with the pauses in it, as a watch does. */

@@ -230,6 +230,7 @@ export function recorderOf(d: RunDeps) {
     /** Every place that was believed, the newest last, for a map and for following a route. */ fixes: computed(() => { void beat.value; void done.value; return going?.m.fixes.slice() ?? []; }),
     /** ms: how long the screen was off for, once they're back. Set it to null once it's been read. */ waited, /** the phone may turn its screen off: `awake` asks again */ sleepy: sleepy as ReadonlySignal<boolean>, /** why one the iPhone app has couldn't be brought here yet. `look` or `finish` tries again */ stuck: stuck as ReadonlySignal<string | null>,
     /** how many readings of it, on or finished, can't be put on the disk: they're held, tried again each 5 seconds, and `send` takes them all to InFlite */ held: held as ReadonlySignal<number>,
+    /** The hills they've come over, the last so many metres of them. */ heights: (metres: number, n: number) => going?.m.heights(metres, n) ?? null,
     /** They want the battery to last: it's drawn every ten seconds rather than each one, and recorded just the same. */ sparing,
     look, steady, awake: () => wake(), /** For sounds and buzzes. Gives what stops it. */ hear(f: (h: Heard) => void): () => void { hearers.add(f); return () => { hearers.delete(f); }; },
     /** Finds where they are, before a start, so that there's a signal to begin with. */ ready(): void { if (!going) place.start(); }, unready(): void { if (!going) place.stop(); },

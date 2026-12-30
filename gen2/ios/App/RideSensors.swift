@@ -1,5 +1,5 @@
-// Heart rate, power and cadence from the sensors themselves, over Bluetooth. Someone chooses each once, from a list; after that
-// it’s joined whenever a ride begins, and again by itself whenever it comes back near. Only ever listened to.
+// Heart rate, power and cadence from the sensors themselves, over Bluetooth. Someone chooses each once; after that it’s looked for
+// and joined as soon as the ride page opens, and again by itself whenever it drops out and comes back. Only ever listened to.
 import CoreBluetooth
 import Foundation
 
@@ -17,6 +17,8 @@ import Foundation
   private static let kept = "ride.sensors"
   /// Seconds: how long it looks after being asked, how long an answer may wait for something new, and how long a reading’s true for.
   private static let looks = 20.0, waits = 4.0, fresh = 5.0
+  /// And how long it looks round as the ride page opens, and after one’s dropped out. Past that, iOS goes on waiting for each of theirs by itself, which costs next to nothing.
+  private static let opens = 60.0, lost = 45.0
   private static let most = 20
 
   private var central: CBCentralManager?
@@ -30,7 +32,11 @@ import Foundation
   private var riding: String?
   private var asking: String?
   private var until: ContinuousClock.Instant?
+  /// Until when it’s looking round for the ride page, and when that last asked.
+  private var seeking: ContinuousClock.Instant?
+  private var watched: ContinuousClock.Instant?
   private var changes = 0
+  private var isResting = false
   private let start = ContinuousClock.now
 
   private override init() { super.init() }
@@ -43,12 +49,44 @@ import Foundation
     try await ready()
     asking = account
     until = ContinuousClock.now + .seconds(Self.looks)
+    // (and stopped then even with the ride page still open, which asks for longer)
+    seeking = until
     central?.scanForPeripherals(withServices: RideService.allCases.map { CBUUID(string: $0.rawValue) })
     join()
     let was = changes, end = ContinuousClock.now + .seconds(Self.waits)
     while changes == was, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(200)) }
     rest(after: Self.looks)
     return words(account)
+  }
+
+  /// What the ride page asks each second, for as long as it’s open: theirs are looked for and joined with nothing pressed, and one that’s
+  /// near and isn’t theirs yet is there to be offered. It never brings up iOS’s question about Bluetooth: `find` and `use` do.
+  func near(for account: String) -> [String: Any] {
+    let may = CBCentralManager.authorization
+    guard may != .notDetermined else { return words(account, "ask") }
+    guard may == .allowedAlways else { return words(account, "blocked") }
+    let now = ContinuousClock.now, isNew = asking != account || watched.map { now - $0 > .seconds(10) } ?? true
+    asking = account
+    watched = now
+    until = now + .seconds(Self.looks)
+    if isNew { seeking = now + .seconds(Self.opens) }
+    // (and iOS says nothing about Bluetooth being off, as nobody has asked for it: the page does)
+    if central == nil { central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionShowPowerAlertKey: false]) }
+    look()
+    join()
+    rest(after: Self.looks)
+    return words(account, central?.state == .poweredOff ? "off" : "on")
+  }
+
+  /// Looks round while there’s a reason to, and stops when there isn’t: it’s the one part of this a battery would notice.
+  private func look() {
+    guard let central, central.state == .poweredOn else { return }
+    let should = seeking.map { ContinuousClock.now < $0 } ?? false
+    if should, !central.isScanning { central.scanForPeripherals(withServices: RideService.allCases.map { CBUUID(string: $0.rawValue) }) }
+    if !should, seeking != nil {
+      seeking = nil
+      central.stopScan()
+    }
   }
 
   func use(_ id: UUID, for account: String) async throws -> [String: Any] {
@@ -95,6 +133,7 @@ import Foundation
     riding = nil
     asking = nil
     until = nil
+    seeking = nil
     central?.stopScan()
     Array(held.keys).forEach(leave)
   }
@@ -152,10 +191,16 @@ import Foundation
 
   /// Stops looking once nobody has asked for a while, and lets go of what isn’t in a ride.
   private func rest(after seconds: Double) {
+    // (the ride page asks every second, and one that’s waiting already looks again when it’s done)
+    guard !isResting else { return }
+    isResting = true
     Task { [weak self] in
-      try? await Task.sleep(for: .seconds(seconds + 1))
-      guard let self, let until = self.until, ContinuousClock.now >= until else { return }
+      repeat { try? await Task.sleep(for: .seconds(seconds + 1)) } while self?.until.map { ContinuousClock.now < $0 } ?? false
+      guard let self else { return }
+      self.isResting = false
+      guard self.until != nil else { return }
       self.until = nil
+      self.seeking = nil
       self.central?.stopScan()
       self.near = [:]
       self.asking = nil
@@ -168,14 +213,27 @@ import Foundation
     UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: Self.kept)
   }
 
-  private func words(_ account: String) -> [String: Any] {
+  private func words(_ account: String, _ bluetooth: String? = nil) -> [String: Any] {
     let theirs = known[account] ?? [], all = theirs + near.values.filter { one in !theirs.contains { $0.id == one.id } }.sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
-    return [
+    let since = ContinuousClock.now - .seconds(Self.fresh)
+    var out: [String: Any] = [
       "sensors": all.map { one -> [String: Any] in
+        let isTheirs = theirs.contains { $0.id == one.id }
         let state = held[one.id]?.state == .connected ? "on" : near[one.id] != nil ? "found" : "away"
-        return ["id": one.id.uuidString.lowercased(), "name": one.name, "gives": one.gives, "state": state]
+        var it: [String: Any] = ["id": one.id.uuidString.lowercased(), "name": one.name, "gives": one.gives, "state": state]
+        // (only for the ride page, which is newer than the rest: one of theirs is on its way, not there to be chosen)
+        guard bluetooth != nil else { return it }
+        it["mine"] = isTheirs
+        let says = (said[one.id] ?? [:]).filter { $0.value.at > since }.mapValues(\.value)
+        if !says.isEmpty { it["now"] = says }
+        return it
       }
     ]
+    if let bluetooth {
+      out["bluetooth"] = bluetooth
+      out["looking"] = seeking != nil
+    }
+    return out
   }
 
   /// `gives` is a list each time, in the page’s order.
@@ -204,7 +262,10 @@ extension RideSensors: CBCentralManagerDelegate, CBPeripheralDelegate {
   nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
     MainActor.assumeIsolated {
       changes += 1
-      if central.state == .poweredOn { return join() }
+      if central.state == .poweredOn {
+        look()
+        return join()
+      }
       said = [:]
       // (anything but switched off, and iOS has forgotten every one it gave: they’re asked for again)
       if central.state != .poweredOff { held = [:] }
@@ -238,7 +299,13 @@ extension RideSensors: CBCentralManagerDelegate, CBPeripheralDelegate {
       said[one.identifier] = nil
       cranks[one.identifier] = nil
       changes += 1
-      if held[one.identifier] != nil { central?.connect(one) }
+      guard held[one.identifier] != nil else { return }
+      central?.connect(one)
+      // (it’s asked for by name as long as that takes, and looked for as well for a while: some come back sooner for that)
+      if riding != nil || asking != nil {
+        seeking = ContinuousClock.now + .seconds(Self.lost)
+        look()
+      }
     }
   }
 

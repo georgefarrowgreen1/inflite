@@ -31,4 +31,5 @@ export const PAGES: Partial<Record<(typeof NATIVE)[number], () => Promise<{ defa
   '/mail/:id': () => load.quietly(() => import('./letter.tsx')),
   '/fitness/heart': () => load.quietly(() => import('./heart.tsx')),
   '/fitness/activities/:id': () => load.quietly(() => import('./activity.tsx')),
+  '/fitness/record': () => load.quietly(() => import('./record.tsx')),
 };

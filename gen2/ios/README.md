@@ -303,7 +303,7 @@ export interface Asks {
   'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
   'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }];
   'ride.done': [{ id: string }, null];
-  'ride.sensors': [{ how: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
+  'ride.sensors': [{ how: 'find' | 'near' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[]; bluetooth?: 'on' | 'off' | 'ask' | 'blocked'; looking?: boolean }];
 }
 export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
 export interface RideNow {
@@ -343,7 +343,7 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `ride.mark` | Something that can’t follow, such as pausing twice, changes nothing and answers with how it is. `resume` after the phone stopped the app asks about location again if it has to. Ending one that was cut off ends it when it was |
 | `ride.rows` | 8,000 readings at a time from the `from`th, 88 bytes each, as base64: eleven little-endian 64-bit numbers, `ms lat lon acc ele eleAcc spd head hr pwr cad`, NaN for what isn’t there. The last piece has the marks and, once it’s finished, the SHA-256 of every byte |
 | `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
-| `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
+| `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `near` is for the ride page (`can.native` 6), each second it’s open: it answers at once, looks for and joins what they’ve used before with nothing pressed, looks again for one that’s dropped out, and never brings up iOS’s question (`bluetooth: 'ask'`). What’s near and isn’t theirs is only offered. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
 | `widgets.keep` | `{ account, training }`: the week for the widget of it (`app/src/native/training.ts`), or null for none. `account` must be whoever `hello` last named, or `refused`. `start` and `page` must be InFlite’s own pages. Only when `hello.training` says there’s such a widget, as the page opens or is come back to, and every ten minutes at most |
 | `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most |
 | `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |

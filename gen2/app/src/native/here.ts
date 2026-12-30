@@ -17,6 +17,8 @@ export const daily = (): boolean => (hello.value?.can.native ?? 0) >= 3;
 export const whole = (): boolean => (hello.value?.can.native ?? 0) >= 4;
 /** Whether it draws the weather a day at a time, and anywhere's as well as home's. */
 export const skied = (): boolean => (hello.value?.can.native ?? 0) >= 5;
+/** Whether recording a ride is its own page, and it looks for their sensors as that opens. */
+export const rides = (): boolean => (hello.value?.can.native ?? 0) >= 6;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

@@ -52,6 +52,30 @@ export interface Row {
   href?: string; /** (3) what's told when it's pressed, where it isn't somewhere to go */ press?: string; tick?: { id: string; on: boolean; off?: boolean }; /** a switch */ turn?: { id: string; on: boolean; off?: boolean };
   /** under it */ acts?: Act[]; /** behind it, by pulling it to the right or the left */ right?: Act; left?: Act; /** which of a choice it is. (3) false: one that isn't, of a few */ chosen?: boolean; /** (3) it can't be pressed now */ off?: boolean;
 }
+/** (6) A figure of a ride, for reading at arm's length. `said` is all of it, for whoever's listening. */
+export interface Fig { id: string; value: string; unit: string; said: string; tone?: 'heart' | 'power'; /** how hard that is, 1 to 5 */ zone?: number }
+/** (6) A part of a session: as wide as it's long and as high as it's hard, both 0 to 1. `hard`: it's what the session's for. */
+export interface Bit { wide: number; high: number; hard?: true }
+/** (6) What's small, in a row: the signal, a sensor. `press`: what's told when it's pressed; without one it opens what's behind the corner's button. */
+export interface Sign { id: string; glyph: string; text: string; /** there's nothing from it yet */ waits?: true; press?: string }
+/** (6) Recording a ride, a run or a walk, from before it starts until it's saved: the app's own page for it, whole (native/record-paper.ts, ios/Native/Ride). */
+export interface RideShown {
+  state: 'ready' | 'on' | 'paused' | 'over' | 'cut' | 'finished' | 'kept'; /** ride, run or walk */ one: string;
+  /** just said, for whoever's having it read to them */ told?: string; /** one thing at a time, over everything but the figures */ note?: { text: string; bad?: true; acts?: Act[] };
+  /** the map. `way`: the route, encoded, and `along` how much of it is behind them, 0 to 1; `been`: where they've been; `back`: a way back to it */ land?: { way?: string; along?: number; been?: string; back?: string; me?: { at: Spot; near: number; course?: number }; north?: true };
+  /** the hills: metres up, evenly along `far` metres. `along`: where they are, 0 to 1. `shows`: how many metres of it there's room for at once. `top`: a climb worth a word, and where its top is */ hills?: { heights: number[]; far: number; along: number; shows: number; top?: { at: number; text: string } };
+  /** what's at the top. `turn`: which way, as a route says it. `soon`: it's shown whatever else is. `now`: it's all across the top */ pill?: { text: string; then?: string; glyph?: string; turn?: string; soon?: true; now?: true; said?: string };
+  /** which there are, the one it opens at first */ faces?: ('session' | 'climb' | 'road' | 'figures')[];
+  main?: Fig; side?: Fig[]; cells?: Fig[]; /** a line under them */ detail?: string;
+  climb?: { title: string; value: string; unit: string; detail: string; heights: number[]; along: number; grade: string; steep?: { at: number; text: string }; cells: Fig[] };
+  session?: { title: string; left: string; says: string; /** the watts it's to be between, and what they're giving */ low?: number; high?: number; now?: number; cells: Fig[]; bits: Bit[]; /** 0 to 1 */ at: number; next: string };
+  all?: { main: Fig; detail?: string; pair: Fig[]; cells: Fig[] };
+  /** before it starts */ sports?: { on: string; items: { id: string; label: string; glyph: string }[] }; route?: { title: string; detail?: string; press: string }; plan?: { title: string; detail: string; press: string; bits: Bit[] }; signs?: Sign[];
+  /** behind the corner's button */ more?: { turns: { id: string; label: string; glyph: string; on: boolean }[]; sensors: { id: string; title: string; detail?: string; value?: string; glyph: string; tone?: 'heart' | 'power'; act?: Act }[]; add?: Act; adding?: string; laps: { value: string; label: string; /** 0 to 1 */ part: number; best?: true }[]; says?: string };
+  /** two figures on black: the battery's to last */ dim?: true;
+  /** once it's over */ title?: string; says?: string; /** encoded, thinned */ drawn?: string; felt?: { on: number | null; /** a few words for each, 1 to 10 */ words: string[] };
+  /** what there is to press at its foot, the main one last */ acts: Act[]; busy?: true;
+}
 /** `id` is the same from one paper to the next, so what changes moves and what doesn't stays. */
 export type Part = { id: string } & (
   | { k: 'list'; title?: string; rows: Row[]; end?: Act; /** folded away until it's pressed */ fold?: string; /** one letter of a long list, which the page's edge has a way straight to */ letter?: boolean }
@@ -92,6 +116,7 @@ export type Part = { id: string } & (
   | { k: 'code'; /** to be copied exactly */ label: string; text: string; hint?: string; acts?: Act[] }
   | { k: 'fold'; label: string; open: boolean; press: string; parts: Part[] }
   | { k: 'card'; parts: Part[]; says?: string; href?: string; press?: string; chosen?: boolean }
+  | ({ k: 'ride' } & RideShown)
   | { k: 'image'; pic: string; says: string; /** its width over its height */ shape: number }
   // (from here on, only where `can.native` is 4 or more: what came with the pages built from the ground up. `whole()` in ./here.ts)
   /** A month to look over: every day of its weeks, Monday first, with a mark for each sort of thing on it. A week's `href` is all seven. */
@@ -150,9 +175,11 @@ export interface Paper {
 
 /** The paths the app has pages of its own for. Anything else is this page. `:id` is one part of a path. */
 export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra', '/astra/ride',
-  '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id'] as const;
+  '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
-export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id'];
+export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record'];
+/** And of those, with 6. */
+export const SINCE6: readonly string[] = ['/fitness/record'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

@@ -37,6 +37,7 @@
     {"say": "and after that", "message": {"v": 1, "do": "ride.rows", "id": "itm_ride-1782860400000-0a1b2c3d4e5f", "from": 8000}},
     {"say": "the page has it all", "message": {"v": 1, "do": "ride.done", "id": "itm_ride-1782860400000-0a1b2c3d4e5f"}},
     {"say": "sensors that are near", "message": {"v": 1, "do": "ride.sensors", "how": "find"}},
+    {"say": "and with nothing pressed, for the ride page", "message": {"v": 1, "do": "ride.sensors", "how": "near"}},
     {"say": "one that was chosen", "message": {"v": 1, "do": "ride.sensors", "how": "use", "id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a"}},
     {"say": "and isn’t any more", "message": {"v": 1, "do": "ride.sensors", "how": "forget", "id": "0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6a"}},
     {"say": "where the page is", "message": {"v": 1, "do": "native.at", "path": "/week"}},

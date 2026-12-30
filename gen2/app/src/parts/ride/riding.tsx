@@ -15,9 +15,9 @@ import { clock, farSaid, figure, figures, gpsSaid, into, lapSaid, least, oneOf, 
 import { Sensing } from './sensing.tsx';
 
 /** What it was begun with, whichever page or app began it. */
-function useSteps(id: string): RideStep[] { const [all, set] = useState<RideStep[]>([]); useEffect(() => { let on = true; const who = me.peek()?.account; if (who) void openRides().then((db) => db.rides(who)).then((r) => { if (on) set(r.find((x) => x.id === id)?.steps ?? []); }, () => {}); return () => { on = false; }; }, [id]); return all; }
+export function useSteps(id: string): RideStep[] { const [all, set] = useState<RideStep[]>([]); useEffect(() => { let on = true; const who = me.peek()?.account; if (who) void openRides().then((db) => db.rides(who)).then((r) => { if (on) set(r.find((x) => x.id === id)?.steps ?? []); }, () => {}); return () => { on = false; }; }, [id]); return all; }
 /** Each kilometre said once, with how long they've been then. */
-function useFar(v: Now): string { const n = useRef<string | null>(null), said = useRef(''), now = farSaid(v), far = now.split(',')[0]!; if (n.current === null) n.current = far; else if (far !== n.current) { n.current = far; said.current = now; } return said.current; }
+export function useFar(v: Now): string { const n = useRef<string | null>(null), said = useRef(''), now = farSaid(v), far = now.split(',')[0]!; if (n.current === null) n.current = far; else if (far !== n.current) { n.current = far; said.current = now; } return said.current; }
 
 export function Riding({ v }: { v: Now }) {
   const [locked, lock] = useState(false), [more, open] = useState(false), [later, notNow] = useState(false), [told, tell] = useState(''), [lap, lapped] = useState(''), doing = useDoing(), steps = useSteps(v.id), { ftp } = useToday(), far = useFar(v), one = oneOf(v.sport), /* (in the app, and on its way here) */ over = v.state === 'finished', paused = v.state !== 'on', power = v.battery ?? 1, dim = recorder.sparing.value && !paused, joined = recorder.sensors.all.value.map((s) => s.kind);
