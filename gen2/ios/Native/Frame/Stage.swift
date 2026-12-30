@@ -62,6 +62,8 @@ import UIKit
 extension EnvironmentValues {
   /// Which of the three this is drawn on.
   @Entry var paperLook: Paper.Look = .plain
+  /// The lake of the page something’s on, for what shows a piece of it.
+  @Entry var pageScene: Scene? = nil
   /// The valley’s covered, so nothing need be drawn.
   @Entry var valleyRests: Bool = false
   /// Pages they’ve been to stay ready behind the one that shows.

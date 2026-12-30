@@ -22,6 +22,7 @@ struct TilesPartView: View {
 private struct TileView: View {
   let tile: TilesPart.Tile
   @Environment(Native.self) private var native
+  @Environment(\.pageScene) private var scene
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
 
@@ -31,7 +32,7 @@ private struct TileView: View {
 
   var body: some View {
     Button { native.open(tile.href) } label: {
-      inside.modifier(TileBack(onLake: onLake, scene: native.papers[native.path]?.scene))
+      inside.modifier(TileBack(onLake: onLake, scene: scene))
     }
     .buttonStyle(Pressing())
     .grows(tile.href, corner: 28)

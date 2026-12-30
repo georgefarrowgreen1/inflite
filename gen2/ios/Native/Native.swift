@@ -17,8 +17,16 @@ import UIKit
 
   /// Where the page is.
   private(set) var path = "/"
-  /// What’s on each page they’ve been to since it was opened.
-  private(set) var papers: [String: Paper] = [:]
+  /// What’s on each page they’ve been to since it was opened. Each is watched by itself, as a picture is: one page’s news isn’t another’s.
+  @MainActor struct Papers {
+    fileprivate let native: Native
+    subscript(_ path: String) -> Paper? { native.box(path).paper }
+    var isEmpty: Bool { native.isBare }
+  }
+  var papers: Papers { Papers(native: self) }
+  @MainActor @Observable fileprivate final class Box { var paper: Paper? }
+  @ObservationIgnored private var boxes: [String: Box] = [:]
+  fileprivate private(set) var isBare = true
   /// Told in passing, over whatever shows, with a way to undo it.
   var said: Said?
   /// Each picture is watched by itself: one that comes is drawn where it’s shown, and nowhere else.
@@ -106,7 +114,7 @@ import UIKit
   func open(on paper: Paper, whose account: String) {
     guard isOn, whose == nil, papers.isEmpty else { return }
     whose = account
-    papers = [paper.at: paper]
+    put(paper, at: paper.at)
   }
   /// Opened by a link, before the web page is there: it’s on its way to that, and not to Today.
   func leads(to path: String) {
@@ -123,8 +131,8 @@ import UIKit
       if over != paper { over = paper }
       return
     }
-    without.remove(paper.at)
-    if papers[paper.at] != paper { papers[paper.at] = paper }
+    if without.contains(paper.at) { without.remove(paper.at) }
+    put(paper, at: paper.at)
   }
   func none(_ path: String) {
     if path == NativePaths.wayIn {
@@ -135,8 +143,21 @@ import UIKit
       if over != nil { over = nil }
       return
     }
-    without.insert(path)
-    papers[path] = nil
+    if !without.contains(path) { without.insert(path) }
+    put(nil, at: path)
+  }
+
+  private func box(_ path: String) -> Box {
+    if let its = boxes[path] { return its }
+    let its = Box()
+    boxes[path] = its
+    return its
+  }
+  private func put(_ paper: Paper?, at path: String) {
+    let its = box(path)
+    if its.paper != paper { its.paper = paper }
+    let none = !boxes.values.contains { $0.paper != nil }
+    if none != isBare { isBare = none }
   }
 
   // MARK: - Pictures
@@ -178,7 +199,8 @@ import UIKit
   }
   /// Someone else, or nobody: nothing of theirs stays.
   func forget(whose now: String? = nil) {
-    papers = [:]
+    // (emptied and not let go of: what shows is still watching them)
+    for path in boxes.keys { put(nil, at: path) }
     for its in pics.values { its.image = nil }
     pics = [:]
     early = []

@@ -221,6 +221,7 @@ struct OwnPages: View {
     }
     .foregroundStyle(Ink.main)
     .environment(\.paperLook, look(layer.id))
+    .environment(\.pageScene, its?.scene)
     .environment(\.focusOn, isFront ? its?.focus : nil)
     .environment(\.pageShows, isFront && shows)
   }
