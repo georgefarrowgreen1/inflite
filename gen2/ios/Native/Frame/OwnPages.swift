@@ -213,7 +213,8 @@ struct OwnPages: View {
           .frame(maxHeight: .infinity, alignment: .bottom)
       }
       // (one that rests behind another has no buttons of its own: hidden or not, the phone still offers them to whatever reads or presses for somebody)
-      if isFront || !isStill {
+      // (nor has one that’s only kept, while others move)
+      if isFront || !isStill && (layer.seen > 0 || layer.id == native.path) {
         TopBar(paper: its, isFront: isFront, isFull: isFull(layer.id), top: edges.top, back: hasBack ? BackWay(label: backLabel(layer.id), words: backWords(layer.id), go: { goBack() }) : nil)
           .padding(.leading, edges.leading)
           .padding(.trailing, edges.trailing)
