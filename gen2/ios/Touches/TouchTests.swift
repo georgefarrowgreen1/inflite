@@ -16,6 +16,42 @@ import XCTest
 
   // MARK: - Going about
 
+  private func note(_ what: String) { XCTFail("NOTE \(what)") }
+  private func about(_ what: String) {
+    let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'"))
+    var its = ""
+    for n in 0..<min(4, all.count) { let b = all.element(boundBy: n); its += " [\(b.label) \(Int(b.frame.minX)),\(Int(b.frame.minY)) \(Int(b.frame.width))x\(Int(b.frame.height)) hit=\(b.isHittable)]" }
+    note("\(what): told=\(told) backs=\(all.count)\(its)")
+  }
+  private func shot(_ name: String) {
+    guard let to = ProcessInfo.processInfo.environment["VALLEY_OUT"] else { return note("nowhere for pictures") }
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: to).appendingPathComponent("\(name).png"))
+  }
+  private func at(_ x: CGFloat, _ y: CGFloat) { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap() }
+  func testBackA() {
+    continueAfterFailure = true
+    app.buttons["People"].tap()
+    sees("Two to answer")
+    let sams = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sam'"))
+    for n in 0..<min(3, sams.count) { let b = sams.element(boundBy: n); note("sam \(n) \(b.label.prefix(50)) \(b.frame)") }
+    press("Sam")
+    sees("Aviemore, snowing")
+    about("opened"); shot("dg-opened")
+    back.tap(); sleep(2)
+    about("back.tap"); shot("dg-tapped")
+    if told.hasPrefix("go") { at(39, 111); sleep(2); about("at 39,111") }
+    if told.hasPrefix("go") { at(50, 111); sleep(2); about("at 50,111") }
+    if told.hasPrefix("go") { at(28, 120); sleep(2); about("at 28,120") }
+    if told.hasPrefix("go") { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 39, dy: 111)).press(forDuration: 0.3); sleep(2); about("held 39,111") }
+    if told.hasPrefix("go") { at(200, 111); sleep(2); about("the name") }
+    shot("dg-end")
+  }
+  func testBackB() {
+    continueAfterFailure = true
+    press("Settings"); sees("Pages drawn by this iPhone"); about("settings"); back.tap(); sleep(2); about("settings back")
+    app.buttons["Fitness"].tap(); sleep(3)
+    app.buttons["Library"].tap(); sees("Ideas for the garden"); press("Ideas for the garden"); sleep(3); about("note"); back.tap(); sleep(2); about("note back"); shot("dg-note")
+  }
   func testTheMenuAndBack() {
     app.buttons["People"].tap()
     sees("Two to answer")
