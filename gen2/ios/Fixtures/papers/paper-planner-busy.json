@@ -1,0 +1,718 @@
+{
+ "at": "/fitness/routes/new",
+ "title": "Plan a route",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/routes",
+  "label": "Routes"
+ },
+ "acts": [
+  {
+   "id": "undo",
+   "label": "Undo",
+   "glyph": "undo"
+  }
+ ],
+ "parts": [
+  {
+   "id": "plan",
+   "k": "planner",
+   "map": {
+    "label": "Where the route goes",
+    "lines": [
+     {
+      "id": "way",
+      "line": "_bfkIntaQ|UtKvUtFhTLzQyFxNwNvKiU`IuYpGq[dGa[dH}XdJaVrLgSxNsQdPoQ`PaSdNaVpJ{YrEy]\\aa@sCcc@gHuc@eKyb@iL{`@iKm^yHa\\gEgZsAeYH_Yz@gYv@sYIsYuBwX{F_WaKkTmNkQiPqNkPqLqN_LiKcMeG}OyB}SGmX`Au\\vAq_@x@o`@Ui_@{Ba\\mFkWsIiRyKwM}L}JyLmJ{KqLkJ_Q{HyV}G{\\uG{a@iHqd@{Icd@}Ke`@cNeYcPaPsQaFkRfAmRpH_RzLiQ~MuP|KgPxGgPvBsPUcQgBqQaBoQFwPjEgOlM_MdViJb^oGbd@gEdg@sC|f@gCvc@_Dh^uEzW_HpQgJtLaL|IyLpIcLpKiJbOgGjS{CjWq@fZXp[v@`[^~Xo@bViD`SyHpPcMfOqPfOkRrPeR`SaPxUgLlXmGnZsBr[Rz[lBn[nC`[vBxZp@h[k@v\\kCx^oEha@gFlc@aEvd@eBnd@h@lb@pEv^|JtYrO~S~RtNtTpJtTdHfS`H|P|IfN~L|KrPpJnSfJrT`KjSvLnO|NfI~PpApRmDjSkKbSaP`RqQlPuOpNyJzLwCtKdB`KhIdKnNvKtPlLrOdMlKnMdElMa@|LsFfLiKrKiMjK_LvK_H|L_BvNvB~PtHfStL~TxM",
+      "wide": 1,
+      "hold": true,
+      "behind": true
+     }
+    ],
+    "points": [
+     {
+      "id": "p1",
+      "at": [
+       54.4312,
+       -2.9628
+      ],
+      "kind": "start",
+      "label": "Start: Larkmere",
+      "moves": true
+     }
+    ],
+    "view": {
+     "is": "fit",
+     "key": "1"
+    },
+    "taps": true,
+    "picks": true
+   },
+   "find": {
+    "hint": "Where to, or just a loop",
+    "value": "",
+    "items": [
+     {
+      "id": "here",
+      "title": "Where I am",
+      "glyph": "locate",
+      "press": "find:here"
+     },
+     {
+      "id": "home",
+      "title": "Larkmere",
+      "detail": "Home",
+      "glyph": "home",
+      "press": "find:0"
+     },
+     {
+      "id": "tarn",
+      "title": "The boathouse",
+      "detail": "One of your places",
+      "glyph": "pin",
+      "press": "find:1"
+     }
+    ]
+   },
+   "hills": {
+    "line": "_bfkIntaQ|UtKvUtFhTLzQyFxNwNvKiU`IuYvOsw@dH}XdJaVrLgSxNsQfa@qe@dNaVpJ{YrEy]\\aa@sCcc@gHuc@eKyb@sXi`AyHa\\gEgZsAeYH_YrB{s@IsYuBwX{F_WaKkTmNkQiPqN}_@qYiKcMeG}OyB}SGmXxCg}@x@o`@Ui_@{Ba\\mFkWsIiRyKwMwZkV{KqLkJ_Q{HyV}G{\\_QmgA{Icd@}Ke`@cNeYcPaPsQaFkRfAmRpH_RzL_c@|ZgPxGgPvBsPUuc@iEoQFwPjEgOlM_MdViJb^oGbd@gEdg@{GtkA_Dh^uEzW_HpQgJtL{YnTcLpKiJbOgGjS{CjWq@fZpBrqAo@bViD`SyHpPcMfO}c@z`@eR`SaPxUgLlXmGnZsBr[Rz[lBn[fGzv@p@h[k@v\\kCx^wLveAaEvd@eBnd@h@lb@pEv^|JtYrO~S~RtNtTpJ|h@fQ|P|IfN~L|KrPxUbi@`KjSvLnO|NfI~PpApRmDjSkKbSaPnc@gb@pNyJzLwCtKdB`KhIje@xp@dMlKnMdElMa@|LsFfLiK~WiZvK_H|L_BvNvB~PtHfi@n[",
+    "heights": [
+     64,
+     64.2,
+     64.5,
+     65.1,
+     65.9,
+     67,
+     68.3,
+     69.6,
+     71.1,
+     72.6,
+     74.2,
+     75.8,
+     77.2,
+     78.7,
+     80,
+     81.4,
+     82.6,
+     83.9,
+     85.3,
+     86.8,
+     88.5,
+     90.5,
+     92.9,
+     95.6,
+     98.7,
+     102.4,
+     106.6,
+     111.2,
+     116.2,
+     121.6,
+     127.3,
+     133.2,
+     139,
+     144.8,
+     150.2,
+     155.2,
+     159.7,
+     163.2,
+     165.9,
+     167.6,
+     168.1,
+     167.3,
+     165.4,
+     162.2,
+     157.9,
+     152.3,
+     145.9,
+     138.6,
+     130.6,
+     122.2,
+     113.5,
+     104.9,
+     96.5,
+     88.5,
+     81.1,
+     74.5,
+     69,
+     64.6,
+     61.3,
+     59.1,
+     58.2,
+     58.6,
+     59.9,
+     62.2,
+     65.4,
+     69.3,
+     73.7,
+     78.5,
+     83.4,
+     87.9,
+     91.8,
+     95.1,
+     97.6,
+     99.4,
+     100.5,
+     101.1,
+     101.4,
+     101.3,
+     101.2,
+     101.4,
+     101.9,
+     103.1,
+     105.3,
+     108.5,
+     112.9,
+     118.6,
+     125.7,
+     134,
+     143.6,
+     154.3,
+     165.7,
+     177.6,
+     189.7,
+     201.6,
+     213,
+     223.5,
+     232.6,
+     240,
+     245.6,
+     249.2,
+     250.3,
+     249.1,
+     245.8,
+     240.2,
+     232.5,
+     222.9,
+     211.8,
+     199.4,
+     186,
+     172,
+     157.8,
+     143.7,
+     129.9,
+     116.8,
+     104.6,
+     93.5,
+     83.7,
+     75.4,
+     68.3,
+     62.7,
+     58.6,
+     55.9,
+     54.4,
+     53.9,
+     54.5,
+     55.8,
+     57.8,
+     60.1,
+     62.7,
+     65.5,
+     68,
+     70.4,
+     72.5,
+     74.2,
+     75.4,
+     76.1,
+     76.3,
+     76.4,
+     76.2,
+     75.7,
+     75.1,
+     74.3,
+     73.5,
+     72.7,
+     71.9,
+     71.2,
+     70.5,
+     70,
+     69.7,
+     69.5,
+     69.3,
+     69.3,
+     69.2,
+     69.1,
+     68.9,
+     68.5,
+     67.8,
+     66.9,
+     65.6,
+     64
+    ],
+    "says": "Between 54 m and 250 m above the sea, with one climb",
+    "spots": [
+     {
+      "far": "0 km in",
+      "high": "64 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "1 km in",
+      "high": "65 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "2 km in",
+      "high": "69 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "2.9 km in",
+      "high": "74 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "4.2 km in",
+      "high": "80 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "5.1 km in",
+      "high": "84 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "6.1 km in",
+      "high": "89 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "7.1 km in",
+      "high": "96 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "8.1 km in",
+      "high": "108 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "9.1 km in",
+      "high": "125 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "10 km in",
+      "high": "143 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "11.3 km in",
+      "high": "163 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "12.2 km in",
+      "high": "168 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "13.2 km in",
+      "high": "162 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "14.2 km in",
+      "high": "144 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "15.2 km in",
+      "high": "118 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "16.2 km in",
+      "high": "91 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "17.1 km in",
+      "high": "69 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "18.4 km in",
+      "high": "58 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "19.3 km in",
+      "high": "63 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "20.3 km in",
+      "high": "75 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "21.3 km in",
+      "high": "90 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "22.3 km in",
+      "high": "99 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "23.2 km in",
+      "high": "101 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "24.5 km in",
+      "high": "102 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "25.5 km in",
+      "high": "109 m high",
+      "on": "Gravel"
+     },
+     {
+      "far": "26.4 km in",
+      "high": "128 m high",
+      "on": "Gravel"
+     },
+     {
+      "far": "27.4 km in",
+      "high": "160 m high",
+      "on": "Climb 1, 2.4 km at 4%"
+     },
+     {
+      "far": "28.4 km in",
+      "high": "198 m high",
+      "on": "Climb 1, 2.4 km at 4%"
+     },
+     {
+      "far": "29.4 km in",
+      "high": "232 m high",
+      "on": "Gravel"
+     },
+     {
+      "far": "30.3 km in",
+      "high": "249 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "31.6 km in",
+      "high": "240 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "32.5 km in",
+      "high": "209 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "33.5 km in",
+      "high": "165 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "34.5 km in",
+      "high": "121 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "35.5 km in",
+      "high": "85 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "36.5 km in",
+      "high": "62 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "37.4 km in",
+      "high": "54 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "38.7 km in",
+      "high": "58 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "39.6 km in",
+      "high": "67 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "40.6 km in",
+      "high": "74 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "41.6 km in",
+      "high": "76 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "42.6 km in",
+      "high": "76 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "43.6 km in",
+      "high": "73 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "44.5 km in",
+      "high": "71 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "45.8 km in",
+      "high": "69 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "46.7 km in",
+      "high": "69 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "47.7 km in",
+      "high": "68 m high",
+      "on": "Tarmac"
+     },
+     {
+      "far": "48.7 km in",
+      "high": "64 m high",
+      "on": "Tarmac"
+     }
+    ]
+   },
+   "figs": [
+    {
+     "id": "distance",
+     "value": "48.7",
+     "unit": "km",
+     "said": "49 km"
+    },
+    {
+     "id": "climb",
+     "value": "610",
+     "unit": "m up",
+     "said": "610 m up"
+    },
+    {
+     "id": "time",
+     "value": "1:50",
+     "unit": "about",
+     "said": "about 110 min"
+    }
+   ],
+   "stale": true,
+   "far": {
+    "label": "How far",
+    "value": 70,
+    "from": 1,
+    "to": 300,
+    "unit": "kilometres",
+    "says": "About # km"
+   },
+   "acts": [
+    {
+     "id": "save",
+     "label": "Save this one",
+     "kind": "go",
+     "off": true
+    }
+   ],
+   "busy": {
+    "text": "Trying loops",
+    "stop": {
+     "id": "halt",
+     "label": "Stop"
+    }
+   },
+   "more": "Everything else for this plan"
+  },
+  {
+   "id": "sort",
+   "k": "choose",
+   "label": "What sort",
+   "items": [
+    {
+     "id": "loop",
+     "label": "A loop"
+    },
+    {
+     "id": "to",
+     "label": "To a place"
+    }
+   ],
+   "on": "loop"
+  },
+  {
+   "id": "ways",
+   "k": "list",
+   "title": "Three ways round",
+   "rows": [
+    {
+     "id": "way:0",
+     "title": "Recommended",
+     "detail": "49 km, 610 m up",
+     "end": "110 min",
+     "press": "way:0",
+     "chosen": true
+    },
+    {
+     "id": "way:1",
+     "title": "Quieter roads",
+     "detail": "51 km, 540 m up",
+     "end": "116 min",
+     "press": "way:1",
+     "chosen": false
+    },
+    {
+     "id": "way:2",
+     "title": "More hills",
+     "detail": "53 km, 1,020 m up",
+     "end": "119 min",
+     "press": "way:2",
+     "chosen": false
+    }
+   ],
+   "end": {
+    "id": "others",
+    "label": "Try others",
+    "glyph": "repeat",
+    "off": true
+   }
+  },
+  {
+   "id": "places",
+   "k": "list",
+   "title": "From",
+   "rows": [
+    {
+     "id": "p1",
+     "title": "Larkmere",
+     "glyph": "route",
+     "detail": "Where it starts",
+     "press": "place:p1",
+     "left": {
+      "id": "out:p1",
+      "label": "Take it out",
+      "glyph": "close",
+      "kind": "danger"
+     }
+    }
+   ],
+   "end": {
+    "id": "find:open",
+    "label": "Start somewhere else",
+    "glyph": "pin"
+   }
+  },
+  {
+   "id": "long",
+   "k": "input",
+   "label": "How far, in kilometres",
+   "kind": "text",
+   "keys": "decimal",
+   "value": "70"
+  },
+  {
+   "id": "roads",
+   "k": "choose",
+   "label": "What roads",
+   "title": "What roads",
+   "items": [
+    {
+     "id": "road",
+     "label": "Main roads"
+    },
+    {
+     "id": "quiet",
+     "label": "Quiet lanes"
+    },
+    {
+     "id": "gravel",
+     "label": "Gravel"
+    },
+    {
+     "id": "mtb",
+     "label": "Trails"
+    }
+   ],
+   "on": "quiet"
+  },
+  {
+   "id": "roads:say",
+   "k": "say",
+   "text": "Smaller roads, further from traffic.",
+   "quiet": true
+  },
+  {
+   "id": "paved",
+   "k": "list",
+   "rows": [
+    {
+     "id": "paved",
+     "title": "Avoid unpaved roads",
+     "turn": {
+      "id": "paved",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "ground",
+   "k": "say",
+   "text": "91% tarmac, 9% gravel. 1.8 km on main roads."
+  },
+  {
+   "id": "climbs",
+   "k": "list",
+   "fold": "1 climb",
+   "rows": [
+    {
+     "id": "climb:0",
+     "title": "Climb 1, 2.4 km at 4%",
+     "detail": "26.7 km in, steepest 4%, 90 m up",
+     "press": "climb:0"
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "k": "input",
+   "label": "Call it",
+   "kind": "text",
+   "value": "Loop from Larkmere",
+   "most": 200
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "title": "More",
+   "rows": [
+    {
+     "id": "bring",
+     "title": "Bring in a file",
+     "glyph": "attach",
+     "press": "bring"
+    },
+    {
+     "id": "over",
+     "title": "Start again",
+     "glyph": "edit",
+     "press": "over"
+    },
+    {
+     "id": "routes",
+     "title": "Your routes",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    }
+   ]
+  }
+ ]
+}
