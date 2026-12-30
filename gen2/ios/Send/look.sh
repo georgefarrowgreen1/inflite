@@ -37,6 +37,8 @@ went=$(xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery
 for n in $(seq 1 100); do grep -q "STRAIN done" "$its" 2> /dev/null && break; sleep 2; done; cat "$its" 2> /dev/null || { echo "STRAIN said nothing"; xcrun simctl spawn "$phone" launchctl list | grep "$id" || echo "the app stopped"; }
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] && exit 0
 }
+# Whether a picture has nothing on it: made small, one of a single colour takes hardly any room
+nothing() { sips -s format jpeg -s formatOptions 60 -Z 900 "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1; [ "$(stat -f %z "$RUNNER_TEMP/small.jpg" 2> /dev/null || echo 0)" -lt 13000 ]; }
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
@@ -44,6 +46,9 @@ for theme in light dark; do
     [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
     case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
+    for more in 8 20; do nothing "$out/$name-$theme.jpg" || break; sleep $more; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1; done
+    nothing "$out/$name-$theme.jpg" && echo "$name-$theme: still nothing drawn"
     # (all of the list first: grep stopping early would look like the app had)
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
