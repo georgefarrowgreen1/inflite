@@ -4,7 +4,7 @@
 
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
 import type { WroteLine } from './lines.ts';
-import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
+import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
 import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
@@ -122,7 +122,7 @@ export type Part = { id: string } & (
   // (from here on, only where `can.native` is 7 or more: the rest of Fitness. `fits7()` in ./here.ts. Each file has what its own pages are made of)
   | PlanParts | DoneParts | KitParts | PlannerParts
   // (and only where it’s 8 or more: writing an email, adding something, investments, Library’s inner pages, the rain map, about a chat and the first time. `rest8()`)
-  | LetterParts | InvestParts | KeptParts | LateParts
+  | LetterParts | InvestParts | KeptParts | LateParts | StudioParts | TrustParts | TuneParts
   | { k: 'image'; pic: string; says: string; /** its width over its height */ shape: number }
   // (from here on, only where `can.native` is 4 or more: what came with the pages built from the ground up. `whole()` in ./here.ts)
   /** A month to look over: every day of its weeks, Monday first, with a mark for each sort of thing on it. A week's `href` is all seven. */
@@ -183,17 +183,20 @@ export interface Paper {
 export const NATIVE = ['/', '/day/:id', '/week', '/week/:id', '/weather', '/fitness', '/fitness/season', '/fitness/routes', '/fitness/routes/:id', '/people', '/people/chat/:id', '/people/group/:id', '/library', '/ask', '/mail', '/money', '/settings', '/astra', '/astra/ride',
   '/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
-  '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome'] as const;
+  '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'] as const;
 /** Those that came with `can.native` 4. Before that, or where its maker has nothing to say of one as it is, what's on it is read off the web's own. */
 export const SINCE4: readonly string[] = ['/month', '/month/:id', '/item/:id', '/people/:id', '/trip/:id', '/mail/:id', '/fitness/heart', '/fitness/activities/:id', '/fitness/record',
   '/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new',
-  '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome'];
+  '/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'];
 /** And of those, with 6. */
 export const SINCE6: readonly string[] = ['/fitness/record'];
 /** And with 7. */
 export const SINCE7: readonly string[] = ['/fitness/plan', '/fitness/workouts', '/fitness/workouts/:id', '/fitness/activities', '/fitness/progress', '/fitness/numbers', '/fitness/races', '/fitness/races/:id', '/fitness/gear', '/fitness/gear/:id', '/fitness/friends', '/fitness/routes/new'];
 /** And with 8. */
-export const SINCE8: readonly string[] = ['/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome'];
+export const SINCE8: readonly string[] = ['/mail/new', '/money/held/:id', '/money/company', '/search', '/file/:id', '/space/:id', '/bin', '/weather/map', '/people/chat/:id/about', '/people/group/:id/about', '/welcome',
+  '/astra/garage', '/astra/events', '/astra/event/:id', '/astra/times', '/astra/phone', '/settings/jobs', '/settings/jobs/:id', '/settings/likes', '/ask/checked/:id', '/settings/connections', '/settings/recovery', '/settings/storage', '/settings/look'];
 export const isNative = (path: string): boolean => { const p = path.split('/'); return NATIVE.some((n) => { const w = n.split('/'); return w.length === p.length && w.every((x, i) => x === p[i] || x === ':id' && /^[\w.:~-]+$/.test(p[i]!) && !['new', 'ask', 'mail'].includes(p[i]!)); }); };
 /** As much as one paper may be, as JSON. */
 export const MOST = 256 * 1024;

@@ -73,7 +73,29 @@ private struct OwnPageOfRest: View {
     case "/weather/map": RainPage(paper)
     case "/welcome": WelcomePage(paper)
     default:
-      if paper.at.hasPrefix("/money/held/") { HeldPage(paper) } else if paper.at.hasPrefix("/file/") { FilePage(paper) } else if paper.at.hasPrefix("/space/") { SpacePage(paper) } else if paper.at.hasSuffix("/about"), paper.at.hasPrefix("/people/") { AboutChatPage(paper) } else { OwnPageOfOne(paper: paper) }
+      if paper.at.hasPrefix("/money/held/") { HeldPage(paper) } else if paper.at.hasPrefix("/file/") { FilePage(paper) } else if paper.at.hasPrefix("/space/") { SpacePage(paper) } else if paper.at.hasSuffix("/about"), paper.at.hasPrefix("/people/") { AboutChatPage(paper) } else { OwnPageOfLast(paper: paper) }
+    }
+  }
+}
+
+/// Astra’s inner pages, Ask’s and Settings’.
+private struct OwnPageOfLast: View {
+  let paper: Paper
+
+  var body: some View {
+    switch paper.at {
+    case "/astra/garage": GaragePage(paper)
+    case "/astra/events": EventsPage(paper)
+    case "/astra/times": TimesPage(paper)
+    case "/astra/phone": SecondPage(paper)
+    case "/settings/jobs": JobsPage(paper)
+    case "/settings/likes": LikesPage(paper)
+    case "/settings/connections": ConnectionsPage(paper)
+    case "/settings/recovery": SigningPage(paper)
+    case "/settings/storage": StoragePage(paper)
+    case "/settings/look": LookPage(paper)
+    default:
+      if paper.at.hasPrefix("/astra/event/") { EventPage(paper) } else if paper.at.hasPrefix("/settings/jobs/") { JobPage(paper) } else if paper.at.hasPrefix("/ask/checked/") { CheckedPage(paper) } else { OwnPageOfOne(paper: paper) }
     }
   }
 }

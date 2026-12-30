@@ -56,6 +56,9 @@ private struct PartOfRest: View {
     case .invest(let p): InvestMoreView(part: p, id: part.id)
     case .kept(let p): KeptMoreView(part: p, id: part.id)
     case .late(let p): LateMoreView(part: p, id: part.id)
+    case .studio(let p): StudioMoreView(part: p, id: part.id)
+    case .trust(let p): TrustMoreView(part: p, id: part.id)
+    case .tune(let p): TuneMoreView(part: p, id: part.id)
     default: ReadPartView(part: part)
     }
   }

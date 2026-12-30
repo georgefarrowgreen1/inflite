@@ -605,6 +605,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore)
   }
   let id: String
   let what: What
@@ -685,6 +686,9 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try InvestMore.read(kind, from: decoder) { return .invest(p) }
       if let p = try KeptMore.read(kind, from: decoder) { return .kept(p) }
       if let p = try LateMore.read(kind, from: decoder) { return .late(p) }
+      if let p = try StudioMore.read(kind, from: decoder) { return .studio(p) }
+      if let p = try TrustMore.read(kind, from: decoder) { return .trust(p) }
+      if let p = try TuneMore.read(kind, from: decoder) { return .tune(p) }
       return .other
     }
   }
@@ -746,6 +750,7 @@ enum NativePaths {
     "/fitness/plan", "/fitness/workouts", "/fitness/workouts/:id", "/fitness/activities", "/fitness/progress", "/fitness/numbers",
     "/fitness/races", "/fitness/races/:id", "/fitness/gear", "/fitness/gear/:id", "/fitness/friends", "/fitness/routes/new",
     "/mail/new", "/money/held/:id", "/money/company", "/search", "/file/:id", "/space/:id", "/bin", "/weather/map", "/people/chat/:id/about", "/people/group/:id/about", "/welcome",
+    "/astra/garage", "/astra/events", "/astra/event/:id", "/astra/times", "/astra/phone", "/settings/jobs", "/settings/jobs/:id", "/settings/likes", "/ask/checked/:id", "/settings/connections", "/settings/recovery", "/settings/storage", "/settings/look",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"
