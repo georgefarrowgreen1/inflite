@@ -118,7 +118,7 @@ struct OwnPages: View {
       .contentShape(Rectangle())
       .offset(x: -space.edges.leading, y: -space.edges.top)
       .gesture(pull)
-      .simultaneousGesture(pinch)
+      .gesture(pinch)
       .onChange(of: space.all, initial: true) { (_: CGSize, now: CGSize) in room = now }
   }
 
