@@ -35,7 +35,7 @@ final class TrailTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["today", "today-night", "today-free", "week", "weather", "weather-snow"] {
+    for name in ["today", "today-night", "today-free", "week", "weather", "weather-next", "weather-clear", "weather-snow"] {
       let at = try XCTUnwrap(Bundle(for: TrailTests.self).url(forResource: "paper-\(name)", withExtension: "json"), name)
       let paper = try Paper.read(try JSONSerialization.jsonObject(with: Data(contentsOf: at)))
       XCTAssertFalse(paper.hasMore, name)

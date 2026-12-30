@@ -130,7 +130,7 @@ private struct TrackShape: Shape {
 }
 
 /// A finger drawn across it: how far along it is, and nothing once it’s let go. The page still scrolls for one that goes up or down.
-private struct Slid: ViewModifier {
+struct Slid: ViewModifier {
   let moved: (CGFloat?) -> Void
   @State private var spot = SunSpot()
 

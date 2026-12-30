@@ -392,6 +392,35 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     state.camera = SceneSums.lifted(state.camera, ground: ground.at(state.camera.at.x, state.camera.at.z), level: state.level)
   }
 
+  // MARK: - Somewhere else, small
+
+  private var smalls: [(scene: Scene, image: UIImage)] = []
+
+  /// One picture of another place’s own weather, as it’d be here. It waits its turn: the live one always comes first. Nil when there’s none to be had.
+  func small(_ scene: Scene) async -> UIImage? {
+    // (long enough for the valley to have been made, when a page is opened at once)
+    for _ in 0..<60 {
+      if let had = smalls.first(where: { $0.scene == scene }) { return had.image }
+      if failed || Task.isCancelled { return nil }
+      if let renderer, !isAway, !finger, let made = await draw(scene, with: renderer) {
+        smalls.append((scene, made))
+        if smalls.count > 16 { smalls.removeFirst() }
+        return made
+      }
+      try? await Task.sleep(nanoseconds: 150_000_000)
+    }
+    return nil
+  }
+  private func draw(_ scene: Scene, with renderer: ValleyRenderer) async -> UIImage? {
+    var its = SceneSums.state(scene)
+    its.face = 1
+    its.camera = SceneSums.lifted(its.camera, ground: renderer.ground.at(its.camera.at.x, its.camera.at.z), level: its.level)
+    let shot = ValleyRenderer.Shot(across: 456, down: 456, scale: 1.25, rays: false)
+    return await withCheckedContinuation { (back: CheckedContinuation<UIImage?, Never>) in
+      if !renderer.small(its, shot, done: { back.resume(returning: $0) }) { back.resume(returning: nil) }
+    }
+  }
+
   // MARK: - Getting it ready
 
   private func load() {

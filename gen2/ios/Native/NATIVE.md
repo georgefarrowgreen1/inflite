@@ -158,6 +158,7 @@ Some pages lay out what they’re given by its `id`, so say it in this order, wi
 
 - **Today**: `title` and `says`; any `say` parts (a warning first); `arc`, the day’s things on the sun’s way; `next`, a list of one row, which the menu reads as well; `now`, its buttons; then everything under the first screen. Which of the arc’s own things is said as the sun’s dragged is the app’s choice (`Sums/ArcSums.swift`), and what’s said of each is the paper’s.
 - **Weather**: `title` is how warm it is (`10°`) and `says` what it’s doing. `say` parts come first, then `now`, then `hours`, whose `at` are the hours of `scene.hours`: pressing one, or drawing a finger over the lake, shows that hour’s own `temp` and `says`. Then `days:all`, and the rest.
+- **The weather a day at a time** (an app at 5, `skied()`; one before that has the page above): `warned` (each warning once, as a button), any `say`, then `sky`: the days, and the hours of the one in `on`. Another day pressed is `{id: 'day', value: its date}`, and the paper that follows is about that day: `title`, `says`, `sky`, and every tile. `sky.at`, `nights` and each hour’s `at` go on past 24 for the days after today, as `scene.hours` do. Then `dials` (`wear`, `detail`, `usual`, `map`) and `places`, a `lakes`. It’s white over the lake whatever the hour, and anywhere of theirs is drawn as well as home.
 - **One route**: the map (`ground:map`), `figures`, `go` (its buttons), then `along` (what’s on the way, by how far along). An app before 4 has the map under the buttons.
 - **Ask**: `openers`, `then` (what else could be asked) and the act `new`. **A chat**: `who` and `add`. There’s no menu over a conversation.
 - **Settings**: a row’s group is what’s before the `:` in its part’s `id`.
@@ -169,7 +170,7 @@ Every page finds `Native` as `@EnvironmentObject var native: Native`, (and `Stag
 
 ## 4. Seeing it
 
-`-IFGallery <name>` (a Debug build only) opens the app on `Fixtures/papers/paper-<name>.json`, one `Paper`, with no web page and nobody signed in. One or more for each path, all made up, by whoever draws the page. The Mac check takes a picture of each, light and dark.
+`-IFDown <points>` and `-IFOpen <tile>` go with `-IFGallery weather` for the pictures further down. `-IFGallery <name>` (a Debug build only) opens the app on `Fixtures/papers/paper-<name>.json`, one `Paper`, with no web page and nobody signed in. One or more for each path, all made up, by whoever draws the page. The Mac check takes a picture of each, light and dark.
 
 ## Staying fast
 

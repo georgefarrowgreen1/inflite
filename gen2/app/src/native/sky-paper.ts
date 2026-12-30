@@ -1,6 +1,6 @@
 // The weather a day at a time, for the app to draw: the days, the hours of the one that's picked, and what's worth a picture of its own about it.
 // Every figure's from the forecast that's on the page, and every sentence is one the web's page says of it, or a shorter one. Pure.
-import { airSays, airWord, chanceOf, dampWord, far, glyphFor, inSpeed, modelsSay, moonAt, moonOn, pressure, rainSays, seenWord, speed, sureWord, trendWord, uvSays, uvWord, warmth, waves, wayOf, wet, windSays, type Day, type Fcast, type Hour, type Units } from '../parts/sky.ts';
+import { airSays, airWord, chanceOf, dampWord, far, glyphFor, inSpeed, lower, modelsSay, moonAt, moonOn, pressure, rainSays, seenWord, speed, sureWord, trendWord, uvSays, uvWord, warmth, waves, wayOf, wet, windSays, type Day, type Fcast, type Hour, type Units } from '../parts/sky.ts';
 import { wearAt } from '../parts/weather/tips.ts';
 import { DAY, HOUR, addDays, cap, dayAt, daysFrom, instantOn, lengthName, listOf, timeAt, weekdayName } from '../parts/words.ts';
 import { usualSays, type More } from '../screens/weather/outings.ts';
@@ -18,6 +18,8 @@ const heat = (t: number) => within((t + 5) / 35), short = (day: string, today: s
 /** A figure by itself, and what it's in: "14 km/h" is two. */
 const apart = (said: string): [string, string] => { const i = said.indexOf(' '); return i < 0 ? [said, ''] : [said.slice(0, i), said.slice(i + 1)]; };
 
+/** How windy that is to be out in, in two words. */
+const windWord = (kmh: number) => kmh < 5 ? 'hardly any wind' : kmh < 20 ? 'light wind' : kmh < 39 ? 'a fair wind' : kmh < 62 ? 'strong wind' : 'a gale';
 /** The day that's asked for, or today where it isn't one there's a forecast for. */
 export const dayOf = (f: Fcast, asked: string | null, now: number): string => { const today = dayAt(f.zone, now); return asked && f.days.some((d) => d.date === asked) ? asked : today; };
 /** Its hours as far as they're known: all of them once they've come, and until then what the next two days have of it. */
@@ -30,7 +32,7 @@ export function skyPart(p: Picked): Extract<Part, { k: 'sky' }> {
   const late = isToday && sunset !== undefined && at(new Date(now).toISOString()) >= sunset, all = hoursIn(p), first = all[0] ? at(all[0].at) : 0, from = Math.max(n * 24 + (late ? 12 : 0), first), shown = all.filter((h) => { const t = at(h.at); return t >= from && t <= Math.max(n * 24 + 24, Math.min(from + 24, late ? 36 : isToday ? 48 : n * 24 + 24)); }), some = shown.length > 2 ? shown : [];
   const temps = some.map((h) => h.temp), lo = Math.min(...temps), hi = Math.max(...temps), room = Math.max(6, hi - lo), under = (lo + hi - room) / 2, rain = Math.max(2, ...some.map((h) => h.mm)), wind = Math.max(20, ...some.map((h) => Math.max(h.wind, h.gust ?? 0)));
   const hours = some.map((h): SkyHour => ({ at: at(h.at), time: h.time, temp: warmth(h.temp, u), word: h.label, t: within((h.temp - under) / room), warm: heat(h.temp), r: within(h.mm / rain), w: within(h.wind / wind), ...(h.gust === undefined ? {} : { g: within(h.gust / wind) }),
-    says: { temp: `${warmth(h.temp, u)}${warmth(feels(h), u) === warmth(h.temp, u) ? '' : `, feels like ${warmth(feels(h), u)}`}. ${h.label}.`, rain: `${rainSays(h, u)}.`, wind: `${windSays(h, u)}.` } }));
+    says: { temp: `${warmth(h.temp, u)} and ${h.mm > 0 ? `${lower(h.label)}, ${wet(h.mm, u)}` : `${['fog', 'snow', 'storm'].includes(h.sky) ? lower(h.label) : 'dry'}, ${windWord(h.wind)}`}.`, rain: `${rainSays(h, u)}.`, wind: `${windSays(h, u)}.` } }));
   const begins = hours[0]?.at ?? 0, ends = hours.at(-1)?.at ?? 0, nights = hours.length && light.length ? dark(light, begins, ends) : [];
   // another day's looked at when most is falling in its daylight, or at midday when it's dry
   const lit = light.find(([a]) => a >= n * 24 && a < n * 24 + 24), worst = some.filter((h) => { const t = at(h.at); return h.mm > 0 && h.rain && (!lit || t >= lit[0] && t <= lit[1]); }).sort((a, b) => b.mm - a.mm)[0], look = isToday ? undefined : worst ? at(worst.at) : n * 24 + 13;

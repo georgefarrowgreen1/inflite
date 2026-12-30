@@ -36,7 +36,7 @@ private struct PartOfPages: View {
     case .peaks(let p): PeaksPartView(p)
     case .talk(let p): TalkPartView(p)
     case .field(let p): FieldPartView(p, id: part.id)
-    case .month, .hills, .blocks, .beat, .dots, .track: PartOfWhole(part: part)
+    case .month, .hills, .blocks, .beat, .dots, .track, .dials, .lakes: PartOfWhole(part: part)
     default: ReadPartView(part: part)
     }
   }
@@ -53,6 +53,8 @@ private struct PartOfWhole: View {
     case .beat(let p): BeatPartView(p)
     case .dots(let p): DotsPartView(p)
     case .track(let p): TrackPartView(p, id: part.id)
+    case .dials(let p): DialsPartView(p)
+    case .lakes(let p): LakesPartView(p)
     default: EmptyView()
     }
   }

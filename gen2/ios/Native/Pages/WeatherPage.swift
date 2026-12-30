@@ -124,7 +124,7 @@ struct WeatherPage: View {
 }
 
 /// How warm it is, as large as it goes, with what it’s doing under it. A title that’s words and not a figure is a title.
-private struct HeatHead: View {
+struct HeatHead: View {
   let title: String
   let says: String?
   let line: String?

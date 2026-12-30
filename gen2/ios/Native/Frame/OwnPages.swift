@@ -68,14 +68,15 @@ struct OwnPages: View {
   private var paper: Paper? { native.papers[front] }
   private func look(_ path: String) -> Paper.Look { native.papers[path]?.look ?? (path == "/" || path.hasPrefix("/day/") || path == "/weather" || path == "/ask" || path.hasPrefix("/astra") ? .full : .plain) }
   private func isFull(_ path: String) -> Bool { look(path) == .full }
+  private func isSky(_ path: String) -> Bool { path == "/weather" && native.papers[path]?.isSky == true }
   /// Not over a conversation, whose own box is at the foot.
   private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) }
   // (a ride’s left by its own button: a slip of the hand would stop it. While it’s being set up there’s nothing to stop)
   private var isRiding: Bool { front == "/astra/ride" && look(front) == .full }
   /// Over the lake a page is light by day and dark otherwise. Any other goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
-    // (Ask dims the lake, whatever the hour)
-    if path == "/ask" { return .dark }
+    // (Ask dims the lake, whatever the hour, and the weather’s cards are the colour of the sky)
+    if path == "/ask" || isSky(path) { return .dark }
     guard isFull(path) else { return scheme }
     let isBright = SceneSums.isBright(native.papers[path]?.scene ?? heldScene)
     return (path == front ? isLit ?? isBright : isBright) ? .light : .dark
@@ -156,6 +157,7 @@ struct OwnPages: View {
     let ground = Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: rests)
     return HeldPage(hand: lake.hand ?? .whole(space.all), depth: lake.depth, room: space.all, from: lake.from, ground: ground, inside: EmptyView())
       .environment(\.colorScheme, tone(lake.id ?? front))
+      .environment(\.overSky, isSky(lake.id ?? front))
       .opacity(lake.seen)
       .zIndex(Double(lake.at * 2 - 1))
   }
@@ -167,6 +169,7 @@ struct OwnPages: View {
       .offset(x: layer.slid * space.all.width)
       .opacity(layer.seen)
       .environment(\.colorScheme, tone(layer.id))
+      .environment(\.overSky, isSky(layer.id))
       .allowsHitTesting(isFront && held == nil)
       .accessibilityHidden(!isFront)
       .accessibilitySortPriority(2)
@@ -544,14 +547,15 @@ private struct TopBar: View {
   private var veil: Double { isFront ? stage.veil : 0 }
   /// A picture’s behind it, so it’s white on glass.
   private var isHero: Bool { isFront && stage.hero && veil < 0.6 }
-  private var named: Bool { !isFull && veil > 0.55 }
+  private var isSky: Bool { paper?.isSky == true }
+  private var named: Bool { (!isFull || isSky) && veil > 0.55 }
   private var isChat: Bool { paper.map { NativePaths.isChat($0.at) } ?? false }
 
   var body: some View {
     ZStack(alignment: .top) {
       if let paper {
         if isChat { ChatTop(paper: paper) } else {
-          Text(paper.title)
+          Text(isSky ? [paper.title, paper.says ?? ""].joined(separator: " ") : paper.title)
             .font(.body.weight(.semibold))
             .lineLimit(1)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)

@@ -74,6 +74,8 @@ extension EnvironmentValues {
   @Entry var onCard: Bool = false
   /// How much of the screen’s left to the picture, between a page’s title and what’s under it.
   @Entry var skyRoom: CGFloat = 0.26
+  /// It’s the weather, a day at a time: what’s behind words is the colour of the sky, and never grey.
+  @Entry var overSky: Bool = false
   /// Rows that open something end in a small arrow, where there’s nothing else at their end.
   @Entry var arrows: Bool = false
 }

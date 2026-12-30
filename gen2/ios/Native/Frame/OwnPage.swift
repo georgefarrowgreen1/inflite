@@ -11,7 +11,7 @@ struct OwnPage: View, Equatable {
     switch paper.at {
     case "/": if isOver { TodayPage(paper) } else { PaperPage(paper) }
     case "/week": WeekPage(paper)
-    case "/weather": if isOver { WeatherPage(paper) } else { PaperPage(paper) }
+    case "/weather": if isOver && paper.isSky { SkyPage(paper) } else if isOver { WeatherPage(paper) } else { PaperPage(paper) }
     case "/ask": AskPage(paper)
     case "/astra", "/astra/ride": AstraPage(paper)
     default: OwnPageMore(paper: paper)

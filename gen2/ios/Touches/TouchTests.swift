@@ -157,6 +157,34 @@ import XCTest
     XCTAssertTrue(says("press done:t1") || says("press later:t1"), told)
   }
 
+  /// A day’s pressed, the hours are slid along, and a tile opens all of itself.
+  func testTheWeatherIsLookedAbout() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "weather"]
+    app.launch()
+    let line = app.descendants(matching: .any)["ribbon"].firstMatch
+    XCTAssertTrue(line.waitForExistence(timeout: 20))
+    XCTAssertTrue((line.value as? String)?.hasPrefix("Now") == true, "\(line.value ?? "")")
+    let from = line.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)), to = line.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4))
+    from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertTrue((line.value as? String)?.hasPrefix("Now") == false, "it didn’t slide")
+    app.buttons["Now"].firstMatch.tap()
+    XCTAssertTrue((line.value as? String)?.hasPrefix("Now") == true, "it didn’t come back to now")
+    app.buttons["day:2026-12-17"].firstMatch.tap()
+    XCTAssertTrue(says("press day 2026-12-17"), told)
+    let wind = app.buttons["dial:wind"].firstMatch
+    for _ in 0..<5 where !(wind.exists && wind.isHittable && wind.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: .slow) }
+    wind.tap()
+    let close = app.buttons["Close"].firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: 5), "the wind didn’t open")
+    close.tap()
+    XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+    let place = app.buttons["Leeds"].firstMatch
+    for _ in 0..<9 where !(place.exists && place.isHittable && place.frame.maxY < app.frame.height * 0.86) { app.swipeUp(velocity: .slow) }
+    place.tap()
+    XCTAssertTrue(says("go /weather?place=itm_1"), told)
+  }
+
   func testTheSunIsMoved() {
     let sun = app.sliders["Time of day"].exists ? app.sliders["Time of day"] : app.descendants(matching: .any)["Time of day"]
     XCTAssertTrue(sun.waitForExistence(timeout: 5))

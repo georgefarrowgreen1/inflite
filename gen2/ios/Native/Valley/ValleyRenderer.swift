@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Metal
 import QuartzCore
 
@@ -403,6 +404,33 @@ final class ValleyRenderer {
       if next { sheets.ask() }
     }
     return true
+  }
+
+  /// Draws one small picture to keep, without waiting for it: `done` has it on whatever thread the GPU’s finished on. False if it can’t just now.
+  func small(_ s: ValleyState, _ shot: Shot, done: @escaping @Sendable (UIImage?) -> Void) -> Bool {
+    guard gate.wait(timeout: .now()) == .success else { return false }
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.colourFormat, width: shot.across, height: shot.down, mipmapped: false)
+    d.usage = .renderTarget
+    d.storageMode = .shared
+    guard let to = device.makeTexture(descriptor: d), let buffer = begin(s, shot) else {
+      gate.signal()
+      return false
+    }
+    finish(buffer, shot, onto: to)
+    buffer.addCompletedHandler { its in done(its.status == .completed ? Self.image(to) : nil) }
+    buffer.commit()
+    return true
+  }
+  private static func image(_ from: MTLTexture) -> UIImage? {
+    let row = from.width * 4
+    var bytes = Data(count: row * from.height)
+    bytes.withUnsafeMutableBytes { raw in
+      if let base = raw.baseAddress { from.getBytes(base, bytesPerRow: row, from: MTLRegionMake2D(0, 0, from.width, from.height), mipmapLevel: 0) }
+    }
+    guard let given = CGDataProvider(data: bytes as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    let kind = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    return CGImage(width: from.width, height: from.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: space, bitmapInfo: kind, provider: given, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+      .map { UIImage(cgImage: $0) }
   }
 
   /// Draws a picture to keep: blue, green, red and nothing for each pixel, from the top. For the tests; it waits. `times` lets traced shadows settle.

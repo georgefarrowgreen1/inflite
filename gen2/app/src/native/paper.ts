@@ -131,7 +131,7 @@ export type Dial = { id: string; title: string; detail?: string; /** all of it, 
   | { d: 'words'; value: string; glyph: string }
   | { d: 'tide'; tides: { at: number; time: string; high: boolean }[]; now?: number; note: string }
   | { d: 'range'; value: string; low: string; high: string; usual: string; its: string; /** 0 to 1 along it */ from: number; to: number; at: number }
-  | { d: 'map'; at: Spot });
+  | { d: 'map'; spot: Spot });
 /** The sort of thing a mark's for, which has its own colour in the app. */
 export type Mark = 'event' | 'task' | 'train' | 'person' | 'trip' | 'other';
 /** (4) What a page about one thing begins with, up behind the clock: a colour of its own, a picture, a route's shape, a face. */

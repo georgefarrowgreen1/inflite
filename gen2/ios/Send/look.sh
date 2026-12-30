@@ -41,6 +41,11 @@ for theme in light dark; do
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
+# The weather further down, and what its tiles open
+xcrun simctl ui "$phone" appearance light
+for one in "tiles weather -IFDown 640" "more weather -IFDown 1350" "places weather -IFDown 9000" "next-tiles weather-next -IFDown 640" "wind weather -IFOpen wind" "moon weather -IFOpen moon" "rain weather-next -IFOpen rain"; do
+  set -- $one; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$2" "$3" "$4" > /dev/null; sleep 11; xcrun simctl io "$phone" screenshot --type=jpeg "$out/sky-$1.jpg" > /dev/null 2>&1
+done
 # The largest words an iPhone has, on the pages with the most on them
 xcrun simctl ui "$phone" appearance light; xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 for name in today people chat money astra astra-ride weather sign-in; do

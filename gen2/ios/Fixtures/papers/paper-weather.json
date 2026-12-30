@@ -902,7 +902,7 @@
      "w": 0.222,
      "g": 0.509,
      "says": {
-      "temp": "5°, feels like 2°. Overcast.",
+      "temp": "5° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "6 km/h from the south-west, gusts of 14 km/h."
      }
@@ -918,7 +918,7 @@
      "w": 0.214,
      "g": 0.5,
      "says": {
-      "temp": "5°, feels like 2°. Overcast.",
+      "temp": "5° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "6 km/h from the south-west, gusts of 14 km/h."
      }
@@ -934,7 +934,7 @@
      "w": 0.222,
      "g": 0.509,
      "says": {
-      "temp": "5°, feels like 1°. Overcast.",
+      "temp": "5° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "6 km/h from the south-west, gusts of 14 km/h."
      }
@@ -950,7 +950,7 @@
      "w": 0.243,
      "g": 0.533,
      "says": {
-      "temp": "4°, feels like 1°. Overcast.",
+      "temp": "4° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "7 km/h from the south-west, gusts of 15 km/h."
      }
@@ -966,7 +966,7 @@
      "w": 0.277,
      "g": 0.573,
      "says": {
-      "temp": "4°, feels like 1°. Overcast.",
+      "temp": "4° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "8 km/h from the south-west, gusts of 16 km/h."
      }
@@ -982,7 +982,7 @@
      "w": 0.321,
      "g": 0.625,
      "says": {
-      "temp": "4°, feels like 1°. Overcast.",
+      "temp": "4° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "9 km/h from the south-west, gusts of 18 km/h."
      }
@@ -998,7 +998,7 @@
      "w": 0.373,
      "g": 0.685,
      "says": {
-      "temp": "4°, feels like 1°. Overcast.",
+      "temp": "4° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "10 km/h from the south-west, gusts of 19 km/h."
      }
@@ -1014,7 +1014,7 @@
      "w": 0.429,
      "g": 0.75,
      "says": {
-      "temp": "4°, feels like 1°. Overcast.",
+      "temp": "4° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "12 km/h from the south-west, gusts of 21 km/h."
      }
@@ -1030,7 +1030,7 @@
      "w": 0.484,
      "g": 0.815,
      "says": {
-      "temp": "5°, feels like 2°. Overcast.",
+      "temp": "5° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "14 km/h from the south-west, gusts of 23 km/h."
      }
@@ -1046,7 +1046,7 @@
      "w": 0.536,
      "g": 0.875,
      "says": {
-      "temp": "7°, feels like 3°. Overcast.",
+      "temp": "7° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "15 km/h from the south-west, gusts of 25 km/h."
      }
@@ -1062,7 +1062,7 @@
      "w": 0.58,
      "g": 0.927,
      "says": {
-      "temp": "8°, feels like 5°. Overcast.",
+      "temp": "8° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "16 km/h from the south-west, gusts of 26 km/h."
      }
@@ -1078,7 +1078,7 @@
      "w": 0.614,
      "g": 0.967,
      "says": {
-      "temp": "9°, feels like 6°. Overcast.",
+      "temp": "9° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "17 km/h from the south-west, gusts of 27 km/h."
      }
@@ -1094,7 +1094,7 @@
      "w": 0.636,
      "g": 0.991,
      "says": {
-      "temp": "10°, feels like 6°. Overcast.",
+      "temp": "10° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "18 km/h from the south-west, gusts of 28 km/h."
      }
@@ -1110,7 +1110,7 @@
      "w": 0.643,
      "g": 1,
      "says": {
-      "temp": "10°, feels like 7°. Overcast.",
+      "temp": "10° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "18 km/h from the south-west, gusts of 28 km/h."
      }
@@ -1126,7 +1126,7 @@
      "w": 0.636,
      "g": 0.991,
      "says": {
-      "temp": "9°, feels like 6°. Overcast.",
+      "temp": "9° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "18 km/h from the south-west, gusts of 28 km/h."
      }
@@ -1142,7 +1142,7 @@
      "w": 0.614,
      "g": 0.967,
      "says": {
-      "temp": "9°, feels like 5°. Overcast.",
+      "temp": "9° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "17 km/h from the south-west, gusts of 27 km/h."
      }
@@ -1158,7 +1158,7 @@
      "w": 0.58,
      "g": 0.927,
      "says": {
-      "temp": "8°, feels like 4°. Overcast.",
+      "temp": "8° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "16 km/h from the south-west, gusts of 26 km/h."
      }
@@ -1174,7 +1174,7 @@
      "w": 0.536,
      "g": 0.875,
      "says": {
-      "temp": "7°, feels like 4°. Overcast.",
+      "temp": "7° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "15 km/h from the south-west, gusts of 25 km/h."
      }
@@ -1190,7 +1190,7 @@
      "w": 0.484,
      "g": 0.815,
      "says": {
-      "temp": "7°, feels like 3°. Overcast.",
+      "temp": "7° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "14 km/h from the south-west, gusts of 23 km/h."
      }
@@ -1206,7 +1206,7 @@
      "w": 0.429,
      "g": 0.75,
      "says": {
-      "temp": "7°, feels like 3°. Overcast.",
+      "temp": "7° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "12 km/h from the south-west, gusts of 21 km/h."
      }
@@ -1222,7 +1222,7 @@
      "w": 0.373,
      "g": 0.685,
      "says": {
-      "temp": "6°, feels like 3°. Overcast.",
+      "temp": "6° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "10 km/h from the south-west, gusts of 19 km/h."
      }
@@ -1238,7 +1238,7 @@
      "w": 0.321,
      "g": 0.625,
      "says": {
-      "temp": "6°, feels like 3°. Overcast.",
+      "temp": "6° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "9 km/h from the south-west, gusts of 18 km/h."
      }
@@ -1254,7 +1254,7 @@
      "w": 0.277,
      "g": 0.573,
      "says": {
-      "temp": "6°, feels like 2°. Overcast.",
+      "temp": "6° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "8 km/h from the south-west, gusts of 16 km/h."
      }
@@ -1270,7 +1270,7 @@
      "w": 0.243,
      "g": 0.533,
      "says": {
-      "temp": "5°, feels like 2°. Overcast.",
+      "temp": "5° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "7 km/h from the south-west, gusts of 15 km/h."
      }
@@ -1286,7 +1286,7 @@
      "w": 0.222,
      "g": 0.509,
      "says": {
-      "temp": "5°, feels like 0°. Partly cloudy.",
+      "temp": "5° and dry, light wind.",
       "rain": "Dry, 5% chance of rain.",
       "wind": "6 km/h from the south-west, gusts of 14 km/h."
      }
@@ -1341,7 +1341,7 @@
      "title": "Rain map",
      "detail": "Where it’s raining, now and soon",
      "says": "Rain map. Where it’s raining, now and soon.",
-     "at": [
+     "spot": [
       54.49,
       -0.61
      ],

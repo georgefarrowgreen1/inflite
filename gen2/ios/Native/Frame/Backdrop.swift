@@ -69,9 +69,11 @@ private struct Frost: View {
   @Environment(\.accessibilityReduceTransparency) private var solid
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.overSky) private var overSky
 
   private var tint: LinearGradient {
-    scheme == .dark
+    if overSky { return LinearGradient(colors: [SkyInk.night.opacity(0.16), SkyInk.night.opacity(0.4)], startPoint: .top, endPoint: .bottom) }
+    return scheme == .dark
       ? LinearGradient(colors: [Color(red: 0.06, green: 0.06, blue: 0.14).opacity(0.3), Color(red: 0.035, green: 0.035, blue: 0.08).opacity(0.72)], startPoint: .top, endPoint: .bottom)
       : LinearGradient(colors: [Color.white.opacity(0.3), Color(red: 0.95, green: 0.95, blue: 0.97).opacity(0.72)], startPoint: .top, endPoint: .bottom)
   }

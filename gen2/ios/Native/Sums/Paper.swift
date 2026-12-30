@@ -601,6 +601,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case head(HeadPart), input(InputPart), pick(PickPart), slide(SlidePart), note(NotePart), none(NonePart), going(GoingPart), code(CodePart)
     case month(MonthPart), hills(HillsPart), blocks(BlocksPart), beat(BeatPart), dots(DotsPart), track(TrackPart)
     case fold(FoldPart), card(CardPart), image(ImagePart), drawn(DrawnPart), write(WritePart), people(PeoplePart), chart(ChartPart), model(ModelPart)
+    case sky(SkyPart), dials(DialsPart), lakes(LakesPart)
   }
   let id: String
   let what: What
@@ -668,6 +669,9 @@ struct Part: Decodable, Equatable, Identifiable {
     case "beat": return .beat(try BeatPart(from: decoder))
     case "dots": return .dots(try DotsPart(from: decoder))
     case "track": return .track(try TrackPart(from: decoder))
+    case "sky": return .sky(try SkyPart(from: decoder))
+    case "dials": return .dials(try DialsPart(from: decoder))
+    case "lakes": return .lakes(try LakesPart(from: decoder))
     default: return .other
     }
   }
@@ -701,6 +705,9 @@ struct Paper: Decodable, Equatable {
 
   /// Whether any of it is a kind this app can’t draw.
   var hasMore: Bool { parts.contains { $0.what == .other } }
+
+  /// The weather, a day at a time: white over the lake, whatever the hour.
+  var isSky: Bool { parts.contains { if case .sky = $0.what { true } else { false } } }
 
   static func read(_ json: Any) throws -> Paper {
     guard JSONSerialization.isValidJSONObject(json) else { throw BridgeCode.wrong }

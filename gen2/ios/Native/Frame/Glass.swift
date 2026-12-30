@@ -64,11 +64,13 @@ private struct CardBack: ViewModifier {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.overSky) private var overSky
 
   /// On a page it’s Apple’s own card. Over the lake it’s deep enough for the smallest words to be read over snow and dark water alike.
   private var back: Color {
     if look != .full { return Room.paper }
     if solid || contrast == .increased { return Look.surface }
+    if overSky { return SkyInk.card }
     return scheme == .dark ? Color(red: 0.094, green: 0.078, blue: 0.165).opacity(0.62) : Color.white.opacity(0.76)
   }
 
