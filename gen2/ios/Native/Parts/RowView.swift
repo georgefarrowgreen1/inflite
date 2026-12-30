@@ -63,6 +63,9 @@ struct RowView: View {
   private var under: [Act] { (row.acts ?? []).filter { $0.small != true } }
 
   var body: some View {
+    #if DEBUG
+      let _ = Strain.row()
+    #endif
     all
       .opacity(isPast ? 0.62 : 1)
       .offset(x: pulled)

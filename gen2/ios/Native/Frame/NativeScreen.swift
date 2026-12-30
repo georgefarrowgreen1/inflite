@@ -144,6 +144,9 @@ private struct GalleryScreen: View {
       for other in Gallery.others { native.take(other) }
       isReady = true
     }
+    #if DEBUG
+      .task { if Strain.isOn { await Strain.run() } }
+    #endif
   }
 }
 

@@ -15,13 +15,19 @@ tests() { # NAME WHICH
     -derivedDataPath "$made" -only-testing:"$2" CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
   grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
 }
+[[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
 tests tests InFliteTests || bad=1
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
 codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
 tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
+}
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+# How much work the pages are (Native/Frame/Strain.swift)
+( xcrun simctl launch --terminate-running-process --console-pty "$phone" "$id" -IFGallery all -IFStrain 1 > "$out/strain.txt" 2>&1 & echo $! > "$RUNNER_TEMP/strain" )
+for n in $(seq 1 40); do grep -q "STRAIN done" "$out/strain.txt" && break; sleep 2; done; grep "STRAIN" "$out/strain.txt" || { echo "STRAIN said nothing"; tail -5 "$out/strain.txt" | cut -c1-200; }; kill "$(cat "$RUNNER_TEMP/strain")" 2> /dev/null
+[[ "${GITHUB_REF_NAME:-}" == *strain* ]] && exit 0
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
