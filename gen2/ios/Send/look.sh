@@ -15,15 +15,20 @@ tests() { # NAME WHICH
     -derivedDataPath "$made" -only-testing:"$2" CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
   grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
 }
+# (a branch with `quick` in its name: what's worked out, and the pages in Send/new.txt only, light and dark. For a first look at new ones; a release has all of it)
+quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
 tests tests InFliteTests || bad=1
+[ -n "$quick" ] || {
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
 codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
 tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
 }
+}
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+[ -n "$quick" ] || {
 # How much work the pages are (Native/Frame/Strain.swift)
 its="$(xcrun simctl get_app_container "$phone" "$id" data)/Documents/strain.txt"; rm -f "$its"
 went=$(xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery all -IFStrain 1) || echo "STRAIN: it wouldn't open"
@@ -31,16 +36,19 @@ went=$(xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] && { for n in $(seq 1 60); do grep -q "STRAIN news" "$its" 2> /dev/null && break; sleep 0.5; done; sample "${went##* }" 8 2 -mayDie -file "$out/sample.txt" > /dev/null 2>&1; python3 Send/where.py "$out/sample.txt"; }
 for n in $(seq 1 100); do grep -q "STRAIN done" "$its" 2> /dev/null && break; sleep 2; done; cat "$its" 2> /dev/null || { echo "STRAIN said nothing"; xcrun simctl spawn "$phone" launchctl list | grep "$id" || echo "the app stopped"; }
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] && exit 0
+}
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
-    [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
+    [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
+    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
     case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (all of the list first: grep stopping early would look like the app had)
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
+[ -n "$quick" ] || {
 # The weather further down, and what its tiles open
 xcrun simctl ui "$phone" appearance light
 for one in "tiles weather -IFDown 640" "more weather -IFDown 1350" "places weather -IFDown 9000" "next-tiles weather-next -IFDown 640" "wind weather -IFOpen wind" "moon weather -IFOpen moon" "rain weather-next -IFOpen rain" "ride-figures ride-on -IFOpen figures" "ride-locked ride-on -IFOpen lock" "ride-more ride-on -IFOpen more"; do
@@ -54,6 +62,7 @@ for name in today people chat money astra astra-ride weather sign-in ride-on rid
   sleep 4; pid=$(pgrep -nx InFlite); busy=$(ps -o %cpu= -p "${pid:-0}" | cut -d. -f1 | tr -d ' ')
   [ "${busy:-0}" -gt 80 ] && { echo "$name at the largest size: busy ($busy%)"; sample "$pid" 2 -file "$out/$name-busy.txt" > /dev/null 2>&1; sed -n '/Call graph/,$p' "$out/$name-busy.txt" | head -150 | cut -c1-240 | sed 's/^/BUSY /'; }
 done
+}
 # Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact
 sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
 import json,sys

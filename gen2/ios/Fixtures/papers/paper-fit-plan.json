@@ -1,0 +1,680 @@
+{
+ "at": "/fitness/plan",
+ "title": "Build, week three",
+ "says": "1 h 14 done, 5 h 54 to come",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "change",
+   "label": "Change your plan",
+   "glyph": "edit",
+   "acts": [
+    {
+     "id": "change:week",
+     "label": "Change your week",
+     "glyph": "edit",
+     "href": "/fitness/plan/new"
+    },
+    {
+     "id": "month",
+     "label": "See the month",
+     "glyph": "calendar",
+     "href": "/fitness/plan?as=month"
+    },
+    {
+     "id": "workouts",
+     "label": "Workouts",
+     "glyph": "list",
+     "href": "/fitness/workouts"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill",
+     "glyph": "ill"
+    },
+    {
+     "id": "hurt",
+     "label": "Something hurts",
+     "glyph": "plaster"
+    },
+    {
+     "id": "away",
+     "label": "Time off",
+     "glyph": "trip"
+    },
+    {
+     "id": "end",
+     "label": "End this plan",
+     "glyph": "stop"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "days",
+   "k": "skyline",
+   "from": "2026-12-28",
+   "on": "2026-12-30",
+   "says": "Your week, a day at a time",
+   "days": [
+    {
+     "day": "2026-12-28",
+     "short": "M",
+     "name": "Monday, 28 December",
+     "says": "Monday: Easy round the lake, done",
+     "past": true,
+     "ticked": true,
+     "cards": [
+      {
+       "id": "itm_mon",
+       "title": "Easy round the lake",
+       "says": "16:00, 1 h 14 min, load 61",
+       "glyph": "bike",
+       "state": "done",
+       "bits": [
+        [
+         45,
+         0.2,
+         1
+        ]
+       ],
+       "href": "/fitness/activities/itm_mon",
+       "note": "Planned as Recovery spin. 29 minutes longer than planned."
+      }
+     ],
+     "none": "Nothing recorded"
+    },
+    {
+     "day": "2026-12-29",
+     "short": "T",
+     "name": "Tuesday, 29 December",
+     "says": "Tuesday: Core for cyclists, not done",
+     "past": true,
+     "cards": [
+      {
+       "id": "s_tue",
+       "title": "Core for cyclists",
+       "says": "21 min",
+       "glyph": "fitness",
+       "state": "missed",
+       "bits": [
+        [
+         21,
+         0.34,
+         0
+        ]
+       ],
+       "href": "/fitness/session/s_tue",
+       "note": "Not done",
+       "acts": [
+        {
+         "id": "move:s_tue",
+         "label": "Move it",
+         "glyph": "calendar"
+        }
+       ],
+       "more": [
+        {
+         "id": "menu:s_tue:1",
+         "label": "Make it shorter"
+        },
+        {
+         "id": "menu:s_tue:2",
+         "label": "Rest instead"
+        },
+        {
+         "id": "menu:s_tue:3",
+         "label": "Send it"
+        },
+        {
+         "id": "menu:s_tue:4",
+         "label": "Do something else",
+         "href": "/fitness/workouts"
+        }
+       ]
+      }
+     ],
+     "none": "Nothing recorded"
+    },
+    {
+     "day": "2026-12-30",
+     "short": "W",
+     "name": "Today, 30 December",
+     "says": "Today: Sweet spot 3 × 12",
+     "today": true,
+     "cards": [
+      {
+       "id": "s_wed",
+       "title": "Sweet spot 3 × 12",
+       "says": "12:30, 1 h 9 min, load 72. Dry until three, with a light wind.",
+       "glyph": "bike",
+       "state": "ahead",
+       "bits": [
+        [
+         10,
+         0.34,
+         2
+        ],
+        [
+         12,
+         0.7,
+         4
+        ],
+        [
+         5,
+         0.34,
+         2
+        ],
+        [
+         12,
+         0.7,
+         4
+        ],
+        [
+         5,
+         0.34,
+         2
+        ],
+        [
+         12,
+         0.7,
+         4
+        ],
+        [
+         5,
+         0.34,
+         2
+        ],
+        [
+         8,
+         0.34,
+         2
+        ]
+       ],
+       "href": "/fitness/session/s_wed",
+       "note": "Two easy days, and you slept well.",
+       "carry": true,
+       "acts": [
+        {
+         "id": "start",
+         "label": "Start",
+         "href": "/fitness/record?session=s_wed",
+         "kind": "go",
+         "glyph": "play"
+        },
+        {
+         "id": "move:s_wed",
+         "label": "Move it",
+         "glyph": "calendar",
+         "small": true
+        },
+        {
+         "id": "off",
+         "label": "I’m not up to it",
+         "glyph": "ill",
+         "small": true,
+         "acts": [
+          {
+           "id": "ill",
+           "label": "I’m ill",
+           "glyph": "ill"
+          },
+          {
+           "id": "hurt",
+           "label": "Something hurts",
+           "glyph": "plaster"
+          },
+          {
+           "id": "away",
+           "label": "Time off",
+           "glyph": "trip"
+          }
+         ]
+        }
+       ],
+       "more": [
+        {
+         "id": "menu:s_wed:1",
+         "label": "Make it shorter"
+        },
+        {
+         "id": "menu:s_wed:2",
+         "label": "Rest instead"
+        },
+        {
+         "id": "menu:s_wed:3",
+         "label": "Send it"
+        },
+        {
+         "id": "menu:s_wed:4",
+         "label": "Do something else",
+         "href": "/fitness/workouts"
+        }
+       ]
+      }
+     ],
+     "none": "Rest"
+    },
+    {
+     "day": "2026-12-31",
+     "short": "T",
+     "name": "Thursday, 31 December",
+     "says": "Thursday: Rest",
+     "cards": [],
+     "none": "Rest"
+    },
+    {
+     "day": "2027-01-01",
+     "short": "F",
+     "name": "Friday, 1 January",
+     "says": "Friday: Easy run 40",
+     "cards": [
+      {
+       "id": "s_fri",
+       "title": "Easy run 40",
+       "says": "40 min, load 41",
+       "glyph": "shoes",
+       "state": "ahead",
+       "bits": [
+        [
+         40,
+         0.2,
+         1
+        ]
+       ],
+       "href": "/fitness/session/s_fri",
+       "carry": true,
+       "acts": [
+        {
+         "id": "move:s_fri",
+         "label": "Move it",
+         "glyph": "calendar"
+        }
+       ],
+       "more": [
+        {
+         "id": "menu:s_fri:1",
+         "label": "Make it shorter"
+        },
+        {
+         "id": "menu:s_fri:2",
+         "label": "Rest instead"
+        },
+        {
+         "id": "menu:s_fri:3",
+         "label": "Send it"
+        },
+        {
+         "id": "menu:s_fri:4",
+         "label": "Do something else",
+         "href": "/fitness/workouts"
+        }
+       ]
+      }
+     ],
+     "none": "Rest"
+    },
+    {
+     "day": "2027-01-02",
+     "short": "S",
+     "name": "Saturday, 2 January",
+     "says": "Saturday: VO₂ max 5 × 4",
+     "cards": [
+      {
+       "id": "s_sat",
+       "title": "VO₂ max 5 × 4",
+       "says": "09:00, 1 h 5 min, load 89",
+       "glyph": "bike",
+       "state": "ahead",
+       "bits": [
+        [
+         15,
+         0.34,
+         2
+        ],
+        [
+         4,
+         0.86,
+         5
+        ],
+        [
+         4,
+         0.2,
+         1
+        ],
+        [
+         4,
+         0.86,
+         5
+        ],
+        [
+         4,
+         0.2,
+         1
+        ],
+        [
+         4,
+         0.86,
+         5
+        ],
+        [
+         4,
+         0.2,
+         1
+        ],
+        [
+         4,
+         0.86,
+         5
+        ],
+        [
+         4,
+         0.2,
+         1
+        ],
+        [
+         4,
+         0.86,
+         5
+        ],
+        [
+         4,
+         0.2,
+         1
+        ],
+        [
+         10,
+         0.34,
+         2
+        ]
+       ],
+       "href": "/fitness/session/s_sat",
+       "carry": true,
+       "acts": [
+        {
+         "id": "move:s_sat",
+         "label": "Move it",
+         "glyph": "calendar"
+        }
+       ],
+       "more": [
+        {
+         "id": "menu:s_sat:1",
+         "label": "Make it shorter"
+        },
+        {
+         "id": "menu:s_sat:2",
+         "label": "Rest instead"
+        },
+        {
+         "id": "menu:s_sat:3",
+         "label": "Send it"
+        },
+        {
+         "id": "menu:s_sat:4",
+         "label": "Do something else",
+         "href": "/fitness/workouts"
+        }
+       ]
+      }
+     ],
+     "none": "Rest"
+    },
+    {
+     "day": "2027-01-03",
+     "short": "S",
+     "name": "Sunday, 3 January",
+     "says": "Sunday: Long ride 3 h",
+     "cards": [
+      {
+       "id": "s_sun",
+       "title": "Long ride 3 h",
+       "says": "09:00, 3 h, load 129",
+       "glyph": "bike",
+       "state": "ahead",
+       "bits": [
+        [
+         15,
+         0.34,
+         2
+        ],
+        [
+         150,
+         0.34,
+         2
+        ],
+        [
+         15,
+         0.2,
+         1
+        ]
+       ],
+       "href": "/fitness/session/s_sun",
+       "carry": true,
+       "acts": [
+        {
+         "id": "move:s_sun",
+         "label": "Move it",
+         "glyph": "calendar"
+        }
+       ],
+       "more": [
+        {
+         "id": "menu:s_sun:1",
+         "label": "Make it shorter"
+        },
+        {
+         "id": "menu:s_sun:2",
+         "label": "Rest instead"
+        },
+        {
+         "id": "menu:s_sun:3",
+         "label": "Send it"
+        },
+        {
+         "id": "menu:s_sun:4",
+         "label": "Do something else",
+         "href": "/fitness/workouts"
+        }
+       ]
+      }
+     ],
+     "none": "Rest"
+    }
+   ]
+  },
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "before",
+     "label": "The week before",
+     "glyph": "back",
+     "small": true
+    },
+    {
+     "id": "after",
+     "label": "The week after",
+     "glyph": "next",
+     "small": true
+    }
+   ]
+  },
+  {
+   "id": "week",
+   "k": "weeks",
+   "title": "The weeks to come",
+   "end": "Fells Century in ten weeks",
+   "says": "The weeks to come, up to Fells Century",
+   "on": 2,
+   "items": [
+    {
+     "from": "2026-12-14",
+     "label": "2 weeks ago",
+     "value": "6 h 20",
+     "is": "past",
+     "part": 0.62
+    },
+    {
+     "from": "2026-12-21",
+     "label": "Last week",
+     "value": "7 h 15",
+     "is": "past",
+     "part": 0.71
+    },
+    {
+     "from": "2026-12-28",
+     "label": "This week",
+     "value": "5 h 54",
+     "detail": "Building, 3rd of 4 weeks, two hard days",
+     "is": "now",
+     "part": 0.58
+    },
+    {
+     "from": "2027-01-04",
+     "label": "Next week",
+     "value": "About 5 h",
+     "detail": "An easier week",
+     "is": "ahead",
+     "part": 0.49
+    },
+    {
+     "from": "2027-01-11",
+     "label": "In 2 weeks",
+     "value": "About 7 h 30",
+     "detail": "Building, 3rd of 4 weeks",
+     "is": "ahead",
+     "part": 0.74
+    },
+    {
+     "from": "2027-01-18",
+     "label": "In 3 weeks",
+     "value": "About 8 h 15",
+     "detail": "Building, 4th of 4 weeks",
+     "is": "ahead",
+     "part": 0.81
+    },
+    {
+     "from": "2027-01-25",
+     "label": "In 4 weeks",
+     "value": "About 9 h",
+     "detail": "Building, 1st of 4 weeks",
+     "is": "ahead",
+     "part": 0.89
+    },
+    {
+     "from": "2027-02-01",
+     "label": "In 5 weeks",
+     "value": "About 5 h 35",
+     "detail": "An easier week",
+     "is": "ahead",
+     "part": 0.55
+    },
+    {
+     "from": "2027-02-08",
+     "label": "In 6 weeks",
+     "value": "About 8 h 25",
+     "detail": "Building, 3rd of 4 weeks",
+     "is": "ahead",
+     "part": 0.83
+    },
+    {
+     "from": "2027-02-15",
+     "label": "In 7 weeks",
+     "value": "About 9 h 25",
+     "detail": "Building, 4th of 4 weeks",
+     "is": "ahead",
+     "part": 0.93
+    },
+    {
+     "from": "2027-02-22",
+     "label": "In 8 weeks",
+     "value": "About 10 h 10",
+     "detail": "Building, 1st of 4 weeks",
+     "is": "ahead",
+     "part": 1
+    },
+    {
+     "from": "2027-03-01",
+     "label": "Week of 1 March",
+     "value": "About 6 h 30",
+     "detail": "Building, 2nd of 4 weeks",
+     "is": "ahead",
+     "part": 0.64
+    },
+    {
+     "from": "2027-03-08",
+     "label": "Week of 8 March",
+     "value": "About 5 h 45",
+     "detail": "Easing off",
+     "is": "ahead",
+     "flag": "Fells Century",
+     "part": 0.57
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "k": "list",
+   "rows": [
+    {
+     "id": "plan:name",
+     "title": "Rhythm",
+     "glyph": "calendar"
+    },
+    {
+     "id": "plan:race",
+     "title": "Fells Century",
+     "detail": "Friday 12 March, 72 days to go",
+     "glyph": "flag",
+     "href": "/fitness/races/rac_etape"
+    },
+    {
+     "id": "plan:fits:0",
+     "title": "Days you train",
+     "detail": "Tue, Wed, Thu, Sat, Sun"
+    },
+    {
+     "id": "plan:fits:1",
+     "title": "Hours a week",
+     "detail": "Up to 7 h"
+    },
+    {
+     "id": "plan:fits:2",
+     "title": "Aiming for",
+     "detail": "A bit of everything"
+    },
+    {
+     "id": "plan:fits:3",
+     "title": "As well as rides",
+     "detail": "Running"
+    }
+   ],
+   "title": "This plan",
+   "end": {
+    "id": "plan:change",
+    "label": "Change your week",
+    "href": "/fitness/plan/new"
+   }
+  },
+  {
+   "id": "changed",
+   "k": "list",
+   "rows": [
+    {
+     "id": "changed:0",
+     "title": "Moved Thursday’s ride to Wednesday, because Thursday is full.",
+     "detail": "Today",
+     "glyph": "repeat"
+    }
+   ],
+   "title": "What it has changed"
+  }
+ ]
+}

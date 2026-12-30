@@ -1,0 +1,168 @@
+{
+ "at": "/fitness/friends",
+ "title": "Saturday, three of you",
+ "says": "Saturday ride. From the bridge at 08:30",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "diary",
+   "label": "Your diary",
+   "glyph": "calendar",
+   "href": "/week"
+  },
+  {
+   "id": "share",
+   "label": "Share one of yours",
+   "glyph": "plus"
+  }
+ ],
+ "parts": [
+  {
+   "id": "next",
+   "k": "outing",
+   "href": "/item/itm_ride",
+   "says": "Saturday ride, with Tom and Priya, 62 km, 2 h 30 min",
+   "faces": [
+    {
+     "id": "acc_tom",
+     "name": "Tom"
+    },
+    {
+     "id": "acc_priya",
+     "name": "Priya"
+    },
+    {
+     "id": "acc_me",
+     "name": "You"
+    }
+   ],
+   "line": "_pskI~nqP}i@jCeh@zKwd@bT_`@r[eZhb@yS~g@gMll@aGto@sAtq@r@hr@nCvq@xDdp@pDpm@vBhj@Vpf@eBnb@qFj^aKnZcO`WiRfTiTbRyT|PsSvP{PlQoL`SyFpUc@tXbEl\\nLl`@nSnd@rYnh@r^`l@`b@|n@zc@bq@xc@dr@db@br@~^xp@vZfn@vUjj@jPhe@bK`_@rF~W~B`Pt@tG^?t@uG~BaPrF_XbKa_@jPie@vUkj@vZgn@~^yp@db@cr@xc@er@zc@cq@`b@}n@r^al@rYoh@nSod@nLm`@bEm\\c@uXyFqUoLaS{PmQsSwPyT}PiTcRiRgTcOaWaKoZqFk^eBob@Vqf@vBij@pDqm@xDep@nCwq@r@ir@sAuq@aGuo@gMml@yS_h@eZib@_`@s[wd@cTeh@{K}i@kC",
+   "pill": "62 km, 2 h 30 min",
+   "acts": [
+    {
+     "id": "yes",
+     "label": "You’re in",
+     "glyph": "check",
+     "kind": "go"
+    },
+    {
+     "id": "no",
+     "label": "Can’t"
+    }
+   ]
+  },
+  {
+   "id": "times",
+   "k": "say",
+   "text": "It’s one of two times that could suit. Open it to answer the others.",
+   "quiet": true
+  },
+  {
+   "id": "coming",
+   "k": "list",
+   "rows": [
+    {
+     "id": "coming:itm_run",
+     "title": "Tuesday run",
+     "detail": "Tuesday 5 January, 18:30, with Amir and Sam",
+     "glyph": "shoes",
+     "href": "/item/itm_run"
+    }
+   ],
+   "title": "Coming up"
+  },
+  {
+   "id": "shares",
+   "k": "shares",
+   "title": "Shared with you",
+   "items": [
+    {
+     "id": "spc_lot:itm_a",
+     "name": "Three tarns",
+     "who": {
+      "id": "acc_tom",
+      "name": "Tom"
+     },
+     "by": "Tom",
+     "when": "27 December",
+     "figures": "71 km, 3 h 10 min, 1,240 m",
+     "words": "Wind behind us all the way home.",
+     "shape": "M84 50L86 56L87 61L87 64L84 66L80 67L74 68L68 70L61 73L54 77L49 81L44 84L40 85L37 83L34 79L31 73L28 67L25 61L21 56L18 52L15 48L13 44L13 39L14 33L18 27L23 21L29 17L36 15L42 16L49 19L54 23L58 27L62 30L65 32L67 33L70 34L74 36L77 39L81 44L84 50",
+     "glyph": "bike",
+     "liked": "Priya said well done",
+     "like": {
+      "id": "like:spc_lot:itm_a",
+      "on": false,
+      "label": "Well done 1"
+     },
+     "talk": {
+      "id": "talk:spc_lot:itm_a",
+      "label": "2 comments"
+     }
+    },
+    {
+     "id": "spc_lot:itm_b",
+     "name": "Over the pass",
+     "who": {
+      "id": "acc_priya",
+      "name": "Priya"
+     },
+     "by": "Priya",
+     "when": "27 December",
+     "figures": "71 km, 3 h 10 min, 1,240 m",
+     "shape": "M84 50L88 56L89 60L88 63L84 64L78 66L71 70L64 76L58 82L53 87L49 88L45 85L39 79L33 73L26 68L19 65L14 63L11 62L11 58L14 53L18 47L23 42L26 38L29 37L30 35L31 32L33 27L36 21L42 15L48 12L55 13L61 18L65 24L68 30L69 34L70 36L72 37L75 40L79 44L84 50",
+     "glyph": "bike",
+     "like": {
+      "id": "like:spc_lot:itm_b",
+      "on": false,
+      "label": "Well done"
+     },
+     "talk": {
+      "id": "talk:spc_lot:itm_b",
+      "label": "Comment"
+     }
+    },
+    {
+     "id": "spc_lot:itm_c",
+     "name": "Lakeside run",
+     "who": {
+      "id": "acc_me",
+      "name": "You"
+     },
+     "by": "You",
+     "when": "27 December",
+     "figures": "9 km, 48 min",
+     "glyph": "shoes",
+     "liked": "Priya said well done",
+     "href": "/fitness/activities/itm_c",
+     "talk": {
+      "id": "talk:spc_lot:itm_c",
+      "label": "2 comments"
+     }
+    }
+   ],
+   "end": {
+    "id": "more",
+    "label": "Show more"
+   }
+  },
+  {
+   "id": "spaces",
+   "k": "list",
+   "rows": [
+    {
+     "id": "space:spc_lot",
+     "title": "The Sunday lot",
+     "detail": "Group. You, Tom and Priya",
+     "glyph": "people",
+     "href": "/fitness/friends/spc_lot"
+    }
+   ],
+   "title": "Your spaces"
+  }
+ ]
+}

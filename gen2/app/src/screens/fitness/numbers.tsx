@@ -32,7 +32,7 @@ function All({ of: d }: { of: Known }) {
     {missing.length > 0 && <div><Label>{known.length ? 'You could add' : 'Add what you know'}</Label><Rows>{missing.map((w) => <Row key={w} wrap title={`Add your ${midOf(w)}`} detail={whyOf(w)} onOpen={() => set(w)} />)}</Rows></div>}
     {open && <One key={open} what={open} of={d} onClose={() => set(null)} />}</>;
 }
-function One({ what, of: d, onClose }: { what: NumberName; of: Known; onClose: () => void }) {
+export function One({ what, of: d, onClose }: { what: NumberName; of: Known; onClose: () => void }) {
   const { today } = useNow(), entries = laid(d.entries, numbers.all.value), now = standing(entries, [], today).known.find((k) => k.what === what), [value, setValue] = useState(now ? typedOf(what, now.value) : ''), [day, setDay] = useState(today), [tried, tryIt] = useState(false), doing = useDoing();
   const wrong = { value: wrongIn(what, value), day: wrongDay(day, today) }, theirs = (f: 'value' | 'day') => tried && wrong[f] ? wrong[f] : doing.error?.field === f ? doing.error.message : undefined, r = redoneBy(what), until = wrong.day ? null : untilOf(entries, what, day);
   const touched = useRoute('fitness.activities', r && !wrong.day && online.value ? { query: { ...(r.sport ? { sport: r.sport } : {}), from: day, ...(until ? { to: until } : {}), limit: 1 } } : null);

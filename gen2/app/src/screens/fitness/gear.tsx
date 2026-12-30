@@ -10,7 +10,7 @@ import { at, go, useTitle, type ScreenProps } from '../../router.ts';
 import { Top } from './top.tsx';
 
 const LIST = '/fitness/gear', hrefOf = (g: Pick<Its, 'id'>) => `${LIST}/${encodeURIComponent(g.id)}`, useGear = () => useRoute('gear.list', {});
-const again = () => refresh((n) => n === 'gear.list' || n === 'fitness.activity' || n === 'fitness.activities');
+export const again = () => refresh((n) => n === 'gear.list' || n === 'fitness.activity' || n === 'fitness.activities');
 const Gear: ComponentType<ScreenProps> | null = ({ params }) => params.id ? <One id={params.id} /> : <All />;
 export default Gear;
 
@@ -34,7 +34,7 @@ function One({ id }: { id: string }) {
 }
 type Change = Partial<Pick<Its, 'kind' | 'name' | 'weight' | 'usual' | 'began' | 'look' | 'retired'>>;
 /** Everything about it goes each time, and Undo puts back all that was there. A sport it takes over is given back to whatever had it. */
-async function put(g: Its, x: Change, all: Its[], said?: string): Promise<void> {
+export async function put(g: Its, x: Change, all: Its[], said?: string): Promise<void> {
   const next = { ...g, ...x }, took = all.filter((o) => o.id !== g.id && !o.retired && !next.retired && o.usual.some((s) => next.usual.includes(s)));
   await call('gear.set', { params: { id: g.id }, body: wholeOf(next) }); await again();
   if (said) say(said, () => { void (async () => { for (const o of [g, ...took]) await call('gear.set', { params: { id: o.id }, body: wholeOf(o) }); })().catch((e: unknown) => say(`It couldn’t be put back. ${failed(e).message}`)).then(again); });
@@ -57,7 +57,7 @@ function Whole({ g, all }: { g: Its; all: Its[] }) {
     {open === 'look' && <EditLook g={g} onClose={shut} onSave={(l) => put(g, { look: [...g.look, l] }, all, `${l.name} is added`)} />}
     {typeof open === 'object' && <EditLook key={open.id} g={g} was={open} onClose={shut} onSave={(l) => put(g, { look: g.look.map((x) => x.id === l.id ? l : x) }, all, `${l.name} is changed`)} onRemove={() => put(g, { look: g.look.filter((x) => x.id !== open.id) }, all, `${open.name} is gone from here`)} />}</>;
 }
-const wholeBack = (g: Its): Change => ({ kind: g.kind, name: g.name, weight: g.weight, usual: g.usual, began: g.began, look: g.look, retired: g.retired });
+export const wholeBack = (g: Its): Change => ({ kind: g.kind, name: g.name, weight: g.weight, usual: g.usual, began: g.began, look: g.look, retired: g.retired });
 /** What wears out on it, and how long each has been going. */
 function After({ g, off, busy, onDone, onAdd, onOpen }: { g: Its; off: boolean; busy: string; onDone: (l: Look) => void; onAdd: (x?: { name: string; every: number }) => void; onOpen: (l: Look) => void }) {
   if (!g.look.length) return <Stack gap={3}><Text tone="mut">{g.kind === 'shoes' ? 'Say how far a pair lasts you, and InFlite says when it’s time.' : 'Say what wears out and how often you see to it, and InFlite says when it’s time.'}</Text><Line gap={2}>{ideasFor(g.kind).map((i) => <Button key={i.name} glyph="plus" disabled={off} onClick={() => onAdd(i)}>{`${i.name}, every ${distance(i.every)}`}</Button>)}<Button glyph="plus" disabled={off} onClick={() => onAdd()}>Something else</Button></Line></Stack>;
@@ -71,7 +71,7 @@ function OnIt({ g }: { g: Its }) {
 }
 
 /* ---- the sheets ---- */
-function Edit({ was, all, onClose, onDone }: { was?: Its; all: Its[]; onClose: () => void; onDone: (g: Its) => void }) {
+export function Edit({ was, all, onClose, onDone }: { was?: Its; all: Its[]; onClose: () => void; onDone: (g: Its) => void }) {
   const [id] = useState(() => was?.id ?? `ger_${newId('key')}`), [kind, be] = useState<Kind>(was?.kind ?? 'bike'), [name, call_] = useState(was?.name ?? ''), [far, went] = useState(was?.began ? away(was.began) : ''), [weight, weigh] = useState(was?.weight ? String(was.weight) : ''), [tried, tryIt] = useState(false), doing = useDoing(), one = longWay().many;
   // (nothing's lost to rounding by a number that wasn't touched)
   const began = was && far === (was.began ? away(was.began) : '') ? was.began : everyMetres(far, true), kilos = weight.trim() ? Number(weight.trim().replace(',', '.')) : undefined, bad = { name: !name.trim() ? 'Give it a name.' : '', far: began === null || began > 1e9 ? 'That needs to be a number.' : '', weight: kilos !== undefined && !(kilos > 0 && kilos <= 200) ? 'That needs to be between 0 and 200 kg.' : '' }, wrong = !!(bad.name || bad.far || kind === 'bike' && bad.weight), told = (k: keyof typeof bad) => tried && bad[k] || undefined;
@@ -81,7 +81,7 @@ function Edit({ was, all, onClose, onDone }: { was?: Its; all: Its[]; onClose: (
     <Field label={`${cap(one)} on it already`} hint="Leave it empty if it’s new, or if InFlite has every ride." value={far} inputMode="decimal" onInput={went} error={told('far')} onEnter={save} />{kind === 'bike' && <Field label="Weight in kilos" hint="It’s used for pacing a race. Leave it empty if you don’t know." value={weight} inputMode="decimal" onInput={weigh} error={told('weight')} onEnter={save} />}
     <NeedsConnection>This needs a connection.</NeedsConnection></Stack></Sheet>;
 }
-function EditLook({ g, was, onSave, onRemove, onClose }: { g: Its; was?: Look; onSave: (l: Look) => Promise<void>; onRemove?: () => Promise<void>; onClose: () => void }) {
+export function EditLook({ g, was, onSave, onRemove, onClose }: { g: Its; was?: Look; onSave: (l: Look) => Promise<void>; onRemove?: () => Promise<void>; onClose: () => void }) {
   const [id] = useState(() => was?.id ?? newId('key')), [name, call_] = useState(was?.name ?? ''), [every, often] = useState(was ? away(was.every) : ''), [tried, tryIt] = useState(false), doing = useDoing(), n = was && every === away(was.every) ? was.every : everyMetres(every), taken = g.look.some((l) => l.id !== id && l.name.toLowerCase() === name.trim().toLowerCase()), bad = !name.trim() ? 'Say what it is.' : taken ? 'That’s here already.' : '', far = n === null || n > 1e9 ? 'That needs to be a number, more than nothing.' : '';
   const save = () => { if (bad || far) return tryIt(true); void doing.run(() => onSave({ id, name: name.trim(), every: n!, done: was?.done ?? 0 })).then((r) => { if (r.ok) onClose(); }); }, off = !!doing.busy || !online.value;
   return <Sheet title={was ? was.name : 'Something to look after'} onClose={onClose} footer={<>{onRemove && <Button glyph="bin" disabled={off} onClick={() => { void doing.run(onRemove).then((r) => { if (r.ok) onClose(); }); }}>Take it off</Button>}<Button kind="go" disabled={off} onClick={save}>{doing.busy ? 'Saving' : was ? 'Save' : 'Add it'}</Button></>}><Stack><Trouble of={doing.error} />

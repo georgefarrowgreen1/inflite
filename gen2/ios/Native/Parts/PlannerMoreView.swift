@@ -7,7 +7,8 @@ struct PlannerMoreView: View {
 
   var body: some View {
     switch part {
-    case .planner(let p): Text(p.says)
+    // (the page has the map and all that’s round it. By itself, it’s what’s at its foot)
+    case .planner(let plan): PlannerBasics(plan: plan) {}.padding(Room.card).card()
     }
   }
 }

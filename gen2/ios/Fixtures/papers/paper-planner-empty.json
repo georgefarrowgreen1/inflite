@@ -1,0 +1,178 @@
+{
+ "at": "/fitness/routes/new",
+ "title": "Plan a route",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/routes",
+  "label": "Routes"
+ },
+ "acts": [
+  {
+   "id": "undo",
+   "label": "Undo",
+   "glyph": "undo",
+   "off": true
+  }
+ ],
+ "parts": [
+  {
+   "id": "plan",
+   "k": "planner",
+   "map": {
+    "label": "Where the route goes",
+    "lines": [],
+    "points": [],
+    "view": {
+     "is": "fit",
+     "key": "1"
+    },
+    "taps": true,
+    "picks": true
+   },
+   "find": {
+    "hint": "Where to, or just a loop",
+    "value": "",
+    "items": [
+     {
+      "id": "here",
+      "title": "Where I am",
+      "glyph": "locate",
+      "press": "find:here"
+     },
+     {
+      "id": "home",
+      "title": "Larkmere",
+      "detail": "Home",
+      "glyph": "home",
+      "press": "find:0"
+     },
+     {
+      "id": "tarn",
+      "title": "The boathouse",
+      "detail": "One of your places",
+      "glyph": "pin",
+      "press": "find:1"
+     }
+    ]
+   },
+   "figs": [],
+   "lead": {
+    "title": "Where do you want to start?",
+    "text": "Find it by name, or press the map."
+   },
+   "acts": [
+    {
+     "id": "locate",
+     "label": "Where I am",
+     "glyph": "locate"
+    }
+   ],
+   "more": "Everything else for this plan"
+  },
+  {
+   "id": "sort",
+   "k": "choose",
+   "label": "What sort",
+   "items": [
+    {
+     "id": "loop",
+     "label": "A loop"
+    },
+    {
+     "id": "to",
+     "label": "To a place"
+    }
+   ],
+   "on": "loop"
+  },
+  {
+   "id": "places",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "find:open",
+     "label": "Where do you want to start?",
+     "glyph": "pin"
+    }
+   ]
+  },
+  {
+   "id": "long",
+   "k": "input",
+   "label": "How far, in kilometres",
+   "kind": "text",
+   "keys": "decimal",
+   "value": "30"
+  },
+  {
+   "id": "roads",
+   "k": "choose",
+   "label": "What roads",
+   "title": "What roads",
+   "items": [
+    {
+     "id": "road",
+     "label": "Main roads"
+    },
+    {
+     "id": "quiet",
+     "label": "Quiet lanes"
+    },
+    {
+     "id": "gravel",
+     "label": "Gravel"
+    },
+    {
+     "id": "mtb",
+     "label": "Trails"
+    }
+   ],
+   "on": "quiet"
+  },
+  {
+   "id": "roads:say",
+   "k": "say",
+   "text": "Smaller roads, further from traffic.",
+   "quiet": true
+  },
+  {
+   "id": "paved",
+   "k": "list",
+   "rows": [
+    {
+     "id": "paved",
+     "title": "Avoid unpaved roads",
+     "turn": {
+      "id": "paved",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "k": "list",
+   "title": "More",
+   "rows": [
+    {
+     "id": "bring",
+     "title": "Bring in a file",
+     "glyph": "attach",
+     "press": "bring"
+    },
+    {
+     "id": "over",
+     "title": "Start again",
+     "glyph": "edit",
+     "press": "over"
+    },
+    {
+     "id": "routes",
+     "title": "Your routes",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1936 @@
+{
+ "at": "/fitness/races/rac_fells",
+ "title": "Fells Century",
+ "says": "Saturday 20 March, 08:00. Sportive.",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/races",
+  "label": "Races"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "change",
+     "label": "Change it",
+     "glyph": "edit"
+    },
+    {
+     "id": "course",
+     "label": "Change its course",
+     "glyph": "route"
+    },
+    {
+     "id": "remove",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "race",
+   "k": "race",
+   "name": "Fells Century",
+   "big": "80",
+   "unit": "days",
+   "when": "Saturday 20 March, 08:00.",
+   "says": "Fells Century. 80 days to go. Saturday 20 March, 08:00. A loop of 141 km with 1,305 m of climbing, out to the west.",
+   "heights": [
+    70,
+    73,
+    75,
+    77,
+    79,
+    80,
+    81,
+    82,
+    82,
+    81,
+    79,
+    77,
+    75,
+    72,
+    69,
+    66,
+    64,
+    63,
+    64,
+    67,
+    73,
+    82,
+    96,
+    113,
+    135,
+    159,
+    184,
+    210,
+    232,
+    248,
+    257,
+    259,
+    254,
+    244,
+    230,
+    214,
+    197,
+    180,
+    164,
+    149,
+    135,
+    124,
+    115,
+    107,
+    101,
+    95,
+    91,
+    86,
+    81,
+    77,
+    73,
+    69,
+    65,
+    63,
+    61,
+    60,
+    59,
+    58,
+    58,
+    59,
+    61,
+    62,
+    64,
+    67,
+    69,
+    72,
+    74,
+    76,
+    78,
+    81,
+    84,
+    90,
+    102,
+    126,
+    174,
+    249,
+    346,
+    432,
+    444,
+    350,
+    194,
+    87,
+    67,
+    75,
+    85,
+    92,
+    97,
+    101,
+    104,
+    106,
+    109,
+    111,
+    114,
+    117,
+    120,
+    125,
+    129,
+    134,
+    139,
+    146,
+    153,
+    161,
+    168,
+    176,
+    185,
+    193,
+    201,
+    209,
+    216,
+    223,
+    227,
+    231,
+    232,
+    228,
+    220,
+    205,
+    182,
+    155,
+    135,
+    124,
+    116,
+    112,
+    109,
+    106,
+    103,
+    100,
+    97,
+    94,
+    91,
+    88,
+    84,
+    81,
+    77,
+    74,
+    71,
+    68,
+    65,
+    63,
+    61,
+    61,
+    60,
+    60,
+    64,
+    74,
+    99,
+    149,
+    232,
+    340,
+    440,
+    476,
+    416,
+    289,
+    174,
+    109,
+    86,
+    79,
+    74,
+    71,
+    68,
+    64,
+    61,
+    60,
+    59,
+    60,
+    62,
+    66,
+    72,
+    79,
+    89,
+    101,
+    115,
+    131,
+    147,
+    162,
+    174,
+    182,
+    185,
+    182,
+    175,
+    165,
+    154,
+    141,
+    130,
+    120,
+    112,
+    105,
+    100,
+    97,
+    94,
+    91,
+    89,
+    87,
+    85,
+    82,
+    80,
+    77,
+    75,
+    72,
+    70,
+    67
+   ],
+   "spots": [
+    {
+     "at": "0 km in",
+     "high": "70 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "0.7 km in",
+     "high": "73 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "1.4 km in",
+     "high": "75 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "2.1 km in",
+     "high": "77 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "2.8 km in",
+     "high": "79 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "3.5 km in",
+     "high": "80 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "4.2 km in",
+     "high": "81 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "4.9 km in",
+     "high": "82 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "5.6 km in",
+     "high": "82 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "6.4 km in",
+     "high": "81 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "7.1 km in",
+     "high": "79 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "7.8 km in",
+     "high": "77 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "8.5 km in",
+     "high": "75 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "9.2 km in",
+     "high": "72 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "9.9 km in",
+     "high": "69 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "10.6 km in",
+     "high": "66 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "11.3 km in",
+     "high": "64 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "12 km in",
+     "high": "63 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "12.7 km in",
+     "high": "64 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "13.4 km in",
+     "high": "67 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "14.1 km in",
+     "high": "73 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "14.8 km in",
+     "high": "82 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "15.5 km in",
+     "high": "96 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "16.2 km in",
+     "high": "113 m high",
+     "steep": "Up 3%"
+    },
+    {
+     "at": "16.9 km in",
+     "high": "135 m high",
+     "steep": "Up 3%"
+    },
+    {
+     "at": "17.7 km in",
+     "high": "159 m high",
+     "steep": "Up 4%"
+    },
+    {
+     "at": "18.4 km in",
+     "high": "184 m high",
+     "steep": "Up 4%"
+    },
+    {
+     "at": "19.1 km in",
+     "high": "210 m high",
+     "steep": "Up 3%"
+    },
+    {
+     "at": "19.8 km in",
+     "high": "232 m high",
+     "steep": "Up 3%"
+    },
+    {
+     "at": "20.5 km in",
+     "high": "248 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "21.2 km in",
+     "high": "257 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "21.9 km in",
+     "high": "259 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "22.6 km in",
+     "high": "254 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "23.3 km in",
+     "high": "244 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "24 km in",
+     "high": "230 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "24.7 km in",
+     "high": "214 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "25.4 km in",
+     "high": "197 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "26.1 km in",
+     "high": "180 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "26.8 km in",
+     "high": "164 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "27.5 km in",
+     "high": "149 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "28.2 km in",
+     "high": "135 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "29 km in",
+     "high": "124 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "29.7 km in",
+     "high": "115 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "30.4 km in",
+     "high": "107 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "31.1 km in",
+     "high": "101 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "31.8 km in",
+     "high": "95 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "32.5 km in",
+     "high": "91 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "33.2 km in",
+     "high": "86 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "33.9 km in",
+     "high": "81 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "34.6 km in",
+     "high": "77 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "35.3 km in",
+     "high": "73 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "36 km in",
+     "high": "69 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "36.7 km in",
+     "high": "65 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "37.4 km in",
+     "high": "63 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "38.1 km in",
+     "high": "61 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "38.8 km in",
+     "high": "60 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "39.5 km in",
+     "high": "59 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "40.3 km in",
+     "high": "58 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "41 km in",
+     "high": "58 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "41.7 km in",
+     "high": "59 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "42.4 km in",
+     "high": "61 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "43.1 km in",
+     "high": "62 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "43.8 km in",
+     "high": "64 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "44.5 km in",
+     "high": "67 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "45.2 km in",
+     "high": "69 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "45.9 km in",
+     "high": "72 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "46.6 km in",
+     "high": "74 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "47.3 km in",
+     "high": "76 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "48 km in",
+     "high": "78 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "48.7 km in",
+     "high": "81 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "49.4 km in",
+     "high": "84 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "50.1 km in",
+     "high": "90 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "50.8 km in",
+     "high": "102 m high",
+     "steep": "Up 3%"
+    },
+    {
+     "at": "51.6 km in",
+     "high": "126 m high",
+     "steep": "Up 5%"
+    },
+    {
+     "at": "52.3 km in",
+     "high": "174 m high",
+     "steep": "Up 9%"
+    },
+    {
+     "at": "53 km in",
+     "high": "249 m high",
+     "steep": "Up 12%"
+    },
+    {
+     "at": "53.7 km in",
+     "high": "346 m high",
+     "steep": "Up 13%"
+    },
+    {
+     "at": "54.4 km in",
+     "high": "432 m high",
+     "steep": "Up 7%"
+    },
+    {
+     "at": "55.1 km in",
+     "high": "444 m high",
+     "steep": "Down 6%"
+    },
+    {
+     "at": "55.8 km in",
+     "high": "350 m high",
+     "steep": "Down 18%"
+    },
+    {
+     "at": "56.5 km in",
+     "high": "194 m high",
+     "steep": "Down 19%"
+    },
+    {
+     "at": "57.2 km in",
+     "high": "87 m high",
+     "steep": "Down 9%"
+    },
+    {
+     "at": "57.9 km in",
+     "high": "67 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "58.6 km in",
+     "high": "75 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "59.3 km in",
+     "high": "85 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "60 km in",
+     "high": "92 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "60.7 km in",
+     "high": "97 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "61.4 km in",
+     "high": "101 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "62.1 km in",
+     "high": "104 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "62.9 km in",
+     "high": "106 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "63.6 km in",
+     "high": "109 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "64.3 km in",
+     "high": "111 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "65 km in",
+     "high": "114 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "65.7 km in",
+     "high": "117 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "66.4 km in",
+     "high": "120 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "67.1 km in",
+     "high": "125 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "67.8 km in",
+     "high": "129 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "68.5 km in",
+     "high": "134 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "69.2 km in",
+     "high": "139 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "69.9 km in",
+     "high": "146 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "70.6 km in",
+     "high": "153 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "71.3 km in",
+     "high": "161 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "72 km in",
+     "high": "168 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "72.7 km in",
+     "high": "176 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "73.4 km in",
+     "high": "185 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "74.2 km in",
+     "high": "193 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "74.9 km in",
+     "high": "201 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "75.6 km in",
+     "high": "209 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "76.3 km in",
+     "high": "216 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "77 km in",
+     "high": "223 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "77.7 km in",
+     "high": "227 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "78.4 km in",
+     "high": "231 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "79.1 km in",
+     "high": "232 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "79.8 km in",
+     "high": "228 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "80.5 km in",
+     "high": "220 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "81.2 km in",
+     "high": "205 m high",
+     "steep": "Down 3%"
+    },
+    {
+     "at": "81.9 km in",
+     "high": "182 m high",
+     "steep": "Down 4%"
+    },
+    {
+     "at": "82.6 km in",
+     "high": "155 m high",
+     "steep": "Down 3%"
+    },
+    {
+     "at": "83.3 km in",
+     "high": "135 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "84 km in",
+     "high": "124 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "84.7 km in",
+     "high": "116 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "85.5 km in",
+     "high": "112 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "86.2 km in",
+     "high": "109 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "86.9 km in",
+     "high": "106 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "87.6 km in",
+     "high": "103 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "88.3 km in",
+     "high": "100 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "89 km in",
+     "high": "97 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "89.7 km in",
+     "high": "94 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "90.4 km in",
+     "high": "91 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "91.1 km in",
+     "high": "88 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "91.8 km in",
+     "high": "84 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "92.5 km in",
+     "high": "81 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "93.2 km in",
+     "high": "77 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "93.9 km in",
+     "high": "74 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "94.6 km in",
+     "high": "71 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "95.3 km in",
+     "high": "68 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "96 km in",
+     "high": "65 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "96.8 km in",
+     "high": "63 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "97.5 km in",
+     "high": "61 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "98.2 km in",
+     "high": "61 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "98.9 km in",
+     "high": "60 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "99.6 km in",
+     "high": "60 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "100.3 km in",
+     "high": "64 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "101 km in",
+     "high": "74 m high",
+     "steep": "Up 3%"
+    },
+    {
+     "at": "101.7 km in",
+     "high": "99 m high",
+     "steep": "Up 5%"
+    },
+    {
+     "at": "102.4 km in",
+     "high": "149 m high",
+     "steep": "Up 9%"
+    },
+    {
+     "at": "103.1 km in",
+     "high": "232 m high",
+     "steep": "Up 14%"
+    },
+    {
+     "at": "103.8 km in",
+     "high": "340 m high",
+     "steep": "Up 15%"
+    },
+    {
+     "at": "104.5 km in",
+     "high": "440 m high",
+     "steep": "Up 10%"
+    },
+    {
+     "at": "105.2 km in",
+     "high": "476 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "105.9 km in",
+     "high": "416 m high",
+     "steep": "Down 13%"
+    },
+    {
+     "at": "106.6 km in",
+     "high": "289 m high",
+     "steep": "Down 17%"
+    },
+    {
+     "at": "107.3 km in",
+     "high": "174 m high",
+     "steep": "Down 13%"
+    },
+    {
+     "at": "108 km in",
+     "high": "109 m high",
+     "steep": "Down 6%"
+    },
+    {
+     "at": "108.8 km in",
+     "high": "86 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "109.5 km in",
+     "high": "79 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "110.2 km in",
+     "high": "74 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "110.9 km in",
+     "high": "71 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "111.6 km in",
+     "high": "68 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "112.3 km in",
+     "high": "64 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "113 km in",
+     "high": "61 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "113.7 km in",
+     "high": "60 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "114.4 km in",
+     "high": "59 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "115.1 km in",
+     "high": "60 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "115.8 km in",
+     "high": "62 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "116.5 km in",
+     "high": "66 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "117.2 km in",
+     "high": "72 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "117.9 km in",
+     "high": "79 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "118.6 km in",
+     "high": "89 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "119.3 km in",
+     "high": "101 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "120.1 km in",
+     "high": "115 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "120.8 km in",
+     "high": "131 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "121.5 km in",
+     "high": "147 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "122.2 km in",
+     "high": "162 m high",
+     "steep": "Up 2%"
+    },
+    {
+     "at": "122.9 km in",
+     "high": "174 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "123.6 km in",
+     "high": "182 m high",
+     "steep": "Up 1%"
+    },
+    {
+     "at": "124.3 km in",
+     "high": "185 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "125 km in",
+     "high": "182 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "125.7 km in",
+     "high": "175 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "126.4 km in",
+     "high": "165 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "127.1 km in",
+     "high": "154 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "127.8 km in",
+     "high": "141 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "128.5 km in",
+     "high": "130 m high",
+     "steep": "Down 2%"
+    },
+    {
+     "at": "129.2 km in",
+     "high": "120 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "129.9 km in",
+     "high": "112 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "130.6 km in",
+     "high": "105 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "131.4 km in",
+     "high": "100 m high",
+     "steep": "Down 1%"
+    },
+    {
+     "at": "132.1 km in",
+     "high": "97 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "132.8 km in",
+     "high": "94 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "133.5 km in",
+     "high": "91 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "134.2 km in",
+     "high": "89 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "134.9 km in",
+     "high": "87 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "135.6 km in",
+     "high": "85 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "136.3 km in",
+     "high": "82 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "137 km in",
+     "high": "80 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "137.7 km in",
+     "high": "77 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "138.4 km in",
+     "high": "75 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "139.1 km in",
+     "high": "72 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "139.8 km in",
+     "high": "70 m high",
+     "steep": "Flat"
+    },
+    {
+     "at": "140.5 km in",
+     "high": "67 m high",
+     "steep": "Flat"
+    }
+   ],
+   "steeps": [
+    {
+     "at": 0.376,
+     "grade": "14%"
+    },
+    {
+     "at": 0.732,
+     "grade": "17%"
+    }
+   ]
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "distance",
+     "value": "141 km"
+    },
+    {
+     "label": "climbing",
+     "value": "1,305 m"
+    },
+    {
+     "label": "aiming for",
+     "value": "4:50:00"
+    }
+   ]
+  },
+  {
+   "id": "pacing",
+   "k": "figures",
+   "items": [
+    {
+     "label": "you could do",
+     "value": "4:43:45"
+    },
+    {
+     "label": "most of the way",
+     "value": "180 to 238 W"
+    },
+    {
+     "label": "on average",
+     "value": "198 W"
+    }
+   ]
+  },
+  {
+   "id": "stretches",
+   "k": "blocks",
+   "says": "How hard to go, in 33 stretches",
+   "items": [
+    {
+     "wide": 0.0507,
+     "high": 0.8,
+     "zone": 3,
+     "label": "0 to 7.1 km: 191 W"
+    },
+    {
+     "wide": 0.0338,
+     "high": 0.78,
+     "zone": 2,
+     "label": "7.1 to 11.9 km: 185 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.82,
+     "zone": 3,
+     "label": "11.9 to 14.2 km: 196 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.9,
+     "zone": 3,
+     "label": "14.2 to 16.6 km: 214 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.95,
+     "zone": 4,
+     "label": "16.6 to 19 km: 226 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.9,
+     "zone": 3,
+     "label": "19 to 21.4 km: 215 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.76,
+     "zone": 2,
+     "label": "21.4 to 23.7 km: 180 W"
+    },
+    {
+     "wide": 0.0338,
+     "high": 0.7,
+     "zone": 2,
+     "label": "23.7 to 28.5 km: 166 W"
+    },
+    {
+     "wide": 0.0507,
+     "high": 0.76,
+     "zone": 2,
+     "label": "28.5 to 35.6 km: 180 W"
+    },
+    {
+     "wide": 0.0507,
+     "high": 0.79,
+     "zone": 3,
+     "label": "35.6 to 42.7 km: 188 W"
+    },
+    {
+     "wide": 0.0507,
+     "high": 0.82,
+     "zone": 3,
+     "label": "42.7 to 49.9 km: 194 W"
+    },
+    {
+     "wide": 0.011,
+     "high": 0.91,
+     "zone": 3,
+     "label": "49.9 to 51.4 km: 216 W"
+    },
+    {
+     "wide": 0.0265,
+     "high": 1,
+     "zone": 4,
+     "label": "51.4 to 55.1 km: 238 W"
+    },
+    {
+     "wide": 0.0085,
+     "high": 0.36,
+     "zone": 1,
+     "label": "55.1 to 56.3 km: 85 W"
+    },
+    {
+     "wide": 0.0085,
+     "high": 0.49,
+     "zone": 1,
+     "label": "56.3 to 57.5 km: 116 W"
+    },
+    {
+     "wide": 0.1014,
+     "high": 0.83,
+     "zone": 3,
+     "label": "57.5 to 71.8 km: 198 W"
+    },
+    {
+     "wide": 0.0507,
+     "high": 0.84,
+     "zone": 3,
+     "label": "71.8 to 78.9 km: 201 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.74,
+     "zone": 2,
+     "label": "78.9 to 81.3 km: 177 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.66,
+     "zone": 2,
+     "label": "81.3 to 83.7 km: 158 W"
+    },
+    {
+     "wide": 0.1014,
+     "high": 0.77,
+     "zone": 2,
+     "label": "83.7 to 97.9 km: 184 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.81,
+     "zone": 3,
+     "label": "97.9 to 100.3 km: 192 W"
+    },
+    {
+     "wide": 0.0085,
+     "high": 0.91,
+     "zone": 3,
+     "label": "100.3 to 101.5 km: 217 W"
+    },
+    {
+     "wide": 0.027,
+     "high": 1,
+     "zone": 4,
+     "label": "101.5 to 105.3 km: 238 W"
+    },
+    {
+     "wide": 0.0085,
+     "high": 0.52,
+     "zone": 1,
+     "label": "105.3 to 106.5 km: 123 W"
+    },
+    {
+     "wide": 0.0085,
+     "high": 0.34,
+     "zone": 1,
+     "label": "106.5 to 107.7 km: 80 W"
+    },
+    {
+     "wide": 0.0085,
+     "high": 0.66,
+     "zone": 2,
+     "label": "107.7 to 108.9 km: 157 W"
+    },
+    {
+     "wide": 0.0338,
+     "high": 0.77,
+     "zone": 2,
+     "label": "108.9 to 113.6 km: 184 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.8,
+     "zone": 3,
+     "label": "113.6 to 116 km: 191 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.84,
+     "zone": 3,
+     "label": "116 to 118.4 km: 201 W"
+    },
+    {
+     "wide": 0.0338,
+     "high": 0.89,
+     "zone": 3,
+     "label": "118.4 to 123.1 km: 213 W"
+    },
+    {
+     "wide": 0.0169,
+     "high": 0.8,
+     "zone": 3,
+     "label": "123.1 to 125.5 km: 191 W"
+    },
+    {
+     "wide": 0.0338,
+     "high": 0.73,
+     "zone": 2,
+     "label": "125.5 to 130.3 km: 173 W"
+    },
+    {
+     "wide": 0.0731,
+     "high": 0.78,
+     "zone": 2,
+     "label": "130.3 to 140.5 km: 185 W"
+    }
+   ]
+  },
+  {
+   "id": "pace",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "pacing",
+     "label": "See it all, change it or send it",
+     "glyph": "share",
+     "kind": "go"
+    }
+   ]
+  },
+  {
+   "id": "paced",
+   "k": "say",
+   "text": "Harder where it’s slow and easier where it’s fast: 3 min 52 s quicker than the same effort held level.",
+   "quiet": true
+  },
+  {
+   "id": "each",
+   "k": "list",
+   "rows": [
+    {
+     "id": "each:0",
+     "title": "0 to 7.1 km, 191 W",
+     "detail": "Near enough flat, 33 km/h",
+     "end": "13:07"
+    },
+    {
+     "id": "each:1",
+     "title": "7.1 to 11.9 km, 185 W",
+     "detail": "Near enough flat, 35 km/h",
+     "end": "21:18"
+    },
+    {
+     "id": "each:2",
+     "title": "11.9 to 14.2 km, 196 W",
+     "detail": "Near enough flat, 32 km/h",
+     "end": "25:50"
+    },
+    {
+     "id": "each:3",
+     "title": "14.2 to 16.6 km, 214 W",
+     "detail": "Up at 2%, 26 km/h",
+     "end": "31:24"
+    },
+    {
+     "id": "each:4",
+     "title": "16.6 to 19 km, 226 W",
+     "detail": "Up at 4%, 21 km/h",
+     "end": "38:12"
+    },
+    {
+     "id": "each:5",
+     "title": "19 to 21.4 km, 215 W",
+     "detail": "Up at 2%, 25 km/h",
+     "end": "43:59"
+    },
+    {
+     "id": "each:6",
+     "title": "21.4 to 23.7 km, 180 W",
+     "detail": "Near enough flat, 36 km/h",
+     "end": "47:54"
+    },
+    {
+     "id": "each:7",
+     "title": "23.7 to 28.5 km, 166 W",
+     "detail": "Down at 2%, 43 km/h",
+     "end": "54:32"
+    },
+    {
+     "id": "each:8",
+     "title": "28.5 to 35.6 km, 180 W",
+     "detail": "Near enough flat, 37 km/h",
+     "end": "1:06:06"
+    },
+    {
+     "id": "each:9",
+     "title": "35.6 to 42.7 km, 188 W",
+     "detail": "Near enough flat, 34 km/h",
+     "end": "1:18:42"
+    },
+    {
+     "id": "each:10",
+     "title": "42.7 to 49.9 km, 194 W",
+     "detail": "Near enough flat, 32 km/h",
+     "end": "1:32:07"
+    },
+    {
+     "id": "each:11",
+     "title": "49.9 to 51.4 km, 216 W",
+     "detail": "Up at 2%, 25 km/h",
+     "end": "1:35:46"
+    },
+    {
+     "id": "each:12",
+     "title": "51.4 to 55.1 km, 238 W",
+     "detail": "Up at 9%, 11 km/h",
+     "end": "1:56:31"
+    },
+    {
+     "id": "each:13",
+     "title": "55.1 to 56.3 km, 85 W",
+     "detail": "Down at 17%, 68 km/h",
+     "end": "1:57:35"
+    },
+    {
+     "id": "each:14",
+     "title": "56.3 to 57.5 km, 116 W",
+     "detail": "Down at 13%, 69 km/h",
+     "end": "1:58:37"
+    },
+    {
+     "id": "each:15",
+     "title": "57.5 to 71.8 km, 198 W",
+     "detail": "Near enough flat, 31 km/h",
+     "end": "2:26:28"
+    },
+    {
+     "id": "each:16",
+     "title": "71.8 to 78.9 km, 201 W",
+     "detail": "Near enough flat, 30 km/h",
+     "end": "2:40:57"
+    },
+    {
+     "id": "each:17",
+     "title": "78.9 to 81.3 km, 177 W",
+     "detail": "Near enough flat, 37 km/h",
+     "end": "2:44:45"
+    },
+    {
+     "id": "each:18",
+     "title": "81.3 to 83.7 km, 158 W",
+     "detail": "Down at 3%, 47 km/h",
+     "end": "2:47:47"
+    },
+    {
+     "id": "each:19",
+     "title": "83.7 to 97.9 km, 184 W",
+     "detail": "Near enough flat, 35 km/h",
+     "end": "3:11:56"
+    },
+    {
+     "id": "each:20",
+     "title": "97.9 to 100.3 km, 192 W",
+     "detail": "Near enough flat, 33 km/h",
+     "end": "3:16:16"
+    },
+    {
+     "id": "each:21",
+     "title": "100.3 to 101.5 km, 217 W",
+     "detail": "Up at 2%, 25 km/h",
+     "end": "3:19:08"
+    },
+    {
+     "id": "each:22",
+     "title": "101.5 to 105.3 km, 238 W",
+     "detail": "Up at 10%, 10 km/h",
+     "end": "3:42:53"
+    },
+    {
+     "id": "each:23",
+     "title": "105.3 to 106.5 km, 123 W",
+     "detail": "Down at 13%, 60 km/h",
+     "end": "3:44:06"
+    },
+    {
+     "id": "each:24",
+     "title": "106.5 to 107.7 km, 80 W",
+     "detail": "Down at 15%, 71 km/h",
+     "end": "3:45:07"
+    },
+    {
+     "id": "each:25",
+     "title": "107.7 to 108.9 km, 157 W",
+     "detail": "Down at 4%, 54 km/h",
+     "end": "3:46:26"
+    },
+    {
+     "id": "each:26",
+     "title": "108.9 to 113.6 km, 184 W",
+     "detail": "Near enough flat, 36 km/h",
+     "end": "3:54:25"
+    },
+    {
+     "id": "each:27",
+     "title": "113.6 to 116 km, 191 W",
+     "detail": "Near enough flat, 33 km/h",
+     "end": "3:58:45"
+    },
+    {
+     "id": "each:28",
+     "title": "116 to 118.4 km, 201 W",
+     "detail": "Near enough flat, 30 km/h",
+     "end": "4:03:33"
+    },
+    {
+     "id": "each:29",
+     "title": "118.4 to 123.1 km, 213 W",
+     "detail": "Up at 2%, 26 km/h",
+     "end": "4:14:35"
+    },
+    {
+     "id": "each:30",
+     "title": "123.1 to 125.5 km, 191 W",
+     "detail": "Near enough flat, 33 km/h",
+     "end": "4:18:58"
+    },
+    {
+     "id": "each:31",
+     "title": "125.5 to 130.3 km, 173 W",
+     "detail": "Near enough flat, 40 km/h",
+     "end": "4:26:09"
+    },
+    {
+     "id": "each:32",
+     "title": "130.3 to 140.5 km, 185 W",
+     "detail": "Near enough flat, 35 km/h",
+     "end": "4:43:45"
+    }
+   ],
+   "fold": "Stretch by stretch, 33"
+  },
+  {
+   "id": "splits",
+   "k": "list",
+   "rows": [
+    {
+     "id": "split:0",
+     "title": "20 km",
+     "detail": "201 W, 30 km/h",
+     "end": "40:38"
+    },
+    {
+     "id": "split:1",
+     "title": "40 km",
+     "detail": "182 W, 36 km/h",
+     "end": "1:13:42"
+    },
+    {
+     "id": "split:2",
+     "title": "60 km",
+     "detail": "210 W, 24 km/h",
+     "end": "2:03:27"
+    },
+    {
+     "id": "split:3",
+     "title": "80 km",
+     "detail": "198 W, 31 km/h",
+     "end": "2:42:41"
+    },
+    {
+     "id": "split:4",
+     "title": "100 km",
+     "detail": "182 W, 36 km/h",
+     "end": "3:15:45"
+    },
+    {
+     "id": "split:5",
+     "title": "120 km",
+     "detail": "211 W, 23 km/h",
+     "end": "4:07:16"
+    },
+    {
+     "id": "split:6",
+     "title": "140.5 km",
+     "detail": "189 W, 34 km/h",
+     "end": "4:43:45"
+    }
+   ],
+   "fold": "Times to look for"
+  },
+  {
+   "id": "morning",
+   "k": "list",
+   "rows": [
+    {
+     "id": "morning:0",
+     "title": "05:00",
+     "detail": "Eat: something you’ve had before a hard ride, mostly carbohydrate.",
+     "glyph": "sunrise"
+    },
+    {
+     "id": "morning:1",
+     "title": "07:50",
+     "detail": "Roll to the start. Its first 20 minutes are your warm-up, so ride them gently.",
+     "glyph": "clock"
+    }
+   ],
+   "title": "Before and during"
+  },
+  {
+   "id": "food",
+   "k": "say",
+   "text": "About 90 g of carbohydrate an hour, so 30 g every 20 minutes: a gel is about 25 g, a bar 40 g. Drink a bottle an hour, and more if it’s warm.",
+   "quiet": true
+  },
+  {
+   "id": "eat",
+   "k": "list",
+   "rows": [
+    {
+     "id": "eat:0",
+     "title": "After 0:20",
+     "detail": "11.1 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:1",
+     "title": "After 0:40",
+     "detail": "19.7 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:2",
+     "title": "After 1:00",
+     "detail": "32 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:3",
+     "title": "After 1:20",
+     "detail": "43.4 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:4",
+     "title": "After 1:40",
+     "detail": "52.3 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:5",
+     "title": "After 2:00",
+     "detail": "58.2 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:6",
+     "title": "After 2:20",
+     "detail": "68.6 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:7",
+     "title": "After 2:40",
+     "detail": "78.4 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:8",
+     "title": "After 3:00",
+     "detail": "90.9 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:9",
+     "title": "After 3:20",
+     "detail": "101.7 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:10",
+     "title": "After 3:40",
+     "detail": "104.7 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:11",
+     "title": "After 4:00",
+     "detail": "116.6 km in",
+     "end": "30 g"
+    },
+    {
+     "id": "eat:12",
+     "title": "After 4:20",
+     "detail": "126.2 km in",
+     "end": "30 g"
+    }
+   ],
+   "fold": "When to eat"
+  },
+  {
+   "id": "day",
+   "k": "head",
+   "text": "The day"
+  },
+  {
+   "id": "day-says",
+   "k": "say",
+   "text": "The forecast comes in on Sunday 14 March, with the wind along the course."
+  },
+  {
+   "id": "course",
+   "k": "head",
+   "text": "Round the head of the lake",
+   "href": "/fitness/routes/itm_way"
+  },
+  {
+   "id": "ground",
+   "k": "map",
+   "line": "_pskI~rbOkn@v@cn@dDom@rGsl@|Jok@fN_j@lQmh@nTqf@lWqd@bZkb@v\\c`@d_@w]ha@k[hc@_Y`e@sVrf@iT|g@cR|h@cPzi@gNlj@oLzj@aK`k@yI`k@yHzj@aHnj@qG~i@kGji@mGph@uGtg@gHtf@_Ite@{Itd@aKpc@gLnb@sMna@aOn`@oPp_@aRv^mS~]yTl]cV|\\iWr\\gXl\\aYn\\qYr\\}Y~\\_Zp]yYh^iYb_@qXf`@mWna@cVzb@qTld@sR`f@qPzg@gNvi@wKtk@aIvm@iFvo@kC|q@o@|s@n@~u@jC`x@hF|y@`Ix{@vKn}@fNb_ApPp`ArRzaApTzbAbVxcAlWldApX|dAhY`eAxY`eA~YvdA|YddApYlcA`YjbAfX`aAhWr_AbVz}@xTz{@lSxy@`Rlw@nP|t@`Ohr@rMpo@fLtl@`Kti@zIvf@~Hrc@fHp`@tGp]lGlZjGpWpGrT`HxQxHbOxInL`KdJnLzGfNxEbP|CbRfBhTt@rVL~XWj[q@v]iAb`@yAjb@eBpd@kBpf@iBlh@eB~i@}Ank@qArl@cAnm@q@bn@]jn@Ijn@Hbn@\\nm@p@rl@bAnk@pA~i@|Alh@dBpf@hBpd@jBjb@dBb`@xAv]hAj[p@~XVrVMhTu@bRgBbP}CfNyEnL{G`KeJxIoLxHcO`HyQpGsTjGqWlGmZtGq]fHq`@~Hsc@zIwf@`Kui@fLul@rMqo@`Oir@nP}t@`Rmw@lSyy@xT{{@bV{}@hWs_AfXaaA`YkbApYmcA|YedA~YwdAxYaeAhYaeApX}dAlWmdAbVycApT{bArR{aApPq`AfNc_AvKo}@`Iy{@hF}y@jCax@n@_v@o@}s@kC}q@iFwo@aIwm@wKuk@gNwi@qP{g@sRaf@qTmd@cV{b@mWoa@qXg`@iYc_@yYi^_Zq]}Y_]qYs\\aYo\\gXm\\iWs\\cV}\\yTm]mS_^aRw^oPq_@aOo`@sMoa@gLob@aKqc@{Iud@_Iue@gHuf@uGug@mGqh@kGki@qG_j@aHoj@yH{j@yIak@aKak@oL{j@gNmj@cP{i@cR}h@iT}g@sVsf@_Yae@k[ic@w]ia@c`@e_@kb@w\\qd@cZqf@mWmh@oT_j@mQok@gNsl@}Jom@sGcn@eDkn@w@",
+   "says": "A loop of 141 km with 1,305 m of climbing, out to the west."
+  },
+  {
+   "id": "climbs",
+   "k": "list",
+   "rows": [
+    {
+     "id": "climb:0",
+     "title": "Climb 1, 2.8 km at 4%",
+     "detail": "16.6 km in, steepest 4%, 98 m up",
+     "glyph": "up"
+    },
+    {
+     "id": "climb:1",
+     "title": "Climb 2, 3.7 km at 9%",
+     "detail": "51 km in, steepest 14%, 342 m up",
+     "glyph": "up"
+    },
+    {
+     "id": "climb:2",
+     "title": "Climb 3, 3.7 km at 11%",
+     "detail": "101.1 km in, steepest 17%, 392 m up",
+     "glyph": "up"
+    }
+   ],
+   "fold": "Its 3 climbs"
+  },
+  {
+   "id": "said",
+   "k": "say",
+   "text": "Between 58 m and 478 m above the sea, with 3 climbs.",
+   "quiet": true
+  }
+ ]
+}

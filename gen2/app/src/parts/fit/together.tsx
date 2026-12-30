@@ -39,11 +39,14 @@ function Page({ space, cursor, few, none, left, onMore }: { space?: string; curs
 const alone = (a: Pick<FitBrief, 'from'>) => a.from.length > 0 && a.from.every((f) => f === 'Strava');
 /** A button for sharing one of their own, when there is one: which of them, then with whom and what they'll see. */
 export function ShareYours({ kind, space }: { kind?: 'go'; /** the one they're in */ space?: string }) {
-  const r = useRoute('fitness.activities', { query: { limit: 10 } }, { fresh: 60e3 }), [open, set] = useState(false), [id, pick] = useState<string | null>(null), { today } = useNow(), { item } = useItem(id), all = r.data?.activities ?? []; if (!all.length) return null;
-  const said = (a: FitBrief) => [cap(dayShort(a.day, today)), a.distance ? distance(a.distance) : '', lengthName(a.minutes)].filter(Boolean).join(', ');
-  return <><Button kind={kind} wide glyph="share" popup="dialog" disabled={!online.value} onClick={() => set(true)}>Share one of yours</Button>
-    {open && <Sheet title="Which one?" onClose={() => set(false)}><Stack><Rows>{all.map((a) => <Row key={a.id} wrap title={a.title} detail={alone(a) ? `${said(a)}. Strava lets only you see this one. Add its file to share it.` : said(a)} onOpen={alone(a) ? undefined : () => { set(false); pick(a.id); }} />)}</Rows><Text size={2} tone="mut">For an older one, open it in Activities and share it from its menu.</Text></Stack></Sheet>}
-    {id && (item ? <ShareSheet item={item} space={space} onClose={() => pick(null)} /> : <Sheet title="Share this" onClose={() => pick(null)}>{item === null ? <Text>That one isn’t here any more.</Text> : <Waiting lines={3} label="Opening it" />}</Sheet>)}</>;
+  const r = useRoute('fitness.activities', { query: { limit: 10 } }, { fresh: 60e3 }), [open, set] = useState(false), all = r.data?.activities ?? []; if (!all.length) return null;
+  return <><Button kind={kind} wide glyph="share" popup="dialog" disabled={!online.value} onClick={() => set(true)}>Share one of yours</Button>{open && <PickYours all={all} space={space} onClose={() => set(false)} />}</>;
+}
+/** The sheets of it, for whatever else has a button for them. */
+export function PickYours({ all, space, onClose }: { all: FitBrief[]; space?: string; onClose: () => void }) {
+  const [id, pick] = useState<string | null>(null), { today } = useNow(), { item } = useItem(id), said = (a: FitBrief) => [cap(dayShort(a.day, today)), a.distance ? distance(a.distance) : '', lengthName(a.minutes)].filter(Boolean).join(', ');
+  if (!id) return <Sheet title="Which one?" onClose={onClose}><Stack><Rows>{all.map((a) => <Row key={a.id} wrap title={a.title} detail={alone(a) ? `${said(a)}. Strava lets only you see this one. Add its file to share it.` : said(a)} onOpen={alone(a) ? undefined : () => pick(a.id)} />)}</Rows><Text size={2} tone="mut">For an older one, open it in Activities and share it from its menu.</Text></Stack></Sheet>;
+  return item ? <ShareSheet item={item} space={space} onClose={onClose} /> : <Sheet key="opening" title="Share this" onClose={onClose}>{item === null ? <Text>That one isn’t here any more.</Text> : <Waiting lines={3} label="Opening it" />}</Sheet>;
 }
 
 /** On the space's own page: the last few, and the month once somebody's in it. */

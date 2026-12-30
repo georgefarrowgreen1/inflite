@@ -70,7 +70,11 @@ struct OwnPages: View {
   private func isFull(_ path: String) -> Bool { look(path) == .full }
   private func isSky(_ path: String) -> Bool { path == "/weather" && native.papers[path]?.isSky == true }
   /// Not over a conversation, whose own box is at the foot.
-  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) }
+  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) && !isAlone(front) }
+  /// One workout and planning a route have the whole screen, with what there is to press at their own foot.
+  private func isAlone(_ path: String) -> Bool { isWorkout(path) || native.papers[path]?.parts.contains { if case .planner = $0.what { true } else { false } } == true }
+  /// It’s dark whatever the hour.
+  private func isWorkout(_ path: String) -> Bool { path.hasPrefix("/fitness/workouts/") && native.papers[path]?.parts.contains { if case .plan = $0.what { true } else { false } } == true }
   /// Recording: the whole screen’s its own, with nothing over it, and it’s left by its own button.
   private func isOut(_ path: String) -> Bool { path == NativePaths.record && native.papers[path]?.ride != nil }
   // (a ride’s left by its own button: a slip of the hand would stop it. While it’s being set up there’s nothing to stop)
@@ -78,7 +82,7 @@ struct OwnPages: View {
   /// Over the lake a page is light by day and dark otherwise. Any other goes by the phone.
   private func tone(_ path: String) -> ColorScheme {
     // (Ask dims the lake, whatever the hour, and the weather’s cards are the colour of the sky)
-    if path == "/ask" || isSky(path) { return .dark }
+    if path == "/ask" || isSky(path) || isWorkout(path) { return .dark }
     if isOut(path), let ride = native.papers[path]?.ride, isFull(path) || ride.dim == true { return .dark }
     guard isFull(path) else { return scheme }
     let isBright = SceneSums.isBright(native.papers[path]?.scene ?? heldScene)

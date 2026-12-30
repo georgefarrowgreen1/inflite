@@ -1,0 +1,227 @@
+{
+ "at": "/fitness/numbers",
+ "title": "Your numbers",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "edit",
+   "label": "Change a number",
+   "glyph": "edit",
+   "acts": [
+    {
+     "id": "change:ftp",
+     "label": "FTP",
+     "glyph": "fitness"
+    },
+    {
+     "id": "change:heart",
+     "label": "Threshold heart rate",
+     "glyph": "heart"
+    },
+    {
+     "id": "change:max",
+     "label": "Highest heart rate",
+     "glyph": "heart"
+    },
+    {
+     "id": "change:rest",
+     "label": "Resting heart rate",
+     "glyph": "moon"
+    },
+    {
+     "id": "change:weight",
+     "label": "Weight",
+     "glyph": "gauge"
+    },
+    {
+     "id": "change:run",
+     "label": "Add your threshold pace",
+     "glyph": "shoes"
+    },
+    {
+     "id": "change:swim",
+     "label": "Add your swimming pace",
+     "glyph": "waves"
+    },
+    {
+     "id": "change:height",
+     "label": "Add your height",
+     "glyph": "person"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "main",
+   "k": "hold",
+   "label": "What you can hold for an hour",
+   "value": "255",
+   "unit": "watts",
+   "press": "change:ftp",
+   "change": {
+    "text": "Up 7 since November",
+    "way": "up"
+   },
+   "was": [
+    {
+     "label": "From 2 February",
+     "value": "231"
+    },
+    {
+     "label": "From 11 May",
+     "value": "240"
+    },
+    {
+     "label": "From 20 August",
+     "value": "248"
+    },
+    {
+     "label": "From 14 November",
+     "value": "255"
+    }
+   ]
+  },
+  {
+   "id": "smalls",
+   "k": "smalls",
+   "items": [
+    {
+     "id": "kilo",
+     "value": "3.6",
+     "label": "watts a kilo",
+     "says": "3.6 watts a kilo",
+     "press": "change:weight"
+    },
+    {
+     "id": "heart",
+     "value": "168",
+     "label": "threshold heart",
+     "says": "Threshold heart rate, 168. Since 4 October, seen in what you did",
+     "press": "change:heart"
+    },
+    {
+     "id": "max",
+     "value": "186",
+     "label": "highest heart",
+     "says": "Highest heart rate, 186. Since 12 August",
+     "press": "change:max"
+    },
+    {
+     "id": "rest",
+     "value": "48",
+     "label": "resting heart",
+     "says": "Resting heart rate, 48. Since 10 December",
+     "press": "change:rest"
+    },
+    {
+     "id": "weight",
+     "value": "71.5",
+     "label": "kilos",
+     "says": "Weight, 71.5 kg. Since 1 December",
+     "press": "change:weight"
+    }
+   ]
+  },
+  {
+   "id": "zones",
+   "k": "bands",
+   "title": "Your zones",
+   "detail": "watts, and heart from",
+   "rows": [
+    {
+     "name": "Sprint",
+     "value": "383 and over",
+     "part": 1,
+     "zone": 7
+    },
+    {
+     "name": "Anaerobic",
+     "value": "306 to 382",
+     "part": 0.88,
+     "zone": 6
+    },
+    {
+     "name": "VO₂ max",
+     "value": "268 to 305",
+     "heart": "168",
+     "part": 0.77,
+     "zone": 5
+    },
+    {
+     "name": "Threshold",
+     "value": "232 to 267",
+     "heart": "158",
+     "part": 0.65,
+     "zone": 4
+    },
+    {
+     "name": "Tempo",
+     "value": "194 to 231",
+     "heart": "151",
+     "part": 0.53,
+     "zone": 3
+    },
+    {
+     "name": "Endurance",
+     "value": "141 to 193",
+     "heart": "136",
+     "part": 0.42,
+     "zone": 2
+    },
+    {
+     "name": "Recovery",
+     "value": "Up to 140",
+     "part": 0.3,
+     "zone": 1
+    }
+   ],
+   "choose": {
+    "label": "Which zones",
+    "on": "power",
+    "items": [
+     {
+      "id": "power",
+      "label": "Power"
+     },
+     {
+      "id": "heart",
+      "label": "Heart"
+     }
+    ]
+   }
+  },
+  {
+   "id": "missing",
+   "k": "list",
+   "rows": [
+    {
+     "id": "add:run",
+     "title": "Add your threshold pace",
+     "detail": "What you could run for an hour. How hard each run was comes from it.",
+     "glyph": "shoes",
+     "press": "change:run"
+    },
+    {
+     "id": "add:swim",
+     "title": "Add your swimming pace",
+     "detail": "What you could swim for an hour. How hard each swim was comes from it.",
+     "glyph": "waves",
+     "press": "change:swim"
+    },
+    {
+     "id": "add:height",
+     "title": "Add your height",
+     "detail": "For how much air you push out of the way.",
+     "glyph": "person",
+     "press": "change:height"
+    }
+   ],
+   "title": "You could add"
+  }
+ ]
+}

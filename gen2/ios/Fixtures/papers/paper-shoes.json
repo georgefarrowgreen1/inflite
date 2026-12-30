@@ -1,0 +1,99 @@
+{
+ "at": "/fitness/gear/ger_red",
+ "title": "Red trail shoes",
+ "says": "436 km together. For runs",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/gear",
+  "label": "Bikes and shoes"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More for Red trail shoes",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "change",
+     "label": "Change it",
+     "glyph": "edit"
+    },
+    {
+     "id": "retire",
+     "label": "Retire it",
+     "glyph": "archive"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "wear:ger_red",
+   "k": "wear",
+   "rows": [
+    {
+     "id": "pair",
+     "name": "A new pair",
+     "says": "About 250 km left",
+     "more": "436 km since it was new, every 700 km",
+     "part": 0.623,
+     "acts": [
+      {
+       "id": "done:pair:ger_red",
+       "label": "Changed"
+      },
+      {
+       "id": "open:pair:ger_red",
+       "label": "Change it"
+      }
+     ]
+    }
+   ],
+   "end": {
+    "id": "look:ger_red",
+    "label": "Something else to look after",
+    "glyph": "plus"
+   }
+  },
+  {
+   "id": "uses:ger_red",
+   "k": "list",
+   "rows": [
+    {
+     "id": "use:run:ger_red",
+     "title": "Runs",
+     "detail": "New ones are put down to it by themselves",
+     "turn": {
+      "id": "use:run:ger_red",
+      "on": true
+     }
+    },
+    {
+     "id": "use:walk:ger_red",
+     "title": "Walks",
+     "turn": {
+      "id": "use:walk:ger_red",
+      "on": false
+     }
+    }
+   ],
+   "title": "Use it for"
+  },
+  {
+   "id": "facts:ger_red",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:Used:ger_red",
+     "title": "Used",
+     "end": "51 times out"
+    },
+    {
+     "id": "fact:Last out:ger_red",
+     "title": "Last out",
+     "end": "27 December"
+    }
+   ]
+  }
+ ]
+}

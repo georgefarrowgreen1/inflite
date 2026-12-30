@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { MOST, type Paper } from '../src/native/paper.ts';
 import { DONE_KINDS } from '../src/native/parts-done.ts'; import { KIT_KINDS } from '../src/native/parts-kit.ts'; import { PLAN_KINDS } from '../src/native/parts-plan.ts'; import { PLANNER_KINDS } from '../src/native/parts-planner.ts';
 
-const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride', ...PLAN_KINDS, ...DONE_KINDS, ...KIT_KINDS, ...PLANNER_KINDS] as string[];
+const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride', 'input', ...PLAN_KINDS, ...DONE_KINDS, ...KIT_KINDS, ...PLANNER_KINDS] as string[];
 /** (`read`: it's read off the web's own page, which may have anything there is on it) */
 export function isPaper(p: Paper, read = false): void {
   const ids = p.parts.map((x) => x.id), rows = p.parts.flatMap((x) => x.k === 'list' ? x.rows : []), text = JSON.stringify(p); assert.equal(new Set(ids).size, ids.length, `${p.at}: ${ids.join(' ')}`); const odd = p.parts.find((x) => !read && !KINDS.includes(x.k)); assert.equal(odd, undefined, `${p.at}: ${odd?.k}`);
