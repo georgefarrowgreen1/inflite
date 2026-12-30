@@ -4,58 +4,75 @@ import SwiftUI
 struct ListPartView: View {
   private let part: ListPart
   @State private var isOpen = false
-  @EnvironmentObject private var native: Native
+  @Environment(\.onCard) private var onCard
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ part: ListPart) { self.part = part }
 
-  @Environment(\.onCard) private var onCard
-
   private var shows: Bool { part.fold == nil || isOpen }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 10) {
       if let title = part.title { PartTitle(title: title) }
       let all = VStack(spacing: 0) {
-        if let fold = part.fold { foldButton(fold) }
-        if shows { rows }
+        if let fold = part.fold {
+          FoldRow(label: fold, isOpen: isOpen) { withAnimation(still ? nil : Animation.small) { isOpen.toggle() } }
+          if shows { RowLine(lead: 0) }
+        }
+        if shows { ListRows(part: part) }
       }
       // (on a card already, its rows go to that one’s edges)
       if onCard { all.padding(.horizontal, -Room.card) } else { all.clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).card() }
     }
   }
+}
 
-  @ViewBuilder private var rows: some View {
+/// The rows of a list, with a line between each and the next, and what’s at its foot.
+struct ListRows: View {
+  let part: ListPart
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var lead: CGFloat { part.rows.map(\.lead).max() ?? 0 }
+
+  var body: some View {
     ForEach(Array(part.rows.enumerated()), id: \.element.id) { at, row in
       VStack(spacing: 0) {
-        if at > 0 || part.fold != nil { hairline(row) }
+        if at > 0 { RowLine(lead: row.lead == 0 ? 0 : lead) }
         RowView(row)
       }
+      .environment(\.rowLead, lead)
       .transition(still ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
     if let end = part.end {
-      Rectangle().fill(Ink.line).frame(height: 0.5).padding(.leading, Room.card)
+      if !part.rows.isEmpty { RowLine(lead: 0) }
       ListEnd(act: end)
     }
   }
+}
 
-  private func hairline(_ row: PaperRow) -> some View {
-    Rectangle().fill(Ink.line).frame(height: 0.5).padding(.leading, row.glyph == nil && row.face == nil && row.pic == nil && row.tick == nil ? Room.card : Room.card + Room.lead + 12)
-  }
+/// What opens where it is, as a row.
+struct FoldRow: View {
+  let label: String
+  var glyph: String?
+  let isOpen: Bool
+  let does: () -> Void
 
-  private func foldButton(_ words: String) -> some View {
-    Button {
-      withAnimation(still ? nil : Animation.small) { isOpen.toggle() }
-    } label: {
-      HStack {
-        Text(words).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
-        Spacer(minLength: 12)
-        Glyph("down", size: 18).rotationEffect(.degrees(isOpen ? 180 : 0))
+  var body: some View {
+    Button(action: does) {
+      HStack(spacing: RowView.gap) {
+        if let glyph { GlyphTile(glyph).frame(minWidth: 32) }
+        Text(label)
+          .font(.body.weight(.semibold))
+          .tracking(-0.2)
+          .multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Glyph("down", size: 15).foregroundStyle(Ink.soft).opacity(0.75).rotationEffect(.degrees(isOpen ? 180 : 0))
       }
       .foregroundStyle(Ink.main)
       .padding(.horizontal, Room.card)
-      .padding(.vertical, 12)
-      .frame(minHeight: 52)
+      .padding(.vertical, 9)
+      .frame(minHeight: RowView.tall)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))
@@ -81,8 +98,8 @@ private struct ListEnd: View {
       }
       .foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Glow.words))
       .padding(.horizontal, Room.card)
-      .padding(.vertical, 11)
-      .frame(minHeight: 48)
+      .padding(.vertical, 9)
+      .frame(minHeight: 54)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))

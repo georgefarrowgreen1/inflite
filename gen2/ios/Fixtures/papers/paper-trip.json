@@ -1,0 +1,280 @@
+{
+ "at": "/trip/itm_t",
+ "title": "The Lakes",
+ "says": "Friday 9 to Sunday 11 October, Ambleside, with Priya and Tom",
+ "look": "plain",
+ "hero": {
+  "sort": "trip",
+  "faces": [
+   {
+    "id": "per_priya",
+    "name": "Priya Shah"
+   },
+   {
+    "id": "per_tom",
+    "name": "Tom Bright"
+   }
+  ],
+  "big": "The Lakes",
+  "says": "Friday 9 to Sunday 11 October, Ambleside, with Priya and Tom"
+ },
+ "up": {
+  "href": "/library?kind=trip",
+  "label": "Trips"
+ },
+ "parts": [
+  {
+   "id": "notes",
+   "k": "say",
+   "text": "Bring boots."
+  },
+  {
+   "id": "day:2026-10-09",
+   "k": "list",
+   "rows": [
+    {
+     "id": "stop:p1",
+     "title": "Train to Windermere",
+     "detail": "Arrives 18:45. Reference KX42QP",
+     "end": "15:20",
+     "glyph": "route",
+     "press": "part:p1",
+     "acts": [
+      {
+       "id": "ticket:p1",
+       "label": "Ticket",
+       "href": "/file/itm_f"
+      }
+     ]
+    },
+    {
+     "id": "stop:p2",
+     "title": "Fell View Cottage",
+     "detail": "Until Sunday 11 October",
+     "end": "19:30",
+     "glyph": "home",
+     "press": "part:p2"
+    }
+   ],
+   "title": "Friday 9 October"
+  },
+  {
+   "id": "day:2026-10-10",
+   "k": "list",
+   "rows": [
+    {
+     "id": "stop:p3",
+     "title": "Boat across the lake",
+     "end": "11:00",
+     "glyph": "flag",
+     "press": "part:p3"
+    }
+   ],
+   "title": "Saturday 10 October"
+  },
+  {
+   "id": "sky:2026-10-10",
+   "k": "say",
+   "text": "Dry, 12°",
+   "quiet": true
+  },
+  {
+   "id": "day:2026-10-11",
+   "k": "list",
+   "rows": [
+    {
+     "id": "stop:p2-out",
+     "title": "Leave Fell View Cottage",
+     "end": "10:00",
+     "glyph": "home",
+     "press": "part:p2-out"
+    }
+   ],
+   "title": "Sunday 11 October"
+  },
+  {
+   "id": "packing",
+   "k": "list",
+   "rows": [
+    {
+     "id": "pack:c0",
+     "title": "Boots",
+     "tick": {
+      "id": "pack:c0",
+      "on": false
+     }
+    },
+    {
+     "id": "pack:c1",
+     "title": "Waterproofs",
+     "tick": {
+      "id": "pack:c1",
+      "on": false
+     }
+    },
+    {
+     "id": "pack:c2",
+     "title": "Flask",
+     "tick": {
+      "id": "pack:c2",
+      "on": false
+     }
+    },
+    {
+     "id": "pack:c3",
+     "title": "Map",
+     "tick": {
+      "id": "pack:c3",
+      "on": false
+     }
+    },
+    {
+     "id": "pack:c4",
+     "title": "Torch",
+     "tick": {
+      "id": "pack:c4",
+      "on": false
+     }
+    },
+    {
+     "id": "pack:c5",
+     "title": "Swimming things",
+     "tick": {
+      "id": "pack:c5",
+      "on": false
+     }
+    }
+   ],
+   "title": "Packing: 1 of 8 packed",
+   "end": {
+    "id": "list",
+    "label": "See all 8",
+    "href": "/list/itm_l"
+   }
+  },
+  {
+   "id": "with:Notes and lists",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:itm_n",
+     "title": "Walks to try",
+     "end": "Note",
+     "glyph": "note",
+     "href": "/note/itm_n"
+    }
+   ],
+   "title": "Notes and lists"
+  },
+  {
+   "id": "with:People",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:per_priya",
+     "title": "Priya Shah",
+     "detail": "priya@shah.example",
+     "end": "Person",
+     "face": {
+      "id": "per_priya",
+      "name": "Priya Shah"
+     },
+     "href": "/people/per_priya"
+    },
+    {
+     "id": "item:per_tom",
+     "title": "Tom Bright",
+     "end": "Person",
+     "face": {
+      "id": "per_tom",
+      "name": "Tom Bright"
+     },
+     "href": "/people/per_tom"
+    }
+   ],
+   "title": "People"
+  },
+  {
+   "id": "costs",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:itm_b",
+     "title": "Fell View Cottage",
+     "detail": "£240, due Friday",
+     "end": "Bill",
+     "glyph": "money",
+     "href": "/item/itm_b"
+    }
+   ],
+   "title": "Costs: £240"
+  },
+  {
+   "id": "map",
+   "k": "list",
+   "rows": [
+    {
+     "id": "map",
+     "title": "On the map",
+     "detail": "1 place",
+     "glyph": "pin",
+     "href": "/trip/itm_t?whole=1"
+    }
+   ]
+  },
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "Shared. You, Priya and Tom can see it.",
+   "quiet": true
+  },
+  {
+   "id": "history",
+   "k": "list",
+   "rows": [
+    {
+     "id": "past:j1",
+     "title": "Added “Boat across the lake”",
+     "detail": "You, yesterday.",
+     "acts": [
+      {
+       "id": "undo:j1",
+       "label": "Undo"
+      }
+     ]
+    }
+   ],
+   "fold": "History"
+  }
+ ],
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add to the trip",
+   "glyph": "plus"
+  },
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "menu:0",
+     "label": "Change",
+     "glyph": "edit"
+    },
+    {
+     "id": "menu:1",
+     "label": "Who can see it",
+     "glyph": "people"
+    },
+    {
+     "id": "menu:2",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

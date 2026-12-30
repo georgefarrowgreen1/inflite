@@ -28,8 +28,12 @@ struct AskPage: View {
   private var parts: [Part] {
     paper.parts.filter { part in
       if case .field = part.what { return false }
-      return true
+      return part.id != "asked"
     }
+  }
+  private var asked: String? {
+    for part in paper.parts where part.id == "asked" { if case .say(let p) = part.what { return p.text } }
+    return nil
   }
   /// Another answer’s a page of its own, so its parts arrive as the first one’s did. What only changes on a page doesn’t bring it all in again.
   private var key: String {
@@ -42,7 +46,11 @@ struct AskPage: View {
 
   var body: some View {
     AskScroll {
-      AskRising(phase: phase)
+      // (over an answer it’s at the side it speaks from, level with what was asked)
+      ZStack(alignment: .topTrailing) {
+        AskRising(phase: phase)
+        if phase == .answer, let asked { AskedWords(text: asked).transition(still ? .opacity : .opacity.combined(with: .offset(y: 26))) }
+      }
       ZStack(alignment: .top) {
         words
           .id(key)

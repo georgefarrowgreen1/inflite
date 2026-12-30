@@ -6,11 +6,11 @@ struct WritePartView: View {
   let part: WritePart
   let id: String
   @EnvironmentObject private var native: Native
+  @Environment(\.inRows) private var inRows
 
   var body: some View {
-    WriteBox(part: part, id: id, native: native, pictures: native.pictures)
-      .frame(minHeight: 220, alignment: .top)
-      .modifier(Boxed())
+    let box = WriteBox(part: part, id: id, native: native, pictures: native.pictures).frame(minHeight: inRows ? 300 : 220, alignment: .top)
+    if inRows { box.padding(.horizontal, Room.card).padding(.vertical, 6) } else { box.modifier(Boxed()) }
   }
 }
 
@@ -77,7 +77,8 @@ struct PeoplePartView: View {
   @FocusState private var isIn: Bool
   @EnvironmentObject private var native: Native
   @Environment(\.focusOn) private var focusOn
-  @Environment(\.isInSheet) private var isInSheet
+  @Environment(\.isOver) private var isOver
+  @Environment(\.inRows) private var inRows
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -95,8 +96,9 @@ struct PeoplePartView: View {
         }
         ForEach(part.options) { one in option(one) }
       }
-      .modifier(Boxed(isBad: part.error != nil))
-      if let error = part.error { Text(error).font(.footnote).foregroundStyle(Look.bad).padding(.horizontal, 4) }
+      .modifier(Boxed(isBad: part.error != nil, isIn: isIn))
+      .padding(.horizontal, inRows ? Room.card : 0)
+      if let error = part.error { Text(error).font(.footnote.weight(.medium)).foregroundStyle(Look.bad).padding(.horizontal, inRows ? Room.card : 4).padding(.bottom, inRows ? 10 : 0) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -130,7 +132,7 @@ struct PeoplePartView: View {
         echo.sent(now)
         native.press(id, value: now)
       }
-      .onChange(of: isIn) { _, now in if !now, isInSheet == (native.over != nil) { native.press("\(id):out") } }
+      .onChange(of: isIn) { _, now in if !now, isOver == (native.over != nil) { native.press("\(id):out") } }
   }
   private func token(_ one: PeoplePart.One) -> some View {
     Button { native.press(one.id) } label: {

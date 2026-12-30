@@ -10,7 +10,7 @@ struct OwnPage: View {
   var body: some View {
     switch paper.at {
     case "/": if isOver { TodayPage(paper) } else { PaperPage(paper) }
-    case "/week": if isOver { WeekPage(paper) } else { PaperPage(paper) }
+    case "/week": WeekPage(paper)
     case "/weather": if isOver { WeatherPage(paper) } else { PaperPage(paper) }
     case "/ask": AskPage(paper)
     case "/astra", "/astra/ride": AstraPage(paper)
@@ -45,7 +45,7 @@ private struct OwnPageOfOne: View {
   var body: some View {
     if paper.at.hasPrefix("/day/") {
       TodayPage(paper)
-    } else if paper.at.hasPrefix("/week/"), paper.look == .full {
+    } else if paper.at.hasPrefix("/week/") {
       WeekPage(paper)
     } else if paper.at.hasPrefix("/fitness/routes/"), NativePaths.isMade(paper.at) {
       RoutePage(paper)

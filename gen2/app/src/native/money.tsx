@@ -6,7 +6,7 @@ import { act } from '../parts/acts.tsx';
 import { useMayMail } from '../parts/may-mail.tsx';
 import { useNames } from '../parts/names.ts';
 import { useNow } from '../parts/now.ts';
-import { cap, count, dayShort, money, monthName } from '../parts/words.ts';
+import { cap, count, dateName, dayShort, money, monthName } from '../parts/words.ts';
 import { Opened, nothing, payHere } from '../screens/money.tsx';
 import { AccountForm } from '../screens/money/accounts.tsx';
 import { pathOf } from '../screens/money/add.tsx';
@@ -19,9 +19,9 @@ import type { Open } from '../screens/money/sheets.tsx';
 import { standing } from '../screens/money/split.tsx';
 import { ageSaid, between, isCash, shared, signed, sumsSaid, under, type Answer, type Holding } from '../screens/money/sums.ts';
 import { older } from './bits.ts';
-import { glassy } from './here.ts';
+import { glassy, whole as grown } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
-import { moneyPaper } from './money-paper.ts';
+import { leftBy, moneyPaper } from './money-paper.ts';
 import { sheet, useOnItsWay, usePaper, useStrip, useShellSaid } from './wires.tsx';
 
 const Money: Maker = (p) => { const m = useRoute('money.get', {}), odd = Object.keys(p.query).length > 0 || !!m.error && !m.data && !m.waiting; return m.data && me.value && !odd ? <Front {...p} m={m.data} of={m} /> : <Wait say={p.say} odd={odd} />; };
@@ -37,7 +37,7 @@ function Front({ at, say, m, of }: MakerProps & { m: Answer; of: Read<Answer> })
   const does: Does = { every: () => setEvery(!every), again: () => of.refresh(), statement: () => over({ is: 'statement' }), ...Object.fromEntries((['bill', 'subscription', 'payment', 'account', 'holding'] as const).map((form) => [`add:${form}`, () => over({ is: 'add', form })])) }, pays = new Map(list.filter((i) => ids.has(i.id)).flatMap((i) => { const a = payHere(m, i, today); return a ? [[i.id, a] as const] : []; }));
   for (const i of list) { const a = pays.get(i.id); if (a) does[`pay:${i.id}`] = () => act(a, i.title); } for (const { i } of asked) does[`balance:${i.id}`] = () => sheet((shut) => <AccountForm item={i} day={today} onClose={shut} />); for (const b of us) does[`see:${b.who} ${b.currency}`] = () => over({ is: 'between', who: b.who, currency: b.currency });
   useStrip(say, 'shore', moneyPaper({
-    glassy: glassy(), at, whole, every, few: SHOWN, guest, round: round.said, glances: few.glances, earns: few.earns, toPay: out.length ? sumsSaid(out) : '', asked: asked.map(({ i, ask }) => ({ id: i.id, title: i.title, ask })), coming: way, notes: [...shell, ...older(of, online.value, { now, zone })],
+    glassy: glassy(), flow: grown(), days: month && grown() ? leftBy(month.all.filter((i) => i.data.currency === month.currency).map((i) => ({ day: i.allDay, amount: i.data.amount })), today, month.x.in - month.x.out).map((d) => ({ day: dateName(d.on, today), said: signed(d.value, month.currency), value: d.value })) : [], at, whole, every, few: SHOWN, guest, round: round.said, glances: few.glances, earns: few.earns, toPay: out.length ? sumsSaid(out) : '', asked: asked.map(({ i, ask }) => ({ id: i.id, title: i.title, ask })), coming: way, notes: [...shell, ...older(of, online.value, { now, zone })],
     due: list.map((i) => { const r = dueRow(i, today, () => {}, ids.has(i.id) ? {} : { taken: true }); return { id: i.id, title: r.title, detail: r.detail ?? '', amount: r.amount, late: !!r.late, pay: pays.get(i.id)?.label }; }),
     between: us.map((b) => ({ id: `${b.who} ${b.currency}`, title: standing(names.of(b.who), b), detail: b.bills.length === 1 ? `For ${b.bills[0]!.bill.title}` : `For ${count(b.bills.length, 'bill')}` })),
     month: month && { name: monthName(today), said: month.said, left: money(month.x.in - month.x.out, month.currency), over: month.x.out > month.x.in, none: !month.top, in: { value: money(month.x.in, month.currency), part: month.top ? month.x.in / month.top : 0 }, out: { value: money(month.x.out, month.currency), part: month.top ? month.x.out / month.top : 0 }, latest: month.all.slice(0, 4).map((i) => ({ id: i.id, title: i.title, detail: i.allDay ? cap(dayShort(i.allDay, today)) : '', amount: money(i.data.amount, i.data.currency, { sign: i.data.amount > 0 }) })) },

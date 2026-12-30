@@ -14,7 +14,8 @@ struct TalkPartView: View {
   /// A new one springs out of the side it’s said from.
   private func comes(_ said: TalkPart.Said) -> AnyTransition {
     if still { return AnyTransition.opacity }
-    return AnyTransition.scale(scale: 0.8, anchor: said.me ? .bottomTrailing : .bottomLeading).combined(with: AnyTransition.opacity)
+    let up = AnyTransition.scale(scale: 0.6, anchor: said.me ? .bottomTrailing : .bottomLeading).combined(with: .offset(x: said.me ? 24 : -24, y: 46)).combined(with: .opacity)
+    return AnyTransition.asymmetric(insertion: up, removal: .opacity)
   }
 
   var body: some View {
@@ -28,7 +29,7 @@ struct TalkPartView: View {
     }
     .scrollTargetLayout()
     // (only for one that’s come at the foot. Earlier ones are just there)
-    .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.72), value: part.items.last?.id)
+    .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.68), value: part.items.last?.id)
   }
 
   private func earlier(_ more: Act) -> some View {
@@ -53,7 +54,11 @@ struct TalkSaidView: View, Equatable {
   @EnvironmentObject private var native: Native
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.layoutDirection) private var direction
+  @Environment(\.accessibilityReduceMotion) private var still
   @State private var selects = false
+  /// Its picture’s open.
+  @State private var sees = false
+  @Namespace private var spot
 
   nonisolated static func == (a: TalkSaidView, b: TalkSaidView) -> Bool { a.row == b.row && a.hasFaces == b.hasFaces }
 
@@ -70,7 +75,7 @@ struct TalkSaidView: View, Equatable {
         if !said.me { Spacer(minLength: type.isAccessibilitySize ? 16 : hasFaces ? 32 : 56) }
       }
     }
-    .padding(.top, row.first ? 12 : 3)
+    .padding(.top, row.first ? 9 : 3)
     .sheet(isPresented: $selects) { SelectText(text: text) }
   }
 
@@ -89,6 +94,8 @@ struct TalkSaidView: View, Equatable {
       }
       if said.pic != nil { picture }
       if !text.isEmpty { bubble }
+      if said.isTyping { TalkTyping().accessibilityElement(children: .ignore).accessibilityLabel(row.spoken) }
+      if let plan = said.plan { TalkPlanView(plan: plan, spoken: row.spoken).contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 26, style: .continuous)).contextMenu { more } }
       if let other = said.other { card(other) }
       if let under {
         Text(under)
@@ -104,6 +111,8 @@ struct TalkSaidView: View, Equatable {
 
   /// When, for the last of a few, and how it got on wherever that’s said.
   private var under: String? {
+    // (between two, the top says it)
+    if said.isTyping { return hasFaces ? said.state : nil }
     let bits = [row.last ? said.time : nil, said.state].compactMap { $0 }.filter { !$0.isEmpty }
     return bits.isEmpty ? nil : bits.joined(separator: " · ")
   }
@@ -115,23 +124,24 @@ struct TalkSaidView: View, Equatable {
       .font(.body)
       .multilineTextAlignment(TalkLinks.isRightToLeft(text) == (direction == .rightToLeft) ? .leading : .trailing)
       .fixedSize(horizontal: false, vertical: true)
-      .padding(.horizontal, 15)
-      .padding(.vertical, 10)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 9)
   }
 
   @ViewBuilder private var bubble: some View {
-    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
     Group {
       if said.me {
         words.foregroundStyle(TalkLinks.onMine).tint(TalkLinks.onMine).background(TalkLinks.mine, in: shape)
       } else {
-        words.foregroundStyle(Ink.main).tint(Glow.words).card(22)
+        words.foregroundStyle(Ink.main).tint(Glow.words).card(21)
       }
     }
     .contentShape(.contextMenuPreview, shape)
     .contextMenu {
       Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
       Button { selects = true } label: { Label("Select text", systemImage: "text.cursor") }
+      more
     }
     .environment(\.openURL, OpenURLAction { url in goes(url) })
     .accessibilityElement(children: .ignore)
@@ -142,7 +152,14 @@ struct TalkSaidView: View, Equatable {
         Button("Open \(link.host ?? link.absoluteString)") { open(link) }
       }
       Button("Copy") { UIPasteboard.general.string = text }
+      Button("Reply, react and more") { native.open(place) }
     }
+  }
+
+  /// Everything else that can be done with it is on the web’s own page, which opens there.
+  private var place: String { "\(native.path)?at=\(said.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? said.id)" }
+  private var more: some View {
+    Button { native.open(place) } label: { Label("Reply, react and more", systemImage: "arrowshape.turn.up.left") }
   }
 
   @ViewBuilder private var picture: some View {
@@ -156,10 +173,24 @@ struct TalkSaidView: View, Equatable {
         .buttonStyle(Pressing(small: 0.985))
         .accessibilityLabel(text.isEmpty ? row.spoken : other.label)
     } else {
-      shown
-        .accessibilityElement()
+      Button {
+        sees = true
+        // (as large as it can be had, once it’s wanted)
+        native.press("see:\(said.id)")
+      } label: { shown.matchedTransitionSource(id: said.id, in: spot) }
+        .buttonStyle(Pressing(small: 0.985))
+        .disabled(said.pic.map { native.pictures[$0] == nil } ?? true)
+        .contextMenu { more }
         .accessibilityLabel(text.isEmpty ? row.spoken : "Picture")
         .accessibilityAddTraits(.isImage)
+        .fullScreenCover(isPresented: $sees) { large }
+    }
+  }
+  /// It opens out of where it is, or only appears.
+  @ViewBuilder private var large: some View {
+    if let key = said.pic {
+      let its = PicView(key: key, spoken: row.spoken).environmentObject(native)
+      if still { its } else { its.navigationTransition(.zoom(sourceID: said.id, in: spot)) }
     }
   }
 
@@ -185,7 +216,7 @@ struct TalkSaidView: View, Equatable {
       .padding(.horizontal, 15)
       .padding(.vertical, 10)
       .frame(minHeight: Look.tap)
-      .card(22)
+      .card(21)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))
@@ -209,6 +240,27 @@ struct TalkSaidView: View, Equatable {
     case .outside: UIApplication.shared.open(url)
     case .no: break
     }
+  }
+}
+
+/// Three dots, one after another, for somebody who’s writing.
+private struct TalkTyping: View {
+  @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1 / 30, paused: !shows || still)) { now in
+      let t = now.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.2) / 1.2
+      HStack(spacing: 5) {
+        ForEach(0..<3, id: \.self) { n in
+          let up = still ? 0.3 : max(0, sin((t - Double(n) * 0.15) * 2 * .pi))
+          Circle().fill(Ink.soft).frame(width: 8, height: 8).opacity(0.45 + 0.55 * up).offset(y: -4 * up)
+        }
+      }
+    }
+    .padding(.horizontal, 15)
+    .frame(height: 40)
+    .card(21)
   }
 }
 
@@ -251,7 +303,7 @@ enum TalkLinks {
 
   /// What they’ve said themselves is the evening’s own colour, from the light in the sky down. The words on it are eight times as dark or
   /// more, all the way down.
-  static let mine = LinearGradient(colors: [Glow.hex(0xffcf94), Glow.hex(0xf99a62)], startPoint: .top, endPoint: .bottom)
+  static let mine = LinearGradient(colors: [Glow.hex(0xffc98d), Glow.hex(0xffb566)], startPoint: .top, endPoint: .bottom)
   static let onMine = Glow.onAccent
 
   /// Whether it’s in a language that’s written from the right, by the first letter in it.

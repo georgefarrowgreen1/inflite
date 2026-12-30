@@ -12,7 +12,7 @@ struct ChartPartView: View {
   var body: some View {
     ChartMap(part: part, id: id, isLarge: false) { isLarge = true }
       .modifier(ChartRoom(size: part.size))
-      .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
       .fullScreenCover(isPresented: $isLarge) {
         ChartMap(part: part, id: id, isLarge: true) { isLarge = false }
           .ignoresSafeArea(edges: .horizontal)

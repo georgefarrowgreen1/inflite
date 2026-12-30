@@ -6,6 +6,7 @@
   "scene": {"view": "bank", "now": {"at": 13.5, "cloud": 0.45, "rain": 0, "snow": 0, "see": 15, "wind": 9, "temp": 13}, "month": 9.45, "up": 7.4, "down": 17.2, "moon": 0.72, "ground": 0},
   "acts": [{"id": "new", "label": "New conversation", "glyph": "plus"}],
   "parts": [
+    {"id": "asked", "k": "say", "text": "Where did my money go?"},
     {"id": "went", "k": "bars", "title": "What it went on", "rows": [{"name": "Home", "value": "£610", "part": 1}, {"name": "Food", "value": "£286", "part": 0.47}, {"name": "Trains", "value": "£174", "part": 0.29}, {"name": "Eating out", "value": "£98", "part": 0.16}, {"name": "Everything else", "value": "£72", "part": 0.12}]},
     {"id": "acts", "k": "acts", "acts": [{"id": "next", "label": "Open Money", "href": "/money"}]},
     {"id": "then", "k": "acts", "acts": [{"id": "then:0", "label": "What bills are due this week?", "glyph": "money"}, {"id": "then:1", "label": "What did I spend last month?", "glyph": "money"}]},

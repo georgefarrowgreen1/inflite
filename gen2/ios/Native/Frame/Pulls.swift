@@ -51,7 +51,7 @@ struct SidePull: UIGestureRecognizerRepresentable {
   let right: Bool
   let left: Bool
   let moved: (CGFloat) -> Void
-  /// How far, or 0 if it was taken away.
+  /// How far, and as much further as it was thrown; or 0 if it was taken away.
   let ended: (CGFloat) -> Void
 
   final class Coordinator: NSObject, UIGestureRecognizerDelegate {
@@ -92,7 +92,7 @@ struct SidePull: UIGestureRecognizerRepresentable {
     let x = recognizer.translation(in: nil).x
     switch recognizer.state {
     case .began, .changed: moved(x)
-    case .ended: ended(x)
+    case .ended: ended(x + max(-240, min(240, recognizer.velocity(in: nil).x * 0.12)))
     case .cancelled, .failed: ended(0)
     default: break
     }

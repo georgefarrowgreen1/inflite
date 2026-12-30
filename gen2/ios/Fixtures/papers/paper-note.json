@@ -1,0 +1,281 @@
+{
+ "at": "/note/i_garden",
+ "title": "Ideas for the garden",
+ "look": "plain",
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ },
+ "parts": [
+  {
+   "id": "say:Saved",
+   "k": "say",
+   "text": "Saved",
+   "quiet": true,
+   "size": 2
+  },
+  {
+   "id": "acts:Undo",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Undo",
+     "label": "Undo",
+     "glyph": "undo"
+    },
+    {
+     "id": "press:Redo",
+     "label": "Redo",
+     "glyph": "redo",
+     "off": true
+    },
+    {
+     "id": "press:More for this note",
+     "label": "More for this note",
+     "glyph": "more"
+    }
+   ]
+  },
+  {
+   "id": "type:Name of the note",
+   "k": "input",
+   "label": "Name of the note",
+   "kind": "long",
+   "value": "Ideas for the garden",
+   "most": 500,
+   "holds": "Untitled",
+   "fill": "off"
+  },
+  {
+   "id": "write:What’s in it",
+   "k": "write",
+   "label": "What’s in it",
+   "holds": "Start writing",
+   "lines": [
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "Move the roses to the "
+      },
+      {
+       "t": "south wall",
+       "b": true
+      },
+      {
+       "t": ", before the frost."
+      }
+     ]
+    },
+    {
+     "k": "heading",
+     "runs": [
+      {
+       "t": "By the pond"
+      }
+     ]
+    },
+    {
+     "k": "bullet",
+     "runs": [
+      {
+       "t": "A bench, facing west"
+      }
+     ]
+    },
+    {
+     "k": "bullet",
+     "runs": [
+      {
+       "t": "Something tall behind it"
+      }
+     ]
+    },
+    {
+     "k": "heading",
+     "runs": [
+      {
+       "t": "Near the back door"
+      }
+     ]
+    },
+    {
+     "k": "text",
+     "runs": [
+      {
+       "t": "Herbs, where they’re easy to reach."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "acts:Move Measure the wall, 1 of 2",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Move Measure the wall, 1 of 2",
+     "label": "Move Measure the wall, 1 of 2",
+     "glyph": "grip"
+    }
+   ]
+  },
+  {
+   "id": "list:Measure the wall",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Measure the wall",
+     "title": "Measure the wall",
+     "tick": {
+      "id": "tick:Measure the wall",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "type:Change Measure the wall",
+   "k": "input",
+   "label": "Change Measure the wall",
+   "kind": "long",
+   "value": "Measure the wall",
+   "most": 500
+  },
+  {
+   "id": "acts:Take out Measure the wall",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Take out Measure the wall",
+     "label": "Take out Measure the wall",
+     "glyph": "close"
+    },
+    {
+     "id": "press:Move Ask Tom about the bench, 2 of 2",
+     "label": "Move Ask Tom about the bench, 2 of 2",
+     "glyph": "grip"
+    }
+   ]
+  },
+  {
+   "id": "list:Ask Tom about the bench",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Ask Tom about the bench",
+     "title": "Ask Tom about the bench",
+     "tick": {
+      "id": "tick:Ask Tom about the bench",
+      "on": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "type:Change Ask Tom about the bench",
+   "k": "input",
+   "label": "Change Ask Tom about the bench",
+   "kind": "long",
+   "value": "Ask Tom about the bench",
+   "most": 500
+  },
+  {
+   "id": "acts:Take out Ask Tom about the bench",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Take out Ask Tom about the bench",
+     "label": "Take out Ask Tom about the bench",
+     "glyph": "close"
+    }
+   ]
+  },
+  {
+   "id": "type:Add something",
+   "k": "input",
+   "label": "Add something",
+   "kind": "long",
+   "value": "",
+   "most": 500,
+   "holds": "Add something"
+  },
+  {
+   "id": "head:Done, 1",
+   "k": "head",
+   "text": "Done, 1",
+   "acts": [
+    {
+     "id": "press:Take out the done ones",
+     "label": "Take out the done ones"
+    }
+   ]
+  },
+  {
+   "id": "list:Order compost",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Order compost",
+     "title": "Order compost",
+     "tick": {
+      "id": "tick:Order compost",
+      "on": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "type:Done: Order compost",
+   "k": "input",
+   "label": "Done: Order compost",
+   "kind": "long",
+   "value": "Order compost",
+   "most": 500
+  },
+  {
+   "id": "acts:Take out Order compost",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Take out Order compost",
+     "label": "Take out Order compost",
+     "glyph": "close"
+    }
+   ]
+  },
+  {
+   "id": "acts:Picture",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "press:Picture",
+     "label": "Picture",
+     "glyph": "image"
+    }
+   ]
+  },
+  {
+   "id": "say:Shared. You and Tom can see it.",
+   "k": "say",
+   "text": "Shared. You and Tom can see it.",
+   "quiet": true
+  },
+  {
+   "id": "head:History",
+   "k": "head",
+   "text": "History"
+  },
+  {
+   "id": "list:Added “Ideas for the garden”",
+   "k": "list",
+   "rows": [
+    {
+     "id": "row:Added “Ideas for the garden”",
+     "title": "Added “Ideas for the garden”",
+     "detail": "You, 6 May."
+    }
+   ]
+  }
+ ]
+}

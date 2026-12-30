@@ -61,6 +61,43 @@ final class ArcTests: XCTestCase {
     XCTAssertNil(ArcSums.next([], at: 8))
   }
 
+  func testTheWheelRestsAtWhatIsNext() {
+    let day = ArcSums.wheel([7, 13, 19], now: 10, after: true)
+    XCTAssertEqual(day.hours, [7, 10, 19, 22])
+    XCTAssertEqual(day.rest, 1)
+    let over = ArcSums.wheel([7, 13], now: 21, after: true)
+    XCTAssertEqual(over.hours, [7, 13, 21])
+    XCTAssertEqual(over.rest, 2)
+    XCTAssertEqual(ArcSums.wheel([7, 13], now: nil, after: false).hours, [7, 13], "any other day has no now")
+    XCTAssertEqual(ArcSums.wheel([], now: 10, after: false).hours, [])
+    XCTAssertEqual(ArcSums.wheel([2, 23.99], now: nil, after: true).hours, [5, 24 - 1.0 / 12, 24 - 1.0 / 12])
+  }
+
+  func testTheWheelAndTheSunGoTogether() throws {
+    let hours = [7.0, 10, 19, 22]
+    for turned in stride(from: 0.0, through: 3, by: 0.25) {
+      let hour = try XCTUnwrap(ArcSums.hour(turned: turned, hours))
+      XCTAssertEqual(ArcSums.turned(hour, hours), turned, accuracy: 1e-9)
+    }
+    XCTAssertEqual(ArcSums.hour(turned: 1.5, hours), 14.5)
+    XCTAssertEqual(ArcSums.hour(turned: 9, hours), 22)
+    XCTAssertEqual(ArcSums.turned(5, hours), 0)
+    XCTAssertEqual(ArcSums.turned(23.5, hours), 3)
+    XCTAssertEqual(ArcSums.turned(13, [13, 13, 13]), 2, "two at once")
+    XCTAssertEqual(ArcSums.turned(9, []), 0)
+    XCTAssertNil(ArcSums.hour(turned: 0, []))
+  }
+
+  func testADaysOwnSky() {
+    func sky(_ cloud: Double, rain: Double = 0, snow: Double = 0) -> [Sky] { [Sky(at: 13, cloud: cloud, rain: rain, snow: snow, see: 30, wind: 0, temp: 9)] }
+    let clear = ArcSums.colour(13, sky(0), up: 7, down: 18), wet = ArcSums.colour(13, sky(1, rain: 2), up: 7, down: 18), white = ArcSums.colour(13, sky(1, snow: 2), up: 7, down: 18), night = ArcSums.colour(23, sky(0), up: 7, down: 18), gold = ArcSums.colour(18, sky(0), up: 7, down: 18)
+    XCTAssertGreaterThan(clear.2, clear.0 + 0.3)
+    XCTAssertLessThan(wet.0 + wet.1 + wet.2, clear.0 + clear.1 + clear.2)
+    XCTAssertGreaterThan(white.0, 0.8)
+    XCTAssertLessThan(night.0, 0.25)
+    XCTAssertGreaterThan(gold.0, gold.2)
+  }
+
   func testHowWarm() {
     let hours = [10.0, 11, 12].map { Sky(at: $0, cloud: 0, rain: 0, snow: 0, see: 30, wind: 0, temp: $0 - 11) }
     XCTAssertEqual(ArcSums.isCelsius([(9, "4°"), (10, "−1°")], hours), true)

@@ -12,7 +12,28 @@
     "ground": 0
   },
   "parts": [
-    {"id": "whole", "k": "figures", "items": [{"label": "Left in October", "value": "£412"}]},
+    {
+      "id": "track",
+      "k": "track",
+      "title": "Left this month",
+      "says": "Left in October. 1 October: £1,240. 14 October: £412.",
+      "items": [
+        {"label": "1 October", "value": "£1,240", "part": 1.0},
+        {"label": "2 October", "value": "£1,240", "part": 1.0},
+        {"label": "3 October", "value": "£1,192", "part": 0.942},
+        {"label": "4 October", "value": "£1,120", "part": 0.855},
+        {"label": "5 October", "value": "£1,096", "part": 0.826},
+        {"label": "6 October", "value": "£1,040", "part": 0.758},
+        {"label": "7 October", "value": "£1,012", "part": 0.725},
+        {"label": "8 October", "value": "£980", "part": 0.686},
+        {"label": "9 October", "value": "£884", "part": 0.57},
+        {"label": "10 October", "value": "£850", "part": 0.529},
+        {"label": "11 October", "value": "£760", "part": 0.42},
+        {"label": "12 October", "value": "£612", "part": 0.242},
+        {"label": "13 October", "value": "£466", "part": 0.065},
+        {"label": "14 October", "value": "£412", "part": 0.0}
+      ]
+    },
     {
       "id": "month",
       "k": "bars",

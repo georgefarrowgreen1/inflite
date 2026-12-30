@@ -14,7 +14,7 @@ import { reads } from '../screens/ask/reads.ts';
 import type { Intent } from '../screens/ask/read.ts';
 import { again, ask, lookBack, past, startAfresh, stop, talk, type Turn } from '../screens/ask/talk.ts';
 import { VIEWS, askPaper, askedOf, checked, hasMore, heardHere, leaves, meantBy, menuOf, nightMenu, nightOf, openers, ruled, sceneThen, warnedOf, type Made, type Menu, type More, type Picked, type Seen } from './ask-parts.ts';
-import { glassy, useScene } from './here.ts';
+import { glassy, useScene, whole as newest } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import type { Scene, View } from './paper.ts';
 import { usePaper, useShellSaid } from './wires.tsx';
@@ -67,7 +67,7 @@ const Page: Maker = ({ at, query, say }) => {
   }, [id, !turns.length, me.value?.account]);
   useEffect(() => { if (last?.busy) { if (last.id in made.peek()) { const { [last.id]: _, ...rest } = made.peek(); made.value = rest; } } else if (last?.answer && !(last.id in made.peek()) && !leaves(turns)) void make(last); }, [last?.id, last?.busy, last?.answer]);
   // (a page about another time has that time's weather, and any other has what it's doing now. Hidden from Today, it's hidden here)
-  const here = useScene('reeds'), hid = !!me.value?.day?.off.includes('weather'), valley = (view: View, seen?: Seen): Scene | undefined => hid ? undefined : seen && sceneThen(seen, view, nowHere().now) || here && { ...here, view }, page = whole || !me.value ? null : askPaper({ turns, named: (t) => named.get(t), made: last && made.value[last.id], openers: first, plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed'), past: Array.isArray(was) && was.length > 0, shell, valley, glass: glassy() });
+  const here = useScene('reeds'), hid = !!me.value?.day?.off.includes('weather'), valley = (view: View, seen?: Seen): Scene | undefined => hid ? undefined : seen && sceneThen(seen, view, nowHere().now) || here && { ...here, view }, page = whole || !me.value ? null : askPaper({ turns, named: (t) => named.get(t), made: last && made.value[last.id], openers: first, plans: (waits.data?.plans ?? []).filter((p) => p.state === 'proposed'), past: Array.isArray(was) && was.length > 0, shell, valley, glass: glassy(), whole: newest() });
   const does: Does = { ask: (v) => { if (v) void send(v); }, stop, new: startAfresh, again: () => { if (last) void again(last.id); }, ...Object.fromEntries(Object.entries(page?.asks ?? {}).map(([k, as]) => [k, () => { void send(as); }])) };
   usePaper(say, page?.paper ?? null, does); return null;
 };

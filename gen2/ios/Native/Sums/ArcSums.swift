@@ -81,6 +81,50 @@ struct ArcSums: Equatable {
     hours.indices.filter { hours[$0] >= hour - 0.01 }.min { hours[$0] == hours[$1] ? $0 < $1 : hours[$0] < hours[$1] }
   }
 
+  // MARK: - The wheel of them under it
+
+  /// The hour of each of the wheel’s rows, and the row it rests at. Today it rests at what’s next, and there the hour is now: the sun’s where it is, and goes on
+  /// from there either way. `after`: its last row is the end of the day. `hours` are in order.
+  static func wheel(_ hours: [Double], now: Double?, after: Bool) -> (hours: [Double], rest: Int) {
+    var all = hours.map { min(last - 1.0 / 12, max(first, $0)) }
+    if after { all.append(min(last - 1.0 / 12, max(22, (all.last ?? 0) + 1))) }
+    guard let now, !all.isEmpty else { return (all, 0) }
+    let rest = next(hours, at: now) ?? all.count - 1
+    all[rest] = min(rest + 1 < all.count ? all[rest + 1] : last - 1.0 / 12, max(rest > 0 ? all[rest - 1] : first, now))
+    return (all, rest)
+  }
+  /// The hour when it’s been turned so many rows, and part of one.
+  static func hour(turned: Double, _ hours: [Double]) -> Double? {
+    guard let end = hours.indices.last else { return nil }
+    let at = min(Double(end), max(0, turned)), i = min(end, Int(at)), j = min(end, i + 1)
+    return hours[i] + (hours[j] - hours[i]) * (at - Double(i))
+  }
+  /// How many rows it’s turned at an hour.
+  static func turned(_ hour: Double, _ hours: [Double]) -> Double {
+    guard let end = hours.indices.last, hour >= hours[0] else { return 0 }
+    guard let i = hours.indices.last(where: { hours[$0] <= hour }), i < end else { return Double(end) }
+    return Double(i) + (hour - hours[i]) / (hours[i + 1] - hours[i])
+  }
+
+  // MARK: - A day’s own sky, along its hours
+
+  /// Red, green and blue, 0 to 1, of the sky at an hour: by its cloud, its rain and its snow, gold as the sun comes and goes, and dark without it.
+  static func colour(_ hour: Double, _ hours: [Sky], up: Double?, down: Double?) -> (Double, Double, Double) {
+    typealias Tint = (Double, Double, Double)
+    func tint(_ h: Int) -> Tint { (Double((h >> 16) & 0xff) / 255, Double((h >> 8) & 0xff) / 255, Double(h & 0xff) / 255) }
+    func mix(_ a: Tint, _ b: Tint, _ k: Double) -> Tint {
+      let k = min(1, max(0, k))
+      return (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k, a.2 + (b.2 - a.2) * k)
+    }
+    let sky = SceneSums.sky(hours, at: hour), cloud = sky?.cloud ?? 0.3, up = up ?? 6.5, down = down ?? 20
+    var its = mix(tint(0x7fb8e8), tint(0xb3bfcc), cloud * cloud)
+    its = mix(its, tint(0x647a93), (sky?.rain ?? 0) / 1.2)
+    its = mix(its, tint(0xdfe7f0), (sky?.snow ?? 0) / 0.8)
+    let near = min(abs(hour - up), abs(hour - down))
+    its = mix(its, tint(0xf09a6a), (1 - near / 1.8) * (1 - 0.75 * cloud))
+    return mix(its, tint(0x2c3260), max(up - 0.3 - hour, hour - down - 0.3) / 1.4)
+  }
+
   // MARK: - How warm it is then
 
   /// Whether they read it in Celsius, by what the page has said of an hour that’s known. Nil: it hasn’t said.

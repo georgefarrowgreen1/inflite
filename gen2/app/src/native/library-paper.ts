@@ -13,6 +13,7 @@ export interface LibraryIn {
   /** on this device, and in their Drive */ here: ReadonlySet<string>; there: ReadonlySet<string>; may: (space: string) => boolean; /** sealed notes can't be opened here until they've shown it's them */ locked: boolean; /** what those this device has opened are called, as the web's page shows */ opened: ReadonlyMap<string, { title: string; gist?: string }>;
   apps: { id: string; name: string }[]; room: { text: string; bin: boolean } | null; stopped: string | null; coming: { title: string; says: string } | null; uploads: { id: number; name: string; said: string; again: boolean }[]; online: boolean; guest: boolean; notes: Part[];
   /** the app has the glass look: the places are tiles, the last few things are cards, and what can be added is in the corner. `inside`: what's in those, as it comes */ glassy?: boolean; tiles?: Tile[]; inside?: ReadonlyMap<string, Inside>;
+  /** it's the app that was built from the ground up: looking for something and the last few things come first, then Money and Mail, and Weather and Fitness have places of their own */ flow?: boolean;
 }
 /** How many of the last things are cards. */
 export const CARDS = 6;
@@ -29,10 +30,11 @@ export function libraryPaper(o: LibraryIn): Omit<Paper, 'at'> {
   // (each thing's also in the list under them, which is where it's kept at the top or removed)
   const cards: Part[] = g && whole && o.items.length ? [{ id: 'recent', k: 'cards', title: o.narrowed ? o.label : 'Recent', items: o.items.slice(0, CARDS).map((x) => cardOf(x, o.inside?.get(x.id), named(x))) }] : [];
   const menu: Act = { ...addActs(true, o.guest ? ['event', 'todo', 'note', 'list', 'route', 'trip'] : undefined)[0]! }; menu.acts = [...(o.kind === 'route' ? [{ id: 'plan', label: 'Plan a route', glyph: 'route', href: '/fitness/routes/new' }] : []), ...menu.acts!, { id: 'add:folder', label: 'Folder', glyph: 'folder' }];
-  return { title: o.title, says: o.about, look: 'strip', parts: [...o.notes,
+  const first = !!g && !!o.flow, tiles = first ? o.tiles?.filter((t) => t.id === 'app:money' || t.id === 'app:mail') : o.tiles, places: Part[] = g && tiles?.length ? [{ id: 'places', k: 'tiles', items: tiles }] : list('apps', o.apps.map((a) => ({ id: `app:${a.id}`, title: a.name, glyph: a.id, href: `/${a.id}` })));
+  return { title: o.title, says: o.about, look: 'strip', parts: [...(first ? [{ id: 'search', k: 'acts', acts: [{ id: 'search', label: 'Find anything', glyph: 'search', href: '/search' }] } satisfies Part] : []), ...o.notes,
     ...(o.room ? list('room', [{ id: 'room', title: o.room.text, glyph: 'file', tone: 'late', acts: [...(o.room.bin ? [{ id: 'room:bin', label: 'Open the Bin', href: '/bin?kind=file' }] : []), { id: 'room:storage', label: 'Storage', href: '/settings/storage' }] }]) : []),
     ...(o.stopped ? list('stopped', [{ id: 'stopped', title: o.stopped, glyph: 'cloud', tone: 'late', acts: [{ id: 'stopped:see', label: 'See what to do', href: '/settings/moved' }, { id: 'stopped:shut', label: 'Not now', kind: 'plain' }] }]) : []),
-    ...(g && o.tiles?.length ? [{ id: 'places', k: 'tiles', items: o.tiles } satisfies Part] : list('apps', o.apps.map((a) => ({ id: `app:${a.id}`, title: a.name, glyph: a.id, href: `/${a.id}` })))), ...cards,
+    ...(first ? [...cards, ...places] : [...places, ...cards]),
     { id: 'kind', k: 'choose', label: 'What to show', items: o.kinds, on: o.kind }, ...(o.whose.length ? [{ id: 'space', k: 'choose', label: 'Whose', items: o.whose, on: o.space } satisfies Part] : []),
     ...(o.coming ? list('coming', [{ id: 'coming', title: o.coming.title, detail: o.coming.says, glyph: 'cloud', href: '/settings/bring' }]) : []),
     ...list('uploads', o.uploads.map((u) => ({ id: `up:${u.id}`, title: u.name, detail: u.said, glyph: 'file', acts: [...(u.again ? [{ id: `up:again:${u.id}`, label: 'Try again' }] : []), { id: `up:stop:${u.id}`, label: 'Stop' }] })), { title: o.online ? 'On their way up' : 'Waiting for a connection' }),
@@ -40,5 +42,5 @@ export function libraryPaper(o: LibraryIn): Omit<Paper, 'at'> {
     ...(!o.items.length ? list('none', [o.narrowed ? { id: 'none', title: 'Nothing here', detail: 'Nothing of this kind is kept here. Show everything to see the rest.' } : { id: 'none', title: o.none[0], detail: o.none[1] }]) : []),
     ...(sealed ? list('sealed', [{ id: 'sealed', title: 'Open your sealed notes here', glyph: 'lock', href: wholeOf(o.at) }]) : []),
     ...(g ? [] : [{ id: 'add', k: 'acts', acts: adds } satisfies Part]), ...list('rest', [{ id: 'bin', title: 'Bin', detail: 'What you remove waits here for 30 days', glyph: 'bin', href: o.kind === 'all' ? '/bin' : `/bin?kind=${o.kind}` }])],
-    acts: [{ id: 'search', label: 'Search', glyph: 'search', href: '/search' }, g ? menu : { id: 'add:note', label: 'Write a note', glyph: 'plus' }] };
+    acts: [...(first ? [] : [{ id: 'search', label: 'Search', glyph: 'search', href: '/search' }]), g ? menu : { id: 'add:note', label: 'Write a note', glyph: 'plus' }] };
 }

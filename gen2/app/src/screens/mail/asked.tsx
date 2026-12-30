@@ -6,7 +6,7 @@ import { answer, useRoute } from '../../data.ts';
 import { plain, said, shortName, type Draft, type Letter } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
 import { askedFree, clash, type Asked } from '../../parts/spot.ts';
-import { addDays, dayAt, dayShort, timeAt } from '../../parts/words.ts';
+import { addDays, cap, dayAt, dayShort, timeAt } from '../../parts/words.ts';
 import { freeTimes, type Plan } from './plan.tsx';
 
 export type Ask = AnswerOf<'mail.asked'>['asks'][number];
@@ -20,16 +20,21 @@ export function WhoIsComing({ item }: { item: string }) {
 }
 
 const asPage = (text: string) => ({ text, html: text.split('\n').map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '<br>'}</p>`).join('') });
-/** A letter that asks whether they're free: what their day says, and an answer begun with one press. Nothing's sent by it. */
-export function FreeAsk({ of, begin }: { of: Letter; begin: (over: Partial<Draft>) => void }) {
-  const { now, zone, today } = useNow(), asks = useMemo((): Asked | null => { const x = askedFree(said(of.text).words, { now: Date.parse(of.at), zone, today: dayAt(zone, of.at) }); return !x || (x.kind === 'free' ? x.starts ? Date.parse(x.starts) <= now : x.day < today : x.to <= today) ? null : x; }, [of.id, zone, today]), [day, setDay] = useState<string>(), [busy, setBusy] = useState(false), name = shortName(of.from);
+/** What's said of their day when a letter asks if they're free, and what can be begun from it: the likelier answer first. `title`: when it asks about, and `day` which day that is, where it names one. */
+export interface Free { says: string; title?: string; day?: string; acts: { id: 'yes' | 'no' | 'times'; label: string; does: () => void; off?: boolean }[] }
+export function useFree(of: Letter | null, begin: (over: Partial<Draft>) => void): Free | null {
+  const { now, zone, today } = useNow(), asks = useMemo((): Asked | null => { if (!of) return null; const x = askedFree(said(of.text).words, { now: Date.parse(of.at), zone, today: dayAt(zone, of.at) }); return !x || (x.kind === 'free' ? x.starts ? Date.parse(x.starts) <= now : x.day < today : x.to <= today) ? null : x; }, [of?.id, zone, today]), [day, setDay] = useState<string>(), [busy, setBusy] = useState(false), name = of ? shortName(of.from) : '';
   const on = asks?.kind === 'free' ? `${dayShort(asks.day, today)}` : '', when = asks?.kind === 'free' ? `${/^to/.test(on) ? '' : 'on '}${on}${asks.time ? ` at ${asks.time}` : ''}` : '', [free, setFree] = useState(true);
-  useEffect(() => { if (asks?.kind !== 'free') return; let live = true; void answer('day.get', { query: { from: asks.day, to: addDays(asks.day, 1) } }).then(({ data }) => {
+  useEffect(() => { setDay(undefined); if (asks?.kind !== 'free') return; let live = true; void answer('day.get', { query: { from: asks.day, to: addDays(asks.day, 1) } }).then(({ data }) => {
     if (!live) return; const things = data.days[0]?.moments.filter((m) => m.slot === 'timed' && m.at).map((m) => ({ title: plain(m.title) || 'something', starts: m.at!, ends: m.until })) ?? [], hit = asks.starts ? clash(asks.starts, 60, things) : null, first = things[0];
     setFree(!hit); setDay(asks.starts ? hit ? `You have ${hit} ${when.replace(/ at .*$/, '')} at ${timeAt(zone, things.find((t) => t.title === hit)!.starts)}.` : `You’re free ${when}.` : !first ? `You’ve nothing ${when}.` : `You have ${first.title} at ${timeAt(zone, first.starts)} ${when}${things.length > 1 ? `, and ${things.length - 1} more` : ''}.`);
   }, () => {}); return () => { live = false; }; }, [asks]);
   if (!asks) return null;
-  if (asks.kind === 'when') return <Asks actions={<Button disabled={busy} onClick={() => { setBusy(true); void freeTimes(asks.doing, asks.from < today ? today : asks.from, asks.to, zone, now).then((times) => { if (times.length < 2) return say(`You haven’t two times free ${asks.name}.`); begin({ ...asPage(`Hi ${name},\n\nHere are some times I’m free. Pick whichever suits you.`), plan: { title: asks.doing.title, zone, ask: true, times } satisfies Plan }); }, () => say('Your free times can’t be looked up just now.')).finally(() => setBusy(false)); }}>{busy ? 'Looking' : 'Offer times you’re free'}</Button>}>{`${name} asks when you’re free${/^on /.test(asks.name) ? ` ${asks.name}` : `, ${asks.name}`}.`}</Asks>;
+  if (asks.kind === 'when') return { says: `${name} asks when you’re free${/^on /.test(asks.name) ? ` ${asks.name}` : `, ${asks.name}`}.`, acts: [{ id: 'times', label: busy ? 'Looking' : 'Offer times you’re free', off: busy, does: () => { setBusy(true); void freeTimes(asks.doing, asks.from < today ? today : asks.from, asks.to, zone, now).then((times) => { if (times.length < 2) return say(`You haven’t two times free ${asks.name}.`); begin({ ...asPage(`Hi ${name},\n\nHere are some times I’m free. Pick whichever suits you.`), plan: { title: asks.doing.title, zone, ask: true, times } satisfies Plan }); }, () => say('Your free times can’t be looked up just now.')).finally(() => setBusy(false)); } }] };
   if (!day) return null; const yes = () => begin(asPage(`Yes, I’m free ${when}.`)), no = () => begin(asPage(`Sorry, I can’t do ${asks.time ? when.replace(/^on /, '') : on}.`));
-  return <Asks actions={<><Button onClick={free ? yes : no}>{free ? 'Say you’re free' : 'Say you can’t'}</Button><Button kind="plain" onClick={free ? no : yes}>{free ? 'Say you can’t' : 'Say you’re free'}</Button></>}>{day}</Asks>;
+  const both = [{ id: 'yes' as const, label: 'Say you’re free', does: yes }, { id: 'no' as const, label: 'Say you can’t', does: no }]; return { says: day, title: cap(when.replace(/^on /, '')), day: asks.day, acts: free ? both : both.reverse() };
+}
+/** A letter that asks whether they're free: what their day says, and an answer begun with one press. Nothing's sent by it. */
+export function FreeAsk({ of, begin }: { of: Letter; begin: (over: Partial<Draft>) => void }) {
+  const it = useFree(of, begin); return it && <Asks actions={<>{it.acts.map((a, i) => <Button key={a.id} kind={i ? 'plain' : undefined} disabled={a.off} onClick={a.does}>{a.label}</Button>)}</>}>{it.says}</Asks>;
 }

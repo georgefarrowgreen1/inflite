@@ -40,7 +40,8 @@ final class TrailTests: XCTestCase {
       let paper = try Paper.read(try JSONSerialization.jsonObject(with: Data(contentsOf: at)))
       XCTAssertFalse(paper.hasMore, name)
       XCTAssertEqual(Set(paper.parts.map(\.id)).count, paper.parts.count, name)
-      XCTAssertNotNil(paper.scene, name)
+      // (the week’s a plain page, and each of its days has its own sky)
+      if name == "week" { XCTAssertNil(paper.scene) } else { XCTAssertNotNil(paper.scene, name) }
       for part in paper.parts {
         if case .days(let days) = part.what, let skies = paper.scene?.days { XCTAssertEqual(days.items.count, skies.count, name) }
         if case .hours(let hours) = part.what {

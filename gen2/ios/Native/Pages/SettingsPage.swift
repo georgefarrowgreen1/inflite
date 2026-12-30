@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// Settings, on the plain ground: who they are, then a few calm cards, with what’s wanted least folded away under what it’s about.
+/// Settings, on the plain ground: who they are at the top, then a few calm cards, with what’s wanted least folded away under what it’s about.
 /// Nothing here ever moves or comes and goes by itself: what’s changed is just changed.
 struct SettingsPage: View {
   private let paper: Paper
   init(_ paper: Paper) { self.paper = paper }
 
   var body: some View {
-    PageScroll(paper) {
+    // (its name is in the bar, once who they are has gone up under it)
+    PageScroll(paper, title: you == nil ? nil : "") {
+      if let you { AccountTop(row: you).padding(.top, -14).padding(.bottom, 12) }
       ForEach(cards) { card in SettingsCardView(card: card) }
       PaperParts(paper: paper, parts: [])
     }
@@ -15,10 +17,18 @@ struct SettingsPage: View {
     .transaction(value: paper) { $0.animation = nil }
   }
 
+  private var you: PaperRow? {
+    for part in paper.parts where part.id == "you" {
+      if case .list(let list) = part.what, let row = list.rows.first, row.face != nil { return row }
+    }
+    return nil
+  }
+
   /// Lists whose ids start the same, up to a colon, are on one card. Everything else is as it is on any page.
   private var cards: [SettingsCard] {
     var out: [SettingsCard] = []
-    for part in paper.parts {
+    let hasTop = you != nil
+    for part in paper.parts where !(hasTop && part.id == "you") {
       if let name = Self.cardName(part), let last = out.last, last.name == name {
         out[out.count - 1].parts.append(part)
       } else {
@@ -47,25 +57,18 @@ private struct SettingsCardView: View {
     if card.name != nil {
       VStack(spacing: 0) {
         ForEach(Array(card.parts.enumerated()), id: \.element.id) { at, part in
-          if at > 0 { SettingsLine() }
+          if at > 0 { RowLine(lead: 32) }
           if case .list(let list) = part.what { SettingsRows(id: part.id, list: list) }
         }
       }
       .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
       .card()
+      .environment(\.rowLead, 32)
       .padding(.top, 8)
     } else if let part = card.parts.first {
-      if part.id == "you", case .list(let list) = part.what, let row = list.rows.first, row.face != nil {
-        AccountCard(row: row)
-      } else {
-        PartView(part).padding(.top, part.id == "out" ? 14 : 0)
-      }
+      PartView(part).padding(.top, part.id == "back" ? 0 : 8)
     }
   }
-}
-
-private struct SettingsLine: View {
-  var body: some View { Rectangle().fill(Ink.line).frame(height: 0.5).padding(.leading, Room.card + Room.lead + 12) }
 }
 
 /// Rows of a card, or a row that opens where it is with the rest under it.
@@ -83,11 +86,13 @@ private struct SettingsRows: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if let fold = list.fold { button(fold) }
+      if let fold = list.fold {
+        FoldRow(label: fold, glyph: glyph, isOpen: isOpen) { withAnimation(still ? nil : Animation.small) { isOpen.toggle() } }
+      }
       if list.fold == nil || isOpen {
         ForEach(Array(list.rows.enumerated()), id: \.element.id) { at, row in
           VStack(spacing: 0) {
-            if at > 0 || list.fold != nil { SettingsLine() }
+            if at > 0 || list.fold != nil { RowLine(lead: 32) }
             RowView(row)
           }
           .background { if list.fold != nil { Rectangle().fill(Ink.fill).opacity(0.35) } }
@@ -96,57 +101,28 @@ private struct SettingsRows: View {
       }
     }
   }
-
-  private func button(_ words: String) -> some View {
-    Button {
-      withAnimation(still ? nil : Animation.small) { isOpen.toggle() }
-    } label: {
-      HStack(spacing: 12) {
-        GlyphTile(glyph).frame(minWidth: Room.lead)
-        Text(words)
-          .font(.body.weight(.semibold))
-          .tracking(-0.2)
-          .foregroundStyle(Ink.main)
-          .multilineTextAlignment(.leading)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        Glyph("down", size: 15).foregroundStyle(Ink.soft).opacity(0.7).rotationEffect(.degrees(isOpen ? 180 : 0))
-      }
-      .padding(.horizontal, Room.card)
-      .padding(.vertical, 11)
-      .frame(minHeight: 52)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(Pressing(small: 0.985))
-    .accessibilityValue(isOpen ? "Open" : "Closed")
-  }
 }
 
-/// Who they are: their photo, larger than on a row, and what’s known of them.
-private struct AccountCard: View {
+/// Who they are: their photo, their name and what they sign in as. Pressed, it’s the page about them.
+private struct AccountTop: View {
   let row: PaperRow
   @EnvironmentObject private var native: Native
 
   var body: some View {
-    Button { if let href = row.href { native.open(href) } } label: {
-      HStack(spacing: 14) {
-        if let face = row.face { FaceView(face, size: 54) }
-        VStack(alignment: .leading, spacing: 2) {
-          Text(row.title).font(.title3.weight(.semibold)).foregroundStyle(Ink.main)
-          if let detail = row.detail { Text(detail).font(.subheadline).foregroundStyle(Ink.soft) }
-        }
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        Glyph("next", size: 15).foregroundStyle(Ink.soft).opacity(0.7)
+    Button { native.go(row.href, row.press) } label: {
+      VStack(spacing: 0) {
+        if let face = row.face { FaceView(face, size: 104).padding(.bottom, 14) }
+        Text(row.title).font(.largeTitle.weight(.bold)).tracking(-0.7).foregroundStyle(Ink.main)
+        if let detail = row.detail { Text(detail).font(.body).foregroundStyle(Ink.soft).padding(.top, 1) }
       }
-      .padding(.horizontal, Room.card)
-      .padding(.vertical, 12)
-      .frame(minHeight: 78)
-      .card()
+      .multilineTextAlignment(.center)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 24)
+      .padding(.vertical, 8)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))
-    .grows()
+    .grows(row.href, corner: 26)
+    .frame(maxWidth: .infinity)
   }
 }

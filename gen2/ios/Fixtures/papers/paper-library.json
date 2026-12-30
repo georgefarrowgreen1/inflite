@@ -13,24 +13,7 @@
     "ground": 0
   },
   "parts": [
-    {
-      "id": "places",
-      "k": "tiles",
-      "items": [
-        {"id": "app:weather", "name": "Weather", "glyph": "weather", "value": "12°", "detail": "Dry until tonight", "href": "/weather", "lake": true},
-        {
-          "id": "app:fitness",
-          "name": "Fitness",
-          "glyph": "fitness",
-          "value": "3 of 5",
-          "detail": "sessions done",
-          "href": "/fitness",
-          "line": [41, 41.5, 42, 41.8, 43, 44.2, 44, 45.1, 46.3, 46]
-        },
-        {"id": "app:money", "name": "Money", "glyph": "money", "value": "£412", "detail": "left this month", "href": "/money", "ring": 0.34},
-        {"id": "app:mail", "name": "Mail", "glyph": "mail", "value": "2 new", "detail": "Priya Shah and Dan", "href": "/mail"}
-      ]
-    },
+    {"id": "search", "k": "acts", "acts": [{"id": "search", "label": "Find anything", "glyph": "search", "href": "/search"}]},
     {
       "id": "recent",
       "k": "cards",
@@ -62,6 +45,14 @@
         },
         {"id": "card:sealed", "title": "Sealed note", "detail": "Sealed", "glyph": "lock", "href": "/library/i_sealed"},
         {"id": "card:boiler", "title": "Boiler instructions", "detail": "File, 28 September", "glyph": "file", "href": "/library/i_boiler"}
+      ]
+    },
+    {
+      "id": "places",
+      "k": "tiles",
+      "items": [
+        {"id": "app:money", "name": "Money", "glyph": "money", "value": "£412", "detail": "left this month", "href": "/money", "ring": 0.34},
+        {"id": "app:mail", "name": "Mail", "glyph": "mail", "value": "2 new", "detail": "Priya Shah and Dan", "href": "/mail"}
       ]
     },
     {
@@ -98,7 +89,6 @@
     }
   ],
   "acts": [
-    {"id": "search", "label": "Search", "glyph": "search", "href": "/search"},
     {
       "id": "add",
       "label": "Add",

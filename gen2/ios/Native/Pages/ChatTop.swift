@@ -33,6 +33,7 @@ struct ChatTop: View {
     if let who {
       Button { native.open(who.href) } label: { capsule }
         .buttonStyle(Pressing())
+        .grows(who.href, corner: 23)
         .accessibilityLabel(spoken)
         .accessibilityHint("About this chat")
     } else {

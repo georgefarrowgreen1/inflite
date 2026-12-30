@@ -44,7 +44,7 @@ struct Glyph: View {
     "play": "play.fill", "pause": "pause.fill", "part": "cloud.sun", "alert": "exclamationmark.triangle", "eye": "eye", "waves": "water.waves",
     "gauge": "gauge.with.dots.needle.33percent", "sunrise": "sunrise", "drop": "drop", "emoji": "face.smiling", "video": "video", "locate": "location",
     "larger": "arrow.up.left.and.arrow.down.right", "minus": "minus", "up": "arrow.up", "fell": "arrow.down", "record": "record.circle",
-    "bike": "bicycle", "shoes": "figure.walk", "lap": "stopwatch", "flag": "flag", "heart": "heart", "doctor": "cross", "computer": "iphone",
+    "bike": "bicycle", "shoes": "figure.walk", "lap": "stopwatch", "flag": "flag", "heart": "heart", "doctor": "cross", "computer": "iphone", "phone": "phone",
     "ill": "medical.thermometer", "plaster": "bandage",
   ]
 }

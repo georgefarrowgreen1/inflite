@@ -1,7 +1,9 @@
 // Astra's two pages, for the app to draw: its front page, and the controls of a ride that's on the TV. Pure, and in the words the web's own pages use
 // (../screens/astra/home.tsx and phone.tsx). It has worlds of its own, so there's no scene: the app puts a picture of one behind (WORLD).
 import type { Command, Frame } from '@inflite/astra/rules/pair.js';
+import { zoneOf } from '@inflite/ui/more/written.ts';
 import type { TrainerNow } from '../native.ts';
+import { ZONE_NAMES } from '../parts/fit/workout.ts';
 import type { Joined, Role } from '../parts/ride/trainer.ts';
 import type { Near } from '../screens/astra/by-app.tsx';
 import type { Phase } from '../screens/astra/going.ts';
@@ -14,7 +16,11 @@ type Page = Omit<Paper, 'at'>;
 export const WORLD = 'astra:world';
 
 /* ---- the ride ---- */
-export interface RideNow { phase: Phase; frame: Frame | null; roads: Pick<PhoneSide, 'roadName' | 'junction' | 'heights' | 'lapOf'> | null; /** the way that's just been asked for, until the ride says it's that */ asked?: string | null }
+export interface RideNow { phase: Phase; frame: Frame | null; roads: Pick<PhoneSide, 'roadName' | 'junction' | 'heights' | 'lapOf'> | null; /** the way that's just been asked for, until the ride says it's that */ asked?: string | null;
+  /** it's the new app: how hard it is colours all of it, and it's finished from the ride, by holding */ whole?: boolean; /** what they could hold for an hour, where it's known */ ftp?: number; /** the last of their power, oldest first, a beat apart */ trace?: (number | null)[]; /** seconds until it begins */ count?: number }
+/** How many beats of their power are drawn, and how many it takes to say how hard they're riding: one alone would have it change with every turn of the pedals. */
+export const TRACE = 44, STEADY = 8;
+function hard(trace: (number | null)[], ftp: number | undefined): Part[] { const last = trace.slice(-STEADY).filter((x) => x !== null), mean = last.reduce((n, x) => n + x, 0) / last.length; if (!ftp || !last.length) return []; const zone = zoneOf(mean / ftp); return [{ id: 'zone', k: 'blocks', says: 'How hard it is', items: [{ wide: 1, high: 1, zone, label: ZONE_NAMES[zone as keyof typeof ZONE_NAMES] ?? '' }] }]; }
 export const wayId = (j: Junction, pick: number): string => `road:${j.key}:${pick}`;
 /** What to ask of the ride for one that was pressed, or null: it was for a junction that's behind them now. */
 export function wayAsked(id: string, f: Frame, j: Junction | null): { command: Command; said: string } | null {
@@ -27,15 +33,18 @@ function roadsOf(j: Junction | null, asked: string | null | undefined): Part[] {
   return [{ id: 'roads', k: 'list', title, rows: j.ways.map((w): Row => { const d = wayDetail(w), id = wayId(j, w.pick); return { id, title: w.name, detail: [d.detail, d.note && [d.note, d.after].filter(Boolean).join(', ')].filter(Boolean).join('. '), glyph: arrow(w.hint), ...(id === now && { chosen: true }) }; }) }];
 }
 /** Null: there's nothing to be the controls of. */
-export function ridePaper({ phase, frame: f, roads, asked }: RideNow): Page | null {
+export function ridePaper({ phase, frame: f, roads, asked, whole, ftp, trace = [], count }: RideNow): Page | null {
   if (phase !== 'countdown' && phase !== 'recording' && phase !== 'paused') return null; const stopped = phase === 'paused', base = { title: 'Your ride', look: 'full' as const, acts: [{ id: 'here', label: 'Show the ride on this iPhone', glyph: 'computer' }] };
   const foot: Act[] = stopped ? [{ id: 'finish', label: 'Finish', glyph: 'flag' }, { id: 'resume', label: 'Carry on', glyph: 'play', kind: 'go' }] : [{ id: 'pause', label: 'Pause', glyph: 'pause' }, { id: 'lap', label: 'Lap', glyph: 'lap' }];
+  if (whole && phase === 'countdown') return { ...base, says: 'Starting', parts: count !== undefined && count > 0 && count <= 3 ? [{ id: 'count', k: 'say', text: String(count) }] : [], waiting: count === undefined || count > 3 };
+  const held: Act = { id: 'finish', label: 'Hold to finish', glyph: 'stop', sure: { title: 'Finish your ride?', label: 'Finish' } }; if (whole) foot.splice(0, foot.length, ...(stopped ? [held, { id: 'resume', label: 'Carry on', glyph: 'play', kind: 'go' as const }] : [{ id: 'lap', label: 'Lap', glyph: 'lap' }, held, { id: 'pause', label: 'Pause', glyph: 'pause' }]));
   if (!f) return { ...base, says: stopped ? 'Paused' : 'Starting', parts: stopped ? [{ id: 'does', k: 'acts', acts: foot }] : [], ...(!stopped && { waiting: true }) };
   const figure = (label: string, r: { value: string; unit: string }) => ({ label, value: r.value, detail: r.unit }), lap = roads?.lapOf(f), s = stopped ? undefined : step(f, 0), road = roads && f.ahead.length > 1 ? ahead(f, roads.heights(f)) : null;
   return {
     ...base, says: stopped ? 'Paused' : phase === 'countdown' ? 'Starting' : [roads?.roadName(f) ?? 'Your ride', lap && `lap ${lap.lap} of ${lap.laps}`].filter(Boolean).join(', '),
     parts: [
       { id: 'now', k: 'figures', items: [figure('Power', READ.power(f)), figure('Speed', READ.speed(f)), figure('Heart rate', READ.heart(f)), figure('Slope', READ.slope(f))] },
+      ...(whole && !stopped ? [...hard(trace, ftp), ...(trace.filter((x) => x !== null).length > 1 ? [{ id: 'trace', k: 'line', title: 'Power', points: trace.slice(-TRACE), says: 'Your power, just now' } satisfies Part] : [])] : []),
       ...(s ? [{ id: 'step', k: 'say', text: `${s.said}, ${s.left}` }, ...quietly('step:next', s.next)] satisfies Part[] : []),
       ...(stopped ? [] : roadsOf(roads?.junction(f) ?? null, asked)),
       ...(road && !stopped ? [{ id: 'ahead', k: 'line', title: 'The road ahead', value: road.climb, detail: road.length, points: road.points.map((p) => Math.round(p.height * 10) / 10), says: road.said } satisfies Part] : []),

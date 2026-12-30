@@ -1,0 +1,112 @@
+{
+  "at": "/~over",
+  "title": "Add",
+  "look": "plain",
+  "focus": "type:Say it",
+  "parts": [
+    {
+      "id": "type:Say it",
+      "k": "input",
+      "label": "Say it",
+      "kind": "text",
+      "value": "Lunch with Priya on Saturday at one",
+      "most": 500,
+      "holds": "Lunch with Priya on Saturday at one",
+      "said": {
+        "marks": [
+          [
+            11,
+            16
+          ],
+          [
+            20,
+            35
+          ]
+        ],
+        "bits": [
+          {
+            "id": "open:Saturday 17 October, 13:00 to 14:30",
+            "label": "Saturday 17 October, 13:00 to 14:30",
+            "glyph": "calendar",
+            "of": 1
+          },
+          {
+            "id": "open:With Priya",
+            "label": "With Priya",
+            "glyph": "people",
+            "of": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "choose:What it is",
+      "k": "choose",
+      "label": "What it is",
+      "items": [
+        {
+          "id": "0",
+          "label": "Plan",
+          "glyph": "calendar"
+        },
+        {
+          "id": "1",
+          "label": "To-do",
+          "glyph": "check"
+        },
+        {
+          "id": "2",
+          "label": "Note",
+          "glyph": "note"
+        },
+        {
+          "id": "3",
+          "label": "List",
+          "glyph": "list"
+        }
+      ],
+      "on": "0"
+    },
+    {
+      "id": "list:Say more about it",
+      "k": "list",
+      "rows": [
+        {
+          "id": "open:Say more about it",
+          "title": "Say more about it",
+          "glyph": "edit",
+          "press": "open:Say more about it"
+        },
+        {
+          "id": "open:File or scan",
+          "title": "File or scan",
+          "glyph": "file",
+          "press": "open:File or scan"
+        },
+        {
+          "id": "open:Route",
+          "title": "Route",
+          "glyph": "route",
+          "press": "open:Route"
+        },
+        {
+          "id": "open:Something else",
+          "title": "Something else",
+          "glyph": "more",
+          "press": "open:Something else"
+        }
+      ]
+    },
+    {
+      "id": "acts:Add it",
+      "k": "acts",
+      "acts": [
+        {
+          "id": "press:Add it",
+          "label": "Add it",
+          "kind": "go"
+        }
+      ]
+    }
+  ]
+}

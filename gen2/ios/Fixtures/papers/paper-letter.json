@@ -1,0 +1,156 @@
+{
+ "at": "/mail/thr_1",
+ "title": "Dinner on Wednesday?",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "shut:m1",
+   "k": "list",
+   "rows": [
+    {
+     "id": "one:m1",
+     "title": "You",
+     "detail": "Are you about in the middle of the week?",
+     "end": "16:02",
+     "face": {
+      "id": "acc_me",
+      "name": "You"
+     },
+     "press": "open:m1"
+    }
+   ]
+  },
+  {
+   "id": "from:m2",
+   "k": "list",
+   "rows": [
+    {
+     "id": "from:m2",
+     "title": "Priya Shah",
+     "detail": "priya@shah.example\nTo you and Tom",
+     "end": "18:24",
+     "face": {
+      "id": "per_priya",
+      "name": "Priya Shah"
+     },
+     "press": "open:m2",
+     "acts": [
+      {
+       "id": "tools:m2",
+       "label": "More for the message from Priya Shah",
+       "glyph": "more",
+       "small": true,
+       "acts": [
+        {
+         "id": "reply:m2",
+         "label": "Reply",
+         "glyph": "reply"
+        },
+        {
+         "id": "unread:m2",
+         "label": "Mark as unread",
+         "glyph": "mail"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "words:m2",
+   "k": "say",
+   "text": "Shall we do dinner on Wednesday 14 January, at seven?\n\nTom can come too. The menu’s here: https://table.example/menu\n\nPriya",
+   "runs": [
+    {
+     "t": "Shall we do dinner on Wednesday 14 January, at seven?\n\nTom can come too. The menu’s here: "
+    },
+    {
+     "t": "https://table.example/menu",
+     "press": "link:words:m2:1"
+    },
+    {
+     "t": "\n\nPriya"
+    }
+   ]
+  },
+  {
+   "id": "quoted:m2",
+   "k": "fold",
+   "label": "Show what it answers",
+   "open": false,
+   "press": "quoted:m2",
+   "parts": []
+  },
+  {
+   "id": "plan",
+   "k": "list",
+   "rows": [
+    {
+     "id": "free",
+     "title": "Dinner with Priya",
+     "detail": "You’re free from 18:00",
+     "glyph": "calendar",
+     "end": "14 Jan",
+     "acts": [
+      {
+       "id": "free:yes",
+       "label": "Say you’re free",
+       "kind": "go"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where",
+   "k": "say",
+   "text": "From your mail. Private to you.",
+   "quiet": true
+  },
+  {
+   "id": "answers",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "free:no",
+     "label": "Say you can’t"
+    },
+    {
+     "id": "reply",
+     "label": "Reply",
+     "glyph": "reply"
+    },
+    {
+     "id": "forward",
+     "label": "Forward",
+     "glyph": "forward"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "archive",
+   "label": "Archive",
+   "glyph": "archive"
+  },
+  {
+   "id": "bin",
+   "label": "Bin",
+   "glyph": "bin"
+  },
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "later",
+     "label": "Later",
+     "glyph": "clock"
+    }
+   ]
+  }
+ ]
+}

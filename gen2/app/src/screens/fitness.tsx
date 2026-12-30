@@ -19,8 +19,10 @@ const PARTS: Record<string, Fetch> = { power: () => load.quietly(() => import('.
 const ROUTES: Record<string, Fetch> = { routes: () => load.quietly(() => import('./fitness/routes/list.tsx')), 'route-new': () => load.quietly(() => import('./fitness/routes/plan.tsx')), route: () => load.quietly(() => import('./fitness/routes/route.tsx')) };
 const roomOf = ({ is, part }: Record<string, string>): Fetch | null => { const from = is === 'part' ? PARTS : ROOMS, name = (is === 'part' ? part : is) ?? ''; return Object.hasOwn(from, name) ? from[name]! : null; };
 
-export default function Fitness(p: ScreenProps) {
-  const { is } = p.params, home = useFitnessHome(), own = !!is && Object.hasOwn(ROUTES, is) && !(is === 'route' && home.is !== 'here' && !!olderAt(p.params).rest), route = useRoom(own ? ROUTES[is]! : null), front = useRoom(home.is === 'here' ? FRONT : null);
+/** The iPhone app's page about a heart is a step from Fitness, and this is what's under it: the same as Progress's. */
+const HEART: Record<string, string> = { is: 'part', part: 'heart' };
+export default function Fitness(q: ScreenProps) {
+  const p = q.params.rest === 'heart' ? { ...q, params: HEART } : q, { is } = p.params, home = useFitnessHome(), own = !!is && Object.hasOwn(ROUTES, is) && !(is === 'route' && home.is !== 'here' && !!olderAt(p.params).rest), route = useRoom(own ? ROUTES[is]! : null), front = useRoom(home.is === 'here' ? FRONT : null);
   // (until its front page has been made there's nowhere new to go)
   const here = home.is === 'here' && front.room !== null, sent = here ? newAt(p.params, p.query) : null, room = useRoom(here && is ? roomOf(p.params) : null), older = useRoom(here ? null : OLDER), was = useRef<VNode | null>(null);
   const shown = ((): VNode | 'wait' => {

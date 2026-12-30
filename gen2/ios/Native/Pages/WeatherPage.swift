@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The weather: any warning first, then how warm it is over the lake, the hours, a week, and the rest. An hour that’s pressed, or pulled to
-/// across the sky, is what the lake and the words at the top show.
+/// The weather: any warning first, then how warm it is over the lake, the hours, the days, and the rest. An hour that’s run to, or a day that’s pressed, is what the
+/// lake and the words at the top show.
 struct WeatherPage: View {
   private let paper: Paper
   /// What’s said first of all: a warning, or that there’s no connection.
@@ -18,6 +18,8 @@ struct WeatherPage: View {
   @Environment(\.verticalSizeClass) private var tall
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var hour: Double?
+  /// The day that’s open, by where it is among them.
+  @State private var day: Int?
   /// Where a pull across the sky began.
   @State private var began: Double?
 
@@ -43,10 +45,13 @@ struct WeatherPage: View {
   }
 
   /// The hour that’s been pulled to, as the page worded it.
-  private var then: HoursPart.Hour? { hour.flatMap { HoursPartView.near($0, hours?.items ?? []) } }
+  private var then: HoursPart.Hour? { day != nil ? nil : hour.flatMap { HoursPartView.near($0, hours?.items ?? []) } }
+
+  private var its: DaysPart.Day? { day.flatMap { at in days.flatMap { at < $0.items.count ? $0.items[at] : nil } } }
 
   /// (the chance of rain is the page’s own, and there’s none where it’s dry)
   private var line: String? {
+    if let its { return its.low.map { "Down to \($0)" } }
     guard let then else { return told }
     return then.rain.map { "At \(then.time), \($0) chance of rain" } ?? "At \(then.time)"
   }
@@ -55,7 +60,7 @@ struct WeatherPage: View {
     TopScroll(paper: paper) {
       VStack(spacing: Room.between) {
         if !words.isEmpty { VStack(spacing: Room.between) { ForEach(words) { part in PartView(part) } } }
-        HeatHead(title: then?.temp ?? paper.title, says: then?.says ?? paper.says, line: line, now: hour == nil ? nil : { back() })
+        HeatHead(title: its?.high ?? then?.temp ?? paper.title, says: its?.name ?? then?.says ?? paper.says, line: line, now: hour == nil && day == nil ? nil : { back() })
       }
       .padding(.top, words.isEmpty ? 4 : 10)
       .padding(.bottom, type.isAccessibilitySize || tall == .compact ? 16 : 92)
@@ -64,11 +69,14 @@ struct WeatherPage: View {
       .sensoryFeedback(.selection, trigger: hour.map { Int($0) }) { _, _ in began != nil }
     } foot: {
       if let hours { HoursPartView(hours) }
-      if let days { WeekHeat(part: days, more: daysMore) }
+      if let days { WeekHeat(part: days, more: daysMore, open: day) { press($0) } }
     } rest: {
       PaperParts(paper: paper, parts: rest)
     }
-    .onChange(of: hour) { _, now in if shows, stage.hour != now { stage.hour = now } }
+    .onChange(of: hour) { _, now in
+      if let day, now != noon(day) { withAnimation(still ? nil : Animation.small) { self.day = nil } }
+      if shows, stage.hour != now { stage.hour = now }
+    }
     // (an hour pressed in the strip is the same hour)
     .onChange(of: stage.hour) { _, now in if shows, hour != now { hour = now } }
     .onChange(of: shows, initial: true) { _, now in if now { stage.hour = hour } }
@@ -92,7 +100,27 @@ struct WeatherPage: View {
     hour = (min(span.upperBound, max(span.lowerBound, to)) * 12).rounded() / 12
   }
 
-  private func back() { withAnimation(still ? nil : Animation.page) { hour = nil } }
+  private func back() {
+    withAnimation(still ? nil : Animation.page) {
+      day = nil
+      hour = nil
+    }
+  }
+
+  // MARK: - A day
+
+  /// The middle of a day, for the lake: hours go on past midnight, a day after another. Today’s is now, and a day there’s no picture of leaves it as it is.
+  private func noon(_ at: Int) -> Double? {
+    let hour = Double(at) * 24 + 13
+    return at == 0 || hour > (paper.scene?.hours?.last?.at ?? 0) ? nil : hour
+  }
+  private func press(_ at: Int) {
+    let next = day == at ? nil : at
+    withAnimation(still ? nil : Animation.page) {
+      day = next
+      hour = next.flatMap { noon($0) }
+    }
+  }
 }
 
 /// How warm it is, as large as it goes, with what it’s doing under it. A title that’s words and not a figure is a title.
@@ -102,7 +130,7 @@ private struct HeatHead: View {
   let line: String?
   /// Back to how it is now, while another hour shows.
   let now: (() -> Void)?
-  @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 104
+  @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 92
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
@@ -134,8 +162,8 @@ private struct HeatHead: View {
 
   private var figure: some View {
     Text(title)
-      .font(.system(size: min(size, 150), weight: .thin))
-      .tracking(-5)
+      .font(.system(size: min(size, 150), weight: .semibold))
+      .tracking(-4)
       .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.4)

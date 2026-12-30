@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The way in: the lake as it is at this hour, a hello typed out over it, and one thing to press. It’s over everything else for as
+/// The way in: the lake as it is at this hour, a hello typed out over it, and one thing to press at the foot. Nothing else moves. It’s over everything else for as
 /// long as the web page says so, and whatever comes after it is the web page’s own, over the same lake.
 struct SignInPage: View {
   let paper: Paper
@@ -16,17 +16,18 @@ struct SignInPage: View {
     GeometryReader { room in
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
-          Text("InFlite").font(.system(.title3, design: .rounded, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
-          Spacer(minLength: type.isAccessibilitySize ? 24 : 150)
+          name
+          TypedHello(lines: paper.hello ?? []).padding(.top, 26)
+          Spacer(minLength: type.isAccessibilitySize ? 24 : 120)
           words
           // (nothing’s known yet: only the lake and the hello)
-          if !buttons.isEmpty { acts.transition(still ? .opacity : .opacity.combined(with: .offset(y: 26))) }
+          if !buttons.isEmpty { acts.transition(.opacity) }
         }
         .frame(maxWidth: 460, minHeight: room.size.height - 26, alignment: .leading)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
-        .padding(.top, 10)
-        .padding(.bottom, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
       }
       .scrollBounceBehavior(.basedOnSize)
       .scrollIndicators(.hidden)
@@ -35,16 +36,26 @@ struct SignInPage: View {
     .environment(\.colorScheme, .dark)
     .environment(\.paperLook, .full)
     .foregroundStyle(.white)
-    .animation(still ? .easeInOut(duration: 0.15) : .spring(response: 0.55, dampingFraction: 0.86), value: buttons.isEmpty)
+    .animation(.easeInOut(duration: still ? 0.15 : 0.4), value: buttons.isEmpty)
     .animation(.easeInOut(duration: 0.2), value: notes)
     .onAppear { StatusWords.shared.use(white: true, by: "way in") }
     .onDisappear { StatusWords.shared.use(white: false, by: "way in") }
     .accessibilityIdentifier("sign-in")
   }
 
+  private var name: some View {
+    HStack(spacing: 9) {
+      PetalMark().frame(width: 24, height: 24)
+      Text("InFlite").font(.title3.weight(.bold)).tracking(-0.3)
+    }
+    .foregroundStyle(.white)
+    .shadow(color: Color(red: 0.03, green: 0.04, blue: 0.1).opacity(0.45), radius: 9, y: 1)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("InFlite")
+  }
+
   private var words: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      TypedHello(lines: paper.hello ?? [])
+    VStack(alignment: .leading, spacing: 8) {
       Text(paper.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
       if let says = paper.says { Text(says).font(.body).foregroundStyle(.white.opacity(0.88)) }
       ForEach(notes, id: \.self) { note in
@@ -61,13 +72,11 @@ struct SignInPage: View {
     .onChange(of: notes) { _, now in if let said = now.first { AccessibilityNotification.Announcement(said).post() } }
   }
 
+  /// One that stands out, and everything else in plain words under it.
   private var acts: some View {
-    VStack(spacing: 11) {
-      GlassTogether(spacing: 8) {
-        VStack(spacing: 11) {
-          ForEach(buttons) { act in SignInButton(act: act, isWorking: isBusy && act.kind == .go) { press(act) } }
-        }
-      }
+    VStack(spacing: 2) {
+      ForEach(buttons.filter { $0.kind == .go }) { act in SignInButton(act: act, isWorking: isBusy) { press(act) }.padding(.bottom, 6) }
+      ForEach(buttons.filter { $0.kind != .go }) { act in SignInButton(act: act, isWorking: false) { press(act) } }
       let links = paper.acts ?? []
       if !links.isEmpty {
         ViewThatFits(in: .horizontal) {
@@ -77,18 +86,18 @@ struct SignInPage: View {
         .frame(maxWidth: .infinity)
       }
     }
-    .padding(.top, 24)
+    .padding(.top, 20)
   }
 
   private func link(_ act: Act) -> some View {
     Button { press(act) } label: {
-      Text(act.label).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.94)).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+      Text(act.label).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.86)).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
     }
     .buttonStyle(Pressing())
   }
 }
 
-/// The one that stands out is the colour of the sun going down. The rest are glass.
+/// The one that stands out is the colour of the sun going down.
 private struct SignInButton: View {
   let act: Act
   let isWorking: Bool
@@ -101,7 +110,7 @@ private struct SignInButton: View {
       UIImpactFeedbackGenerator(style: isMain ? .medium : .light).impactOccurred()
       press()
     } label: {
-      if isMain { inside.background(Glow.accent, in: Capsule()).contentShape(Capsule()) } else { inside.glass(28, live: true) }
+      if isMain { inside.background(Glow.go, in: Capsule()).contentShape(Capsule()) } else { inside.shadow(color: Color(red: 0.03, green: 0.04, blue: 0.1).opacity(0.45), radius: 9, y: 1).contentShape(Rectangle()) }
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)
@@ -111,19 +120,19 @@ private struct SignInButton: View {
     HStack(spacing: 10) {
       if isWorking {
         ProgressView().tint(Glow.onAccent)
-      } else if let glyph = act.glyph {
+      } else if isMain, let glyph = act.glyph {
         Image(systemName: Glyph.symbol(glyph)).font(.body.weight(.semibold)).accessibilityHidden(true)
       }
       Text(act.label).font(.body.weight(.semibold)).multilineTextAlignment(.center)
     }
     .foregroundStyle(isMain ? Glow.onAccent : Color.white)
     .padding(.horizontal, 18)
-    .padding(.vertical, 12)
-    .frame(maxWidth: .infinity, minHeight: 56)
+    .padding(.vertical, isMain ? 12 : 8)
+    .frame(maxWidth: .infinity, minHeight: isMain ? 56 : 46)
   }
 }
 
-/// The lake, a little darker towards the foot, where the words are.
+/// The lake, a little darker at the top and towards the foot, where the words are.
 private struct SignInSky: View {
   let scene: Scene?
 
@@ -132,7 +141,7 @@ private struct SignInSky: View {
       Backdrop(scene: scene, look: .full, rests: false)
       LinearGradient(
         stops: [
-          .init(color: .clear, location: 0.3), .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.42), location: 0.62),
+          .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.36), location: 0), .init(color: .clear, location: 0.42), .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.42), location: 0.62),
           .init(color: Color(red: 0.05, green: 0.05, blue: 0.13).opacity(0.72), location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }
@@ -145,7 +154,7 @@ private struct SignInSky: View {
 /// Each of them typed out, left a while and taken away again. With less motion there’s only the first. The room is always the longest’s.
 private struct TypedHello: View {
   let lines: [String]
-  @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 42
+  @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 44
   @State private var shown = ""
   @State private var isWaiting = false
   @Environment(\.accessibilityReduceMotion) private var still
@@ -156,10 +165,11 @@ private struct TypedHello: View {
     Text(longest)
       .hidden()
       .frame(maxWidth: .infinity, alignment: .leading)
-      .overlay(alignment: .bottomLeading) { (Text(shown) + Text(still ? "" : "|").foregroundColor(isWaiting ? Glow.accent.opacity(0.55) : Glow.accent).fontWeight(.light)).frame(maxWidth: .infinity, alignment: .leading) }
+      .overlay(alignment: .topLeading) { (Text(shown) + Text(still ? "" : "|").foregroundColor(isWaiting ? Glow.accent.opacity(0.55) : Glow.accent).fontWeight(.light)).frame(maxWidth: .infinity, alignment: .leading) }
       .font(.system(size: min(size, 60), weight: .bold))
       .tracking(-1)
       .minimumScaleFactor(0.6)
+      .shadow(color: Color(red: 0.03, green: 0.04, blue: 0.1).opacity(0.45), radius: 9, y: 1)
       .accessibilityHidden(true)
       .task(id: Typing(lines: lines, still: still)) { await type() }
   }

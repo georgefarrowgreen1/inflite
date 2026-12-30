@@ -10,3 +10,5 @@ export const ADDS: { id: Adds; label: string; glyph: string }[] = [
 ];
 /** The one act for the corner. `glassy`: the app has menus (./here.ts). `only`: some of them, for a page that's about those. */
 export const addActs = (glassy: boolean, only?: Adds[]): Act[] => [{ id: 'add', label: 'Add', glyph: 'plus', ...(glassy ? { acts: ADDS.filter((x) => !only || only.includes(x.id)).map((x) => ({ id: `add:${x.id}`, label: x.label, glyph: x.glyph })) } : {}) }];
+/** The + of the app that was built from the ground up, on the pages that are about their days: it opens the sheet it's said in at once, and that has the kinds in it (./say-it.tsx). */
+export const sayAct = (): Act[] => [{ id: 'add', label: 'Add', glyph: 'plus' }];

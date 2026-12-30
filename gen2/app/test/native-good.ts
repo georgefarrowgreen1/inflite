@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
 import { MOST, type Paper } from '../src/native/paper.ts';
 
-const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track'];
+const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold'];
 export function isPaper(p: Paper): void {
   const ids = p.parts.map((x) => x.id), rows = p.parts.flatMap((x) => x.k === 'list' ? x.rows : []), text = JSON.stringify(p); assert.equal(new Set(ids).size, ids.length, `${p.at}: ${ids.join(' ')}`); assert.ok(p.parts.every((x) => KINDS.includes(x.k)));
   for (const x of p.parts) { const all = x.k === 'list' ? x.rows : x.k === 'tiles' || x.k === 'cards' || x.k === 'faces' ? x.items : []; assert.equal(new Set(all.map((r) => r.id)).size, all.length, `${p.at} ${x.id}`); if (x.k === 'list' || x.k === 'tiles' || x.k === 'cards' || x.k === 'faces') assert.ok(all.length, `${x.id} is empty`); if (x.k === 'tiles') for (const t of x.items) assert.ok(t.ring === undefined || t.ring >= 0 && t.ring <= 1); if (x.k === 'faces') assert.ok(x.items.length <= 12); if (x.k === 'choose') assert.ok(x.items.some((i) => i.id === x.on)); }

@@ -38,6 +38,8 @@ export interface Act {
 }
 export interface Face { id: string; name: string; /** a picture the app has been given, by `native.pic` */ pic?: string; /** (3) its colour, `#rrggbbaa` */ ink?: string }
 /** (3) Some words of a sentence: `press` or `href` where they lead somewhere */
+/** What's typed, large, with the words that were understood picked out, and what each came to under it: when, who with, where. `marks` are from and up to where in it, and `of` is which of them one's from. */
+export interface Understood { marks: [number, number][]; bits: { id: string; label: string; glyph: string; says?: string; of?: number }[] }
 export interface Run { t: string; b?: boolean; i?: boolean; code?: boolean; /** struck through */ gone?: boolean; href?: string; press?: string }
 /** (3) Something drawn on this page, as its shapes and its words, from its top left corner. Colours are `#rrggbbaa`, or two of them with a > between for one that fades down into the other. `d` is moves, lines, curves and closings only (path.ts). */
 export interface Drawn {
@@ -58,16 +60,16 @@ export type Part = { id: string } & (
   | { k: 'line'; title: string; value?: string; detail?: string; points: (number | null)[]; /** what it shows, for someone who can't see it */ says: string; ends?: [string, string]; /** which of the points what's to come starts at: dotted from there */ ahead?: number }
   | { k: 'bars'; title?: string; rows: { name: string; value: string; /** 0 to 1 */ part: number; /** still to come */ ahead?: boolean }[]; /** side by side, standing up: the days of a week */ stand?: boolean }
   | { k: 'acts'; acts: Act[] }
-  | { k: 'choose'; label: string; /** (3) over it */ title?: string; items: { id: string; label: string }[]; on: string }
+  | { k: 'choose'; label: string; /** (3) over it */ title?: string; items: { id: string; label: string; /** (4) every one of them has one, or none has */ glyph?: string }[]; on: string }
   | { k: 'field'; hint: string; send: string; /** already in it */ text?: string; busy?: boolean }
   | { k: 'talk'; items: Said[]; /** asks for what's before */ more?: Act }
   | { k: 'hours'; items: { at: number; time: string; glyph: string; says: string; temp: string; rain?: string }[] }
-  | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string; /** how cold and how warm, each 0 to 1 of all the days there are */ from?: number; to?: number }[]; on?: string }
+  | { k: 'days'; items: { day: string; short: string; name: string; says: string; count: number; href: string; glyph?: string; high?: string; low?: string; /** how cold and how warm, each 0 to 1 of all the days there are */ from?: number; to?: number; /** (4) a week's days, each a piece of its own sky: the hours of it, when the sun's up and down, and what's on it that has a time */ skies?: Sky[]; up?: number; down?: number; plans?: { at: number; glyph: string }[] }[]; on?: string }
   | { k: 'map'; /** encoded, five places */ line: string; says: string; fly?: boolean; /** metres up, evenly along it */ heights?: number[] }
   | { k: 'peaks'; /** the race, and them */ top: string; you: string }
   | { k: 'breathe' }
   // (from here on, only for an app whose `can.native` is 2 or more: ./here.ts has `glassy()`. An older one would only say there's more to see)
-  | { k: 'arc'; /** the day's things with a time, along the sun's way over the lake */ items: { id: string; /** hours after midnight */ at: number; time: string; title: string; detail?: string; glyph?: string; face?: Face; href: string }[] }
+  | { k: 'arc'; /** the day's things with a time, along the sun's way over the lake */ items: { id: string; /** hours after midnight */ at: number; time: string; title: string; detail?: string; glyph?: string; face?: Face; href: string; /** (4) it's to do, at a time */ tick?: { id: string; on: boolean } }[] }
   | { k: 'tiles'; /** a few places, each with the one thing worth knowing about it */ items: { id: string; name: string; glyph: string; value?: string; detail?: string; href: string; /** the lake as it is now behind it */ lake?: boolean; line?: number[]; /** 0 to 1 */ ring?: number }[] }
   | { k: 'cards'; title?: string; /** things as they look, side by side */ items: { id: string; title: string; detail?: string; glyph: string; pic?: string; /** the first of what's written in it */ words?: string[]; /** a route's shape, encoded, five places */ line?: string; href: string }[] }
   | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string; /** (4) how close they are, 0 to 1, which is how big they're drawn; and what's waiting from them */ near?: number; says?: string; count?: number }[] }
@@ -81,11 +83,11 @@ export type Part = { id: string } & (
   | { k: 'write'; label: string; holds?: string; lines: WroteLine[] }
   /** Who it's to: each can be taken out by its `id`, and `options` are people they know who are like what's typed. */
   | { k: 'people'; label: string; items: { id: string; label: string; bad?: boolean }[]; value: string; options: { id: string; label: string; detail?: string }[]; error?: string; acts?: Act[] }
-  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string }
+  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string; /** (4) what was understood of it */ said?: Understood }
   | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
   | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }
   | { k: 'note'; text: string; bad?: boolean; acts?: Act[] }
-  | { k: 'none'; title: string; text?: string; acts?: Act[] }
+  | { k: 'none'; title: string; text?: string; acts?: Act[]; /** (4) */ glyph?: string }
   | { k: 'going'; label: string; /** 0 to 1; left out while nobody knows */ part?: number; said?: string }
   | { k: 'code'; /** to be copied exactly */ label: string; text: string; hint?: string; acts?: Act[] }
   | { k: 'fold'; label: string; open: boolean; press: string; parts: Part[] }

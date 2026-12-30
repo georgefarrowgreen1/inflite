@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// A week of weather on one calm card: a day to a row, with how cold and how warm it’ll be, out of all of them.
+/// The days of weather, on glass over the lake: a day to a row, with how cold and how warm it’ll be out of all of them. One that’s pressed opens out where it is, and
+/// the lake’s as it’ll be that day.
 struct WeekHeat: View {
   let part: DaysPart
   /// More days, or fewer.
   var more: [Act] = []
+  /// Which is open, by where it is among them.
+  let open: Int?
+  let press: (Int) -> Void
   @State private var seen = false
   @EnvironmentObject private var native: Native
   @Environment(\.accessibilityReduceMotion) private var still
@@ -13,9 +17,15 @@ struct WeekHeat: View {
     VStack(spacing: 0) {
       ForEach(Array(part.items.enumerated()), id: \.element.day) { at, day in
         VStack(spacing: 0) {
-          if at > 0 { line }
-          Button { native.open(day.href) } label: { HeatRow(day: day, isSeen: seen || still) }
-            .buttonStyle(Pressing(small: 0.985))
+          if at > 0 { line.opacity(open == at || open == at - 1 ? 0 : 1) }
+          VStack(spacing: 0) {
+            Button { press(at) } label: { HeatRow(day: day, isSeen: seen || still) }
+              .buttonStyle(Pressing(small: 0.985))
+              .accessibilityHint(open == at ? "Closes it" : "Shows the lake as it’ll be that day")
+              .accessibilityAddTraits(open == at ? .isSelected : [])
+            if open == at { opened(day).transition(.opacity) }
+          }
+          .background { if open == at { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Ink.fill).padding(.horizontal, 6) } }
             .animation(still ? nil : .spring(response: 0.6, dampingFraction: 0.82).delay(Double(min(at, 9)) * 0.04), value: seen)
         }
       }
@@ -35,9 +45,25 @@ struct WeekHeat: View {
         .disabled(act.off == true)
       }
     }
-    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-    .card()
+    .padding(.vertical, 6)
+    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    .glass(28)
+    .sensoryFeedback(.selection, trigger: open)
     .firstSeen { seen = true }
+  }
+
+  /// What it’ll be like, and the way to all of it.
+  private func opened(_ day: DaysPart.Day) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if !day.says.isEmpty { Text(day.says).font(.subheadline).foregroundStyle(Ink.main).fixedSize(horizontal: false, vertical: true) }
+      Button { native.open(day.href) } label: { Chip(label: "Hour by hour", isOn: false) }
+        .buttonStyle(Pressing())
+        .accessibilityHint("Opens \(day.name)")
+    }
+    .multilineTextAlignment(.leading)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, Room.card)
+    .padding(.bottom, 12)
   }
 
   private var line: some View { Rectangle().fill(Ink.line).frame(height: 0.5).padding(.leading, Room.card) }
@@ -56,8 +82,8 @@ private struct HeatRow: View {
     }
     .foregroundStyle(Ink.main)
     .padding(.horizontal, Room.card)
-    .padding(.vertical, 10)
-    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+    .padding(.vertical, 8)
+    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(day.name)

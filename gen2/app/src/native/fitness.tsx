@@ -15,7 +15,7 @@ import { betterOf, offSaid, stillOf } from '../screens/fitness/season-words.ts';
 import { asNow, comingSaid, lateOf, linesOf, mondayOf, sendSaid, stoppedOf, todayOf, trainers } from '../screens/fitness/week.ts';
 import { older } from './bits.ts';
 import { fitnessPaper, type Press } from './fitness-paper.ts';
-import { glassy, useScene } from './here.ts';
+import { glassy, useScene, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
@@ -29,7 +29,7 @@ function Front({ at, say }: MakerProps) {
   const week = w.data ? linesOf(w.data, zone, today, changes.value) : null, done = lately.data ? lateOf(lately.data.activities, week ?? [], zone, Infinity) : null, t = d && todayOf(d), it = t?.is === 'done' ? done?.find((x) => x.id === t.at) : undefined, after = useAfter(it?.id ?? null).data, s = t?.is === 'session' ? t.session : null, plan = w.data?.plan;
   const got = d && fitnessPaper({
     f: d, fresh: f.data!.today.day === today, today, now, zone, online: online.value, astra, week, ahead: sessions, weekLost: !!w.error && !w.waiting, done, after, kept: !!after?.changed && kept === it?.id, form: form.data?.days ?? [], waits: !!s && waits(s.id), telling, later: later === today, busy, owner: role === 'owner', guest: role === 'guest', notes: [...shell, ...older(f, online.value, clock)],
-    ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}), glass, season: year.data?.season ?? null,
+    ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}), glass, season: year.data?.season ?? null, whole: whole(),
   });
   // (one thing at a time, and what went wrong with it is said in passing)
   const run = async <T,>(go: () => Promise<T>) => { if (busy) return { ok: false as const }; does_(true); try { return await tried(go); } finally { does_(false); } }, check = d?.today.check, off = d?.today.off;

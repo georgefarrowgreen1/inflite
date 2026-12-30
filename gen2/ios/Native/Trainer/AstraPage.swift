@@ -12,7 +12,7 @@ struct AstraPage: View {
       if paper.look == .full { AstraRide(paper: paper) } else { PaperPage(paper) }
     } else {
       ZStack {
-        AstraWorld(isBlurred: false)
+        AstraWorld()
         PageScroll(paper) { PaperParts(paper: paper, parts: paper.parts) }
           .environment(\.arrows, true)
       }
@@ -24,7 +24,6 @@ struct AstraPage: View {
 
 /// Astra has its own worlds, so it’s never the valley: a picture the page sends, or the dark until it comes.
 private struct AstraWorld: View {
-  let isBlurred: Bool
   @EnvironmentObject private var native: Native
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
@@ -43,21 +42,17 @@ private struct AstraWorld: View {
       if let image {
         // (over a clear one, as a picture that fills would push everything else wider)
         Color.clear
-          .overlay { Image(uiImage: image).resizable().scaledToFill().blur(radius: isBlurred ? 28 : 0) }
+          .overlay { Image(uiImage: image).resizable().scaledToFill() }
           .clipped()
       }
-      if isBlurred {
-        Self.night.opacity(strong ? 0.85 : 0.56)
-      } else {
-        LinearGradient(
-          stops: [
-            .init(color: Self.night.opacity(strong ? 0.7 : 0.42), location: 0),
-            .init(color: Self.night.opacity(strong ? 0.5 : 0.08), location: 0.3),
-            .init(color: Self.night.opacity(strong ? 0.85 : 0.5), location: 0.72),
-            .init(color: Self.night.opacity(0.9), location: 1),
-          ], startPoint: .top, endPoint: .bottom)
-        frost
-      }
+      LinearGradient(
+        stops: [
+          .init(color: Self.night.opacity(strong ? 0.7 : 0.42), location: 0),
+          .init(color: Self.night.opacity(strong ? 0.5 : 0.08), location: 0.3),
+          .init(color: Self.night.opacity(strong ? 0.85 : 0.5), location: 0.72),
+          .init(color: Self.night.opacity(0.9), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+      frost
     }
     .ignoresSafeArea()
     .allowsHitTesting(false)
@@ -80,37 +75,52 @@ private struct AstraWorld: View {
 
 // MARK: - While it’s on the TV
 
-/// For someone breathing hard, at arm’s length: a few big figures, the roads at the next junction, and what stops it.
+/// For someone breathing hard, at arm’s length: how hard it is as the colour of the whole phone, one figure as large as it goes, what’s next, and
+/// what stops it, which has to be held.
 private struct AstraRide: View {
-  let paper: Paper
+  private let paper: Paper
+  private let figures: [FiguresPart.Item]
+  private let zone: BlocksPart.Block?
+  private let trace: LinePart?
+  private let count: String?
+  private let roads: ListPart?
+  private let acts: [Act]
+  private let rest: [Part]
   @Environment(\.verticalSizeClass) private var tall
   @Environment(\.dynamicTypeSize) private var type
 
-  private var figures: [FiguresPart.Item] {
-    for part in paper.parts { if case .figures(let p) = part.what { return p.items } }
-    return []
-  }
-  private var roads: ListPart? {
-    for part in paper.parts where part.id == "roads" { if case .list(let p) = part.what { return p } }
-    return nil
-  }
-  private var acts: [Act] {
-    for part in paper.parts { if case .acts(let p) = part.what { return p.acts } }
-    return []
-  }
-  private var rest: [Part] {
-    paper.parts.filter { part in
+  init(paper: Paper) {
+    self.paper = paper
+    var figures: [FiguresPart.Item] = [], zone: BlocksPart.Block?, trace: LinePart?, count: String?, roads: ListPart?, acts: [Act] = [], rest: [Part] = []
+    for part in paper.parts {
       switch part.what {
-      case .figures, .acts, .other: return false
-      default: return part.id != "roads"
+      case .figures(let p) where figures.isEmpty: figures = p.items
+      case .blocks(let p) where part.id == "zone": zone = p.items.first
+      case .line(let p) where part.id == "trace": trace = p
+      case .say(let p) where part.id == "count": count = p.text
+      case .list(let p) where part.id == "roads": roads = p
+      case .acts(let p): acts += p.acts
+      case .other: break
+      default: rest.append(part)
       }
     }
+    self.figures = figures
+    self.zone = zone
+    self.trace = trace
+    self.count = count
+    self.roads = roads
+    self.acts = acts
+    self.rest = rest
   }
 
   var body: some View {
     ZStack {
-      AstraWorld(isBlurred: true)
-      if tall == .compact && !type.isAccessibilitySize { sideways } else { upright }
+      AstraGlow(zone: zone?.zone)
+      Group {
+        if tall == .compact && !type.isAccessibilitySize { sideways } else { upright }
+      }
+      .opacity(count == nil ? 1 : 0)
+      if let count { AstraCount(count: count) }
     }
     .environment(\.paperLook, .full)
     .environment(\.colorScheme, .dark)
@@ -119,9 +129,9 @@ private struct AstraRide: View {
   private var upright: some View {
     VStack(spacing: 14) {
       ScrollView {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
           place
-          AstraFigures(items: figures)
+          AstraFigures(items: figures, trace: trace)
           middle
         }
         .padding(.top, 8)
@@ -138,7 +148,7 @@ private struct AstraRide: View {
     HStack(alignment: .top, spacing: 20) {
       VStack(spacing: 10) {
         place
-        AstraFigures(items: figures)
+        AstraFigures(items: figures, trace: nil)
         Spacer(minLength: 0)
       }
       .frame(maxWidth: .infinity)
@@ -154,16 +164,17 @@ private struct AstraRide: View {
     .padding(.vertical, 8)
   }
 
-  /// The road they’re on, or that it’s paused.
-  @ViewBuilder private var place: some View {
-    if let says = paper.says {
-      Text(says)
-        .font(.headline)
-        .multilineTextAlignment(.center)
-        .foregroundStyle(Color.white)
-        .frame(maxWidth: .infinity)
-        .accessibilityAddTraits(.isHeader)
+  /// How hard it is, in a word, and the road they’re on or that it’s paused.
+  private var place: some View {
+    VStack(spacing: 2) {
+      if let zone { Text(zone.label).font(.title2.weight(.semibold)).contentTransition(.opacity).animation(.easeInOut(duration: 0.3), value: zone.label) }
+      if let says = paper.says { Text(says).font(.headline).opacity(zone == nil ? 1 : 0.85) }
     }
+    .multilineTextAlignment(.center)
+    .foregroundStyle(Color.white)
+    .frame(maxWidth: .infinity)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isHeader)
   }
 
   @ViewBuilder private var middle: some View {
@@ -172,23 +183,73 @@ private struct AstraRide: View {
   }
 }
 
-/// The first is the one that matters, as big as there’s room for; the rest are beside each other under it.
+/// The dark, lit by how hard they’re riding.
+private struct AstraGlow: View {
+  let zone: Int?
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var colour: Color {
+    guard let zone else { return Glow.hex(0x3a4668) }
+    return zone <= 2 ? Glow.hex(0x2f7bd6) : zone == 3 ? Glow.hex(0x1f9a68) : zone == 4 ? Glow.hex(0xe08a1e) : Glow.hex(0xd93a4c)
+  }
+
+  var body: some View {
+    GeometryReader { room in
+      ZStack {
+        Color.black
+        RadialGradient(colors: [colour, colour.opacity(0)], center: UnitPoint(x: 0.5, y: 0.36), startRadius: 0, endRadius: max(room.size.width, room.size.height) * 0.62)
+          .opacity(0.75)
+          .animation(still ? nil : .easeInOut(duration: 0.6), value: zone)
+      }
+    }
+    .ignoresSafeArea()
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+}
+
+/// The seconds until it begins, each of them landing and going.
+private struct AstraCount: View {
+  let count: String
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  var body: some View {
+    ZStack {
+      Text(count)
+        .font(.system(size: 220, weight: .bold))
+        .monospacedDigit()
+        .foregroundStyle(Color.white)
+        .id(count)
+        .transition(still ? .opacity : .asymmetric(insertion: .scale(scale: 2.4).combined(with: .opacity), removal: .scale(scale: 0.5).combined(with: .opacity)))
+    }
+    .animation(.spring(response: 0.4, dampingFraction: 0.78), value: count)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .sensoryFeedback(.impact(weight: .heavy), trigger: count)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Starting in \(count)")
+    .accessibilityAddTraits(.updatesFrequently)
+  }
+}
+
+/// The first is the one that matters, as big as there’s room for; then how it’s gone just now; the rest are beside each other under that.
 private struct AstraFigures: View {
   let items: [FiguresPart.Item]
+  let trace: LinePart?
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.verticalSizeClass) private var tall
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: 14) {
       if let first = items.first { big(first) }
+      if let trace, trace.points.count > 1 { AstraTrace(points: trace.points).stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).frame(height: 80).padding(.horizontal, 4).accessibilityHidden(true) }
       if items.count > 1 {
         LazyVGrid(columns: columns, spacing: 14) {
           ForEach(Array(items.dropFirst().enumerated()), id: \.offset) { _, item in small(item) }
         }
         .padding(.vertical, 16)
         .padding(.horizontal, 10)
-        .glass(28)
+        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
       }
     }
   }
@@ -199,11 +260,11 @@ private struct AstraFigures: View {
   }
 
   private func big(_ item: FiguresPart.Item) -> some View {
-    let size: CGFloat = tall == .compact ? 96 : 140
-    return VStack(spacing: 0) {
+    let size: CGFloat = tall == .compact ? 96 : 150
+    return VStack(spacing: -4) {
       Text(item.value)
-        .font(.system(size: size, weight: .semibold))
-        .tracking(-4)
+        .font(.system(size: size, weight: .bold))
+        .tracking(-6)
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.4)
@@ -213,10 +274,9 @@ private struct AstraFigures: View {
       Text(item.detail ?? item.label)
         .font(.title3.weight(.medium))
         .multilineTextAlignment(.center)
-        .foregroundStyle(Ink.soft)
+        .foregroundStyle(Color.white.opacity(0.85))
     }
     .frame(maxWidth: .infinity)
-    .shadow(color: AstraWorld.night.opacity(0.6), radius: 12, y: 1)
     .modifier(AstraSaid(item: item))
   }
 
@@ -234,10 +294,34 @@ private struct AstraFigures: View {
         .font(.subheadline)
         .lineLimit(2)
         .multilineTextAlignment(.center)
-        .foregroundStyle(Ink.soft)
+        .foregroundStyle(Color.white.opacity(0.85))
     }
     .frame(maxWidth: .infinity)
     .modifier(AstraSaid(item: item))
+  }
+}
+
+/// The last of what the big figure’s been, the newest at the right.
+private struct AstraTrace: Shape {
+  let points: [Double?]
+
+  func path(in rect: CGRect) -> Path {
+    let known = points.compactMap { $0 }
+    var path = Path()
+    // (a steady ride is a level line: less than 60 between its least and its most doesn’t fill it)
+    guard known.count > 1, let low = known.min(), let high = known.max() else { return path }
+    let span = max(60, high - low), foot = (low + high) / 2 - span / 2
+    var has = false
+    for (n, point) in points.enumerated() {
+      guard let point else {
+        has = false
+        continue
+      }
+      let place = CGPoint(x: rect.minX + rect.width * CGFloat(n) / CGFloat(points.count - 1), y: rect.maxY - 4 - (rect.height - 8) * CGFloat((point - foot) / span))
+      if has { path.addLine(to: place) } else { path.move(to: place) }
+      has = true
+    }
+    return path
   }
 }
 
@@ -348,20 +432,143 @@ private struct AstraRoad: View {
   }
 }
 
-/// Wide and tall, for a hand that’s come off the bars without them looking.
+/// What stops it is in the middle, and is held: nothing here can end a ride by a slip of the hand. What’s beside it can always be taken back.
 private struct AstraActs: View {
   let acts: [Act]
   @Environment(\.dynamicTypeSize) private var type
 
+  private var finish: Act? { acts.first { $0.id == "finish" } }
+
   var body: some View {
-    if type.isAccessibilitySize {
-      VStack(spacing: 10) { ForEach(acts) { act in AstraAct(act: act) } }
+    let rest = acts.filter { $0.id != "finish" }
+    if let finish {
+      if type.isAccessibilitySize {
+        VStack(spacing: 12) {
+          ForEach(rest) { act in AstraAct(act: act) }
+          AstraHold(act: finish)
+        }
+      } else {
+        HStack(alignment: .top, spacing: 8) {
+          side(rest.count > 1 ? rest.first : nil)
+          AstraHold(act: finish)
+          side(rest.last)
+        }
+      }
+    } else if type.isAccessibilitySize {
+      VStack(spacing: 10) { ForEach(rest) { act in AstraAct(act: act) } }
     } else {
-      HStack(spacing: 10) { ForEach(acts) { act in AstraAct(act: act) } }
+      HStack(spacing: 10) { ForEach(rest) { act in AstraAct(act: act) } }
+    }
+  }
+
+  @ViewBuilder private func side(_ act: Act?) -> some View {
+    if let act { AstraRound(act: act).frame(maxWidth: .infinity) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+  }
+}
+
+/// A round one, with its word under it.
+private struct AstraRound: View {
+  let act: Act
+  @EnvironmentObject private var native: Native
+
+  var body: some View {
+    let isGo = act.kind == .go
+    Button { native.press(act) } label: {
+      VStack(spacing: 7) {
+        Glyph(act.glyph ?? "next", size: 26)
+          .foregroundStyle(isGo ? Glow.onAccent : Color.white)
+          .frame(width: 72, height: 72)
+          .background(isGo ? AnyShapeStyle(Glow.go) : AnyShapeStyle(Color.white.opacity(0.16)), in: Circle())
+        Text(act.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.white).multilineTextAlignment(.center)
+      }
+      // (as tall as the one that’s held, so that they’re in line with it)
+      .padding(.top, 17)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(Pressing())
+    .disabled(act.off == true)
+    .opacity(act.off == true ? 0.5 : 1)
+    .accessibilityLabel(act.label)
+  }
+}
+
+/// Held until its ring is full, and it’s done. Let go before that, it empties again and nothing’s happened. It goes by the clock and not by how often
+/// it’s drawn.
+private struct AstraHold: View {
+  let act: Act
+  @State private var hold = HoldSums()
+  @State private var isDone = false
+  /// The ring’s filling or emptying, so it’s drawn all the while.
+  @State private var turns = false
+  @State private var asks = false
+  @EnvironmentObject private var native: Native
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private static var now: Double { Date().timeIntervalSinceReferenceDate }
+
+  var body: some View {
+    VStack(spacing: 7) {
+      TimelineView(.animation(paused: !turns)) { time in ring(isDone ? 1 : hold.part(time.date.timeIntervalSinceReferenceDate)) }
+        .frame(width: 106, height: 106)
+        .contentShape(Circle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { pull in
+              // (a finger that’s wandered off it has let go)
+              let far = hypot(pull.location.x - 53, pull.location.y - 53)
+              if far > 90 { hold.letGo(Self.now) } else if !hold.isHeld, !isDone, hypot(pull.translation.width, pull.translation.height) < 40 { hold.press(Self.now) }
+            }
+            .onEnded { _ in hold.letGo(Self.now) })
+      Text(act.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.white).multilineTextAlignment(.center)
+    }
+    .frame(minWidth: 112)
+    .task(id: hold.began) {
+      guard let began = hold.began else { return }
+      try? await Task.sleep(nanoseconds: UInt64(max(0.01, began + HoldSums.lasts - Self.now) * 1_000_000_000))
+      guard !Task.isCancelled, hold.isHeld, !isDone else { return }
+      finish()
+      // (if the ride couldn’t be finished, it can be held again)
+      try? await Task.sleep(nanoseconds: 4_000_000_000)
+      isDone = false
+    }
+    .task(id: hold.isHeld) {
+      if hold.isHeld { turns = true } else {
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        if !Task.isCancelled { turns = false }
+      }
+    }
+    .sensoryFeedback(.impact(weight: .medium), trigger: hold.isHeld) { _, now in now }
+    .sensoryFeedback(.success, trigger: isDone) { _, now in now }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(act.sure?.label ?? act.label)
+    .accessibilityAddTraits(.isButton)
+    // (what can’t be held is asked instead)
+    .accessibilityAction { asks = true }
+    .confirmationDialog(act.sure?.title ?? act.label, isPresented: $asks, titleVisibility: .visible) {
+      Button(act.sure?.label ?? act.label, role: .destructive) { native.press(act.id) }
+      Button("Cancel", role: .cancel) {}
+    }
+  }
+
+  private func finish() {
+    isDone = true
+    native.press(act.id)
+  }
+
+  private func ring(_ part: Double) -> some View {
+    ZStack {
+      Circle().stroke(Color.white.opacity(0.22), lineWidth: 5).padding(2.5)
+      Circle().trim(from: 0, to: CGFloat(part)).stroke(Color.white, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(2.5)
+      Glyph(act.glyph ?? "stop", size: 34)
+        .foregroundStyle(Color.black)
+        .frame(width: 88, height: 88)
+        .background(Color.white, in: Circle())
+        .scaleEffect(still ? 1 : 1 - 0.1 * CGFloat(part))
     }
   }
 }
 
+/// Wide and tall, for a hand that’s come off the bars without them looking.
 private struct AstraAct: View {
   let act: Act
   @State private var asks = false

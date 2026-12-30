@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One route: how it climbs, over the mountain itself, then its figures and the way to begin. What’s on the way and its map are under those.
+/// One route: where it goes, up behind the clock and drawing itself, then its figures, the way to begin, and its climbs to slide along. In an app
+/// before that it was how it climbs, over the mountain itself.
 struct RoutePage: View {
   private let paper: Paper
   private let map: MapPart?
@@ -8,6 +9,7 @@ struct RoutePage: View {
   private let along: [FiguresPart.Item]
   private let first: [Part]
   private let rest: [Part]
+  @State private var spot = WaySpot()
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.verticalSizeClass) private var tall
 
@@ -41,7 +43,29 @@ struct RoutePage: View {
   }
 
   var body: some View {
-    if paper.look == .full { drawn } else { PaperPage(paper) }
+    if paper.look == .full { drawn } else if let map, LineSums(map.line) != nil {
+      HeroScroll(paper, tall: 392) { WayHero(map: map, spot: spot) } inside: { inside }
+        .environment(\.arrows, true)
+    } else { PaperPage(paper) }
+  }
+
+  /// (in the page’s own order: the map’s over them all, and the climbs are where their words are)
+  @ViewBuilder private var inside: some View {
+    ForEach(paper.parts) { part in
+      if part.id == "along" { climbs } else if case .map = part.what { EmptyView() } else { PartView(part) }
+    }
+    PaperParts(paper: paper, parts: [])
+  }
+
+  @ViewBuilder private var climbs: some View {
+    if let heights, along.count > 1 {
+      VStack(alignment: .leading, spacing: 8) {
+        PartTitle(title: "The climbs")
+        ProfileView(LineSums.shape(heights), spots: along.map { .init(left: $0.label, right: $0.value, under: $0.detail) }, says: map?.says ?? paper.title, spot: spot)
+          .padding(Room.card)
+          .card()
+      }
+    }
   }
 
   private var drawn: some View {

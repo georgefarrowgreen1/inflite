@@ -27,11 +27,11 @@ struct BarsPartView: View {
 
   // MARK: - Standing
 
-  private static let tall: CGFloat = 92
+  private static let tall: CGFloat = 84
 
   private var standing: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .bottom, spacing: 9) {
+      HStack(alignment: .bottom, spacing: 7) {
         ForEach(Array(part.rows.enumerated()), id: \.offset) { at, bar in day(bar, at) }
       }
       if let picked, part.rows.indices.contains(picked) {
@@ -48,17 +48,22 @@ struct BarsPartView: View {
 
   private func day(_ bar: BarsPart.Bar, _ at: Int) -> some View {
     let share = CGFloat(min(1, max(0, bar.part)))
-    // (a day with nothing in it is a low stone, so that the week’s always seven)
-    let whole = share == 0 ? CGFloat(11) : max(16, Self.tall * share)
+    // (a day with nothing in it is only its slot, so that the week’s always seven)
+    let whole = share == 0 ? CGFloat(0) : max(16, Self.tall * share)
     return Button {
       withAnimation(still ? nil : Animation.small) { picked = picked == at ? nil : at }
     } label: {
       VStack(spacing: 7) {
-        StandingBar(isAhead: bar.ahead == true, isNone: share == 0)
-          .frame(height: grown || still ? whole : 11)
-          .animation(still ? nil : .spring(response: 0.62, dampingFraction: 0.72).delay(Double(at) * 0.045), value: grown)
-          .animation(still ? nil : Animation.small, value: bar.part)
-          .frame(height: Self.tall, alignment: .bottom)
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .fill(Ink.fill)
+          .overlay(alignment: .bottom) {
+            StandingBar(isAhead: bar.ahead == true, isNone: share == 0)
+              .frame(height: grown || still ? whole : 0)
+              .animation(still ? nil : .spring(response: 0.6, dampingFraction: 0.72).delay(Double(at) * 0.045), value: grown)
+              .animation(still ? nil : Animation.small, value: bar.part)
+          }
+          .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .frame(height: Self.tall)
         Text(String(bar.name.prefix(1)))
           .font(.footnote.weight(picked == at ? .bold : .semibold))
           .foregroundStyle(picked == at ? Ink.main : Ink.soft)
@@ -113,13 +118,11 @@ private struct StandingBar: View {
   @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: isNone ? 5.5 : 9, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
     if isAhead {
       shape.fill(Ink.fill).overlay { shape.strokeBorder(Ink.soft.opacity(contrast == .increased ? 1 : 0.42), lineWidth: 1.2) }
-    } else if isNone {
-      shape.fill(Ink.fill)
     } else {
-      shape.fill(Glow.done)
+      shape.fill(Glow.done).opacity(isNone ? 0 : 1)
     }
   }
 }

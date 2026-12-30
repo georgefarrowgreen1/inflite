@@ -10,7 +10,7 @@ import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
-export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined }
+export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined; /** for the app that was built from the ground up */ whole?: boolean }
 
 const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
 const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
@@ -172,6 +172,9 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
     if (tools) { const its = enginePart(e, tools); if (its) return its; }
     if (e.matches('.i-mail-to')) return [to(e)];
+    // (something new, said in a line: what each of its words came to is beside it, and not a list by itself)
+    if (e.hasAttribute('data-said')) { const its = inner(e), as = its.find((p) => p.k === 'input'), rows = its.flatMap((p) => p.k === 'list' ? p.rows : []); if (as?.k !== 'input') return its; let got: { marks?: [number, number][]; of?: number[] } = {}; try { got = JSON.parse(e.getAttribute('data-said') ?? '{}') as typeof got; } catch { /* only what it's typed in, then */ } return [{ ...as, said: { marks: got.marks ?? [], bits: rows.map((r, i) => ({ id: r.press ?? r.id, label: r.title, glyph: r.glyph ?? 'note', ...(r.detail ? { says: r.detail } : {}), ...((got.of?.[i] ?? -1) >= 0 ? { of: got.of![i]! } : {}) })) } }]; }
+    if (e.hasAttribute('data-glyphs')) { const all = (e.getAttribute('data-glyphs') ?? '').split(' '); return inner(e).map((p) => p.k === 'choose' ? { ...p, items: p.items.map((x, i) => ({ ...x, ...(all[i] ? { glyph: all[i] } : {}) })) } : p); }
     // (over what's said about it, however the page has them)
     if (has(e, 'i-map-beside')) { const map = e.querySelector('.i-map'), about = e.querySelector('.i-map-panel-in'); return [...(map ? part(map) : []), ...(about ? inner(about) : [])]; }
     if (has(e, 'i-map')) {
@@ -207,7 +210,9 @@ export function read(root: Element, eyes: Eyes): Read {
       return e.matches('.i-btn, .i-round, .i-about') || [...texts(e)].length < 2 ? acts([act(e)]) : list([row(e)]);
     }
     if (e.matches('.i-card, .i-moment')) { const card = has(e, 'i-moment') ? e.querySelector('.i-card') ?? e : e, whole = card.getAttribute('data-whole') !== null ? card.querySelector(':scope > .i-open') : null, parts = inner(e), href = whole ? inside(whole) : undefined; if (!parts.length) return []; return [{ id: id('card', said(e).slice(0, 40)), k: 'card', parts, ...(href ? { href } : whole ? { press: can('open', said(whole), press(whole)) } : {}), ...(card.getAttribute('data-on') !== null ? { chosen: true } : {}) }]; }
-    if (e.matches('table')) return list([...e.querySelectorAll('tr')].filter((r) => r.querySelector('td')).map((r) => { const [a, ...b] = [...r.children].map(said); return { id: id('row', a ?? ''), title: a ?? '', ...(b.length ? { end: b.join('  ') } : {}) }; }));
+    if (e.matches('table')) { const names = [...e.querySelectorAll('thead th, tr:first-child > th')].map(said); return list([...e.querySelectorAll('tr')].filter((r) => r.querySelector('td')).map((r) => {
+      const [a, ...b] = [...r.children].map(said); /* (each figure in the middle says what its column's called) */ if (eyes.whole && b.length > 1) return { id: id('row', a ?? ''), title: a ?? '', detail: b.slice(0, -1).map((x, i) => [names[i + 1], x].filter(Boolean).join(' ')).join(', '), end: b.at(-1)! };
+      return { id: id('row', a ?? ''), title: a ?? '', ...(b.length ? { end: b.join('  ') } : {}) }; })); }
     // (words, however they're marked up, are one thing to read)
     if (!e.querySelector(BLOCK) && !e.querySelector('input') && said(e)) {
       const h = /^h[1-4]$/.test(e.localName), size = /--t(\d)/.exec(e.getAttribute('style') ?? '')?.[1], c = getComputedStyle(e), tone = e.getAttribute('data-tone'); if (h && !has(e, 'i-text')) return [heading(e)];

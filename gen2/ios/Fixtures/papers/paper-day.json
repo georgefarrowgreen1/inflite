@@ -238,51 +238,14 @@
   ]
  },
  "up": {
-  "href": "/",
-  "label": "Today"
+  "href": "/week",
+  "label": "Week"
  },
  "acts": [
   {
    "id": "add",
    "label": "Add",
-   "glyph": "plus",
-   "acts": [
-    {
-     "id": "add:event",
-     "label": "Event",
-     "glyph": "calendar"
-    },
-    {
-     "id": "add:todo",
-     "label": "To-do",
-     "glyph": "check"
-    },
-    {
-     "id": "add:note",
-     "label": "Note",
-     "glyph": "note"
-    },
-    {
-     "id": "add:list",
-     "label": "List",
-     "glyph": "list"
-    },
-    {
-     "id": "add:files",
-     "label": "File or scan",
-     "glyph": "file"
-    },
-    {
-     "id": "add:route",
-     "label": "Route",
-     "glyph": "route"
-    },
-    {
-     "id": "add:trip",
-     "label": "Trip",
-     "glyph": "trip"
-    }
-   ]
+   "glyph": "plus"
   }
  ],
  "parts": [
@@ -320,41 +283,17 @@
    ]
   },
   {
-   "id": "next",
+   "id": "after",
    "k": "list",
    "rows": [
     {
-     "id": "Swim",
-     "title": "Swim",
-     "end": "07:30",
-     "href": "/item/Swim",
-     "glyph": "pin"
+     "id": "after",
+     "title": "That’s the day",
+     "detail": "Saturday starts at 10:00",
+     "glyph": "moon",
+     "href": "/day/2026-10-17"
     }
    ]
-  },
-  {
-   "id": "later",
-   "k": "list",
-   "rows": [
-    {
-     "id": "Lunch",
-     "title": "Lunch",
-     "end": "13:00",
-     "href": "/item/Lunch",
-     "face": {
-      "id": "per_sam",
-      "name": "Sam"
-     }
-    },
-    {
-     "id": "Choir",
-     "title": "Choir",
-     "end": "19:00",
-     "href": "/item/Choir",
-     "glyph": "clock"
-    }
-   ],
-   "title": "Later tomorrow"
   },
   {
    "id": "to-do",
@@ -367,6 +306,16 @@
      "tick": {
       "id": "tick:Post the parcel",
       "on": false
+     },
+     "right": {
+      "id": "done:Post the parcel",
+      "label": "Done",
+      "glyph": "check"
+     },
+     "left": {
+      "id": "later:Post the parcel",
+      "label": "Saturday",
+      "glyph": "clock"
      }
     }
    ],
@@ -595,12 +544,6 @@
      "label": "Saturday",
      "glyph": "next",
      "href": "/day/2026-10-17"
-    },
-    {
-     "id": "week",
-     "label": "Week",
-     "glyph": "calendar",
-     "href": "/week/2026-10-16"
     }
    ]
   }

@@ -143,22 +143,24 @@ private struct ClimbSaid: ViewModifier {
   }
 }
 
-private struct ClimbShape: Shape {
+struct ClimbShape: Shape {
   let heights: [Double]
   let isClosed: Bool
+  /// How much of its height it has for its own ups and downs.
+  var share: CGFloat = 0.72
 
-  nonisolated static func place(_ heights: [Double], _ part: Double, in size: CGSize) -> CGPoint {
+  nonisolated static func place(_ heights: [Double], _ part: Double, in size: CGSize, share: CGFloat = 0.72) -> CGPoint {
     guard heights.count > 1 else { return CGPoint(x: size.width * CGFloat(part), y: size.height) }
     let x = min(1, max(0, part)) * Double(heights.count - 1), a = min(Int(x), heights.count - 2)
     let y = heights[a] + (heights[a + 1] - heights[a]) * (x - Double(a))
     // (inside its own thickness at each side, and with something under the lowest of it)
-    return CGPoint(x: 3 + (size.width - 6) * CGFloat(min(1, max(0, part))), y: 4 + (size.height * 0.72 - 4) * CGFloat(1 - y))
+    return CGPoint(x: 3 + (size.width - 6) * CGFloat(min(1, max(0, part))), y: 4 + (size.height * share - 4) * CGFloat(1 - y))
   }
 
   func path(in rect: CGRect) -> Path {
     var path = Path()
     guard heights.count > 1 else { return path }
-    let all: [CGPoint] = heights.indices.map { Self.place(heights, Double($0) / Double(heights.count - 1), in: rect.size) }
+    let all: [CGPoint] = heights.indices.map { Self.place(heights, Double($0) / Double(heights.count - 1), in: rect.size, share: share) }
     path.move(to: all[0])
     // (round each corner, from halfway to it to halfway from it)
     for i in 1..<all.count {

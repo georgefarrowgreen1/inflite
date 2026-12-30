@@ -1,6 +1,50 @@
-// An activity, for the app to draw.
-import type { Maker } from './made.ts';
-import { Not } from './wires.tsx';
+// One thing they've done, for the app to draw. It asks for what the web's own page does (../screens/fitness/activity.tsx), and opens its sheets. One that's still only on this device, or was never here, is the web's own page.
+import { useState } from 'preact/hooks';
+import { say as pass } from '@inflite/ui';
+import type { FitActivity, Item } from '@inflite/contract';
+import { call, did, failed, items, me, online, useItem } from '../data.ts';
+import { putBack } from '../parts/acts.tsx';
+import { ShareSheet } from '../parts/fit/share.tsx';
+import { useNow } from '../parts/now.ts';
+import { removedSaid } from '../parts/removed.ts';
+import { saving } from '../parts/rides.ts';
+import { useWhyNot } from '../parts/where.tsx';
+import { daysFrom } from '../parts/words.ts';
+import { closePane } from '../router.ts';
+import { felt, removedHere, withOwn } from '../screens/fitness/activity.tsx';
+import { again, lineOf, ownOf, useOne, useServices } from '../screens/fitness/asked.ts';
+import { twinOf } from '../screens/fitness/done.ts';
+import { useAfter, useFitnessHome } from '../screens/fitness/reads.ts';
+import { Apart, Download, Picture, Rename, Same } from '../screens/fitness/sheets.tsx';
+import { useThrough } from '../screens/fitness/through.tsx';
+import { activityPaper, type Press } from './activity-paper.ts';
+import { older } from './bits.ts';
+import type { Maker, MakerProps } from './made.ts';
+import { AGAIN } from './page-bits.ts';
+import { Not, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
-const Page: Maker = ({ say }) => <Not say={say} wait={false} />;
-export default Page;
+const Activity: Maker = (p) => {
+  const id = p.id ?? '', { is, error } = useFitnessHome(), can = !!me.value && !Object.keys(p.query).length && is === 'here', r = useOne(id), own = ownOf(id), a = r.data;
+  if (!can) return <Not say={p.say} wait={!!me.value && !Object.keys(p.query).length && !is && !error} />;
+  if (saving.value.some((s) => s.item === id) || own?.made || a && removedHere(own, id, a)) return <Not say={p.say} wait={false} />;
+  return a ? <Whole key={id} {...p} of={withOwn(a, own?.item ?? null)} read={r} /> : <Not say={p.say} wait={!r.error || r.waiting} />;
+};
+export default Activity;
+function Whole({ at, say, of: a, read }: MakerProps & { of: FitActivity; read: ReturnType<typeof useOne> }) {
+  const clock = useNow(), { zone, today } = clock, t = useThrough(a), { item } = useItem(a.id), fixed = useWhyNot(item), services = useServices(true), after = useAfter(daysFrom(a.day, today) <= 7 ? a.id : null).data, shell = useShellSaid(at), [lane, look] = useState(''), [zones, by] = useState<'power' | 'heart'>('power'), [busy, set] = useState(false), [kept, keep] = useState(false);
+  const twin = twinOf(a, (id) => lineOf(id)?.starts), { paper, does } = activityPaper({ a, twin: !!twin, lanes: t.lanes, way: t.way, ...(t.error ? { lost: t.error.message } : {}), lane, zones, after: after ?? null, kept, has: !!item, fixed: fixed ?? null, strava: !!services?.on.some((c) => c.id === 'strava' && c.writes.includes('activity')), online: online.value, busy, today, zone, notes: [...shell, ...older(read, online.value, clock)], at });
+  const run = async (go: () => Promise<unknown>) => { if (busy) return false; set(true); try { return (await tried(go)).ok; } finally { set(false); } };
+  // (as the web's page does it: from this device where it can, and it's InFlite's to do where it can't)
+  const change = async (x: { title?: string; sport?: string; indoor?: boolean }, from: Item | null | undefined) => {
+    const said = x.title ? `It’s called “${x.title}” now` : 'That’s changed', { title, ...data } = x;
+    if (from && !fixed) { const c = items.change(a.id, { ...(title === undefined ? {} : { title }), ...(Object.keys(data).length ? { data } : {}) } as never, from); await c.kept; did(said, c); void c.saved.then(again, () => {}); return; }
+    const { journal } = await call('fitness.change', { params: { id: a.id }, body: { version: a.version, ...x } as never }); pass(said, () => { void putBack(journal).then(again); }); void again();
+  };
+  const press = (p: Press) => (value?: string): unknown => {
+    if (p === 'through') return value && look(value); if (p === 'zones') return by(value === 'heart' ? 'heart' : 'power'); if (typeof p === 'object') return run(() => putBack(p.undo)).then((ok) => { if (ok) keep(true); });
+    if (p === 'felt') return value ? run(async () => { await felt(a, Number(value)); pass('How it felt is saved'); await again(); }) : undefined; if (p === 'send') return run(async () => { pass((await call('fitness.send', { params: { id: a.id }, body: { to: 'strava' } })).say); void again(); });
+    if (p === 'remove') { try { const c = items.remove(a.id); did(removedSaid(`“${a.title}”`), c); void c.saved.then(again, () => {}); closePane(); } catch (e) { pass(failed(e).message); } return; }
+    return sheet((shut) => p === 'rename' ? <Rename of={a} onClose={shut} onSave={(x) => change(x, item)} /> : p === 'picture' ? <Picture of={a} line={t.way?.line} onClose={shut} /> : p === 'share' ? item && <ShareSheet item={item} onClose={() => { shut(); void again(); }} /> : p === 'download' ? <Download of={a} onClose={shut} /> : p === 'apart' ? <Apart of={a} onClose={shut} /> : twin && <Same of={a} twin={twin} onClose={shut} />);
+  };
+  usePaper(say, paper, { [AGAIN]: () => read.refresh(), ...Object.fromEntries(Object.entries(does).map(([id, p]) => [id, press(p)])) }); return null;
+}

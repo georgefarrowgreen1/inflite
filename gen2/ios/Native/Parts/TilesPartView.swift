@@ -34,7 +34,7 @@ private struct TileView: View {
       inside.modifier(TileBack(onLake: onLake, scene: native.papers[native.path]?.scene))
     }
     .buttonStyle(Pressing())
-    .grows()
+    .grows(tile.href, corner: 28)
     .accessibilityLabel(tile.name)
     .accessibilityValue([tile.value, tile.detail].compactMap { $0 }.joined(separator: ", "))
   }
