@@ -12,9 +12,6 @@
 .i-b1-copy [data-large] code { flex-basis: 100%; font-size: var(--t4); line-height: 1.7; letter-spacing: .02em; padding-block: var(--s2); text-wrap: balance; }
 .i-b1-copy [data-prose] { padding: var(--s4); } .i-b1-copy [data-prose] code { flex-basis: 100%; font-family: inherit; line-height: 1.5; white-space: pre-wrap; } .i-b1-copy [data-prose] .i-btn { min-height: 36px; padding: 6px 14px; margin-inline: 0; } @media (pointer: coarse) { .i-b1-copy [data-prose] .i-btn { min-height: var(--tap); } }
 .i-b1-copy > p { font-size: var(--t2); color: var(--mut); }
-.i-b1-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
-.i-b1-nums button { min-height: 76px; border-radius: var(--r-card); background: var(--surface); font-size: var(--t6); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
-.i-b1-nums button:disabled { opacity: .5; cursor: default; }
 .i-b1-options { display: grid; gap: var(--s2); }
 .i-b1-option { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 46px; padding: 10px 13px; border-radius: var(--r-field); background: var(--surface); color: var(--ink); text-decoration: none; }
 :is(.i-pane, .i-sheet) .i-b1-option { background: var(--ground); }
@@ -31,4 +28,4 @@
 .i-b1-steps { display: grid; gap: var(--s1); padding-inline-start: 1.6em; font-size: var(--t2); list-style: decimal; }
 .i-b1-tick { cursor: pointer; }
 .i-b1-tick small { display: block; font-size: var(--t2); color: var(--mut); }
-@media (forced-colors: active) { .i-b1-option, .i-b1-nums button, .i-b1-copy > div { border: 1px solid; } }
+@media (forced-colors: active) { .i-b1-option, .i-b1-copy > div { border: 1px solid; } }

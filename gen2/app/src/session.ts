@@ -6,7 +6,7 @@
 //                                                         back in. Show it, and don't go on until it's been written down
 //   signIn(told)                  → { me, key }          with a passkey. `told` hears as soon as they're in
 //   carryOn(as?)                  → { me, key, first }   with the InFlite account this browser is already signed in to. `as`: only if it's this person's
-//   askPhone(told)                → { url, number, expires, done, stop }     shows a QR code here; `done` settles once the phone agrees
+//   askPhone(told)                → { url, expires, type, done, stop }       shows a QR code here; once the phone agrees, `type` the code it shows
 //   lookQr(id, key) / answerQr()  the phone's side
 //   recoverWith(code)             back in with the recovery key
 //   askForHelp(name) / askedBefore() / stillAsking()    asks the people `name` trusts; it's kept here, so it can be gone on with after this page is closed
@@ -280,26 +280,30 @@ async function until<T extends { state: string }>(ask: () => Promise<T>, waiting
     if (r.state !== was) told(was = r.state); if (!waiting.includes(r.state)) return r; await pause(every(r), stop);
   }
 }
-/** Sign in here with a device that's already in. Show `url` as a QR code, and `number`, which is picked out on the phone. */
-export async function askPhone(told: (state: string) => void = () => {}): Promise<{ url: string; number: string; expires: string; done: Promise<Entered>; stop(): void }> {
+/** Sign in here with a device that's already in. Show `url` as a QR code. Told 'approved', the phone is showing a code, and typing that here is what signs in. */
+export async function askPhone(told: (state: string) => void = () => {}): Promise<{ url: string; expires: string; type(code: string): Promise<void>; done: Promise<Entered>; stop(): void }> {
   const pair = await oneTimePair(), seed = newSeed(), q = await call('signin.qr.start', { body: { device: deviceName(), key: pair.key, kem: await secondOf(seed) } }), stop = new AbortController();
-  const done = plainly((async () => {
-    const r = await until(() => call('signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } }), ['waiting', 'seen'], told, stop.signal);
-    if (r.state !== 'approved' || !r.me) throw no(r.state === 'refused' ? 'The phone said no. Start again if that wasn’t meant.' : RAN_OUT);
-    const w = r.wrap, sealed = r.sealed ?? []; let k: Key | null = null; if (w && w.kind === 'device' && w.for === q.id) try { k = await checked(await openTo(w, pair.privateKey, { key: pair.key, kems: [seed] }), w.epoch, sealed); } catch (e) { if (!(e instanceof LockError)) throw e; }
-    return entered(r.me, sealed, k);
-  })()); done.catch(() => {});
+  const over = (state: string) => no(state === 'refused' ? 'It wasn’t let in. Start again if that wasn’t meant.' : RAN_OUT);
+  let came!: (e: Entered) => void, failedBy!: (e: unknown) => void, typing: Promise<boolean> = Promise.resolve(false); const done = plainly(new Promise<Entered>((yes, not) => { came = yes; failedBy = not; })); done.catch(() => {});
+  const type = (code: string) => {
+    const p = plainly((async () => {
+      const r = await call('signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret, code } }); if (r.state !== 'approved' || !r.me) throw over(r.state);
+      const w = r.wrap, sealed = r.sealed ?? []; let k: Key | null = null; if (w && w.kind === 'device' && w.for === q.id) try { k = await checked(await openTo(w, pair.privateKey, { key: pair.key, kems: [seed] }), w.epoch, sealed); } catch (e) { if (!(e instanceof LockError)) throw e; }
+      came(await entered(r.me, sealed, k));
+    })()); typing = p.then(() => true, () => false); return p;
+  };
+  // (asked all the while, so a no is heard here too. Typed right, it's over there before it's heard here, so what's been typed is waited for)
+  until(() => call('signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } }), ['waiting', 'seen', 'approved'], told, stop.signal).then((r) => { throw over(r.state); }).catch(async (e: unknown) => { if (!await typing) failedBy(e); });
   // (what's after the # is this device's own key, put there here: it's how the phone knows that nobody's in between, InFlite included)
-  const to = new URL(q.url); to.hash = pair.key; return { url: to.href, number: q.number, expires: q.expires, done, stop: () => stop.abort() };
+  const to = new URL(q.url); to.hash = pair.key; return { url: to.href, expires: q.expires, type, done, stop: () => stop.abort() };
 }
 /** On the phone: what's asking. `key` is the part of the address after the #, which no server has seen. */
 export async function lookQr(id: string, key: string) {
   const r = await call('signin.qr.look', { params: { id } }); if (!key || r.key !== key) throw no('That code doesn’t match the device that’s asking, so don’t let it in. Start again on that device.', 'key'); return r;
 }
-/** On the phone: the number that's on the other screen, or null to say no. */
-export async function answerQr(id: string, key: string, number: string | null): Promise<void> {
-  if (number === null) { await confirmThen(() => call('signin.qr.answer', { params: { id }, body: { yes: false } })); return; }
-  await plainly(confirmThen(async () => { const { kem } = await lookQr(id, key), k = await held(); return call('signin.qr.answer', { params: { id }, body: { yes: true, number, wrap: k ? await wrapTo(k.ak, k.epoch, 'device', id, key, kem) : undefined } }); }));
+/** On the phone: yes. Answers with the code to type on the other device. */
+export async function answerQr(id: string, key: string): Promise<string> {
+  return plainly(confirmThen(async () => { const { kem } = await lookQr(id, key), k = await held(); return call('signin.qr.answer', { params: { id }, body: { yes: true, wrap: k ? await wrapTo(k.ak, k.epoch, 'device', id, key, kem) : undefined } }); }).then((r) => r.code!));
 }
 
 /* ---- back in ---- */

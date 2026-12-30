@@ -62,9 +62,9 @@ test('a sealed note is only words to the devices that can open it', { timeout: 6
   assert.equal(await maya.page.evaluate(async (id) => { const { item } = await hands.data.call('items.get', { params: { id } }), to = hands.data.newId('document'), sealed = await hands.session.reseal((item.data as { sealed: string }).sealed, id, to); return (await hands.session.openSealed({ ...item, id: to, data: { kind: 'note', sealed } } as typeof item)).body; }, id), 'A red kite for Tom');
 });
 test('a computer signs in with a phone, and can open what’s sealed', { timeout: 90_000 }, async () => {
-  const desk = await device(b, s, { prf: false }), at = await desk.page.evaluate(async () => { const q = await hands.session.askPhone(); (globalThis as unknown as { q: typeof q }).q = q; return { url: q.url, number: q.number }; }), u = new URL(at.url);
-  await maya.page.evaluate(async ({ id, key, number }) => { await hands.session.lookQr(id, key); await hands.session.answerQr(id, key, number); }, { id: u.pathname.split('/').pop()!, key: u.hash.slice(1), number: at.number });
-  assert.equal(await desk.page.evaluate(async () => (await (globalThis as unknown as { q: { done: Promise<{ key: string }> } }).q.done).key), 'open'); await desk.page.getByRole('link', { name: 'Library' }).first().waitFor();
+  const desk = await device(b, s, { prf: false }), at = await desk.page.evaluate(async () => { const q = await hands.session.askPhone(); (globalThis as unknown as { q: typeof q }).q = q; return { url: q.url }; }), u = new URL(at.url);
+  const typed = await maya.page.evaluate(async ({ id, key }) => { await hands.session.lookQr(id, key); return hands.session.answerQr(id, key); }, { id: u.pathname.split('/').pop()!, key: u.hash.slice(1) });
+  assert.equal(await desk.page.evaluate(async (n) => { const { q } = globalThis as unknown as { q: { type(code: string): Promise<void>; done: Promise<{ key: string }> } }; await q.type(n); return (await q.done).key; }, typed), 'open'); await desk.page.getByRole('link', { name: 'Library' }).first().waitFor();
   assert.ok((await titles(desk.page)).includes('Book the big hall')); assert.deepEqual(desk.errors, []); await desk.close();
 });
 test('someone who’s lost every device gets back in with the recovery key', { timeout: 90_000 }, async () => {

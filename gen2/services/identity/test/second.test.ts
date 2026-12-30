@@ -46,8 +46,8 @@ test('someone new has one from the start, and is refused with only half of it', 
 });
 test('a phone lets a screen in under both, and the screen’s second key is what it was given', async () => {
   const w = world(), p = await join(w), a = await who(w, p), pair = await oneTimePair(), seed = newSeed(), kem = await secondOf(seed), start = (o: object) => w.t.call(null, 'signin.qr.start', { body: { device: 'A laptop', key: pair.key, ...o } as never }); assert.equal(code(await start({ kem: b64u(new Uint8Array(1184).fill(255)) })), 'bad_request');
-  const q = await did<{ id: string; secret: string; number: string }>(start({ kem })), l = await w.t.ok(a, 'signin.qr.look', { params: { id: q.id } }); assert.equal(l.kem, kem);
-  const wrap = await wrapTo(p.ak, 1, 'device', q.id, pair.key, l.kem); await w.t.ok(a, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true, number: q.number, wrap } }); const r = await did<{ state: string; wrap: Parameters<typeof openTo>[0] }>(w.t.call(null, 'signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } })); assert.equal(r.state, 'approved');
+  const q = await did<{ id: string; secret: string }>(start({ kem })), l = await w.t.ok(a, 'signin.qr.look', { params: { id: q.id } }); assert.equal(l.kem, kem);
+  const wrap = await wrapTo(p.ak, 1, 'device', q.id, pair.key, l.kem); const typed = (await w.t.ok(a, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true, wrap } })).code; const r = await did<{ state: string; wrap: Parameters<typeof openTo>[0] }>(w.t.call(null, 'signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret, code: typed } })); assert.equal(r.state, 'approved');
   assert.deepEqual(await openTo(r.wrap, pair.privateKey, { key: pair.key, kems: [seed] }), p.ak); await assert.rejects(openTo(r.wrap, pair.privateKey, { key: pair.key, kems: [newSeed()] }), { code: 'wrong_key' });
   const before = await did<{ id: string }>(start({})); assert.equal('kem' in await w.t.ok(a, 'signin.qr.look', { params: { id: before.id } }), false, 'a page from before');
 });

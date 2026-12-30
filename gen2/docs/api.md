@@ -141,15 +141,15 @@ Sign in here using a phone. `signin.qr.start`
 
 - Who: anyone. At most 10 a minute
 - Sent in the body: `{ device: string, key: string, kem?: string }`
-- Answer: `{ id: string, secret: string, url: string, number: string, expires: string }`
+- Answer: `{ id: string, secret: string, url: string, expires: string }`
 
 ### POST /v2/signin/qr/{id}/wait
 
-Has the phone agreed?. `signin.qr.wait`
+Has the phone agreed? Once it has, it shows a code, and sending that signs this device in. `signin.qr.wait`
 
 - Who: anyone. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ secret: string }`
+- Sent in the body: `{ secret: string, code?: string }`
 - Answer: `{ state: "waiting" | "seen" | "approved" | "refused" | "expired", me?: Me, wrap?: Wrap, sealed?: Sealed[] }`
 
 ### GET /v2/signin/qr/{id}
@@ -158,7 +158,7 @@ What’s asking to sign in. `signin.qr.look`
 
 - Who: signed in
 - Sent in the address: `{ id: string }`
-- Answer: `{ device: string, where: string | null, numbers: string[], key: string, kem?: string, expires: string }`
+- Answer: `{ device: string, where: string | null, here: string | null, key: string, kem?: string, expires: string }`
 
 ### POST /v2/signin/qr/{id}/answer
 
@@ -166,8 +166,8 @@ Let it in, or don’t. `signin.qr.answer`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ yes: boolean, number?: string, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string } }`
-- Answer: `{ ok: true }`
+- Sent in the body: `{ yes: boolean, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string } }`
+- Answer: `{ ok: true, code?: string }`
 
 ### POST /v2/signin/code
 

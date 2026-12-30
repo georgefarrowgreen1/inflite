@@ -34,8 +34,8 @@ const DUE = `SELECT f.gen1, CASE WHEN f.why IS NULL THEN 0 ELSE 2 END AS turn, f
   UNION ALL SELECT a.gen1, 1, COALESCE(o.at, 0) FROM accounts a LEFT JOIN older o ON o.account = a.id WHERE ${CAME} AND COALESCE(o.at, 0) < ?1 AND NOT EXISTS (SELECT 1 FROM found f WHERE f.gen1 = a.gen1 AND (f.done IS NULL OR f.at >= ?2))`;
 const settle = (db: D1Database, gen1: string, why: Why | null, now: number) => db.prepare('INSERT INTO found (gen1, at, done, why) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (gen1) DO UPDATE SET at = ?2, done = ?3, why = ?4').bind(gen1, now, why && !DONE.includes(why) ? null : now, why);
 /** Someone who came from there is being removed here, and isn't to be brought back. But one who'd never come hasn't left: it's bringing
- *  them that's been undone, so they're still to be brought, and nothing says otherwise until they are. */
-export const leftHere = (db: D1Database, a: Pick<Account, 'gen1' | 'gen1_gone' | 'waiting'>, now: number) => a.waiting && !a.gen1_gone ? db.prepare('INSERT INTO found (gen1, at) VALUES (?1, ?2) ON CONFLICT (gen1) DO UPDATE SET at = ?2, done = NULL, why = NULL').bind(a.gen1, now) : settle(db, a.gen1!, 'left', now);
+ *  them that's been undone, so they're still to be brought, and nothing says otherwise until they are. What they were is kept, for if they carry on from there themselves (carry). */
+export const leftHere = (db: D1Database, a: Pick<Account, 'gen1' | 'gen1_gone' | 'waiting' | 'role' | 'leaves_by'>, now: number) => a.waiting && !a.gen1_gone ? db.prepare('INSERT INTO found (gen1, at) VALUES (?1, ?2) ON CONFLICT (gen1) DO UPDATE SET at = ?2, done = NULL, why = NULL').bind(a.gen1, now) : db.prepare("INSERT INTO found (gen1, at, done, why, was) VALUES (?1, ?2, ?2, 'left', ?3) ON CONFLICT (gen1) DO UPDATE SET at = ?2, done = ?2, why = 'left', was = ?3").bind(a.gen1, now, a.leaves_by === 'owner' ? 'removed' : a.role === 'guest' ? 'guest' : null);
 const NOBODY = 'The older InFlite isn’t answering, so nothing’s changed. Try again later.';
 /** Who's still there of these. It has to answer for all of them, or nobody's touched. */
 async function there(env: Env, ids: string[]): Promise<Alive> {

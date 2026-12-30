@@ -19,9 +19,6 @@ export function CopyBox({ label, value, hint, large, prose }: { label: string; v
   };
   return <div class="i-b1-copy" role="group" aria-labelledby={id}><span id={id}>{label}</span><div data-large={large || undefined} data-prose={prose || undefined}><code ref={code} translate={false}>{value}</code><Button onClick={() => { void copy(); }} label={prose ? undefined : `Copy: ${label}`}>{said === 'Copied' ? 'Copied' : prose ? 'Copy this' : 'Copy'}</Button></div><p aria-live="polite">{said && said !== 'Copied' ? said : hint}<span class="i-sr">{said === 'Copied' ? ' Copied' : ''}</span></p></div>;
 }
-/** Numbers to choose one of, as large as they'll go. */
-export const Numbers = ({ label, numbers, onPick, disabled }: { label: string; numbers: string[]; onPick: (n: string) => void; disabled?: boolean }) =>
-  <div class="i-b1-nums" role="group" aria-label={label}>{numbers.map((n) => <button type="button" key={n} disabled={disabled} onClick={() => onPick(n)}>{n}</button>)}</div>;
 /** One of a few things to do next, each opening a step of its own. `done`: it's been done, and can be done again. */
 export function Option({ title, detail, glyph, done, onOpen, href, expanded, disabled }: { title: ComponentChildren; detail?: ComponentChildren; glyph?: GlyphName; done?: boolean; onOpen?: () => void; href?: string; expanded?: boolean; disabled?: boolean }) {
   const inside = <>{glyph && <Glyph name={glyph} />}<span><span>{title}</span>{detail && <small>{detail}</small>}</span>{done && <Glyph name="check" label="Done" />}</>;

@@ -3,7 +3,7 @@ import { Refused } from '@inflite/contract';
 import { b64u, faultOf, hashText, iso, newId, same, secret } from '@inflite/server';
 import { begin, checkBox, checkKeys, checkKem, checkSealed, checkWrap, pubOf, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
-import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
+import { adoptable, carry, checkGen1, connected, owe, ownWay, payOwed, type Adopted } from './gen1.ts';
 import { firstIsNext, toRenew } from './keys.ts';
 import { FRESH, accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, newTips, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
@@ -20,11 +20,14 @@ export async function enter(c: Any & { actor: C<'signin.finish'>['actor'] }, a: 
 }
 /** Whether a sign-in there isn't enough to come in with: they've a passkey for this address, and haven't shown who they are there in the last few minutes. Whoever has the phone in their hand
  *  would be in otherwise, past a passkey they couldn't give. (Not here yet, it's the ones they have there that say) */
-async function onlyByPasskey(c: Any, from: Pick<Adopted, 'id' | 'authAt' | 'passkeys'>): Promise<boolean> {
-  const here = await c.env.DB.prepare('SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has, a.gen1_since AS since FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL').bind(from.id, c.env.RP_ID).first<{ has: number; since: number }>();
+async function onlyByPasskey(c: Any, from: Pick<Adopted, 'id' | 'authAt' | 'passkeys'>): Promise<false | string> {
+  const here = await c.env.DB.prepare(`SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has, a.gen1_since AS since, ${ownWay('a.id', '?2')} AND EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.id IN (SELECT value FROM json_each(?3))) AS off FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL`)
+    .bind(from.id, c.env.RP_ID, JSON.stringify(from.passkeys.map((p) => p.id))).first<{ has: number; since: number; off: number }>();
+  // (one taken off here still works there, and what comes from there doesn't say which was used: so none of it does, however lately, while they've a way in of their own)
+  if (here?.off) return 'A passkey was removed from this account, so the older InFlite can’t let anybody in to it any more. Sign in with a passkey you still have, or your recovery key.';
   // (nor is one from before they signed out here, however lately that was)
   if (c.now.getTime() - from.authAt < FRESH && !(here && here.since > 0 && here.since >= from.authAt)) return false;
-  return here ? !!here.has : from.passkeys.some((p) => p.rp === c.env.RP_ID);
+  return (here ? !!here.has : from.passkeys.some((p) => p.rp === c.env.RP_ID)) && 'You have a passkey for InFlite, so sign in with that. If you can’t, sign in to the older InFlite again, then come back.';
 }
 /** The first-generation sign-in services will need, ready before the first screen asks for anything. One we have is looked at after. */
 async function readyGen1(c: Any, a: Account, o: { proved?: boolean; now?: boolean }) {
@@ -181,7 +184,7 @@ export const signin = {
     const cookie = c.headers.gen1 ?? '', from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }).catch((e: unknown) => { if (!(e instanceof Refused)) console.error(JSON.stringify({ where: 'identity:look', ...faultOf(e) })); return null; }) : null;
     // (one that was made for them from here is no sign-in of their own)
     if (!from || from.made) return { name: null, known: false, same: false, at: null };
-    const here = await c.env.DB.prepare('SELECT id FROM accounts WHERE gen1 = ? AND gone IS NULL').bind(from.id).first<string>('id'), passkey = await onlyByPasskey(c, from);
+    const here = await c.env.DB.prepare('SELECT id FROM accounts WHERE gen1 = ? AND gone IS NULL').bind(from.id).first<string>('id'), passkey = !!await onlyByPasskey(c, from);
     return { name: plain(from.name) || null, known: !!here, same: !!here && here === c.actor?.account, at: from.authAt ? iso(from.authAt) : null, ...passkey ? { passkey } : {} };
   },
   /** The front door reads the first generation's cookie and hands it over as `gen1`: it's used once, here, and not kept. */
@@ -190,7 +193,7 @@ export const signin = {
     const from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }) : null; if (!from) throw not();
     // (a sign-in handed on there from one of the two sites to the other is a new one, but says it was them no later than the first did)
     if (await c.env.DB.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_since > 0 AND gen1_since >= ?').bind(from.id, from.authAt).first()) throw new Refused('signed_out', 'A device was signed out since you last signed in to the older InFlite here. Sign in there again, then come back.');
-    if (await onlyByPasskey(c, from)) throw new Refused('signed_out', 'You have a passkey for InFlite, so sign in with that. If you can’t, sign in to the older InFlite again, then come back.');
+    const why = await onlyByPasskey(c, from); if (why) throw new Refused('signed_out', why);
     const { id, first } = await carry(c.env, from, zoned(c.body.zone), c.place), a = await accountOf(c.env.DB, id); await readyGen1(c, a, { now: true });
     return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, [must(c.env.DB, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL AND gen1_shut = 0 AND (gen1_since = 0 OR gen1_since < ?2)', id, from.authAt)]), first: first || !!a.waiting };
   },
@@ -213,9 +216,11 @@ export async function afterEnding(c: Any, a: Account) { if (a.gen1 && connected(
 export const ENDED = 2;
 
 /* ---- with a phone ---- */
-interface Qr { id: string; secret: string; device: string; place: string | null; key: string; kem: string | null; number: string; numbers: string; state: 'waiting' | 'seen' | 'approved' | 'refused' | 'done'; account: string | null; lone: number; wrap: string | null; expires: number }
+interface Qr { id: string; secret: string; device: string; place: string | null; key: string; kem: string | null; /** a hash of the code the phone shows, once it's said yes */ number: string; tries: number; state: 'waiting' | 'seen' | 'approved' | 'refused' | 'done'; account: string | null; lone: number; wrap: string | null; expires: number }
 const NOT_QR = 'That code has run out. Make a new one on the other device.';
-const draw = (n: number) => { const most = 65536 - 65536 % n; for (;;) { const x = crypto.getRandomValues(new Uint16Array(1))[0]!; if (x < most) return x % n; } };
+const draw = (n: number) => { const all = 2 ** 32, most = all - all % n; for (;;) { const x = crypto.getRandomValues(new Uint32Array(1))[0]!; if (x < most) return x % n; } };
+/** How many times a code can be typed wrong before it's no use. */
+const TRIES = 3, codeHash = (id: string, code: string) => hashText(`${id}.${code}`);
 /** Asked for by the phone. The first account to open the code is the only one that can answer it. */
 async function asked(c: Any, id: string, account: string) {
   const q = await c.env.DB.prepare("UPDATE qr SET account = ?2, state = 'seen' WHERE id = ?1 AND expires > ?3 AND ((state = 'waiting' AND account IS NULL) OR (state = 'seen' AND account = ?2)) RETURNING *").bind(id, account, c.now.getTime()).first<Qr>();
@@ -223,24 +228,36 @@ async function asked(c: Any, id: string, account: string) {
 }
 export const phone = {
   async 'signin.qr.start'(c: C<'signin.qr.start'>) {
-    await checkBox(c.body.key); if (c.body.kem) await checkKem(c.body.kem); const id = newId('qr'), s = secret(), expires = c.now.getTime() + 3 * MIN, all = new Set<string>(); while (all.size < 3) all.add(String(10 + draw(90)));
-    const numbers = [...all], number = numbers[draw(3)]!;
-    await c.env.DB.prepare('INSERT INTO qr (id, secret, device, place, key, number, numbers, expires, kem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(s), plain(c.body.device) || 'A device', c.place, c.body.key, number, JSON.stringify(numbers), expires, c.body.kem ?? null).run();
+    await checkBox(c.body.key); if (c.body.kem) await checkKem(c.body.kem); const id = newId('qr'), s = secret(), expires = c.now.getTime() + 3 * MIN;
+    await c.env.DB.prepare('INSERT INTO qr (id, secret, device, place, key, number, numbers, expires, kem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(s), plain(c.body.device) || 'A device', c.place, c.body.key, '', '[]', expires, c.body.kem ?? null).run();
     // (the key's in the part of the address no server sees, so the phone can tell if what it's told here is another)
-    return { id, secret: s, url: `${homeOf(c.env, c.origin)}/qr/${id}#${c.body.key}`, number, expires: iso(expires) };
+    return { id, secret: s, url: `${homeOf(c.env, c.origin)}/qr/${id}#${c.body.key}`, expires: iso(expires) };
   },
-  async 'signin.qr.look'(c: C<'signin.qr.look'>) { const q = await asked(c, c.params.id, c.actor.account); return { device: q.device, where: q.place, numbers: parsed<string[]>(q.numbers)!, key: q.key, ...(q.kem ? { kem: q.kem } : {}), expires: iso(q.expires) }; },
+  async 'signin.qr.look'(c: C<'signin.qr.look'>) { const q = await asked(c, c.params.id, c.actor.account); return { device: q.device, where: q.place, here: c.place, key: q.key, ...(q.kem ? { kem: q.kem } : {}), expires: iso(q.expires) }; },
+  /** A yes is answered with a code, shown on the phone and nowhere else, to be typed on the device that's asking. Whoever started it isn't told it, so a link somebody was sent lets nobody in. */
   async 'signin.qr.answer'(c: C<'signin.qr.answer'>) {
-    const db = c.env.DB, q = await asked(c, c.params.id, c.actor.account), right = c.body.yes && !!c.body.number && same(c.body.number, q.number);
-    const settle = (state: 'approved' | 'refused', wrap: string | null = null) => db.prepare("UPDATE qr SET state = ?2, wrap = ?3, lone = COALESCE((SELECT lone FROM sessions WHERE id = ?4), 0) WHERE id = ?1 AND state = 'seen'").bind(q.id, state, wrap, c.actor.access).run();
-    if (!right) { await settle('refused'); if (c.body.yes) throw new Refused('cannot', 'That isn’t the number on the other screen, so it wasn’t signed in. Start again there if it’s yours.', { field: 'number' }); return { ok: true as const }; }
-    const a = await accountOf(db, c.actor.account), wrap = c.body.wrap ? { ...checkWrap(c.body.wrap, a.epoch, ['device']), proof: undefined, created: iso(c.now.getTime()) } : null;
-    if (!(await settle('approved', wrap && JSON.stringify(wrap))).meta.changes) throw new Refused('not_found', NOT_QR); return { ok: true as const };
+    const db = c.env.DB, now = c.now.getTime();
+    if (!c.body.yes) {
+      // (and until the code's been typed, a yes can be taken back)
+      const r = await db.prepare("UPDATE qr SET account = ?2, state = 'refused', wrap = NULL WHERE id = ?1 AND expires > ?3 AND (state = 'waiting' AND account IS NULL OR state IN ('seen', 'approved') AND account = ?2)").bind(c.params.id, c.actor.account, now).run();
+      if (!r.meta.changes) throw new Refused('not_found', NOT_QR); return { ok: true as const };
+    }
+    const q = await asked(c, c.params.id, c.actor.account), a = await accountOf(db, c.actor.account), wrap = c.body.wrap ? { ...checkWrap(c.body.wrap, a.epoch, ['device']), proof: undefined, created: iso(now) } : null, code = String(draw(1e6)).padStart(6, '0');
+    const r = await db.prepare("UPDATE qr SET state = 'approved', number = ?2, wrap = ?3, lone = COALESCE((SELECT lone FROM sessions WHERE id = ?4), 0), expires = ?5 WHERE id = ?1 AND state = 'seen'").bind(q.id, await codeHash(q.id, code), wrap && JSON.stringify(wrap), c.actor.access, now + 3 * MIN).run();
+    if (!r.meta.changes) throw new Refused('not_found', NOT_QR); return { ok: true as const, code };
   },
   async 'signin.qr.wait'(c: C<'signin.qr.wait'>): Promise<{ state: 'waiting' | 'seen' | 'approved' | 'refused' | 'expired'; me?: Awaited<ReturnType<typeof meOf>>; wrap?: WrapOut; sealed?: SealedOut[] }> {
     const db = c.env.DB, q = await db.prepare('SELECT * FROM qr WHERE id = ? AND expires > ?').bind(c.params.id, c.now.getTime()).first<Qr>();
     if (!q || !same(q.secret, await hashText(c.body.secret)) || q.state === 'done') return { state: 'expired' };
     if (q.state !== 'approved') return { state: q.state };
+    // (the phone's said yes: now the code on it, which only somebody looking at both can type)
+    if (!c.body.code) return { state: 'approved' };
+    const tried = await db.prepare("UPDATE qr SET tries = tries + 1 WHERE id = ?1 AND state = 'approved' AND tries < ?2 RETURNING tries").bind(q.id, TRIES).first<number>('tries');
+    if (tried === null) return { state: 'refused' };
+    if (!same(q.number, await codeHash(q.id, c.body.code))) {
+      if (tried < TRIES) throw new Refused('cannot', 'That isn’t the code on your phone. Look again, and type it here.', { field: 'code' });
+      await db.prepare("UPDATE qr SET state = 'refused', wrap = NULL WHERE id = ? AND state = 'approved'").bind(q.id).run(); return { state: 'refused' };
+    }
     const a = await accountOf(db, q.account!); await readyGen1(c, a, {});
     const { me, sealed } = await enter(c, a, { device: q.device, lone: !!q.lone, say: 'Signed in with a phone' }, [must(db, "SELECT 1 FROM qr WHERE id = ?1 AND state = 'approved'", q.id), db.prepare("UPDATE qr SET state = 'done', wrap = NULL WHERE id = ?").bind(q.id)]);
     return { state: 'approved', me, sealed, ...(q.wrap ? { wrap: parsed<WrapOut>(q.wrap)! } : {}) };

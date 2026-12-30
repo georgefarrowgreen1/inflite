@@ -154,16 +154,19 @@ function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart
   return <Page orb front hello={hello} title="Sign in to InFlite" lead={lead}
     actions={<>{passkey('Sign in with a passkey')}{phone}{carry}</>} links={<>{stuck}<Button kind="plain" href="/join">{invited ? 'Back to your invitation' : 'I have an invitation'}</Button></>}>{ALONE && <Text size={2} tone="mut">Only used the older InFlite? Carry on from it: you’ll make a passkey at InFlite, then come back here and sign in with it.</Text>}{wrong}</Page>;
 }
-/** A code for a device that's signed in, and the number that shows both people mean the same one. */
+/** A code for a device that's signed in to read. Once it's said yes it shows a code of its own, to be typed here. */
 function WithDevice({ way, onStart }: { way: Way; onStart: () => void }) {
-  const [ask, set] = useState<Awaited<ReturnType<typeof session.askPhone>> | null>(null), [told, tell] = useState('waiting'), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0);
+  const [ask, set] = useState<Awaited<ReturnType<typeof session.askPhone>> | null>(null), [told, tell] = useState('waiting'), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0), [code, write] = useState(''), doing = useDoing(), wrong = doing.error?.field === 'code' ? doing.error : null;
   useEffect(() => {
-    let on = true, stop = () => {}; set(null); fail(null); tell('waiting'); onStart();
+    let on = true, stop = () => {}; set(null); fail(null); tell('waiting'); write(''); onStart();
     void (async () => { try { const q = await session.askPhone((s) => { if (on) tell(s); }); stop = q.stop; if (!on) return stop(); set(q); const r = await q.done; if (on) way.entered(r); } catch (e) { if (on) { set(null); fail(failed(e)); } } })();
     return () => { on = false; stop(); };
   }, [tries]);
-  return <Page title="Use another device" lead="On a phone that’s signed in to InFlite, open the camera and point it at this code." actions={<>{bad && <Button kind="go" wide onClick={() => again(tries + 1)}>Start again</Button>}<Button wide onClick={() => way.back('/signin')}>Back</Button></>}>
-    {ask ? <Stack><QrCode value={ask.url} label="A code for your other device’s camera" /><Loud label="Then choose this number on it">{ask.number}</Loud><Text size={2} live>{told === 'seen' ? 'It’s been read. Choose the number on the other device.' : told === 'approved' ? 'That’s it. Signing you in.' : 'The code lasts three minutes.'}</Text></Stack> : bad ? <Trouble of={bad} /> : <Waiting lines={3} label="Making a code" />}</Page>;
+  const enter = (all = code) => { if (ask && all.length === 6 && !doing.busy) void doing.run(() => ask.type(all)); }, digits = (v: string) => { const n = v.replace(/\D/g, '').slice(0, 6); write(n); if (n.length === 6 && n !== code) enter(n); }, back = <Button wide onClick={() => way.back('/signin')}>Back</Button>;
+  if (ask && told === 'approved') return <Page key="code" title="Type the code on your phone" lead="Your phone is showing six digits." actions={<><Button kind="go" wide disabled={code.length < 6 || !!doing.busy} onClick={() => enter()}>{doing.busy ? 'Signing you in' : 'Sign in'}</Button>{back}</>}>
+    <Field label="Six-digit code" value={code} onInput={digits} onEnter={() => enter()} inputMode="numeric" autoComplete="off" autoFocus error={wrong?.message} />{!wrong && <Trouble of={doing.error} />}</Page>;
+  return <Page key="scan" title="Use another device" lead="On a phone that’s signed in to InFlite, open the camera and point it at this code." actions={<>{bad && <Button kind="go" wide onClick={() => again(tries + 1)}>Start again</Button>}{back}</>}>
+    {ask ? <Stack><QrCode value={ask.url} label="A code for your other device’s camera" /><Text size={2} live>{told === 'seen' ? 'It’s been read. Now say yes on the other device.' : 'The code lasts three minutes.'}</Text></Stack> : bad ? <Trouble of={bad} /> : <Waiting lines={3} label="Making a code" />}</Page>;
 }
 
 /* ---- getting back in ---- */

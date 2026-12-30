@@ -93,8 +93,8 @@ test('an invitation from someone whoâ€™s a guest now lets nobody in, until theyâ
 });
 test('signed out everywhere, by the owner or by themselves, is out of a code a phone said yes to as well', async () => {
   const w = world(), ada = await owner(w), p = await join(w), yes = async () => {
-    const a = { ...await who(w, p), fresh: true }, q = await w.t.ok(null, 'signin.qr.start', { body: { device: 'A tablet', key: (await oneTimePair()).key } }); await w.t.ok(a, 'signin.qr.look', { params: { id: q.id } }); await w.t.ok(a, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true, number: q.number } });
-    return { a, state: async () => (await w.t.ok(null, 'signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } })).state };
+    const a = { ...await who(w, p), fresh: true }, q = await w.t.ok(null, 'signin.qr.start', { body: { device: 'A tablet', key: (await oneTimePair()).key } }); await w.t.ok(a, 'signin.qr.look', { params: { id: q.id } }); const { code } = await w.t.ok(a, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true } });
+    return { a, state: async () => (await w.t.ok(null, 'signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret, code } })).state };
   };
   const others = await yes(); await w.t.ok(others.a, 'signout.others'); assert.equal(await others.state(), 'expired', 'their other devices');
   const goes = await yes(); await w.t.ok(goes.a, 'me.delete', { body: { sure: 'delete my account' } }); assert.equal(await goes.state(), 'expired', 'asked to be deleted'); await w.t.ok(goes.a, 'me.keep');

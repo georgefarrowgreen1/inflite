@@ -65,7 +65,7 @@ test('a recovery key they left before saying they’d kept it isn’t counted as
 /** What the code on a screen says, as a camera would read it: it's drawn from what's encoded, so that's listened for. */
 const hearCodes = (d: Device) => d.context.addInitScript(() => { const real = TextEncoder.prototype.encode; TextEncoder.prototype.encode = function (t?: string) { if (t?.includes('/qr/')) (globalThis as { code?: string }).code = t; return real.call(this, t); }; });
 const codeOn = (page: Page) => page.waitForFunction(() => (globalThis as { code?: string }).code).then((h) => h.jsonValue() as Promise<string>);
-const numberOn = async (page: Page) => (await page.locator('b').filter({ hasText: /^\d\d$/ }).textContent())!;
+const shownOn = async (page: Page) => (await page.locator('b').filter({ hasText: /^\d{3} \d{3}$/ }).textContent())!.replace(' ', '');
 
 test('signing in is one touch, and goes on to where they were going', { timeout: 60_000 }, async () => {
   const d = await joins('Yves'), q = d.page; await press(q, 'Do this later'); await press(q, 'Open Today'); await q.waitForFunction(() => !!document.querySelector('nav')); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await fine(q, 'signin');
@@ -74,11 +74,13 @@ test('signing in is one touch, and goes on to where they were going', { timeout:
   const older = q.getByRole('button', { name: 'Carry on from the older InFlite' }); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await older.waitFor({ state: 'detached' });
   await q.route('**/v2/signin/current/look', (r) => r.fulfill({ json: { name: null, known: false, same: false, at: null } })); await q.reload(); await older.click(); await q.getByRole('alert').first().waitFor(); await fine(q, 'signin-older');
 });
-test('another device is let in by its code and its number, and the wrong number ends it', { timeout: 90_000 }, async () => {
-  const d = await fresh('/welcome'), q = d.page; await hearCodes(d); await q.goto('/signin'); await press(q, 'Use another device'); let code = await codeOn(q), n = await numberOn(q); await fine(q, 'signin-code');
-  await p.goto(code); await p.getByRole('group', { name: 'The number on the other screen' }).waitFor(); await says(q, /It’s been read/); await fine(p, 'allow-device'); const all = await p.getByRole('group', { name: 'The number on the other screen' }).getByRole('button').allTextContents(); assert.equal(all.length, 3); assert.ok(all.includes(n));
-  await press(p, all.find((x) => x !== n)!); await title(p, 'That device wasn’t signed in'); await fine(p, 'allow-device-wrong'); await q.getByRole('button', { name: 'Start again' }).waitFor(); await fine(q, 'signin-code-over');
-  await q.evaluate(() => { delete (globalThis as { code?: string }).code; }); await press(q, 'Start again'); code = await codeOn(q); n = await numberOn(q); await p.goto(code); await press(p, n); await title(p, /is signed in/); await fine(p, 'allow-device-yes'); await q.waitForFunction(() => !!document.querySelector('nav')); assert.equal(await q.evaluate(() => hands.data.me.value?.name), 'Maya Okafor'); assert.equal(await q.evaluate(() => hands.session.keyState.value), 'open');
+test('another device is let in by its code, then the one the phone shows, and typed wrong it’s asked for again', { timeout: 90_000 }, async () => {
+  const d = await fresh('/welcome'), q = d.page, six = q.getByLabel('Six-digit code'); await hearCodes(d); await q.goto('/signin'); await press(q, 'Use another device'); let code = await codeOn(q); await fine(q, 'signin-code');
+  await p.goto(code); await title(p, /^Sign in .+\?$/); await says(q, /It’s been read/); await fine(p, 'allow-device'); await press(p, 'Let it in'); await title(p, 'Type this on the other screen'); await fine(p, 'allow-device-yes'); const shown = await shownOn(p), wrong = String((Number(shown) + 1) % 1e6).padStart(6, '0');
+  await title(q, 'Type the code on your phone'); await six.fill(wrong); await q.locator('[aria-invalid=true]').waitFor(); await fine(q, 'signin-code-wrong');
+  // (and a yes can be taken back until it's been typed)
+  await press(p, 'Don’t let it in'); await title(p, 'It hasn’t been let in'); await q.getByRole('button', { name: 'Start again' }).waitFor(); await fine(q, 'signin-code-over');
+  await q.evaluate(() => { delete (globalThis as { code?: string }).code; }); await press(q, 'Start again'); code = await codeOn(q); await p.goto(code); await press(p, 'Let it in'); await title(p, 'Type this on the other screen'); await six.fill(await shownOn(p)); await q.waitForFunction(() => !!document.querySelector('nav')); assert.equal(await q.evaluate(() => hands.data.me.value?.name), 'Maya Okafor'); assert.equal(await q.evaluate(() => hands.session.keyState.value), 'open');
   // (refused, and nobody's asked for a passkey to say no)
   const e = await fresh('/welcome'); await hearCodes(e); await e.page.goto('/signin'); await press(e.page, 'Use another device'); await p.goto(await codeOn(e.page)); await press(p, 'Don’t let it in'); await title(p, 'It hasn’t been let in'); await p.goto('/');
 });

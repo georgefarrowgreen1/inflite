@@ -2,7 +2,7 @@
 // round it, and nothing happens until it's answered.
 import { useEffect, useState } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
-import { Asker, Button, CannotSee, Checked, Heed, Numbers, Stack, Text, Waiting } from '@inflite/ui';
+import { Asker, Button, CannotSee, Checked, Heed, Loud, Stack, Text, Waiting } from '@inflite/ui';
 import { call, confirmThen, failed, me, useRoute, type CallFailed } from '../data.ts';
 import type { ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
@@ -19,17 +19,19 @@ const done = <Button kind="go" wide href="/">Open Today</Button>;
 /* ---- a device of yours ---- */
 function Device({ id }: { id: string }) {
   // (the part after the # has never been sent anywhere: it's what shows that the code came from the device itself)
-  const [secret] = useState(() => location.hash.slice(1)), [found, set] = useState<Awaited<ReturnType<typeof session.lookQr>> | null>(null), [bad, fail] = useState<CallFailed | null>(null), [answer, say] = useState<'yes' | 'no' | null>(null), [open, opens] = useState(true), doing = useDoing();
+  const [secret] = useState(() => location.hash.slice(1)), [found, set] = useState<Awaited<ReturnType<typeof session.lookQr>> | null>(null), [bad, fail] = useState<CallFailed | null>(null), [answer, say] = useState<string | null>(null), [open, opens] = useState(true), doing = useDoing();
   useEffect(() => { session.lookQr(id, secret).then(set, (e) => fail(failed(e))); void session.lookForKey().then((k) => opens(k === 'open'), () => {}); }, []);
-  const pick = (n: string) => void doing.run(async () => { if (session.keyState.peek() === 'locked') opens(await session.openKey().catch(() => false)); await session.answerQr(id, secret, n); say('yes'); });
+  const yes = () => void doing.run(async () => { if (session.keyState.peek() === 'locked') opens(await session.openKey().catch(() => false)); say(await session.answerQr(id, secret)); });
   // (not answering is a no as well: the code runs out by itself, so nobody's asked for a passkey to refuse)
   const no = () => { say('no'); void call('signin.qr.answer', { params: { id }, body: { yes: false } }).catch(() => {}); };
-  const over = bad ?? (doing.error?.field === 'number' || doing.error?.code === 'not_found' ? doing.error : null);
+  const over = bad ?? (doing.error?.code === 'not_found' ? doing.error : null);
   if (answer === 'no') return <Page title="It hasn’t been let in" lead="If you didn’t start this, someone may have shown you their code. They can’t get in with it." actions={<>{done}<Button wide href="/settings/access">See what can get in</Button></>} />;
-  if (answer === 'yes') return <Page title={`${found?.device ?? 'It'} is signed in`} lead={open ? 'It has your notes and messages too. You can close this.' : 'Its sealed notes and messages are locked until you use your passkey or recovery key there.'} actions={done} />;
+  if (answer) return <Page title="Type this on the other screen" lead="It works for three minutes, and only on the device you just let in." actions={<><Button kind="go" wide href="/">Done</Button><Button wide onClick={no}>Don’t let it in</Button></>}><Stack><Loud label="Your code">{`${answer.slice(0, 3)} ${answer.slice(3)}`}</Loud><Heed>Type it yourself, and don’t tell it to anyone. Nobody from InFlite will ever ask for it.</Heed><Text size={2}>{open ? 'It’ll have your notes and messages too.' : 'Your sealed notes and messages stay locked there until you use your passkey or recovery key.'}</Text></Stack></Page>;
   if (over) return <Page title="That device wasn’t signed in" lead={over.message} actions={done} />;
   if (!found) return <Page title="Looking at that code"><Waiting lines={2} label="Looking at that code" /></Page>;
-  return <Page title={`Sign in ${found.device}?`} lead={`Only if it’s yours and it’s in front of you.${found.where ? ` It’s near ${found.where}.` : ''}`} actions={<Button wide onClick={no}>Don’t let it in</Button>}><Stack><Text strong>Choose the number it’s showing.</Text><Numbers label="The number on the other screen" numbers={found.numbers} disabled={!!doing.busy} onPick={pick} /><Text size={2}>{`It’ll be able to do everything you can, as ${me.value?.name ?? 'you'}, until you sign it out.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Page>;
+  // (a phone on its own signal can seem a town or two away, so it's said rather than refused)
+  const { where, here } = found, apart = !!where && !!here && where !== here;
+  return <Page title={`Sign in ${found.device}?`} lead={`Only if it’s yours and it’s in front of you.${where && !apart ? ` It’s near ${where}.` : ''}`} actions={<><Button kind="go" wide disabled={!!doing.busy} onClick={yes}>{doing.busy ? 'Letting it in' : 'Let it in'}</Button><Button wide disabled={!!doing.busy} onClick={no}>Don’t let it in</Button></>}><Stack>{apart && <Heed>{`It seems to be near ${where}, and you’re near ${here}. If somebody sent you this, don’t let it in.`}</Heed>}<Text size={2}>{`It’ll be able to do everything you can, as ${me.value?.name ?? 'you'}, until you sign it out.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Page>;
 }
 
 /* ---- an outside app ---- */

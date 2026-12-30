@@ -1071,11 +1071,6 @@
           "url": {
            "type": "string"
           },
-          "number": {
-           "type": "string",
-           "minLength": 2,
-           "maxLength": 2
-          },
           "expires": {
            "type": "string",
            "format": "date-time",
@@ -1086,7 +1081,6 @@
           "id",
           "secret",
           "url",
-          "number",
           "expires"
          ]
         }
@@ -1106,7 +1100,7 @@
   "/v2/signin/qr/{id}/wait": {
    "post": {
     "operationId": "signin.qr.wait",
-    "summary": "Has the phone agreed?",
+    "summary": "Has the phone agreed? Once it has, it shows a code, and sending that signs this device in",
     "tags": [
      "signin"
     ],
@@ -1134,6 +1128,10 @@
         "properties": {
          "secret": {
           "type": "string"
+         },
+         "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
          }
         },
         "required": [
@@ -1227,13 +1225,11 @@
             "null"
            ]
           },
-          "numbers": {
-           "minItems": 3,
-           "maxItems": 3,
-           "type": "array",
-           "items": {
-            "type": "string"
-           }
+          "here": {
+           "type": [
+            "string",
+            "null"
+           ]
           },
           "key": {
            "type": "string",
@@ -1255,7 +1251,7 @@
          "required": [
           "device",
           "where",
-          "numbers",
+          "here",
           "key",
           "expires"
          ]
@@ -1305,9 +1301,6 @@
         "properties": {
          "yes": {
           "type": "boolean"
-         },
-         "number": {
-          "type": "string"
          },
          "wrap": {
           "type": "object",
@@ -1392,6 +1385,11 @@
           "ok": {
            "type": "boolean",
            "const": true
+          },
+          "code": {
+           "type": "string",
+           "minLength": 6,
+           "maxLength": 6
           }
          },
          "required": [
