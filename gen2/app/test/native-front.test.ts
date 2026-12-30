@@ -1,8 +1,10 @@
 // What the app's Fitness begins with (../src/native/fitness-paper.ts, front-bits.ts): one answer for today over the last six weeks, what was done as it was, and a way to everything there was before.
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import type { Fitness } from '@inflite/contract';
-import { TODAY, answers, at, brief, fitness, item, on, session } from './fit-answers.ts'; import { fixture, renamed } from './native-fit-made.ts'; import { isPaper } from './native-good.ts';
+import { TODAY, answers, at, brief, fitness as asked, item, on, session } from './fit-answers.ts'; import { fixture, renamed } from './native-fit-made.ts'; import { isPaper } from './native-good.ts';
 import { linesOf } from '../src/screens/fitness/week.ts'; import { fitnessPaper, type Asked } from '../src/native/fitness-paper.ts'; import { balanceOf, boxOf, landDays, plainBit } from '../src/native/front-bits.ts'; import type { Part } from '../src/native/paper.ts';
 
+/** Somebody who's slept well, so a hard one's a good idea. */
+const fitness: Fitness = { ...asked, today: { ...asked.today, ready: { ...asked.today.ready!, score: 84 } } };
 const ZONE = 'UTC', NOW = Date.parse(at(TODAY, '09:00')), week = linesOf(answers['fitness.week'], ZONE, TODAY); type Of<K> = Extract<Part, { k: K }>;
 /** Six weeks, climbing: three on and one off, and what each day left them with. */
 const LOADS = [0, 40, 0, 62, 0, 30, 88, 0, 0, 55, 0, 48, 0, 96, 0, 44, 0, 70, 0, 0, 74, 0, 58, 0, 66, 0, 38, 102, 0, 0, 72, 0, 60, 0, 34, 96, 0, 52, 0, 78, 46, 104];
@@ -25,7 +27,7 @@ test('after two rides: both of them as they were, and how the last one felt', ()
 });
 test('the sky never says one thing and the words another: very tired, a hard session isn’t called a good idea', () => {
   const tired = { ...FORM, fatigue: 82, form: -38 }, a = paper({ f: with_({}, { form: tired }) }).land; assert.deepEqual([a.mood, a.title], ['spent', 'A hard one today']); const b = paper({ f: with_({ session: null, done: [one.id] }, { form: tired, next: null }), done: [one] }).land; assert.deepEqual([b.mood, b.title, b.says], ['spent', 'Plenty for today', 'Morning loop, 31 km. Make tomorrow easy.']);
-  const c = paper({ f: with_({ session: { ...session, eased: { was: 'Three by twelve', say: 'You slept badly' }, is: { ...session.is, hard: false } } }) }); assert.deepEqual([c.land.title, c.land.says], ['Take it easy today', 'You slept badly.']); assert.deepEqual(part(c.p, 'next', 'next').acts!.map((x) => x.id), ['start', 'hard']);
+  assert.equal(paper({ f: with_({ ready: { score: 64, word: 'Steady', say: 'Much as you usually are.' } }, { form: FORM }) }).land.title, 'A hard one today', 'nor when their body’s only middling'); const c = paper({ f: with_({ session: { ...session, eased: { was: 'Three by twelve', say: 'You slept badly' }, is: { ...session.is, hard: false } } }) }); assert.deepEqual([c.land.title, c.land.says], ['Take it easy today', 'You slept badly.']); assert.deepEqual(part(c.p, 'next', 'next').acts!.map((x) => x.id), ['start', 'hard']);
 });
 test('a day of rest shows what’s next, and says when that is', () => {
   const { p, land, ids } = paper({ f: with_({ session: null }, { form: FORM, next: { ...session, id: 'ses_next', day: on(1), starts: at(on(1), '09:00') } }) }); assert.deepEqual([land.mood, land.title], ['rest', 'Rest today']); const n = part(p, 'next', 'next'); assert.deepEqual([n.over, n.title, n.says, n.acts], ['Tomorrow', 'Three by twelve', 'At 09:00', undefined]); assert.deepEqual(part(p, 'today', 'acts').acts.map((a) => a.label), ['A short walk', 'I want to train']); assert.ok(ids.indexOf('today') === ids.indexOf('next') + 1);

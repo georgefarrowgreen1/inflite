@@ -50,6 +50,8 @@ function answered(day: Day, named: boolean): Part[] {
   const at = day.parts.findIndex((p) => p.id === 'today') + 1 || 1; return day.parts.flatMap((p, i): Part[] => [p.id === 'what' && p.k === 'list' ? { ...p, title: named ? 'Today' : day.title } : p, ...(i === at - 1 && !named ? quietly('answer:why', day.says) : [])]);
 }
 const glyphOf = (sport: string | undefined) => sport === 'ride' ? 'bike' : sport === 'run' || sport === 'walk' ? 'shoes' : 'fitness';
+/** As ready as it takes for InFlite to call it good (packages/fit, todaycalc.js). */
+const READY = 80;
 export function fitnessPaper(a: Asked): { paper: Page; does: Record<string, Press> } {
   const { f, today, zone, now } = a, does: Record<string, Press> = {}, need = a.online && !a.busy ? {} : { off: true }, row = (id: string, title: string, o: Partial<Row> = {}): Row => ({ id, title, ...o }), press = (id: string, label: string, p: Press, o: Partial<Act> = {}): Act => { does[id] = p; return { id, label, ...o }; };
   const on = (a.sources?.on.length ?? 0) > 0, late = a.done?.slice(0, 3) ?? [], began = f.count > 0 || late.length > 0, plain = f.settings.plan.is === 'none', own = a.week?.find((x) => x.date === today)?.lines.filter((l: Line) => l.state === 'ahead' && !l.it) ?? [], head: Pick<Page, 'look' | 'scene'> = a.whole ? { look: 'plain' } : over(a.scene);
@@ -123,7 +125,7 @@ export function fitnessPaper(a: Asked): { paper: Page; does: Record<string, Pres
     const said = ((): { mood: Mood; title: string; says?: string } => {
       if (did.length) { const far = did.reduce((n, x) => n + (x.distance ?? 0), 0), what = did.length > 1 ? day.title.replace(/, done$/, '') : did[0]!.title, sum = `${what === a.after?.best?.say ? did.map((x) => x.title).join(' and ') : what}, ${far ? distance(far) : minutesShort(did.reduce((n, x) => n + x.minutes, 0))}.`; return { mood: spent ? 'spent' : 'done', title: a.after?.best?.say ?? (spent ? 'Plenty for today' : 'That’s today done'), says: `${sum} ${spent && !tomorrow?.is.hard ? 'Make tomorrow easy.' : next}`.trim() }; }
       if (race_ && !hurt) return { mood: 'race', title: 'Race day', says: day.says ?? f.race!.name }; if (day.title === 'Rest') return { mood: spent ? 'spent' : 'rest', title: 'Rest today', ...(day.says ? { says: day.says } : {}) };
-      if (t.is === 'session') return { mood: spent ? 'spent' : 'fresh', title: hard ? spent || !f.today.ready ? 'A hard one today' : 'Good for a hard one' : 'Take it easy today', ...(day.says ? { says: day.says } : {}) };
+      if (t.is === 'session') return { mood: spent ? 'spent' : 'fresh', title: hard ? spent || (f.today.ready?.score ?? 0) < READY ? 'A hard one today' : 'Good for a hard one' : 'Take it easy today', ...(day.says ? { says: day.says } : {}) };
       if (own.length) return { mood: spent ? 'spent' : 'fresh', title: 'Ready when you are', ...(next ? { says: next } : {}) }; return { mood: spent ? 'spent' : t.is === 'done' ? 'done' : 'fresh', title: day.title, ...(day.says ? { says: day.says } : {}) };
     })();
     const say = are.find((p) => p.id === 'why' || p.id === 'are'), today_ = day.parts.find((p) => p.id === 'today'), can = today_?.k === 'acts' ? today_.acts : [], on_ = up?.over === undefined && !!up, late_ = (a.done ?? []).filter((b) => !did.includes(b)).slice(0, 8), body = asks || !a.fresh ? [] : vitalsOf(f), form_ = balanceOf(f, a.form, today), o = { today, zone, blocks: a.blocks ?? new Map<string, Block[]>() };

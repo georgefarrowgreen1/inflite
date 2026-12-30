@@ -55,6 +55,13 @@ test('an app that can draw it has the weather a day at a time, and another day p
     const its = skyOf(now)!; /* (not its title: two days can be as warm as each other) */ assert.ok(its.at! >= 24, 'it opens at an hour of that day'); assert.notDeepEqual(all(now.parts).filter((q) => q.k === 'dials'), all(x.parts).filter((q) => q.k === 'dials')); assert.equal(await p.evaluate(() => location.pathname), '/weather');
   } finally { await p.evaluate(() => { sessionStorage.setItem('pretend.native', '4'); }); }
 });
+test('an app that can draw it has Fitness begin with one answer for today, and every door opens', { timeout: 60_000 }, async () => {
+  await p.evaluate(() => { sessionStorage.setItem('pretend.native', '9'); });
+  try {
+    const x = await paper('/fitness', (y) => y.parts[0]?.k === 'land'); good('/fitness', x); assert.ok(kinds(x).has('doors')); assert.ok(!kinds(x).has('hills')); const land = x.parts[0] as Extract<Part, { k: 'land' }>; assert.ok(land.title.trim() && land.about.includes(land.title));
+    const doors = x.parts.find((q) => q.k === 'doors') as Extract<Part, { k: 'doors' }>; assert.ok(doors.items.length >= 5); for (const d of doors.items.filter((q) => q.href !== '/astra')) { const its = await paper(d.href); assert.doesNotMatch(its.title, /nothing here/i, d.href); }
+  } finally { await p.evaluate(() => { sessionStorage.setItem('pretend.native', '4'); }); }
+});
 test('a heart nobody’s set up says how to, and isn’t a page that isn’t there', { timeout: 40_000 }, async () => { const x = await paper('/fitness/heart'); good('/fitness/heart', x); assert.doesNotMatch(x.title, /nothing here/i); });
 test('a letter in plain words keeps its lines', { timeout: 60_000 }, async () => {
   const mail = await paper('/mail', (x) => rows(x).length > 0), to = rows(mail).map((r) => r.href).filter((h): h is string => !!h?.startsWith('/mail/msg_')); assert.ok(to.length, JSON.stringify(mail).slice(0, 600)); let lines = 0;
