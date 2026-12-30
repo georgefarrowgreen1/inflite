@@ -38,16 +38,19 @@ function brush(on: HTMLCanvasElement, of: HTMLElement): ((t: number) => void) | 
     gl.uniform1f(t, now); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }
+/** Whether something that isn't on the page is over all of it, as the iPhone app's own pages are (app/src/native/run.tsx): it rests under that too. */
+export const under = { is: (): boolean => false };
 /** Wakes it, for as long as it's on the page and has data-awake. It quickens while it has data-busy, and rests while it can't be seen. */
 export function live(orb: HTMLElement | null): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'); if (!orb?.isConnected || !orb.dataset.awake || orb.firstChild || calm.matches) return;
-  const on = document.createElement('canvas'); orb.appendChild(on); const draw = brush(on, orb); if (!draw) { on.remove(); return; } let frame = 0, last = 0, t = 0, rate = 1;
-  const stop = () => { cancelAnimationFrame(frame); seen.disconnect(); calm.removeEventListener('change', stop); delete orb.dataset.live; on.remove(); on.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext(); };
+  const on = document.createElement('canvas'); orb.appendChild(on); const draw = brush(on, orb); if (!draw) { on.remove(); return; } let frame = 0, wait: ReturnType<typeof setTimeout> | undefined, last = 0, t = 0, rate = 1; const rest = () => { cancelAnimationFrame(frame); clearTimeout(wait); };
+  const stop = () => { rest(); seen.disconnect(); calm.removeEventListener('change', stop); delete orb.dataset.live; on.remove(); on.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext(); };
   const step = (now: number) => {
     if (!orb.dataset.awake) { stop(); return; }
+    if (under.is()) { wait = setTimeout(() => { last = performance.now(); frame = requestAnimationFrame(step); }, 300); return; }
     // (it comes to a new pace over half a second or so. Time it wasn't seen in doesn't count)
     const s = Math.max(0, Math.min((now - last) / 1000, .05)); last = now; rate += ((orb.dataset.busy ? 3 : 1) - rate) * s * 3; t += s * rate; draw(t); orb.dataset.live = ''; frame = requestAnimationFrame(step);
   };
-  const seen = new IntersectionObserver((all) => { cancelAnimationFrame(frame); if (!orb.isConnected) stop(); else if (all.at(-1)?.isIntersecting) { last = performance.now(); frame = requestAnimationFrame(step); } });
+  const seen = new IntersectionObserver((all) => { rest(); if (!orb.isConnected) stop(); else if (all.at(-1)?.isIntersecting) { last = performance.now(); frame = requestAnimationFrame(step); } });
   on.addEventListener('webglcontextlost', stop); calm.addEventListener('change', stop); seen.observe(orb);
 }

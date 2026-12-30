@@ -5,6 +5,7 @@ import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
+import { under } from '@inflite/ui/orb-live.ts';
 import { load, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { at, back } from '../router.ts';
@@ -51,7 +52,7 @@ const sendMade = (key: string, jpeg: Blob): void => { if (pics.has(key)) return;
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
 /** The app's own page covers this one just now. */
-export const covered = cover.on;
+export const covered = cover.on; under.is = cover.on;
 /** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
  *  over whatever's there, but only of a page that shows, so it waits a moment for the app to have heard. */
 let watched = (): void => {};

@@ -18,6 +18,7 @@ const standIn = () => {
     return m.do === 'hello' || m.do === 'native.use' || m.do === 'token.set' ? JSON.parse(JSON.stringify(hello)) as unknown : m.do === 'shares.take' ? { shares: [] } : null;
   } } } } });
 };
+declare global { var drew: number }
 const OUT = process.env.SHOTS ?? '/tmp/inflite2-native-pages';
 let s: Stack, b: Browser, c: Scene, p: Page;
 before(async () => {
@@ -48,6 +49,11 @@ test('Mail, for somebody who has it', { timeout: 40_000 }, async () => { await g
 test('a to-do ticked on Today is done, and can be undone from what’s said', { timeout: 40_000 }, async () => {
   const it = await c.maya.make({ type: 'task', title: 'Post the parcel', allDay: c.today, data: {} } as never); await go('/'); await p.waitForFunction((id) => JSON.stringify(given.papers['/'] ?? '').includes(id), it.id); const x = await paper('/'), row = rows(x).find((r) => r.id.includes(it.id)); assert.ok(row?.tick && !row.tick.on, JSON.stringify(row));
   await press('/', row.tick.id, 'on'); await p.waitForFunction((id) => globalThis.given && JSON.stringify(given.papers['/']).includes(id) === false || !!(JSON.parse(JSON.stringify(given.papers['/'])) as { parts: { k: string; rows?: { id: string; tick?: { on: boolean } }[] }[] }).parts.some((x) => x.rows?.some((r) => r.id.includes(id) && r.tick?.on)), it.id); await p.evaluate(() => { given.heard = []; });
+});
+test('under the app’s own page Ask’s orb draws nothing, and it does where that page isn’t', { timeout: 40_000 }, async () => {
+  await p.addInitScript(() => { globalThis.drew = 0; const get = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown, draw = WebGLRenderingContext.prototype.drawArrays; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, o?: object) { return get.call(this, kind, { ...o, failIfMajorPerformanceCaveat: false }); } as never; WebGLRenderingContext.prototype.drawArrays = function (...a) { globalThis.drew++; draw.apply(this, a); }; });
+  await go('/ask'); await paper('/ask'); await p.locator('.i-orb canvas').first().waitFor({ state: 'attached' }); await p.waitForTimeout(800); const n = await p.evaluate(() => drew); await p.waitForTimeout(900); assert.equal(await p.evaluate(() => drew), n, 'it’s covered');
+  await p.evaluate(() => { given.says({ t: 'state', hello: { v: 1, app: { version: '3.1.0', build: '9' }, ios: '26.1', can: { health: false, model: 'cannot', native: 1 }, native: 'off', pass: null, health: 'off', notices: 'off', waiting: 0 } }); }); await p.waitForFunction((n) => drew > n + 3, n);
 });
 test('where the app has no page it’s told so, Astra’s first visit is the web’s own, and turning its pages off stops all of it', { timeout: 40_000 }, async () => {
   await go('/bin'); await p.waitForFunction(() => given.path === '/bin' && given.papers['/bin'] === null); await go('/astra'); await p.waitForFunction(() => given.path === '/astra' && given.papers['/astra'] === null);
