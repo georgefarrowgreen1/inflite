@@ -110,12 +110,12 @@ struct SoftEdge: View {
     ZStack {
       if solid || contrast == .increased { Look.ground } else {
         Rectangle().fill(.ultraThinMaterial)
-        if overSky { SkyInk.night.opacity(isTop ? 0.72 : 0.4) } else if look == .full { (scheme == .dark ? Color(red: 0.05, green: 0.05, blue: 0.11) : Color.white).opacity(0.34) } else { Room.ground.opacity(0.72) }
+        if overSky { SkyInk.night.opacity(isTop ? 0.72 : 0.4) } else if look == .full { (scheme == .dark ? Color(red: 0.05, green: 0.05, blue: 0.11) : Color.white).opacity(0.34) } else { Room.ground.opacity(isTop ? 0.86 : 0.72) }
       }
     }
     .mask {
       LinearGradient(
-        stops: [.init(color: .black, location: 0), .init(color: .black.opacity(overSky && isTop ? 0.97 : 0.86), location: overSky && isTop ? 0.68 : 0.42), .init(color: .clear, location: 1)],
+        stops: [.init(color: .black, location: 0), .init(color: .black.opacity(isTop ? 0.97 : 0.86), location: isTop ? 0.7 : 0.42), .init(color: .clear, location: 1)],
         startPoint: isTop ? .top : .bottom, endPoint: isTop ? .bottom : .top)
     }
     .frame(height: height)

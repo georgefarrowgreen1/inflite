@@ -43,6 +43,8 @@ const SPORTS: Record<Session['data']['sport'], [string, string]> = { ride: ['Rid
 export const sportName = (s: Session['data']['sport']) => SPORTS[s][0], sportMany = (s: Session['data']['sport']) => SPORTS[s][1];
 
 /* ---- form ---- */
+/** How many of the last ones have no load, and so aren’t in how fit they are. */
+export const unsaid = (said: number, of: number) => { const n = of - said; return n === 1 ? `One of your last ${of} activities doesn’t say how hard it was, so it isn’t in this.` : `${n} of your last ${of} activities don’t say how hard they were, so they aren’t in this.`; };
 export function formSaid(form: number): { word: string; say: string } {
   if (form > 15) return { word: 'Fresh', say: 'You’re rested: a good day for something hard, or a race.' }; if (form > -10) return { word: 'Steady', say: 'You’re neither fresh nor tired, so steady training suits today.' };
   if (form > -30) return { word: 'Building', say: 'You’re tired in the way training should leave you, and getting fitter.' }; return { word: 'Overdoing it', say: 'You’re very tired. An easy day or two will do more than another hard one.' };

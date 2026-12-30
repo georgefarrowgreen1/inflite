@@ -79,3 +79,8 @@ test('the made-up ones the app draws', () => {
   fixture('fitness', { at: '/fitness', ...paper({ glass: true, whole: true, f: its, week: w, season: hilly, astra: true, owner: true, plan: 'Fells build, week 5 of 16', form, done: renamed(answers['fitness.activities'].activities) }).paper });
   fixture('season', { at: '/fitness/season', ...year({ glass: true, whole: true, s: hilly, week: w, owner: true }).paper });
 });
+test('two in a day are what they come to, each to be opened, and one that doesn’t say how hard it was is said as one', () => {
+  const one = { ...brief, id: 'itm_one', title: 'Morning loop', day: TODAY, starts: at(TODAY, '08:00'), minutes: 40, distance: 20_000, load: 30 }, two = { ...one, id: 'itm_two', title: 'Home again', starts: at(TODAY, '16:00'), minutes: 50, distance: 25_000, load: 45 }, f = with_({ session: null, done: [one.id, two.id] }), got = paper({ f: { ...f, form: { ...f.form!, said: 11, of: 12 } }, done: [two, one], after: null, form: [] }); whole(got);
+  assert.match(`${got.paper.title}`, /^Two rides, done$/); const its = (part(got.paper, 'done') as Extract<Part, { k: 'figures' }>).items; assert.deepEqual(its.map((x) => x.value).slice(0, 2), ['1 h 30 min', '45 km']); assert.equal((part(got.paper, 'each') as Extract<Part, { k: 'list' }>).rows.length, 2); assert.ok(!part(got.paper, 'look'));
+  assert.match(JSON.stringify(part(got.paper, 'form:not')), /One of your last 12 activities doesn’t say/);
+});
