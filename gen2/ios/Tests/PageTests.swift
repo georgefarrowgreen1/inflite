@@ -204,7 +204,8 @@ final class PageTests: XCTestCase {
     for path in ["/", "/settings/mail/who", "/fitness/workouts/new", "/people/per_1", "/settings/connections/calendar-link~6d46"] { XCTAssertTrue(NativePaths.has(path), path) }
     for path in ["", "settings", "//elsewhere.example", "/~over", "/signin", "/a b"] { XCTAssertFalse(NativePaths.has(path), path) }
     XCTAssertTrue(NativePaths.isMade("/day/2026-12-31"))
-    XCTAssertFalse(NativePaths.isMade("/fitness/routes/new"))
+    XCTAssertTrue(NativePaths.isMade("/fitness/routes/new"))
+    XCTAssertFalse(NativePaths.isMade("/fitness/workouts/new/fit"))
     XCTAssertTrue(NativePaths.isMade("/month"))
   }
 
