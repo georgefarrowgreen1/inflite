@@ -47,5 +47,6 @@ test('the month: between the most and nothing, on to where the bills leave it, a
 });
 test('its question in its own words, and the weather after whether they’re free', () => {
   assert.equal(questionIn('Hi there. Good week?\nWe’re off at ten. Are you still on for Saturday’s ride? Ben'), 'Are you still on for Saturday’s ride?'); assert.equal(questionIn('No.'), '');
+  assert.equal(questionIn('Hi Ada,\n\nAre you free on Monday?\n\nJo'), 'Are you free on Monday?'); assert.equal(questionIn('Hi Ada, are you free\non Monday?'), 'Are you free on Monday?'); assert.equal(questionIn('Hey, is it?'), 'Is it?');
   assert.equal(thenSaid('You’re free on Saturday at 10:00.', 'dry until 14:00'), 'You’re free on Saturday at 10:00, and it’s dry until 14:00'); assert.equal(thenSaid('You’re free on Saturday.', null), 'You’re free on Saturday'); assert.match(thenSaid('You’re free.', 'rain then'), /but it’s rain then$/);
 });

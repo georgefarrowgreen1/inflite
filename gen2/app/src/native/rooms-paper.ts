@@ -14,8 +14,11 @@ const MAY = 14 * 864e5, FRESH = 3, SEEN = 2, BILLS = 3, NOTES = 3, LISTS = 2, TI
 const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${upTo(t, n - 1).trimEnd()}…` : t; };
 /** Whether a letter's one that might be waiting for them: somebody the guard has nothing against, lately, with a question in it. */
 export const mayAsk = (r: Letter, now: number): boolean => !r.wary && !r.stranger && !r.news && proved(r) && !r.labels.includes('Unverified') && Date.parse(r.at) > now - MAY && /\?/.test(`${r.subject} ${r.preview}`);
-/** The question in it, in their own words: the last one, where there are several. */
-export function questionIn(words: string): string { const all = words.replace(/\s+/g, ' ').match(/[^.!?]*\?/g) ?? []; return clip(plain(all.at(-1) ?? '').replace(/^[\s,–-]+/, ''), 160); }
+/** The question in it, in their own words and without the hello before it: the last one, where there are several. A line on its own is a thought of its own. */
+export function questionIn(words: string): string {
+  const all = words.split(/\n\s*\n/).flatMap((x) => x.replace(/\s+/g, ' ').match(/[^.!?]*\?/g) ?? []), last = plain(all.at(-1) ?? '').replace(/^[\s,–-]+/, '').replace(/^(?:hi|hiya|hello|hey|dear|(?:good )?(?:morning|afternoon|evening))\b[^,?]{0,40},\s*(?=\S)/i, '');
+  return clip(last.charAt(0).toUpperCase() + last.slice(1), 160);
+}
 /** What's known of the day it asks about, on one line: “You’re free, and it’s dry until two”. */
 export function thenSaid(says: string, dry: string | null): string { const s = says.replace(/\.$/, ''); return !dry ? s : /^rain from/.test(dry) ? `${s}, with ${dry}` : dry === 'rain then' ? `${s}, but it’s rain then` : `${s}, and it’s ${dry}`; }
 
