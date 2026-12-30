@@ -7,7 +7,13 @@ struct KitMoreView: View {
 
   var body: some View {
     switch part {
-    case .gear(let p): Text(p.says)
+    case .race(let p): RaceHero(p, tall: 330, top: 20).frame(height: 330).clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    case .dates(let p): KitDates(part: p)
+    case .garage(let p): GarageCard(part: p)
+    case .wear(let p): KitWear(part: p)
+    case .pairs(let p): KitPairs(part: p)
+    case .outing(let p): KitOuting(part: p)
+    case .shares(let p): KitShares(part: p)
     }
   }
 }

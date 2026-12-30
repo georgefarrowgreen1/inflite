@@ -2,7 +2,7 @@
 // what it is (parts/fit/workout.ts), so a list with no connection has everything but what changes something.
 import { useState } from 'preact/hooks';
 import { Beside, Button, Card, Detail, Empty, Field, FileButton, Grid, Hidden, Label, Line, Row, Rows, Select, Shape, Sheet, Stack, StepList, Text, say } from '@inflite/ui';
-import type { Workout } from '@inflite/contract';
+import type { Session, Workout } from '@inflite/contract';
 import { call, failed, kept, online, refresh, useRoute } from '../../data.ts';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { putBack } from '../../parts/acts.tsx';
@@ -13,14 +13,12 @@ import { isOpen } from '../../parts/item.tsx';
 import { useNow } from '../../parts/now.ts';
 import { Failed, Gone, NeedsConnection, NoMatch, Older, Ready } from '../../parts/state.tsx';
 import { staying } from '../../parts/still-you.ts';
-import { addDays, cap, dayShort, instantOn, isDay } from '../../parts/words.ts';
+import { addDays, dayShort, instantOn, isDay } from '../../parts/words.ts';
 import { Top } from './top.tsx';
-import { KINDS, draftFrom, foundSaid, isKind, shownOf, whichOf } from './workout-draft.ts';
+import { KINDS, draftFrom, foundSaid, kindSaid, shownOf, whichOf } from './workout-draft.ts';
 import { sportName } from './week.ts';
 
 export default function Workouts(p: ScreenProps) { return p.params.is === 'workout' ? <One id={p.params.id!} /> : <All />; }
-/** What InFlite calls it, however a file or 1.0 wrote it. */
-const kindSaid = (w: Pick<Workout, 'kind'>) => KINDS.find((k) => isKind(w, k)) ?? cap(w.kind);
 /** "Ride, Tempo, 1 h 8 min, load 72", with Strength said once. */
 const lineSaid = (w: Kept, sport: boolean) => [...new Set([...sport ? [sportName(w.sport)] : [], kindSaid(w), sizeOf(w.is, w.sport)])].filter(Boolean).join(', ');
 const useNumbers = (): Used => usedOf(useRoute('fitness.get', {}).data?.numbers);
@@ -38,9 +36,9 @@ const FIRST = new Set(['Yours', 'Rides']);
 const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) => <div><Label>{name}</Label><Rows>{all.map((w) => { const href = `/fitness/workouts/${encodeURIComponent(w.id)}`; return <Row key={w.id} wrap title={w.name} detail={lineSaid(w, name === 'Yours')} href={href} on={isOpen(href)} end={w.sport === 'strength' ? undefined : <Shape small label="Its shape" steps={drawnOf(w, used)} />} />; })}</Rows></div>;
 
 /** A file becomes one that's being written, so that it's looked at before it's kept. */
-function BringIn() {
+export function BringIn({ then }: { then?: () => void }) {
   const doing = useDoing();
-  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const still = staying(), { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); if (!still()) return; const now = Date.now(); await kept.set(whichOf({ file: 'yes' }), draftFrom(workout, 'file', now)); go(`/fitness/workouts/new?file=${now}`); }); };
+  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const still = staying(), { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); if (!still()) return; const now = Date.now(); await kept.set(whichOf({ file: 'yes' }), draftFrom(workout, 'file', now)); then?.(); go(`/fitness/workouts/new?file=${now}`); }); };
   return <><FileButton accept=".zwo,.erg,.mrc,.fit" glyph="file" disabled={!!doing.busy || !online.value} onPick={bring}>{doing.busy ? 'Reading it' : 'Bring one in'}</FileButton><NeedsConnection>Bringing a file in needs a connection.</NeedsConnection><Trouble of={doing.error} /></>;
 }
 
@@ -51,13 +49,21 @@ function One({ id }: { id: string }) {
   if (!w) return of.error && !of.waiting ? <Failed error={of.error} what="This workout" onRetry={() => { void of.refresh(); }} /> : <Ready of={{ ...of, data: undefined, error: null }} what="This workout" lines={6}>{() => null}</Ready>;
   return <>{of.error && of.error.code !== 'offline' && <Older of={of} />}<Shown key={w.id} w={w} used={used} /></>;
 }
-const KNOWN: Partial<Record<Workout['sport'], readonly [keyof Used, string]>> = { ride: ['ftp', 'How hard is a share of what you can hold for an hour. Say what that is to see it in watts.'], run: ['run', 'How hard is a share of the pace you can hold for an hour. Say what that is to see it as a pace.'], swim: ['swim', 'How hard is a share of the pace you can hold in the water. Say what that is to see it as a pace.'] };
-function Shown({ w, used }: { w: Kept; used: Used }) {
-  const { today, zone } = useNow(), today0 = useRoute('fitness.get', {}).data?.today.session, instead = today0?.sport === w.sport && today0.state === 'planned' ? today0 : null, its = instead?.workout.id === w.id ? instead : null, doing = useDoing(), [open, show] = useState<'day' | 'send' | null>(null), busy = !!doing.busy, ask = KNOWN[w.sport], lacks = ask && !used[ask[0]];
-  const put = async (day: string, starts?: string) => { const got = await doing.run(() => call('session.add', { body: { day, workout: w.id, ...(starts ? { starts } : {}) } })); if (!got.ok) return; const { session, journal } = got.got; void refresh((_, service) => service === 'core'); show(null);
-    say(day === today ? instead ? `“${w.name}” is on for today, in place of “${instead.workout.name}”` : `“${w.name}” is on for today` : `“${w.name}” is on for ${dayShort(day, today)}`, () => { void putBack(journal); }); go(`/fitness/session/${session.id}`); };
-  const drop = async () => { const { is: _, mine: __, ...body } = w, again = () => refresh((n) => n.startsWith('workouts.')); if (!(await doing.run(() => call('workouts.remove', { params: { id: w.id } }))).ok) return; go('/fitness/workouts', { replace: true }); void again();
+/** What each sport is measured by, and what's said where that isn't known. */
+export const KNOWN: Partial<Record<Workout['sport'], readonly [keyof Used, string]>> = { ride: ['ftp', 'How hard is a share of what you can hold for an hour. Say what that is to see it in watts.'], run: ['run', 'How hard is a share of the pace you can hold for an hour. Say what that is to see it as a pace.'], swim: ['swim', 'How hard is a share of the pace you can hold in the water. Say what that is to see it as a pace.'] };
+/** Putting one in their plan, and deleting one of theirs. The iPhone app's own page does both the same way (../../native/workout.tsx). `to`: where it goes once it's in. */
+export function usePutting(w: Kept | undefined, onDone?: () => void) {
+  const { today, zone } = useNow(), today0 = useRoute('fitness.get', {}).data?.today.session, instead = w && today0?.sport === w.sport && today0.state === 'planned' ? today0 : null, its = instead?.workout.id === w?.id ? instead : null, doing = useDoing();
+  const put = async (day: string, starts?: string, to = (s: Session) => `/fitness/session/${s.id}`) => { if (!w) return; const got = await doing.run(() => call('session.add', { body: { day, workout: w.id, ...(starts ? { starts } : {}) } })); if (!got.ok) return; const { session, journal } = got.got; void refresh((_, service) => service === 'core'); onDone?.();
+    say(day === today ? instead ? `“${w.name}” is on for today, in place of “${instead.workout.name}”` : `“${w.name}” is on for today` : `“${w.name}” is on for ${dayShort(day, today)}`, () => { void putBack(journal); }); go(to(session)); };
+  const drop = async () => { if (!w) return; const { is: _, mine: __, ...body } = w, again = () => refresh((n) => n.startsWith('workouts.')); if (!(await doing.run(() => call('workouts.remove', { params: { id: w.id } }))).ok) return; go('/fitness/workouts', { replace: true }); void again();
     say(`“${w.name}” is deleted`, () => { void call('workouts.set', { params: { id: w.id }, body }).then(() => { void again(); say('Put back'); }, (e: unknown) => say(failed(e).message)); }); };
+  return { today, zone, instead, its, doing, put, drop };
+}
+/** Which day it goes in, asked by itself. */
+export function PutOnDay({ w, onClose }: { w: Kept; onClose: () => void }) { const { today, zone, doing, put } = usePutting(w, onClose); return <OnDay w={w} doing={doing} today={today} zone={zone} onPick={(day, starts) => put(day, starts)} onClose={onClose} />; }
+function Shown({ w, used }: { w: Kept; used: Used }) {
+  const [open, show] = useState<'day' | 'send' | null>(null), { today, zone, its, doing, put, drop } = usePutting(w, () => show(null)), busy = !!doing.busy, ask = KNOWN[w.sport], lacks = ask && !used[ask[0]];
   const phases = readOf(w, used), to = encodeURIComponent(w.id);
   return <><Detail title={w.name} lead={lineSaid(w, true)}
     main={<>{its ? <Button kind="go" href={`/fitness/session/${its.id}`}>Open it for today</Button> : <Button kind="go" disabled={busy || !online.value} onClick={() => { void put(today); }}>{busy && !open ? 'Putting it in' : 'Do it today'}</Button>}<Button disabled={busy || !online.value} onClick={() => { doing.clear(); show('day'); }}>Another day</Button><Button glyph="share" onClick={() => show('send')}>Send it</Button></>}
@@ -66,7 +72,7 @@ function Shown({ w, used }: { w: Kept; used: Used }) {
     {w.sport !== 'strength' && <Card><Shape label={`${w.name}, ${sizeOf(w.is, w.sport)}`} steps={drawnOf(w, used)} levels={levelsFor(w.sport)} format={(n) => hardSaid(w.sport, n, used).replace(/ (a km|a mile|for 100 m)$/, '')} /></Card>}
     {phases.map((p, i) => <div key={i}><Label end={p.detail}>{p.title}</Label><StepList steps={p.steps} /></div>)}
     {lacks && <Stack gap={2}><Text size={2} tone="mut">{ask[1]}</Text><Line><Button kind="plain" href="/fitness/numbers">Your numbers</Button></Line></Stack>}</Stack></Detail>
-    {open === 'send' && <SendWorkout id={w.id} workout={w} onClose={() => show(null)} />}{open === 'day' && <OnDay w={w} doing={doing} today={today} zone={zone} onPick={put} onClose={() => show(null)} />}</>;
+    {open === 'send' && <SendWorkout id={w.id} workout={w} onClose={() => show(null)} />}{open === 'day' && <OnDay w={w} doing={doing} today={today} zone={zone} onPick={(day, starts) => put(day, starts)} onClose={() => show(null)} />}</>;
 }
 function OnDay({ w, doing, today, zone, onPick, onClose }: { w: Kept; doing: ReturnType<typeof useDoing>; today: string; zone: string; onPick: (day: string, starts?: string) => Promise<void>; onClose: () => void }) {
   const [day, set] = useState(addDays(today, 1)), [time, at] = useState(''), [tried, trying] = useState(false), wrong = !isDay(day) ? 'Choose a day.' : day < today ? 'That day has passed. Choose one to come.' : day > addDays(today, 365) ? 'That’s more than a year away.' : '';

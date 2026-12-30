@@ -9,7 +9,7 @@ import { LENGTHS, firstSport, isLength, spanOf, sportsOf, type Length, type Ridd
 
 const KEPT = 'ifl2:fit-length', had = () => { try { return localStorage.getItem(KEPT); } catch { return null; } };
 export const length = signal<Length>(((v) => isLength(v) ? v : '3m')(had()));
-const choose = (l: Length) => { length.value = l; try { localStorage.setItem(KEPT, l); } catch { /* it's the usual next time, then */ } };
+export const choose = (l: Length) => { length.value = l; try { localStorage.setItem(KEPT, l); } catch { /* it's the usual next time, then */ } };
 export const HowFar = () => <Choice label="How far back" value={length.value} onChange={choose} options={LENGTHS.map(({ value, label }) => ({ value, label: label.replace(' ', '\u00a0') }))} />;
 
 export interface Dated<N extends RouteName> extends Read<AnswerOf<N>> { /** what `data` is the answer to: while the next one comes, that may be what was asked before */ of: Ask<N> | null }

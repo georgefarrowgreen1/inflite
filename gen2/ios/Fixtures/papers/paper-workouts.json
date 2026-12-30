@@ -1,0 +1,1543 @@
+{
+ "at": "/fitness/workouts",
+ "title": "Workouts",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "find",
+   "label": "Find a workout",
+   "glyph": "search",
+   "small": true
+  },
+  {
+   "id": "add",
+   "label": "Add a workout",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "write",
+     "label": "Write one",
+     "glyph": "edit",
+     "href": "/fitness/workouts/new"
+    },
+    {
+     "id": "bring",
+     "label": "Bring one in",
+     "glyph": "file"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "shelf",
+   "k": "shelf",
+   "title": "I’ve got",
+   "have": 75,
+   "stops": [
+    {
+     "minutes": 15,
+     "says": "15 min"
+    },
+    {
+     "minutes": 30,
+     "says": "30 min"
+    },
+    {
+     "minutes": 45,
+     "says": "45 min"
+    },
+    {
+     "minutes": 60,
+     "says": "1 h"
+    },
+    {
+     "minutes": 75,
+     "says": "1 h 15"
+    },
+    {
+     "minutes": 90,
+     "says": "1 h 30"
+    },
+    {
+     "minutes": 105,
+     "says": "1 h 45"
+    },
+    {
+     "minutes": 120,
+     "says": "2 h"
+    },
+    {
+     "minutes": 150,
+     "says": "2 h 30"
+    },
+    {
+     "minutes": 180,
+     "says": "3 h"
+    },
+    {
+     "minutes": 0,
+     "says": "Any length"
+    }
+   ],
+   "kinds": [
+    "Endurance",
+    "Recovery",
+    "Tempo",
+    "Sweet spot",
+    "Threshold",
+    "VO₂ max",
+    "Anaerobic",
+    "Test",
+    "Strength"
+   ],
+   "any": "Any",
+   "items": [
+    {
+     "id": "wko_fells",
+     "title": "Fells rehearsal",
+     "says": "1 h 15",
+     "detail": "Ride, Sweet spot, 1 h 15 min, load 81",
+     "minutes": 75,
+     "kind": "Sweet spot",
+     "group": "Yours",
+     "find": "long climbs with little between them, as the race has.",
+     "href": "/fitness/workouts/wko_fells",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       8,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 4
+    },
+    {
+     "id": "endurance-90",
+     "title": "Endurance 90",
+     "says": "1 h 30",
+     "detail": "Endurance, 1 h 30 min, load 66",
+     "minutes": 90,
+     "kind": "Endurance",
+     "group": "Rides",
+     "find": "steady zone 2, the miles that build your aerobic base. conversational the whole way.",
+     "href": "/fitness/workouts/endurance-90",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       75,
+       0.34,
+       2
+      ],
+      [
+       5,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 2
+    },
+    {
+     "id": "long-3h",
+     "title": "Long ride 3 h",
+     "says": "3 h",
+     "detail": "Endurance, 3 h, load 129",
+     "minutes": 180,
+     "kind": "Endurance",
+     "group": "Rides",
+     "find": "your long ride: zone 2 throughout, eat every 45 minutes. outdoors if the weather's kind.",
+     "href": "/fitness/workouts/long-3h",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       150,
+       0.34,
+       2
+      ],
+      [
+       15,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 2
+    },
+    {
+     "id": "recovery-45",
+     "title": "Recovery spin",
+     "says": "45 min",
+     "detail": "Recovery, 45 min, load 17",
+     "minutes": 45,
+     "kind": "Recovery",
+     "group": "Rides",
+     "find": "easy spinning, high cadence, nothing more. the point is to come away fresher than you started.",
+     "href": "/fitness/workouts/recovery-45",
+     "bits": [
+      [
+       45,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 1
+    },
+    {
+     "id": "tempo-3x15",
+     "title": "Tempo 3 × 15",
+     "says": "1 h 20",
+     "detail": "Tempo, 1 h 20 min, load 75",
+     "minutes": 80,
+     "kind": "Tempo",
+     "group": "Rides",
+     "find": "comfortably hard: steady pressure on the pedals, breathing deep but in control.",
+     "href": "/fitness/workouts/tempo-3x15",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       15,
+       0.52,
+       3
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       15,
+       0.52,
+       3
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       15,
+       0.52,
+       3
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 3
+    },
+    {
+     "id": "ss-3x12",
+     "title": "Sweet spot 3 × 12",
+     "says": "1 h 9",
+     "detail": "Sweet spot, 1 h 9 min, load 72",
+     "minutes": 69,
+     "kind": "Sweet spot",
+     "group": "Rides",
+     "find": "just under threshold: the most fitness for the least fatigue. stay seated and smooth.",
+     "href": "/fitness/workouts/ss-3x12",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       8,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 4,
+     "best": {
+      "at": 0,
+      "says": "It’s on your plan for today"
+     }
+    },
+    {
+     "id": "ss-2x20",
+     "title": "Sweet spot 2 × 20",
+     "says": "1 h 12",
+     "detail": "Sweet spot, 1 h 12 min, load 78",
+     "minutes": 72,
+     "kind": "Sweet spot",
+     "group": "Rides",
+     "find": "two long blocks at sweet spot. settle into a rhythm in the first five minutes and hold it.",
+     "href": "/fitness/workouts/ss-2x20",
+     "bits": [
+      [
+       12,
+       0.34,
+       2
+      ],
+      [
+       20,
+       0.7,
+       4
+      ],
+      [
+       6,
+       0.34,
+       2
+      ],
+      [
+       20,
+       0.7,
+       4
+      ],
+      [
+       6,
+       0.34,
+       2
+      ],
+      [
+       8,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 4
+    },
+    {
+     "id": "ftp-2x20",
+     "title": "Threshold 2 × 20",
+     "says": "1 h 21",
+     "detail": "Threshold, 1 h 21 min, load 95",
+     "minutes": 81,
+     "kind": "Threshold",
+     "group": "Rides",
+     "find": "the classic. twenty minutes at ftp, twice. hard, but you should finish each one feeling you had a little more.",
+     "href": "/fitness/workouts/ftp-2x20",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       20,
+       0.7,
+       4
+      ],
+      [
+       8,
+       0.34,
+       2
+      ],
+      [
+       20,
+       0.7,
+       4
+      ],
+      [
+       8,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 4
+    },
+    {
+     "id": "over-under",
+     "title": "Over-unders 3 × 9",
+     "says": "1 h 4",
+     "detail": "Threshold, 1 h 4 min, load 73",
+     "minutes": 64,
+     "kind": "Threshold",
+     "group": "Rides",
+     "find": "two minutes just under ftp, one just over, three times through each block: teaches you to clear the burn and carry on.",
+     "href": "/fitness/workouts/over-under",
+     "bits": [
+      [
+       12,
+       0.34,
+       2
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       2,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       5,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 5
+    },
+    {
+     "id": "hill-6x3",
+     "title": "Hill repeats 6 × 3",
+     "says": "58 min",
+     "detail": "Threshold, 58 min, load 63",
+     "minutes": 58,
+     "kind": "Threshold",
+     "group": "Rides",
+     "find": "big gear, low cadence, just above threshold: strength for the climbs. indoors or on a steady hill.",
+     "href": "/fitness/workouts/hill-6x3",
+     "bits": [
+      [
+       12,
+       0.34,
+       2
+      ],
+      [
+       3,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.7,
+       4
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 4
+    },
+    {
+     "id": "vo2-5x4",
+     "title": "VO₂ max 5 × 4",
+     "says": "1 h 5",
+     "detail": "VO₂ max, 1 h 5 min, load 89",
+     "minutes": 65,
+     "kind": "VO₂ max",
+     "group": "Rides",
+     "find": "four minutes as hard as you can hold for four minutes, five times. spin easy between and don't start the next till you're ready.",
+     "href": "/fitness/workouts/vo2-5x4",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 5
+    },
+    {
+     "id": "30-30",
+     "title": "30/30s 3 × 10",
+     "says": "1 h 10",
+     "detail": "VO₂ max, 1 h 10 min, load 97",
+     "minutes": 70,
+     "kind": "VO₂ max",
+     "group": "Rides",
+     "find": "thirty seconds hard, thirty easy, ten times; three sets. time at vo2 max without the dread of long efforts.",
+     "href": "/fitness/workouts/30-30",
+     "bits": [
+      [
+       15.5,
+       0.34,
+       2
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       5.5,
+       0.2,
+       1
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       5.5,
+       0.2,
+       1
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       5.5,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 6
+    },
+    {
+     "id": "sprints",
+     "title": "Sprints 8 × 15 s",
+     "says": "1 h 5",
+     "detail": "Anaerobic, 1 h 5 min, load 83",
+     "minutes": 65,
+     "kind": "Anaerobic",
+     "group": "Rides",
+     "find": "all-out sprints from a rolling start, with full recovery. quality over quantity.",
+     "href": "/fitness/workouts/sprints",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       0.25,
+       1,
+       7
+      ],
+      [
+       4.75,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 2
+    },
+    {
+     "id": "ramp-test",
+     "title": "Ramp test",
+     "says": "28 min",
+     "detail": "Test, 28 min, load 64",
+     "minutes": 28,
+     "kind": "Test",
+     "group": "Rides",
+     "find": "a minute at a time, a little harder each minute, until you can't. your ftp is 75% of your best minute.",
+     "href": "/fitness/workouts/ramp-test",
+     "bits": [
+      [
+       5,
+       0.2,
+       1
+      ],
+      [
+       1,
+       0.2,
+       1
+      ],
+      [
+       1,
+       0.34,
+       2
+      ],
+      [
+       1,
+       0.34,
+       2
+      ],
+      [
+       1,
+       0.34,
+       2
+      ],
+      [
+       1,
+       0.52,
+       3
+      ],
+      [
+       1,
+       0.52,
+       3
+      ],
+      [
+       1,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.7,
+       4
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       1,
+       0.86,
+       5
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       6
+      ],
+      [
+       1,
+       1,
+       7
+      ],
+      [
+       1,
+       1,
+       7
+      ],
+      [
+       1,
+       1,
+       7
+      ],
+      [
+       1,
+       1,
+       7
+      ],
+      [
+       5,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 7
+    },
+    {
+     "id": "ftp-20",
+     "title": "FTP test (20 min)",
+     "says": "1 h",
+     "detail": "Test, 1 h, load 72",
+     "minutes": 60,
+     "kind": "Test",
+     "group": "Rides",
+     "find": "twenty minutes as hard as you can hold, evenly. your ftp is 95% of the average.",
+     "href": "/fitness/workouts/ftp-20",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       5,
+       0.86,
+       5
+      ],
+      [
+       10,
+       0.2,
+       1
+      ],
+      [
+       20,
+       0.7,
+       4
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 4
+    },
+    {
+     "id": "free-ride",
+     "title": "Ride how you like",
+     "says": "2 h",
+     "detail": "Endurance, 2 h, load 72",
+     "minutes": 120,
+     "kind": "Endurance",
+     "group": "Rides",
+     "find": "no targets. ride with friends, ride to the café; it all counts.",
+     "href": "/fitness/workouts/free-ride",
+     "bits": [
+      [
+       120,
+       0.34,
+       2
+      ]
+     ],
+     "zone": 2
+    },
+    {
+     "id": "run-easy-40",
+     "title": "Easy run 40",
+     "says": "40 min",
+     "detail": "Endurance, 40 min, load 41",
+     "minutes": 40,
+     "kind": "Endurance",
+     "group": "Runs",
+     "find": "easy enough to chat. most of your running should feel like this.",
+     "href": "/fitness/workouts/run-easy-40",
+     "bits": [
+      [
+       40,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 1
+    },
+    {
+     "id": "run-tempo",
+     "title": "Tempo run 20",
+     "says": "42 min",
+     "detail": "Threshold, 42 min, load 55",
+     "minutes": 42,
+     "kind": "Threshold",
+     "group": "Runs",
+     "find": "twenty minutes at threshold pace: about the pace you could race for an hour.",
+     "href": "/fitness/workouts/run-tempo",
+     "bits": [
+      [
+       12,
+       0.2,
+       1
+      ],
+      [
+       20,
+       0.52,
+       3
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 3
+    },
+    {
+     "id": "run-800s",
+     "title": "6 × 800 m",
+     "says": "54 min",
+     "detail": "VO₂ max, 54 min, load 73",
+     "minutes": 54,
+     "kind": "VO₂ max",
+     "group": "Runs",
+     "find": "at 5k pace, with 400 m jogs between. even splits beat a fast first one.",
+     "href": "/fitness/workouts/run-800s",
+     "bits": [
+      [
+       11.11,
+       0.2,
+       1
+      ],
+      [
+       3.27,
+       1,
+       7
+      ],
+      [
+       2.48,
+       0.2,
+       1
+      ],
+      [
+       3.27,
+       1,
+       7
+      ],
+      [
+       2.48,
+       0.2,
+       1
+      ],
+      [
+       3.27,
+       1,
+       7
+      ],
+      [
+       2.48,
+       0.2,
+       1
+      ],
+      [
+       3.27,
+       1,
+       7
+      ],
+      [
+       2.48,
+       0.2,
+       1
+      ],
+      [
+       3.27,
+       1,
+       7
+      ],
+      [
+       2.48,
+       0.2,
+       1
+      ],
+      [
+       3.27,
+       1,
+       7
+      ],
+      [
+       2.48,
+       0.2,
+       1
+      ],
+      [
+       8.67,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 7
+    },
+    {
+     "id": "run-long",
+     "title": "Long run 75",
+     "says": "1 h 15",
+     "detail": "Endurance, 1 h 15 min, load 72",
+     "minutes": 75,
+     "kind": "Endurance",
+     "group": "Runs",
+     "find": "slow and steady; time on your feet.",
+     "href": "/fitness/workouts/run-long",
+     "bits": [
+      [
+       75,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 1
+    },
+    {
+     "id": "swim-css",
+     "title": "CSS 10 × 100",
+     "says": "34 min",
+     "detail": "Threshold, 34 min, load 47",
+     "minutes": 34,
+     "kind": "Threshold",
+     "group": "Swims",
+     "find": "ten 100s at your css pace with 15 seconds' rest: the session that moves your threshold.",
+     "href": "/fitness/workouts/swim-css",
+     "bits": [
+      [
+       9,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       1.8,
+       0.86,
+       5
+      ],
+      [
+       0.25,
+       0.2,
+       1
+      ],
+      [
+       4.8,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 5
+    },
+    {
+     "id": "swim-endurance",
+     "title": "Endurance 2 km",
+     "says": "38 min",
+     "detail": "Endurance, 38 min, load 45",
+     "minutes": 38,
+     "kind": "Endurance",
+     "group": "Swims",
+     "find": "long, smooth swimming at a steady pace, with a little rest between blocks.",
+     "href": "/fitness/workouts/swim-endurance",
+     "bits": [
+      [
+       6.75,
+       0.2,
+       1
+      ],
+      [
+       8.18,
+       0.34,
+       2
+      ],
+      [
+       0.5,
+       0.2,
+       1
+      ],
+      [
+       8.18,
+       0.34,
+       2
+      ],
+      [
+       0.5,
+       0.2,
+       1
+      ],
+      [
+       8.18,
+       0.34,
+       2
+      ],
+      [
+       0.5,
+       0.2,
+       1
+      ],
+      [
+       4.8,
+       0.2,
+       1
+      ]
+     ],
+     "zone": 2
+    },
+    {
+     "id": "strength-heavy",
+     "title": "Heavy strength",
+     "says": "39 min",
+     "detail": "Strength, 39 min",
+     "minutes": 39,
+     "kind": "Strength",
+     "group": "Strength",
+     "find": "heavy and few: three sets of four to six reps, two or three minutes' rest, never to failure. after a hard ride, so easy days stay easy.",
+     "href": "/fitness/workouts/strength-heavy",
+     "bits": [],
+     "zone": 0
+    },
+    {
+     "id": "core-25",
+     "title": "Core for cyclists",
+     "says": "21 min",
+     "detail": "Strength, 21 min",
+     "minutes": 21,
+     "kind": "Strength",
+     "group": "Strength",
+     "find": "twenty minutes for the muscles that hold you steady on the bike. three rounds.",
+     "href": "/fitness/workouts/core-25",
+     "bits": [],
+     "zone": 0
+    }
+   ],
+   "none": "Nothing fits that. Slide to have longer, or write one.",
+   "clear": "See them all"
+  }
+ ]
+}

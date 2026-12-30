@@ -1,0 +1,319 @@
+{
+ "at": "/fitness/gear",
+ "title": "Kestrel",
+ "says": "4,212 km together",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add a bike or shoes",
+   "glyph": "plus"
+  },
+  {
+   "id": "more",
+   "label": "More for Kestrel",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "change",
+     "label": "Change it",
+     "glyph": "edit"
+    },
+    {
+     "id": "retire",
+     "label": "Retire it",
+     "glyph": "archive"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "garage",
+   "k": "garage",
+   "on": "ger_road",
+   "bikes": [
+    {
+     "id": "ger_road",
+     "name": "Kestrel",
+     "says": "4,212 km together",
+     "ink": 1,
+     "parts": [
+      {
+       "id": "wear:ger_road",
+       "k": "wear",
+       "rows": [
+        {
+         "id": "chain",
+         "name": "Chain",
+         "says": "Time to see to it",
+         "more": "3,212 km since you last saw to it, every 3,000 km",
+         "part": 1,
+         "due": true,
+         "acts": [
+          {
+           "id": "done:chain:ger_road",
+           "label": "Changed"
+          },
+          {
+           "id": "open:chain:ger_road",
+           "label": "Change it"
+          }
+         ]
+        },
+        {
+         "id": "tyres",
+         "name": "Tyres",
+         "says": "About 2,700 km left",
+         "more": "2,300 km since you last saw to it, every 5,000 km",
+         "part": 0.46,
+         "acts": [
+          {
+           "id": "done:tyres:ger_road",
+           "label": "Changed"
+          },
+          {
+           "id": "open:tyres:ger_road",
+           "label": "Change it"
+          }
+         ]
+        },
+        {
+         "id": "pads",
+         "name": "Brake pads",
+         "says": "About 1,900 km left",
+         "more": "112 km since you last saw to it, every 2,000 km",
+         "part": 0.056,
+         "acts": [
+          {
+           "id": "done:pads:ger_road",
+           "label": "Changed"
+          },
+          {
+           "id": "open:pads:ger_road",
+           "label": "Change it"
+          }
+         ]
+        },
+        {
+         "id": "service",
+         "name": "Service",
+         "says": "Time to see to it",
+         "more": "4,212 km since it was new, every 4,000 km",
+         "part": 1,
+         "due": true,
+         "acts": [
+          {
+           "id": "done:service:ger_road",
+           "label": "Done today"
+          },
+          {
+           "id": "open:service:ger_road",
+           "label": "Change it"
+          }
+         ]
+        }
+       ],
+       "end": {
+        "id": "look:ger_road",
+        "label": "Something else to look after",
+        "glyph": "plus"
+       }
+      },
+      {
+       "id": "uses:ger_road",
+       "k": "list",
+       "rows": [
+        {
+         "id": "use:ride:ger_road",
+         "title": "Rides",
+         "detail": "New ones are put down to it by themselves",
+         "turn": {
+          "id": "use:ride:ger_road",
+          "on": true
+         }
+        }
+       ],
+       "title": "Use it for"
+      },
+      {
+       "id": "facts:ger_road",
+       "k": "list",
+       "rows": [
+        {
+         "id": "fact:Used:ger_road",
+         "title": "Used",
+         "end": "88 rides"
+        },
+        {
+         "id": "fact:Last out:ger_road",
+         "title": "Last out",
+         "end": "27 December"
+        },
+        {
+         "id": "fact:Before InFlite:ger_road",
+         "title": "Before InFlite",
+         "end": "600 km"
+        },
+        {
+         "id": "fact:Weight:ger_road",
+         "title": "Weight",
+         "end": "8.2 kg"
+        }
+       ]
+      },
+      {
+       "id": "lately:ger_road",
+       "k": "list",
+       "rows": [
+        {
+         "id": "did:itm_1:ger_road",
+         "title": "Round the lake",
+         "detail": "27 December, 2 h 5 min",
+         "end": "52 km",
+         "glyph": "bike",
+         "href": "/fitness/activities/itm_1"
+        },
+        {
+         "id": "did:itm_2:ger_road",
+         "title": "Before work",
+         "detail": "22 December, 55 min",
+         "end": "24 km",
+         "glyph": "bike",
+         "href": "/fitness/activities/itm_2"
+        }
+       ],
+       "title": "Lately on it"
+      }
+     ]
+    },
+    {
+     "id": "ger_gravel",
+     "name": "Curlew",
+     "says": "1,380 km together",
+     "ink": 1,
+     "parts": [
+      {
+       "id": "wear-none:ger_gravel",
+       "k": "say",
+       "text": "Say what wears out and how often you see to it, and InFlite says when it’s time.",
+       "quiet": true
+      },
+      {
+       "id": "ideas:ger_gravel",
+       "k": "list",
+       "rows": [
+        {
+         "id": "idea:Chain:ger_gravel",
+         "title": "Chain",
+         "detail": "Every 3,000 km",
+         "glyph": "plus",
+         "press": "idea:Chain:ger_gravel"
+        },
+        {
+         "id": "idea:Tyres:ger_gravel",
+         "title": "Tyres",
+         "detail": "Every 5,000 km",
+         "glyph": "plus",
+         "press": "idea:Tyres:ger_gravel"
+        },
+        {
+         "id": "idea:Brake pads:ger_gravel",
+         "title": "Brake pads",
+         "detail": "Every 2,000 km",
+         "glyph": "plus",
+         "press": "idea:Brake pads:ger_gravel"
+        },
+        {
+         "id": "idea:Service:ger_gravel",
+         "title": "Service",
+         "detail": "Every 6,000 km",
+         "glyph": "plus",
+         "press": "idea:Service:ger_gravel"
+        }
+       ],
+       "end": {
+        "id": "look:ger_gravel",
+        "label": "Something else",
+        "glyph": "plus"
+       }
+      },
+      {
+       "id": "uses:ger_gravel",
+       "k": "list",
+       "rows": [
+        {
+         "id": "use:ride:ger_gravel",
+         "title": "Rides",
+         "turn": {
+          "id": "use:ride:ger_gravel",
+          "on": false
+         }
+        }
+       ],
+       "title": "Use it for"
+      },
+      {
+       "id": "facts:ger_gravel",
+       "k": "list",
+       "rows": [
+        {
+         "id": "fact:Used:ger_gravel",
+         "title": "Used",
+         "end": "21 rides"
+        },
+        {
+         "id": "fact:Last out:ger_gravel",
+         "title": "Last out",
+         "end": "15 November"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "shoes",
+   "k": "pairs",
+   "title": "Shoes",
+   "rows": [
+    {
+     "id": "ger_red",
+     "name": "Red trail shoes",
+     "says": "436 km of 700 km",
+     "part": 0.623,
+     "href": "/fitness/gear/ger_red"
+    },
+    {
+     "id": "ger_blue",
+     "name": "Blue road shoes",
+     "says": "712 km, time for a new pair",
+     "part": 1,
+     "due": true,
+     "href": "/fitness/gear/ger_blue"
+    }
+   ]
+  },
+  {
+   "id": "old",
+   "k": "list",
+   "rows": [
+    {
+     "id": "old:ger_old",
+     "title": "The old Heron",
+     "detail": "Retired 1 June 2025",
+     "end": "11,240 km",
+     "glyph": "bike",
+     "tone": "past",
+     "href": "/fitness/gear/ger_old"
+    }
+   ],
+   "fold": "Retired, 1"
+  }
+ ]
+}

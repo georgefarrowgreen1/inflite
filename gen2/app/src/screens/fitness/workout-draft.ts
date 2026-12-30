@@ -1,7 +1,7 @@
 // A workout of someone's own while it's being written, and which of the others are shown. Pure. What's begun stays on this device for a week
 // (write-workout.tsx), and a file that's brought in begins one.
 import type { Workout } from '@inflite/contract';
-import type { Kept } from '../../parts/fit/workout.ts';
+import type { Kept } from '../../parts/fit/workout.ts'; import { cap } from '../../parts/words.ts';
 import { isRepeat, type EditPart, type EditStep } from '@inflite/ui/more/written.ts';
 
 /** What one can be for. */
@@ -9,6 +9,8 @@ export const KINDS = ['Endurance', 'Recovery', 'Tempo', 'Sweet spot', 'Threshold
 /** `₂` and `2` are the same to anyone typing. */
 const plain = (s: string) => s.toLowerCase().replaceAll('₂', '2');
 export const isKind = (w: Pick<Workout, 'kind'>, k: string) => plain(w.kind) === plain(k);
+/** What InFlite calls it, however a file or 1.0 wrote it. */
+export const kindSaid = (w: Pick<Workout, 'kind'>): string => KINDS.find((k) => isKind(w, k)) ?? cap(w.kind);
 export interface WorkoutDraft { v: 1; at: number; /** the one it changes, or that a file is; null until it's kept */ id: string | null; from: 'new' | 'copy' | 'change' | 'file'; name: string; sport: Workout['sport']; kind: Kind; about: string; steps: EditPart[] }
 export const blank = (at: number): WorkoutDraft => ({ v: 1, at, id: null, from: 'new', name: '', sport: 'ride', kind: 'Endurance', about: '', steps: [] });
 /** `copy` is another of their own that begins the same; `change` is the one itself. */

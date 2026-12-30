@@ -21,7 +21,7 @@ export const Outing: ComponentType<OutingProps> = ({ of: o, within }) => {
     {open && <Words of={o} onClose={() => set(false)} />}</>;
 };
 /** What's been said of it, and a box to say more. */
-function Words({ of: o, onClose }: { of: Shared; onClose: () => void }) {
+export function Words({ of: o, onClose }: { of: Shared; onClose: () => void }) {
   const r = useRoute('share.words', { params: { id: o.space, item: o.id } }), { now, zone } = useNow(), key = typedFor(o), [text, set] = useState(() => typed.get(key) ?? ''), over = tooLong(text), here = waiting.value.filter(isOf(o)), all = wordsNow(r.data?.words ?? [], here, me.value?.name ?? 'You'), gone = r.error?.code === 'not_found';
   const type = (v: string) => { set(v); typed.set(key, v); }, send = () => { if (over || !text.trim()) return; comment(o, text); type(''); }, take = (id: string) => { unsay(o, id); /* (its button goes with it) */ document.querySelector<HTMLElement>('dialog[open] [aria-label="Close"]')?.focus(); };
   // (one that was refused is given back to the box it was written in)

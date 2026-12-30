@@ -1,0 +1,2257 @@
+{
+ "at": "/fitness/progress",
+ "title": "Ahead of last year",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "far",
+   "label": "How far back",
+   "glyph": "eye",
+   "acts": [
+    {
+     "id": "far:6w",
+     "label": "6 weeks",
+     "glyph": "check"
+    },
+    {
+     "id": "far:3m",
+     "label": "3 months"
+    },
+    {
+     "id": "far:6m",
+     "label": "6 months"
+    },
+    {
+     "id": "far:12m",
+     "label": "A year"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "years",
+   "k": "years",
+   "says": "Ahead of last year. 4,148 km so far, and 3,704 by this day in 2025.",
+   "value": "+444",
+   "unit": "km",
+   "detail": "4,148, and 3,704 last year",
+   "on": 121,
+   "items": [
+    {
+     "label": "1 January",
+     "value": "0",
+     "unit": "km",
+     "detail": "0, and 0 last year",
+     "a": 0,
+     "b": 0
+    },
+    {
+     "label": "4 January",
+     "value": "−10",
+     "unit": "km",
+     "detail": "9, and 19 last year",
+     "a": 0.002,
+     "b": 0.005
+    },
+    {
+     "label": "7 January",
+     "value": "−2",
+     "unit": "km",
+     "detail": "28, and 30 last year",
+     "a": 0.007,
+     "b": 0.007
+    },
+    {
+     "label": "10 January",
+     "value": "0",
+     "unit": "km",
+     "detail": "38, and 38 last year",
+     "a": 0.009,
+     "b": 0.009
+    },
+    {
+     "label": "13 January",
+     "value": "+2",
+     "unit": "km",
+     "detail": "62, and 60 last year",
+     "a": 0.015,
+     "b": 0.015
+    },
+    {
+     "label": "16 January",
+     "value": "+3",
+     "unit": "km",
+     "detail": "70, and 67 last year",
+     "a": 0.017,
+     "b": 0.016
+    },
+    {
+     "label": "19 January",
+     "value": "−2",
+     "unit": "km",
+     "detail": "76, and 78 last year",
+     "a": 0.018,
+     "b": 0.019
+    },
+    {
+     "label": "22 January",
+     "value": "0",
+     "unit": "km",
+     "detail": "96, and 96 last year",
+     "a": 0.023,
+     "b": 0.023
+    },
+    {
+     "label": "25 January",
+     "value": "+2",
+     "unit": "km",
+     "detail": "110, and 108 last year",
+     "a": 0.027,
+     "b": 0.026
+    },
+    {
+     "label": "28 January",
+     "value": "+4",
+     "unit": "km",
+     "detail": "136, and 132 last year",
+     "a": 0.033,
+     "b": 0.032
+    },
+    {
+     "label": "31 January",
+     "value": "+8",
+     "unit": "km",
+     "detail": "151, and 143 last year",
+     "a": 0.036,
+     "b": 0.034
+    },
+    {
+     "label": "3 February",
+     "value": "+10",
+     "unit": "km",
+     "detail": "163, and 153 last year",
+     "a": 0.039,
+     "b": 0.037
+    },
+    {
+     "label": "6 February",
+     "value": "+12",
+     "unit": "km",
+     "detail": "185, and 173 last year",
+     "a": 0.045,
+     "b": 0.042
+    },
+    {
+     "label": "9 February",
+     "value": "+13",
+     "unit": "km",
+     "detail": "195, and 182 last year",
+     "a": 0.047,
+     "b": 0.044
+    },
+    {
+     "label": "12 February",
+     "value": "+5",
+     "unit": "km",
+     "detail": "212, and 207 last year",
+     "a": 0.051,
+     "b": 0.05
+    },
+    {
+     "label": "15 February",
+     "value": "+21",
+     "unit": "km",
+     "detail": "239, and 218 last year",
+     "a": 0.058,
+     "b": 0.053
+    },
+    {
+     "label": "18 February",
+     "value": "+24",
+     "unit": "km",
+     "detail": "258, and 234 last year",
+     "a": 0.062,
+     "b": 0.057
+    },
+    {
+     "label": "21 February",
+     "value": "+26",
+     "unit": "km",
+     "detail": "282, and 256 last year",
+     "a": 0.068,
+     "b": 0.062
+    },
+    {
+     "label": "24 February",
+     "value": "+28",
+     "unit": "km",
+     "detail": "299, and 271 last year",
+     "a": 0.072,
+     "b": 0.065
+    },
+    {
+     "label": "27 February",
+     "value": "+33",
+     "unit": "km",
+     "detail": "316, and 283 last year",
+     "a": 0.076,
+     "b": 0.068
+    },
+    {
+     "label": "2 March",
+     "value": "+36",
+     "unit": "km",
+     "detail": "347, and 311 last year",
+     "a": 0.084,
+     "b": 0.075
+    },
+    {
+     "label": "5 March",
+     "value": "+38",
+     "unit": "km",
+     "detail": "362, and 324 last year",
+     "a": 0.087,
+     "b": 0.078
+    },
+    {
+     "label": "8 March",
+     "value": "+43",
+     "unit": "km",
+     "detail": "403, and 360 last year",
+     "a": 0.097,
+     "b": 0.087
+    },
+    {
+     "label": "11 March",
+     "value": "+49",
+     "unit": "km",
+     "detail": "420, and 371 last year",
+     "a": 0.101,
+     "b": 0.089
+    },
+    {
+     "label": "14 March",
+     "value": "+52",
+     "unit": "km",
+     "detail": "446, and 394 last year",
+     "a": 0.107,
+     "b": 0.095
+    },
+    {
+     "label": "17 March",
+     "value": "+55",
+     "unit": "km",
+     "detail": "480, and 425 last year",
+     "a": 0.116,
+     "b": 0.103
+    },
+    {
+     "label": "20 March",
+     "value": "+58",
+     "unit": "km",
+     "detail": "505, and 447 last year",
+     "a": 0.122,
+     "b": 0.108
+    },
+    {
+     "label": "23 March",
+     "value": "+35",
+     "unit": "km",
+     "detail": "523, and 488 last year",
+     "a": 0.126,
+     "b": 0.118
+    },
+    {
+     "label": "26 March",
+     "value": "+53",
+     "unit": "km",
+     "detail": "566, and 513 last year",
+     "a": 0.137,
+     "b": 0.124
+    },
+    {
+     "label": "29 March",
+     "value": "+56",
+     "unit": "km",
+     "detail": "587, and 531 last year",
+     "a": 0.141,
+     "b": 0.128
+    },
+    {
+     "label": "1 April",
+     "value": "+62",
+     "unit": "km",
+     "detail": "643, and 581 last year",
+     "a": 0.155,
+     "b": 0.14
+    },
+    {
+     "label": "4 April",
+     "value": "+63",
+     "unit": "km",
+     "detail": "660, and 597 last year",
+     "a": 0.159,
+     "b": 0.144
+    },
+    {
+     "label": "7 April",
+     "value": "+72",
+     "unit": "km",
+     "detail": "695, and 623 last year",
+     "a": 0.168,
+     "b": 0.15
+    },
+    {
+     "label": "10 April",
+     "value": "+78",
+     "unit": "km",
+     "detail": "743, and 665 last year",
+     "a": 0.179,
+     "b": 0.16
+    },
+    {
+     "label": "13 April",
+     "value": "+81",
+     "unit": "km",
+     "detail": "775, and 694 last year",
+     "a": 0.187,
+     "b": 0.167
+    },
+    {
+     "label": "16 April",
+     "value": "+88",
+     "unit": "km",
+     "detail": "837, and 749 last year",
+     "a": 0.202,
+     "b": 0.181
+    },
+    {
+     "label": "19 April",
+     "value": "+97",
+     "unit": "km",
+     "detail": "872, and 775 last year",
+     "a": 0.21,
+     "b": 0.187
+    },
+    {
+     "label": "22 April",
+     "value": "+100",
+     "unit": "km",
+     "detail": "899, and 799 last year",
+     "a": 0.217,
+     "b": 0.193
+    },
+    {
+     "label": "25 April",
+     "value": "+108",
+     "unit": "km",
+     "detail": "972, and 864 last year",
+     "a": 0.234,
+     "b": 0.208
+    },
+    {
+     "label": "28 April",
+     "value": "+111",
+     "unit": "km",
+     "detail": "995, and 884 last year",
+     "a": 0.24,
+     "b": 0.213
+    },
+    {
+     "label": "1 May",
+     "value": "+90",
+     "unit": "km",
+     "detail": "1,032, and 942 last year",
+     "a": 0.249,
+     "b": 0.227
+    },
+    {
+     "label": "4 May",
+     "value": "+128",
+     "unit": "km",
+     "detail": "1,092, and 964 last year",
+     "a": 0.263,
+     "b": 0.233
+    },
+    {
+     "label": "7 May",
+     "value": "+132",
+     "unit": "km",
+     "detail": "1,133, and 1,001 last year",
+     "a": 0.273,
+     "b": 0.241
+    },
+    {
+     "label": "10 May",
+     "value": "+140",
+     "unit": "km",
+     "detail": "1,209, and 1,069 last year",
+     "a": 0.292,
+     "b": 0.258
+    },
+    {
+     "label": "13 May",
+     "value": "+144",
+     "unit": "km",
+     "detail": "1,245, and 1,101 last year",
+     "a": 0.3,
+     "b": 0.265
+    },
+    {
+     "label": "16 May",
+     "value": "+155",
+     "unit": "km",
+     "detail": "1,278, and 1,123 last year",
+     "a": 0.308,
+     "b": 0.271
+    },
+    {
+     "label": "19 May",
+     "value": "+162",
+     "unit": "km",
+     "detail": "1,340, and 1,178 last year",
+     "a": 0.323,
+     "b": 0.284
+    },
+    {
+     "label": "22 May",
+     "value": "+164",
+     "unit": "km",
+     "detail": "1,367, and 1,203 last year",
+     "a": 0.33,
+     "b": 0.29
+    },
+    {
+     "label": "25 May",
+     "value": "+173",
+     "unit": "km",
+     "detail": "1,445, and 1,272 last year",
+     "a": 0.348,
+     "b": 0.307
+    },
+    {
+     "label": "28 May",
+     "value": "+158",
+     "unit": "km",
+     "detail": "1,475, and 1,317 last year",
+     "a": 0.356,
+     "b": 0.317
+    },
+    {
+     "label": "31 May",
+     "value": "+164",
+     "unit": "km",
+     "detail": "1,523, and 1,359 last year",
+     "a": 0.367,
+     "b": 0.328
+    },
+    {
+     "label": "3 June",
+     "value": "+170",
+     "unit": "km",
+     "detail": "1,582, and 1,412 last year",
+     "a": 0.382,
+     "b": 0.341
+    },
+    {
+     "label": "6 June",
+     "value": "+175",
+     "unit": "km",
+     "detail": "1,624, and 1,449 last year",
+     "a": 0.391,
+     "b": 0.349
+    },
+    {
+     "label": "9 June",
+     "value": "+135",
+     "unit": "km",
+     "detail": "1,653, and 1,518 last year",
+     "a": 0.399,
+     "b": 0.366
+    },
+    {
+     "label": "12 June",
+     "value": "+166",
+     "unit": "km",
+     "detail": "1,723, and 1,557 last year",
+     "a": 0.416,
+     "b": 0.375
+    },
+    {
+     "label": "15 June",
+     "value": "+170",
+     "unit": "km",
+     "detail": "1,755, and 1,585 last year",
+     "a": 0.423,
+     "b": 0.382
+    },
+    {
+     "label": "18 June",
+     "value": "+179",
+     "unit": "km",
+     "detail": "1,842, and 1,663 last year",
+     "a": 0.444,
+     "b": 0.401
+    },
+    {
+     "label": "21 June",
+     "value": "+182",
+     "unit": "km",
+     "detail": "1,867, and 1,685 last year",
+     "a": 0.45,
+     "b": 0.406
+    },
+    {
+     "label": "24 June",
+     "value": "+196",
+     "unit": "km",
+     "detail": "1,919, and 1,723 last year",
+     "a": 0.463,
+     "b": 0.415
+    },
+    {
+     "label": "27 June",
+     "value": "+203",
+     "unit": "km",
+     "detail": "1,985, and 1,782 last year",
+     "a": 0.479,
+     "b": 0.43
+    },
+    {
+     "label": "30 June",
+     "value": "+208",
+     "unit": "km",
+     "detail": "2,030, and 1,822 last year",
+     "a": 0.489,
+     "b": 0.439
+    },
+    {
+     "label": "3 July",
+     "value": "+216",
+     "unit": "km",
+     "detail": "2,112, and 1,896 last year",
+     "a": 0.509,
+     "b": 0.457
+    },
+    {
+     "label": "6 July",
+     "value": "+230",
+     "unit": "km",
+     "detail": "2,159, and 1,929 last year",
+     "a": 0.52,
+     "b": 0.465
+    },
+    {
+     "label": "9 July",
+     "value": "+233",
+     "unit": "km",
+     "detail": "2,193, and 1,960 last year",
+     "a": 0.529,
+     "b": 0.472
+    },
+    {
+     "label": "12 July",
+     "value": "+242",
+     "unit": "km",
+     "detail": "2,283, and 2,041 last year",
+     "a": 0.551,
+     "b": 0.492
+    },
+    {
+     "label": "15 July",
+     "value": "+245",
+     "unit": "km",
+     "detail": "2,310, and 2,065 last year",
+     "a": 0.557,
+     "b": 0.498
+    },
+    {
+     "label": "18 July",
+     "value": "+221",
+     "unit": "km",
+     "detail": "2,354, and 2,133 last year",
+     "a": 0.568,
+     "b": 0.514
+    },
+    {
+     "label": "21 July",
+     "value": "+265",
+     "unit": "km",
+     "detail": "2,423, and 2,158 last year",
+     "a": 0.584,
+     "b": 0.52
+    },
+    {
+     "label": "24 July",
+     "value": "+270",
+     "unit": "km",
+     "detail": "2,468, and 2,198 last year",
+     "a": 0.595,
+     "b": 0.53
+    },
+    {
+     "label": "27 July",
+     "value": "+279",
+     "unit": "km",
+     "detail": "2,551, and 2,272 last year",
+     "a": 0.615,
+     "b": 0.548
+    },
+    {
+     "label": "30 July",
+     "value": "+283",
+     "unit": "km",
+     "detail": "2,589, and 2,306 last year",
+     "a": 0.624,
+     "b": 0.556
+    },
+    {
+     "label": "2 August",
+     "value": "+294",
+     "unit": "km",
+     "detail": "2,623, and 2,329 last year",
+     "a": 0.632,
+     "b": 0.561
+    },
+    {
+     "label": "5 August",
+     "value": "+304",
+     "unit": "km",
+     "detail": "2,712, and 2,408 last year",
+     "a": 0.654,
+     "b": 0.581
+    },
+    {
+     "label": "8 August",
+     "value": "+307",
+     "unit": "km",
+     "detail": "2,739, and 2,432 last year",
+     "a": 0.66,
+     "b": 0.586
+    },
+    {
+     "label": "11 August",
+     "value": "+315",
+     "unit": "km",
+     "detail": "2,813, and 2,498 last year",
+     "a": 0.678,
+     "b": 0.602
+    },
+    {
+     "label": "14 August",
+     "value": "+300",
+     "unit": "km",
+     "detail": "2,840, and 2,540 last year",
+     "a": 0.685,
+     "b": 0.612
+    },
+    {
+     "label": "17 August",
+     "value": "+305",
+     "unit": "km",
+     "detail": "2,883, and 2,578 last year",
+     "a": 0.695,
+     "b": 0.622
+    },
+    {
+     "label": "20 August",
+     "value": "+313",
+     "unit": "km",
+     "detail": "2,961, and 2,648 last year",
+     "a": 0.714,
+     "b": 0.639
+    },
+    {
+     "label": "23 August",
+     "value": "+317",
+     "unit": "km",
+     "detail": "2,997, and 2,680 last year",
+     "a": 0.723,
+     "b": 0.646
+    },
+    {
+     "label": "26 August",
+     "value": "+284",
+     "unit": "km",
+     "detail": "3,021, and 2,737 last year",
+     "a": 0.728,
+     "b": 0.66
+    },
+    {
+     "label": "29 August",
+     "value": "+310",
+     "unit": "km",
+     "detail": "3,078, and 2,768 last year",
+     "a": 0.742,
+     "b": 0.668
+    },
+    {
+     "label": "1 September",
+     "value": "+311",
+     "unit": "km",
+     "detail": "3,102, and 2,791 last year",
+     "a": 0.748,
+     "b": 0.673
+    },
+    {
+     "label": "4 September",
+     "value": "+320",
+     "unit": "km",
+     "detail": "3,170, and 2,850 last year",
+     "a": 0.764,
+     "b": 0.687
+    },
+    {
+     "label": "7 September",
+     "value": "+323",
+     "unit": "km",
+     "detail": "3,211, and 2,888 last year",
+     "a": 0.774,
+     "b": 0.696
+    },
+    {
+     "label": "10 September",
+     "value": "+334",
+     "unit": "km",
+     "detail": "3,250, and 2,916 last year",
+     "a": 0.784,
+     "b": 0.703
+    },
+    {
+     "label": "13 September",
+     "value": "+338",
+     "unit": "km",
+     "detail": "3,296, and 2,958 last year",
+     "a": 0.795,
+     "b": 0.713
+    },
+    {
+     "label": "16 September",
+     "value": "+341",
+     "unit": "km",
+     "detail": "3,327, and 2,986 last year",
+     "a": 0.802,
+     "b": 0.72
+    },
+    {
+     "label": "19 September",
+     "value": "+348",
+     "unit": "km",
+     "detail": "3,383, and 3,035 last year",
+     "a": 0.816,
+     "b": 0.732
+    },
+    {
+     "label": "22 September",
+     "value": "+356",
+     "unit": "km",
+     "detail": "3,413, and 3,057 last year",
+     "a": 0.823,
+     "b": 0.737
+    },
+    {
+     "label": "25 September",
+     "value": "+359",
+     "unit": "km",
+     "detail": "3,435, and 3,076 last year",
+     "a": 0.828,
+     "b": 0.742
+    },
+    {
+     "label": "28 September",
+     "value": "+365",
+     "unit": "km",
+     "detail": "3,492, and 3,127 last year",
+     "a": 0.842,
+     "b": 0.754
+    },
+    {
+     "label": "1 October",
+     "value": "+367",
+     "unit": "km",
+     "detail": "3,508, and 3,141 last year",
+     "a": 0.846,
+     "b": 0.757
+    },
+    {
+     "label": "4 October",
+     "value": "+353",
+     "unit": "km",
+     "detail": "3,534, and 3,181 last year",
+     "a": 0.852,
+     "b": 0.767
+    },
+    {
+     "label": "7 October",
+     "value": "+378",
+     "unit": "km",
+     "detail": "3,573, and 3,195 last year",
+     "a": 0.862,
+     "b": 0.77
+    },
+    {
+     "label": "10 October",
+     "value": "+381",
+     "unit": "km",
+     "detail": "3,599, and 3,218 last year",
+     "a": 0.868,
+     "b": 0.776
+    },
+    {
+     "label": "13 October",
+     "value": "+386",
+     "unit": "km",
+     "detail": "3,644, and 3,258 last year",
+     "a": 0.879,
+     "b": 0.786
+    },
+    {
+     "label": "16 October",
+     "value": "+388",
+     "unit": "km",
+     "detail": "3,664, and 3,276 last year",
+     "a": 0.883,
+     "b": 0.79
+    },
+    {
+     "label": "19 October",
+     "value": "+394",
+     "unit": "km",
+     "detail": "3,682, and 3,288 last year",
+     "a": 0.888,
+     "b": 0.793
+    },
+    {
+     "label": "22 October",
+     "value": "+399",
+     "unit": "km",
+     "detail": "3,727, and 3,328 last year",
+     "a": 0.899,
+     "b": 0.803
+    },
+    {
+     "label": "25 October",
+     "value": "+400",
+     "unit": "km",
+     "detail": "3,740, and 3,340 last year",
+     "a": 0.902,
+     "b": 0.805
+    },
+    {
+     "label": "28 October",
+     "value": "+403",
+     "unit": "km",
+     "detail": "3,775, and 3,372 last year",
+     "a": 0.91,
+     "b": 0.813
+    },
+    {
+     "label": "31 October",
+     "value": "+397",
+     "unit": "km",
+     "detail": "3,788, and 3,391 last year",
+     "a": 0.913,
+     "b": 0.818
+    },
+    {
+     "label": "3 November",
+     "value": "+399",
+     "unit": "km",
+     "detail": "3,808, and 3,409 last year",
+     "a": 0.918,
+     "b": 0.822
+    },
+    {
+     "label": "6 November",
+     "value": "+402",
+     "unit": "km",
+     "detail": "3,843, and 3,441 last year",
+     "a": 0.927,
+     "b": 0.83
+    },
+    {
+     "label": "9 November",
+     "value": "+404",
+     "unit": "km",
+     "detail": "3,858, and 3,454 last year",
+     "a": 0.93,
+     "b": 0.833
+    },
+    {
+     "label": "12 November",
+     "value": "+390",
+     "unit": "km",
+     "detail": "3,869, and 3,479 last year",
+     "a": 0.933,
+     "b": 0.839
+    },
+    {
+     "label": "15 November",
+     "value": "+411",
+     "unit": "km",
+     "detail": "3,903, and 3,492 last year",
+     "a": 0.941,
+     "b": 0.842
+    },
+    {
+     "label": "18 November",
+     "value": "+412",
+     "unit": "km",
+     "detail": "3,913, and 3,501 last year",
+     "a": 0.944,
+     "b": 0.844
+    },
+    {
+     "label": "21 November",
+     "value": "+416",
+     "unit": "km",
+     "detail": "3,941, and 3,525 last year",
+     "a": 0.95,
+     "b": 0.85
+    },
+    {
+     "label": "24 November",
+     "value": "+417",
+     "unit": "km",
+     "detail": "3,958, and 3,541 last year",
+     "a": 0.954,
+     "b": 0.854
+    },
+    {
+     "label": "27 November",
+     "value": "+421",
+     "unit": "km",
+     "detail": "3,973, and 3,552 last year",
+     "a": 0.958,
+     "b": 0.856
+    },
+    {
+     "label": "30 November",
+     "value": "+424",
+     "unit": "km",
+     "detail": "4,000, and 3,576 last year",
+     "a": 0.964,
+     "b": 0.862
+    },
+    {
+     "label": "3 December",
+     "value": "+425",
+     "unit": "km",
+     "detail": "4,012, and 3,587 last year",
+     "a": 0.967,
+     "b": 0.865
+    },
+    {
+     "label": "6 December",
+     "value": "+428",
+     "unit": "km",
+     "detail": "4,034, and 3,606 last year",
+     "a": 0.973,
+     "b": 0.87
+    },
+    {
+     "label": "9 December",
+     "value": "+431",
+     "unit": "km",
+     "detail": "4,046, and 3,615 last year",
+     "a": 0.975,
+     "b": 0.872
+    },
+    {
+     "label": "12 December",
+     "value": "+432",
+     "unit": "km",
+     "detail": "4,054, and 3,622 last year",
+     "a": 0.977,
+     "b": 0.873
+    },
+    {
+     "label": "15 December",
+     "value": "+435",
+     "unit": "km",
+     "detail": "4,077, and 3,642 last year",
+     "a": 0.983,
+     "b": 0.878
+    },
+    {
+     "label": "18 December",
+     "value": "+436",
+     "unit": "km",
+     "detail": "4,091, and 3,655 last year",
+     "a": 0.986,
+     "b": 0.881
+    },
+    {
+     "label": "21 December",
+     "value": "+430",
+     "unit": "km",
+     "detail": "4,101, and 3,671 last year",
+     "a": 0.989,
+     "b": 0.885
+    },
+    {
+     "label": "24 December",
+     "value": "+441",
+     "unit": "km",
+     "detail": "4,117, and 3,676 last year",
+     "a": 0.993,
+     "b": 0.886
+    },
+    {
+     "label": "27 December",
+     "value": "+442",
+     "unit": "km",
+     "detail": "4,128, and 3,686 last year",
+     "a": 0.995,
+     "b": 0.889
+    },
+    {
+     "label": "Today",
+     "value": "+444",
+     "unit": "km",
+     "detail": "4,148, and 3,704 last year",
+     "a": 1,
+     "b": 0.893
+    }
+   ],
+   "ticks": [
+    {
+     "label": "Jan",
+     "at": 0
+    },
+    {
+     "label": "Apr",
+     "at": 0.248
+    },
+    {
+     "label": "Jul",
+     "at": 0.499
+    },
+    {
+     "label": "Oct",
+     "at": 0.752
+    }
+   ],
+   "choose": {
+    "label": "What to count",
+    "items": [
+     {
+      "id": "distance",
+      "label": "Distance"
+     },
+     {
+      "id": "time",
+      "label": "Time"
+     },
+     {
+      "id": "climb",
+      "label": "Climbing"
+     }
+    ],
+    "on": "distance"
+   }
+  },
+  {
+   "id": "efforts",
+   "k": "efforts",
+   "title": "Your best efforts",
+   "detail": "last six weeks",
+   "says": "Better than before at every length.",
+   "on": 4,
+   "choose": {
+    "label": "How far back",
+    "items": [
+     {
+      "id": "6w",
+      "label": "6 weeks"
+     },
+     {
+      "id": "3m",
+      "label": "3 months"
+     },
+     {
+      "id": "6m",
+      "label": "6 months"
+     },
+     {
+      "id": "12m",
+      "label": "A year"
+     }
+    ],
+    "on": "6w"
+   },
+   "items": [
+    {
+     "label": "5 s",
+     "value": "812 W",
+     "says": "5 seconds: 812 W, and 788 W before, 22 December",
+     "at": 0,
+     "part": 1,
+     "href": "/fitness/activities/itm_was8"
+    },
+    {
+     "label": "30 s",
+     "value": "520 W",
+     "says": "30 seconds: 520 W, and 504 W before, 22 December",
+     "at": 0.272,
+     "part": 0.483,
+     "href": "/fitness/activities/itm_was8"
+    },
+    {
+     "label": "1 m",
+     "value": "402 W",
+     "says": "1 minute: 402 W, and 390 W before, 11 December",
+     "at": 0.378,
+     "part": 0.274,
+     "href": "/fitness/activities/itm_was19"
+    },
+    {
+     "label": "5 m",
+     "value": "312 W",
+     "says": "5 minutes: 312 W, and 303 W before, 27 December",
+     "at": 0.622,
+     "part": 0.115,
+     "href": "/fitness/activities/itm_pass"
+    },
+    {
+     "label": "20 m",
+     "value": "268 W, new",
+     "says": "20 minutes: 268 W, and 260 W before, 27 December",
+     "at": 0.833,
+     "part": 0.037,
+     "fresh": true,
+     "href": "/fitness/activities/itm_pass"
+    },
+    {
+     "label": "1 h",
+     "value": "247 W",
+     "says": "An hour: 247 W, and 240 W before, 6 December",
+     "at": 1,
+     "part": 0,
+     "href": "/fitness/activities/itm_was24"
+    }
+   ]
+  },
+  {
+   "id": "fitness",
+   "k": "line",
+   "title": "Fitness",
+   "value": "46",
+   "detail": "Up 2 in six weeks, never more than 4 a week. Keep to your plan and it’s 48 by late January.",
+   "points": [
+    44.2,
+    44.4,
+    44.6,
+    44.8,
+    44.9,
+    44.9,
+    44.9,
+    44.9,
+    44.8,
+    44.7,
+    44.6,
+    44.4,
+    44.2,
+    43.9,
+    43.7,
+    43.4,
+    43.2,
+    42.9,
+    42.7,
+    42.4,
+    42.2,
+    42,
+    41.8,
+    41.7,
+    41.6,
+    41.5,
+    41.5,
+    41.5,
+    41.6,
+    41.7,
+    41.8,
+    42,
+    42.3,
+    42.6,
+    42.9,
+    43.3,
+    43.7,
+    44.1,
+    44.6,
+    45,
+    45.5,
+    46,
+    46.5,
+    47,
+    47.4,
+    47.9,
+    48.3,
+    48.7,
+    49.1,
+    49.4,
+    49.7,
+    50,
+    50.2,
+    50.3,
+    50.4,
+    50.5,
+    50.5,
+    50.5,
+    50.4,
+    50.3,
+    50.2,
+    50,
+    49.8,
+    49.6,
+    49.3,
+    49.1,
+    48.8,
+    48.6,
+    48.3,
+    48.1
+   ],
+   "says": "46, nothing that day. Up 2 in six weeks, never more than 4 a week. Keep to your plan and it’s 48 by late January.",
+   "ends": [
+    "19 November",
+    "27 January"
+   ],
+   "ahead": 42
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "FTP",
+     "value": "250 W"
+    },
+    {
+     "label": "power for your weight",
+     "value": "3.9 W/kg"
+    },
+    {
+     "label": "an average week",
+     "value": "75 min"
+    },
+    {
+     "label": "form: steady",
+     "value": "−3"
+    }
+   ]
+  },
+  {
+   "id": "says",
+   "k": "list",
+   "rows": [
+    {
+     "id": "You’re getting fitter",
+     "title": "You’re getting fitter",
+     "detail": "Up 5 in four weeks, at a pace you can keep.",
+     "glyph": "check"
+    }
+   ],
+   "title": "What stands out"
+  },
+  {
+   "id": "days",
+   "k": "squares",
+   "title": "Every day",
+   "detail": "You’ve trained on 101 of 178 days. Mondays most of all.",
+   "says": "Every day for 26 weeks. You’ve trained on 101 of 178 days. Mondays most of all.",
+   "weeks": [
+    [
+     {
+      "level": 4,
+      "says": "6 July: load 61"
+     },
+     {
+      "level": 0,
+      "says": "7 July: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "8 July: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "9 July: load 82"
+     },
+     {
+      "level": 7,
+      "says": "10 July: load 119"
+     },
+     {
+      "level": 0,
+      "says": "11 July: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "12 July: load 103"
+     }
+    ],
+    [
+     {
+      "level": 3,
+      "says": "13 July: load 50"
+     },
+     {
+      "level": 0,
+      "says": "14 July: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "15 July: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "16 July: load 71"
+     },
+     {
+      "level": 7,
+      "says": "17 July: load 108"
+     },
+     {
+      "level": 0,
+      "says": "18 July: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "19 July: load 92"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "20 July: load 129"
+     },
+     {
+      "level": 0,
+      "says": "21 July: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "22 July: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "23 July: load 60"
+     },
+     {
+      "level": 6,
+      "says": "24 July: load 97"
+     },
+     {
+      "level": 0,
+      "says": "25 July: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "26 July: load 81"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "27 July: load 118"
+     },
+     {
+      "level": 0,
+      "says": "28 July: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "29 July: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "30 July: load 49"
+     },
+     {
+      "level": 5,
+      "says": "31 July: load 86"
+     },
+     {
+      "level": 0,
+      "says": "1 August: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "2 August: load 70"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "3 August: load 107"
+     },
+     {
+      "level": 0,
+      "says": "4 August: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "5 August: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "6 August: load 128"
+     },
+     {
+      "level": 5,
+      "says": "7 August: load 75"
+     },
+     {
+      "level": 0,
+      "says": "8 August: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "9 August: load 59"
+     }
+    ],
+    [
+     {
+      "level": 6,
+      "says": "10 August: load 96"
+     },
+     {
+      "level": 0,
+      "says": "11 August: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "12 August: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "13 August: load 117"
+     },
+     {
+      "level": 4,
+      "says": "14 August: load 64"
+     },
+     {
+      "level": 0,
+      "says": "15 August: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "16 August: load 48"
+     }
+    ],
+    [
+     {
+      "level": 5,
+      "says": "17 August: load 85"
+     },
+     {
+      "level": 0,
+      "says": "18 August: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "19 August: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "20 August: load 106"
+     },
+     {
+      "level": 4,
+      "says": "21 August: load 53"
+     },
+     {
+      "level": 0,
+      "says": "22 August: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "23 August: load 127"
+     }
+    ],
+    [
+     {
+      "level": 5,
+      "says": "24 August: load 74"
+     },
+     {
+      "level": 0,
+      "says": "25 August: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "26 August: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "27 August: load 95"
+     },
+     {
+      "level": 3,
+      "says": "28 August: load 42"
+     },
+     {
+      "level": 0,
+      "says": "29 August: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "30 August: load 116"
+     }
+    ],
+    [
+     {
+      "level": 4,
+      "says": "31 August: load 63"
+     },
+     {
+      "level": 0,
+      "says": "1 September: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "2 September: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "3 September: load 84"
+     },
+     {
+      "level": 7,
+      "says": "4 September: load 121"
+     },
+     {
+      "level": 0,
+      "says": "5 September: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "6 September: load 105"
+     }
+    ],
+    [
+     {
+      "level": 3,
+      "says": "7 September: load 52"
+     },
+     {
+      "level": 0,
+      "says": "8 September: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "9 September: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "10 September: load 73"
+     },
+     {
+      "level": 7,
+      "says": "11 September: load 110"
+     },
+     {
+      "level": 0,
+      "says": "12 September: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "13 September: load 94"
+     }
+    ],
+    [
+     {
+      "level": 3,
+      "says": "14 September: load 41"
+     },
+     {
+      "level": 0,
+      "says": "15 September: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "16 September: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "17 September: load 62"
+     },
+     {
+      "level": 6,
+      "says": "18 September: load 99"
+     },
+     {
+      "level": 0,
+      "says": "19 September: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "20 September: load 83"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "21 September: load 120"
+     },
+     {
+      "level": 0,
+      "says": "22 September: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "23 September: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "24 September: load 51"
+     },
+     {
+      "level": 6,
+      "says": "25 September: load 88"
+     },
+     {
+      "level": 0,
+      "says": "26 September: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "27 September: load 72"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "28 September: load 109"
+     },
+     {
+      "level": 0,
+      "says": "29 September: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "30 September: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "1 October: load 40"
+     },
+     {
+      "level": 5,
+      "says": "2 October: load 77"
+     },
+     {
+      "level": 0,
+      "says": "3 October: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "4 October: load 61"
+     }
+    ],
+    [
+     {
+      "level": 6,
+      "says": "5 October: load 98"
+     },
+     {
+      "level": 0,
+      "says": "6 October: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "7 October: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "8 October: load 119"
+     },
+     {
+      "level": 4,
+      "says": "9 October: load 66"
+     },
+     {
+      "level": 0,
+      "says": "10 October: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "11 October: load 50"
+     }
+    ],
+    [
+     {
+      "level": 5,
+      "says": "12 October: load 87"
+     },
+     {
+      "level": 0,
+      "says": "13 October: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "14 October: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "15 October: load 108"
+     },
+     {
+      "level": 4,
+      "says": "16 October: load 55"
+     },
+     {
+      "level": 0,
+      "says": "17 October: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "18 October: load 129"
+     }
+    ],
+    [
+     {
+      "level": 5,
+      "says": "19 October: load 76"
+     },
+     {
+      "level": 0,
+      "says": "20 October: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "21 October: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "22 October: load 97"
+     },
+     {
+      "level": 3,
+      "says": "23 October: load 44"
+     },
+     {
+      "level": 0,
+      "says": "24 October: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "25 October: load 118"
+     }
+    ],
+    [
+     {
+      "level": 4,
+      "says": "26 October: load 65"
+     },
+     {
+      "level": 0,
+      "says": "27 October: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "28 October: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "29 October: load 86"
+     },
+     {
+      "level": 7,
+      "says": "30 October: load 123"
+     },
+     {
+      "level": 0,
+      "says": "31 October: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "1 November: load 107"
+     }
+    ],
+    [
+     {
+      "level": 4,
+      "says": "2 November: load 54"
+     },
+     {
+      "level": 0,
+      "says": "3 November: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "4 November: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "5 November: load 75"
+     },
+     {
+      "level": 7,
+      "says": "6 November: load 112"
+     },
+     {
+      "level": 0,
+      "says": "7 November: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "8 November: load 96"
+     }
+    ],
+    [
+     {
+      "level": 3,
+      "says": "9 November: load 43"
+     },
+     {
+      "level": 0,
+      "says": "10 November: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "11 November: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "12 November: load 64"
+     },
+     {
+      "level": 6,
+      "says": "13 November: load 101"
+     },
+     {
+      "level": 0,
+      "says": "14 November: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "15 November: load 85"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "16 November: load 122"
+     },
+     {
+      "level": 0,
+      "says": "17 November: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "18 November: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "19 November: load 53"
+     },
+     {
+      "level": 6,
+      "says": "20 November: load 90"
+     },
+     {
+      "level": 0,
+      "says": "21 November: nothing recorded"
+     },
+     {
+      "level": 5,
+      "says": "22 November: load 74"
+     }
+    ],
+    [
+     {
+      "level": 7,
+      "says": "23 November: load 111"
+     },
+     {
+      "level": 0,
+      "says": "24 November: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "25 November: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "26 November: load 42"
+     },
+     {
+      "level": 5,
+      "says": "27 November: load 79"
+     },
+     {
+      "level": 0,
+      "says": "28 November: nothing recorded"
+     },
+     {
+      "level": 4,
+      "says": "29 November: load 63"
+     }
+    ],
+    [
+     {
+      "level": 6,
+      "says": "30 November: load 100"
+     },
+     {
+      "level": 0,
+      "says": "1 December: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "2 December: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "3 December: load 121"
+     },
+     {
+      "level": 4,
+      "says": "4 December: load 68"
+     },
+     {
+      "level": 0,
+      "says": "5 December: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "6 December: load 52"
+     }
+    ],
+    [
+     {
+      "level": 6,
+      "says": "7 December: load 89"
+     },
+     {
+      "level": 0,
+      "says": "8 December: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "9 December: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "10 December: load 110"
+     },
+     {
+      "level": 4,
+      "says": "11 December: load 57"
+     },
+     {
+      "level": 0,
+      "says": "12 December: nothing recorded"
+     },
+     {
+      "level": 3,
+      "says": "13 December: load 41"
+     }
+    ],
+    [
+     {
+      "level": 5,
+      "says": "14 December: load 78"
+     },
+     {
+      "level": 0,
+      "says": "15 December: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "16 December: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "17 December: load 99"
+     },
+     {
+      "level": 3,
+      "says": "18 December: load 46"
+     },
+     {
+      "level": 0,
+      "says": "19 December: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "20 December: load 120"
+     }
+    ],
+    [
+     {
+      "level": 4,
+      "says": "21 December: load 67"
+     },
+     {
+      "level": 0,
+      "says": "22 December: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "23 December: nothing recorded"
+     },
+     {
+      "level": 6,
+      "says": "24 December: load 88"
+     },
+     {
+      "level": 7,
+      "says": "25 December: load 125"
+     },
+     {
+      "level": 0,
+      "says": "26 December: nothing recorded"
+     },
+     {
+      "level": 7,
+      "says": "27 December: load 109"
+     }
+    ],
+    [
+     {
+      "level": 4,
+      "says": "28 December: load 56"
+     },
+     {
+      "level": 0,
+      "says": "Yesterday: nothing recorded"
+     },
+     {
+      "level": 0,
+      "says": "Today: nothing recorded"
+     }
+    ]
+   ],
+   "ticks": [
+    "",
+    "",
+    "",
+    "",
+    "Aug",
+    "",
+    "",
+    "",
+    "",
+    "Sep",
+    "",
+    "",
+    "",
+    "Oct",
+    "",
+    "",
+    "",
+    "Nov",
+    "",
+    "",
+    "",
+    "",
+    "Dec",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": "nights",
+   "k": "dots",
+   "title": "Heart rate variability",
+   "value": "55 ms",
+   "detail": "55 ms last time, within your usual 49 to 63.",
+   "says": "Heart rate variability. 55 ms last time, within your usual 49 to 63.",
+   "low": 0.115,
+   "high": 0.833,
+   "href": "/fitness/progress/heart",
+   "items": [
+    {
+     "label": "10 December",
+     "value": "50 ms",
+     "part": 0.167
+    },
+    {
+     "label": "11 December",
+     "value": "57 ms",
+     "part": 0.526
+    },
+    {
+     "label": "12 December",
+     "value": "64 ms",
+     "part": 0.885
+    },
+    {
+     "label": "13 December",
+     "value": "56 ms",
+     "part": 0.474
+    },
+    {
+     "label": "14 December",
+     "value": "63 ms",
+     "part": 0.833
+    },
+    {
+     "label": "15 December",
+     "value": "55 ms",
+     "part": 0.423
+    },
+    {
+     "label": "16 December",
+     "value": "62 ms",
+     "part": 0.782
+    },
+    {
+     "label": "17 December",
+     "value": "54 ms",
+     "part": 0.372
+    },
+    {
+     "label": "18 December",
+     "value": "61 ms",
+     "part": 0.731
+    },
+    {
+     "label": "19 December",
+     "value": "53 ms",
+     "part": 0.321
+    },
+    {
+     "label": "20 December",
+     "value": "60 ms",
+     "part": 0.679
+    },
+    {
+     "label": "21 December",
+     "value": "52 ms",
+     "part": 0.269
+    },
+    {
+     "label": "22 December",
+     "value": "59 ms",
+     "part": 0.628
+    },
+    {
+     "label": "23 December",
+     "value": "51 ms",
+     "part": 0.218
+    },
+    {
+     "label": "24 December",
+     "value": "58 ms",
+     "part": 0.577
+    },
+    {
+     "label": "25 December",
+     "value": "50 ms",
+     "part": 0.167
+    },
+    {
+     "label": "26 December",
+     "value": "57 ms",
+     "part": 0.526
+    },
+    {
+     "label": "27 December",
+     "value": "64 ms",
+     "part": 0.885
+    },
+    {
+     "label": "28 December",
+     "value": "56 ms",
+     "part": 0.474
+    },
+    {
+     "label": "Yesterday",
+     "value": "63 ms",
+     "part": 0.833
+    },
+    {
+     "label": "Today",
+     "value": "55 ms",
+     "part": 0.423,
+     "on": true
+    }
+   ]
+  },
+  {
+   "id": "nights:by",
+   "k": "choose",
+   "label": "What to show of your nights",
+   "items": [
+    {
+     "id": "minutes",
+     "label": "Sleep"
+    },
+    {
+     "id": "rest",
+     "label": "Heart rate"
+    },
+    {
+     "id": "hrv",
+     "label": "Variability"
+    }
+   ],
+   "on": "hrv"
+  },
+  {
+   "id": "doors",
+   "k": "list",
+   "rows": [
+    {
+     "id": "/fitness/progress/power",
+     "title": "Power",
+     "detail": "About 245 W for an hour",
+     "href": "/fitness/progress/power",
+     "glyph": "fitness"
+    },
+    {
+     "id": "/fitness/progress/power?show=records",
+     "title": "Records",
+     "detail": "268 W for 20 minutes, 27 December",
+     "href": "/fitness/progress/power?show=records",
+     "glyph": "flag"
+    },
+    {
+     "id": "/fitness/progress/heart",
+     "title": "Heart",
+     "detail": "How it beats through the day and night, and what that says of today",
+     "href": "/fitness/progress/heart",
+     "glyph": "heart"
+    },
+    {
+     "id": "/fitness/progress/training",
+     "title": "Training",
+     "detail": "Nine weeks in a row with two or more in each",
+     "href": "/fitness/progress/training",
+     "glyph": "list"
+    },
+    {
+     "id": "/fitness/progress/engine",
+     "title": "Engine",
+     "detail": "FTP 250 W, and what’s behind it",
+     "href": "/fitness/progress/engine",
+     "glyph": "gauge"
+    },
+    {
+     "id": "/fitness/progress/explore",
+     "title": "Explore",
+     "detail": "Any figure by week or month, and how two go together",
+     "href": "/fitness/progress/explore",
+     "glyph": "search"
+    },
+    {
+     "id": "/fitness/progress/year/2026",
+     "title": "Year in review",
+     "detail": "2026 so far, and a picture of it to share",
+     "href": "/fitness/progress/year/2026",
+     "glyph": "calendar"
+    }
+   ],
+   "title": "Look closer"
+  }
+ ]
+}

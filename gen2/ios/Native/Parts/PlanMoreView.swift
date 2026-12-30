@@ -7,7 +7,10 @@ struct PlanMoreView: View {
 
   var body: some View {
     switch part {
-    case .skyline(let p): Text(p.says)
+    case .skyline(let p): PlanSkyline(part: p, id: id)
+    case .weeks(let p): PlanWeeksView(part: p, id: id)
+    case .shelf(let p): WorkoutShelf(part: p, id: id)
+    case .steps(let p): WorkoutSteps(part: p)
     }
   }
 }

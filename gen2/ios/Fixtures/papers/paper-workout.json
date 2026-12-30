@@ -1,0 +1,213 @@
+{
+ "at": "/fitness/workouts/wko_fells",
+ "title": "Fells rehearsal",
+ "says": "Long climbs with little between them, as the race has.",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/workouts",
+  "label": "Workouts"
+ },
+ "acts": [
+  {
+   "id": "send",
+   "label": "Send it",
+   "glyph": "share"
+  },
+  {
+   "id": "today",
+   "label": "Do it today",
+   "glyph": "calendar",
+   "sure": {
+    "title": "“Three by twelve” is on for today",
+    "detail": "This takes its place. You can undo it.",
+    "label": "Do this instead"
+   }
+  },
+  {
+   "id": "copy",
+   "label": "Copy and change",
+   "glyph": "edit",
+   "href": "/fitness/workouts/new?from=wko_fells"
+  },
+  {
+   "id": "change",
+   "label": "Change",
+   "glyph": "edit",
+   "href": "/fitness/workouts/new?change=wko_fells"
+  },
+  {
+   "id": "delete",
+   "label": "Delete",
+   "glyph": "bin",
+   "kind": "danger"
+  }
+ ],
+ "parts": [
+  {
+   "id": "shape",
+   "k": "blocks",
+   "says": "Fells rehearsal. Threshold at its hardest, for 40 min.",
+   "items": [
+    {
+     "wide": 15,
+     "high": 0.69,
+     "zone": 2,
+     "label": "Endurance, 15 min, 156 W"
+    },
+    {
+     "wide": 10,
+     "high": 1,
+     "zone": 4,
+     "label": "Threshold, 10 min, 227 W"
+    },
+    {
+     "wide": 3,
+     "high": 0.55,
+     "zone": 1,
+     "label": "Recovery, 3 min, 125 W"
+    },
+    {
+     "wide": 10,
+     "high": 1,
+     "zone": 4,
+     "label": "Threshold, 10 min, 227 W"
+    },
+    {
+     "wide": 3,
+     "high": 0.55,
+     "zone": 1,
+     "label": "Recovery, 3 min, 125 W"
+    },
+    {
+     "wide": 10,
+     "high": 1,
+     "zone": 4,
+     "label": "Threshold, 10 min, 227 W"
+    },
+    {
+     "wide": 3,
+     "high": 0.55,
+     "zone": 1,
+     "label": "Recovery, 3 min, 125 W"
+    },
+    {
+     "wide": 10,
+     "high": 1,
+     "zone": 4,
+     "label": "Threshold, 10 min, 227 W"
+    },
+    {
+     "wide": 3,
+     "high": 0.55,
+     "zone": 1,
+     "label": "Recovery, 3 min, 125 W"
+    },
+    {
+     "wide": 8,
+     "high": 0.55,
+     "zone": 1,
+     "label": "Recovery, 8 min, 125 W"
+    }
+   ]
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "About",
+     "value": "1 h 15"
+    },
+    {
+     "label": "Load",
+     "value": "81"
+    },
+    {
+     "label": "Hard",
+     "value": "40 min"
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "k": "steps",
+   "groups": [
+    {
+     "rows": [
+      {
+       "name": "Warm up",
+       "long": "15 min",
+       "end": "125 to 188 W",
+       "detail": "Recovery to Tempo, 50 to 75% of FTP. Spin up gradually. Nothing hard yet.",
+       "zone": 2
+      }
+     ]
+    },
+    {
+     "times": "4 times, 52 min in all",
+     "rows": [
+      {
+       "name": "Hard",
+       "long": "10 min",
+       "end": "220 to 235 W",
+       "detail": "Tempo to Threshold, 88 to 94% of FTP, 75 to 90 rpm. Hard but steady: a few words at a time.",
+       "zone": 4
+      },
+      {
+       "name": "Easy",
+       "long": "3 min",
+       "end": "125 W",
+       "detail": "Recovery, 50% of FTP. Spin easy and let your breathing settle.",
+       "zone": 1
+      }
+     ]
+    },
+    {
+     "rows": [
+      {
+       "name": "Cool down",
+       "long": "8 min",
+       "end": "150 to 100 W",
+       "detail": "Endurance to Recovery, 60 to 40% of FTP. Ease right off and spin the legs out.",
+       "zone": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "start",
+     "label": "Start",
+     "kind": "go",
+     "glyph": "play",
+     "sure": {
+      "title": "“Three by twelve” is on for today",
+      "detail": "This takes its place. You can undo it.",
+      "label": "Do this instead"
+     }
+    },
+    {
+     "id": "astra",
+     "label": "Ride it in Astra",
+     "glyph": "bike",
+     "small": true,
+     "sure": {
+      "title": "“Three by twelve” is on for today",
+      "detail": "This takes its place. You can undo it.",
+      "label": "Do this instead"
+     }
+    },
+    {
+     "id": "day",
+     "label": "Another day",
+     "glyph": "calendar",
+     "small": true
+    }
+   ]
+  }
+ ]
+}
