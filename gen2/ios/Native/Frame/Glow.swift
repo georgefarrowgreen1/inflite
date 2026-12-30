@@ -61,8 +61,16 @@ enum Glow {
     "people": green, "chat": green, "phone": green, "money": green, "route": green, "share": green, "trip": violet, "image": violet, "video": violet, "astra": violet, "bird": violet, "emoji": violet,
     "fitness": warm, "bike": warm, "shoes": warm, "lap": warm, "record": warm, "play": warm, "heart": pink, "doctor": pink, "ill": pink, "plaster": pink,
   ]
-  /// These are pictures of what they mean already, so they’re drawn as they are and not on a tile.
-  static let plain: Set<String> = ["sun", "cloud", "rain", "snow", "storm", "fog", "wind", "moon", "part"]
+  /// The sky behind a picture of the weather. A cloud’s white and so is a moon, so neither’s ever drawn straight on a card.
+  static func sky(_ glyph: String) -> (Color, Color)? {
+    switch glyph {
+    case "sun", "part": (hex(0x4f9be0), hex(0x2f6fc0))
+    case "cloud", "fog", "wind", "snow": (hex(0x7f98b8), hex(0x566f92))
+    case "rain", "storm": (hex(0x5d7396), hex(0x394d70))
+    case "moon": (hex(0x4b5596), hex(0x272d5c))
+    default: nil
+    }
+  }
 
   private static let faces: [(UInt32, UInt32)] = [
     (0xf09a45, 0xd9484f), (0x4aa5cf, 0x2a63c4), (0xe582b4, 0x7a55c9), (0x4bbd8c, 0x16776a), (0xee6f8b, 0xa93a86), (0x7c93ee, 0x4a4fc0), (0xe0a53a, 0xb05f14), (0x45b0b5, 0x1d6a92),
@@ -75,7 +83,7 @@ enum Glow {
   }
 }
 
-/// A glyph on its own colour, at the start of a row. The weather’s are drawn as they are.
+/// A glyph on its own colour, at the start of a row. The weather’s are pictures, on their own sky.
 struct GlyphTile: View {
   private let glyph: String
   private let isLate: Bool
@@ -89,16 +97,16 @@ struct GlyphTile: View {
 
   var body: some View {
     let across = min(size, 52)
-    if Glow.plain.contains(glyph) {
-      Image(systemName: Glyph.symbol(glyph) + (glyph == "wind" ? "" : ".fill")).symbolRenderingMode(.multicolor).font(.system(size: across * 0.66)).frame(width: across, height: across).accessibilityHidden(true)
-    } else {
-      let two = isLate ? (Glow.hex(0xee5b62), Glow.hex(0xc4333d)) : Glow.pair(glyph)
-      Image(systemName: Glyph.symbol(glyph))
-        .font(.system(size: across * 0.5, weight: .semibold))
-        .foregroundStyle(.white)
-        .frame(width: across, height: across)
-        .background(LinearGradient(colors: [two.0, two.1], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: across * 0.29, style: .continuous))
-        .accessibilityHidden(true)
-    }
+    let sky = isLate ? nil : Glow.sky(glyph)
+    let two = sky ?? (isLate ? (Glow.hex(0xee5b62), Glow.hex(0xc4333d)) : Glow.pair(glyph))
+    // (there’s no filled wind)
+    let isPicture = sky != nil && glyph != "wind"
+    Image(systemName: Glyph.symbol(glyph) + (isPicture ? ".fill" : ""))
+      .symbolRenderingMode(isPicture ? .multicolor : .monochrome)
+      .font(.system(size: across * 0.5, weight: .semibold))
+      .foregroundStyle(.white)
+      .frame(width: across, height: across)
+      .background(LinearGradient(colors: [two.0, two.1], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: across * 0.29, style: .continuous))
+      .accessibilityHidden(true)
   }
 }
