@@ -1,0 +1,87 @@
+// What the app's Library begins with (rooms.tsx): the one thing that wants doing said first, then Mail, Money and what's kept, each with what's in it on the page. Nothing here is
+// made up or worked out twice: a letter's line is the inbox's own (./mail-paper.ts), what's left of the month is Money's, and whatever isn't known isn't there. Pure.
+import { glyphOf, hrefOf } from '../parts/kinds.ts';
+import { plain, shortName, type Row as Letter } from '../parts/mail.ts';
+import { proved } from '../parts/talk.ts';
+import { addActs } from './add-acts.ts';
+import { list, upTo } from './bits.ts';
+import { SEALED, type Kept } from './library-paper.ts';
+import { letterRow, type LineIn } from './mail-paper.ts';
+import type { Act, Face, Paper, Part } from './paper.ts';
+import type { Due, PostRow } from './parts-rooms.ts';
+
+const MAY = 14 * 864e5, FRESH = 3, SEEN = 2, BILLS = 3, NOTES = 3, LISTS = 2, TICKS = 5, TRIPS = 3, SHEETS = 10;
+const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${upTo(t, n - 1).trimEnd()}…` : t; };
+/** Whether a letter's one that might be waiting for them: somebody the guard has nothing against, lately, with a question in it. */
+export const mayAsk = (r: Letter, now: number): boolean => !r.wary && !r.stranger && !r.news && proved(r) && !r.labels.includes('Unverified') && Date.parse(r.at) > now - MAY && /\?/.test(`${r.subject} ${r.preview}`);
+/** The question in it, in their own words: the last one, where there are several. */
+export function questionIn(words: string): string { const all = words.replace(/\s+/g, ' ').match(/[^.!?]*\?/g) ?? []; return clip(plain(all.at(-1) ?? '').replace(/^[\s,–-]+/, ''), 160); }
+/** What's known of the day it asks about, on one line: “You’re free, and it’s dry until two”. */
+export function thenSaid(says: string, dry: string | null): string { const s = says.replace(/\.$/, ''); return !dry ? s : /^rain from/.test(dry) ? `${s}, with ${dry}` : dry === 'rain then' ? `${s}, but it’s rain then` : `${s}, and it’s ${dry}`; }
+
+/** The month so far: what was left at the end of each day, and where the bills still to come leave it. Between the least and the most of all of those, and nothing. */
+export function monthLine(o: { days: { on: string; value: number }[]; bills: { day: string; amount: number }[]; long: number; month: string }): { parts: number[]; last: number; zero?: number; at: (day: string) => number | undefined } | null {
+  if (o.days.length < 2) return null; const left = o.days.at(-1)!.value, last = left + o.bills.filter((b) => b.day.startsWith(o.month)).reduce((n, b) => n + b.amount, 0), all = [...o.days.map((d) => d.value), last, 0], low = Math.min(...all), tall = Math.max(...all) - low || 1, of = (v: number) => Math.round((v - low) / tall * 1000) / 1000;
+  return { parts: o.days.map((d) => of(d.value)), last: of(last), ...(low < 0 ? { zero: of(0) } : {}), at: (day) => !day.startsWith(o.month) || o.long < 2 ? undefined : Math.round((Number(day.slice(8)) - 1) / (o.long - 1) * 1000) / 1000 };
+}
+
+export interface Asking { row: Letter; says: string; then?: string; acts: Act[] }
+export interface PostIn extends LineIn { rows: Letter[]; ask: Asking | null; unread: number }
+export interface PurseIn { value: string; over: boolean; says?: string; days: { label: string; value: string; part: number }[]; last?: number; long: number; zero?: number; bills: Due[]; /** the soonest thing to pay, where it's by tomorrow */ soon?: { title: string; when: 'late' | 'today' | 'tomorrow' } }
+export interface AList { id: string; title: string; space: string; items: { id: string; text: string; done: boolean }[]; /** ticked while they've been here, so it stays where it was */ held: ReadonlySet<string> }
+export interface RoomsIn {
+  /** undefined: Mail isn't theirs. Null: not known yet */ post: PostIn | null | undefined; purse: PurseIn | null; /** Money's hidden from them, or not theirs */ noMoney?: boolean;
+  /** newest first: which sort comes before which */ all: Kept[]; pinned: Kept[]; files: Kept[]; notes: Kept[]; lists: Kept[]; trips: Kept[]; checks: ReadonlyMap<string, AList>; looks: ReadonlyMap<string, { pic?: string; when?: string }>;
+  opened: ReadonlyMap<string, { title: string; gist?: string }>; may: (space: string) => boolean; guest: boolean; /** what the page has to say before any of it */ notes0: Part[]; ready: boolean;
+}
+const KINDS = { files: ['Files', 'file', 'file'], notes: ['Notes', 'note', 'note'], lists: ['Lists', 'list', 'list'], trips: ['Trips', 'trip', 'trip'] } as const;
+type Sort = keyof typeof KINDS;
+const hrefFor = (s: Sort) => `/library?kind=${KINDS[s][2]}`;
+const sortOf = (x: Kept): Sort | null => x.type === 'trip' ? 'trips' : x.kind === 'note' ? 'notes' : x.kind === 'list' ? 'lists' : x.kind === 'file' ? 'files' : null;
+/** Which sorts come first: whatever was changed last is nearest. */
+export function sortsIn(all: Kept[]): Sort[] { const seen = new Set<Sort>(); for (const x of all) { const s = sortOf(x); if (s) seen.add(s); } for (const s of Object.keys(KINDS) as Sort[]) seen.add(s); return [...seen]; }
+
+function headline(o: RoomsIn): string {
+  const p = o.post, soon = o.purse?.soon; if (p?.ask) return `${clip(shortName({ name: p.ask.row.from, address: p.ask.row.address }), 24)} needs an answer`;
+  if (soon) return `${clip(soon.title, 28)} is ${soon.when === 'late' ? 'late' : `due ${soon.when}`}`;
+  if (p?.unread) { const one = p.unread === 1 && p.rows.find((r) => r.unread); return one && proved(one) && !one.wary && !one.from.includes('@') ? `${clip(shortName({ name: one.from, address: one.address }), 24)} has written` : p.unread === 1 ? 'One new letter' : `${p.unread.toLocaleString('en-GB')} new letters`; }
+  return o.ready ? 'All quiet' : 'Library';
+}
+function postRow(r: Letter, o: PostIn): PostRow {
+  const x = letterRow(r, { ...o, flow: true }), [first = '', marks = ''] = (x.detail ?? '').split('\n'), face: Face = x.face ?? { id: r.id, name: '?' };
+  // (what's wrong with it is said first there, and it's said here too)
+  return { id: `post:${r.id}`, face, name: x.title, says: r.wary || r.stranger ? [first, marks].filter(Boolean).join(', ') : first, time: x.end ?? '', href: x.href!, ...(r.unread ? { fresh: true } : {}), acts: [x.right, x.left].filter((a): a is Act => !!a) };
+}
+function postOf(p: PostIn): Part[] {
+  const rest = p.rows.filter((r) => r.id !== p.ask?.row.id), fresh = rest.filter((r) => r.unread), shown = fresh.length ? fresh.slice(0, FRESH) : p.ask ? [] : rest.slice(0, SEEN); if (!p.ask && !shown.length) return [];
+  const ask = p.ask && postRow(p.ask.row, p), more = p.unread > shown.length + (p.ask ? 1 : 0);
+  return [{ id: 'mail', k: 'post', title: 'Mail', href: '/mail', ...(more ? { end: `${p.unread.toLocaleString('en-GB')} new` } : !p.unread && !p.ask ? { end: 'Nothing new' } : {}), ...(ask ? { ask: { id: ask.id, face: ask.face, name: ask.name, time: ask.time, says: p.ask!.says, ...(p.ask!.then ? { then: p.ask!.then } : {}), href: ask.href, acts: p.ask!.acts } } : {}), rows: shown.map((r) => postRow(r, p)) }];
+}
+const purseOf = (m: PurseIn): Part => ({ id: 'money', k: 'purse', title: 'Money', href: '/money', value: m.value, says: m.says ?? (m.over ? 'more out than in' : 'left this month'), about: `${m.value} ${m.says ?? (m.over ? 'more out than in so far this month' : 'left this month')}`, days: m.days, long: m.long, ...(m.last === undefined ? {} : { last: m.last }), ...(m.zero === undefined ? {} : { zero: m.zero }), bills: m.bills.slice(0, BILLS) });
+const named = (x: Kept, o: RoomsIn) => x.sealed ? o.opened.get(x.id)?.title || SEALED : x.title || 'Untitled';
+const jot = (x: Kept, o: RoomsIn) => { const says = x.sealed ? o.opened.get(x.id)?.gist || 'Only your devices can open this' : x.detail; return { id: x.id, title: named(x, o), ...(says ? { says: clip(says, 140) } : {}), href: hrefOf(x), ...(x.sealed ? { sealed: true as const } : {}) }; };
+
+function kept(s: Sort, o: RoomsIn): Part[] {
+  const [title] = KINDS[s], href = hrefFor(s), all = o[s];
+  if (s === 'files') {
+    const own = all.filter((x) => x.kind !== 'folder'), few = own.length ? own : all, add: Act | undefined = !o.guest && few.length < 3 ? { id: 'add:files', label: 'Scan or add', glyph: 'plus' } : undefined; if (!few.length && !add) return [];
+    return [{ id: s, k: 'sheets', title, href, items: few.slice(0, SHEETS).map((x) => { const look = o.looks.get(x.id), detail = /^Expire/.test(x.detail ?? '') ? x.detail : look?.when ?? x.detail; return { id: x.id, title: named(x, o), ...(detail ? { detail } : {}), glyph: x.sealed ? 'lock' : glyphOf(x), ...(look?.pic ? { pic: look.pic } : {}), href: hrefOf(x) }; }), ...(add ? { add } : {}) }];
+  }
+  if (!all.length) return [];
+  if (s === 'lists') return [{ id: s, k: 'lists', title, href, lists: all.slice(0, LISTS).map((x) => {
+    const l = x.sealed ? undefined : o.checks.get(x.id), left = l?.items.filter((c) => !c.done).length ?? 0, may = o.may(x.space);
+    return { id: x.id, title: named(x, o), left: x.sealed ? 'Sealed' : l?.items.length ? left ? `${left} left` : 'All done' : x.detail ?? '', href: hrefOf(x), items: (l?.items ?? []).filter((c) => c.text.trim() && (!c.done || l!.held.has(c.id))).slice(0, TICKS).map((c) => ({ id: `tick:${x.id}:${c.id}`, text: clip(c.text, 120), on: c.done, ...(may ? {} : { off: true as const }) })) };
+  }) }];
+  return [{ id: s, k: 'jots', ink: s === 'trips' ? 'trip' : 'note', title, href, items: all.slice(0, s === 'trips' ? TRIPS : NOTES).map((x) => jot(x, o)) }];
+}
+export function roomsPaper(o: RoomsIn): Omit<Paper, 'at'> {
+  const mail = o.post ? postOf(o.post) : [], cash = o.purse && !o.noMoney ? [purseOf(o.purse)] : [], sorts = sortsIn(o.all), rooms = [...mail, ...cash, ...sorts.flatMap((s) => kept(s, o))], has = new Set(rooms.map((x) => x.id));
+  const jumps = [...(o.post === undefined ? [] : [{ id: 'mail', label: 'Mail', glyph: 'mail', href: '/mail', ...(o.post && (o.post.unread || o.post.ask) ? { fresh: true as const } : {}) }]), { id: 'money', label: 'Money', glyph: 'money', href: '/money', ...(o.purse?.soon && !o.noMoney ? { fresh: true as const } : {}) }, ...sorts.map((s) => ({ id: s as string, label: KINDS[s][0], glyph: KINDS[s][1], href: hrefFor(s) }))];
+  const menu: Act = { ...addActs(true, o.guest ? ['event', 'todo', 'note', 'list', 'route', 'trip'] : undefined)[0]! }; menu.acts = [...menu.acts!, { id: 'add:folder', label: 'Folder', glyph: 'folder' }];
+  return { title: headline(o), look: 'plain', parts: [
+    // (those with something to show are in the order they're down the page, so that the bar and the page go the same way)
+    { id: 'jump', k: 'jump', items: [...jumps.filter((j) => has.has(j.id)), ...jumps.filter((j) => !has.has(j.id))] }, ...o.notes0,
+    ...(o.pinned.length ? [{ id: 'top', k: 'jots', ink: 'top', title: 'At the top', href: '/library?kind=all', items: o.pinned.slice(0, 6).map((x) => jot(x, o)) } satisfies Part] : []), ...rooms,
+    ...list('rest', [{ id: 'every', title: 'Everything', glyph: 'library', href: '/library?kind=all' }, { id: 'routes', title: 'Routes', glyph: 'route', href: '/fitness/routes' }, { id: 'bin', title: 'Bin', glyph: 'bin', href: '/bin' }]),
+  ], acts: [{ id: 'search', label: 'Find', glyph: 'search', href: '/search' }, menu], ...(o.ready ? {} : { waiting: true }) };
+}

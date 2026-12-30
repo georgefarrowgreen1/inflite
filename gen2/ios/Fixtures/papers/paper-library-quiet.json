@@ -1,0 +1,322 @@
+{
+ "at": "/library",
+ "title": "All quiet",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "jump",
+   "k": "jump",
+   "items": [
+    {
+     "id": "mail",
+     "label": "Mail",
+     "glyph": "mail",
+     "href": "/mail"
+    },
+    {
+     "id": "money",
+     "label": "Money",
+     "glyph": "money",
+     "href": "/money"
+    },
+    {
+     "id": "files",
+     "label": "Files",
+     "glyph": "file",
+     "href": "/library?kind=file"
+    },
+    {
+     "id": "notes",
+     "label": "Notes",
+     "glyph": "note",
+     "href": "/library?kind=note"
+    },
+    {
+     "id": "lists",
+     "label": "Lists",
+     "glyph": "list",
+     "href": "/library?kind=list"
+    },
+    {
+     "id": "trips",
+     "label": "Trips",
+     "glyph": "trip",
+     "href": "/library?kind=trip"
+    }
+   ]
+  },
+  {
+   "id": "mail",
+   "k": "post",
+   "title": "Mail",
+   "href": "/mail",
+   "end": "Nothing new",
+   "rows": [
+    {
+     "id": "post:th_ada",
+     "face": {
+      "id": "ada@example.com",
+      "name": "Ada Lind"
+     },
+     "name": "Ada Lind",
+     "says": "The kitchen drawings, second go",
+     "time": "16:05",
+     "href": "/mail/th_ada",
+     "acts": [
+      {
+       "id": "archive:th_ada",
+       "label": "Archive",
+       "glyph": "archive"
+      },
+      {
+       "id": "bin:th_ada",
+       "label": "Bin",
+       "glyph": "bin",
+       "kind": "danger"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "money",
+   "k": "purse",
+   "title": "Money",
+   "href": "/money",
+   "value": "£412",
+   "says": "left this month",
+   "about": "£412 left this month",
+   "days": [
+    {
+     "label": "1 December",
+     "value": "£1,480 left",
+     "part": 1
+    },
+    {
+     "label": "2 December",
+     "value": "£1,475 left",
+     "part": 0.997
+    },
+    {
+     "label": "3 December",
+     "value": "£1,420 left",
+     "part": 0.959
+    },
+    {
+     "label": "4 December",
+     "value": "£1,395 left",
+     "part": 0.943
+    },
+    {
+     "label": "5 December",
+     "value": "£1,390 left",
+     "part": 0.939
+    },
+    {
+     "label": "6 December, £1,200 left",
+     "value": "Bike shop £190",
+     "part": 0.811
+    },
+    {
+     "label": "7 December",
+     "value": "£1,180 left",
+     "part": 0.797
+    },
+    {
+     "label": "8 December",
+     "value": "£1,165 left",
+     "part": 0.787
+    },
+    {
+     "label": "9 December",
+     "value": "£1,160 left",
+     "part": 0.784
+    },
+    {
+     "label": "10 December",
+     "value": "£1,090 left",
+     "part": 0.736
+    },
+    {
+     "label": "11 December",
+     "value": "£1,060 left",
+     "part": 0.716
+    },
+    {
+     "label": "12 December",
+     "value": "£1,010 left",
+     "part": 0.682
+    },
+    {
+     "label": "13 December",
+     "value": "£1,000 left",
+     "part": 0.676
+    },
+    {
+     "label": "14 December",
+     "value": "£940 left",
+     "part": 0.635
+    },
+    {
+     "label": "15 December",
+     "value": "£925 left",
+     "part": 0.625
+    },
+    {
+     "label": "16 December",
+     "value": "£860 left",
+     "part": 0.581
+    },
+    {
+     "label": "17 December",
+     "value": "£850 left",
+     "part": 0.574
+    },
+    {
+     "label": "18 December",
+     "value": "£760 left",
+     "part": 0.514
+    },
+    {
+     "label": "19 December",
+     "value": "£720 left",
+     "part": 0.486
+    },
+    {
+     "label": "20 December",
+     "value": "£640 left",
+     "part": 0.432
+    },
+    {
+     "label": "21 December",
+     "value": "£560 left",
+     "part": 0.378
+    },
+    {
+     "label": "22 December",
+     "value": "£412 left",
+     "part": 0.278
+    }
+   ],
+   "long": 31,
+   "last": 0.245,
+   "bills": [
+    {
+     "id": "bill:a",
+     "title": "Phone",
+     "when": "27 December",
+     "amount": "£18",
+     "href": "/item/a",
+     "at": 0.867
+    },
+    {
+     "id": "bill:b",
+     "title": "Gym",
+     "when": "29 December",
+     "amount": "£32",
+     "href": "/item/b",
+     "at": 0.933
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "k": "sheets",
+   "title": "Files",
+   "href": "/library?kind=file",
+   "items": [
+    {
+     "id": "itm_f2",
+     "title": "Boiler guarantee",
+     "detail": "Expires in March",
+     "glyph": "file",
+     "href": "/file/itm_f2"
+    }
+   ],
+   "add": {
+    "id": "add:files",
+    "label": "Scan or add",
+    "glyph": "plus"
+   }
+  },
+  {
+   "id": "rest",
+   "k": "list",
+   "rows": [
+    {
+     "id": "every",
+     "title": "Everything",
+     "glyph": "library",
+     "href": "/library?kind=all"
+    },
+    {
+     "id": "routes",
+     "title": "Routes",
+     "glyph": "route",
+     "href": "/fitness/routes"
+    },
+    {
+     "id": "bin",
+     "title": "Bin",
+     "glyph": "bin",
+     "href": "/bin"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "search",
+   "label": "Find",
+   "glyph": "search",
+   "href": "/search"
+  },
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "add:event",
+     "label": "Event",
+     "glyph": "calendar"
+    },
+    {
+     "id": "add:todo",
+     "label": "To-do",
+     "glyph": "check"
+    },
+    {
+     "id": "add:note",
+     "label": "Note",
+     "glyph": "note"
+    },
+    {
+     "id": "add:list",
+     "label": "List",
+     "glyph": "list"
+    },
+    {
+     "id": "add:files",
+     "label": "File or scan",
+     "glyph": "file"
+    },
+    {
+     "id": "add:route",
+     "label": "Route",
+     "glyph": "route"
+    },
+    {
+     "id": "add:trip",
+     "label": "Trip",
+     "glyph": "trip"
+    },
+    {
+     "id": "add:folder",
+     "label": "Folder",
+     "glyph": "folder"
+    }
+   ]
+  }
+ ]
+}

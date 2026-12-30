@@ -25,6 +25,8 @@ export const fits7 = (): boolean => (hello.value?.can.native ?? 0) >= 7;
 export const rest8 = (): boolean => (hello.value?.can.native ?? 0) >= 8;
 /** Whether Fitness begins with today's answer over the last six weeks, and shows what they did as it was. */
 export const front9 = (): boolean => (hello.value?.can.native ?? 0) >= 9;
+/** Whether Library begins with what's in each of Mail, Money and what's kept, on the page itself. */
+export const rooms10 = (): boolean => (hello.value?.can.native ?? 0) >= 10;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

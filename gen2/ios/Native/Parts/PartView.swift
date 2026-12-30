@@ -60,6 +60,7 @@ private struct PartOfRest: View {
     case .trust(let p): TrustMoreView(part: p, id: part.id)
     case .tune(let p): TuneMoreView(part: p, id: part.id)
     case .front(let p): FrontMoreView(part: p, id: part.id)
+    case .room: RoomView(part: part, hand: nil)
     default: ReadPartView(part: part)
     }
   }

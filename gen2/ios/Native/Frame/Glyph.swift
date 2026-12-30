@@ -31,7 +31,7 @@ struct Glyph: View {
   }
 
   private static let symbols: [String: String] = [
-    "day": "sun.max", "people": "person.2", "library": "books.vertical", "back": "chevron.left", "next": "chevron.right", "down": "chevron.down",
+    "day": "sun.max", "people": "person.2", "library": "square.stack", "back": "chevron.left", "next": "chevron.right", "down": "chevron.down",
     "close": "xmark", "plus": "plus", "check": "checkmark", "search": "magnifyingglass", "send": "arrow.up", "mic": "mic", "stop": "stop.fill",
     "more": "ellipsis", "undo": "arrow.uturn.backward", "redo": "arrow.uturn.forward", "grip": "line.3.horizontal", "edit": "pencil", "bin": "trash",
     "pin": "mappin.and.ellipse", "clock": "clock", "bell": "bell", "repeat": "repeat", "lock": "lock", "share": "square.and.arrow.up", "key": "key",

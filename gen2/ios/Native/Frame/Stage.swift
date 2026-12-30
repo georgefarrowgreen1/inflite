@@ -20,6 +20,8 @@ import UIKit
   var tucked = false
   /// A picture, a map or a colour is behind the clock and the corner’s buttons, until it’s scrolled away. HeroScroll says so.
   var hero = false
+  /// The page whose own bar is where the corner’s buttons were, so they’re away: Library’s, once it’s read. Its page says so.
+  var barred: String?
   /// The thing that was just pressed, for its page to open out of. Taken once.
   @ObservationIgnored var from: Touched?
   /// Where on the screen each thing that opens a page is, by where it goes, for that page to close into.

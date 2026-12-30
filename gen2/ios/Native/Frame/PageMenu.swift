@@ -25,7 +25,7 @@ struct PageMenu: View {
   }
   private static let places = [
     Place(href: "/", name: "Today", glyph: "sun.max"), Place(href: "/people", name: "People", glyph: "person.2"), Place(href: "/fitness", name: "Fitness", glyph: "mountain.2"),
-    Place(href: "/library", name: "Library", glyph: "books.vertical"),
+    Place(href: "/library", name: "Library", glyph: "square.stack"),
   ]
   private static let home = ["/week", "/day", "/month", "/weather", "/settings", "/new", "/item", "/coming"]
   private static let fit = ["/fitness", "/astra"]

@@ -5,7 +5,15 @@ struct LibraryPage: View {
   private let paper: Paper
   init(_ paper: Paper) { self.paper = paper }
 
-  var body: some View {
+  private var jump: RoomJump? {
+    for part in paper.parts { if case .room(.jump(let its)) = part.what { return its } }
+    return nil
+  }
+
+  var body: some View { if let jump { RoomsPage(paper: paper, jump: jump) } else { list } }
+
+  /// One sort of thing, or everything.
+  private var list: some View {
     PageScroll(paper) {
       ForEach(paper.parts) { part in
         if part.id == "search", case .acts(let p) = part.what, let act = p.acts.first { FindField(act: act) } else { PartView(part) }

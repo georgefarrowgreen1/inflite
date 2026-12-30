@@ -579,6 +579,8 @@ private struct TopBar: View {
   private var isHero: Bool { isFront && stage.hero && veil < 0.6 }
   private var isSky: Bool { paper?.isSky == true }
   private var named: Bool { (!isFull || isSky) && veil > 0.55 }
+  /// Its own bar’s there.
+  private var isBarred: Bool { stage.barred != nil && stage.barred == paper?.at }
   private var isChat: Bool { paper.map { NativePaths.isChat($0.at) } ?? false }
 
   var body: some View {
@@ -599,6 +601,10 @@ private struct TopBar: View {
         }
       }
       PageTop(paper: paper, back: back)
+        .opacity(isBarred ? 0 : 1)
+        .animation(.easeOut(duration: 0.16), value: isBarred)
+        .allowsHitTesting(!isBarred)
+        .accessibilityHidden(isBarred)
     }
     .padding(.top, top)
     .environment(\.colorScheme, isHero ? .dark : scheme)

@@ -55,17 +55,22 @@ for theme in light dark; do
     going=$(xcrun simctl spawn "$phone" launchctl list); [[ "$going" == *"$id"* ]] || { echo "$name: the app stopped"; bad=1; }
   done
 done
-# Fitness further down, and in the largest words an iPhone has
+# Fitness and Library further down, and in the largest words an iPhone has
+near() { # NAME PAPER HOW-LARGE ARGS
+  local name=$1 paper=$2 ends=$3; shift 3; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$paper" "$@" > /dev/null; sleep 9; xcrun simctl io "$phone" screenshot --type=jpeg "$out/fit-$name-$ends.jpg" > /dev/null 2>&1
+}
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
-  for one in "mid fitness-front 560" "week fitness-front 1010" "foot fitness-front 9000" "done fitness-done 430"; do
-    set -- $one; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$2" -IFDown "$3" > /dev/null; sleep 9; xcrun simctl io "$phone" screenshot --type=jpeg "$out/fit-$1-$theme.jpg" > /dev/null 2>&1
-  done
+  [ -n "$quick" ] || for one in "mid fitness-front 560" "week fitness-front 1010" "foot fitness-front 9000" "done fitness-done 430"; do set -- $one; near "$1" "$2" $theme -IFDown "$3"; done
+  for one in money files lists; do near "room-$one" library-front $theme -IFOpen $one; done
+  near room-drawing library-front $theme -IFDown 90
 done
+near room-half library-front dark -IFOpen money -IFSwipe half
+near room-whole library-front dark -IFOpen money -IFSwipe whole
+near room-first library-front dark -IFSwipe whole
 xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "seven fitness-front 2500" "did fitness-done 430"; do
-  set -- $one; xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$2" -IFDown "$3" > /dev/null; sleep 8; xcrun simctl io "$phone" screenshot --type=jpeg "$out/fit-$1-large.jpg" > /dev/null 2>&1
-done
+[ -n "$quick" ] || for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "seven fitness-front 2500" "did fitness-done 430"; do set -- $one; near "$1" "$2" large -IFDown "$3"; done
+near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
 # The weather further down, and what its tiles open
