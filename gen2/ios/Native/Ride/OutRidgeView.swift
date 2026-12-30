@@ -27,7 +27,8 @@ struct OutRidgeView: View {
       glow.opacity = 0.28
       glow.stroke(line, with: ink, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
       context.stroke(line, with: ink, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-      let me = spot(ridge.me)
+      // (all of the dot shows, at the very start and the very end too)
+      let on = spot(ridge.me), me = CGPoint(x: min(size.width - 16, max(16, on.x)), y: on.y)
       context.fill(Path(ellipseIn: CGRect(x: me.x - 14, y: me.y - 14, width: 28, height: 28)), with: .color(OutInk.me.opacity(0.28)))
       context.fill(Path(ellipseIn: CGRect(x: me.x - 9, y: me.y - 9, width: 18, height: 18)), with: .color(OutInk.rim))
       context.fill(Path(ellipseIn: CGRect(x: me.x - 6.5, y: me.y - 6.5, width: 13, height: 13)), with: .color(OutInk.me))

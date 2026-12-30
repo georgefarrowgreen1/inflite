@@ -237,7 +237,7 @@ private struct OutWater: View {
         }
         .frame(height: room.size.height + Self.deep)
         edge(high, top, over: true)
-        edge(low, bottom, over: false)
+        edge(low, bottom, over: false, dry: y > bottom + 4)
         HStack(alignment: .lastTextBaseline, spacing: 8) {
           OutNumber(value: now.map { "\(Int($0.rounded()))" } ?? "–", size: min(84, 74 * scale))
           Text("watts").font(.body)
@@ -258,7 +258,7 @@ private struct OutWater: View {
     let inks: [UInt32] = isEnough ? [0xb85a14, 0x8a430f, 0x2b1408, 0x140b08] : [0x2a74b4, 0x174b78, 0x0a2440, 0x081525]
     return zip(inks, [0, 0.13, 0.36, 0.6]).map { Gradient.Stop(color: Glow.hex($0), location: $1) }
   }
-  private func edge(_ watts: Double, _ y: CGFloat, over: Bool) -> some View {
+  private func edge(_ watts: Double, _ y: CGFloat, over: Bool, dry: Bool = false) -> some View {
     ZStack(alignment: .topTrailing) {
       Path { p in
         p.move(to: CGPoint(x: 0, y: y))
@@ -266,7 +266,7 @@ private struct OutWater: View {
       }
       .stroke(Color.white.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [3, 5]))
       .shadow(color: .black.opacity(0.5), radius: 1)
-      Text("\(Int(watts.rounded())) W").font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(over ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Color.white)).shadow(color: over ? .clear : .black.opacity(0.55), radius: 2)
+      Text("\(Int(watts.rounded())) W").font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(over || dry ? AnyShapeStyle(Ink.main) : AnyShapeStyle(Color.white)).shadow(color: over || dry ? .clear : .black.opacity(0.55), radius: 2)
         .padding(.trailing, 14)
         .offset(y: over ? y - 24 : y + 6)
     }
