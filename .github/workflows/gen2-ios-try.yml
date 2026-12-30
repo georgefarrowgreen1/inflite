@@ -14,8 +14,8 @@ defaults:
     working-directory: gen2/ios
 jobs:
   look:
-    # (a branch that ends in -26 or -intel asks for another kind of Mac: whichever's free first will do)
-    runs-on: ${{ endsWith(github.ref_name, '-26') && 'macos-26' || endsWith(github.ref_name, '-intel') && 'macos-15-intel' || 'macos-15' }}
+    # (a branch that ends in -27, -26 or -intel asks for another kind of Mac: whichever's free first will do)
+    runs-on: ${{ endsWith(github.ref_name, '-27') && 'xcode-27' || endsWith(github.ref_name, '-26') && 'macos-26' || endsWith(github.ref_name, '-intel') && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -23,8 +23,9 @@ jobs:
           persist-credentials: false
       - name: Build
         run: |
-          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer
+          newest=$(ls -d /Applications/Xcode_2[67].*.app | grep -vi beta | sort -V | tail -1); echo "$newest"
+          echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$newest/Contents/Developer"; xcodebuild -showsdks | grep -i iphone
           bash "$GITHUB_WORKSPACE/gen2/ios/Send/metal.sh"
           bash Send/project.sh
           if ! xcodebuild build-for-testing -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "generic/platform=iOS Simulator" \

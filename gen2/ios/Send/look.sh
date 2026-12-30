@@ -5,7 +5,8 @@ made="$RUNNER_TEMP/made"; out="$RUNNER_TEMP/pictures"; mkdir -p "$out/valley"
 phone=$(xcrun simctl list devices available --json | python3 -c '
 import json,sys
 d=json.load(sys.stdin)["devices"]
-for k in sorted((k for k in d if "iOS-26" in k), reverse=True):
+at=lambda k: [int(n) for n in k.split("iOS-")[-1].split("-")]
+for k in sorted((k for k in d if "iOS-26" in k or "iOS-27" in k), key=at, reverse=True):
     for x in d[k]:
         if x["name"].startswith("iPhone") and "Pro" in x["name"]: print(x["udid"]); sys.exit()')
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
