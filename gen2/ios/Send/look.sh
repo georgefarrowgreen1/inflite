@@ -3,12 +3,14 @@
 set -uo pipefail
 made="$RUNNER_TEMP/made"; out="$RUNNER_TEMP/pictures"; mkdir -p "$out/valley"
 phone=$(xcrun simctl list devices available --json | python3 -c '
-import json,sys
+import json,re,sys
 d=json.load(sys.stdin)["devices"]
-at=lambda k: [int(n) for n in k.split("iOS-")[-1].split("-")]
-for k in sorted((k for k in d if "iOS-26" in k or "iOS-27" in k), key=at, reverse=True):
+# (there are kinds of iOS for one iPhone alone, with its name after the number)
+at={k:[int(n) for n in re.search(r"iOS-(\d+(?:-\d+)*)",k)[1].split("-")] for k in d if re.search(r"iOS-2[67]-\d+",k)}
+for k in sorted(at, key=lambda k:(at[k],-len(k)), reverse=True):
     for x in d[k]:
         if x["name"].startswith("iPhone") and "Pro" in x["name"]: print(x["udid"]); sys.exit()')
+[ -n "$phone" ] || { echo "::error::There’s no iPhone with iOS 26 or 27 on this Mac."; xcrun simctl list devices available | head -30; exit 1; }
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
 bad=0
 tests() { # NAME WHICH

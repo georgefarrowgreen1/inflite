@@ -51,7 +51,7 @@ jobs:
       - name: Choose the newest Xcode there is
         run: |
           ls -d /Applications/Xcode*.app
-          newest=$(ls -d /Applications/Xcode_2[67].*.app | grep -vi beta | sort -V | tail -1)
+          newest=$(ls -d /Applications/Xcode_2[67].*.app | grep -viE 'beta|candidate' | sort -V | tail -1)
           export DEVELOPER_DIR="$newest/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version

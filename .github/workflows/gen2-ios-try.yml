@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Build
         run: |
-          newest=$(ls -d /Applications/Xcode_2[67].*.app | grep -vi beta | sort -V | tail -1); echo "$newest"
+          newest=$(ls -d /Applications/Xcode_2[67].*.app | grep -viE 'beta|candidate' | sort -V | tail -1); echo "$newest"
           echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"
           export DEVELOPER_DIR="$newest/Contents/Developer"; xcodebuild -showsdks | grep -i iphone
           bash "$GITHUB_WORKSPACE/gen2/ios/Send/metal.sh"
