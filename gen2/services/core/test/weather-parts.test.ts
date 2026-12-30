@@ -4,12 +4,12 @@ import type { Handlers } from '@inflite/server'; import { tester } from '@inflit
 import type { Env } from '../src/env.ts'; import type { Purse } from '../src/weather/budget.ts';
 // (what's taken from each purse is written down here, in place of being counted. So everything that asks is opened after this)
 const taken: Purse[] = [], till = { taken, empty: false }, real = new URL('../src/weather/budget.ts', import.meta.url).href; (globalThis as { till?: typeof till }).till = till;
-registerHooks({ resolve: (s, c, next) => /\/budget\.ts$/.test(s) && !c.parentURL?.startsWith('data:') ? { url: `data:text/javascript,export * from '${real}'; export const take = async (_, purse) => { const t = globalThis.till; if (!t.empty) t.taken.push(purse); return !t.empty; };`, shortCircuit: true } : next(s, c) });
+registerHooks({ resolve: (s, c, next) => /\/budget\.ts$/.test(s) && !c.parentURL?.startsWith('data:') ? { url: `data:text/javascript,export * from '${real}'; export const take = async (_, purse) => { const t = globalThis.till; if (!t.empty) t.taken.push(purse.split(':')[0]); return !t.empty; };`, shortCircuit: true } : next(s, c) });
 const { purseFor } = await import('../src/weather/budget.ts'), { handlers } = await import('../src/handlers.ts'), { background } = await import('@inflite/server'), { ada, add, envWith, meteo, online } = await import('./scene.ts');
 
 test('whose allowance a forecast is asked from', () => {
-  assert.equal(purseFor(null), 'out'); assert.equal(purseFor(null, true), 'out', 'nobody’s is nobody’s home'); assert.equal(purseFor(ada), 'in'); assert.equal(purseFor(ada, true), 'held');
-  assert.equal(purseFor({ ...ada, via: 'token' }), 'in'); for (const via of ['rule', 'system'] as const) assert.equal(purseFor({ ...ada, via }), 'held', 'what InFlite does by itself');
+  assert.equal(purseFor(null), 'out'); assert.equal(purseFor(null, true), 'out', 'nobody’s is nobody’s home'); assert.equal(purseFor(ada), 'in:acc_ada'); assert.equal(purseFor(ada, true), 'held:acc_ada');
+  assert.equal(purseFor({ ...ada, via: 'token' }), 'in:acc_ada'); for (const via of ['rule', 'system'] as const) assert.equal(purseFor({ ...ada, via }), 'held:acc_ada', 'what InFlite does by itself');
 });
 /** Which purses a question took from, with nothing kept from before. */
 async function from(ask: (core: ReturnType<typeof tester<'core', Env>>, env: Env) => Promise<unknown>): Promise<string> {

@@ -8,7 +8,7 @@ import { rest8 } from './here.ts';
 import { linesOf, wrote } from './lines.ts';
 import type { Does } from './made.ts';
 import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
-import { NOTES, noted } from './tidy.ts';
+import { NOTES, inside, noted } from './tidy.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
@@ -28,8 +28,6 @@ export function said(e: Node | null | undefined): string {
 }
 /** What it's called: by its label, or its words, or what only a screen reader's told. */
 const called = (e: Element): string => { const by = e.getAttribute('aria-labelledby'); return tidy(e.getAttribute('aria-label') ?? (by ? by.split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ') : '')) || said(e) || tidy(e.textContent ?? '') || e.getAttribute('title') || ''; };
-/** Somewhere in InFlite that's a page. */
-const inside = (e: Element): string | undefined => { const to = e.getAttribute('href'); return e.localName === 'a' && to?.startsWith('/') && !to.startsWith('//') && !e.hasAttribute('download') && (e.getAttribute('target') ?? '_self') === '_self' ? to : undefined; };
 const off = (e: Element) => (e as HTMLButtonElement).disabled === true || e.getAttribute('aria-disabled') === 'true';
 
 type Typed = HTMLInputElement | HTMLTextAreaElement;
@@ -47,6 +45,15 @@ export function inked(c: string | null | undefined, much = 1): string | undefine
   const color = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)/.exec(c ?? ''), rgb = /^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[, /]+([\d.]+)(%)?)?\)/.exec(c ?? ''); if (!color && !rgb) return undefined;
   const [r, g, b] = (color ?? rgb!).slice(1, 4).map((x) => Math.round(Math.min(255, Number(x) * (color ? 255 : 1)))) as [number, number, number], raw = (color ?? rgb!)[4], a = Math.max(0, Math.min(1, (raw === undefined ? 1 : Number(raw) / (rgb?.[5] ? 100 : 1)) * much));
   return a < 0.01 ? undefined : `#${[r, g, b, Math.round(a * 255)].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** What each field was first known by. A line of a list is called after what's written in it: a letter typed while the app still has its last name mustn't be lost, or go to another that's come to be called that. */
+const firsts = new WeakMap<Element, { id: string; label: string; value: string }>(), owners = new Map<string, WeakRef<Element>>();
+/** `next` gives another name each time. */
+function lasting(e: Typed, root: Element, label: string, next: () => string): string {
+  const was = firsts.get(e), holds = (name: string, v: string) => !!tidy(v) && name.includes(tidy(v)); if (was && (was.label === label || holds(label, e.value) || holds(was.label, was.value))) { firsts.set(e, { id: was.id, label, value: e.value }); return was.id; }
+  if (owners.size > 400) for (const [k, o] of owners) if (!o.deref()?.isConnected) owners.delete(k);
+  for (;;) { const id = next(), o = owners.get(id)?.deref(); if (o && o !== e && root.contains(o)) continue; owners.set(id, new WeakRef(e)); firsts.set(e, { id, label, value: e.value }); return id; }
 }
 
 /** Reads what's in `root`. */
@@ -110,7 +117,7 @@ export function read(root: Element, eyes: Eyes): Read {
     const its = { label, ...(error ? { error } : {}), ...(hint ? { hint } : {}), ...(off(e) ? { off: true } : {}) };
     if (e.localName === 'select') { const every = [...(e as unknown as HTMLSelectElement).options], it = can('pick', label, (v) => { if (v !== undefined) typeIn(e, v); }); return [{ id: it, k: 'pick', ...its, on: e.value, items: every.filter((o) => o.selected || !o.hidden && !o.disabled).map((o) => ({ id: o.value, label: tidy(o.label) })) }]; }
     if (e.type === 'range') { const it = can('slide', label, (v) => { if (v !== undefined) typeIn(e, v); }), n = (k: string, or: number) => { const v = Number.parseFloat(e.getAttribute(k) ?? ''); return Number.isFinite(v) ? v : or; }; return [{ id: it, k: 'slide', ...its, value: Number(e.value), from: n('min', 0), to: n('max', 100), step: n('step', 1), ...(e.getAttribute('aria-valuetext') ? { says: e.getAttribute('aria-valuetext')! } : {}) }]; }
-    const it = can('type', label, (v) => { if (v !== undefined) typeIn(e, v); }); does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
+    const it = lasting(e, root, label, () => id('type', label)); does[it] = (v) => { if (v !== undefined) typeIn(e, v); }; does[`${it}:enter`] = () => enter(e); does[`${it}:out`] = () => leave(e); const max = e.maxLength > 0 ? { most: e.maxLength } : {}, after = said(box.querySelector('.i-before > b'));
     return [{ id: it, k: 'input', ...its, kind: e instanceof HTMLTextAreaElement ? 'long' : (e.type as 'text'), value: e.value, ...max, ...(e.placeholder ? { holds: e.placeholder } : {}), ...(e.getAttribute('autocomplete') ? { fill: e.getAttribute('autocomplete')! } : {}), ...(e.inputMode ? { keys: e.inputMode } : {}), ...(e instanceof HTMLInputElement && e.min ? { min: e.min } : {}), ...(e instanceof HTMLInputElement && e.max ? { max: e.max } : {}), ...(after ? { after } : {}) }];
   }
   /** Who a letter's to. */

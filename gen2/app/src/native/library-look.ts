@@ -4,6 +4,7 @@ import { degrees, listOf, money } from '../parts/words.ts';
 import { plainOf, withoutInside } from '../parts/note.ts';
 import { glyphOf, hrefOf } from '../parts/kinds.ts';
 import { proved } from '../parts/talk.ts';
+import { upTo } from './bits.ts';
 import type { Kept } from './library-paper.ts';
 import type { Part } from './paper.ts';
 
@@ -35,7 +36,7 @@ export function namesOf(rows: { id: string; from: string; unread: boolean; label
 
 /** What's in one of them, as much as shows on a card the size of a thumb. */
 export interface Inside { words?: string[]; line?: string; pic?: string }
-const LINES = 8, LONG = 90, cut = (s: string) => s.length > LONG ? `${s.slice(0, LONG - 1).trimEnd()}…` : s;
+const LINES = 8, LONG = 90, cut = (s: string) => s.length > LONG ? `${upTo(s, LONG - 1).trimEnd()}…` : s;
 /** A note's first lines, or what's still to do on a list. Nothing of a sealed one, whatever this device can open. */
 export function wordsIn(d: { kind?: string; body?: string; checks?: { text: string; done: boolean }[]; sealed?: unknown }): string[] {
   if (d.sealed) return []; const left = (d.checks ?? []).filter((c) => !c.done && c.text.trim()).map((c) => cut(c.text.trim())); if (d.kind === 'list') return left.slice(0, 6);

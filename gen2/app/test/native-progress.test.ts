@@ -27,5 +27,6 @@ test('the best at each length: a new one’s only new when it beat one before it
 test('everything the web’s page leads to is here, and with little it’s still a page', () => {
   const p = paper(), doors = part<Extract<Part, { k: 'list' }>>(p, 'doors').rows.map((r) => r.href); for (const d of doorsOf({ got, records, today: TODAY, sports: ['ride'] } as never)) assert.ok(doors.includes(d.href)); for (const id of ['fitness', 'days', 'nights', 'nights:by']) assert.ok(part(p, id), id);
   const bare = paper({ got: { ...got, days: [], ahead: [], weeks: [], curve: [], before: [], says: [] }, curve: { curve: [], before: [] }, now: [], last: [], days: null, nights: null }); isPaper({ at: '/fitness/progress', ...bare }); assert.equal(bare.title, 'Nothing yet in 2026');
+  const late = paper({ nights: { ...nights, from: from(1) } }); isPaper({ at: '/fitness/progress', ...late }); assert.equal(part(late, 'nights'), undefined); // (kept from before midnight, with every night of it before the first that’s asked for now)
 });
 test('the made-up one the app draws', () => { fixture('progress', { at: '/fitness/progress', ...paper() }); });

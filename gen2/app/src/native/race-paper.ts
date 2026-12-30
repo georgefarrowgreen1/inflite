@@ -18,8 +18,8 @@ export function hillsOf(way: RouteWay | null): { heights: number[]; spots: RaceS
 }
 /** How long there is till one, or the time it was done in, over its hills. */
 export function raceHero(r: Race, o: { today: string; zone: string; way: RouteWay | null; href?: string }): Extract<KitParts, { k: 'race' }> & { id: string } {
-  const n = daysFrom(o.today, r.day), when = `${whenSaid(r, o.zone, o.today)}.`, hills = hillsOf(o.way), [big, unit] = r.result ? [timeSaid(r.result.seconds), 'your time'] : n === 0 ? ['Today'] : n < 0 ? ['No time yet'] : [String(n), n === 1 ? 'day' : 'days'];
-  return { id: 'race', k: 'race', name: r.name, big: big!, ...(unit ? { unit } : {}), when, says: `${r.name}. ${n > 0 && !r.result ? `${count(n, 'day')} to go` : [big, unit].filter(Boolean).join(', ')}. ${when}${o.way ? ` ${lineSaid(o.way.line, o.way.distance, o.way.climb)}.` : ''}`, ...(o.href ? { href: o.href } : {}), ...(hills ?? {}) };
+  const n = daysFrom(o.today, r.day), when = whenSaid(r, o.zone, o.today), hills = hillsOf(o.way), [big, unit] = r.result ? [timeSaid(r.result.seconds), 'your time'] : n === 0 ? ['Today'] : n < 0 ? ['No time yet'] : [String(n), n === 1 ? 'day' : 'days'];
+  return { id: 'race', k: 'race', name: r.name, big: big!, ...(unit ? { unit } : {}), when, says: `${r.name}. ${n > 0 && !r.result ? `${count(n, 'day')} to go` : [big, unit].filter(Boolean).join(', ')}. ${when}.${o.way ? ` ${lineSaid(o.way.line, o.way.distance, o.way.climb)}.` : ''}`, ...(o.href ? { href: o.href } : {}), ...(hills ?? {}) };
 }
 export const figures = (id: string, items: ({ label: string; value: string } | false | undefined | null | '' | 0)[]): Part[] => { const some = items.filter((x) => !!x); return some.length ? [{ id, k: 'figures', items: some }] : []; };
 

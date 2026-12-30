@@ -1,6 +1,7 @@
 // The Model Context Protocol, for assistants someone has allowed in: one address, no session of its own, and the same
 // routes, permissions and limits as everything else. A tool that changes things only ever puts a plan forward: see ./assist.ts.
 import { Area, Refused, allowed, may, routes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
+import { readJson } from '@inflite/server';
 import { z } from 'zod';
 import { used } from './apps.ts';
 import { Outcome, assist, assisted, atOnce, openOf, propose } from './assist.ts';
@@ -121,7 +122,7 @@ export async function mcp(w: World, r: Request, a: Actor): Promise<Response> {
   // (nothing is sent unasked, so there's no stream to open and no session to end)
   if (r.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const said = r.headers.get('mcp-protocol-version'), other = () => Response.json(failed(null, -32600, `Use one of these versions: ${VERSIONS.join(', ')}.`), { status: 400 }), strange = said !== null && !VERSIONS.includes(said);
-  let m: unknown; try { m = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readUpTo(r, 4 << 20))); } catch (e) { if ((e as { code?: string }).code === 'too_big') throw e; return strange && said !== NOW ? other() : Response.json(failed(null, -32700, 'That isn’t JSON.'), { status: 400 }); }
+  let m: unknown; try { m = readJson(new TextDecoder('utf-8', { fatal: true }).decode(await readUpTo(r, 4 << 20))); } catch (e) { if ((e as { code?: string }).code === 'too_big') throw e; return strange && said !== NOW ? other() : Response.json(failed(null, -32700, 'That isn’t JSON.'), { status: 400 }); }
   if (isNow(m, said)) return latest(w, r, a, m, { older: VERSIONS, hello, list, use }); if (strange) return other();
   const many = Array.isArray(m), all = many ? m as unknown[] : [m];
   if (!all.length || all.length > 20 || !all.every((x) => isAsk(x) || isAnswer(x))) return Response.json(failed(null, -32600, 'That isn’t a request this understands.'), { status: 400 });

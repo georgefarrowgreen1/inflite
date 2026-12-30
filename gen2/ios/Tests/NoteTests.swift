@@ -29,6 +29,17 @@ final class NoteTests: XCTestCase {
     XCTAssertEqual(NoteSums.pieces(odd), odd.map { .part($0) })
   }
 
+  func testReturnAndWhatsPastedAreTold() {
+    XCTAssertEqual(NoteSums.typed("Milk", over: "Mil"), .words("Milk"))
+    XCTAssertEqual(NoteSums.typed("Milk\n", over: "Milk"), .enter("Milk"))
+    // (put right as it was pressed, and pressed half way along)
+    XCTAssertEqual(NoteSums.typed("Milk\n", over: "Mlik"), .enter("Milk"))
+    XCTAssertEqual(NoteSums.typed("Mi\nlk", over: "Milk"), .enter("Milk"))
+    XCTAssertEqual(NoteSums.typed("\n", over: ""), .enter(""))
+    XCTAssertEqual(NoteSums.typed("Milk\r\n Eggs\n\nTea 👍🏽", over: ""), .many("Milk\n Eggs\n\nTea 👍🏽", ["Milk", "Eggs", "Tea 👍🏽"]))
+    XCTAssertEqual(NoteSums.typed("\nMilk\n", over: ""), .words("Milk"))
+  }
+
   func testALineIsTheSameOneAsItChanges() {
     var lines = LineKeys()
     lines.next(["Rope", "Tea", "Oars"])

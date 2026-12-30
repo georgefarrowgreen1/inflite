@@ -21,6 +21,7 @@ struct PicView: View {
       }
       Button { dismiss() } label: {
         Glyph("close", size: 18)
+          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           .foregroundStyle(Color.white)
           .frame(width: 46, height: 46)
           .background(Color.black.opacity(0.45), in: Circle())

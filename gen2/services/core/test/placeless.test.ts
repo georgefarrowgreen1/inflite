@@ -57,3 +57,8 @@ test('shared: whoever put it there has it whole; the others have it without, who
   // (a copy of someone else's is still theirs)
   const { item } = await s.copy(tom, id, { space: 'me' }).catch(() => ({ item: null })); void item; assert.ok(!(await s.all<{ value: string }>("SELECT value FROM cache WHERE key LIKE 'places%'")).some((r) => /NORTH|WEST/.test(r.value)));
 });
+test('and once whoever put it there has left, whoever looks after it has it without too, even from before it was written down whose it was', async () => {
+  const s = await shelf(), was = jpeg(join('Exif\0\0', camera())), { id } = await s.up(maya, 'Garden.jpg', was, { space: 'spc_home', mime: 'image/jpeg' }); await s.db.prepare("UPDATE stored SET who = ''").run();
+  const get = async (who: typeof ada) => new Uint8Array(await (await s.core.raw(who, 'file.get', { params: { id }, headers: {} } as never)).arrayBuffer()); assert.deepEqual(await get(maya), was); clean(await get(ada));
+  await s.core.ok(ada, 'spaces.leave', { params: { id: 'spc_home', account: maya.account } }); assert.equal((await s.item(ada, id)).title, 'Garden.jpg'); clean(await get(ada)); clean(await get(tom));
+});

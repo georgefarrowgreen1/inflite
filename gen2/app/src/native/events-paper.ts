@@ -1,6 +1,6 @@
 // Rides and races in Astra, arranged with others, and one of them, for the app to draw (../screens/astra/events.tsx and event.tsx). Pure, and in the words those use.
 import type { AstraEntry, AstraEvent, AstraKind } from '@inflite/contract'; import type { Standing } from '@inflite/ui';
-import { cap, dayAt, dayName, dayShort, daysFrom, inHeight, timeAt, units } from '../parts/words.ts';
+import { cap, dayAt, dayName, dayShort, daysFrom, inHeight, monthName, timeAt, units } from '../parts/words.ts';
 import { courseOf } from '../screens/astra/courses.ts'; import { KINDS, detailOf, inTeams, lengthSaid, mayJoin, ranked, ridersSaid, stageOf, teamOf, teams, type Listed, type Stage } from '../screens/astra/event-words.ts';
 import { nth } from '../screens/astra/phone-say.ts'; import { list, more, quietly } from './bits.ts'; import type { Page } from './page-bits.ts'; import type { Act, Face, Part, Row } from './paper.ts'; import type { BoardRow, MeetRow, Pace, StudioParts } from './parts-studio.ts'; import { HILLS } from './studio-hills.ts';
 
@@ -26,7 +26,7 @@ export function eventHero(e: AstraEvent, o: { stage: Stage; now: number; zone: s
 }
 /** One to come, as a row: its day over its time. */
 export function meetRow(e: AstraEvent, o: { now: number; zone: string; detail: string; says?: string; name?: string; on?: boolean }): MeetRow {
-  const day = dayAt(o.zone, e.starts), today = dayAt(o.zone, o.now), n = daysFrom(today, day), short = n === 0 ? 'Today' : n > 0 && n < 7 ? dayName(day, today) === 'Tomorrow' ? 'Tmrw' : dayName(day, today).slice(0, 3) : `${Number(day.slice(8))} ${dayName(day, today).split(' ').at(-1)!.slice(0, 3)}`;
+  const day = dayAt(o.zone, e.starts), today = dayAt(o.zone, o.now), n = daysFrom(today, day), short = n === 0 ? 'Today' : n > 0 && n < 7 ? dayName(day, today) === 'Tomorrow' ? 'Tmrw' : dayName(day, today).slice(0, 3) : `${Number(day.slice(8))} ${monthName(day).slice(0, 3)}`;
   const on = stageOf(e, o.now) === 'on', name = o.name ?? e.title; return { id: e.id, day: on ? 'Now' : short, time: timeAt(o.zone, e.starts), title: name, detail: o.detail, says: `${name}. ${on ? 'On now' : `${cap(dayShort(day, today))} at ${timeAt(o.zone, e.starts)}`}. ${o.says ?? o.detail}`, pace: paceOf(e.kind), href: eventAt(e.id), ...(o.on ? { on: true as const } : {}) };
 }
 

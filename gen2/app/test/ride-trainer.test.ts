@@ -6,11 +6,11 @@ const { Sensors, decodeSensor, pairFailure, simulationBytes } = await import('..
 
 const KESTREL: Joined = { id: '6f1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c33', name: 'Kestrel 5' }, STRAP: Joined = { id: '0a1c1f0e-3a54-4c55-9f1c-0d4b8a1f2c44', name: 'Strap' }, tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 function app(more: Partial<TrainerNow> = {}) {
-  const now = signal<TrainerNow | null>(null), asked: object[] = [], a = { now, asked, state: 'on' as 'on' | 'away', picks: KESTREL as Joined | null, was: {} as Partial<Record<'trainer' | 'heart', Joined>>, takes: true, is: { watts: 180, ...more } as Partial<TrainerNow>,
+  const now = signal<TrainerNow | null>(null), asked: object[] = [], a = { now, asked, state: 'on' as 'on' | 'away', picks: KESTREL as Joined | null, was: {} as Partial<Record<'trainer' | 'heart', Joined>>, takes: true, off: false, is: { watts: 180, ...more } as Partial<TrainerNow>,
     see: (x: Partial<TrainerNow> = {}): TrainerNow => ({ found: [{ ...KESTREL, state: a.state, steers: true }], range: [25, 1500], ...a.is, ...x }), says: (x: Partial<TrainerNow> = {}) => { now.value = a.see(x); } };
   const d: TrainerDeps = {
     now, choose: async () => a.picks, joined: async () => a.was, join: (role, one) => { a.was = { ...a.was, [role]: one }; },
-    ask: (async (what: string, body: { how: string; watts?: number; grade?: number; free?: true }) => { asked.push({ what, ...body }); if (what === 'ride.sensors') return { sensors: [{ ...STRAP, gives: ['hr'], state: 'on' }] }; if (body.how === 'aim') { const { how: _, ...aim } = body; a.is = { ...a.is, aim: a.takes ? aim as TrainerNow['aim'] : undefined }; } return a.see(); }) as TrainerDeps['ask'],
+    ask: (async (what: string, body: { how: string; watts?: number; grade?: number; free?: true }) => { asked.push({ what, ...body }); if (what === 'ride.sensors') return { sensors: [{ ...STRAP, gives: ['hr'], state: 'on' }] }; if (body.how === 'aim') { if (a.off) throw Object.assign(new Error(), { code: 'off' }); const { how: _, ...aim } = body; a.is = { ...a.is, aim: a.takes ? aim as TrainerNow['aim'] : undefined }; } return a.see(); }) as TrainerDeps['ask'],
   };
   return Object.assign(a, { bluetooth: appBluetooth(d), aims: () => asked.filter((x) => (x as { how: string }).how === 'aim').map(({ what: _, how: __, ...x }: any) => x) });
 }
@@ -35,6 +35,7 @@ test('one that something else has taken hold of says so, once, and not for a wor
   a.says({ aim: undefined }); a.says(); a.says({ aim: undefined }); assert.deepEqual(lost, []); a.says({ aim: undefined }); assert.equal(lost.length, 1); assert.match(lost[0]!, /control lost/); a.says({ aim: undefined }); a.says({ aim: undefined }); assert.equal(lost.length, 1); s.close();
 });
 test('one it won’t take is a refusal', async () => { const a = app(), s = new Sensors(a.bluetooth, true); await s.pair('trainer', () => {}, () => {}); const t = s.devices.get('trainer').control; a.says(); a.takes = false; await assert.rejects(t.call([5, 200, 0]), /refused/); s.close(); });
+test('one that’s gone for a moment didn’t answer, which isn’t a refusal, so the ride goes on', async () => { const a = app(), s = new Sensors(a.bluetooth, true); await s.pair('trainer', () => {}, () => {}); const t = s.devices.get('trainer').control; a.says(); a.off = true; await assert.rejects(t.call([5, 200, 0]), /did not respond/); s.close(); });
 test('one that goes away is lost, and can be joined again with nothing asked', async () => {
   const a = app(), s = new Sensors(a.bluetooth, true), lost: string[] = []; await s.pair('trainer', () => {}, (why: string) => lost.push(why)); a.says(); a.state = 'away'; a.says(); assert.match(lost[0]!, /disconnected/); assert.equal(s.devices.size, 0); await assert.rejects(s.pair('trainer', () => {}, () => {}, KESTREL.id)); a.state = 'on'; a.picks = null; await s.pair('trainer', () => {}, () => {}, KESTREL.id); assert.equal(s.devices.size, 1); s.close();
 });

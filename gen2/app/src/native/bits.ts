@@ -7,6 +7,9 @@ export const wholeOf = (at: string): string => `${at}?whole=1`;
 /** What a picture's known to the app by. It's its address made short: another picture has another address. */
 export function keyOf(src: string): string { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return `pic:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; }
 
+/** As much of it as that, and never half of a face: what's left of one can't be said to the app. */
+export const upTo = (s: string, most: number): string => s.slice(0, most).replace(/[\ud800-\udbff]$/, '');
+
 export interface Away { source: string; label: string; message: string }
 const SIGN = /\bsign(?:ed)? (?:in|out)\b/i;
 /** Sources that couldn't be read, so that a short list never looks like an empty one. */

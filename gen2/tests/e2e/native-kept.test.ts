@@ -3,7 +3,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from 'playwright'; import type { Paper, Row } from '../../app/src/native/paper.ts';
 import { launch } from '../../tools/browser.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
-import type {} from './hands.ts';
+import { Response as Said } from 'miniflare'; import { market } from '../../tools/older/prices.mjs'; import type {} from './hands.ts';
 
 interface Says { do: string; path?: string; paper?: Paper; text?: string; act?: { id: string; label: string } }
 interface Given { heard: Says[]; papers: Record<string, Paper | null>; path: string; says(d: object): void }
@@ -20,9 +20,9 @@ const standIn = () => {
 };
 declare global { var drew: number }
 const OUT = process.env.SHOTS ?? '/tmp/inflite2-native-kept';
-let s: Stack, b: Browser, c: Scene, p: Page;
+let s: Stack, b: Browser, c: Scene, p: Page; const m = market({ open: true });
 before(async () => {
-  mkdirSync(OUT, { recursive: true }); s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u) => outside(u), vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'], context: { ...PHONE } }); p = c.maya.device.page;
+  mkdirSync(OUT, { recursive: true }); s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u) => { const said = m.answer(u.href); return said ? new Said(said.text, { status: said.status, headers: { 'content-type': said.type } }) : outside(u); }, vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'], context: { ...PHONE } }); p = c.maya.device.page;
   await c.maya.device.context.addInitScript(standIn);
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
@@ -65,4 +65,11 @@ test('several in the bin are chosen, and emptying it is asked first', { timeout:
 test('a space says who’s in it, what the others did and what’s kept there', { timeout: 60_000 }, async () => {
   const { spaces } = await c.maya.ok('spaces.list', '/v2/spaces'), home = spaces.find((x) => x.kind === 'household')!, at = `/space/${home.id}`, it = await c.tom.make({ type: 'document', title: 'Boiler codes', space: home.id, data: { kind: 'note', body: '<p>x</p>' } } as never); await go(at); const x = await once(at, (y) => words(y).includes(it.id) && y.parts.some((q) => q.id === 'news')); sound(x, at); assert.equal(x.title, home.name); assert.ok(x.hero); assert.ok(part(x, 'within')!.items.some((i) => i.name === 'Boiler codes')); assert.ok(x.parts.some((q) => q.id === 'who' && q.k === 'list' && q.rows.length === home.members.length)); clean();
   await p.evaluate((to) => { hands.router.go(to); }, `${at}?show=people`); await p.waitForFunction((to) => given.papers[to] !== undefined || Object.keys(given.papers).some((k) => k.includes('show=people')), at); clean();
+});
+test('keeping an eye on a company follows it, once, and it’s there until they stop', { timeout: 60_000 }, async () => {
+  const kept = async () => (await c.maya.ok('items.list', '/v2/items?type=money&limit=100')).items.filter((i) => i.type === 'money' && i.data.symbol === 'MPLW'), at = '/money/company?symbol=MPLW'; await go(at); const key = await p.evaluate(() => location.pathname);
+  const x = await once(key, (y) => words(y).includes('Keep an eye on it')); assert.equal((await kept()).length, 0); await press(x.at, 'follow'); await press(x.at, 'follow');
+  await p.waitForFunction(() => location.pathname.startsWith('/money/held/')); const its = await p.evaluate(() => location.pathname), y = await once(its, (q) => !!part(q, 'stock')?.line); assert.ok(!words(y).includes('Keep an eye on it')); sound(y, its);
+  let all = await kept(); for (let i = 0; i < 40 && !all.length; i++) { await p.waitForTimeout(200); all = await kept(); } await p.waitForTimeout(600); all = await kept(); assert.deepEqual(all.map((i) => [i.type === 'money' && i.data.kind, `/money/held/${i.id}`]), [['watch', its]]);
+  await press(its, 'remove'); for (let i = 0; i < 40 && all.length; i++) { await p.waitForTimeout(200); all = await kept(); } assert.equal(all.length, 0); clean();
 });

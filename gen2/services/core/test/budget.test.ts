@@ -2,7 +2,7 @@
 import { mock, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { handlers } from '../src/handlers.ts'; import { forecast } from '../src/views/weather.ts'; import { addDays } from '../src/views/when.ts';
-import { MOST, RAIN_LEAVES, take, type Purse } from '../src/weather/budget.ts'; import { ask } from '../src/weather/forecast.ts';
+import { EACH, MOST, RAIN_LEAVES, take, type Purse } from '../src/weather/budget.ts'; import { ask } from '../src/weather/forecast.ts';
 import { ada, add, envWith, home, maya, meteo, online } from './scene.ts';
 const today = () => new Date().toISOString().slice(0, 10), spent = async (env: Env, day = today()) => { const { results } = await env.DB.prepare('SELECT key, value FROM cache WHERE key LIKE ?1').bind(`asked:${day}:%`).all<{ key: string; value: string }>(); return Object.fromEntries(results.map((r) => [r.key.split(':')[2], Number(r.value)])); };
 const fill = (env: Env, purse: keyof typeof MOST, n: number) => env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2').bind(`asked:${today()}:${purse}`, String(n), Date.now() + 864e5).run();
@@ -36,6 +36,10 @@ test('an answer already kept costs nothing, and is still given when a purse is e
 test('signed out, what’s beside the forecast goes before the forecast does, and is named', async () => {
   const env = envWith(), core = tester('core', handlers as Handlers<'core', Env>, env); await fill(env, 'out', 1200);
   await online(open, async (asked) => { const a = await core.ok(null, 'weather.get', { query: { lat: 40, lon: -74 } }); assert.ok(a.hours.length); assert.deepEqual(a.missing, ['models', 'air', 'sea']); assert.equal(theirs(asked).length, 1); await core.ok(ada, 'weather.get'); assert.equal(theirs(asked).filter((u) => !u.includes('/archive')).length, 5); });
+});
+test('one account has its share of the day, and no more, whichever places it looks at', async () => {
+  const env = envWith(), t = (p: Purse, n: number) => take(env.DB, p, n); assert.equal(await t('in:acc_ada', EACH.in), true); assert.equal(await t('in:acc_ada', 1), false); assert.equal(await t('in:acc_maya', 5), true, 'nobody else goes without');
+  assert.equal(await t('held:acc_ada', EACH.held - EACH.in), true, 'there’s still some for home'); assert.equal(await t('held:acc_ada', 1), false); assert.equal(await t('held', 5), true); assert.deepEqual(await spent(env), { in: EACH.held + 10 }); assert.ok(EACH.held < MOST.in / 2);
 });
 test('told it’s asking too much, only what’s held back goes on', async () => {
   const env = envWith(), said = console.log, lines: string[] = []; console.log = (s: string) => { lines.push(s); }; mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-17T10:00:00Z') });

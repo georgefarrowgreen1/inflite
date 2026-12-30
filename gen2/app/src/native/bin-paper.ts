@@ -1,7 +1,7 @@
 // The bin, for the app to draw: what's been removed, by how long ago, each with the days it has left (../screens/library/bin.tsx, ../parts/bin.ts). Pure.
 import { SORTS, detailIn, goesOn, keyOf, leftSaid, nameIn, type Around, type Gone, type Sort } from '../parts/bin.ts';
 import { glyphOf, kindName } from '../parts/kinds.ts'; import { plain } from '../parts/mail.ts'; import { count, dayAt, daysFrom } from '../parts/words.ts';
-import { list, more, quietly } from './bits.ts'; import { acts, type Page } from './page-bits.ts'; import type { Act, Part } from './paper.ts'; import type { KeptGone } from './parts-kept.ts';
+import { list, more, quietly, upTo } from './bits.ts'; import { acts, type Page } from './page-bits.ts'; import type { Act, Part } from './paper.ts'; import type { KeptGone } from './parts-kept.ts';
 
 /** How many days anything waits here. */
 export const WAITS = 30;
@@ -31,7 +31,7 @@ function rowOf(g: Gone, o: Asked): KeptGone {
 }
 export function binPaper(o: Asked): Page {
   const { rows, sort, words, chosen } = o, bare = !sort && !o.q && !rows.length && !o.more && !o.waiting, some = chosen ? rows.filter((g) => chosen.has(keyOf(g))).length : 0, find = !bare && (o.all > FEW || o.more || !!sort || !!o.q);
-  const none: Part[] = rows.length || o.more || o.waiting ? [] : words ? [{ id: 'none', k: 'none', glyph: 'search', title: `Nothing matches “${words.length > 60 ? `${words.slice(0, 60)}…` : words}”`, text: 'Try one word, or the start of a name.' }] : [{ id: 'none', k: 'none', glyph: 'bin', title: sort ? `No ${SORTS[sort].toLowerCase()} in the Bin` : 'The Bin’s empty', text: 'What you remove waits here for 30 days, so you can put it back.', ...(sort ? { acts: [{ id: 'every', label: 'Show everything' }] } : {}) }];
+  const none: Part[] = rows.length || o.more || o.waiting ? [] : words ? [{ id: 'none', k: 'none', glyph: 'search', title: `Nothing matches “${words.length > 60 ? `${upTo(words, 60)}…` : words}”`, text: 'Try one word, or the start of a name.' }] : [{ id: 'none', k: 'none', glyph: 'bin', title: sort ? `No ${SORTS[sort].toLowerCase()} in the Bin` : 'The Bin’s empty', text: 'What you remove waits here for 30 days, so you can put it back.', ...(sort ? { acts: [{ id: 'every', label: 'Show everything' }] } : {}) }];
   const corner: Act[] = bare ? [] : chosen ? [{ id: 'all', label: rows.length && some === rows.length ? 'None of them' : 'All of them' }, { id: 'choose', label: 'Stop choosing', glyph: 'close' }]
     : [...(o.all || rows.length ? [{ id: 'empty', label: 'Empty it' }] : []), ...(rows.length ? [{ id: 'more', label: 'More', glyph: 'more', acts: [{ id: 'choose', label: 'Choose several', glyph: 'check' }] }] : [])];
   return { title: 'Bin', ...(chosen ? { says: some ? `${some} chosen` : 'Press what you want' } : bare ? {} : { says: 'Each goes for good when its days run out' }), look: 'plain', up: { href: '/library', label: 'Library' }, parts: [...o.notes,

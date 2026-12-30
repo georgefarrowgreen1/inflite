@@ -348,6 +348,22 @@ final class RideTests: XCTestCase {
     XCTAssertNil(one.book.record.cut)
   }
 
+  func testOneMileIsAMile() throws {
+    let one = try RideGoing(new: ride(words: ["far": "{n} miles", "unit": "mi"]), at: t0, shelf: shelf)
+    XCTAssertEqual(go(one, 1...470), ["1 mile", "2 miles"])
+  }
+
+  func testPausedForMoreThanADayItCanOnlyBeFinished() throws {
+    let one = try RideGoing(new: ride(), at: t0, shelf: shelf)
+    go(one, 1...100)
+    XCTAssertTrue(one.press(.pause, at: t0 + 101_000))
+    XCTAssertFalse(one.press(.resume, at: t0 + 101_001 + 86_400_000))
+    XCTAssertEqual(one.state, .paused)
+    XCTAssertTrue(one.press(.resume, at: t0 + 101_000 + 80_000_000), "a night’s sleep is all right")
+    XCTAssertTrue(one.press(.end, at: t0 + 102_000 + 80_000_000))
+    XCTAssertEqual(one.now(at: t0 + 90_000_000, nil, battery: nil).ms, 102_000)
+  }
+
   // MARK: The lock screen, and saying it
 
   func testWhatTheLockScreenShows() throws {

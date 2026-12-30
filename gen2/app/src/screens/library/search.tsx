@@ -13,7 +13,8 @@ import { useNow } from '../../parts/now.ts';
 import { key } from '../../parts/sealed.ts';
 import { useSearch } from '../../parts/search.ts';
 import { NoMatch } from '../../parts/state.tsx';
-import { chatHref, letterSaid } from '../../parts/talk.ts';
+import { foundAs } from '../../parts/mail.ts';
+import { chatHref } from '../../parts/talk.ts';
 import { ago, count } from '../../parts/words.ts';
 import { useTitle, type ScreenProps } from '../../router.ts';
 import { last, lately, latelyKept, putLately, remember } from './lately.ts';
@@ -36,7 +37,7 @@ export default function Search({ query, pane }: ScreenProps) {
       {sealed.length > 0 && <div><Label>Sealed, found on this device</Label><Rows>{sealed.map(([id, w]) => { const href = `/${w.checks.length && !w.body ? 'list' : 'note'}/${id}`; return <Shelf key={id} glyph={w.checks.length && !w.body ? 'list' : 'note'} name={w.title || 'Untitled'} detail={snippetOf([plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'), s) || undefined} end={w.checks.length && !w.body ? 'List' : 'Note'} sealed href={href} on={isOpen(href)} />; })}</Rows></div>}
       {groups.map(([name, some]) => <div key={name}><Label>{name}</Label><Rows>{some.map((x) => { return <ItemRow key={x.id} of={x} detail={lineFor(x, now, zone) || undefined} end={kindOf(x) === 'document' ? undefined : kindName(x)} />; })}</Rows></div>)}
       {hits.length > 0 && <div><Label>Chats, found on this device</Label><Rows>{hits.map((h) => { const r = chat?.rows.value?.find((x) => x.id === h.chatId), them = r?.kind === 'group' ? undefined : whose.friend(h.chatId); return <Person key={h.token} id={them?.id ?? h.chatId} src={faceOf(them?.account) ?? chat?.pictureOf(r?.avatar)} name={r?.name ?? h.title} group={r?.kind === 'group'} detail={h.sub} end={ago(h.at, now, zone)} href={chatHref(h.chatId, r?.kind === 'group')} />; })}</Rows></div>}
-      {threads.length > 0 && <div><Label>Mail</Label><Rows>{threads.map((t) => <Person key={t.id} id={whose.of(t.address)?.id ?? (t.address || t.id)} src={whose.face(t)} group={whose.of(t.address)?.kind === 'business'} name={t.from || t.address} detail={letterSaid(t)} end={ago(t.at, now, zone)} href={`/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
+      {threads.length > 0 && <div><Label>Mail</Label><Rows>{threads.map((t) => { const { from, says } = foundAs(t); return <Person key={t.id} id={whose.of(t.address)?.id ?? (t.address || t.id)} src={t.wary ? undefined : whose.face(t)} group={whose.of(t.address)?.kind === 'business'} name={from} detail={says} end={ago(t.at, now, zone)} href={`/mail/${encodeURIComponent(t.id)}`} />; })}</Rows></div>}
       {!total && (busy ? <Waiting lines={3} label="Looking" /> : <NoMatch words={s} />)}
       {away && <Text size={2} tone="mut">{net ? 'InFlite couldn’t be reached, so this is only what’s on this device.' : 'You’re offline, so this is only what’s on this device.'}</Text>}{!away && mails && mail.error && !mail.data && <Text size={2} tone="mut">{`Your mail couldn’t be looked through. ${mail.error.message}`}</Text>}</>}
     {key.value === 'locked' && <>{lock.trouble}<Button wide glyph="lock" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Look in your sealed notes too'}</Button></>}{lock.sheet}{!on && !recent.length && <Text tone="mut">{`Notes, lists, files, trips, plans, people${mails ? ', money and mail' : ' and money'}. Sealed notes and chats are looked through on this device, and nothing about them is sent.`}</Text>}{!on && <KeyHint />}</Stack></Arrows>;

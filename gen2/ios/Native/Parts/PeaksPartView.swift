@@ -40,7 +40,6 @@ struct PeaksNames: View {
     }
     .frame(width: size.width, height: size.height, alignment: .topLeading)
     .allowsHitTesting(false)
-    .accessibilityElement(children: .combine)
   }
 
   /// Where they’ve got to on it.

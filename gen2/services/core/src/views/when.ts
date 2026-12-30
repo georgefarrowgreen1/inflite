@@ -40,10 +40,12 @@ export function instantAt(zone: string, wall: number): number {
 /* ---- days ---- */
 const two = (n: number) => String(n).padStart(2, '0');
 export const wallOf = (day: string) => Date.parse(`${day}T00:00:00Z`);
-export const dayOfWall = (wall: number) => new Date(wall).toISOString().slice(0, 10);
+/** The calendar's last day, and its first. A clock that's ahead has gone past the one while UTC hasn't, and there's no way to write a day beyond. */
+const LAST = Date.UTC(9999, 11, 31), FIRST = Date.parse('0000-01-01');
+export const dayOfWall = (wall: number) => new Date(Math.min(LAST, Math.max(FIRST, wall))).toISOString().slice(0, 10);
 export const dayAt = (zone: string, at: number) => dayOfWall(wallAt(zone, at));
 /** "17:30", on this zone's clocks. */
-export const timeAt = (zone: string, at: number) => new Date(wallAt(zone, at)).toISOString().slice(11, 16);
+export const timeAt = (zone: string, at: number) => new Date(wallAt(zone, at)).toISOString().slice(-13, -8);
 /** The first instant of a day there. (Some zones change their clocks at midnight, and have no 00:00 that day.) */
 export const startOf = (zone: string, day: string) => instantAt(zone, wallOf(day));
 export const instantOn = (zone: string, day: string, time: string) => instantAt(zone, wallOf(day) + Number(time.slice(0, 2)) * HOUR + Number(time.slice(3, 5)) * MIN);

@@ -6,7 +6,7 @@ import { Refused, type AnswerOf, type UnitsKept } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
 import { DAY, HOUR, MIN, dayAt, isZone, timeAt } from '../views/when.ts';
-import { AHEAD, BESIDE, count, take, turnedAway, type Purse } from './budget.ts';
+import { AHEAD, BESIDE, count, kindOf, take, turnedAway, type Purse } from './budget.ts';
 import { FALLS, QUARTER, sayRain, what } from './say.ts';
 import { pressed } from './units.ts';
 
@@ -161,7 +161,7 @@ async function fetched(env: Env, cell: Cell, now: number, purse: Purse, o: { aga
 /** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. `like`: where what's usually wrong is taken from, when it isn't there.
  *  `later`: somebody's waiting for it, so what's kept is given at once and renewed after them. Without it, it's InFlite deciding something by itself, which waits for a fresh one. */
 export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse, { like = spot, later }: { like?: { lat: number; lon: number }; later?: Later | undefined } = {}): Promise<Forecast> {
-  const cell = cellOf(spot); if (later && purse === 'held') later(lookedAt(env.DB, cell, now));
+  const cell = cellOf(spot); if (later && kindOf(purse) === 'held') later(lookedAt(env.DB, cell, now));
   const [f, wrong] = await Promise.all([kept(env.DB, keptAt(cell), now, FRESH, STALE, () => fetched(env, cell, now, purse, { again: AGAIN }), later && { young: OLD, later }), usuallyWrong(env.DB, like, now)]);
   return byQuarter(wrong ? corrected(f, wrong, now) : f, now);
 }

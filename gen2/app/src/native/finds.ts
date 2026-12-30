@@ -10,7 +10,7 @@ type Lib = AnswerOf<'library.get'>; type Items = AnswerOf<'items.list'>; type Pe
 export interface Asking { library(kind: 'note' | 'list' | 'trip' | 'route', cursor?: string): Promise<Lib>; events(from: string, cursor?: string): Promise<Items>; people(): Promise<People> }
 /** The app takes no more than this at once (ios/README.md): bytes, and things. */
 export const MOST = { bytes: 200_000, things: 1500 };
-const PAGES = 5, DAY = 864e5, clean = (s: string | undefined, most: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
+const PAGES = 5, DAY = 864e5, clean = (s: string | undefined, most: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, most).replace(/[\ud800-\udbff]$/, '');
 
 async function all<T extends { next: string | null }>(get: (cursor?: string) => Promise<T>): Promise<T[]> {
   const out: T[] = []; let next: string | undefined; do { const r = await get(next); out.push(r); next = r.next ?? undefined; } while (next && out.length < PAGES); return out;

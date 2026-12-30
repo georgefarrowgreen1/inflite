@@ -44,6 +44,7 @@ struct TodoFaceView: View {
   let lake: Lake
   let family: WidgetFamily
   @Environment(\.lakeInk) private var ink
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     if lake.day == nil {
@@ -62,10 +63,16 @@ struct TodoFaceView: View {
     } else if lake.todos.isEmpty {
       LakeNote(words: "Nothing to do", family: family)
     } else {
-      ViewThatFits(in: .vertical) {
-        list(3)
-        list(2)
-        list(1)
+      Group {
+        if isTight {
+          list(2)
+        } else {
+          ViewThatFits(in: .vertical) {
+            list(3)
+            list(2)
+            list(1)
+          }
+        }
       }
       .overLake(ink)
       .padding(.leading, family == .systemSmall ? 14 : Look.space4)
@@ -73,6 +80,9 @@ struct TodoFaceView: View {
       .padding(.vertical, 10)
     }
   }
+
+  /// The largest words on the smallest face: two that can be read, each over two lines, and not three that can’t.
+  private var isTight: Bool { family == .systemSmall && type.isAccessibilitySize }
 
   private func list(_ most: Int) -> some View {
     let shown = Array(lake.todos.prefix(most))
@@ -101,12 +111,12 @@ struct TodoFaceView: View {
   @ViewBuilder private func words(_ todo: Todo) -> some View {
     if family == .systemSmall {
       VStack(alignment: .leading, spacing: 0) {
-        Text(todo.title).font(Look.text(2).weight(.semibold)).lineLimit(1).privacySensitive()
-        if todo.missed { Text(todo.when).font(Look.text(1)) }
+        Text(todo.title).font(Look.text(2).weight(.semibold)).lineLimit(isTight ? 2 : 1).minimumScaleFactor(isTight ? 0.55 : 1).privacySensitive()
+        if todo.missed { Text(todo.when).font(Look.text(1)).lineLimit(isTight ? 1 : nil).minimumScaleFactor(isTight ? 0.55 : 1) }
       }
     } else {
       HStack(spacing: Look.space2) {
-        Text(todo.title).font(Look.text(4).weight(.semibold)).lineLimit(1).privacySensitive()
+        Text(todo.title).font(Look.text(4).weight(.semibold)).lineLimit(1).minimumScaleFactor(type.isAccessibilitySize ? 0.65 : 1).privacySensitive()
         Spacer(minLength: 0)
         Text(todo.when).font(Look.text(3)).monospacedDigit().lineLimit(1).layoutPriority(1).privacySensitive()
       }

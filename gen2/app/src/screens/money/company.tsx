@@ -30,8 +30,8 @@ export function whichOf(m: Answer, id: string | undefined, wants: string | undef
 /** What taking one away is asked with, and doing it. */
 export const removeAsk = (item: Cash) => { const held = item.data.kind === 'holding'; return { title: held ? `Remove ${item.title}?` : `Stop following ${item.title}?`, label: held ? 'Remove it' : 'Stop following', detail: `${held ? 'It goes from your investments, with what you’ve bought and sold of it. If you’ve sold it all, add a sale instead, and what it paid you is kept.' : 'It goes from what you follow, with any alert on it.'}${item.space === 'me' ? '' : ' It goes for everyone who shares it.'} You can undo it afterwards.` }; };
 export const removeIt = (item: Cash): void => { try { did(item.data.kind === 'holding' ? `“${item.title}” is removed` : `You’re not following “${item.title}” any more`, items.remove(item.id)); closePane(); } catch (e) { say(failed(e).message); } };
-/** Follows one that isn't theirs, and goes to it. */
-export const followIt = (symbol: string, c: Told | undefined): void => { try { const n = follow({ symbol, name: c?.name ?? symbol, quoted: c?.quoted }); go(pathOf({ item: n, symbol }), { replace: true, still: true }); } catch (e) { say(failed(e).message); } };
+/** Follows one that isn't theirs, and goes to it. False: it couldn't be. */
+export const followIt = (symbol: string, c: Told | undefined): boolean => { try { const n = follow({ symbol, name: c?.name ?? symbol, quoted: c?.quoted }); go(pathOf({ item: n, symbol }), { replace: true, still: true }); return true; } catch (e) { say(failed(e).message); return false; } };
 /** The sheets, and what's behind its menu. */
 function useDoing(item: Cash | undefined, now: number | null, quoted: string, symbolIs: string, name: string, /** what it's known to be sold in */ sells?: string | null) {
   const [doing, set] = useState<Doing | null>(null), fixed = useWhyNot(item), older = item?.source === 'gen1-markets', shut = () => set(null), held = item?.data.kind === 'holding', symbol = item?.data.symbol, own = item ? boughtIn(item.data, quoted) : quoted, each = own === quoted ? now : null;

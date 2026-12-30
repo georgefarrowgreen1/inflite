@@ -123,7 +123,7 @@ export function sorted(v: unknown): unknown { return Array.isArray(v) ? v.map(so
 
 /** A time is kept as the instant it is, so one at the very edge of the calendar would come back in a year the contract has no way to write, and nothing that lists it could be read. */
 function readable(was: Row | null, now: Row): void {
-  const time = (t: number | null) => t === null || Instant.safeParse(iso(t)).success, wrong = (field: string): never => { throw new Refused('bad_request', 'That’s too far off to keep. Choose another day.', { field }); };
+  const DAY = 864e5, time = (t: number | null) => t === null || /* (on anybody's clocks) */ [t - DAY, t + DAY].every((x) => Instant.safeParse(iso(x)).success), wrong = (field: string): never => { throw new Refused('bad_request', 'That’s too far off to keep. Choose another day.', { field }); };
   if (now.starts !== was?.starts && !time(now.starts)) wrong('starts'); if (now.ends !== was?.ends && !time(now.ends)) wrong('ends');
   // (one of a vote's is only words until it's settled, and is when it happens from then on)
   const votes = (r: Row | null) => r?.type === 'event' ? dataOf<'event'>(r).poll?.options.flatMap((o) => o.ends ? [o.starts, o.ends] : [o.starts]) ?? [] : [], had = votes(was); if (votes(now).some((t) => !had.includes(t) && !time(ms(t)))) wrong('data.poll');

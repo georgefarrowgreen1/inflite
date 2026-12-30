@@ -148,6 +148,7 @@ private struct ThrownRow: View {
     pulled = (x > 0 ? row.right : row.left) == nil ? 0 : x
   }
 
+  @MainActor private final class Once { var isDone = false }
   private func letGo(_ x: CGFloat) {
     let speed = pace.last, goes = x != 0 && pulled != 0 && (isReady || abs(speed) > Self.fast && (speed > 0) == (pulled > 0))
     guard goes, let act = pulled > 0 ? row.right : row.left, act.sure == nil, act.off != true else {
@@ -159,10 +160,17 @@ private struct ThrownRow: View {
     withAnimation(.easeOut(duration: still ? 0.12 : 0.2)) { pulled = (pulled > 0 ? 1 : -1) * (wide + 20) }
     withAnimation(.easeInOut(duration: 0.26).delay(still ? 0.08 : 0.14)) { gone = true }
     thrown += 1
-    Task {
-      // (once it’s closed up, so that the page taking it away moves nothing twice)
-      try? await Task.sleep(nanoseconds: 400_000_000)
+    // (once it’s closed up, so that the page taking it away moves nothing twice; and before that if they go somewhere else, or leave the app)
+    let before = native.unsent, once = Once()
+    native.unsent = {
+      before?()
+      guard !once.isDone else { return }
+      once.isDone = true
       native.press(act)
+    }
+    Task {
+      try? await Task.sleep(nanoseconds: 400_000_000)
+      if !once.isDone { native.sendWritten() }
     }
   }
 

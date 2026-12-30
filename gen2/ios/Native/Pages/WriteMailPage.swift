@@ -135,15 +135,19 @@ private struct LetterSubject: View {
   let focus: FocusState<String?>.Binding
   let next: () -> Void
   @State private var typed = ""
+  @State private var telling = Telling()
   @ScaledMetric(relativeTo: .title) private var size: CGFloat = 30
   @Environment(Native.self) private var native
 
   /// It’s one line of words, however many it takes to show, so a Return in it’s the end of it.
   private var one: Binding<String> {
     Binding(get: { typed }, set: { now in
-      let isDone = now.contains("\n"), says = String(now.replacingOccurrences(of: "\n", with: isDone && now.hasSuffix("\n") ? "" : " ").prefix(part.most ?? 500))
-      typed = says
-      if isDone {
+      let its = NoteSums.typed(now, over: typed)
+      switch its {
+      case .words(let words), .enter(let words), .many(let words, _): typed = LetterSums.line(words, room: part.most ?? 500)
+      }
+      if case .enter = its {
+        if telling.tells(typed) { native.press(id, value: typed) }
         native.press("\(id):enter")
         next()
       }
@@ -162,7 +166,7 @@ private struct LetterSubject: View {
         .frame(minHeight: 44)
         .accessibilityLabel(part.label)
         .disabled(part.off == true)
-        .modifier(LetterKeeps(id: id, value: part.value, typed: $typed))
+        .modifier(LetterKeeps(id: id, value: part.value, typed: $typed, telling: $telling))
       if let error = part.error { Text(error).font(.footnote.weight(.medium)).foregroundStyle(Look.bad) }
     }
   }

@@ -36,7 +36,7 @@ test('while it’s worked out, what was there stays, and nothing moves', () => {
 test('through places: they’re there to be moved, taken out and put in order', () => {
   const f = found(through, [passes]), id = through.places[2]!.id, x = paper(plan(through, f, { picked: id, stops: [] })), t = top(x); fixture('planner-through', { at: '/fitness/routes/new', ...x });
   assert.equal(t.far, undefined); assert.deepEqual(t.through, { title: '3 places, and back to the start', detail: 'Larkmere, The boathouse, Hawes Tarn, The old mill' }); assert.deepEqual(said(t.acts), ['Other way', 'Save this one']); assert.deepEqual([t.card!.title, t.card!.detail], ['Hawes Tarn', '23 km in, 260 m from the nearest road']); assert.deepEqual(said(t.card!.acts), ['Take it out', 'Make this the start', 'Sooner', 'Later']);
-  assert.deepEqual(rows(x, 'places').map((r) => r.title), ['Larkmere', 'The boathouse', 'Hawes Tarn', 'The old mill', 'Ride back to the start']); assert.equal(rows(x, 'places')[1]!.left!.id, `out:${through.places[1]!.id}`); assert.equal(by(x, 'long'), undefined);
+  assert.deepEqual(rows(x, 'places').map((r) => r.title), ['Larkmere', '1. The boathouse', '2. Hawes Tarn', '3. The old mill', 'Ride back to the start']); assert.equal(rows(x, 'places')[1]!.left!.id, `out:${through.places[1]!.id}`); assert.equal(by(x, 'long'), undefined);
   const more = add(through, { lat: 54.45, lon: -3 }), y = top(paper(plan(more, f))); assert.ok(y.map.lines.some((l) => l.dash === 'dots')); assert.equal(y.stale, true);
 });
 test('nowhere to begin, no connection and no roads are each said, with what can be done', () => {

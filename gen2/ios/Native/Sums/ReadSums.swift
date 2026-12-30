@@ -96,4 +96,10 @@ struct Echo: Equatable {
   }
   /// Whether all that was done to a long one was Return at its end, which may be the page’s to answer.
   static func isReturn(_ was: String, _ now: String) -> Bool { now == was + "\n" }
+  /// No longer than the page takes, which counts as the web does: a face can be several.
+  static func cut(_ words: String, to most: Int) -> String {
+    var out = String(words.prefix(max(0, most)))
+    while out.utf16.count > most, !out.isEmpty { out.removeLast() }
+    return out
+  }
 }

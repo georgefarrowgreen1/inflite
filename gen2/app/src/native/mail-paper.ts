@@ -2,7 +2,7 @@
 // mail guard found is always said first, in words, whatever else a line has room for: who it isn't, what couldn't be proved, who's new, and what was kept out. Pure.
 import { BOXES, LISTINGS, SHOWS, boxHref, doings, laterSaid, plain, settled, siteIn, type Box, type Moving, type Reading, type Row as Letter, type Show } from '../parts/mail.ts';
 import { ago, count } from '../parts/words.ts';
-import { list, more, quietly, wholeOf } from './bits.ts';
+import { list, more, quietly, upTo, wholeOf } from './bits.ts';
 import type { Act, Paper, Part, Row } from './paper.ts';
 
 export type Jobs = (Moving | { body: Reading })[];
@@ -20,7 +20,7 @@ export function letterRow(r: Letter, o: LineIn): Row {
   const waits = r.later && Date.parse(r.later) > o.now ? laterSaid(r.later, o.now, o.zone) : '', other = r.labels.find((l) => l.includes('@') && l.toLowerCase() !== o.usual?.toLowerCase());
   const marks = [!proved && r.unread && 'Unread', r.stranger && !wary && 'New to you', r.labels.includes('No answer yet') && 'No answer yet', r.flag && 'Flagged', waits && `Later, ${waits}`, ...r.found.slice(0, 2).map((f) => plain(f.say)), o.added(r) && 'Added to your calendar', r.files > 0 && count(r.files, 'file'), other && plain(other)].filter((x) => !!x).join(' · ');
   const pic = proved && !r.stranger ? o.face(r) : undefined, may = doings(r, box), first = may[0], id = o.who(r)?.id ?? (r.address || r.id);
-  return { id: `letter:${r.id}`, title: `${from}${r.count > 1 ? ` (${r.count})` : ''}`, detail: [`${wary ? 'Not who it says: ' : proved ? '' : 'Unverified: '}${subject}`, marks, o.flow && plain(r.subject) ? '' : preview.length > 140 ? `${preview.slice(0, 139).trimEnd()}…` : preview].filter(Boolean).join('\n'), end: ago(r.at, o.now, o.zone), ...(!proved ? { tone: 'late' as const } : r.unread ? { tone: 'unread' as const } : {}),
+  return { id: `letter:${r.id}`, title: `${from}${r.count > 1 ? ` (${r.count})` : ''}`, detail: [`${wary ? 'Not who it says: ' : proved ? '' : 'Unverified: '}${subject}`, marks, o.flow && plain(r.subject) ? '' : preview.length > 140 ? `${upTo(preview, 139).trimEnd()}…` : preview].filter(Boolean).join('\n'), end: ago(r.at, o.now, o.zone), ...(!proved ? { tone: 'late' as const } : r.unread ? { tone: 'unread' as const } : {}),
     ...(wary ? { glyph: 'alert' } : { face: { id, name: plain(r.from).replace(/[\u2066-\u2069]/g, '') || from, ...(pic ? { pic } : {}) } }), href: `/mail/${encodeURIComponent(r.id)}`,
     ...(first === 'archive' ? { right: { id: `archive:${r.id}`, label: 'Archive', glyph: 'archive' } } : {}), ...(may.includes('bin') ? { left: { id: `bin:${r.id}`, label: 'Bin', glyph: 'bin', kind: 'danger' as const } } : {}) };
 }

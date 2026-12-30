@@ -17,6 +17,7 @@ struct ChartPartView: View {
         ChartMap(part: part, id: id, isLarge: true) { isLarge = false }
           .ignoresSafeArea(edges: .horizontal)
           .environment(native)
+          .environment(Stage.shared)
           .environment(\.paperLook, .full)
           .accessibilityAction(.escape) { isLarge = false }
       }
@@ -49,6 +50,9 @@ private struct ChartMap: View {
   @State private var position: MapCameraPosition = .automatic
   @State private var size = CGSize.zero
   @State private var carry: Carry?
+  /// (a finger that’s taken away never says that it ended)
+  @GestureState private var drags = false
+  @GestureState private var pulls = false
   /// They’ve moved it themselves, so it stays where they’ve put it until something else is asked for.
   @State private var isTheirs = false
   @Environment(Native.self) private var native
@@ -73,6 +77,7 @@ private struct ChartMap: View {
       size = now
       if now.height > 0, abs(was.width - now.width) > 1 || abs(was.height - now.height) > 1, !isTheirs { look(moving: false) }
     }
+    .onChange(of: drags || pulls) { _, now in if !now, carry != nil { letGo() } }
     .onChange(of: part.view) { _, _ in
       isTheirs = false
       look(moving: true)
@@ -121,13 +126,14 @@ private struct ChartMap: View {
         .accessibilityLabel(point.wrong == true ? "\(point.label), needs changing" : point.label)
         .accessibilityAddTraits(point.picked == true ? .isSelected : [])
         .highPriorityGesture(dragging(point, map), including: point.moves == true ? .all : .subviews)
-    } else { look.accessibilityLabel(point.label) }
+    } else { look.accessibilityElement(children: .ignore).accessibilityLabel(point.label) }
   }
 
   // MARK: What a finger does
 
   private func dragging(_ point: ChartPart.Point, _ map: MapProxy) -> some Gesture {
     DragGesture(minimumDistance: 5, coordinateSpace: .named("chart"))
+      .updating($drags) { _, now, _ in now = true }
       .onChanged { drag in
         guard let at = map.convert(drag.location, from: .named("chart")) else { return }
         carry = Carry(what: "point", id: point.id, from: point.at.place, at: at)
@@ -141,6 +147,7 @@ private struct ChartMap: View {
   private func pulling(_ map: MapProxy) -> some Gesture {
     LongPressGesture(minimumDuration: 0.25, maximumDistance: 8)
       .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("chart")))
+      .updating($pulls) { value, now, _ in if case .second(true, _) = value { now = true } }
       .onChanged { now in
         guard case .second(true, let drag?) = now, let at = map.convert(drag.location, from: .named("chart")) else { return }
         if var on = carry {
@@ -231,7 +238,7 @@ private struct ChartMap: View {
     .padding(10)
   }
   private func tool(_ glyph: String, _ label: String, _ does: @escaping () -> Void) -> some View {
-    Button(action: does) { CornerLabel(glyph: glyph) }.buttonStyle(Pressing()).accessibilityLabel(label)
+    Button(action: does) { CornerLabel(glyph: glyph).dynamicTypeSize(...DynamicTypeSize.xxLarge) }.buttonStyle(Pressing()).accessibilityLabel(label)
   }
   @ViewBuilder private var foot: some View {
     if let foot = part.foot, !foot.isEmpty {

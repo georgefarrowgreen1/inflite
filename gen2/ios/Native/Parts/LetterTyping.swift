@@ -6,7 +6,7 @@ struct LetterKeeps: ViewModifier {
   let id: String
   let value: String
   @Binding var typed: String
-  @State private var echo = Echo()
+  @Binding var telling: Telling
   @State private var began = false
   @Environment(Native.self) private var native
 
@@ -15,14 +15,11 @@ struct LetterKeeps: ViewModifier {
       .onAppear {
         guard !began else { return }
         began = true
+        telling.begins(value)
         typed = value
       }
-      .onChange(of: value) { _, now in if let says = echo.came(now, over: typed) { typed = says } }
-      .onChange(of: typed) { _, now in
-        guard began, now != value || !echo.isStill else { return }
-        echo.sent(now)
-        native.press(id, value: now)
-      }
+      .onChange(of: value) { _, now in if let says = telling.hears(now, over: typed) { typed = says } }
+      .onChange(of: typed) { _, now in if began, telling.tells(now) { native.press(id, value: now) } }
   }
 }
 
@@ -38,9 +35,7 @@ struct LetterBox: UIViewRepresentable {
   let wants: Int
 
   @MainActor final class Keeper {
-    var echo = Echo()
-    var said: [WroteLine]?
-    var wait: Task<Void, Never>?
+    let words = WriteKeeps()
     var offers: String?
     var had = 0
     let line = CAShapeLayer()
@@ -74,30 +69,10 @@ struct LetterBox: UIViewRepresentable {
     box.says = part.holds
     keeper.offers = offers
     box.changed = { [weak box] lines in
-      let words = WriteSums.said(lines)
-      @MainActor func send() {
-        keeper.wait?.cancel()
-        keeper.wait = nil
-        native.unsent = nil
-        keeper.echo.sent(WriteSums.key(lines))
-        native.press(id, value: words)
-      }
       if let box { keeper.underline(box) }
-      // (a long one isn’t said again at every letter, and is before anything else is pressed)
-      keeper.wait?.cancel()
-      if words.utf8.count < 6000 { return send() }
-      native.unsent = send
-      keeper.wait = Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(150))
-        if !Task.isCancelled { send() }
-      }
+      keeper.words.tell(lines, id: id, native: native, every: 150)
     }
-    if keeper.said != part.lines {
-      let isFirst = keeper.said == nil
-      keeper.said = part.lines
-      if isFirst { box.show(part.lines, pictures: pictures) } else if keeper.wait == nil, keeper.echo.came(WriteSums.key(part.lines), over: WriteSums.key(box.lines)) != nil { box.show(part.lines, pictures: pictures) }
-    }
-    box.see(pictures)
+    keeper.words.hear(part.lines, in: box, pictures: pictures)
     if keeper.had != wants {
       keeper.had = wants
       Task { @MainActor in _ = box.becomeFirstResponder() }

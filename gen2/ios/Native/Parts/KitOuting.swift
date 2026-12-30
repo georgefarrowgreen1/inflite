@@ -3,6 +3,8 @@ import SwiftUI
 /// The next time out with others: its way on the ground with the faces of who’s coming, how far and how long, and an answer where one’s asked for.
 struct KitOuting: View {
   let part: OutingBit
+  /// How tall the faces and the figures are, over the foot of the map.
+  @State private var tall: CGFloat = 74
   @Environment(Native.self) private var native
   @Environment(\.dynamicTypeSize) private var type
 
@@ -24,10 +26,10 @@ struct KitOuting: View {
 
   @ViewBuilder private var picture: some View {
     if let line = part.line, !line.isEmpty {
-      OutingMap(line: line)
+      OutingMap(line: line, foot: tall)
         .frame(height: 296)
         .overlay(alignment: .bottom) { LinearGradient(colors: [Color.clear, Color.black.opacity(0.16)], startPoint: .top, endPoint: .bottom).frame(height: 110).allowsHitTesting(false) }
-        .overlay(alignment: .bottom) { foot(isOver: true).padding(14) }
+        .overlay(alignment: .bottom) { foot(isOver: true).padding(14).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
     } else {

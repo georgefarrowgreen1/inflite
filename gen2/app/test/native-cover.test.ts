@@ -31,3 +31,7 @@ test('Said as a sheet shut, it’s said again over the page that comes back, unl
   const { w, c, took, wait } = world(); c.put('/people', page('People')); await c.open(true); took(); assert.equal(c.say('Ada’s in your people', () => {}), false); w.toast = 'Ada’s in your people'; await c.open(false); wait(); assert.deepEqual(took(), ['paper /people People', 'said Ada’s in your people [Undo]']); assert.equal(w.toast, '');
   await c.open(true); c.say('Added'); await c.open(false); took(); wait(); assert.deepEqual(took(), [], 'it had been put away'); await c.open(true); await c.open(false); took(); wait(); assert.deepEqual(took(), []);
 });
+test('half an emoji, where words were cut short, is left out of what the app’s given, and whole ones stay', async () => {
+  const given: string[] = [], c = coverOf({ paper: async (p) => { given.push(p.title); }, none: async () => {}, said: () => {} }, () => '/', () => false, () => {});
+  c.put('/', { title: 'See you 🚲\ud83d', look: 'plain', parts: [] }); c.put('/', { title: 'Plain \\ud83d', look: 'plain', parts: [] }); await Promise.resolve(); assert.deepEqual(given, ['See you 🚲', 'Plain \\ud83d']);
+});

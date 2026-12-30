@@ -166,6 +166,8 @@ type Wary = NonNullable<Letter['wary']>;
 export const waryOf = (m: Pick<Letter, 'wary'>): Wary | null => m.wary && m.wary.is !== 'namesake' ? m.wary : null;
 export const warySaid = (w: Wary): string => w.is === 'borrowed' ? `Not ${plain(w.who ?? 'who it says')}, though it says so` : w.is === 'alike' ? `Not ${plain(w.who ?? 'who it says')}, though it looks like it` : w.is === 'unproved' ? 'It may not be from them at all' : w.is === 'file' ? 'There’s a program hidden in this' : 'Nobody you know, asking for money or a sign-in';
 export const newSaid = (m: Pick<Letter, 'wary'>): string => m.wary?.is === 'namesake' ? `New to you. Not the address ${plain(m.wary.who ?? 'they')} uses` : 'New to you';
+/** A letter in one line, wherever it's found among other things: who it's from, and what the guard makes of it before what it's about. One that isn't who it says is called by where it came from. */
+export const foundAs = (r: Pick<Row, 'from' | 'address' | 'subject' | 'preview' | 'labels' | 'wary'>): { from: string; says: string } => ({ from: r.wary ? siteIn(r.address) : plain(r.from) || plain(r.address) || 'Mail', says: `${r.wary ? 'Not who it says: ' : r.labels.includes('Unverified') ? 'Unverified: ' : ''}${plain(r.subject) || plain(r.preview)}` });
 export const doubt = (row: Pick<Row, 'labels'>, m: Pick<Letter, 'from'>) => row.labels.includes('Unverified') ? `InFlite couldn’t prove this came from ${plain(m.from.address) || 'who it says'}. Don’t open its links or pay anything until you’ve checked with them another way.` : null;
 
 /* ---- a list, while changes are on their way ---- */

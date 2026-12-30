@@ -35,6 +35,7 @@ struct RowView: View {
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.arrows) private var arrows
   @Environment(\.rowLead) private var given
+  @Environment(\.colorSchemeContrast) private var contrast
   @State private var pulled: CGFloat = 0
   @State private var wide: CGFloat = 0
   /// Thrown off to a side: how many times, for it to come back if it’s still on the page.
@@ -67,7 +68,8 @@ struct RowView: View {
       let _ = Strain.row()
     #endif
     all
-      .opacity(isPast ? 0.62 : 1)
+      // (quieter, and its words can still be read)
+      .opacity(isPast && contrast != .increased ? 0.8 : 1)
       .offset(x: pulled)
       .background { behind }
       .clipped()

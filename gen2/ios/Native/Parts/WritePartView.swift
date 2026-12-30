@@ -21,12 +21,7 @@ private struct WriteBox: UIViewRepresentable {
   let native: Native
   let pictures: [String: UIImage]
 
-  @MainActor final class Keeper {
-    var echo = Echo()
-    var said: [WroteLine]?
-    var wait: Task<Void, Never>?
-  }
-  func makeCoordinator() -> Keeper { Keeper() }
+  func makeCoordinator() -> WriteKeeps { WriteKeeps() }
 
   func makeUIView(context: Context) -> WriteText {
     let box = WriteText()
@@ -37,30 +32,8 @@ private struct WriteBox: UIViewRepresentable {
     let keeper = context.coordinator, id = id, native = native
     box.accessibilityLabel = part.label
     box.says = part.holds
-    box.changed = { lines in
-      let words = WriteSums.said(lines)
-      @MainActor func send() {
-        keeper.wait?.cancel()
-        keeper.wait = nil
-        native.unsent = nil
-        keeper.echo.sent(WriteSums.key(lines))
-        native.press(id, value: words)
-      }
-      // (a long one isn’t said again at every letter, and is before anything else is pressed)
-      keeper.wait?.cancel()
-      if words.utf8.count < 6000 { return send() }
-      native.unsent = send
-      keeper.wait = Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(350))
-        if !Task.isCancelled { send() }
-      }
-    }
-    if keeper.said != part.lines {
-      let isFirst = keeper.said == nil
-      keeper.said = part.lines
-      if isFirst { box.show(part.lines, pictures: pictures) } else if keeper.wait == nil, keeper.echo.came(WriteSums.key(part.lines), over: WriteSums.key(box.lines)) != nil { box.show(part.lines, pictures: pictures) }
-    }
-    box.see(pictures)
+    box.changed = { keeper.tell($0, id: id, native: native, every: 350) }
+    keeper.hear(part.lines, in: box, pictures: pictures)
   }
   func sizeThatFits(_ proposal: ProposedViewSize, uiView: WriteText, context: Context) -> CGSize? {
     let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 320

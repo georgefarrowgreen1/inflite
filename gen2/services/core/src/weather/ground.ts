@@ -1,7 +1,7 @@
 // How wet the ground is somewhere: the last three months' rain beside what's usual there at that time of year, from -1 (very dry) to 1 (very wet), for drawing how full a
 // pool is and how green the grass. It's worked out once a week at the most for a place, to some ten kilometres, and only for somebody's home or a place they've saved. A
 // forecast never waits for it nor fails by it: it has what's kept, or nothing, and anything newer is worked out once they've been answered.
-import { count, take, ARCHIVE, type Purse } from './budget.ts';
+import { count, kindOf, take, ARCHIVE, type Purse } from './budget.ts';
 import { broke, type Env } from '../env.ts';
 import { DAY, HOUR, addDays, wallOf } from '../views/when.ts';
 import { ask, clamp, num, type WeatherEnv } from './forecast.ts';
@@ -38,21 +38,21 @@ const daysOf = (j: Record<string, unknown>) => { const d = j.daily as Record<str
 const put = (db: D1Database, key: string, v: unknown, until: number) => db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, until = ?3').bind(key, JSON.stringify(v), until).run();
 
 /** What's usual there: kept, or from the thirty years if somebody has had those, or asked for. */
-async function usualAt(env: WeatherEnv, cell: string, now: number): Promise<Usual | null> {
+async function usualAt(env: WeatherEnv, cell: string, now: number, purse: Purse): Promise<Usual | null> {
   const db = env.DB, key = `rain-usual:${cell}`, had = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(key, now).first<string>('value'); if (had) return JSON.parse(had) as Usual;
   const row = await db.prepare('SELECT data FROM climate WHERE cell = ?1').bind(cell).first<string>('data'), years = row ? JSON.parse(row) as Record30 : null; let usual = years && usualOf(years.rain.map((x) => x === null ? null : x / 10), years.start);
   if (!usual) {
-    const upto = lastYear(now), start = `${upto - YEARS}-10-01`, [lat, lon] = cell.split(','), { time, rain } = daysOf(await ask(db, `${env.ARCHIVE_URL ?? 'https://archive-api.open-meteo.com'}/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${upto}-12-31&daily=precipitation_sum&models=era5_seamless&timezone=auto`, 'in', { cost: COST, most: ARCHIVE, wait: 20_000 }));
+    const upto = lastYear(now), start = `${upto - YEARS}-10-01`, [lat, lon] = cell.split(','), { time, rain } = daysOf(await ask(db, `${env.ARCHIVE_URL ?? 'https://archive-api.open-meteo.com'}/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${upto}-12-31&daily=precipitation_sum&models=era5_seamless&timezone=auto`, purse, { cost: COST, most: ARCHIVE, wait: 20_000 }));
     usual = time[0] ? usualOf(rain, time[0]) : null;
   }
   if (usual) await put(db, key, usual, now + YEAR); return usual;
 }
 /** Works it out, if nobody has tried in the last day. It can always wait, so like the archive it stops well before the day's allowance does, and never has any of what's held back. */
-async function workOut(env: WeatherEnv, cell: string, now: number): Promise<void> {
+async function workOut(env: WeatherEnv, cell: string, now: number, purse: Purse): Promise<void> {
   // (the first is only a look at whether there's room for it: asking and being told no isn't a try)
-  if (!await take(env.DB, 'in', 0, { most: ARCHIVE - COST }) || await count(env.DB, `ground-tried:${cell}:${Math.floor(now / DAY)}`, 1, 1, now + DAY + HOUR) === null) return;
-  const usual = await usualAt(env, cell, now), [lat, lon] = cell.split(','); if (!usual) return;
-  const { time, rain } = daysOf(await ask(env.DB, `${env.FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&daily=precipitation_sum&past_days=92&forecast_days=1&timezone=auto`, 'in', { most: ARCHIVE }));
+  if (!await take(env.DB, purse, 0, { most: ARCHIVE - COST }) || await count(env.DB, `ground-tried:${cell}:${Math.floor(now / DAY)}`, 1, 1, now + DAY + HOUR) === null) return;
+  const usual = await usualAt(env, cell, now, purse), [lat, lon] = cell.split(','); if (!usual) return;
+  const { time, rain } = daysOf(await ask(env.DB, `${env.FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&daily=precipitation_sum&past_days=92&forecast_days=1&timezone=auto`, purse, { most: ARCHIVE }));
   // (up to the end of yesterday: today's is still a forecast)
   const mm = fell(rain, rain.length - 1), today = time.at(-1); if (mm !== null && today && addDays(time[0]!, time.length - 1) === today) await put(env.DB, `ground:${cell}`, wetness(mm, usual, today), now + WEEK + STALE);
 }
@@ -61,7 +61,7 @@ export async function groundAt(env: Env, spot: Spot, now: number, purse: Purse, 
   if (purse === 'out') return {}; const cell = cellOf(spot);
   try {
     const had = await env.DB.prepare('SELECT value, until FROM cache WHERE key = ?1 AND until > ?2').bind(`ground:${cell}`, now).first<{ value: string; until: number }>(), n = had && Number(had.value);
-    if (purse === 'held' && later && !(had && had.until - STALE > now)) later(workOut(env, cell, now).catch(() => { /* another day */ }));
+    if (kindOf(purse) === 'held' && later && !(had && had.until - STALE > now)) later(workOut(env, cell, now, `in${purse.slice(4)}` as Purse).catch(() => { /* another day */ }));
     return n !== null && Number.isFinite(n) ? { ground: n } : {};
   } catch (e) { broke('weather:ground', e); return {}; }
 }

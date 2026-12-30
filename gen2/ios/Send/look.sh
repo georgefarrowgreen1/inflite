@@ -39,6 +39,8 @@ for n in $(seq 1 100); do grep -q "STRAIN done" "$its" 2> /dev/null && break; sl
 }
 # Whether a picture has nothing on it: made small, one of a single colour takes hardly any room
 nothing() { sips -s format jpeg -s formatOptions 60 -Z 900 "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1; [ "$(stat -f %z "$RUNNER_TEMP/small.jpg" 2> /dev/null || echo 0)" -lt 13000 ]; }
+# (the first time it’s opened it can take longer than a picture waits)
+xcrun simctl launch "$phone" "$id" -IFGallery look > /dev/null; sleep 15
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do

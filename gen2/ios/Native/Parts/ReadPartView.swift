@@ -108,7 +108,7 @@ struct SmallAct: View {
       if act.sure != nil { asks = true } else { native.press(act) }
     } label: {
       Group {
-        if let glyph = act.glyph, act.small == true { Glyph(glyph, size: 19).frame(width: Look.tap, height: Look.tap) } else {
+        if let glyph = act.glyph, act.small == true { Glyph(glyph, size: 19).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: Look.tap, height: Look.tap) } else {
           Text(act.label).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: Look.tap)
         }
       }
@@ -189,6 +189,8 @@ private struct InputPartView: View {
   let id: String
   @State private var typed = ""
   @State private var echo = Echo()
+  /// Return’s to be pressed once what’s typed has been told.
+  @State private var enters = false
   @State private var began = false
   @FocusState private var isIn: Bool
   @Environment(Native.self) private var native
@@ -291,13 +293,23 @@ private struct InputPartView: View {
       typed = was
       return enter()
     }
-    if let most = part.most, now.utf16.count > most {
-      typed = String(now.prefix(most))
+    // (the keyboard put the last word right as it was pressed: that’s told first, and then it’s pressed)
+    if isLong, now.hasSuffix("\n"), case .enter(let words) = NoteSums.typed(now, over: was), words != was {
+      enters = true
+      typed = words
       return
     }
-    guard now != part.value || !echo.isStill else { return }
-    echo.sent(now)
-    native.press(id, value: now)
+    if let most = part.most, now.utf16.count > most {
+      typed = Echo.cut(now, to: most)
+      return
+    }
+    if now != part.value || !echo.isStill {
+      echo.sent(now)
+      native.press(id, value: now)
+    }
+    guard enters else { return }
+    enters = false
+    enter()
   }
   private func enter() { native.press("\(id):enter") }
 }
@@ -324,7 +336,7 @@ private struct DateField: View {
           // (as everything else says a time: 24 hours of them)
           .environment(\.locale, Locale(identifier: "en_GB"))
         if !inRows { Spacer(minLength: 8) }
-        Button { tell("") } label: { Glyph("close", size: 14).foregroundStyle(Ink.soft).frame(width: 36, height: Look.tap).contentShape(Rectangle()) }
+        Button { tell("") } label: { Glyph("close", size: 14).foregroundStyle(Ink.soft).frame(width: Look.tap, height: Look.tap).contentShape(Rectangle()) }
           .buttonStyle(Pressing())
           .padding(.trailing, -12)
           .accessibilityLabel("Clear \(part.label)")
@@ -363,18 +375,13 @@ private struct PickPartView: View {
   var body: some View {
     Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off) {
       if part.isFew, !inRows, !type.isAccessibilitySize {
-        Segments(label: part.label, items: items, on: on) { chose($0) }
-      } else {
-        ChoiceMenu(label: part.label, items: items, on: on) { chose($0) } shown: { words in
-          if inRows { ChosenWords(words: words).frame(minHeight: Look.tap).contentShape(Rectangle()) } else {
-            HStack {
-              Text(words).foregroundStyle(Ink.main).multilineTextAlignment(.leading)
-              Spacer(minLength: 8)
-              Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
-            }
-            .modifier(Boxed(isBad: part.error != nil))
-          }
+        // (long ones on a small phone don’t fit)
+        ViewThatFits(in: .horizontal) {
+          Segments(label: part.label, items: items, on: on) { chose($0) }
+          menu
         }
+      } else {
+        menu
       }
     }
     .onChange(of: part.on) { _, _ in mine = nil }
@@ -382,6 +389,19 @@ private struct PickPartView: View {
       guard mine != nil else { return }
       try? await Task.sleep(nanoseconds: 4_000_000_000)
       if !Task.isCancelled { mine = nil }
+    }
+  }
+
+  private var menu: some View {
+    ChoiceMenu(label: part.label, items: items, on: on) { chose($0) } shown: { words in
+      if inRows { ChosenWords(words: words).frame(minHeight: Look.tap).contentShape(Rectangle()) } else {
+        HStack {
+          Text(words).foregroundStyle(Ink.main).multilineTextAlignment(.leading)
+          Spacer(minLength: 8)
+          Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
+        }
+        .modifier(Boxed(isBad: part.error != nil))
+      }
     }
   }
 
@@ -436,26 +456,35 @@ private struct SlidePartView: View {
   let part: SlidePart
   let id: String
   @State private var mine: Double?
+  @State private var goes = false
   @Environment(Native.self) private var native
 
   var body: some View {
     Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off) {
       HStack(spacing: 12) {
-        Slider(value: Binding(get: { mine ?? part.value }, set: { set($0) }), in: part.from...max(part.to, part.from + 0.0001), step: part.step > 0 ? part.step : 1) { going in if !going { mine = nil } }
+        Slider(value: Binding(get: { mine ?? part.value }, set: { set($0) }), in: part.from...max(part.to, part.from + 0.0001), step: part.step > 0 ? part.step : 1) { goes = $0 }
           .tint(Glow.gold)
           .accessibilityLabel(part.label)
-          .accessibilityValue(part.says ?? "")
+          .accessibilityValue(part.says ?? Self.words(mine ?? part.value))
         if let says = part.says { Text(says).font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.main).contentTransition(.numericText()).frame(minWidth: 44, alignment: .trailing) }
       }
       .modifier(Boxed())
     }
     .sensoryFeedback(.selection, trigger: part.value)
+    // (it stays where it was let go until the page says the same, or has had time to say otherwise)
+    .onChange(of: part.value) { _, now in if !goes, now == mine { mine = nil } }
+    .task(id: goes ? nil : mine) {
+      guard !goes, mine != nil else { return }
+      try? await Task.sleep(nanoseconds: 2_000_000_000)
+      if !Task.isCancelled { mine = nil }
+    }
   }
 
+  private static func words(_ n: Double) -> String { n == n.rounded() ? String(Int(n)) : String(n) }
   private func set(_ now: Double) {
     guard now != mine else { return }
     mine = now
-    native.press(id, value: now == now.rounded() ? String(Int(now)) : String(now))
+    native.press(id, value: Self.words(now))
   }
 }
 
@@ -494,7 +523,7 @@ private struct NonePartView: View {
   var body: some View {
     let words = VStack(spacing: 6) {
       if let glyph = part.glyph {
-        Glyph(glyph, size: 34).foregroundStyle(Glow.words).frame(width: 84, height: 84).background(Ink.fill, in: Circle()).padding(.bottom, 12).accessibilityHidden(true)
+        Glyph(glyph, size: 34).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(Glow.words).frame(width: 84, height: 84).background(Ink.fill, in: Circle()).padding(.bottom, 12).accessibilityHidden(true)
       }
       Text(part.title).font(.title3.weight(.bold)).foregroundStyle(Ink.main)
       if let text = part.text { Text(text).font(.subheadline).foregroundStyle(Ink.soft) }

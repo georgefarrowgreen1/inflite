@@ -10,6 +10,8 @@ export interface Cover {
   /** The app's page is over this one. */ on: () => boolean; /** It has moved to another path. */ moved: () => void; /** The app's own pages aren't used now. */ clear: () => void;
   /** Something's to be said in passing. True: it was, over the app's page. */ say: (text: string, undo?: () => unknown, label?: string) => boolean;
 }
+/** Half an emoji, as words cut short may end in, which the app couldn’t read: JSON says one by its number, and nothing else so. */
+const HALF = /\\ud[89a-f]/, whole = (s: string) => s.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
 /** `here`: the path this page is at. `seen`: whether that's still said on this page; `unsay` takes it down. What was said just as a sheet shut, or on the way to a page the app draws, would be covered before it was read, so it's said there instead. */
 export function coverOf(to: Told, here: () => string, seen: (text: string) => boolean, unsay: () => void, soon = (f: () => void) => { setTimeout(f, 80); }): Cover {
   const papers = new Map<string, { all: Paper; json: string }>(), sent = new Map<string, string>(); let open = false, last: { text: string; undo?: () => unknown; label?: string } | null = null;
@@ -22,7 +24,7 @@ export function coverOf(to: Told, here: () => string, seen: (text: string) => bo
   return {
     on, moved: () => { if (open) void tell(here()); else if (on()) pass(); }, clear: () => { papers.clear(); sent.clear(); last = null; }, open: (yes) => { open = yes; return tell(here()); },
     put(path, paper) {
-      if (!paper) papers.delete(path); else { const all: Paper = { at: path, ...paper }, json = JSON.stringify(all); if (json.length * 2 > MOST && new TextEncoder().encode(json).length > MOST - 200) papers.delete(path); else papers.set(path, { all, json }); }
+      if (!paper) papers.delete(path); else { let all: Paper = { at: path, ...paper }, json = JSON.stringify(all); if (HALF.test(json)) { all = JSON.parse(json, (_, v: unknown) => typeof v === 'string' ? whole(v) : v) as Paper; json = JSON.stringify(all); } if (json.length * 2 > MOST && new TextEncoder().encode(json).length > MOST - 200) papers.delete(path); else papers.set(path, { all, json }); }
       void tell(path);
     },
     say(text, undo, label) { if (on()) { last = null; to.said(text, undo && { label: label ?? 'Undo', does: undo }); return true; } last = { text, undo, label }; return false; },

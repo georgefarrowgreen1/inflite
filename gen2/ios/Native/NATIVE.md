@@ -29,7 +29,7 @@ Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held t
 
 | `do`, from the page | |
 | --- | --- |
-| `native.at { path, clear? }` | Where the page is, each time that changes. The path alone. `clear`: this page has the app’s skin on and is see-through, so the app puts the lake and its frost behind it |
+| `native.at { path, clear?, stays? }` | Where the page is, each time that changes. The path alone. `clear`: this page has the app’s skin on and is see-through, so the app puts the lake and its frost behind it. `stays`: back from here is the same path with less asked of it (one person in Settings › People, and then all of them), so the app heads nowhere else |
 | `native.paper { paper }` | What’s on it, whole, each time that changes. At most 256 KB. `refused` with nobody signed in |
 | `native.none { path }` | It has none for that: the web page shows |
 | `native.pic { key, jpeg }` | A picture that a `Face`, a row or a message names. Small, once each |
@@ -51,7 +51,7 @@ Rules both keep:
 
 1. The app never works anything out about their life. If it isn’t in the paper it isn’t shown. It never writes a figure of its own.
 2. Papers and pictures stay in memory. They’re never written down, and go when anyone signs out, or someone else signs in.
-3. The valley means the weather, the hour and the season where they are, and nothing else ever. A real warning is always said in words, first. No scene where the weather isn’t known.
+3. The valley means the weather, the hour and the season where they are, and nothing else ever. A real warning is always said in words, first. No scene where the weather isn’t known. (The one exception is the top of the races and a race: a still evening with their mountains, the same for everyone, that says nothing of the weather.)
 4. The menu, Settings and anything that sends, pays or deletes never move or rearrange themselves. What can’t be undone has `sure`.
 5. One `go` button on a page at most. Words are plain, short and the same as the web’s own.
 6. What a page shows works with VoiceOver, the largest text, Reduce Motion, Reduce Transparency and Increase Contrast. Anything tapped is 44 points.

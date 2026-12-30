@@ -157,6 +157,10 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(echo.came("", over: "Bl"), "")
     XCTAssertTrue(Echo.isReturn("milk", "milk\n"))
     XCTAssertFalse(Echo.isReturn("milk", "mil\nk"))
+    XCTAssertEqual(Echo.cut("milk", to: 3), "mil")
+    XCTAssertEqual(Echo.cut("ab👍🏽c", to: 6), "ab👍🏽")
+    XCTAssertEqual(Echo.cut("ab👍🏽c", to: 5), "ab")
+    XCTAssertEqual(Echo.cut("milk", to: 0), "")
   }
 
   func testWhatsWrittenIsSaidBack() {

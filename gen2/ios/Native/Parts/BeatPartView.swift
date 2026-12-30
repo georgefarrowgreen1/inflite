@@ -5,13 +5,15 @@ struct BeatPartView: View {
   private let part: BeatPart
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.pageShows) private var shows
+  /// (scrolled away, it isn’t drawn)
+  @State private var isSeen = true
 
   init(_ part: BeatPart) { self.part = part }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       BeatWords(part: part)
-      TimelineView(.animation(paused: still || !shows)) { time in
+      TimelineView(.animation(minimumInterval: 1 / 60, paused: still || !shows || !isSeen)) { time in
         // (with less motion it’s a line, and stays one)
         let along = still ? 0.9 : BeatSums.along(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86400), rate: part.rate)
         Canvas { scene, size in BeatDraw.draw(&scene, size, along: along) }
@@ -22,6 +24,7 @@ struct BeatPartView: View {
     .padding(.horizontal, Room.card)
     .padding(.top, Room.card)
     .card()
+    .onScrollVisibilityChange(threshold: 0.01) { isSeen = $0 }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(part.label)
     .accessibilityValue([part.value, part.detail].compactMap { $0 }.joined(separator: ", "))

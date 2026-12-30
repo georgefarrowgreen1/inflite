@@ -185,7 +185,37 @@ struct LetterWritten: Equatable {
   }
 }
 
+/// What a field here has told the page, so that nothing’s told twice, and what comes back to something typed earlier takes nothing away.
+struct Telling: Equatable {
+  private var echo = Echo()
+  /// The page has this, or is about to.
+  private(set) var told = ""
+
+  mutating func begins(_ words: String) { (echo, told) = (Echo(), words) }
+  /// Whether these are to be told to it.
+  mutating func tells(_ now: String) -> Bool {
+    guard now != told else { return false }
+    told = now
+    echo.sent(now)
+    return true
+  }
+  /// It’ll say these of its own accord: it’s taken what was typed, and is ready for more.
+  mutating func expects(_ words: String) { _ = tells(words) }
+  /// What the field should say now that the page says `words`: nil to leave it alone.
+  mutating func hears(_ words: String, over typed: String) -> String? {
+    let news = echo.came(words, over: typed)
+    if echo.isStill { told = words }
+    return news
+  }
+}
+
 enum LetterSums {
+  /// What’s being put in a field that’s one line, as that line, and no longer than there’s room for.
+  static func line(_ words: String, room: Int?) -> String {
+    let one = words.replacingOccurrences(of: "\\s*[\r\n\u{2028}\u{2029}]+\\s*", with: " ", options: .regularExpression)
+    return room.map { Echo.cut(one, to: $0) } ?? one
+  }
+
   private static let day = "(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight"
 
   /// Where in the words the time that was understood is written, with its day where that’s beside it. Nil when it isn’t there just once: it’s only pointed at when it’s sure.

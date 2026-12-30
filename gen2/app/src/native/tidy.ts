@@ -55,3 +55,5 @@ const UNDER: Record<string, string> = { Assistants: 'chat', Tokens: 'key', Conne
 function tiled(p: Of<'list'>, under: string): Part {
   const all = p.rows.map((r) => r.glyph ?? (Object.hasOwn(UNDER, under) ? UNDER[under] : under === 'Devices' ? /phone/i.test(r.title) ? 'computer' : undefined : ABOUT.find(([is]) => is.test(r.title))?.[1])); return all.every((g) => g) && !p.rows.some((r) => r.face || r.pic || r.tick) ? { ...p, rows: p.rows.map((r, i) => ({ ...r, glyph: all[i]! })) } : p;
 }
+/** Somewhere in InFlite that's a page, and not what's given to a program (`/v2/…`), which is only pressed. */
+export const inside = (e: Element): string | undefined => { const to = e.getAttribute('href'); return e.localName === 'a' && to?.startsWith('/') && !/^\/(\/|v\d+\/)/.test(to) && !e.hasAttribute('download') && (e.getAttribute('target') ?? '_self') === '_self' ? to : undefined; };

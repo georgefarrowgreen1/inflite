@@ -12,7 +12,8 @@ import { count } from '../parts/words.ts';
 import { answerTo, keepTime, useLooks } from '../screens/chat/cards.tsx';
 import { useHue } from '../screens/chat/who.tsx';
 import { LETTERS, isOut, newOf } from '../screens/chat/words.ts';
-import { quietly } from './bits.ts';
+import { go } from '../router.ts';
+import { quietly, wholeOf } from './bits.ts';
 import { chatPaper, plainOne } from './chat-paper.ts';
 import { ask } from '../native.ts';
 import { glassy, whole } from './here.ts';
@@ -58,6 +59,8 @@ function Talking({ at, say, shows, chat }: MakerProps & { chat: Of }) {
       // (what was being written on another device, or on the web's page, was in the app's box: it's been sent, or it was taken out)
       if (was && !t.trim().startsWith(was.trim())) void keep(id, { t: '' }).catch(() => {});
     },
+    // (what's been typed goes with them, and is given back if it couldn't be kept. An app from before says nothing of it)
+    async whole(t) { if (t !== undefined && t !== talk.draft.t && !(await tried(() => keep(id, { ...talk.draft, t }))).ok) { put(''); setTimeout(() => put(t), 50); return; } put(undefined); go(wholeOf(at)); },
   };
   for (const l of talk.lines) if (l.going?.state === 'stopped') { does[`retry:${l.id}`] = () => tried(() => retry(l.id)); does[`drop:${l.id}`] = () => tried(() => drop(l.id)); }
   const cards = opening || !ok || !new4 ? [] : talk.lines.slice(-most).filter(asks).slice(-ASKS);

@@ -109,6 +109,7 @@ struct ActButton: View {
     .buttonStyle(Pressing())
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.5 : 1)
+    .accessibilityAddTraits(act.on == true ? .isSelected : [])
     .modifier(Asking(act: act, asks: $asks))
   }
 }
@@ -219,9 +220,10 @@ struct CornerButton: View {
             asks = true
           }
         } label: {
-          if let glyph = act.glyph { Label(act.label, systemImage: Glyph.symbol(glyph)) } else { Text(act.label) }
+          MenuWords(act: act)
         }
         .disabled(act.off == true)
+        .accessibilityAddTraits(act.on == true ? .isSelected : [])
       }
     } label: {
       CornerLabel(glyph: act.glyph ?? "plus")
@@ -241,7 +243,17 @@ struct CornerButton: View {
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.5 : 1)
     .accessibilityLabel(act.label)
+    .accessibilityAddTraits(act.on == true ? .isSelected : [])
     .modifier(Asking(act: act, asks: $asks))
+  }
+}
+
+/// One line of Apple’s own menu: a tick at what’s on, or its glyph.
+struct MenuWords: View {
+  let act: Act
+
+  var body: some View {
+    if act.on == true { Label(act.label, systemImage: "checkmark") } else if let glyph = act.glyph { Label(act.label, systemImage: Glyph.symbol(glyph)) } else { Text(act.label) }
   }
 }
 

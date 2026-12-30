@@ -42,15 +42,16 @@ struct WeatherFaceView: View {
 
   // MARK: The Home Screen
 
-  private func number(_ sky: SkyPlan) -> some View {
-    Text(sky.temp).font(.system(size: min(tall, 84), weight: .thin)).tracking(-3).lineLimit(1).minimumScaleFactor(0.5)
+  private func number(_ sky: SkyPlan, most: CGFloat = 84) -> some View {
+    Text(sky.temp).font(.system(size: min(tall, most), weight: .thin)).tracking(-3).lineLimit(1).minimumScaleFactor(0.5)
   }
 
   private func small(_ sky: SkyPlan) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      number(sky)
+      // (with the largest words, it’s what’s said of it that needs the room)
+      number(sky, most: type.isAccessibilitySize ? 48 : 84).layoutPriority(1)
       Spacer(minLength: 0)
-      Text(says(sky)).font(Look.text(4).weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
+      Text(says(sky)).font(Look.text(4).weight(.semibold)).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.55 : 0.75)
       if let from = sky.from { Text(from).font(Look.text(1)) }
     }
     .overLake(ink)

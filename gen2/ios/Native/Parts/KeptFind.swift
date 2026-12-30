@@ -62,8 +62,8 @@ struct KeptFind: View {
 
   private func tell(_ now: String) {
     guard began else { return }
-    if now.count > part.most {
-      typed = String(now.prefix(part.most))
+    if now.utf16.count > part.most {
+      typed = Echo.cut(now, to: part.most)
       return
     }
     // (it’s what the page said, and not something typed)

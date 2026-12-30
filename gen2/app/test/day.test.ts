@@ -2,7 +2,7 @@
 // about itself, and what a trip's bookings turn into.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract'; import { ItemPatch, data as shapes } from '@inflite/contract';
-import * as d from '../src/parts/days.ts'; import * as w from '../src/parts/shows.ts'; import * as f from '../src/parts/facts.ts'; import * as t from '../src/parts/trip.ts'; import { sessionPatch } from '../src/parts/change.ts'; import type { Moment, Space } from '../src/parts/kinds.ts'; import { addDays, instantOn } from '../src/parts/words.ts';
+import * as d from '../src/parts/days.ts'; import * as w from '../src/parts/shows.ts'; import * as f from '../src/parts/facts.ts'; import * as t from '../src/parts/trip.ts'; import { sessionPatch } from '../src/parts/change.ts'; import type { Moment, Space } from '../src/parts/kinds.ts'; import { addDays, dayAt, instantOn, timeAt } from '../src/parts/words.ts';
 
 const L = 'Europe/London', today = '2026-12-21', now = Date.parse('2026-12-21T13:05:00Z'), a = { zone: L, now };
 const item = (x: object) => ({ id: 'itm_1', title: 'Dinner', space: 'me', owner: 'acc_m', source: 'inflite', sealed: false, links: [], version: 3, created: '2026-12-01T00:00:00Z', updated: '2026-12-01T00:00:00Z', data: {}, ...x }) as unknown as Item;
@@ -116,3 +116,4 @@ test('what ran past midnight goes on: it isn’t “All day” the next morning'
   assert.equal(d.slotName(line('Choir', undefined, { slot: 'all-day', at: '2026-12-20T23:30:00Z', until: '2026-12-21T00:30:00Z', detail: 'Until 00:30' })), 'Goes on');
   assert.equal(d.slotName(line('Holiday', undefined, { slot: 'all-day' })), 'All day'); assert.equal(d.slotName(line('Water bill')), 'To do');
 });
+test('a clock that’s past the last day there’s a way to write is still on it', () => { const at = '9999-12-31T23:30:00Z'; assert.equal(dayAt('Asia/Tokyo', at), '9999-12-31'); assert.equal(timeAt('Asia/Tokyo', at), '08:30'); assert.equal(addDays('9999-12-31', 1), '9999-12-31'); });

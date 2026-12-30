@@ -1,6 +1,6 @@
 // What's read off a page, tidied: its title once, warnings that stand out, buttons that don't repeat their row, and settings with their tiles (../src/native/tidy.ts).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { isPaper } from './native-good.ts';
-import { NOTES, noted, signed, tidied } from '../src/native/tidy.ts'; import type { Act, Part, Row } from '../src/native/paper.ts';
+import { NOTES, inside, noted, signed, tidied } from '../src/native/tidy.ts'; import type { Act, Part, Row } from '../src/native/paper.ts';
 const say = (text: string, more: object = {}): Part => ({ id: `say:${text}`, k: 'say', text, ...more }) as Part, of = (parts: Part[], title = 'Changes') => { const r = tidied({ title, acts: [] as Act[], parts }); isPaper({ at: '/settings/changes', title, look: 'plain', parts: r.parts }, true); return r.parts; }, rows = (parts: Part[]): Row[] => parts.flatMap((p) => p.k === 'list' ? p.rows : []);
 const box = (cls: string, tone?: string) => ({ matches: (q: string) => q.split(', ').includes(`.${cls}`), getAttribute: (n: string) => n === 'data-tone' ? tone ?? null : null }) as unknown as Element;
 
@@ -14,4 +14,8 @@ test('a button on a row doesn’t say the row’s name again', () => { const p =
 test('settings have a tile each where every one on the card has a meaning, and otherwise none', () => {
   const list = (id: string, ...titles: string[]): Part => ({ id, k: 'list', rows: titles.map((title) => ({ id: title, title })) }), g = (parts: Part[], path: string) => rows(signed(parts, path)).map((r) => r.glyph); assert.deepEqual(g([list('a', 'Mail', 'Weather', 'Quiet hours')], '/settings/notifications'), ['mail', 'cloud', 'moon']); assert.deepEqual(g([list('a', 'Mail', 'Something else')], '/settings/notifications'), [undefined, undefined]); assert.deepEqual(g([list('a', 'Mail')], '/library'), [undefined]);
   assert.deepEqual(g([{ id: 'h', k: 'head', text: 'Devices' }, list('a', 'Tom’s iPhone')], '/settings/access'), ['computer']); assert.deepEqual(g([{ id: 'h', k: 'head', text: 'Devices' }, list('a', 'A laptop')], '/settings/access'), [undefined]); assert.equal(rows(of([{ id: 'l', k: 'list', rows: [{ id: 'x', title: 'Signature', glyph: 'next', href: '/x' }] }]))[0]!.glyph, undefined);
+});
+test('what’s given to a program isn’t a page to open: it’s only pressed', () => {
+  const link = (href: string, more: Record<string, string> = {}) => ({ localName: 'a', getAttribute: (n: string) => n === 'href' ? href : more[n] ?? null, hasAttribute: (n: string) => n in more }) as unknown as Element;
+  assert.equal(inside(link('/settings/access')), '/settings/access'); assert.equal(inside(link('/settings/spaces?space=spc_1')), '/settings/spaces?space=spc_1'); for (const x of ['/v2/openapi.json', '//elsewhere.example', 'https://elsewhere.example', '#more']) assert.equal(inside(link(x)), undefined); assert.equal(inside(link('/file/itm_1', { download: '' })), undefined);
 });

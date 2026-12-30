@@ -9,6 +9,7 @@ struct LetterAddView: View {
   /// It’s typed in as soon as it’s open.
   let begins: Bool
   @State private var typed = ""
+  @State private var telling = Telling()
   @State private var isTyping = false
   @State private var tall: CGFloat = 0
   @State private var said: CGFloat = 44
@@ -43,8 +44,12 @@ struct LetterAddView: View {
   private func top(_ room: CGFloat) -> some View {
     HStack(alignment: .top, spacing: 8) {
       ScrollView {
-        LetterSaid(say: its.say, text: $typed, marks: typed == its.say.value ? its.say.marks : nil, isIn: begins) { native.press("\(its.say.id):enter") }
-          .modifier(LetterKeeps(id: its.say.id, value: its.say.value, typed: $typed))
+        LetterSaid(say: its.say, text: $typed, marks: typed == its.say.value ? its.say.marks : nil, isIn: begins) { words in
+          // (a word may have been put right as Return was pressed, and that’s what’s meant)
+          if telling.tells(words) { native.press(its.say.id, value: words) }
+          native.press("\(its.say.id):enter")
+        }
+          .modifier(LetterKeeps(id: its.say.id, value: its.say.value, typed: $typed, telling: $telling))
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { said = $0 }
       }
       .scrollIndicators(.hidden)
@@ -132,7 +137,7 @@ private struct LetterSaid: UIViewRepresentable {
   @Binding var text: String
   let marks: [[Int]]?
   let isIn: Bool
-  let enter: () -> Void
+  let enter: (String) -> Void
 
   @MainActor final class Keeper: NSObject, UITextViewDelegate {
     var box: LetterSaid
@@ -146,11 +151,19 @@ private struct LetterSaid: UIViewRepresentable {
     }
     func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText new: String) -> Bool {
       if new == "\n" {
-        box.enter()
+        box.text = view.text
+        box.enter(view.text)
         return false
       }
-      guard let most = box.say.most, view.markedTextRange == nil else { return true }
-      return new.isEmpty || (view.text as NSString).length - range.length + (new as NSString).length <= most
+      guard view.markedTextRange == nil else { return true }
+      let fits = LetterSums.line(new, room: box.say.most.map { max(0, $0 - (view.text as NSString).length + range.length) })
+      if fits == new { return true }
+      // (what’s pasted is put in as far as there’s room for it, on one line)
+      if !fits.isEmpty, let from = view.position(from: view.beginningOfDocument, offset: range.location), let to = view.position(from: from, offset: range.length), let whole = view.textRange(from: from, to: to) {
+        view.replace(whole, withText: fits)
+        textViewDidChange(view)
+      }
+      return false
     }
     func colour(_ view: LetterSaidText) {
       let all = view.textStorage.length

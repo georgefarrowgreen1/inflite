@@ -1,6 +1,6 @@
 // What live answers. Anything about one account's streams or connections is done inside that account's own object.
 import { Refused, type LiveNote } from '@inflite/contract';
-import { hashText, iso, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
+import { hashText, iso, readJson, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
 import { appleReady } from './apns.ts';
 import { astraHandlers } from './astra.ts';
 import { bringViews } from './bring.ts';
@@ -34,7 +34,7 @@ async function whole(raw: ReadableStream<Uint8Array> | null, most: number): Prom
 async function sent(c: Context<'connections.send', Env>, most = SENT): Promise<unknown> {
   let text: string; try { text = await whole(c.raw, most); } catch { throw new Refused('too_big'); }
   if (/^application\/x-www-form-urlencoded/i.test(c.headers['content-type'] ?? '')) return Object.fromEntries(new URLSearchParams(text));
-  try { return JSON.parse(text); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
+  try { return readJson(text); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
 }
 
 export const handlers = (d: Deps): Handlers<'live', Env> => ({

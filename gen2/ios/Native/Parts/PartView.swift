@@ -292,6 +292,7 @@ struct Chip: View {
     let words = Text(label)
       .font(.subheadline.weight(.semibold))
       .lineLimit(1)
+      .minimumScaleFactor(0.75)
       .fixedSize(horizontal: isWhole, vertical: false)
       .padding(.horizontal, 15)
       .frame(maxWidth: isWide ? .infinity : nil, minHeight: Look.tap)

@@ -23,7 +23,9 @@ import WidgetKit
     .onChange(of: phase) { _, now in
       switch now {
       case .active: delegate.front()
+      case .inactive: Native.shared.sendWritten()
       case .background:
+        Native.shared.sendWritten()
         RideRecorder.shared.settle()
         Shelf().stir()
         WidgetCenter.shared.reloadAllTimelines()
@@ -118,6 +120,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if changed || notes.bool(forKey: Self.held) {
           AppNotices.shared.clear()
           Downloads.tidy()
+          KeptToday.forget()
         }
       }
       notes.set(holds, forKey: Self.held)

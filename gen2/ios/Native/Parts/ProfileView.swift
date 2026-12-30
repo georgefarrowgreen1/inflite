@@ -74,7 +74,7 @@ struct ProfileView: View {
         Text(one.right).font(.body.weight(.semibold))
       }
       .foregroundStyle(Ink.main)
-      Text(one.under ?? " ").font(.subheadline).foregroundStyle(Ink.soft).lineLimit(1)
+      Text(one.under ?? " ").font(.subheadline).foregroundStyle(Ink.soft).lineLimit(type.isAccessibilitySize ? 2 : 1, reservesSpace: true)
     }
     .monospacedDigit()
     .contentTransition(still ? .identity : .numericText())

@@ -133,9 +133,9 @@ final class ModelRenderer {
     self.compare = compare
   }
 
-  /// One picture, on nothing: what’s behind it shows. `show` is what to do with it as it’s sent.
-  func draw(_ record: Data, _ eye: ModelSums.Eye, rider: Bool, on target: MTLTexture, waits: Bool = false, show: ((MTLCommandBuffer) -> Void)? = nil) {
-    guard record.count == ModelPlaces.record, let sheets = sheets(target.width, target.height), let buffer = queue.makeCommandBuffer() else { return }
+  /// One picture, on nothing: what’s behind it shows. `show` is what to do with it as it’s sent. False if there was nothing to send.
+  @discardableResult func draw(_ record: Data, _ eye: ModelSums.Eye, rider: Bool, on target: MTLTexture, waits: Bool = false, show: ((MTLCommandBuffer) -> Void)? = nil) -> Bool {
+    guard record.count == ModelPlaces.record, let sheets = sheets(target.width, target.height), let buffer = queue.makeCommandBuffer() else { return false }
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = sheets.colour
     pass.colorAttachments[0].resolveTexture = target
@@ -146,7 +146,7 @@ final class ModelRenderer {
     pass.depthAttachment.loadAction = .clear
     pass.depthAttachment.storeAction = .dontCare
     pass.depthAttachment.clearDepth = 1
-    guard let draw = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+    guard let draw = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
     var said = scene
     func put(_ at: Int, _ v: ModelSums.V3) { put(at, [Float(v.x), Float(v.y), Float(v.z)]) }
     func put(_ at: Int, _ v: [Float]) { v.withUnsafeBytes { raw in said.replaceSubrange(at..<(at + raw.count), with: raw) } }
@@ -186,6 +186,7 @@ final class ModelRenderer {
     show?(buffer)
     buffer.commit()
     if waits { buffer.waitUntilCompleted() }
+    return true
   }
 
   private struct Draw {

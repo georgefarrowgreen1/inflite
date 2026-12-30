@@ -13,7 +13,7 @@ const TEN = 10 * 60e3, to2 = (n: number) => Math.round(n * 100) / 100, /** a ten
 function Elsewhere({ all, here, onClose }: { all: Kept[]; here?: Spot; onClose: () => void }) {
   const open = (to: string) => { onClose(); go(to.replace(/^\/weather(?=$|\?)/, '/weather/map')); }; return <Sheet title="Places" onClose={onClose}><Stack gap={5}><Find onFound={open} />{all.length > 0 && <div><Label>Your places</Label><Places all={all} here={here} onOpen={open} /></div>}</Stack></Sheet>;
 }
-/** The app has two sets of these: the one that shows, and the one that's being made. */
+/** The app has two sets of these: the one that shows, and the one that's being made. This is the one that shows, so one that's given up part way is never made over it. */
 let bank = 0;
 function TheRain({ at, query, shows, say }: MakerProps) {
   const u = units.value, kept = useKept(), { spot } = useSpot(query, kept.all), r = useRoute('weather.get', asking(spot, u)), { now } = useNow(), shell = useShellSaid(at), last = useRef<Fcast | undefined>(undefined); if (r.data) last.current = r.data; else if (r.error && !r.waiting) last.current = undefined; const f = last.current && asOf(last.current, now);
@@ -23,8 +23,8 @@ function TheRain({ at, query, shows, say }: MakerProps) {
   const inForce = own && whole(own) ? stillOn(own.warnings, now) : ask ? hereSoFar(found, ask, now) : [], note = any && !any.covered ? 'InFlite doesn’t read official warnings for this part of the map.' : missed || own?.checked === false ? uncheckedSaid(missed ? undefined : own?.unread, inForce.length > 0) : '';
   const [drawn, set] = useState<(Drawn & { of: string }) | null>(null), [failed, fail] = useState(false), [turn, again] = useState(0), centre = f && (middle && away(f, middle) ? middle : { lat: f.lat, lon: f.lon }), of = centre && about(centre), ten = Math.floor(now / TEN);
   useEffect(() => {
-    if (!f || !centre || !of || !shows || !online.value) return; let mine = true; const to = bank = 1 - bank, place = { lat: f.lat, lon: f.lon }, home = of === about(place); fail(false);
-    void drawRain(centre, quartersOf(f, Date.now()).map((q) => q.at), { bank: to, soon: soonSays(f.soon, now)?.falls !== false, miles: u.distance === 'mi', going: () => mine }).then((x) => { if (!mine || !x) return; const { said, ...rest } = x; set({ ...rest, of }); if (said && home) seen.value = { ...place, at: Date.now(), says: said }; }, () => { if (mine) fail(true); }); return () => { mine = false; };
+    if (!f || !centre || !of || !shows || !online.value) return; let mine = true; const to = 1 - bank, place = { lat: f.lat, lon: f.lon }, home = of === about(place); fail(false);
+    void drawRain(centre, quartersOf(f, Date.now()).map((q) => q.at), { bank: to, soon: soonSays(f.soon, now)?.falls !== false, miles: u.distance === 'mi', going: () => mine }).then((x) => { if (!mine || !x) return; const { said, ...rest } = x; bank = to; set({ ...rest, of }); if (said && home) seen.value = { ...place, at: Date.now(), says: said }; }, () => { if (mine) fail(true); }); return () => { mine = false; };
   }, [here, of, ten, turn, shows, online.value, !!f]);
   const q = new URLSearchParams(query).toString(), up = { href: '/weather', label: 'Weather' }, paper = f && online.value ? rainPaper({ f, now, u, seen: seen.value, drawn, lost: failed, warnings: allFound(found, now), here: inForce, note, others: kept.all.map((p) => ({ ...p, href: spotHref(p.home ? {} : p.id ? { place: p.id } : { ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label }, 'map') })), query: q, off: !online.value, notes: shell }) : undefined;
   const off = { title: 'You’re offline', says: 'The map needs a connection.', look: 'plain' as const, up, parts: [] };

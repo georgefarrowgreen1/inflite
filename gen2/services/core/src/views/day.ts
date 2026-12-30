@@ -14,6 +14,7 @@ import { typesFor, visible, within } from '../spaces.ts';
 import { cap, clip, count, dayName, distanceOf, firstLine, heightOf, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
 import { owedAfter, type Payer } from './shares.ts';
 import { atNow, forecast, homeOf, oldSince, outdoors, strip, type Forecast } from './weather.ts';
+import { purseFor } from '../weather/budget.ts';
 import { groundAt } from '../weather/ground.ts';
 import { recordFor } from '../weather/record.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, happens, instantOn, nextBirthday, nextDay, shortOf, timeAt, touches, windowOf, zoneOr, type Once, type Repeat, type Short, type Window } from './when.ts';
@@ -274,7 +275,7 @@ async function offersFor(db: D1Database, actor: Actor, now: number, missing: Mis
 /** The weather at home, when home and the days are ones a forecast covers. */
 async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[], later?: (p: Promise<unknown>) => void): Promise<{ label: string; forecast: Forecast; ground: { ground?: number } } | null> {
   if (w.to < now - DAY || w.from > now + 16 * DAY) return null; const home = await homeOf(env, actor, now); if (!home) return null;
-  try { const [f, ground] = await Promise.all([forecast(env, home, now, 'held', { later }).then((x) => atNow(x, now)), groundAt(env, home, now, 'held', later)]); later?.(recordFor(env, home, now, 'held')); return { label: home.label, forecast: f, ground }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
+  const purse = purseFor(actor, true); try { const [f, ground] = await Promise.all([forecast(env, home, now, purse, { later }).then((x) => atNow(x, now)), groundAt(env, home, now, purse, later)]); later?.(recordFor(env, home, now, purse)); return { label: home.label, forecast: f, ground }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
 }
 
 export const dayViews: Pick<Core, 'day.get'> = {

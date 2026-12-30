@@ -24,6 +24,8 @@ struct OwnPages: View {
   @State private var front: String
   /// While it’s in the hand: what’s behind it.
   @State private var held: String?
+  /// With less motion nothing follows the finger, so this is whether it’s been pulled far enough.
+  @State private var isFar = false
   @State private var room = CGSize(width: 390, height: 844)
   @State private var turn = 0
   @State private var typing = false
@@ -244,6 +246,7 @@ struct OwnPages: View {
 
   private func backLabel(_ path: String) -> String {
     if let words = backWords(path) { return "Back to \(words)" }
+    if path == front, native.stays { return "Back" }
     if Trail.near(path) == nil, let before = trail.before, path == front, let title = native.papers[before]?.title, !Trail.isPlace(before) { return "Back to \(title)" }
     return native.papers[path]?.up.map { "Back to \($0.label)" } ?? "Back"
   }
@@ -252,9 +255,11 @@ struct OwnPages: View {
 
   private func foot(_ down: CGFloat) -> some View {
     VStack(spacing: 10) {
-      if let said = native.said, shows {
+      // (under a sheet it’d never be seen: it’s over that instead)
+      if let said = native.said, shows, native.over == nil {
         SaidView(said: said)
-          .padding(.bottom, hasMenu ? 0 : 10)
+          // (clear of the box they write in)
+          .padding(.bottom, hasMenu ? 0 : NativePaths.isChat(front) ? 72 : 10)
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
       if hasMenu {
@@ -432,7 +437,7 @@ struct OwnPages: View {
   // MARK: - Back
 
   private func goBack() {
-    guard let to = behind(front) else { return native.back() }
+    guard !native.stays, let to = behind(front) else { return native.back() }
     if to == trail.before { native.back(to: to) } else { native.open(to) }
   }
 
@@ -442,7 +447,9 @@ struct OwnPages: View {
   private var canPinch: Bool { canGoBack(front) && !isPlanner(front) && !NativePaths.isChat(front) && (Trail.near(front) != nil || !isFull(front)) }
 
   private func holdBegan() {
-    guard let to = behind(front) else { return }
+    isFar = false
+    // (it’s the same page they’d go back to, so there’s nothing to pull it off: it goes once they let go)
+    guard !native.stays, let to = behind(front) else { return }
     turn += 1
     held = to
     isStill = false
@@ -466,8 +473,15 @@ struct OwnPages: View {
   private var shares: Bool { held.map { isFull($0) && isFull(front) } ?? false }
 
   private func holdMoved(_ from: CGPoint, _ by: CGSize) {
-    guard let to = held, !still else { return }
     let far = min(1, max(0, Double(hypot(max(0, by.width), max(0, by.height))) / 620))
+    guard let to = held else {
+      isFar = far > 0.3
+      return
+    }
+    if still {
+      if isFar != (far > 0.3) { isFar = far > 0.3 }
+      return
+    }
     if shares { return fades(to, min(1, far * 1.6)) }
     hold(to, size: 1 - far * 0.42, from: from, now: CGPoint(x: from.x + by.width, y: from.y + by.height))
   }
@@ -492,12 +506,15 @@ struct OwnPages: View {
 
   private func pullEnded(_ speed: CGSize?) {
     let hand = layers.first { $0.id == front }?.hand
-    let isSmall = shares ? (layers.first { $0.id == front }?.seen ?? 1) < 0.6 : (hand?.w ?? Double(room.width)) < Double(room.width) * 0.872
+    let isSmall = still || held == nil ? isFar : shares ? (layers.first { $0.id == front }?.seen ?? 1) < 0.6 : (hand?.w ?? Double(room.width)) < Double(room.width) * 0.872
     holdEnded(speed.map { isSmall || $0.height > 620 || $0.width > 620 } ?? false)
   }
 
   private func holdEnded(_ goes: Bool) {
-    guard let to = held else { return }
+    guard let to = held else {
+      if goes, native.stays { native.back() }
+      return
+    }
     let was = front, mine = turn, shared = shares
     held = nil
     guard goes else {

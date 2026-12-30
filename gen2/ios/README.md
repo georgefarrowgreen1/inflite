@@ -461,7 +461,7 @@ The page keeps a `ToSeal` as Add does a new note (sealed when this device can, u
 
 ### Recording
 
-Fitness’s recorder is a screen of the page’s, and works in any browser with the screen on. In the app (`can.ride`) the page only draws it and the app records, so it goes on with the phone locked in a pocket.
+Fitness’s recorder is a screen of the page’s, and works in any browser with the screen on. In the app (`can.ride`) the page only draws it and the app records, so it goes on with the phone locked in a pocket. The app’s own page keeps the screen on while there’s a route or a session to follow, or it’s been locked by its own button; otherwise it goes off as the phone’s set to.
 
 - **Kept first.** A ride is two files in the app’s own Application Support, `Rides/<id>.rows` and `Rides/<id>.json`, protected until the phone’s first unlocked and left out of backups. Each reading is written as it comes, and pushed to the disk every five, at every mark, and at once with a battery under a tenth. Whatever can’t be written is held and tried again (`unkept`). The app deletes nothing until `ride.done`, or `out`.
 - **What it comes to** is worked out from those readings by the page’s own rules (`gpsStep`), so live, read back, and in the page are the same. `Fixtures/ride.json` holds both ends to it. A run faster than 12 metres a second, or a walk faster than 4, is a mistake of the satellites’. Climbing counts from 3 metres by the barometer and 10 without, and never between the two. When a mark and a reading are at the same millisecond, `start` and `resume` come before it and the rest after.

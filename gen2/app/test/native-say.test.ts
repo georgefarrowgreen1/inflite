@@ -7,6 +7,9 @@ test('a plan has its day, its time, its place and who it’s with lifted out', (
   const h = say('Lunch with Priya at the Bridge on Saturday at one'); assert.deepEqual([h.sort, h.draft.title, h.draft.day, h.draft.from, h.draft.to, h.draft.place, h.draft.people], ['event', 'Lunch with Priya', '2026-10-17', '13:00', '14:30', 'The Bridge', ['p1']]); assert.deepEqual(h.bits.map((b) => b.of), ['when', 'where', 'who']); assert.match(h.bits[0]!.text, /^Saturday.*, 13:00 to 14:30$/); assert.deepEqual(check(h.draft), {}); assert.equal(newItemOf(h.draft).starts, '2026-10-17T12:00:00.000Z');
   assert.deepEqual(say('Lunch with Tom tomorrow').draft.people, [], 'there are two of them, so neither’s meant');
 });
+test('somebody’s known whatever letter their name ends in, and only by the whole of it', () => {
+  const who = (s: string, ...names: string[]) => heard(s, c, { people: names.map((name, i) => ({ id: String(i), name })) }).draft.people; assert.deepEqual(who('Lunch with Zoë on Saturday at one', 'Zoë Lind'), ['0']); assert.deepEqual(who('Lunch with Priya and André tomorrow', 'Priya Shah', 'André'), ['0', '1']); assert.deepEqual(who('Lunch with Samir tomorrow', 'Sam Hale'), []); assert.deepEqual(who('Lunch with Annë tomorrow', 'Ann Hale'), []);
+});
 test('something to do is that whatever time it’s at, and what’s said once a week comes round', () => {
   const h = say('Call the builder tomorrow at 10'); assert.deepEqual([h.sort, h.draft.title, h.draft.day, h.draft.from], ['todo', 'Call the builder', '2026-10-16', '10:00']); assert.equal(say('Water the tomatoes').draft.day, ''); assert.deepEqual(say('Water the tomatoes').bits, []); const bins = say('Bins out every Tuesday'); assert.equal(bins.draft.repeat!.every, 'week'); assert.deepEqual(bins.bits.map((b) => b.of), ['when', 'often']); assert.deepEqual(check(bins.draft), {});
 });

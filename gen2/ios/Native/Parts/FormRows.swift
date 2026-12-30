@@ -237,7 +237,7 @@ private struct RoundAct: View {
 
   var body: some View {
     Button { if act.sure != nil { asks = true } else { native.press(act) } } label: {
-      Glyph(act.glyph ?? "more", size: 21).foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main)).frame(width: 54, height: 54).background(Room.paper, in: Circle()).contentShape(Circle())
+      Glyph(act.glyph ?? "more", size: 21).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(act.kind == .danger ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main)).frame(width: 54, height: 54).background(Room.paper, in: Circle()).contentShape(Circle())
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)

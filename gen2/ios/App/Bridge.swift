@@ -68,6 +68,8 @@ import WidgetKit
       if account != nil { Self.offerShares() }
       return hello
     case .tokenSet(let pass):
+      // (it’s been made over the network, and they may have signed out meanwhile)
+      guard pass.account == who else { throw BridgeCode.refused }
       Here.signIn(pass)
       // (an unsigned build has no keychain)
       guard Keychain().pass?.token == pass.token else { throw BridgeCode.failed }
@@ -140,8 +142,8 @@ import WidgetKit
     case .rideSensorsUse(let id): return try await RideSensors.shared.use(id, for: someone())
     case .rideSensorsForget(let id): return try RideSensors.shared.forget(id, for: someone())
 
-    case .nativeAt(let path, let clear):
-      Native.shared.at(path, clear: clear)
+    case .nativeAt(let path, let clear, let stays):
+      Native.shared.at(path, clear: clear, stays: stays)
       return NSNull()
     case .nativePaper(let paper):
       guard who != nil || paper.at == NativePaths.wayIn else { throw BridgeCode.refused }
@@ -151,6 +153,7 @@ import WidgetKit
       Native.shared.none(path)
       return NSNull()
     case .nativePic(let key, let jpeg):
+      guard who != nil else { throw BridgeCode.refused }
       Native.shared.take(picture: jpeg, key)
       return NSNull()
     case .nativeSaid(let text, let act):

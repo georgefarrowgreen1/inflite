@@ -16,7 +16,10 @@ struct OverSheet: View {
 
   /// Adding something is over the lake; every other sheet’s as tall as what’s in it.
   var body: some View {
-    if let own = paper.adding { LetterAddView(its: own.its, others: paper.parts.filter { $0.id != own.id }, begins: paper.focus == own.its.say.id) } else { usual }
+    Group {
+      if let own = paper.adding { LetterAddView(its: own.its, others: paper.parts.filter { $0.id != own.id }, begins: paper.focus == own.its.say.id) } else { usual }
+    }
+    .overlay(alignment: .bottom) { if let said = native.said { SaidView(said: said).padding(.bottom, foot + 10) } }
   }
 
   @ViewBuilder private var usual: some View {
@@ -62,7 +65,7 @@ struct OverSheet: View {
         .frame(maxWidth: .infinity, minHeight: Look.tap, alignment: .leading)
         .accessibilityAddTraits(.isHeader)
       Button { native.shut() } label: {
-        Glyph("close", size: 17).foregroundStyle(Ink.main).frame(width: Look.tap, height: Look.tap).background(Ink.fill, in: Circle()).contentShape(Circle())
+        Glyph("close", size: 17).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(Ink.main).frame(width: Look.tap, height: Look.tap).background(Ink.fill, in: Circle()).contentShape(Circle())
       }
       .buttonStyle(Pressing())
       .accessibilityLabel("Close")

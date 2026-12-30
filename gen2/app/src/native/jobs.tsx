@@ -21,7 +21,9 @@ function All({ at, say }: MakerProps) {
     for (const p of one.open) if (![...on].some((l) => l.startsWith(`${p.id}/`))) await call('plans.dismiss', { params: { id: p.id } }); await core();
   });
   const none = () => one && doing('none', async () => { for (const p of one.open) await call('plans.dismiss', { params: { id: p.id } }); had({ did: 0, wrong: [], busy: false, plans: [] }); await core(); });
-  const back = () => came && doing('back', async () => { had({ ...came, busy: true }); for (const id of came.plans) await undoPlan(id, { quiet: true }); had(undefined); await core(); pass('Put back'); });
+  const back = () => came && doing('back', async () => { had({ ...came, busy: true }); const not: string[] = []; for (const id of came.plans) if (!await undoPlan(id, { quiet: true })) not.push(id);
+    // (what couldn't be has said why, and is still there to be put back)
+    had(not.length ? { ...came, busy: false, plans: not } : undefined); await core(); if (!not.length) pass('Put back'); });
   const give = (id: string) => async () => {
     const its = backOf(jobs ?? []).find((b) => b.id === id)?.of.filter((j) => !t.stay.includes(j.id)); if (!its?.length || t.giving || !online.value) return; t.giving = id; renew();
     // (each is given to it by itself. One that couldn't be is still there, and still stopped)

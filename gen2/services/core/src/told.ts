@@ -3,6 +3,7 @@
 // it that's set, changed or taken off, and where it would go. What the app said of it is kept beside this, as the app's words.
 import type { Item, ItemData, ItemType } from '@inflite/contract';
 import { asWritten, linksOf, picturesOf, textOf } from './html.ts';
+import { dayAt, zoneOr } from './views/when.ts';
 import { DAYS, clip as clipped, count, lengthOf, listOf, money } from './views/say.ts';
 import { whenOf } from './words.ts';
 
@@ -60,7 +61,7 @@ export interface Place { name: string; /** others can see what's there */ shared
 const where = (p: Place) => p.shared ? `${plainly(p.name)}, where everyone in it can see it` : 'your own things, where only you can see it';
 /** What it's told by: whose clock, and the names of whoever they share things with. */
 export interface Clock { zone: string; /** the year it is, which goes without saying */ year: string; who?: (account: string) => string | undefined; /** what something that's in the same plan is called */ called?: (id: string) => string | undefined }
-const when = (i: Pick<Item, 'starts' | 'allDay'>, c: Clock) => { const said = whenOf(i, c.zone), year = (i.starts ? new Date(i.starts).toISOString() : i.allDay ?? '').slice(0, 4); return said && year !== c.year ? `${said} (${year})` : said; };
+const when = (i: Pick<Item, 'starts' | 'allDay'>, c: Clock) => { const said = whenOf(i, c.zone), year = (i.starts ? dayAt(zoneOr(c.zone), Date.parse(i.starts)) : i.allDay ?? '').slice(0, 4); return said && year !== c.year ? `${said} (${year})` : said; };
 const timeOf = (i: Item, c: Clock) => { const at = when(i, c), to = i.ends ? when({ starts: i.ends }, c) : i.allDayUntil ? when({ allDay: i.allDayUntil }, c) : ''; return at && to ? `${at} to ${to}` : at; };
 const day = (v: string, c: Clock) => when(v.length === 10 ? { allDay: v } : { starts: v }, c);
 /** Parts that only name another thing here, by its id. */

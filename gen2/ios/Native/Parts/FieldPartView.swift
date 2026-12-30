@@ -69,11 +69,12 @@ struct FieldPartView: View {
       typed = Drafts.shared[mine] ?? part.text ?? ""
     }
     .onChange(of: part.text) { was, now in typed = Typed.now(typed, was: was, said: now) }
-    .onChange(of: typed) { _, now in if let key { Drafts.shared[key] = now } }
+    // (what the page has already is the page’s to keep: it may be sent from somewhere else)
+    .onChange(of: typed) { _, now in if let key { Drafts.shared[key] = now == part.text ? nil : now } }
   }
 
   private func plus(_ act: Act) -> some View {
-    Button { native.press(act) } label: {
+    Button { more(act) } label: {
       Glyph(act.glyph ?? "plus", size: 22)
         .foregroundStyle(Ink.main)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -105,6 +106,13 @@ struct FieldPartView: View {
     .buttonStyle(Pressing(small: 0.9))
     .disabled(sends == nil)
     .accessibilityLabel(part.send)
+  }
+
+  /// What’s been typed goes with them, where the page takes it: it’s in the box there, and it’s the page’s from then on.
+  private func more(_ act: Act) {
+    guard act.href == nil else { return native.press(act) }
+    native.press(act.id, value: typed)
+    if let key { Drafts.shared[key] = nil }
   }
 
   private func send() {
