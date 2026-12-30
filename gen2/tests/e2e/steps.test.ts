@@ -40,7 +40,8 @@ test('a recovery key that’s on the screen stays there whatever’s pressed, an
 });
 test('a page that’s opened again with the key on it says it hasn’t been kept, and doesn’t show an empty one', { timeout: 60_000 }, async () => {
   const d = await someone({ prf: false }), p = d.page; await p.goto(await s.invite()); await press(p, /^I’m new here/); await p.getByLabel('Your name').fill('Wyn'); await press(p, 'Create account'); await title(p, 'Write this down'); let asked = 0; p.once('dialog', (x) => { asked++; void x.accept(); });
-  await p.reload(); await title(p, 'Choose a way back in'); assert.equal(asked, 1, 'the browser asked first'); assert.equal(await p.getByRole('button', { name: /^A recovery key/ }).getByRole('img', { name: 'Done' }).count(), 0); await d.close();
+  // (the page is drawn before it's listening for being left, which on a slow machine is long enough to be left in)
+  await still(p); await p.reload(); await title(p, 'Choose a way back in'); assert.equal(asked, 1, 'the browser asked first'); assert.equal(await p.getByRole('button', { name: /^A recovery key/ }).getByRole('img', { name: 'Done' }).count(), 0); await d.close();
 });
 test('getting back in: each step goes back to the one before, and nothing secret is left typed', { timeout: 90_000 }, async () => {
   const e = await someone(), { page: q } = e; await join(e, await s.invite(), 'Xan'); await q.reload(); await q.waitForFunction(() => hands.data.state.value === 'in'); const code = await q.evaluate(async () => { const r = await hands.session.newRecovery(); await r.save(); return r.code; });
