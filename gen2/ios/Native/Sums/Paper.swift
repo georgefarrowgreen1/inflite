@@ -604,6 +604,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case sky(SkyPart), dials(DialsPart), lakes(LakesPart)
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
+    case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
   }
   let id: String
   let what: What
@@ -680,6 +681,10 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try DoneMore.read(kind, from: decoder) { return .done(p) }
       if let p = try KitMore.read(kind, from: decoder) { return .kit(p) }
       if let p = try PlannerMore.read(kind, from: decoder) { return .planner(p) }
+      if let p = try LetterMore.read(kind, from: decoder) { return .letter(p) }
+      if let p = try InvestMore.read(kind, from: decoder) { return .invest(p) }
+      if let p = try KeptMore.read(kind, from: decoder) { return .kept(p) }
+      if let p = try LateMore.read(kind, from: decoder) { return .late(p) }
       return .other
     }
   }
@@ -740,6 +745,7 @@ enum NativePaths {
     "/month", "/month/:id", "/item/:id", "/people/:id", "/trip/:id", "/mail/:id", "/fitness/heart", "/fitness/activities/:id", "/fitness/record",
     "/fitness/plan", "/fitness/workouts", "/fitness/workouts/:id", "/fitness/activities", "/fitness/progress", "/fitness/numbers",
     "/fitness/races", "/fitness/races/:id", "/fitness/gear", "/fitness/gear/:id", "/fitness/friends", "/fitness/routes/new",
+    "/mail/new", "/money/held/:id", "/money/company", "/search", "/file/:id", "/space/:id", "/bin", "/weather/map", "/people/chat/:id/about", "/people/group/:id/about", "/welcome",
   ]
   /// The way in. It’s over wherever they were going, so it’s none of these.
   static let wayIn = "/signin"
@@ -749,7 +755,7 @@ enum NativePaths {
     path != wayIn && path != over && path.count <= 512 && path.range(of: "\\A/(?!/)[A-Za-z0-9_.:~%@+/-]*\\z", options: .regularExpression) != nil
   }
   static let record = "/fitness/record"
-  static func isChat(_ path: String) -> Bool { path.hasPrefix("/people/chat/") || path.hasPrefix("/people/group/") }
+  static func isChat(_ path: String) -> Bool { (path.hasPrefix("/people/chat/") || path.hasPrefix("/people/group/")) && !path.hasSuffix("/about") }
   /// One of those with a page made for it.
   static func isMade(_ path: String) -> Bool {
     let p = path.components(separatedBy: "/")

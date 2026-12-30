@@ -21,6 +21,8 @@ export const skied = (): boolean => (hello.value?.can.native ?? 0) >= 5;
 export const rides = (): boolean => (hello.value?.can.native ?? 0) >= 6;
 /** Whether the rest of Fitness has pages of its own: the plan, workouts, what's been done, races, bikes and friends, and planning a route. */
 export const fits7 = (): boolean => (hello.value?.can.native ?? 0) >= 7;
+/** Whether writing an email, adding something, investments, Library’s inner pages, the rain map, about a chat and the first time have pages of their own. */
+export const rest8 = (): boolean => (hello.value?.can.native ?? 0) >= 8;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

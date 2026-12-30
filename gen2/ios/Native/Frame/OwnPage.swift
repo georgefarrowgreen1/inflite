@@ -55,7 +55,25 @@ private struct OwnPageOfFit: View {
     case "/fitness/friends": FriendsPage(paper)
     case "/fitness/routes/new": PlannerPage(paper)
     default:
-      if one == "workouts", NativePaths.isMade(paper.at) { WorkoutPage(paper) } else if one == "races" { RacePage(paper) } else if one == "gear" { GearPage(paper) } else { OwnPageOfOne(paper: paper) }
+      if one == "workouts", NativePaths.isMade(paper.at) { WorkoutPage(paper) } else if one == "races" { RacePage(paper) } else if one == "gear" { GearPage(paper) } else { OwnPageOfRest(paper: paper) }
+    }
+  }
+}
+
+/// Writing, investments, Library’s inner pages, the rain map, about a chat and the first time.
+private struct OwnPageOfRest: View {
+  let paper: Paper
+
+  var body: some View {
+    switch paper.at {
+    case "/mail/new": WriteMailPage(paper)
+    case "/money/company": CompanyPage(paper)
+    case "/search": FindPage(paper)
+    case "/bin": BinPage(paper)
+    case "/weather/map": RainPage(paper)
+    case "/welcome": WelcomePage(paper)
+    default:
+      if paper.at.hasPrefix("/money/held/") { HeldPage(paper) } else if paper.at.hasPrefix("/file/") { FilePage(paper) } else if paper.at.hasPrefix("/space/") { SpacePage(paper) } else if paper.at.hasSuffix("/about"), paper.at.hasPrefix("/people/") { AboutChatPage(paper) } else { OwnPageOfOne(paper: paper) }
     }
   }
 }

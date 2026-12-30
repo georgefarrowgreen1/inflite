@@ -41,6 +41,21 @@ private struct PartOfPages: View {
     case .done(let p): DoneMoreView(part: p, id: part.id)
     case .kit(let p): KitMoreView(part: p, id: part.id)
     case .planner(let p): PlannerMoreView(part: p, id: part.id)
+    default: PartOfRest(part: part)
+    }
+  }
+}
+
+/// (in two, as one switch over them all is slow for the compiler to make sense of)
+private struct PartOfRest: View {
+  let part: Part
+
+  var body: some View {
+    switch part.what {
+    case .letter(let p): LetterMoreView(part: p, id: part.id)
+    case .invest(let p): InvestMoreView(part: p, id: part.id)
+    case .kept(let p): KeptMoreView(part: p, id: part.id)
+    case .late(let p): LateMoreView(part: p, id: part.id)
     default: ReadPartView(part: part)
     }
   }
