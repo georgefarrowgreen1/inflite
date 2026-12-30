@@ -44,8 +44,6 @@ extension EnvironmentValues {
   @Entry var focusOn: String? = nil
   /// It’s in what’s open over a page.
   @Entry var isOver: Bool = false
-  /// (as `isOver`, for a sheet that’s as white as its cards: none is now)
-  @Entry var isInSheet: Bool = false
 }
 
 /// Parts of a card or a sheet, one under the other. Their ids are only the page’s to know.

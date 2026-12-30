@@ -33,7 +33,6 @@ struct RowView: View {
   @EnvironmentObject private var native: Native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
-  @Environment(\.nearHour) private var near
   @Environment(\.arrows) private var arrows
   @Environment(\.rowLead) private var given
   @State private var pulled: CGFloat = 0
@@ -63,17 +62,8 @@ struct RowView: View {
   private var beside: [Act] { (row.acts ?? []).filter { $0.small == true } }
   private var under: [Act] { (row.acts ?? []).filter { $0.small != true } }
 
-  /// It’s at about the hour the sun’s been dragged to. (Its time is only read here to light the row up.)
-  private var isNear: Bool {
-    guard let near, let end = row.end else { return false }
-    let bits = end.split(separator: ":")
-    guard bits.count == 2, bits[1].count == 2, let h = Double(bits[0]), let m = Double(bits[1]) else { return false }
-    return abs(h + m / 60 - near) <= 0.75
-  }
-
   var body: some View {
     all
-      .background { if isNear { Rectangle().fill(Ink.fill).opacity(0.7) } }
       .opacity(isPast ? 0.62 : 1)
       .offset(x: pulled)
       .background { behind }
