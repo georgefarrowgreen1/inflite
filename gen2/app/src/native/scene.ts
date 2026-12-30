@@ -53,9 +53,10 @@ export function throughOf(d: Pick<DayOf, 'date' | 'zone' | 'weather'>): Sky[] {
 /** A whole day said in one, as the sky it is at midday. */
 const allDay = ({ sky, high, mm = 1, wind = 0 }: { sky: Hour['sky']; high: number; mm?: number; wind?: number }, at: number): Sky => { const wet = sky === 'rain' || sky === 'snow' || sky === 'storm'; return skyOf({ time: '13:00', at: '', temp: high, sky, label: '', rain: wet, mm: wet ? Math.max(.4, mm / 6) : 0, chance: 0, wind }, at); };
 /** All that's forecast from this hour on, as hours after today's midnight: each hour there is, and past those the middle of each day. So a day that's pressed is what's behind the page, at 24 hours a day and thirteen. */
-export function onwards(f: Fcast, now: number): Sky[] {
-  const today = dayAt(f.zone, now), after = (at: string) => daysFrom(today, dayAt(f.zone, at)) * 24 + hourOf(timeAt(f.zone, at)), hours = f.hours.filter((h) => Date.parse(h.at) + HOUR > now).map((h) => skyOf(h, after(h.at))), last = hours.at(-1)?.at ?? 0;
-  return [...hours, ...f.days.map((d) => allDay(d, daysFrom(today, d.date) * 24 + 13)).filter((s) => s.at > last)];
+export function onwards(f: Fcast, now: number, its: Hour[] = []): Sky[] {
+  const today = dayAt(f.zone, now), nowAt = hourOf(timeAt(f.zone, now)), after = (at: string) => daysFrom(today, dayAt(f.zone, at)) * 24 + hourOf(timeAt(f.zone, at)), its0 = its.filter((h) => !f.hours.some((x) => x.at === h.at)), hours = [...f.hours, ...its0].map((h) => skyOf(h, after(h.at))).filter((s) => its0.length || s.at + 1 > nowAt).sort((a, b) => a.at - b.at), has = new Set(hours.map((s) => Math.floor(s.at / 24)));
+  // (a day that's only begun to be forecast by the hour has its middle as well, where that's past the last hour there is of it)
+  return [...hours, ...f.days.map((d) => allDay(d, daysFrom(today, d.date) * 24 + 13)).filter((s) => !has.has(Math.floor(s.at / 24)) || !hours.some((h) => Math.floor(h.at / 24) === Math.floor(s.at / 24) && h.at >= s.at))].sort((a, b) => a.at - b.at);
 }
 
 /** The valley from `view`, as it is there now, or as it's forecast to be `when` that is. Undefined when it isn't known. */

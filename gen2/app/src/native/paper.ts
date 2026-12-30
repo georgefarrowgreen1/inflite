@@ -107,7 +107,31 @@ export type Part = { id: string } & (
   /** A figure over time: slid along, it says what it was then. `part` is 0 to 1. */
   | { k: 'track'; title: string; says: string; items: { label: string; value: string; detail?: string; part: number }[]; tone?: 'up' | 'down'; choose?: { items: { id: string; label: string }[]; on: string } }
   | ({ k: 'drawn' } & Drawn)
+  // (from here on, only where `can.native` is 5 or more: the weather, a day at a time. `skied()` in ./here.ts)
+  /** The days side by side, and the hours of the one that's picked, which everything under it is about. Another's pressed: `{id: 'day', value: its day}`. Hours go on past 24 for the days after today, as they do for `scene.hours`. */
+  | { k: 'sky'; /** where it's for, when it isn't home */ where?: string; big: string; word: string; line?: string; on: string; days: SkyDay[]; /** over its hours: "Today", "Tonight" */ name: string; hours?: SkyHour[]; /** they're on their way, or why there are none */ waiting?: boolean; none?: string; /** where it's looked at first */ at?: number; nights?: [number, number][] }
+  /** What's worth a picture of its own about that day, two side by side. */
+  | { k: 'dials'; items: Dial[] }
+  /** Their places, each with its own weather over the lake. */
+  | { k: 'lakes'; title?: string; items: { id: string; name: string; temp?: string; word?: string; href: string; scene?: Scene; left?: Act }[] }
 );
+/** A day among them. `low` and `high` are words, `from` and `to` how far up all the days there are, and `cool` and `warm` how warm those are to anyone, each 0 to 1. */
+export interface SkyDay { day: string; short: string; says: string; glyph: string; chance?: string; low: string; high: string; from: number; to: number; cool: number; warm: number }
+/** An hour of it. Each of `t`, `r`, `w` and `g` is how high it's drawn, 0 to 1: how warm, how much rain, the wind and its gusts. `warm` is its colour. */
+export interface SkyHour { at: number; time: string; temp: string; word: string; t: number; warm: number; r: number; w: number; g?: number; /** what's said of each */ says: { temp: string; rain: string; wind: string } }
+/** What a dial opens: all of the day by the hour, and the days beside it. */
+export interface DialMore { value: string; unit?: string; says: string; hours?: { time: string; value: string; part: number; more?: number }[]; /** up the side, from the top */ marks?: [string, number][]; days?: { short: string; value: string; /** where it blows to, in degrees */ turn?: number }[] }
+export type Dial = { id: string; title: string; detail?: string; /** all of it, for someone who can't see it */ says: string; more?: DialMore; href?: string } & (
+  | { d: 'wear'; value: string; wears: 'coat' | 'jacket' | 'top'; wet?: boolean }
+  | { d: 'wind'; value: string; unit: string; /** degrees it blows from */ from?: number }
+  | { d: 'sun'; up: string; down: string; from: number; to: number; now?: number }
+  | { d: 'scale'; value: string; part: number }
+  | { d: 'moon'; value: string; /** 0 new, 0.5 full */ age: number }
+  | { d: 'gauge'; value: string; unit: string; part: number }
+  | { d: 'words'; value: string; glyph: string }
+  | { d: 'tide'; tides: { at: number; time: string; high: boolean }[]; now?: number; note: string }
+  | { d: 'range'; value: string; low: string; high: string; usual: string; its: string; /** 0 to 1 along it */ from: number; to: number; at: number }
+  | { d: 'map'; at: Spot });
 /** The sort of thing a mark's for, which has its own colour in the app. */
 export type Mark = 'event' | 'task' | 'train' | 'person' | 'trip' | 'other';
 /** (4) What a page about one thing begins with, up behind the clock: a colour of its own, a picture, a route's shape, a face. */

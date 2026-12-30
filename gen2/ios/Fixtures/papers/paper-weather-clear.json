@@ -1,0 +1,2105 @@
+{
+ "at": "/weather",
+ "title": "4°",
+ "says": "Clear",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 21.17,
+   "cloud": 0.05,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 9,
+   "temp": 4
+  },
+  "month": 11.48,
+  "up": 8.2,
+  "down": 15.65,
+  "moon": 0.25,
+  "hours": [
+   {
+    "at": 0,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 6.20444504226559,
+    "temp": 5
+   },
+   {
+    "at": 1,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 6,
+    "temp": 5
+   },
+   {
+    "at": 2,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 6.20444504226559,
+    "temp": 4.6
+   },
+   {
+    "at": 3,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 6.803847577293368,
+    "temp": 4.4
+   },
+   {
+    "at": 4,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 7.757359312880715,
+    "temp": 4.2
+   },
+   {
+    "at": 5,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 9,
+    "temp": 4
+   },
+   {
+    "at": 6,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 10.447085729384876,
+    "temp": 4
+   },
+   {
+    "at": 7,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 12,
+    "temp": 4.4
+   },
+   {
+    "at": 8,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 13.552914270615124,
+    "temp": 5.4
+   },
+   {
+    "at": 9,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 15,
+    "temp": 6.8
+   },
+   {
+    "at": 10,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 16.242640687119284,
+    "temp": 8
+   },
+   {
+    "at": 11,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 17.196152422706632,
+    "temp": 9
+   },
+   {
+    "at": 12,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 17.79555495773441,
+    "temp": 9.8
+   },
+   {
+    "at": 13,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 18,
+    "temp": 10
+   },
+   {
+    "at": 14,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 17.79555495773441,
+    "temp": 9.4
+   },
+   {
+    "at": 15,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 17.196152422706632,
+    "temp": 8.6
+   },
+   {
+    "at": 16,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 16.242640687119284,
+    "temp": 7.8
+   },
+   {
+    "at": 17,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 15,
+    "temp": 7.2
+   },
+   {
+    "at": 18,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 13.552914270615126,
+    "temp": 6.8
+   },
+   {
+    "at": 19,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 12,
+    "temp": 6.6
+   },
+   {
+    "at": 20,
+    "cloud": 0.92,
+    "rain": 0,
+    "snow": 0,
+    "see": 22,
+    "wind": 10.447085729384877,
+    "temp": 6.2
+   },
+   {
+    "at": 21,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 9,
+    "temp": 4
+   },
+   {
+    "at": 22,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 7.757359312880715,
+    "temp": 3.347369038899742
+   },
+   {
+    "at": 23,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.803847577293369,
+    "temp": 2.7059047744873963
+   },
+   {
+    "at": 24,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.20444504226559,
+    "temp": 2.086582838174551
+   },
+   {
+    "at": 25,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6,
+    "temp": 1.5000000000000004
+   },
+   {
+    "at": 26,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.20444504226559,
+    "temp": 0.9561928549563969
+   },
+   {
+    "at": 27,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.803847577293368,
+    "temp": 0.4644660940672627
+   },
+   {
+    "at": 28,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 7.757359312880714,
+    "temp": 0.0332332985438244
+   },
+   {
+    "at": 29,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 8.999999999999996,
+    "temp": -0.33012701892219276
+   },
+   {
+    "at": 30,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 10.447085729384876,
+    "temp": -0.6193976625564339
+   },
+   {
+    "at": 31,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 11.999999999999998,
+    "temp": -0.8296291314453415
+   },
+   {
+    "at": 32,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 13.552914270615126,
+    "temp": -0.957224306869052
+   },
+   {
+    "at": 33,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 14.999999999999996,
+    "temp": -1
+   },
+   {
+    "at": 34,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 16.242640687119284,
+    "temp": -0.9572243068690529
+   },
+   {
+    "at": 35,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.196152422706632,
+    "temp": -0.8296291314453415
+   },
+   {
+    "at": 36,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.79555495773441,
+    "temp": -0.6193976625564339
+   },
+   {
+    "at": 37,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 18,
+    "temp": -0.33012701892219365
+   },
+   {
+    "at": 38,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.79555495773441,
+    "temp": 0.0332332985438244
+   },
+   {
+    "at": 39,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.196152422706636,
+    "temp": 0.46446609406726225
+   },
+   {
+    "at": 40,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 16.24264068711929,
+    "temp": 0.9561928549563956
+   },
+   {
+    "at": 41,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 14.999999999999998,
+    "temp": 1.5000000000000004
+   },
+   {
+    "at": 42,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 13.552914270615124,
+    "temp": 2.0865828381745506
+   },
+   {
+    "at": 43,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12.000000000000002,
+    "temp": 2.705904774487395
+   },
+   {
+    "at": 44,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 10.44708572938488,
+    "temp": 3.347369038899742
+   },
+   {
+    "at": 45,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 9.000000000000005,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 46,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 7.757359312880713,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 47,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.803847577293368,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 48,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.204445042265591,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 49,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 50,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.20444504226559,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 51,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 6.803847577293365,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 52,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 7.757359312880709,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 53,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 9,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 54,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 10.447085729384874,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 55,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 11.999999999999996,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 56,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 13.552914270615119,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 57,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 15.000000000000004,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 58,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 16.242640687119287,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 59,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.196152422706625,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 60,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.79555495773441,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 61,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 18,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 62,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.79555495773441,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 63,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 17.196152422706632,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 64,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 16.24264068711929,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 65,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 15.000000000000009,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 66,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 13.552914270615126,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 67,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12.000000000000004,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 68,
+    "cloud": 0.05,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 10.447085729384881,
+    "temp": 3.9999999999999996
+   },
+   {
+    "at": 85,
+    "cloud": 0.9,
+    "rain": 0.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 26,
+    "temp": 6
+   },
+   {
+    "at": 109,
+    "cloud": 0.9,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 15,
+    "temp": 6
+   },
+   {
+    "at": 133,
+    "cloud": 0.1,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 11,
+    "temp": 7
+   },
+   {
+    "at": 157,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 14,
+    "temp": 6
+   },
+   {
+    "at": 181,
+    "cloud": 0.9,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 18,
+    "temp": 10
+   },
+   {
+    "at": 205,
+    "cloud": 0.9,
+    "rain": 1,
+    "snow": 0,
+    "see": 9,
+    "wind": 32,
+    "temp": 5
+   },
+   {
+    "at": 229,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 21,
+    "temp": 4
+   },
+   {
+    "at": 253,
+    "cloud": 0.9,
+    "rain": 0.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 26,
+    "temp": 6
+   },
+   {
+    "at": 277,
+    "cloud": 0.9,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 15,
+    "temp": 6
+   },
+   {
+    "at": 301,
+    "cloud": 0.1,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 11,
+    "temp": 7
+   },
+   {
+    "at": 325,
+    "cloud": 0.45,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 14,
+    "temp": 6
+   }
+  ]
+ },
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "acts": [
+  {
+   "id": "places",
+   "label": "Places",
+   "glyph": "search"
+  },
+  {
+   "id": "choose",
+   "label": "Change this page",
+   "glyph": "gear",
+   "acts": [
+    {
+     "id": "notices",
+     "label": "Tell me about rain and warnings",
+     "glyph": "bell"
+    },
+    {
+     "id": "look",
+     "label": "Good times to be outside",
+     "glyph": "fitness"
+    },
+    {
+     "id": "panels",
+     "label": "Solar panels",
+     "glyph": "sun"
+    },
+    {
+     "id": "commute",
+     "label": "Your commute",
+     "glyph": "clock"
+    },
+    {
+     "id": "page",
+     "label": "Arrange this page",
+     "glyph": "edit"
+    },
+    {
+     "id": "units",
+     "label": "Units",
+     "glyph": "gauge"
+    },
+    {
+     "id": "about",
+     "label": "Where the weather comes from"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "sky",
+   "k": "sky",
+   "big": "4°",
+   "word": "Clear",
+   "line": "Feels like 1°. Frost from about 03:00.",
+   "on": "2026-12-16",
+   "name": "Tonight",
+   "days": [
+    {
+     "day": "2026-12-16",
+     "short": "Today",
+     "says": "Today. Dry all day.",
+     "glyph": "moon",
+     "low": "4°",
+     "high": "10°",
+     "from": 0.464,
+     "to": 1,
+     "cool": 0.257,
+     "warm": 0.429
+    },
+    {
+     "day": "2026-12-17",
+     "short": "Thu",
+     "says": "Thursday. Rain until 12:00, then dry.",
+     "glyph": "rain",
+     "chance": "70%",
+     "low": "2°",
+     "high": "5°",
+     "from": 0.313,
+     "to": 0.554,
+     "cool": 0.209,
+     "warm": 0.286
+    },
+    {
+     "day": "2026-12-18",
+     "short": "Fri",
+     "says": "Friday. Dry all day.",
+     "glyph": "part",
+     "low": "1°",
+     "high": "4°",
+     "from": 0.196,
+     "to": 0.464,
+     "cool": 0.171,
+     "warm": 0.257
+    },
+    {
+     "day": "2026-12-19",
+     "short": "Sat",
+     "says": "Saturday. Dry all day.",
+     "glyph": "rain",
+     "chance": "45%",
+     "low": "1°",
+     "high": "6°",
+     "from": 0.196,
+     "to": 0.643,
+     "cool": 0.171,
+     "warm": 0.314
+    },
+    {
+     "day": "2026-12-20",
+     "short": "Sun",
+     "says": "Sunday. Dry all day.",
+     "glyph": "cloud",
+     "low": "0°",
+     "high": "6°",
+     "from": 0.107,
+     "to": 0.643,
+     "cool": 0.143,
+     "warm": 0.314
+    },
+    {
+     "day": "2026-12-21",
+     "short": "Mon",
+     "says": "Monday. Dry all day. Not sure yet.",
+     "glyph": "sun",
+     "low": "−1°",
+     "high": "7°",
+     "from": 0,
+     "to": 0.732,
+     "cool": 0.109,
+     "warm": 0.343
+    },
+    {
+     "day": "2026-12-22",
+     "short": "Tue",
+     "says": "Tuesday. Dry all day. Not sure yet.",
+     "glyph": "part",
+     "low": "1°",
+     "high": "6°",
+     "from": 0.196,
+     "to": 0.643,
+     "cool": 0.171,
+     "warm": 0.314
+    },
+    {
+     "day": "2026-12-23",
+     "short": "Wed",
+     "says": "Wednesday. Dry all day. Not sure yet.",
+     "glyph": "cloud",
+     "low": "4°",
+     "high": "10°",
+     "from": 0.464,
+     "to": 1,
+     "cool": 0.257,
+     "warm": 0.429
+    },
+    {
+     "day": "2026-12-24",
+     "short": "Thu",
+     "says": "Thursday. Rain until 12:00, then dry. Not sure yet.",
+     "glyph": "rain",
+     "chance": "70%",
+     "low": "2°",
+     "high": "5°",
+     "from": 0.313,
+     "to": 0.554,
+     "cool": 0.209,
+     "warm": 0.286
+    },
+    {
+     "day": "2026-12-25",
+     "short": "Fri",
+     "says": "Friday. Dry all day. Not sure yet.",
+     "glyph": "part",
+     "low": "1°",
+     "high": "4°",
+     "from": 0.196,
+     "to": 0.464,
+     "cool": 0.171,
+     "warm": 0.257
+    },
+    {
+     "day": "2026-12-26",
+     "short": "Sat",
+     "says": "Saturday. Dry all day. Not sure yet.",
+     "glyph": "rain",
+     "chance": "45%",
+     "low": "1°",
+     "high": "6°",
+     "from": 0.196,
+     "to": 0.643,
+     "cool": 0.171,
+     "warm": 0.314
+    },
+    {
+     "day": "2026-12-27",
+     "short": "Sun",
+     "says": "Sunday. Dry all day. Not sure yet.",
+     "glyph": "cloud",
+     "low": "0°",
+     "high": "6°",
+     "from": 0.107,
+     "to": 0.643,
+     "cool": 0.143,
+     "warm": 0.314
+    },
+    {
+     "day": "2026-12-28",
+     "short": "Mon",
+     "says": "Monday. Dry all day. Not sure yet.",
+     "glyph": "sun",
+     "low": "−1°",
+     "high": "7°",
+     "from": 0,
+     "to": 0.732,
+     "cool": 0.109,
+     "warm": 0.343
+    },
+    {
+     "day": "2026-12-29",
+     "short": "Tue",
+     "says": "Tuesday. Dry all day. Not sure yet.",
+     "glyph": "part",
+     "low": "1°",
+     "high": "6°",
+     "from": 0.196,
+     "to": 0.643,
+     "cool": 0.171,
+     "warm": 0.314
+    }
+   ],
+   "hours": [
+    {
+     "at": 12,
+     "time": "12:00",
+     "temp": "10°",
+     "word": "Overcast",
+     "t": 0.982,
+     "warm": 0.423,
+     "r": 0,
+     "w": 0.636,
+     "g": 0.991,
+     "says": {
+      "temp": "10°, feels like 6°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "18 km/h from the south-west, gusts of 28 km/h."
+     }
+    },
+    {
+     "at": 13,
+     "time": "13:00",
+     "temp": "10°",
+     "word": "Overcast",
+     "t": 1,
+     "warm": 0.429,
+     "r": 0,
+     "w": 0.643,
+     "g": 1,
+     "says": {
+      "temp": "10°, feels like 7°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "18 km/h from the south-west, gusts of 28 km/h."
+     }
+    },
+    {
+     "at": 14,
+     "time": "14:00",
+     "temp": "9°",
+     "word": "Overcast",
+     "t": 0.945,
+     "warm": 0.411,
+     "r": 0,
+     "w": 0.636,
+     "g": 0.991,
+     "says": {
+      "temp": "9°, feels like 6°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "18 km/h from the south-west, gusts of 28 km/h."
+     }
+    },
+    {
+     "at": 15,
+     "time": "15:00",
+     "temp": "9°",
+     "word": "Overcast",
+     "t": 0.873,
+     "warm": 0.389,
+     "r": 0,
+     "w": 0.614,
+     "g": 0.967,
+     "says": {
+      "temp": "9°, feels like 5°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "17 km/h from the south-west, gusts of 27 km/h."
+     }
+    },
+    {
+     "at": 16,
+     "time": "16:00",
+     "temp": "8°",
+     "word": "Overcast",
+     "t": 0.8,
+     "warm": 0.366,
+     "r": 0,
+     "w": 0.58,
+     "g": 0.927,
+     "says": {
+      "temp": "8°, feels like 4°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "16 km/h from the south-west, gusts of 26 km/h."
+     }
+    },
+    {
+     "at": 17,
+     "time": "17:00",
+     "temp": "7°",
+     "word": "Overcast",
+     "t": 0.745,
+     "warm": 0.349,
+     "r": 0,
+     "w": 0.536,
+     "g": 0.875,
+     "says": {
+      "temp": "7°, feels like 4°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "15 km/h from the south-west, gusts of 25 km/h."
+     }
+    },
+    {
+     "at": 18,
+     "time": "18:00",
+     "temp": "7°",
+     "word": "Overcast",
+     "t": 0.709,
+     "warm": 0.337,
+     "r": 0,
+     "w": 0.484,
+     "g": 0.815,
+     "says": {
+      "temp": "7°, feels like 3°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "14 km/h from the south-west, gusts of 23 km/h."
+     }
+    },
+    {
+     "at": 19,
+     "time": "19:00",
+     "temp": "7°",
+     "word": "Overcast",
+     "t": 0.691,
+     "warm": 0.331,
+     "r": 0,
+     "w": 0.429,
+     "g": 0.75,
+     "says": {
+      "temp": "7°, feels like 3°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "12 km/h from the south-west, gusts of 21 km/h."
+     }
+    },
+    {
+     "at": 20,
+     "time": "20:00",
+     "temp": "6°",
+     "word": "Overcast",
+     "t": 0.655,
+     "warm": 0.32,
+     "r": 0,
+     "w": 0.373,
+     "g": 0.685,
+     "says": {
+      "temp": "6°, feels like 3°. Overcast.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "10 km/h from the south-west, gusts of 19 km/h."
+     }
+    },
+    {
+     "at": 21,
+     "time": "21:00",
+     "temp": "4°",
+     "word": "Clear",
+     "t": 0.455,
+     "warm": 0.257,
+     "r": 0,
+     "w": 0.321,
+     "g": 0.625,
+     "says": {
+      "temp": "4°, feels like 3°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "9 km/h from the south-west, gusts of 18 km/h."
+     }
+    },
+    {
+     "at": 22,
+     "time": "22:00",
+     "temp": "3°",
+     "word": "Clear",
+     "t": 0.395,
+     "warm": 0.238,
+     "r": 0,
+     "w": 0.277,
+     "g": 0.573,
+     "says": {
+      "temp": "3°, feels like 2°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "8 km/h from the south-west, gusts of 16 km/h."
+     }
+    },
+    {
+     "at": 23,
+     "time": "23:00",
+     "temp": "3°",
+     "word": "Clear",
+     "t": 0.337,
+     "warm": 0.22,
+     "r": 0,
+     "w": 0.243,
+     "g": 0.533,
+     "says": {
+      "temp": "3°, feels like 2°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "7 km/h from the south-west, gusts of 15 km/h."
+     }
+    },
+    {
+     "at": 24,
+     "time": "00:00",
+     "temp": "2°",
+     "word": "Clear",
+     "t": 0.281,
+     "warm": 0.202,
+     "r": 0,
+     "w": 0.222,
+     "g": 0.509,
+     "says": {
+      "temp": "2°, feels like 0°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "6 km/h from the south-west, gusts of 14 km/h."
+     }
+    },
+    {
+     "at": 25,
+     "time": "01:00",
+     "temp": "2°",
+     "word": "Clear",
+     "t": 0.227,
+     "warm": 0.186,
+     "r": 0,
+     "w": 0.214,
+     "g": 0.5,
+     "says": {
+      "temp": "2°, feels like 0°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "6 km/h from the south-west, gusts of 14 km/h."
+     }
+    },
+    {
+     "at": 26,
+     "time": "02:00",
+     "temp": "1°",
+     "word": "Clear",
+     "t": 0.178,
+     "warm": 0.17,
+     "r": 0,
+     "w": 0.222,
+     "g": 0.509,
+     "says": {
+      "temp": "1°, feels like 0°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "6 km/h from the south-west, gusts of 14 km/h."
+     }
+    },
+    {
+     "at": 27,
+     "time": "03:00",
+     "temp": "0°",
+     "word": "Clear",
+     "t": 0.133,
+     "warm": 0.156,
+     "r": 0,
+     "w": 0.243,
+     "g": 0.533,
+     "says": {
+      "temp": "0°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "7 km/h from the south-west, gusts of 15 km/h."
+     }
+    },
+    {
+     "at": 28,
+     "time": "04:00",
+     "temp": "0°",
+     "word": "Clear",
+     "t": 0.094,
+     "warm": 0.144,
+     "r": 0,
+     "w": 0.277,
+     "g": 0.573,
+     "says": {
+      "temp": "0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "8 km/h from the south-west, gusts of 16 km/h."
+     }
+    },
+    {
+     "at": 29,
+     "time": "05:00",
+     "temp": "0°",
+     "word": "Clear",
+     "t": 0.061,
+     "warm": 0.133,
+     "r": 0,
+     "w": 0.321,
+     "g": 0.625,
+     "says": {
+      "temp": "0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "9 km/h from the south-west, gusts of 17 km/h."
+     }
+    },
+    {
+     "at": 30,
+     "time": "06:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0.035,
+     "warm": 0.125,
+     "r": 0,
+     "w": 0.373,
+     "g": 0.685,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "10 km/h from the south-west, gusts of 19 km/h."
+     }
+    },
+    {
+     "at": 31,
+     "time": "07:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0.015,
+     "warm": 0.119,
+     "r": 0,
+     "w": 0.429,
+     "g": 0.75,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "12 km/h from the south-west, gusts of 21 km/h."
+     }
+    },
+    {
+     "at": 32,
+     "time": "08:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0.004,
+     "warm": 0.116,
+     "r": 0,
+     "w": 0.484,
+     "g": 0.815,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "14 km/h from the south-west, gusts of 23 km/h."
+     }
+    },
+    {
+     "at": 33,
+     "time": "09:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0,
+     "warm": 0.114,
+     "r": 0,
+     "w": 0.536,
+     "g": 0.875,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "15 km/h from the south-west, gusts of 24 km/h."
+     }
+    },
+    {
+     "at": 34,
+     "time": "10:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0.004,
+     "warm": 0.116,
+     "r": 0,
+     "w": 0.58,
+     "g": 0.927,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "16 km/h from the south-west, gusts of 26 km/h."
+     }
+    },
+    {
+     "at": 35,
+     "time": "11:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0.015,
+     "warm": 0.119,
+     "r": 0,
+     "w": 0.614,
+     "g": 0.967,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 80% chance of rain.",
+      "wind": "17 km/h from the south-west, gusts of 27 km/h."
+     }
+    },
+    {
+     "at": 36,
+     "time": "12:00",
+     "temp": "−1°",
+     "word": "Clear",
+     "t": 0.035,
+     "warm": 0.125,
+     "r": 0,
+     "w": 0.636,
+     "g": 0.991,
+     "says": {
+      "temp": "−1°, feels like 0°. Clear.",
+      "rain": "Dry, 5% chance of rain.",
+      "wind": "18 km/h from the south-west, gusts of 28 km/h."
+     }
+    }
+   ],
+   "nights": [
+    [
+     15.65,
+     32.2
+    ]
+   ]
+  },
+  {
+   "id": "tips",
+   "k": "list",
+   "rows": [
+    {
+     "id": "tip:frost",
+     "title": "Frost",
+     "detail": "Down to −1° tomorrow morning. Leave time to clear the car, and bring tender plants in.",
+     "glyph": "snow"
+    },
+    {
+     "id": "tip:umbrella",
+     "title": "Take an umbrella",
+     "detail": "Rain is likely tomorrow morning, with an 80% chance.",
+     "glyph": "drop"
+    },
+    {
+     "id": "tip:wear",
+     "title": "What to wear tomorrow",
+     "detail": "Feels like 0°: a heavy coat, hat and gloves.",
+     "glyph": "shoes"
+    }
+   ],
+   "title": "Worth knowing"
+  },
+  {
+   "id": "map",
+   "k": "dials",
+   "items": [
+    {
+     "id": "map",
+     "d": "map",
+     "title": "Rain map",
+     "detail": "Where it’s raining, now and soon",
+     "says": "Rain map. Where it’s raining, now and soon.",
+     "at": [
+      54.49,
+      -0.61
+     ],
+     "href": "/weather/map"
+    }
+   ]
+  },
+  {
+   "id": "usual",
+   "k": "dials",
+   "items": [
+    {
+     "id": "usual",
+     "d": "range",
+     "title": "This time of year",
+     "value": "About 2° warmer than usual",
+     "low": "−2°, 2005",
+     "high": "14°, 2021",
+     "usual": "Usual 4° to 11°",
+     "its": "Today 10°",
+     "from": 0.375,
+     "to": 0.813,
+     "at": 0.75,
+     "says": "About 2° warmer than usual. The high’s usually 4° to 11°. It rains on about 4 days in 10. Warmest 14° in 2021, coldest −2° in 2005. From 30 years, 1996 to 2025.",
+     "more": {
+      "value": "10°",
+      "unit": "today",
+      "says": "The high’s usually 4° to 11°. It rains on about 4 days in 10. Warmest 14° in 2021, coldest −2° in 2005. From 30 years, 1996 to 2025."
+     }
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "k": "dials",
+   "items": [
+    {
+     "id": "wind",
+     "d": "wind",
+     "title": "Wind",
+     "value": "14",
+     "unit": "km/h",
+     "from": 225,
+     "detail": "Gusts of 21",
+     "says": "14 km/h from the south-west, gusts of 21 km/h.",
+     "more": {
+      "value": "14",
+      "unit": "km/h from the south-west",
+      "says": "Strongest at about 13:00: 18 km/h, with gusts of up to 28 km/h at 13:00.",
+      "hours": [
+       {
+        "time": "00:00",
+        "value": "6 km/h",
+        "part": 0.211,
+        "more": 0.484
+       },
+       {
+        "time": "01:00",
+        "value": "6 km/h",
+        "part": 0.204,
+        "more": 0.476
+       },
+       {
+        "time": "02:00",
+        "value": "6 km/h",
+        "part": 0.211,
+        "more": 0.484
+       },
+       {
+        "time": "03:00",
+        "value": "7 km/h",
+        "part": 0.231,
+        "more": 0.508
+       },
+       {
+        "time": "04:00",
+        "value": "8 km/h",
+        "part": 0.264,
+        "more": 0.546
+       },
+       {
+        "time": "05:00",
+        "value": "9 km/h",
+        "part": 0.306,
+        "more": 0.595
+       },
+       {
+        "time": "06:00",
+        "value": "10 km/h",
+        "part": 0.355,
+        "more": 0.653
+       },
+       {
+        "time": "07:00",
+        "value": "12 km/h",
+        "part": 0.408,
+        "more": 0.714
+       },
+       {
+        "time": "08:00",
+        "value": "14 km/h",
+        "part": 0.461,
+        "more": 0.776
+       },
+       {
+        "time": "09:00",
+        "value": "15 km/h",
+        "part": 0.51,
+        "more": 0.833
+       },
+       {
+        "time": "10:00",
+        "value": "16 km/h",
+        "part": 0.552,
+        "more": 0.883
+       },
+       {
+        "time": "11:00",
+        "value": "17 km/h",
+        "part": 0.585,
+        "more": 0.92
+       },
+       {
+        "time": "12:00",
+        "value": "18 km/h",
+        "part": 0.605,
+        "more": 0.944
+       },
+       {
+        "time": "13:00",
+        "value": "18 km/h",
+        "part": 0.612,
+        "more": 0.952
+       },
+       {
+        "time": "14:00",
+        "value": "18 km/h",
+        "part": 0.605,
+        "more": 0.944
+       },
+       {
+        "time": "15:00",
+        "value": "17 km/h",
+        "part": 0.585,
+        "more": 0.92
+       },
+       {
+        "time": "16:00",
+        "value": "16 km/h",
+        "part": 0.552,
+        "more": 0.883
+       },
+       {
+        "time": "17:00",
+        "value": "15 km/h",
+        "part": 0.51,
+        "more": 0.833
+       },
+       {
+        "time": "18:00",
+        "value": "14 km/h",
+        "part": 0.461,
+        "more": 0.776
+       },
+       {
+        "time": "19:00",
+        "value": "12 km/h",
+        "part": 0.408,
+        "more": 0.714
+       },
+       {
+        "time": "20:00",
+        "value": "10 km/h",
+        "part": 0.355,
+        "more": 0.653
+       },
+       {
+        "time": "21:00",
+        "value": "9 km/h",
+        "part": 0.306,
+        "more": 0.595
+       },
+       {
+        "time": "22:00",
+        "value": "8 km/h",
+        "part": 0.264,
+        "more": 0.546
+       },
+       {
+        "time": "23:00",
+        "value": "7 km/h",
+        "part": 0.231,
+        "more": 0.508
+       }
+      ],
+      "marks": [
+       [
+        "20",
+        0.68
+       ],
+       [
+        "10",
+        0.34
+       ]
+      ],
+      "days": [
+       {
+        "short": "Today",
+        "value": "18",
+        "turn": 45
+       },
+       {
+        "short": "Thu",
+        "value": "32",
+        "turn": 90
+       },
+       {
+        "short": "Fri",
+        "value": "21",
+        "turn": 110
+       },
+       {
+        "short": "Sat",
+        "value": "26",
+        "turn": 70
+       },
+       {
+        "short": "Sun",
+        "value": "15",
+        "turn": 30
+       },
+       {
+        "short": "Mon",
+        "value": "11",
+        "turn": 200
+       },
+       {
+        "short": "Tue",
+        "value": "14",
+        "turn": 240
+       }
+      ]
+     }
+    },
+    {
+     "id": "sun",
+     "d": "sun",
+     "title": "Sun",
+     "up": "08:12",
+     "down": "15:39",
+     "from": 8.2,
+     "to": 15.65,
+     "now": 21.166666666666668,
+     "detail": "7 h 27 min of light",
+     "says": "Up at 08:12, down at 15:39: 7 h 27 min of daylight. About 45 min of sunshine.",
+     "more": {
+      "value": "7 h 27 min",
+      "unit": "of light",
+      "says": "Up at 08:12, down at 15:39. About 45 min of sunshine.",
+      "days": [
+       {
+        "short": "Today",
+        "value": "15:39"
+       },
+       {
+        "short": "Thu",
+        "value": "15:39"
+       },
+       {
+        "short": "Fri",
+        "value": "15:39"
+       },
+       {
+        "short": "Sat",
+        "value": "15:39"
+       },
+       {
+        "short": "Sun",
+        "value": "15:39"
+       },
+       {
+        "short": "Mon",
+        "value": "15:39"
+       },
+       {
+        "short": "Tue",
+        "value": "15:39"
+       }
+      ]
+     }
+    },
+    {
+     "id": "air",
+     "d": "scale",
+     "title": "Air",
+     "value": "Good",
+     "part": 0.173,
+     "detail": "19 on the European index",
+     "says": "Good, 19 on the European index. Fine for being outside.",
+     "more": {
+      "value": "Good",
+      "says": "19 on the European index. Fine for being outside."
+     }
+    },
+    {
+     "id": "uv",
+     "d": "scale",
+     "title": "UV",
+     "value": "1",
+     "part": 0.042,
+     "detail": "No protection needed",
+     "says": "Up to 1, low. You don’t need protection.",
+     "more": {
+      "value": "1",
+      "unit": "low",
+      "says": "You don’t need protection.",
+      "hours": [
+       {
+        "time": "00:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "01:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "02:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "03:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "04:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "05:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "06:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "07:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "08:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "09:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "10:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "11:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "12:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "13:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "14:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "15:00",
+        "value": "0",
+        "part": 0.095
+       },
+       {
+        "time": "16:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "17:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "18:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "19:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "20:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "21:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "22:00",
+        "value": "0",
+        "part": 0
+       },
+       {
+        "time": "23:00",
+        "value": "0",
+        "part": 0
+       }
+      ],
+      "marks": [
+       [
+        "4",
+        0.952
+       ],
+       [
+        "2",
+        0.476
+       ]
+      ],
+      "days": [
+       {
+        "short": "Today",
+        "value": "1"
+       },
+       {
+        "short": "Thu",
+        "value": "1"
+       },
+       {
+        "short": "Fri",
+        "value": "1"
+       },
+       {
+        "short": "Sat",
+        "value": "1"
+       },
+       {
+        "short": "Sun",
+        "value": "1"
+       },
+       {
+        "short": "Mon",
+        "value": "1"
+       },
+       {
+        "short": "Tue",
+        "value": "1"
+       }
+      ]
+     }
+    },
+    {
+     "id": "moon",
+     "d": "moon",
+     "title": "Moon",
+     "value": "50%",
+     "age": 0.252,
+     "detail": "First quarter",
+     "says": "First quarter, 50% lit.",
+     "more": {
+      "value": "50%",
+      "unit": "lit",
+      "says": "First quarter tonight.",
+      "days": [
+       {
+        "short": "Today",
+        "value": "50%"
+       },
+       {
+        "short": "Thu",
+        "value": "61%"
+       },
+       {
+        "short": "Fri",
+        "value": "71%"
+       },
+       {
+        "short": "Sat",
+        "value": "80%"
+       },
+       {
+        "short": "Sun",
+        "value": "88%"
+       },
+       {
+        "short": "Mon",
+        "value": "94%"
+       },
+       {
+        "short": "Tue",
+        "value": "98%"
+       }
+      ]
+     }
+    },
+    {
+     "id": "pressure",
+     "d": "gauge",
+     "title": "Pressure",
+     "value": "1,001",
+     "unit": "hPa",
+     "part": 0.456,
+     "detail": "Steady",
+     "says": "1,001 hPa, steady."
+    },
+    {
+     "id": "humidity",
+     "d": "words",
+     "title": "Humidity",
+     "value": "82%",
+     "glyph": "drop",
+     "detail": "Feels fresh",
+     "says": "82%, and a dew point of 4°. It feels fresh.",
+     "more": {
+      "value": "82%",
+      "says": "The dew point’s 4°, so it feels fresh."
+     }
+    },
+    {
+     "id": "see",
+     "d": "words",
+     "title": "How far you can see",
+     "value": "22 km",
+     "glyph": "eye",
+     "detail": "Very clear",
+     "says": "22 km, very clear."
+    },
+    {
+     "id": "sea",
+     "d": "tide",
+     "title": "Sea",
+     "detail": "Waves of 0.6 m, 9° in the water and close by",
+     "tides": [
+      {
+       "at": 11.75,
+       "time": "11:45",
+       "high": true
+      },
+      {
+       "at": 18,
+       "time": "18:00",
+       "high": false
+      },
+      {
+       "at": 24.2,
+       "time": "00:12",
+       "high": true
+      },
+      {
+       "at": 30.4,
+       "time": "06:24",
+       "high": false
+      }
+     ],
+     "now": 21.166666666666668,
+     "note": "Worked out, not measured: check a tide table before you go out.",
+     "says": "Waves of 0.6 m, 9° in the water and close by. High water at about 11:45 and low water at about 18:00. Worked out, not measured: check a tide table before you go out."
+    }
+   ]
+  },
+  {
+   "id": "sure",
+   "k": "list",
+   "rows": [
+    {
+     "id": "sure",
+     "title": "Quite sure as far as Sunday, less so after that.",
+     "detail": "Monday: 1 of the 5 models has rain, and they put the high between 6° and 8°."
+    }
+   ],
+   "title": "How sure this is"
+  },
+  {
+   "id": "places",
+   "k": "lakes",
+   "title": "Your places",
+   "items": [
+    {
+     "id": "place:itm_1",
+     "name": "Leeds",
+     "href": "/weather?place=itm_1",
+     "temp": "6°",
+     "word": "Heavy rain",
+     "scene": {
+      "view": "shore",
+      "now": {
+       "at": 21.1,
+       "cloud": 0.9,
+       "rain": 4,
+       "snow": 0,
+       "see": 9,
+       "wind": 10,
+       "temp": 6
+      },
+      "month": 11.48,
+      "up": 8.4,
+      "down": 15.6,
+      "moon": 0.25
+     },
+     "left": {
+      "id": "forget:itm_1",
+      "label": "Take it off",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "place:itm_2",
+     "name": "Aviemore",
+     "href": "/weather?place=itm_2",
+     "temp": "−1°",
+     "word": "Snow",
+     "scene": {
+      "view": "shore",
+      "now": {
+       "at": 20.9,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.5,
+       "see": 3,
+       "wind": 10,
+       "temp": -1
+      },
+      "month": 11.48,
+      "up": 8.8,
+      "down": 15.2,
+      "moon": 0.25
+     },
+     "left": {
+      "id": "forget:itm_2",
+      "label": "Take it off",
+      "glyph": "close"
+     }
+    },
+    {
+     "id": "place:itm_3",
+     "name": "Bath",
+     "href": "/weather?place=itm_3",
+     "left": {
+      "id": "forget:itm_3",
+      "label": "Take it off",
+      "glyph": "close"
+     }
+    }
+   ]
+  },
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "For Home. Weather by Open-Meteo.com. Worked out 12 min ago. No official warnings are in force here.",
+   "quiet": true
+  }
+ ]
+}

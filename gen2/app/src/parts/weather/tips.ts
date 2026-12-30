@@ -16,7 +16,8 @@ function when(h: { at: string }, zone: string, now: number): string {
   const day = dayAt(zone, h.at), today = dayAt(zone, now), n = Number(timeAt(zone, h.at).slice(0, 2)), part = n < 6 ? 'night' : n < 12 ? 'morning' : n < 17 ? 'afternoon' : n < 21 ? 'evening' : 'night', small = n < 6;
   if (day === today) return part === 'night' ? 'tonight' : `this ${part}`; if (day === addDays(today, 1)) return small ? 'overnight' : `tomorrow ${part}`; return small ? `in the early hours of ${dayName(day, today).split(' ')[0]}` : `on ${dayName(day, today).split(' ')[0]} ${part}`;
 }
-const WEAR: [number, string][] = [[0, 'a heavy coat, hat and gloves'], [6, 'a warm coat'], [11, 'a jacket or a warm jumper'], [16, 'a light jacket or a jumper'], [21, 'a light layer'], [25, 'a T-shirt'], [Infinity, 'shorts and something cool']], wearAt = (t: number) => WEAR.find(([most]) => t < most)![1];
+const WEAR: [number, string][] = [[0, 'a heavy coat, hat and gloves'], [6, 'a warm coat'], [11, 'a jacket or a warm jumper'], [16, 'a light jacket or a jumper'], [21, 'a light layer'], [25, 'a T-shirt'], [Infinity, 'shorts and something cool']];
+export const wearAt = (t: number) => WEAR.find(([most]) => t < most)![1];
 /** What each is called in an official warning's title. */
 const SAME: Record<string, RegExp> = { storm: /thunder|storm|lightning/i, heavyrain: /rain|flood|precip/i, wind: /wind|gale|gust|storm/i, snow: /snow|blizzard/i, ice: /\bic[ey]|snow|frost|cold|low.temp/i, frost: /frost|\bic[ey]|cold|low.temp/i, fog: /fog/i, heat: /heat|hot|high.temp/i, cold: /cold|frost|low.temp|chill/i };
 

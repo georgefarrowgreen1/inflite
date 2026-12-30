@@ -6,13 +6,13 @@ import { did, items, me, state, stirred, useItem, useRoute } from '../../data.ts
 import type { Spot as Place } from '../../left/spots.ts';
 import { go } from '../../router.ts';
 import { PlacePick } from '../../parts/pick.tsx';
-import { found as foundAt, near, spotFrom, spotHref, toKm, warmth, whereIs, type Spot, type Units } from '../../parts/sky.ts';
+import { found as foundAt, near, spotFrom, spotHref, toKm, warmth, whereIs, type Fcast, type Spot, type Units } from '../../parts/sky.ts';
 import { dropPlace, here, setHere } from '../../parts/weather/device.ts';
 import { useSpaces } from '../../parts/where.tsx';
 import { LOCALE } from '../../parts/words.ts';
 import { units } from './units.tsx';
 
-export interface Kept { id?: string; label: string; lat: number; lon: number; home?: boolean; mine?: boolean; /** it's kept on this device, as nobody's signed in */ here?: boolean; now?: { temp: number; label: string; high: number; low: number } | null }
+export interface Kept { id?: string; label: string; lat: number; lon: number; home?: boolean; mine?: boolean; /** it's kept on this device, as nobody's signed in */ here?: boolean; now?: { temp: number; label: string; high: number; low: number; sky?: Fcast['now']['sky'] } | null }
 /** Home first, then what's saved: from this device, so that they're there with no connection, and how it is at each from InFlite. Signed out they're whatever's kept here, and how it is there is only asked when one's opened. */
 export function useKept(): { all: Kept[]; known: boolean } {
   const who = me.value, own = useRoute('items.list', who ? { query: { type: 'place', limit: 100 } } : null, { fresh: 60e3 }), far = useRoute('weather.places', who ? {} : null, { fresh: 10 * 60e3 }), { may } = useSpaces();
