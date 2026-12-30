@@ -25,8 +25,9 @@ tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/to
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 # How much work the pages are (Native/Frame/Strain.swift)
-( xcrun simctl launch --terminate-running-process --console-pty "$phone" "$id" -IFGallery all -IFStrain 1 > "$out/strain.txt" 2>&1 & echo $! > "$RUNNER_TEMP/strain" )
-for n in $(seq 1 40); do grep -q "STRAIN done" "$out/strain.txt" && break; sleep 2; done; grep "STRAIN" "$out/strain.txt" || { echo "STRAIN said nothing"; tail -5 "$out/strain.txt" | cut -c1-200; }; kill "$(cat "$RUNNER_TEMP/strain")" 2> /dev/null
+its="$(xcrun simctl get_app_container "$phone" "$id" data)/Documents/strain.txt"; rm -f "$its"
+xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery all -IFStrain 1 || echo "STRAIN: it wouldn't open"
+for n in $(seq 1 100); do grep -q "STRAIN done" "$its" 2> /dev/null && break; sleep 2; done; cat "$its" 2> /dev/null || { echo "STRAIN said nothing"; xcrun simctl spawn "$phone" launchctl list | grep "$id" || echo "the app stopped"; }
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] && exit 0
 for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
