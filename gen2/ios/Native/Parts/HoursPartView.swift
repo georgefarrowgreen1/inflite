@@ -1,47 +1,91 @@
 import SwiftUI
 
-/// The weather through the hours, side by side on glass. Pressing one shows the lake as it’ll be then, and pressing it again how it is now.
+/// The weather through the hours, side by side on glass. Over the lake it’s run through with a finger, and the light goes with it; one that’s pressed shows the lake
+/// as it’ll be then, and pressed again how it is now.
 struct HoursPartView: View {
   private let part: HoursPart
+  @State private var position = ScrollPosition(edge: .leading)
+  /// How far through them it is, 0 to 1, in steps.
+  @State private var far: Double = 0
+  /// How much further it goes than shows.
+  @State private var more: CGFloat = 0
+  /// It’s in their hand, or still going from it.
+  @State private var runs = false
   @EnvironmentObject private var stage: Stage
+  @Environment(\.paperLook) private var look
+  @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(_ part: HoursPart) { self.part = part }
+
+  private struct Way: Equatable {
+    var far: Double
+    var more: CGFloat
+  }
 
   /// The one that’s nearest to an hour.
   static func near(_ hour: Double, _ items: [HoursPart.Hour]) -> HoursPart.Hour? {
     items.min { abs($0.at - hour) < abs($1.at - hour) }
   }
 
+  /// There’s a lake behind for it to light.
+  private var isOver: Bool { look == .full }
+  /// The one that’s on. An hour of some other day isn’t any of these.
+  private var on: Double? {
+    guard let hour = stage.hour, let first = part.items.first?.at, let last = part.items.last?.at, hour >= first - 1, hour <= last + 1 else { return nil }
+    return Self.near(hour, part.items)?.at
+  }
+
   var body: some View {
-    let on: Double? = stage.hour.flatMap { Self.near($0, part.items)?.at }
-    ScrollViewReader { reader in
-      ScrollView(.horizontal) {
-        HStack(spacing: 0) {
-          ForEach(Array(part.items.enumerated()), id: \.offset) { at, hour in
-            Button {
-              withAnimation(still ? nil : Animation.small) { stage.hour = on == hour.at ? nil : hour.at }
-            } label: {
-              HourView(hour: hour, isOn: on == hour.at)
-            }
+    let on = on, first = part.items.first?.at
+    ScrollView(.horizontal) {
+      HStack(spacing: 0) {
+        ForEach(Array(part.items.enumerated()), id: \.offset) { at, hour in
+          let isOn = on == hour.at
+          Button { press(at, isOn) } label: { HourView(hour: hour, isOn: isOn, isMain: !isOver || isOn || (on == nil && hour.at == first)) }
             .buttonStyle(Pressing())
             .accessibilityLabel(Self.words(hour))
-            .accessibilityHint(on == hour.at ? "Back to how it is now" : "Shows the lake as it’ll be then")
-            .accessibilityAddTraits(on == hour.at ? .isSelected : [])
-            .id(at)
-          }
+            .accessibilityHint(isOver ? isOn ? "Back to how it is now" : "Shows the lake as it’ll be then" : "")
+            .accessibilityAddTraits(isOn ? .isSelected : [])
         }
-        .padding(6)
       }
-      .scrollIndicators(.hidden)
-      .onChange(of: on) { _, now in
-        guard let now, let at = part.items.firstIndex(where: { $0.at == now }) else { return }
-        withAnimation(still ? nil : Animation.small) { reader.scrollTo(at, anchor: .center) }
-      }
+      .padding(6)
     }
+    .scrollIndicators(.hidden)
+    .scrollPosition($position)
+    .onScrollGeometryChange(for: Way.self) { scroll in
+      let more = max(0, scroll.contentSize.width - scroll.containerSize.width)
+      let far = more > 0 ? min(1, max(0, Double(scroll.contentOffset.x / more))) : 0
+      return Way(far: (far * 240).rounded() / 240, more: more.rounded())
+    } action: { _, now in
+      more = now.more
+      far = now.far
+      if runs, isOver, shows { run() }
+    }
+    .onScrollPhaseChange { _, now in runs = now == .interacting || now == .decelerating || (runs && now == .tracking) }
+    // (the sun’s been moved, so they go along with it)
+    .onChange(of: on) { _, now in if !runs { show(now) } }
     .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     .modifier(StripBack())
-    .sensoryFeedback(.selection, trigger: on)
+    .sensoryFeedback(.selection, trigger: on) { _, _ in shows }
+  }
+
+  /// As far through the hours as it’s been run: the first at its start, and the last at its end.
+  private func run() {
+    let last = part.items.count - 1
+    guard last > 0 else { return }
+    let at = far * Double(last), i = min(last, Int(at)), j = min(last, i + 1), a = part.items[i].at
+    let next: Double? = far < 0.01 ? nil : a + (part.items[j].at - a) * (at - Double(i))
+    if stage.hour != next { stage.hour = next }
+  }
+
+  private func press(_ at: Int, _ isOn: Bool) {
+    guard isOver else { return }
+    withAnimation(still ? nil : Animation.small) { stage.hour = isOn ? nil : part.items[at].at }
+  }
+  private func show(_ hour: Double?) {
+    let at = hour.flatMap { now in part.items.firstIndex { $0.at == now } } ?? 0
+    withAnimation(still ? nil : Animation.small) { position.scrollTo(x: more * CGFloat(at) / CGFloat(max(1, part.items.count - 1))) }
   }
 
   private static func words(_ hour: HoursPart.Hour) -> String {
@@ -62,24 +106,29 @@ private struct StripBack: ViewModifier {
 private struct HourView: View {
   let hour: HoursPart.Hour
   let isOn: Bool
+  /// The others step back for it.
+  let isMain: Bool
+  @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     VStack(spacing: 7) {
-      Text(hour.time).font(.footnote.weight(.semibold)).foregroundStyle(isOn ? Ink.main : Ink.soft)
-      Glyph(hour.glyph, size: 24)
+      Text(hour.time).font(.footnote.weight(.semibold))
+      Glyph(hour.glyph, size: 23)
       Text(hour.temp).font(.subheadline.weight(.semibold))
       // (kept as high where it’s dry, so that they’re all in line)
       Text(hour.rain ?? " ").font(.caption.weight(.semibold)).foregroundStyle(Look.rain)
     }
     .monospacedDigit()
-    .foregroundStyle(Ink.main)
+    .foregroundStyle(isMain ? Ink.main : Ink.soft)
     .lineLimit(1)
     .fixedSize()
+    .scaleEffect(isOn && !still ? 1.12 : 1)
+    .offset(y: isOn && !still ? -3 : 0)
+    .animation(still ? nil : Animation.small, value: isOn)
     .padding(.horizontal, 8)
-    .padding(.top, 11)
+    .padding(.top, 13)
     .padding(.bottom, 7)
     .frame(minWidth: 56)
-    .background { Capsule().fill(Ink.fill).opacity(isOn ? 1 : 0) }
     .contentShape(Rectangle())
   }
 }
@@ -91,7 +140,14 @@ struct DaysPartView: View {
 
   init(_ part: DaysPart) { self.part = part }
 
+  /// Each has a sky of its own, or what’s on it: they’re a week of their own, and not a list of weather.
+  private var isWeek: Bool { part.items.contains { $0.skies != nil || $0.plans != nil } }
+
   var body: some View {
+    if isWeek { WeekRows(part: part) } else { list }
+  }
+
+  private var list: some View {
     VStack(spacing: 0) {
       ForEach(Array(part.items.enumerated()), id: \.element.day) { at, day in
         VStack(spacing: 0) {

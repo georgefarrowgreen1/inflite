@@ -236,7 +236,10 @@ enum SceneSums {
     guard let scene else { return false }
     if let days = scene.days, !days.isEmpty { return true }
     guard let up = scene.up, let down = scene.down else { return scene.month > 3 && scene.month < 9.2 }
-    let end = down > up ? down : down + 24, t = hour ?? scene.now.at, edge = min(1.1, (end - up) / 4)
+    let end = down > up ? down : down + 24, edge = min(1.1, (end - up) / 4)
+    // (the hours of the days after go on past 24)
+    var t = (hour ?? scene.now.at).truncatingRemainder(dividingBy: 24)
+    if t < up, end > 24 { t += 24 }
     return t >= up + edge && t <= end - edge
   }
 

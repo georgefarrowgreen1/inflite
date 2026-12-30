@@ -1,192 +1,511 @@
 {
-  "at": "/people",
-  "title": "People",
-  "says": "Two to answer",
-  "look": "strip",
-  "scene": {
-    "view": "shore",
-    "now": {"at": 13.2, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 14, "temp": 14},
-    "month": 9.45,
-    "up": 7.4,
-    "down": 17.2,
-    "moon": 0.72,
-    "ground": 0
-  },
-  "parts": [
+ "at": "/people",
+ "title": "People",
+ "says": "Two to answer",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "asked",
+   "k": "list",
+   "rows": [
     {
-      "id": "faces",
-      "k": "faces",
-      "items": [
-        {"id": "face:p_sam", "name": "Sam", "face": {"id": "p_sam", "name": "Sam"}, "on": true, "href": "/people/chat/p_sam"},
-        {"id": "face:g_sunday", "name": "Sunday riders", "face": {"id": "g_sunday", "name": "Sunday riders"}, "href": "/people/group/g_sunday"},
-        {"id": "face:p_priya", "name": "Priya", "face": {"id": "p_priya", "name": "Priya Shah"}, "href": "/people/chat/p_priya"},
-        {"id": "face:p_dan", "name": "Dan", "face": {"id": "p_dan", "name": "Dan"}, "href": "/people/chat/p_dan"}
-      ]
-    },
-    {
-      "id": "chats",
-      "k": "list",
-      "title": "Recent",
-      "rows": [
-        {
-          "id": "c1",
-          "title": "Sam",
-          "detail": "Bring proper boots",
-          "end": "11:04",
-          "face": {"id": "p_sam", "name": "Sam"},
-          "tone": "unread",
-          "href": "/people/chat/p_sam",
-          "left": {"id": "mute:c1", "label": "Mute", "glyph": "bell"}
-        },
-        {
-          "id": "c2",
-          "title": "Sunday riders",
-          "detail": "Jo: Ten from the bridge?",
-          "end": "09:40",
-          "face": {"id": "g_sunday", "name": "Sunday riders"},
-          "tone": "unread",
-          "href": "/people/group/g_sunday"
-        },
-        {
-          "id": "c3",
-          "title": "Priya Shah",
-          "detail": "You: One o’clock’s good",
-          "end": "Yesterday",
-          "face": {"id": "p_priya", "name": "Priya Shah"},
-          "href": "/people/chat/p_priya"
-        },
-        {
-          "id": "c4",
-          "title": "Dan",
-          "detail": "The boiler man’s coming Tuesday",
-          "end": "Monday",
-          "face": {"id": "p_dan", "name": "Dan"},
-          "href": "/people/chat/p_dan"
-        }
-      ]
-    },
-    {
-      "id": "shared",
-      "k": "list",
-      "title": "Shared with you",
-      "rows": [{"id": "shared:s1", "title": "Coast weekend", "detail": "Trip", "glyph": "trip", "href": "/library/i_coast"}]
-    },
-    {
-      "id": "near",
-      "k": "list",
-      "title": "Birthdays soon",
-      "rows": [{"id": "near:p_cleo", "title": "Cleo Hart", "detail": "Saturday", "face": {"id": "p_cleo", "name": "Cleo Hart"}, "href": "/people/p_cleo"}]
-    },
-    {
-      "id": "letter:A",
-      "k": "list",
-      "title": "A",
-      "letter": true,
-      "rows": [
-        {"id": "one:p_ada", "title": "Ada Lind", "face": {"id": "p_ada", "name": "Ada Lind"}, "href": "/people/p_ada"},
-        {
-          "id": "one:p_alex",
-          "title": "Alex Moor",
-          "detail": "Last talked on 9 October",
-          "face": {"id": "p_alex", "name": "Alex Moor"},
-          "href": "/people/p_alex"
-        }
-      ]
-    },
-    {
-      "id": "letter:B",
-      "k": "list",
-      "title": "B",
-      "letter": true,
-      "rows": [{"id": "one:p_ben", "title": "Ben Okoro", "face": {"id": "p_ben", "name": "Ben Okoro"}, "href": "/people/p_ben"}]
-    },
-    {
-      "id": "letter:C",
-      "k": "list",
-      "title": "C",
-      "letter": true,
-      "rows": [
-        {"id": "one:p_cleo", "title": "Cleo Hart", "detail": "Birthday on Saturday", "face": {"id": "p_cleo", "name": "Cleo Hart"}, "href": "/people/p_cleo"}
-      ]
-    },
-    {
-      "id": "letter:D",
-      "k": "list",
-      "title": "D",
-      "letter": true,
-      "rows": [{"id": "one:p_dan", "title": "Dan", "detail": "Last talked on 13 October", "face": {"id": "p_dan", "name": "Dan"}, "href": "/people/p_dan"}]
-    },
-    {
-      "id": "letter:E",
-      "k": "list",
-      "title": "E",
-      "letter": true,
-      "rows": [{"id": "one:p_ellis", "title": "Ellis Wren", "face": {"id": "p_ellis", "name": "Ellis Wren"}, "href": "/people/p_ellis"}]
-    },
-    {
-      "id": "letter:J",
-      "k": "list",
-      "title": "J",
-      "letter": true,
-      "rows": [{"id": "one:p_jo", "title": "Jo Marsh", "detail": "Last talked today", "face": {"id": "p_jo", "name": "Jo Marsh"}, "href": "/people/p_jo"}]
-    },
-    {
-      "id": "letter:M",
-      "k": "list",
-      "title": "M",
-      "letter": true,
-      "rows": [{"id": "one:p_maya", "title": "Maya Lane", "face": {"id": "p_maya", "name": "Maya Lane"}, "href": "/people/p_maya"}]
-    },
-    {
-      "id": "letter:P",
-      "k": "list",
-      "title": "P",
-      "letter": true,
-      "rows": [
-        {
-          "id": "one:p_priya",
-          "title": "Priya Shah",
-          "detail": "Last talked yesterday",
-          "face": {"id": "p_priya", "name": "Priya Shah"},
-          "href": "/people/p_priya"
-        }
-      ]
-    },
-    {
-      "id": "letter:S",
-      "k": "list",
-      "title": "S",
-      "letter": true,
-      "rows": [{"id": "one:p_sam", "title": "Sam", "detail": "Last talked today", "face": {"id": "p_sam", "name": "Sam"}, "href": "/people/p_sam"}]
-    },
-    {
-      "id": "letter:T",
-      "k": "list",
-      "title": "T",
-      "letter": true,
-      "rows": [{"id": "one:p_tom", "title": "Tom Reyes", "face": {"id": "p_tom", "name": "Tom Reyes"}, "href": "/people/p_tom"}]
-    },
-    {
-      "id": "letter:Y",
-      "k": "list",
-      "title": "Y",
-      "letter": true,
-      "rows": [{"id": "one:p_yusuf", "title": "Yusuf Demir", "face": {"id": "p_yusuf", "name": "Yusuf Demir"}, "href": "/people/p_yusuf"}]
-    },
-    {"id": "rest", "k": "list", "rows": [{"id": "bin", "title": "Bin", "glyph": "bin", "href": "/bin?kind=person"}]}
-  ],
-  "acts": [
-    {"id": "find", "label": "Find someone or something said", "glyph": "search", "href": "/people?find="},
-    {
-      "id": "new",
-      "label": "New",
-      "glyph": "plus",
-      "acts": [
-        {"id": "chat", "label": "Chat", "glyph": "chat"},
-        {"id": "group", "label": "Group", "glyph": "people"},
-        {"id": "mail", "label": "Mail", "glyph": "mail", "href": "/mail/new"},
-        {"id": "person", "label": "Someone new", "glyph": "plus"}
-      ]
+     "id": "ask:r1",
+     "title": "Tom Bright wants to chat",
+     "face": {
+      "id": "p_tomb",
+      "name": "Tom Bright"
+     },
+     "acts": [
+      {
+       "id": "yes:r1",
+       "label": "Chat with Tom"
+      },
+      {
+       "id": "no:r1",
+       "label": "No",
+       "kind": "plain",
+       "sure": {
+        "title": "Say no to Tom Bright?",
+        "detail": "Tom won’t be told.",
+        "label": "Say no"
+       }
+      }
+     ]
     }
-  ]
+   ]
+  },
+  {
+   "id": "faces",
+   "k": "faces",
+   "items": [
+    {
+     "id": "face:p_sam",
+     "name": "Sam",
+     "face": {
+      "id": "p_sam",
+      "name": "Sam"
+     },
+     "on": true,
+     "href": "/people/chat/p_sam",
+     "near": 1,
+     "count": 2,
+     "says": "2 new. Bring proper boots"
+    },
+    {
+     "id": "face:g_sunday",
+     "name": "Sunday riders",
+     "face": {
+      "id": "g_sunday",
+      "name": "Sunday riders"
+     },
+     "href": "/people/group/g_sunday",
+     "near": 0.8,
+     "count": 1,
+     "says": "1 new. Jo: Ten from the bridge?"
+    },
+    {
+     "id": "face:p_priya",
+     "name": "Priya",
+     "face": {
+      "id": "p_priya",
+      "name": "Priya Shah"
+     },
+     "href": "/people/chat/p_priya",
+     "near": 0.76
+    },
+    {
+     "id": "face:p_dan",
+     "name": "Dan",
+     "face": {
+      "id": "p_dan",
+      "name": "Dan"
+     },
+     "href": "/people/chat/p_dan",
+     "near": 0.6
+    },
+    {
+     "id": "face:p_mum",
+     "name": "Mum",
+     "face": {
+      "id": "p_mum",
+      "name": "Mum"
+     },
+     "on": true,
+     "href": "/people/chat/p_mum",
+     "near": 0.52
+    },
+    {
+     "id": "face:p_jo",
+     "name": "Jo",
+     "face": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "href": "/people/chat/p_jo",
+     "near": 0.42
+    },
+    {
+     "id": "face:p_amir",
+     "name": "Amir",
+     "face": {
+      "id": "p_amir",
+      "name": "Amir Khan"
+     },
+     "href": "/people/chat/p_amir",
+     "near": 0.34
+    },
+    {
+     "id": "face:p_ellis",
+     "name": "Ellis",
+     "face": {
+      "id": "p_ellis",
+      "name": "Ellis Wren"
+     },
+     "href": "/people/chat/p_ellis",
+     "near": 0.24
+    },
+    {
+     "id": "face:p_cleo",
+     "name": "Cleo",
+     "face": {
+      "id": "p_cleo",
+      "name": "Cleo Hart"
+     },
+     "href": "/people/p_cleo",
+     "near": 0.12
+    },
+    {
+     "id": "face:p_ben",
+     "name": "Ben",
+     "face": {
+      "id": "p_ben",
+      "name": "Ben Okoro"
+     },
+     "href": "/people/p_ben",
+     "near": 0.04
+    }
+   ]
+  },
+  {
+   "id": "chats",
+   "k": "list",
+   "title": "Lately",
+   "rows": [
+    {
+     "id": "c1",
+     "title": "Sam",
+     "detail": "Bring proper boots",
+     "end": "2 new",
+     "face": {
+      "id": "p_sam",
+      "name": "Sam"
+     },
+     "tone": "unread",
+     "href": "/people/chat/p_sam",
+     "left": {
+      "id": "mute:c1",
+      "label": "Mute",
+      "glyph": "bell"
+     }
+    },
+    {
+     "id": "c2",
+     "title": "Sunday riders",
+     "detail": "Jo: Ten from the bridge?",
+     "end": "1 new",
+     "face": {
+      "id": "g_sunday",
+      "name": "Sunday riders"
+     },
+     "tone": "unread",
+     "href": "/people/group/g_sunday"
+    },
+    {
+     "id": "c3",
+     "title": "Priya Shah",
+     "detail": "You: One o’clock’s good",
+     "end": "Yesterday",
+     "face": {
+      "id": "p_priya",
+      "name": "Priya Shah"
+     },
+     "href": "/people/chat/p_priya"
+    },
+    {
+     "id": "c4",
+     "title": "Dan",
+     "detail": "The boiler man’s coming Tuesday",
+     "end": "Monday",
+     "face": {
+      "id": "p_dan",
+      "name": "Dan"
+     },
+     "href": "/people/chat/p_dan"
+    },
+    {
+     "id": "c5",
+     "title": "Amir Khan",
+     "detail": "Call tomorrow, half past two?",
+     "end": "Sunday",
+     "face": {
+      "id": "p_amir",
+      "name": "Amir Khan"
+     },
+     "href": "/people/chat/p_amir"
+    },
+    {
+     "id": "c6",
+     "title": "Jo Marsh",
+     "detail": "You: Thanks for the lift",
+     "end": "9 October",
+     "face": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "href": "/people/chat/p_jo"
+    }
+   ]
+  },
+  {
+   "id": "shared",
+   "k": "list",
+   "title": "Shared with you",
+   "rows": [
+    {
+     "id": "shared:s1",
+     "title": "Coast weekend",
+     "detail": "Trip",
+     "glyph": "trip",
+     "href": "/library/i_coast"
+    }
+   ]
+  },
+  {
+   "id": "near",
+   "k": "list",
+   "title": "Birthdays soon",
+   "rows": [
+    {
+     "id": "near:p_cleo",
+     "title": "Cleo Hart",
+     "detail": "Saturday",
+     "face": {
+      "id": "p_cleo",
+      "name": "Cleo Hart"
+     },
+     "href": "/people/p_cleo"
+    }
+   ]
+  },
+  {
+   "id": "letter:A",
+   "k": "list",
+   "title": "A",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_ada",
+     "title": "Ada Lind",
+     "face": {
+      "id": "p_ada",
+      "name": "Ada Lind"
+     },
+     "href": "/people/p_ada"
+    },
+    {
+     "id": "one:p_alex",
+     "title": "Alex Moor",
+     "detail": "Last talked on 9 October",
+     "face": {
+      "id": "p_alex",
+      "name": "Alex Moor"
+     },
+     "href": "/people/p_alex"
+    }
+   ]
+  },
+  {
+   "id": "letter:B",
+   "k": "list",
+   "title": "B",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_ben",
+     "title": "Ben Okoro",
+     "face": {
+      "id": "p_ben",
+      "name": "Ben Okoro"
+     },
+     "href": "/people/p_ben"
+    }
+   ]
+  },
+  {
+   "id": "letter:C",
+   "k": "list",
+   "title": "C",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_cleo",
+     "title": "Cleo Hart",
+     "detail": "Birthday on Saturday",
+     "face": {
+      "id": "p_cleo",
+      "name": "Cleo Hart"
+     },
+     "href": "/people/p_cleo"
+    }
+   ]
+  },
+  {
+   "id": "letter:D",
+   "k": "list",
+   "title": "D",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_dan",
+     "title": "Dan",
+     "detail": "Last talked on 13 October",
+     "face": {
+      "id": "p_dan",
+      "name": "Dan"
+     },
+     "href": "/people/p_dan"
+    }
+   ]
+  },
+  {
+   "id": "letter:E",
+   "k": "list",
+   "title": "E",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_ellis",
+     "title": "Ellis Wren",
+     "face": {
+      "id": "p_ellis",
+      "name": "Ellis Wren"
+     },
+     "href": "/people/p_ellis"
+    }
+   ]
+  },
+  {
+   "id": "letter:J",
+   "k": "list",
+   "title": "J",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_jo",
+     "title": "Jo Marsh",
+     "detail": "Last talked today",
+     "face": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "href": "/people/p_jo"
+    }
+   ]
+  },
+  {
+   "id": "letter:M",
+   "k": "list",
+   "title": "M",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_maya",
+     "title": "Maya Lane",
+     "face": {
+      "id": "p_maya",
+      "name": "Maya Lane"
+     },
+     "href": "/people/p_maya"
+    }
+   ]
+  },
+  {
+   "id": "letter:P",
+   "k": "list",
+   "title": "P",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_priya",
+     "title": "Priya Shah",
+     "detail": "Last talked yesterday",
+     "face": {
+      "id": "p_priya",
+      "name": "Priya Shah"
+     },
+     "href": "/people/p_priya"
+    }
+   ]
+  },
+  {
+   "id": "letter:S",
+   "k": "list",
+   "title": "S",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_sam",
+     "title": "Sam",
+     "detail": "Last talked today",
+     "face": {
+      "id": "p_sam",
+      "name": "Sam"
+     },
+     "href": "/people/p_sam"
+    }
+   ]
+  },
+  {
+   "id": "letter:T",
+   "k": "list",
+   "title": "T",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_tom",
+     "title": "Tom Reyes",
+     "face": {
+      "id": "p_tom",
+      "name": "Tom Reyes"
+     },
+     "href": "/people/p_tom"
+    }
+   ]
+  },
+  {
+   "id": "letter:Y",
+   "k": "list",
+   "title": "Y",
+   "letter": true,
+   "rows": [
+    {
+     "id": "one:p_yusuf",
+     "title": "Yusuf Demir",
+     "face": {
+      "id": "p_yusuf",
+      "name": "Yusuf Demir"
+     },
+     "href": "/people/p_yusuf"
+    }
+   ]
+  },
+  {
+   "id": "rest",
+   "k": "list",
+   "rows": [
+    {
+     "id": "bin",
+     "title": "Bin",
+     "glyph": "bin",
+     "href": "/bin?kind=person"
+    }
+   ]
+  }
+ ],
+ "acts": [
+  {
+   "id": "find",
+   "label": "Find someone or something said",
+   "glyph": "search",
+   "href": "/people?find="
+  },
+  {
+   "id": "new",
+   "label": "New",
+   "glyph": "plus",
+   "acts": [
+    {
+     "id": "chat",
+     "label": "Chat",
+     "glyph": "chat"
+    },
+    {
+     "id": "group",
+     "label": "Group",
+     "glyph": "people"
+    },
+    {
+     "id": "mail",
+     "label": "Mail",
+     "glyph": "mail",
+     "href": "/mail/new"
+    },
+    {
+     "id": "person",
+     "label": "Someone new",
+     "glyph": "plus"
+    }
+   ]
+  }
+ ]
 }

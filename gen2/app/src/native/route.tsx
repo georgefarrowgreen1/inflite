@@ -24,7 +24,7 @@ import { moveRide } from '../screens/fitness/routes/weather.tsx';
 import { ShareSheet } from '../screens/library/sheets.tsx';
 import { go } from '../router.ts';
 import { older } from './bits.ts';
-import { glassy, useScene } from './here.ts';
+import { glassy, useScene, whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { routePaper, type Asked, type Press } from './route-paper.ts';
@@ -52,7 +52,7 @@ function useWhen(way: RouteWay | null, minutes: number, ride: string | undefined
 }
 function Drawn({ at, say, item, read }: MakerProps & { item: RouteItem; read: Read<unknown> }) {
   const clock = useNow(), { now, zone } = clock, way = useMemo(() => wayOf(item), [item]), pace = usePace(), { is: home } = useFitnessHome(), used = useUsed(item.id), fixed = useWhyNot(item), { nameOf, spaces } = useSpaces(), name = item.title || 'Route', pinned = usePinned(item.id, `“${item.title}”`), shell = useShellSaid(at), minutes = way ? minutesOf(way.distance, way.climb, way.by, pace) : 0, when = useWhen(way, minutes, used.next.find((x) => x.starts)?.id, now, zone), space = item.space === 'me' ? undefined : nameOf(item.space), scene = useScene('ridge'), glass = glassy();
-  const { paper, does } = routePaper({ item, way, ...(pace ? { pace } : {}), used, ride: home === 'here', fixed, ...(space ? { space } : {}), share: writable(spaces).length > 0, pinned: { label: pinned.item.label, ...(pinned.item.glyph ? { glyph: pinned.item.glyph } : {}) }, u: units.value, now, zone, notes: [...shell, ...older(read, online.value, clock)], when, ...(glass ? { glass, ...(scene ? { scene } : {}) } : {}) });
+  const { paper, does } = routePaper({ item, way, ...(pace ? { pace } : {}), used, ride: home === 'here', fixed, ...(space ? { space } : {}), share: writable(spaces).length > 0, pinned: { label: pinned.item.label, ...(pinned.item.glyph ? { glyph: pinned.item.glyph } : {}) }, u: units.value, now, zone, notes: [...shell, ...older(read, online.value, clock)], when, ...(glass ? { glass, ...(scene ? { scene } : {}) } : {}), whole: whole() });
   const press = (p: Press) => () => {
     if (typeof p === 'object') { if ('leave' in p) return sheet((shut) => <PlanRide item={item} way={way!} starts={p.leave} onClose={shut} />); const mine = when && typeof when === 'object' ? when.mine : null; return mine?.type === 'activity' ? tried(() => moveRide(mine, p.move, minutes, zone)) : undefined; }
     if (p === 'copy') return copyRoute(item); if (p === 'remove') return removeRoute(item); if (p === 'pin') return pinned.item.onPick?.(); if (p === 'change' && way!.through?.length) return go(plannerOf(item.id));

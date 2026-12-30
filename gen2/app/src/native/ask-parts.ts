@@ -244,7 +244,7 @@ const BUSY = { looking: 'Looking', reading: 'Reading, on this device', thinking:
 export interface State {
   turns: readonly Turn[]; /** what they typed, where it was asked in other words */ named: (turn: string) => string | undefined; /** of the last of them. Null: it couldn't be put together. Undefined: it hasn't been yet */ made?: Made | null;
   /** undefined: still being read */ openers?: readonly Own[]; /** waiting for a yes */ plans: readonly { id: string; title: string }[]; /** there are conversations from before */ past: boolean; /** what the shell says */ shell: Part[]; valley: (view: View, seen?: Seen) => Scene | undefined;
-  /** the app has the glass look (./here.ts), so what could be asked is lines with a glyph each, and there are two buttons at most */ glass?: boolean;
+  /** the app has the glass look (./here.ts), so what could be asked is lines with a glyph each, and there are two buttons at most */ glass?: boolean; /** and it was built from the ground up, so what was asked is over its answer */ whole?: boolean;
 }
 /** What's on the page as it stands, and what pressing each question on it asks. Null: the web's own page shows. */
 export function askPaper(s: State): { paper: Omit<Paper, 'at'>; asks: Record<string, string> } | null {
@@ -256,7 +256,9 @@ export function askPaper(s: State): { paper: Omit<Paper, 'at'>; asks: Record<str
   if (!t.answer || !s.made) return { asks, paper: { title, says: t.wrong!, look, ...on('reeds'), acts, parts: [...shell, { id: 'trying', k: 'acts', acts: [{ id: 'again', label: 'Try again' }] }, box('Ask something else')] } };
   const { menu, picked } = s.made, a = t.answer, { title: name, rest } = headed(asked, wordsOf(a)), said = under(rest), nxt = actsOf(a, menu.topic, nextFor(menu.topic, s.turns.flatMap((x) => [x.asked, s.named(x.id) ?? x.asked])), t.go), night = menu.topic === 'night';
   const was = s.turns.slice(0, -1).flatMap((x): Row[] => x.answer ? [{ id: `was:${x.id}`, title: cap(s.named(x.id) ?? x.asked), detail: headed(x.asked, x.answer.say).title }] : []), wrong = t.wrong ? [{ id: 'wrong', k: 'list', rows: [{ id: 'wrong', title: t.wrong, glyph: 'alert', tone: 'late', acts: [{ id: 'again', label: 'Try again' }] }] } satisfies Part] : [];
-  return { asks: nxt.asks, paper: { title: name, ...(said.says ? { says: said.says } : {}), look, ...on(picked.view, menu.seen), acts, parts: night ? [...madeOf(s.made, {}), box('Ask something else')] : [...(menu.warned ? [menu.warned] : []), ...shell, ...wrong, ...madeOf(s.made, { answer: said.part, detail: a.detail, foot: t.foot }).filter((p) => p !== menu.warned), ...(s.glass ? linesOf(nxt) : nxt.acts.length ? [{ id: 'acts', k: 'acts', acts: nxt.acts } satisfies Part] : []), ...(was.length ? [{ id: 'before', k: 'list', rows: was, fold: 'What you asked before' } satisfies Part] : []), box('Ask something else')] } };
+  // (what they said is at the side they say things from, over the answer to it)
+  const asking: Part[] = s.whole ? [{ id: 'asked', k: 'say', text: title }] : [];
+  return { asks: nxt.asks, paper: { title: name, ...(said.says ? { says: said.says } : {}), look, ...on(picked.view, menu.seen), acts, parts: night ? [...asking, ...madeOf(s.made, {}), box('Ask something else')] : [...asking, ...(menu.warned ? [menu.warned] : []), ...shell, ...wrong, ...madeOf(s.made, { answer: said.part, detail: a.detail, foot: t.foot }).filter((p) => p !== menu.warned), ...(s.glass ? linesOf(nxt) : nxt.acts.length ? [{ id: 'acts', k: 'acts', acts: nxt.acts } satisfies Part] : []), ...(was.length ? [{ id: 'before', k: 'list', rows: was, fold: 'What you asked before' } satisfies Part] : []), box('Ask something else')] } };
 }
 /** Whether the answer has a part of its own, as the page would draw it. */
 export const hasMore = (asked: string, a: Answer): boolean => !!under(headed(asked, wordsOf(a)).rest).part;

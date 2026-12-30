@@ -60,12 +60,12 @@ function Whole({ them, plans, shared, before, birthday, elsewhere = [], like, ge
 }
 function useMail(address: string | undefined): MailRow[] | undefined { return useRoute('mail.list', address ? { query: { person: address, limit: 5 } } : null, { fresh: 30e3 }).data?.threads; }
 
-async function joinThem(them: Them, one: { id: string; name: string }, done: () => void) {
+export async function joinThem(them: Them, one: { id: string; name: string }, done: () => void) {
   const { item, journal } = await call('people.join', { params: { id: them.id }, body: { with: one.id } }); if (item.id !== them.id) go(`/people/${encodeURIComponent(item.id)}`, { replace: true });
   done(); say(`${them.title === one.name ? `${them.title} is` : `${listOf([them.title, one.name])} are`} one person now`, () => { void putBack(journal).then(done); });
 }
 /** Two records of one person, made one. */
-function Join({ them, onClose, onDone }: { them: Them; onClose: () => void; onDone: () => void }) {
+export function Join({ them, onClose, onDone }: { them: Them; onClose: () => void; onDone: () => void }) {
   const [q, set] = useState(''), [one, pick] = useState<{ id: string; name: string; account?: string } | null>(null), [error, no] = useState(''), [busy, wait] = useState(false), { data } = useRoute('people.list', {}, { fresh: 60e3 }), all = joinable(data?.people ?? [], them.id, them.title, them.data.kind, q).slice(0, 8);
   const join = async () => { wait(true); no(''); try { await joinThem(them, one!, onDone); onClose(); } catch (e) { no(failed(e).message); wait(false); } };
   return <Sheet title={`Who else is ${them.title}?`} onClose={onClose} footer={<Button kind="go" disabled={!one || busy} onClick={() => { void join(); }}>{one ? `They’re the same person` : 'Choose who'}</Button>}><Text>If they’re here twice, choose the other one. Both records are kept, and you can undo it.</Text>

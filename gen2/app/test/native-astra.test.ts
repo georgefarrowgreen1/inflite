@@ -9,6 +9,8 @@ const F = (more: Partial<Frame> = {}): Frame => ({ edge: 3, dir: 1, pick: 0, sec
 const J: Junction = { kind: 'turn', key: 'turn/3/1', distance: 130, pick: 0, open: true, ways: [{ pick: 0, name: 'Kestrel Pass', angle: -60, hint: 'Left', metres: 6200, climb: 410, steepest: 9 }, { pick: 1, name: 'Mirror Lake', angle: 55, hint: 'Right', metres: 4800, climb: 2, steepest: 1 }] };
 const roads = (j: Junction | null = J): NonNullable<RideNow['roads']> => ({ roadName: () => 'Coast road', junction: () => j, heights: (f) => f.ahead.map((p, i) => ({ at: i * 25, height: p[2] })), lapOf: () => null });
 const part = (p: { parts: Paper['parts'] } | null, id: string) => p!.parts.find((x) => x.id === id) as any, acts = (p: { parts: Paper['parts'] } | null) => part(p, 'does').acts.map((a: { id: string }) => a.id);
+/** As their legs have gone, a beat at a time. */
+const TRACED = Array.from({ length: 60 }, (_, i) => Math.round(214 + 16 * Math.sin(i / 5) + 7 * Math.sin(i * 1.9)));
 const FRONT: Front = {
   door: { title: 'Mirror Lake', says: '21.8 km, flat', acts: [{ id: 'choose', label: 'Choose a route', href: '/astra/ride' }, { id: 'ride', label: 'Ride', kind: 'go', href: '/astra/ride?quick=yes' }] }, notes: [null, false], shell: [],
   kit: { theirs: { trainer: { id: 'a', name: 'Kestrel 5' }, heart: { id: 'b', name: 'Strap 12' } }, now: { found: [{ id: 'a', name: 'Kestrel 5', state: 'found', steers: true }], heart: 61.6 }, tv: { here: true, wanted: true } },
@@ -18,7 +20,7 @@ const FRONT: Front = {
 beforeEach(() => { units.value = METRIC; wanted.value = true; });
 
 test('the app’s two examples are what’s said', () => {
-  for (const [name, at, p] of [['astra', '/astra', frontPaper(FRONT)], ['astra-ride', '/astra/ride', ridePaper({ phase: 'recording', frame: F(), roads: roads() })]] as const) {
+  for (const [name, at, p] of [['astra', '/astra', frontPaper(FRONT)], ['astra-ride', '/astra/ride', ridePaper({ phase: 'recording', frame: F(), roads: roads(), whole: true, ftp: 215, trace: TRACED })]] as const) {
     const file = new URL(`../../ios/Fixtures/papers/paper-${name}.json`, import.meta.url), text = `${JSON.stringify({ at, ...p }, null, 1)}\n`; if (process.env.WRITE) writeFileSync(file, text); assert.equal(readFileSync(file, 'utf8'), text, name);
     const all = p!.parts.flatMap((x) => x.k === 'acts' ? x.acts : x.k === 'list' ? x.rows.flatMap((r) => r.acts ?? []) : []); assert.ok(all.filter((a) => a.kind === 'go').length <= 1); assert.equal(new Set(p!.parts.map((x) => x.id)).size, p!.parts.length); assert.ok(!('scene' in p!), 'Astra has worlds of its own');
   }
@@ -32,6 +34,12 @@ test('on the TV, the phone has the figures, the roads and what stops it', () => 
 test('paused, it can go on or be finished; before and after it, there’s nothing to be the controls of', () => {
   const p = ridePaper({ phase: 'paused', frame: F(), roads: roads() }); assert.deepEqual(acts(p), ['finish', 'resume']); assert.equal(p!.says, 'Paused'); assert.equal(part(p, 'roads'), undefined); assert.equal(part(p, 'now').items[0].value, '211'); assert.deepEqual(acts(ridePaper({ phase: 'paused', frame: null, roads: null })), ['finish', 'resume']);
   assert.equal(ridePaper({ phase: 'countdown', frame: null, roads: null })!.waiting, true); for (const phase of ['setup', 'finished'] as const) assert.equal(ridePaper({ phase, frame: F(), roads: roads() }), null);
+});
+test('in the new app how hard it is is said, and one hold finishes it, paused or not', () => {
+  const p = ridePaper({ phase: 'recording', frame: F(), roads: roads(), whole: true, ftp: 215, trace: TRACED }), z = part(p, 'zone').items[0]; assert.deepEqual([z.zone, z.label], [4, 'Threshold']); assert.equal(part(p, 'trace').points.length, 44); assert.deepEqual(part(p, 'trace').points, TRACED.slice(-44)); assert.deepEqual(acts(p), ['lap', 'finish', 'pause']); assert.equal(part(p, 'does').acts[1].sure.label, 'Finish');
+  // (with no FTP nobody knows how hard it is, and with nothing read there's nothing to draw)
+  const bare = ridePaper({ phase: 'recording', frame: F({ pwr: undefined }), roads: null, whole: true, trace: [null, null, 200] }); assert.equal(part(bare, 'zone'), undefined); assert.equal(part(bare, 'trace'), undefined); assert.equal(part(ridePaper({ phase: 'recording', frame: F(), roads: null, whole: true, ftp: 215, trace: [null, null] }), 'zone'), undefined);
+  assert.deepEqual(acts(ridePaper({ phase: 'paused', frame: F(), roads: roads(), whole: true, ftp: 215, trace: TRACED })), ['finish', 'resume']); const from = (count?: number) => ridePaper({ phase: 'countdown', frame: null, roads: null, whole: true, ...(count ? { count } : {}) }); assert.equal(part(from(3), 'count').text, '3'); assert.equal(from(5)!.waiting, true); assert.equal(part(from(5), 'count'), undefined); assert.equal(from(1)!.waiting, false);
 });
 test('a road that’s pressed shows at once, and one for a junction that’s gone does nothing', () => {
   const id = wayId(J, 1), p = ridePaper({ phase: 'recording', frame: F(), roads: roads(), asked: id }); assert.deepEqual(part(p, 'roads').rows.map((r: any) => !!r.chosen), [false, true]); assert.deepEqual(wayAsked(id, F(), J), { command: { kind: 'turn', edge: 3, dir: 1, pick: 1 }, said: 'Right onto Mirror Lake. That’s set.' });

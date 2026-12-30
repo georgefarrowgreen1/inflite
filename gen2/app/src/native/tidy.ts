@@ -25,3 +25,8 @@ export function tidied<T extends { title: string; parts: Part[]; acts: Act[] }>(
   }
   return { ...r, parts: out, acts: corner };
 }
+/** What an empty page is about, by its name and then by where it is: its one glyph. */
+const SIGNS: [RegExp, string][] = [[/connection|answering|checked|look at itself|worked out/i, 'link'], [/heart/i, 'heart'], [/mailbox|email|write from/i, 'mail'], [/device|notification/i, 'bell'], [/bin’s/i, 'bin'], [/sealed|opened/i, 'lock'], [/route|outing/i, 'route'], [/power|pace|FTP|workout|record|race|training/i, 'fitness'], [/payment|account|dividend|investment|subscription|paid|price|due/i, 'money'], [/people|nobody|guest|space/i, 'people'], [/conversation|said/i, 'chat'], [/event|nothing’s on/i, 'calendar'], [/address|here any more/i, 'search']];
+const PLACES: [RegExp, string][] = [[/^\/fitness\/(?:heart|health)/, 'heart'], [/^\/fitness\/routes/, 'route'], [/^\/(?:fitness|season|astra)/, 'fitness'], [/^\/money/, 'money'], [/^\/mail/, 'mail'], [/^\/(?:people|spaces|person)/, 'people'], [/^\/(?:chat|ask)/, 'chat'], [/^\/(?:day|week|month|calendar)/, 'calendar'], [/^\/weather/, 'cloud'], [/^\/bin/, 'bin'], [/^\/trip/, 'trip'], [/^\/library/, 'folder'], [/^\/search/, 'search'], [/^\/settings/, 'gear']];
+export const signOf = (title: string, path: string): string => (SIGNS.find(([r]) => r.test(title)) ?? PLACES.find(([r]) => r.test(path)))?.[1] ?? 'note';
+export const signed = (parts: Part[], path: string): Part[] => parts.map((p) => p.k === 'none' ? { ...p, glyph: p.glyph ?? signOf(p.title, path) } : p);

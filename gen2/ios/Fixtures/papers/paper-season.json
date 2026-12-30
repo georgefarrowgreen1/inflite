@@ -1,84 +1,353 @@
 {
-  "at": "/fitness/season",
-  "title": "Eleven weeks to go",
-  "says": "You’re on course for the Fells Century.",
-  "look": "full",
-  "scene": {
-    "view": "ridge",
-    "now": {"at": 8.5, "cloud": 0.32, "rain": 0, "snow": 0, "see": 4, "wind": 5, "temp": 8},
-    "month": 9.45,
-    "up": 7.4,
-    "down": 17.2,
-    "moon": 0.72,
-    "ground": 0,
-    "climb": {"done": 0.42, "reach": 1}
-  },
-  "parts": [
-    {"id": "peaks", "k": "peaks", "top": "Race day", "you": "You"},
+ "at": "/fitness/season",
+ "title": "80 days to Fells Century",
+ "says": "You’re on time, and still building",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "race",
+   "label": "Add a race",
+   "glyph": "plus"
+  }
+ ],
+ "parts": [
+  {
+   "id": "hills",
+   "k": "hills",
+   "title": "80 days to Fells Century",
+   "detail": "You’re on time, and still building",
+   "says": "Your year in fitness, from November to October. It’s 41 now, and about 53 for Fells Century on 12 March and about 56 for Spring ten on 24 January.",
+   "on": 10,
+   "items": [
     {
-      "id": "if",
-      "k": "choose",
-      "label": "What if?",
-      "items": [{"id": "plan", "label": "It goes to plan"}, {"id": "off", "label": "Two weeks off"}, {"id": "ill", "label": "A week ill"}],
-      "on": "plan"
+     "label": "Week of 12 October",
+     "value": "4 h",
+     "detail": "Load 210",
+     "part": 0.4
     },
     {
-      "id": "year",
-      "k": "line",
-      "title": "Your year in fitness",
-      "points": [36, 38, 37, 41, 40, 44, 46, 48, 50, 51, 53, 54, 55, 52, 50, 49],
-      "ahead": 5,
-      "says": "Your year in fitness, from September to March. It’s 44 now, and about 55 for Fells Century on 29 December.",
-      "ends": ["September", "March"]
+     "label": "Week of 19 October",
+     "value": "4 h 50",
+     "detail": "Load 250",
+     "part": 0.47
     },
     {
-      "id": "coming",
-      "k": "list",
-      "title": "Coming up",
-      "rows": [
-        {"id": "next:rac_fells", "title": "Fells Century", "detail": "The one it’s all for", "end": "29 December", "glyph": "flag", "href": "/fitness/races/rac_fells"},
-        {
-          "id": "next:brk_1",
-          "title": "Away",
-          "detail": "Four days, with no training",
-          "end": "2 November",
-          "glyph": "trip",
-          "acts": [{"id": "open:brk_1", "label": "Change it"}]
-        }
-      ],
-      "end": {"id": "away", "label": "I’ll be away"}
+     "label": "8 weeks ago",
+     "value": "5 h 35",
+     "detail": "Load 290",
+     "part": 0.55
     },
     {
-      "id": "week",
-      "k": "bars",
-      "title": "This week",
-      "stand": true,
-      "rows": [
-        {"name": "Mon", "value": "Easy spin, 50 min, done", "part": 0.28},
-        {"name": "Tue", "value": "Hills, 1 h 30, done", "part": 0.5},
-        {"name": "Wed", "value": "Rest", "part": 0},
-        {"name": "Thu", "value": "Three by twelve, 1 h 50, done", "part": 0.61},
-        {"name": "Fri", "value": "Rest", "part": 0},
-        {"name": "Sat", "value": "Long ride, 3 h, still to come", "part": 1, "ahead": true},
-        {"name": "Sun", "value": "Easy spin, 1 h 15, still to come", "part": 0.42, "ahead": true}
-      ]
-    },
-    {"id": "week:sum", "k": "say", "text": "Building, 2nd of 4 weeks. 8 h 25 this week.", "quiet": true},
-    {
-      "id": "figures",
-      "k": "figures",
-      "items": [{"label": "Fitness now", "value": "44", "detail": "Up 8 since September"}, {"label": "On the day of Fells Century", "value": "55", "detail": "If it goes to plan"}]
+     "label": "7 weeks ago",
+     "value": "3 h 25",
+     "detail": "Load 180",
+     "part": 0.34
     },
     {
-      "id": "do",
-      "k": "list",
-      "rows": [
-        {"id": "plan", "title": "Your week", "glyph": "calendar", "href": "/fitness/plan"},
-        {"id": "what-if", "title": "Try something else", "glyph": "repeat", "href": "/fitness/season/what-if"},
-        {"id": "progress", "title": "Progress", "glyph": "fitness", "href": "/fitness/progress"}
-      ]
+     "label": "6 weeks ago",
+     "value": "5 h 10",
+     "detail": "Load 270",
+     "part": 0.51
+    },
+    {
+     "label": "5 weeks ago",
+     "value": "6 h 10",
+     "detail": "Load 320",
+     "part": 0.6
+    },
+    {
+     "label": "4 weeks ago",
+     "value": "6 h 40",
+     "detail": "Load 350",
+     "part": 0.66
+    },
+    {
+     "label": "3 weeks ago",
+     "value": "4 h 15",
+     "detail": "Load 220",
+     "part": 0.42
+    },
+    {
+     "label": "2 weeks ago",
+     "value": "6 h 20",
+     "detail": "Load 330",
+     "part": 0.62
+    },
+    {
+     "label": "Last week",
+     "value": "7 h 15",
+     "detail": "Load 380",
+     "part": 0.72
+    },
+    {
+     "label": "This week",
+     "value": "7 h 50",
+     "detail": "Building, 1st of 4 weeks",
+     "part": 0.77
+    },
+    {
+     "label": "Next week",
+     "value": "5 h",
+     "detail": "An easier week",
+     "part": 0.49,
+     "ahead": true
+    },
+    {
+     "label": "In 2 weeks",
+     "value": "7 h 30",
+     "detail": "Building, 3rd of 4 weeks",
+     "part": 0.74,
+     "ahead": true
+    },
+    {
+     "label": "In 3 weeks",
+     "value": "8 h 15",
+     "detail": "Building, 4th of 4 weeks",
+     "part": 0.81,
+     "ahead": true
+    },
+    {
+     "label": "Spring ten",
+     "value": "24 January",
+     "detail": "Building, 1st of 4 weeks",
+     "part": 0.89,
+     "ahead": true,
+     "flag": "Spring ten",
+     "href": "/fitness/races/rac_spring"
+    },
+    {
+     "label": "In 5 weeks",
+     "value": "5 h 35",
+     "detail": "An easier week",
+     "part": 0.55,
+     "ahead": true
+    },
+    {
+     "label": "In 6 weeks",
+     "value": "8 h 25",
+     "detail": "Building, 3rd of 4 weeks",
+     "part": 0.83,
+     "ahead": true
+    },
+    {
+     "label": "In 7 weeks",
+     "value": "9 h 25",
+     "detail": "Building, 4th of 4 weeks",
+     "part": 0.92,
+     "ahead": true
+    },
+    {
+     "label": "In 8 weeks",
+     "value": "10 h 10",
+     "detail": "Building, 1st of 4 weeks",
+     "part": 1,
+     "ahead": true
+    },
+    {
+     "label": "Week of 22 February",
+     "value": "6 h 30",
+     "detail": "Building, 2nd of 4 weeks",
+     "part": 0.64,
+     "ahead": true
+    },
+    {
+     "label": "Week of 1 March",
+     "value": "5 h 45",
+     "detail": "Easing off",
+     "part": 0.57,
+     "ahead": true
+    },
+    {
+     "label": "Fells Century",
+     "value": "12 March",
+     "detail": "Race week",
+     "part": 0.49,
+     "ahead": true,
+     "flag": "Fells Century",
+     "href": "/fitness/races/rac_etape"
+    },
+    {
+     "label": "Week of 15 March",
+     "value": "2 h 20",
+     "detail": "An easier week",
+     "part": 0.23,
+     "ahead": true
+    },
+    {
+     "label": "Week of 22 March",
+     "value": "4 h 15",
+     "detail": "An easier week",
+     "part": 0.42,
+     "ahead": true
+    },
+    {
+     "label": "Week of 29 March",
+     "value": "5 h 20",
+     "detail": "An easier week",
+     "part": 0.53,
+     "ahead": true
+    },
+    {
+     "label": "Week of 5 April",
+     "value": "5 h 55",
+     "detail": "Building",
+     "part": 0.58,
+     "ahead": true
     }
-  ],
-  "up": {"href": "/fitness", "label": "Fitness"},
-  "acts": [{"id": "race", "label": "Add a race", "glyph": "plus"}]
+   ]
+  },
+  {
+   "id": "if",
+   "k": "choose",
+   "label": "What if?",
+   "items": [
+    {
+     "id": "plan",
+     "label": "It goes to plan"
+    },
+    {
+     "id": "off",
+     "label": "Two weeks off"
+    },
+    {
+     "id": "ill",
+     "label": "A week ill"
+    }
+   ],
+   "on": "plan"
+  },
+  {
+   "id": "coming",
+   "k": "list",
+   "rows": [
+    {
+     "id": "next:brk_1",
+     "title": "Away, for a week",
+     "detail": "Nothing planned, and easy days when you’re back",
+     "end": "5 January",
+     "glyph": "trip",
+     "acts": [
+      {
+       "id": "open:brk_1",
+       "label": "Change it"
+      }
+     ]
+    },
+    {
+     "id": "next:rac_spring",
+     "title": "Spring ten",
+     "detail": "Twelve easier days before it",
+     "end": "24 January",
+     "glyph": "flag",
+     "href": "/fitness/races/rac_spring"
+    },
+    {
+     "id": "next:rac_etape",
+     "title": "Fells Century",
+     "detail": "The big one. Twelve lighter days first",
+     "end": "12 March",
+     "glyph": "flag",
+     "href": "/fitness/races/rac_etape"
+    }
+   ],
+   "title": "Coming up",
+   "end": {
+    "id": "away",
+    "label": "I’ll be away"
+   }
+  },
+  {
+   "id": "week",
+   "k": "bars",
+   "title": "This week",
+   "stand": true,
+   "rows": [
+    {
+     "name": "Mon",
+     "value": "Round the head of the lake, 1 h 14, done",
+     "part": 1
+    },
+    {
+     "name": "Tue",
+     "value": "Rest",
+     "part": 0
+    },
+    {
+     "name": "Wed",
+     "value": "Rest",
+     "part": 0
+    },
+    {
+     "name": "Thu",
+     "value": "Rest",
+     "part": 0
+    },
+    {
+     "name": "Fri",
+     "value": "Rest",
+     "part": 0
+    },
+    {
+     "name": "Sat",
+     "value": "Rest",
+     "part": 0
+    },
+    {
+     "name": "Sun",
+     "value": "Rest",
+     "part": 0
+    }
+   ]
+  },
+  {
+   "id": "week:sum",
+   "k": "say",
+   "text": "Building, 1st of 4 weeks. 1 h 14 this week.",
+   "quiet": true
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "Fitness now",
+     "value": "41",
+     "detail": "Up 7 since October"
+    },
+    {
+     "label": "On the day of Fells Century",
+     "value": "53",
+     "detail": "If it goes to plan"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "list",
+   "rows": [
+    {
+     "id": "plan",
+     "title": "Your week",
+     "glyph": "calendar",
+     "href": "/fitness/plan"
+    },
+    {
+     "id": "what-if",
+     "title": "Try something else",
+     "glyph": "repeat",
+     "href": "/fitness/season/what-if"
+    },
+    {
+     "id": "progress",
+     "title": "Progress",
+     "glyph": "fitness",
+     "href": "/fitness/progress"
+    }
+   ]
+  }
+ ]
 }

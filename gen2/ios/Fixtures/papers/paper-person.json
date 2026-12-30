@@ -1,0 +1,262 @@
+{
+ "at": "/people/p_tom",
+ "title": "Tom Bright",
+ "says": "Here now",
+ "look": "plain",
+ "hero": {
+  "sort": "person",
+  "face": {
+   "id": "p_tom",
+   "name": "Tom Bright"
+  }
+ },
+ "parts": [
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "chat",
+     "label": "Chat",
+     "glyph": "chat",
+     "href": "/people/chat/p_tom"
+    },
+    {
+     "id": "call:0",
+     "label": "Call",
+     "glyph": "phone"
+    },
+    {
+     "id": "mail",
+     "label": "Mail",
+     "glyph": "mail",
+     "href": "/mail/new?to=tom%40bright.example"
+    },
+    {
+     "id": "plan",
+     "label": "Plan",
+     "glyph": "calendar"
+    }
+   ]
+  },
+  {
+   "id": "plans",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:i_dinner",
+     "title": "Dinner at Tom’s",
+     "detail": "4 Mill Lane",
+     "end": "Today, 19:00",
+     "glyph": "day",
+     "href": "/item/i_dinner"
+    },
+    {
+     "id": "item:i_norway",
+     "title": "Norway",
+     "detail": "Three of you",
+     "end": "8 May",
+     "glyph": "trip",
+     "href": "/trip/i_norway"
+    }
+   ],
+   "title": "Coming up"
+  },
+  {
+   "id": "said",
+   "k": "list",
+   "rows": [
+    {
+     "id": "said:chat",
+     "title": "Chat",
+     "detail": "See you at seven. Bring the maps?",
+     "end": "12:02",
+     "glyph": "chat",
+     "href": "/people/chat/p_tom"
+    },
+    {
+     "id": "said:thr_1",
+     "title": "Norway, the tickets",
+     "detail": "Three of us on the early boat",
+     "end": "12 October",
+     "glyph": "mail",
+     "href": "/people/mail/thr_1"
+    }
+   ],
+   "title": "What you’ve said"
+  },
+  {
+   "id": "rides",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:i_ride",
+     "title": "Sunday ride",
+     "detail": "54 km",
+     "end": "11 October",
+     "glyph": "fitness",
+     "href": "/item/i_ride"
+    }
+   ],
+   "title": "Rides together"
+  },
+  {
+   "id": "shared",
+   "k": "list",
+   "rows": [
+    {
+     "id": "space:s_sunday",
+     "title": "Sunday riders",
+     "detail": "Group, 4 people",
+     "face": {
+      "id": "s_sunday",
+      "name": "Sunday riders"
+     },
+     "href": "/space/s_sunday"
+    },
+    {
+     "id": "item:i_loop",
+     "title": "Lakes loop",
+     "detail": "68 km, 740 m up",
+     "end": "Route",
+     "glyph": "route",
+     "href": "/fitness/routes/i_loop"
+    }
+   ],
+   "title": "Shared with Tom"
+  },
+  {
+   "id": "about",
+   "k": "list",
+   "rows": [
+    {
+     "id": "about:birthday",
+     "title": "Birthday",
+     "detail": "2 March, turning 39",
+     "glyph": "calendar"
+    },
+    {
+     "id": "about:chat",
+     "title": "In Chat",
+     "detail": "@tombright, checked",
+     "glyph": "chat"
+    },
+    {
+     "id": "about:here",
+     "title": "On InFlite",
+     "detail": "Tom B, in Sunday riders",
+     "glyph": "people"
+    },
+    {
+     "id": "about:notes",
+     "title": "Your notes",
+     "detail": "Doesn’t eat fish",
+     "glyph": "note"
+    }
+   ],
+   "title": "About Tom"
+  },
+  {
+   "id": "reach",
+   "k": "list",
+   "rows": [
+    {
+     "id": "phone:0",
+     "title": "+44 7700 900123",
+     "end": "Call",
+     "glyph": "phone",
+     "press": "call:0"
+    },
+    {
+     "id": "email:0",
+     "title": "tom@bright.example",
+     "glyph": "mail",
+     "end": "Mail",
+     "href": "/mail/new?to=tom%40bright.example"
+    }
+   ],
+   "title": "How to reach them"
+  },
+  {
+   "id": "before",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:i_lunch",
+     "title": "Lunch at the mill",
+     "end": "3 October",
+     "glyph": "day",
+     "href": "/item/i_lunch"
+    }
+   ],
+   "title": "Before now"
+  },
+  {
+   "id": "history",
+   "k": "list",
+   "rows": [
+    {
+     "id": "past:j1",
+     "title": "You added a birthday",
+     "detail": "You, yesterday.",
+     "acts": [
+      {
+       "id": "undo:j1",
+       "label": "Undo"
+      }
+     ]
+    },
+    {
+     "id": "past:j2",
+     "title": "You added Tom Bright",
+     "detail": "You, 2 September. It’s been changed since."
+    }
+   ],
+   "fold": "History"
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "edit",
+     "label": "Change their details",
+     "glyph": "edit"
+    },
+    {
+     "id": "join",
+     "label": "They’re also someone else here",
+     "glyph": "link"
+    },
+    {
+     "id": "block",
+     "label": "Block them",
+     "glyph": "stop"
+    },
+    {
+     "id": "report",
+     "label": "Report this person",
+     "glyph": "flag"
+    },
+    {
+     "id": "remove",
+     "label": "Remove them",
+     "glyph": "bin",
+     "kind": "danger",
+     "sure": {
+      "title": "Remove Tom Bright?",
+      "detail": "Their details go in the Bin for 30 days. Plans they’re in stay.",
+      "label": "Remove"
+     }
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
+}

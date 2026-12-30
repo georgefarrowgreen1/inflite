@@ -60,6 +60,7 @@ private struct RouteRow: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))
+    .grows(card.href, corner: 22)
     .accessibilityElement(children: .combine)
   }
 }

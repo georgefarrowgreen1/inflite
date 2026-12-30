@@ -16,7 +16,7 @@ import type { Act, Part, Row, Scene } from './paper.ts';
 export interface Asked {
   item: RouteItem; way: RouteWay | null; pace?: Pace; used: ReturnType<typeof usedFor>; /** their Fitness is here, so it can be recorded here */ ride: boolean; /** why they can't change it */ fixed: string | null; /** the space it's in, when it isn't theirs alone */ space?: string; /** there's somebody to share it with */ share: boolean; pinned: { label: string; glyph?: string }; u: Units; now: number; zone: string; notes: Part[];
   /** the day the weather was looked at for: the best times to leave, or why there are none */ when: { day: string; riding: Riding; best: Look[]; /** the ride that's planned with it, and could be moved */ mine: Item | null; credit: string } | string | null;
-  /** the app has the glass look (./here.ts): its climbs are drawn over the lake, with all that's said of them */ glass?: boolean; scene?: Scene;
+  /** the app has the glass look (./here.ts): its climbs are drawn over the lake, with all that's said of them */ glass?: boolean; scene?: Scene; /** it's the new app: its map's what the page begins with, and its climbs are slid along */ whole?: boolean;
 }
 export type Press = { leave: string } | { move: string } | 'send' | 'plan' | 'change' | 'other' | 'copy' | 'share' | 'map' | 'pin' | 'rename' | 'remove';
 /** As much of a line as is sent, in letters, and how many heights: the paper has a size it may be, and a phone's no wider. */
@@ -36,6 +36,15 @@ export function routePaper(a: Asked): { paper: Page; does: Record<string, Press>
     }), { title: `${best.length > 1 ? 'Best times to leave' : 'The best time to leave'}${w.day === here ? '' : ` ${/^t/.test(dayShort(w.day, here)) ? '' : 'on '}${dayShort(w.day, here)}`}` }), ...quietly('credit', w.credit)];
   })();
   const stops = (title: string) => list('stops', (way.stops ?? []).map((s, i) => ({ id: `stop:${i}`, title: stopSaid(s), detail: whereSaid(s), glyph: s.kind === 'water' ? 'drop' : s.kind === 'bike' ? 'bike' : 'pin' })), { title }), climbs = land ? list('climbs', land.climbs.map((c, i) => ({ id: `climb:${i}`, title: `Climb ${i + 1}, ${climbName(c)}`, detail: climbSaid(c), glyph: 'up' })), { fold: count(land.climbs.length, 'climb') }) : [], long = distance(way.distance), up = way.climb === null ? 'Not known' : height(way.climb), lasts = lengthName(minutesOf(way.distance, way.climb, way.by, a.pace)), own = a.pace?.road || a.pace?.offroad;
+  if (a.whole) {
+    // (how steep it is there, over a place either side, as one reading's not enough to say)
+    const all = land?.points ?? [], heights = all.map((p) => Math.round(p.value ?? 0)), steep = (i: number): string => { const from = Math.max(0, i - 1), to = Math.min(all.length - 1, i + 1), pc = Math.round(((all[to]!.value ?? 0) - (all[from]!.value ?? 0)) / Math.max(1, land!.metresAt(to) - land!.metresAt(from)) * 100); return !pc ? 'Flat' : `${pc > 0 ? 'Up' : 'Down'} ${Math.abs(pc)}%`; }, at = all.map((p, i) => ({ label: p.at, value: steep(i), detail: p.said }) as { label: string; value: string; detail?: string }); if (land) for (const s of way.stops ?? []) { const x = at[land.indexAt(s.at)]; if (x && !x.detail?.includes('. ')) x.detail = `${stopSaid(s)}. ${x.detail}`; }
+    const under = [land ? `${land.summary}.` : 'How high it goes isn’t known, so there’s no picture of its hills.', ground].filter(Boolean).join(' ');
+    return { does, paper: { ...head, ...(through ? { says: through } : {}), look: 'plain', parts: [
+      { id: 'ground:map', k: 'map', line: keepable(way.line, LINE), says: `${lineSaid(way.line, way.distance, way.climb)}.`, ...(land ? { heights } : {}) }, ...a.notes, { id: 'figures', k: 'figures', items: [{ label: 'Distance', value: long }, { label: 'Climbing', value: up }, { label: own ? 'At your pace' : 'Roughly', value: lasts }] },
+      ...acts('go', [a.ride ? { id: 'ride', label: 'Ride it', kind: 'go', glyph: 'bike', href: `/fitness/record?route=${encodeURIComponent(item.id)}` } : press('send', 'Send to a bike computer', 'share', { kind: 'go' })]),
+      ...(land ? [{ id: 'along', k: 'figures', items: at } satisfies Part] : []), ...climbs, ...when, ...stops('On the way'), ...quietly('ground', under), ...used, ...shared, ...fixed] } };
+  }
   if (a.glass) {
     // (a height for each of the places there's something said of, so that the app never has to say one of its own)
     const at = (land?.points ?? []).map((p): { label: string; value: string; detail?: string } => ({ label: p.at, value: p.said })); if (land) for (const s of way.stops ?? []) { const x = at[land.indexAt(s.at)]; if (x) x.detail ??= stopSaid(s); }

@@ -1,172 +1,766 @@
 {
-  "at": "/week",
-  "title": "Your week",
-  "says": "Twelve things, and Sunday’s free.",
-  "look": "full",
-  "scene": {
-    "view": "shore",
-    "now": {"at": 13, "cloud": 0.5, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 14.0, "temp": 14.3},
-    "month": 9.45,
-    "up": 7.5,
-    "down": 18.1,
-    "moon": 0.72,
-    "ground": 0,
-    "days": [
-      {"at": 13, "cloud": 0.5, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 14.0, "temp": 14.3},
-      {"at": 9, "cloud": 0.4, "rain": 0, "snow": 0, "see": 0.8, "wind": 2, "temp": 8},
-      {"at": 13, "cloud": 0.973, "rain": 5.67, "snow": 0, "see": 5.33, "wind": 53.0, "temp": 9.0},
-      {"at": 21, "cloud": 0.85, "rain": 1, "snow": 0, "see": 12, "wind": 36, "temp": 7},
-      {"at": 11, "cloud": 0.4, "rain": 0.0, "snow": 0, "see": 19.67, "wind": 10.0, "temp": 12.3},
-      {"at": 14, "cloud": 0.153, "rain": 0.0, "snow": 0, "see": 30.0, "wind": 10.33, "temp": 30.0},
-      {"at": 16, "cloud": 0.567, "rain": 0, "snow": 0.13, "see": 16.0, "wind": 7.33, "temp": -1.7}
-    ]
+ "at": "/week",
+ "title": "This week",
+ "says": "12 to 18 October",
+ "look": "plain",
+ "up": {
+  "href": "/month",
+  "label": "October"
+ },
+ "acts": [
+  {
+   "id": "add",
+   "label": "Add",
+   "glyph": "plus"
+  }
+ ],
+ "parts": [
+  {
+   "id": "days",
+   "k": "days",
+   "items": [
+    {
+     "day": "2026-10-12",
+     "short": "M",
+     "name": "Monday",
+     "says": "Easy run, Call with Amir",
+     "count": 2,
+     "href": "/day/2026-10-12",
+     "glyph": "part",
+     "high": "12°",
+     "low": "4°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": [
+      {
+       "at": 7,
+       "glyph": "shoes"
+      },
+      {
+       "at": 15,
+       "glyph": "people"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-13",
+     "short": "T",
+     "name": "Tuesday",
+     "says": "Nothing planned",
+     "count": 0,
+     "href": "/day/2026-10-13",
+     "glyph": "cloud",
+     "high": "11°",
+     "low": "3°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": []
+    },
+    {
+     "day": "2026-10-14",
+     "short": "W",
+     "name": "Wednesday",
+     "says": "Dentist",
+     "count": 1,
+     "href": "/day/2026-10-14",
+     "glyph": "rain",
+     "high": "10°",
+     "low": "2°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.9,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.9,
+       "rain": 1.4,
+       "snow": 0,
+       "see": 9,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.9,
+       "rain": 1.4,
+       "snow": 0,
+       "see": 9,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.9,
+       "rain": 1.4,
+       "snow": 0,
+       "see": 9,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.9,
+       "rain": 1.4,
+       "snow": 0,
+       "see": 9,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.9,
+       "rain": 1.4,
+       "snow": 0,
+       "see": 9,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": [
+      {
+       "at": 15.5,
+       "glyph": "pin"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-15",
+     "short": "T",
+     "name": "Today",
+     "says": "Lunch with Priya, Post the parcel",
+     "count": 2,
+     "href": "/",
+     "glyph": "sun",
+     "high": "9°",
+     "low": "1°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": [
+      {
+       "at": 13,
+       "glyph": "people"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-16",
+     "short": "F",
+     "name": "Friday",
+     "says": "Film with Tom",
+     "count": 1,
+     "href": "/day/2026-10-16",
+     "glyph": "part",
+     "high": "8°",
+     "low": "0°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.45,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": [
+      {
+       "at": 19.75,
+       "glyph": "clock"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-17",
+     "short": "S",
+     "name": "Saturday",
+     "says": "Lakeside loop, Shop and 2 more",
+     "count": 4,
+     "href": "/day/2026-10-17",
+     "glyph": "snow",
+     "high": "7°",
+     "low": "−1°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.95,
+       "rain": 0,
+       "snow": 1.4,
+       "see": 3,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": [
+      {
+       "at": 9,
+       "glyph": "bike"
+      },
+      {
+       "at": 14,
+       "glyph": "clock"
+      },
+      {
+       "at": 16,
+       "glyph": "clock"
+      },
+      {
+       "at": 19,
+       "glyph": "clock"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-18",
+     "short": "S",
+     "name": "Sunday",
+     "says": "Nothing yet",
+     "count": 0,
+     "href": "/day/2026-10-18",
+     "glyph": "sun",
+     "high": "6°",
+     "low": "−2°",
+     "skies": [
+      {
+       "at": 6,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 8,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 10,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 12,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 14,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 16,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 18,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 20,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      },
+      {
+       "at": 22,
+       "cloud": 0.1,
+       "rain": 0,
+       "snow": 0,
+       "see": 30,
+       "wind": 14,
+       "temp": 9
+      }
+     ],
+     "up": 7.4,
+     "down": 18.05,
+     "plans": []
+    }
+   ],
+   "on": "2026-10-15"
   },
-  "acts": [
+  {
+   "id": "turn",
+   "k": "acts",
+   "acts": [
     {
-      "id": "add",
-      "label": "Add",
-      "glyph": "plus",
-      "acts": [
-        {"id": "add:event", "label": "Event", "glyph": "calendar"},
-        {"id": "add:todo", "label": "To-do", "glyph": "check"},
-        {"id": "add:note", "label": "Note", "glyph": "note"},
-        {"id": "add:list", "label": "List", "glyph": "list"},
-        {"id": "add:files", "label": "File or scan", "glyph": "file"},
-        {"id": "add:route", "label": "Route", "glyph": "route"},
-        {"id": "add:trip", "label": "Trip", "glyph": "trip"}
-      ]
+     "id": "before",
+     "label": "The week before",
+     "glyph": "back",
+     "small": true,
+     "href": "/week/2026-10-05"
+    },
+    {
+     "id": "after",
+     "label": "The week after",
+     "glyph": "next",
+     "small": true,
+     "href": "/week/2026-10-19"
     }
-  ],
-  "parts": [
-    {
-      "id": "days",
-      "k": "days",
-      "items": [
-        {
-          "day": "2030-10-14",
-          "short": "M",
-          "name": "Monday",
-          "says": "Two meetings, then nothing",
-          "count": 2,
-          "href": "/day/2030-10-14",
-          "glyph": "sun",
-          "high": "15°",
-          "low": "5°",
-          "from": 0.32, "to": 0.58
-        },
-        {
-          "day": "2030-10-15",
-          "short": "T",
-          "name": "Tuesday",
-          "says": "Ride before breakfast",
-          "count": 1,
-          "href": "/day/2030-10-15",
-          "glyph": "fog",
-          "high": "15°",
-          "low": "6°",
-          "from": 0.34, "to": 0.58
-        },
-        {
-          "day": "2030-10-16",
-          "short": "W",
-          "name": "Wednesday",
-          "says": "Rain all day. Gym instead",
-          "count": 2,
-          "href": "/day/2030-10-16",
-          "glyph": "rain",
-          "high": "9°",
-          "low": "7°",
-          "from": 0.37, "to": 0.42
-        },
-        {
-          "day": "2030-10-17",
-          "short": "T",
-          "name": "Thursday",
-          "says": "A full one, home by seven",
-          "count": 4,
-          "href": "/day/2030-10-17",
-          "glyph": "rain",
-          "high": "9°",
-          "low": "7°",
-          "from": 0.37, "to": 0.42
-        },
-        {
-          "day": "2030-10-18",
-          "short": "F",
-          "name": "Friday",
-          "says": "Lunch with Priya",
-          "count": 2,
-          "href": "/day/2030-10-18",
-          "glyph": "sun",
-          "high": "15°",
-          "low": "5°",
-          "from": 0.32, "to": 0.58
-        },
-        {
-          "day": "2030-10-19",
-          "short": "S",
-          "name": "Saturday",
-          "says": "Long ride, 3 hours, dry",
-          "count": 1,
-          "href": "/day/2030-10-19",
-          "glyph": "sun",
-          "high": "31°",
-          "low": "16°",
-          "from": 0.61, "to": 1.0
-        },
-        {
-          "day": "2030-10-20",
-          "short": "S",
-          "name": "Sunday",
-          "says": "Cold and bright. Nothing yet",
-          "count": 0,
-          "href": "/day/2030-10-20",
-          "glyph": "part",
-          "high": "-1°",
-          "low": "-7°",
-          "from": 0.0, "to": 0.16
-        }
-      ],
-      "on": "2030-10-19"
-    },
-    {
-      "id": "day:2030-10-17",
-      "k": "list",
-      "fold": "Thursday 17 October",
-      "rows": [
-        {"id": "2030-10-17:11", "title": "Stand-up", "detail": "With Sam", "end": "09:30", "glyph": "people", "href": "/item/made-up-11", "tone": "past"},
-        {"id": "2030-10-17:12", "title": "Review the plans", "detail": "With Sam", "end": "11:00", "glyph": "people", "href": "/item/made-up-12", "tone": "past"},
-        {"id": "2030-10-17:13", "title": "Dentist", "detail": "Mill Street", "end": "15:45", "glyph": "pin", "href": "/item/made-up-13", "tone": "past"},
-        {"id": "2030-10-17:14", "title": "Choir", "detail": "St Mary’s", "end": "18:00", "glyph": "pin", "href": "/item/made-up-14", "tone": "past"}
-      ]
-    },
-    {
-      "id": "day:2030-10-18",
-      "k": "list",
-      "fold": "Friday 18 October",
-      "rows": [
-        {"id": "2030-10-18:15", "title": "Lunch with Priya", "detail": "The Heron", "end": "13:00", "glyph": "pin", "href": "/item/made-up-15", "tone": "past"},
-        {"id": "2030-10-18:16", "title": "Post the parcel", "end": "To do", "glyph": "check", "href": "/item/made-up-16", "tone": "past"}
-      ]
-    },
-    {
-      "id": "day:2030-10-19",
-      "k": "list",
-      "title": "Saturday 19 October, today",
-      "rows": [
-        {"id": "2030-10-19:17", "title": "Lakeside loop", "detail": "Long ride, 3 hours", "end": "09:00", "glyph": "bike", "href": "/item/made-up-17"}
-      ]
-    },
-    {
-      "id": "more",
-      "k": "list",
-      "title": "Still to fit in",
-      "rows": [
-        {"id": "w1", "title": "Sort the shed", "detail": "An hour", "glyph": "list", "href": "/item/made-up-7"},
-        {"id": "w2", "title": "Ring Aunt May", "glyph": "chat", "href": "/item/made-up-8"}
-      ],
-      "end": {"id": "plan", "label": "Plan the week", "href": "/ask"}
-    }
-  ],
-  "up": {"href": "/", "label": "Today"}
+   ]
+  }
+ ]
 }

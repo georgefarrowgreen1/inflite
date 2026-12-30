@@ -16,7 +16,7 @@ import { useWhose } from '../parts/whose.ts';
 import { go } from '../router.ts';
 import { facesOf } from '../screens/people.tsx';
 import { missing, older } from './bits.ts';
-import { glassy } from './here.ts';
+import { glassy, whole } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { peoplePaper } from './people-paper.ts';
 import { picOf, sheet, tried, useStrip, useShellSaid } from './wires.tsx';
@@ -52,7 +52,7 @@ const People: Maker = ({ at, query, say }) => {
     at, talks, most, all, letters: lettersLeft(mail.data, clock.now) ?? talks.filter((x) => x.letter?.unread).length, everyone: known.data?.people, shared: known.data?.shared ?? [], near: birthdays(everyone), here, mails, chats: standing.value !== 'none', requests: asking ? requests.value : [], away: !online.value, standing: stands && (online.value || standing.value !== 'offline') ? stands : null,
     notes: [...shell, ...older(noMail ? { error: { ...noMail, message: `Your mail couldn’t be opened. ${noMail.message}` }, at: 0 } : mail.data ? mail : { error: null, at: 0 }, online.value, clock, 'mail:again'), ...missing(mail.data?.missing), ...older(known.data ? known : { error: null, at: 0 }, online.value, clock, 'people:again')],
     ...(err ? { lost: { title: err.code === 'offline' && !online.value ? 'You’re offline' : 'The people you know couldn’t be opened', text: err.code === 'offline' && !online.value ? 'The people you know hasn’t been opened on this device before. Connect once and it’ll be here after that.' : err.message } } : {}),
-    glassy: glass, clock, there: (t) => !t.group && !!about?.has(t.key), face: (t) => picOf(face(t)), photo: (account) => picOf(faceOf(account)), asker: (r) => picOf(pictureOf(r.avatar)),
+    glassy: glass, whole: whole(), clock, there: (t) => !t.group && !!about?.has(t.key), face: (t) => picOf(face(t)), photo: (account) => picOf(faceOf(account)), asker: (r) => picOf(pictureOf(r.avatar)),
   }), does);
   return null;
 };

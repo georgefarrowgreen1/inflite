@@ -71,8 +71,6 @@ extension EnvironmentValues {
   @Entry var onCard: Bool = false
   /// How much of the screen’s left to the picture, between a page’s title and what’s under it.
   @Entry var skyRoom: CGFloat = 0.26
-  /// The hour the sun’s been dragged to, for what’s near it to stand out.
-  @Entry var nearHour: Double? = nil
   /// Rows that open something end in a small arrow, where there’s nothing else at their end.
   @Entry var arrows: Bool = false
 }

@@ -140,7 +140,7 @@ function useRound(all: Draft[], item: Item | undefined, how: How = null): { days
 /** Five times of a repeat, each of which may go on into another week. */
 const WEEKS = 10;
 /** What the time chosen runs into, said quietly and never in the way of adding it, with times near it that are free. */
-function Clash({ d, setD, item, how }: { d: Draft; setD: (f: (d: Draft) => Draft) => void; item?: Item; how: How }) {
+export function Clash({ d, setD, item, how }: { d: Draft; setD: (f: (d: Draft) => Draft) => void; item?: Item; how: How }) {
   // (worked out when a time or a day changes, and not again for each letter of a name)
   const { days, near, read } = useRound([d], item, how), when = [days, near.now, near.zone, how, d.day, d.until, d.from, d.to, d.repeat], said = useMemo(() => clashSaid(clashesOf(d, days, near), near), when), [took, take] = useState<Free | null>(null), still = took?.from === d.from && (!!d.repeat || took.day === d.day);
   const free = useMemo(() => said && read ? freeNear(d, days, near) : [], [said, read, ...when]);

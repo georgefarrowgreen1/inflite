@@ -14,12 +14,12 @@ struct AskRising: View {
   @Environment(\.verticalSizeClass) private var tall
 
   /// Its room to swell in is a little more than the orb itself.
-  private static let orb: CGFloat = 94
-  private static let room: CGFloat = 122
+  private static let orb: CGFloat = 112
+  private static let room: CGFloat = 146
 
   private var across: CGFloat {
-    if phase == .answer { return 72 }
-    return type.isAccessibilitySize || tall == .compact ? 84 : Self.room
+    if phase == .answer { return 64 }
+    return type.isAccessibilitySize || tall == .compact ? 88 : Self.room
   }
   private var isThere: Bool { isUp || still }
   /// From where it is to where the menu’s own orb is.
@@ -86,9 +86,10 @@ struct AskTitle: View {
 
   var body: some View {
     VStack(alignment: isMiddle ? .center : .leading, spacing: 8) {
-      Text(title)
+      // (theirs is there at once, and an answer comes a word at a time)
+      Group { if isMiddle { Text(title) } else { ComingWords(title, by: .words) } }
         .font(.system(size: across, weight: .bold))
-        .tracking(-0.6)
+        .tracking(-0.7)
         .accessibilityAddTraits(.isHeader)
       if let says, !says.isEmpty {
         Text(says).font(.body).opacity(0.94).contentTransition(.opacity)
@@ -114,7 +115,7 @@ struct AskLines: View {
       ForEach(Array(acts.enumerated()), id: \.element.id) { at, act in
         VStack(spacing: 0) {
           if at > 0 { Rectangle().fill(Color.white.opacity(0.16)).frame(height: 0.5) }
-          AskLine(act: act)
+          AskLine(act: act, at: at)
         }
         .modifier(AskArrives(nth: nth + at))
       }
@@ -125,14 +126,17 @@ struct AskLines: View {
 
 private struct AskLine: View {
   let act: Act
+  let at: Int
   @EnvironmentObject private var native: Native
+  @ScaledMetric(relativeTo: .body) private var size: CGFloat = 18
 
   var body: some View {
     Button { native.press(act) } label: {
       HStack(spacing: 14) {
         Glyph(act.glyph ?? "search", size: 23).frame(minWidth: 30).opacity(0.9)
-        Text(act.label)
-          .font(.body.weight(.medium))
+        ComingWords(act.label, by: .letters, after: 0.35 + Double(at) * 0.28)
+          .font(.system(size: size, weight: .medium))
+          .tracking(-0.2)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,12 +144,67 @@ private struct AskLine: View {
       .foregroundStyle(Color.white)
       .shadow(color: Color(red: 0.04, green: 0.05, blue: 0.13).opacity(0.5), radius: 8, y: 1)
       .padding(.vertical, 10)
-      .frame(minHeight: 54)
+      .frame(minHeight: 56)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))
+    .accessibilityLabel(act.label)
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.5 : 1)
+  }
+}
+
+/// Words that come as they’d be typed, or one after another as they’d be said. All of them have their room from the start, so nothing under them moves.
+struct ComingWords: View {
+  enum Step { case letters, words }
+  private let ends: [String.Index]
+  private let text: String
+  private let step: Step
+  private let after: Double
+  @State private var come = 0
+  @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  init(_ text: String, by step: Step, after: Double = 0) {
+    self.text = text
+    self.step = step
+    self.after = after
+    ends = step == .letters ? text.indices.map { text.index(after: $0) } : text.indices.filter { text[$0] == " " } + [text.endIndex]
+  }
+
+  var body: some View {
+    let to = still || come >= ends.count ? text.endIndex : come == 0 ? text.startIndex : ends[come - 1]
+    (Text(String(text[..<to])) + Text(String(text[to...])).foregroundColor(.clear))
+      .accessibilityLabel(text)
+      .task(id: shows) { await comes() }
+  }
+
+  private func comes() async {
+    guard shows, !still, come < ends.count else { return }
+    try? await Task.sleep(nanoseconds: UInt64(after * 1_000_000_000))
+    while !Task.isCancelled, come < ends.count {
+      come += 1
+      try? await Task.sleep(nanoseconds: step == .letters ? 24_000_000 : 62_000_000)
+    }
+  }
+}
+
+/// What they asked, at the side they say things from.
+struct AskedWords: View {
+  let text: String
+
+  var body: some View {
+    Text(text)
+      .font(.body.weight(.medium))
+      .multilineTextAlignment(.leading)
+      .foregroundStyle(Glow.onAccent)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 11)
+      .background(Glow.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .padding(.leading, 64)
+      .frame(maxWidth: .infinity, alignment: .trailing)
+      .accessibilityLabel("You asked: \(text)")
   }
 }
 

@@ -1,6 +1,6 @@
 {
   "at": "/mail",
-  "title": "Inbox",
+  "title": "Two for you",
   "look": "strip",
   "scene": {
     "view": "shore",
@@ -26,38 +26,41 @@
         {
           "id": "e1",
           "title": "Priya Shah",
-          "detail": "Lunch, one o’clock?\nThe place by the bridge, if it’s dry.",
+          "detail": "Lunch, one o’clock?",
           "end": "12:10",
           "tone": "unread",
           "href": "/mail/t_1",
           "right": {"id": "archive:t_1", "label": "Archive", "glyph": "archive"},
-          "left": {"id": "later:t_1", "label": "Later", "glyph": "clock"},
+          "left": {"id": "bin:t_1", "label": "Bin", "kind": "danger", "glyph": "bin"},
           "face": {"id": "p_priya", "name": "Priya Shah"}
+        },
+        {
+          "id": "e3",
+          "title": "Dan",
+          "detail": "The boiler man’s coming Tuesday",
+          "end": "09:05",
+          "tone": "unread",
+          "href": "/mail/t_3",
+          "right": {"id": "archive:t_3", "label": "Archive", "glyph": "archive"},
+          "left": {"id": "bin:t_3", "label": "Bin", "kind": "danger", "glyph": "bin"},
+          "face": {"id": "p_dan", "name": "Dan"}
         }
       ]
     },
     {
       "id": "seen",
       "k": "list",
-      "title": "Read",
+      "title": "Seen",
       "rows": [
         {
           "id": "e2",
           "title": "Northside Cycles",
-          "detail": "Your wheel’s ready\nWe’re open until six today.",
+          "detail": "Your wheel’s ready",
           "end": "11:32",
           "href": "/mail/t_2",
           "right": {"id": "archive:t_2", "label": "Archive", "glyph": "archive"},
+          "left": {"id": "bin:t_2", "label": "Bin", "kind": "danger", "glyph": "bin"},
           "face": {"id": "m_northside", "name": "Northside Cycles"}
-        },
-        {
-          "id": "e3",
-          "title": "Dan",
-          "detail": "The boiler man’s coming Tuesday\nCan you let him in?",
-          "end": "09:05",
-          "href": "/mail/t_3",
-          "right": {"id": "archive:t_3", "label": "Archive", "glyph": "archive"},
-          "face": {"id": "p_dan", "name": "Dan"}
         }
       ]
     },
@@ -101,5 +104,5 @@
     {"id": "search", "label": "Search mail", "glyph": "search", "href": "/mail?whole=1"},
     {"id": "write", "label": "New message", "glyph": "edit", "href": "/mail/new"}
   ],
-  "says": "1 unread"
+  "says": "ada@inflite.ai"
 }

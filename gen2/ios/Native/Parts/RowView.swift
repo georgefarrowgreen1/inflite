@@ -1,14 +1,44 @@
 import SwiftUI
 
+extension EnvironmentValues {
+  /// How wide what’s at the start of each row of a list is, so that all its titles line up. Nil: as wide as this one’s own.
+  @Entry var rowLead: CGFloat? = nil
+}
+
+extension PaperRow {
+  /// A face or a picture is as large as it’s good to look at; a tile or a tick is small.
+  var lead: CGFloat { face != nil || pic != nil ? 44 : glyph != nil || tick != nil ? 32 : 0 }
+}
+
+/// Between two rows, from where their titles start.
+struct RowLine: View {
+  let lead: CGFloat
+
+  var body: some View {
+    Rectangle().fill(Ink.line).frame(height: 0.5)
+      .padding(.leading, lead == 0 ? Room.card : Room.card + lead + RowView.gap)
+      .padding(.trailing, Room.card)
+      .accessibilityHidden(true)
+  }
+}
+
+extension Glow {
+  /// A switch that’s on.
+  static let turned = hex(0xeb8a2f)
+}
+
 /// One thing in a list: opened, ticked, switched, or pulled to a side for what’s behind it.
 struct RowView: View {
   private let row: PaperRow
   @EnvironmentObject private var native: Native
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.dynamicTypeSize) private var type
-  @Environment(\.nearHour) private var near
   @Environment(\.arrows) private var arrows
+  @Environment(\.rowLead) private var given
   @State private var pulled: CGFloat = 0
+  @State private var wide: CGFloat = 0
+  /// Thrown off to a side: how many times, for it to come back if it’s still on the page.
+  @State private var thrown = 0
   @State private var asks = false
   @State private var asking: Act?
   /// What’s just been pressed, shown until the page says so itself.
@@ -16,81 +46,101 @@ struct RowView: View {
 
   init(_ row: PaperRow) { self.row = row }
 
+  static let gap: CGFloat = 13
+  /// A row’s never less than this.
+  static let tall: CGFloat = 62
   /// As far as a pull has to go to do what’s behind it.
-  private static let far: CGFloat = 84
+  private static let far: CGFloat = 96
 
   private var isPast: Bool { row.tone == .past }
   private var isLate: Bool { row.tone == .late }
   private var isUnread: Bool { row.tone == .unread }
   private var isReady: Bool { abs(pulled) >= Self.far }
+  private var lead: CGFloat { given ?? row.lead }
 
   /// Only a glyph each: at its end. Any with words are under it.
   private var beside: [Act] { (row.acts ?? []).filter { $0.small == true } }
   private var under: [Act] { (row.acts ?? []).filter { $0.small != true } }
 
-  /// It’s at about the hour the sun’s been dragged to. (Its time is only read here to light the row up.)
-  private var isNear: Bool {
-    guard let near, let end = row.end else { return false }
-    let bits = end.split(separator: ":")
-    guard bits.count == 2, bits[1].count == 2, let h = Double(bits[0]), let m = Double(bits[1]) else { return false }
-    return abs(h + m / 60 - near) <= 0.75
+  var body: some View {
+    all
+      .opacity(isPast ? 0.62 : 1)
+      .offset(x: pulled)
+      .background { behind }
+      .clipped()
+      .contentShape(Rectangle())
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+      .gesture(SidePull(right: row.right != nil, left: row.left != nil, moved: { pull($0) }, ended: { letGo($0) }))
+      .sensoryFeedback(.impact(weight: .light), trigger: isReady) { _, now in now }
+      .modifier(Asking(act: asking ?? Act(id: row.id, label: ""), asks: $asks))
+      .accessibilityActions {
+        if let act = row.right { Button(act.label) { does(act) } }
+        if let act = row.left { Button(act.label) { does(act) } }
+      }
+      .onChange(of: row.tick) { _, _ in mine = nil }
+      .onChange(of: row.turn) { _, _ in mine = nil }
+      .task(id: mine) {
+        // (if the page never says so, it wasn’t done, and it goes back to how it is)
+        guard mine != nil else { return }
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        if !Task.isCancelled { mine = nil }
+      }
+      .task(id: thrown) {
+        // (it was done and it’s still here, or it couldn’t be)
+        guard thrown > 0 else { return }
+        try? await Task.sleep(nanoseconds: 1_100_000_000)
+        if !Task.isCancelled { withAnimation(still ? nil : Animation.page) { pulled = 0 } }
+      }
   }
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+  private var all: some View {
+    VStack(alignment: .leading, spacing: 0) {
       line
-      if !under.isEmpty { ActsRow(acts: under) }
+      if !under.isEmpty { ActsRow(acts: under).padding(.horizontal, Room.card).padding(.top, 2).padding(.bottom, 14) }
     }
-    .padding(.horizontal, Room.card)
-    .padding(.vertical, 11)
-    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-    .background { if isNear || row.chosen == true { Rectangle().fill(Ink.fill).opacity(0.7) } }
-    .opacity(isPast ? 0.62 : 1)
-    .offset(x: pulled)
-    .background { behind }
-    .clipped()
-    .contentShape(Rectangle())
-    .gesture(SidePull(right: row.right != nil, left: row.left != nil, moved: { pull($0) }, ended: { letGo($0) }))
-    .sensoryFeedback(.impact(weight: .light), trigger: isReady) { _, now in now }
-    .modifier(Asking(act: asking ?? Act(id: row.id, label: ""), asks: $asks))
-    .accessibilityActions {
-      if let act = row.right { Button(act.label) { does(act) } }
-      if let act = row.left { Button(act.label) { does(act) } }
-    }
-    .onChange(of: row.tick) { _, _ in mine = nil }
-    .onChange(of: row.turn) { _, _ in mine = nil }
-    .task(id: mine) {
-      // (if the page never says so, it wasn’t done, and it goes back to how it is)
-      guard mine != nil else { return }
-      try? await Task.sleep(nanoseconds: 4_000_000_000)
-      if !Task.isCancelled { mine = nil }
-    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   // MARK: - The row itself
 
-  @ViewBuilder private var line: some View {
-    HStack(spacing: 12) {
-      if let tick = row.tick { TickButton(on: mine ?? tick.on, title: row.title) { press(tick) }.disabled(tick.off == true).opacity(tick.off == true ? 0.45 : 1) }
-      if let turn = row.turn {
-        Toggle(isOn: Binding(get: { mine ?? turn.on }, set: { _ in press(turn) })) { words }
-          .tint(Glow.gold)
-          .disabled(turn.off == true)
-      } else if row.href != nil || row.press != nil {
-        Button { if abs(pulled) < 4 { native.go(row.href, row.press) } } label: { words.contentShape(Rectangle()) }
-          .buttonStyle(Pressing(small: 0.985))
-          .disabled(row.off == true)
-          .opacity(row.off == true ? 0.45 : 1)
-      } else {
-        words.accessibilityElement(children: .combine)
+  private var line: some View {
+    HStack(spacing: 0) {
+      if let tick = row.tick {
+        TickButton(on: mine ?? tick.on, title: row.title) { press(tick) }
+          .padding(.horizontal, (max(lead, 32) - Room.lead) / 2)
+          .padding(.leading, Room.card)
+          .disabled(tick.off == true)
+          .opacity(tick.off == true ? 0.45 : 1)
       }
+      main
       ForEach(beside) { act in SmallAct(act: act) }
+      if !beside.isEmpty { Color.clear.frame(width: 10, height: 1) }
+    }
+  }
+
+  /// All of it’s pressed, up to the edges of the card.
+  @ViewBuilder private var main: some View {
+    if let turn = row.turn {
+      Toggle(isOn: Binding(get: { mine ?? turn.on }, set: { _ in press(turn) })) { words }
+        .tint(Glow.turned)
+        .disabled(turn.off == true)
+        .modifier(RowRoom(isAfter: row.tick != nil, isBefore: !beside.isEmpty))
+    } else if row.href != nil || row.press != nil {
+      Button { if abs(pulled) < 4 { native.go(row.href, row.press) } } label: {
+        words.modifier(RowRoom(isAfter: row.tick != nil, isBefore: !beside.isEmpty)).contentShape(Rectangle())
+      }
+      .buttonStyle(Pressing(small: 0.985))
+      .disabled(row.off == true)
+      .opacity(row.off == true ? 0.45 : 1)
+      .modifier(Leads(href: row.href))
+    } else {
+      words.modifier(RowRoom(isAfter: row.tick != nil, isBefore: !beside.isEmpty)).accessibilityElement(children: .combine)
     }
   }
 
   private var words: some View {
-    HStack(spacing: 12) {
-      lead
+    HStack(spacing: Self.gap) {
+      if row.face != nil || row.pic != nil || row.glyph != nil { start }
       if type.isAccessibilitySize {
         VStack(alignment: .leading, spacing: 3) {
           titles
@@ -102,32 +152,30 @@ struct RowView: View {
         end
       }
       if isUnread { Circle().fill(Glow.words).frame(width: 9, height: 9).accessibilityLabel("New") }
-      if row.chosen == true { Glyph("check", size: 18).foregroundStyle(Glow.words) } else if row.chosen == false { Circle().strokeBorder(Ink.soft, lineWidth: 1.5).frame(width: 20, height: 20).accessibilityHidden(true) }
-      if arrows, row.href != nil, row.chosen != true { Glyph("next", size: 15).foregroundStyle(Ink.soft).opacity(0.7) }
+      if let chosen = row.chosen { ChosenMark(on: chosen) }
+      if arrows, row.href != nil || row.press != nil, row.face == nil, row.chosen == nil, row.turn == nil { Glyph("next", size: 14).foregroundStyle(Ink.soft).opacity(0.65) }
     }
     .accessibilityAddTraits(row.chosen == true ? .isSelected : [])
   }
 
   /// All as wide as each other, so that titles line up down the page.
-  @ViewBuilder private var lead: some View {
-    if row.face != nil || row.pic != nil || row.glyph != nil {
-      Group {
-        if let face = row.face {
-          FaceView(face, size: Room.lead)
-        } else if let pic = row.pic {
-          Picture(pic)
-            .frame(width: Room.lead, height: Room.lead)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        } else if let glyph = row.glyph {
-          GlyphTile(glyph, isLate: isLate)
-        }
+  private var start: some View {
+    Group {
+      if let face = row.face {
+        FaceView(face, size: 44)
+      } else if let pic = row.pic {
+        Picture(pic)
+          .frame(width: 44, height: 44)
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      } else if let glyph = row.glyph {
+        GlyphTile(glyph, isLate: isLate)
       }
-      .frame(minWidth: Room.lead)
     }
+    .frame(minWidth: lead)
   }
 
   private var titles: some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 1) {
       Text(row.title)
         .font(.body.weight(isUnread ? .bold : .semibold))
         .tracking(-0.2)
@@ -137,6 +185,8 @@ struct RowView: View {
         Text(detail)
           .font(.subheadline)
           .foregroundStyle(Ink.soft)
+          // (what somebody said is only begun here: all of it’s where it leads)
+          .lineLimit(row.face == nil || row.href == nil || type.isAccessibilitySize ? nil : row.end == nil ? 2 : 1)
       }
     }
     .multilineTextAlignment(.leading)
@@ -148,6 +198,7 @@ struct RowView: View {
       Text(end)
         .font(.subheadline.weight(isUnread ? .semibold : .regular))
         .monospacedDigit()
+        .multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing)
         .foregroundStyle(isLate ? AnyShapeStyle(Look.bad) : isUnread ? AnyShapeStyle(Glow.words) : AnyShapeStyle(Ink.soft))
         .contentTransition(still ? .identity : .numericText())
         .animation(still ? nil : Animation.small, value: end)
@@ -164,37 +215,46 @@ struct RowView: View {
     }
   }
 
+  /// Only as wide as the row’s been pulled. Its words wait at the edge, and go along with the finger once it’s far enough.
   private func side(_ act: Act, _ edge: Alignment) -> some View {
-    let isBad = act.kind == .danger
-    return ZStack(alignment: edge) {
-      Rectangle().fill(isBad ? Glow.hex(0xc4333d) : Glow.accent).opacity(isReady ? 1 : 0.72)
-      VStack(spacing: 2) {
-        if let glyph = act.glyph { Glyph(glyph, size: 20) }
-        Text(act.label).font(.caption.weight(.semibold)).lineLimit(1)
+    let isBad = act.kind == .danger, over: Alignment = pulled > 0 ? .trailing : .leading
+    return Rectangle()
+      .fill(isBad ? Glow.hex(0xc4333d) : Glow.accent)
+      .overlay(alignment: isReady ? over : edge) {
+        VStack(spacing: 3) {
+          if let glyph = act.glyph { Glyph(glyph, size: 21) }
+          Text(act.label).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+        }
+        .foregroundStyle(isBad ? Color.white : Glow.onAccent)
+        .scaleEffect(isReady ? 1.06 : 0.92)
+        .frame(minWidth: Self.far - 8)
+        .animation(still ? nil : Animation.small, value: isReady)
       }
-      .foregroundStyle(isBad ? Color.white : Glow.onAccent)
-      .scaleEffect(isReady ? 1.08 : 1)
-      .animation(still ? nil : Animation.small, value: isReady)
-      .padding(.horizontal, Room.card)
-    }
-    .accessibilityHidden(true)
+      .clipped()
+      .frame(width: abs(pulled))
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
+      .accessibilityHidden(true)
   }
 
   private func pull(_ x: CGFloat) {
     let can = x > 0 ? row.right != nil : row.left != nil
-    guard can else {
-      pulled = 0
-      return
-    }
-    // (past where it does it, it gives less and less)
-    let far = Self.far, much = abs(x)
-    pulled = (x < 0 ? -1 : 1) * (much <= far ? much : far + (much - far) * 0.45)
+    pulled = can ? x : x * 0.12
   }
 
+  /// `x` is how far, and a little more if it was thrown.
   private func letGo(_ x: CGFloat) {
-    let act = !isReady || x == 0 ? nil : pulled > 0 ? row.right : row.left
-    withAnimation(still ? nil : Animation.small) { pulled = 0 }
-    if let act { does(act) }
+    let act = abs(x) < Self.far || x * pulled <= 0 ? nil : pulled > 0 ? row.right : row.left
+    guard let act, act.off != true else {
+      withAnimation(still ? nil : Animation.small) { pulled = 0 }
+      return
+    }
+    if act.sure == nil, !still {
+      withAnimation(Animation.small) { pulled = (pulled > 0 ? 1 : -1) * max(wide, 320) }
+      thrown += 1
+    } else {
+      withAnimation(still ? nil : Animation.small) { pulled = 0 }
+    }
+    does(act)
   }
 
   private func does(_ act: Act) {
@@ -211,6 +271,47 @@ struct RowView: View {
     let next = !(mine ?? flag.on)
     withAnimation(still ? nil : Animation.small) { mine = next }
     native.press(flag.id, value: next ? "on" : "off")
+  }
+}
+
+/// Room round what’s written on a row, which is all pressed with it.
+private struct RowRoom: ViewModifier {
+  /// After its tick, or before what’s at its end.
+  let isAfter: Bool
+  let isBefore: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.leading, isAfter ? RowView.gap : Room.card)
+      .padding(.trailing, isBefore ? 8 : Room.card)
+      .padding(.vertical, 9)
+      .frame(maxWidth: .infinity, minHeight: RowView.tall, alignment: .leading)
+  }
+}
+
+/// A page opens out of the whole row.
+private struct Leads: ViewModifier {
+  let href: String?
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if let href { content.grows(String(href.prefix { $0 != "?" && $0 != "#" }), corner: 18) } else { content }
+  }
+}
+
+/// Which of a few it is: filled with a spring as it’s chosen.
+struct ChosenMark: View {
+  let on: Bool
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  var body: some View {
+    ZStack {
+      Circle().strokeBorder(Ink.soft, lineWidth: 1.5).opacity(on ? 0 : 0.7)
+      Circle().fill(Glow.accent).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
+      Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Glow.onAccent).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
+    }
+    .frame(width: 22, height: 22)
+    .animation(still ? nil : .spring(response: 0.34, dampingFraction: 0.58), value: on)
+    .accessibilityHidden(true)
   }
 }
 

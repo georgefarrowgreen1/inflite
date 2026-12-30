@@ -10,7 +10,7 @@ import type { Act, Drawn, Face, Part, Row, Run } from './paper.ts';
 
 /** `parts` and what each thing in them does. `lost`: what couldn't be read, by what it is. */
 export interface Read { title: string; says?: string; parts: Part[]; acts: Act[]; does: Does; waiting: boolean; lost: string[] }
-export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined }
+export interface Eyes { /** the name of a glyph, by its drawing */ glyph: (inner: string) => string | undefined; /** a picture's on its way to the app, by this key */ pic: (img: HTMLImageElement) => string | undefined; /** and a flat drawing, as a picture */ draws?: (c: HTMLCanvasElement) => string | undefined; /** for the app that was built from the ground up */ whole?: boolean }
 
 const WRITES = '.i-library-write[contenteditable]', STYLES = /^(Style|Text style|Bold|Italic|Link|Change the link|Bulleted list|Numbered list|Quote|Heading|Small heading)$/;
 const LOST = 'canvas, iframe, video, [contenteditable]:not([contenteditable="false"]), .maplibregl-map', PRESS = 'a[href], button, [role="button"], summary', FIELD = 'input, textarea, select';
@@ -49,7 +49,7 @@ export function inked(c: string | null | undefined, much = 1): string | undefine
 
 /** Reads what's in `root`. */
 export function read(root: Element, eyes: Eyes): Read {
-  const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = []; let waiting = false;
+  const own = root.matches('dialog') ? null : root.querySelector('.i-title'), does: Does = {}, used = new Map<string, number>(), lost: string[] = [], corner: Act[] = []; let waiting = false;
   const id = (kind: string, name: string) => { const k = `${kind}:${tidy(name).slice(0, 60)}`, n = (used.get(k) ?? 0) + 1; used.set(k, n); return n > 1 ? `${k}:${n}` : k; };
   const can = (kind: string, name: string, f: (v?: string) => unknown) => { const it = id(kind, name); does[it] = f; return it; };
   const glyphOf = (e: Element | null | undefined) => { const g = e?.matches('svg.i-glyph') ? e : e?.querySelector('svg.i-glyph'); return g ? eyes.glyph(g.innerHTML) : undefined; };
@@ -88,12 +88,14 @@ export function read(root: Element, eyes: Eyes): Read {
       if (![...c.children].some((x) => !(x instanceof SVGElement) && x.matches(`${BLOCK}, small, span, b, dt, dd, li, time, i`))) { const t = said(c); if (t) yield t; } else yield* texts(c);
     }
   }
+  /** A bit of text as it shows: its spaces are one, and its lines are kept where the page keeps them (an email in plain words). */
+  const flat = (n: Node) => { const t = n.textContent ?? '', keeps = t.includes('\n') && n.parentElement && /^(pre|break)/.test(getComputedStyle(n.parentElement).whiteSpace); return keeps ? t.replace(/[^\S\n]+/g, ' ') : t.replace(/\s+/g, ' '); };
   /** Words as they're written: which are bold, which lead somewhere. */
   function runs(e: Element): Run[] {
     const out: Run[] = []; const go = (n: Node, of: Omit<Run, 't'>) => {
       /* (set apart by how they're laid out, where there's no space written between them) */ const apart = n instanceof Element && /flex|grid/.test(getComputedStyle(n).display); for (const c of n.childNodes) {
         const before = out.at(-1); if (apart && before && !/\s$/.test(before.t) && c.nodeType === 1) before.t += ' ';
-        if (c.nodeType === 3) { const t = (c.textContent ?? '').replace(/\s+/g, ' '); if (!t) continue; const last = out.at(-1); if (last && last.b === of.b && last.i === of.i && last.press === of.press && last.href === of.href) last.t += t; else out.push({ t, ...of }); continue; }
+        if (c.nodeType === 3) { const t = flat(c); if (!t) continue; const last = out.at(-1); if (last && last.b === of.b && last.i === of.i && last.press === of.press && last.href === of.href) last.t += t; else out.push({ t, ...of }); continue; }
         if (!(c instanceof Element) || c instanceof SVGElement || has(c, 'i-sr') || (c as HTMLElement).hidden) continue; if (c.localName === 'br') { out.push({ t: '\n', ...of }); continue; }
         const more = { ...of }; if (c.matches('b, strong')) more.b = true; if (c.matches('i, em')) more.i = true; if (c.matches('code, kbd')) more.code = true; if (c.matches('s, del')) more.gone = true; if (c.matches(PRESS)) { const to = inside(c); if (to) more.href = to; else more.press = can('press', called(c), press(c)); } go(c, more);
       }
@@ -151,7 +153,7 @@ export function read(root: Element, eyes: Eyes): Read {
   const DRAWN = 'table.i-day-month, [role="img"]:not(.i-glyph):not(img), svg:not(.i-glyph), .i-wx, .i-train-bars, .i-train-heat, .i-train-strip, .i-train-month, .i-train-load, .i-train-cols';
 
   /** Everything in it, in order. */
-  const inner = (e: Element): Part[] => { const out: Part[] = []; let loose: Node[] = []; const flush = () => { if (!loose.length) return; const rs = loose.flatMap((n) => n.nodeType === 3 ? [{ t: (n.textContent ?? '').replace(/\s+/g, ' ') }] : runs(wrapped(n as Element))); loose = []; add(out, words(rs)); };
+  const inner = (e: Element): Part[] => { const out: Part[] = []; let loose: Node[] = []; const flush = () => { if (!loose.length) return; const rs = loose.flatMap((n) => n.nodeType === 3 ? [{ t: flat(n) }] : runs(wrapped(n as Element))); loose = []; add(out, words(rs)); };
     for (const c of e.childNodes) { if (c.nodeType === 3) { if (tidy(c.textContent ?? '')) loose.push(c); continue; } if (!(c instanceof Element) || unseen(c)) continue; if (loose.length && !c.matches(BLOCK) && !c.querySelector(BLOCK)) { loose.push(c); continue; } flush(); for (const p of part(c)) add(out, p); } flush(); return out; };
   const wrapped = (e: Element): Element => { const s = { childNodes: [e] }; return s as unknown as Element; };
   const words = (rs: Run[], more: Partial<Extract<Part, { k: 'say' }>> = {}): Part | null => { const text = rs.map((r) => r.t).join('').trim(); if (!text) return null; const plain = rs.every((r) => Object.keys(r).length === 1); return say(text, { ...(plain ? {} : { runs: rs }), ...more }); };
@@ -172,6 +174,9 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches(WRITES)) { const lines = linesOf(e, (i) => eyes.pic(i)), label = called(e), holds = e.getAttribute('data-hint'); if (!lines || JSON.stringify(lines).length > 120_000) { lost.push('writing'); return []; } return [{ id: can('write', label, (v) => { if (v !== undefined) wrote(e as HTMLElement, v); }), k: 'write', label, ...(holds ? { holds } : {}), lines }]; }
     if (tools) { const its = enginePart(e, tools); if (its) return its; }
     if (e.matches('.i-mail-to')) return [to(e)];
+    // (something new, said in a line: what each of its words came to is beside it, and not a list by itself)
+    if (e.hasAttribute('data-said')) { const its = inner(e), as = its.find((p) => p.k === 'input'), rows = its.flatMap((p) => p.k === 'list' ? p.rows : []); if (as?.k !== 'input') return its; let got: { marks?: [number, number][]; of?: number[] } = {}; try { got = JSON.parse(e.getAttribute('data-said') ?? '{}') as typeof got; } catch { /* only what it's typed in, then */ } return [{ ...as, said: { marks: got.marks ?? [], bits: rows.map((r, i) => ({ id: r.press ?? r.id, label: r.title, glyph: r.glyph ?? 'note', ...(r.detail ? { says: r.detail } : {}), ...((got.of?.[i] ?? -1) >= 0 ? { of: got.of![i]! } : {}) })) } }]; }
+    if (e.hasAttribute('data-glyphs')) { const all = (e.getAttribute('data-glyphs') ?? '').split(' '); return inner(e).map((p) => p.k === 'choose' ? { ...p, items: p.items.map((x, i) => ({ ...x, ...(all[i] ? { glyph: all[i] } : {}) })) } : p); }
     // (over what's said about it, however the page has them)
     if (has(e, 'i-map-beside')) { const map = e.querySelector('.i-map'), about = e.querySelector('.i-map-panel-in'); return [...(map ? part(map) : []), ...(about ? inner(about) : [])]; }
     if (has(e, 'i-map')) {
@@ -181,6 +186,9 @@ export function read(root: Element, eyes: Eyes): Read {
     if (e.matches(LOST)) { lost.push(e.matches('.maplibregl-map') ? 'map' : e.localName === 'canvas' ? 'canvas' : e.localName === 'iframe' ? 'iframe' : e.localName === 'video' ? 'video' : 'writing'); return []; }
     if (has(e, 'i-skel') || e.getAttribute('role') === 'status' && e.querySelector('.i-skel')) { waiting = true; return []; }
     if (has(e, 'i-orb')) return [];
+    // (who a letter's from is a row, as it is in the app's own page for one; and what's done with it all is in the corner)
+    if (eyes.whole && has(e, 'i-mail-head')) { const who = e.querySelector<HTMLElement>('.i-mail-who'), av = e.querySelector('.i-av'), time = e.querySelector(':scope > time'), name = said(e.querySelector('h3')), its = [...e.querySelectorAll(PRESS)].filter((x) => x !== who && !unseen(x)).map(act), under = [...e.querySelectorAll('div > p')].map(said).filter(Boolean).join('\n'); return list([{ id: id('row', name), title: name, ...(under ? { detail: under } : {}), ...(time ? { end: said(time) } : {}), ...(av ? face(av, name) : {}), ...(who ? { press: can('open', name, press(who)) } : {}), ...(e.querySelector('[data-bad]') ? { tone: 'late' as const } : {}), ...(its.length ? { acts: its.map((a) => ({ ...a, small: true })) } : {}) }]); }
+    if (eyes.whole && has(e, 'i-mail-bar') && !corner.length) { const its = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x)).map(act), more = its.pop(); if (more) corner.push(...its.filter((a) => a.glyph === 'archive' || a.glyph === 'bin'), { id: 'more', label: 'More', glyph: 'more', acts: [...its.filter((a) => a.glyph !== 'archive' && a.glyph !== 'bin'), { ...more, label: 'More for it all' }] }); return []; }
     if (has(e, 'i-lb')) { const h = e.querySelector('h1, h2, h3, h4') ?? [...e.children].find((x) => !x.matches(PRESS) && said(x)), end = [...e.querySelectorAll(PRESS)].filter((x) => !unseen(x) && !h?.contains(x)).map(act), t = h ? said(h) : '', more = [...texts(e)].filter((x) => !t.includes(x)).join(' '); return h && t ? [heading(h, end, more)] : more ? [say(more, { quiet: true }), ...acts(end)] : acts(end); }
     if (e.matches('[role="radiogroup"]') && e.querySelector('.i-li, input[type="radio"]')) return list([...e.querySelectorAll('.i-li')].filter((x) => !unseen(x)).map((x) => { const b = x.querySelector<HTMLElement>('[role="radio"], input[type="radio"]'), it = row(x); if (!b) return it; const { acts: _, tick: __, ...of } = it, title = said(x.querySelector('.i-li-b > b, .i-li-b > :first-child')) || called(b); return { ...of, title, press: can('open', title, press(b)), ...(b.getAttribute('aria-checked') === 'true' || (b as HTMLInputElement).checked ? { chosen: true } : { chosen: false }), ...(off(b) ? { off: true } : {}) }; }));
     if (e.matches('.i-seg, [role="radiogroup"], [role="tablist"], nav.i-parts')) return [choose(e)];
@@ -207,7 +215,9 @@ export function read(root: Element, eyes: Eyes): Read {
       return e.matches('.i-btn, .i-round, .i-about') || [...texts(e)].length < 2 ? acts([act(e)]) : list([row(e)]);
     }
     if (e.matches('.i-card, .i-moment')) { const card = has(e, 'i-moment') ? e.querySelector('.i-card') ?? e : e, whole = card.getAttribute('data-whole') !== null ? card.querySelector(':scope > .i-open') : null, parts = inner(e), href = whole ? inside(whole) : undefined; if (!parts.length) return []; return [{ id: id('card', said(e).slice(0, 40)), k: 'card', parts, ...(href ? { href } : whole ? { press: can('open', said(whole), press(whole)) } : {}), ...(card.getAttribute('data-on') !== null ? { chosen: true } : {}) }]; }
-    if (e.matches('table')) return list([...e.querySelectorAll('tr')].filter((r) => r.querySelector('td')).map((r) => { const [a, ...b] = [...r.children].map(said); return { id: id('row', a ?? ''), title: a ?? '', ...(b.length ? { end: b.join('  ') } : {}) }; }));
+    if (e.matches('table')) { const names = [...e.querySelectorAll('thead th, tr:first-child > th')].map(said); return list([...e.querySelectorAll('tr')].filter((r) => r.querySelector('td')).map((r) => {
+      const [a, ...b] = [...r.children].map(said); /* (each figure in the middle says what its column's called) */ if (eyes.whole && b.length > 1) return { id: id('row', a ?? ''), title: a ?? '', detail: b.slice(0, -1).map((x, i) => [names[i + 1], x].filter(Boolean).join(' ')).join(', '), end: b.at(-1)! };
+      return { id: id('row', a ?? ''), title: a ?? '', ...(b.length ? { end: b.join('  ') } : {}) }; })); }
     // (words, however they're marked up, are one thing to read)
     if (!e.querySelector(BLOCK) && !e.querySelector('input') && said(e)) {
       const h = /^h[1-4]$/.test(e.localName), size = /--t(\d)/.exec(e.getAttribute('style') ?? '')?.[1], c = getComputedStyle(e), tone = e.getAttribute('data-tone'); if (h && !has(e, 'i-text')) return [heading(e)];
@@ -217,7 +227,7 @@ export function read(root: Element, eyes: Eyes): Read {
   }
 
   const head = root.querySelector(':scope .i-title'), dialog = root.matches('dialog'), detail = root.querySelector('.i-detail > .i-detail-h'), its = head?.querySelector('.i-title-is'), title = dialog ? said(root.querySelector(':scope > header h2') ?? root.querySelector('h2')) : said(its?.querySelector('h1')) || said(detail?.querySelector('h2')) || tidy(root.querySelector<HTMLTextAreaElement>('.i-library-name')?.value ?? '') || said(root.querySelector('h1')) || (root.matches('#main, #pane') ? tidy(document.title.replace(/ [·|–-] InFlite$/, '')) : said(root.querySelector('h2')));
-  const says = dialog ? '' : said(its?.querySelector(':scope > p')), corner: Act[] = []; if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
+  const says = dialog ? '' : said(its?.querySelector(':scope > p')); if (head && !unseen(head)) for (const b of head.querySelectorAll(PRESS)) { if (unseen(b) || b.matches('.i-back *, [aria-label="Settings"]') || b.closest('.i-pop')) continue; const back = b === head.firstElementChild; if (!back) corner.push(has(b, 'i-menu-title') ? { ...act(b), label: tidy(b.querySelector('.i-sr')?.textContent ?? 'Sections'), glyph: 'more' } : act(b)); }
   if (dialog) { const parts: Part[] = []; for (const c of root.children) if (!c.matches('header, .i-live')) for (const p of tools ? part(c) : inner(c)) add(parts, p); const off = tools && setsOff(root); return { title, parts, acts: off && !unseen(off) ? [{ ...act(off), kind: 'go' as const }] : [], does, waiting, lost }; }
   return { title, ...(says ? { says } : {}), parts: inner(root), acts: corner, does, waiting, lost };
 }

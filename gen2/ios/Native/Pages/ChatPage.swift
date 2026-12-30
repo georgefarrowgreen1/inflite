@@ -146,7 +146,7 @@ struct ChatPage: View {
     case .top: place.hasEarlier = true
     case .foot(let mine):
       if mine || isAtFoot { toFoot() } else { hasNew = true }
-      if !mine, shows, let last = TalkRow.all(now).last { AccessibilityNotification.Announcement(last.spoken).post() }
+      if !mine, shows, let last = TalkRow.all(now.filter { !$0.isTyping }).last { AccessibilityNotification.Announcement(last.spoken).post() }
     }
   }
 

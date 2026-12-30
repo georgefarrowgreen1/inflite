@@ -1,14 +1,18 @@
 import SwiftUI
 
-/// Chats, then people: who’s waiting for an answer first, as the page has them, then everyone under their letter with a way straight to each.
+/// People, then what’s been said: who’s waiting for an answer first, whoever they’re closest to afloat, as the page has them, then everyone under their letter with a
+/// way straight to each.
 /// (It scrolls by itself, and not by PageScroll, as a letter has to be able to move it. What the window’s told is the same.)
 struct PeoplePage: View {
   private let paper: Paper
   @State private var offset: Double = 0
   @State private var turned: Double = 0
+  /// They’ve gone on past whoever’s at the top, to where a letter’s wanted.
+  @State private var isDown = false
   @EnvironmentObject private var stage: Stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.accessibilityVoiceOverEnabled) private var listens
 
   init(_ paper: Paper) { self.paper = paper }
 
@@ -20,13 +24,18 @@ struct PeoplePage: View {
     }
   }
 
+  /// (the letters aren’t over whoever’s afloat)
+  private var hasPool: Bool {
+    paper.parts.contains { if case .faces(let its) = $0.what { return its.items.contains { $0.near != nil } } else { return false } }
+  }
+
   var body: some View {
     ScrollViewReader { reader in
       GeometryReader { room in
         scroll(room.size)
           .overlay(alignment: .trailing) {
-            if letters.count > 2 {
-              LetterEdge(letters: letters) { to in reader.scrollTo(to, anchor: .top) }
+            if letters.count > 2, isDown || listens || !hasPool {
+              LetterEdge(letters: letters) { to in reader.scrollTo(to, anchor: .top) }.transition(.opacity)
             }
           }
       }
@@ -44,7 +53,7 @@ struct PeoplePage: View {
       LazyVStack(spacing: Room.between) {
         PaperHead(title: paper.title, says: paper.says)
           .padding(.top, 10)
-          .padding(.bottom, 22)
+          .padding(.bottom, hasPool ? 4 : 22)
           .id(Self.top)
         ForEach(paper.parts) { part in PartView(part).id(part.id) }
         PaperParts(paper: paper, parts: [])
@@ -62,6 +71,8 @@ struct PeoplePage: View {
       return (min(end, max(0, Double(scroll.contentOffset.y + scroll.contentInsets.top))) / 12).rounded() * 12
     } action: { _, now in
       offset = now
+      let down = now > 300
+      if down != isDown { withAnimation(.easeOut(duration: 0.2)) { isDown = down } }
       tell()
       if shows { turned = stage.reads(to: now, since: turned) }
     }
@@ -69,6 +80,7 @@ struct PeoplePage: View {
 
   private func tell() {
     guard shows else { return }
+    stage.isAtTop = offset < 6
     let step = (min(1, max(0, offset / 130)) * 10).rounded() / 10
     if stage.veil != step { stage.veil = step }
     let up = step > 0.55

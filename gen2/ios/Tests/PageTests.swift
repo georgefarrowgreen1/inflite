@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["season", "routes", "route", "people", "chat", "group", "library", "mail", "money", "settings", "fitness", "astra", "astra-ride"] {
+    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "astra", "astra-ride"] {
       let one = try paper(name)
       XCTAssertFalse(one.hasMore, name)
       XCTAssertEqual(Set(one.parts.map(\.id)).count, one.parts.count, name)
@@ -27,7 +27,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPagesReadOffTheWebAreAllDrawn() throws {
-    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu", "read-write", "read-who", "read-chart", "read-garage"] {
+    for name in ["read-month", "read-trip", "read-notices", "read-weather", "read-workout", "read-sheet", "read-menu", "read-write", "read-who", "read-chart", "read-garage", "read-add"] {
       let one = try paper(name)
       XCTAssertFalse(one.parts.isEmpty, name)
       func look(_ parts: [Part]) {
@@ -43,6 +43,14 @@ final class PageTests: XCTestCase {
       }
       look(one.parts)
     }
+  }
+
+  func testWhatWasUnderstoodIsInTheWords() throws {
+    let one = try paper("read-add")
+    guard case .input(let its)? = one.parts.first?.what, let said = its.said else { return XCTFail("nothing said") }
+    let words = Array(its.value.utf16)
+    XCTAssertEqual(said.marks.map { String(decoding: words[$0[0]..<$0[1]], as: UTF16.self) }, ["Priya", "Saturday at one"])
+    XCTAssertEqual(said.bits.compactMap(\.of).sorted(), [0, 1])
   }
 
   func testADrawingIsRead() {
@@ -116,7 +124,7 @@ final class PageTests: XCTestCase {
     for path in ["", "settings", "//elsewhere.example", "/~over", "/signin", "/a b"] { XCTAssertFalse(NativePaths.has(path), path) }
     XCTAssertTrue(NativePaths.isMade("/day/2026-12-31"))
     XCTAssertFalse(NativePaths.isMade("/fitness/routes/new"))
-    XCTAssertFalse(NativePaths.isMade("/month"))
+    XCTAssertTrue(NativePaths.isMade("/month"))
   }
 
   func testALineIsRead() throws {
@@ -220,6 +228,35 @@ final class PageTests: XCTestCase {
     XCTAssertEqual(TalkChange.of(was, [said("a")] + was), .top)
     XCTAssertEqual(TalkChange.of(was, [said("c")]), .none, "one taken away")
     XCTAssertEqual(TalkChange.of(was, []), .none)
+  }
+
+  func testComingBackLaterIsAnother() {
+    var a = said("a"), b = said("b"), c = said("c")
+    a.time = "10:00"
+    b.time = "10:04"
+    c.time = "10:09"
+    XCTAssertEqual(TalkRow.all([a, b, c]).map(\.first), [true, false, true])
+    XCTAssertTrue(TalkRow.near("ten", "10:00"))
+  }
+
+  func testTypingIsntSaid() {
+    let was = [said("b")], typing = TalkPart.Said(id: "typing", me: false, time: "", state: "Sam is typing")
+    XCTAssertEqual(TalkChange.of(was, was + [typing]), .none)
+    XCTAssertEqual(TalkChange.of(was + [typing], was + [said("c")]), .foot(mine: false))
+    XCTAssertEqual(TalkRow.all(was + [typing]).map(\.last), [true, true])
+    XCTAssertEqual(TalkRow.all([typing])[0].spoken, "Sam is typing")
+  }
+
+  func testAnInvitationIsAnswered() throws {
+    XCTAssertEqual(PlanSaid.answer("yes:m7"), .yes)
+    XCTAssertNil(PlanSaid.answer("keep:m7"))
+    XCTAssertEqual(PlanSaid.shown(.yes, pressed: .no), .no)
+    XCTAssertEqual(PlanSaid.shown(.yes, pressed: nil), .yes)
+    for name in ["chat", "group"] {
+      let plans = try paper(name).parts.flatMap { part -> [TalkPart.Plan] in if case .talk(let talk) = part.what { return talk.items.compactMap(\.plan) } else { return [] } }
+      XCTAssertEqual(plans.count, 1, name)
+      XCTAssertEqual(plans[0].acts?.compactMap { PlanSaid.answer($0.id) }, [.yes, .maybe, .no], name)
+    }
   }
 
   func testWhatIsTypedIsKept() {

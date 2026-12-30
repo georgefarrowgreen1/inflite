@@ -1,73 +1,94 @@
 {
-  "at": "/fitness/routes",
-  "title": "Routes",
-  "says": "Five routes",
-  "look": "strip",
-  "scene": {
-    "view": "high",
-    "now": {"at": 14, "cloud": 0.3, "rain": 0, "snow": 0, "see": 25, "wind": 10, "temp": 14},
-    "month": 9.45,
-    "up": 7.4,
-    "down": 17.2,
-    "moon": 0.72,
-    "ground": 0
-  },
-  "parts": [
+ "at": "/fitness/routes",
+ "title": "Routes",
+ "says": "3 routes",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "acts": [
+  {
+   "id": "new",
+   "label": "Add a route",
+   "glyph": "plus",
+   "acts": [
     {
-      "id": "by",
-      "k": "choose",
-      "label": "Which first",
-      "items": [{"id": "newest", "label": "Newest"}, {"id": "nearest", "label": "Nearest"}, {"id": "length", "label": "Length"}],
-      "on": "newest"
+     "id": "plan",
+     "label": "Plan a route",
+     "glyph": "route",
+     "href": "/fitness/routes/new"
     },
     {
-      "id": "routes",
-      "k": "cards",
-      "items": [
-        {
-          "id": "rt_lakehead",
-          "title": "Round the head of the lake",
-          "detail": "7.3 km, 120 m climbing",
-          "glyph": "route",
-          "line": "ezwkIxcyRlCz@p@`F`@`GuCxNaDdN_AjJuC|LmCpLgCrLaGrMsFhLiEdLaFhKsEpMkFnPkGzKoGxJiG`IkEjAaFvDyFrFeDDmD^iBqB|@aL?oG[sEPuGeB{Bo@}ElB_LpAeKpC}LjE{MzBiMpDwN~FmNzFoN~G{JnGeFpFyHfFiG|EiFfG_KtEiDvC@`EyBjCRvCIdGeE",
-          "href": "/fitness/routes/rt_lakehead"
-        },
-        {
-          "id": "rt_lakeside",
-          "title": "Lakeside loop",
-          "detail": "31 km, 210 m climbing, on this device",
-          "glyph": "route",
-          "line": "klxkIr`vRN{Ij@uCp@aCtBzE|BnEbB@dCpClCzBvCrBlDlIdDfIjDzGbDlJ~DdKdFhN~CfRbCtTvAnV]lTOlWYjZmCbUcDxUgFhPwHzBwG`FkGlFmGjAiGpGiGpAcFoHoEeH_D}LgBiPqBwMaA_QBiSRkSpAsQrBoMpAeOvAcNrAuMx@kSjAgMnA{Gr@_Mx@uHf@mJCcS",
-          "href": "/fitness/routes/rt_lakeside"
-        },
-        {
-          "id": "rt_passes",
-          "title": "Over the two passes",
-          "detail": "64 km, 1,180 m climbing",
-          "glyph": "route",
-          "line": "kxykI`}tRwGeAqDa@eDSTaCHoDeBaC_@cFk@eGq@mH~@}KfAiL`AcM`CuMdDqPrF_TrJgOrMkLfPiGzP~BbSfEbUrJzQ~W`Qf^~Kff@bBxj@rAvi@Jdi@gCze@qB~f@_Gha@cLfTwKjOaL~E}Jo@uIs@mHoG_FcNuDaPuAaRE{Pw@mQo@iQ}@cQmDeTwBePmAoLeEsMeDiJgF_IuKeH",
-          "href": "/fitness/routes/rt_passes"
-        },
-        {
-          "id": "rt_mill",
-          "title": "Mill lane and back",
-          "detail": "8 km, 30 m climbing",
-          "glyph": "route",
-          "line": "exxkIh_xRp@_Db@h@b@hAHzLFzL\\|FP|KRrKXzKCfQChPDhOGbP?|Q?rUc@rSq@hSaA~QyAvIyA|LeBzNoBnEsBvEqB@wAcL",
-          "href": "/fitness/routes/rt_mill"
-        },
-        {"id": "rt_railway", "title": "The old railway", "detail": "22 km", "glyph": "lock", "href": "/fitness/routes/rt_railway"}
-      ]
-    },
-    {"id": "do", "k": "list", "rows": [{"id": "bin", "title": "Bin", "glyph": "bin", "href": "/bin?kind=route"}]}
-  ],
-  "acts": [
-    {
-      "id": "new",
-      "label": "Add a route",
-      "glyph": "plus",
-      "acts": [{"id": "plan", "label": "Plan a route", "glyph": "route", "href": "/fitness/routes/new"}, {"id": "bring", "label": "Bring in a file", "glyph": "attach"}]
+     "id": "bring",
+     "label": "Bring in a file",
+     "glyph": "attach"
     }
-  ],
-  "up": {"href": "/fitness", "label": "Fitness"}
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "by",
+   "k": "choose",
+   "label": "Which first",
+   "items": [
+    {
+     "id": "newest",
+     "label": "Newest"
+    },
+    {
+     "id": "nearest",
+     "label": "Nearest"
+    },
+    {
+     "id": "length",
+     "label": "Length"
+    }
+   ],
+   "on": "newest"
+  },
+  {
+   "id": "routes",
+   "k": "cards",
+   "items": [
+    {
+     "id": "itm_head",
+     "title": "Round the head of the lake",
+     "glyph": "route",
+     "href": "/fitness/routes/itm_head",
+     "detail": "14 km, 114 m climbing",
+     "line": "_pskI~ylQgW_E{U_BoSHaP~BcLtF_HpJeDfN}@vQN~Tz@tWjA|Y|@n[\\j\\Ir\\o@~[gAxZgAzXi@lVRlSlB~O`FlL`JrHdNxDxQdAxTk@vVqCjWkFvVyHxTyJxQiLdNoM`JeN`FqNlBwNRuNi@oNgAiNgAaNo@{MIyM\\{M|@}MjAeNz@mNNqN}@wNeDuN_HmNcL{MaP}LoSsK{U{IgWsG"
+    },
+    {
+     "id": "itm_passes",
+     "title": "Over the two passes",
+     "glyph": "route",
+     "href": "/fitness/routes/itm_passes",
+     "detail": "64 km, 1,180 m climbing",
+     "line": "_pskIv}lQc`A_Eiz@_Bio@Jk`@|BaOvFt@nJbQhNf^vQ~f@|Tjj@vWdh@|Y|`@n[lUj\\lGr\\oE`\\mSvZu^|Xse@jVsg@lS_d@`Pi[jLgNtHVxD~PbAra@k@to@qCxy@kFx~@yHd~@yJ|w@iLtl@mMx]eNvLsNsBwNmRuNc_@oNmg@gNsj@cNoh@{Mqa@yMwV{MmI_NpBcNrOmN`ZsNr`@uNlb@uN`_@mN`W{M`K}LqAsKgQ{Ik`@uG"
+    },
+    {
+     "id": "itm_mill1",
+     "title": "Mill lane and back",
+     "glyph": "route",
+     "href": "/fitness/routes/itm_mill1",
+     "detail": "8 km, 30 m climbing",
+     "line": "u~vkIhrmQiAjJ]zKBhMZrNj@vOp@vPp@pQd@bRVpRFvRKtR[lRi@~Qq@jQq@nPg@nOWhNB|Lf@pKtA|IfCjH`EtFxF~DtHhCjJrA|K`@fMQhN_A~NkBfOsCdOyDtNwExMuFrLmGhEmC"
+    }
+   ]
+  },
+  {
+   "id": "do",
+   "k": "list",
+   "rows": [
+    {
+     "id": "bin",
+     "title": "Bin",
+     "glyph": "bin",
+     "href": "/bin?kind=route"
+    }
+   ]
+  }
+ ]
 }

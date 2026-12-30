@@ -1,39 +1,123 @@
 {
-  "at": "/people/chat/p_sam",
-  "title": "Sam",
-  "says": "Aviemore, snowing",
-  "look": "strip",
-  "scene": {
-    "view": "shore",
-    "now": {"at": 11.07, "cloud": 0.85, "rain": 0, "snow": 1.4, "see": 4, "wind": 10, "temp": -2},
-    "month": 0.6,
-    "up": 8.7,
-    "down": 15.9,
-    "moon": 0.72,
-    "ground": 0
+ "at": "/people/chat/p_sam",
+ "title": "Sam",
+ "says": "Aviemore, snowing",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "who",
+   "k": "faces",
+   "items": [
+    {
+     "id": "who",
+     "name": "Sam",
+     "face": {
+      "id": "p_sam",
+      "name": "Sam"
+     },
+     "on": true,
+     "href": "/people/chat/p_sam/about"
+    }
+   ]
   },
-  "parts": [
-    {"id": "who", "k": "faces", "items": [{"id": "who", "name": "Sam", "face": {"id": "p_sam", "name": "Sam"}, "on": true, "href": "/people/chat/p_sam/about"}]},
+  {
+   "id": "talk",
+   "k": "talk",
+   "more": {
+    "id": "earlier",
+    "label": "Earlier messages"
+   },
+   "items": [
     {
-      "id": "talk",
-      "k": "talk",
-      "more": {"id": "earlier", "label": "Earlier messages"},
-      "items": [
-        {"id": "m1", "me": true, "text": "How’s the new place?", "time": "18:20", "day": "Yesterday"},
-        {"id": "m2", "me": false, "text": "Cold! The heating comes on when it likes", "time": "18:31"},
-        {"id": "m3", "me": false, "text": "This is the track up to it: https://example.org/track", "time": "18:32"},
-        {"id": "m4", "me": false, "text": "Look at this. It hasn’t stopped since seven", "time": "10:52", "day": "Today"},
-        {"id": "m5", "me": true, "text": "Jealous! Still on for the 14th?", "time": "10:58", "state": "Read"},
-        {"id": "m6", "me": false, "text": "Yes. Bring proper boots", "time": "11:04"}
+     "id": "m1",
+     "me": true,
+     "text": "How’s the new place?",
+     "time": "18:20",
+     "day": "Yesterday"
+    },
+    {
+     "id": "m2",
+     "me": false,
+     "text": "Cold! The heating comes on when it likes",
+     "time": "18:31"
+    },
+    {
+     "id": "m3",
+     "me": false,
+     "text": "This is the track up to it: https://example.org/track",
+     "time": "18:32"
+    },
+    {
+     "id": "m4",
+     "me": false,
+     "text": "Look at this. It hasn’t stopped since seven",
+     "time": "10:52",
+     "day": "Today"
+    },
+    {
+     "id": "m5",
+     "me": true,
+     "text": "Jealous! Still on for the 14th?",
+     "time": "10:58",
+     "state": "Read"
+    },
+    {
+     "id": "m6",
+     "me": false,
+     "text": "Yes. Bring proper boots",
+     "time": "11:04"
+    },
+    {
+     "id": "m7",
+     "me": false,
+     "time": "11:05",
+     "plan": {
+      "title": "Walk with Sam",
+      "when": "Saturday 14 November, 10:00 to 13:00",
+      "detail": "The car park by the bridge",
+      "glyph": "calendar",
+      "href": "/people/chat/p_sam?at=m7",
+      "says": "You’re free. Sam’s in.",
+      "acts": [
+       {
+        "id": "yes:m7",
+        "label": "I’m in",
+        "kind": "go"
+       },
+       {
+        "id": "maybe:m7",
+        "label": "Maybe"
+       },
+       {
+        "id": "no:m7",
+        "label": "Can’t"
+       }
       ]
-    },
+     }
+    }
+   ]
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
     {
-      "id": "plan",
-      "k": "list",
-      "rows": [{"id": "walk", "title": "Walk with Sam", "detail": "Saturday 14th, 10:00", "glyph": "people", "acts": [{"id": "walk-add", "label": "Add to both days", "kind": "go"}]}]
-    },
-    {"id": "add", "k": "acts", "acts": [{"id": "whole", "label": "Photos, voice and more", "glyph": "plus", "href": "/people/chat/p_sam?whole=1"}]},
-    {"id": "say", "k": "field", "hint": "Message", "send": "Send"}
-  ],
-  "up": {"href": "/people", "label": "People"}
+     "id": "whole",
+     "label": "Photos, voice and more",
+     "glyph": "plus",
+     "href": "/people/chat/p_sam?whole=1"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "k": "field",
+   "hint": "Message",
+   "send": "Send"
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
 }

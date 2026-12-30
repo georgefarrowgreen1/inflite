@@ -18,7 +18,7 @@ struct ModelPartView: View {
     Turning(record: part.record, focus: part.focus, angle: angle, still: still)
       .frame(height: 330)
       .background { ground }
-      .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
       .contentShape(Rectangle())
       // (up and down are the page’s own)
       .gesture(

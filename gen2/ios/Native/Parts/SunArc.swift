@@ -19,12 +19,15 @@ struct SunArc: View {
   let rise: CGFloat
   /// Any other day has all of its things still to come, and an hour to go back to in place of now.
   var isToday = true
+  /// It’s been taken hold of, and let go: a wheel under it turns with it, and comes to rest.
+  var held: (Bool) -> Void = { _ in }
   @Binding var hour: Double?
 
   @State private var holds = false
   @State private var spot = SunSpot()
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.pageShows) private var shows
+  @EnvironmentObject private var native: Native
 
   /// Room over the top of it, under its lower end for the hour, and at either side of it.
   static let over: CGFloat = 26
@@ -41,7 +44,7 @@ struct SunArc: View {
       .onChange(of: shows, initial: true) { _, now in ValleyPlace.shared.hasOwnMoon = now }
       .onDisappear { ValleyPlace.shared.hasOwnMoon = false }
       .frame(height: Self.over + rise + Self.under)
-      .sensoryFeedback(.selection, trigger: Int(at)) { _, _ in holds }
+      .sensoryFeedback(.selection, trigger: Int(at)) { _, _ in holds && items.isEmpty }
   }
 
   private func laid(_ width: CGFloat) -> some View {
@@ -55,7 +58,7 @@ struct SunArc: View {
         .offset(x: Self.side, y: Self.over)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-      track(arc, sun)
+      track(arc, sun, tag)
       GlassTogether(spacing: 2) {
         ZStack(alignment: .topLeading) {
           Color.clear.allowsHitTesting(false)
@@ -91,11 +94,15 @@ struct SunArc: View {
   // MARK: - Dragging it
 
   /// All of the way takes the finger, so the sun needn’t be hit exactly, and a page that’s pulled up from here still scrolls.
-  private func track(_ arc: ArcSums, _ sun: CGPoint) -> some View {
+  private func track(_ arc: ArcSums, _ sun: CGPoint, _ tag: CGPoint) -> some View {
     Color.clear
       .contentShape(Rectangle())
       .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { spot.origin = $0 }
-      .onTapGesture(count: 2) { goBack() }
+      // (the sun, and the words under it, are the weather’s way in)
+      .onTapGesture { at in
+        let x = at.x - sun.x, y = at.y - sun.y
+        if x * x + y * y < 30 * 30 || (abs(at.x - tag.x) < 58 && abs(at.y - tag.y) < 22) { weather() }
+      }
       .gesture(SunPull(spot: spot, sun: sun, moved: { drag($0, arc) }, ended: { letGo() }))
       .accessibilityElement()
       .accessibilityLabel("Time of day")
@@ -108,6 +115,7 @@ struct SunArc: View {
         @unknown default: break
         }
       }
+      .accessibilityAction(named: "Weather") { weather() }
       .accessibilityAction(named: isToday ? "Back to now" : "Back to the whole day") { goBack() }
   }
 
@@ -118,13 +126,18 @@ struct SunArc: View {
     if holds {
       if hour != next { hour = next }
     } else {
+      held(true)
       withAnimation(still ? nil : Animation.small) {
         holds = true
         hour = next
       }
     }
   }
-  private func letGo() { withAnimation(still ? nil : Animation.small) { holds = false } }
+  private func letGo() {
+    withAnimation(still ? nil : Animation.small) { holds = false }
+    held(false)
+  }
+  private func weather() { if !skies.isEmpty { native.open("/weather") } }
   private func goBack() { withAnimation(still ? nil : Animation.page) { hour = nil } }
 }
 

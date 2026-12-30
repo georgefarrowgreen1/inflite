@@ -167,6 +167,7 @@ struct ChoosePart: Codable, Equatable {
   struct Item: Codable, Equatable, Identifiable {
     var id: String
     var label: String
+    var glyph: String?
   }
   var label: String
   /// Over it.
@@ -237,6 +238,16 @@ struct DaysPart: Codable, Equatable {
     /// How warm and how cold, each 0 to 1 of all the days there are.
     var from: Double?
     var to: Double?
+    /// A week’s days, each a piece of its own sky: the hours of it, when the sun’s up and down, and what’s on it that has a time.
+    var skies: [Sky]?
+    var up: Double?
+    var down: Double?
+    var plans: [Plan]?
+  }
+  struct Plan: Codable, Equatable {
+    /// Hours after midnight.
+    var at: Double
+    var glyph: String
   }
   var items: [Day]
   var on: String?
@@ -259,6 +270,8 @@ struct ArcPart: Codable, Equatable {
     var glyph: String?
     var face: Face?
     var href: String
+    /// It’s to do, at a time.
+    var tick: Flag?
   }
   var items: [Bead]
 }
@@ -342,6 +355,22 @@ struct InputPart: Codable, Equatable {
   var min: String?
   var max: String?
   var after: String?
+  /// What was understood of it.
+  var said: Understood?
+}
+/// What’s typed, large, with the words that were understood picked out, and what each came to under it.
+struct Understood: Codable, Equatable {
+  struct Bit: Codable, Equatable, Identifiable {
+    var id: String
+    var label: String
+    var glyph: String
+    var says: String?
+    /// Which of the marks it’s from.
+    var of: Int?
+  }
+  /// From and up to where in it, as the page counts letters (UTF-16).
+  var marks: [[Int]]
+  var bits: [Bit]
 }
 struct PickPart: Codable, Equatable {
   var label: String
@@ -371,6 +400,7 @@ struct NonePart: Codable, Equatable {
   var title: String
   var text: String?
   var acts: [Act]?
+  var glyph: String?
 }
 struct GoingPart: Codable, Equatable {
   var label: String

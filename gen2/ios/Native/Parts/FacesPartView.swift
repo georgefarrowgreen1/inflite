@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The few they’re in touch with most: four abreast, or two in the largest letters.
+/// The few they’re in touch with most: afloat, as big as they’re close, where the page says how close that is; else four abreast, or two in the largest letters.
 struct FacesPartView: View {
   private let part: FacesPart
   @Environment(\.dynamicTypeSize) private var type
@@ -12,6 +12,9 @@ struct FacesPartView: View {
       LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 16) {
         ForEach(part.items) { one in FaceButton(one: one, size: 92, lines: 2) }
       }
+    } else if part.items.contains(where: { $0.near != nil }) {
+      // (it’s as wide as the page is)
+      PoolView(part.items).padding(.horizontal, -Room.side)
     } else {
       // (a narrow phone has smaller faces, never fewer)
       ViewThatFits(in: .horizontal) {
@@ -44,6 +47,7 @@ private struct FaceButton: View {
     Button { native.open(one.href) } label: {
       VStack(spacing: 7) {
         FaceView(one.face, size: size)
+          .overlay { if (one.count ?? 0) > 0 { Circle().strokeBorder(Glow.accent, lineWidth: 3).padding(-6) } }
           .overlay(alignment: .bottomTrailing) { if one.on == true { dot } }
         Text(one.name)
           .font(.footnote.weight(.semibold))
@@ -55,9 +59,9 @@ private struct FaceButton: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing())
-    .grows()
-    .accessibilityLabel(one.name)
-    .accessibilityValue(one.on == true ? "Here now" : "")
+    .grows(one.href, corner: size / 2)
+    .accessibilityLabel(one.face.name)
+    .accessibilityValue([one.says, one.on == true ? "Here now" : nil].compactMap { $0 }.joined(separator: ". "))
   }
 
   private var dot: some View {

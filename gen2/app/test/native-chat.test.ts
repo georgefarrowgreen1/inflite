@@ -1,7 +1,7 @@
 // A chat as the app draws it (../src/native/chat-paper.ts): what's said of each message, and when it's left to the web's own page. Nobody in it is real.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import type { Chat, Line, Talk, Them } from '../src/chat/index.ts';
-import { chatPaper, plainOne, type ChatIn } from '../src/native/chat-paper.ts'; import type { Part, Said } from '../src/native/paper.ts';
+import { chatPaper, plainOne, type ChatIn } from '../src/native/chat-paper.ts'; import type { Part, Said } from '../src/native/paper.ts'; import { isPaper, madeUp } from './native-good.ts';
 
 const T = Date.parse('2026-12-23T14:00:00Z'), clock = { zone: 'Europe/London', now: T }, them = (name: string): Them => ({ account: `acc_${name.split(' ')[0]!.toLowerCase()}`, name, avatar: null, online: false, lastSeen: null, came: true, keyChanged: false, checked: false }), [maya, tom, ada] = ['Maya Okafor', 'Tom Reyes', 'Ada Lind'].map(them) as [Them, Them, Them];
 let n = 0; const line = (by: Them, ago: number, o: Partial<Line> = {}): Line => ({ id: `msg_${++n}`, at: T - ago * 60e3, mine: by === maya, by: by.account, name: by.name, avatar: null, body: { v: 1, t: `line ${n}` }, files: [], marks: [], can: { edit: false, back: false, forward: true, mark: true }, ...o });
@@ -42,3 +42,22 @@ test('in the glass look who it’s with is at the top with their face, and what 
   // (nobody’s said where they are)
   assert.equal(paper({ ...one, people: [{ ...tom, online: false, lastSeen: null }] }, [], { glass: true }).says, 'Sealed'); const was = paper(one, [line(tom, 5)]); assert.deepEqual([was.parts.map((x) => x.id), was.acts!.map((x) => x.id)], [['talk', 'say'], ['whole', 'about']], 'an older app has it as it was');
 });
+
+const walk = { is: 'event' as const, title: 'Walk round the lake', starts: '2026-12-26T10:00:00Z', ends: '2026-12-26T13:00:00Z', place: 'The bridge' }, invite = (o: Partial<Line> = {}, card: object = walk) => line(tom, 5, { body: { v: 1, card } as Line['body'], ...o }), mark = (by: Them, say: 'yes' | 'maybe' | 'no') => ({ by: by.account, name: by.name, mine: by === maya, mark: { say } });
+test('an invitation’s answered where it is, only in the app from the ground up', () => {
+  const l = invite({ marks: [mark(tom, 'yes')] }), p = paper(group, [l], { whole: true, glass: true, day: () => ({ has: false, say: 'You’re free' }) }), s = said(p)[0]!; isPaper({ at: '/people/group/cht_2', ...p }); assert.equal(s.other, undefined);
+  assert.deepEqual(s.plan, { title: 'Walk round the lake', when: 'Saturday 26 December, 10:00 to 13:00', detail: 'The bridge', glyph: 'calendar', href: `/people/group/cht_2?at=${l.id}`, says: 'You’re free. Tom’s in.', acts: [{ id: `yes:${l.id}`, label: 'I’m in', kind: 'go' }, { id: `maybe:${l.id}`, label: 'Maybe' }, { id: `no:${l.id}`, label: 'Can’t' }] });
+  const was = said(paper(group, [l]))[0]!; assert.deepEqual([was.plan, was.other!.label], [undefined, 'Event: Walk round the lake']);
+});
+test('once it’s answered it says so, that it’s in their day, and can still be changed; one that’s been can’t be', () => {
+  const yes = said(paper(group, [invite({ marks: [mark(maya, 'yes'), mark(ada, 'maybe')] })], { whole: true, day: () => ({ has: true, say: '' }) }))[0]!.plan!; assert.deepEqual([yes.mine, yes.says, yes.acts!.map((a) => [a.label, a.on, a.kind])], ['yes', 'It’s in your day. Ada might be.', [['I’m in', true, undefined], ['Maybe', undefined, undefined], ['Can’t', undefined, undefined], ['Take it back', undefined, undefined]]]);
+  const been = said(paper(group, [invite({}, { ...walk, starts: '2026-12-01T10:00:00Z', ends: undefined })], { whole: true }))[0]!.plan!; assert.deepEqual([been.says, been.acts], ['That’s been and gone.', undefined]); const two = said(paper(group, [invite(), invite()], { whole: true })); assert.deepEqual(two.map((x) => x.plan!.acts![0]!.kind), [undefined, 'go'], 'one button stands out');
+});
+test('a time that was chosen can be put in their day, something in a space opens there, and a vote is still the web’s', () => {
+  const times = { is: 'times' as const, title: 'Supper', options: [{ id: 'a', starts: '2026-12-27T18:00:00Z' }, { id: 'b', starts: '2026-12-28T18:00:00Z' }] }, of = (card: object) => said(paper(one, [invite({}, card)], { whole: true, day: () => undefined }))[0]!; const set = of({ ...times, settled: 'b' }); assert.equal(set.plan!.when, 'Monday 28 December, 18:00'); assert.match(set.plan!.acts![0]!.id, /^keep:/); assert.deepEqual([of(times).plan, of(times).other!.label], [undefined, 'Vote on a time: Supper']);
+  assert.deepEqual(of({ is: 'item', id: 'itm_9', type: 'trip', title: 'Norway', space: 'spc_1' }).plan, { title: 'Norway', glyph: 'trip', href: '/trip/itm_9' });
+});
+test('somebody typing is the last thing there is, and nothing they’ve said', () => {
+  const p = said(paper(one, [line(tom, 5)], { whole: true }, { typing: ['Tom'] })); assert.deepEqual(p.at(-1), { id: 'typing', me: false, time: '', state: 'Tom is typing' }); assert.equal(said(paper(one, [line(tom, 5)], {}, { typing: ['Tom'] })).length, 1);
+});
+test('the made-up chats are pages this would say', () => { for (const n of ['chat', 'group']) { const p = madeUp(n); isPaper(p); assert.ok(said(p).some((x) => x.plan)); assert.doesNotMatch(JSON.stringify(p), /'/); } });

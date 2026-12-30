@@ -5,13 +5,14 @@ import { addDays, cap, daysFrom } from '../parts/words.ts';
 import { barsOf, comingIn, costSaid, figuresIn, mainNext, phaseSaid, racesAhead, wouldBe } from '../screens/fitness/season-words.ts';
 import type { linesOf } from '../screens/fitness/week.ts';
 import { list, quietly } from './bits.ts';
+import { hillsOf } from './fit-bits.ts';
 import { weekBars, yearLine } from './fitness-paper.ts';
 import { acts, over, type Page } from './page-bits.ts';
 import type { Act, Part, Row, Scene } from './paper.ts';
 
 export type If = 'off' | 'ill';
 export type Press = { is: 'race' | 'stretch'; id: string } | 'race' | 'away' | 'if' | 'real' | 'week';
-export interface Asked { s: Season; /** what's being tried, and what it'd be once that's known */ trying: If | null; tried: { season: Season; says: string[] } | null; tryFailed?: string; week: ReturnType<typeof linesOf> | null; weekLost: boolean; race: { name: string; day: string } | null; today: string; online: boolean; busy: boolean; /** races have pages of their own */ owner: boolean; notes: Part[]; scene?: Scene; /** the app has the glass look (./here.ts) */ glass?: boolean }
+export interface Asked { s: Season; /** what's being tried, and what it'd be once that's known */ trying: If | null; tried: { season: Season; says: string[] } | null; tryFailed?: string; week: ReturnType<typeof linesOf> | null; weekLost: boolean; race: { name: string; day: string } | null; today: string; online: boolean; busy: boolean; /** races have pages of their own */ owner: boolean; notes: Part[]; scene?: Scene; /** the app has the glass look (./here.ts) */ glass?: boolean; /** it's the new app: the way to the race is their own weeks, as hills */ whole?: boolean }
 
 const part = (n: number) => Math.min(1, Math.max(0, Math.round(n * 100) / 100));
 /** The race it's all for, or the next there is of any. */
@@ -32,9 +33,10 @@ export function seasonPaper(a: Asked): { paper: Page; does: Record<string, Press
   const coming = comingIn(s).map(({ key, title, detail, day, race, stretch }) => row(`next:${key}`, title, { ...(detail ? { detail } : {}), ...(day ? { end: day } : {}), glyph: stretch ? stretch.kind === 'busy' ? 'clock' : stretch.kind === 'away' ? 'trip' : 'doctor' : 'flag', ...(race && a.owner ? { href: `/fitness/races/${encodeURIComponent(race.id)}` } : { acts: [press(`open:${key}`, race ? 'Look at it' : 'Change it', { is: race ? 'race' : 'stretch', id: key }, race ? need : {})] }) }));
   const week = !a.week ? a.weekLost ? list('week', [row('week', 'Your week couldn’t be opened', { glyph: 'cloud', tone: 'late', acts: [press('again:week', 'Try again', 'week')] })], { title: 'This week' }) : [] : ((): Part[] => { const b = barsOf(a.week, a.today, a.race); return [weekBars(b.days, a.today, a.glass), ...quietly('week:sum', [phaseSaid(s.weeks[0]), b.foot].filter(Boolean).map((x) => `${x}.`).join(' ')), ...(a.glass ? [] : acts('week:to', [{ id: 'week:open', label: 'Open your week', href: '/fitness/plan' }]))]; })();
   const year = yearLine(s, { title: 'Your year in fitness', now, glass: a.glass }), add = press('race', 'Add a race', 'race', need);
+  const hills = a.whole ? hillsOf(s, { owner: a.owner, now }) : [];
   return { does, paper: {
-    title: s.title, says: s.say, ...over(a.scene && climb ? { ...a.scene, climb } : a.scene), up: { href: '/fitness', label: 'Fitness' }, ...(a.glass && coming.length ? { acts: [{ ...add, glyph: 'plus' }] } : {}),
-    parts: [...a.notes.filter((x) => x.k === 'say'), ...(top && a.scene ? [{ id: 'peaks', k: 'peaks', top: top.name.length <= 24 ? top.name : 'Race day', you: 'You' } satisfies Part] : []), ...what, ...a.notes.filter((x) => x.k !== 'say'), ...(a.glass ? year : []),
+    title: s.title, says: s.say, ...(a.whole ? { look: 'plain' as const } : over(a.scene && climb ? { ...a.scene, climb } : a.scene)), up: { href: '/fitness', label: 'Fitness' }, ...(a.glass && coming.length ? { acts: [{ ...add, glyph: 'plus' }] } : {}),
+    parts: [...hills, ...a.notes.filter((x) => x.k === 'say'), ...(top && a.scene && !a.whole ? [{ id: 'peaks', k: 'peaks', top: top.name.length <= 24 ? top.name : 'Race day', you: 'You' } satisfies Part] : []), ...what, ...a.notes.filter((x) => x.k !== 'say'), ...(a.glass && !hills.length ? year : []),
       ...(coming.length ? list('coming', coming, { title: 'Coming up', end: press('away', 'I’ll be away', 'away', need) }) : list('coming', [row('coming', 'Nothing yet', { detail: 'Add a race and your plan builds to it. Say when you’re away and it goes round that.', glyph: 'flag', acts: [add, press('away', 'I’ll be away', 'away', need)] })], { title: 'Coming up' })), ...week,
       { id: 'figures', k: 'figures', items: figuresIn(s).map(({ value, name }) => { const [label, ...rest] = name.split(', '); return { label: cap(label!), value, ...(rest.length ? { detail: cap(rest.join(', ')) } : {}) }; }) },
       ...(a.glass ? [] : year),

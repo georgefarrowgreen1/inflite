@@ -333,7 +333,7 @@ struct MapPartView: View {
 }
 
 /// The whole phone for the map, to be pushed about, pinched and flown.
-private struct LargeMap: View {
+struct LargeMap: View {
   let part: MapPart
   @State private var flight = Flight()
   @Environment(\.dismiss) private var dismiss

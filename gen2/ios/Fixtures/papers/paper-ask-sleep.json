@@ -6,6 +6,7 @@
   "scene": {"view": "low", "now": {"at": 1.53, "cloud": 0.15, "rain": 0, "snow": 0, "see": 18, "wind": 4, "temp": 6}, "month": 9.45, "up": 7.4, "down": 17.2, "moon": 0.72, "ground": 0},
   "acts": [{"id": "new", "label": "New conversation", "glyph": "plus"}],
   "parts": [
+    {"id": "asked", "k": "say", "text": "I can’t sleep"},
     {"id": "breathe", "k": "breathe"},
     {"id": "ask", "k": "field", "hint": "Ask something else", "send": "Ask"}
   ]

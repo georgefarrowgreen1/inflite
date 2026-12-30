@@ -64,12 +64,9 @@ private struct CardBack: ViewModifier {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityReduceTransparency) private var solid
-  @Environment(\.isInSheet) private var isInSheet
 
   /// On a page it’s Apple’s own card. Over the lake it’s deep enough for the smallest words to be read over snow and dark water alike.
   private var back: Color {
-    // (a sheet’s white itself, so what’s on it is a little darker)
-    if isInSheet && scheme != .dark { return Color(red: 0.063, green: 0.075, blue: 0.11).opacity(0.055) }
     if look != .full { return Room.paper }
     if solid || contrast == .increased { return Look.surface }
     return scheme == .dark ? Color(red: 0.094, green: 0.078, blue: 0.165).opacity(0.62) : Color.white.opacity(0.76)

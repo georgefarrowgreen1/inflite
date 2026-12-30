@@ -20,7 +20,8 @@ import { filesHere, own, saveAsItIs, seenMoved, throwAway, useHere } from '../sc
 import { STARTERS, TOURS, nameOf, passed, rideOn, soonOf, useRiding, whereOf } from '../screens/astra/home.tsx';
 import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
-import { WORLD, frontPaper, ridePaper, wayAsked, wayId, type Door, type Front, type Kit } from './astra-paper.ts';
+import { TRACE, WORLD, frontPaper, ridePaper, wayAsked, wayId, type Door, type Front, type Kit } from './astra-paper.ts';
+import { whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
 import { tried, usePaper, useShellSaid } from './wires.tsx';
@@ -40,23 +41,27 @@ const useWorld = () => { const who = me.value?.account, src = files?.coast; useE
 /* ---- the ride ---- */
 /** As often as the figures on it are read. */
 const BEAT = 400;
+/** How long the engine counts before a ride beside a friend, in seconds, and how long it may take to have stopped before it's finished. */
+const COUNTS = 5, STOPS = 2500;
 function Riding({ say }: Pick<MakerProps, 'say'>) {
-  const g = going.value, phase = g?.phase.value, on = tv.value.on && !!g, [roads, set] = useState<PhoneSide | null>(null), last = useRef<{ f: Frame; at: number } | null>(null), asked = useRef<{ id: string; at: number } | null>(null), [lap] = useState(laps), [, beat] = useState(0);
-  useWorld(); useEffect(() => { last.current = null; }, [g]);
+  const g = going.value, phase = g?.phase.value, on = tv.value.on && !!g, [roads, set] = useState<PhoneSide | null>(null), last = useRef<{ f: Frame; at: number } | null>(null), asked = useRef<{ id: string; at: number } | null>(null), [lap] = useState(laps), [, beat] = useState(0), isNew = whole(), trace = useRef<(number | null)[]>([]), from = useRef(0), fit = useRoute('fitness.get', isNew && on ? {} : null, { fresh: 60e3 });
+  useWorld(); useEffect(() => { last.current = null; trace.current = []; from.current = 0; }, [g]);
+  if (phase !== 'countdown') from.current = 0; else if (!from.current) from.current = Date.now();
   useEffect(() => { if (!on || roads) return; let here = true; const at = files?.phone; if (at) void load.quietly(() => import(at) as Promise<PhoneSide>).then((x) => { if (here) set(x); }, () => {}); return () => { here = false; }; }, [on]);
   const read = () => { let f: Frame | null = null; try { f = frame(shared.peek()?.read()); } catch { /* between two moments of the ride: the next will do */ } if (f) { last.current = { f, at: Date.now() }; lap.hear(f, 0); } };
-  useEffect(() => { if (!on) return; const t = setInterval(() => { read(); beat((n) => n + 1); }, BEAT); return () => clearInterval(t); }, [on]);
+  useEffect(() => { if (!on) return; const t = setInterval(() => { read(); if (going.peek()?.phase.peek() === 'recording') trace.current = [...trace.current, last.current?.f.pwr ?? null].slice(-TRACE); beat((n) => n + 1); }, BEAT); return () => clearInterval(t); }, [on]);
   const now = () => { read(); beat((n) => n + 1); };
-  const tell = (c: Command, done?: () => string) => { read(); const l = last.current, no = refused(c, l?.f ?? null, l ? Date.now() - l.at : Infinity); if (no) return void pass(no); let did = false; try { did = !!shared.peek()?.receive(c); } catch { /* it can't be done now */ } if (!did) return void pass('Your ride couldn’t do that just now.'); if (done) pass(done()); now(); };
+  const tell = (c: Command, done?: () => string): boolean | void => { read(); const l = last.current, no = refused(c, l?.f ?? null, l ? Date.now() - l.at : Infinity); if (no) return void pass(no); let did = false; try { did = !!shared.peek()?.receive(c); } catch { /* it can't be done now */ } if (!did) return void pass('Your ride couldn’t do that just now.'); if (done) pass(done()); now(); return true; };
   const j = last.current && roads ? roads.junction(last.current.f) : null; if (asked.current && (Date.now() - asked.current.at > 3000 || j && wayId(j, j.pick) === asked.current.id)) asked.current = null;
   const does: Does = {
     pause: () => tell({ kind: 'pause' }), lap: () => tell({ kind: 'lap' }, () => lap.done()), resume: () => { if (!g?.resume()) pass('Your ride couldn’t go on just now. Look at your trainer, then try again.'); now(); },
     // (it's finished and saved in their hand, so it comes back here by itself)
-    finish: () => { if (!g?.finish()) pass('Your ride couldn’t be finished just now. Try again.'); now(); }, here: () => { wanted.value = false; },
+    // (the ride only finishes from being paused. From the new app's one hold it's both, and if it can't be it's left paused)
+    finish: async () => { if (isNew && phase === 'recording') { if (!tell({ kind: 'pause' })) return; for (const until = Date.now() + STOPS; Date.now() < until && going.peek() === g; await new Promise((ok) => setTimeout(ok, 120))) if (g?.phase.peek() === 'finished' || g?.finish()) return now(); if (going.peek() !== g) return; } if (!g?.finish()) pass('Your ride couldn’t be finished just now. Try again.'); now(); }, here: () => { wanted.value = false; },
   };
   // (what's pressed is asked of the junction they're at when it's pressed, and not of the one it was drawn for)
   for (const w of j?.ways ?? []) { const id = wayId(j!, w.pick); does[id] = () => { read(); const f = last.current?.f, a = f && roads ? wayAsked(id, f, roads.junction(f)) : null; if (!a) return void pass('You’re past that junction.'); asked.current = { id, at: Date.now() }; tell(a.command, () => a.said); }; }
-  const paper = on && phase ? ridePaper({ phase, frame: last.current?.f ?? null, roads, asked: asked.current?.id }) : null; useEffect(() => { say(paper, does); }); return null;
+  const paper = on && phase ? ridePaper({ phase, frame: last.current?.f ?? null, roads, asked: asked.current?.id, ...(isNew ? { whole: true, trace: trace.current, ...(fit.data?.numbers.ftp ? { ftp: fit.data.numbers.ftp.value } : {}), ...(from.current ? { count: Math.max(1, Math.ceil(COUNTS - (Date.now() - from.current) / 1000)) } : {}) } : {}) }) : null; useEffect(() => { say(paper, does); }); return null;
 }
 
 /* ---- what they ride with ---- */

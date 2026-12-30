@@ -1,41 +1,157 @@
 {
-  "at": "/people/group/g_sunday",
-  "title": "Sunday riders",
-  "says": "Four of you",
-  "look": "strip",
-  "scene": {
-    "view": "shore",
-    "now": {"at": 13.2, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 14, "temp": 14},
-    "month": 9.45,
-    "up": 7.4,
-    "down": 17.2,
-    "moon": 0.72,
-    "ground": 0
-  },
-  "parts": [
-    {"id": "who", "k": "faces", "items": [{"id": "who", "name": "Sunday riders", "face": {"id": "g_sunday", "name": "Sunday riders"}, "href": "/people/group/g_sunday/about"}]},
+ "at": "/people/group/g_sunday",
+ "title": "Sunday riders",
+ "says": "Four of you",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "who",
+   "k": "faces",
+   "items": [
     {
-      "id": "talk",
-      "k": "talk",
-      "items": [
-        {"id": "g1", "me": false, "who": {"id": "p_jo", "name": "Jo Marsh"}, "text": "Dry on Sunday, for once", "time": "19:02", "day": "Yesterday"},
-        {"id": "g2", "me": false, "who": {"id": "p_jo", "name": "Jo Marsh"}, "text": "Lakeside loop?", "time": "19:02"},
-        {"id": "g3", "me": false, "who": {"id": "p_ellis", "name": "Ellis Wren"}, "text": "In. Café at the far end is open again", "time": "19:15"},
-        {"id": "g4", "me": true, "text": "Me too", "time": "19:20", "state": "Read by two"},
-        {
-          "id": "g5",
-          "me": false,
-          "who": {"id": "p_ellis", "name": "Ellis Wren"},
-          "time": "09:31",
-          "day": "Today",
-          "text": "Which start suits you?",
-          "other": {"label": "Vote on a time", "href": "/people/group/g_sunday?vote=v1"}
-        },
-        {"id": "g6", "me": false, "who": {"id": "p_jo", "name": "Jo Marsh"}, "text": "Ten from the bridge?", "time": "09:40"}
-      ]
+     "id": "who",
+     "name": "Sunday riders",
+     "face": {
+      "id": "g_sunday",
+      "name": "Sunday riders"
+     },
+     "href": "/people/group/g_sunday/about"
+    }
+   ]
+  },
+  {
+   "id": "talk",
+   "k": "talk",
+   "items": [
+    {
+     "id": "g1",
+     "me": false,
+     "who": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "text": "Dry on Sunday, for once",
+     "time": "19:02",
+     "day": "Yesterday"
     },
-    {"id": "add", "k": "acts", "acts": [{"id": "whole", "label": "Photos, voice and more", "glyph": "plus", "href": "/people/group/g_sunday?whole=1"}]},
-    {"id": "say", "k": "field", "hint": "Message", "send": "Send"}
-  ],
-  "up": {"href": "/people", "label": "People"}
+    {
+     "id": "g2",
+     "me": false,
+     "who": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "text": "Lakeside loop?",
+     "time": "19:02"
+    },
+    {
+     "id": "g3",
+     "me": false,
+     "who": {
+      "id": "p_ellis",
+      "name": "Ellis Wren"
+     },
+     "text": "In. Café at the far end is open again",
+     "time": "19:15"
+    },
+    {
+     "id": "g4",
+     "me": true,
+     "text": "Me too",
+     "time": "19:20",
+     "state": "Read by two"
+    },
+    {
+     "id": "g5",
+     "me": false,
+     "who": {
+      "id": "p_ellis",
+      "name": "Ellis Wren"
+     },
+     "time": "09:31",
+     "day": "Today",
+     "text": "Which start suits you?",
+     "other": {
+      "label": "Vote on a time",
+      "href": "/people/group/g_sunday?vote=v1"
+     }
+    },
+    {
+     "id": "g6",
+     "me": false,
+     "who": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "text": "Ten from the bridge?",
+     "time": "09:40"
+    },
+    {
+     "id": "g7",
+     "me": false,
+     "who": {
+      "id": "p_jo",
+      "name": "Jo Marsh"
+     },
+     "time": "09:41",
+     "plan": {
+      "title": "Lakeside loop",
+      "when": "Sunday 18 October, 10:00 to 13:00",
+      "detail": "The bridge",
+      "glyph": "calendar",
+      "href": "/people/group/g_sunday?at=g7",
+      "mine": "yes",
+      "says": "It’s in your day. Jo and Ellis are in.",
+      "acts": [
+       {
+        "id": "yes:g7",
+        "label": "I’m in",
+        "on": true
+       },
+       {
+        "id": "maybe:g7",
+        "label": "Maybe"
+       },
+       {
+        "id": "no:g7",
+        "label": "Can’t"
+       },
+       {
+        "id": "back:g7",
+        "label": "Take it back"
+       }
+      ]
+     }
+    },
+    {
+     "id": "typing",
+     "me": false,
+     "time": "",
+     "state": "Ellis is typing"
+    }
+   ]
+  },
+  {
+   "id": "add",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "whole",
+     "label": "Photos, voice and more",
+     "glyph": "plus",
+     "href": "/people/group/g_sunday?whole=1"
+    }
+   ]
+  },
+  {
+   "id": "say",
+   "k": "field",
+   "hint": "Message",
+   "send": "Send"
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
 }

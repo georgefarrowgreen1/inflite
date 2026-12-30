@@ -39,6 +39,8 @@ struct OwnPages: View {
     var depth: Double = 0
     var seen: Double = 1
     var from: Touched?
+    /// How many screens to the side: the day, week or month before or after goes past as the next one comes.
+    var slid: Double = 0
   }
 
   /// As many as are kept ready behind the one that shows, as they were left.
@@ -154,6 +156,7 @@ struct OwnPages: View {
     let menu: CGFloat = hasMenu ? Room.menu - space.down + 12 : 0
     let isFront = layer.id == front
     return HeldPage(hand: layer.hand ?? .whole(space.all), depth: layer.depth, room: space.all, from: layer.from, ground: ground(layer.id), inside: page(layer, edges: space.edges, menu: menu))
+      .offset(x: layer.slid * space.all.width)
       .opacity(layer.seen)
       .environment(\.colorScheme, tone(layer.id))
       .allowsHitTesting(isFront && held == nil)
@@ -243,10 +246,48 @@ struct OwnPages: View {
 
   /// The web page is somewhere else, so this goes there too.
   private func follow(_ path: String) {
+    let beside = side(path)
     var move = trail.go(to: path)
     guard NativePaths.has(path), path != front, held == nil else { return }
     if let was = Trail.near(front), let now = Trail.near(path), was != now { move = now > was ? .deeper : .back } else if move == .across, stage.from != nil, !Trail.isPlace(path) { move = .deeper }
-    if shows { come(path, still ? .across : move) } else { settle(path) }
+    if !shows { settle(path) } else if let beside, !still { pass(path, beside) } else { come(path, still ? .across : move) }
+  }
+
+  /// Whether it’s the one before or after what shows, as its own two buttons say: from the left, or the right.
+  private func side(_ path: String) -> Double? {
+    guard Trail.near(path) != nil, Trail.near(path) == Trail.near(front), let turn = paper?.parts.first(where: { $0.id == "turn" }), case .acts(let its) = turn.what else { return nil }
+    let which = its.acts.first { $0.href == path }?.id
+    return which == "before" ? -1 : which == "after" ? 1 : nil
+  }
+  /// One goes past and the other comes, side by side. The lake behind stays.
+  private func pass(_ path: String, _ side: Double) {
+    turn += 1
+    let mine = turn, was = front, fades = isFull(was) || isFull(path)
+    stage.from = nil
+    isStill = false
+    quietly {
+      layers.removeAll { $0.id == path }
+      for i in layers.indices where layers[i].id != was { layers[i].seen = 0 }
+      layers.append(Layer(id: path, seen: fades ? 0 : 1, slid: side))
+    }
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 18_000_000)
+      guard turn == mine, trail.now == path else { return }
+      withAnimation(Animation.page) {
+        change(path) {
+          $0.slid = 0
+          $0.seen = 1
+        }
+        change(was) {
+          $0.slid = -side
+          if fades { $0.seen = 0 }
+        }
+        front = path
+        stage.clear()
+      } completion: {
+        arrived(mine)
+      }
+    }
   }
 
   /// At once, with nothing moving.
@@ -276,6 +317,7 @@ struct OwnPages: View {
         layers[i].seen = 0
         layers[i].hand = nil
         layers[i].depth = 0
+        layers[i].slid = 0
       }
       switch how {
       case .deeper: layers.append(Layer(id: path, hand: from.map { Hand.on($0.rect, corner: $0.corner) } ?? Hand.aside(room), from: from))
@@ -335,6 +377,7 @@ struct OwnPages: View {
     for i in layers.indices {
       layers[i].hand = nil
       layers[i].depth = 0
+      layers[i].slid = 0
       layers[i].seen = layers[i].id == front ? 1 : 0
     }
     if let at = layers.firstIndex(where: { $0.id == front }), at != layers.count - 1 {

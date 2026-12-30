@@ -14,12 +14,12 @@ import { namesOf, tilesOf, type Tile } from './library-look.ts';
 
 const HOUR = 36e5, MIN = 60e3;
 type Sums = { week: typeof import('../screens/fitness/week.ts'); front: typeof import('../screens/money/front.tsx') };
-/** `on`: they're to be shown, so that nothing's asked for otherwise. */
-export function useTiles(on: boolean, mails: boolean): Tile[] {
+/** `on`: they're to be shown, so that nothing's asked for otherwise. `two`: only Money and Mail are. */
+export function useTiles(on: boolean, mails: boolean, two = false): Tile[] {
   const { now, today, zone } = useNow(), who = me.value, from = mondayOf(today), off = new Set<string>(who?.day?.off ?? []), yes = on && !!who;
   const days = useDays({ from, to: addDays(from, 7) }), day = days.data?.days.find((x) => x.date === today), weather = day && shown(day, who?.day ?? NONE, today).weather, hour = hourNow(weather, now);
   // (only looked at: asking for it outright would open Fitness for somebody who's never used it)
-  const lives = useRoute('fitness.get', yes ? LOOK : null, { fresh: 5 * MIN }), fit = yes && homeOf(lives) === 'here' && !off.has('training');
+  const lives = useRoute('fitness.get', yes && !two ? LOOK : null, { fresh: 5 * MIN }), fit = yes && !two && homeOf(lives) === 'here' && !off.has('training');
   const week = useRoute('fitness.week', fit ? { query: { from } } : null, { fresh: 5 * MIN }).data, form = useRoute('fitness.progress', fit ? { query: { from: addDays(today, -41), to: addDays(today, 1) } } : null, { fresh: HOUR }).data;
   const cash = useRoute('money.get', yes && !off.has('money') ? {} : null, { fresh: 5 * MIN }).data, post = useRoute('mail.list', yes && mails ? { query: { box: 'inbox', sort: 'people', apart: '1' } } : null, { fresh: MIN }).data;
   // (the sums are the pages' own, and are only fetched once there's something to add up)

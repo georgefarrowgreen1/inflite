@@ -12,7 +12,7 @@ enum Gallery {
     /// The rest, where there’s more than one.
     @MainActor static let others: [Paper] = {
       guard UserDefaults.standard.string(forKey: "IFGallery") == "all" else { return [] }
-      let names = ["day", "week", "weather", "fitness", "season", "routes", "route", "people", "chat", "group", "library", "ask", "mail", "money", "settings", "astra", "astra-ride", "read-notices"]
+      let names = ["day", "week", "month", "plan", "weather", "fitness", "heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "ask", "mail", "letter", "money", "settings", "astra", "astra-ride", "read-notices"]
       return names.map { read($0) }
     }()
 

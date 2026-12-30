@@ -14,7 +14,7 @@ import { NONE } from '../parts/shows.ts';
 import { dayAt } from '../parts/words.ts';
 import { addDoes } from './add-menu.tsx';
 import { older } from './bits.ts';
-import { glassy } from './here.ts';
+import { glassy, whole } from './here.ts';
 import type { Does, Maker } from './made.ts';
 import { useNeeds } from './needs.tsx';
 import { AGAIN, lost } from './page-bits.ts';
@@ -31,7 +31,7 @@ const Today: Maker = ({ at, query, say }) => {
   const glass = glassy(), adds = addDoes({ over: { day: today } }), known = ofDay(d, r.at || now, me.value?.home?.lat), still = sceneOf(known, 'shore', now), scene = still && glass ? { ...still, hours: known!.hours.filter((h) => dayAt(known!.zone, h.at) === today).map((h) => skyOf(h)) } : still;
   const got = d && folds.ready ? todayPaper({
     days, now, today, zone: clock.zone, known: !!n.data || !n.waiting, shows: me.value?.day ?? NONE, astra, connects: putAway(), missing: r.data?.missing, write, isOn, every: !!folds.is('to-do'), face: (id, name) => { const pic = picOf(faceOf(accountOf(id))); return { id, name, ...(pic ? { pic } : {}) }; },
-    scene, glassy: glass, notes: [...shell, ...older(r, online.value, clock)], needs: needs.parts, onWay,
+    scene, glassy: glass, whole: whole(), notes: [...shell, ...older(r, online.value, clock)], needs: needs.parts, onWay,
   }) : null;
   const run = (p: Press) => () => {
     if (p === 'add') return adds.add!(); if (p === 'choose') return sheet((shut) => <ShowsSheet onClose={shut} />); if (p === 'every') return folds.set('to-do', !folds.is('to-do'));

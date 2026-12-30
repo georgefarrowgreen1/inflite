@@ -19,36 +19,21 @@ import { spotHref } from '../../parts/sky.ts';
 import { useSpaces, useWhyNot } from '../../parts/where.tsx';
 import { DAY, HOUR, MIN, addDays, calledIn, cap, count, dayAt, dayName, instantOn, isDay, listOf, timeAt, whenName } from '../../parts/words.ts';
 import { useNear } from './photos.tsx';
+import { can, endOf, looks, namesOf, over, said, they, type Then } from './plan-words.ts';
 
 type Of<K extends Card['is']> = Extract<Card, { is: K }>;
 /** (InFlite lets someone settle on a time for this long) */
 const SETTLES = 60 * DAY;
 
 /* ---- how their own day looks then ---- */
-interface Then { title: string; starts?: string; ends?: string; allDay?: string }
-const BUSY = new Set<Moment['type']>(['event', 'activity', 'trip']), endOf = (starts: string, ends?: string) => Math.max(ends ? Date.parse(ends) : Date.parse(starts) + HOUR, Date.parse(starts) + MIN);
-/** Whether it's there already, and what else there is: "You’re free", "Dentist until 14:30, and 1 more". `sure`: everything that has their days answered, or being free can't be said. */
-export function looks(all: Moment[], x: Then, zone: string, sure: boolean): { has: boolean; say: string } {
-  const own = (m: Moment) => m.type === 'event' && m.title.trim() === x.title.trim() && (x.starts ? !!m.at && Date.parse(m.at) === Date.parse(x.starts) : m.slot === 'all-day'), has = all.some(own), rest = all.filter((m, i) => BUSY.has(m.type) && !own(m) && all.findIndex((y) => y.id === m.id) === i);
-  const from = x.starts ? Date.parse(x.starts) : 0, to = x.starts ? endOf(x.starts, x.ends) : Infinity, timed = rest.filter((m) => m.slot === 'timed' && m.at && Date.parse(m.at) < to && endOf(m.at, m.until) > from).sort((a, b) => a.at! < b.at! ? -1 : 1), one = timed[0], whole = rest.find((m) => m.slot === 'all-day'), name = (m: Moment) => m.title || 'Something';
-  if (one) return { has, say: `${name(one)} ${one.until && Date.parse(one.at!) <= from ? 'until' : 'at'} ${timeAt(zone, one.until && Date.parse(one.at!) <= from ? one.until : one.at!)}${timed.length > 1 ? `, and ${timed.length - 1} more` : ''}` };
-  return { has, say: whole ? `${name(whole)}, all day` : sure && !has ? 'You’re free' : '' };
-}
 /** The same, followed as their day changes. Nothing until it's known, or for what's been and gone. */
-function useLooks(x: Then | null, on = true): { has: boolean; say: string } {
+export function useLooks(x: Then | null, on = true): { has: boolean; say: string } {
   const { zone, now } = useNow(), first = x && (x.starts ? dayAt(zone, x.starts) : x.allDay), last = x && (x.starts ? dayAt(zone, endOf(x.starts, x.ends) - 1) : x.allDay), gone = !x || over(x, zone, now);
   const { data } = useRoute('day.get', on && !gone && first && last ? { query: { from: first, to: addDays(last < addDays(first, 7) ? last : addDays(first, 7), 1) } } : null, { fresh: 300e3 });
   return !data || !x || gone ? { has: false, say: '' } : looks(data.days.flatMap((d) => d.moments), x, zone, !data.missing.length);
 }
-const over = (x: Then, zone: string, now: number) => x.starts ? endOf(x.starts, x.ends) <= now : !!x.allDay && x.allDay < dayAt(zone, now);
 
 /* ---- who's said what ---- */
-/** First names, this person first: "you", "Tom", and "3 others" after so many. */
-function namesOf(who: Line['marks'], chat: Chat): string[] {
-  const all = [...who].sort((a, b) => Number(b.mine) - Number(a.mine)).map((m) => m.mine ? 'you' : calledIn(chat.people, m.by) ?? m.name.split(' ')[0]!); return all.length > 5 ? [...all.slice(0, 4), count(all.length - 4, 'other')] : all;
-}
-const they = (all: string[], one: string, many: string) => all.length === 1 && all[0] !== 'you' ? `${all[0]}${one}` : `${cap(listOf(all))}${many}`, can = (all: string[]) => `${cap(listOf(all))} can`;
-const said = (...all: (string | false | undefined)[]) => all.filter((x): x is string => !!x).map((x) => /[.!?]$/.test(x) ? x : `${x}.`).join(' ');
 /** This person's own mark, and a way to change part of it: there's one for each person, so the rest of theirs goes with it. */
 function useMine(of: Line): { mine: Mark; put(to: MarkTo): Promise<void> } { return { mine: of.marks.find((m) => m.mine)?.mark ?? {}, put: (to) => mark(of.id, to) }; }
 const tell = (e: unknown) => say(failed(e).message);
@@ -69,20 +54,29 @@ export function Shared({ of, chat }: { of: Line; chat: Chat }) {
   }
 }
 
+const answering = new Set<string>();
+/** Says whether they'll be there, for everyone in the chat to see, or takes back what they'd said; and yes puts it in their own day. */
+export async function answerTo(of: Line, card: Of<'event'>, s: NonNullable<Mark['say']>): Promise<void> {
+  if (answering.has(of.id)) return; answering.add(of.id); const put = (to: MarkTo) => mark(of.id, to);
+  try {
+    const was = of.marks.find((m) => m.mine)?.mark.say, next = was === s ? undefined : s, had = await hadOf(card); await put({ say: next });
+    // (undone, what they've answered since, if they have, stays)
+    if (next === 'yes' && !had) { const c = toMyDay(card, card); say(`You’re in, and “${card.title}” is in your day`, () => { void items.undo(c); void put(({ say: is }) => ({ say: is === 'yes' ? was : is })).catch(tell); }); }
+    // (what they put there goes only if they say so)
+    else if (was === 'yes' && next !== 'maybe' && had?.space === 'me') say(`“${card.title}” is still in your day`, () => { did(`“${card.title}” is out of your day`, items.remove(had.id)); }, 'Take it out');
+  } catch (e) { tell(e); } finally { answering.delete(of.id); }
+}
+/** The time that was chosen, put in their own day. */
+export async function keepTime(card: Of<'times'>): Promise<void> {
+  const o = card.options.find((x) => x.id === card.settled); if (!o) return; const at = { ...o, title: card.title };
+  try { if (await hadOf(at)) say(`“${card.title}” is in your day already`); else did(`“${card.title}” is in your day`, toMyDay(at, { place: card.place })); } catch (e) { tell(e); }
+}
+
 // (what's looked for, to know that it's near, is inside the card: a card's only kept to the screen's width where it's put straight into a message)
 function AnEvent({ of, chat, card }: { of: Line; chat: Chat; card: Of<'event'> }) {
-  const { zone, now, today } = useNow(), [ref, near] = useNear(), look = useLooks(card, near), { mine, put } = useMine(of), [open, set] = useState(false), busy = useRef(false), been = over(card, zone, now), may = of.can.mark && !been, long = (card.notes?.length ?? 0) > 160;
+  const { zone, now, today } = useNow(), [ref, near] = useNear(), look = useLooks(card, near), { mine } = useMine(of), [open, set] = useState(false), been = over(card, zone, now), may = of.can.mark && !been, long = (card.notes?.length ?? 0) > 160;
   const by = (s: Mark['say']) => namesOf(of.marks.filter((m) => m.mark.say === s), chat), yes = by('yes'), maybe = by('maybe'), no = by('no');
-  const answer = async (s: NonNullable<Mark['say']>) => {
-    if (busy.current) return; busy.current = true;
-    try {
-      const was = mine.say, next = was === s ? undefined : s, had = await hadOf(card); await put({ say: next });
-      // (undone, what they've answered since, if they have, stays)
-      if (next === 'yes' && !had) { const c = toMyDay(card, card); say(`You’re in, and “${card.title}” is in your day`, () => { void items.undo(c); void put(({ say: is }) => ({ say: is === 'yes' ? was : is })).catch(tell); }); }
-      // (what they put there goes only if they say so)
-      else if (was === 'yes' && next !== 'maybe' && had?.space === 'me') say(`“${card.title}” is still in your day`, () => { did(`“${card.title}” is out of your day`, items.remove(had.id)); }, 'Take it out');
-    } catch (e) { tell(e); } finally { busy.current = false; }
-  };
+  const answer = (s: NonNullable<Mark['say']>) => answerTo(of, card, s);
   const one = (s: NonNullable<Mark['say']>, label: string) => <Button key={s} pressed={mine.say === s} label={`${label}: ${card.title}`} onClick={() => { void answer(s); }}>{label}</Button>;
   return <TalkCard glyph="day" title={card.title} detail={[whenName(card, zone, today), card.place].filter(Boolean).join('. ')} actions={(may || long) && <>{may && [one('yes', 'I’m in'), one('maybe', 'Maybe'), one('no', 'Can’t')]}{long && <Button onClick={() => set(true)}>Read the rest</Button>}</>}><div ref={ref}><Stack gap={2}>
     {card.notes && <Written quiet>{long ? `${card.notes.slice(0, 140).trimEnd()}…` : card.notes}</Written>}{been ? <Text size={2} tone="mut">That’s been and gone.</Text> : (look.say || look.has) && <Text size={2}>{said(look.has && 'It’s in your day', look.say)}</Text>}
@@ -97,7 +91,7 @@ function Times({ of, chat, card }: { of: Line; chat: Chat; card: Of<'times'> }) 
   // (the words go with it as they are, or they'd be taken off)
   const settle = (to?: string) => { const { settled: _, ...rest } = card; return edit(of.id, { t: of.body?.t ?? '', at: of.body?.at, card: { ...rest, ...(to ? { settled: to } : {}) } }); };
   const choose = async (id: string, when: string, el: Element) => { if (busy) return; const on = stay(el); set(id); try { await settle(id); on(); say(`“${card.title}” is ${inside(when)}`, of.can.edit ? () => { void settle().catch(tell); } : undefined); } catch (e) { tell(e); } finally { set(''); } };
-  const keep = async (el: Element) => { if (busy || !at) return; const on = stay(el); set('keep'); try { if (await hadOf(at)) say(`“${card.title}” is in your day already`); else did(`“${card.title}” is in your day`, toMyDay(at, { place: card.place })); on(); } catch (e) { tell(e); } finally { set(''); } };
+  const keep = async (el: Element) => { if (busy || !at) return; const on = stay(el); set('keep'); await keepTime(card); on(); set(''); };
   if (at) { const all = who(at.id), been = over(at, zone, now); return <TalkCard glyph="day" title={card.title} detail={[whenName(at, zone, today), card.place].filter(Boolean).join('. ')} actions={!been && !look.has && <Button label={`Put it in my day: ${card.title}`} onClick={(e) => { void keep(e.currentTarget); }}>Put it in my day</Button>}><div ref={ref}>
     <Text size={2} live>{said(been ? 'That’s been and gone' : 'This is the time that was chosen', all.length > 0 && can(all), look.has && 'It’s in your day', look.say)}</Text></div></TalkCard>; }
   return <TalkCard glyph="clock" title={card.title} detail={[card.place, of.can.mark ? 'Tick each time you can make' : undefined].filter(Boolean).join('. ')}><div ref={ref}><Rows>{card.options.map((o) => <ATime key={o.id} of={o} title={card.title} near={near} who={who(o.id)} on={on(o.id)}

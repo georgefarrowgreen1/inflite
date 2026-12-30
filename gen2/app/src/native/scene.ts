@@ -2,7 +2,7 @@
 // where they are, so with no forecast, or one that's too old to be true, there's no valley at all. Pure: the hook that finds it is in ./here.ts.
 import type { View as DayOf } from '../parts/days.ts';
 import { moonAt, type Fcast, type Hour } from '../parts/sky.ts';
-import { HOUR, addDays, dayAt, timeAt } from '../parts/words.ts';
+import { HOUR, addDays, dayAt, daysFrom, timeAt } from '../parts/words.ts';
 import type { Scene, Sky, View } from './paper.ts';
 
 /** What's known of the weather somewhere on a day, however it was come by. */
@@ -43,6 +43,19 @@ const PLAIN = { cloud: .5, rain: 0, snow: 0, see: 30, wind: 0 };
 export function weekOf(from: string, days: DayOf[]): Sky[] | undefined {
   const all = Array.from({ length: 7 }, (_, i) => worstOf(days.find((d) => d.date === addDays(from, i)))), some = all.filter((x) => x !== null); if (!some.length) return undefined;
   const temp = two(some.reduce((n, x) => n + x.temp, 0) / some.length); return all.map((x) => x ?? { at: 13, ...PLAIN, temp });
+}
+
+/** A day's sky from its morning to its night, a few hours of it, for a picture of all of that day at once. With only the whole day known it's that, all through. */
+export function throughOf(d: Pick<DayOf, 'date' | 'zone' | 'weather'>): Sky[] {
+  const w = d.weather; if (!w) return []; const its = w.hours.filter((h) => { const n = Number(timeAt(d.zone, h.at).slice(0, 2)); return dayAt(d.zone, h.at) === d.date && n >= 6 && n <= 22 && n % 2 === 0; }); if (its.length > 1) return its.map((h) => skyOf(h, hourOf(timeAt(d.zone, h.at))));
+  return w.day ? [allDay(w.day, 13)] : [];
+}
+/** A whole day said in one, as the sky it is at midday. */
+const allDay = ({ sky, high, mm = 1, wind = 0 }: { sky: Hour['sky']; high: number; mm?: number; wind?: number }, at: number): Sky => { const wet = sky === 'rain' || sky === 'snow' || sky === 'storm'; return skyOf({ time: '13:00', at: '', temp: high, sky, label: '', rain: wet, mm: wet ? Math.max(.4, mm / 6) : 0, chance: 0, wind }, at); };
+/** All that's forecast from this hour on, as hours after today's midnight: each hour there is, and past those the middle of each day. So a day that's pressed is what's behind the page, at 24 hours a day and thirteen. */
+export function onwards(f: Fcast, now: number): Sky[] {
+  const today = dayAt(f.zone, now), after = (at: string) => daysFrom(today, dayAt(f.zone, at)) * 24 + hourOf(timeAt(f.zone, at)), hours = f.hours.filter((h) => Date.parse(h.at) + HOUR > now).map((h) => skyOf(h, after(h.at))), last = hours.at(-1)?.at ?? 0;
+  return [...hours, ...f.days.map((d) => allDay(d, daysFrom(today, d.date) * 24 + 13)).filter((s) => s.at > last)];
 }
 
 /** The valley from `view`, as it is there now, or as it's forecast to be `when` that is. Undefined when it isn't known. */

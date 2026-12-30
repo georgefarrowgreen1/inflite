@@ -45,9 +45,10 @@ struct FieldPartView: View {
   }
 
   private var sends: String? { part.busy == true ? nil : Typed.sends(typed) }
-  private var round: CGFloat { isAsk ? 46 : 38 }
+  private var round: CGFloat { isAsk ? 46 : 42 }
+  private var edge: CGFloat { isAsk ? 8 : 5 }
   /// As tall as it is with one line in it.
-  private var tall: CGFloat { round + 12 }
+  private var tall: CGFloat { round + edge * 2 }
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 0) {
@@ -93,7 +94,7 @@ struct FieldPartView: View {
   private var button: some View {
     Button(action: send) {
       ZStack {
-        Circle().fill(sends == nil ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(Glow.accent))
+        Circle().fill(sends == nil ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(Glow.go))
         if part.busy == true && !isAsk {
           ProgressView()
         } else {
@@ -104,7 +105,7 @@ struct FieldPartView: View {
       .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       .frame(width: round, height: round)
       .animation(still ? nil : Animation.small, value: sends == nil)
-      .padding(6)
+      .padding(edge)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.9))

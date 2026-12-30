@@ -8,7 +8,7 @@ struct ReadPartView: View {
   var body: some View {
     switch part.what {
     case .head(let p): HeadPartView(part: p)
-    case .input(let p): InputPartView(part: p, id: part.id)
+    case .input(let p): if p.said != nil { SaidPartView(part: p, id: part.id) } else { InputPartView(part: p, id: part.id) }
     case .pick(let p): PickPartView(part: p, id: part.id)
     case .slide(let p): SlidePartView(part: p, id: part.id)
     case .note(let p): NotePartView(part: p)
@@ -43,7 +43,7 @@ extension EnvironmentValues {
   /// The field that’s to be typed in at once.
   @Entry var focusOn: String? = nil
   /// It’s in what’s open over a page.
-  @Entry var isInSheet: Bool = false
+  @Entry var isOver: Bool = false
 }
 
 /// Parts of a card or a sheet, one under the other. Their ids are only the page’s to know.
@@ -52,7 +52,7 @@ struct PartStack: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      ForEach(parts) { part in PartView(part) }
+      PartsLaid(parts: parts)
     }
   }
 }
@@ -83,8 +83,8 @@ private struct HeadPartView: View {
       Spacer(minLength: 0)
       ForEach(part.acts ?? []) { act in SmallAct(act: act) }
     }
-    .padding(.horizontal, onCard ? 0 : 6)
-    .padding(.top, onCard ? 0 : 14)
+    .padding(.horizontal, onCard ? 0 : 4)
+    .padding(.top, onCard ? 0 : 16)
   }
 
   private var title: some View {
@@ -184,37 +184,6 @@ struct RunsText: View {
 
 // MARK: - Typing
 
-/// A field with its name over it, and what’s wrong or worth knowing under it.
-private struct Labelled<Inside: View>: View {
-  let label: String
-  var hint: String?
-  var error: String?
-  var off: Bool?
-  @ViewBuilder let inside: () -> Inside
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      if !label.isEmpty { Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).padding(.horizontal, 4).accessibilityHidden(true) }
-      inside().opacity(off == true ? 0.5 : 1).disabled(off == true)
-      if let error { Text(error).font(.footnote).foregroundStyle(Look.bad).padding(.horizontal, 4) } else if let hint { Text(hint).font(.footnote).foregroundStyle(Ink.soft).padding(.horizontal, 4) }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .fixedSize(horizontal: false, vertical: true)
-  }
-}
-
-struct Boxed: ViewModifier {
-  var isBad = false
-  @Environment(\.onCard) private var onCard
-
-  func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous), row = content.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-    Group { if onCard { row.background(Ink.fill, in: shape) } else { row.card(16) } }
-      .overlay { if isBad { shape.strokeBorder(Look.bad, lineWidth: 1.5) } }
-      .contentShape(shape)
-  }
-}
-
 private struct InputPartView: View {
   let part: InputPart
   let id: String
@@ -224,13 +193,13 @@ private struct InputPartView: View {
   @FocusState private var isIn: Bool
   @EnvironmentObject private var native: Native
   @Environment(\.focusOn) private var focusOn
-  @Environment(\.isInSheet) private var isInSheet
+  @Environment(\.isOver) private var isOver
 
   private var isLong: Bool { part.kind == "long" }
   private var isDate: Bool { ["date", "time", "datetime-local"].contains(part.kind) }
 
   var body: some View {
-    Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off) {
+    Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off, fills: !isDate && part.kind != "color") {
       if part.kind == "color" {
         ColourField(part: part) { native.press(id, value: $0) }
       } else if isDate {
@@ -251,8 +220,9 @@ private struct InputPartView: View {
         .padding(.vertical, 12)
         .accessibilityLabel(part.label)
       if let after = part.after { Text(after).foregroundStyle(Ink.soft) }
+      if part.kind == "search" { clear }
     }
-    .modifier(Boxed(isBad: part.error != nil))
+    .modifier(Boxed(isBad: part.error != nil, isIn: isIn))
     .onTapGesture { isIn = true }
     .onAppear {
       guard !began else { return }
@@ -263,9 +233,17 @@ private struct InputPartView: View {
     .onChange(of: focusOn) { _, now in if now == id { isIn = true } }
     .onChange(of: part.value) { _, now in if let says = echo.came(now, over: typed) { typed = says } }
     .onChange(of: typed) { was, now in tell(was, now) }
-    .onChange(of: isIn) { _, now in if !now, isInSheet == (native.over != nil) { native.press("\(id):out") } }
+    .onChange(of: isIn) { _, now in if !now, isOver == (native.over != nil) { native.press("\(id):out") } }
   }
 
+  @ViewBuilder private var clear: some View {
+    if typed.isEmpty { Glyph("search", size: 19).foregroundStyle(Ink.soft).accessibilityHidden(true) } else {
+      Button { typed = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.soft).frame(width: Look.tap, height: Look.tap).contentShape(Rectangle()) }
+        .buttonStyle(.plain)
+        .padding(.trailing, -12)
+        .accessibilityLabel("Clear")
+    }
+  }
   @ViewBuilder private var field: some View {
     let hint = Text(part.holds ?? "").foregroundStyle(Ink.soft)
     if part.kind == "password" {
@@ -328,29 +306,38 @@ private struct InputPartView: View {
 private struct DateField: View {
   let part: InputPart
   let tell: (String) -> Void
+  @Environment(\.inRows) private var inRows
 
   private var date: Date? { WrittenDate.read(part.value, part.kind) }
   private var shown: DatePickerComponents { part.kind == "date" ? .date : part.kind == "time" ? .hourAndMinute : [.date, .hourAndMinute] }
-  private var range: ClosedRange<Date> { (part.min.flatMap { WrittenDate.read($0, part.kind) } ?? .distantPast)...max(part.min.flatMap { WrittenDate.read($0, part.kind) } ?? .distantPast, part.max.flatMap { WrittenDate.read($0, part.kind) } ?? .distantFuture) }
+  private var range: ClosedRange<Date> {
+    let from = part.min.flatMap { WrittenDate.read($0, part.kind) } ?? .distantPast, to = part.max.flatMap { WrittenDate.read($0, part.kind) } ?? .distantFuture
+    return from...max(from, to)
+  }
 
   var body: some View {
-    HStack {
+    HStack(spacing: 2) {
       if let date {
         DatePicker(part.label, selection: Binding(get: { date }, set: { tell(WrittenDate.write($0, part.kind)) }), in: range, displayedComponents: shown)
           .labelsHidden()
           .tint(Glow.words)
-        Spacer(minLength: 8)
-        Button { tell("") } label: { Glyph("close", size: 16).foregroundStyle(Ink.soft).frame(width: Look.tap, height: Look.tap).contentShape(Rectangle()) }
+          // (as everything else says a time: 24 hours of them)
+          .environment(\.locale, Locale(identifier: "en_GB"))
+        if !inRows { Spacer(minLength: 8) }
+        Button { tell("") } label: { Glyph("close", size: 14).foregroundStyle(Ink.soft).frame(width: 36, height: Look.tap).contentShape(Rectangle()) }
           .buttonStyle(Pressing())
+          .padding(.trailing, -12)
           .accessibilityLabel("Clear \(part.label)")
       } else {
         Button { tell(WrittenDate.write(Date(), part.kind)) } label: {
-          HStack {
+          HStack(spacing: 8) {
             Text(part.kind == "time" ? "Choose a time" : "Choose a day").foregroundStyle(Glow.words)
-            Spacer(minLength: 8)
-            Glyph(part.kind == "time" ? "clock" : "day", size: 18).foregroundStyle(Ink.soft)
+            if !inRows {
+              Spacer(minLength: 8)
+              Glyph(part.kind == "time" ? "clock" : "day", size: 18).foregroundStyle(Ink.soft)
+            }
           }
-          .frame(minHeight: 50)
+          .frame(minHeight: Look.tap)
           .contentShape(Rectangle())
         }
         .buttonStyle(Pressing(small: 0.985))
@@ -361,29 +348,46 @@ private struct DateField: View {
   }
 }
 
+/// One of some: side by side where there’s only two or three, and Apple’s own menu where there’s more.
 private struct PickPartView: View {
   let part: PickPart
   let id: String
+  @State private var mine: String?
   @EnvironmentObject private var native: Native
+  @Environment(\.inRows) private var inRows
+  @Environment(\.dynamicTypeSize) private var type
+
+  private var on: String { mine ?? part.on }
+  private var items: [ChoosePart.Item] { part.items.map { .init(id: $0.id, label: $0.label) } }
 
   var body: some View {
     Labelled(label: part.label, hint: part.hint, error: part.error, off: part.off) {
-      Menu {
-        Picker(part.label, selection: Binding(get: { part.on }, set: { native.press(id, value: $0) })) {
-          ForEach(part.items) { item in Text(item.label).tag(item.id) }
+      if part.isFew, !inRows, !type.isAccessibilitySize {
+        Segments(label: part.label, items: items, on: on) { chose($0) }
+      } else {
+        ChoiceMenu(label: part.label, items: items, on: on) { chose($0) } shown: { words in
+          if inRows { ChosenWords(words: words).frame(minHeight: Look.tap).contentShape(Rectangle()) } else {
+            HStack {
+              Text(words).foregroundStyle(Ink.main).multilineTextAlignment(.leading)
+              Spacer(minLength: 8)
+              Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
+            }
+            .modifier(Boxed(isBad: part.error != nil))
+          }
         }
-        .pickerStyle(.inline)
-      } label: {
-        HStack {
-          Text(part.items.first { $0.id == part.on }?.label ?? "Choose").foregroundStyle(Ink.main).multilineTextAlignment(.leading)
-          Spacer(minLength: 8)
-          Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
-        }
-        .modifier(Boxed(isBad: part.error != nil))
       }
-      .accessibilityLabel(part.label)
-      .accessibilityValue(part.items.first { $0.id == part.on }?.label ?? "Nothing chosen")
     }
+    .onChange(of: part.on) { _, _ in mine = nil }
+    .task(id: mine) {
+      guard mine != nil else { return }
+      try? await Task.sleep(nanoseconds: 4_000_000_000)
+      if !Task.isCancelled { mine = nil }
+    }
+  }
+
+  private func chose(_ to: String) {
+    mine = to
+    native.press(id, value: to)
   }
 }
 
@@ -393,11 +397,13 @@ private struct ColourField: View {
   let tell: (String) -> Void
   @State private var mine: Color?
   @State private var telling: Task<Void, Never>?
+  @Environment(\.inRows) private var inRows
 
   var body: some View {
     ColorPicker(selection: Binding(get: { mine ?? Color(uiColor: Self.colour(part.value)) }, set: { chose($0) }), supportsOpacity: false) {
-      Text(part.value.uppercased()).font(.body).monospaced().foregroundStyle(Ink.soft)
+      if !inRows { Text(part.value.uppercased()).font(.body).monospaced().foregroundStyle(Ink.soft) }
     }
+    .fixedSize(horizontal: inRows, vertical: false)
     .padding(.vertical, 8)
     .modifier(Boxed())
     .accessibilityLabel(part.label)
@@ -439,7 +445,7 @@ private struct SlidePartView: View {
           .tint(Glow.gold)
           .accessibilityLabel(part.label)
           .accessibilityValue(part.says ?? "")
-        if let says = part.says { Text(says).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.main) }
+        if let says = part.says { Text(says).font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.main).contentTransition(.numericText()).frame(minWidth: 44, alignment: .trailing) }
       }
       .modifier(Boxed())
     }
@@ -455,37 +461,50 @@ private struct SlidePartView: View {
 
 // MARK: - What’s said, waited for or copied
 
+/// Quiet, unless something’s wrong.
 private struct NotePartView: View {
   let part: NotePart
+  @Environment(\.paperLook) private var look
+  @Environment(\.onCard) private var onCard
+
+  private var isBad: Bool { part.bad == true }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    let words = VStack(alignment: .leading, spacing: 10) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
-        Image(systemName: part.bad == true ? "exclamationmark.triangle.fill" : "info.circle.fill").foregroundStyle(part.bad == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Glow.words)).accessibilityHidden(true)
-        Text(part.text).foregroundStyle(Ink.main).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: isBad ? "exclamationmark.circle.fill" : "info.circle").foregroundStyle(isBad ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.soft)).accessibilityHidden(true)
+        Text(part.text).foregroundStyle(isBad ? Ink.main : Ink.soft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
       }
+      .font(.subheadline)
       if let acts = part.acts, !acts.isEmpty { ActsRow(acts: acts) }
     }
-    .padding(Room.card)
-    .card()
+    .padding(.horizontal, Room.card)
+    .padding(.vertical, 14)
+    if look == .full && !onCard { words.card() } else { words.background { shape.fill(isBad ? AnyShapeStyle(Look.bad.opacity(0.1)) : AnyShapeStyle(Ink.fill)) } }
   }
 }
 
+/// Nothing here yet: one glyph, what it’s for, and the one thing to do about it.
 private struct NonePartView: View {
   let part: NonePart
+  @Environment(\.paperLook) private var look
+  @Environment(\.onCard) private var onCard
 
   var body: some View {
-    VStack(spacing: 8) {
+    let words = VStack(spacing: 6) {
+      if let glyph = part.glyph {
+        Glyph(glyph, size: 34).foregroundStyle(Glow.words).frame(width: 84, height: 84).background(Ink.fill, in: Circle()).padding(.bottom, 12).accessibilityHidden(true)
+      }
       Text(part.title).font(.title3.weight(.bold)).foregroundStyle(Ink.main)
       if let text = part.text { Text(text).font(.subheadline).foregroundStyle(Ink.soft) }
-      if let acts = part.acts, !acts.isEmpty { ActsRow(acts: acts).padding(.top, 8) }
+      if let acts = part.acts, !acts.isEmpty { ActsRow(acts: acts).frame(maxWidth: 320).padding(.top, 16) }
     }
     .multilineTextAlignment(.center)
     .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: .infinity)
     .padding(.horizontal, Room.card)
-    .padding(.vertical, 26)
-    .card()
+    if look == .full && !onCard { words.padding(.vertical, 26).card() } else { words.padding(.vertical, onCard ? 14 : part.glyph == nil ? 26 : 56) }
   }
 }
 
@@ -540,23 +559,13 @@ private struct FoldPartView: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    let all = VStack(alignment: .leading, spacing: 12) {
-      Button { native.press(part.press) } label: {
-        HStack {
-          Text(part.label).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
-          Spacer(minLength: 12)
-          Glyph("down", size: 18).rotationEffect(.degrees(part.open ? 180 : 0))
-        }
-        .foregroundStyle(Ink.main)
-        .frame(minHeight: Look.tap)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(Pressing(small: 0.985))
-      .accessibilityValue(part.open ? "Open" : "Closed")
-      if part.open { PartStack(parts: part.parts) }
+    let all = VStack(alignment: .leading, spacing: 0) {
+      FoldRow(label: part.label, isOpen: part.open) { native.press(part.press) }
+        .padding(.horizontal, onCard ? -Room.card : 0)
+      if part.open { PartStack(parts: part.parts).padding(.horizontal, onCard ? 0 : Room.card).padding(.bottom, onCard ? 0 : Room.card).padding(.top, 2) }
     }
     .animation(still ? nil : Animation.small, value: part.open)
-    if onCard { all } else { all.padding(.horizontal, Room.card).padding(.vertical, 6).card() }
+    if onCard { all } else { all.clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).card() }
   }
 }
 
@@ -588,7 +597,7 @@ private struct ImagePartView: View {
     Color.clear
       .aspectRatio(CGFloat(min(6, max(0.3, part.shape))), contentMode: .fit)
       .overlay { Picture(part.pic) }
-      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
       .accessibilityElement()
       .accessibilityLabel(part.says)
       .accessibilityHidden(part.says.isEmpty)

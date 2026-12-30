@@ -5,99 +5,347 @@
   "look": "full",
   "scene": {
     "view": "shore",
-    "now": {"at": 12.4, "cloud": 0.47, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 12.8, "temp": 14.1},
+    "now": {
+      "at": 12.4,
+      "cloud": 0.47,
+      "rain": 0.0,
+      "snow": 0,
+      "see": 25.0,
+      "wind": 12.8,
+      "temp": 14.1
+    },
     "month": 9.45,
     "up": 7.5,
     "down": 18.1,
     "moon": 0.72,
     "ground": 0,
     "hours": [
-      {"at": 0, "cloud": 0.2, "rain": 0, "snow": 0, "see": 14.0, "wind": 4, "temp": 6},
-      {"at": 1, "cloud": 0.225, "rain": 0.0, "snow": 0, "see": 11.93, "wind": 3.83, "temp": 5.8},
-      {"at": 2, "cloud": 0.25, "rain": 0.0, "snow": 0, "see": 9.87, "wind": 3.67, "temp": 5.7},
-      {"at": 3, "cloud": 0.275, "rain": 0.0, "snow": 0, "see": 7.8, "wind": 3.5, "temp": 5.5},
-      {"at": 4, "cloud": 0.3, "rain": 0.0, "snow": 0, "see": 5.73, "wind": 3.33, "temp": 5.3},
-      {"at": 5, "cloud": 0.325, "rain": 0.0, "snow": 0, "see": 3.67, "wind": 3.17, "temp": 5.2},
-      {"at": 6, "cloud": 0.35, "rain": 0, "snow": 0, "see": 1.6, "wind": 3, "temp": 5},
-      {"at": 7, "cloud": 0.333, "rain": 0.0, "snow": 0, "see": 4.07, "wind": 4.0, "temp": 6.3},
-      {"at": 8, "cloud": 0.317, "rain": 0.0, "snow": 0, "see": 6.53, "wind": 5.0, "temp": 7.7},
-      {"at": 9, "cloud": 0.3, "rain": 0, "snow": 0, "see": 9.0, "wind": 6, "temp": 9},
-      {"at": 10, "cloud": 0.35, "rain": 0.0, "snow": 0, "see": 14.33, "wind": 8.0, "temp": 10.7},
-      {"at": 11, "cloud": 0.4, "rain": 0.0, "snow": 0, "see": 19.67, "wind": 10.0, "temp": 12.3},
-      {"at": 12, "cloud": 0.45, "rain": 0, "snow": 0, "see": 25, "wind": 12, "temp": 14},
-      {"at": 13, "cloud": 0.5, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 14.0, "temp": 14.3},
-      {"at": 14, "cloud": 0.55, "rain": 0.0, "snow": 0, "see": 25.0, "wind": 16.0, "temp": 14.7},
-      {"at": 15, "cloud": 0.6, "rain": 0, "snow": 0, "see": 25, "wind": 18, "temp": 15},
-      {"at": 16, "cloud": 0.64, "rain": 0.0, "snow": 0, "see": 24.0, "wind": 17.33, "temp": 14.0},
-      {"at": 17, "cloud": 0.68, "rain": 0.0, "snow": 0, "see": 23.0, "wind": 16.67, "temp": 13.0},
-      {"at": 18, "cloud": 0.72, "rain": 0, "snow": 0, "see": 22, "wind": 16, "temp": 12},
-      {"at": 19, "cloud": 0.58, "rain": 0.0, "snow": 0, "see": 21.33, "wind": 13.67, "temp": 11.0},
-      {"at": 20, "cloud": 0.44, "rain": 0.0, "snow": 0, "see": 20.67, "wind": 11.33, "temp": 10.0},
-      {"at": 21, "cloud": 0.3, "rain": 0, "snow": 0, "see": 20, "wind": 9, "temp": 9},
-      {"at": 22, "cloud": 0.25, "rain": 0.0, "snow": 0, "see": 18.0, "wind": 7.67, "temp": 8.3},
-      {"at": 23, "cloud": 0.2, "rain": 0.0, "snow": 0, "see": 16.0, "wind": 6.33, "temp": 7.7},
-      {"at": 24, "cloud": 0.15, "rain": 0, "snow": 0, "see": 14, "wind": 5, "temp": 7}
+      {
+        "at": 0,
+        "cloud": 0.2,
+        "rain": 0,
+        "snow": 0,
+        "see": 14.0,
+        "wind": 4,
+        "temp": 6
+      },
+      {
+        "at": 1,
+        "cloud": 0.225,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 11.93,
+        "wind": 3.83,
+        "temp": 5.8
+      },
+      {
+        "at": 2,
+        "cloud": 0.25,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 9.87,
+        "wind": 3.67,
+        "temp": 5.7
+      },
+      {
+        "at": 3,
+        "cloud": 0.275,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 7.8,
+        "wind": 3.5,
+        "temp": 5.5
+      },
+      {
+        "at": 4,
+        "cloud": 0.3,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 5.73,
+        "wind": 3.33,
+        "temp": 5.3
+      },
+      {
+        "at": 5,
+        "cloud": 0.325,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 3.67,
+        "wind": 3.17,
+        "temp": 5.2
+      },
+      {
+        "at": 6,
+        "cloud": 0.35,
+        "rain": 0,
+        "snow": 0,
+        "see": 1.6,
+        "wind": 3,
+        "temp": 5
+      },
+      {
+        "at": 7,
+        "cloud": 0.333,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 4.07,
+        "wind": 4.0,
+        "temp": 6.3
+      },
+      {
+        "at": 8,
+        "cloud": 0.317,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 6.53,
+        "wind": 5.0,
+        "temp": 7.7
+      },
+      {
+        "at": 9,
+        "cloud": 0.3,
+        "rain": 0,
+        "snow": 0,
+        "see": 9.0,
+        "wind": 6,
+        "temp": 9
+      },
+      {
+        "at": 10,
+        "cloud": 0.35,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 14.33,
+        "wind": 8.0,
+        "temp": 10.7
+      },
+      {
+        "at": 11,
+        "cloud": 0.4,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 19.67,
+        "wind": 10.0,
+        "temp": 12.3
+      },
+      {
+        "at": 12,
+        "cloud": 0.45,
+        "rain": 0,
+        "snow": 0,
+        "see": 25,
+        "wind": 12,
+        "temp": 14
+      },
+      {
+        "at": 13,
+        "cloud": 0.5,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 25.0,
+        "wind": 14.0,
+        "temp": 14.3
+      },
+      {
+        "at": 14,
+        "cloud": 0.55,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 25.0,
+        "wind": 16.0,
+        "temp": 14.7
+      },
+      {
+        "at": 15,
+        "cloud": 0.6,
+        "rain": 0,
+        "snow": 0,
+        "see": 25,
+        "wind": 18,
+        "temp": 15
+      },
+      {
+        "at": 16,
+        "cloud": 0.64,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 24.0,
+        "wind": 17.33,
+        "temp": 14.0
+      },
+      {
+        "at": 17,
+        "cloud": 0.68,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 23.0,
+        "wind": 16.67,
+        "temp": 13.0
+      },
+      {
+        "at": 18,
+        "cloud": 0.72,
+        "rain": 0,
+        "snow": 0,
+        "see": 22,
+        "wind": 16,
+        "temp": 12
+      },
+      {
+        "at": 19,
+        "cloud": 0.58,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 21.33,
+        "wind": 13.67,
+        "temp": 11.0
+      },
+      {
+        "at": 20,
+        "cloud": 0.44,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 20.67,
+        "wind": 11.33,
+        "temp": 10.0
+      },
+      {
+        "at": 21,
+        "cloud": 0.3,
+        "rain": 0,
+        "snow": 0,
+        "see": 20,
+        "wind": 9,
+        "temp": 9
+      },
+      {
+        "at": 22,
+        "cloud": 0.25,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 18.0,
+        "wind": 7.67,
+        "temp": 8.3
+      },
+      {
+        "at": 23,
+        "cloud": 0.2,
+        "rain": 0.0,
+        "snow": 0,
+        "see": 16.0,
+        "wind": 6.33,
+        "temp": 7.7
+      },
+      {
+        "at": 24,
+        "cloud": 0.15,
+        "rain": 0,
+        "snow": 0,
+        "see": 14,
+        "wind": 5,
+        "temp": 7
+      }
     ]
   },
   "acts": [
     {
       "id": "add",
       "label": "Add",
-      "glyph": "plus",
-      "acts": [
-        {"id": "add:event", "label": "Event", "glyph": "calendar"},
-        {"id": "add:todo", "label": "To-do", "glyph": "check"},
-        {"id": "add:note", "label": "Note", "glyph": "note"},
-        {"id": "add:list", "label": "List", "glyph": "list"},
-        {"id": "add:files", "label": "File or scan", "glyph": "file"},
-        {"id": "add:route", "label": "Route", "glyph": "route"},
-        {"id": "add:trip", "label": "Trip", "glyph": "trip"}
-      ]
+      "glyph": "plus"
     },
-    {"id": "settings", "label": "Settings", "glyph": "gear", "href": "/settings"}
+    {
+      "id": "settings",
+      "label": "Settings",
+      "glyph": "gear",
+      "href": "/settings"
+    }
   ],
   "parts": [
     {
       "id": "arc",
       "k": "arc",
       "items": [
-        {"id": "e4", "at": 7, "time": "07:00", "title": "Morning swim", "detail": "Done", "glyph": "waves", "href": "/item/made-up-4"},
+        {
+          "id": "e4",
+          "at": 7,
+          "time": "07:00",
+          "title": "Morning swim",
+          "detail": "Done",
+          "glyph": "waves",
+          "href": "/item/made-up-4"
+        },
         {
           "id": "e0",
           "at": 13,
           "time": "13:00",
           "title": "Lunch with Priya",
           "detail": "The Heron, 15 minutes away",
-          "face": {"id": "p_priya", "name": "Priya Shah"},
+          "face": {
+            "id": "p_priya",
+            "name": "Priya Shah"
+          },
           "href": "/item/made-up-5"
         },
-        {"id": "e1", "at": 15, "time": "15:00", "title": "Review the plans", "detail": "With Sam", "glyph": "people", "href": "/item/made-up-1"},
-        {"id": "e2", "at": 16.5, "time": "16:30", "title": "Collect the wheel", "detail": "Northside Cycles", "glyph": "bike", "href": "/item/made-up-2"},
-        {"id": "e3", "at": 19.5, "time": "19:30", "title": "Dinner", "detail": "At home", "glyph": "home", "href": "/item/made-up-3"}
+        {
+          "id": "e1",
+          "at": 15,
+          "time": "15:00",
+          "title": "Review the plans",
+          "detail": "With Sam",
+          "glyph": "people",
+          "href": "/item/made-up-1"
+        },
+        {
+          "id": "e2",
+          "at": 16.5,
+          "time": "16:30",
+          "title": "Collect the wheel",
+          "detail": "Northside Cycles",
+          "glyph": "bike",
+          "href": "/item/made-up-2"
+        },
+        {
+          "id": "e3",
+          "at": 19.5,
+          "time": "19:30",
+          "title": "Dinner",
+          "detail": "At home",
+          "glyph": "home",
+          "href": "/item/made-up-3"
+        }
       ]
     },
     {
-      "id": "next",
+      "id": "after",
       "k": "list",
-      "rows": [{"id": "e0", "title": "Lunch with Priya", "detail": "The Heron, 15 minutes away", "end": "13:00", "face": {"id": "p_priya", "name": "Priya Shah"}, "href": "/item/made-up-5"}]
+      "rows": [
+        {
+          "id": "after",
+          "title": "That’s the day",
+          "detail": "Tomorrow starts at 10:00",
+          "glyph": "moon",
+          "href": "/day/2030-10-16"
+        }
+      ]
     },
     {
       "id": "now",
       "k": "acts",
-      "acts": [{"id": "now:way", "label": "Directions", "kind": "go"}, {"id": "now:message", "label": "Message Priya", "href": "/people/chat/p_priya"}]
-    },
-    {
-      "id": "later",
-      "k": "list",
-      "title": "Later today",
-      "rows": [
-        {"id": "e1", "title": "Review the plans", "detail": "With Sam", "end": "15:00", "glyph": "people", "href": "/item/made-up-1"},
-        {"id": "e2", "title": "Collect the wheel", "detail": "Northside Cycles", "end": "16:30", "glyph": "bike", "href": "/item/made-up-2"},
-        {"id": "e3", "title": "Dinner", "detail": "At home", "end": "19:30", "glyph": "home", "href": "/item/made-up-3"}
+      "acts": [
+        {
+          "id": "now:way",
+          "label": "Directions",
+          "kind": "go"
+        },
+        {
+          "id": "now:message",
+          "label": "Message Priya",
+          "href": "/people/chat/p_priya"
+        }
       ]
     },
     {
-      "id": "todo",
+      "id": "to-do",
       "k": "list",
       "title": "2 to do",
       "rows": [
@@ -106,38 +354,151 @@
           "title": "Call the builder",
           "detail": "Since Monday",
           "tone": "late",
-          "tick": {"id": "tick:t1", "on": false},
-          "right": {"id": "done:t1", "label": "Done", "kind": "go", "glyph": "check"},
-          "left": {"id": "later:t1", "label": "Tomorrow", "glyph": "clock"}
+          "tick": {
+            "id": "tick:t1",
+            "on": false
+          },
+          "right": {
+            "id": "done:t1",
+            "label": "Done",
+            "glyph": "check"
+          },
+          "left": {
+            "id": "later:t1",
+            "label": "Tomorrow",
+            "glyph": "clock"
+          }
         },
         {
           "id": "t2",
           "title": "Water the tomatoes",
-          "tick": {"id": "tick:t2", "on": false},
-          "right": {"id": "done:t2", "label": "Done", "kind": "go", "glyph": "check"},
-          "left": {"id": "later:t2", "label": "Tomorrow", "glyph": "clock"}
+          "tick": {
+            "id": "tick:t2",
+            "on": false
+          },
+          "right": {
+            "id": "done:t2",
+            "label": "Done",
+            "glyph": "check"
+          },
+          "left": {
+            "id": "later:t2",
+            "label": "Tomorrow",
+            "glyph": "clock"
+          }
         },
-        {"id": "t3", "title": "Post the parcel", "tick": {"id": "tick:t3", "on": true}}
-      ],
-      "end": {"id": "todo:add", "label": "Add something to do", "glyph": "plus"}
+        {
+          "id": "t3",
+          "title": "Post the parcel",
+          "tick": {
+            "id": "tick:t3",
+            "on": true
+          }
+        }
+      ]
     },
-    {"id": "sky", "k": "list", "rows": [{"id": "sky", "title": "Dry until this evening", "detail": "High 15°.", "glyph": "part", "end": "14°", "href": "/weather"}]},
+    {
+      "id": "sky",
+      "k": "list",
+      "rows": [
+        {
+          "id": "sky",
+          "title": "Dry until this evening",
+          "detail": "High 15°.",
+          "glyph": "part",
+          "end": "14°",
+          "href": "/weather"
+        }
+      ]
+    },
     {
       "id": "hours",
       "k": "hours",
       "items": [
-        {"at": 12, "time": "12:00", "glyph": "part", "says": "Partly cloudy", "temp": "14°"},
-        {"at": 13, "time": "13:00", "glyph": "part", "says": "Partly cloudy", "temp": "14°"},
-        {"at": 14, "time": "14:00", "glyph": "part", "says": "Partly cloudy", "temp": "15°"},
-        {"at": 15, "time": "15:00", "glyph": "part", "says": "Partly cloudy", "temp": "15°"},
-        {"at": 16, "time": "16:00", "glyph": "part", "says": "Partly cloudy", "temp": "14°"},
-        {"at": 17, "time": "17:00", "glyph": "part", "says": "Partly cloudy", "temp": "13°"},
-        {"at": 18, "time": "18:00", "glyph": "part", "says": "Partly cloudy", "temp": "12°"},
-        {"at": 19, "time": "19:00", "glyph": "moon", "says": "Clear", "temp": "11°"},
-        {"at": 20, "time": "20:00", "glyph": "moon", "says": "Clear", "temp": "10°"},
-        {"at": 21, "time": "21:00", "glyph": "moon", "says": "Clear", "temp": "9°"},
-        {"at": 22, "time": "22:00", "glyph": "moon", "says": "Clear", "temp": "8°"},
-        {"at": 23, "time": "23:00", "glyph": "moon", "says": "Clear", "temp": "8°"}
+        {
+          "at": 12,
+          "time": "12:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "14°"
+        },
+        {
+          "at": 13,
+          "time": "13:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "14°"
+        },
+        {
+          "at": 14,
+          "time": "14:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "15°"
+        },
+        {
+          "at": 15,
+          "time": "15:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "15°"
+        },
+        {
+          "at": 16,
+          "time": "16:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "14°"
+        },
+        {
+          "at": 17,
+          "time": "17:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "13°"
+        },
+        {
+          "at": 18,
+          "time": "18:00",
+          "glyph": "part",
+          "says": "Partly cloudy",
+          "temp": "12°"
+        },
+        {
+          "at": 19,
+          "time": "19:00",
+          "glyph": "moon",
+          "says": "Clear",
+          "temp": "11°"
+        },
+        {
+          "at": 20,
+          "time": "20:00",
+          "glyph": "moon",
+          "says": "Clear",
+          "temp": "10°"
+        },
+        {
+          "at": 21,
+          "time": "21:00",
+          "glyph": "moon",
+          "says": "Clear",
+          "temp": "9°"
+        },
+        {
+          "at": 22,
+          "time": "22:00",
+          "glyph": "moon",
+          "says": "Clear",
+          "temp": "8°"
+        },
+        {
+          "at": 23,
+          "time": "23:00",
+          "glyph": "moon",
+          "says": "Clear",
+          "temp": "8°"
+        }
       ]
     },
     {
@@ -148,34 +509,92 @@
           "id": "b1",
           "title": "Tom’s birthday",
           "detail": "Turns 40",
-          "face": {"id": "p_tom", "name": "Tom Bright"},
+          "face": {
+            "id": "p_tom",
+            "name": "Tom Bright"
+          },
           "href": "/people/p_tom",
-          "acts": [{"id": "write:b1", "label": "Send a message", "href": "/people/chat/p_tom"}]
+          "acts": [
+            {
+              "id": "write:b1",
+              "label": "Send a message",
+              "href": "/people/chat/p_tom"
+            }
+          ]
         }
       ]
     },
-    {"id": "whole", "k": "list", "title": "All day", "rows": [{"id": "w1", "title": "Bins out tonight", "glyph": "day", "href": "/item/made-up-9"}]},
+    {
+      "id": "whole",
+      "k": "list",
+      "title": "All day",
+      "rows": [
+        {
+          "id": "w1",
+          "title": "Bins out tonight",
+          "glyph": "day",
+          "href": "/item/made-up-9"
+        }
+      ]
+    },
     {
       "id": "astra",
       "k": "figures",
-      "items": [{"label": "Slept", "value": "7 h 20"}, {"label": "Steps", "value": "6,410"}, {"label": "This week", "value": "3 h 5", "detail": "of 6 h"}]
-    },
-    {
-      "id": "early",
-      "k": "list",
-      "fold": "1 earlier",
-      "rows": [{"id": "e4", "title": "Morning swim", "detail": "Done", "end": "07:00", "glyph": "waves", "tone": "past", "href": "/item/made-up-4"}]
+      "items": [
+        {
+          "label": "Slept",
+          "value": "7 h 20"
+        },
+        {
+          "label": "Steps",
+          "value": "6,410"
+        },
+        {
+          "label": "This week",
+          "value": "3 h 5",
+          "detail": "of 6 h"
+        }
+      ]
     },
     {
       "id": "coming",
       "k": "list",
       "title": "Coming up",
       "rows": [
-        {"id": "c1", "title": "Tomorrow", "detail": "Ring the school 10:00, Lakeside loop 12:30", "end": "16°", "glyph": "sun", "href": "/day/2030-10-16"},
-        {"id": "c2", "title": "Thursday", "detail": "Nothing planned", "end": "9°", "glyph": "rain", "href": "/day/2030-10-17"},
-        {"id": "c3", "title": "Friday", "detail": "Film with Dan 19:45", "end": "12°", "glyph": "cloud", "href": "/day/2030-10-18"}
+        {
+          "id": "c1",
+          "title": "Tomorrow",
+          "detail": "Ring the school 10:00, Lakeside loop 12:30",
+          "end": "16°",
+          "glyph": "sun",
+          "href": "/day/2030-10-16"
+        },
+        {
+          "id": "c2",
+          "title": "Thursday",
+          "detail": "Nothing planned",
+          "end": "9°",
+          "glyph": "rain",
+          "href": "/day/2030-10-17"
+        },
+        {
+          "id": "c3",
+          "title": "Friday",
+          "detail": "Film with Dan 19:45",
+          "end": "12°",
+          "glyph": "cloud",
+          "href": "/day/2030-10-18"
+        }
       ],
-      "end": {"id": "week", "label": "Week", "href": "/week"}
+      "end": {
+        "id": "week",
+        "label": "Week",
+        "href": "/week"
+      }
     }
-  ]
+  ],
+  "up": {
+    "href": "/week",
+    "label": "Week"
+  }
 }

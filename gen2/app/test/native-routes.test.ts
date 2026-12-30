@@ -1,4 +1,5 @@
 // Routes, and one of them, as the app has them (../src/native/routes-paper.ts, route-paper.ts). A made-up line on the map and a made-up forecast.
+import { fixture } from './native-fit-made.ts';
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { Item } from '@inflite/contract';
 import { decode, encode, type Line } from '@inflite/fit/route/line.ts'; import { routeOf, wayOf, type RouteParts } from '@inflite/fit/route/route.ts'; import { spots } from '@inflite/fit/route/sample.ts';
 import { METRIC, instantOn } from '../src/parts/words.ts'; import { inOrder, type RouteItem } from '../src/screens/fitness/routes/keeping.ts'; import { bestOf, quarters, type Riding } from '../src/screens/fitness/routes/start.ts';
@@ -39,4 +40,15 @@ test('with the glass look a route’s climbs come with what’s said of each pla
 test('with the glass look each in the list has its own little shape, kept small', () => {
   const p = list({ glass: true }), c = part(p, 'routes') as Extract<Part, { k: 'cards' }>; assert.equal(c.k, 'cards'); assert.equal(c.items.length, 2); for (const x of c.items) { const n = decode(x.line!).length; assert.ok(n > 10 && n <= 60, String(n)); assert.match(x.href, /^\/fitness\/routes\//); } assert.deepEqual(p.acts![0]!.acts!.map((x) => x.id), ['plan', 'bring']); const near = part(list({ glass: true, by: 'nearest', home: 'Larkmere' }), 'routes') as typeof c; assert.match(near.items[0]!.detail!, / away\. /);
   assert.equal(buttons(list({ glass: true, most: 1 }), 'more')[0]!.id, 'more'); const locked = list({ glass: true }, [item('itm_shut', {}, { sealed: true })]), shut = (part(locked, 'routes') as typeof c).items[0]!; assert.deepEqual([shut.glyph, shut.line], ['lock', undefined]);
+});
+
+/* ---- the new app ---- */
+test('in the new app a route begins with its map, and each place along it says how steep it is', () => {
+  const { paper: p, does } = paper({ glass: true, whole: true, share: true }); assert.deepEqual([p.look, p.scene, p.parts[0]!.id, p.parts[0]!.k], ['plain', undefined, 'ground:map', 'map']); const m = p.parts[0] as Extract<Part, { k: 'map' }>, along = part(p, 'along') as Extract<Part, { k: 'figures' }>; assert.equal(along.items.length, m.heights!.length); for (const x of along.items) { assert.match(x.value, /^(Flat|Up \d+%|Down \d+%)$/); assert.match(x.detail!, /m high$/); }
+  assert.deepEqual(buttons(p, 'go').map((b) => [b.id, b.kind]), [['ride', 'go']]); const menu = p.acts![0]!.acts!; assert.deepEqual(menu.map((b) => b.id), ['send', 'plan', 'change', 'other', 'copy', 'share', 'map', 'pin', 'rename', 'remove']); for (const b of menu) assert.ok(does[b.id], b.id); const low = paper({ glass: true, whole: true, way: { ...way, heights: null, climb: null } }).paper; assert.equal(part(low, 'along'), undefined); assert.match((part(low, 'ground') as { text: string }).text, /isn’t known/);
+});
+test('the made-up ones the app draws', () => {
+  // (a loop round nowhere, with a hill a little past half way)
+  const loop: Line = Array.from({ length: 160 }, (_, i) => { const t = i / 159 * 2 * Math.PI; return [54.5 + .021 * Math.sin(t) + .004 * Math.sin(3 * t), -3.05 + .03 * Math.cos(t) + .005 * Math.sin(2 * t)]; }), up = loop.map((_, i) => Math.round(105 + 90 * Math.exp(-(((i - 95) / 16) ** 2)) + 26 * Math.exp(-(((i - 35) / 12) ** 2)))), head = item('itm_head', { title: 'Round the head of the lake', line: loop, heights: up }), over = item('itm_passes', { title: 'Over the two passes', distance: 64_000, climb: 1180, line: loop.map(([a, b], i): [number, number] => [a + .02 * Math.sin(i / 9), b * 1.0002]) } as never), mill = item('itm_mill1', { title: 'Mill lane and back', distance: 8000, climb: 30, line: loop.slice(20, 90) } as never);
+  fixture('route', { at: '/fitness/routes/itm_head', ...paper({ item: head, way: wayOf(head)!, glass: true, whole: true, share: true, when: { day: DAY, riding, best, mine: null, credit: 'Open-Meteo' } }).paper }); fixture('routes', { at: '/fitness/routes', ...list({ glass: true, whole: true, has: 3 }, [head, over, mill]) });
 });

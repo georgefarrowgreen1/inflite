@@ -105,16 +105,15 @@ iOS 18 or later. Behind `if #available(iOS 26, *)`: Liquid Glass (`glassEffect`)
 
 Everything’s in `ios/Native`. `Sums` is pure (Foundation only), in the tests too. Two files in one target can’t share a name.
 
-| Whose | Files |
+| Where | What’s in it |
 | --- | --- |
-| orchestrator | `NATIVE.md`, `Native.swift`, `Sums/Paper.swift`, `Sums/NativeWords.swift`, `App/Bridge*.swift`, `project.yml`, `Fixtures/bridge.json`; `app/src/native/{paper,made}.ts`, `run.tsx`, `app/src/native.ts` |
-| **valley** | `Valley/*` (`ValleyView`, `Valley.metal`, `Ground/*`), `Sums/SceneSums.swift`, `Tests/ValleyTests.swift` |
-| **frame** | `Sums/Trail.swift`, `Tests/TrailTests.swift`, `Frame/*` (`NativeScreen`, the menu, glass, going between pages, what’s said, glyphs), `Pages/{PaperPage,TodayPage,WeekPage,WeatherPage}.swift`, `Parts/*` for list, say, figures, line, bars, acts, choose, hours, days, breathe; `App/WebScreen.swift` |
-| **pages** | `Pages/{Season,Routes,Route,People,Chat,Library,Mail,Money,Settings,Fitness}Page.swift`, `Parts/*` for map, peaks, talk, field |
-| **papers one** | `app/src/native/{today,week,weather,fitness,season,routes,route}.tsx`, `scene.ts`; the rain of the last months in `services/core` |
-| **papers two** | `app/src/native/{people,chat,library,mail,money,settings}.tsx`; what’s said in passing going to the app; “Pages drawn by this iPhone” in Settings |
-| **ask** | `Ask/*` (`AskPage`, `PagePicker`), `Sums/PickSums.swift`; `app/src/native/ask.tsx`, `ask-parts.ts` |
-| **trainer** | `Trainer/*` (`Trainer`, `TVScreen`, `AstraPage`), `Sums/TrainerSums.swift`, `Tests/TrainerTests.swift`; `app/src/native/astra.tsx` and Astra’s side of both |
+| `Sums/` | What’s worked out, and nothing drawn: the paper and its parts (`Paper.swift`), the way between pages (`Trail`), the light and the weather (`SceneSums`), the sun’s way (`ArcSums`), people’s places in the pool (`PoolSums`), training (`FitSums`), a line that’s slid along (`TrackSums`) and the rest |
+| `Valley/`, `Model/` | The lake and its mountains, and Astra’s bike and rider, drawn by the phone |
+| `Frame/` | The whole window (`NativeScreen`), the pages one over another and going between them (`OwnPages`, `Opening`), which page is for which path (`OwnPage`), the menu, glass, colours (`Glow`), glyphs, what’s over a page (`OverSheet`) |
+| `Pages/` | One file for each page that’s laid out in its own way. `PaperPage` is every other |
+| `Parts/` | One view for each kind of part, chosen by `PartView`; and what only one page has (`WheelRow`, `PoolView`, `WayHero`, `ProfileView`) |
+| `Ask/`, `Trainer/` | Ask and Apple’s own model; the trainer, the other screen and Astra |
+| `app/src/native/` | The web’s side: `x.tsx` gathers what’s on page x, and `x-paper.ts` sets it out, pure. `reader.ts`, `tidy.ts` and `reads.ts` read every other page |
 
 What each gives the others:
 
@@ -158,12 +157,12 @@ Some pages lay out what they’re given by its `id`, so say it in this order, wi
 
 - **Today**: `title` and `says`; any `say` parts (a warning first); `arc`, the day’s things on the sun’s way; `next`, a list of one row, which the menu reads as well; `now`, its buttons; then everything under the first screen. Which of the arc’s own things is said as the sun’s dragged is the app’s choice (`Sums/ArcSums.swift`), and what’s said of each is the paper’s.
 - **Weather**: `title` is how warm it is (`10°`) and `says` what it’s doing. `say` parts come first, then `now`, then `hours`, whose `at` are the hours of `scene.hours`: pressing one, or drawing a finger over the lake, shows that hour’s own `temp` and `says`. Then `days:all`, and the rest.
-- **One route**: `figures`, `along` (what’s on the way), `go` (its one button), then the map.
+- **One route**: the map (`ground:map`), `figures`, `go` (its buttons), then `along` (what’s on the way, by how far along). An app before 4 has the map under the buttons.
 - **Ask**: `openers`, `then` (what else could be asked) and the act `new`. **A chat**: `who` and `add`. There’s no menu over a conversation.
 - **Settings**: a row’s group is what’s before the `:` in its part’s `id`.
-- **Your week**: `scene.days` and a `days` part’s `items` are the same days in the same order. `on` is open at first. Other parts are under the strips; `say` parts are under the title. At the largest text sizes it’s a list of days.
-
-The open one of `scene.days` is four parts wide and the others one, each edge closing on where it’s going by `1 - exp(-7t)`: `WeekPage` lays its seven buttons over them by the same sums (`SceneSums.swift`). With no `day`, all seven are the same.
+- **Your week**: a `days` part, a row for each day, and `turn` with the ways to the week before and after (`before`, `after`), which a sideways swipe presses as well. **The month** is `month` and `turn`, the same.
+- **Fitness**: `hills` (the season), `what` and `today` (what’s to be done, and Start), then the rest. **Your heart** begins with `beat`.
+- **Library**: `search`, `recent`, `places`, `kind`, `space`, `kept`. **Money**: `whole`, `track`, `month`, then the lists.
 
 Every page finds `Native` as `@EnvironmentObject var native: Native`, (and `Stage` as `@EnvironmentObject var stage: Stage`), and only ever changes anything with `native.press(…)`, `native.open(…)` or `native.back()`.
 

@@ -52,7 +52,7 @@ private struct PartOfWhole: View {
     case .blocks(let p): BlocksPartView(p)
     case .beat(let p): BeatPartView(p)
     case .dots(let p): DotsPartView(p)
-    case .track(let p): TrackPartView(p)
+    case .track(let p): TrackPartView(p, id: part.id)
     default: EmptyView()
     }
   }
@@ -65,11 +65,11 @@ struct PartTitle: View {
   var body: some View {
     Text(title)
       .font(.title3.weight(.bold))
-      .tracking(-0.2)
+      .tracking(-0.3)
       .modifier(OnLake(quiet: false))
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 6)
-      .padding(.top, 14)
+      .padding(.horizontal, 4)
+      .padding(.top, 16)
       .accessibilityAddTraits(.isHeader)
   }
 }
@@ -128,47 +128,52 @@ struct SayPartView: View {
 struct FiguresPartView: View {
   private let part: FiguresPart
   @Environment(\.paperLook) private var look
+  @Environment(\.onCard) private var onCard
   @Environment(\.dynamicTypeSize) private var type
 
   init(_ part: FiguresPart) { self.part = part }
 
   private var columns: [GridItem] {
     let n = type.isAccessibilitySize ? 1 : part.items.count == 4 ? 2 : min(3, max(1, part.items.count))
-    return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: n)
+    return Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .topLeading), count: n)
   }
 
   var body: some View {
     if part.items.count == 1 && look != .full, let one = part.items.first {
-      FigureView(item: one, isBig: true).padding(.horizontal, 4)
+      FigureView(item: one, isBig: true).padding(.horizontal, onCard ? 0 : 4)
     } else {
-      LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+      let all = LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
         ForEach(Array(part.items.enumerated()), id: \.offset) { _, item in
           FigureView(item: item, isBig: part.items.count == 1)
         }
       }
-      .padding(Room.card)
-      .card()
+      if onCard { all } else { all.padding(.horizontal, 18).padding(.vertical, 17).card() }
     }
   }
 }
 
-/// A figure rolls from what it was to what it is.
+/// A figure rolls from what it was to what it is. What it’s in is smaller than how many.
 private struct FigureView: View {
   let item: FiguresPart.Item
   let isBig: Bool
   @Environment(\.accessibilityReduceMotion) private var still
 
+  /// “42.6 km” is 42.6 of something; “4 h 12 m” and “Not yet” are all one.
+  private var split: (much: String, unit: String?) {
+    let bits = item.value.split(separator: " ", omittingEmptySubsequences: false)
+    guard bits.count == 2, bits[0].contains(where: \.isNumber), !bits[1].contains(where: \.isNumber), bits[1].count <= 5 else { return (item.value, nil) }
+    return (String(bits[0]), String(bits[1]))
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: isBig ? 2 : 1) {
       if isBig { label }
-      Text(item.value)
-        .font(isBig ? Font.largeTitle.weight(.bold) : Font.title2.weight(.bold))
+      figure
         .monospacedDigit()
-        .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .numericText())
         .animation(still ? nil : Animation.small, value: item.value)
         .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .minimumScaleFactor(0.55)
       if !isBig { label }
       if let detail = item.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft) }
     }
@@ -178,17 +183,25 @@ private struct FigureView: View {
     .accessibilityValue([item.value, item.detail].compactMap { $0 }.joined(separator: ", "))
   }
 
+  private var figure: Text {
+    let is2 = split, much = Text(is2.much).font(isBig ? Font.largeTitle.weight(.bold) : Font.title.weight(.bold)).tracking(-0.6).foregroundStyle(Ink.main)
+    guard let unit = is2.unit else { return much }
+    return much + Text("\u{2009}" + unit).font(isBig ? Font.title3.weight(.semibold) : Font.subheadline.weight(.semibold)).foregroundStyle(Ink.soft)
+  }
   private var label: some View { Text(item.label).font(.subheadline).foregroundStyle(Ink.soft) }
 }
 
 // MARK: - Something to choose
 
+/// One of some. Side by side where they fit, along a line that’s pushed where they’re short, under each other where there’s a few that aren’t, and Apple’s own menu
+/// where there’s many.
 struct ChoosePartView: View {
   private let part: ChoosePart
   private let id: String
+  /// What’s just been chosen, until the page says so itself.
   @State private var mine: String?
   @EnvironmentObject private var native: Native
-  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.dynamicTypeSize) private var type
 
   init(_ part: ChoosePart, id: String) {
     self.part = part
@@ -196,35 +209,16 @@ struct ChoosePartView: View {
   }
 
   private var on: String { mine ?? part.on }
+  private var isKinds: Bool { !part.items.isEmpty && part.items.allSatisfy { $0.glyph != nil } }
+  private var isShort: Bool { part.items.count <= 8 && part.items.allSatisfy { $0.label.count <= 14 } }
 
   var body: some View {
-    if let title = part.title, !title.isEmpty {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main).padding(.horizontal, 4).accessibilityHidden(true)
-        row
+    VStack(alignment: .leading, spacing: 7) {
+      if let title = part.title, !title.isEmpty {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.soft).padding(.horizontal, 4).accessibilityHidden(true)
       }
-    } else {
-      row
+      laid
     }
-  }
-
-  private var row: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 7) { chips(wide: true) }
-      ScrollViewReader { reader in
-        ScrollView(.horizontal) {
-          HStack(spacing: 7) { chips(wide: false) }.padding(.horizontal, Room.side)
-        }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .padding(.horizontal, -Room.side)
-        .onAppear { reader.scrollTo(on, anchor: .center) }
-        .onChange(of: on) { _, now in withAnimation(still ? nil : Animation.small) { reader.scrollTo(now, anchor: .center) } }
-      }
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(part.label)
-    .sensoryFeedback(.selection, trigger: on)
     .onChange(of: part.on) { _, _ in mine = nil }
     .task(id: mine) {
       guard mine != nil else { return }
@@ -233,19 +227,31 @@ struct ChoosePartView: View {
     }
   }
 
-  private func chips(wide: Bool) -> some View {
-    ForEach(part.items) { item in
-      Button {
-        guard item.id != on else { return }
-        withAnimation(still ? nil : Animation.small) { mine = item.id }
-        native.press(id, value: item.id)
-      } label: {
-        Chip(label: item.label, isOn: item.id == on, isWide: wide, isWhole: true)
+  @ViewBuilder private var laid: some View {
+    if isKinds { KindChips(label: part.label, items: part.items, on: on) { chose($0) } } else if type.isAccessibilitySize { rows } else {
+      ViewThatFits(in: .horizontal) {
+        Segments(label: part.label, items: part.items, on: on) { chose($0) }
+        rows
       }
-      .buttonStyle(Pressing())
-      .accessibilityAddTraits(item.id == on ? .isSelected : [])
-      .id(item.id)
     }
+  }
+
+  @ViewBuilder private var rows: some View {
+    if isShort, !type.isAccessibilitySize { KindChips(label: part.label, items: part.items, on: on) { chose($0) } } else if part.items.count <= 5 { ChoiceRows(label: part.label, items: part.items, on: on) { chose($0) } } else {
+      ChoiceMenu(label: part.label, items: part.items, on: on) { chose($0) } shown: { words in
+        HStack(spacing: 10) {
+          Text(words).font(.body.weight(.semibold)).foregroundStyle(Ink.main).multilineTextAlignment(.leading)
+          Spacer(minLength: 8)
+          Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
+        }
+        .modifier(Boxed())
+      }
+    }
+  }
+
+  private func chose(_ to: String) {
+    mine = to
+    native.press(id, value: to)
   }
 }
 

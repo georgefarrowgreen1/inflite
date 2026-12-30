@@ -132,7 +132,7 @@ function WeatherThere({ id, name }: { id: string; name: string }) {
   return <div><Label>Weather there</Label><Stack gap={2}><WeatherStrip hours={hours} label={`${name}, hour by hour`} /><Text size={2} tone="mut">{data!.say}</Text></Stack></div>;
 }
 /** A repeating event: only the time that was opened, or every one. */
-function RemoveSheet({ item, on, onAll, onClose }: { item: Extract<Item, { type: 'event' }>; on?: string; onAll: () => void; onClose: () => void }) {
+export function RemoveSheet({ item, on, onAll, onClose }: { item: Extract<Item, { type: 'event' }>; on?: string; onAll: () => void; onClose: () => void }) {
   const { zone, now, today } = useNow(), one = () => { did(`“${item.title}” is removed, only ${within(dayName(on!, today))}`, items.change(item.id, { data: { except: onlyThis(item, on!, { zone, now }).except } })); onClose(); closePane(); };
   return <Sheet title={`Remove “${item.title}”?`} onClose={onClose}><Text>{on ? 'It comes round again. Remove one time, or all of them.' : 'It comes round again, and this removes every time. To remove one, open it from its day.'}</Text><Stack gap={2}>{on && <Button wide onClick={one}>{`Only ${dayName(on, today)}`}</Button>}<Button wide kind="bad" onClick={onAll}>Every one</Button></Stack></Sheet>;
 }

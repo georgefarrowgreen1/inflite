@@ -122,3 +122,6 @@ test('the made-up pages are pages this would say', () => {
   for (const n of MINE) { const at = join(PAPERS, `paper-${n}.json`); assert.ok(existsSync(at), n); const p = JSON.parse(readFileSync(at, 'utf8')) as Paper; assert.equal(p.at, '/ask'); assert.ok(isNative(p.at)); assert.equal(p.look, 'full'); assert.ok(p.scene); assert.equal(p.parts.at(-1)!.k, 'field'); assert.equal(p.parts.at(-1)!.id, 'ask'); assert.equal(new Set(p.parts.map((x) => x.id)).size, p.parts.length); assert.ok(VIEWS.some((v) => v.id === p.scene!.view)); assert.doesNotMatch(JSON.stringify(p), /'|!/); }
   assert.equal(readdirSync(PAPERS).filter((f) => f.startsWith('paper-ask')).length, MINE.length);
 });
+test('what was asked is over its answer in the app that has a place for it, and nowhere else', () => {
+  const made: Made = { menu: { topic: 'other', offers: [], must: [] }, picked: { parts: [], view: 'reeds' } }, of = (whole?: boolean) => askPaper(state({ turns: [turn({ asked: 'what’s next?', answer: { say: 'Yes.', used: [] } })], made, glass: true, whole }))!.paper.parts; assert.deepEqual(of(true)[0], { id: 'asked', k: 'say', text: 'What’s next?' }); assert.deepEqual(of().map((x) => x.id), ['then', 'ask']);
+});

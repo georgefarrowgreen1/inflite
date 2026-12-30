@@ -1,59 +1,89 @@
 import SwiftUI
 
-/// Things as they look, side by side to be pushed along.
+/// The last few things as they look, one in front of another, leafed through with a finger. One’s always in the middle: the rest lean away from it,
+/// each by how far off it is.
 struct CardsPartView: View {
   private let part: CardsPart
+  /// The one in the middle.
+  @State private var at: String?
+  @State private var room: CGFloat = 390
+  @Environment(\.dynamicTypeSize) private var type
 
-  init(_ part: CardsPart) { self.part = part }
+  init(_ part: CardsPart) {
+    self.part = part
+    // (the second, so that there’s one to each side, and both ways to go)
+    _at = State(initialValue: part.items.count > 2 ? part.items[1].id : part.items.first?.id)
+  }
+
+  private var wide: CGFloat { type.isAccessibilitySize ? 250 : 200 }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      if let title = part.title { PartTitle(title: title) }
-      ScrollView(.horizontal) {
-        HStack(alignment: .top, spacing: 12) {
-          ForEach(part.items) { card in CardView(card: card) }
-        }
-        .padding(.horizontal, Room.side)
+    ScrollView(.horizontal) {
+      LazyHStack(alignment: .top, spacing: 14) {
+        ForEach(part.items) { card in CardView(card: card, wide: wide, isIn: card.id == at) }
       }
-      .scrollIndicators(.hidden)
-      .scrollClipDisabled()
-      .padding(.horizontal, -Room.side)
+      .scrollTargetLayout()
     }
+    .scrollTargetBehavior(.viewAligned)
+    .scrollPosition(id: $at, anchor: .center)
+    .contentMargins(.horizontal, max(Room.side, (room - wide) / 2), for: .scrollContent)
+    .scrollIndicators(.hidden)
+    .scrollClipDisabled()
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+    .padding(.horizontal, -Room.side)
+    .padding(.vertical, 8)
+    .sensoryFeedback(.selection, trigger: at)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(part.title ?? "Recent")
   }
 }
 
 private struct CardView: View {
   let card: CardsPart.Card
+  let wide: CGFloat
+  let isIn: Bool
   @EnvironmentObject private var native: Native
   @Environment(\.dynamicTypeSize) private var type
-
-  private var wide: CGFloat { type.isAccessibilitySize ? 200 : 128 }
+  @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
+    let still = still, step = wide + 14
     Button { native.open(card.href) } label: {
-      VStack(alignment: .leading, spacing: 2) {
+      VStack(spacing: 2) {
         ThumbView(card: card)
-          .frame(width: wide, height: 150)
-          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-          .padding(.bottom, 6)
+          .frame(width: wide, height: 252)
+          .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+          .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ink.line, lineWidth: 0.5) }
+          .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
+          .grows(card.href, corner: 22)
+          .padding(.bottom, 12)
           .accessibilityHidden(true)
         Text(card.title)
-          .font(.subheadline.weight(.semibold))
+          .font(.body.weight(.semibold))
           .foregroundStyle(Ink.main)
           .lineLimit(type.isAccessibilitySize ? 3 : 1)
         if let detail = card.detail {
           Text(detail)
-            .font(.footnote)
+            .font(.subheadline)
             .foregroundStyle(Ink.soft)
             .lineLimit(type.isAccessibilitySize ? 3 : 1)
         }
       }
-      .multilineTextAlignment(.leading)
-      .frame(width: wide, alignment: .leading)
+      .multilineTextAlignment(.center)
+      .frame(width: wide)
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing())
-    .grows()
+    .visualEffect { content, spot in
+      let across = spot.bounds(of: .scrollView(axis: .horizontal))?.width ?? 390
+      let away = (spot.frame(in: .scrollView(axis: .horizontal)).midX - across / 2) / step
+      let much = min(1.5, abs(away))
+      return content
+        .scaleEffect(still ? 1 : 1 - 0.1 * min(1.4, much))
+        .rotation3DEffect(.degrees(still ? 0 : -26 * Double(max(-1.2, min(1.2, away)))), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
+        .opacity(1 - 0.22 * Double(much))
+    }
+    .zIndex(isIn ? 1 : 0)
     .accessibilityLabel([card.title, card.detail].compactMap { $0 }.joined(separator: ", "))
   }
 }
@@ -69,7 +99,7 @@ private struct ThumbView: View {
     } else if let line = card.line, let route = LineSums(line) {
       RouteThumb(points: route.points)
     } else if let words = card.words, !words.isEmpty {
-      if card.glyph == "list" { ListThumb(words: words) } else { NoteThumb(title: card.title, words: words) }
+      if card.glyph == "list" { ListThumb(title: card.title, words: words) } else { NoteThumb(title: card.title, words: words) }
     } else {
       BigGlyph(glyph: card.glyph)
     }
@@ -81,15 +111,15 @@ private struct NoteThumb: View {
   let words: [String]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
-      Text(title).font(.system(size: 12, weight: .bold)).lineLimit(2)
+    VStack(alignment: .leading, spacing: 8) {
+      Text(title).font(.system(size: 19, weight: .bold)).lineLimit(2)
       ForEach(Array(words.prefix(8).enumerated()), id: \.offset) { _, line in
-        Text(line).font(.system(size: 9)).lineLimit(3)
+        Text(line).font(.system(size: 15)).lineSpacing(3).lineLimit(4)
       }
     }
     .foregroundStyle(Glow.hex(0x333333))
     .multilineTextAlignment(.leading)
-    .padding(14)
+    .padding(18)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(Glow.hex(0xfffdf6))
   }
@@ -97,19 +127,21 @@ private struct NoteThumb: View {
 
 /// What’s still to be ticked.
 private struct ListThumb: View {
+  let title: String
   let words: [String]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 11) {
+      Text(title).font(.system(size: 19, weight: .bold)).lineLimit(2)
       ForEach(Array(words.prefix(6).enumerated()), id: \.offset) { _, line in
-        HStack(spacing: 6) {
-          Circle().stroke(Glow.hex(0xb9bdc9), lineWidth: 1.5).frame(width: 10, height: 10)
-          Text(line).font(.system(size: 11)).lineLimit(1)
+        HStack(spacing: 9) {
+          Circle().stroke(Glow.hex(0xb9bdc9), lineWidth: 2).frame(width: 17, height: 17)
+          Text(line).font(.system(size: 15)).lineLimit(1)
         }
       }
     }
     .foregroundStyle(Glow.hex(0x333333))
-    .padding(14)
+    .padding(18)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(Color.white)
   }
@@ -122,11 +154,11 @@ private struct RouteThumb: View {
     ZStack {
       Rectangle().fill(Glow.hex(0xdfeadb))
       RouteShape(points: points)
-        .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
-        .padding(20)
+        .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+        .padding(30)
       RouteShape(points: points)
-        .stroke(Glow.coral, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-        .padding(20)
+        .stroke(Glow.coral, style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round))
+        .padding(30)
     }
   }
 }
@@ -160,7 +192,7 @@ private struct BigGlyph: View {
     let two = Glow.pair(glyph)
     ZStack {
       LinearGradient(colors: [two.0, two.1], startPoint: .top, endPoint: .bottom)
-      Image(systemName: Glyph.symbol(glyph)).font(.system(size: 46, weight: .medium)).foregroundStyle(.white)
+      Image(systemName: Glyph.symbol(glyph)).font(.system(size: 72, weight: .medium)).foregroundStyle(.white)
     }
   }
 }

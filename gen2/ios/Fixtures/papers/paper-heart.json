@@ -1,0 +1,330 @@
+{
+ "at": "/fitness/heart",
+ "title": "Heart",
+ "look": "plain",
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "beat",
+   "k": "beat",
+   "rate": 49,
+   "value": "49",
+   "label": "Resting",
+   "detail": "Your heart is as it usually is."
+  },
+  {
+   "id": "rest",
+   "k": "dots",
+   "title": "Resting",
+   "value": "49",
+   "detail": "Usually 47 to 52",
+   "low": 0.13,
+   "high": 0.75,
+   "says": "Resting. 49 beats a minute last time, within your usual 47 to 52.",
+   "items": [
+    {
+     "label": "9 December",
+     "value": "50 beats a minute",
+     "part": 0.5
+    },
+    {
+     "label": "10 December",
+     "value": "49 beats a minute",
+     "part": 0.38
+    },
+    {
+     "label": "11 December",
+     "value": "51 beats a minute",
+     "part": 0.62
+    },
+    {
+     "label": "12 December",
+     "value": "52 beats a minute",
+     "part": 0.75
+    },
+    {
+     "label": "13 December",
+     "value": "Nothing that night",
+     "part": null
+    },
+    {
+     "label": "14 December",
+     "value": "49 beats a minute",
+     "part": 0.38
+    },
+    {
+     "label": "15 December",
+     "value": "48 beats a minute",
+     "part": 0.25
+    },
+    {
+     "label": "16 December",
+     "value": "50 beats a minute",
+     "part": 0.5
+    },
+    {
+     "label": "17 December",
+     "value": "51 beats a minute",
+     "part": 0.62
+    },
+    {
+     "label": "18 December",
+     "value": "53 beats a minute",
+     "part": 0.87
+    },
+    {
+     "label": "19 December",
+     "value": "50 beats a minute",
+     "part": 0.5
+    },
+    {
+     "label": "20 December",
+     "value": "49 beats a minute",
+     "part": 0.38
+    },
+    {
+     "label": "Yesterday",
+     "value": "50 beats a minute",
+     "part": 0.5
+    },
+    {
+     "label": "Today",
+     "value": "49 beats a minute",
+     "part": 0.38,
+     "on": true
+    }
+   ]
+  },
+  {
+   "id": "hrv",
+   "k": "dots",
+   "title": "Variability",
+   "value": "58 ms",
+   "detail": "Usually 49 to 66",
+   "low": 0.2,
+   "high": 0.88,
+   "says": "Variability. 58 ms last time, within your usual 49 to 66.",
+   "items": [
+    {
+     "label": "9 December",
+     "value": "55 ms",
+     "part": 0.44
+    },
+    {
+     "label": "10 December",
+     "value": "58 ms",
+     "part": 0.56
+    },
+    {
+     "label": "11 December",
+     "value": "52 ms",
+     "part": 0.32
+    },
+    {
+     "label": "12 December",
+     "value": "50 ms",
+     "part": 0.24
+    },
+    {
+     "label": "13 December",
+     "value": "Nothing that night",
+     "part": null
+    },
+    {
+     "label": "14 December",
+     "value": "60 ms",
+     "part": 0.64
+    },
+    {
+     "label": "15 December",
+     "value": "63 ms",
+     "part": 0.76
+    },
+    {
+     "label": "16 December",
+     "value": "58 ms",
+     "part": 0.56
+    },
+    {
+     "label": "17 December",
+     "value": "54 ms",
+     "part": 0.4
+    },
+    {
+     "label": "18 December",
+     "value": "47 ms",
+     "part": 0.12
+    },
+    {
+     "label": "19 December",
+     "value": "56 ms",
+     "part": 0.48
+    },
+    {
+     "label": "20 December",
+     "value": "59 ms",
+     "part": 0.6
+    },
+    {
+     "label": "Yesterday",
+     "value": "57 ms",
+     "part": 0.52
+    },
+    {
+     "label": "Today",
+     "value": "58 ms",
+     "part": 0.56,
+     "on": true
+    }
+   ]
+  },
+  {
+   "id": "sleep",
+   "k": "dots",
+   "title": "Sleep",
+   "value": "7 h 12",
+   "detail": "Usually 7 h to 7 h 45",
+   "low": 0.48,
+   "high": 0.83,
+   "says": "Sleep. 7 h 10 min a night, over 13 nights.",
+   "items": [
+    {
+     "label": "9 December",
+     "value": "7 h 10 min",
+     "part": 0.56
+    },
+    {
+     "label": "10 December",
+     "value": "7 h 32 min",
+     "part": 0.73
+    },
+    {
+     "label": "11 December",
+     "value": "6 h 41 min",
+     "part": 0.34
+    },
+    {
+     "label": "12 December",
+     "value": "6 h 28 min",
+     "part": 0.24
+    },
+    {
+     "label": "13 December",
+     "value": "Nothing that night",
+     "part": null
+    },
+    {
+     "label": "14 December",
+     "value": "7 h 45 min",
+     "part": 0.83
+    },
+    {
+     "label": "15 December",
+     "value": "7 h 52 min",
+     "part": 0.88
+    },
+    {
+     "label": "16 December",
+     "value": "7 h 16 min",
+     "part": 0.61
+    },
+    {
+     "label": "17 December",
+     "value": "6 h 55 min",
+     "part": 0.45
+    },
+    {
+     "label": "18 December",
+     "value": "6 h 12 min",
+     "part": 0.12
+    },
+    {
+     "label": "19 December",
+     "value": "7 h 24 min",
+     "part": 0.67
+    },
+    {
+     "label": "20 December",
+     "value": "7 h 30 min",
+     "part": 0.72
+    },
+    {
+     "label": "Yesterday",
+     "value": "7 h 8 min",
+     "part": 0.55
+    },
+    {
+     "label": "Today",
+     "value": "7 h 12 min",
+     "part": 0.58,
+     "on": true
+    }
+   ]
+  },
+  {
+   "id": "asleep",
+   "k": "list",
+   "rows": [
+    {
+     "id": "asleep",
+     "title": "As you slept",
+     "detail": "Within your usual 48 to 52",
+     "end": "50",
+     "glyph": "moon"
+    }
+   ]
+  },
+  {
+   "id": "today",
+   "k": "list",
+   "rows": [
+    {
+     "id": "today",
+     "title": "Three by twelve",
+     "detail": "As planned. Nothing here says to change it.",
+     "href": "/fitness/session/ses_today",
+     "glyph": "fitness"
+    }
+   ],
+   "title": "Today"
+  },
+  {
+   "id": "day",
+   "k": "list",
+   "rows": [
+    {
+     "id": "day",
+     "title": "Through the day",
+     "detail": "From 47 to 82 beats a minute.",
+     "href": "/fitness/progress/heart",
+     "glyph": "heart"
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "k": "say",
+   "text": "It takes two signs that agree before a session is eased, and nothing here ever makes one harder. This is a guide to training, not to your health.",
+   "quiet": true
+  },
+  {
+   "id": "forget",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "forget",
+     "label": "Take these readings away",
+     "kind": "danger",
+     "sure": {
+      "title": "Take your heart readings away?",
+      "detail": "Everything your iPhone has sent of your heart through the day goes for good. Your nights stay, and new readings still come in until you disconnect Apple Health.",
+      "label": "Take them away"
+     }
+    }
+   ]
+  }
+ ]
+}

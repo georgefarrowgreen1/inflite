@@ -1,13 +1,17 @@
 import SwiftUI
 
-/// The usual way to lay a page out: its title, then its parts, one after the other.
+/// The usual way to lay a page out: its title, then its parts, one after the other, and its one main button at the foot where a thumb is.
 struct PaperPage: View {
   private let paper: Paper
 
   init(_ paper: Paper) { self.paper = paper }
 
   var body: some View {
-    PageScroll(paper) { PaperParts(paper: paper, parts: paper.parts) }
+    let foot = paper.look == .plain ? FootActs(paper.parts) : nil
+    PageScroll(paper) { PaperParts(paper: paper, parts: foot?.rest ?? paper.parts) }
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if let foot, !foot.acts.isEmpty { FootBar(acts: foot.acts).environment(\.paperLook, paper.look) }
+      }
   }
 }
 
@@ -17,7 +21,7 @@ struct PaperParts: View {
   let parts: [Part]
 
   var body: some View {
-    ForEach(parts) { part in PartView(part) }
+    PartsLaid(parts: parts)
     if paper.hasMore { SeeAll() }
     if paper.waiting == true { ProgressView().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel("Opening") }
   }

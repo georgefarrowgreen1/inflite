@@ -1,6 +1,6 @@
 // A page read off the web, set out as the app's own are.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { tidied } from '../src/native/tidy.ts'; import type { Act, Part } from '../src/native/paper.ts';
+import { signOf, signed, tidied } from '../src/native/tidy.ts'; import type { Act, Part } from '../src/native/paper.ts';
 
 const head = (text: string, acts?: Act[]): Part => ({ id: `head:${text}`, k: 'head', text, ...(acts ? { acts } : {}) }), say = (text: string): Part => ({ id: `say:${text}`, k: 'say', text }), act = (label: string, more: Partial<Act> = {}): Act => ({ id: `press:${label}`, label, ...more }), acts = (...a: Act[]): Part => ({ id: `acts:${a[0]!.label}`, k: 'acts', acts: a });
 const plan = (when: string, a: Act, ...more: Part[]): Part => ({ id: `card:${when}`, k: 'card', parts: [say(when), { id: 'card:in', k: 'card', parts: [acts(a), ...more] }] }), of = (title: string, parts: Part[], corner: Act[] = []) => ({ title, parts, acts: corner });
@@ -26,4 +26,8 @@ test('more to do with it all is a glyph in the corner, where there’s room', ()
   const more = act('More for Lisbon trip', { glyph: 'more' }), it = of('Lisbon trip', [say('12 to 15 February'), acts(more, act('Change'))]);
   assert.deepEqual(tidied(it), of('Lisbon trip', [say('12 to 15 February'), acts(act('Change'))].map((p, i) => i ? { ...p, id: 'acts:More for Lisbon trip' } : p), [more]));
   assert.deepEqual(tidied(it, true), it); const full = { ...it, acts: [act('a'), act('b'), act('c')] }; assert.deepEqual(tidied(full), full);
+});
+test('an empty page has a glyph for what it’s about', () => {
+  assert.deepEqual([signOf('No payments yet', '/money'), signOf('Nothing here yet', '/library'), signOf('Needs a connection to work it out', '/money'), signOf('The Bin’s empty', '/bin'), signOf('Nothing', '/nowhere')], ['money', 'folder', 'link', 'bin', 'note']);
+  assert.deepEqual(signed([say('Hello'), { id: 'none:x', k: 'none', title: 'Nobody’s here yet' }], '/people'), [say('Hello'), { id: 'none:x', k: 'none', title: 'Nobody’s here yet', glyph: 'people' }]);
 });

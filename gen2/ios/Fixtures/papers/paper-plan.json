@@ -1,0 +1,177 @@
+{
+ "at": "/item/itm_1",
+ "title": "Lunch with Priya",
+ "says": "Today, 13:00 to 14:30",
+ "look": "plain",
+ "hero": {
+  "sort": "event",
+  "faces": [
+   {
+    "id": "per_priya",
+    "name": "Priya Shah"
+   }
+  ]
+ },
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "do",
+   "k": "acts",
+   "acts": [
+    {
+     "id": "change",
+     "label": "Change",
+     "glyph": "edit"
+    }
+   ]
+  },
+  {
+   "id": "facts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "fact:Leave at",
+     "title": "Leave at 12:40",
+     "glyph": "clock"
+    },
+    {
+     "id": "fact:Where:0",
+     "title": "The Bridge, Mill Lane",
+     "detail": "The way there",
+     "glyph": "pin",
+     "press": "way:Where:0"
+    },
+    {
+     "id": "fact:Reminder",
+     "title": "30 minutes before",
+     "detail": "Reminder",
+     "glyph": "bell"
+    },
+    {
+     "id": "fact:weather",
+     "title": "14° and partly cloudy, wind 12 km/h",
+     "detail": "The weather then",
+     "glyph": "cloud"
+    },
+    {
+     "id": "fact:Notes",
+     "title": "Notes",
+     "detail": "Bring the photos from the Lakes.",
+     "glyph": "note"
+    }
+   ]
+  },
+  {
+   "id": "guests",
+   "k": "list",
+   "rows": [
+    {
+     "id": "guest:g1",
+     "title": "Priya Shah",
+     "end": "Coming",
+     "face": {
+      "id": "priya@example.com",
+      "name": "Priya Shah"
+     }
+    },
+    {
+     "id": "guest:g2",
+     "title": "Tom Bright",
+     "end": "Hasn’t said",
+     "face": {
+      "id": "tom@example.com",
+      "name": "Tom Bright"
+     }
+    },
+    {
+     "id": "guest:g3",
+     "title": "Amir",
+     "detail": "“Away that week”",
+     "end": "Can’t make it",
+     "face": {
+      "id": "amir@example.com",
+      "name": "Amir"
+     }
+    }
+   ],
+   "title": "Who’s coming"
+  },
+  {
+   "id": "guests:told",
+   "k": "say",
+   "text": "They’re told if you move it or call it off.",
+   "quiet": true
+  },
+  {
+   "id": "linked",
+   "k": "list",
+   "rows": [
+    {
+     "id": "item:n1",
+     "title": "Ideas for the Lakes",
+     "end": "Note",
+     "glyph": "note",
+     "href": "/note/n1"
+    }
+   ],
+   "title": "Linked"
+  },
+  {
+   "id": "whose",
+   "k": "say",
+   "text": "Private to you.",
+   "quiet": true
+  },
+  {
+   "id": "history",
+   "k": "list",
+   "rows": [
+    {
+     "id": "past:j1",
+     "title": "Moved from 12:30",
+     "detail": "You, at 09:00.",
+     "acts": [
+      {
+       "id": "undo:j1",
+       "label": "Undo"
+      }
+     ]
+    }
+   ],
+   "fold": "History"
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "menu:0",
+     "label": "Who can see it",
+     "glyph": "people"
+    },
+    {
+     "id": "menu:1",
+     "label": "Link something",
+     "glyph": "link"
+    },
+    {
+     "id": "menu:2",
+     "label": "Share",
+     "glyph": "share"
+    },
+    {
+     "id": "menu:3",
+     "label": "Remove",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ]
+}

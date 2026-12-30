@@ -38,6 +38,71 @@
    ]
   },
   {
+   "id": "zone",
+   "k": "blocks",
+   "says": "How hard it is",
+   "items": [
+    {
+     "wide": 1,
+     "high": 1,
+     "zone": 4,
+     "label": "Threshold"
+    }
+   ]
+  },
+  {
+   "id": "trace",
+   "k": "line",
+   "title": "Power",
+   "points": [
+    207,
+    215,
+    209,
+    197,
+    204,
+    206,
+    193,
+    196,
+    205,
+    196,
+    195,
+    208,
+    205,
+    200,
+    213,
+    218,
+    210,
+    218,
+    229,
+    221,
+    222,
+    235,
+    230,
+    223,
+    234,
+    233,
+    221,
+    226,
+    230,
+    216,
+    214,
+    221,
+    211,
+    202,
+    210,
+    206,
+    194,
+    200,
+    204,
+    193,
+    196,
+    206,
+    199,
+    197
+   ],
+   "says": "Your power, just now"
+  },
+  {
    "id": "roads",
    "k": "list",
    "title": "Next junction in 130 m",
@@ -113,14 +178,23 @@
    "k": "acts",
    "acts": [
     {
-     "id": "pause",
-     "label": "Pause",
-     "glyph": "pause"
-    },
-    {
      "id": "lap",
      "label": "Lap",
      "glyph": "lap"
+    },
+    {
+     "id": "finish",
+     "label": "Hold to finish",
+     "glyph": "stop",
+     "sure": {
+      "title": "Finish your ride?",
+      "label": "Finish"
+     }
+    },
+    {
+     "id": "pause",
+     "label": "Pause",
+     "glyph": "pause"
     }
    ]
   }

@@ -1,0 +1,1049 @@
+{
+ "at": "/fitness/activities/itm_loop",
+ "title": "Round the head of the lake",
+ "says": "Yesterday, 10:02. From Your watch and Another app, recorded with a Kestrel 5",
+ "look": "plain",
+ "up": {
+  "href": "/fitness/activities",
+  "label": "Activities"
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "rename",
+     "label": "Change its name or sport",
+     "glyph": "edit"
+    },
+    {
+     "id": "picture",
+     "label": "Share a picture",
+     "glyph": "image"
+    },
+    {
+     "id": "share",
+     "label": "Share with a space",
+     "glyph": "people"
+    },
+    {
+     "id": "download",
+     "label": "Download",
+     "glyph": "down"
+    },
+    {
+     "id": "apart",
+     "label": "These aren’t the same one",
+     "glyph": "link"
+    },
+    {
+     "id": "remove",
+     "label": "Delete",
+     "glyph": "bin",
+     "kind": "danger"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "map",
+   "k": "map",
+   "line": "_pskI~xeQaAO_AQaAOaAO_AOaAOaAM_AOaAOaAM_AMaAMi@IaAM_AKaAM_AMaAK_AK_AK_AKaAK_AK_AI_AK_AI_AI_AI_AI}@I_AI_AG}@G_AI}@G}@G_AG}@Ei@E}@E}@E{@E}@E}@E{@E}@E{@C}@C{@E{@C{@A{@C{@Cy@A{@Ay@A{@Ay@Ay@Ay@?y@Aw@?y@?w@?e@?y@?w@@w@@u@?w@@w@@u@Bw@@u@Bu@@u@Bs@Bu@Bs@Ds@Bu@Dq@Ds@Ds@Dq@Ds@Dq@Fq@Fq@Fo@Fa@Do@Fo@Ho@Fo@Ho@Ho@Hm@Hm@Jm@Jm@Hm@Jk@Jk@Lm@Jk@Li@Lk@Li@Lk@Li@Lg@Ni@Ni@Ng@Ng@NYJg@Ng@Pe@Pe@Pg@Pc@Pe@Re@Pc@Rc@Rc@Tc@Ra@Ra@Ta@Ta@Ta@Ta@T_@V_@V_@V_@V_@V]V]XSN]X]X[X]X[Z[XYZ[ZYZYZY\\YZY\\W\\W\\W\\W^W\\U^U^U^U^U`@U^KTU`@S`@S`@Qb@S`@Qb@Q`@Qb@Qb@Od@Qb@Od@Od@Ob@Od@Mf@Od@Mf@Md@Mf@Kf@Mf@Kh@Mf@Kh@GZIf@Kj@Ih@Kh@Ij@Ih@Ij@Gj@Ij@Gj@Il@Gj@Gl@Gl@El@Gl@El@En@Gl@En@Cn@En@En@Cn@Cp@C^Cp@Cp@Cn@Cr@Ap@Cp@Ar@Ap@Cr@Ar@Ar@?r@At@Ar@?t@Ar@?t@?t@?t@?v@?t@?v@?t@?v@@v@?b@@x@?v@@v@@x@@v@@x@@x@@x@@x@@x@Bx@@z@Bx@@z@Bz@@x@Bz@Bz@B|@@z@Bz@B|@B|@Bz@B|@Bh@B|@B|@D|@B~@B|@B~@D|@B~@D~@B~@D~@B~@D~@B~@D`AD~@B`AD`AD~@B`AD`AD`AB`ADbAD`A@j@D`ADbADbAB`ADbADbABbADbADbABbADbADbABbADdADbABdADbABdADdABbADdABdADdABdADdA@l@DfABdABdABdADfABdABfABdABfABdABfABfABdABfABfA@fABfABfABdA@fABfA@hABfA@fA@n@@fABfA@fA@hA@fA@fA@hA@fA@fA@hA@fA@fA@hA?fA@hA?fA@hA?fA@hA?fA?hA@fA?hA?fA?hA?n@?hA?fA?hA?fAAhA?fA?hAAfA?hAAfA?fAAhAAfAAhA?fAAhAAfAAfAAhAAfAAfAAfAChAAfAAfAAn@CfAAfAAfAChACfAAfACdACfAAfACfACfACfACdACfACfACdACfACdACfAEdACdACfACdAEdACdACl@CfACbAEdACdAEdACdAEbACdAEdAEbACbAEdAEbACbAEbAEbACbAEbAEbACbAEbAE`ACbAE`AEbACj@C`AE`AE`AC`AE`AE`AC`AE~@E`AC~@E`AC~@E~@E~@C~@C~@E~@C~@E|@C~@C|@E|@C~@C|@C|@Cf@C|@C|@Cz@C|@Cz@Az@C|@Cz@Cz@Ax@Cz@Az@Cx@Ax@Az@Ax@Cx@Ax@Ax@Av@?x@Av@Av@Ax@?b@?v@Av@?v@?t@?v@?t@?t@?t@?t@?t@@t@?r@@t@@r@@r@@r@@r@@p@@r@Br@Bp@@p@Bp@Bp@Bp@@^Dp@Bn@Dn@Bn@Dn@Dn@Dn@Dl@Fl@Dn@Fl@Dl@Fj@Fl@Fl@Hj@Fj@Hj@Hj@Hj@Hh@Hj@Hh@Jh@Hh@FZJh@Jf@Lh@Jf@Lf@Lf@Lf@Ld@Lf@Ld@Nd@Nd@Nd@Nd@Nb@Pb@Pd@Nb@P`@Rb@Pb@R`@P`@R`@R`@LVT^R`@T^T^T^V^T^V\\V\\V^V\\XZV\\X\\XZXZZZZZXZZX\\ZZX\\XZX\\VRP^V\\V^X^T^V^V`@T^T`@V`@T`@Rb@T`@Rb@Tb@Rb@Rd@Pb@Rd@Pd@Rd@Pd@Pf@Pf@Nf@PXHf@Nh@Nf@Nh@Nh@Lh@Nh@Lj@Lj@Lh@Jj@Ll@Jj@Ll@Jj@Jl@Hl@Jn@Hl@Hn@Jn@Fn@Hn@Hn@Fp@F^Dp@Fp@Fp@Fp@Dp@Fr@Dr@Dp@Dr@Dt@Br@Br@Dt@Bt@Bt@Bt@@t@Bt@@v@@v@@t@@v@@v@?x@@b@?x@?v@?x@?x@?x@Ax@?x@Ax@Az@Ax@Az@Cx@Az@Cz@Cz@Az@E|@Cz@Cz@E|@Cz@E|@E|@E|@E|@Gh@C|@G|@E|@G~@G|@G~@I|@G~@I~@G|@I~@I~@I~@K~@I~@I~@K~@K`AK~@K~@K`AK~@M~@K`AM~@Mj@G`AM~@O`AM~@M`AO`AM~@O`AO`AO~@O`AO`AQ~@O`AQ`AQ~@O`AQ`AQ~@S`AQ`AQ~@S`AS~@Q`ASj@M~@S`AS~@S~@U`AS~@U~@U`AS~@U~@U~@W~@U~@U~@W~@U|@W~@U~@W|@W~@W|@W~@Y|@W|@W|@Yh@O|@Y|@Y|@Y|@Yz@Y|@Yz@Yz@Y|@[z@Yz@[z@[z@Yx@[z@[x@[z@[x@[x@]x@[x@[x@]x@]v@[x@]b@Sx@]v@]v@]t@]v@]v@]t@]t@_@t@]t@_@t@]t@_@r@_@r@_@t@_@r@]p@a@r@_@r@_@p@_@p@_@p@a@p@_@p@_@^Up@a@n@a@n@_@n@a@n@a@n@a@l@a@n@a@l@a@l@a@j@a@l@a@j@a@l@c@j@a@h@a@j@c@j@a@h@c@h@a@h@c@h@c@f@c@h@a@f@c@XWf@c@f@c@f@c@d@c@d@c@d@c@d@c@b@e@d@c@b@c@b@e@b@c@`@c@b@e@`@c@`@e@`@c@^e@`@e@^c@^e@^e@^e@\\c@^e@RY\\e@Ze@\\e@Ze@\\e@Ze@Xe@Ze@Ze@Xe@Xe@Xe@Vg@Xe@Ve@Ve@Vg@Ve@Tg@Ve@Te@Tg@Te@Rg@Te@LYRg@Re@Pg@Re@Pg@Rg@Pe@Ng@Pg@Pe@Ng@Ng@Ng@Ne@Ng@Lg@Lg@Le@Lg@Lg@Lg@Jg@Lg@Je@Jg@F[Hg@Je@Hg@Hg@Hg@Hg@Hg@Hg@Fg@Hg@Fg@Fg@Fg@Dg@Fg@Dg@Fg@Dg@Dg@Dg@Dg@Bg@Dg@Bg@Dg@@YBi@Bg@Bg@@g@Bg@Bg@@g@@g@@g@@g@@g@@g@@g@?g@@g@?g@?g@?g@?g@?g@?i@?g@?g@Ag@?g@?YAg@Ag@Ag@?g@Ag@Ag@Ag@Cg@Ag@Ag@Ag@Cg@Ag@Cg@Ag@Cg@Cg@Cg@Ag@Cg@Cg@Cg@Cg@Cg@CYCg@Cg@Cg@Eg@Cg@Cg@Eg@Ce@Eg@Cg@Cg@Eg@Eg@Cg@Eg@Ce@Eg@Eg@Cg@Eg@Eg@Ce@Eg@Eg@Cg@CYEg@Eg@Ce@Eg@Eg@Cg@Eg@Ee@Cg@Eg@Eg@Ce@Eg@Eg@Ce@Eg@Eg@Cg@Ee@Cg@Eg@Ce@Eg@Cg@Ce@CYCg@Eg@Ce@Cg@Cg@Ee@Cg@Cg@Ce@Cg@Ce@Cg@Cg@Ce@Cg@Ce@Ag@Cg@Ce@Ag@Ce@Cg@Ag@Ae@Cg@AYAe@Ag@Ce@Ag@Ag@Ae@Ag@Ae@Ag@Ae@?g@Ae@Ag@Ae@?g@Ag@?e@Ag@?e@?g@Ae@?g@?e@?g@?e@?Y?g@?e@?g@@g@?e@?g@@e@?g@@e@?g@@e@?g@@e@@g@@e@@g@@g@@e@@g@@e@@g@@e@@g@Be@@g@@Y@g@Be@@g@Be@@g@Bg@Be@Bg@@e@Bg@Bg@Be@Bg@Be@Bg@Bg@Be@Bg@Be@Dg@Bg@Be@Bg@Dg@@YDe@Bg@Dg@Bg@De@Bg@Dg@Be@Dg@Bg@De@Dg@Bg@Dg@De@Bg@Dg@Dg@Be@Dg@Dg@Bg@De@Dg@Dg@@YDg@Dg@Bg@De@Dg@Bg@Dg@Dg@Bg@De@Dg@Bg@Dg@Bg@Dg@Bg@Dg@Be@Dg@Bg@Bg@Bg@Dg@Bg@Bg@BYBg@Bg@Bg@Bg@Bg@@g@Bg@Bg@Bg@@g@Bg@@g@Bg@@g@Bg@@g@@g@@g@@g@@g@@g@@g@@g@?g@@g@?Y@g@?g@?g@?i@?g@?g@?g@?g@?g@Ag@?g@Ag@Ag@?g@Ag@Ag@Cg@Ag@Ag@Cg@Ag@Cg@Cg@Ci@Cg@CYCg@Cg@Eg@Eg@Cg@Eg@Gg@Eg@Eg@Gg@Eg@Gg@Gg@Gg@Ig@Gg@Ig@Gg@Ig@Ig@Ig@Kg@Ig@Ke@Ig@G[Ke@Mg@Kg@Mg@Kg@Mg@Me@Mg@Og@Mg@Og@Oe@Og@Og@Qe@Og@Qg@Qe@Qg@Qg@Se@Qg@Se@Sg@Ug@KYUe@Ue@Ug@Ue@Ug@Ue@Wg@We@We@We@Wg@Ye@Ye@Ye@Yg@Ye@[e@Ye@[e@[e@]e@[e@]e@]e@SW]e@]e@_@e@_@e@_@c@_@e@_@e@a@c@a@e@a@c@a@e@a@c@a@e@c@c@c@e@c@c@c@c@e@c@e@e@c@c@g@c@e@c@e@c@g@c@g@c@YWg@c@g@c@i@a@i@c@g@c@i@a@k@c@i@a@k@c@i@a@k@c@m@a@k@a@k@c@m@a@m@a@m@a@m@a@m@a@o@a@o@a@o@_@o@a@o@a@o@_@a@Uo@a@q@_@q@a@q@_@s@_@q@_@s@_@s@a@q@]u@_@s@_@s@_@u@_@s@]u@_@u@]u@_@w@]u@]w@_@w@]u@]w@]w@]y@]e@Qw@]y@]w@[y@]y@[y@[y@]{@[y@[{@[y@[{@[{@Y{@[{@Y{@[}@Y{@[}@Y{@Y}@Y}@Y{@Y}@W}@Yi@O}@Y_AW}@W}@Y_AW}@W_AW_AU}@W_AW_AU_AW_AU_AU_AU_AUaAU_AU_AS_AUaAS_AUaAS_ASaASi@MaAS_AQaASaAQ_ASaAQaAQ_AQaAQaAQ_AOaAQ",
+   "says": "Where it went, 28 km, 412 m up"
+  },
+  {
+   "id": "figures",
+   "k": "figures",
+   "items": [
+    {
+     "label": "Distance",
+     "value": "28.4 km"
+    },
+    {
+     "label": "Moving",
+     "value": "74 min"
+    },
+    {
+     "label": "Climbed",
+     "value": "412 m"
+    },
+    {
+     "label": "Average speed",
+     "value": "23.0 km/h"
+    },
+    {
+     "label": "Average power",
+     "value": "171 W"
+    },
+    {
+     "label": "Load",
+     "value": "61"
+    }
+   ]
+  },
+  {
+   "id": "through",
+   "k": "track",
+   "title": "Start to end",
+   "says": "Power from start to end, between 127 and 259 W",
+   "items": [
+    {
+     "label": "0 m, 0:00",
+     "value": "167 W",
+     "detail": "134 bpm, 23.0 km/h, 105 m",
+     "part": 0.645
+    },
+    {
+     "label": "271 m, 0:20",
+     "value": "184 W",
+     "detail": "135 bpm, 23.0 km/h, 105 m",
+     "part": 0.711
+    },
+    {
+     "label": "542 m, 0:40",
+     "value": "185 W",
+     "detail": "135 bpm, 23.0 km/h, 105 m",
+     "part": 0.713
+    },
+    {
+     "label": "813 m, 1:05",
+     "value": "171 W",
+     "detail": "136 bpm, 23.0 km/h, 105 m",
+     "part": 0.662
+    },
+    {
+     "label": "1.1 km, 1:25",
+     "value": "172 W",
+     "detail": "136 bpm, 23.0 km/h, 105 m",
+     "part": 0.663
+    },
+    {
+     "label": "1.4 km, 1:50",
+     "value": "192 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.741
+    },
+    {
+     "label": "1.6 km, 2:15",
+     "value": "203 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.782
+    },
+    {
+     "label": "1.9 km, 2:40",
+     "value": "187 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.722
+    },
+    {
+     "label": "2.2 km, 3:05",
+     "value": "172 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.664
+    },
+    {
+     "label": "2.4 km, 3:30",
+     "value": "181 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.697
+    },
+    {
+     "label": "2.7 km, 3:55",
+     "value": "190 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.734
+    },
+    {
+     "label": "3 km, 4:25",
+     "value": "169 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.653
+    },
+    {
+     "label": "3.3 km, 4:55",
+     "value": "147 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.569
+    },
+    {
+     "label": "3.5 km, 5:30",
+     "value": "161 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.622
+    },
+    {
+     "label": "3.8 km, 6:05",
+     "value": "151 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.583
+    },
+    {
+     "label": "4.1 km, 6:45",
+     "value": "128 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.496
+    },
+    {
+     "label": "4.3 km, 7:30",
+     "value": "156 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.602
+    },
+    {
+     "label": "4.6 km, 8:20",
+     "value": "136 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.525
+    },
+    {
+     "label": "4.9 km, 9:15",
+     "value": "176 W",
+     "detail": "136 bpm, 23.0 km/h, 105 m",
+     "part": 0.68
+    },
+    {
+     "label": "5.1 km, 10:10",
+     "value": "163 W",
+     "detail": "134 bpm, 23.0 km/h, 105 m",
+     "part": 0.629
+    },
+    {
+     "label": "5.4 km, 11:00",
+     "value": "199 W",
+     "detail": "133 bpm, 23.0 km/h, 105 m",
+     "part": 0.769
+    },
+    {
+     "label": "5.7 km, 11:45",
+     "value": "179 W",
+     "detail": "132 bpm, 23.0 km/h, 105 m",
+     "part": 0.693
+    },
+    {
+     "label": "6 km, 12:30",
+     "value": "190 W",
+     "detail": "131 bpm, 23.0 km/h, 105 m",
+     "part": 0.732
+    },
+    {
+     "label": "6.2 km, 13:15",
+     "value": "181 W",
+     "detail": "130 bpm, 23.0 km/h, 105 m",
+     "part": 0.699
+    },
+    {
+     "label": "6.5 km, 13:55",
+     "value": "156 W",
+     "detail": "130 bpm, 23.0 km/h, 105 m",
+     "part": 0.602
+    },
+    {
+     "label": "6.8 km, 14:30",
+     "value": "171 W",
+     "detail": "129 bpm, 23.0 km/h, 105 m",
+     "part": 0.659
+    },
+    {
+     "label": "7 km, 15:10",
+     "value": "146 W",
+     "detail": "129 bpm, 23.0 km/h, 105 m",
+     "part": 0.564
+    },
+    {
+     "label": "7.3 km, 15:45",
+     "value": "133 W",
+     "detail": "129 bpm, 23.0 km/h, 105 m",
+     "part": 0.514
+    },
+    {
+     "label": "7.6 km, 16:20",
+     "value": "154 W",
+     "detail": "129 bpm, 23.0 km/h, 105 m",
+     "part": 0.595
+    },
+    {
+     "label": "7.9 km, 16:55",
+     "value": "140 W",
+     "detail": "129 bpm, 23.0 km/h, 105 m",
+     "part": 0.542
+    },
+    {
+     "label": "8.1 km, 17:30",
+     "value": "135 W",
+     "detail": "130 bpm, 23.0 km/h, 105 m",
+     "part": 0.523
+    },
+    {
+     "label": "8.4 km, 18:05",
+     "value": "166 W",
+     "detail": "130 bpm, 23.0 km/h, 105 m",
+     "part": 0.642
+    },
+    {
+     "label": "8.7 km, 18:40",
+     "value": "162 W",
+     "detail": "131 bpm, 23.0 km/h, 105 m",
+     "part": 0.626
+    },
+    {
+     "label": "8.9 km, 19:15",
+     "value": "160 W",
+     "detail": "132 bpm, 23.0 km/h, 105 m",
+     "part": 0.616
+    },
+    {
+     "label": "9.2 km, 19:50",
+     "value": "192 W",
+     "detail": "132 bpm, 23.0 km/h, 105 m",
+     "part": 0.74
+    },
+    {
+     "label": "9.5 km, 20:25",
+     "value": "187 W",
+     "detail": "133 bpm, 23.0 km/h, 105 m",
+     "part": 0.723
+    },
+    {
+     "label": "9.8 km, 21:00",
+     "value": "176 W",
+     "detail": "134 bpm, 23.0 km/h, 105 m",
+     "part": 0.68
+    },
+    {
+     "label": "10 km, 21:35",
+     "value": "199 W",
+     "detail": "135 bpm, 23.0 km/h, 105 m",
+     "part": 0.768
+    },
+    {
+     "label": "10 km, 22:15",
+     "value": "182 W",
+     "detail": "136 bpm, 23.0 km/h, 105 m",
+     "part": 0.703
+    },
+    {
+     "label": "11 km, 22:50",
+     "value": "164 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.634
+    },
+    {
+     "label": "11 km, 23:30",
+     "value": "179 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.691
+    },
+    {
+     "label": "11 km, 24:10",
+     "value": "147 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.568
+    },
+    {
+     "label": "11 km, 24:55",
+     "value": "147 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.569
+    },
+    {
+     "label": "12 km, 25:40",
+     "value": "147 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.567
+    },
+    {
+     "label": "12 km, 26:35",
+     "value": "140 W",
+     "detail": "139 bpm, 23.0 km/h, 106 m",
+     "part": 0.539
+    },
+    {
+     "label": "12 km, 27:25",
+     "value": "160 W",
+     "detail": "139 bpm, 23.0 km/h, 106 m",
+     "part": 0.617
+    },
+    {
+     "label": "12 km, 28:20",
+     "value": "162 W",
+     "detail": "138 bpm, 23.0 km/h, 107 m",
+     "part": 0.625
+    },
+    {
+     "label": "13 km, 29:10",
+     "value": "188 W",
+     "detail": "137 bpm, 23.0 km/h, 108 m",
+     "part": 0.727
+    },
+    {
+     "label": "13 km, 30:00",
+     "value": "179 W",
+     "detail": "136 bpm, 23.0 km/h, 109 m",
+     "part": 0.691
+    },
+    {
+     "label": "13 km, 30:40",
+     "value": "206 W",
+     "detail": "136 bpm, 23.0 km/h, 111 m",
+     "part": 0.795
+    },
+    {
+     "label": "14 km, 31:15",
+     "value": "184 W",
+     "detail": "135 bpm, 23.0 km/h, 113 m",
+     "part": 0.711
+    },
+    {
+     "label": "14 km, 31:50",
+     "value": "178 W",
+     "detail": "134 bpm, 23.0 km/h, 116 m",
+     "part": 0.686
+    },
+    {
+     "label": "14 km, 32:20",
+     "value": "193 W",
+     "detail": "134 bpm, 23.0 km/h, 119 m",
+     "part": 0.746
+    },
+    {
+     "label": "14 km, 32:50",
+     "value": "178 W",
+     "detail": "134 bpm, 23.0 km/h, 122 m",
+     "part": 0.687
+    },
+    {
+     "label": "15 km, 33:20",
+     "value": "154 W",
+     "detail": "133 bpm, 23.0 km/h, 126 m",
+     "part": 0.595
+    },
+    {
+     "label": "15 km, 33:45",
+     "value": "162 W",
+     "detail": "133 bpm, 23.0 km/h, 130 m",
+     "part": 0.624
+    },
+    {
+     "label": "15 km, 34:10",
+     "value": "174 W",
+     "detail": "133 bpm, 23.0 km/h, 134 m",
+     "part": 0.672
+    },
+    {
+     "label": "15 km, 34:35",
+     "value": "163 W",
+     "detail": "133 bpm, 23.0 km/h, 139 m",
+     "part": 0.631
+    },
+    {
+     "label": "16 km, 35:00",
+     "value": "146 W",
+     "detail": "134 bpm, 23.0 km/h, 144 m",
+     "part": 0.564
+    },
+    {
+     "label": "16 km, 35:20",
+     "value": "150 W",
+     "detail": "134 bpm, 23.0 km/h, 149 m",
+     "part": 0.578
+    },
+    {
+     "label": "16 km, 35:45",
+     "value": "172 W",
+     "detail": "135 bpm, 23.0 km/h, 155 m",
+     "part": 0.664
+    },
+    {
+     "label": "17 km, 36:05",
+     "value": "182 W",
+     "detail": "135 bpm, 23.0 km/h, 160 m",
+     "part": 0.703
+    },
+    {
+     "label": "17 km, 36:30",
+     "value": "174 W",
+     "detail": "136 bpm, 23.0 km/h, 167 m",
+     "part": 0.671
+    },
+    {
+     "label": "17 km, 36:50",
+     "value": "169 W",
+     "detail": "137 bpm, 23.0 km/h, 173 m",
+     "part": 0.652
+    },
+    {
+     "label": "17 km, 37:15",
+     "value": "187 W",
+     "detail": "138 bpm, 23.0 km/h, 181 m",
+     "part": 0.721
+    },
+    {
+     "label": "18 km, 37:35",
+     "value": "210 W",
+     "detail": "139 bpm, 23.0 km/h, 187 m",
+     "part": 0.811
+    },
+    {
+     "label": "18 km, 38:00",
+     "value": "220 W",
+     "detail": "140 bpm, 23.0 km/h, 195 m",
+     "part": 0.85
+    },
+    {
+     "label": "18 km, 38:20",
+     "value": "213 W",
+     "detail": "141 bpm, 23.0 km/h, 202 m",
+     "part": 0.823
+    },
+    {
+     "label": "18 km, 38:45",
+     "value": "213 W",
+     "detail": "143 bpm, 23.0 km/h, 210 m",
+     "part": 0.823
+    },
+    {
+     "label": "19 km, 39:05",
+     "value": "231 W",
+     "detail": "144 bpm, 23.0 km/h, 216 m",
+     "part": 0.892
+    },
+    {
+     "label": "19 km, 39:30",
+     "value": "253 W",
+     "detail": "146 bpm, 23.0 km/h, 224 m",
+     "part": 0.978
+    },
+    {
+     "label": "19 km, 39:55",
+     "value": "249 W",
+     "detail": "147 bpm, 23.0 km/h, 232 m",
+     "part": 0.963
+    },
+    {
+     "label": "20 km, 40:20",
+     "value": "235 W",
+     "detail": "149 bpm, 23.0 km/h, 239 m",
+     "part": 0.906
+    },
+    {
+     "label": "20 km, 40:45",
+     "value": "240 W",
+     "detail": "151 bpm, 23.0 km/h, 245 m",
+     "part": 0.927
+    },
+    {
+     "label": "20 km, 41:10",
+     "value": "257 W",
+     "detail": "153 bpm, 23.0 km/h, 251 m",
+     "part": 0.992
+    },
+    {
+     "label": "20 km, 41:35",
+     "value": "253 W",
+     "detail": "154 bpm, 23.0 km/h, 256 m",
+     "part": 0.976
+    },
+    {
+     "label": "21 km, 42:05",
+     "value": "226 W",
+     "detail": "156 bpm, 23.0 km/h, 260 m",
+     "part": 0.873
+    },
+    {
+     "label": "21 km, 42:35",
+     "value": "226 W",
+     "detail": "158 bpm, 23.0 km/h, 263 m",
+     "part": 0.872
+    },
+    {
+     "label": "21 km, 43:10",
+     "value": "237 W",
+     "detail": "159 bpm, 23.0 km/h, 265 m",
+     "part": 0.914
+    },
+    {
+     "label": "21 km, 43:45",
+     "value": "208 W",
+     "detail": "161 bpm, 23.0 km/h, 264 m",
+     "part": 0.803
+    },
+    {
+     "label": "22 km, 44:25",
+     "value": "207 W",
+     "detail": "161 bpm, 23.0 km/h, 261 m",
+     "part": 0.799
+    },
+    {
+     "label": "22 km, 45:10",
+     "value": "216 W",
+     "detail": "162 bpm, 23.0 km/h, 254 m",
+     "part": 0.834
+    },
+    {
+     "label": "22 km, 46:05",
+     "value": "202 W",
+     "detail": "161 bpm, 23.0 km/h, 242 m",
+     "part": 0.78
+    },
+    {
+     "label": "22 km, 47:00",
+     "value": "223 W",
+     "detail": "160 bpm, 23.0 km/h, 226 m",
+     "part": 0.862
+    },
+    {
+     "label": "23 km, 48:00",
+     "value": "222 W",
+     "detail": "157 bpm, 23.0 km/h, 207 m",
+     "part": 0.856
+    },
+    {
+     "label": "23 km, 49:00",
+     "value": "220 W",
+     "detail": "153 bpm, 23.0 km/h, 187 m",
+     "part": 0.85
+    },
+    {
+     "label": "23 km, 50:05",
+     "value": "226 W",
+     "detail": "149 bpm, 23.0 km/h, 168 m",
+     "part": 0.871
+    },
+    {
+     "label": "24 km, 51:05",
+     "value": "183 W",
+     "detail": "145 bpm, 23.0 km/h, 151 m",
+     "part": 0.706
+    },
+    {
+     "label": "24 km, 52:10",
+     "value": "186 W",
+     "detail": "141 bpm, 23.0 km/h, 137 m",
+     "part": 0.717
+    },
+    {
+     "label": "24 km, 53:10",
+     "value": "146 W",
+     "detail": "138 bpm, 23.0 km/h, 127 m",
+     "part": 0.565
+    },
+    {
+     "label": "24 km, 54:15",
+     "value": "148 W",
+     "detail": "134 bpm, 23.0 km/h, 119 m",
+     "part": 0.571
+    },
+    {
+     "label": "25 km, 55:20",
+     "value": "160 W",
+     "detail": "132 bpm, 23.0 km/h, 113 m",
+     "part": 0.618
+    },
+    {
+     "label": "25 km, 56:25",
+     "value": "152 W",
+     "detail": "130 bpm, 23.0 km/h, 110 m",
+     "part": 0.587
+    },
+    {
+     "label": "25 km, 57:25",
+     "value": "194 W",
+     "detail": "130 bpm, 23.0 km/h, 108 m",
+     "part": 0.748
+    },
+    {
+     "label": "25 km, 58:30",
+     "value": "179 W",
+     "detail": "130 bpm, 23.0 km/h, 106 m",
+     "part": 0.693
+    },
+    {
+     "label": "26 km, 59:30",
+     "value": "192 W",
+     "detail": "130 bpm, 23.0 km/h, 106 m",
+     "part": 0.742
+    },
+    {
+     "label": "26 km, 1:00:35",
+     "value": "179 W",
+     "detail": "131 bpm, 23.0 km/h, 105 m",
+     "part": 0.693
+    },
+    {
+     "label": "26 km, 1:01:35",
+     "value": "150 W",
+     "detail": "132 bpm, 23.0 km/h, 105 m",
+     "part": 0.581
+    },
+    {
+     "label": "27 km, 1:02:40",
+     "value": "159 W",
+     "detail": "134 bpm, 23.0 km/h, 105 m",
+     "part": 0.614
+    },
+    {
+     "label": "27 km, 1:03:40",
+     "value": "127 W",
+     "detail": "135 bpm, 23.0 km/h, 105 m",
+     "part": 0.492
+    },
+    {
+     "label": "27 km, 1:04:35",
+     "value": "160 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.616
+    },
+    {
+     "label": "27 km, 1:05:30",
+     "value": "145 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.561
+    },
+    {
+     "label": "28 km, 1:06:15",
+     "value": "184 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.709
+    },
+    {
+     "label": "28 km, 1:06:55",
+     "value": "171 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.659
+    },
+    {
+     "label": "28 km, 1:07:35",
+     "value": "185 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.714
+    },
+    {
+     "label": "28 km, 1:08:10",
+     "value": "202 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.779
+    },
+    {
+     "label": "29 km, 1:08:40",
+     "value": "181 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.698
+    },
+    {
+     "label": "29 km, 1:09:10",
+     "value": "175 W",
+     "detail": "139 bpm, 23.0 km/h, 105 m",
+     "part": 0.676
+    },
+    {
+     "label": "29 km, 1:09:35",
+     "value": "189 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.731
+    },
+    {
+     "label": "30 km, 1:10:05",
+     "value": "183 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.707
+    },
+    {
+     "label": "30 km, 1:10:30",
+     "value": "158 W",
+     "detail": "138 bpm, 23.0 km/h, 105 m",
+     "part": 0.61
+    },
+    {
+     "label": "30 km, 1:10:55",
+     "value": "150 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.578
+    },
+    {
+     "label": "30 km, 1:11:20",
+     "value": "162 W",
+     "detail": "137 bpm, 23.0 km/h, 105 m",
+     "part": 0.625
+    },
+    {
+     "label": "31 km, 1:11:40",
+     "value": "164 W",
+     "detail": "136 bpm, 23.0 km/h, 105 m",
+     "part": 0.632
+    },
+    {
+     "label": "31 km, 1:12:05",
+     "value": "145 W",
+     "detail": "136 bpm, 23.0 km/h, 105 m",
+     "part": 0.56
+    },
+    {
+     "label": "31 km, 1:12:30",
+     "value": "128 W",
+     "detail": "135 bpm, 23.0 km/h, 105 m",
+     "part": 0.496
+    },
+    {
+     "label": "31 km, 1:12:50",
+     "value": "135 W",
+     "detail": "135 bpm, 23.0 km/h, 105 m",
+     "part": 0.523
+    },
+    {
+     "label": "32 km, 1:13:10",
+     "value": "151 W",
+     "detail": "134 bpm, 23.0 km/h, 105 m",
+     "part": 0.581
+    },
+    {
+     "label": "32 km, 1:13:35",
+     "value": "154 W",
+     "detail": "134 bpm, 23.0 km/h, 105 m",
+     "part": 0.595
+    },
+    {
+     "label": "32 km, 1:13:55",
+     "value": "142 W",
+     "detail": "133 bpm, 23.0 km/h, 105 m",
+     "part": 0.547
+    }
+   ],
+   "choose": {
+    "items": [
+     {
+      "id": "Power",
+      "label": "Power"
+     },
+     {
+      "id": "Heart rate",
+      "label": "Heart rate"
+     },
+     {
+      "id": "Speed",
+      "label": "Speed"
+     },
+     {
+      "id": "Height",
+      "label": "Height"
+     }
+    ],
+    "on": "Power"
+   }
+  },
+  {
+   "id": "zones",
+   "k": "blocks",
+   "says": "Time at each power",
+   "items": [
+    {
+     "wide": 0.203,
+     "high": 0.25,
+     "zone": 1,
+     "label": "Recovery, under 138 W, 15 min"
+    },
+    {
+     "wide": 0.372,
+     "high": 0.375,
+     "zone": 2,
+     "label": "Endurance, 138 to 188 W, 28 min"
+    },
+    {
+     "wide": 0.252,
+     "high": 0.5,
+     "zone": 3,
+     "label": "Tempo, 188 to 225 W, 19 min"
+    },
+    {
+     "wide": 0.108,
+     "high": 0.625,
+     "zone": 4,
+     "label": "Threshold, 225 to 263 W, 8 min"
+    },
+    {
+     "wide": 0.047,
+     "high": 0.75,
+     "zone": 5,
+     "label": "VO₂ max, 263 to 300 W, 4 min"
+    },
+    {
+     "wide": 0.018,
+     "high": 0.875,
+     "zone": 6,
+     "label": "Anaerobic, 300 to 375 W, 1 min"
+    }
+   ]
+  },
+  {
+   "id": "zones:by",
+   "k": "choose",
+   "label": "By power or heart rate",
+   "items": [
+    {
+     "id": "power",
+     "label": "Power"
+    },
+    {
+     "id": "heart",
+     "label": "Heart rate"
+    }
+   ],
+   "on": "power"
+  },
+  {
+   "id": "gain",
+   "k": "list",
+   "rows": [
+    {
+     "id": "gain",
+     "title": "Fitness is 42. 145 days to Fells Century.",
+     "end": "+1",
+     "glyph": "gauge"
+    }
+   ],
+   "title": "What it did"
+  },
+  {
+   "id": "changed",
+   "k": "list",
+   "rows": [
+    {
+     "id": "changed",
+     "title": "Tomorrow is easier.",
+     "glyph": "repeat",
+     "acts": [
+      {
+       "id": "undo",
+       "label": "Keep it as it was"
+      }
+     ]
+    }
+   ],
+   "title": "What changes"
+  },
+  {
+   "id": "felt",
+   "k": "choose",
+   "label": "How did it feel?",
+   "title": "How did it feel?",
+   "items": [
+    {
+     "id": "2",
+     "label": "Easy"
+    },
+    {
+     "id": "4",
+     "label": "Steady"
+    },
+    {
+     "id": "6",
+     "label": "Hard"
+    },
+    {
+     "id": "8",
+     "label": "Very hard"
+    },
+    {
+     "id": "10",
+     "label": "All out"
+    }
+   ],
+   "on": "4"
+  },
+  {
+   "id": "efforts",
+   "k": "list",
+   "rows": [
+    {
+     "id": "efforts",
+     "title": "0 of 1 within 6%",
+     "detail": "Planned as Easy spin.",
+     "glyph": "gauge",
+     "href": "/fitness/activities/itm_loop/review"
+    }
+   ],
+   "title": "Efforts"
+  },
+  {
+   "id": "bests",
+   "k": "list",
+   "rows": [
+    {
+     "id": "power 300",
+     "title": "Best 5 minutes",
+     "detail": "Your best yet",
+     "end": "268 W",
+     "glyph": "flag"
+    }
+   ],
+   "title": "Best efforts"
+  },
+  {
+   "id": "laps",
+   "k": "list",
+   "rows": [
+    {
+     "id": "lap:1",
+     "title": "Lap 1",
+     "detail": "35:00, 13.2 km, 146 bpm",
+     "end": "182 W"
+    },
+    {
+     "id": "lap:2",
+     "title": "Lap 2",
+     "detail": "40:00, 15.2 km, 137 bpm",
+     "end": "161 W"
+    }
+   ],
+   "fold": "2 laps"
+  },
+  {
+   "id": "same",
+   "k": "list",
+   "rows": [
+    {
+     "id": "same:itm_loop0",
+     "title": "Round the head of the lake",
+     "detail": "Monday 30 November, 77 min, 181 W, 144 bpm, the same way",
+     "glyph": "bike",
+     "href": "/fitness/activities/itm_loop0"
+    }
+   ],
+   "title": "Compared with"
+  },
+  {
+   "id": "who",
+   "k": "list",
+   "rows": [
+    {
+     "id": "in:spc_club",
+     "title": "The Sunday lot",
+     "detail": "2 said well done, 1 comment",
+     "glyph": "people",
+     "href": "/fitness/friends/spc_club"
+    }
+   ],
+   "title": "Who else has it"
+  },
+  {
+   "id": "notes",
+   "k": "say",
+   "text": "Windy on the top."
+  },
+  {
+   "id": "whole",
+   "k": "list",
+   "rows": [
+    {
+     "id": "whole",
+     "title": "All of it",
+     "detail": "Every figure, your notes and what you used",
+     "glyph": "list",
+     "href": "/fitness/activities/itm_loop?whole=1"
+    }
+   ]
+  }
+ ]
+}
