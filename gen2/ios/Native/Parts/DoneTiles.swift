@@ -187,10 +187,12 @@ private struct OutingRow: View {
 }
 
 /// The shape it made: its way, what it was made of, or its sport’s glyph.
-private struct OutingMark: View {
+struct OutingMark: View {
   let one: OutingsBit.One
   let thick: CGFloat
   let isDrawn: Bool
+  /// Lit, as a road is at night.
+  var glows = false
 
   private var ink: Color {
     switch one.sort {
@@ -209,6 +211,7 @@ private struct OutingMark: View {
           .trim(from: 0, to: isDrawn ? 1 : 0)
           .stroke(ink, style: StrokeStyle(lineWidth: thick, lineCap: .round, lineJoin: .round))
           .padding(thick / 2)
+          .background { if glows { OutingWay(flat: shape).trim(from: 0, to: isDrawn ? 1 : 0).stroke(ink.opacity(0.22), style: StrokeStyle(lineWidth: thick * 2.8, lineCap: .round, lineJoin: .round)).padding(thick / 2) } }
       } else if let blocks = one.blocks, !blocks.isEmpty {
         OutingBlocks(blocks: blocks, isUp: isDrawn)
       } else {
@@ -220,7 +223,7 @@ private struct OutingMark: View {
   }
 }
 
-private struct OutingWay: Shape {
+struct OutingWay: Shape {
   let flat: [Double]
 
   func path(in rect: CGRect) -> Path {

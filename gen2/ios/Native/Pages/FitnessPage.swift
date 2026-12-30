@@ -50,8 +50,13 @@ struct FitnessPage: View {
     return (list.title, row)
   }
 
+  private static func land(_ paper: Paper) -> FrontLand? {
+    for part in paper.parts { if case .front(.land(let p)) = part.what { return p } }
+    return nil
+  }
+
   var body: some View {
-    if let hills {
+    if let land = Self.land(paper) { FrontPage(paper: paper, land: land) } else if let hills {
       HeroScroll(paper, tall: 440, titled: false) { HillsView(hills, tall: 440, top: 112) } inside: { inside }
         .environment(\.arrows, true)
     } else {

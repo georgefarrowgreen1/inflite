@@ -1,11 +1,11 @@
 // What has to be so of any page the app's given, whoever makes it (../src/native/paper.ts). And the made-up ones the app's own tests draw.
 import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
 import { MOST, type Paper } from '../src/native/paper.ts';
-import { STUDIO_KINDS } from '../src/native/parts-studio.ts'; import { TRUST_KINDS } from '../src/native/parts-trust.ts'; import { TUNE_KINDS } from '../src/native/parts-tune.ts';
+import { STUDIO_KINDS } from '../src/native/parts-studio.ts'; import { TRUST_KINDS } from '../src/native/parts-trust.ts'; import { TUNE_KINDS } from '../src/native/parts-tune.ts'; import { FRONT_KINDS } from '../src/native/parts-front.ts';
 import { LETTER_KINDS } from '../src/native/parts-letter.ts'; import { INVEST_KINDS } from '../src/native/parts-invest.ts'; import { KEPT_KINDS } from '../src/native/parts-kept.ts'; import { LATE_KINDS } from '../src/native/parts-late.ts';
 import { DONE_KINDS } from '../src/native/parts-done.ts'; import { KIT_KINDS } from '../src/native/parts-kit.ts'; import { PLAN_KINDS } from '../src/native/parts-plan.ts'; import { PLANNER_KINDS } from '../src/native/parts-planner.ts';
 
-const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride', 'input', 'note', 'code', ...PLAN_KINDS, ...DONE_KINDS, ...KIT_KINDS, ...PLANNER_KINDS, ...LETTER_KINDS, ...INVEST_KINDS, ...KEPT_KINDS, ...LATE_KINDS, ...STUDIO_KINDS, ...TRUST_KINDS, ...TUNE_KINDS] as string[];
+const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride', 'input', 'note', 'code', ...PLAN_KINDS, ...DONE_KINDS, ...KIT_KINDS, ...PLANNER_KINDS, ...LETTER_KINDS, ...INVEST_KINDS, ...KEPT_KINDS, ...LATE_KINDS, ...STUDIO_KINDS, ...TRUST_KINDS, ...TUNE_KINDS, ...FRONT_KINDS] as string[];
 /** (`read`: it's read off the web's own page, which may have anything there is on it) */
 export function isPaper(p: Paper, read = false): void {
   const ids = p.parts.map((x) => x.id), rows = p.parts.flatMap((x) => x.k === 'list' ? x.rows : []), text = JSON.stringify(p); assert.equal(new Set(ids).size, ids.length, `${p.at}: ${ids.join(' ')}`); const odd = p.parts.find((x) => !read && !KINDS.includes(x.k)); assert.equal(odd, undefined, `${p.at}: ${odd?.k}`);

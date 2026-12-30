@@ -4,7 +4,7 @@
 
 /** What the sky's doing at a time. Only ever a real forecast, or a real day that's been. */
 import type { WroteLine } from './lines.ts';
-import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
+import type { StudioParts } from './parts-studio.ts'; import type { TrustParts } from './parts-trust.ts'; import type { TuneParts } from './parts-tune.ts'; import type { FrontParts } from './parts-front.ts'; import type { LetterParts } from './parts-letter.ts'; import type { InvestParts } from './parts-invest.ts'; import type { KeptParts } from './parts-kept.ts'; import type { LateParts } from './parts-late.ts';
 import type { DoneParts } from './parts-done.ts'; import type { KitParts } from './parts-kit.ts'; import type { PlanParts } from './parts-plan.ts'; import type { PlannerParts } from './parts-planner.ts';
 type Spot = [lat: number, lon: number];
 export interface Chart {
@@ -123,6 +123,8 @@ export type Part = { id: string } & (
   | PlanParts | DoneParts | KitParts | PlannerParts
   // (and only where it’s 8 or more: writing an email, adding something, investments, Library’s inner pages, the rain map, about a chat and the first time. `rest8()`)
   | LetterParts | InvestParts | KeptParts | LateParts | StudioParts | TrustParts | TuneParts
+  // (and only where it’s 9 or more: what Fitness begins with. `front9()`)
+  | FrontParts
   | { k: 'image'; pic: string; says: string; /** its width over its height */ shape: number }
   // (from here on, only where `can.native` is 4 or more: what came with the pages built from the ground up. `whole()` in ./here.ts)
   /** A month to look over: every day of its weeks, Monday first, with a mark for each sort of thing on it. A week's `href` is all seven. */

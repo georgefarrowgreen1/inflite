@@ -229,6 +229,15 @@ struct HeroScroll<Hero: View, Inside: View>: View {
       }
     }
     .onChange(of: shows, initial: true) { _, _ in tell() }
+    #if DEBUG
+      .task {
+        // (`-IFDown 700`: that far down, for its picture)
+        let down = UserDefaults.standard.double(forKey: "IFDown")
+        guard down > 0 else { return }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        position.scrollTo(y: CGFloat(down))
+      }
+    #endif
     .onChange(of: stage.toTop) { _, _ in
       if shows { withAnimation(still ? nil : Animation.page) { position.scrollTo(edge: .top) } }
     }

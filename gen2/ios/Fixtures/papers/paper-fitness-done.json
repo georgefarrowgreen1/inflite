@@ -1,0 +1,1142 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "acts": [
+  {
+   "id": "heart",
+   "label": "Your heart",
+   "glyph": "heart",
+   "href": "/fitness/heart"
+  },
+  {
+   "id": "aside",
+   "label": "More",
+   "glyph": "more",
+   "acts": [
+    {
+     "id": "ride",
+     "label": "Go for a ride",
+     "glyph": "bike",
+     "href": "/fitness/ride"
+    },
+    {
+     "id": "season",
+     "label": "Your season",
+     "glyph": "flag",
+     "href": "/fitness/season"
+    },
+    {
+     "id": "you",
+     "label": "You and your numbers",
+     "glyph": "gauge",
+     "href": "/fitness/you"
+    },
+    {
+     "id": "sources",
+     "label": "Where it comes from",
+     "glyph": "link",
+     "href": "/fitness/sources"
+    },
+    {
+     "id": "ill",
+     "label": "I’m ill",
+     "glyph": "ill"
+    },
+    {
+     "id": "hurt",
+     "label": "Something hurts",
+     "glyph": "plaster"
+    },
+    {
+     "id": "say",
+     "label": "Change it"
+    }
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "land",
+   "k": "land",
+   "mood": "spent",
+   "title": "Plenty for today",
+   "says": "Two rides, 58 km. Make tomorrow easy.",
+   "about": "Plenty for today. Two rides, 58 km. Make tomorrow easy. Your last six weeks are drawn as hills, and today’s at the end.",
+   "href": "/fitness/season",
+   "days": [
+    {
+     "label": "Wednesday 11 November",
+     "value": "Nothing recorded",
+     "part": 0.33,
+     "light": 0
+    },
+    {
+     "label": "Thursday 12 November",
+     "value": "Load 40",
+     "part": 0.33,
+     "light": 0.38
+    },
+    {
+     "label": "Friday 13 November",
+     "value": "Nothing recorded",
+     "part": 0.29,
+     "light": 0
+    },
+    {
+     "label": "Saturday 14 November",
+     "value": "Load 62",
+     "part": 0.29,
+     "light": 0.6
+    },
+    {
+     "label": "Sunday 15 November",
+     "value": "Nothing recorded",
+     "part": 0.28,
+     "light": 0
+    },
+    {
+     "label": "Monday 16 November",
+     "value": "Load 30",
+     "part": 0.32,
+     "light": 0.29
+    },
+    {
+     "label": "Tuesday 17 November",
+     "value": "Load 88",
+     "part": 0.38,
+     "light": 0.85
+    },
+    {
+     "label": "Wednesday 18 November",
+     "value": "Nothing recorded",
+     "part": 0.35,
+     "light": 0
+    },
+    {
+     "label": "Thursday 19 November",
+     "value": "Nothing recorded",
+     "part": 0.28,
+     "light": 0
+    },
+    {
+     "label": "Friday 20 November",
+     "value": "Load 55",
+     "part": 0.24,
+     "light": 0.53
+    },
+    {
+     "label": "Saturday 21 November",
+     "value": "Nothing recorded",
+     "part": 0.19,
+     "light": 0
+    },
+    {
+     "label": "Sunday 22 November",
+     "value": "Load 48",
+     "part": 0.23,
+     "light": 0.46
+    },
+    {
+     "label": "Monday 23 November",
+     "value": "Nothing recorded",
+     "part": 0.24,
+     "light": 0
+    },
+    {
+     "label": "Tuesday 24 November",
+     "value": "Load 96",
+     "part": 0.35,
+     "light": 0.92
+    },
+    {
+     "label": "Wednesday 25 November",
+     "value": "Nothing recorded",
+     "part": 0.34,
+     "light": 0
+    },
+    {
+     "label": "Thursday 26 November",
+     "value": "Load 44",
+     "part": 0.35,
+     "light": 0.42
+    },
+    {
+     "label": "Friday 27 November",
+     "value": "Nothing recorded",
+     "part": 0.3,
+     "light": 0
+    },
+    {
+     "label": "Saturday 28 November",
+     "value": "Load 70",
+     "part": 0.3,
+     "light": 0.67
+    },
+    {
+     "label": "Sunday 29 November",
+     "value": "Nothing recorded",
+     "part": 0.25,
+     "light": 0
+    },
+    {
+     "label": "Monday 30 November",
+     "value": "Nothing recorded",
+     "part": 0.2,
+     "light": 0
+    },
+    {
+     "label": "Tuesday 1 December",
+     "value": "Load 74",
+     "part": 0.24,
+     "light": 0.71
+    },
+    {
+     "label": "Wednesday 2 December",
+     "value": "Nothing recorded",
+     "part": 0.23,
+     "light": 0
+    },
+    {
+     "label": "Thursday 3 December",
+     "value": "Load 58",
+     "part": 0.28,
+     "light": 0.56
+    },
+    {
+     "label": "Friday 4 December",
+     "value": "Nothing recorded",
+     "part": 0.25,
+     "light": 0
+    },
+    {
+     "label": "Saturday 5 December",
+     "value": "Load 66",
+     "part": 0.28,
+     "light": 0.63
+    },
+    {
+     "label": "Sunday 6 December",
+     "value": "Nothing recorded",
+     "part": 0.3,
+     "light": 0
+    },
+    {
+     "label": "Monday 7 December",
+     "value": "Load 38",
+     "part": 0.38,
+     "light": 0.37
+    },
+    {
+     "label": "Tuesday 8 December",
+     "value": "Load 102",
+     "part": 0.47,
+     "light": 0.98
+    },
+    {
+     "label": "Wednesday 9 December",
+     "value": "Nothing recorded",
+     "part": 0.47,
+     "light": 0
+    },
+    {
+     "label": "Thursday 10 December",
+     "value": "Nothing recorded",
+     "part": 0.41,
+     "light": 0
+    },
+    {
+     "label": "Friday 11 December",
+     "value": "Load 72",
+     "part": 0.41,
+     "light": 0.69
+    },
+    {
+     "label": "Saturday 12 December",
+     "value": "Nothing recorded",
+     "part": 0.38,
+     "light": 0
+    },
+    {
+     "label": "Sunday 13 December",
+     "value": "Load 60",
+     "part": 0.39,
+     "light": 0.58
+    },
+    {
+     "label": "Monday 14 December",
+     "value": "Nothing recorded",
+     "part": 0.37,
+     "light": 0
+    },
+    {
+     "label": "Tuesday 15 December",
+     "value": "Load 34",
+     "part": 0.42,
+     "light": 0.33
+    },
+    {
+     "label": "Wednesday 16 December",
+     "value": "Load 96",
+     "part": 0.52,
+     "light": 0.92
+    },
+    {
+     "label": "Thursday 17 December",
+     "value": "Nothing recorded",
+     "part": 0.52,
+     "light": 0
+    },
+    {
+     "label": "Friday 18 December",
+     "value": "Load 52",
+     "part": 0.54,
+     "light": 0.5
+    },
+    {
+     "label": "Saturday 19 December",
+     "value": "Nothing recorded",
+     "part": 0.52,
+     "light": 0
+    },
+    {
+     "label": "Sunday 20 December",
+     "value": "Load 78",
+     "part": 0.65,
+     "light": 0.75
+    },
+    {
+     "label": "Monday 21 December",
+     "value": "Load 46",
+     "part": 0.77,
+     "light": 0.44
+    },
+    {
+     "label": "Today",
+     "value": "Load 104",
+     "part": 0.94,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "id": "did",
+   "k": "outs",
+   "big": true,
+   "items": [
+    {
+     "id": "itm_two",
+     "href": "/fitness/activities/itm_two",
+     "title": "Home again",
+     "sort": "ride",
+     "glyph": "bike",
+     "value": "26.8",
+     "unit": "km",
+     "says": "Today, 13:05, 27 km, 52 min, load 46, best 5 minutes this year",
+     "shape": [
+      20,
+      30,
+      84,
+      26,
+      86,
+      74,
+      34,
+      92,
+      10,
+      56,
+      20,
+      30,
+      20,
+      30
+     ],
+     "mark": "flag",
+     "time": "52 min",
+     "detail": "13:05"
+    },
+    {
+     "id": "itm_one",
+     "href": "/fitness/activities/itm_one",
+     "title": "Morning loop",
+     "sort": "ride",
+     "glyph": "bike",
+     "value": "31.4",
+     "unit": "km",
+     "says": "Today, 08:10, 31 km, 64 min, load 58, best 5 minutes this year",
+     "shape": [
+      50,
+      6,
+      90,
+      40,
+      64,
+      90,
+      30,
+      76,
+      12,
+      36,
+      50,
+      6,
+      50,
+      6
+     ],
+     "mark": "flag",
+     "time": "1 h 4",
+     "detail": "08:10, 312 m up"
+    }
+   ]
+  },
+  {
+   "id": "felt",
+   "k": "choose",
+   "label": "How did Home again feel?",
+   "items": [
+    {
+     "id": "2",
+     "label": "Easy"
+    },
+    {
+     "id": "4",
+     "label": "Steady"
+    },
+    {
+     "id": "6",
+     "label": "Hard"
+    },
+    {
+     "id": "8",
+     "label": "Very hard"
+    },
+    {
+     "id": "10",
+     "label": "All out"
+    }
+   ],
+   "on": "4"
+  },
+  {
+   "id": "form",
+   "k": "balance",
+   "title": "Fitter than in November",
+   "about": "Fitness 44, up 4 in four weeks. Tiredness 79. Overdoing it. You’re very tired. An easy day or two will do more than another hard one. 2 of your last 42 activities don’t say how hard they were, so they aren’t in this.",
+   "a": {
+    "value": "44",
+    "label": "fitness"
+   },
+   "b": {
+    "value": "79",
+    "label": "tired"
+   },
+   "days": [
+    {
+     "label": "11 November",
+     "value": "Fitness 33, tired 31",
+     "a": 0.4,
+     "b": 0.38
+    },
+    {
+     "label": "12 November",
+     "value": "Fitness 33, tired 32",
+     "a": 0.4,
+     "b": 0.39
+    },
+    {
+     "label": "13 November",
+     "value": "Fitness 32, tired 28",
+     "a": 0.39,
+     "b": 0.34
+    },
+    {
+     "label": "14 November",
+     "value": "Fitness 33, tired 33",
+     "a": 0.4,
+     "b": 0.4
+    },
+    {
+     "label": "15 November",
+     "value": "Fitness 32, tired 28",
+     "a": 0.39,
+     "b": 0.34
+    },
+    {
+     "label": "16 November",
+     "value": "Fitness 32, tired 28",
+     "a": 0.39,
+     "b": 0.34
+    },
+    {
+     "label": "17 November",
+     "value": "Fitness 34, tired 37",
+     "a": 0.41,
+     "b": 0.45
+    },
+    {
+     "label": "18 November",
+     "value": "Fitness 33, tired 32",
+     "a": 0.4,
+     "b": 0.39
+    },
+    {
+     "label": "19 November",
+     "value": "Fitness 31, tired 27",
+     "a": 0.38,
+     "b": 0.33
+    },
+    {
+     "label": "20 November",
+     "value": "Fitness 32, tired 31",
+     "a": 0.39,
+     "b": 0.38
+    },
+    {
+     "label": "21 November",
+     "value": "Fitness 31, tired 27",
+     "a": 0.38,
+     "b": 0.33
+    },
+    {
+     "label": "22 November",
+     "value": "Fitness 32, tired 30",
+     "a": 0.39,
+     "b": 0.37
+    },
+    {
+     "label": "23 November",
+     "value": "Fitness 31, tired 25",
+     "a": 0.38,
+     "b": 0.3
+    },
+    {
+     "label": "24 November",
+     "value": "Fitness 33, tired 36",
+     "a": 0.4,
+     "b": 0.44
+    },
+    {
+     "label": "25 November",
+     "value": "Fitness 32, tired 30",
+     "a": 0.39,
+     "b": 0.37
+    },
+    {
+     "label": "26 November",
+     "value": "Fitness 32, tired 32",
+     "a": 0.39,
+     "b": 0.39
+    },
+    {
+     "label": "27 November",
+     "value": "Fitness 31, tired 28",
+     "a": 0.38,
+     "b": 0.34
+    },
+    {
+     "label": "28 November",
+     "value": "Fitness 32, tired 34",
+     "a": 0.39,
+     "b": 0.41
+    },
+    {
+     "label": "29 November",
+     "value": "Fitness 31, tired 29",
+     "a": 0.38,
+     "b": 0.35
+    },
+    {
+     "label": "30 November",
+     "value": "Fitness 30, tired 25",
+     "a": 0.37,
+     "b": 0.3
+    },
+    {
+     "label": "1 December",
+     "value": "Fitness 32, tired 32",
+     "a": 0.39,
+     "b": 0.39
+    },
+    {
+     "label": "2 December",
+     "value": "Fitness 31, tired 27",
+     "a": 0.38,
+     "b": 0.33
+    },
+    {
+     "label": "3 December",
+     "value": "Fitness 32, tired 32",
+     "a": 0.39,
+     "b": 0.39
+    },
+    {
+     "label": "4 December",
+     "value": "Fitness 30, tired 27",
+     "a": 0.37,
+     "b": 0.33
+    },
+    {
+     "label": "5 December",
+     "value": "Fitness 32, tired 33",
+     "a": 0.39,
+     "b": 0.4
+    },
+    {
+     "label": "6 December",
+     "value": "Fitness 31, tired 28",
+     "a": 0.38,
+     "b": 0.34
+    },
+    {
+     "label": "7 December",
+     "value": "Fitness 31, tired 30",
+     "a": 0.38,
+     "b": 0.37
+    },
+    {
+     "label": "8 December",
+     "value": "Fitness 33, tired 40",
+     "a": 0.4,
+     "b": 0.49
+    },
+    {
+     "label": "9 December",
+     "value": "Fitness 32, tired 34",
+     "a": 0.39,
+     "b": 0.41
+    },
+    {
+     "label": "10 December",
+     "value": "Fitness 31, tired 29",
+     "a": 0.38,
+     "b": 0.35
+    },
+    {
+     "label": "11 December",
+     "value": "Fitness 33, tired 35",
+     "a": 0.4,
+     "b": 0.43
+    },
+    {
+     "label": "12 December",
+     "value": "Fitness 31, tired 30",
+     "a": 0.38,
+     "b": 0.37
+    },
+    {
+     "label": "13 December",
+     "value": "Fitness 32, tired 35",
+     "a": 0.39,
+     "b": 0.43
+    },
+    {
+     "label": "14 December",
+     "value": "Fitness 31, tired 30",
+     "a": 0.38,
+     "b": 0.37
+    },
+    {
+     "label": "15 December",
+     "value": "Fitness 31, tired 30",
+     "a": 0.38,
+     "b": 0.37
+    },
+    {
+     "label": "16 December",
+     "value": "Fitness 34, tired 40",
+     "a": 0.41,
+     "b": 0.49
+    },
+    {
+     "label": "17 December",
+     "value": "Fitness 32, tired 34",
+     "a": 0.39,
+     "b": 0.41
+    },
+    {
+     "label": "18 December",
+     "value": "Fitness 33, tired 37",
+     "a": 0.4,
+     "b": 0.45
+    },
+    {
+     "label": "19 December",
+     "value": "Fitness 32, tired 31",
+     "a": 0.39,
+     "b": 0.38
+    },
+    {
+     "label": "20 December",
+     "value": "Fitness 34, tired 38",
+     "a": 0.41,
+     "b": 0.46
+    },
+    {
+     "label": "21 December",
+     "value": "Fitness 34, tired 39",
+     "a": 0.41,
+     "b": 0.47
+    },
+    {
+     "label": "Today",
+     "value": "Fitness 44, tired 79",
+     "a": 0.54,
+     "b": 0.96
+    }
+   ],
+   "ends": [
+    "11 November",
+    "Today"
+   ],
+   "at": 0.86,
+   "marks": [
+    "Fresh",
+    "Building",
+    "Too much"
+   ],
+   "href": "/fitness/progress"
+  },
+  {
+   "id": "week",
+   "k": "seven",
+   "title": "This week",
+   "end": "2 h 51 of 7 h 38",
+   "href": "/fitness/plan",
+   "days": [
+    {
+     "short": "M",
+     "name": "Monday",
+     "says": "Easy spin, 55 min, done",
+     "href": "/fitness/activities/itm_w-1",
+     "bits": [
+      [
+       10,
+       0.2,
+       1
+      ],
+      [
+       35,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "is": "done"
+    },
+    {
+     "short": "T",
+     "name": "Tuesday",
+     "says": "Three by twelve, 116 min, done",
+     "href": "/fitness/activities/itm_w0",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "is": "done",
+     "today": true
+    },
+    {
+     "short": "W",
+     "name": "Wednesday",
+     "says": "Nothing planned",
+     "href": "/fitness/plan",
+     "bits": [],
+     "is": "none"
+    },
+    {
+     "short": "T",
+     "name": "Thursday",
+     "says": "Short and sharp, 52 min",
+     "href": "/fitness/session/ses_w2",
+     "bits": [
+      [
+       12,
+       0.34,
+       2
+      ],
+      [
+       3,
+       0.86,
+       5
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.86,
+       5
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.86,
+       5
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.86,
+       5
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       3,
+       0.86,
+       5
+      ],
+      [
+       3,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "is": "ahead"
+    },
+    {
+     "short": "F",
+     "name": "Friday",
+     "says": "Nothing planned",
+     "href": "/fitness/plan",
+     "bits": [],
+     "is": "none"
+    },
+    {
+     "short": "S",
+     "name": "Saturday",
+     "says": "Easy spin, 55 min",
+     "href": "/fitness/session/ses_w4",
+     "bits": [
+      [
+       10,
+       0.2,
+       1
+      ],
+      [
+       35,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "is": "ahead"
+    },
+    {
+     "short": "S",
+     "name": "Sunday",
+     "says": "Long and steady, 3 hours",
+     "href": "/fitness/session/ses_w5",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       70,
+       0.34,
+       2
+      ],
+      [
+       25,
+       0.52,
+       3
+      ],
+      [
+       60,
+       0.34,
+       2
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "is": "ahead"
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "k": "vitals",
+   "title": "Your body",
+   "end": "against your usual",
+   "items": [
+    {
+     "id": "rest",
+     "name": "Resting",
+     "glyph": "heart",
+     "value": "49",
+     "says": "49. Usually 47 to 52 when you wake",
+     "href": "/fitness/heart",
+     "at": 0.47,
+     "low": 0.34,
+     "high": 0.66
+    },
+    {
+     "id": "sleep",
+     "name": "Asleep",
+     "glyph": "moon",
+     "value": "7:12",
+     "says": "7 h 12. You usually sleep 7 h to 7 h 45",
+     "href": "/fitness/heart",
+     "at": 0.57,
+     "low": 0.34,
+     "high": 0.66
+    },
+    {
+     "id": "hrv",
+     "name": "HRV",
+     "glyph": "gauge",
+     "value": "58",
+     "unit": "ms",
+     "says": "58 ms",
+     "href": "/fitness/heart"
+    }
+   ]
+  },
+  {
+   "id": "lately",
+   "k": "outs",
+   "title": "Lately",
+   "end": {
+    "id": "all",
+    "label": "All of them",
+    "href": "/fitness/activities"
+   },
+   "items": [
+    {
+     "id": "itm_l0",
+     "href": "/fitness/activities/itm_l0",
+     "title": "Round the head of the lake",
+     "sort": "ride",
+     "glyph": "bike",
+     "value": "46.2",
+     "unit": "km",
+     "says": "20 December, 10:02, 46 km, 74 min, load 61, best 5 minutes this year",
+     "shape": [
+      50,
+      6,
+      90,
+      40,
+      64,
+      90,
+      30,
+      76,
+      12,
+      36,
+      50,
+      6,
+      50,
+      6
+     ],
+     "mark": "flag",
+     "time": "1 h 14",
+     "detail": "20 December"
+    },
+    {
+     "id": "itm_l1",
+     "href": "/fitness/activities/itm_l1",
+     "title": "Along the river",
+     "sort": "run",
+     "glyph": "shoes",
+     "value": "8.2",
+     "unit": "km",
+     "says": "18 December, 08:10, 8.2 km, 41 min, load 44",
+     "shape": [
+      20,
+      30,
+      84,
+      26,
+      86,
+      74,
+      34,
+      92,
+      10,
+      56,
+      20,
+      30,
+      20,
+      30
+     ],
+     "time": "41 min",
+     "detail": "18 December"
+    },
+    {
+     "id": "itm_l2",
+     "href": "/fitness/activities/itm_l2",
+     "title": "Coast road",
+     "sort": "ride",
+     "glyph": "bike",
+     "value": "31",
+     "unit": "km",
+     "says": "16 December, 18:30, 31 km, 45 min, load 40",
+     "shape": [
+      50,
+      6,
+      90,
+      40,
+      64,
+      90,
+      30,
+      76,
+      12,
+      36,
+      50,
+      6,
+      50,
+      6
+     ],
+     "time": "45 min",
+     "detail": "16 December"
+    }
+   ]
+  },
+  {
+   "id": "doors",
+   "k": "doors",
+   "title": "Next",
+   "items": [
+    {
+     "id": "race",
+     "art": "race",
+     "title": "Fells Century",
+     "href": "/fitness/races/rac_etape",
+     "says": "145 days"
+    },
+    {
+     "id": "routes",
+     "art": "routes",
+     "title": "Routes",
+     "href": "/fitness/routes",
+     "says": "14 kept",
+     "shape": [
+      10,
+      50,
+      20,
+      20,
+      50,
+      12,
+      80,
+      30,
+      88,
+      60,
+      60,
+      88,
+      30,
+      80,
+      10,
+      50
+     ]
+    },
+    {
+     "id": "astra",
+     "art": "astra",
+     "title": "Astra",
+     "href": "/astra",
+     "says": "Ride indoors"
+    },
+    {
+     "id": "progress",
+     "art": "progress",
+     "title": "Progress",
+     "href": "/fitness/progress",
+     "says": "Up 4 in four weeks",
+     "bars": [
+      0.59,
+      0.53,
+      0.5,
+      0.7,
+      0.44,
+      1
+     ]
+    },
+    {
+     "id": "friends",
+     "art": "friends",
+     "title": "Friends",
+     "href": "/fitness/friends",
+     "says": "Saturday, with Tom and Priya",
+     "faces": [
+      {
+       "id": "per_t",
+       "name": "Tom Lee"
+      },
+      {
+       "id": "per_p",
+       "name": "Priya Shah"
+      }
+     ]
+    },
+    {
+     "id": "bikes",
+     "art": "bikes",
+     "title": "Your bikes",
+     "href": "/fitness/gear",
+     "says": "Chain: about 300 km left"
+    }
+   ]
+  }
+ ]
+}

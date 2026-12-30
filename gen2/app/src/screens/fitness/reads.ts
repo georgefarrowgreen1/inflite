@@ -20,7 +20,7 @@ export function usePlan(from: string, to: string): Read<AnswerOf<'plan.get'>> {
   const mid = addDays(from, 119), far = mid < to, a = useRoute('plan.get', { query: { from, to: far ? mid : to } }), b = useRoute('plan.get', far ? { query: { from: mid, to } } : null); if (!far) return a;
   const { data, ...of } = bothOf(a, b); return { ...of, data: data && { ...data[0], sessions: data.flatMap((x) => x.sessions), weeks: data.flatMap((x) => x.weeks) } };
 }
-export const useLately = () => useRoute('fitness.activities', { query: { limit: 3 } });
+export const useLately = (limit = 3) => useRoute('fitness.activities', { query: { limit } });
 /** (somebody who's out several times a day has more in six weeks than one answer holds) */
 export function useDone(from: string, to: string): Read<{ activities: FitBrief[] }> {
   const query = { from, to, limit: 100 }, a = useRoute('fitness.activities', { query }), cursor = a.data?.next, b = useRoute('fitness.activities', cursor ? { query: { ...query, cursor } } : null);

@@ -605,7 +605,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore)
   }
   let id: String
   let what: What
@@ -689,6 +689,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try StudioMore.read(kind, from: decoder) { return .studio(p) }
       if let p = try TrustMore.read(kind, from: decoder) { return .trust(p) }
       if let p = try TuneMore.read(kind, from: decoder) { return .tune(p) }
+      if let p = try FrontMore.read(kind, from: decoder) { return .front(p) }
       return .other
     }
   }
