@@ -155,7 +155,7 @@ import WidgetKit
     case .nativeSaid(let text, let act):
       Native.shared.said = act.map { Native.Said(text: text, act: $0) } ?? Native.Said(text: text, act: nil)
       return NSNull()
-    case .pace(let copy): return ["says": Pace.shared.says(copy: copy)]
+    case .pace(let copy): return ["says": Nimble.shared.says(copy: copy)]
     case .nativeUse(let on):
       Native.shared.use(on)
       return await Self.sayHello()

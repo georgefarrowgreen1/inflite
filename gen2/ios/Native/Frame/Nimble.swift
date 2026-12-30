@@ -4,13 +4,13 @@ import UIKit
 
 /// How fast the app is on this iPhone. It only looks while a finger’s down and for a moment after, or while pages move, so that looking costs next
 /// to nothing. It’s kept on this phone for a week, and goes nowhere unless they copy it (Settings, This iPhone).
-@MainActor final class Pace: NSObject {
-  static let shared = Pace()
+@MainActor final class Nimble: NSObject {
+  static let shared = Nimble()
 
   private static let kept = "pace.days"
-  private var days: [PaceDay] = (UserDefaults.standard.data(forKey: Pace.kept).flatMap { try? JSONDecoder().decode([PaceDay].self, from: $0) }) ?? []
+  private var days: [PaceDay] = (UserDefaults.standard.data(forKey: Nimble.kept).flatMap { try? JSONDecoder().decode([PaceDay].self, from: $0) }) ?? []
   /// When this opening began. Nil once it’s been in the background, or where iOS got it ready before anyone pressed it.
-  private var began: Date? = Pace.pressed()
+  private var began: Date? = Nimble.pressed()
   private var hasOpened = false
   private var hasReady = false
 
@@ -157,14 +157,14 @@ import UIKit
   }
 }
 
-extension Pace: MXMetricManagerSubscriber {
+extension Nimble: MXMetricManagerSubscriber {
   /// Once a day at most, of the day before.
   nonisolated func didReceive(_ payloads: [MXMetricPayload]) {
     for its in payloads {
       let front = its.applicationTimeMetrics?.cumulativeForegroundTime.converted(to: .seconds).value ?? 0
       let work = its.cpuMetrics?.cumulativeCPUTime.converted(to: .seconds).value ?? 0, draws = its.gpuMetrics?.cumulativeGPUTime.converted(to: .seconds).value ?? 0
       let began = its.timeStampBegin
-      Task { @MainActor in Pace.shared.apple(Pace.name(began), front: front, work: work, draws: draws) }
+      Task { @MainActor in Nimble.shared.apple(Nimble.name(began), front: front, work: work, draws: draws) }
     }
   }
 }

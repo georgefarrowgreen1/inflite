@@ -73,9 +73,9 @@ struct NativeScreen: View {
     .onChange(of: covers, initial: true) { _, now in
       if now {
         began = true
-        Pace.shared.opened()
+        Nimble.shared.opened()
       }
-      Pace.shared.watch(Screen.window)
+      Nimble.shared.watch(Screen.window)
       // (a field in the one that’s going keeps the keyboard up otherwise)
       Screen.window?.endEditing(true)
     }

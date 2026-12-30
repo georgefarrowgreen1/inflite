@@ -61,7 +61,7 @@ import UIKit
     let isFirst = !hasSpoken
     if isFirst {
       hasSpoken = true
-      Pace.shared.ready()
+      Nimble.shared.ready()
     }
     web = path
     if isFirst, !early.isEmpty {
