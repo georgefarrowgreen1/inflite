@@ -756,6 +756,6 @@ xcodegen generate
 open InFlite.xcodeproj
 ```
 
-The automatic checks make it for the simulator with `CODE_SIGNING_ALLOWED=NO`. There, the keychain and the App Group aren’t available, so tests use `MemoryVault` and a temporary folder, and the app must open and show the page or its offline screen without them.
+The automatic checks make it for the simulator with `CODE_SIGNING_ALLOWED=NO`, and open it on an iPhone with one screen (a picture of the one that folds has to be told which). There, the keychain and the App Group aren’t available, so tests use `MemoryVault` and a temporary folder, and the app must open and show the page or its offline screen without them.
 
 Needs a real, signed iPhone to be sure of: passkeys, sealed notes, Health, the shared keychain, notifications, the share sheet’s memory, Apple’s model, and recording: with the phone locked, through a tunnel, with a strap and a power meter, over music, and after iOS has stopped the app.
