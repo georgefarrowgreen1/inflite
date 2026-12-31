@@ -106,7 +106,7 @@ const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(pap
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
   const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && used, clear = worn.value && used, stays = backStays(path);
-  const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
+  const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
   useEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
