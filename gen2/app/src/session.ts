@@ -251,7 +251,7 @@ async function anyWith(p: Proof | null, all: Locked[]): Promise<Key | null> { fo
 async function byLeft(all: Locked[]): Promise<Key | null> {
   const left = all.flatMap((x) => x.wraps).filter((w) => w.left && w.kind === 'passkey'); if (!left.length) return null;
   for (const rpId of new Set([/(^|\.)inflite\.ai$/.test(location.hostname) ? 'inflite.ai' : location.hostname, 'georgefarrowgreen.com'])) {
-    const p = await use({ challenge: en(crypto.getRandomValues(new Uint8Array(32)).buffer)!, rpId, allowCredentials: left.map((w) => ({ id: w.for, type: 'public-key' as const })), extensions: { prf: { eval: { first: en(PRF_SALT.buffer)! } } }, ...{ userVerification: 'required' } }).catch(() => null), k = await anyWith(p, all); if (k) return k;
+    const p = await use({ challenge: en(crypto.getRandomValues(new Uint8Array(32)).buffer)!, rpId, allowCredentials: left.map((w) => ({ id: w.for, type: 'public-key' as const })), extensions: { prf: { eval: { first: en(PRF_SALT.buffer)! } } }, ...{ userVerification: 'required' } }, /* (one more press is asked for once, and not for each address) */ rpId === 'georgefarrowgreen.com' ? 'no' : undefined).catch(() => null), k = await anyWith(p, all); if (k) return k;
   }
   return null;
 }
