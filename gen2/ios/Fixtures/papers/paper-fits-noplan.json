@@ -61,57 +61,57 @@
        "blocks": [
         [
          15,
-         0.34,
+         0.62,
          2
         ],
         [
          6,
-         0.7,
+         0.85,
          4
         ],
         [
          3,
-         0.2,
+         0.45,
          1
         ],
         [
          6,
-         0.7,
+         0.85,
          4
         ],
         [
          3,
-         0.2,
+         0.45,
          1
         ],
         [
          6,
-         0.86,
+         1,
          5
         ],
         [
          3,
-         0.2,
+         0.45,
          1
         ],
         [
          6,
-         0.86,
+         1,
          5
         ],
         [
          3,
-         0.2,
+         0.45,
          1
         ],
         [
          18,
-         0.7,
+         0.85,
          4
         ],
         [
          11,
-         0.2,
+         0.45,
          1
         ]
        ],
@@ -125,21 +125,21 @@
        "sort": "ride",
        "glyph": "bike",
        "value": "1 h",
-       "says": "Monday, 07:40, 60 min, load 74",
+       "says": "Monday, 07:40, 1 hour, load 74",
        "blocks": [
         [
          10,
-         0.2,
+         0.74,
          1
         ],
         [
          40,
-         0.34,
+         1,
          2
         ],
         [
          10,
-         0.2,
+         0.74,
          1
         ]
        ],
@@ -153,42 +153,32 @@
        "sort": "ride",
        "glyph": "bike",
        "value": "1 h 52",
-       "says": "Sunday, 10:05, 1 h 52, load 118",
+       "says": "Sunday, 10:05, 112 min, load 118",
        "blocks": [
         [
-         20,
-         0.34,
+         40,
+         0.68,
          2
         ],
         [
-         20,
-         0.7,
+         12,
+         1,
          4
         ],
         [
          8,
-         0.2,
+         0.5,
          1
         ],
         [
-         20,
-         0.7,
+         12,
+         1,
          4
         ],
         [
-         8,
-         0.2,
-         1
-        ],
-        [
-         20,
-         0.86,
-         5
-        ],
-        [
-         16,
-         0.2,
-         1
+         40,
+         0.68,
+         2
         ]
        ],
        "time": "1 h 52",
@@ -199,7 +189,6 @@
     {
      "id": "to",
      "k": "list",
-     "title": "More",
      "rows": [
       {
        "id": "race",
@@ -248,12 +237,12 @@
        "glyph": "bike",
        "href": "/fitness/gear"
       }
-     ]
+     ],
+     "title": "More"
     },
     {
      "id": "you",
      "k": "list",
-     "title": "You",
      "rows": [
       {
        "id": "ill",
@@ -291,7 +280,8 @@
        "glyph": "link",
        "href": "/fitness/sources"
       }
-     ]
+     ],
+     "title": "You"
     }
    ]
   },
@@ -343,24 +333,24 @@
       "label": "Asleep",
       "value": "7 h 5",
       "dots": [
+       0.43,
+       0.62,
        0.36,
-       0.5,
-       0.3,
-       0.56,
        0.7,
-       0.48,
-       0.24,
-       0.44,
-       0.6,
-       0.52,
-       0.34,
+       0.88,
+       0.59,
+       0.27,
+       0.54,
+       0.75,
+       0.64,
+       0.41,
        0.12,
-       0.4,
-       0.58
+       0.48,
+       0.67
       ],
       "band": [
-       0.28,
-       0.68
+       0.33,
+       0.85
       ],
       "says": "7 hours 5 minutes last night. You usually sleep 6 h 20 to 7 h 30",
       "href": "/fitness/heart"
@@ -370,24 +360,24 @@
       "label": "Resting heart",
       "value": "52",
       "dots": [
-       0.44,
-       0.38,
-       0.5,
-       0.56,
+       0.35,
+       0.27,
        0.42,
-       0.6,
-       0.76,
-       0.46,
-       0.34,
-       0.52,
        0.58,
-       0.62,
-       0.44,
-       0.5
+       0.35,
+       0.65,
+       0.88,
+       0.42,
+       0.19,
+       0.5,
+       0.58,
+       0.65,
+       0.35,
+       0.42
       ],
       "band": [
-       0.3,
-       0.66
+       0.12,
+       0.73
       ],
       "says": "52 beats a minute. Usually 48 to 56",
       "href": "/fitness/heart"
@@ -397,24 +387,24 @@
       "label": "HRV",
       "value": "64 ms",
       "dots": [
-       0.4,
-       0.56,
-       0.62,
-       0.48,
-       0.7,
-       0.34,
-       0.12,
-       0.44,
-       0.52,
-       0.6,
-       null,
-       0.38,
        0.5,
-       0.62
+       0.71,
+       0.77,
+       0.59,
+       0.88,
+       0.41,
+       0.12,
+       0.53,
+       0.65,
+       0.77,
+       null,
+       0.47,
+       0.62,
+       0.71
       ],
       "band": [
-       0.3,
-       0.7
+       0.35,
+       0.88
       ],
       "says": "64 milliseconds. Usually 52 to 70",
       "href": "/fitness/heart"
@@ -792,65 +782,6 @@
        "30 December",
        "Today"
       ],
-      "did": [
-       "Load 96",
-       "Nothing recorded",
-       "Load 44",
-       "Load 62",
-       "Nothing recorded",
-       "Load 51",
-       "Load 38",
-       "Nothing recorded",
-       "Load 57",
-       "Nothing recorded",
-       "Load 60",
-       "Load 41",
-       "Nothing recorded",
-       "Load 48",
-       "Load 52",
-       "Load 38",
-       "Load 55",
-       "Nothing recorded",
-       "Load 89",
-       "Load 45",
-       "Nothing recorded",
-       "Load 79",
-       "Load 96",
-       "Load 52",
-       "Nothing recorded",
-       "Load 86",
-       "Load 42",
-       "Nothing recorded",
-       "Load 76",
-       "Load 93",
-       "Load 49",
-       "Nothing recorded",
-       "Load 83",
-       "Load 39",
-       "Nothing recorded",
-       "Load 73",
-       "Load 90",
-       "Load 46",
-       "Nothing recorded",
-       "Load 80",
-       "Load 97",
-       "Nothing recorded",
-       "Load 70",
-       "Load 87",
-       "Load 43",
-       "Nothing recorded",
-       "Load 77",
-       "Load 94",
-       "Nothing recorded",
-       "Load 67",
-       "Load 84",
-       "Nothing recorded",
-       "Load 118",
-       "Load 74",
-       "Load 91",
-       "Nothing recorded",
-       "Nothing recorded"
-      ],
       "said": [
        [
         "32",
@@ -1084,6 +1015,65 @@
       "ends": [
        "5 November",
        "Today"
+      ],
+      "did": [
+       "Load 96",
+       "Nothing recorded",
+       "Load 44",
+       "Load 62",
+       "Nothing recorded",
+       "Load 51",
+       "Load 38",
+       "Nothing recorded",
+       "Load 57",
+       "Nothing recorded",
+       "Load 60",
+       "Load 41",
+       "Nothing recorded",
+       "Load 48",
+       "Load 52",
+       "Load 38",
+       "Load 55",
+       "Nothing recorded",
+       "Load 89",
+       "Load 45",
+       "Nothing recorded",
+       "Load 79",
+       "Load 96",
+       "Load 52",
+       "Nothing recorded",
+       "Load 86",
+       "Load 42",
+       "Nothing recorded",
+       "Load 76",
+       "Load 93",
+       "Load 49",
+       "Nothing recorded",
+       "Load 83",
+       "Load 39",
+       "Nothing recorded",
+       "Load 73",
+       "Load 90",
+       "Load 46",
+       "Nothing recorded",
+       "Load 80",
+       "Load 97",
+       "Nothing recorded",
+       "Load 70",
+       "Load 87",
+       "Load 43",
+       "Nothing recorded",
+       "Load 77",
+       "Load 94",
+       "Nothing recorded",
+       "Load 67",
+       "Load 84",
+       "Nothing recorded",
+       "Load 118",
+       "Load 74",
+       "Load 91",
+       "Nothing recorded",
+       "Nothing recorded"
       ]
      },
      {
@@ -1808,15 +1798,15 @@
       "id": "5",
       "label": "5 s",
       "title": "5 seconds",
-      "text": "Nothing this long has been recorded yet.",
-      "says": "5 seconds, nothing yet"
+      "text": "Nothing in the last three months.",
+      "says": "5 seconds, nothing in the last three months"
      },
      {
       "id": "30",
       "label": "30 s",
       "title": "30 seconds",
-      "text": "Nothing this long has been recorded yet.",
-      "says": "30 seconds, nothing yet"
+      "text": "Nothing in the last three months.",
+      "says": "30 seconds, nothing in the last three months"
      },
      {
       "id": "60",
@@ -1842,11 +1832,10 @@
       "id": "1200",
       "label": "20 min",
       "value": "258 W",
-      "could": "262 W",
-      "at": 0.98,
+      "at": 1,
       "title": "20 minutes, 258 W",
-      "text": "Going by your other efforts, it could be about 262 W.",
-      "says": "20 minutes, 258 watts. It could be 262"
+      "text": "It’s your best in the last year.",
+      "says": "20 minutes, 258 watts. It’s your best in the last year"
      },
      {
       "id": "3600",
@@ -1921,8 +1910,8 @@
       ],
       [
        10,
-       0.2,
-       1
+       0.34,
+       2
       ]
      ]
     }
@@ -1941,7 +1930,6 @@
     "title": "Fells Century",
     "text": "Sunday 4 April. Make a plan, and every week until it is here.",
     "href": "/fitness/races/rac_fells",
-    "now": 5,
     "weeks": [
      {
       "id": "2026-11-23",
@@ -1986,6 +1974,7 @@
       "says": "This week: 2 h 20 so far"
      }
     ],
+    "now": 5,
     "phases": [],
     "times": [
      {
@@ -2026,57 +2015,57 @@
     "bits": [
      [
       15,
-      0.34,
+      0.62,
       2
      ],
      [
       6,
-      0.7,
+      0.85,
       4
      ],
      [
       3,
-      0.2,
+      0.45,
       1
      ],
      [
       6,
-      0.7,
+      0.85,
       4
      ],
      [
       3,
-      0.2,
+      0.45,
       1
      ],
      [
       6,
-      0.86,
+      1,
       5
      ],
      [
       3,
-      0.2,
+      0.45,
       1
      ],
      [
       6,
-      0.86,
+      1,
       5
      ],
      [
       3,
-      0.2,
+      0.45,
       1
      ],
      [
       18,
-      0.7,
+      0.85,
       4
      ],
      [
       11,
-      0.2,
+      0.45,
       1
      ]
     ],
@@ -2091,7 +2080,7 @@
      }
     ],
     "felt": {
-     "id": "felt:ride",
+     "id": "felt:itm_w1",
      "title": "How did it feel?",
      "on": "8",
      "items": [

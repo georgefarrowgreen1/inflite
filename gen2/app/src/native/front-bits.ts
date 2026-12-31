@@ -13,7 +13,7 @@ import { bitsOf, thin } from './plan-bits.ts';
 
 type Days = AnswerOf<'fitness.progress'>['days']; type FullDay = ReturnType<typeof linesOf>[number];
 /** What the doors say of what's behind them, each only once it's known. */
-export interface Behind { routes?: { count: number; shape?: string }; out?: { says: string; faces: NonNullable<Door['faces']> }; bikes?: string }
+export interface Behind { routes?: { count: number; shape?: string }; out?: { says: string; faces: NonNullable<Door['faces']> }; bikes?: string; /** their most worn pair, for somebody with shoes and no bike: only an app at 12 says so */ shoes?: string }
 const two = (n: number) => Math.round(n * 100) / 100, within = (n: number) => two(Math.min(1, Math.max(0, n)));
 /** Under this they've done too much lately, as the web's own words have it (week.ts, formSaid). */
 export const SPENT = -30;
@@ -44,7 +44,8 @@ export function sevenOf(days: FullDay[], today: string, n: Used, race: { name: s
     return { short: name.slice(0, 1), name, says: [on && race!.name, ...words].filter(Boolean).join('. ') || 'Nothing planned', href: shown.length === 1 ? hrefOf(shown[0]!) : '/fitness/plan', bits: thin(bits, 24, (b) => b[0], (b) => b[1], (b, wide): Bits[number] => [two(wide), b[1], b[2]]), is, ...(date === today ? { today: true as const } : {}) };
   }) }];
 }
-const hrefOf = (l: FullDay['lines'][number]) => !l.item.data.planned ? `/fitness/activities/${l.item.id}` : l.it ? `/fitness/session/${l.it.id}` : '/fitness/plan';
+/** Where a thing on a day is opened: what was done, or what's planned. */
+export const hrefOf = (l: FullDay['lines'][number]) => !l.item.data.planned ? `/fitness/activities/${l.item.id}` : l.it ? `/fitness/session/${l.it.id}` : '/fitness/plan';
 export function balanceOf(f: Fitness, form: Days, today: string): Part[] {
   const x = f.form, all = form.filter((d) => d.day <= today); if (!x || all.length < 7) return []; const first = all[0]!, was = Math.round(first.fitness), up = x.fitness - was, most = Math.max(20, x.fitness, x.fatigue, ...all.flatMap((d) => [d.fitness, d.fatigue])) * 1.04, word = formSaid(x.form), month = monthName(first.day);
   return [{ id: 'form', k: 'balance', title: up > 0 ? `Fitter than in ${month}` : up < 0 ? `Less fit than in ${month}` : `As fit as in ${month}`, about: [`Fitness ${x.fitness}, ${sinceSaid(x.fitness, x.before)}. Tiredness ${x.fatigue}. ${word.word}. ${word.say}`, x.said < x.of && unsaid(x.said, x.of)].filter(Boolean).join(' '),

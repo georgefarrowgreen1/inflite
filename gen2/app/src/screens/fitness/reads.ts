@@ -59,7 +59,9 @@ export async function swap(id: string, workout: string | Whole): Promise<void> {
 export async function giveBack(id: string): Promise<void> { const { version } = await nowOf(id), { session: s, journal } = await call('session.change', { params: { id }, body: { version, free: true } }); receipt(`Your plan has it back: “${s.workout.name}”`, journal); }
 /** How one went that nothing was recorded for. What it means for the plan, when it means something, is what's given. */
 export async function went(id: string, how: Pick<Went, 'completion' | 'reason' | 'effort'>): Promise<string | null> { const { revision } = await nowOf(id), { next } = await call('session.went', { params: { id }, body: { ...how, revision } }); again(); return next; }
-export async function felt(activity: string, effort: number): Promise<void> { const { version } = await call('fitness.activity', { params: { id: activity } }); await call('fitness.change', { params: { id: activity }, body: { version, effort } }); again(); }
+export async function felt(activity: string, effort: number): Promise<void> { await feltIt(activity, effort); again(); }
+/** …and nothing's asked again for it: whoever says it does that. */
+export async function feltIt(activity: string, effort: number): Promise<void> { const { version } = await call('fitness.activity', { params: { id: activity } }); await call('fitness.change', { params: { id: activity }, body: { version, effort } }); }
 export async function tell(day: string, check: Check): Promise<string | null> { const { changed } = await call('fitness.check', { params: { day }, body: check }); again(); return changed; }
 /** What's planned from tomorrow goes, and comes back if it's undone. */
 export async function endPlan(): Promise<void> {

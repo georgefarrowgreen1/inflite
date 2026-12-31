@@ -4,7 +4,7 @@ import { Banner, Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say 
 import type { BodyOf } from '@inflite/contract';
 import { call, kept, load, me, online, refresh, useRoute } from '../data.ts';
 import { ALONE } from '../alone.ts';
-import { Trouble, useDoing, type Doing } from './doing.tsx';
+import { Trouble, useDoing, useLatest, type Doing } from './doing.tsx';
 import type { Notifying } from '../notices.ts';
 import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
@@ -50,15 +50,16 @@ export function useKept<T>(name: string): [T | null | undefined, (v: T | null) =
 /** The morning summary: whether there is one, and when. */
 export function Morning({ notifying }: { notifying: ReturnType<typeof useNotifying> }) {
   const on = me.value?.morning ?? null, [time, set] = useState(on ?? '07:15'), doing = useDoing(); useEffect(() => { if (on) set(on); }, [on]);
-  const save = (to: string | null) => doing.run(async () => {
+  // (turned on and straight off again, it's off: what's chosen while the last is being saved isn't lost)
+  const turned = useLatest<{ at: string | null }>(async ({ at }) => {
     // (asked from the same tap, or a browser won't show its question)
-    if (to && !on) await wanting(notifying); await changeYou({ morning: to });
-  }, to ? 'on' : 'off');
-  return <Stack gap={3}><Rows><Row wrap title="Morning summary" detail="Your day in a few lines: the weather, what’s on, and what’s waiting for you." end={<Switch label="Morning summary" on={doing.busy ? doing.busy === 'on' : !!on} onChange={(v) => { void save(v ? time || '07:15' : null); }} />} /></Rows>
+    if (at && !me.peek()?.morning) await wanting(notifying); await changeYou({ morning: at });
+  }), save = (at: string) => doing.run(() => changeYou({ morning: at }));
+  return <Stack gap={3}><Rows><Row wrap title="Morning summary" detail="Your day in a few lines: the weather, what’s on, and what’s waiting for you." end={<Switch label="Morning summary" on={turned.shown ? !!turned.shown.at : !!on} onChange={(v) => turned.put({ at: v ? time || '07:15' : null })} />} /></Rows>
     {on && <Field label="Send it at" type="time" data-kept={time === on || undefined} value={time} onInput={set} error={doing.error?.field === 'morning' ? doing.error.message : undefined} onEnter={() => { if (time && time !== on) void save(time); }} />}
     {on && time && time !== on && <Line><Button disabled={!!doing.busy} onClick={() => { void save(time); }}>{`Change it to ${time}`}</Button></Line>}
     {on && notifying.state && notifying.state !== 'on' && <Text size={2} tone="mut">It comes as a notification, so it needs notifications on at least one of your devices.</Text>}
-    <Trouble of={doing.error} but={on ? ['morning'] : []} /><OlderMorning on={!!on} notifying={notifying} /><NeedsConnection /></Stack>;
+    <Trouble of={turned.error} /><Trouble of={doing.error} but={on ? ['morning'] : []} /><OlderMorning on={!!on} notifying={notifying} /><NeedsConnection /></Stack>;
 }
 /** Turned on here first, when what's being asked for comes as a notification. Whether or not that works, what was asked for goes on. */
 const wanting = async (n: ReturnType<typeof useNotifying>) => { if (n.state === 'off' || n.state === 'lost') await n.turn(true).catch(() => {}); };

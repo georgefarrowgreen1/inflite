@@ -2,7 +2,7 @@
 // what they say; and does what's pressed there. Only fetched in the app (native.ts), and only while its own pages are used.
 import { base64, small } from './small.ts';
 import { Component, render, type ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
 import { underApp } from '../parts/under-app.ts';
@@ -114,7 +114,8 @@ function All() {
   const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
-  useEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
+  // (as it's drawn, not after: somebody can have gone on between the two, and this page would be put down at the next one's place, as if it had made way for it)
+  useLayoutEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
   useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);

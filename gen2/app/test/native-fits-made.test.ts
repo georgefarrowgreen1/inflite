@@ -1,8 +1,12 @@
 // The ten made-up papers of the new Fitness, which the app's own tests draw (ios/Fixtures/papers/paper-fits*.json): each is what a page here may say, and says nothing its own figures don't.
-import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { FITS_MADE, isFits, madeUp } from './native-good.ts'; import { WORKOUTS, askedIn } from '@inflite/fit'; import type { Fitness, Season, Workout } from '@inflite/contract'; import { minutesShort } from '@inflite/ui/more/written.ts'; import { openOf, opens } from '../src/native/fits-paper.ts'; import { agreed } from '../src/native/fits-shape.ts'; import { fitBits } from '../src/native/fits-week.ts'; import type { Paper } from '../src/native/paper.ts'; import type { FitsLong, FitsParts } from '../src/native/parts-fits.ts';
+import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs'; import { after, test } from 'node:test';
+import { FITS_MADE, isFits, madeUp } from './native-good.ts'; import { quit } from './fit-made.ts'; import { madeSeven } from './native-seven-made.ts'; import { WORKOUTS, askedIn } from '@inflite/fit'; import type { Fitness, Season, Workout } from '@inflite/contract'; import { minutesShort } from '@inflite/ui/more/written.ts'; import { openOf, opens } from '../src/native/fits-paper.ts'; import { agreed } from '../src/native/fits-shape.ts'; import { fitBits } from '../src/native/fits-week.ts'; import type { Paper } from '../src/native/paper.ts'; import type { FitsLong, FitsParts } from '../src/native/parts-fits.ts';
 const page = <K extends FitsParts['k']>(p: Paper, k: K) => p.parts.find((x) => x.k === k) as Extract<FitsParts, { k: K }>;
 
+// (written with WRITE=1, and as they're written otherwise.)
+test('each is what the makers make of somebody made up', async () => {
+  const all = await madeSeven(); assert.deepEqual(Object.keys(all), FITS_MADE); for (const name of FITS_MADE) { isFits(all[name]!); const file = new URL(`../../ios/Fixtures/papers/paper-${name}.json`, import.meta.url), text = `${JSON.stringify(all[name], null, 1)}\n`; if (process.env.WRITE) writeFileSync(file, text); assert.equal(readFileSync(file, 'utf8'), text, name); }
+}); after(quit);
 for (const name of FITS_MADE) test(`${name} is what a page may say`, () => { isFits(madeUp(name)); });
 test('its strips and its days come to the same, and so do the figures over them on All', () => {
   for (const name of FITS_MADE) { const p = madeUp(name), w = page(p, 'fitsWeek').got; if (!w) continue; const sum = (of: 'was' | 'ahead', n: 0 | 1 | 2) => w.days.reduce((t, d) => t + ((d[of] as FitsLong | undefined)?.[n] ?? 0), 0), strip = (id: string) => w.strips.find((s) => s.id === id)?.value;

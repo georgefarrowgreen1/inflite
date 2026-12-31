@@ -9,16 +9,13 @@ enum FitsRoom {
 struct FitsSay: View {
   let title: String
   var text: String?
-  /// All’s, which begins with it.
-  var isLarge = false
-  @ScaledMetric(relativeTo: .title2) private var size: CGFloat = 25
-  @ScaledMetric(relativeTo: .title) private var large: CGFloat = 28
+  @ScaledMetric(relativeTo: .title) private var size: CGFloat = 28
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       Text(title)
-        .font(.system(size: isLarge ? large : size, weight: .bold))
+        .font(.system(size: size, weight: .bold))
         .tracking(-0.6)
         .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .opacity)
@@ -35,6 +32,7 @@ struct FitsSay: View {
 /// A few figures, two across, or one under another in the largest words. Each rolls from what it was.
 struct FitsFigs: View {
   private let items: [FitsFig]
+  @ScaledMetric(relativeTo: .title) private var size: CGFloat = 27
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -51,8 +49,8 @@ struct FitsFigs: View {
   private func one(_ item: FitsFig) -> some View {
     VStack(alignment: .leading, spacing: 1) {
       Text(item.value)
-        .font(.title2.weight(.semibold))
-        .tracking(-0.4)
+        .font(.system(size: size, weight: .bold))
+        .tracking(-0.7)
         .monospacedDigit()
         .foregroundStyle(Ink.main)
         .contentTransition(still ? .identity : .numericText())
@@ -82,7 +80,7 @@ struct FitsHead: View {
           Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft)
         }
         if !type.isAccessibilitySize { Spacer(minLength: 0) }
-        if let end { Text(end).font(.subheadline).monospacedDigit().foregroundStyle(Ink.soft).multilineTextAlignment(.leading) }
+        if let end { Text(end).font(.callout).monospacedDigit().foregroundStyle(Ink.soft).multilineTextAlignment(.leading) }
       }
       .frame(maxWidth: .infinity, minHeight: Look.tap, alignment: .leading)
       .padding(.horizontal, FitsRoom.side)

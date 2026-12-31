@@ -204,6 +204,8 @@ export function bestTogether(a: Hours | null | undefined, b: Hours | null | unde
 export interface Ready { v: number; tone: 'good' | 'steady' | 'easy'; word: string }
 export function weekAvailableSeconds(days: readonly number[] | null | undefined): number | null;
 export function readinessOf(tsb: number, feel?: Feel | null, night?: NightRead | null): Ready;
+/** What that's made of, in three: `got` add up to it, and `of` to 100. Null where one is past its end, or it was held at either of its own. */
+export function partsOf(tsb: number, feel?: Feel | null, night?: NightRead | null): { what: 'sleep' | 'body' | 'legs'; got: number; of: number }[] | null;
 export function dayKindOf(o: { day: number; today: number; began?: number; id?: string | null; did?: number }): 'did' | 'missed' | 'plan' | 'rest';
 export function toneOfIF(iF: number): 'z2' | 'z3' | 'z4' | 'z6';
 /** `give`: what today has instead, null for rest. `take`: today's hard session, for `day`. */

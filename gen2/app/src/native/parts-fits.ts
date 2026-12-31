@@ -23,7 +23,7 @@ export interface FitsReady { title: string; text?: string; /** `at` 0 to 1 */ sc
   nights?: { id: 'asleep' | 'rest' | 'hrv'; label: string; value: string; when?: string; dots: (number | null)[]; band?: [number, number]; says: string; href: string }[] }
 export interface FitsWeek { title: string; text?: string; /** their week, whole: “Open your week” at its foot, which isn't a part of its own */ href: string;
   /** Monday first, seven of them. `was`: done. `ahead`: still to come. Neither: rest, or missed */ days: { id: string; short: string; name: string; time?: string; title: string; text?: string; was?: FitsLong; ahead?: FitsLong; missed?: true; today?: true; href: string; says: string }[];
-  /** `end` is of all that's asked of the week, `askedIn` over what's done and what isn't: a run that was asked to be easy is in it, though its own minutes don't say which they were */
+  /** `end` is of all that's asked of the week, `askedIn` over what's done and what isn't: a run that was asked to be easy is in it, though its own minutes don't say which they were. And of what they've done besides, which is in `value` too */
   strips: { id: 'easy' | 'hard' | 'all'; label: string; value: string; end?: string; /** 0 to 1; left out where nothing was asked */ at?: number; says: string }[] }
 export interface FitsSpan { id: '8w' | '6m' | '1y'; label: string; title: string; text?: string; /** which place is today: it's in every list below, and all of them are as long */ now: number;
   /** 0 to 1 across */ x: number[]; fit: number[]; tired: (number | null)[]; /** each place's day, and its two figures as they're shown */ at: string[]; said: [fitness: string, tired: string][];

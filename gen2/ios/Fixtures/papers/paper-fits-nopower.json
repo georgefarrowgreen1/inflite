@@ -24,8 +24,8 @@
       ],
       [
        20,
-       0.7,
-       4
+       0.86,
+       5
       ],
       [
        10,
@@ -94,20 +94,79 @@
        "title": "6 × 800 m",
        "sort": "run",
        "glyph": "shoes",
-       "value": "10.7",
-       "unit": "km",
+       "value": "1 h 3",
        "says": "Tuesday, 18:20, 11 km, 63 min, load 82",
-       "shape": [
-        12,
-        44,
-        30,
-        40,
-        48,
-        52,
-        66,
-        46,
-        90,
-        58
+       "blocks": [
+        [
+         20,
+         0.7,
+         1
+        ],
+        [
+         3.83,
+         1,
+         5
+        ],
+        [
+         1.5,
+         0.6,
+         1
+        ],
+        [
+         3.83,
+         1,
+         5
+        ],
+        [
+         1.5,
+         0.6,
+         1
+        ],
+        [
+         3.83,
+         1,
+         5
+        ],
+        [
+         1.5,
+         0.6,
+         1
+        ],
+        [
+         3.83,
+         1,
+         5
+        ],
+        [
+         1.5,
+         0.6,
+         1
+        ],
+        [
+         3.83,
+         1,
+         5
+        ],
+        [
+         1.5,
+         0.6,
+         1
+        ],
+        [
+         3.83,
+         1,
+         5
+        ],
+        [
+         1.5,
+         0.6,
+         1
+        ],
+        [
+         11,
+         0.6,
+         1
+        ]
        ],
        "time": "1 h 3",
        "detail": "Tuesday"
@@ -169,7 +228,6 @@
     {
      "id": "to",
      "k": "list",
-     "title": "More",
      "rows": [
       {
        "id": "race",
@@ -211,12 +269,12 @@
        "glyph": "shoes",
        "href": "/fitness/gear"
       }
-     ]
+     ],
+     "title": "More"
     },
     {
      "id": "you",
      "k": "list",
-     "title": "You",
      "rows": [
       {
        "id": "ill",
@@ -254,7 +312,8 @@
        "glyph": "link",
        "href": "/fitness/sources"
       }
-     ]
+     ],
+     "title": "You"
     }
    ]
   },
@@ -305,6 +364,7 @@
       "id": "asleep",
       "label": "Asleep",
       "value": "6 h 52",
+      "when": "Tuesday night",
       "dots": [
        null,
        null,
@@ -314,16 +374,15 @@
        null,
        null,
        null,
-       0.42,
-       0.55,
-       0.3,
-       0.48,
-       0.37,
+       0.19,
+       null,
+       0.81,
+       null,
+       0.4,
        null
       ],
       "says": "6 hours 52 minutes on Tuesday night",
-      "href": "/fitness/heart",
-      "when": "Tuesday night"
+      "href": "/fitness/heart"
      }
     ]
    }
@@ -997,11 +1056,11 @@
         "label": "since August"
        },
        {
-        "value": "About 49",
+        "value": "About 50",
         "label": "on 21 February"
        }
       ],
-      "says": "Fitness 44, up 13 since 27 August. About 49 by 21 February",
+      "says": "Fitness 44, up 13 since 27 August. About 50 by 21 February",
       "now": 18,
       "x": [
        0,
@@ -1052,14 +1111,14 @@
        40.3,
        42,
        44,
-       44.3,
        45,
-       45.6,
-       46.3,
+       45,
+       46,
        47,
-       47.7,
-       48.3,
-       49
+       48,
+       48,
+       49,
+       50
       ],
       "tired": [
        26.5,
@@ -1081,13 +1140,13 @@
        38.9,
        36.2,
        45,
-       46.3,
+       46,
        47,
-       47.6,
-       48.3,
+       48,
+       48,
        49,
-       49.7,
-       50.3,
+       42,
+       50,
        51
       ],
       "at": [
@@ -1197,7 +1256,7 @@
         "45"
        ],
        [
-        "44",
+        "45",
         "46"
        ],
        [
@@ -1209,23 +1268,23 @@
         "48"
        ],
        [
-        "46",
+        "47",
         "48"
        ],
        [
-        "47",
+        "48",
         "49"
        ],
        [
         "48",
-        "50"
-       ],
-       [
-        "48",
-        "50"
+        "42"
        ],
        [
         "49",
+        "50"
+       ],
+       [
+        "50",
         "51"
        ]
       ],
@@ -1372,19 +1431,19 @@
        40.3,
        42,
        44,
-       44.3,
        45,
-       45.6,
-       46.3,
+       45,
+       46,
        47,
-       47.6,
-       48.3,
+       48,
+       48,
        49,
-       49.6,
-       50.3,
+       50,
+       50,
        51,
-       51.7,
-       52.3,
+       52,
+       52,
+       53,
        53
       ],
       "tired": [
@@ -1440,20 +1499,20 @@
        38.9,
        36.2,
        45,
-       46.3,
+       46,
        47,
-       47.6,
-       48.3,
+       48,
+       48,
        49,
-       49.6,
-       50.3,
+       42,
+       50,
        51,
-       51.6,
-       52.3,
+       52,
+       43,
        53,
-       53.7,
+       54,
        40,
-       40
+       48
       ],
       "at": [
        "8 January",
@@ -1733,7 +1792,7 @@
         "45"
        ],
        [
-        "44",
+        "45",
         "46"
        ],
        [
@@ -1745,23 +1804,23 @@
         "48"
        ],
        [
-        "46",
+        "47",
         "48"
        ],
        [
-        "47",
+        "48",
         "49"
        ],
        [
         "48",
-        "50"
-       ],
-       [
-        "48",
-        "50"
+        "42"
        ],
        [
         "49",
+        "50"
+       ],
+       [
+        "50",
         "51"
        ],
        [
@@ -1769,11 +1828,11 @@
         "52"
        ],
        [
-        "50",
-        "52"
+        "51",
+        "43"
        ],
        [
-        "51",
+        "52",
         "53"
        ],
        [
@@ -1781,12 +1840,12 @@
         "54"
        ],
        [
-        "52",
+        "53",
         "40"
        ],
        [
         "53",
-        "40"
+        "48"
        ]
       ],
       "ends": [
@@ -1901,12 +1960,10 @@
     "title": "Tarnside Half",
     "text": "Sunday 4 April. The building starts on 11 January.",
     "href": "/fitness/races/rac_tarnside",
-    "now": 5,
     "weeks": [
      {
       "id": "2026-11-23",
       "minutes": 185,
-      "phase": "steady",
       "title": "Week of 23 November",
       "text": "3 h 5",
       "says": "Week of 23 November: 3 h 5"
@@ -1914,7 +1971,6 @@
      {
       "id": "2026-11-30",
       "minutes": 205,
-      "phase": "steady",
       "title": "Week of 30 November",
       "text": "3 h 25",
       "says": "Week of 30 November: 3 h 25"
@@ -1922,7 +1978,6 @@
      {
       "id": "2026-12-07",
       "minutes": 225,
-      "phase": "steady",
       "title": "Week of 7 December",
       "text": "3 h 45",
       "says": "Week of 7 December: 3 h 45"
@@ -1930,7 +1985,6 @@
      {
       "id": "2026-12-14",
       "minutes": 155,
-      "phase": "steady",
       "title": "Week of 14 December",
       "text": "2 h 35",
       "says": "Week of 14 December: 2 h 35"
@@ -1938,7 +1992,6 @@
      {
       "id": "2026-12-21",
       "minutes": 245,
-      "phase": "steady",
       "title": "Week of 21 December",
       "text": "4 h 5",
       "says": "Week of 21 December: 4 h 5"
@@ -1953,27 +2006,27 @@
      },
      {
       "id": "2027-01-04",
-      "minutes": 265,
+      "minutes": 270,
       "phase": "steady",
       "title": "Week of 4 January",
-      "text": "Steady, about 4 h 25",
-      "says": "Week of 4 January: Steady, about 4 h 25"
+      "text": "Steady, about 4 h 30",
+      "says": "Week of 4 January: Steady, about 4 h 30"
      },
      {
       "id": "2027-01-11",
-      "minutes": 270,
+      "minutes": 275,
       "phase": "building",
       "title": "Week of 11 January",
-      "text": "Building, about 4 h 30",
-      "says": "Week of 11 January: Building, about 4 h 30"
+      "text": "Building, about 4 h 35",
+      "says": "Week of 11 January: Building, about 4 h 35"
      },
      {
       "id": "2027-01-18",
-      "minutes": 290,
+      "minutes": 295,
       "phase": "building",
       "title": "Week of 18 January",
-      "text": "Building, about 4 h 50",
-      "says": "Week of 18 January: Building, about 4 h 50"
+      "text": "Building, about 4 h 55",
+      "says": "Week of 18 January: Building, about 4 h 55"
      },
      {
       "id": "2027-01-25",
@@ -1993,72 +2046,73 @@
      },
      {
       "id": "2027-02-08",
-      "minutes": 320,
+      "minutes": 325,
       "phase": "building",
       "title": "Week of 8 February",
-      "text": "Building, about 5 h 20",
-      "says": "Week of 8 February: Building, about 5 h 20"
+      "text": "Building, about 5 h 25",
+      "says": "Week of 8 February: Building, about 5 h 25"
      },
      {
       "id": "2027-02-15",
-      "minutes": 325,
+      "minutes": 330,
       "phase": "building",
       "title": "Week of 15 February",
-      "text": "Building, about 5 h 25",
-      "says": "Week of 15 February: Building, about 5 h 25"
+      "text": "Building, about 5 h 30",
+      "says": "Week of 15 February: Building, about 5 h 30"
      },
      {
       "id": "2027-02-22",
-      "minutes": 340,
+      "minutes": 345,
       "phase": "building",
       "title": "Week of 22 February",
-      "text": "Building, about 5 h 40",
-      "says": "Week of 22 February: Building, about 5 h 40"
+      "text": "Building, about 5 h 45",
+      "says": "Week of 22 February: Building, about 5 h 45"
      },
      {
       "id": "2027-03-01",
-      "minutes": 225,
+      "minutes": 230,
       "phase": "building",
       "title": "Week of 1 March",
-      "text": "Building, about 3 h 45",
-      "says": "Week of 1 March: Building, about 3 h 45"
+      "text": "Building, about 3 h 50",
+      "says": "Week of 1 March: Building, about 3 h 50"
      },
      {
       "id": "2027-03-08",
-      "minutes": 335,
+      "minutes": 340,
       "phase": "building",
       "title": "Week of 8 March",
-      "text": "Building, about 5 h 35",
-      "says": "Week of 8 March: Building, about 5 h 35"
+      "text": "Building, about 5 h 40",
+      "says": "Week of 8 March: Building, about 5 h 40"
      },
      {
       "id": "2027-03-15",
-      "minutes": 345,
+      "minutes": 350,
       "phase": "building",
       "title": "Week of 15 March",
-      "text": "Building, about 5 h 45",
-      "says": "Week of 15 March: Building, about 5 h 45"
+      "text": "Building, about 5 h 50",
+      "says": "Week of 15 March: Building, about 5 h 50"
      },
      {
       "id": "2027-03-22",
-      "minutes": 225,
+      "minutes": 230,
       "phase": "easing",
       "title": "Week of 22 March",
-      "text": "Easing off, about 3 h 45",
-      "says": "Week of 22 March: Easing off, about 3 h 45"
+      "text": "Easing off, about 3 h 50",
+      "says": "Week of 22 March: Easing off, about 3 h 50"
      },
      {
       "id": "2027-03-29",
-      "minutes": 435,
+      "minutes": 440,
       "phase": "race",
       "title": "Week of 29 March",
-      "text": "Race week, about 7 h 15",
-      "says": "Week of 29 March: Race week, about 7 h 15"
+      "text": "Race week, about 7 h 20",
+      "says": "Week of 29 March: Race week, about 7 h 20"
      }
     ],
+    "now": 5,
     "phases": [
      {
-      "at": 0,
+      "at": 5,
       "label": "Steady"
      },
      {
@@ -2087,312 +2141,972 @@
     "href": "/fitness/activities/itm_w0",
     "way": {
      "x": [
-      960,
-      972,
-      982,
-      990,
-      996,
-      999,
-      1000,
-      998,
-      994,
-      987,
-      978,
-      966,
-      953,
-      937,
+      921,
+      920,
       919,
+      919,
+      918,
+      917,
+      916,
+      915,
+      915,
+      914,
+      913,
+      912,
+      911,
+      910,
+      909,
+      908,
+      907,
+      906,
+      905,
+      903,
+      902,
       901,
+      899,
+      898,
+      896,
+      895,
+      893,
+      891,
+      890,
+      888,
+      886,
+      884,
+      882,
       880,
-      860,
-      838,
-      816,
-      794,
-      773,
-      751,
-      731,
-      711,
-      691,
-      672,
-      654,
+      877,
+      875,
+      873,
+      870,
+      867,
+      865,
+      862,
+      859,
+      856,
+      853,
+      850,
+      847,
+      843,
+      840,
+      836,
+      832,
+      829,
+      825,
+      821,
+      817,
+      813,
+      808,
+      804,
+      800,
+      795,
+      790,
+      786,
+      781,
+      776,
+      771,
+      766,
+      760,
+      755,
+      750,
+      744,
+      738,
+      733,
+      727,
+      721,
+      715,
+      709,
+      703,
+      697,
+      690,
+      684,
+      677,
+      671,
+      664,
+      658,
+      651,
+      644,
       637,
-      620,
-      603,
-      586,
-      569,
-      552,
-      534,
-      515,
-      495,
-      474,
+      630,
+      623,
+      616,
+      609,
+      602,
+      595,
+      587,
+      580,
+      573,
+      565,
+      558,
+      551,
+      543,
+      536,
+      528,
+      520,
+      513,
+      505,
+      498,
+      490,
+      483,
+      475,
+      467,
+      460,
       452,
+      444,
+      437,
       429,
-      404,
-      379,
-      352,
-      324,
-      296,
-      268,
-      239,
-      211,
+      422,
+      414,
+      407,
+      399,
+      392,
+      384,
+      377,
+      370,
+      362,
+      355,
+      348,
+      341,
+      333,
+      326,
+      319,
+      312,
+      305,
+      299,
+      292,
+      285,
+      278,
+      272,
+      265,
+      259,
+      253,
+      246,
+      240,
+      234,
+      228,
+      222,
+      216,
+      210,
+      205,
+      199,
+      194,
+      188,
       183,
-      157,
+      178,
+      173,
+      168,
+      163,
+      158,
+      153,
+      149,
+      144,
+      140,
+      135,
       131,
-      107,
-      86,
-      66,
+      127,
+      123,
+      119,
+      115,
+      112,
+      108,
+      104,
+      101,
+      98,
+      94,
+      91,
+      88,
+      85,
+      83,
+      80,
+      77,
+      75,
+      72,
+      70,
+      67,
+      65,
+      63,
+      61,
+      59,
+      57,
+      55,
+      54,
+      52,
+      50,
       49,
-      34,
-      22,
-      12,
-      6,
-      2,
-      0,
-      1,
-      3,
-      8,
-      15,
-      22,
-      31,
+      47,
+      46,
+      44,
+      43,
+      42,
       41,
-      51,
-      62,
-      73,
-      84,
-      95,
-      106,
-      117
+      39,
+      38,
+      37,
+      36,
+      35,
+      34,
+      33,
+      32,
+      32,
+      31,
+      30,
+      29,
+      28,
+      28,
+      27,
+      26,
+      25,
+      25,
+      24,
+      23,
+      22,
+      22,
+      21,
+      20,
+      19,
+      19,
+      18,
+      17,
+      16,
+      15,
+      14,
+      13,
+      12,
+      11,
+      10,
+      8,
+      7,
+      6,
+      4,
+      3,
+      2,
+      0
      ],
      "y": [
-      227,
-      247,
-      268,
-      289,
-      311,
-      334,
-      356,
-      379,
-      401,
-      423,
-      444,
-      465,
-      484,
-      502,
-      519,
-      534,
-      548,
-      560,
-      571,
-      581,
-      590,
-      597,
-      604,
-      610,
-      615,
-      620,
-      625,
-      630,
-      636,
-      642,
-      648,
-      655,
-      663,
-      671,
-      680,
-      689,
-      698,
-      707,
-      716,
-      724,
-      732,
-      738,
-      744,
+      1000,
+      992,
+      984,
+      976,
+      968,
+      961,
+      953,
+      945,
+      937,
+      929,
+      921,
+      913,
+      906,
+      898,
+      890,
+      882,
+      875,
+      867,
+      859,
+      851,
+      844,
+      836,
+      829,
+      821,
+      813,
+      806,
+      799,
+      791,
+      784,
+      776,
+      769,
+      762,
+      754,
       747,
-      749,
-      749,
-      747,
-      742,
-      735,
+      740,
+      733,
       726,
-      715,
-      701,
-      685,
-      668,
-      648,
-      628,
-      606,
+      719,
+      712,
+      705,
+      698,
+      691,
+      684,
+      678,
+      671,
+      664,
+      658,
+      651,
+      645,
+      638,
+      632,
+      626,
+      619,
+      613,
+      607,
+      601,
+      595,
+      589,
       583,
+      577,
+      571,
+      566,
       560,
-      536,
-      513,
-      489,
-      466,
-      443,
-      421,
-      400,
-      379,
+      554,
+      549,
+      543,
+      538,
+      533,
+      527,
+      522,
+      517,
+      512,
+      507,
+      502,
+      497,
+      492,
+      487,
+      483,
+      478,
+      474,
+      469,
+      465,
+      460,
+      456,
+      452,
+      448,
+      444,
+      439,
+      435,
+      432,
+      428,
+      424,
+      420,
+      417,
+      413,
+      409,
+      406,
+      402,
+      399,
+      396,
+      392,
+      389,
+      386,
+      383,
+      380,
+      377,
+      374,
+      371,
+      368,
+      366,
+      363,
       360,
-      341,
+      358,
+      355,
+      352,
+      350,
+      348,
+      345,
+      343,
+      340,
+      338,
+      336,
+      334,
+      332,
+      329,
+      327,
+      325,
       323,
+      321,
+      319,
+      317,
+      315,
+      313,
+      312,
+      310,
+      308,
       306,
+      304,
+      303,
+      301,
+      299,
+      297,
+      296,
+      294,
+      292,
+      290,
       289,
-      273,
-      257,
-      242
+      287,
+      285,
+      284,
+      282,
+      280,
+      279,
+      277,
+      275,
+      274,
+      272,
+      270,
+      269,
+      267,
+      265,
+      264,
+      262,
+      260,
+      258,
+      256,
+      255,
+      253,
+      251,
+      249,
+      247,
+      245,
+      243,
+      241,
+      239,
+      237,
+      235,
+      233,
+      231,
+      229,
+      226,
+      224,
+      222,
+      219,
+      217,
+      215,
+      212,
+      210,
+      207,
+      204,
+      202,
+      199,
+      196,
+      193,
+      191,
+      188,
+      185,
+      182,
+      179,
+      175,
+      172,
+      169,
+      166,
+      162,
+      159,
+      156,
+      152,
+      148,
+      145,
+      141,
+      137,
+      133,
+      130,
+      126,
+      122,
+      117,
+      113,
+      109,
+      105,
+      100,
+      96,
+      92,
+      87,
+      82,
+      78,
+      73,
+      68,
+      63,
+      58,
+      53,
+      48,
+      43,
+      38,
+      33,
+      28,
+      22,
+      17,
+      11,
+      6,
+      0
      ],
      "up": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
       0.02,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
       0.02,
-      0.02,
+      0.03,
       0.03,
       0.04,
       0.05,
       0.06,
       0.07,
       0.08,
-      0.09,
       0.1,
       0.11,
-      0.11,
-      0.11,
-      0.11,
-      0.1,
-      0.09,
-      0.09,
-      0.08,
-      0.08,
-      0.08,
-      0.08,
-      0.09,
-      0.1,
-      0.12,
-      0.14,
-      0.16,
-      0.18,
-      0.2,
-      0.22,
-      0.23,
-      0.24,
-      0.24,
-      0.24,
-      0.24,
-      0.22,
-      0.21,
-      0.19,
-      0.17,
-      0.14,
-      0.12,
-      0.1,
-      0.08,
-      0.07,
-      0.05,
-      0.04,
-      0.03,
-      0.02,
-      0.02,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.01,
-      0.02,
-      0.03,
-      0.04,
-      0.05,
-      0.06,
-      0.08,
-      0.1,
       0.13,
       0.15,
-      0.19,
-      0.22
-     ],
-     "hard": [
-      0.48,
-      0.47,
-      0.48,
-      0.49,
-      0.51,
-      0.53,
-      0.54,
-      0.57,
-      0.59,
-      0.61,
-      0.63,
-      0.65,
-      0.66,
-      0.66,
-      0.65,
-      0.62,
-      0.59,
-      0.55,
-      0.51,
-      0.47,
-      0.44,
-      0.42,
-      0.41,
-      0.42,
-      0.45,
-      0.49,
-      0.54,
-      0.59,
-      0.64,
-      0.69,
-      0.73,
-      null,
-      null,
-      null,
-      0.74,
-      0.7,
-      0.65,
-      0.59,
-      0.52,
-      0.44,
-      0.37,
-      0.32,
-      0.27,
-      0.24,
-      0.22,
-      0.22,
+      0.18,
+      0.2,
       0.23,
-      0.24,
-      0.27,
-      0.29,
-      0.32,
-      0.36,
-      0.39,
-      0.41,
+      0.25,
+      0.28,
+      0.31,
+      0.34,
+      0.37,
+      0.4,
       0.43,
-      0.45,
-      0.47,
-      0.48,
+      0.46,
       0.49,
-      0.5,
-      0.51,
-      0.53,
+      0.52,
       0.54,
       0.56,
+      0.57,
+      0.59,
+      0.59,
+      0.6,
+      0.6,
+      0.6,
+      0.59,
+      0.57,
+      0.56,
+      0.54,
+      0.52,
+      0.49,
+      0.46,
+      0.43,
+      0.4,
+      0.37,
+      0.34,
+      0.31,
+      0.28,
+      0.26,
+      0.23,
+      0.2,
+      0.18,
+      0.15,
+      0.13,
+      0.11,
+      0.1,
+      0.08,
+      0.07,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      0.03,
+      0.02,
+      0.02,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "hard": [
+      0.46,
+      0.46,
+      0.47,
+      0.48,
+      0.5,
+      0.5,
+      0.51,
+      0.52,
+      0.53,
+      0.54,
+      0.55,
+      0.55,
+      0.55,
+      0.56,
+      0.57,
+      0.57,
+      0.57,
+      0.57,
+      0.57,
+      0.57,
+      0.57,
+      0.56,
+      0.55,
+      0.55,
+      0.55,
+      0.54,
+      0.53,
+      0.52,
+      0.51,
+      0.51,
+      0.5,
+      0.49,
+      0.48,
+      0.47,
+      0.46,
+      0.46,
+      0.45,
+      0.44,
+      0.43,
+      0.43,
+      0.42,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.41,
+      0.42,
+      0.43,
+      0.43,
+      0.44,
+      0.45,
+      0.46,
+      0.46,
+      0.48,
+      0.48,
+      0.5,
+      0.5,
+      0.52,
+      0.53,
+      0.54,
+      0.55,
+      0.56,
+      0.57,
       0.58,
+      0.59,
+      0.6,
       0.61,
+      0.61,
+      0.62,
+      0.63,
+      0.63,
+      0.63,
       0.64,
+      0.65,
+      0.65,
+      0.65,
+      0.65,
+      0.65,
+      0.64,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.62,
+      0.61,
+      0.61,
+      0.61,
+      0.6,
+      0.6,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      0.59,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      0.57,
+      0.57,
+      0.57,
+      0.56,
+      0.55,
+      0.55,
+      0.55,
+      0.54,
+      0.53,
+      0.53,
+      0.53,
+      0.53,
+      0.53,
+      0.53,
+      0.53,
+      0.53,
+      0.53,
+      0.54,
+      0.55,
+      0.56,
+      0.56,
+      0.57,
+      0.58,
+      0.59,
+      0.6,
+      0.61,
+      0.63,
+      0.64,
+      0.64,
+      0.65,
+      0.66,
+      0.66,
       0.67,
+      0.67,
+      0.67,
+      0.67,
+      0.67,
+      0.67,
+      0.67,
+      0.66,
+      0.66,
+      0.65,
+      0.64,
+      0.64,
+      0.63,
+      0.62,
+      0.61,
+      0.61,
+      0.6,
+      0.59,
+      0.59,
+      0.58,
+      0.57,
+      0.57,
+      0.56,
+      0.55,
+      0.55,
+      0.55,
+      0.55,
+      0.55,
+      0.55,
+      0.55,
+      0.55,
+      0.56,
+      0.57,
+      0.57,
+      0.57,
+      0.58,
+      0.59,
+      0.6,
+      0.61,
+      0.62,
+      0.63,
+      0.64,
+      0.65,
+      0.66,
+      0.67,
+      0.68,
+      0.69,
+      0.7,
       0.71,
+      0.72,
+      0.73,
+      0.74,
       0.75,
-      0.8,
-      0.84,
-      0.87,
-      0.9,
-      0.93
+      0.76,
+      0.76,
+      0.76,
+      0.77,
+      0.78,
+      0.78,
+      0.78,
+      0.78,
+      0.78,
+      0.78,
+      0.78,
+      0.78,
+      0.77,
+      0.76,
+      0.76,
+      0.76,
+      0.75,
+      0.74,
+      0.74,
+      0.73,
+      0.72,
+      0.71,
+      0.7,
+      0.69,
+      0.68,
+      0.68,
+      0.67,
+      0.66,
+      0.65,
+      0.65,
+      0.64,
+      0.64,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63,
+      0.63
      ],
      "loop": false
     },
@@ -2401,14 +3115,9 @@
      "8.4 km"
     ],
     "top": {
-     "at": 37,
+     "at": 120,
      "text": "Top, 96 m"
     },
-    "titles": [
-     "Along the flat",
-     "Climbing",
-     "The way home"
-    ],
     "stops": [
      {
       "at": 0,
@@ -2416,310 +3125,963 @@
       "text": "The start",
       "figures": [
        {
-        "value": "143 bpm",
+        "value": "142 bpm",
         "label": "heart"
        }
       ],
-      "says": "At the start. 143 beats a minute"
+      "says": "At the start. 142 beats a minute"
      },
      {
       "at": 3,
       "part": 0,
-      "text": "0.3 km in",
+      "text": "0.1 km in",
       "figures": [
        {
         "value": "144 bpm",
         "label": "heart"
        }
       ],
-      "says": "0.3 kilometres in. 144 beats a minute"
+      "says": "0.1 kilometres in. 144 beats a minute"
      },
      {
       "at": 6,
       "part": 0,
-      "text": "0.7 km in",
+      "text": "0.2 km in",
+      "figures": [
+       {
+        "value": "145 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "0.2 kilometres in. 145 beats a minute"
+     },
+     {
+      "at": 9,
+      "part": 0,
+      "text": "0.3 km in",
       "figures": [
        {
         "value": "146 bpm",
         "label": "heart"
        }
       ],
-      "says": "0.7 kilometres in. 146 beats a minute"
-     },
-     {
-      "at": 9,
-      "part": 0,
-      "text": "1 km in",
-      "figures": [
-       {
-        "value": "149 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "1 kilometres in. 149 beats a minute"
+      "says": "0.3 kilometres in. 146 beats a minute"
      },
      {
       "at": 12,
       "part": 0,
-      "text": "1.4 km in",
-      "figures": [
-       {
-        "value": "151 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "1.4 kilometres in. 151 beats a minute"
-     },
-     {
-      "at": 15,
-      "part": 0,
-      "text": "1.7 km in",
-      "figures": [
-       {
-        "value": "149 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "1.7 kilometres in. 149 beats a minute"
-     },
-     {
-      "at": 18,
-      "part": 0,
-      "text": "2 km in",
-      "figures": [
-       {
-        "value": "144 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "2 kilometres in. 144 beats a minute"
-     },
-     {
-      "at": 21,
-      "part": 0,
-      "text": "2.4 km in",
-      "figures": [
-       {
-        "value": "140 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "2.4 kilometres in. 140 beats a minute"
-     },
-     {
-      "at": 24,
-      "part": 0,
-      "text": "2.7 km in",
-      "figures": [
-       {
-        "value": "142 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "2.7 kilometres in. 142 beats a minute"
-     },
-     {
-      "at": 27,
-      "part": 0,
-      "text": "3.1 km in",
-      "figures": [
-       {
-        "value": "148 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "3.1 kilometres in. 148 beats a minute"
-     },
-     {
-      "at": 30,
-      "part": 0,
-      "text": "3.4 km in",
-      "figures": [
-       {
-        "value": "154 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "3.4 kilometres in. 154 beats a minute"
-     },
-     {
-      "at": 33,
-      "part": 0,
-      "text": "3.7 km in",
-      "figures": [],
-      "says": "3.7 kilometres in"
-     },
-     {
-      "at": 36,
-      "part": 0,
-      "text": "4.1 km in",
-      "figures": [
-       {
-        "value": "151 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "4.1 kilometres in. 151 beats a minute"
-     },
-     {
-      "at": 39,
-      "part": 0,
-      "text": "4.4 km in",
-      "figures": [
-       {
-        "value": "141 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "4.4 kilometres in. 141 beats a minute"
-     },
-     {
-      "at": 42,
-      "part": 1,
-      "text": "4.8 km in",
-      "figures": [
-       {
-        "value": "134 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "4.8 kilometres in. 134 beats a minute"
-     },
-     {
-      "at": 45,
-      "part": 1,
-      "text": "5.1 km in",
-      "figures": [
-       {
-        "value": "132 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "5.1 kilometres in. 132 beats a minute"
-     },
-     {
-      "at": 48,
-      "part": 1,
-      "text": "5.4 km in",
-      "figures": [
-       {
-        "value": "134 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "5.4 kilometres in. 134 beats a minute"
-     },
-     {
-      "at": 51,
-      "part": 1,
-      "text": "5.8 km in",
-      "figures": [
-       {
-        "value": "138 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "5.8 kilometres in. 138 beats a minute"
-     },
-     {
-      "at": 54,
-      "part": 1,
-      "text": "6.1 km in",
-      "figures": [
-       {
-        "value": "141 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "6.1 kilometres in. 141 beats a minute"
-     },
-     {
-      "at": 57,
-      "part": 1,
-      "text": "6.5 km in",
-      "figures": [
-       {
-        "value": "143 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "6.5 kilometres in. 143 beats a minute"
-     },
-     {
-      "at": 60,
-      "part": 2,
-      "text": "6.8 km in",
-      "figures": [
-       {
-        "value": "144 bpm",
-        "label": "heart"
-       }
-      ],
-      "says": "6.8 kilometres in. 144 beats a minute"
-     },
-     {
-      "at": 63,
-      "part": 2,
-      "text": "7.2 km in",
+      "text": "0.4 km in",
       "figures": [
        {
         "value": "147 bpm",
         "label": "heart"
        }
       ],
-      "says": "7.2 kilometres in. 147 beats a minute"
+      "says": "0.4 kilometres in. 147 beats a minute"
+     },
+     {
+      "at": 15,
+      "part": 0,
+      "text": "0.5 km in",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "0.5 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 18,
+      "part": 0,
+      "text": "0.6 km in",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "0.6 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 21,
+      "part": 0,
+      "text": "0.7 km in",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "0.7 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 24,
+      "part": 0,
+      "text": "0.8 km in",
+      "figures": [
+       {
+        "value": "147 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "0.8 kilometres in. 147 beats a minute"
+     },
+     {
+      "at": 27,
+      "part": 0,
+      "text": "0.9 km in",
+      "figures": [
+       {
+        "value": "146 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "0.9 kilometres in. 146 beats a minute"
+     },
+     {
+      "at": 30,
+      "part": 0,
+      "text": "1.1 km in",
+      "figures": [
+       {
+        "value": "144 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.1 kilometres in. 144 beats a minute"
+     },
+     {
+      "at": 33,
+      "part": 0,
+      "text": "1.2 km in",
+      "figures": [
+       {
+        "value": "143 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.2 kilometres in. 143 beats a minute"
+     },
+     {
+      "at": 36,
+      "part": 0,
+      "text": "1.3 km in",
+      "figures": [
+       {
+        "value": "142 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.3 kilometres in. 142 beats a minute"
+     },
+     {
+      "at": 39,
+      "part": 0,
+      "text": "1.4 km in",
+      "figures": [
+       {
+        "value": "141 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.4 kilometres in. 141 beats a minute"
+     },
+     {
+      "at": 42,
+      "part": 0,
+      "text": "1.5 km in",
+      "figures": [
+       {
+        "value": "140 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.5 kilometres in. 140 beats a minute"
+     },
+     {
+      "at": 45,
+      "part": 0,
+      "text": "1.6 km in",
+      "figures": [
+       {
+        "value": "140 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.6 kilometres in. 140 beats a minute"
+     },
+     {
+      "at": 48,
+      "part": 0,
+      "text": "1.7 km in",
+      "figures": [
+       {
+        "value": "140 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.7 kilometres in. 140 beats a minute"
+     },
+     {
+      "at": 51,
+      "part": 0,
+      "text": "1.8 km in",
+      "figures": [
+       {
+        "value": "140 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.8 kilometres in. 140 beats a minute"
+     },
+     {
+      "at": 54,
+      "part": 0,
+      "text": "1.9 km in",
+      "figures": [
+       {
+        "value": "141 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "1.9 kilometres in. 141 beats a minute"
+     },
+     {
+      "at": 57,
+      "part": 0,
+      "text": "2 km in",
+      "figures": [
+       {
+        "value": "143 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2 kilometres in. 143 beats a minute"
+     },
+     {
+      "at": 60,
+      "part": 0,
+      "text": "2.1 km in",
+      "figures": [
+       {
+        "value": "144 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.1 kilometres in. 144 beats a minute"
+     },
+     {
+      "at": 63,
+      "part": 0,
+      "text": "2.2 km in",
+      "figures": [
+       {
+        "value": "146 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.2 kilometres in. 146 beats a minute"
      },
      {
       "at": 66,
-      "part": 2,
-      "text": "7.5 km in",
+      "part": 0,
+      "text": "2.3 km in",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.3 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 69,
+      "part": 0,
+      "text": "2.4 km in",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.4 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 72,
+      "part": 0,
+      "text": "2.5 km in",
       "figures": [
        {
         "value": "150 bpm",
         "label": "heart"
        }
       ],
-      "says": "7.5 kilometres in. 150 beats a minute"
+      "says": "2.5 kilometres in. 150 beats a minute"
      },
      {
-      "at": 69,
-      "part": 2,
-      "text": "7.8 km in",
+      "at": 75,
+      "part": 0,
+      "text": "2.6 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.6 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 78,
+      "part": 0,
+      "text": "2.7 km in",
+      "figures": [
+       {
+        "value": "152 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.7 kilometres in. 152 beats a minute"
+     },
+     {
+      "at": 81,
+      "part": 0,
+      "text": "2.8 km in",
+      "figures": [
+       {
+        "value": "152 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "2.8 kilometres in. 152 beats a minute"
+     },
+     {
+      "at": 84,
+      "part": 0,
+      "text": "3 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 87,
+      "part": 0,
+      "text": "3.1 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3.1 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 90,
+      "part": 0,
+      "text": "3.2 km in",
+      "figures": [
+       {
+        "value": "150 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3.2 kilometres in. 150 beats a minute"
+     },
+     {
+      "at": 93,
+      "part": 0,
+      "text": "3.3 km in, 2% up",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3.3 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 96,
+      "part": 0,
+      "text": "3.4 km in, 2% up",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3.4 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 99,
+      "part": 0,
+      "text": "3.5 km in, 3% up",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3.5 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 102,
+      "part": 0,
+      "text": "3.6 km in, 4% up",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "3.6 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 105,
+      "part": 0,
+      "text": "3.7 km in, 5% up",
+      "figures": [],
+      "says": "3.7 kilometres in"
+     },
+     {
+      "at": 108,
+      "part": 0,
+      "text": "3.8 km in, 5% up",
+      "figures": [],
+      "says": "3.8 kilometres in"
+     },
+     {
+      "at": 111,
+      "part": 0,
+      "text": "3.9 km in, 5% up",
+      "figures": [],
+      "says": "3.9 kilometres in"
+     },
+     {
+      "at": 114,
+      "part": 0,
+      "text": "4 km in, 3% up",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 117,
+      "part": 0,
+      "text": "4.1 km in, 2% up",
+      "figures": [
+       {
+        "value": "147 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.1 kilometres in. 147 beats a minute"
+     },
+     {
+      "at": 120,
+      "part": 0,
+      "text": "4.2 km in",
+      "figures": [
+       {
+        "value": "146 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.2 kilometres in. 146 beats a minute"
+     },
+     {
+      "at": 123,
+      "part": 0,
+      "text": "4.3 km in, 2% down",
+      "figures": [
+       {
+        "value": "146 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.3 kilometres in. 146 beats a minute"
+     },
+     {
+      "at": 126,
+      "part": 0,
+      "text": "4.4 km in, 4% down",
+      "figures": [
+       {
+        "value": "146 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.4 kilometres in. 146 beats a minute"
+     },
+     {
+      "at": 129,
+      "part": 0,
+      "text": "4.5 km in, 5% down",
+      "figures": [
+       {
+        "value": "146 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.5 kilometres in. 146 beats a minute"
+     },
+     {
+      "at": 132,
+      "part": 0,
+      "text": "4.6 km in, 5% down",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.6 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 135,
+      "part": 0,
+      "text": "4.7 km in, 5% down",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.7 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 138,
+      "part": 0,
+      "text": "4.9 km in, 4% down",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "4.9 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 141,
+      "part": 0,
+      "text": "5 km in, 3% down",
+      "figures": [
+       {
+        "value": "152 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5 kilometres in. 152 beats a minute"
+     },
+     {
+      "at": 144,
+      "part": 0,
+      "text": "5.1 km in, 2% down",
+      "figures": [
+       {
+        "value": "153 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.1 kilometres in. 153 beats a minute"
+     },
+     {
+      "at": 147,
+      "part": 0,
+      "text": "5.2 km in",
+      "figures": [
+       {
+        "value": "153 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.2 kilometres in. 153 beats a minute"
+     },
+     {
+      "at": 150,
+      "part": 0,
+      "text": "5.3 km in",
+      "figures": [
+       {
+        "value": "153 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.3 kilometres in. 153 beats a minute"
+     },
+     {
+      "at": 153,
+      "part": 0,
+      "text": "5.4 km in",
+      "figures": [
+       {
+        "value": "152 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.4 kilometres in. 152 beats a minute"
+     },
+     {
+      "at": 156,
+      "part": 0,
+      "text": "5.5 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.5 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 159,
+      "part": 0,
+      "text": "5.6 km in",
+      "figures": [
+       {
+        "value": "150 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.6 kilometres in. 150 beats a minute"
+     },
+     {
+      "at": 162,
+      "part": 0,
+      "text": "5.7 km in",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.7 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 165,
+      "part": 0,
+      "text": "5.8 km in",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.8 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 168,
+      "part": 0,
+      "text": "5.9 km in",
+      "figures": [
+       {
+        "value": "147 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "5.9 kilometres in. 147 beats a minute"
+     },
+     {
+      "at": 171,
+      "part": 0,
+      "text": "6 km in",
+      "figures": [
+       {
+        "value": "147 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6 kilometres in. 147 beats a minute"
+     },
+     {
+      "at": 174,
+      "part": 0,
+      "text": "6.1 km in",
+      "figures": [
+       {
+        "value": "147 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.1 kilometres in. 147 beats a minute"
+     },
+     {
+      "at": 177,
+      "part": 0,
+      "text": "6.2 km in",
+      "figures": [
+       {
+        "value": "148 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.2 kilometres in. 148 beats a minute"
+     },
+     {
+      "at": 180,
+      "part": 0,
+      "text": "6.3 km in",
+      "figures": [
+       {
+        "value": "149 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.3 kilometres in. 149 beats a minute"
+     },
+     {
+      "at": 183,
+      "part": 0,
+      "text": "6.4 km in",
+      "figures": [
+       {
+        "value": "150 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.4 kilometres in. 150 beats a minute"
+     },
+     {
+      "at": 186,
+      "part": 0,
+      "text": "6.5 km in",
+      "figures": [
+       {
+        "value": "152 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.5 kilometres in. 152 beats a minute"
+     },
+     {
+      "at": 189,
+      "part": 0,
+      "text": "6.6 km in",
+      "figures": [
+       {
+        "value": "154 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.6 kilometres in. 154 beats a minute"
+     },
+     {
+      "at": 192,
+      "part": 0,
+      "text": "6.7 km in",
       "figures": [
        {
         "value": "155 bpm",
         "label": "heart"
        }
       ],
-      "says": "7.8 kilometres in. 155 beats a minute"
+      "says": "6.7 kilometres in. 155 beats a minute"
      },
      {
-      "at": 72,
-      "part": 2,
+      "at": 195,
+      "part": 0,
+      "text": "6.9 km in",
+      "figures": [
+       {
+        "value": "157 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "6.9 kilometres in. 157 beats a minute"
+     },
+     {
+      "at": 198,
+      "part": 0,
+      "text": "7 km in",
+      "figures": [
+       {
+        "value": "158 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7 kilometres in. 158 beats a minute"
+     },
+     {
+      "at": 201,
+      "part": 0,
+      "text": "7.1 km in",
+      "figures": [
+       {
+        "value": "159 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.1 kilometres in. 159 beats a minute"
+     },
+     {
+      "at": 204,
+      "part": 0,
+      "text": "7.2 km in",
+      "figures": [
+       {
+        "value": "159 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.2 kilometres in. 159 beats a minute"
+     },
+     {
+      "at": 207,
+      "part": 0,
+      "text": "7.3 km in",
+      "figures": [
+       {
+        "value": "159 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.3 kilometres in. 159 beats a minute"
+     },
+     {
+      "at": 210,
+      "part": 0,
+      "text": "7.4 km in",
+      "figures": [
+       {
+        "value": "158 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.4 kilometres in. 158 beats a minute"
+     },
+     {
+      "at": 213,
+      "part": 0,
+      "text": "7.5 km in",
+      "figures": [
+       {
+        "value": "157 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.5 kilometres in. 157 beats a minute"
+     },
+     {
+      "at": 216,
+      "part": 0,
+      "text": "7.6 km in",
+      "figures": [
+       {
+        "value": "156 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.6 kilometres in. 156 beats a minute"
+     },
+     {
+      "at": 219,
+      "part": 0,
+      "text": "7.7 km in",
+      "figures": [
+       {
+        "value": "155 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.7 kilometres in. 155 beats a minute"
+     },
+     {
+      "at": 222,
+      "part": 0,
+      "text": "7.8 km in",
+      "figures": [
+       {
+        "value": "154 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.8 kilometres in. 154 beats a minute"
+     },
+     {
+      "at": 225,
+      "part": 0,
+      "text": "7.9 km in",
+      "figures": [
+       {
+        "value": "152 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "7.9 kilometres in. 152 beats a minute"
+     },
+     {
+      "at": 228,
+      "part": 0,
+      "text": "8 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "8 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 231,
+      "part": 0,
+      "text": "8.1 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "8.1 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 234,
+      "part": 0,
       "text": "8.2 km in",
       "figures": [
        {
-        "value": "160 bpm",
+        "value": "151 bpm",
         "label": "heart"
        }
       ],
-      "says": "8.2 kilometres in. 160 beats a minute"
+      "says": "8.2 kilometres in. 151 beats a minute"
      },
      {
-      "at": 74,
-      "part": 2,
+      "at": 237,
+      "part": 0,
+      "text": "8.3 km in",
+      "figures": [
+       {
+        "value": "151 bpm",
+        "label": "heart"
+       }
+      ],
+      "says": "8.3 kilometres in. 151 beats a minute"
+     },
+     {
+      "at": 239,
+      "part": 0,
       "text": "8.4 km in",
       "figures": [
        {
-        "value": "163 bpm",
+        "value": "151 bpm",
         "label": "heart"
        }
       ],
-      "says": "8.4 kilometres in. 163 beats a minute"
+      "says": "8.4 kilometres in. 151 beats a minute"
      }
     ],
+    "titles": [
+     "Up and down"
+    ],
     "felt": {
-     "id": "felt:ride",
+     "id": "felt:itm_w0",
      "title": "How did it feel?",
      "on": "2",
      "items": [

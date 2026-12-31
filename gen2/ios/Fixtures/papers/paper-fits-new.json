@@ -21,22 +21,22 @@
        "id": "bring",
        "title": "Bring in what you’ve done",
        "detail": "From a watch or an app you use, or files you have",
-       "glyph": "next",
-       "href": "/fitness/sources"
+       "href": "/fitness/sources",
+       "glyph": "next"
       },
       {
        "id": "plan",
        "title": "Say when you can train",
        "detail": "InFlite makes a plan that fits your week, and changes it as you go",
-       "glyph": "next",
-       "href": "/fitness/plan/new"
+       "href": "/fitness/plan/new",
+       "glyph": "next"
       },
       {
        "id": "record",
        "title": "Record one now",
        "detail": "With this phone or computer, and any sensors you have",
-       "glyph": "next",
-       "href": "/fitness/record"
+       "href": "/fitness/record",
+       "glyph": "next"
       }
      ]
     }
@@ -45,7 +45,6 @@
     {
      "id": "to",
      "k": "list",
-     "title": "More",
      "rows": [
       {
        "id": "season",
@@ -86,25 +85,13 @@
        "glyph": "bike",
        "href": "/fitness/gear"
       }
-     ]
+     ],
+     "title": "More"
     },
     {
      "id": "you",
      "k": "list",
-     "title": "You",
      "rows": [
-      {
-       "id": "ill",
-       "title": "I’m ill",
-       "glyph": "ill",
-       "press": "ill"
-      },
-      {
-       "id": "hurt",
-       "title": "Something hurts",
-       "glyph": "plaster",
-       "press": "hurt"
-      },
       {
        "id": "ride",
        "title": "Go for a ride",
@@ -129,7 +116,8 @@
        "glyph": "link",
        "href": "/fitness/sources"
       }
-     ]
+     ],
+     "title": "You"
     }
    ]
   },
@@ -139,86 +127,9 @@
    "label": "Ready",
    "says": "Ready, not known yet",
    "none": {
-    "title": "How are you today?",
-    "text": "Say how you are, and InFlite can say how ready you are."
-   },
-   "now": [
-    {
-     "id": "sleep",
-     "k": "choose",
-     "label": "Sleep",
-     "items": [
-      {
-       "id": "0",
-       "label": "Poor"
-      },
-      {
-       "id": "1",
-       "label": "Fine"
-      },
-      {
-       "id": "2",
-       "label": "Good"
-      }
-     ],
-     "on": ""
-    },
-    {
-     "id": "legs",
-     "k": "choose",
-     "label": "Legs",
-     "items": [
-      {
-       "id": "0",
-       "label": "Poor"
-      },
-      {
-       "id": "1",
-       "label": "Fine"
-      },
-      {
-       "id": "2",
-       "label": "Good"
-      }
-     ],
-     "on": ""
-    },
-    {
-     "id": "mood",
-     "k": "choose",
-     "label": "Mood",
-     "items": [
-      {
-       "id": "0",
-       "label": "Poor"
-      },
-      {
-       "id": "1",
-       "label": "Fine"
-      },
-      {
-       "id": "2",
-       "label": "Good"
-      }
-     ],
-     "on": ""
-    },
-    {
-     "id": "told",
-     "k": "acts",
-     "acts": [
-      {
-       "id": "save",
-       "label": "Save",
-       "off": true
-      },
-      {
-       "id": "later",
-       "label": "Not today"
-      }
-     ]
-    }
-   ]
+    "title": "Not enough to go on yet",
+    "text": "It’s here once there’s a little more to go by."
+   }
   },
   {
    "id": "week",

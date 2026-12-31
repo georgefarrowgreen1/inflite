@@ -1,7 +1,7 @@
 // Nights' sleep, and how someone feels in the morning. Every night from everywhere is kept, and one place at a time is gone
 // by: Apple's heart rate variability isn't Garmin's, so a usual range is only ever one source's own.
 import { Refused, may, type AnswerOf, type Check, type FitSettings, type Fitness, type Form, type Night } from '@inflite/contract';
-import { formFor, nightSeen, readyOf, wallOf, type NightSeen } from '@inflite/fit';
+import { formFor, nightSeen, partsOf, readyOf, wallOf, type NightSeen } from '@inflite/fit';
 import { together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import type { Row } from '../store.ts';
@@ -47,23 +47,39 @@ export async function nightsOf(c: Asking, from: string, to: string, chosen?: Fit
     usual(day) {
       const last = [...its.values()].filter((r) => r.day <= day && r.day > addDays(day, -30)), own = last.findLast((r) => r.hrv_low && r.hrv_high);
       const range = (all: (number | null)[]): [number, number] | undefined => { const xs = all.filter((v): v is number => !!v); if (xs.length < 7) return; const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); return [Math.round(m - sd), Math.round(m + sd)]; };
-      const hrv: [number, number] | undefined = own ? [Math.round(own.hrv_low!), Math.round(own.hrv_high!)] : range(last.map((r) => r.hrv)), rest = range(last.map((r) => r.rest)), asleep = range(last.map((r) => r.asleep)); return { ...(hrv ? { hrv } : {}), ...(rest ? { rest } : {}), ...(asleep ? { asleep } : {}) };
+      const hrv: [number, number] | undefined = own ? [Math.round(own.hrv_low!), Math.round(own.hrv_high!)] : range(last.map((r) => r.hrv)), rest = range(last.map((r) => r.rest)), asleep = range(last.map((r) => r.asleep)), /* (new since the apps that ask were let in, so they aren't given it) */ minutes = outside(c.actor) ? undefined : range(last.map((r) => r.minutes)); return { ...(hrv ? { hrv } : {}), ...(rest ? { rest } : {}), ...(asleep ? { asleep } : {}), ...(minutes ? { minutes } : {}) };
     },
   };
 }
 
-type Ready = Fitness['today']['ready'];
-/** How ready they are, out of 100, and the one or two things that most say so. Null with nothing at all to go by. */
-export function readySaid(form: Pick<Form, 'form' | 'fitness'> | null, check: Check | null, n: NightSeen | null): Ready {
+type Ready = Fitness['today']['ready']; type Facts = Fitness['today']['why'];
+const FAR = -25, MORE = -5, RESTED = 5, ODD = 'one reading’s out of its usual, but nothing else agrees with it', /** "5 h 10", as its page has it beside it */ short = (secs: number) => { const m = Math.round(secs / 60), h = Math.floor(m / 60); return !h ? `${m} min` : m % 60 ? `${h} h ${m % 60}` : `${h} h`; };
+/** What the score's made of, and why each of the three is what it is. Nothing unless all three are really known, and none is past its end: then the score's whole, with its reasons under it. */
+function partsSaid(form: Pick<Form, 'form' | 'fitness'> | null, check: Check | null, n: NightSeen | null, facts: Facts): NonNullable<Ready>['parts'] {
+  const tsb = form ? formFor(form.form, form.fitness) : 0, up = !!n && (n.hrvLow || n.trendLow || n.rhrUp), hrv = n?.hrv ? facts.find((f) => f.what === 'hrv') : undefined, rest = n?.rhr ? facts.find((f) => f.what === 'rest') : undefined, usual = hrv || rest;
+  if (!check && !(n?.sleep && form && (up || n.odd || usual))) return; const parts = partsOf(tsb, check, n); if (!parts) return;
+  const said = (all: (string | false | undefined | null)[]) => { const is = all.filter((x): x is string => !!x); return `${cap(is.length === 2 ? is.join(', and ') : listOf(is))}.`; }, slept = n?.sleep ? `you slept ${short(n.sleep)}` : null, well = check?.sleep === 2, badly = check?.sleep === 0;
+  // (the same things are looked at as the score is, so that what's said is why it's what it is)
+  const night = !n ? null : !well && n.short ? n.sleep && n.sleep < 6 * 3600 ? slept : 'you didn’t sleep well' : !well && n.debt ? 'you’ve had three short nights' : n.green && !badly ? 'a good night' : slept;
+  const sleep = said(night ? [night, well ? n!.green ? 'you said so' : 'you said you slept well' : badly && (night === slept || night === 'you’ve had three short nights') && 'you said you slept badly'] : [well ? 'you slept well' : badly ? 'you slept badly' : 'you said you slept fine']);
+  // (as usual is only said where a usual's known, and it's inside it: over the top is as far out as under the foot. One that's a little out of it, and not by enough to mean anything, is close to it)
+  const off = (f: Facts[number] | undefined, least: number) => f ? Math.max(f.low - f.now, f.now - f.high, 0) / Math.max((f.high - f.low) / 2, least) : 0, out = [off(hrv, 1), off(rest, 3)], still = !Math.max(...out) ? 'your heart’s as usual' : Math.max(...out) <= 1 ? 'your heart’s close to its usual' : hrv && rest && Math.min(...out) === 0 ? ODD : 'your heart’s out of its usual';
+  const heart = up ? [n!.hrvLow && `your heart rate variability is under its usual${n!.trendLow ? ', as it’s been all week' : ''}`, n!.rhrUp && (n!.over ? `your heart beat ${n!.over} faster than usual as you slept` : `your resting heart rate is ${Math.round(n!.rhr! - n!.rb!)} over its usual`), !n!.hrvLow && n!.trendLow && 'your heart rate variability has been low all week'] : [n?.odd ? ODD : usual && still], mood = check?.mood === 2 ? 'you’re in good spirits' : check?.mood === 0 && 'you’re not feeling up to much';
+  const body = said([...heart, mood || !heart.some(Boolean) && 'you said you feel fine']);
+  const legs = said([form && (tsb <= FAR ? 'you’ve done far more than usual lately' : tsb <= MORE ? 'you’ve done more than usual lately' : tsb >= RESTED ? 'you’re rested' : 'neither fresh nor tired'), check && `your legs are ${['heavy', 'fine', 'good'][check.legs]!}`]);
+  const why = { sleep, body, legs }; return parts.map((p) => ({ ...p, say: why[p.what] }));
+}
+/** How ready they are, out of 100, and the one or two things that most say so. Null with nothing at all to go by. `facts`: that night's beside what's usual (`Nights.facts`), for whoever's to be told what it's made of. */
+export function readySaid(form: Pick<Form, 'form' | 'fitness'> | null, check: Check | null, n: NightSeen | null, facts?: Facts): Ready {
   if (form === null && !check && !n) return null; const tsb = form ? formFor(form.form, form.fitness) : 0, r = readyOf(form?.form ?? 0, form?.fitness, check, n), well = check?.sleep === 2;
   const bad = [n?.hrvLow && 'your heart rate variability is under its usual', n?.rhrUp && (n.over ? `your heart beat ${n.over} faster than usual as you slept` : `your resting heart rate is ${Math.round(n.rhr! - n.rb!)} over its usual`), !n?.hrvLow && n?.trendLow && 'your heart rate variability has been low all week', !well && n?.short && (n.sleep && n.sleep < 6 * 3600 ? `you slept ${lengthOf(n.sleep / 60)}` : 'you didn’t sleep well'), !well && !n?.short && n?.debt && 'you’ve had three short nights',
-    check?.sleep === 0 && !n?.short && 'you slept badly', check?.legs === 0 && 'your legs are heavy', check?.mood === 0 && 'you’re not feeling up to much', tsb <= -25 ? 'you’ve done far more than usual lately' : tsb <= -5 && 'you’ve done more than usual lately'];
-  const good = [n?.green ? 'you slept well' : well && 'you slept well', check?.legs === 2 && 'your legs are good', tsb >= 5 && 'you’re rested', check?.mood === 2 && 'you’re in good spirits'];
-  const say = (all: (string | false | undefined | null)[]) => all.filter((x): x is string => !!x).slice(0, 2), why = r.tone === 'good' ? [...say(good), ...say(bad)].slice(0, 2) : say(bad).length ? say(bad) : say(good); return { score: r.v, word: r.word, say: why.length ? `${cap(listOf(why))}.` : 'Much as you usually are.' };
+    check?.sleep === 0 && !n?.short && 'you slept badly', check?.legs === 0 && 'your legs are heavy', check?.mood === 0 && 'you’re not feeling up to much', tsb <= FAR ? 'you’ve done far more than usual lately' : tsb <= MORE && 'you’ve done more than usual lately'];
+  const good = [n?.green ? 'you slept well' : well && 'you slept well', check?.legs === 2 && 'your legs are good', tsb >= RESTED && 'you’re rested', check?.mood === 2 && 'you’re in good spirits'];
+  const say = (all: (string | false | undefined | null)[]) => all.filter((x): x is string => !!x).slice(0, 2), why = r.tone === 'good' ? [...say(good), ...say(bad)].slice(0, 2) : say(bad).length ? say(bad) : say(good), parts = facts && partsSaid(form, check, n, facts); return { score: r.v, word: r.word, say: why.length ? `${cap(listOf(why))}.` : 'Much as you usually are.', ...(parts ? { parts } : {}) };
 }
 /** The same for any day, from all that's known of it. */
 export async function readyOn(c: Asking, day: string, had: { form?: Form | null; nights?: Nights; check?: Check | null } = {}): Promise<Ready> {
-  const [form, nights, check] = await Promise.all([had.form === undefined ? daysOf(c).then((d) => formOf(d, day)) : had.form, had.nights ?? nightsOf(c, day, day), had.check === undefined ? checkOf(c, day) : had.check]); return readySaid(form, check, nights.read(day));
+  const [form, nights, check] = await Promise.all([had.form === undefined ? daysOf(c).then((d) => formOf(d, day)) : had.form, had.nights ?? nightsOf(c, day, day), had.check === undefined ? checkOf(c, day) : had.check]); /* (what it's made of is for them, and not for an app that was let see how they are) */ return readySaid(form, check, nights.read(day), outside(c.actor) ? undefined : nights.facts(day));
 }
 
 /** "Slept 7 h 12 min", read back out of the words Apple Health's nights were kept as. */
