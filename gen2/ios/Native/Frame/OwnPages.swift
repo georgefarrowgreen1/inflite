@@ -616,20 +616,25 @@ private struct TopBar: View {
     ZStack(alignment: .top) {
       if let paper {
         if isChat { ChatTop(paper: paper) } else {
-          Text(isSky ? [paper.title, paper.says ?? ""].joined(separator: " ") : paper.title)
-            .font(.body.weight(.semibold))
-            .lineLimit(1)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.horizontal, 120)
-            .frame(maxWidth: .infinity)
-            .frame(height: PageTop.tall)
-            .opacity(named ? 1 : 0)
-            .offset(y: named || still ? 0 : 10)
-            .animation(.easeOut(duration: 0.22), value: named)
-            .accessibilityHidden(true)
+          // (only while it’s seen: unseen, it was still counted as part of Back, which then reached under Search’s box)
+          ZStack {
+            if named {
+              Text(isSky ? [paper.title, paper.says ?? ""].joined(separator: " ") : paper.title)
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(.horizontal, 120)
+                .frame(maxWidth: .infinity)
+                .frame(height: PageTop.tall)
+                .transition(still ? .opacity : .opacity.combined(with: .offset(y: 10)))
+            }
+          }
+          .animation(.easeOut(duration: 0.22), value: named)
+          .accessibilityHidden(true)
         }
       }
       PageTop(paper: paper, back: back)
+        .accessibilityElement(children: .contain)
         .opacity(isBarred ? 0 : 1)
         .animation(.easeOut(duration: 0.16), value: isBarred)
         .allowsHitTesting(!isBarred)
@@ -639,8 +644,9 @@ private struct TopBar: View {
     .environment(\.colorScheme, isHero ? .dark : scheme)
     .animation(.easeInOut(duration: 0.2), value: isHero)
     // (over a picture that’s one thing to VoiceOver, and goes up under the clock, it’s read last as the menu is: from iOS 27 what’s read last is what’s on top where a finger is, and Back was found to be the picture. Two fingers drawn in a Z goes back from anywhere)
-    // (-1 on what’s in the bar, with nothing gathered round it. Gathered as one, at -0.5, the picture was still found: tried on a Mac side by side)
-    .accessibilitySortPriority(isFront && stage.hero ? -1 : 0)
+    // (-1 is what does it: at -0.5 the picture was still found. Tried on a Mac side by side)
+    // (so is anything else that’s gone up behind it. At a page’s top nothing has, and Back’s read first as ever)
+    .accessibilitySortPriority(isFront && (stage.hero || stage.over || stage.veil > 0) ? -1 : 0)
     .background(alignment: .top) {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
