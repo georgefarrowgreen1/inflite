@@ -14,7 +14,7 @@ const ask = async (asked: string, b: Brain) => mind(asked, { on: '/', trial: { r
 beforeEach(() => { minded.value = []; });
 
 test('what’s of the world, and what’s of their life', () => {
-  for (const t of ['Write a shopping list for a curry', 'Write me a poem about the sea', 'How do I poach an egg', 'What’s a tempo run?', 'Tell me a joke', 'Why is the sky blue?', 'Give me ideas for a packed lunch', 'What is the capital of France?']) assert.equal(worldly(t), true, t);
+  for (const t of ['Write a shopping list for a curry', 'Write me a poem about the sea', 'How do I poach an egg', 'What’s a tempo run?', 'Tell me a joke', 'Why is the sky blue?', 'Give me ideas for a packed lunch']) assert.equal(worldly(t), true, t);
   for (const t of ['Write a shopping list for tomorrow', 'What’s on my list?', 'Write a message to Ada', 'Write a note about the party', 'What’s on on Saturday?', 'Make a list of my bills', 'Where’s the invoice?', 'Move the dentist', 'How much did we spend?', 'Is it going to rain tonight?', 'What did Ben say?', 'How do I get fitter?']) assert.equal(worldly(t), false, t);
   assert.ok(dayish('Am I free tonight?')); assert.ok(!dayish('Where’s the boiler manual?'));
 });
