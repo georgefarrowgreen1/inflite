@@ -16,22 +16,17 @@ import type { Clock } from '../when.ts';
 import { ask, called, dated, mailIsTheirs, skyOn } from './change.ts';
 import { quoted, told as clean } from './check.ts';
 import { clockOf, dayIn, find, numberIn, oneIn, soon, told, wordIn } from './coach-reads.ts';
+import { daysPast, findOf, inside, lineOf, toneOf } from './looks-day.ts';
+import { what_they_did } from './looks-past.ts';
+import { askedPast, doneThen, endsIn, stretchIn, withoutWhen } from './period.ts';
 import type { Args, Ctx, Found, Look } from './types.ts';
+export { daysPast, findOf, lineOf, toneOf } from './looks-day.ts';
 
 const facts = (c: Ctx) => c.known as string[], recs = (c: Ctx) => c.r as Records;
 /** Nothing came of it, said to the model and shown to nobody unless it chooses to say so. */
 export const none = (text: string): Found => ({ text, facts: [text] });
 /** Something somebody else could have written: it's in a shared space, or came from outside. */
 export const others = (i: Item, r: Records) => i.space !== 'me' || i.source !== 'inflite' || i.owner !== r.account;
-export const toneOf = (type: Item['type']): Tone => type === 'activity' ? 'go' : type === 'money' || type === 'message' || type === 'task' ? 'sun' : type === 'person' ? 'heart' : 'calm';
-const inside = (m: Moment): string => m.sealed ? 'something that’s sealed' : called(m.title);
-/** One line of a day: "Thursday 24 December, 09:30 to 10:00: Dentist, at Alder Dental, with Ada Lind, leaving at 09:05". */
-export function lineOf(m: Placed, c: Clock): string {
-  const at = m.slot === 'timed' && m.at ? `${timeAt(c.zone, m.at)}${m.until ? ` to ${timeAt(c.zone, m.until)}` : ''}` : m.slot === 'all-day' ? 'all day' : m.type === 'money' ? 'to pay' : 'to do', long = m.at && m.until ? (Date.parse(m.until) - Date.parse(m.at)) / 6e4 : 0;
-  return `${dated(m.day, c.today)}, ${at}: ${inside(m)}${m.where ? `, at ${called(m.where)}` : m.detail && !m.sealed ? `, ${called(m.detail)}` : ''}${m.with?.length ? `, with ${listOf(m.with.map((p) => called(p.name)))}` : ''}${long > 0 && long < 1440 ? `, ${lengthName(long)}` : ''}${m.leave ? `, leaving at ${timeAt(c.zone, m.leave)}` : ''}${m.due && m.due < m.day ? `, which was due ${dateName(m.due, c.today)}` : ''}${m.past ? ' (over)' : ''}`;
-}
-export const findOf = (m: Placed, c: Clock): Find => find(m.id, signOf(m), toneOf(m.type), m.sealed ? 'Something sealed' : m.title, `${cap(dayShort(m.day, c.today))}${m.slot === 'timed' && m.at ? `, ${timeAt(c.zone, m.at)}` : ''}${m.where ? `, ${m.where}` : ''}`, hrefOf(m));
-
 /* ---- a day ---- */
 const pinOf = (m: Placed, c: Clock): Pin => { const time = timeAt(c.zone, m.at!); return { id: m.id, at: Math.round(minutesOf(time) / 60 * 100) / 100, time, glyph: signOf(m), is: 'found' }; };
 async function pictureOf(r: Records, day: string, all: Placed[], says: string): Promise<{ picture: MindPicture; said?: string }> { const s = await skyOn(r, day); return { picture: { p: 'day', pins: all.filter((m) => m.slot === 'timed' && m.at && dayAt(r.clock.zone, m.at) === day).slice(0, 10).map((m) => pinOf(m, r.clock)), ...(s.wet.length ? { wet: s.wet } : {}), ...(s.said ? { wetSaid: s.said } : {}), up: s.up, down: s.down, says }, ...(s.said ? { said: s.said } : {}) }; }
@@ -41,7 +36,10 @@ const read_day: Look = {
   takes: [{ name: 'day', about: 'the day: today, Saturday, 2026-12-26', is: 'text' }, { name: 'to', about: 'the last day, for several', is: 'text', may: true }],
   busy: (a) => `Looking at ${wordIn(a, 'day') ? spanSaid(a) : 'the day'}`,
   async run(a, c) {
-    const r = recs(c), k = clockOf(c), day = dayIn(wordIn(a, 'day'), k, daysPast(c)) ?? k.today, last = dayIn(wordIn(a, 'to'), k, daysPast(c)) ?? day, to = last < day ? day : daysFrom(day, last) > LONGEST ? addDays(day, LONGEST) : last, all = momentsOf(await r.days(day, to)).filter((m) => m.type !== 'message'), one = day === to, name = one ? dated(day, k.today) : `${dated(day, k.today)} to ${dated(to, k.today)}`;
+    const r = recs(c), k = clockOf(c), past = daysPast(c), then = doneThen(c.asked, c.before, k), x = endsIn(wordIn(a, 'day'), wordIn(a, 'to'), k, past || !!then, dayIn);
+    // (what they did in some stretch that's been is told whole, whichever day of it was asked for here, or when that was some other day)
+    if (then && (!x.from || x.from < then.from || (x.to ?? x.from) > then.to || daysFrom(x.from, x.to ?? x.from) > 6 || x.from === then.from && !x.to)) return what_they_did.run({ when: wordIn(a, 'day'), to: wordIn(a, 'to') }, c); if (x.unread) return none(`“${called(wordIn(a, 'day'))}” isn’t a day that can be read. Give it as a date, or as they said it.`);
+    const day = x.from ?? k.today, last = x.to ?? day, to = last < day ? day : daysFrom(day, last) > LONGEST ? addDays(day, LONGEST) : last, all = momentsOf(await r.days(day, to)).filter((m) => m.type !== 'message'), one = day === to, name = one ? dated(day, k.today) : `${dated(day, k.today)} to ${dated(to, k.today)}`;
     if (!all.length) { const s = one ? await pictureOf(r, day, [], `Nothing’s on ${name}`) : null; return { ...told([`Nothing is on ${name}.`, s?.said && `${s.said}, ${name}`]), ...(s ? { picture: s.picture } : {}) }; }
     // (over several days, what's booked says more than what's to do, so that's what's left when there's not the room for both)
     const order = one ? all : [...all.filter((m) => m.slot !== 'to-do'), ...all.filter((m) => m.slot === 'to-do')], timed = all.filter((m) => m.slot === 'timed' && m.at), pic = one ? await pictureOf(r, day, all, `${cap(name)}: ${timed.slice(0, 6).map((m) => `${timeAt(k.zone, m.at!)} ${inside(m)}`).join(', ') || inside(all[0]!)}`) : null, lines = order.map((m) => lineOf(m, k));
@@ -49,8 +47,6 @@ const read_day: Look = {
   },
 };
 const spanSaid = (a: Args) => { const day = wordIn(a, 'day'), to = wordIn(a, 'to'), say = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) ? dateName(s, s) : s.replace(/^(?:Today|Tomorrow|Yesterday|This|Next|The)\b/, (w) => w.toLowerCase()); return `${say(day).slice(0, 30)}${to && to !== day ? ` to ${say(to).slice(0, 30)}` : ''}`; };
-/** They asked about something that's been, so "Saturday" is the last one. */
-export const daysPast = (c: Ctx) => /\b(?:did|was|were|last|went|ago|yesterday|had|rode|ran|spent|paid)\b/i.test(c.asked) && !/\b(?:next|tomorrow|coming|will|should)\b/i.test(c.asked);
 
 /* ---- free time ---- */
 const WAYS = ['ride', 'run', 'swim', 'walk', 'strength', 'other'] as const;
@@ -105,12 +101,19 @@ const people: Look = {
 };
 
 /* ---- anything, by its words ---- */
+/** What's only what they were doing, and never the name of anything. */
+const DOING = /^(?:did|done|doing|happen(?:ed)?|went|go|gone|been|activit\w+|things?|stuff|everything|anything|rides?|riding|rode|runs?|running|ran|swims?|swimming|swam|train(?:ed|ing)?|sessions?|many|times?|often|last|past|previous|days?|weeks?|months?|years?)$/;
+/** It's training they're talking about. */
+const TRAINS = /\b(?:rid(?:e|es|ing|den)|rode|cycl(?:e|es|ed|ing)|runs?|ran|running|jog\w*|swims?|swam|swimming|walks?|walked|hikes?|gym|train(?:ing|ed)?|sessions?|workouts?|activit(?:y|ies)|race[sd]?|races|marathon|10k|5k|parkrun|miles?|km|strava|garmin)\b/i;
 const search_everything: Look = {
   name: 'search_everything', about: 'Finds anything by words in it: notes, lists, files, plans, trips, people, bills and mail. Use it when they ask where or when something is and it isn’t clear what kind of thing. Then use read_thing or read_mail for what’s in it.',
   takes: [{ name: 'words', about: 'one to three words that would be in it', is: 'text' }], busy: (a) => `Looking for ${wordIn(a, 'words').slice(0, 40) || 'it'}`,
   async run(a, c) {
-    const r = recs(c), k = clockOf(c), q = wordIn(a, 'words') || keywords(c.asked).slice(0, 3).join(' '); if (!q) return none('There’s nothing to look for.');
-    const every = await r.things(), shut = new Set(every.filter((i) => i.sealed).map((i) => i.id)), all = every.filter((i) => !i.sealed && i.title && i.type !== 'message'), here = best(q, all, (i) => i.title).slice(0, 8), more = r.offline ? [] : await soon(r.search(q)) ?? [], ids = new Set(here.map((i) => i.id)), rest = more.filter((x) => !ids.has(x.id) && !shut.has(x.id) && x.type !== 'message').slice(0, 6), mail = !r.offline && await mailIsTheirs(c) ? await soon(r.mail({ q })) ?? [] : [];
+    const r = recs(c), k = clockOf(c), span = askedPast(c.asked, c.before, k), given = wordIn(a, 'words') || keywords(withoutWhen(c.asked)).slice(0, 3).join(' '), past = daysPast(c), when = span ?? stretchIn(given, k, past), q = when ? keywords(withoutWhen(given)).filter((w) => !DOING.test(w)).slice(0, 4).join(' ') : given;
+    // (words that only say when aren't in anything: what was done then is another look-up's to say, and it's asked here and now)
+    if (!q) return when ? span || past ? what_they_did.run({ when: span ? '' : given }, c) : read_day.run({ day: when.from, to: when.to }, c) : none('There’s nothing to look for.');
+    // (a ride from years ago has any word there is in its name: it's only found when it's training, or something that's been, that they're asking about)
+    const old = !past && !span && !TRAINS.test(c.asked) && !TRAINS.test(given), named = (t: string) => flat(q).includes(' ') && ` ${flat(t)} `.includes(` ${flat(q)} `), every = (await r.things()).filter((i) => !old || i.type !== 'activity' || !i.starts || dayAt(k.zone, i.starts) >= addDays(k.today, -28) || named(i.title)), shut = new Set(every.filter((i) => i.sealed).map((i) => i.id)), all = every.filter((i) => !i.sealed && i.title && i.type !== 'message'), near = best(q, all, (i) => i.title), then = near.filter((i) => span && i.starts && dayAt(k.zone, i.starts) >= span.from && dayAt(k.zone, i.starts) <= span.to), here = (then.length ? near.filter((i) => !i.starts || then.includes(i)) : near).slice(0, 8), more = r.offline ? [] : await soon(r.search(q)) ?? [], ids = new Set(here.map((i) => i.id)), rest = more.filter((x) => !ids.has(x.id) && !shut.has(x.id) && x.type !== 'message' && (!old || x.type !== 'activity' || named(x.title))).slice(0, 6), mail = !r.offline && await mailIsTheirs(c) ? await soon(r.mail({ q })) ?? [] : [];
     const lines = [...here.map((i) => { const d = detailOf(i, k.zone, k.now); return `${called(i.title)}${d ? `, ${called(d)}` : ''}${i.starts ? `, ${dated(dayAt(k.zone, i.starts), k.today)} at ${timeAt(k.zone, i.starts)}` : ''}`; }), ...rest.map((x) => `${called(x.title)}${x.snippet ? `. ${quoted(x.snippet, 'It', 160)}` : ''}`), ...mail.slice(0, 5).map((m) => `A letter from ${called(m.from)}, ${dated(dayAt(k.zone, m.at), k.today)}: ${called(m.subject || 'No subject')}`)];
     if (!lines.length) return none(`Nothing they have here has “${called(q)}” in it.`);
     return told([`Found for “${called(q)}”:`, ...lines], { finds: [...here.slice(0, 4).map((i) => find(i.id, glyphOf(i), toneOf(i.type), i.title, detailOf(i, k.zone, k.now) || undefined, hrefOf(i))), ...rest.slice(0, 2).map((x) => ({ ...find(x.id, glyphOf(x), toneOf(x.type), x.title || 'Untitled', undefined, hrefOf(x)), ...(x.snippet ? { detail: x.snippet.slice(0, 160), quote: true as const } : {}) })), ...mail.slice(0, 3).map((m) => find(m.id, 'mail', 'sun', m.subject || 'No subject', `${m.from}, ${dayShort(dayAt(k.zone, m.at), k.today)}`, `/mail/${encodeURIComponent(m.id)}`))].slice(0, 6) });
@@ -141,4 +144,4 @@ const read_thing: Look = {
     return told(rows, { finds: [find(i.id, glyphOf(i), toneOf(i.type), i.title, detailOf(i, k.zone, k.now) || undefined, hrefOf(i))], ...(words ? { facts: clean(words).split('\n').map((l) => `${name}: ${l}`) } : {}), ...(block ? { blocks: [block] } : {}) });
   },
 };
-export const READS: readonly Look[] = [read_day, find_time, weather, people, search_everything, read_thing];
+export const READS: readonly Look[] = [read_day, what_they_did, find_time, weather, people, search_everything, read_thing];

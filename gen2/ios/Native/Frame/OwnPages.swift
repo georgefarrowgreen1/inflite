@@ -177,7 +177,8 @@ struct OwnPages: View {
       foot(space.down)
         .padding(.bottom, space.edges.bottom)
         .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
-        .accessibilitySortPriority(1)
+        // (read last, after everything the pages put in an order of their own. iOS 27 also goes by that order for what’s on top where VoiceOver’s finger is: level with a page’s, the menu was found to be what’s under it)
+        .accessibilitySortPriority(-1)
         .zIndex(1000)
     }
   }
@@ -204,7 +205,6 @@ struct OwnPages: View {
       .environment(\.overSky, isSky(layer.id))
       .allowsHitTesting(isFront && held == nil)
       .accessibilityHidden(!isFront)
-      .accessibilitySortPriority(2)
       .zIndex(Double(at * 2))
   }
 
@@ -641,6 +641,9 @@ private struct TopBar: View {
     .padding(.top, top)
     .environment(\.colorScheme, isHero ? .dark : scheme)
     .animation(.easeInOut(duration: 0.2), value: isHero)
+    // (over a picture that’s one thing to VoiceOver, and goes up under the clock, it’s read last as the menu is: from iOS 27 what’s read last is what’s on top where a finger is, and Back was found to be the picture. Two fingers drawn in a Z goes back from anywhere)
+    .accessibilityElement(children: .contain)
+    .accessibilitySortPriority(isFront && stage.hero ? -0.5 : 0)
     .background(alignment: .top) {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))

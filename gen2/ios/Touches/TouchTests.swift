@@ -37,6 +37,8 @@ import XCTest
     sees("Two to answer")
     app.buttons["Library"].tap()
     sees("All quiet")
+    // (every one of them is what’s found where it is, over a page with buttons of its own there)
+    for its in ["Today", "People", "Fitness", "Library", "Ask"] { XCTAssertTrue(app.buttons[its].isHittable, "\(its) isn’t what’s found where it is") }
     app.buttons["Ask"].tap()
     sees("Am I ready for Saturday?")
     app.buttons["Today"].tap()
@@ -140,6 +142,43 @@ import XCTest
 
   // MARK: - On a page
 
+  /// What floats over a page is what’s found where it is, whatever has gone by under it.
+  func testTheBarStaysOnTop() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "library-front", "-IFHeard", "1"]
+    app.launch()
+    XCTAssertTrue(app.buttons["Money"].waitForExistence(timeout: 20))
+    var under: [String] = []
+    for n in 0..<6 {
+      for its in ["Mail", "Money", "Files", "Notes", "Lists", "Trips", "Today", "People", "Ask"] {
+        // (a page’s own parts can have the same names, and be off the screen: one of them has to be found)
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", its)).allElementsBoundByIndex.filter { $0.exists }
+        // (the menu’s own names go as it’s made small, so there’s nothing then to find)
+        if n > 0, all.isEmpty, ["Today", "People"].contains(its) { continue }
+        if !all.contains(where: { $0.isHittable }) { under.append("\(its) at \(n): \(all.map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))×\(Int($0.frame.height))" })") }
+      }
+      app.swipeUp(velocity: .slow)
+    }
+    XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
+  func testTheCornersStayOnTop() {
+    var under: [String] = []
+    for page in ["race", "route", "mail", "search"] {
+      app.terminate()
+      app.launchArguments = ["-IFGallery", page, "-IFHeard", "1"]
+      app.launch()
+      let corner = page == "mail" ? app.buttons["New message"] : back
+      XCTAssertTrue(corner.waitForExistence(timeout: 20), page)
+      for n in 0..<5 {
+        if !corner.isHittable { under.append("\(page), the corner, at \(n): \(corner.label), \(corner.frame)") }
+        if page == "search", !app.textFields.firstMatch.isHittable { under.append("\(page), the box, at \(n)") }
+        app.swipeUp(velocity: 260)
+      }
+    }
+    XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
   func testTodayIsScrolledAndTicked() {
     let first = words("Review the plans"), was = first.frame.minY
     app.swipeUp()
@@ -216,7 +255,7 @@ import XCTest
     // (up from under the menu)
     for _ in 0..<4 where its.frame.maxY > app.frame.height - 160 { app.swipeUp(velocity: .slow) }
     its.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-    XCTAssertTrue(says("press", " off"), told)
+    XCTAssertTrue(says("press", " off"), "\(told), \(its.label) at \(its.frame) is \(its.value ?? "nothing"), found there: \(its.isHittable)")
   }
 
   /// Turned on its side and back, on the page with the most on it.

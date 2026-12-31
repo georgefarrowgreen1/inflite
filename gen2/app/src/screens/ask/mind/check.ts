@@ -13,6 +13,8 @@ export { crossed } from './about.ts'; export { figuresIn, namesIn } from './figu
 export interface Around { /** when it is, for tomorrow and the days that are near */ clock?: Clock; /** they asked for something to be written from what's known of the world: only what's said of their own life is looked at */ world?: boolean; /** they asked what something is, so "your heart" may be anybody's */ general?: boolean; /** what they asked, which says what "yes" is of */ asked?: string; /** what was only said, by them or by Ask, and never found: it's there to be said back, and shows nothing */ said?: ReadonlySet<string>; /** nothing waits to be kept and nothing was asked to be done, so "it's booked" is only news */ news?: boolean; /** the sentence in front of it, which may say what "it" is */ before?: string }
 export interface Known { /** each of what was found, or a sentence of it */ lines: Line[]; /** what today is by the clock alone, and by nothing that was found */ clock: { weekday?: number; md?: string; nth?: number };  figs: Fig[]; nums: Set<number>; times: Set<number>; days: Set<string>; md: Set<string>; weekdays: Set<number>; months: Set<number>; nths: Set<number>; words: Set<string>; aways: Set<number>; phrases: string; sums: Partial<Record<Sort, Set<string>>> }
 const near = (a: number, b: number, by: number) => Math.abs(a - b) <= by;
+/** "Last month: Sunday 1 to Monday 30 November.": the days that were looked at, and not that anything was on each of them. */
+const HEADING = /^(?:[^:]*: )?(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d[^:,]*\.$/;
 export function knownFrom(facts: readonly string[], o: Around = {}): Known {
   const k: Known = { lines: linesOf(facts), clock: {}, figs: [], nums: new Set(), times: new Set(), days: new Set(), md: new Set(), weekdays: new Set(), months: new Set(), nths: new Set(), words: new Set(), aways: new Set(), phrases: '', sums: {} }, c = o.clock, day = (d: string) => { k.days.add(d); k.md.add(d.slice(5)); k.weekdays.add(weekday(d)); k.months.add(Number(d.slice(5, 7))); k.nths.add(Number(d.slice(8))); };
   const spans: number[] = [];
@@ -21,7 +23,7 @@ export function knownFrom(facts: readonly string[], o: Around = {}): Known {
     for (const [i, a] of its.entries()) for (const b of its.slice(i + 1)) spans.push((b - a + 1440) % 1440);
     const on: string[] = []; for (const d of days) { if (d.now) continue; if (d.md) { k.md.add(d.md); k.months.add(Number(d.md.slice(0, 2))); k.nths.add(Number(d.md.slice(3))); if (c || d.year) { const x = dayOf(d.md, d.year, c?.today ?? ''); day(x); on.push(x); } } if (d.weekday) k.weekdays.add(d.weekday); if (d.month) k.months.add(d.month); if (d.nth) k.nths.add(d.nth); if (d.away !== undefined) { k.aways.add(d.away); if (c) day(addDays(c.today, d.away)); } }
     // (20 to 23 May is the days between them as well)
-    if (on.length === 2 && on[0]! < on[1]! && daysFrom(on[0]!, on[1]!) < 45 && /\b(?:to|until|till)\b|[–—-]/.test(f)) for (let x = on[0]!; x <= on[1]!; x = addDays(x, 1)) day(x);
+    if (on.length === 2 && on[0]! < on[1]! && daysFrom(on[0]!, on[1]!) < 45 && !HEADING.test(f) && /\b(?:to|until|till)\b|[–—-]/.test(f)) for (let x = on[0]!; x <= on[1]!; x = addDays(x, 1)) day(x);
     for (const w of flat(f).match(/[\p{L}\p{N}][\p{L}\p{N}'&-]*/gu) ?? []) { k.words.add(w); k.words.add(bare(w)); for (const p of w.split(/['&-]/)) if (p) k.words.add(p); }
   }
   if (c) { const w = weekday(c.today), md = c.today.slice(5), nth = Number(c.today.slice(8)); k.clock = { ...(k.weekdays.has(w) ? {} : { weekday: w }), ...(k.md.has(md) ? {} : { md }), ...(k.nths.has(nth) ? {} : { nth }) }; day(c.today); }
@@ -63,14 +65,14 @@ function hasFig(x: Fig, k: Known, o: Around, s: string): boolean {
     case 'far': return amounts(x, k, s, x.near ? x.n * .06 : /\./.test(x.put) ? 60 : /^mi/.test(x.unit ?? '') ? 810 : 510);
     case 'days': { if (k.figs.some((f) => f.is === 'days' && near(f.n, x.n, close * 7)) || k.figs.some((f) => f.is === 'num' && !f.unit && f.n === raw)) return true; const c = o.clock; return !!c && [...k.days].some((d) => { const n = Math.abs(daysFrom(c.today, d)); return n > 0 && (/week/.test(x.unit ?? '') ? Math.floor(n / 7) === raw || Math.round(n / 7) === raw : n === raw || near(n, raw, close)); }) || !!c && [...k.days].length < 24 && [...k.days].some((a) => a !== c.today && [...k.days].some((b) => b > a && b !== c.today && daysFrom(a, b) + (/night/.test(x.unit ?? '') ? 0 : 1) === x.n)); }
     case 'share': return k.figs.some((f) => f.is === 'share' && near(f.n, x.n, close || .5));
-    default: if (x.unit === '/10') return k.figs.some((f) => f.unit === '/10' && f.n === raw) || k.nums.has(raw) && k.nums.has(10);
+    default: if (!x.unit && /^(?:19|20)\d\d$/.test(x.put.trim()) && [...k.days].some((d) => d.startsWith(`${raw}-`))) return true; if (x.unit === '/10') return k.figs.some((f) => f.unit === '/10' && f.n === raw) || k.nums.has(raw) && k.nums.has(10);
       return x.unit ? k.figs.some((f) => (f.is === 'num' ? !f.unit || f.unit === x.unit : f.is !== 'money' && f.is !== 'time') && f.unit !== '/10' && near(rawOf(f), raw, close || (Number.isInteger(raw) ? .5 : 0))) : k.nums.has(raw) && counts(raw, k, s) || k.times.has(raw * 60) || raw <= 12 && k.times.has(raw * 60 + 720) || close > 0 && [...k.nums].some((n) => near(n, raw, close));
   }
 }
 function hasDay(d: When, k: Known, o: Around, s: string): boolean {
   // (the clock says what today is, and that's nothing to say something else is on it from)
   const c = o.clock, t = k.clock; if ((d.weekday !== undefined && !d.md && !d.nth && d.weekday === t.weekday || !!d.md && d.md === t.md || !!d.nth && d.nth === t.nth) && !/\b(?:today|tonight|now)\b|^\W*(?:it[’']s|it is) (?!on\b|until\b|for\b)/i.test(s)) return false; if (d.away !== undefined) return !c || k.aways.has(d.away) || k.days.has(addDays(c.today, d.away)) || k.weekdays.has(weekday(addDays(c.today, d.away)));
-  if (d.md) { if (!k.md.has(d.md)) return false; if (d.weekday && c && !k.phrases.includes(` ${flat(evened(d.put))}`)) return weekday(dayOf(d.md, d.year, c.today)) === d.weekday; return true; }
+  if (d.md) { if (!k.md.has(d.md)) return false; if (d.weekday && c && !k.lines.some((l) => l.days.some((y) => y.md === d.md && y.weekday === d.weekday)) && !k.phrases.includes(` ${flat(evened(d.put))}`)) return weekday(dayOf(d.md, d.year, c.today)) === d.weekday; return true; }
   if (d.nth) return k.nths.has(d.nth) && (!d.weekday || k.weekdays.has(d.weekday)); if (d.month) return k.months.has(d.month); return k.weekdays.has(d.weekday!);
 }
 /** What they'd be told of their own life by it: when something is, or what they did, have, spent or are. */

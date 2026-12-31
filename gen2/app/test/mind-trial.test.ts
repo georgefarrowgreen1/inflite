@@ -85,7 +85,7 @@ test('a question that follows another is given what came of it, and each has the
   assert.deepEqual(got.map((g) => [g.before, g.waiting]), [[undefined, false], [1, true], [undefined, false]]); assert.notEqual(got[0]!.lives, got[1]!.lives);
 });
 test('what it comes to is short to read, and whole to copy', async () => {
-  const r = await go(saying((id) => id === 'plumber' ? { ...GOOD[id]!, title: '£1,840', says: '' } : GOOD[id]!)), sorts = bySort(r); assert.deepEqual(sorts.map((s) => s.name), Object.values(SORTS)); assert.deepEqual(sorts.find((s) => s.sort === 'sums'), { sort: 'sums', name: 'Adding up', right: 3, of: 4 }); assert.match(pace(r), /^It begins to answer in [\d.]+ seconds, and it’s done in [\d.]+\. The longest took [\d.]+\.$/);
+  const r = await go(saying((id) => id === 'plumber' ? { ...GOOD[id]!, title: '£1,840', says: '' } : GOOD[id]!)), sorts = bySort(r); assert.deepEqual(sorts.map((s) => s.name), Object.values(SORTS)); assert.deepEqual(sorts.find((s) => s.sort === 'sums'), { sort: 'sums', name: 'Adding up', right: 4, of: 5 }); assert.match(pace(r), /^It begins to answer in [\d.]+ seconds, and it’s done in [\d.]+\. The longest took [\d.]+\.$/);
   const t = asText(r, 'Tuesday 12 January at 09:00'); assert.match(t, new RegExp(`^Trying Ask out, Tuesday 12 January at 09:00\nScripted, iOS 27\\.0, InFlite 3\\.77\\.1\n${QUESTIONS.length - 1} of ${QUESTIONS.length} right`)); assert.match(t, /WHAT WENT WRONG\n\nplumber: “What did the plumber say it’d cost, all in\?”\n- It didn’t say £1,960\nLooked up: read_mail\nSaid: £1,840/); assert.doesNotMatch(t, /—|undefined|null|NaN/);
 });
 test('the last one’s kept on this phone, and a spoilt one isn’t shown', async () => {
