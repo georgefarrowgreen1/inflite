@@ -113,6 +113,7 @@ import XCTest
 
   func testItOpensWhereTheyWere() {
     opens(isNew: true)
+    sees("Today, pretending", within: 40)
     app.buttons["Library"].tap()
     sees("Things kept")
     press("Go further in")
@@ -142,7 +143,8 @@ import XCTest
   /// So that Today and the week are kept, for the next opening.
   private func opensOnce() {
     opens(isNew: true)
-    sees("Today, pretending")
+    // (nothing’s kept to open on, so it’s as long as the page takes to be there, which on a Mac with others at work is a while)
+    sees("Today, pretending", within: 40)
     sees("Heard nothing")
     RunLoop.current.run(until: Date().addingTimeInterval(3))
     app.terminate()
@@ -158,7 +160,8 @@ import XCTest
   /// (and it’s come to rest: a page on its way in isn’t where it’ll be)
   private func sees(_ text: String, within: TimeInterval = 12, line: UInt = #line) {
     let its = words(text)
-    XCTAssertTrue(its.waitForExistence(timeout: within), "“\(text)” isn’t there", line: line)
+    let isThere = its.waitForExistence(timeout: within)
+    XCTAssertTrue(isThere, isThere ? "" : "“\(text)” isn’t there, but \(app.descendants(matching: .any).allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }.prefix(12))", line: line)
     let till = Date().addingTimeInterval(6)
     var was = CGRect.null, same = 0
     while Date() < till, same < 3 {
