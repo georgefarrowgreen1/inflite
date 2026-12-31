@@ -16,7 +16,7 @@ import { best, flat, firstName, type DayView, type Listed, type Records, type Sp
 import { readWhen } from '../when.ts';
 import { orders } from './check.ts';
 import { after, ask, called, changeOf, dated, foundOf, frameOf, key, remade, wordsIn, type Frame } from './change.ts';
-import { cannot, invited, linesOf, made, many, number, plan, spanOf, text } from './looks-change.ts';
+import { VAGUE, cannot, invited, linesOf, made, many, number, plan, spanOf, text } from './looks-change.ts';
 import type { Args, Change, Ctx, Found, Look } from './types.ts';
 
 type Way = AnswerOf<'routes.find'>['ways'][number];
@@ -81,7 +81,7 @@ export function together(...all: string[][]): string[] { const out: string[] = [
 async function packing(c: Ctx, trip: NewItem & { id: string }, place: string, rides: boolean, when: string): Promise<{ lines: string[]; notes: string[] }> {
   const nights = daysFrom(trip.allDay!, trip.allDayUntil ?? trip.allDay!), got = await plan({ ...c, change: { steps: [], blocks: [], keep: '' } }, [{ do: 'pack', q: place }], after(c.r, [{ id: 'trip', do: 'create', say: '', item: trip } as Step])), mine = 'no' in got ? [] : got.steps.flatMap((s) => s.item?.type === 'document' ? (s.item.data.checks ?? []).map((k) => k.text) : []), base = together(mine, kit(trip.allDay!, nights, rides, false));
   const more = await c.write({ about: `Think of up to six more things to take on this trip that aren’t on the list already, for where it is, the time of year and what they’re doing there. One thing on each line, two to five words each, nothing but the things. No numbers.`, from: [`${place}, ${when}`, rides ? 'Riding a bike each day from the same place' : 'Away together', `What they said: ${c.asked}`, `On the list already: ${base.join(', ')}`].join('\n'), loose: true }).catch(() => null);
-  return { lines: together(base, linesOf(more ?? '', 6).filter((x) => !/\d/.test(x) && x.split(' ').length < 8 && !orders(x))).slice(0, 24), notes: 'no' in got ? [] : got.notes.filter((n) => /forecast/i.test(n)) };
+  return { lines: together(base, linesOf(more ?? '', 6).filter((x) => !/\d/.test(x) && x.split(' ').length < 8 && !orders(x) && !VAGUE.test(x))).slice(0, 24), notes: 'no' in got ? [] : got.notes.filter((n) => /forecast/i.test(n)) };
 }
 
 /* ---- all of it ---- */
