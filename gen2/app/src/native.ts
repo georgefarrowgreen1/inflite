@@ -16,6 +16,7 @@ import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
 import type { NoticeAct } from './native/acts.ts';
+import type { Field } from './screens/ask/mind/types.ts';
 import type { Find } from './native/finds.ts';
 import type { Act, Paper } from './native/paper.ts';
 import type { TrainingGiven } from './native/training.ts';
@@ -26,7 +27,7 @@ export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean; /** Apple's model there can look things up: which it is, and how many tokens it has room for */ mind?: { size: 'large' | 'small'; room: number; name: string }; /** they can talk to it, and it stays on the phone */ hears?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -50,6 +51,9 @@ export interface Asks {
   /** (from here on, only an app whose `can.native` says so: ios/NATIVE.md) Where this page is; a page for it to draw; a place it has none for; a small picture; something said in passing; and whether its own pages are used. `clear`: this page is see-through (native/skin.ts), so the app puts the lake and its frost behind it */
   'native.at': [{ path: string; clear?: true; /** back from here is still this page */ stays?: true }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
   /** (only an app whose `can.pace` says so) how fast it is here, in a line. `copy`: all of it is copied as well, for them to send */ 'pace': [{ copy?: true }, { says: string }];
+  /** (only an app whose `can.mind` is there) Runs Apple's model with look-ups that are this page's: each comes as `{t: 'look', id, call, name, args}` and is answered by `mind.found`. With a `shape` the answer's JSON in those fields. `live`: `{t: 'wrote', id, text}` as it's written, all of it so far. `pic`: a picture `eye.take` gave */
+  'mind.run': [{ id: string; instructions: string; text: string; looks?: { name: string; about: string; takes: readonly Field[] }[]; shape?: readonly Field[]; pic?: string; loose?: true; most?: number; live?: true }, { text: string; json?: string }]; 'mind.found': [{ id: string; call: string; text: string }, null]; 'mind.stop': [{ id: string }, null];
+  /** A picture they take or choose, which stays in the app under its key for as long as it's open, and the words on it. Null: they thought better of it */ 'eye.take': [{ from: 'camera' | 'photos' }, { pic: string; words: string; wide: number; high: number } | null];
   /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
   /** the week for its widget of training, as they're to show it, or null for none; what was pressed on a notification that only this page can do; and those it's done */ 'widgets.keep': [{ account: string; training: TrainingGiven | null }, null]; /** (only an app whose `can.finds` says so) what the iPhone's own search can find, in place of what it had */ 'finds.keep': [{ account: string; finds: Find[] }, null]; 'acts.take': [{}, { acts: NoticeAct[] }]; 'acts.done': [{ ids: string[] }, null];
   'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
@@ -60,7 +64,8 @@ export interface RideNow { id: string; account: string; sport: string; state: 'o
 export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away'; /** (from `near`) it's one of theirs, and what it says now */ mine?: boolean; now?: Partial<Record<'hr' | 'pwr' | 'cad', number>> }
 export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow }
-  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' };
+  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' }
+  | { t: 'look'; id: string; call: string; name: string; /** JSON */ args: string } | { t: 'wrote'; id: string; text: string } | /** they held the orb and said this, on the page at `on` */ { t: 'asked'; text: string; on: string };
 export interface Offer { id: string; what: string }
 /** An indoor trainer. `aim`: what it was last told, if it took it. */
 export interface TrainerNow { found: { id: string; name: string; state: 'found' | 'on' | 'away'; steers: boolean }[]; watts?: number; cadence?: number; speed?: number; /** from a strap joined by `ride.sensors` */ heart?: number; /** the watts it can hold, from and to: left out if it can't hold a power */ range?: [number, number]; aim?: { watts: number } | { grade: number } | { free: true } }
@@ -228,11 +233,17 @@ function heard(e: Event) {
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
   else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
   else if (d.t === 'press' || d.t === 'back') { const p = d as Extract<FromApp, { t: 'press' }>; void drawing?.then((n) => d.t === 'back' ? n.wentBack() : n.pressed(p.at, p.id, p.value)); }
+  else if (d.t === 'look' || d.t === 'wrote') minding.on?.(d as Extract<FromApp, { t: 'look' | 'wrote' }>);
+  else if (d.t === 'asked') { const a = d as Extract<FromApp, { t: 'asked' }>; if (typeof a.text === 'string' && a.text.trim() && state.peek() === 'in') { spoken.value = { text: a.text.trim().slice(0, 2000), on: typeof a.on === 'string' && /^\/(?![/\\])/.test(a.on) ? a.on : '/' }; go('/ask'); } }
   else if (d.t === 'trainer' && d.now) trainer.value = d.now as TrainerNow;
   else if (d.t === 'tv') { const t = d as Extract<FromApp, { t: 'tv' }>; tv.value = { here: t.here === true, on: t.on === true }; }
 }
 /** The app's own pages, once it's said it has some. */
 let drawing: Promise<typeof import('./native/run.tsx')> | undefined;
+/** Whoever's running Apple's model just now (screens/ask/mind/brain.ts) hears what it wants looked up, and what it's written. */
+export const minding: { on?: (d: Extract<FromApp, { t: 'look' | 'wrote' }>) => void } = {};
+/** What they've just said to the orb, for Ask to take up (native/mind.tsx), and the page they said it on. */
+export const spoken = signal<{ text: string; on: string } | null>(null);
 /** The trainer, and a screen to show the ride on, as the app last said. */
 export const trainer = signal<TrainerNow | null>(null), tv = signal<{ here: boolean; on: boolean }>({ here: false, on: false });
 /** Once, by main.tsx, and only in the app. */

@@ -1,0 +1,58 @@
+// What Ask's mind is made of: a model that can look things up, the look-ups it's given, and what it makes of them. The model thinks and
+// writes; the looking up, the sums and anything that changes are InFlite's own, here on the page. What it writes is checked against what
+// was found (./check.ts) before anyone sees it, and nothing it puts forward is done until it's kept.
+import type { Block, Find, MindPicture } from '../../../native/parts-mind.ts';
+import type { Reads } from '../reads.ts';
+import type { Records, Step } from '../records.ts';
+
+/** One thing asked for, of a look-up or of an answer. `may`: it can be left out. */
+export type Field = { name: string; about: string; may?: true } & (
+  | { is: 'text' | 'number' | 'yes' } | { is: 'choice'; of: readonly string[] }
+  /** several, `most` at the most: words where `of` is left out, and otherwise things with those fields */ | { is: 'list'; of?: readonly Field[]; most?: number } | { is: 'thing'; of: readonly Field[] });
+export type Args = Record<string, unknown>;
+
+/** What a look-up found. */
+export interface Found {
+  /** for the model to read: short plain lines, 1,200 characters at the most. Anything other people wrote goes in through `quoted` (./check.ts) */ text: string;
+  /** what times, amounts, dates and names may be said from: the lines they're in, as they were written */ facts: string[];
+  /** shown as it's found, each with where it came from */ finds?: Find[]; picture?: MindPicture; blocks?: Block[];
+  change?: Change; /** it couldn't be done, and this says so to the person */ no?: string;
+}
+/** Something it would change, shown in place and done only when it's kept. */
+export interface Change {
+  /** what's done, as Ask's plans are: each can be undone */ steps: Step[]; /** or what only a route of its own does (time away, a plan begun). It gives back a way to undo it */ acts?: { say: string; go(): Promise<{ undo?: () => Promise<unknown> }> }[];
+  /** what's on the page while it waits */ picture?: MindPicture; blocks: Block[]; /** on the button that keeps it, if the model has no better: "Keep it" */ keep: string;
+  /** the day it's about */ day?: string; /** what's worth knowing before saying yes */ notes?: string[]; /** its asked-for parts, so that what's said next can change it */ parts?: unknown[]; /** somewhere to go once it's done */ go?: string;
+}
+export interface Look {
+  /** a short snake_case verb and noun: `read_day` */ name: string; /** what it's for and when to use it, in a sentence or two. The model reads this */ about: string; takes: readonly Field[];
+  /** what's said while it looks: "Looking at Saturday" */ busy(a: Args): string; run(a: Args, c: Ctx): Promise<Found>;
+}
+export interface Ctx {
+  r: Reads | Records; signal: AbortSignal; /** what they said, and what was said before it */ asked: string; before: Turned[]; /** where they were when they asked, as a path */ on: string; /** what's waiting to be kept, which this may change */ change?: Change;
+  /** what they've told it to remember */ known: string[]; /** the words read off a picture they took, and the picture's key */ seen?: { words: string; pic: string };
+  /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true }): Promise<string | null>;
+}
+/** A turn of what's been said so far, for the model to have. */
+export interface Turned { asked: string; said: string; change?: string }
+
+/** The model, whichever it is. The app's is Apple's (./brain.ts), and tests and the trial can put another in its place. */
+export interface Brain {
+  /** `large`: the 20-billion one. `room`: how many tokens it has for everything */ size: 'large' | 'small'; room: number; name: string;
+  /** Runs it once, with its look-ups. With a `shape` it answers in those fields, as JSON in `json`; `live` hears that as it's written. Null when it couldn't. */
+  run(o: Run): Promise<{ text: string; json?: unknown } | null>;
+}
+export interface Run {
+  instructions: string; text: string; looks?: readonly Look[]; ctx?: Ctx; shape?: readonly Field[]; pic?: string; /** more freely, for writing something new */ loose?: true; /** tokens it may write */ most?: number; signal: AbortSignal;
+  live?: (sofar: string) => void; /** told as each look-up starts and ends */ looking?: (l: Look, a: Args, f?: Found) => void;
+}
+/** What it says, all of it its own words. */
+export interface Reply {
+  /** a few words, large: the answer itself */ title: string; /** a sentence or two under it */ says?: string; /** a figure that's the whole of the answer: £1,960 */ figure?: string;
+  /** the rest of the page, as it chose to lay it out */ blocks: Block[]; /** on the button, when there's something to keep */ keep?: string; /** what they might say next, in their words */ next: string[]; /** something they've told it that's worth remembering, as they'd put it */ remember?: string;
+}
+export type MindState = 'idle' | 'look' | 'made' | 'busy' | 'done' | 'wrong';
+/** One thing asked, and all that's come of it. */
+export interface Minded {
+  id: string; asked: string; on: string; at: number; state: MindState; /** "Looking at Saturday" */ busy?: string; finds: Find[]; reply?: Reply; picture?: MindPicture; change?: Change; /** Ask's plan for the change, in InFlite */ plan?: string; wrong?: string; undo?: () => Promise<unknown>; /** a picture that went with it */ pic?: string;
+}
