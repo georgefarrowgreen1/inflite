@@ -39,8 +39,7 @@ struct FitsPage: View {
         FitsBar(pages: pages, hand: hand) { go($0) }
           .frame(maxWidth: Room.widest)
           .offset(y: CGFloat(RoomsSums.barAt))
-          // (read after the page, as the menu is: on iOS 27 what’s read last is what’s found on top where VoiceOver’s finger is)
-          .accessibilitySortPriority(-1)
+          .foundOverPage()
       }
       // (a page to the side is past the clock’s side of a phone that’s lying down as well)
       .onChange(of: Double(room.size.width + room.safeAreaInsets.leading + room.safeAreaInsets.trailing), initial: true) { _, now in way.step = max(1, now) }
@@ -364,7 +363,7 @@ private struct FitsScroll: View, Equatable {
   let pages: [FitsId: FitsMore]
   let way: FitsWay
   @State private var position = ScrollPosition(edge: .top)
-  @State private var mind = Mind()
+  @State private var mind: Mind
   @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
@@ -375,6 +374,16 @@ private struct FitsScroll: View, Equatable {
     /// Where it was left, until it’s there again.
     var back: Double?
     var turned: Double = 0
+    init(back: Double?) { self.back = back }
+  }
+
+  init(id: FitsId, paper: Paper, pages: [FitsId: FitsMore], way: FitsWay) {
+    self.id = id
+    self.paper = paper
+    self.pages = pages
+    self.way = way
+    // (known from the first: it says it’s at its top before it’s told it’s come, and where it was left was lost to that)
+    _mind = State(initialValue: Mind(back: way.downs[id].flatMap { $0 > 1 ? $0 : nil }))
   }
 
   nonisolated static func == (a: FitsScroll, b: FitsScroll) -> Bool { a.id == b.id && a.paper == b.paper }
@@ -401,16 +410,18 @@ private struct FitsScroll: View, Equatable {
       moved(to: now)
     }
     .onAppear {
-      guard let y = way.downs[id], y > 1 else { return }
-      mind.back = y
-      position.scrollTo(y: CGFloat(y))
+      if let y = mind.back { position.scrollTo(y: CGFloat(y)) }
     }
     .task {
-      guard let y = mind.back else { return }
-      // (once more, where it hadn’t been laid out yet, and then wherever it’s come to is where it is)
-      try? await Task.sleep(nanoseconds: 60_000_000)
-      if abs(mind.seen - y) > 1 { position.scrollTo(y: CGFloat(y)) }
-      try? await Task.sleep(nanoseconds: 100_000_000)
+      guard mind.back != nil else { return }
+      // (again, where it hadn’t been laid out yet, and then wherever it’s come to is where it is. The same place asked for twice is asked for once, so it’s a hair further every other time)
+      for n in 1...4 {
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        guard !Task.isCancelled, let y = mind.back else { return }
+        if abs(mind.seen - y) > 1 { position.scrollTo(y: CGFloat(y + (n % 2 == 1 ? 0.5 : 0))) }
+      }
+      try? await Task.sleep(nanoseconds: 50_000_000)
+      guard mind.back != nil else { return }
       mind.back = nil
       moved(to: mind.seen)
     }
