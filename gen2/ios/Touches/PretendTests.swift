@@ -133,7 +133,8 @@ import XCTest
   // MARK: - Choosing a file
 
   /// WebKit’s own menu came up in the corner of the screen, wherever they’d pressed.
-  func testAFileIsChosenFromWhereTheyPressed() {
+  /// (its name puts it after the others: Files is slow to come on a Mac that’s only just started)
+  func testWhereTheyPressedAFileIsChosen() {
     let button = chooses(), choice = app.buttons["from:files"]
     XCTAssertTrue(choice.waitForExistence(timeout: 60), "nothing to choose from, but \(isThere)")
     let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'from:'")), rows = (0..<all.count).map { all.element(boundBy: $0).frame }
@@ -147,14 +148,18 @@ import XCTest
     picture.lifetime = .keepAlways
     add(picture)
 
+    print("STEP the list’s where they pressed")
     choice.tap()
     // (Files is another app’s, shown in this one, and on a Mac it’s slow the first time. Looked at before it’s there, the looking runs out of time, and that ends the test)
     RunLoop.current.run(until: Date().addingTimeInterval(30))
     let cancel = app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close'}")).firstMatch
     XCTAssertTrue(cancel.waitForExistence(timeout: Self.long), "Files didn’t open: \(isThere)")
+    print("STEP Files opened")
     cancel.tap()
-    // (and the sheet’s there as it was, to press again)
-    sees("Thought better of it", within: 60)
+    // (and the sheet’s there as it was, to press again. It’s given a moment, as looking while Files goes away can take longer than a look’s allowed)
+    RunLoop.current.run(until: Date().addingTimeInterval(8))
+    XCTAssertTrue(words("Thought better of it").waitForExistence(timeout: 60), "it wasn’t told, but \(isThere)")
+    print("STEP Files shut, and the page was told")
     XCTAssertFalse(app.buttons["from:files"].exists)
     XCTAssertTrue(app.buttons["Choose files"].isHittable)
   }
