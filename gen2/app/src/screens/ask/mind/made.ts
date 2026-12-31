@@ -1,6 +1,7 @@
 // What's asked to be written that has nothing of their own life in it: a recipe, a poem, a table, how something's done. Each sort has a shape of its own
 // with only what that sort of thing has in it, as a model fills in whatever it's given a place for: asked for a page that could hold anything, it puts a
 // recipe under the title and a reason where there's none. Something to be read as it is (a letter, a poem) isn't put in a shape at all. Pure.
+import { cap } from '../../../parts/words.ts';
 import type { Field } from './types.ts';
 
 const VOICE = 'Plain, warm British English, with British spelling and measures. Real things by name, never “some” or “various”. No exclamation marks and no emoji. Never make up anything about them or people they know.';
@@ -36,7 +37,8 @@ const HOWS: readonly (readonly [RegExp, Made])[] = [
 ];
 /** What to call something that's written as it is: "Write a birthday message for a friend who's turning 40" is "Birthday message for a friend". */
 export const calledFor = (asked: string): string => {
-  const t = asked.replace(/^(?:please |can you |could you )*(?:write|make|plan|give|draft|create|compose|tell)(?: out\b)?(?: (?:me|us)\b)?(?: (?:an?|some|the)\b)? */i, '').split(/[.?!,\n]| (?:who|that|because|while|saying|to say|so)\b/)[0]!, all = t.split(' '), at = all.length < 7 ? all.length : [5, 4, 3, 2].find((i) => /^(?:for|about|to|with|in|at|asking|on)$/i.test(all[i]!)) ?? 6, said = all.slice(0, at).join(' ');
+  const vs = /^\W*(?:please |can you |could you )*compare (.+?) (?:with|to|and|against) ([^.?!]+)/i.exec(asked); if (vs) return cap(`${vs[1]!} and ${vs[2]!}`);
+  const t = asked.replace(/^(?:please |can you |could you |help me (?:to )?|i[’']d like (?=an? |some )|i (?:want|need) (?=an? |some ))*(?:(?:write|make|plan|give|draft|create|compose|tell|suggest|recommend)(?: out\b)?(?: (?:me|us)\b)?|(?=an? |some ))(?: (?:an?|some|the)\b| ?\b(?:an?|some)\b)? */i, '').split(/[.?!,\n]| (?:who|that|because|while|saying|to say|so)\b/)[0]!, all = t.split(' '), at = all.length < 7 ? all.length : [5, 4, 3, 2].find((i) => /^(?:for|about|to|with|in|at|asking|on)$/i.test(all[i]!)) ?? 6, said = all.slice(0, at).join(' ');
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
 /** Of anybody's body or training: what's told how to answer that is ./words.ts, which says it's no doctor, and how much is safe is InFlite's to say. (A poem about a ride is only a poem.) */
