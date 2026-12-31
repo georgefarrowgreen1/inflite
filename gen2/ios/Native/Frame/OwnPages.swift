@@ -175,7 +175,8 @@ struct OwnPages: View {
       foot(space.down)
         .padding(.bottom, space.edges.bottom)
         .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
-        .accessibilitySortPriority(1)
+        // (read last, after everything the pages put in an order of their own. iOS 27 also goes by that order for what’s on top where VoiceOver’s finger is: level with a page’s, the menu was found to be what’s under it)
+        .accessibilitySortPriority(-1)
         .zIndex(1000)
     }
   }
@@ -202,7 +203,6 @@ struct OwnPages: View {
       .environment(\.overSky, isSky(layer.id))
       .allowsHitTesting(isFront && held == nil)
       .accessibilityHidden(!isFront)
-      .accessibilitySortPriority(2)
       .zIndex(Double(at * 2))
   }
 

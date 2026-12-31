@@ -37,6 +37,8 @@ import XCTest
     sees("Two to answer")
     app.buttons["Library"].tap()
     sees("All quiet")
+    // (every one of them is what’s found where it is, over a page with buttons of its own there)
+    for its in ["Today", "People", "Fitness", "Library", "Ask"] { XCTAssertTrue(app.buttons[its].isHittable, "\(its) isn’t what’s found where it is") }
     app.buttons["Ask"].tap()
     sees("Am I ready for Saturday?")
     app.buttons["Today"].tap()
