@@ -161,7 +161,8 @@ struct OwnPages: View {
       foot(space.down)
         .padding(.bottom, space.edges.bottom)
         .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
-        .accessibilitySortPriority(1)
+        .background { if Trying.n == 5 { Color.clear.frame(height: 90).contentShape(Rectangle()).onTapGesture {}.accessibilityHidden(true).frame(maxHeight: .infinity, alignment: .bottom) } }
+        .accessibilitySortPriority(Trying.n == 1 ? -1 : Trying.n == 3 ? 0 : 1)
         .zIndex(1000)
     }
   }
@@ -186,7 +187,8 @@ struct OwnPages: View {
       .environment(\.overSky, isSky(layer.id))
       .allowsHitTesting(isFront && held == nil)
       .accessibilityHidden(!isFront)
-      .accessibilitySortPriority(2)
+      .modifier(TryHolds(isOn: Trying.n == 2 || Trying.n == 4 || Trying.n == 5))
+      .accessibilitySortPriority(Trying.n == 1 || Trying.n == 3 || Trying.n == 4 ? 0 : 2)
       .zIndex(Double(at * 2))
   }
 
@@ -638,4 +640,10 @@ private struct ClockWords: View {
       .onDisappear { StatusWords.shared.use(white: false, by: "pages") }
       .accessibilityHidden(true)
   }
+}
+
+enum Trying { static let n = UserDefaults.standard.integer(forKey: "IFTry") }
+private struct TryHolds: ViewModifier {
+  let isOn: Bool
+  func body(content: Content) -> some View { if isOn { content.accessibilityElement(children: .contain) } else { content } }
 }
