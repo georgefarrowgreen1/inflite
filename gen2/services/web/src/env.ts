@@ -24,6 +24,8 @@ export interface Env extends Gen1Env {
   HOME?: string;
   /** for how many days `HOME` has been this InFlite's before `ORIGIN` only sends people on to it. Empty: it never does. ./old.ts, movedTo */
   SEND_ON?: string;
+  /** until when the owner has let by the quiet month before the first generation can be stopped, as a date. Empty: it's waited for. ./older.ts */
+  NO_MONTH?: string;
   /** every request, by address: at least 600 a minute */
   RATE?: Limiter;
   /** a route's own limit, across isolates: the number is the most in a minute each allows */

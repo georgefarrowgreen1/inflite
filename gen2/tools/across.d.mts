@@ -7,7 +7,7 @@ export const STATE: string; export const THEIRS: string; export function telling
 export function askOf(site: Site, run: Run): (service: string, sql: string, db?: string, /** what it is when there's no such table, [] unless it's said */ none?: null) => Promise<Record<string, unknown>[] | null>; export function versionAt(at: string, get?: typeof fetch): Promise<string | null>;
 export function before(site: Site, step: string, o?: Before): Promise<Found[]>; export function older(site: Site, o?: { run?: Run; now?: number; built?: string }): Promise<Count[]>; export function table(rows: Count[]): string;
 /** What the owner has let by, by a step: a week not had, people left with it only in the older one, no backup, and a fortnight the status page hasn’t run for. Each until a moment. */
-export type OwnerSaid = Record<string, { week?: number; without?: number; backup?: number; fortnight?: number }>;
+export type OwnerSaid = Record<string, { week?: number; without?: number; backup?: number; fortnight?: number; early?: number }>;
 export const OWNER_SAID: OwnerSaid;
 /** which area of MOVES brings each part */ export const AREA: Record<string, string>; export const ANYONE: string;
 /** what a service that's out was given, as Cloudflare has it */ export function givenTo(site: Site, run: Run, service: string): Promise<{ vars: Record<string, string>; joins: string[] } | null>;
