@@ -54,7 +54,7 @@ test('nothing waiting: the same page there, signed in or not, and nobody’s sen
   const d = await device({ site: HOME }); await d.waitForFunction(() => globalThis.going?.state() === 'in'); await d.here(); assert.ok(!d.asked.includes('GET /v2/health'), 'at home nothing’s asked'); await d.shut();
 });
 test('what hasn’t been sent goes first, and is said when it takes a while', { timeout: 90_000 }, async () => {
-  const d = await unsent(3); Object.assign(d.world, { lives: HOME, no: 0, slow: 1500 }); await d.open(); await d.sheet().waitFor(); await d.getByText(/^Sending \d things? first\.$/).waitFor(); await d.fine('moved-sending'); await d.gone(`${HOME}/library`); assert.deepEqual(d.made.sort(), ['Note 1', 'Note 2', 'Note 3']); await d.shut();
+  const d = await unsent(3); Object.assign(d.world, { lives: HOME, no: 0, slow: 2500 }); await d.open(); await d.sheet().waitFor(); await d.getByText(/^Sending \d things? first\.$/).waitFor(); await d.fine('moved-sending'); await d.gone(`${HOME}/library`); assert.deepEqual(d.made.sort(), ['Note 1', 'Note 2', 'Note 3']); await d.shut();
 });
 test('what can’t be sent stops it: again, or anyway, and it’s still here', { timeout: 120_000 }, async () => {
   const d = await unsent(2); d.world.lives = HOME; await d.open(); await d.getByText('2 things here couldn’t be sent, so InFlite hasn’t taken you there.').waitFor({ timeout: 30_000 }); await d.fine('moved-stuck'); await d.press('Close'); await d.here(300); await d.evaluate(() => going.go('/settings')); await d.locator('#main').getByText(`${TITLE}.`).waitFor(); await d.fine('moved-line');
