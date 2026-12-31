@@ -6,7 +6,7 @@ import type { Bits } from './parts-plan.ts';
 
 const two = (n: number) => Math.round(n * 100) / 100;
 /** How high each zone stands, so that two sessions beside each other can be told apart. */
-const HIGH = [.2, .34, .52, .7, .86, 1, 1], high = (zone: number) => HIGH[Math.min(7, Math.max(1, zone)) - 1]!;
+const HIGH = [.2, .34, .52, .7, .86, 1, 1]; export const high = (zone: number) => HIGH[Math.min(7, Math.max(1, zone)) - 1]!;
 /** Those that are next to each other are drawn as one where there are more than there's room for: the longest of them, or the hardest. */
 export function thin<T>(all: T[], most: number, wide: (x: T) => number, hard: (x: T) => number, as: (x: T, wide: number) => T): T[] {
   const by = Math.ceil(all.length / most); if (by <= 1) return all;

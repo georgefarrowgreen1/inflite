@@ -121,10 +121,9 @@ struct LateShared: View {
       HStack(alignment: .firstTextBaseline) {
         PartTitle(title: part.title)
         if let end = part.end {
-          Button(end.label) { native.press(end) }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Glow.words)
-            .frame(minWidth: 44, minHeight: 44)
+          Button { native.press(end) } label: {
+            Text(end.label).font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+          }
         }
       }
       ScrollView(.horizontal) {

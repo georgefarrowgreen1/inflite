@@ -6,7 +6,7 @@ import type { Paper } from './paper.ts';
 
 /** Each that's kept, and what it's called with nothing else on it. What's kept has no mail, money, message, vote, suggestion or anything that's sealed in it, nor what's gone wrong: a page says itself again
  *  without them (`kept`). People, Fitness and Library's front page are made from a list of what may be kept, and nothing they come to say later is on it until it's put there (people-paper.ts, keptPeople;
- *  fitness-paper.ts, keptFitness; rooms-paper.ts, keptRooms). Of Library it's the names of notes, lists and files and the day a file came, and never what's in one. A month has only marks, and how many there are. What's opened on is put right by the page a moment later. */
+ *  fitness-paper.ts, keptFitness, and for an app with the seven pages fits-kept.ts, keptFits; rooms-paper.ts, keptRooms). Of Library it's the names of notes, lists and files and the day a file came, and never what's in one. A month has only marks, and how many there are. What's opened on is put right by the page a moment later. */
 const NAMES: Readonly<Record<string, string>> = { '/week': 'Your week', '/month': 'Your month', '/people': 'People', '/fitness': 'Fitness', '/library': 'Library' };
 export const KEEPS: readonly string[] = Object.keys(NAMES);
 export interface Keeping {

@@ -53,11 +53,14 @@ struct PeoplePartView: View {
   @Environment(\.focusOn) private var focusOn
   @Environment(\.isOver) private var isOver
   @Environment(\.inRows) private var inRows
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
+    // (in the largest words who it’s to has the whole width, or it’s a letter or two to a line)
+    let laid = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
     VStack(alignment: .leading, spacing: 6) {
       VStack(alignment: .leading, spacing: 0) {
-        HStack(alignment: .top, spacing: 10) {
+        laid {
           Text(part.label).foregroundStyle(Ink.soft).padding(.top, 14).accessibilityHidden(true)
           Flow(gap: 6) {
             ForEach(part.items) { one in token(one) }
@@ -65,7 +68,9 @@ struct PeoplePartView: View {
           }
           .padding(.vertical, 6)
           ForEach(part.acts ?? [], id: \.id) { act in
-            Button(act.label) { native.press(act) }.font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 50)
+            Button { native.press(act) } label: {
+              Text(act.label).font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 50).contentShape(Rectangle())
+            }
           }
         }
         ForEach(part.options) { one in option(one) }
@@ -109,18 +114,21 @@ struct PeoplePartView: View {
       .onChange(of: isIn) { _, now in if !now, isOver == (native.over != nil) { native.press("\(id):out") } }
   }
   private func token(_ one: PeoplePart.One) -> some View {
-    Button { native.press(one.id) } label: {
+    // (the ends of a capsule would cut into the words once they’re on several lines)
+    let shape = RoundedRectangle(cornerRadius: 17, style: .circular)
+    return Button { native.press(one.id) } label: {
       HStack(spacing: 6) {
-        Text(one.label).lineLimit(1)
+        Text(one.label).multilineTextAlignment(.leading)
         Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Ink.soft)
       }
       .font(.subheadline.weight(.medium))
       .foregroundStyle(one.bad == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main))
       .padding(.horizontal, 12)
+      .padding(.vertical, 4)
       .frame(minHeight: 34)
-      .background(Ink.fill, in: Capsule())
+      .background(Ink.fill, in: shape)
       .frame(minHeight: 44)
-      .contentShape(Capsule())
+      .contentShape(shape)
     }
     .buttonStyle(.plain)
     .accessibilityLabel("Take out \(one.label)")
@@ -129,7 +137,7 @@ struct PeoplePartView: View {
     Button { native.press(one.id) } label: {
       VStack(alignment: .leading, spacing: 1) {
         Text(one.label).font(.body.weight(.medium)).foregroundStyle(Ink.main)
-        if let detail = one.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft).lineLimit(1) }
+        if let detail = one.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft).multilineTextAlignment(.leading) }
       }
       .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
       .contentShape(Rectangle())
@@ -147,6 +155,8 @@ private struct Flow: Layout {
     var out: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, tall: CGFloat = 0
     for (n, view) in views.enumerated() {
       var size = view.sizeThatFits(.unspecified)
+      // (one that’s wider than a whole line goes on to another, and is as high as that takes)
+      if size.width > room { size = view.sizeThatFits(.init(width: room, height: nil)) }
       let isLast = n == views.count - 1
       if isLast { size.width = min(130, room) }
       size.width = min(size.width, room)

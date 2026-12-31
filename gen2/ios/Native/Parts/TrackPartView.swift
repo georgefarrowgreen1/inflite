@@ -132,18 +132,21 @@ private struct TrackShape: Shape {
 /// A finger drawn across it: how far along it is, and nothing once it’s let go. The page still scrolls for one that goes up or down.
 struct Slid: ViewModifier {
   let moved: (CGFloat?) -> Void
+  /// It was taken from under the finger, by a call or the like, and not let go. Without this it’s said as if it had been.
+  var taken: (() -> Void)?
   @State private var spot = SunSpot()
 
   func body(content: Content) -> some View {
     content
       .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { spot.origin = $0 }
-      .gesture(AcrossPull(spot: spot, moved: moved))
+      .gesture(AcrossPull(spot: spot, moved: moved, taken: taken))
   }
 }
 
 private struct AcrossPull: UIGestureRecognizerRepresentable {
   let spot: SunSpot
   let moved: (CGFloat?) -> Void
+  let taken: (() -> Void)?
 
   final class Coordinator: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
@@ -170,7 +173,8 @@ private struct AcrossPull: UIGestureRecognizerRepresentable {
   func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
     switch recognizer.state {
     case .began, .changed: moved(recognizer.location(in: nil).x - spot.origin.x)
-    case .ended, .cancelled, .failed: moved(nil)
+    case .cancelled, .failed: if let taken { taken() } else { moved(nil) }
+    case .ended: moved(nil)
     default: break
     }
   }

@@ -611,7 +611,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore)
     case mind(MindPart)
   }
   let id: String
@@ -629,6 +629,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case .fold(let p): return p.parts.contains(where: \.hasMore)
     case .card(let p): return p.parts.contains(where: \.hasMore)
     case .kit(.garage(let p)): return p.bikes.contains { $0.parts.contains(where: \.hasMore) }
+    case .fits(let p): return (p.now + p.parts).contains(where: \.hasMore)
     default: return false
     }
   }
@@ -710,6 +711,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try TuneMore.read(kind, from: decoder) { return .tune(p) }
       if let p = try FrontMore.read(kind, from: decoder) { return .front(p) }
       if let p = try RoomMore.read(kind, from: decoder) { return .room(p) }
+      if let p = try FitsMore.read(kind, from: decoder) { return .fits(p) }
       return .other
     }
   }
@@ -756,12 +758,13 @@ private extension Decoder {
   var isStrict: Bool { userInfo[.isStrict] != nil }
 }
 
-private extension KeyedDecodingContainer {
-  /// The parts that can be read, in their order, with the ones that can’t as `other`. With nothing left but those there’s nothing to show.
-  func parts(_ key: Key) throws -> [Part] {
+extension KeyedDecodingContainer {
+  /// The parts that can be read, in their order, with the ones that can’t as `other`. With nothing left but those there’s nothing to show, unless there’s more to it than its parts
+  /// (`mayBeBare`).
+  func parts(_ key: Key, mayBeBare: Bool = false) throws -> [Part] {
     let all = try decode([PartRead].self, forKey: key)
     let hasAny = all.contains { if case .other = $0.part.what { return false } else { return true } }
-    guard hasAny || !all.contains(where: \.isLost) else { throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "none of it can be read") }
+    guard hasAny || mayBeBare || !all.contains(where: \.isLost) else { throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "none of it can be read") }
     return all.map(\.part)
   }
 }

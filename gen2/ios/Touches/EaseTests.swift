@@ -7,6 +7,12 @@ import XCTest
   private static let large = [
     "today", "week", "month", "plan", "people", "person", "chat", "mail", "letter", "library-front", "note", "trip", "file", "money", "held", "settings", "weather", "fitness-front", "season", "heart",
     "route", "activity", "workout", "race", "ride-on", "mind-day", "read-add", "sign-in",
+    "fits", "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride",
+  ]
+  /// Pages inside a page, each looked at as one of its own: Fitness’s seven, which open at All. The paper, and then where in it. And those that are laid out in another way with
+  /// something not known.
+  private static let within = [
+    "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride", "fits-noheart@ready", "fits-nopower@power", "fits-noplan@shape", "fits-noplan@race", "fits-half@week",
   ]
   private static let types: [(String, XCUIAccessibilityAuditType)] = [
     ("dynamicType", .dynamicType), ("elementDetection", .elementDetection), ("hitRegion", .hitRegion), ("description", .sufficientElementDescription), ("clipped", .textClipped), ("trait", .trait),
@@ -16,8 +22,9 @@ import XCTest
   func testTheListIsRight() throws {
     let list = try list(), names = try names()
     XCTAssertEqual(list.wrong, [], "each is `paper type words # reason`")
-    XCTAssertEqual(list.strangers(names), [], "there’s no such page")
-    XCTAssertEqual(Set(Self.large).subtracting(names), [], "there’s no such page")
+    XCTAssertEqual(list.strangers(names + Self.within), [], "there’s no such page")
+    XCTAssertEqual(Set((Self.large + Self.within).map { Self.paper($0) }).subtracting(names), [], "there’s no such page")
+    XCTAssertEqual(Self.within.filter { Self.place($0) == nil }, [], "it doesn’t say where")
   }
   func testWhatsWrittenIsReadBack() {
     let kept = EaseKept(EaseKept.text("today", [EaseFound("today", "clipped", "Tea at\nfour"), EaseFound("today", "unnamed", "a button at 1, 2, 3 by 4")]) + EaseKept.text("week", []))
@@ -33,6 +40,9 @@ import XCTest
     XCTAssertEqual(list.stale([lunch], seen: ["today", "week"]).map(\.type), ["dynamicType"])
     XCTAssertEqual(list.stale([], seen: ["today:large"]).map(\.type), ["trait"])
     XCTAssertEqual(list.strangers(["week"]).map(\.paper), ["today"])
+    let whole = EaseList("today clipped =You # a pin\n"), you = EaseFound("today", "clipped", "You"), more = EaseFound("today", "clipped", "You’re on time")
+    XCTAssertEqual(whole.fresh([you, more]), [more])
+    XCTAssertEqual(whole.stale([more], seen: ["today"]).map(\.words), ["=You"])
   }
   // (a fifth of them at a time, each written down as it’s seen: a Mac that can’t shut the app stops a test there and then, and what it had found would go with it)
   func testEveryPage1() throws { try look(fifth(0), isLarge: false) }
@@ -43,7 +53,7 @@ import XCTest
   func testInTheLargestWords() throws { try look(Self.large, isLarge: true) }
   /// Once they’ve all been looked at: what’s not known, and what’s known and isn’t so any more.
   func testNothingNew() throws {
-    let list = try list(), all = try names()
+    let list = try list(), all = try names() + Self.within
     for (name, pages) in [("ordinary", all), ("large", Self.large.map { "\($0):large" })] {
       let its = EaseKept(try kept(name)), fresh = list.fresh(its.found), stale = list.stale(its.found, seen: its.seen)
       tell(fresh.map { "EASE \($0.line)" } + stale.map { "EASE no longer so: \($0.paper) \($0.type) \($0.words)" } + ["EASE looked at \(its.seen.count) of \(pages.count)"], as: name)
@@ -62,7 +72,10 @@ import XCTest
     return all.map { String($0.dropFirst(6)) }.sorted()
   }
   private func list() throws -> EaseList { EaseList(try String(contentsOf: XCTUnwrap(bundle.url(forResource: "ease-known", withExtension: "txt")), encoding: .utf8)) }
-  private func fifth(_ n: Int) throws -> [String] { try names().enumerated().filter { $0.offset % 5 == n }.map(\.element) }
+  /// `fits@ready`: the paper it’s in, and which of its pages.
+  private static func paper(_ name: String) -> String { String(name.prefix { $0 != "@" }) }
+  private static func place(_ name: String) -> String? { name.firstIndex(of: "@").map { String(name[name.index(after: $0)...]) } }
+  private func fifth(_ n: Int) throws -> [String] { try (names() + Self.within).enumerated().filter { $0.offset % 5 == n }.map(\.element) }
 
   private func look(_ names: [String], isLarge: Bool) throws {
     continueAfterFailure = true
@@ -70,9 +83,12 @@ import XCTest
     // (gone on with, those that were seen before it stopped aren’t looked at again)
     for name in names where !seen.contains(isLarge ? "\(name):large" : name) {
       let app = XCUIApplication(), page = isLarge ? "\(name):large" : name
-      app.launchArguments = ["-IFGallery", name]
+      let place = Self.place(name)
+      app.launchArguments = ["-IFGallery", Self.paper(name)] + (place.map { ["-IFOpen", $0] } ?? [])
       app.launch()
       guard app.staticTexts.firstMatch.waitForExistence(timeout: 30) else { continue }
+      // (its button in the bar says it’s the one that’s open, and begins with its name)
+      if let place, !opened(app, place) { continue }
       // (what comes in as a page is first seen has come)
       RunLoop.current.run(until: Date().addingTimeInterval(1.5))
       do {
@@ -82,6 +98,15 @@ import XCTest
     }
   }
 
+  private func opened(_ app: XCUIApplication, _ place: String) -> Bool {
+    let named = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", place))
+    for _ in 0..<30 {
+      if named.allElementsBoundByIndex.contains(where: { $0.isSelected }) { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+    }
+    return false
+  }
+
   private func audit(_ app: XCUIApplication, _ page: String) throws -> [EaseFound] {
     var found: [EaseFound] = []
     let all = Self.types.reduce(into: XCUIAccessibilityAuditType()) { $0.formUnion($1.1) }
@@ -89,9 +114,9 @@ import XCTest
       let its = issue.element.flatMap { $0.exists ? $0 : nil }
       // (what a test reads of what was pressed is never on anybody’s phone)
       if its?.identifier == "heard" { return true }
-      let type = Self.types.first { $0.1 == issue.auditType }?.0 ?? "other", label = its?.label ?? ""
-      // (one with nothing to call it by is told by where it is)
-      let place = its.map { ", kind \($0.elementType.rawValue) at \(Self.place($0.frame))" } ?? ""
+      let type = Self.types.first { $0.1 == issue.auditType }?.0 ?? "other", label = (its?.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      // (one with nothing to call it by is told by where it is; and where Apple can’t even say which it is, by all that it does say)
+      let place = its.map { ", kind \($0.elementType.rawValue) at \(Self.place($0.frame))" } ?? ". \(issue.detailedDescription)"
       found.append(EaseFound(page, type, label.isEmpty ? issue.compactDescription + place : label))
       return true
     }

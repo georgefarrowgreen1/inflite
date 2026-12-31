@@ -88,7 +88,7 @@ struct WheelRow: View {
         }
         VStack(alignment: .leading, spacing: 1) {
           Text(row.title).font(.title2.weight(.bold)).tracking(-0.4).lineLimit(isWheel ? 1 : nil).minimumScaleFactor(isWheel ? 0.8 : 1)
-          if let detail = row.detail { Text(detail).font(.subheadline).opacity(0.95).lineLimit(isWheel ? 1 : nil) }
+          if let detail = row.detail { Text(detail).font(.subheadline).opacity(0.95).lineLimit(isWheel ? 1 : nil).minimumScaleFactor(isWheel && type > .large ? 0.65 : 1) }
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)

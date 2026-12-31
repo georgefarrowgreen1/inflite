@@ -68,15 +68,24 @@ struct Asking: ViewModifier {
   }
 }
 
-/// Something to press, as wide as it’s given.
+/// Something to press, as wide as it’s given. One that has others in it opens them as a menu, and does nothing itself.
 struct ActButton: View {
   private let act: Act
+  private let flat: Bool
   @State private var asks = false
+  /// The one in its menu that asks first.
+  @State private var asked: Act?
   @Environment(Native.self) private var native
   @Environment(\.paperLook) private var look
   @Environment(\.onCard) private var onCard
+  @Environment(\.actsAreFlat) private var allFlat
 
-  init(_ act: Act) { self.act = act }
+  init(_ act: Act, flat: Bool = false) {
+    self.act = act
+    self.flat = flat
+  }
+
+  private var isFlat: Bool { flat || allFlat }
 
   private var words: AnyShapeStyle {
     switch act.kind ?? .plain {
@@ -97,30 +106,57 @@ struct ActButton: View {
     .foregroundStyle(words)
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
-    .frame(maxWidth: .infinity, minHeight: act.kind == .go ? 54 : 48)
+    .frame(maxWidth: .infinity, minHeight: isFlat ? 50 : act.kind == .go ? 54 : 48)
   }
+  private var face: some View { label.modifier(ActBack(isGo: act.kind == .go || act.on == true, isGlass: look == .full && !onCard, isFlat: isFlat)) }
 
   var body: some View {
-    Button {
-      if act.sure != nil { asks = true } else { native.press(act) }
-    } label: {
-      label.modifier(ActBack(isGo: act.kind == .go || act.on == true, isGlass: look == .full && !onCard))
+    if let acts = act.acts, !acts.isEmpty { menu(acts) } else {
+      Button { ask(act) } label: { face }
+        .buttonStyle(Pressing())
+        .disabled(act.off == true)
+        .opacity(act.off == true ? 0.5 : 1)
+        .accessibilityAddTraits(act.on == true ? .isSelected : [])
+        .modifier(Asking(act: act, asks: $asks))
     }
-    .buttonStyle(Pressing())
-    .disabled(act.off == true)
-    .opacity(act.off == true ? 0.5 : 1)
-    .accessibilityAddTraits(act.on == true ? .isSelected : [])
-    .modifier(Asking(act: act, asks: $asks))
+  }
+
+  private func ask(_ one: Act) {
+    guard one.sure != nil else {
+      native.press(one)
+      return
+    }
+    asked = one
+    asks = true
+  }
+
+  /// Apple’s own menu, which opens out of the button.
+  private func menu(_ acts: [Act]) -> some View {
+    Menu {
+      ForEach(acts) { one in
+        Button(role: one.kind == .danger ? ButtonRole.destructive : nil) { ask(one) } label: { MenuWords(act: one) }
+          .disabled(one.off == true)
+          .accessibilityAddTraits(one.on == true ? .isSelected : [])
+      }
+    } label: { face }
+      .menuOrder(.fixed)
+      .disabled(act.off == true)
+      .opacity(act.off == true ? 0.5 : 1)
+      .accessibilityLabel(act.label)
+      .modifier(Asking(act: asked ?? act, asks: $asks))
   }
 }
 
 private struct ActBack: ViewModifier {
   let isGo: Bool
   let isGlass: Bool
-  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: isGo ? 27 : 24, style: .continuous) }
+  let isFlat: Bool
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: isFlat ? 25 : isGo ? 27 : 24, style: .continuous) }
 
   func body(content: Content) -> some View {
-    if isGo {
+    if isGo, isFlat {
+      content.background(Glow.go, in: shape).contentShape(shape)
+    } else if isGo {
       content
         .background(Glow.go, in: shape)
         .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.1), .white.opacity(0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }

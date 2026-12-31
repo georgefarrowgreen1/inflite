@@ -33,7 +33,7 @@ export function yearsOf(now: Figure[], last: Figure[] | null, by: Measure, today
 
 /* ---- the best at each length ---- */
 /** Those that are drawn, of all there are: the picture has room for a few names under it. */
-const DRAWN: Record<Ridden, number[]> = { ride: [5, 30, 60, 300, 1200, 3600], run: [1000, 1609, 5000, 10_000, 21_097, 42_195], swim: [100, 400, 750, 1500, 3000] };
+export const DRAWN: Record<Ridden, number[]> = { ride: [5, 30, 60, 300, 1200, 3600], run: [1000, 1609, 5000, 10_000, 21_097, 42_195], swim: [100, 400, 750, 1500, 3000] };
 const SPAN: Record<Length, string> = { '6w': 'last six weeks', '3m': 'last three months', '6m': 'last six months', '12m': 'the last year' }, FAR = { label: 'How far back', items: LENGTHS.map(({ value, label }) => ({ id: value, label })) };
 export function effortsOf(got: Pick<Got, 'curve' | 'before'>, sport: Ridden, records: Records | undefined, over: Length, today: string): Part[] {
   const some = got.curve.filter((b) => DRAWN[sport].includes(b.at) && b.value > 0).sort((a, b) => a.at - b.at); if (some.length < 2) return []; const c = curveOf(some, got.before, sport, today), up = c.points.map((p) => p.value ?? 0), low = Math.min(...up), high = Math.max(...up), log = (n: number) => Math.log(n / some[0]!.at) / Math.log(some.at(-1)!.at / some[0]!.at), from = spanOf(over, today).from;

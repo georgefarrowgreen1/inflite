@@ -3,6 +3,7 @@
 //
 //   for await (const f of readFiles(files)) …       what's in each, a file at a time; a zip gives one for each file in it. Never throws for a bad file
 //   await traces(activity, { in: 'compare' })       its samples: from this device when it has them, and otherwise from InFlite, and kept
+//   await against(ride, best, { ftp })               where it went, evenly along it, and their best round there beside it
 //   await pace.plan(…), .goal(…), .flats(…), .beside(…)   the pacing model
 //
 // Whatever's asked again in the same place (`in`) while the last is still being worked out takes over from it, and the one before gives
@@ -11,8 +12,8 @@ import type { FitActivity } from '@inflite/contract';
 import { CallFailed, failed } from '@inflite/client';
 import { load } from '../../load.ts';
 import type { TraceStore } from './kept.ts';
-import type { Asked, Beside, Found, Jobs, Port, Taken, Told, Traces } from './work.ts';
-export type { Beside, Did, Found, Taken, Traces } from './work.ts';
+import type { Against, Asked, Beside, Found, Jobs, Port, Taken, Told, Traces } from './work.ts';
+export type { Against, Beside, Did, Found, Taken, Traces } from './work.ts';
 
 /** What `traces` needs to know of one: a whole FitActivity, or a FitBrief from a list. */
 export type Traced = Pick<FitActivity, 'id' | 'sport' | 'indoor' | 'recorded'> & Partial<Pick<FitActivity, 'sources'>>;
@@ -82,6 +83,10 @@ export function reader(d: ReadDeps) {
     takeFiles: ({ file, name }: Chosen, want: { at: number; sum: string }[], { signal }: { signal?: AbortSignal } = {}): AsyncGenerator<Taken, void> => run('take', { file, name, want }, signal),
     /** Null: there's no recording of it. */
     traces: (a: Traced, o: In = {}): Promise<(Traces & { old: boolean }) | null | undefined> => newest(`traces ${o.in ?? ''}`, async (signal) => { const r = await samples(a, signal, (packed) => whole('trace', { packed, sport: a.sport, indoor: a.indoor }, signal)); return r && { ...r.got, old: r.old }; }),
+    /** Where one went, and `best` beside it where that's the same way round (`same` says so). Null: it has no recording, or one that doesn't say where. */
+    against: (a: Traced, best: Traced | null, by: Jobs['against']['ask']['by'], o: In = {}): Promise<Against | null | undefined> => newest(`against ${o.in ?? ''}`, async (signal) => {
+      const theirs = best && await samples(best, signal, async (packed) => packed), r = await samples(a, signal, (packed) => whole('against', { packed, ...(theirs ? { best: theirs.got } : {}), sport: a.sport, by }, signal)); return r?.got ? best && !theirs ? { ...r.got, same: false } : r.got : null;
+    }),
     pace: {
       plan: (ask: Jobs['plan']['ask'], o: In = {}) => newest(`plan ${o.in ?? ''}`, (s) => whole('plan', ask, s)),
       /** The threshold they'd need, to do it in `secs`. Null: nobody could. */
@@ -111,4 +116,5 @@ const page = (): Promise<Reader> => mine ??= (async () => {
 export const readFiles: Reader['readFiles'] = async function* (files, o) { yield* (await page()).readFiles(files, o); };
 export const takeFiles: Reader['takeFiles'] = async function* (from, want, o) { yield* (await page()).takeFiles(from, want, o); };
 export const traces: Reader['traces'] = async (a, o) => (await page()).traces(a, o);
+export const against: Reader['against'] = async (a, b, by, o) => (await page()).against(a, b, by, o);
 export const pace: Reader['pace'] = { plan: async (a, o) => (await page()).pace.plan(a, o), goal: async (a, o) => (await page()).pace.goal(a, o), flats: async (a, o) => (await page()).pace.flats(a, o), beside: async (a, p, o) => (await page()).pace.beside(a, p, o) };

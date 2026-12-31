@@ -2,7 +2,7 @@
 // what they say; and does what's pressed there. Only fetched in the app (native.ts), and only while its own pages are used.
 import { base64, small } from './small.ts';
 import { Component, render, type ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
 import { underApp } from '../parts/under-app.ts'; import { veiled } from '../parts/veiled.ts';
@@ -40,8 +40,8 @@ const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: 
 const keep = keeping({ can: () => hello.peek()?.can.keeps === true, who: () => me.peek()?.account, till: () => { const { zone, today } = nowHere(); return instantOn(zone, addDays(today, 1), '00:00'); }, keep: (paper, till) => ask('native.keep', { paper, till }) });
 /** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
 let held: string | undefined;
-/** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most. */
-const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays = true; try { void does.get(path)?.[id]?.(value); } finally { replays = false; } });
+/** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most: but for which of Fitness's pages is open, which the app says only once. */
+const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays = true; try { void does.get(path)?.[id]?.(value); } finally { replays = false; } }, 5000, (id) => id === 'page');
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
@@ -117,7 +117,8 @@ function All() {
   const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
-  useEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
+  // (as it's drawn, not after: somebody can have gone on between the two, and this page would be put down at the next one's place, as if it had made way for it)
+  useLayoutEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
   useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);

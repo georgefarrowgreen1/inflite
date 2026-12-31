@@ -22,12 +22,13 @@ struct EaseList {
     /// `*` for any page, or `*:large`.
     let paper: String
     let type: String
-    /// Any part of the words, or `*` for whatever they are.
+    /// Any part of the words, `=You` for those and no more, or `*` for whatever they are.
     let words: String
 
     func has(_ found: EaseFound) -> Bool {
       let isPage = paper == found.paper || paper == "*" && !found.paper.hasSuffix(":large") || paper == "*:large" && found.paper.hasSuffix(":large")
-      return isPage && type == found.type && (words == "*" || found.words.contains(words))
+      let isIts = words == "*" || (words.hasPrefix("=") ? found.words == String(words.dropFirst()) : found.words.contains(words))
+      return isPage && type == found.type && isIts
     }
   }
   var known: [Known] = []

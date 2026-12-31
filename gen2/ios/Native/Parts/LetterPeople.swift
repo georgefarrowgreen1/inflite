@@ -101,7 +101,7 @@ struct LetterPeople: View {
         FaceView(Face(id: one.label, name: one.label), size: 36)
         VStack(alignment: .leading, spacing: 1) {
           Text(one.label).font(.body.weight(.medium)).foregroundStyle(Ink.main)
-          if let detail = one.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft).lineLimit(1) }
+          if let detail = one.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft).multilineTextAlignment(.leading) }
         }
       }
       .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
@@ -114,19 +114,22 @@ struct LetterPeople: View {
 private struct LetterChip: View {
   let one: PeoplePart.One
   @Environment(Native.self) private var native
+  /// (the ends of a capsule would cut into the words once they’re on several lines)
+  private let shape = RoundedRectangle(cornerRadius: 22, style: .circular)
 
   var body: some View {
     Button { native.press(one.id) } label: {
       HStack(spacing: 8) {
         FaceView(Face(id: one.label, name: one.label), size: 36)
-        Text(one.label).font(.body.weight(.semibold)).lineLimit(1).foregroundStyle(one.bad == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main))
+        Text(one.label).font(.body.weight(.semibold)).multilineTextAlignment(.leading).foregroundStyle(one.bad == true ? AnyShapeStyle(Look.bad) : AnyShapeStyle(Ink.main))
         Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Ink.soft)
       }
       .padding(.leading, 4)
       .padding(.trailing, 14)
+      .padding(.vertical, 4)
       .frame(minHeight: 44)
-      .background(Ink.fill, in: Capsule())
-      .contentShape(Capsule())
+      .background(Ink.fill, in: shape)
+      .contentShape(shape)
     }
     .buttonStyle(Pressing())
     .transition(.scale(scale: 0.9).combined(with: .opacity))

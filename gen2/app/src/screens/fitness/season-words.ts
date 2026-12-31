@@ -33,7 +33,8 @@ export const awayIn = (s: Season): SeasonAway[] => s.breaks.filter((b) => b.from
 export function pictureSaid(s: Season): string { const ahead = racesAhead(s); return `Your year in fitness, from ${monthName(s.from)} to ${monthName(s.to)}. It’s ${s.fitness} now${ahead.length ? `, and ${listOf(ahead.slice(0, 4).map((r) => `about ${r.fitness} for ${r.name} on ${dateName(r.day, s.today)}`))}` : ''}.`; }
 
 /* ---- under it ---- */
-export const racesAhead = (s: Season): SeasonRace[] => s.races.filter((r) => r.days >= 0 && r.state !== 'been'), mainNext = (s: Season): SeasonRace | null => racesAhead(s).find((r) => r.matters === 'main') ?? null;
+// (`today`: for a season that may be from another day, whose own count of the days is from then)
+export const racesAhead = (s: Season, today = s.today): SeasonRace[] => s.races.filter((r) => r.days >= 0 && r.day >= today && r.state !== 'been'), mainNext = (s: Season, today?: string): SeasonRace | null => racesAhead(s, today).find((r) => r.matters === 'main') ?? null;
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'], words = (n: number, one: string) => `${NUMBERS[n] ?? n} ${one}${n === 1 ? '' : 's'}`;
 export const lastsSaid = (days: number) => days % 7 === 0 && days ? days === 7 ? 'a week' : words(days / 7, 'week') : days === 1 ? 'a day' : words(days, 'day');
 function raceSaid(r: SeasonRace, first: boolean): string {

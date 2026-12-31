@@ -19064,6 +19064,43 @@
                 },
                 "say": {
                  "type": "string"
+                },
+                "parts": {
+                 "minItems": 3,
+                 "maxItems": 3,
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "what": {
+                    "type": "string",
+                    "enum": [
+                     "sleep",
+                     "body",
+                     "legs"
+                    ]
+                   },
+                   "got": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                   },
+                   "of": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                   },
+                   "say": {
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "what",
+                   "got",
+                   "of",
+                   "say"
+                  ]
+                 }
                 }
                },
                "required": [
@@ -21226,6 +21263,43 @@
                 },
                 "say": {
                  "type": "string"
+                },
+                "parts": {
+                 "minItems": 3,
+                 "maxItems": 3,
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "what": {
+                    "type": "string",
+                    "enum": [
+                     "sleep",
+                     "body",
+                     "legs"
+                    ]
+                   },
+                   "got": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                   },
+                   "of": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                   },
+                   "say": {
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "what",
+                   "got",
+                   "of",
+                   "say"
+                  ]
+                 }
                 }
                },
                "required": [
@@ -22754,6 +22828,25 @@
                 "revision"
                ]
               }
+             },
+             "split": {
+              "type": "object",
+              "properties": {
+               "hard": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "known": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "hard",
+               "known"
+              ]
              }
             },
             "required": [
@@ -29168,6 +29261,20 @@
              "items": false,
              "minItems": 2,
              "maxItems": 2
+            },
+            "minutes": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number"
+              },
+              {
+               "type": "number"
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2
             }
            }
           }
@@ -29564,6 +29671,20 @@
              "items": false,
              "minItems": 2,
              "maxItems": 2
+            },
+            "minutes": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number"
+              },
+              {
+               "type": "number"
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2
             }
            }
           },
@@ -29744,6 +29865,43 @@
               },
               "say": {
                "type": "string"
+              },
+              "parts": {
+               "minItems": 3,
+               "maxItems": 3,
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "what": {
+                  "type": "string",
+                  "enum": [
+                   "sleep",
+                   "body",
+                   "legs"
+                  ]
+                 },
+                 "got": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                 },
+                 "of": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                 },
+                 "say": {
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "what",
+                 "got",
+                 "of",
+                 "say"
+                ]
+               }
               }
              },
              "required": [
@@ -36682,6 +36840,16 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "phase": {
+                "type": "string",
+                "enum": [
+                 "base",
+                 "build",
+                 "race",
+                 "taper",
+                 "easier"
+                ]
                }
               },
               "required": [
@@ -36738,6 +36906,11 @@
                 "maximum": 9007199254740991
                },
                "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fatigue": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
@@ -37208,6 +37381,16 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "phase": {
+                "type": "string",
+                "enum": [
+                 "base",
+                 "build",
+                 "race",
+                 "taper",
+                 "easier"
+                ]
                }
               },
               "required": [
@@ -37264,6 +37447,11 @@
                 "maximum": 9007199254740991
                },
                "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "fatigue": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991

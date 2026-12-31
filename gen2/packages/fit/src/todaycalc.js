@@ -19,6 +19,18 @@ export function readinessOf(tsb, feel = null, night = null) {
   const tone = v >= 80 ? "good" : v >= 58 ? "steady" : "easy";
   return { v, tone, word: { good: "Ready", steady: "Steady", easy: "Go easy" }[tone] };
 }
+// The same, come apart into what it's made of: sleep, body and legs, whose `got` add up to v exactly. The 64 it begins at is
+// shared out, 18, 19 and 27: that's a choice, and not a measurement. The most each could be is 30, 26 and 44, which is 100.
+// Null where a part would be under nothing or over its most, or where the 15 or the 97 held it: nothing's ever moved from
+// one part to another to make them fit. Only the legs' (form) is ever a fraction, so it's what the other two leave.
+export function partsOf(tsb, feel = null, night = null) {
+  const said = feel && ["sleep", "legs", "mood"].every((k) => feel[k] != null), felt = (k) => (!said ? 0 : feel[k] === 0 ? -11 : feel[k] === 2 ? 7 : 0);
+  const sleep = 18 + felt("sleep") + (night && (night.short || night.debt) && !(said && feel.sleep === 2) ? -6 : 0) + (night?.green ? 5 : 0);
+  const body = 19 + felt("mood") + (night?.hrvLow ? -10 : 0) + (night?.trendLow ? -8 : 0) + (night?.rhrUp ? -8 : 0);
+  const legs = 27 + tsb * 1.1 + felt("legs"), all = sleep + body + legs;
+  if (!(all >= 15 && all <= 97) || [[sleep, 30], [body, 26], [legs, 44]].some(([n, most]) => !(n >= 0 && n <= most))) return null;
+  return [{ what: "sleep", got: sleep, of: 30 }, { what: "body", got: body, of: 26 }, { what: "legs", got: readinessOf(tsb, feel, night).v - sleep - body, of: 44 }];
+}
 // A day of the week, as its ring has it: ridden, missed (planned, gone by, not ridden), still to come, or rest. A day
 // before the plan (or Rhythm) began wasn't planned. id: what was planned (null for rest); did: activities that day.
 export function dayKindOf({ day, today, began = -Infinity, id = null, did = 0 }) {

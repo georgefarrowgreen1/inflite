@@ -386,7 +386,7 @@ private struct OutSigns: View {
   }
   private var all: some View {
     ForEach(signs) { sign in
-      if let go = does(sign) { Button(action: go) { one(sign).frame(minHeight: 44) }.buttonStyle(Pressing()) } else { one(sign) }
+      if let go = does(sign) { Button(action: go) { one(sign).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Pressing()) } else { one(sign) }
     }
   }
   private func does(_ sign: OutPart.Sign) -> (() -> Void)? { sign.press.map { id in { native.press(id) } } ?? (sign.id == "sensors" ? more : nil) }

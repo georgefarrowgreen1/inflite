@@ -29,6 +29,8 @@ export const front9 = (): boolean => (hello.value?.can.native ?? 0) >= 9;
 export const rooms10 = (): boolean => (hello.value?.can.native ?? 0) >= 10;
 /** Whether Ask has a mind there: a model that looks things up here, and a page that's made of what it comes to. */
 export const mind11 = (): boolean => (hello.value?.can.native ?? 0) >= 11 && !!hello.value?.can.mind;
+/** Whether Fitness is seven pages side by side, in one paper. */
+export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

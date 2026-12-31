@@ -54,7 +54,7 @@ struct LetterPlan: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(plan.title).font(.body.weight(.semibold)).foregroundStyle(Ink.main)
           ForEach(Array(plan.lines.enumerated()), id: \.offset) { _, line in Text(line).font(.subheadline).foregroundStyle(Ink.soft) }
-          if let act = plan.change { Button(act.label) { native.press(act) }.font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minHeight: 44).buttonStyle(Pressing()) }
+          if let act = plan.change { Button { native.press(act) } label: { Text(act.label).font(.subheadline.weight(.semibold)).foregroundStyle(Glow.words).frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(Pressing()) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         LetterOut(act: plan.out)

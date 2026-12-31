@@ -1,17 +1,19 @@
 // The training week: what's planned, what's been done, and moving a session.
-import { Refused, type Actor, type AnswerOf, type Item, type ItemOf } from '@inflite/contract';
+import { Refused, type Actor, type AnswerOf, type Item, type ItemOf, type Session } from '@inflite/contract';
+import { askedIn, flatten, hardIn } from '@inflite/fit';
 import { gen1Json, iso, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { within } from '../spaces.ts';
 import { change, dataOf, find, toItem, type Row } from '../store.ts';
 import { DAY, MIN, addDays, dayAt, daysFrom, eachDay, weekday, windowOf, zoneOr } from '../views/when.ts';
-import { unsaid } from './alone.ts';
+import { outside, unsaid } from './alone.ts';
 import { daysOf, formOf, type Asking } from './form.ts';
 import { fitnessHome } from './home.ts';
 import { replanned } from './plan.ts';
 import { KINDS, racesOf } from './races.ts';
 import { sessionsOf } from './sessions.ts';
 import { settingsOf } from './settings.ts';
+import { numbersFor } from './work.ts';
 
 type Ride = ItemOf<'activity'>;
 /** How much one record of a ride says, to choose between two of the same one. */
@@ -73,6 +75,19 @@ async function planHere(c: Asking, from: string): Promise<AnswerOf<'fitness.week
   if (p.is === 'programme') { const { name, weeks } = PLANS[p.id]!, week = Math.floor(daysFrom(addDays(p.from, 1 - weekday(p.from)), from) / 7) + 1; return week >= 1 && week <= weeks ? { name, week, of: weeks } : null; }
   if (addDays(from, 7) <= p.since) return null; const [race] = (await racesOf(c, { from })).filter((r) => KINDS.has(r.kind)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0); return { name: race ? `Training for ${race.name.slice(0, 80)}` : 'Your weekly rhythm' };
 }
+/** How hard what was done was, by the zones that are kept with it: a ride's by its power, or by its heart where it has none, as every other sport's are. What comes back is asked of any few of them: the minutes that say, and how many of those were hard. Null where none does, as it isn't guessed. One that was done for a session is counted with what was asked of it in hand, so that a sweet spot ridden just right isn't half an easy ride. */
+async function hardOf(c: Asking, all: Ride[], done: Ride[], sessions: Session[]): Promise<(these: Ride[]) => { hard: number; known: number } | null> {
+  const { results } = done.length ? await c.env.DB.prepare("SELECT a.item, json_extract(a.sums, '$.zones') AS zones, json_extract(a.sums, '$.hrZones') AS hr FROM json_each(?2) w CROSS JOIN fit_activities a ON a.item = w.value WHERE a.account = ?1").bind(c.actor.account, JSON.stringify(all.flatMap((r) => r.data.planned ? [] : [r.id]))).all<{ item: string; zones: string | null; hr: string | null }>() : { results: [] };
+  const kept = new Map(results.map((r) => [r.item, { zones: r.zones ? JSON.parse(r.zones) as number[] : null, hrZones: r.hr ? JSON.parse(r.hr) as number[] : null }])), each = new Map<string, { hard: number; known: number }>(); let numbers: ReturnType<typeof numbersFor> | undefined;
+  for (const r of done) {
+    // (kept twice, it's still one outing: either copy may be the one that was matched to the session, or the one with the zones)
+    const its = [r, ...all.filter((x) => x.id !== r.id && sameRide(x, r))], s = sessions.find((x) => x.activity && its.some((i) => i.id === x.activity)); if (!its.some((i) => kept.has(i.id))) continue;
+    // (their numbers only matter to one that's so far, and not so long)
+    const asked = s && askedIn(s.workout, flatten(s.workout).some((x) => x.metres) ? (await (numbers ??= numbersFor(c, c.actor.account))).on(s.day) : {}), is = its.reduce<ReturnType<typeof hardIn>>((had, i) => had ?? hardIn(r.data.sport, kept.get(i.id) ?? {}, asked), null); if (!is) continue;
+    const known = Math.min(is.known, r.data.minutes ?? is.known); each.set(r.id, { known, hard: Math.min(is.hard, known) });
+  }
+  return (these) => { const has = these.flatMap((r) => each.get(r.id) ?? []), sum = (k: 'hard' | 'known') => Math.round(has.reduce((n, x) => n + x[k], 0)), known = Math.min(sum('known'), Math.round(these.reduce((n, r) => n + (r.data.minutes ?? each.get(r.id)?.known ?? 0), 0))); return known > 0 ? { hard: Math.min(sum('hard'), known), known } : null; };
+}
 export const weekViews: Pick<Handlers<'core', Env>, 'fitness.week' | 'fitness.move'> = {
   async 'fitness.week'(c) {
     const from = c.query.from, to = addDays(from, 7), zone = zoneOr(c.actor.zone), w = windowOf(zone, from, to), now = +c.now, here = await fitnessHome(c.env.DB, c.actor.account) === 'here', today = dayAt(zone, now);
@@ -81,7 +96,9 @@ export const weekViews: Pick<Handlers<'core', Env>, 'fitness.week' | 'fitness.mo
     const all = results.map((r) => toItem(r, c.actor)).filter((i): i is Ride => i.type === 'activity'), done = onceEach(all.filter((r) => !r.data.planned)), on = (r: Item) => r.starts ? dayAt(zone, Date.parse(r.starts)) : r.allDay;
     const ticked = [...eachDay(from, to)].flatMap((date) => tickedOff(all.filter((r) => on(r) === date), done.filter((r) => on(r) === date))), counted = [...done, ...ticked], sum = (k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(counted.reduce((n, r) => n + (r.data[k] ?? 0), 0));
     const [past, sessions, form] = await Promise.all([before(c.env, c.actor, zone, from, today, here ? WEEKS : YEAR), here ? sessionsOf(c, from, to) : [], here ? daysOf(c).then((d) => formOf(d, today < to ? today : addDays(to, -1))) : null]);
-    return { from, plan, ...past, ...(here ? { form } : {}), days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date), sessions: sessions.filter((s) => s.day === date) })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
+    // (how hard a day was is for them, and not for an app that was let see their rides: it's given what it was before)
+    const hard = here && !outside(c.actor) ? await hardOf(c, all, done, sessions) : () => null;
+    return { from, plan, ...past, ...(here ? { form } : {}), days: [...eachDay(from, to)].map((date) => { const its = counted.filter((r) => on(r) === date), split = hard(its); return { date, planned: all.filter((r) => r.data.planned && on(r) === date), done: its, sessions: sessions.filter((s) => s.day === date), ...(split ? { split } : {}) }; }), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
   },
   async 'fitness.move'(c) {
     const r = await find(c.env.DB, c.actor, c.params.id); if (r.type !== 'activity') throw new Refused('cannot', 'That isn’t a training session.'); const d = dataOf<'activity'>(r), starts = Date.parse(c.body.starts);

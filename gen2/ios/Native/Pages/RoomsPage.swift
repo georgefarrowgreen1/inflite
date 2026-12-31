@@ -1,6 +1,5 @@
 import Observation
 import SwiftUI
-import UIKit
 
 /// Where they are on the page, for the bar that follows it. Only what draws by one of these is drawn again as it changes: the page itself isn’t, for a scroll.
 @MainActor @Observable final class RoomHand {
@@ -126,7 +125,7 @@ struct RoomsPage: View {
       .frame(maxWidth: Room.widest)
       .frame(maxWidth: .infinity)
       .contentShape(Rectangle())
-      .gesture(RoomPull(begins: { begins($0) }, moved: { pulled(Double($0)) }, ended: { letGo(Double($0)) }))
+      .gesture(PagePull(begins: { begins($0) }, moved: { pulled(Double($0)) }, ended: { letGo(Double($0)) }))
     }
     .scrollIndicators(.hidden)
     .scrollPosition($position)
@@ -372,48 +371,4 @@ private struct RoomComing<Inside: View>: View {
   @ViewBuilder let inside: (RoomHand.Turn) -> Inside
   @Environment(\.accessibilityReduceMotion) private var still
   var body: some View { if let turn = hand.turn, !still { inside(turn).id(turn.to) } }
-}
-
-/// The page swiped across. It doesn’t begin on what’s slid along by itself, nor for a finger that goes more down than across.
-private struct RoomPull: UIGestureRecognizerRepresentable {
-  let begins: (CGPoint) -> Bool
-  let moved: (CGFloat) -> Void
-  /// How far, and as much further as it was thrown; or 0 if it was taken away.
-  let ended: (CGFloat) -> Void
-
-  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-    var begins: (CGPoint) -> Bool = { _ in false }
-
-    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-      guard let pan = gesture as? UIPanGestureRecognizer else { return false }
-      let v = pan.velocity(in: nil), t = pan.translation(in: nil), at = pan.location(in: nil)
-      guard abs(v.x) > abs(v.y) * 1.4 else { return false }
-      return begins(CGPoint(x: at.x - t.x, y: at.y - t.y))
-    }
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-      other is UIPanGestureRecognizer && other.view is UIScrollView
-    }
-  }
-
-  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-    let pan = UIPanGestureRecognizer()
-    pan.maximumNumberOfTouches = 1
-    context.coordinator.begins = begins
-    pan.delegate = context.coordinator
-    return pan
-  }
-
-  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) { context.coordinator.begins = begins }
-
-  func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-    let x = recognizer.translation(in: nil).x
-    switch recognizer.state {
-    case .began, .changed: moved(x)
-    case .ended: ended(x + max(-240, min(240, recognizer.velocity(in: nil).x * 0.12)))
-    case .cancelled, .failed: ended(0)
-    default: break
-    }
-  }
 }

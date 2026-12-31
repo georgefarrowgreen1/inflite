@@ -168,11 +168,14 @@ struct FrontFelt: View {
   let id: String
   /// More than one was done today, so it says which.
   let isNamed: Bool
+  /// Five of its own, from the easiest, where they aren’t these.
+  var inks: [Color]?
+  var glows = true
   @State private var mine: String?
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
 
-  private static let inks: [UInt32] = [0x6fb1ea, 0x55b98d, 0xf3b13e, 0xf0803c, 0xea5148]
+  private static let usual: [Color] = [0x6fb1ea, 0x55b98d, 0xf3b13e, 0xf0803c, 0xea5148].map { Glow.hex($0) }
   private var on: String { mine ?? part.on }
 
   var body: some View {
@@ -195,7 +198,7 @@ struct FrontFelt: View {
   }
 
   private func one(_ n: Int) -> some View {
-    let item = part.items[n], isOn = item.id == on, ink = Glow.hex(Self.inks[min(n, Self.inks.count - 1)])
+    let item = part.items[n], isOn = item.id == on, all: [Color] = inks.flatMap { $0.isEmpty ? nil : $0 } ?? Self.usual, ink: Color = all[min(n, all.count - 1)]
     let first: CGFloat = n == 0 ? 22 : 9, last: CGFloat = n == part.items.count - 1 ? 22 : 9
     return Button {
       withAnimation(still ? nil : Animation.small) { mine = item.id }
@@ -205,7 +208,7 @@ struct FrontFelt: View {
         UnevenRoundedRectangle(topLeadingRadius: first, bottomLeadingRadius: first, bottomTrailingRadius: last, topTrailingRadius: last, style: .continuous)
           .fill(ink)
           .frame(height: 46)
-          .shadow(color: ink.opacity(isOn ? 0.75 : 0), radius: 11)
+          .shadow(color: ink.opacity(isOn && glows ? 0.75 : 0), radius: 11)
           .opacity(isOn ? 1 : 0.34)
         Text(item.label)
           .font(.footnote.weight(isOn ? .bold : .semibold))

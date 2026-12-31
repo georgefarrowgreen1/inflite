@@ -45,7 +45,9 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
 [[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
 [ -n "$quick" ] || {
-presser; pressed touches InFliteTouches InFliteTouches/EaseTests || bad=1
+# (and with `pretend` in it too: only those with a pretend page, for a fault in one of them)
+only=InFliteTouches; [[ "${GITHUB_REF_NAME:-}" == *pretend* ]] && only=InFliteTouches/PretendTests
+presser; pressed touches $only InFliteTouches/EaseTests || bad=1
 }
 }
 # Why the app stopped, whenever it did. (One that kept iOS waiting for too long is ended by it, and says so in what it was ended for)
@@ -79,9 +81,9 @@ for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
-    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
+    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*|fits.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|sign-in*|weather*|fitness|route|ask*|mind-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|sign-in*|weather*|fitness|fits*|route|ask*|mind-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
     for more in 8 20; do nothing "$out/$name-$theme.jpg" || break; sleep $more; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1; done
     nothing "$out/$name-$theme.jpg" && echo "$name-$theme: still nothing drawn"
@@ -98,13 +100,20 @@ for theme in light dark; do
   [ -n "$quick" ] || for one in "mid fitness-front 560" "week fitness-front 1010" "foot fitness-front 9000" "done fitness-done 430"; do set -- $one; near "$1" "$2" $theme -IFDown "$3"; done
   for one in money files lists; do near "room-$one" library-front $theme -IFOpen $one; done
   near room-drawing library-front $theme -IFDown 90
+  # (Fitness’s seven: All is among the pages above)
+  for one in ready week shape power race ride; do near "fits-$one" fits $theme -IFOpen $one; done
+  near fits-foot fits $theme -IFDown 9000
 done
+near fits-half fits dark -IFOpen week -IFSwipe half
+# (and each picture that’s held, as it is with a finger on it)
+for one in ready shape power ride; do near "fits-$one-held" fits dark -IFOpen $one -IFHold 1; done
 near room-half library-front dark -IFOpen money -IFSwipe half
 near room-whole library-front dark -IFOpen money -IFSwipe whole
 near room-first library-front dark -IFSwipe whole
 xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 [ -n "$quick" ] || for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "seven fitness-front 2500" "did fitness-done 430"; do set -- $one; near "$1" "$2" large -IFDown "$3"; done
 near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
+for one in all ready week shape power race ride; do near "fits-$one" fits large -IFOpen $one; done
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
 # The weather further down, and what its tiles open

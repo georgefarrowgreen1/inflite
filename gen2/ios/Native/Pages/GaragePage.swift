@@ -98,12 +98,13 @@ private struct GarageLaid {
 /// The bike in the light, with its name over it.
 private struct GarageBike: View {
   let its: GarageLaid
+  @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 36
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     VStack(spacing: 0) {
       VStack(spacing: 3) {
-        Text(its.name).font(.system(size: 36, weight: .bold)).tracking(-1).foregroundStyle(Color.white).accessibilityAddTraits(.isHeader)
+        Text(its.name).font(.system(size: large, weight: .bold)).tracking(-1).foregroundStyle(Color.white).accessibilityAddTraits(.isHeader)
         if !its.says.isEmpty { Text(its.says).font(.callout).foregroundStyle(Ink.soft) }
       }
       .multilineTextAlignment(.center)

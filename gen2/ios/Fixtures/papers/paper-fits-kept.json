@@ -1,0 +1,2113 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "all",
+   "k": "fitsAll",
+   "label": "All",
+   "says": "All, good for a hard one",
+   "got": {
+    "title": "Good for a hard one",
+    "text": "Three by twelve at 12:30.",
+    "next": {
+     "name": "Three by twelve",
+     "time": "1 h 8",
+     "says": "Three by twelve, 1 hour 8 minutes: 36 of them hard, in three parts",
+     "href": "/fitness/session/ses_today",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "acts": [
+      {
+       "id": "start",
+       "label": "Start, 1 h 8",
+       "kind": "go",
+       "glyph": "play",
+       "href": "/fitness/record?session=ses_today"
+      }
+     ]
+    },
+    "week": {
+     "title": "This week",
+     "end": "2 h 20 of 7 h"
+    },
+    "shape": {
+     "title": "Shape",
+     "end": "Fitter than in November"
+    }
+   },
+   "parts": [
+    {
+     "id": "to",
+     "k": "list",
+     "title": "More",
+     "rows": [
+      {
+       "id": "race",
+       "title": "Fells Century",
+       "glyph": "flag",
+       "href": "/fitness/races/rac_fells"
+      },
+      {
+       "id": "season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      },
+      {
+       "id": "routes",
+       "title": "Routes",
+       "glyph": "route",
+       "href": "/fitness/routes"
+      },
+      {
+       "id": "astra",
+       "title": "Astra",
+       "glyph": "astra",
+       "href": "/astra"
+      },
+      {
+       "id": "progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "bikes",
+       "title": "Your bikes",
+       "glyph": "bike",
+       "href": "/fitness/gear"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "k": "list",
+     "title": "You",
+     "rows": [
+      {
+       "id": "ride",
+       "title": "Go for a ride",
+       "glyph": "bike",
+       "href": "/fitness/ride"
+      },
+      {
+       "id": "heart",
+       "title": "Your heart",
+       "glyph": "heart",
+       "href": "/fitness/heart"
+      },
+      {
+       "id": "numbers",
+       "title": "You and your numbers",
+       "glyph": "gauge",
+       "href": "/fitness/you"
+      },
+      {
+       "id": "sources",
+       "title": "Where it comes from",
+       "glyph": "link",
+       "href": "/fitness/sources"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ready",
+   "k": "fitsReady",
+   "label": "Ready",
+   "says": "Ready, 82 out of 100",
+   "got": {
+    "title": "Good for a hard one",
+    "text": "You slept well and you’re in good spirits.",
+    "score": {
+     "value": "82",
+     "at": 0.82,
+     "says": "82 out of 100. Good for a hard one"
+    },
+    "made": {
+     "title": "What made 82",
+     "items": [
+      {
+       "id": "sleep",
+       "label": "Sleep",
+       "got": 30,
+       "of": 30,
+       "value": "30 of 30",
+       "text": "A good night, and you said so."
+      },
+      {
+       "id": "body",
+       "label": "Body",
+       "got": 26,
+       "of": 26,
+       "value": "26 of 26",
+       "text": "Your heart’s as usual, and you’re in good spirits."
+      },
+      {
+       "id": "legs",
+       "label": "Legs",
+       "got": 26,
+       "of": 44,
+       "value": "26 of 44",
+       "text": "Neither fresh nor tired, and your legs are fine."
+      }
+     ]
+    },
+    "nights": [
+     {
+      "id": "asleep",
+      "label": "Asleep",
+      "value": "7 h 5",
+      "dots": [
+       0.43,
+       0.62,
+       0.36,
+       0.7,
+       0.88,
+       0.59,
+       0.27,
+       0.54,
+       0.75,
+       0.64,
+       0.41,
+       0.12,
+       0.48,
+       0.67
+      ],
+      "band": [
+       0.33,
+       0.85
+      ],
+      "says": "7 hours 5 minutes last night. You usually sleep 6 h 20 to 7 h 30",
+      "href": "/fitness/heart"
+     },
+     {
+      "id": "rest",
+      "label": "Resting heart",
+      "value": "52",
+      "dots": [
+       0.35,
+       0.27,
+       0.42,
+       0.58,
+       0.35,
+       0.65,
+       0.88,
+       0.42,
+       0.19,
+       0.5,
+       0.58,
+       0.65,
+       0.35,
+       0.42
+      ],
+      "band": [
+       0.12,
+       0.73
+      ],
+      "says": "52 beats a minute. Usually 48 to 56",
+      "href": "/fitness/heart"
+     },
+     {
+      "id": "hrv",
+      "label": "HRV",
+      "value": "64 ms",
+      "dots": [
+       0.5,
+       0.71,
+       0.77,
+       0.59,
+       0.88,
+       0.41,
+       0.12,
+       0.53,
+       0.65,
+       0.77,
+       null,
+       0.47,
+       0.62,
+       0.71
+      ],
+      "band": [
+       0.35,
+       0.88
+      ],
+      "says": "64 milliseconds. Usually 52 to 70",
+      "href": "/fitness/heart"
+     }
+    ]
+   }
+  },
+  {
+   "id": "week",
+   "k": "fitsWeek",
+   "label": "Week",
+   "says": "Week, 2 hours 20 of 7 hours done",
+   "got": {
+    "title": "Right on track",
+    "href": "/fitness/plan",
+    "text": "Hard today, easy on Saturday, and Sunday’s the long one.",
+    "days": [
+     {
+      "id": "2026-12-28",
+      "short": "M",
+      "name": "Monday",
+      "time": "1 h",
+      "title": "Canal path run",
+      "text": "1 h, all of it easy.",
+      "was": [
+       60,
+       0,
+       0
+      ],
+      "href": "/fitness/activities/itm_w0",
+      "says": "Monday, Canal path run, 1 hour easy, done"
+     },
+     {
+      "id": "2026-12-29",
+      "short": "T",
+      "name": "Tuesday",
+      "time": "1 h 20",
+      "title": "Short and sharp",
+      "text": "38 min easy and 42 min hard.",
+      "was": [
+       38,
+       42,
+       0
+      ],
+      "href": "/fitness/activities/itm_w1",
+      "says": "Tuesday, Short and sharp, 38 minutes easy and 42 hard, done"
+     },
+     {
+      "id": "2026-12-30",
+      "short": "W",
+      "name": "Wednesday",
+      "title": "Rest",
+      "href": "/fitness/plan",
+      "says": "Wednesday, rest"
+     },
+     {
+      "id": "2026-12-31",
+      "short": "T",
+      "name": "Thursday",
+      "time": "1 h 8",
+      "title": "Three by twelve",
+      "text": "32 min easy and 36 min hard.",
+      "ahead": [
+       32,
+       36,
+       0
+      ],
+      "today": true,
+      "href": "/fitness/session/ses_today",
+      "says": "Today, Three by twelve, 32 minutes easy and 36 hard, still to come"
+     },
+     {
+      "id": "2027-01-01",
+      "short": "F",
+      "name": "Friday",
+      "title": "Rest",
+      "href": "/fitness/plan",
+      "says": "Friday, rest"
+     },
+     {
+      "id": "2027-01-02",
+      "short": "S",
+      "name": "Saturday",
+      "time": "1 h 2",
+      "title": "Easy spin",
+      "text": "1 h 2, all of it easy.",
+      "ahead": [
+       62,
+       0,
+       0
+      ],
+      "href": "/fitness/session/ses_w5",
+      "says": "Saturday, Easy spin, 1 hour 2 minutes easy"
+     },
+     {
+      "id": "2027-01-03",
+      "short": "S",
+      "name": "Sunday",
+      "time": "2 h 30",
+      "title": "Long ride",
+      "text": "1 h 54 easy and 36 min hard.",
+      "ahead": [
+       114,
+       36,
+       0
+      ],
+      "href": "/fitness/session/ses_w6",
+      "says": "Sunday, Long ride, 1 hour 54 minutes easy and 36 hard"
+     }
+    ],
+    "strips": [
+     {
+      "id": "easy",
+      "label": "Easy",
+      "value": "1 h 38",
+      "end": "of 5 h 6",
+      "at": 0.32,
+      "says": "Easy, 1 hour 38 of 5 hours 6"
+     },
+     {
+      "id": "hard",
+      "label": "Hard",
+      "value": "42 min",
+      "end": "of 1 h 54",
+      "at": 0.37,
+      "says": "Hard, 42 minutes of 1 hour 54"
+     }
+    ]
+   }
+  },
+  {
+   "id": "shape",
+   "k": "fitsShape",
+   "label": "Shape",
+   "says": "Shape, fitness 44, tired 45",
+   "got": {
+    "names": [
+     "Fitness",
+     "Tired"
+    ],
+    "spans": [
+     {
+      "id": "8w",
+      "label": "8 weeks",
+      "title": "Fitter than in November",
+      "text": "You’re neither fresh nor tired. Pink is when you’re more tired than fit, and blue is when you’re fresh.",
+      "now": 41,
+      "x": [
+       0,
+       0.019,
+       0.037,
+       0.056,
+       0.074,
+       0.093,
+       0.111,
+       0.13,
+       0.148,
+       0.167,
+       0.185,
+       0.204,
+       0.222,
+       0.241,
+       0.259,
+       0.278,
+       0.296,
+       0.315,
+       0.333,
+       0.352,
+       0.37,
+       0.389,
+       0.407,
+       0.426,
+       0.444,
+       0.463,
+       0.481,
+       0.5,
+       0.519,
+       0.537,
+       0.556,
+       0.574,
+       0.593,
+       0.611,
+       0.63,
+       0.648,
+       0.667,
+       0.685,
+       0.704,
+       0.722,
+       0.741,
+       0.759,
+       0.778,
+       0.796,
+       0.815,
+       0.833,
+       0.852,
+       0.87,
+       0.889,
+       0.907,
+       0.926,
+       0.944,
+       0.963,
+       0.981,
+       1
+      ],
+      "fit": [
+       34.2,
+       34.4,
+       34.6,
+       34.9,
+       35.1,
+       35.3,
+       35.5,
+       35.7,
+       36,
+       36.2,
+       36.4,
+       36.6,
+       36.8,
+       37.1,
+       37.3,
+       37.5,
+       37.7,
+       38,
+       38.2,
+       38.4,
+       38.6,
+       38.9,
+       39.1,
+       39.3,
+       39.6,
+       39.8,
+       40,
+       40.3,
+       40.5,
+       40.8,
+       41,
+       41.3,
+       41.5,
+       41.8,
+       42,
+       42.3,
+       42.5,
+       42.8,
+       43.1,
+       43.4,
+       43.7,
+       44,
+       44.2,
+       44.5,
+       44.7,
+       44.9,
+       45.2,
+       45.4,
+       45.6,
+       45.8,
+       46.1,
+       46.3,
+       46.5,
+       46.8,
+       47
+      ],
+      "tired": [
+       39.6,
+       41.9,
+       43.8,
+       45.4,
+       46.2,
+       46.5,
+       46.2,
+       45.4,
+       44.3,
+       42.8,
+       41.2,
+       39.5,
+       38,
+       36.9,
+       36,
+       35.5,
+       35.3,
+       35.7,
+       36.2,
+       36.9,
+       37.7,
+       38.6,
+       39.3,
+       39.7,
+       40,
+       39.9,
+       39.5,
+       38.9,
+       38.1,
+       37.3,
+       36.4,
+       35.9,
+       35.6,
+       35.7,
+       36.2,
+       37.3,
+       39.6,
+       41.8,
+       43.6,
+       44.8,
+       45.3,
+       45,
+       44.1,
+       43.2,
+       42.4,
+       41.8,
+       41.4,
+       41.3,
+       41.4,
+       41.8,
+       42.4,
+       43.3,
+       44.4,
+       45.6,
+       46.9
+      ],
+      "at": [
+       "20 November",
+       "21 November",
+       "22 November",
+       "23 November",
+       "24 November",
+       "25 November",
+       "26 November",
+       "27 November",
+       "28 November",
+       "29 November",
+       "30 November",
+       "1 December",
+       "2 December",
+       "3 December",
+       "4 December",
+       "5 December",
+       "6 December",
+       "7 December",
+       "8 December",
+       "9 December",
+       "10 December",
+       "11 December",
+       "12 December",
+       "13 December",
+       "14 December",
+       "15 December",
+       "16 December",
+       "17 December",
+       "18 December",
+       "19 December",
+       "20 December",
+       "21 December",
+       "22 December",
+       "23 December",
+       "24 December",
+       "25 December",
+       "26 December",
+       "27 December",
+       "28 December",
+       "29 December",
+       "30 December",
+       "Today",
+       "1 January",
+       "2 January",
+       "3 January",
+       "4 January",
+       "5 January",
+       "6 January",
+       "7 January",
+       "8 January",
+       "9 January",
+       "10 January",
+       "11 January",
+       "12 January",
+       "13 January"
+      ],
+      "said": [
+       [
+        "34",
+        "40"
+       ],
+       [
+        "34",
+        "42"
+       ],
+       [
+        "35",
+        "44"
+       ],
+       [
+        "35",
+        "45"
+       ],
+       [
+        "35",
+        "46"
+       ],
+       [
+        "35",
+        "47"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "36",
+        "45"
+       ],
+       [
+        "36",
+        "44"
+       ],
+       [
+        "36",
+        "43"
+       ],
+       [
+        "36",
+        "41"
+       ],
+       [
+        "37",
+        "40"
+       ],
+       [
+        "37",
+        "38"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "37",
+        "36"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "35"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "39",
+        "39"
+       ],
+       [
+        "39",
+        "39"
+       ],
+       [
+        "39",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "41",
+        "38"
+       ],
+       [
+        "41",
+        "37"
+       ],
+       [
+        "41",
+        "36"
+       ],
+       [
+        "41",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "37"
+       ],
+       [
+        "43",
+        "40"
+       ],
+       [
+        "43",
+        "42"
+       ],
+       [
+        "43",
+        "44"
+       ],
+       [
+        "43",
+        "45"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "44",
+        "44"
+       ],
+       [
+        "45",
+        "43"
+       ],
+       [
+        "45",
+        "42"
+       ],
+       [
+        "45",
+        "42"
+       ],
+       [
+        "45",
+        "41"
+       ],
+       [
+        "45",
+        "41"
+       ],
+       [
+        "46",
+        "41"
+       ],
+       [
+        "46",
+        "42"
+       ],
+       [
+        "46",
+        "42"
+       ],
+       [
+        "46",
+        "43"
+       ],
+       [
+        "47",
+        "44"
+       ],
+       [
+        "47",
+        "46"
+       ],
+       [
+        "47",
+        "47"
+       ]
+      ],
+      "did": [
+       "Load 38",
+       "Load 55",
+       "Nothing recorded",
+       "Load 89",
+       "Load 45",
+       "Nothing recorded",
+       "Load 79",
+       "Load 96",
+       "Load 52",
+       "Nothing recorded",
+       "Load 86",
+       "Load 42",
+       "Nothing recorded",
+       "Load 76",
+       "Load 93",
+       "Load 49",
+       "Nothing recorded",
+       "Load 83",
+       "Load 39",
+       "Nothing recorded",
+       "Load 73",
+       "Load 90",
+       "Load 46",
+       "Nothing recorded",
+       "Load 80",
+       "Load 97",
+       "Nothing recorded",
+       "Load 70",
+       "Load 87",
+       "Load 43",
+       "Nothing recorded",
+       "Load 77",
+       "Load 94",
+       "Nothing recorded",
+       "Load 67",
+       "Load 84",
+       "Nothing recorded",
+       "Load 118",
+       "Load 74",
+       "Load 91",
+       "Nothing recorded",
+       "Nothing recorded"
+      ],
+      "ends": [
+       "20 November",
+       "13 January"
+      ],
+      "later": "If you keep to your plan",
+      "says": "Fitness 44, up 10 since 20 November. Tired 45. 47 on 13 January if you keep to your plan",
+      "figures": [
+       {
+        "value": "+10",
+        "label": "since November"
+       },
+       {
+        "value": "47",
+        "label": "on 13 January"
+       }
+      ]
+     },
+     {
+      "id": "6m",
+      "label": "6 months",
+      "title": "Fitter than in August",
+      "now": 18,
+      "x": [
+       0,
+       0.039,
+       0.079,
+       0.118,
+       0.157,
+       0.197,
+       0.236,
+       0.275,
+       0.315,
+       0.354,
+       0.393,
+       0.433,
+       0.472,
+       0.511,
+       0.551,
+       0.59,
+       0.629,
+       0.669,
+       0.708,
+       0.725,
+       0.764,
+       0.803,
+       0.843,
+       0.882,
+       0.921,
+       0.961,
+       1
+      ],
+      "fit": [
+       31.4,
+       31.3,
+       31.1,
+       31,
+       31,
+       31,
+       31,
+       31.1,
+       31.2,
+       31.4,
+       31.6,
+       31.8,
+       34,
+       35.5,
+       37.1,
+       38.6,
+       40.3,
+       42,
+       44,
+       45,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       50
+      ],
+      "tired": [
+       26.5,
+       37.9,
+       33.9,
+       35.3,
+       33.8,
+       21.8,
+       29.7,
+       40.6,
+       33.4,
+       33.2,
+       31.4,
+       23.4,
+       37,
+       46.2,
+       36.9,
+       37.7,
+       38.9,
+       36.2,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       42,
+       50,
+       51
+      ],
+      "at": [
+       "27 August",
+       "3 September",
+       "10 September",
+       "17 September",
+       "24 September",
+       "1 October",
+       "8 October",
+       "15 October",
+       "22 October",
+       "29 October",
+       "5 November",
+       "12 November",
+       "19 November",
+       "26 November",
+       "3 December",
+       "10 December",
+       "17 December",
+       "24 December",
+       "Today",
+       "3 January",
+       "10 January",
+       "17 January",
+       "24 January",
+       "31 January",
+       "7 February",
+       "14 February",
+       "21 February"
+      ],
+      "said": [
+       [
+        "31",
+        "27"
+       ],
+       [
+        "31",
+        "38"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "35"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "22"
+       ],
+       [
+        "31",
+        "30"
+       ],
+       [
+        "31",
+        "41"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "32",
+        "31"
+       ],
+       [
+        "32",
+        "23"
+       ],
+       [
+        "34",
+        "37"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "45",
+        "46"
+       ],
+       [
+        "45",
+        "47"
+       ],
+       [
+        "46",
+        "48"
+       ],
+       [
+        "47",
+        "48"
+       ],
+       [
+        "48",
+        "49"
+       ],
+       [
+        "48",
+        "42"
+       ],
+       [
+        "49",
+        "50"
+       ],
+       [
+        "50",
+        "51"
+       ]
+      ],
+      "ends": [
+       "27 August",
+       "21 February"
+      ],
+      "later": "About, by the end of that week",
+      "says": "Fitness 44, up 13 since 27 August. About 50 by 21 February",
+      "figures": [
+       {
+        "value": "+13",
+        "label": "since August"
+       },
+       {
+        "value": "About 50",
+        "label": "on 21 February"
+       }
+      ]
+     },
+     {
+      "id": "1y",
+      "label": "Year",
+      "title": "Fitter than a year ago",
+      "now": 51,
+      "x": [
+       0,
+       0.016,
+       0.031,
+       0.047,
+       0.062,
+       0.078,
+       0.093,
+       0.109,
+       0.124,
+       0.14,
+       0.155,
+       0.171,
+       0.186,
+       0.202,
+       0.217,
+       0.233,
+       0.248,
+       0.264,
+       0.279,
+       0.295,
+       0.31,
+       0.326,
+       0.341,
+       0.357,
+       0.373,
+       0.388,
+       0.404,
+       0.419,
+       0.435,
+       0.45,
+       0.466,
+       0.481,
+       0.497,
+       0.512,
+       0.528,
+       0.543,
+       0.559,
+       0.574,
+       0.59,
+       0.605,
+       0.621,
+       0.636,
+       0.652,
+       0.667,
+       0.683,
+       0.698,
+       0.714,
+       0.729,
+       0.745,
+       0.761,
+       0.776,
+       0.792,
+       0.798,
+       0.814,
+       0.829,
+       0.845,
+       0.86,
+       0.876,
+       0.891,
+       0.907,
+       0.922,
+       0.938,
+       0.953,
+       0.969,
+       0.984,
+       1
+      ],
+      "fit": [
+       35,
+       35.3,
+       35.6,
+       35.9,
+       36.2,
+       36.4,
+       36.6,
+       36.7,
+       36.9,
+       36.9,
+       37,
+       37,
+       37,
+       36.9,
+       36.8,
+       36.6,
+       36.4,
+       36.2,
+       36,
+       35.7,
+       35.4,
+       35.1,
+       34.7,
+       34.4,
+       34,
+       33.7,
+       33.3,
+       33,
+       32.7,
+       32.4,
+       32.1,
+       31.8,
+       31.6,
+       31.4,
+       31.3,
+       31.1,
+       31,
+       31,
+       31,
+       31,
+       31.1,
+       31.2,
+       31.4,
+       31.6,
+       31.8,
+       34,
+       35.5,
+       37.1,
+       38.6,
+       40.3,
+       42,
+       44,
+       45,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       50,
+       50,
+       51,
+       52,
+       52,
+       53,
+       53
+      ],
+      "tired": [
+       26.1,
+       40.6,
+       41.9,
+       37.3,
+       40,
+       30.9,
+       30.5,
+       45.7,
+       42.8,
+       35.7,
+       38.1,
+       31.3,
+       34.9,
+       48.4,
+       40.3,
+       32.5,
+       36.4,
+       32.2,
+       37.9,
+       47.5,
+       35.1,
+       28.8,
+       35.5,
+       33.2,
+       38.7,
+       43.7,
+       28.8,
+       26.3,
+       36,
+       33.8,
+       37.6,
+       38.4,
+       23.8,
+       26.5,
+       37.9,
+       33.9,
+       35.3,
+       33.8,
+       21.8,
+       29.7,
+       40.6,
+       33.4,
+       33.2,
+       31.4,
+       23.4,
+       37,
+       46.2,
+       36.9,
+       37.7,
+       38.9,
+       36.2,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       42,
+       50,
+       51,
+       52,
+       43,
+       53,
+       54,
+       40,
+       48
+      ],
+      "at": [
+       "8 January",
+       "15 January",
+       "22 January",
+       "29 January",
+       "5 February",
+       "12 February",
+       "19 February",
+       "26 February",
+       "5 March",
+       "12 March",
+       "19 March",
+       "26 March",
+       "2 April",
+       "9 April",
+       "16 April",
+       "23 April",
+       "30 April",
+       "7 May",
+       "14 May",
+       "21 May",
+       "28 May",
+       "4 June",
+       "11 June",
+       "18 June",
+       "25 June",
+       "2 July",
+       "9 July",
+       "16 July",
+       "23 July",
+       "30 July",
+       "6 August",
+       "13 August",
+       "20 August",
+       "27 August",
+       "3 September",
+       "10 September",
+       "17 September",
+       "24 September",
+       "1 October",
+       "8 October",
+       "15 October",
+       "22 October",
+       "29 October",
+       "5 November",
+       "12 November",
+       "19 November",
+       "26 November",
+       "3 December",
+       "10 December",
+       "17 December",
+       "24 December",
+       "Today",
+       "3 January",
+       "10 January",
+       "17 January",
+       "24 January",
+       "31 January",
+       "7 February",
+       "14 February",
+       "21 February",
+       "28 February",
+       "7 March",
+       "14 March",
+       "21 March",
+       "28 March",
+       "4 April"
+      ],
+      "said": [
+       [
+        "35",
+        "26"
+       ],
+       [
+        "35",
+        "41"
+       ],
+       [
+        "36",
+        "42"
+       ],
+       [
+        "36",
+        "37"
+       ],
+       [
+        "36",
+        "40"
+       ],
+       [
+        "36",
+        "31"
+       ],
+       [
+        "37",
+        "31"
+       ],
+       [
+        "37",
+        "46"
+       ],
+       [
+        "37",
+        "43"
+       ],
+       [
+        "37",
+        "36"
+       ],
+       [
+        "37",
+        "38"
+       ],
+       [
+        "37",
+        "31"
+       ],
+       [
+        "37",
+        "35"
+       ],
+       [
+        "37",
+        "48"
+       ],
+       [
+        "37",
+        "40"
+       ],
+       [
+        "37",
+        "33"
+       ],
+       [
+        "36",
+        "36"
+       ],
+       [
+        "36",
+        "32"
+       ],
+       [
+        "36",
+        "38"
+       ],
+       [
+        "36",
+        "48"
+       ],
+       [
+        "35",
+        "35"
+       ],
+       [
+        "35",
+        "29"
+       ],
+       [
+        "35",
+        "36"
+       ],
+       [
+        "34",
+        "33"
+       ],
+       [
+        "34",
+        "39"
+       ],
+       [
+        "34",
+        "44"
+       ],
+       [
+        "33",
+        "29"
+       ],
+       [
+        "33",
+        "26"
+       ],
+       [
+        "33",
+        "36"
+       ],
+       [
+        "32",
+        "34"
+       ],
+       [
+        "32",
+        "38"
+       ],
+       [
+        "32",
+        "38"
+       ],
+       [
+        "32",
+        "24"
+       ],
+       [
+        "31",
+        "27"
+       ],
+       [
+        "31",
+        "38"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "35"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "22"
+       ],
+       [
+        "31",
+        "30"
+       ],
+       [
+        "31",
+        "41"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "32",
+        "31"
+       ],
+       [
+        "32",
+        "23"
+       ],
+       [
+        "34",
+        "37"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "45",
+        "46"
+       ],
+       [
+        "45",
+        "47"
+       ],
+       [
+        "46",
+        "48"
+       ],
+       [
+        "47",
+        "48"
+       ],
+       [
+        "48",
+        "49"
+       ],
+       [
+        "48",
+        "42"
+       ],
+       [
+        "49",
+        "50"
+       ],
+       [
+        "50",
+        "51"
+       ],
+       [
+        "50",
+        "52"
+       ],
+       [
+        "51",
+        "43"
+       ],
+       [
+        "52",
+        "53"
+       ],
+       [
+        "52",
+        "54"
+       ],
+       [
+        "53",
+        "40"
+       ],
+       [
+        "53",
+        "48"
+       ]
+      ],
+      "ends": [
+       "8 January",
+       "4 April"
+      ],
+      "later": "About, by the end of that week",
+      "says": "Fitness 44, up 9 in a year. About 53 by 4 April",
+      "figures": [
+       {
+        "value": "+9",
+        "label": "in a year"
+       },
+       {
+        "value": "About 53",
+        "label": "on 4 April"
+       }
+      ]
+     }
+    ]
+   },
+   "parts": [
+    {
+     "id": "shape:to",
+     "k": "list",
+     "rows": [
+      {
+       "id": "shape:progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "shape:season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "power",
+   "k": "fitsPower",
+   "label": "Power",
+   "says": "Power, most to gain at five minutes",
+   "got": {
+    "title": "Made for the long ones",
+    "text": "The most to gain is at five minutes.",
+    "petals": [
+     {
+      "id": "5",
+      "label": "5 s",
+      "value": "812 W",
+      "could": "840 W",
+      "at": 0.97,
+      "title": "5 seconds, 812 W",
+      "text": "Your best in the last year is 840 W, on 2 May.",
+      "says": "5 seconds, 812 watts. It could be 840"
+     },
+     {
+      "id": "30",
+      "label": "30 s",
+      "value": "560 W",
+      "could": "585 W",
+      "at": 0.96,
+      "title": "30 seconds, 560 W",
+      "text": "Your best in the last year is 585 W, on 2 May.",
+      "says": "30 seconds, 560 watts. It could be 585"
+     },
+     {
+      "id": "60",
+      "label": "1 min",
+      "value": "418 W",
+      "could": "432 W",
+      "at": 0.97,
+      "title": "1 minute, 418 W",
+      "text": "Your best in the last year is 432 W, on 6 June.",
+      "says": "1 minute, 418 watts. It could be 432"
+     },
+     {
+      "id": "300",
+      "label": "5 min",
+      "value": "296 W",
+      "could": "322 W",
+      "at": 0.92,
+      "title": "5 minutes, 296 W",
+      "text": "Your best in the last year is 322 W, on 14 June.",
+      "says": "5 minutes, 296 watts. It could be 322"
+     },
+     {
+      "id": "1200",
+      "label": "20 min",
+      "value": "258 W",
+      "could": "262 W",
+      "at": 0.98,
+      "title": "20 minutes, 258 W",
+      "text": "Your best in the last year is 262 W, on 21 June.",
+      "says": "20 minutes, 258 watts. It could be 262"
+     },
+     {
+      "id": "3600",
+      "label": "1 h",
+      "value": "241 W",
+      "could": "248 W",
+      "at": 0.97,
+      "title": "1 hour, 241 W",
+      "text": "Going by your other efforts, it could be about 248 W.",
+      "says": "1 hour, 241 watts. It could be 248"
+     }
+    ],
+    "helps": {
+     "name": "VO₂ max 5 × 4",
+     "time": "1 h 5",
+     "says": "VO₂ max 5 by 4, 1 hour 5 minutes: 20 of them hard, in five parts",
+     "href": "/fitness/workouts/vo2-5x4",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "race",
+   "k": "fitsRace",
+   "label": "Race",
+   "says": "Race, 94 days to Fells Century",
+   "got": {
+    "title": "Fells Century",
+    "text": "Sunday 4 April. The building starts on 11 January.",
+    "href": "/fitness/races/rac_fells",
+    "now": 5,
+    "days": {
+     "value": "94",
+     "label": "days to go"
+    },
+    "weeks": [
+     {
+      "id": "2026-11-23",
+      "minutes": 270,
+      "phase": "steady",
+      "title": "Week of 23 November",
+      "text": "4 h 30",
+      "says": "Week of 23 November: 4 h 30"
+     },
+     {
+      "id": "2026-11-30",
+      "minutes": 300,
+      "phase": "steady",
+      "title": "Week of 30 November",
+      "text": "5 h",
+      "says": "Week of 30 November: 5 h"
+     },
+     {
+      "id": "2026-12-07",
+      "minutes": 330,
+      "phase": "steady",
+      "title": "Week of 7 December",
+      "text": "5 h 30",
+      "says": "Week of 7 December: 5 h 30"
+     },
+     {
+      "id": "2026-12-14",
+      "minutes": 225,
+      "phase": "steady",
+      "title": "Week of 14 December",
+      "text": "3 h 45",
+      "says": "Week of 14 December: 3 h 45"
+     },
+     {
+      "id": "2026-12-21",
+      "minutes": 360,
+      "phase": "steady",
+      "title": "Week of 21 December",
+      "text": "6 h",
+      "says": "Week of 21 December: 6 h"
+     },
+     {
+      "id": "2026-12-28",
+      "minutes": 420,
+      "phase": "steady",
+      "title": "This week",
+      "text": "Steady, about 7 h",
+      "says": "This week: Steady, about 7 h"
+     },
+     {
+      "id": "2027-01-04",
+      "minutes": 390,
+      "phase": "steady",
+      "title": "Week of 4 January",
+      "text": "Steady, about 6 h 30",
+      "says": "Week of 4 January: Steady, about 6 h 30"
+     },
+     {
+      "id": "2027-01-11",
+      "minutes": 400,
+      "phase": "building",
+      "title": "Week of 11 January",
+      "text": "Building, about 6 h 40",
+      "says": "Week of 11 January: Building, about 6 h 40"
+     },
+     {
+      "id": "2027-01-18",
+      "minutes": 430,
+      "phase": "building",
+      "title": "Week of 18 January",
+      "text": "Building, about 7 h 10",
+      "says": "Week of 18 January: Building, about 7 h 10"
+     },
+     {
+      "id": "2027-01-25",
+      "minutes": 460,
+      "phase": "building",
+      "title": "Week of 25 January",
+      "text": "Building, about 7 h 40",
+      "says": "Week of 25 January: Building, about 7 h 40"
+     },
+     {
+      "id": "2027-02-01",
+      "minutes": 300,
+      "phase": "building",
+      "title": "Week of 1 February",
+      "text": "Building, about 5 h",
+      "says": "Week of 1 February: Building, about 5 h"
+     },
+     {
+      "id": "2027-02-08",
+      "minutes": 470,
+      "phase": "building",
+      "title": "Week of 8 February",
+      "text": "Building, about 7 h 50",
+      "says": "Week of 8 February: Building, about 7 h 50"
+     },
+     {
+      "id": "2027-02-15",
+      "minutes": 480,
+      "phase": "building",
+      "title": "Week of 15 February",
+      "text": "Building, about 8 h",
+      "says": "Week of 15 February: Building, about 8 h"
+     },
+     {
+      "id": "2027-02-22",
+      "minutes": 500,
+      "phase": "building",
+      "title": "Week of 22 February",
+      "text": "Building, about 8 h 20",
+      "says": "Week of 22 February: Building, about 8 h 20"
+     },
+     {
+      "id": "2027-03-01",
+      "minutes": 330,
+      "phase": "building",
+      "title": "Week of 1 March",
+      "text": "Building, about 5 h 30",
+      "says": "Week of 1 March: Building, about 5 h 30"
+     },
+     {
+      "id": "2027-03-08",
+      "minutes": 490,
+      "phase": "building",
+      "title": "Week of 8 March",
+      "text": "Building, about 8 h 10",
+      "says": "Week of 8 March: Building, about 8 h 10"
+     },
+     {
+      "id": "2027-03-15",
+      "minutes": 510,
+      "phase": "building",
+      "title": "Week of 15 March",
+      "text": "Building, about 8 h 30",
+      "says": "Week of 15 March: Building, about 8 h 30"
+     },
+     {
+      "id": "2027-03-22",
+      "minutes": 330,
+      "phase": "easing",
+      "title": "Week of 22 March",
+      "text": "Easing off, about 5 h 30",
+      "says": "Week of 22 March: Easing off, about 5 h 30"
+     },
+     {
+      "id": "2027-03-29",
+      "minutes": 640,
+      "phase": "race",
+      "title": "Week of 29 March",
+      "text": "Race week, about 10 h 40",
+      "says": "Week of 29 March: Race week, about 10 h 40"
+     }
+    ],
+    "phases": [
+     {
+      "at": 0,
+      "label": "Steady"
+     },
+     {
+      "at": 7,
+      "label": "Building"
+     },
+     {
+      "at": 17,
+      "label": "Easing off"
+     },
+     {
+      "at": 18,
+      "label": "Race week"
+     }
+    ],
+    "times": [
+     {
+      "value": "7 h 55",
+      "label": "As you are"
+     },
+     {
+      "value": "7 h 20",
+      "label": "Your goal",
+      "text": "It asks for 12 W more."
+     }
+    ]
+   }
+  },
+  {
+   "id": "ride",
+   "k": "fitsRide",
+   "label": "Ride",
+   "says": "Ride, not here yet",
+   "waits": true
+  }
+ ]
+}

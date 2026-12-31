@@ -34,6 +34,8 @@ enum OutInk {
 struct OutNumber: View {
   let value: String
   let size: CGFloat
+  /// How small it can go, of its size, before it’s cut short.
+  var least: CGFloat = 0.5
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
@@ -42,7 +44,7 @@ struct OutNumber: View {
       .monospacedDigit()
       .tracking(-size * 0.035)
       .lineLimit(1)
-      .minimumScaleFactor(0.5)
+      .minimumScaleFactor(least)
       .contentTransition(still ? .identity : .numericText())
       .animation(still ? nil : .snappy(duration: 0.3), value: value)
   }

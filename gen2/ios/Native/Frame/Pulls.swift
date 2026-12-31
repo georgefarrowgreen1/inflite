@@ -98,3 +98,128 @@ struct SidePull: UIGestureRecognizerRepresentable {
     }
   }
 }
+
+/// The page swiped across. It doesn’t begin on what’s slid along by itself, nor for a finger that goes more down than across.
+struct PagePull: UIGestureRecognizerRepresentable {
+  let begins: (CGPoint) -> Bool
+  let moved: (CGFloat) -> Void
+  /// How far, and as much further as it was thrown; or 0 if it was taken away.
+  let ended: (CGFloat) -> Void
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var begins: (CGPoint) -> Bool = { _ in false }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+      guard let pan = gesture as? UIPanGestureRecognizer else { return false }
+      let v = pan.velocity(in: nil), t = pan.translation(in: nil), at = pan.location(in: nil)
+      guard abs(v.x) > abs(v.y) * 1.4 else { return false }
+      return begins(CGPoint(x: at.x - t.x, y: at.y - t.y))
+    }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+      other is UIPanGestureRecognizer && other.view is UIScrollView
+    }
+  }
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.maximumNumberOfTouches = 1
+    context.coordinator.begins = begins
+    pan.delegate = context.coordinator
+    return pan
+  }
+
+  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) { context.coordinator.begins = begins }
+
+  func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    let x = recognizer.translation(in: nil).x
+    switch recognizer.state {
+    case .began, .changed: moved(x)
+    case .ended: ended(x + max(-240, min(240, recognizer.velocity(in: nil).x * 0.12)))
+    case .cancelled, .failed: ended(0)
+    default: break
+    }
+  }
+}
+
+/// Held for a moment, and then wherever the finger goes. Until it’s been held the page scrolls, and what it’s on is slid as ever.
+struct DayHold: UIGestureRecognizerRepresentable {
+  let began: (CGFloat) -> Void
+  let moved: (CGFloat) -> Void
+  /// Whether it was let go, and not taken away.
+  let ended: (Bool) -> Void
+
+  final class Coordinator {}
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+    let hold = UILongPressGestureRecognizer()
+    hold.minimumPressDuration = 0.38
+    hold.allowableMovement = 8
+    return hold
+  }
+
+  func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {}
+
+  func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+    let x = recognizer.location(in: nil).x
+    switch recognizer.state {
+    case .began: began(x)
+    case .changed: moved(x)
+    case .ended: ended(true)
+    case .cancelled, .failed: ended(false)
+    default: break
+    }
+  }
+}
+
+/// The sun pulled along its way: at once and any way when it’s the sun itself that’s taken, and only across from anywhere else.
+struct SunPull: UIGestureRecognizerRepresentable {
+  let spot: SunSpot
+  let sun: CGPoint
+  /// How far across the way’s own view the finger is.
+  let moved: (CGFloat) -> Void
+  let ended: () -> Void
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var spot: SunSpot?
+    var sun: CGPoint = .zero
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+      guard let pan = gesture as? UIPanGestureRecognizer, let spot else { return false }
+      let v = pan.velocity(in: nil)
+      if abs(v.x) > abs(v.y) * 1.2 { return true }
+      let at = pan.location(in: nil), by = pan.translation(in: nil)
+      let x = at.x - by.x - spot.origin.x - sun.x, y = at.y - by.y - spot.origin.y - sun.y
+      return x * x + y * y < 34 * 34
+    }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+      other is UIPanGestureRecognizer && other.view is UIScrollView
+    }
+  }
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.maximumNumberOfTouches = 1
+    context.coordinator.spot = spot
+    context.coordinator.sun = sun
+    pan.delegate = context.coordinator
+    return pan
+  }
+
+  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    context.coordinator.spot = spot
+    context.coordinator.sun = sun
+  }
+
+  func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    switch recognizer.state {
+    case .began, .changed: moved(recognizer.location(in: nil).x - spot.origin.x)
+    case .ended, .cancelled, .failed: ended()
+    default: break
+    }
+  }
+}
