@@ -215,7 +215,10 @@ private struct WebHold: UIViewRepresentable {
       return
     }
     switch what {
-    case .go, .press: pressed = Date()
+    case .go: pressed = Date()
+    case .press:
+      pressed = Date()
+      attend()
     default: break
     }
     view.callAsyncJavaScript(
@@ -226,6 +229,13 @@ private struct WebHold: UIViewRepresentable {
   }
 
   func heard() { listening = true }
+
+  /// The page may only ask for a passkey while it’s what the phone’s attending to: one that’s been touched, or that the keys go to. The app’s own pages are over it,
+  /// so nobody touches it, and it’s given the keys instead: as those pages come up, and again as anything on them is pressed. Not while something’s being typed.
+  func attend() {
+    guard view.window != nil, !view.isFirstResponder, KeyWays.typing(in: view.window) == nil else { return }
+    _ = view.becomeFirstResponder()
+  }
 
   /// Whether what’s behind the web page is seen through it (Native/Frame/NativeScreen.swift), or it’s on the plain ground.
   func clear(_ on: Bool) {

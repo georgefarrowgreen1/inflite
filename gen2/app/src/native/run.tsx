@@ -9,6 +9,8 @@ import { underApp } from '../parts/under-app.ts';
 import { under } from '@inflite/ui/orb-live.ts';
 import { load, me, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
+import { older } from '../older.ts';
+import { mustTouch } from '../parts/must-touch.ts';
 import { nowHere } from '../parts/now.ts';
 import { addDays, instantOn } from '../parts/words.ts';
 import { at, back, go, heed } from '../router.ts';
@@ -67,9 +69,11 @@ const rests = (): void => { const to = document.documentElement.dataset; underAp
 /** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
  *  over whatever's there, and only in the moment something's pressed, so nothing's waited for first: this page is there under the app's own all the while. */
 let watched = (): void => {};
+/** The one more press a passkey wants (../older.ts) has to be on this page itself, in an app that doesn't see to it. */
+const touches = (): boolean => older.peek()?.why === 'press' && mustTouch();
 function watch(): void {
-  let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || (reads ? blind || sheet.refused() : !!document.querySelector('dialog[open]'))); if (is === was) return; was = is; if (is && asking) over(null, {}); void cover.open(is); if (!is) reads?.soon(); }; watched = look;
-  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(() => { look(); rests(); }); look();
+  let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || touches() || (reads ? blind || sheet.refused() : !!document.querySelector('dialog[open]'))); if (is === was) return; was = is; if (is && (asking || touches())) over(null, {}); void cover.open(is); if (!is) reads?.soon(); }; watched = look;
+  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(() => { look(); rests(); }); older.subscribe(look); look();
   const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
   for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; const asked = go(o); look(); try { return await asked; } finally { asking--; look(); } }; }
 }
@@ -107,14 +111,14 @@ const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(pap
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
   const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && used, clear = worn.value && used, stays = backStays(path);
-  const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
+  const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
   useEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
   useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);
-    reads = reading({ wanted: () => { const yes = !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
+    reads = reading({ wanted: () => { const yes = !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
   useEffect(() => { if (on) return; cover.clear(); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
