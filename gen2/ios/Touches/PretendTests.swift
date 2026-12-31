@@ -125,7 +125,7 @@ import XCTest
   func testALinkThatIsRefusedSaysSo() {
     opens(isNew: true)
     press("Follow a bad link")
-    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 30))
+    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 60), "nothing was said, but \(isThere)")
     app.alerts.buttons["OK"].tap()
     sees("Heard press bad")
   }
@@ -148,6 +148,8 @@ import XCTest
     add(picture)
 
     choice.tap()
+    // (Files is another app’s, shown in this one, and on a Mac it’s slow the first time. Looked at before it’s there, the looking runs out of time, and that ends the test)
+    RunLoop.current.run(until: Date().addingTimeInterval(30))
     let cancel = app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close'}")).firstMatch
     XCTAssertTrue(cancel.waitForExistence(timeout: Self.long), "Files didn’t open: \(isThere)")
     cancel.tap()

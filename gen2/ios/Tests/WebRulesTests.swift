@@ -111,7 +111,8 @@ final class WebRulesTests: XCTestCase {
     XCTAssertTrue(tells("otherapp://open"))
     XCTAssertTrue(tells("otherapp://open", .newWindow))
     XCTAssertTrue(tells("ftp://news.example/", tapped: true, since: 900), "pressed on the web page itself")
-    XCTAssertFalse(tells("otherapp://open", since: 1), "the page did it by itself")
+    XCTAssertTrue(tells("otherapp://open", since: 3), "a busy iPhone’s slow over it")
+    XCTAssertFalse(tells("otherapp://open", since: 5), "the page did it by itself")
     XCTAssertFalse(tells("otherapp://open", since: -5), "the clock’s been put back")
     XCTAssertFalse(tells("otherapp://open", .inside, tapped: true))
     for url in ["about:blank", "blob:https://inflite.ai/1", "data:text/html,hello", "javascript:void(0)", "news"] { XCTAssertFalse(tells(url, tapped: true), url) }

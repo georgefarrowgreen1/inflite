@@ -45,7 +45,9 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
 [[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
 [ -n "$quick" ] || {
-presser; pressed touches InFliteTouches InFliteTouches/EaseTests || bad=1
+# (and with `pretend` in it too: only those with a pretend page, for a fault in one of them)
+only=InFliteTouches; [[ "${GITHUB_REF_NAME:-}" == *pretend* ]] && only=InFliteTouches/PretendTests
+presser; pressed touches $only InFliteTouches/EaseTests || bad=1
 }
 }
 # Why the app stopped, whenever it did. (One that kept iOS waiting for too long is ended by it, and says so in what it was ended for)
