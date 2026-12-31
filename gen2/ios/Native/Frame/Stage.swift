@@ -20,6 +20,8 @@ import UIKit
   var tucked = false
   /// A picture, a map or a colour is behind the clock and the corner’s buttons, until it’s scrolled away. HeroScroll says so.
   var hero = false
+  /// Something of the page has gone up behind the corner’s buttons, on a page that keeps what’s at its top there. KeptScroll says so; on any other `veil` does.
+  var over = false
   /// The page whose own bar is where the corner’s buttons were, so they’re away: Library’s, once it’s read. Its page says so.
   var barred: String?
   /// The thing that was just pressed, for its page to open out of. Taken once.
@@ -51,6 +53,7 @@ import UIKit
 
   /// Another page: nothing the last one asked for stays.
   func clear() {
+    if over { over = false }
     if hour != nil { hour = nil }
     if day != nil { day = nil }
     if veil != 0 { veil = 0 }
