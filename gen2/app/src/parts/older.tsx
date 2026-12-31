@@ -14,7 +14,7 @@ export type OlderSheet = ComponentType<{ onDone: () => void; onClose: () => void
 const session = () => load(() => import('../session.ts'));
 
 /** The phone's own sheet comes up as this is pressed, and not before. */
-const Press: OlderSheet = ({ onDone, onClose }) => <Sheet title="Use your passkey" onClose={onClose} footer={<><Button onClick={onClose}>Not now</Button><Button kind="go" onClick={onDone}>Use my passkey</Button></>}><Text>This needs to know it’s you.</Text></Sheet>;
+const Press = ({ making, onDone, onClose }: { making: boolean; onDone: () => void; onClose: () => void }) => <Sheet title={making ? 'Make your passkey' : 'Use your passkey'} onClose={onClose} footer={<><Button onClick={onClose}>Not now</Button><Button kind="go" onClick={onDone}>{making ? 'Make my passkey' : 'Use my passkey'}</Button></>}><Text>{making ? 'Your device asks as you press this.' : 'This needs to know it’s you.'}</Text></Sheet>;
 
 const Older: OlderSheet = ({ onDone, onClose }) => {
   // (who they are as it opens: a sign-in there is theirs or it isn't, whatever happens to this page meanwhile)
@@ -48,5 +48,9 @@ const Older: OlderSheet = ({ onDone, onClose }) => {
       {said && !looking && <Banner>{said}</Banner>}{offline}
       <Options>{site && went && <Option title="Open the older InFlite again" disabled={off} onOpen={there} />}<Option title="Use another device" detail={none ? 'Make a passkey there' : 'One where your passkey still works'} disabled={off} onOpen={() => to('device')} />{who?.has.recovery && <Option title="Use your recovery key" detail="The line of letters and numbers you wrote down" disabled={off} onOpen={() => to('key')} />}</Options></Stack></Sheet>;
 };
-const Which: OlderSheet | null = (p) => older.peek()?.why === 'press' ? <Press {...p} /> : <Older {...p} />;
+/** One over the other, when it's the first that asked: it's still there underneath, on the step they were on. If that's settled some other way, the press isn't wanted. */
+const Which: OlderSheet | null = () => {
+  const ask = older.value, press = ask?.why === 'press' ? ask : null, under = press ? press.over : ask; if (!ask) return null;
+  return <>{under && <Older key="older" onDone={() => { press?.no(); under.done(); }} onClose={() => { press?.no(); under.no(); }} />}{press && <Press key="press" making={!!press.making} onDone={press.done} onClose={press.no} />}</>;
+};
 export default Which;

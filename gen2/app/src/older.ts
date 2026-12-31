@@ -3,7 +3,7 @@
 // shows it over any page, so nothing that asks has to draw it.
 import { signal } from '@preact/signals';
 
-export interface OlderAsk { /** their passkey is from the old address, they haven't one at all, or the phone only shows its own sheet for something that's pressed */ why: 'address' | 'none' | 'press'; /** they've signed in there, and here as the same person */ done(): void; /** not now, or it couldn't be opened */ no(): void }
+export interface OlderAsk { /** their passkey is from the old address, they haven't one at all, or the phone only shows its own sheet for something that's pressed */ why: 'address' | 'none' | 'press'; /** the press is to make one */ making?: boolean; /** the sheet that one's over, which stays as it was */ over?: OlderAsk | null; /** they've signed in there, and here as the same person */ done(): void; /** not now, or it couldn't be opened */ no(): void }
 /** What the sheet is open for, while it is. */
 export const older = signal<OlderAsk | null>(null);
 let going: Promise<void> | null = null;

@@ -54,10 +54,10 @@ const evaluated = (o: OptionsJson) => { const first = o.extensions?.prf?.eval?.f
 /** Whether this browser can make and use passkeys at all. */
 export const canPasskey = () => 'PublicKeyCredential' in globalThis && !!navigator.credentials;
 /** One more press, for a phone or a browser that only asks for a passkey while something's being pressed: `go` is done in that same moment. */
-function askPress<T>(go: () => Promise<T>): Promise<T> {
+function askPress<T>(go: () => Promise<T>, making: boolean): Promise<T> {
   return new Promise<T>((ok, no) => {
-    // (the other sheet may be what asked: it comes back as this one goes)
-    const was = older.peek(), ask: OlderAsk = { why: 'press', done() { if (older.peek() !== ask) return; const p = go(); older.value = was; p.then(ok, no); }, no() { if (older.peek() !== ask) return; older.value = was; no(new Error('Not now')); } }; older.value = ask;
+    // (the other sheet may be what asked: it stays under this one, as it was)
+    const was = older.peek(), ask: OlderAsk = { why: 'press', making, over: was, done() { if (older.peek() !== ask) return; const p = go(); older.value = was; p.then(ok, no); }, no() { if (older.peek() !== ask) return; older.value = was; no(new Error('Not now')); } }; older.value = ask;
   });
 }
 /** Safari and the iPhone app only ask for a passkey while something's being pressed, and once for nothing on each page. After that it's refused at once, with nothing shown,
@@ -72,7 +72,7 @@ async function asked(go: () => Promise<Credential | null>, making: boolean, site
   catch (e) {
     if (again !== 'no' && strict() && (e as Error).name === 'NotAllowedError' && performance.now() - from < AT_ONCE) {
       if (again === 'say') throw no(ONCE_MORE, 'press'); let pressed = false;
-      return askPress(() => { pressed = true; return asked(go, making, site, 'no'); }).catch((x: unknown) => { throw pressed ? x : no(CANCELLED, 'passkey'); });
+      return askPress(() => { pressed = true; return asked(go, making, site, 'no'); }, making).catch((x: unknown) => { if (pressed) throw x; const e = no(CANCELLED, 'passkey'); notNow.add(e); throw e; });
     }
     if (e instanceof CallFailed) throw e; const name = (e as Error).name;
     if (name === 'InvalidStateError' && making) throw no('This device already has a passkey for InFlite. Sign in with that one.', 'passkey');
@@ -83,6 +83,8 @@ async function asked(go: () => Promise<Credential | null>, making: boolean, site
     throw no(CANCELLED, 'passkey');
   }
 }
+/** Those who said "Not now" aren't asked again for the same thing. */
+const notNow = new WeakSet<object>();
 const CANCELLED = 'That was cancelled, or took too long. Try again.', ONCE_MORE = 'Your passkey is ready now. Press that once more.';
 // Written out by hand: toJSON() would put what the passkey's PRF gave into what's sent, and that opens the account key.
 const outside = (c: PublicKeyCredential, response: Record<string, unknown>) => ({ id: c.id, rawId: en(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment ?? undefined, clientExtensionResults: {}, response });
@@ -102,7 +104,7 @@ const options = (o: Record<string, unknown>) => o as unknown as OptionsJson;
 /** What asking for a passkey takes, got before it's pressed, so that nothing's waited for once it is. It's good for five minutes, and until it's been used: one that was cancelled does again. */
 type Start = AnswerOf<'signin.start'>; let readied: { start: Start; at: number } | null = null, readying: Promise<void> | null = null; const LASTS = 4 * 60e3;
 export function readySignIn(): Promise<void> {
-  if (!strict() || !canPasskey() || readied && Date.now() - readied.at < LASTS - 30e3) return Promise.resolve();
+  if (!strict() || !canPasskey() || readied && Date.now() - readied.at < LASTS - 90e3) return Promise.resolve();
   return readying ??= (async () => { const at = Date.now(), start = await call('signin.start', { body: { purpose: 'signin' } }); readied = { start, at }; })().catch(() => { /* (it's asked for as it's pressed, then) */ }).finally(() => { readying = null; });
 }
 const isReady = (): boolean => !!readied && Date.now() - readied.at < LASTS;
@@ -251,7 +253,7 @@ async function anyWith(p: Proof | null, all: Locked[]): Promise<Key | null> { fo
 async function byLeft(all: Locked[]): Promise<Key | null> {
   const left = all.flatMap((x) => x.wraps).filter((w) => w.left && w.kind === 'passkey'); if (!left.length) return null;
   for (const rpId of new Set([/(^|\.)inflite\.ai$/.test(location.hostname) ? 'inflite.ai' : location.hostname, 'georgefarrowgreen.com'])) {
-    const p = await use({ challenge: en(crypto.getRandomValues(new Uint8Array(32)).buffer)!, rpId, allowCredentials: left.map((w) => ({ id: w.for, type: 'public-key' as const })), extensions: { prf: { eval: { first: en(PRF_SALT.buffer)! } } }, ...{ userVerification: 'required' } }, /* (one more press is asked for once, and not for each address) */ rpId === 'georgefarrowgreen.com' ? 'no' : undefined).catch(() => null), k = await anyWith(p, all); if (k) return k;
+    const p = await use({ challenge: en(crypto.getRandomValues(new Uint8Array(32)).buffer)!, rpId, allowCredentials: left.map((w) => ({ id: w.for, type: 'public-key' as const })), extensions: { prf: { eval: { first: en(PRF_SALT.buffer)! } } }, ...{ userVerification: 'required' } }).catch((e: unknown) => { if (notNow.has(e as object)) throw e; return null; }), k = await anyWith(p, all); if (k) return k;
   }
   return null;
 }
