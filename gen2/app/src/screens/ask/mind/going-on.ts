@@ -19,4 +19,4 @@ export const knownAs = (known: readonly string[]): string => known.join('\n');
 /** Whether it's still so, and there's room: `needs` is what the question and its answer may come to. */
 export const canGoOn = (t: Talk, o: { clock: Clock; known: readonly string[]; asks: string; needs: number; room: number }): boolean => t.today === o.clock.today && t.zone === o.clock.zone && t.turns < MOST && t.known === knownAs(o.known) && o.room - t.used - tokens(o.asks) - o.needs >= SPARE;
 /** What it can point to, to be added to without changing what's kept. */
-export const heldAgain = (h: Held): Held => ({ finds: new Map(h.finds), blocks: new Map(h.blocks), lines: new Map(h.lines) });
+export const heldAgain = (h: Held): Held => ({ finds: new Map(h.finds), blocks: new Map(h.blocks), lines: new Map(h.lines), misses: [...h.misses] });
