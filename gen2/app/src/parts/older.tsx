@@ -13,7 +13,10 @@ import { inApp } from './in-app.ts';
 export type OlderSheet = ComponentType<{ onDone: () => void; onClose: () => void }>;
 const session = () => load(() => import('../session.ts'));
 
-const Older: OlderSheet | null = ({ onDone, onClose }) => {
+/** The phone's own sheet comes up as this is pressed, and not before. */
+const Press: OlderSheet = ({ onDone, onClose }) => <Sheet title="Use your passkey" onClose={onClose} footer={<><Button onClick={onClose}>Not now</Button><Button kind="go" onClick={onDone}>Use my passkey</Button></>}><Text>This needs to know it’s you.</Text></Sheet>;
+
+const Older: OlderSheet = ({ onDone, onClose }) => {
   // (who they are as it opens: a sign-in there is theirs or it isn't, whatever happens to this page meanwhile)
   const { who, none } = useRef({ who: me.peek(), none: older.peek()?.why === 'none' }).current, site = who?.has.older === 'here' ? olderSite(location.host, inApp(), true) : null, off = !online.value;
   const [view, set] = useState<'start' | 'device' | 'key'>('start'), [went, go] = useState(false), [looking, look] = useState(false), [said, tell] = useState(''), [ended, end] = useState(''), [code, type] = useState(''), doing = useDoing(), was = useRef<There | null>(null), on = useRef(false), still = useRef(true), body = useRef<HTMLDivElement>(null);
@@ -45,4 +48,5 @@ const Older: OlderSheet | null = ({ onDone, onClose }) => {
       {said && !looking && <Banner>{said}</Banner>}{offline}
       <Options>{site && went && <Option title="Open the older InFlite again" disabled={off} onOpen={there} />}<Option title="Use another device" detail={none ? 'Make a passkey there' : 'One where your passkey still works'} disabled={off} onOpen={() => to('device')} />{who?.has.recovery && <Option title="Use your recovery key" detail="The line of letters and numbers you wrote down" disabled={off} onOpen={() => to('key')} />}</Options></Stack></Sheet>;
 };
-export default Older;
+const Which: OlderSheet | null = (p) => older.peek()?.why === 'press' ? <Press {...p} /> : <Older {...p} />;
+export default Which;
