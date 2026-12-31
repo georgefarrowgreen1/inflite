@@ -28,10 +28,10 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
 codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
 one=InFliteTouches/TouchTests/testTheWeatherIsLookedAbout
-( for i in $(seq 1 90); do sleep 20; p=$(pgrep -f 'LiveDebug.*InFlite.app/InFlite|/InFlite.app/InFlite' | head -1); [ -n "$p" ] && { sample "$p" 1 -file "$out/sample-$i.txt" > /dev/null 2>&1; echo "$(date +%T) $p $(ps -o %cpu=,rss= -p "$p")" >> "$out/how.txt"; }; done ) & watcher=$!
-TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" -derivedDataPath "$made" -only-testing:"$one" -test-iterations 5 CODE_SIGNING_ALLOWED=NO > "$out/one.log" 2>&1; bad=$?
-kill $watcher; grep -E "Test Case .*(started|passed|failed)|error:|    t = " "$out/one.log" | cut -c1-170 | tail -150; echo "HOW"; cat "$out/how.txt"
-for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips ~/Library/Logs/DiagnosticReports/*/*.ips 2>/dev/null | head -6); do echo "REPORT $f"; python3 - "$f" <<'P'
+( for i in $(seq 1 200); do sleep 20; p=$(pgrep -f 'LiveDebug.*InFlite.app/InFlite|/InFlite.app/InFlite' | head -1); [ -n "$p" ] && { sample "$p" 1 -file "$out/sample-$i.txt" > /dev/null 2>&1; echo "$(date +%T) $p $(ps -o %cpu=,rss= -p "$p")" >> "$out/how.txt"; }; done ) & watcher=$!
+TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" -derivedDataPath "$made" -only-testing:InFliteTouches/TouchTests CODE_SIGNING_ALLOWED=NO > "$out/one.log" 2>&1; bad=$?
+kill $watcher; grep -E "Test Case .*(started|passed|failed)|error:" "$out/one.log" | cut -c1-220; echo WEATHER; sed -n "/testTheWeatherIsLookedAbout\]' started/,/testTheWeatherIsLookedAbout\]' \(passed\|failed\)/p" "$out/one.log" | cut -c1-200 | tail -170; echo "HOW"; cat "$out/how.txt"
+for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips ~/Library/Logs/DiagnosticReports/*/*.ips ~/Library/Logs/DiagnosticReports/InFlite*.ips 2>/dev/null | grep -i inflite | sort -u | head -4); do echo "REPORT $f"; python3 - "$f" <<'P'
 import json,sys
 t=open(sys.argv[1]).read(); h,b=t.split('\n',1)
 try: d=json.loads(b)
