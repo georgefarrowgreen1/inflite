@@ -159,4 +159,14 @@ test('the day turns over at midnight while it’s open', { timeout: 40_000 }, as
   while (out || Date.now() - last < 300) await new Promise((r) => setTimeout(r, 25));
   const [fresh] = await Promise.all([x.waitForRequest((r) => r.url().includes('/v2/day')), x.clock.runFor(61_000)]); assert.ok(fresh, 'what’s late moves on to the new day, which only InFlite can say'); await x.locator('h1', { hasText: weekdayName(tomorrow) }).first().waitFor(); await x.close();
 });
+test('something being added as the date changes is still there, as it was', { timeout: 40_000 }, async () => {
+  const x = await c.maya.device.context.newPage(), tomorrow = addDays(c.today, 1); await x.clock.install({ time: Date.parse(instantOn(ZONE, tomorrow, '00:00')) - 90_000 });
+  for (const [at, first] of [['/', true], [`/space/${c.ids.club}?show=calendar`, false]] as const) {
+    await x.clock.setSystemTime(Date.parse(instantOn(ZONE, tomorrow, '00:00')) - 90_000); await x.goto(at); await x.locator('h1').first().waitFor(); if (first) await x.locator('h1', { hasText: weekdayName(c.today) }).first().waitFor();
+    await x.getByRole('button', { name: 'Add', exact: true }).last().click(); const d = x.locator('dialog[open]'); await d.getByText('Event', { exact: true }).click(); await d.getByLabel('What is it?').fill('First walk of the year');
+    await x.clock.runFor(100_000); if (first) await x.locator('h1', { hasText: weekdayName(tomorrow) }).first().waitFor({ state: 'attached' }); else await x.getByText('Calendar from today', { exact: false }).first().waitFor({ state: 'attached' });
+    assert.equal(await d.count(), 1, `the sheet’s still open on ${at}`); assert.equal(await d.getByLabel('What is it?').inputValue(), 'First walk of the year');
+  }
+  await x.close();
+});
 test('nothing went wrong that nobody saw', () => { for (const x of [c.maya, c.tom, c.ada]) assert.deepEqual(x.device.errors.filter((e) => !/Failed to load resource|ERR_INTERNET|net::/.test(e)), []); });

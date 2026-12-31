@@ -28,10 +28,10 @@ const KIND: Record<AddKind, { name: string; adds: string; glyph: GlyphName; titl
 };
 const ALL = Object.keys(KIND) as AddKind[], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], MONEY = ['GBP', 'EUR', 'USD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'JPY', 'AUD', 'CAD'];
 
-/** Opens the sheet. One of `kinds` goes straight to it; several, or none given, asks which. */
-export function AddButton({ kinds, over, label }: { kinds?: AddKind[]; over?: Partial<Draft>; label?: string }) {
+/** Opens the sheet. One of `kinds` goes straight to it; several, or none given, asks which. `onOpen`: the sheet's kept by whoever has the button, as a page that's drawn again when the date changes must, or it'd go with what's been typed in it. */
+export function AddButton({ kinds, over, label, onOpen }: { kinds?: AddKind[]; over?: Partial<Draft>; label?: string; onOpen?: () => void }) {
   const [open, set] = useState(false), one = kinds?.length === 1 ? kinds[0] : undefined;
-  return <><RoundButton glyph="plus" label={label ?? (one ? `Add ${/^[aeiou]/i.test(KIND[one].name) ? 'an' : 'a'} ${KIND[one].name.toLowerCase()}` : 'Add')} popup="dialog" onClick={() => set(true)} />{open && <AddSheet kind={one} kinds={kinds} over={over} onClose={() => set(false)} />}</>;
+  return <><RoundButton glyph="plus" label={label ?? (one ? `Add ${/^[aeiou]/i.test(KIND[one].name) ? 'an' : 'a'} ${KIND[one].name.toLowerCase()}` : 'Add')} popup="dialog" onClick={onOpen ?? (() => set(true))} />{open && <AddSheet kind={one} kinds={kinds} over={over} onClose={() => set(false)} />}</>;
 }
 export interface AddProps { kind?: AddKind; /** only offer these */ kinds?: AddKind[]; over?: Partial<Draft>; /** change this one instead */ item?: Item; on?: string; /** the one this is a copy of: it’s on then too, which is no clash */ of?: Item; onClose: () => void; /** hears of what was made or changed; without it, a new note or trip opens */ onDone?: (id: string, c: Change) => void }
 export function AddSheet({ kind, kinds = ALL, item, ...rest }: AddProps) {
