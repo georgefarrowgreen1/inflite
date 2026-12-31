@@ -8,6 +8,7 @@ import type { Moment, Placed } from '../records.ts';
 import type { Clock } from '../when.ts';
 import { called, dated } from './change.ts';
 import { find } from './coach-reads.ts';
+import type { Ctx } from './types.ts';
 
 export const toneOf = (type: Item['type']): Tone => type === 'activity' ? 'go' : type === 'money' || type === 'message' || type === 'task' ? 'sun' : type === 'person' ? 'heart' : 'calm';
 export const inside = (m: Moment): string => m.sealed ? 'something that’s sealed' : called(m.title);
@@ -17,3 +18,5 @@ export function lineOf(m: Placed, c: Clock): string {
   return `${dated(m.day, c.today)}, ${at}: ${inside(m)}${m.where ? `, at ${called(m.where)}` : m.detail && !m.sealed ? `, ${called(m.detail)}` : ''}${m.with?.length ? `, with ${listOf(m.with.map((p) => called(p.name)))}` : ''}${long > 0 && long < 1440 && !(m.detail ?? '').includes(lengthName(long)) && !m.title.includes(lengthName(long)) ? `, ${lengthName(long)}` : ''}${m.leave ? `, leaving at ${timeAt(c.zone, m.leave)}` : ''}${m.due && m.due < m.day ? `, which was due ${dateName(m.due, c.today)}` : ''}${m.past && m.day === c.today ? ', over now' : ''}`;
 }
 export const findOf = (m: Placed, c: Clock): Find => find(m.id, signOf(m), toneOf(m.type), m.sealed ? 'Something sealed' : m.title, `${cap(dayShort(m.day, c.today))}${m.slot === 'timed' && m.at ? `, ${timeAt(c.zone, m.at)}` : ''}${m.where ? `, ${m.where}` : ''}`, hrefOf(m));
+/** They asked about something that's been, so "Saturday" is the last one. */
+export const daysPast = (c: Ctx) => /\b(?:did|was|were|last|went|ago|yesterday|had|rode|ran|spent|paid)\b/i.test(c.asked) && !/\b(?:next|tomorrow|coming|will|should)\b/i.test(c.asked);
