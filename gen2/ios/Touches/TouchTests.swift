@@ -4,6 +4,7 @@ import XCTest
 /// what the web page would have been told is read back.
 @MainActor final class TouchTests: XCTestCase {
   private var app = XCUIApplication()
+  private var noted: [String] = []
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -160,6 +161,34 @@ import XCTest
       app.swipeUp(velocity: .slow)
     }
     XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
+  private func note(_ line: String) {
+    print(line)
+    noted.append(line)
+    if let to = ProcessInfo.processInfo.environment["VALLEY_OUT"] { try? noted.joined(separator: "\n").write(toFile: to + "/diag.txt", atomically: true, encoding: .utf8) }
+  }
+
+  func testWhatIsThere() {
+    continueAfterFailure = true
+    for (page, n) in [("race", 1), ("race", 2), ("race", 3), ("race", 4), ("race", 5), ("race", 6), ("race", 7), ("route", 1), ("route", 4), ("person", 1), ("note", 1), ("search", 1)] {
+      app.terminate()
+      app.launchArguments = ["-IFGallery", page, "-IFHeard", "1", "-IFTry", String(n)]
+      app.launch()
+      guard back.waitForExistence(timeout: 20) else { note("DIAG \(page) \(n) no back"); continue }
+      RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+      let at = CGPoint(x: back.frame.midX, y: back.frame.midY)
+      note("DIAG \(page) \(n) hittable \(back.isHittable) enabled \(back.isEnabled) count \(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).count)")
+      if n == 1 {
+        for its in app.descendants(matching: .any).allElementsBoundByIndex.filter({ $0.exists && $0.frame.contains(at) }) { note("DIAG \(page)   \(its.elementType.rawValue) \(its.label.prefix(40)) id \(its.identifier) \(its.frame) \(its.isHittable)") }
+      }
+      app.swipeUp(velocity: 260)
+      note("DIAG \(page) \(n) after \(back.isHittable)")
+      app.swipeDown(velocity: 600)
+      app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.x, dy: at.y)).tap()
+      RunLoop.current.run(until: Date().addingTimeInterval(1))
+      note("DIAG \(page) \(n) pressed, told \(told.suffix(120))")
+    }
   }
 
   func testTheCornersStayOnTop() {

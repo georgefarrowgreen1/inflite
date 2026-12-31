@@ -639,14 +639,35 @@ private struct TopBar: View {
     .environment(\.colorScheme, isHero ? .dark : scheme)
     .animation(.easeInOut(duration: 0.2), value: isHero)
     // (over a picture that’s one thing to VoiceOver, and goes up under the clock, it’s read last as the menu is: from iOS 27 what’s read last is what’s on top where a finger is, and Back was found to be the picture. Two fingers drawn in a Z goes back from anywhere)
-    .accessibilityElement(children: .contain)
-    .accessibilitySortPriority(isFront && stage.hero ? -0.5 : 0)
+    .modifier(TryTop(on: isFront && stage.hero))
     .background(alignment: .top) {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
         .animation(.easeOut(duration: 0.18), value: veil)
         .environment(\.overSky, isSky)
         .allowsHitTesting(false)
+    }
+  }
+}
+
+enum TryNow { static let n = UserDefaults.standard.integer(forKey: "IFTry") }
+private struct TryTop: ViewModifier {
+  let on: Bool
+  @ViewBuilder func body(content: Content) -> some View {
+    switch TryNow.n {
+    case 2: content.accessibilityElement(children: .contain).accessibilitySortPriority(on ? -0.5 : 0)
+    case 3: content.accessibilitySortPriority(on ? -1 : 0)
+    case 7: content.accessibilityElement(children: .contain).accessibilitySortPriority(on ? 5 : 0)
+    default: content
+    }
+  }
+}
+struct TryHero: ViewModifier {
+  @ViewBuilder func body(content: Content) -> some View {
+    switch TryNow.n {
+    case 4: content.accessibilityHidden(true)
+    case 6: content.allowsHitTesting(false)
+    default: content
     }
   }
 }

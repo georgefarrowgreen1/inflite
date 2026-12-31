@@ -200,9 +200,10 @@ struct HeroScroll<Hero: View, Inside: View>: View {
             .visualEffect { [still] its, place in
               let y = place.frame(in: .scrollView).minY + up
               return its
-                .scaleEffect(still || y <= 0 ? 1 : 1 + y / tall, anchor: .bottom)
-                .offset(y: still ? 0 : y > 0 ? 0 : -y * 0.45)
+                .scaleEffect(still || y <= 0 || TryNow.n == 5 ? 1 : 1 + y / tall, anchor: .bottom)
+                .offset(y: still || TryNow.n == 5 ? 0 : y > 0 ? 0 : -y * 0.45)
             }
+            .modifier(TryHero())
             .padding(.top, -up)
             .zIndex(-1)
           VStack(spacing: Room.between) {

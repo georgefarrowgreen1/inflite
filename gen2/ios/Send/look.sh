@@ -27,11 +27,11 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
 codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
-tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
+tests touches InFliteTouches/TouchTests/testWhatIsThere || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches/TouchTests/testWhatIsThere; }; } || bad=1
 }
 }
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
-[[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; exit $bad; }
+cat "$out/valley/diag.txt" 2>/dev/null; [[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; exit $bad; }
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 [ -n "$quick" ] || {
