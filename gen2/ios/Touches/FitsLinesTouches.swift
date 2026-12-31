@@ -60,7 +60,8 @@ import XCTest
     XCTAssertTrue(waits(6) { (weeks.value as? String ?? "").hasPrefix("This week") }, "it didn’t go back to this week")
     slides(weeks, from: 0.8, to: 0.3, at: 0.5, holds: 0)
     XCTAssertTrue(told.hasPrefix("press page race"), "the page turned under a finger that was on the weeks. Told: \(told)")
-    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fells Century'")).firstMatch.tap()
+    // (the bar’s Race and Ride have these names in what they say, and are there already)
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fells Century' AND NOT label BEGINSWITH 'Race,'")).firstMatch.tap()
     XCTAssertTrue(says("go /fitness/races/rac_fells"), told)
   }
 
@@ -78,7 +79,7 @@ import XCTest
     XCTAssertTrue(told.hasPrefix("press page ride"), "the page turned under a finger that was on the hills. Told: \(told)")
     app.buttons.matching(NSPredicate(format: "label CONTAINS ' km in'")).firstMatch.tap()
     XCTAssertTrue(waits(3) { hills.value as? String == "All of it" }, "it didn’t go back to all of it")
-    app.buttons.matching(NSPredicate(format: "label CONTAINS 'River loop'")).firstMatch.tap()
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'River loop' AND NOT label BEGINSWITH 'Ride,'")).firstMatch.tap()
     XCTAssertTrue(says("go /fitness/activities/itm_l0"), told)
   }
 
