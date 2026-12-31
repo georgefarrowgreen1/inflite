@@ -30,12 +30,12 @@ jobs:
     uses: ./.github/workflows/gen2-ios.yml
     with:
       only: ${{ inputs.app || 'InFlite' }}
-      mac: macos-15-intel
+      mac: xcode-27
   send:
     name: Send ${{ inputs.app || 'InFlite' }}
     # It's made while it's being checked, and only signed and sent once every check has passed.
-    # (macos-15 has the same Xcodes, for when GitHub is short of these. On 29 December 2026 it was short of each in turn.)
-    runs-on: macos-15-intel
+    # (Xcode 27 and its SDK, which Apple wants from April 2027, is only on these. macos-26 and macos-15-intel make it with Xcode 26, for when GitHub is short of them.)
+    runs-on: xcode-27
     timeout-minutes: 90
     environment: inflite2-app-store
     env:
