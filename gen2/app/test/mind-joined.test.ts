@@ -4,7 +4,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { figuresIn } from '../src/screens/ask/mind/check.ts';
 import { offerFirst, setFirst } from '../src/screens/ask/mind/first.ts';
-import { LOOKING, lookTokens } from '../src/screens/ask/mind/brain.ts';
+import { LOOKING, longFor, lookTokens } from '../src/screens/ask/mind/brain.ts';
 import { choose, everyLook, likely, type Group } from '../src/screens/ask/mind/looks.ts';
 import { mind, minded, type Tried } from '../src/screens/ask/mind/mind.ts';
 import { readerOver } from '../src/screens/ask/mind/reading.ts';
@@ -25,7 +25,7 @@ test('two changes looked for at once are both there to be kept', async () => {
 });
 test('what comes back too late is never put forward', async (t) => {
   let late: ((x: unknown) => void) | undefined, said = ''; const slow = ((name: string) => { assert.equal(name, 'mail.access'); return new Promise((ok) => { late = ok; }); }) as unknown as Read;
-  const b = doing(async (o) => { const f = use(o, 'write_message', { to: ['Ada'], say: 'I’ll be late' }); for (let i = 0; i < 50 && !late; i++) await new Promise((ok) => setImmediate(ok)); assert.ok(late, 'it’s being looked up'); t.mock.timers.tick(LOOKING); said = (await f).text; late({ on: true }); for (let i = 0; i < 50; i++) await new Promise((ok) => setImmediate(ok)); return { title: 'I couldn’t write that just now' }; });
+  const b = doing(async (o) => { const f = use(o, 'write_message', { to: ['Ada'], say: 'I’ll be late' }); for (let i = 0; i < 50 && !late; i++) await new Promise((ok) => setImmediate(ok)); assert.ok(late, 'it’s being looked up'); /* (what has something written waits for the writing) */ assert.ok(longFor('write_message') > LOOKING); t.mock.timers.tick(longFor('write_message')); said = (await f).text; late({ on: true }); for (let i = 0; i < 50; i++) await new Promise((ok) => setImmediate(ok)); return { title: 'I couldn’t write that just now' }; });
   t.mock.timers.enable({ apis: ['setTimeout'] }); const m = await mind('Email Ada that I’ll be late', { on: '/', trial: tried(b, { read: slow }) }); assert.match(said, /couldn’t be looked up/); assert.equal(m.change, undefined); assert.equal(m.reply!.keep, undefined);
 });
 test('what’s only tried is asked for each time, with a way to stop it, and never kept on the device', async () => {
