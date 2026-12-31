@@ -88,6 +88,8 @@ struct NativeScreen: View {
       // (a field in the one that’s going keeps the keyboard up otherwise)
       Screen.window?.endEditing(true)
     }
+    // (what’s pressed there first is what asks for a passkey, which it’s ready for by then)
+    .onChange(of: wayIn != nil, initial: true) { _, now in if now { web.attend() } }
     .onChange(of: native.path) { _, now in if Stage.shared.whole != nil, Stage.shared.whole != now { Stage.shared.whole = nil } }
     .onChange(of: native.papers.isEmpty) { _, none in
       if none, native.whose == nil {
