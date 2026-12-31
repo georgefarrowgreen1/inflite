@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
+    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
       "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "shoes", "friends", "planner", "planner-through", "planner-empty", "planner-busy",
       "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "add", "second-ride"] {
       let one = try paper(name)
@@ -76,6 +76,42 @@ final class PageTests: XCTestCase {
       }
     }
   }
+  /// And Library’s, the same way: six of them for a guest, and never in another order.
+  func testLibraryIsSevenPages() throws {
+    for name in ["shelf", "shelf-quiet", "shelf-first", "shelf-guest", "shelf-hidden", "shelf-sealed", "shelf-done", "shelf-away", "shelf-half", "shelf-plain", "shelf-few"] {
+      let one = try paper(name), all = one.parts.compactMap { part -> ShelfMore? in if case .shelf(let p) = part.what { p } else { nil } }
+      XCTAssertEqual(all.map(\.id), name == "shelf-guest" ? ShelfId.allCases.filter { $0 != .mail } : ShelfId.allCases, name)
+      XCTAssertEqual(one.shelfIds, all.map(\.id), name)
+      XCTAssertEqual(one.shelf.count, all.count, name)
+      XCTAssertEqual(one.shelfNotes.count, one.parts.count - all.count, name)
+      XCTAssertTrue(one.fits.isEmpty, name)
+      let ids = one.parts.map(\.id) + all.flatMap { $0.now.map(\.id) }
+      XCTAssertEqual(Set(ids).count, ids.count, name)
+      for page in all {
+        XCTAssertFalse(page.label.isEmpty || page.says.isEmpty, name)
+        XCTAssertFalse((page.add.acts ?? []).isEmpty, "\(name) \(page.id): + with nothing in it")
+        XCTAssertLessThanOrEqual((page.asks ?? []).filter { $0.kind == .go }.count, 1, "\(name) \(page.id)")
+      }
+    }
+  }
+  func testOneOfLibrarysThatCantBeReadIsAllThatsLost() throws {
+    let wrong: [(String, (inout [String: Any]) -> Void)] = [
+      ("money", { $0["waits"] = true }), ("files", { $0["got"] = nil }), ("notes", { $0["add"] = nil }), ("lists", { page in self.got(&page) { $0["now"] = 9 } }), ("mail", { page in self.got(&page) { $0["faces"] = [] as [Any] } }),
+      ("trips", { page in self.got(&page) { $0["now"] = ["after": 40, "part": 0.5] as [String: Any] } }),
+    ]
+    for (id, change) in wrong {
+      let one = try Paper.read(try said("shelf") { page in
+        page["parts"] = (page["parts"] as? [[String: Any]] ?? []).map { part in
+          var part = part
+          if part["id"] as? String == id { change(&part) }
+          return part
+        }
+      })
+      XCTAssertEqual(Set(ShelfId.allCases.map(\.rawValue)).subtracting(one.shelf.keys.map(\.rawValue)), [id])
+      XCTAssertEqual(one.shelfIds, ShelfId.allCases, "it keeps its place")
+      XCTAssertTrue(one.hasMore)
+    }
+  }
   private func goes(_ page: FitsMore) -> Int {
     var acts: [Act] = []
     switch page {
@@ -138,7 +174,7 @@ final class PageTests: XCTestCase {
   private let odd: [String: Any] = ["id": "late", "k": "list", "rows": [["id": "itm_2", "title": "Post the form", "tone": "glowing"]]]
 
   func testOnePartThatCantBeReadIsAllThatsLost() throws {
-    for name in ["today", "week", "people", "library-front", "trip", "note", "fitness-front", "fits", "held"] {
+    for name in ["today", "week", "people", "library-front", "trip", "note", "fitness-front", "fits", "shelf", "held"] {
       let whole = try paper(name), last = whole.parts.count
       let one = try Paper.read(try said(name) { page in page["parts"] = (page["parts"] as? [Any] ?? []) + [self.odd] })
       XCTAssertEqual(one.parts.map(\.id), whole.parts.map(\.id) + ["late"], name)

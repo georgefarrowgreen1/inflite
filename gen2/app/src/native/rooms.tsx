@@ -29,14 +29,14 @@ import type { Kept } from './library-paper.ts';
 import { picOf } from './wires.tsx';
 
 const MIN = 60e3, HOUR = 36e5, LOOKS = 3;
-const INBOX = { box: 'inbox', sort: 'people', apart: '1' } as const;
+export const INBOX = { box: 'inbox', sort: 'people', apart: '1' } as const;
 
 /* ---- the letter that wants an answer ---- */
 /** Which have been answered from here, and when: what this device last read of one may be from before that. */
-const answered = new Map<string, number>();
+export const answered = new Map<string, number>();
 /** One that may be: read, to see that it asks, that nobody's answered it since, and what's known of when. Says so, or that it isn't. */
-function Look({ row, own, on }: { row: Row; own: string[]; on: (id: string, is: Asking | null, does?: Does) => void }) {
-  const { zone, today } = useNow(), t = useRoute('mail.thread', { params: { id: row.id }, query: { images: '0' } }, { fresh: 5 * MIN }).data, last = t?.messages.at(-1), its = useRef<Free['acts']>([]), last_ = useRef<Asking | null>(null), theirs: Letter | null = last && Date.parse(last.at) > (answered.get(row.id) ?? 0) && last.state === 'received' && !last.wary && !last.stranger && !own.some((a) => sameAddress(a, last.from.address)) ? last : null;
+function Look({ row, own, past, on }: { row: Row; own: string[]; /** an answer that's only half written, or that's been taken back, isn't one yet: for the seven pages (./shelf.tsx) */ past?: boolean; on: (id: string, is: Asking | null, does?: Does) => void }) {
+  const { zone, today } = useNow(), t = useRoute('mail.thread', { params: { id: row.id }, query: { images: '0' } }, { fresh: 5 * MIN }).data, last = (past ? t?.messages.filter((m) => m.state !== 'draft') : t?.messages)?.at(-1), its = useRef<Free['acts']>([]), last_ = useRef<Asking | null>(null), theirs: Letter | null = last && Date.parse(last.at) > (answered.get(row.id) ?? 0) && last.state === 'received' && !last.wary && !last.stranger && !own.some((a) => sameAddress(a, last.from.address)) ? last : null;
   const words = theirs ? said(theirs.text).words : '', it = theirs && askedFree(words, { now: Date.parse(theirs.at), zone, today: dayAt(zone, theirs.at) }), day = it?.kind === 'free' && it.day >= today ? it.day : '', days = useRoute('day.get', day ? { query: { from: day, to: addDays(day, 1) } } : null, { fresh: 5 * MIN }).data;
   const reply = (over: Partial<Draft>) => { if (!theirs) return; answered.set(row.id, Date.now()); on(row.id, null); void send({ ...answer(`msg_${newId('key')}`, theirs, 'reply', plain(row.subject), own), ...over }).catch((e: unknown) => { answered.delete(row.id); on(row.id, last_.current); pass(failed(e).message); }); };
   const free = useFree(theirs, reply), d = days?.days[0], starts = it?.kind === 'free' && it.time ? instantOn(zone, it.day, it.time) : '', hours = d && shown(d, me.value?.day ?? NONE, today).weather?.hours, dry = starts && hours ? dryFor(hours, starts, doingIn(words)?.minutes ?? 120, (at) => timeAt(zone, at)) : null;
@@ -46,7 +46,7 @@ function Look({ row, own, on }: { row: Row; own: string[]; on: (id: string, is: 
   useEffect(() => { if (is !== undefined) on(row.id, is, Object.fromEntries((['yes', 'no'] as const).map((w) => [`ask:${w}:${row.id}`, () => its.current.find((a) => a.id === w)?.does()]))); }, [key]); return null;
 }
 /** Their mail as the inbox has it, and the one of it that wants an answer. */
-function usePost(on: boolean): { post: PostIn | null | undefined; does: Does; draws: ComponentChild } {
+export function usePost(on: boolean, past?: boolean): { post: PostIn | null | undefined; does: Does; draws: ComponentChild } {
   const { now, zone } = useNow(), { all: addresses, own } = useOwn(), whose = useWhose(), jobs = under.value, data = useRoute('mail.list', on ? { query: INBOX } : null, { fresh: MIN }).data, [asks, put] = useState<ReadonlyMap<string, { is: Asking | null; does: Does }>>(new Map());
   if (!on || !data) return { post: on ? null : undefined, does: {}, draws: null };
   const gone = new Set(jobs.flatMap((j) => j.do === 'bin' ? [j.id] : j.do === 'send' ? [j.draft.id] : [])), moving = jobs.flatMap((j) => j.do === 'change' || j.do === 'read' ? [j] : []), found = (all: Row[]) => all.map((r) => ({ ...r, found: foundNow(r) }));
@@ -54,13 +54,13 @@ function usePost(on: boolean): { post: PostIn | null | undefined; does: Does; dr
   const sending = new Set(jobs.flatMap((j) => j.do === 'send' && j.draft.reply ? [j.draft.reply] : [])), may = rows.filter((r) => mayAsk(r, now)).slice(0, LOOKS), ask = sending.size ? null : may.map((r) => asks.get(r.id)?.is).find((x) => x) ?? null, does: Does = {};
   for (const r of rows) for (const w of ['archive', 'bin'] as const) does[`${w}:${r.id}`] = () => change([r.id], changesOf(w, 'inbox')); for (const r of may) Object.assign(does, asks.get(r.id)?.does);
   const unread = data.split && data.split.people > rows.filter((r) => r.unread).length ? data.split.people : rows.filter((r) => r.unread).length;
-  return { does, draws: <>{may.map((r) => <Look key={r.id} row={r} own={own} on={(id, is, its) => put((was) => new Map(was).set(id, { is, does: its ?? {} }))} />)}</>, post: { rows, ask: ask && { ...ask, row: rows.find((r) => r.id === ask.row.id) ?? ask.row }, unread, now, zone, ...(addresses[0] ? { usual: addresses[0].address } : {}), who: (r) => whose.of(r.address), face: (r) => picOf(whose.face(r)), added: () => false } };
+  return { does, draws: <>{may.map((r) => <Look key={r.id} row={r} own={own} past={past} on={(id, is, its) => put((was) => new Map(was).set(id, { is, does: its ?? {} }))} />)}</>, post: { rows, ask: ask && { ...ask, row: rows.find((r) => r.id === ask.row.id) ?? ask.row }, unread, now, zone, ...(addresses[0] ? { usual: addresses[0].address } : {}), who: (r) => whose.of(r.address), face: (r) => picOf(whose.face(r)), added: () => false } };
 }
 
 /* ---- the month ---- */
 type Sums = typeof import('../screens/money/front.tsx');
 /** Undefined while it isn't known. Null: there's nothing to say, or it couldn't be read. */
-function usePurse(on: boolean): PurseIn | null | undefined {
+export function usePurse(on: boolean): PurseIn | null | undefined {
   const { today } = useNow(), { data: m, error } = useRoute('money.get', on ? {} : null, { fresh: 5 * MIN }), [sums, got] = useState<Sums>(), [lost, fail] = useState(false), wants = !!m && !sums;
   useEffect(() => { if (wants) void load.quietly(() => import('../screens/money/front.tsx')).then((x) => got(() => x), () => fail(true)); }, [wants]); if (!on) return null; if (!m || !sums) return online.value && (lost || !!error) ? null : undefined;
   const month = sums.monthNow(m, today), { list } = sums.comingUp(m, today), out = list.filter((i) => i.data.amount < 0), said7 = today.slice(0, 7), long = daysFrom(`${said7}-01`, `${addDays(`${said7}-28`, 4).slice(0, 7)}-01`), first = out[0], late = first?.data.due && first.data.due < today;

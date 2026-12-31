@@ -8,11 +8,13 @@ import XCTest
     "today", "week", "month", "plan", "people", "person", "chat", "mail", "letter", "library-front", "note", "trip", "file", "money", "held", "settings", "weather", "fitness-front", "season", "heart",
     "route", "activity", "workout", "race", "ride-on", "mind-day", "read-add", "sign-in",
     "fits", "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride",
+    "shelf", "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips",
   ]
-  /// Pages inside a page, each looked at as one of its own: Fitness’s seven, which open at All. The paper, and then where in it. And those that are laid out in another way with
+  /// Pages inside a page, each looked at as one of its own: Fitness’s seven and Library’s, which open at All. The paper, and then where in it. And those that are laid out in another way with
   /// something not known.
   private static let within = [
     "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride", "fits-noheart@ready", "fits-nopower@power", "fits-noplan@shape", "fits-noplan@race", "fits-half@week",
+    "shelf@mail", "shelf@money", "shelf@files", "shelf@notes", "shelf@lists", "shelf@trips", "shelf-quiet@mail", "shelf-first@files", "shelf-first@trips", "shelf-hidden@money", "shelf-sealed@notes", "shelf-done@lists", "shelf-away@trips", "shelf-half@mail", "shelf-half@trips", "shelf-few@files", "shelf-few@trips",
   ]
   private static let types: [(String, XCUIAccessibilityAuditType)] = [
     ("dynamicType", .dynamicType), ("elementDetection", .elementDetection), ("hitRegion", .hitRegion), ("description", .sufficientElementDescription), ("clipped", .textClipped), ("trait", .trait),

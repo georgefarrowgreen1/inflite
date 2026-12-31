@@ -24,6 +24,8 @@ import UIKit
   var over = false
   /// The page whose own bar is where the corner’s buttons were, so they’re away: Library’s, once it’s read. Its page says so.
   var barred: String?
+  /// What the page has over the menu: Library’s Search and +. PageMenu draws it, and the page says what’s in it (Frame/SidePages.swift).
+  var tools: StageTools?
   /// The thing that was just pressed, for its page to open out of. Taken once.
   @ObservationIgnored var from: Touched?
   /// Where on the screen each thing that opens a page is, by where it goes, for that page to close into.
@@ -37,18 +39,11 @@ import UIKit
   var toTop = 0
 
   /// They’ve scrolled this far, and last turned round there: the menu draws in on the way down and comes back on the way up. What’s given
-  /// back is where to count from next.
+  /// back is where to count from next. Where Search and + are over it they’re soon in the way of what’s read, so it draws in at the first of it.
   func reads(to now: Double, since: Double) -> Double {
-    let far = now - since
-    if now < 40 || far < -36 {
-      if tucked { tucked = false }
-      return now
-    }
-    if far > 48 {
-      if !tucked { tucked = true }
-      return now
-    }
-    return tucked ? max(since, now) : min(since, now)
+    let its = ShelfSpots.reads(to: now, since: since, isTucked: tucked, hasTools: tools != nil)
+    if tucked != its.isTucked { tucked = its.isTucked }
+    return its.since
   }
 
   /// Another page: nothing the last one asked for stays.
@@ -62,6 +57,13 @@ import UIKit
     if hero { hero = false }
     isAtTop = true
   }
+}
+
+/// Library’s own two, over the menu’s right end: `at` is the page they’re for, `search` where looking is, and `add` a menu of what can be added, this page’s own first.
+struct StageTools: Equatable {
+  var at: String
+  var search: Act
+  var add: Act
 }
 
 extension EnvironmentValues {
@@ -87,7 +89,7 @@ extension EnvironmentValues {
   @Entry var arrows: Bool = false
   /// The one that stands out is its colour and nothing else, with no rim and no glow: on Fitness’s seven, where nothing shines but glass.
   @Entry var actsAreFlat: Bool = false
-  /// Whether the picture this is in has drawn itself in. Anywhere but on the page Fitness has just opened on it has (`.fitsDraws`).
+  /// Whether the picture this is in has drawn itself in. Anywhere but on the page Fitness or Library has just opened on it has (`.fitsDraws`).
   @Entry var fitsDrawn: Bool = true
 }
 

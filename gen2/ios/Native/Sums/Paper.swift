@@ -611,7 +611,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case ride(OutPart)
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
-    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore)
+    case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore), fits(FitsMore), shelf(ShelfMore)
     case mind(MindPart)
   }
   let id: String
@@ -630,6 +630,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case .card(let p): return p.parts.contains(where: \.hasMore)
     case .kit(.garage(let p)): return p.bikes.contains { $0.parts.contains(where: \.hasMore) }
     case .fits(let p): return (p.now + p.parts).contains(where: \.hasMore)
+    case .shelf(let p): return p.now.contains(where: \.hasMore)
     default: return false
     }
   }
@@ -712,6 +713,7 @@ struct Part: Decodable, Equatable, Identifiable {
       if let p = try FrontMore.read(kind, from: decoder) { return .front(p) }
       if let p = try RoomMore.read(kind, from: decoder) { return .room(p) }
       if let p = try FitsMore.read(kind, from: decoder) { return .fits(p) }
+      if let p = try ShelfMore.read(kind, from: decoder) { return .shelf(p) }
       return .other
     }
   }

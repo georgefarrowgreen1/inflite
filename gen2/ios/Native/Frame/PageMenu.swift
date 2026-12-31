@@ -2,9 +2,12 @@ import SwiftUI
 
 /// The four places and Ask, floating at the foot. A finger slides along them, and they’re gone to where it’s lifted. While they read down a page
 /// it draws in to one round button; it comes back as they scroll up, or when it’s pressed. On an answer of Ask’s the same piece of glass says what it’s
-/// doing or puts it back, and while the orb’s held it shows their voice. The orb never moves.
+/// doing or puts it back, and while the orb’s held it shows their voice. The orb never moves. A page may have two of its own over its right end, Search and +
+/// (`stage.tools`: Library’s), which move into the room it leaves as it draws in.
 struct PageMenu: View {
   let path: String
+  /// The phone’s on its side, with room for those two right of the orb.
+  var isAside = false
   @Environment(Native.self) private var native
   @Environment(Stage.self) private var stage
   @Environment(\.accessibilityReduceMotion) private var still
@@ -18,6 +21,8 @@ struct PageMenu: View {
   @State private var over: Int?
   @State private var slid: CGFloat = 0
   @State private var window = CGSize(width: 390, height: 844)
+  /// From one side of it to the other, orb and all.
+  @State private var all: CGFloat = 350
   /// (the phone can take a finger away, to go home: then nothing says that it ended)
   @GestureState private var slides = false
 
@@ -56,6 +61,14 @@ struct PageMenu: View {
   /// The glass is one round button: the place they’re at while they read, or what puts an answer back.
   private var isSmall: Bool { foot == .places ? isTucked : MindFoot.isSmall(foot, keeps: keep != nil) }
 
+  /// Search and +, where this is the page they’re for.
+  private var tools: StageTools? { stage.tools.flatMap { $0.at == path ? $0 : nil } }
+  /// (they’re away while something’s said in passing, which stands just where they do; but never from somebody who’d have to find them again)
+  private var pair: ShelfSpots.Place {
+    ShelfSpots.place(
+      isThere: tools != nil && foot == .places && !hears, isTucked: isSmall, isAside: isAside, isSaid: native.said != nil && native.over == nil, stays: spoken || switched || type.isAccessibilitySize)
+  }
+
   private func go(_ href: String) {
     if isSmall {
       withAnimation(still ? nil : Animation.menu) { stage.tucked = false }
@@ -63,21 +76,28 @@ struct PageMenu: View {
   }
 
   var body: some View {
+    let pair = pair, beside = pair == .beside ? CGFloat(ShelfSpots.wide + ShelfSpots.gap) : 0
     GlassTogether(spacing: 8) {
-      HStack(spacing: 10) {
-        slot
-        if let keep { MindKeeps(keep: keep).transition(still ? .opacity : .scale(scale: 0.5, anchor: .leading).combined(with: .opacity)) } else if isSmall { Spacer(minLength: 0) }
-        orb
+      ZStack(alignment: .bottomTrailing) {
+        HStack(spacing: 10) {
+          slot
+          if let keep { MindKeeps(keep: keep).transition(still ? .opacity : .scale(scale: 0.5, anchor: .leading).combined(with: .opacity)) } else if isSmall { Spacer(minLength: 0) }
+          orb
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { all = $0 }
+        .padding(.horizontal, beside)
+        if let tools, pair != .gone { MenuPair(tools: tools, place: pair, menu: all) }
       }
     }
     .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: isSmall)
+    .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: pair)
     .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: foot)
     .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: keep)
     // (the page is dark behind it while it listens)
     .environment(\.colorScheme, hears ? .dark : scheme)
     // (as in Apple’s own bars, it stays the size it is and shows itself large when it’s held)
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    .frame(maxWidth: 460)
+    .frame(maxWidth: CGFloat(ShelfSpots.menu) + beside * 2)
     .padding(.horizontal, 20)
     .sensoryFeedback(.selection, trigger: over ?? at)
     .modifier(MindFelt())
@@ -185,6 +205,80 @@ struct PageMenu: View {
   }
 
   private var orb: some View { MenuOrb(path: path, busy: mind?.pill.busy == true) }
+}
+
+/// Search and +, in one piece of glass: over the menu’s right end, 10 from it; in the room between the place and the orb once it’s drawn in, where Search has its name; or right of the orb. It’s all one
+/// thing that moves. (No wrapper of the app’s has Apple’s own way of one piece of glass becoming another, so it’s moved and made wider as anything is; and they’re near enough to run together on the way)
+private struct MenuPair: View {
+  let tools: StageTools
+  let place: ShelfSpots.Place
+  /// How wide the menu is.
+  let menu: CGFloat
+  @Environment(Native.self) private var native
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private var isIn: Bool { place == .within }
+  private var tall: CGFloat { isIn ? Room.menu : CGFloat(ShelfSpots.tall) }
+  private var wide: CGFloat { CGFloat(isIn ? ShelfSpots.within(Double(menu)) : ShelfSpots.wide) }
+  private var its: (lead: Double, gap: Double, add: Double) { ShelfSpots.inside(Double(wide)) }
+  private var under: CGFloat { place == .over ? Room.menu + CGFloat(ShelfSpots.gap) : place == .beside ? (Room.menu - CGFloat(ShelfSpots.tall)) / 2 : 0 }
+
+  var body: some View {
+    HStack(spacing: 0) {
+      search
+      Rectangle().fill(Ink.line).frame(width: 1, height: 22).accessibilityHidden(true)
+      add
+    }
+    .frame(width: wide, height: tall)
+    .clipShape(Capsule())
+    .glass(tall / 2, live: true)
+    // (kept clear of the menu by what’s round it, so that all of it is inside what holds the glass together)
+    .padding(.bottom, under)
+    .padding(.trailing, isIn ? Room.menu + CGFloat(ShelfSpots.gap) : 0)
+    // (with less motion it isn’t slid there: one fades as the other comes)
+    .id(still ? place : .over)
+    .transition(still ? .opacity : .scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))
+  }
+
+  private var search: some View {
+    Button { native.press(tools.search) } label: {
+      HStack(spacing: isIn ? CGFloat(its.gap) : 10) {
+        Image(systemName: Glyph.symbol(tools.search.glyph ?? "search")).font(.system(size: 19, weight: .semibold)).frame(width: 22)
+        if isIn { Text(tools.search.label).font(.system(size: 17, weight: .semibold)).tracking(-0.2).lineLimit(1).fixedSize().transition(.opacity) }
+      }
+      .padding(.leading, isIn ? CGFloat(its.lead) : 5)
+      .foregroundStyle(Ink.main)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isIn ? .leading : .center)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(Pressing())
+    .grows(tools.search.href, corner: tall / 2)
+    .accessibilityLabel(tools.search.label)
+    .accessibilityShowsLargeContentViewer { Label(tools.search.label, systemImage: Glyph.symbol(tools.search.glyph ?? "search")) }
+  }
+
+  /// What this page is of comes first, nearest the finger, and the rest after a line.
+  private var add: some View {
+    let acts = tools.add.acts ?? [], own = ShelfSpots.own(acts.map(\.id))
+    return Menu {
+      items(Array(acts.prefix(own)))
+      if own > 0 { Divider() }
+      items(Array(acts.dropFirst(own)))
+    } label: {
+      Image(systemName: Glyph.symbol(tools.add.glyph ?? "plus"))
+        .font(.system(size: 20, weight: .semibold))
+        .foregroundStyle(Ink.main)
+        .padding(.trailing, isIn ? 0 : 5)
+        .frame(width: isIn ? CGFloat(its.add) : (wide - 1) / 2, height: tall)
+        .contentShape(Rectangle())
+    }
+    .menuOrder(.priority)
+    .accessibilityLabel(tools.add.label)
+    .accessibilityShowsLargeContentViewer { Label(tools.add.label, systemImage: Glyph.symbol(tools.add.glyph ?? "plus")) }
+  }
+  private func items(_ acts: [Act]) -> some View {
+    ForEach(acts) { act in Button { native.press(act) } label: { MenuWords(act: act) }.disabled(act.off == true) }
+  }
 }
 
 /// Ask, wherever they are. Pressed, it opens Ask; held, it listens for as long as it’s held. On Ask, where it’s open already, a press begins to listen and the next one asks.

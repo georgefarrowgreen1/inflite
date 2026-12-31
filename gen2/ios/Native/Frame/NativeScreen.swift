@@ -171,6 +171,9 @@ private struct GalleryScreen: View {
       if paper.at == NativePaths.over { native.at("/library") } else { native.at(paper.at) }
       native.take(paper)
       for other in Gallery.others { native.take(other) }
+      #if DEBUG
+        for paper in [paper] + Gallery.others { for its in Gallery.pictures(paper) { native.take(picture: its.data, its.key) } }
+      #endif
       isReady = true
     }
     #if DEBUG

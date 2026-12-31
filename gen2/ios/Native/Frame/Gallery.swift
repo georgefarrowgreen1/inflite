@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 
 /// `-IFGallery <name>`: one made-up page, drawn as it would be, with no web page and nobody signed in. `all` has one of each, to go
 /// about in, starting at Today: what’s pressed is only written down, for Touches/ to read. A Debug build only.
@@ -13,7 +14,7 @@ enum Gallery {
     /// The rest, where there’s more than one.
     @MainActor static let others: [Paper] = {
       guard UserDefaults.standard.string(forKey: "IFGallery") == "all" else { return [] }
-      let names = ["day", "week", "month", "plan", "weather", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "library-front", "library-quiet", "note", "trip", "ask", "mail", "letter", "money", "settings", "astra", "astra-ride", "read-notices",
+      let names = ["day", "week", "month", "plan", "weather", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "library-front", "library-quiet", "shelf-quiet", "note", "trip", "ask", "mail", "letter", "money", "settings", "astra", "astra-ride", "read-notices",
         "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "friends", "planner",
         "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look"]
       return names.map { read($0) }
@@ -26,6 +27,36 @@ enum Gallery {
       do {
         return try JSONDecoder().decode(Paper.self, from: data)
       } catch { fatalError("paper-\(name).json isn’t a Paper: \(error)") }
+    }
+
+    /// The pictures the made-up files are of (`made:lake`, `made:above`), which the web page would have sent: a lake and its hills in the evening, and by day. Drawn, so nobody’s own are in here.
+    @MainActor static func pictures(_ paper: Paper) -> [(key: String, data: Data)] {
+      guard paper.shelfIds.contains(.files) else { return [] }
+      let all: [(String, [UInt32], UInt32, UInt32)] = [("made:lake", [0x5a6fa8, 0xf2b58a, 0xf6d9a8], 0x4a4f78, 0x2f3558), ("made:above", [0x7fb4dc, 0xcfe6f2, 0xeef4ee], 0x6f9a7c, 0x3f6b52)]
+      return all.compactMap { key, sky, far, near in view(sky, far, near).map { (key, $0) } }
+    }
+    private static func view(_ sky: [UInt32], _ far: UInt32, _ near: UInt32) -> Data? {
+      func ink(_ h: UInt32) -> UIColor { UIColor(red: CGFloat((h >> 16) & 0xff) / 255, green: CGFloat((h >> 8) & 0xff) / 255, blue: CGFloat(h & 0xff) / 255, alpha: 1) }
+      let size = CGSize(width: 390, height: 520), format = UIGraphicsImageRendererFormat()
+      format.scale = 2
+      let image = UIGraphicsImageRenderer(size: size, format: format).image { its in
+        let paint = its.cgContext
+        if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: sky.map { ink($0).cgColor } as CFArray, locations: [0, 0.6, 1]) {
+          paint.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 300), options: [.drawsAfterEndLocation])
+        }
+        for (hue, top, x) in [(far, CGFloat(170), CGFloat(110)), (near, CGFloat(215), CGFloat(300))] {
+          let hill = UIBezierPath()
+          hill.move(to: CGPoint(x: -60, y: 300))
+          hill.addCurve(to: CGPoint(x: x, y: top), controlPoint1: CGPoint(x: x * 0.4, y: 290), controlPoint2: CGPoint(x: x * 0.7, y: top))
+          hill.addCurve(to: CGPoint(x: 460, y: 300), controlPoint1: CGPoint(x: x + 60, y: top), controlPoint2: CGPoint(x: x + 90, y: 290))
+          hill.close()
+          ink(hue).setFill()
+          hill.fill()
+        }
+        ink(sky[0]).withAlphaComponent(0.55).setFill()
+        paint.fill(CGRect(x: 0, y: 300, width: size.width, height: 220))
+      }
+      return image.jpegData(compressionQuality: 0.8)
     }
 
     /// What the web page would have been told.

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { MOST, type Act, type Paper, type Part } from '../src/native/paper.ts';
 import { STUDIO_KINDS } from '../src/native/parts-studio.ts'; import { TRUST_KINDS } from '../src/native/parts-trust.ts'; import { TUNE_KINDS } from '../src/native/parts-tune.ts'; import { FRONT_KINDS } from '../src/native/parts-front.ts'; import { ROOM_KINDS } from '../src/native/parts-rooms.ts';
 import { LETTER_KINDS } from '../src/native/parts-letter.ts'; import { INVEST_KINDS } from '../src/native/parts-invest.ts'; import { KEPT_KINDS } from '../src/native/parts-kept.ts'; import { LATE_KINDS } from '../src/native/parts-late.ts';
-import { FITS_IDS, FITS_KINDS, type FitsLong, type FitsParts } from '../src/native/parts-fits.ts';
+import { FITS_IDS, FITS_KINDS, type FitsLong, type FitsParts } from '../src/native/parts-fits.ts'; import { SHELF_KINDS, type ShelfParts } from '../src/native/parts-shelf.ts';
 import type { MindParts } from '../src/native/parts-mind.ts'; import { LIMITS } from '../src/native/mind-paper.ts';
 import { DONE_KINDS } from '../src/native/parts-done.ts'; import { KIT_KINDS } from '../src/native/parts-kit.ts'; import { PLAN_KINDS } from '../src/native/parts-plan.ts'; import { PLANNER_KINDS } from '../src/native/parts-planner.ts';
 
-const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride', 'input', 'note', 'code', ...PLAN_KINDS, ...DONE_KINDS, ...KIT_KINDS, ...PLANNER_KINDS, ...LETTER_KINDS, ...INVEST_KINDS, ...KEPT_KINDS, ...LATE_KINDS, ...STUDIO_KINDS, ...TRUST_KINDS, ...TUNE_KINDS, ...FRONT_KINDS, ...ROOM_KINDS, ...FITS_KINDS, 'mind'] as string[];
-/** One of Fitness's seven, which has parts of its own inside. */
-const isPage = (x: Part): x is FitsParts => (FITS_KINDS as readonly string[]).includes(x.k), inside = (x: Part): Part[] => isPage(x) ? [...x.now ?? [], ...x.parts ?? []] : [];
+const KINDS = ['list', 'say', 'figures', 'line', 'bars', 'acts', 'choose', 'hours', 'days', 'tiles', 'cards', 'faces', 'field', 'map', 'talk', 'peaks', 'breathe', 'arc', 'month', 'hills', 'blocks', 'beat', 'dots', 'track', 'fold', 'head', 'sky', 'dials', 'lakes', 'ride', 'input', 'note', 'code', ...PLAN_KINDS, ...DONE_KINDS, ...KIT_KINDS, ...PLANNER_KINDS, ...LETTER_KINDS, ...INVEST_KINDS, ...KEPT_KINDS, ...LATE_KINDS, ...STUDIO_KINDS, ...TRUST_KINDS, ...TUNE_KINDS, ...FRONT_KINDS, ...ROOM_KINDS, ...FITS_KINDS, ...SHELF_KINDS, 'mind'] as string[];
+/** One of Fitness's seven or Library's, which has parts of its own inside. */
+const isPage = (x: Part): x is FitsParts | ShelfParts => [...FITS_KINDS as readonly string[], ...SHELF_KINDS].includes(x.k), inside = (x: Part): Part[] => isPage(x) ? [...x.now ?? [], ...'parts' in x ? x.parts ?? [] : []] : [];
 /** (`read`: it's read off the web's own page, which may have anything there is on it) */
 export function isPaper(p: Paper, read = false): void {
   // (what's inside one of its pages is held to the same, and one button stands out on each of those and none beside them)
