@@ -6,7 +6,7 @@
 # type    dynamicType, elementDetection, hitRegion, description, clipped or trait, as Apple has them; or unnamed or wide, which are ours.
 # words   any part of what's written on it, or * for whatever it is.
 #
-# Without a reason it isn't taken, and one that isn't so any more fails, so this can only get shorter by itself. The colours of words are told and never fail:
+# Without a reason it isn't taken, and one that isn't so any more fails, so this can only get shorter by itself. The colours of words aren't looked at:
 # Apple's check can't judge them over glass or a picture.
 #
 # Until the first run's been read, nothing fails. Put right what's real, give the rest a reason here, and take this next line out:

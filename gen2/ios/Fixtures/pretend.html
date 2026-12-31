@@ -3,14 +3,15 @@
      (Touches/PretendTests.swift; `-IFPretend 1`, App/WebScreen.swift). A Debug build only. What it’s heard since it was loaded is on every page it says. -->
 <html lang="en-GB" data-how=""><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>InFlite</title>
 <style>body { font: 17px -apple-system, sans-serif; padding: 120px 24px } button { font: inherit; min-height: 44px }</style>
-<body><h1>The page itself</h1><dialog><p>The sheet itself</p><button>Shut it</button></dialog>
+<body><h1>The page itself</h1><dialog><p>The sheet itself</p><button id="own">Choose here</button><button id="shut">Shut it</button></dialog><input type="file" multiple hidden>
 <script>
 (() => {
-  const how = document.documentElement.dataset.how, heard = [], box = document.querySelector('dialog');
+  const how = document.documentElement.dataset.how, heard = [], box = document.querySelector('dialog'), field = document.querySelector('input');
+  let adding = false, chosen = 'Nothing yet';
   const ask = (what, body) => window.webkit.messageHandlers.inflite.postMessage({ v: 1, do: what, ...body });
   const row = (id, title, more) => ({ id, title, ...more }), to = (id, title, href) => row(id, title, { href });
   const papers = {
-    '/': { title: 'Today, pretending', rows: [row('mark', 'Mark it', { press: 'mark' }), row('sheet', 'Open a sheet', { press: 'sheet' }), row('bad', 'Follow a bad link', { press: 'bad' }), to('week', 'The week', '/week')] },
+    '/': { title: 'Today, pretending', rows: [row('mark', 'Mark it', { press: 'mark' }), row('sheet', 'Open a sheet', { press: 'sheet' }), row('bad', 'Follow a bad link', { press: 'bad' }), row('add', 'Add a file', { press: 'add' }), to('week', 'The week', '/week')] },
     '/week': { title: 'Days to come', up: { href: '/month', label: 'December' }, rows: [row('mon', 'Monday')] },
     '/library': { title: 'Things kept', rows: [to('one', 'Go further in', '/item/itm_1')] },
     '/item/itm_1': { title: 'The first thing', up: { href: '/library', label: 'Library' }, rows: [to('two', 'Go further still', '/item/itm_2')] },
@@ -30,6 +31,10 @@
     await ask('native.paper', { paper: paper(at) });
     if (at !== '/') await ask('native.paper', { paper: paper('/') });
   };
+  // (a sheet the app draws itself, with a file to choose from it)
+  const saysOver = () => ask('native.paper', { paper: { at: '/~over', title: 'Add files', look: 'plain', parts: [{ id: 'chosen', k: 'say', text: chosen }, { id: 'do', k: 'acts', acts: [{ id: 'choose', label: 'Choose files' }] }] } });
+  field.onchange = () => { chosen = `Chosen ${field.files.length}`; saysOver(); };
+  field.oncancel = () => { chosen = 'Thought better of it'; if (adding) saysOver(); };
   const go = (path) => { history.pushState({ from: here() }, '', path); return says(); };
   const does = {
     async sheet() {
@@ -37,9 +42,13 @@
       // (a sheet with a look that no app has: it’s refused, and so this page shows, with the sheet that’s on it)
       try { await ask('native.paper', { paper: { at: '/~over', title: 'A sheet', look: 'unheard-of', parts: [] } }); } catch { await ask('native.none', { path: '/~over' }); }
     },
+    add() { adding = true; return saysOver(); },
+    choose() { field.click(); },
+    close() { adding = false; return ask('native.none', { path: '/~over' }); },
     async bad() { location.href = 'pretend-other-app://open'; },
   };
-  box.querySelector('button').onclick = () => { box.close(); says(); };
+  box.querySelector('#own').onclick = () => field.click();
+  box.querySelector('#shut').onclick = () => { box.close(); says(); };
   addEventListener('popstate', says);
   addEventListener('inflite:native', async ({ detail: d }) => {
     if (d.t === 'go') { heard.push(`go ${d.url}`); if (d.url !== here()) return go(d.url); }

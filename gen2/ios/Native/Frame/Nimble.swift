@@ -64,6 +64,7 @@ import UIKit
       self?.finger = down
       self?.moves()
     }
+    its.touched = { LastPress.touched($0) }
     window.addGestureRecognizer(its)
   }
   /// Something moves now, and will for a moment.

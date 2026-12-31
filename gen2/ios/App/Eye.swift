@@ -96,7 +96,7 @@ struct EyeTaken {
   // MARK: - The camera
 
   /// (asked only now, the first time they want it)
-  private static func mayLook() async throws {
+  static func mayLook() async throws {
     guard AVCaptureDevice.default(for: .video) != nil else { throw BridgeCode.off }
     switch AVCaptureDevice.authorizationStatus(for: .video) {
     case .authorized: return

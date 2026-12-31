@@ -41,7 +41,8 @@ enum WebRules {
   /// Whether they’re told that one was refused: they’d just pressed something, so nothing happening would look broken. `since`: how long ago that was. What a
   /// page does by itself, or in a frame, isn’t anything they asked for, and what it made itself is no use copied.
   static func tells(_ url: URL?, frame: Frame, tapped: Bool, since: TimeInterval) -> Bool {
-    guard frame != .inside, tapped || since >= 0 && since < 1, let scheme = url?.scheme?.lowercased() else { return false }
+    // (as long as a browser takes a page to be answering a press. A busy iPhone can be more than a second over it, and then nothing was said at all)
+    guard frame != .inside, tapped || since >= 0 && since < 5, let scheme = url?.scheme?.lowercased() else { return false }
     return !["about", "blob", "data", "javascript"].contains(scheme)
   }
 

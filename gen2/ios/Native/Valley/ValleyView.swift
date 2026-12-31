@@ -203,6 +203,8 @@ private struct ValleyCanvasView: UIViewRepresentable {
 /// Notices a finger anywhere on the screen, and never takes it from anything.
 final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   var down: (Bool) -> Void = { _ in }
+  /// As one comes down, and as it goes up.
+  var touched: (UITouch) -> Void = { _ in }
 
   init() {
     super.init(target: nil, action: nil)
@@ -211,8 +213,14 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     delaysTouchesEnded = false
     delegate = self
   }
-  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { down(true) }
-  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    if let one = touches.first { touched(one) }
+    down(true)
+  }
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+    if let one = touches.first { touched(one) }
+    lifted(event)
+  }
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
   override func reset() {
     super.reset()

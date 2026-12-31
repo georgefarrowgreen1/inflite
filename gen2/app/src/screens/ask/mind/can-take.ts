@@ -8,12 +8,13 @@ import { soon } from './coach-reads.ts';
 import type { Ctx } from './types.ts';
 import { cutSaid, longestFor, usualOf } from './usual.ts';
 
-const HARD = /\b(?:hard|harder|hardest|intervals?|sprints?|hills?|hilly|climbs?|threshold|tempo|vo ?2(?: ?max)?|max(?:imum)?|efforts?|reps?|repeats?|fast|flat out|all out|race|crit|chaingang|over.?unders?|sweet ?spot|fartlek|test)\b|\d ?[x×] ?\d/i, SOFT = /\b(?:easy|gentle|recovery|steady|social|relaxed|commute|stretch\w*|yoga|pilates)\b/i;
+const HARD = /\b(?:hard|harder|hardest|intervals?|sprints?|hills?|hilly|climbs?|threshold|tempo|vo ?2(?: ?max)?|max(?:imum)?|efforts?|reps?|repeats?|fast|flat out|all out|race|crit|chaingang|over.?unders?|sweet ?spot|fartlek|test|tough|brutal|gruelling|punishing|killer|savage|speed ?work|full gas|track (?:session|night|work)|anaerobic|hiit|crossfit|tabata|kettlebells?)\b|\d ?[x×] ?\d/i, SOFT = /\b(?:easy|gentle|recovery|steady|social|relaxed|commute|stretch\w*|yoga|pilates)\b/i;
 /** A day out that's a thing of its own, as long as it is: it's said to be longer than they're used to, and isn't cut down. */
 const FIXED = /\b(?:race|parkrun|park run|marathon|half|triathlon|sportive|event|club|group|charity|10 ?k|5 ?k)\b/i;
 export const isHard = (title: string): boolean => HARD.test(title) && !SOFT.test(title);
+const WORKOUT = /\b(?:intervals|sprints|hiit|crossfit|tabata|kettlebells?|speed ?work|fartlek|track session|hill (?:reps|repeats)|threshold|training|workout)\b/i;
 /** Something in the diary that's plainly training by its name, though it was put in as an event: "Hill sprints on the bike", and not a race that's watched or one that's entered. */
-export const isTraining = (title: string, sport: string): boolean => sport !== 'other' && isHard(title) && !FIXED.test(title) && !/\b(?:watch\w*|cheer\w*|marshal\w*|volunteer\w*|talk|film|meeting|party|dinner|lunch|drinks|with (?:the )?kids|school|bus|train|shop|test (?:ride|run|drive)|bike fit)\b/i.test(title);
+export const isTraining = (title: string, sport: string): boolean => (sport !== 'other' || WORKOUT.test(title)) && isHard(title) && !FIXED.test(title) && !/\b(?:watch\w*|cheer\w*|marshal\w*|volunteer\w*|talk|film|meeting|party|dinner|lunch|drinks|with (?:the )?kids|school|bus|train|shop|test (?:ride|run|drive)|bike fit)\b/i.test(title);
 export interface Asks { title: string; sport: string; minutes: number; day: string; /** the one it is already, which isn't beside itself */ id?: string }
 export interface Takes { /** not as things are, and why */ stop?: string; minutes: number; /** as hard as it's called, there's a hard one beside it that day: why */ beside?: string; /** two things say that today's an easy one */ ease?: string; notes: string[] }
 export interface Taking { of(s: Asks, also?: readonly Asks[]): Takes; /** minutes of running that are as much as is wise in a week. Undefined: nothing to go by */ runs?: number }

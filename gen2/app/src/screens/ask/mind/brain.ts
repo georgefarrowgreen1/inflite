@@ -14,7 +14,9 @@ export const tokens = (s: string): number => Math.ceil(s.length / 3.4);
 export const fieldTokens = (f: Field): number => 8 + tokens(f.name + f.about) + (f.is === 'choice' ? tokens(f.of.join('","')) : f.is === 'thing' ? f.of.reduce((n, x) => n + fieldTokens(x), 0) : f.is === 'list' ? (f.of ?? []).reduce((n, x) => n + fieldTokens(x), 6) : 0);
 export const lookTokens = (l: Pick<Look, 'name' | 'about' | 'takes'>): number => 14 + tokens(l.name + l.about) + l.takes.reduce((n, f) => n + fieldTokens(f), 0);
 /** The most of any one look-up it's told (types.ts), the longest one's waited for, and the longest all of it may take. */
-export const LOOKING = 20_000; const FOUND = 1200, LONGEST = 60_000;
+export const LOOKING = 20_000; const FOUND = 1200, LONGEST = 110_000, USUAL = 60_000;
+/** One that has something written waits for the writing: a page of it is most of a minute. (ios/App/Mind.swift stops its own clock for a look-up while something's being written, and stops everything at `inAll`.) */
+export const longFor = (name: string): number => /^(?:write_|pack_for|plan_trip|invite_)/.test(name) ? 75_000 : LOOKING;
 
 /** Only what was asked for, as what it was asked for: a look-up never has to wonder about a number that came as words. What isn't there is left out. */
 export function argsFor(takes: readonly Field[], raw: unknown): Args {
@@ -52,11 +54,12 @@ export function brainOver(native: Native, is: { size: 'large' | 'small'; room: n
     const { text, cut } = middled(o.text, Math.max(300, (room - fixed - asideOf(room, looks.length)) * (less ? .55 : 1)) * 3.4); /* (what's in it once it's answered, but for what's looked up and what it says) */ const into = (on: boolean): number => on && more ? more.used + shape + tokens(more.text) : fixed - most + tokens(text), from = room - most - into(true); let left = from;
     const found = async (d: Extract<Heard, { t: 'look' }>) => {
       const l = looks.find((x) => x.name === d.name), give = (text: string) => { left -= tokens(text) + 20; native.ask('mind.found', { id, call: d.call, text }).catch(() => {}); }; if (!l || !o.ctx) return give(NONE); if (left < 150) return give(SPENT); left -= tokens(d.args) + 20;
-      const a = argsFor(l.takes, read(d.args)); o.looking?.(l, a); let f: Found, t: ReturnType<typeof setTimeout> | undefined;
-      try { f = await Promise.race([l.run(a, o.ctx), new Promise<Found>((ok) => { t = setTimeout(() => ok({ text: GONE, facts: [], no: GONE }), LOOKING); })]); } catch { f = { text: GONE, facts: [], no: GONE }; } finally { clearTimeout(t); }
+      const a = argsFor(l.takes, read(d.args)); if (longFor(l.name) > LOOKING) longer(); o.looking?.(l, a); let f: Found, t: ReturnType<typeof setTimeout> | undefined;
+      try { f = await Promise.race([l.run(a, o.ctx), new Promise<Found>((ok) => { t = setTimeout(() => ok({ text: GONE, facts: [], no: GONE }), longFor(l.name)); })]); } catch { f = { text: GONE, facts: [], no: GONE }; } finally { clearTimeout(t); }
       if (o.signal.aborted || !going.has(id)) return; o.looking?.(l, a, f); const text = cutTo(f.text || f.no || 'Nothing was found.', Math.floor(Math.min(FOUND, Math.max(200, left * 3.4 * (less ? .35 : .55))))); had.push(`${l.busy(a)}: ${text}`); give(text);
     };
-    let stopped = () => {}; const stop = new Promise<null>((ok) => { stopped = () => { native.ask('mind.stop', { id }).catch(() => {}); ok(null); }; }), clock = setTimeout(() => stopped(), LONGEST); o.signal.addEventListener('abort', stopped);
+    let stopped = () => {}; const stop = new Promise<null>((ok) => { stopped = () => { native.ask('mind.stop', { id }).catch(() => {}); ok(null); }; }), began = Date.now(); let clock = setTimeout(() => stopped(), o.long ? LONGEST : USUAL);
+    /* (only something long to write is worth so long a wait: asked for, or by a look-up that has it written, from when that's begun) */ const longer = () => { clearTimeout(clock); clock = setTimeout(() => stopped(), Math.max(0, began + LONGEST - Date.now())); }; o.signal.addEventListener('abort', stopped);
     going.set(id, (d) => { if (d.t === 'wrote') { if (!o.signal.aborted) o.live?.(d.text); } else void found(d); }); native.minding.on = hear;
     try {
       const said = await Promise.race([stop, native.ask('mind.run', { id, instructions: o.instructions, text, ...(looks.length ? { looks: looks.map(({ name, about, takes }) => ({ name, about, takes })) } : {}), ...(o.shape ? { shape: o.shape } : {}), ...(o.pic ? { pic: o.pic } : {}), ...(o.loose ? { loose: true as const } : {}), ...(o.talk ? { talk: { id: o.talk.id, ...(more ? { more: more.text } : {}) } } : {}), most, ...(o.live ? { live: true as const } : {}) })]);

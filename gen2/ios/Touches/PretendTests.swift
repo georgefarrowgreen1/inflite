@@ -125,9 +125,67 @@ import XCTest
   func testALinkThatIsRefusedSaysSo() {
     opens(isNew: true)
     press("Follow a bad link")
-    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 30))
+    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 60), "nothing was said, but \(isThere)")
     app.alerts.buttons["OK"].tap()
     sees("Heard press bad")
+  }
+
+  // MARK: - Choosing a file
+
+  /// WebKit’s own menu came up in the corner of the screen, wherever they’d pressed.
+  func testAFileIsChosenFromWhereTheyPressed() {
+    let button = chooses(), choice = app.buttons["from:files"]
+    XCTAssertTrue(choice.waitForExistence(timeout: 60), "nothing to choose from, but \(isThere)")
+    let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'from:'")), rows = (0..<all.count).map { all.element(boundBy: $0).frame }
+    let list = rows.reduce(CGRect.null) { $0.union($1) }, at = CGPoint(x: button.midX, y: button.midY)
+    XCTAssertTrue(app.buttons["from:photos"].exists)
+    XCTAssertTrue(list.minX - 20 <= at.x && at.x <= list.maxX + 20, "it’s to the side: \(list) for \(button)")
+    let away = max(list.minY - at.y, at.y - list.maxY)
+    XCTAssertTrue(away > 0 && away < 90, "it’s over the button, or far from it: \(list) for \(button)")
+    let picture = XCTAttachment(screenshot: app.screenshot())
+    picture.name = "choosing a file"
+    picture.lifetime = .keepAlways
+    add(picture)
+
+    choice.tap()
+    // (Files is another app’s, shown in this one, and on a Mac it’s slow the first time. Looked at before it’s there, the looking runs out of time, and that ends the test)
+    RunLoop.current.run(until: Date().addingTimeInterval(30))
+    let cancel = app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close'}")).firstMatch
+    XCTAssertTrue(cancel.waitForExistence(timeout: Self.long), "Files didn’t open: \(isThere)")
+    cancel.tap()
+    // (and the sheet’s there as it was, to press again)
+    sees("Thought better of it", within: 60)
+    XCTAssertFalse(app.buttons["from:files"].exists)
+    XCTAssertTrue(app.buttons["Choose files"].isHittable)
+  }
+
+  func testPressingElsewhereIsThinkingBetterOfIt() {
+    _ = chooses()
+    XCTAssertTrue(app.buttons["from:files"].waitForExistence(timeout: 60), "nothing to choose from, but \(isThere)")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+    sees("Thought better of it", within: 60)
+    app.buttons["Choose files"].tap()
+    XCTAssertTrue(app.buttons["from:files"].waitForExistence(timeout: 60), "it’s only asked once")
+  }
+
+  func testOnThePageItselfWebKitAsksAsItAlwaysHas() {
+    opens(isNew: true)
+    press("Open a sheet")
+    let own = app.webViews.buttons["Choose here"]
+    XCTAssertTrue(own.waitForExistence(timeout: Self.long), "nothing showed")
+    own.tap()
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose File'")).firstMatch.waitForExistence(timeout: 60), "WebKit’s menu isn’t there, but \(isThere)")
+    XCTAssertFalse(app.buttons["from:files"].exists)
+  }
+
+  /// Presses “Choose files” in the app’s own sheet. Where that is.
+  private func chooses() -> CGRect {
+    opens(isNew: true)
+    press("Add a file")
+    sees("Nothing yet", within: Self.long)
+    let button = app.buttons["Choose files"], at = button.frame
+    button.tap()
+    return at
   }
 
   // MARK: - Coming back
@@ -142,7 +200,11 @@ import XCTest
     XCUIDevice.shared.press(.home)
     RunLoop.current.run(until: Date().addingTimeInterval(3))
     app.terminate()
-    opens()
+    // (the page takes longer to speak than one that’s spoken is given to come, as it does on a slow phone: it’s theirs all the same once it has)
+    opens("late")
+    sees("Back to Library", within: Self.long)
+    RunLoop.current.run(until: Date().addingTimeInterval(8))
+    tells("speaks")
     sees("The first thing", within: Self.long)
     sees("Heard nothing", within: Self.long)
     back.tap()
@@ -192,16 +254,19 @@ import XCTest
       RunLoop.current.run(until: Date().addingTimeInterval(0.15))
     }
   }
-  /// What can be read there, all at one moment: asked for one at a time, some have gone by the time they’re reached, and that ends the test.
-  private var isThere: [String] {
-    guard let all = try? app.snapshot() else { return ["nothing"] }
-    var found: [String] = [], next: [XCUIElementSnapshot] = [all]
-    while !next.isEmpty, found.count < 40 {
-      let one = next.removeFirst()
-      if !one.label.isEmpty { found.append(one.label) }
-      next.append(contentsOf: one.children)
+  /// What can be read there, all at one moment: asked for one at a time, some have gone by the time they’re reached, and that ends the test. Each is said once and in the
+  /// order it’s in, without the menu, which is on every page. What’s on the web page is said after the rest: it shows where the app’s own page doesn’t.
+  private var isThere: String {
+    guard let all = try? app.snapshot() else { return "nothing" }
+    var own: [String] = [], web: [String] = [], next: [(its: XCUIElementSnapshot, isWeb: Bool)] = all.children.reversed().map { ($0, false) }
+    while let (one, isIn) = next.popLast() {
+      let isWeb = isIn || one.elementType == .webView
+      if !isWeb, one.label == "InFlite", one.elementType != .window { continue }
+      let words = one.label.count > 40 ? "\(one.label.prefix(39))…" : one.label
+      if !words.isEmpty { if isWeb { if !web.contains(words) { web.append(words) } } else if !own.contains(words) { own.append(words) } }
+      next.append(contentsOf: one.children.reversed().map { ($0, isWeb) })
     }
-    return found
+    return "\(own.prefix(40)), and on the web page \(web.prefix(20))"
   }
   private func press(_ text: String, line: UInt = #line) {
     let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
