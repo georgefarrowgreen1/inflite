@@ -665,6 +665,8 @@ Each is a yes of its own from the **owner**.
 | 10 | 30 days after that, InFlite 2 without its ways to the older one | A release | Everybody’s things are here |
 | 11 | The older InFlite closed, a piece at a time | Below, “Turning the first generation off” | 10, and a new backup |
 
+**Without the waits, as the owner said on 31 December 2026.** They chose to close the older InFlite now and to delete nothing of it: its Workers, databases, files and secrets all stay. So until the end of 7 January 2027 rows 4 and 7 don’t wait for their days (`OWNER_SAID`), and until the end of 31 January row 9 doesn’t wait for its 30 (`NO_MONTH`, in web’s settings). Everything else still has to be so: nobody’s things may be only in the older one. A copy of its three databases and `BIO_KV` was made that day in the private store `inflite-older-backup`, and each database was put back from it and counted. It’s in the same Cloudflare account and has no files or secrets in it, so it isn’t the backup below, and nothing may be deleted on the strength of it.
+
 `astra` waits for a release of Astra for Mac that doesn’t name the old address, and for `inflite.ai` (5), as it leads to `inflite.ai/astra`, which the older InFlite doesn’t have. It holds nothing else up. When both are so: `node tools/switch.mjs live astra --go --mac-done`. On GitHub, tick the box about Astra for Mac.
 
 ### Weather, by itself
