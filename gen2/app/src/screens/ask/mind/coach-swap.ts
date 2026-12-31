@@ -8,6 +8,7 @@ import { indoors } from '../../fitness/starts.ts';
 import { outThen } from '../../fitness/week.ts';
 import { clockOf as clockFrom, minutesOf, taken, type DayView, type Forecast, type Step } from '../records.ts';
 import { helpFirst } from './coach-care.ts';
+import { NOT_BEST, wellnessNow } from './well.ts';
 import { stopped } from './coach-life.ts';
 import { freeOn, hardDay } from './coach-ride.ts';
 import { saidToThem, signsOf } from './coach-session.ts';
@@ -56,7 +57,7 @@ export const swap_days: Look = {
     const help = helpFirst(c); if (help) return help; const on = carried(c, 'swap_days', asked), k = clockOf(c), { today, zone } = k, x = dayIn(wordIn(on.args, 'day'), k) ?? today, y = dayIn(wordIn(on.args, 'with'), k) ?? addDays(x, 1), [a, b] = x < y ? [x, y] : [y, x]; if (a < today || a === b) return told(['Those aren’t two days to come. Ask which two they mean.']);
     const two = await readTwo(c, a, b); if (!two) return told([HERE], { no: HERE }); const theirs = on.args['asked'] === true || on.args['asked'] === 'true', line = (s: Session | null, d: string) => `${dayName(d, today)}: ${s ? `${named(s.workout.name)}, ${sizeOf(s.is, s.sport)}, ${s.is.hard ? 'hard' : 'easy'}${s.starts ? `, at ${timeAt(zone, s.starts)}` : ''}` : 'rest'}.`; let w = swapOf(two);
     // (they may want it for reasons of their own: then it only has to be able to be done)
-    if (theirs && w.not === 'Nothing says they’d be better the other way round.') w = { why: [], moves: movesOf(two) }; if (w.not || !w.moves.length) return told([line(two.on, a), line(two.next, b), `Don’t swap them. ${w.not ?? ''}`]);
+    if (theirs && w.not === 'Nothing says they’d be better the other way round.') w = { why: [], moves: movesOf(two) }; const how = !w.not && two.next?.is.hard && !two.on?.is.hard ? wellnessNow(c) : 'no'; if (how !== 'no') w = { why: [], moves: [], not: `${NOT_BEST[how]}, so nothing hard comes to ${inDay(a, today).replace(/^on /, '')}.` }; if (w.not || !w.moves.length) return told([line(two.on, a), line(two.next, b), `Don’t swap them. ${w.not ?? ''}`]);
     const steps: Step[] = w.moves.map((m, i) => ({ id: `${on.key}-${i}`, do: 'move-session', target: m.s.id, say: `Move “${named(m.s.workout.name)}” to ${inDay(m.to, today)} at ${m.at}`, args: { starts: instantOn(zone, m.to, m.at) } })), picture = { p: 'swap' as const, a: sideOf(two.next, dayName(a, today), true), b: sideOf(two.on, dayName(b, today)), says: `${dayName(a, today)} would be ${two.next ? named(two.next.workout.name) : 'a rest'}, and ${inDay(b, today)} ${two.on ? named(two.on.workout.name) : 'a rest'}.` };
     const change = waiting(c, on, { steps, picture, keep: 'Swap them', day: a, notes: [], blocks: w.why.length ? [{ id: `${on.key}-found`, b: 'finds', items: w.why }] : [] });
     return told([line(two.on, a), line(two.next, b), ...(w.why.length ? ['They’d be better the other way round:'] : []), ...w.why.map((f) => `${f.title}${f.detail ? `. ${f.detail}` : ''}.`), ...w.moves.map((m) => `${named(m.s.workout.name)} would be ${inDay(m.to, today)} at ${m.at}, ${lengthName(m.s.is.minutes)}.`), 'It waits for their yes.'], { finds: w.why, picture, change });

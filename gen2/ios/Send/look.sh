@@ -24,7 +24,8 @@ presser() {
   local its="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
   codesign --force --deep --sign - "$its" 2>&1 | tail -1; xcrun simctl install "$phone" "$its" || echo "what presses the app wouldn't go on"
 }
-pressed() { tests "$@" || { grep -q "Failed to install or launch" "$out/$1.log" && { sleep 20; tests "$@"; }; }; }
+# (nor is it a fault of ours when what presses the app never got as far as its first test: Apple's own wait for it to start ran out)
+pressed() { tests "$@" || { { grep -q "Failed to install or launch" "$out/$1.log" || ! grep -q "Test Case" "$out/$1.log"; } && { echo "None of it began: once more"; sleep 20; tests "$@"; }; }; }
 if [ "${1:-}" = ease ]; then
   presser
   pressed ease-list InFliteTouches/EaseTests/testWhatsKnownIsKnownWhereItsSaid && pressed ease-list InFliteTouches/EaseTests/testTheListIsRight || bad=1
