@@ -43,8 +43,18 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 presser; pressed touches InFliteTouches InFliteTouches/EaseTests || bad=1
 }
 }
+# Why the app stopped, whenever it did. (One that kept iOS waiting for too long is ended by it, and says so in what it was ended for)
+crashes() {
+sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
+import json,sys
+_,body=open(sys.argv[1]).read().split("\n",1); d=json.loads(body); t=d["threads"][d.get("faultingThread",0)]
+print("CRASH",sys.argv[1].split("/")[-1],d.get("procLaunch"),d.get("exception",{}).get("type"),str(d.get("termination",{}).get("indicator")),str(d.get("asi",""))[:400])
+for x in t["frames"][:22]: print("CRASH   ",d["usedImages"][x["imageIndex"]].get("name"),str(x.get("symbol",x.get("imageOffset")))[:200],x.get("sourceFile",""),x.get("sourceLine",""))
+P
+done
+}
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
-[[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; exit $bad; }
+[[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; [ $bad = 0 ] || crashes; exit $bad; }
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 [ -n "$quick" ] || {
@@ -107,13 +117,7 @@ for name in today people chat money astra astra-ride weather sign-in ride-on rid
 done
 }
 # Why anything stopped, and small copies of the pictures, in the log itself: every page here is made up, and not everyone who builds this can fetch an artifact
-sleep 3; for f in ~/Library/Logs/DiagnosticReports/InFlite*.ips; do [ -f "$f" ] && cp "$f" "$out/" && python3 - "$f" <<'P'
-import json,sys
-_,body=open(sys.argv[1]).read().split("\n",1); d=json.loads(body); t=d["threads"][d.get("faultingThread",0)]
-print("CRASH",sys.argv[1].split("/")[-1],d.get("procLaunch"),d.get("exception",{}).get("type"),str(d.get("termination",{}).get("indicator")),str(d.get("asi",""))[:400])
-for x in t["frames"][:22]: print("CRASH   ",d["usedImages"][x["imageIndex"]].get("name"),str(x.get("symbol",x.get("imageOffset")))[:200],x.get("sourceFile",""),x.get("sourceLine",""))
-P
-done
+crashes
 for f in "$out"/*.jpg; do [ -f "$f" ] && small "$f" "$(basename "$f")" 390; done
 # (the widgets have names of their own: Tests/WidgetPictures.swift)
 for f in "$out"/valley/*.png; do [ -f "$f" ] || continue; n=$(basename "$f" .png); case $n in widget-*) ;; *) n="valley-$n";; esac; small "$f" "$n.jpg" 390; done
