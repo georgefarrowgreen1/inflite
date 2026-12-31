@@ -19,6 +19,7 @@ import { connected, inviteCode, kindOfWay, left, whoseSaid } from '../parts/gett
 import { hellos, hourAt } from '../parts/hellos.ts';
 import { inApp } from '../parts/in-app.ts';
 import { keyBox } from '../parts/key-box.ts';
+import { mustTouch } from '../parts/must-touch.ts';
 import { lakeOf, lightOf } from '../parts/lake.ts';
 import { Invited, type Landing } from '../parts/invited.tsx';
 import { useFirstly } from '../native/first.ts';
@@ -148,11 +149,13 @@ function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart
   const lead = wanted.startsWith('/qr/') ? 'Sign in here first. Then you can let the other device in.' : wanted.startsWith('/apps/') || wanted.startsWith('/ask/more/') ? 'Sign in first. Then you can choose what the app may do.' : invited ? 'Sign in first. Then you can use your invitation.' : 'Your face, your fingerprint or your device’s PIN signs you in.';
   // (the iPhone app draws this page itself: ../native/way-in.ts. The same words, and the same things pressed)
   useEffect(() => {
-    if (!inApp() || ALONE) return; if (Rebuilt) { said.value = null; return; } const { now, zone } = nowHere(), off = doing.busy ? { off: true } : {}, opens = Rebuilt === undefined;
+    if (!inApp() || ALONE || mustTouch()) return; if (Rebuilt) { said.value = null; return; } const { now, zone } = nowHere(), off = doing.busy ? { off: true } : {}, opens = Rebuilt === undefined;
     said.value = { does: { in: enter, phone: () => way.to('phone'), older: carryOn }, paper: wayInPaper({ hello: lines, lead, busy: opens || !!doing.busy, scene: sceneIn(now, zone), links: opens ? [] : [{ id: 'stuck', label: 'I can’t get in', href: '/recover' }, { id: 'join', label: invited ? 'Back to your invitation' : 'I have an invitation', href: '/join' }],
       notes: opens ? [] : [wanted.startsWith('/?share=') && 'What you shared wasn’t kept. Sign in, then share it again.', known && `You’re signed in to the older InFlite as ${known}, so you can carry on from there.`, !can && 'This phone can’t use passkeys here. Use a device that’s signed in.', bad?.message, !online.value && 'Signing in needs a connection.'],
       acts: opens ? [] : [can && { id: 'in', label: doing.busy === 'yes' ? 'Signing in' : 'Sign in with a passkey', glyph: 'key', ...(known ? {} : { kind: 'go' }), ...off }, { id: 'phone', label: 'Use another device', glyph: 'computer', ...(can || known ? {} : { kind: 'go' }), ...off }, !there?.shut && { id: 'older', label: doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite', glyph: 'clock', ...(known ? { kind: 'go' } : {}), ...off }] }) };
   });
+  // (this page itself is what's pressed there: the app's own is there only long enough to say what the lake behind it is like)
+  useEffect(() => { if (!inApp() || ALONE || Rebuilt || !mustTouch()) return; const { now, zone } = nowHere(); said.value = { does: {}, paper: wayInPaper({ hello: lines, lead, notes: [], acts: [], links: [], busy: true, scene: sceneIn(now, zone) }) }; const t = setTimeout(() => { said.value = null; }, 60); return () => clearTimeout(t); }, [Rebuilt]);
   useEffect(() => () => { said.value = null; }, []);
   if (Rebuilt === undefined) return <Opening />; if (Rebuilt && found.value) { const way = passkey('Continue with a passkey') || phone; return <Rebuilt can={can} known={known} hello={hello} actions={known ? onward : way} next={again && carry || undefined} last={<>{known && <Button kind="plain" disabled={!!doing.busy} onClick={() => { doing.clear(); other(true); }}>Not you?</Button>}{stuck}</>}>{wrong}</Rebuilt>; }
   return <Page orb front hello={hello} title="Sign in to InFlite" lead={lead}
