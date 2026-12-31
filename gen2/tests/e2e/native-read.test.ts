@@ -13,7 +13,7 @@ before(async () => { s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u)
 let visits = 0; beforeEach(async () => { await c.maya.device.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `203.0.113.${++visits}` }); });
 after(async () => { await b?.close(); await s?.stop(); });
 const go = async (to: string) => { await p.goto(to); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); };
-const all = (ps: Part[]): Part[] => ps.flatMap((x) => [x, ...('parts' in x ? all(x.parts) : [])]), rows = (x: Paper): Row[] => all(x.parts).flatMap((q) => q.k === 'list' ? q.rows : []), acts = (x: Paper): Act[] => [...x.acts ?? [], ...all(x.parts).flatMap((q) => 'acts' in q ? q.acts ?? [] : [])];
+const all = (ps: Part[]): Part[] => ps.flatMap((x) => [x, ...('parts' in x ? all(x.parts ?? []) : [])]), rows = (x: Paper): Row[] => all(x.parts).flatMap((q) => q.k === 'list' ? q.rows : []), acts = (x: Paper): Act[] => [...x.acts ?? [], ...all(x.parts).flatMap((q) => 'acts' in q ? q.acts ?? [] : [])];
 /** What's said there, once it's what's wanted and has stopped changing. */
 async function paper(path: string, is: (x: Paper) => boolean = () => true): Promise<Paper> { let was = ''; for (let i = 0; i < 80; i++) { const now = await p.evaluate((at) => JSON.stringify(pretend.papers[at] ?? null), path), x = JSON.parse(now) as Paper | null; if (x && !x.waiting && now === was && is(x)) return x; was = now; await p.waitForTimeout(150); } throw new Error(`Nothing like that at ${path}: ${was.slice(0, 1500)}`); }
 const press = (at: string, id: string, value?: string) => p.evaluate(([at, id, value]) => pretend.says({ t: 'press', at, id, ...(value === undefined ? {} : { value }) }), [at, id, value] as const);

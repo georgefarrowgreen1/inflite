@@ -1,0 +1,308 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "all",
+   "k": "fitsAll",
+   "label": "All",
+   "says": "All, your training starts here",
+   "got": {
+    "title": "Your training starts here",
+    "text": "Any of these is enough to begin with."
+   },
+   "now": [
+    {
+     "id": "begin",
+     "k": "list",
+     "rows": [
+      {
+       "id": "bring",
+       "title": "Bring in what you’ve done",
+       "detail": "From a watch or an app you use, or files you have",
+       "glyph": "next",
+       "href": "/fitness/sources"
+      },
+      {
+       "id": "plan",
+       "title": "Say when you can train",
+       "detail": "InFlite makes a plan that fits your week, and changes it as you go",
+       "glyph": "next",
+       "href": "/fitness/plan/new"
+      },
+      {
+       "id": "record",
+       "title": "Record one now",
+       "detail": "With this phone or computer, and any sensors you have",
+       "glyph": "next",
+       "href": "/fitness/record"
+      }
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "id": "to",
+     "k": "list",
+     "title": "More",
+     "rows": [
+      {
+       "id": "season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      },
+      {
+       "id": "routes",
+       "title": "Routes",
+       "glyph": "route",
+       "href": "/fitness/routes"
+      },
+      {
+       "id": "astra",
+       "title": "Astra",
+       "detail": "Ride indoors",
+       "glyph": "astra",
+       "href": "/astra"
+      },
+      {
+       "id": "progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "friends",
+       "title": "Friends",
+       "detail": "Ride together",
+       "glyph": "people",
+       "href": "/fitness/friends"
+      },
+      {
+       "id": "bikes",
+       "title": "Your bikes",
+       "detail": "And your shoes",
+       "glyph": "bike",
+       "href": "/fitness/gear"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "k": "list",
+     "title": "You",
+     "rows": [
+      {
+       "id": "ill",
+       "title": "I’m ill",
+       "glyph": "ill",
+       "press": "ill"
+      },
+      {
+       "id": "hurt",
+       "title": "Something hurts",
+       "glyph": "plaster",
+       "press": "hurt"
+      },
+      {
+       "id": "ride",
+       "title": "Go for a ride",
+       "glyph": "bike",
+       "href": "/fitness/ride"
+      },
+      {
+       "id": "heart",
+       "title": "Your heart",
+       "glyph": "heart",
+       "href": "/fitness/heart"
+      },
+      {
+       "id": "numbers",
+       "title": "You and your numbers",
+       "glyph": "gauge",
+       "href": "/fitness/you"
+      },
+      {
+       "id": "sources",
+       "title": "Where it comes from",
+       "glyph": "link",
+       "href": "/fitness/sources"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ready",
+   "k": "fitsReady",
+   "label": "Ready",
+   "says": "Ready, not known yet",
+   "none": {
+    "title": "How are you today?",
+    "text": "Say how you are, and InFlite can say how ready you are."
+   },
+   "now": [
+    {
+     "id": "sleep",
+     "k": "choose",
+     "label": "Sleep",
+     "items": [
+      {
+       "id": "0",
+       "label": "Poor"
+      },
+      {
+       "id": "1",
+       "label": "Fine"
+      },
+      {
+       "id": "2",
+       "label": "Good"
+      }
+     ],
+     "on": ""
+    },
+    {
+     "id": "legs",
+     "k": "choose",
+     "label": "Legs",
+     "items": [
+      {
+       "id": "0",
+       "label": "Poor"
+      },
+      {
+       "id": "1",
+       "label": "Fine"
+      },
+      {
+       "id": "2",
+       "label": "Good"
+      }
+     ],
+     "on": ""
+    },
+    {
+     "id": "mood",
+     "k": "choose",
+     "label": "Mood",
+     "items": [
+      {
+       "id": "0",
+       "label": "Poor"
+      },
+      {
+       "id": "1",
+       "label": "Fine"
+      },
+      {
+       "id": "2",
+       "label": "Good"
+      }
+     ],
+     "on": ""
+    },
+    {
+     "id": "told",
+     "k": "acts",
+     "acts": [
+      {
+       "id": "save",
+       "label": "Save",
+       "off": true
+      },
+      {
+       "id": "later",
+       "label": "Not today"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "week",
+   "k": "fitsWeek",
+   "label": "Week",
+   "says": "Week, nothing yet",
+   "none": {
+    "title": "Nothing this week yet",
+    "text": "A plan fits what you do to the days you have.",
+    "acts": [
+     {
+      "id": "week:plan",
+      "label": "Make a plan",
+      "kind": "go",
+      "href": "/fitness/plan/new"
+     }
+    ]
+   }
+  },
+  {
+   "id": "shape",
+   "k": "fitsShape",
+   "label": "Shape",
+   "says": "Shape, not known yet",
+   "none": {
+    "title": "Not enough to go on yet",
+    "text": "It’s here once there’s a little more to go by."
+   }
+  },
+  {
+   "id": "power",
+   "k": "fitsPower",
+   "label": "Power",
+   "says": "Power, not known yet",
+   "none": {
+    "title": "Nothing to go on yet",
+    "text": "This needs a power meter, or a few runs."
+   }
+  },
+  {
+   "id": "race",
+   "k": "fitsRace",
+   "label": "Race",
+   "says": "Race, no race yet",
+   "none": {
+    "title": "No race yet",
+    "text": "Make a plan, and your weeks are here. Add a race, and it builds to that.",
+    "acts": [
+     {
+      "id": "race:plan",
+      "label": "Make a plan",
+      "kind": "go",
+      "href": "/fitness/plan/new"
+     },
+     {
+      "id": "race:add",
+      "label": "Add a race",
+      "href": "/fitness/races"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ride",
+   "k": "fitsRide",
+   "label": "Ride",
+   "says": "Ride, nothing yet",
+   "none": {
+    "title": "Go for a ride",
+    "text": "Its shape, its hills and how hard it was are here afterwards.",
+    "acts": [
+     {
+      "id": "ride:record",
+      "label": "Record it",
+      "kind": "go",
+      "href": "/fitness/record"
+     },
+     {
+      "id": "ride:bring",
+      "label": "Bring in what you’ve done",
+      "href": "/fitness/sources"
+     }
+    ]
+   }
+  }
+ ]
+}

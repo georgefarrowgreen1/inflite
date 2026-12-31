@@ -85,6 +85,10 @@ extension EnvironmentValues {
   @Entry var overSky: Bool = false
   /// Rows that open something end in a small arrow, where there’s nothing else at their end.
   @Entry var arrows: Bool = false
+  /// The one that stands out is its colour and nothing else, with no rim and no glow: on Fitness’s seven, where nothing shines but glass.
+  @Entry var actsAreFlat: Bool = false
+  /// Whether the picture this is in has drawn itself in. Anywhere but on the page Fitness has just opened on it has (`.fitsDraws`).
+  @Entry var fitsDrawn: Bool = true
 }
 
 /// The colour of words and lines, by whether what’s behind them is light or dark. (`colorScheme` is the page’s own: over the

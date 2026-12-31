@@ -7,6 +7,12 @@ import XCTest
   private static let large = [
     "today", "week", "month", "plan", "people", "person", "chat", "mail", "letter", "library-front", "note", "trip", "file", "money", "held", "settings", "weather", "fitness-front", "season", "heart",
     "route", "activity", "workout", "race", "ride-on", "mind-day", "read-add", "sign-in",
+    "fits", "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride",
+  ]
+  /// Pages inside a page, each looked at as one of its own: Fitness’s seven, which open at All. The paper, and then where in it. And those that are laid out in another way with
+  /// something not known.
+  private static let within = [
+    "fits@ready", "fits@week", "fits@shape", "fits@power", "fits@race", "fits@ride", "fits-noheart@ready", "fits-nopower@power", "fits-noplan@shape", "fits-noplan@race", "fits-half@week",
   ]
   private static let types: [(String, XCUIAccessibilityAuditType)] = [
     ("dynamicType", .dynamicType), ("elementDetection", .elementDetection), ("hitRegion", .hitRegion), ("description", .sufficientElementDescription), ("clipped", .textClipped), ("trait", .trait),
@@ -16,8 +22,9 @@ import XCTest
   func testTheListIsRight() throws {
     let list = try list(), names = try names()
     XCTAssertEqual(list.wrong, [], "each is `paper type words # reason`")
-    XCTAssertEqual(list.strangers(names), [], "there’s no such page")
-    XCTAssertEqual(Set(Self.large).subtracting(names), [], "there’s no such page")
+    XCTAssertEqual(list.strangers(names + Self.within), [], "there’s no such page")
+    XCTAssertEqual(Set((Self.large + Self.within).map { Self.paper($0) }).subtracting(names), [], "there’s no such page")
+    XCTAssertEqual(Self.within.filter { Self.place($0) == nil }, [], "it doesn’t say where")
   }
   func testWhatsKnownIsKnownWhereItsSaid() {
     let list = EaseList("# why\n\ntoday clipped Lunch with # it’s short by hand\n* dynamicType * # charts\n*:large trait * # why\nweek clipped Tea\nmonth clipped Tea # \n")
@@ -29,7 +36,7 @@ import XCTest
     XCTAssertEqual(list.stale([], seen: ["today:large"]).map(\.type), ["trait"])
     XCTAssertEqual(list.strangers(["week"]).map(\.paper), ["today"])
   }
-  func testEveryPage() throws { try look(try names(), isLarge: false) }
+  func testEveryPage() throws { try look(try names() + Self.within, isLarge: false) }
   func testInTheLargestWords() throws { try look(Self.large, isLarge: true) }
 
   // MARK: -
@@ -40,9 +47,12 @@ import XCTest
     return all.map { String($0.dropFirst(6)) }.sorted()
   }
   private func list() throws -> EaseList { EaseList(try String(contentsOf: XCTUnwrap(bundle.url(forResource: "ease-known", withExtension: "txt")), encoding: .utf8)) }
+  /// `fits@ready`: the paper it’s in, and which of its pages.
+  private static func paper(_ name: String) -> String { String(name.prefix { $0 != "@" }) }
+  private static func place(_ name: String) -> String? { name.firstIndex(of: "@").map { String(name[name.index(after: $0)...]) } }
   /// The lake moves, and what’s sheer over it is another colour each time: what’s said of its colours there means nothing.
   private func isOverTheLake(_ name: String) -> Bool {
-    guard let at = bundle.url(forResource: "paper-\(name)", withExtension: "json"), let data = try? Data(contentsOf: at) else { return true }
+    guard let at = bundle.url(forResource: "paper-\(Self.paper(name))", withExtension: "json"), let data = try? Data(contentsOf: at) else { return true }
     return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["look"] as? String != "plain"
   }
 
@@ -52,10 +62,16 @@ import XCTest
     var found: [EaseFound] = [], seen: [String] = [], colours: [String] = [], closed: [String] = []
     for name in names {
       let app = XCUIApplication(), page = isLarge ? "\(name):large" : name
-      app.launchArguments = ["-IFGallery", name]
+      let place = Self.place(name)
+      app.launchArguments = ["-IFGallery", Self.paper(name)] + (place.map { ["-IFOpen", $0] } ?? [])
       app.launch()
       guard app.staticTexts.firstMatch.waitForExistence(timeout: 30) else {
         closed.append(page)
+        continue
+      }
+      // (its button in the bar says it’s the one that’s open, and begins with its name)
+      if let place, !opened(app, place) {
+        closed.append("\(page): it never opened there")
         continue
       }
       // (what comes in as a page is first seen has come)
@@ -73,6 +89,15 @@ import XCTest
     guard !list.isOnlyTold else { return }
     for one in fresh { XCTFail(one.line) }
     for one in stale { XCTFail("take it off the list, as it isn’t so any more: \(one.paper) \(one.type) \(one.words)") }
+  }
+
+  private func opened(_ app: XCUIApplication, _ place: String) -> Bool {
+    let named = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", place))
+    for _ in 0..<30 {
+      if named.allElementsBoundByIndex.contains(where: { $0.isSelected }) { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+    }
+    return false
   }
 
   private func audit(_ app: XCUIApplication, _ page: String) throws -> [EaseFound] {

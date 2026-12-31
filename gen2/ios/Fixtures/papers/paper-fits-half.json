@@ -1,0 +1,1194 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "offline",
+   "k": "say",
+   "text": "You’re offline. 1 change will be sent when you’re back.",
+   "quiet": true
+  },
+  {
+   "id": "all",
+   "k": "fitsAll",
+   "label": "All",
+   "says": "All, good for a hard one",
+   "got": {
+    "title": "Good for a hard one",
+    "text": "Three by twelve at 12:30. Dry, light westerly.",
+    "next": {
+     "name": "Three by twelve",
+     "time": "1 h 8",
+     "says": "Three by twelve, 1 hour 8 minutes: 36 of them hard, in three parts",
+     "href": "/fitness/session/ses_today",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "acts": [
+      {
+       "id": "start",
+       "label": "Start, 1 h 8",
+       "href": "/fitness/record?session=ses_today",
+       "kind": "go",
+       "glyph": "play"
+      },
+      {
+       "id": "more",
+       "label": "Change",
+       "acts": [
+        {
+         "id": "change",
+         "label": "Change it"
+        },
+        {
+         "id": "move",
+         "label": "Put it at 12:00"
+        },
+        {
+         "id": "send",
+         "label": "Send it to your computer",
+         "glyph": "computer"
+        },
+        {
+         "id": "say",
+         "label": "Say how you feel"
+        }
+       ]
+      }
+     ]
+    },
+    "week": {
+     "title": "This week",
+     "end": "2 h 5 of 7 h"
+    },
+    "shape": {
+     "title": "Shape",
+     "end": "Fitter than in November"
+    }
+   },
+   "now": [
+    {
+     "id": "waits",
+     "k": "say",
+     "text": "Waiting for a connection.",
+     "quiet": true
+    }
+   ],
+   "parts": [
+    {
+     "id": "lately",
+     "k": "outs",
+     "title": "Lately",
+     "end": {
+      "id": "all:done",
+      "label": "All of them",
+      "href": "/fitness/activities"
+     },
+     "items": [
+      {
+       "id": "itm_w1",
+       "href": "/fitness/activities/itm_w1",
+       "title": "Short and sharp",
+       "sort": "ride",
+       "glyph": "bike",
+       "value": "1 h 20",
+       "says": "Tuesday, 18:10, 80 min, load 91",
+       "blocks": [
+        [
+         15,
+         0.34,
+         2
+        ],
+        [
+         6,
+         0.7,
+         4
+        ],
+        [
+         3,
+         0.2,
+         1
+        ],
+        [
+         6,
+         0.7,
+         4
+        ],
+        [
+         3,
+         0.2,
+         1
+        ],
+        [
+         6,
+         0.86,
+         5
+        ],
+        [
+         3,
+         0.2,
+         1
+        ],
+        [
+         6,
+         0.86,
+         5
+        ],
+        [
+         3,
+         0.2,
+         1
+        ],
+        [
+         18,
+         0.7,
+         4
+        ],
+        [
+         11,
+         0.2,
+         1
+        ]
+       ],
+       "time": "1 h 20",
+       "detail": "Tuesday"
+      },
+      {
+       "id": "itm_w0",
+       "href": "/fitness/activities/itm_w0",
+       "title": "Canal path run",
+       "sort": "run",
+       "glyph": "shoes",
+       "value": "10.4",
+       "unit": "km",
+       "says": "Monday, 07:40, 10 km, 60 min, load 74",
+       "shape": [
+        20,
+        30,
+        84,
+        26,
+        86,
+        74,
+        34,
+        92,
+        10,
+        56,
+        20,
+        30
+       ],
+       "time": "1 h",
+       "detail": "Monday"
+      },
+      {
+       "id": "itm_l0",
+       "href": "/fitness/activities/itm_l0",
+       "title": "River loop",
+       "sort": "ride",
+       "glyph": "bike",
+       "value": "46",
+       "unit": "km",
+       "says": "Sunday, 10:05, 46 km, 1 h 52, load 118, best 5 minutes this month",
+       "shape": [
+        50,
+        6,
+        90,
+        40,
+        64,
+        90,
+        30,
+        76,
+        12,
+        36,
+        50,
+        6
+       ],
+       "mark": "flag",
+       "time": "1 h 52",
+       "detail": "Sunday"
+      },
+      {
+       "id": "itm_l1",
+       "href": "/fitness/activities/itm_l1",
+       "title": "Round the head of the lake",
+       "sort": "ride",
+       "glyph": "bike",
+       "value": "52.3",
+       "unit": "km",
+       "says": "24 December, 09:30, 52 km, 2 h 4, load 67",
+       "shape": [
+        10,
+        50,
+        20,
+        20,
+        50,
+        12,
+        80,
+        30,
+        88,
+        60,
+        60,
+        88,
+        30,
+        80,
+        10,
+        50
+       ],
+       "time": "2 h 4",
+       "detail": "24 December"
+      },
+      {
+       "id": "itm_l2",
+       "href": "/fitness/activities/itm_l2",
+       "title": "Along the river",
+       "sort": "run",
+       "glyph": "shoes",
+       "value": "8.2",
+       "unit": "km",
+       "says": "22 December, 08:10, 8.2 km, 45 min, load 94",
+       "shape": [
+        12,
+        44,
+        30,
+        40,
+        48,
+        52,
+        66,
+        46,
+        90,
+        58
+       ],
+       "time": "45 min",
+       "detail": "22 December"
+      }
+     ]
+    },
+    {
+     "id": "to",
+     "k": "list",
+     "title": "More",
+     "rows": [
+      {
+       "id": "race",
+       "title": "Fells Century",
+       "detail": "94 days",
+       "glyph": "flag",
+       "href": "/fitness/races/rac_fells"
+      },
+      {
+       "id": "season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      },
+      {
+       "id": "routes",
+       "title": "Routes",
+       "detail": "14 kept",
+       "glyph": "route",
+       "href": "/fitness/routes"
+      },
+      {
+       "id": "astra",
+       "title": "Astra",
+       "detail": "Ride indoors",
+       "glyph": "astra",
+       "href": "/astra"
+      },
+      {
+       "id": "progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "friends",
+       "title": "Friends",
+       "detail": "Saturday, with Ada and Jo",
+       "glyph": "people",
+       "href": "/fitness/friends"
+      },
+      {
+       "id": "bikes",
+       "title": "Your bikes",
+       "detail": "Chain: about 300 km left",
+       "glyph": "bike",
+       "href": "/fitness/gear"
+      }
+     ]
+    },
+    {
+     "id": "you",
+     "k": "list",
+     "title": "You",
+     "rows": [
+      {
+       "id": "ill",
+       "title": "I’m ill",
+       "glyph": "ill",
+       "press": "ill"
+      },
+      {
+       "id": "hurt",
+       "title": "Something hurts",
+       "glyph": "plaster",
+       "press": "hurt"
+      },
+      {
+       "id": "ride",
+       "title": "Go for a ride",
+       "glyph": "bike",
+       "href": "/fitness/ride"
+      },
+      {
+       "id": "heart",
+       "title": "Your heart",
+       "glyph": "heart",
+       "href": "/fitness/heart"
+      },
+      {
+       "id": "numbers",
+       "title": "You and your numbers",
+       "glyph": "gauge",
+       "href": "/fitness/you"
+      },
+      {
+       "id": "sources",
+       "title": "Where it comes from",
+       "glyph": "link",
+       "href": "/fitness/sources"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ready",
+   "k": "fitsReady",
+   "label": "Ready",
+   "says": "Ready, 82 out of 100",
+   "got": {
+    "title": "Good for a hard one",
+    "text": "You slept well and you’re in good spirits.",
+    "score": {
+     "value": "82",
+     "at": 0.82,
+     "says": "82 out of 100. Good for a hard one"
+    },
+    "made": {
+     "title": "What made 82",
+     "items": [
+      {
+       "id": "sleep",
+       "label": "Sleep",
+       "got": 30,
+       "of": 30,
+       "value": "30 of 30",
+       "text": "A good night, and you said so."
+      },
+      {
+       "id": "body",
+       "label": "Body",
+       "got": 26,
+       "of": 26,
+       "value": "26 of 26",
+       "text": "Your heart’s as usual, and you’re in good spirits."
+      },
+      {
+       "id": "legs",
+       "label": "Legs",
+       "got": 26,
+       "of": 44,
+       "value": "26 of 44",
+       "text": "Neither fresh nor tired, and your legs are fine."
+      }
+     ]
+    }
+   },
+   "parts": [
+    {
+     "id": "nights",
+     "k": "say",
+     "text": "Your nights need a connection the first time.",
+     "quiet": true
+    }
+   ]
+  },
+  {
+   "id": "week",
+   "k": "fitsWeek",
+   "label": "Week",
+   "says": "Week, 2 hours 5 of 7 hours done",
+   "got": {
+    "title": "Right on track",
+    "text": "Hard today, easy on Saturday, and Sunday’s the long one. 45 min doesn’t say how hard it was.",
+    "href": "/fitness/plan",
+    "days": [
+     {
+      "id": "2026-12-28",
+      "short": "M",
+      "name": "Monday",
+      "time": "45 min",
+      "title": "Canal path run",
+      "text": "45 min, with nothing to say how hard.",
+      "was": [
+       0,
+       0,
+       45
+      ],
+      "href": "/fitness/activities/itm_w0",
+      "says": "Monday, Canal path run, 45 minutes, done"
+     },
+     {
+      "id": "2026-12-29",
+      "short": "T",
+      "name": "Tuesday",
+      "time": "1 h 20",
+      "title": "Short and sharp",
+      "text": "38 min easy and 42 min hard.",
+      "was": [
+       38,
+       42,
+       0
+      ],
+      "href": "/fitness/activities/itm_w1",
+      "says": "Tuesday, Short and sharp, 38 minutes easy and 42 hard, done"
+     },
+     {
+      "id": "2026-12-30",
+      "short": "W",
+      "name": "Wednesday",
+      "title": "Rest",
+      "href": "/fitness/plan",
+      "says": "Wednesday, rest"
+     },
+     {
+      "id": "2026-12-31",
+      "short": "T",
+      "name": "Thursday",
+      "time": "1 h 8",
+      "title": "Three by twelve",
+      "text": "32 min easy and 36 min hard.",
+      "ahead": [
+       32,
+       36,
+       0
+      ],
+      "today": true,
+      "href": "/fitness/session/ses_today",
+      "says": "Today, Three by twelve, 32 minutes easy and 36 hard, still to come"
+     },
+     {
+      "id": "2027-01-01",
+      "short": "F",
+      "name": "Friday",
+      "title": "Rest",
+      "href": "/fitness/plan",
+      "says": "Friday, rest"
+     },
+     {
+      "id": "2027-01-02",
+      "short": "S",
+      "name": "Saturday",
+      "time": "1 h 2",
+      "title": "Easy spin",
+      "text": "1 h 2, all of it easy.",
+      "ahead": [
+       62,
+       0,
+       0
+      ],
+      "href": "/fitness/session/ses_w5",
+      "says": "Saturday, Easy spin, 1 hour 2 minutes easy"
+     },
+     {
+      "id": "2027-01-03",
+      "short": "S",
+      "name": "Sunday",
+      "time": "2 h 30",
+      "title": "Long ride",
+      "text": "1 h 54 easy and 36 min hard.",
+      "ahead": [
+       114,
+       36,
+       0
+      ],
+      "href": "/fitness/session/ses_w6",
+      "says": "Sunday, Long ride, 1 hour 54 minutes easy and 36 hard"
+     }
+    ],
+    "strips": [
+     {
+      "id": "easy",
+      "label": "Easy",
+      "value": "38 min",
+      "end": "of 5 h 6",
+      "at": 0.12,
+      "says": "Easy, 38 minutes of 5 hours 6"
+     },
+     {
+      "id": "hard",
+      "label": "Hard",
+      "value": "42 min",
+      "end": "of 1 h 54",
+      "at": 0.37,
+      "says": "Hard, 42 minutes of 1 hour 54"
+     }
+    ]
+   }
+  },
+  {
+   "id": "shape",
+   "k": "fitsShape",
+   "label": "Shape",
+   "says": "Shape, fitness 44, tired 45",
+   "got": {
+    "names": [
+     "Fitness",
+     "Tired"
+    ],
+    "spans": [
+     {
+      "id": "8w",
+      "label": "8 weeks",
+      "title": "Fitter than in November",
+      "text": "You’re neither fresh nor tired. Pink is when you’re more tired than fit, and blue is when you’re fresh.",
+      "figures": [
+       {
+        "value": "+10",
+        "label": "since November"
+       }
+      ],
+      "says": "Fitness 44, up 10 since 20 November. Tired 45",
+      "now": 41,
+      "x": [
+       0,
+       0.024,
+       0.049,
+       0.073,
+       0.098,
+       0.122,
+       0.146,
+       0.171,
+       0.195,
+       0.22,
+       0.244,
+       0.268,
+       0.293,
+       0.317,
+       0.341,
+       0.366,
+       0.39,
+       0.415,
+       0.439,
+       0.463,
+       0.488,
+       0.512,
+       0.537,
+       0.561,
+       0.585,
+       0.61,
+       0.634,
+       0.659,
+       0.683,
+       0.707,
+       0.732,
+       0.756,
+       0.78,
+       0.805,
+       0.829,
+       0.854,
+       0.878,
+       0.902,
+       0.927,
+       0.951,
+       0.976,
+       1
+      ],
+      "fit": [
+       34.2,
+       34.4,
+       34.6,
+       34.9,
+       35.1,
+       35.3,
+       35.5,
+       35.7,
+       36,
+       36.2,
+       36.4,
+       36.6,
+       36.8,
+       37.1,
+       37.3,
+       37.5,
+       37.7,
+       38,
+       38.2,
+       38.4,
+       38.6,
+       38.9,
+       39.1,
+       39.3,
+       39.6,
+       39.8,
+       40,
+       40.3,
+       40.5,
+       40.8,
+       41,
+       41.3,
+       41.5,
+       41.8,
+       42,
+       42.3,
+       42.5,
+       42.8,
+       43.1,
+       43.4,
+       43.7,
+       44
+      ],
+      "tired": [
+       39.6,
+       41.9,
+       43.8,
+       45.4,
+       46.2,
+       46.5,
+       46.2,
+       45.4,
+       44.3,
+       42.8,
+       41.2,
+       39.5,
+       38,
+       36.9,
+       36,
+       35.5,
+       35.3,
+       35.7,
+       36.2,
+       36.9,
+       37.7,
+       38.6,
+       39.3,
+       39.7,
+       40,
+       39.9,
+       39.5,
+       38.9,
+       38.1,
+       37.3,
+       36.4,
+       35.9,
+       35.6,
+       35.7,
+       36.2,
+       37.3,
+       39.6,
+       41.8,
+       43.6,
+       44.8,
+       45.3,
+       45
+      ],
+      "at": [
+       "20 November",
+       "21 November",
+       "22 November",
+       "23 November",
+       "24 November",
+       "25 November",
+       "26 November",
+       "27 November",
+       "28 November",
+       "29 November",
+       "30 November",
+       "1 December",
+       "2 December",
+       "3 December",
+       "4 December",
+       "5 December",
+       "6 December",
+       "7 December",
+       "8 December",
+       "9 December",
+       "10 December",
+       "11 December",
+       "12 December",
+       "13 December",
+       "14 December",
+       "15 December",
+       "16 December",
+       "17 December",
+       "18 December",
+       "19 December",
+       "20 December",
+       "21 December",
+       "22 December",
+       "23 December",
+       "24 December",
+       "25 December",
+       "26 December",
+       "27 December",
+       "28 December",
+       "29 December",
+       "30 December",
+       "Today"
+      ],
+      "said": [
+       [
+        "34",
+        "40"
+       ],
+       [
+        "34",
+        "42"
+       ],
+       [
+        "35",
+        "44"
+       ],
+       [
+        "35",
+        "45"
+       ],
+       [
+        "35",
+        "46"
+       ],
+       [
+        "35",
+        "47"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "36",
+        "45"
+       ],
+       [
+        "36",
+        "44"
+       ],
+       [
+        "36",
+        "43"
+       ],
+       [
+        "36",
+        "41"
+       ],
+       [
+        "37",
+        "40"
+       ],
+       [
+        "37",
+        "38"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "37",
+        "36"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "35"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "39",
+        "39"
+       ],
+       [
+        "39",
+        "39"
+       ],
+       [
+        "39",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "41",
+        "38"
+       ],
+       [
+        "41",
+        "37"
+       ],
+       [
+        "41",
+        "36"
+       ],
+       [
+        "41",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "37"
+       ],
+       [
+        "43",
+        "40"
+       ],
+       [
+        "43",
+        "42"
+       ],
+       [
+        "43",
+        "44"
+       ],
+       [
+        "43",
+        "45"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "44",
+        "45"
+       ]
+      ],
+      "ends": [
+       "20 November",
+       "Today"
+      ],
+      "did": [
+       "Load 38",
+       "Load 55",
+       "Nothing recorded",
+       "Load 89",
+       "Load 45",
+       "Nothing recorded",
+       "Load 79",
+       "Load 96",
+       "Load 52",
+       "Nothing recorded",
+       "Load 86",
+       "Load 42",
+       "Nothing recorded",
+       "Load 76",
+       "Load 93",
+       "Load 49",
+       "Nothing recorded",
+       "Load 83",
+       "Load 39",
+       "Nothing recorded",
+       "Load 73",
+       "Load 90",
+       "Load 46",
+       "Nothing recorded",
+       "Load 80",
+       "Load 97",
+       "Nothing recorded",
+       "Load 70",
+       "Load 87",
+       "Load 43",
+       "Nothing recorded",
+       "Load 77",
+       "Load 94",
+       "Nothing recorded",
+       "Load 67",
+       "Load 84",
+       "Nothing recorded",
+       "Load 118",
+       "Load 74",
+       "Load 91",
+       "Nothing recorded",
+       "Nothing recorded"
+      ]
+     }
+    ]
+   },
+   "parts": [
+    {
+     "id": "shape:to",
+     "k": "list",
+     "rows": [
+      {
+       "id": "shape:progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "shape:season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "power",
+   "k": "fitsPower",
+   "label": "Power",
+   "says": "Power, not here yet",
+   "waits": true
+  },
+  {
+   "id": "race",
+   "k": "fitsRace",
+   "label": "Race",
+   "says": "Race, 94 days to Fells Century",
+   "got": {
+    "days": {
+     "value": "94",
+     "label": "days to go"
+    },
+    "title": "Fells Century",
+    "text": "Sunday 4 April.",
+    "now": 0,
+    "weeks": [],
+    "phases": []
+   }
+  },
+  {
+   "id": "ride",
+   "k": "fitsRide",
+   "label": "Ride",
+   "says": "Ride, River loop, 1 hour 52",
+   "got": {
+    "title": "River loop",
+    "text": "Sunday. 1 h 52.",
+    "href": "/fitness/activities/itm_l0",
+    "way": {
+     "x": [
+      960,
+      986,
+      999,
+      997,
+      978,
+      945,
+      901,
+      849,
+      794,
+      741,
+      691,
+      646,
+      603,
+      560,
+      515,
+      463,
+      404,
+      338,
+      268,
+      197,
+      131,
+      76,
+      34,
+      9,
+      0,
+      6,
+      22,
+      46,
+      73,
+      100,
+      127,
+      154,
+      183,
+      215,
+      251,
+      294,
+      343,
+      397,
+      454,
+      513,
+      571,
+      628,
+      683,
+      737,
+      789,
+      840,
+      888,
+      931,
+      960
+     ],
+     "y": [
+      227,
+      278,
+      334,
+      390,
+      444,
+      493,
+      534,
+      566,
+      590,
+      607,
+      620,
+      633,
+      648,
+      667,
+      689,
+      711,
+      732,
+      746,
+      749,
+      739,
+      715,
+      677,
+      628,
+      572,
+      513,
+      454,
+      400,
+      350,
+      306,
+      265,
+      227,
+      190,
+      153,
+      118,
+      84,
+      53,
+      29,
+      11,
+      2,
+      0,
+      6,
+      18,
+      35,
+      56,
+      82,
+      112,
+      148,
+      189,
+      227
+     ],
+     "loop": true
+    },
+    "ends": [
+     "Start",
+     "46 km"
+    ],
+    "felt": {
+     "id": "felt:ride",
+     "title": "How did it feel?",
+     "on": "4",
+     "items": [
+      {
+       "id": "2",
+       "label": "Easy"
+      },
+      {
+       "id": "4",
+       "label": "Steady"
+      },
+      {
+       "id": "6",
+       "label": "Hard"
+      },
+      {
+       "id": "8",
+       "label": "Very hard"
+      },
+      {
+       "id": "10",
+       "label": "All out"
+      }
+     ],
+     "off": "Saying how it felt needs a connection."
+    }
+   }
+  }
+ ]
+}

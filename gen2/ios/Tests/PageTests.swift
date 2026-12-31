@@ -11,7 +11,7 @@ final class PageTests: XCTestCase {
   }
 
   func testPapersAreAllDrawn() throws {
-    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
+    for name in ["heart", "season", "routes", "route", "activity", "people", "person", "chat", "group", "library", "note", "trip", "mail", "letter", "money", "settings", "fitness", "fitness-front", "fitness-done", "fitness-rest", "fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "astra", "astra-ride", "ride-ready", "ride-on", "ride-turn", "ride-climb", "ride-session", "ride-push", "ride-paused", "ride-free", "ride-finished",
       "fit-plan", "workouts", "workout", "outings", "progress", "numbers", "races", "race", "gear", "shoes", "friends", "planner", "planner-through", "planner-empty", "planner-busy",
       "mail-new", "held", "company", "search", "file", "space", "bin", "rain", "chat-about", "welcome", "garage", "events", "event", "times", "second", "jobs", "job", "likes", "checked", "connections", "signing", "storage", "look", "add", "second-ride"] {
       let one = try paper(name)
@@ -61,12 +61,84 @@ final class PageTests: XCTestCase {
     if let acts { page["acts"] = acts }
     return page
   }
+  /// Fitness’s seven, all in one paper: always all of them and in this order, nothing in one called what something in another is, and one button at most that stands out on each.
+  func testFitnessIsSevenPages() throws {
+    for name in ["fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half"] {
+      let one = try paper(name), seven = one.parts.compactMap { part -> FitsMore? in if case .fits(let p) = part.what { p } else { nil } }
+      XCTAssertEqual(seven.map(\.id), FitsId.allCases, name)
+      XCTAssertEqual(one.fits.count, 7, name)
+      XCTAssertEqual(one.fitsNotes.count, one.parts.count - 7, name)
+      let ids = one.parts.map(\.id) + seven.flatMap { ($0.now + $0.parts).map(\.id) }
+      XCTAssertEqual(Set(ids).count, ids.count, name)
+      for page in seven {
+        XCTAssertFalse(page.label.isEmpty || page.says.isEmpty || page.title.isEmpty, name)
+        XCTAssertLessThanOrEqual(goes(page), 1, "\(name) \(page.id)")
+      }
+    }
+  }
+  private func goes(_ page: FitsMore) -> Int {
+    var acts: [Act] = []
+    switch page {
+    case .all(let p): acts += p.got?.next?.acts ?? []
+    case .power(let p): acts += [p.got?.helps?.act].compactMap { $0 }
+    default: break
+    }
+    for part in page.now + page.parts {
+      switch part.what {
+      case .acts(let a): acts += a.acts
+      case .list(let l): acts += l.rows.flatMap { $0.acts ?? [] }
+      default: break
+      }
+    }
+    return acts.filter { $0.kind == .go }.count + (page.asks ?? []).filter { $0.kind == .go }.count
+  }
+  /// Whatever’s wrong with one of the seven, that page is all that’s lost, and a word that’s wrong inside it takes no other with it.
+  func testOneOfTheSevenThatCantBeReadIsAllThatsLost() throws {
+    let wrong: [(String, (inout [String: Any]) -> Void)] = [
+      ("ready", { $0["waits"] = true }), ("ready", { $0["got"] = nil }), ("week", { $0["now"] = [["id": "x", "k": "say", "text": 4]] }),
+      ("shape", { page in self.got(&page) { got in got["spans"] = (got["spans"] as? [[String: Any]] ?? []).map { $0.merging(["fit": [1, 2]]) { _, new in new } } } }),
+      ("race", { page in self.got(&page) { $0["now"] = 400 } }), ("power", { page in self.got(&page) { $0["petals"] = [] as [Any] } }),
+    ]
+    for (id, change) in wrong {
+      let one = try Paper.read(try said("fits") { page in
+        page["parts"] = (page["parts"] as? [[String: Any]] ?? []).map { part in
+          var part = part
+          if part["id"] as? String == id { change(&part) }
+          return part
+        }
+      })
+      XCTAssertEqual(Set(FitsId.allCases.map(\.rawValue)).subtracting(one.fits.keys.map(\.rawValue)), [id])
+      XCTAssertEqual(one.parts.map(\.id), FitsId.allCases.map(\.rawValue))
+      XCTAssertTrue(one.hasMore)
+    }
+  }
+  /// And a part inside one of them is left out by itself, as on any page, even where it’s the only one there: what’s drawn is still drawn. One that the page would mislead without takes that page.
+  func testOnePartInsideOneOfTheSevenIsAllThatsLost() throws {
+    let bad: [String: Any] = ["id": "late", "k": "acts", "acts": [["id": "x", "label": "Go", "kind": "leap"]]]
+    let without: [String: Any] = ["id": "late", "k": "choose", "label": "How was it?", "on": 4]
+    for (key, put) in [("now", [odd]), ("parts", [odd]), ("now", [bad]), ("parts", [bad]), ("now", [without]), ("parts", [good, bad])] {
+      let one = try Paper.read(try said("fits") { page in
+        page["parts"] = (page["parts"] as? [[String: Any]] ?? []).map { $0["id"] as? String == "shape" ? $0.merging([key: put]) { _, new in new } : $0 }
+      })
+      XCTAssertEqual(one.fits.count, 7, key)
+      XCTAssertEqual(one.fits[.shape]?.isGot, true, key)
+      let its = key == "now" ? one.fits[.shape]?.now : one.fits[.shape]?.parts
+      XCTAssertEqual(its?.last?.what, .other, key)
+      XCTAssertEqual(its?.count, put.count, key)
+      XCTAssertTrue(one.hasMore, key)
+    }
+  }
+  private func got(_ page: inout [String: Any], _ change: (inout [String: Any]) -> Void) {
+    var got = page["got"] as? [String: Any] ?? [:]
+    change(&got)
+    page["got"] = got
+  }
   private let good: [String: Any] = ["id": "days", "k": "list", "rows": [["id": "itm_1", "title": "Lunch with Priya"]]]
   /// A word this app hasn’t got, in a part it has.
   private let odd: [String: Any] = ["id": "late", "k": "list", "rows": [["id": "itm_2", "title": "Post the form", "tone": "glowing"]]]
 
   func testOnePartThatCantBeReadIsAllThatsLost() throws {
-    for name in ["today", "week", "people", "library-front", "trip", "note", "fitness-front", "held"] {
+    for name in ["today", "week", "people", "library-front", "trip", "note", "fitness-front", "fits", "held"] {
       let whole = try paper(name), last = whole.parts.count
       let one = try Paper.read(try said(name) { page in page["parts"] = (page["parts"] as? [Any] ?? []) + [self.odd] })
       XCTAssertEqual(one.parts.map(\.id), whole.parts.map(\.id) + ["late"], name)

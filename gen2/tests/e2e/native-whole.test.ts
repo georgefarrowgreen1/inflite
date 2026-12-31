@@ -15,7 +15,7 @@ after(async () => { await b?.close(); await s?.stop(); });
 // (each as if from somewhere of its own: more pages are opened here in a minute than anyone would)
 let visits = 0; beforeEach(async () => { await c.maya.device.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `203.0.113.${++visits}` }); });
 
-const all = (ps: Part[]): Part[] => ps.flatMap((x) => [x, ...('parts' in x ? all(x.parts) : [])]);
+const all = (ps: Part[]): Part[] => ps.flatMap((x) => [x, ...('parts' in x ? all(x.parts ?? []) : [])]);
 async function paper(path: string, is: (x: Paper) => boolean = () => true): Promise<Paper> {
   await p.goto(path); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); let was = '', now = '';
   for (let i = 0; i < 100; i++) { now = await p.evaluate((at) => JSON.stringify(pretend.papers[at] ?? null), path); const x = JSON.parse(now) as Paper | null; if (x && !x.waiting && now === was && is(x)) return x; was = now; await p.waitForTimeout(150); }

@@ -7,6 +7,8 @@ struct PlanShape: View {
   var round: CGFloat = 2.5
   /// One colour for all of it, where it’s on a colour of its own.
   var ink: Color?
+  /// The colour of each zone, where it isn’t `Glow.zone`’s: 0, what nobody knows the hardness of, goes through it as well.
+  var inks: ((Int) -> Color)?
 
   var body: some View {
     Canvas { context, size in
@@ -15,7 +17,7 @@ struct PlanShape: View {
         let tall = CGFloat(box.tall), wide = max(0.8, CGFloat(box.wide))
         let rect = CGRect(x: CGFloat(box.x), y: size.height - tall, width: wide, height: tall)
         let path = Path(roundedRect: rect, cornerRadius: min(round, wide / 2), style: .continuous)
-        context.fill(path, with: .color(ink ?? Self.color(box.zone)))
+        context.fill(path, with: .color(inks?(box.zone) ?? ink ?? Self.color(box.zone)))
       }
     }
     .accessibilityHidden(true)

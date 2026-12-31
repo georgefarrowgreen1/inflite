@@ -409,8 +409,11 @@ import UIKit
     unsent = nil
     first()
   }
+  /// Fitness’s seven, while they show: something pressed as `page:ready` goes to that page there and then, and the page they’re on says so itself. True: it was one of them.
+  @ObservationIgnored var turns: (@MainActor (String) -> Bool)?
   func press(_ id: String, value: String? = nil, careful: Bool = false) {
     sendWritten()
+    if over == nil, id.hasPrefix("page:"), let turns, turns(String(id.dropFirst(5))) { return }
     tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value), careful: careful)
   }
   /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.
