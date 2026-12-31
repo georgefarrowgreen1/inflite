@@ -639,8 +639,8 @@ private struct TopBar: View {
     .environment(\.colorScheme, isHero ? .dark : scheme)
     .animation(.easeInOut(duration: 0.2), value: isHero)
     // (over a picture that’s one thing to VoiceOver, and goes up under the clock, it’s read last as the menu is: from iOS 27 what’s read last is what’s on top where a finger is, and Back was found to be the picture. Two fingers drawn in a Z goes back from anywhere)
-    .accessibilityElement(children: .contain)
-    .accessibilitySortPriority(isFront && stage.hero ? -0.5 : 0)
+    // (-1 on what’s in the bar, with nothing gathered round it. Gathered as one, at -0.5, the picture was still found: tried on a Mac side by side)
+    .accessibilitySortPriority(isFront && stage.hero ? -1 : 0)
     .background(alignment: .top) {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
