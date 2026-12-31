@@ -7,6 +7,7 @@ import { OWN } from '../src/screens/ask/mind/looks-own.ts';
 import { likely, choose, everyLook } from '../src/screens/ask/mind/looks.ts';
 import { settled, asksDone, askedPast, doneThen, endsIn, stretchIn, withoutWhen } from '../src/screens/ask/mind/period.ts';
 import { dayIn } from '../src/screens/ask/mind/coach-reads.ts';
+import { otherSum } from '../src/screens/ask/mind/totals.ts';
 import { draftOf, nothingHeld, outOf, righted, wrongIn, type Against } from '../src/screens/ask/mind/reply.ts';
 import type { Args, Ctx, Found } from '../src/screens/ask/mind/types.ts';
 import { TODAY, clock, records, things } from './ask-world.ts';
@@ -136,4 +137,16 @@ test('the sum they asked for is InFlite’s own, and what’s ahead can be said'
   for (const [asked, r] of [['How far did I ride last month?', { title: '117 km' }], ['How far did I ride last month?', { title: 'About 120 km' }], ['How many times did I ride last month?', { title: 'Three times', says: '117 km in all.' }], ['Did I run last month?', { title: 'Yes, once', says: '5 km.' }], ['What was my longest ride last month?', { title: '61 km', says: 'Canal and back.' }], ['What did I do last month?', { title: '117 km over three rides', says: 'That’s up from 28 km in October.' }], ['What did I do last month?', { title: 'Three rides', says: 'You were at the gallery on the 7th.' }]] as const) assert.deepEqual(go(asked, r).wrong, [], `${asked} ${JSON.stringify(r)}`);
   assert.match(go('When did I see Ada last month?', { title: 'Saturday 14 November' }).wrong.join(), /14 November/); assert.deepEqual(outOf('Swap the tempo ride tomorrow for something easy.', a('What did I do last month?').then, TODAY), undefined);
   const y: Against = { ...a('What did I do last year?'), facts: ['Last year: Wednesday 1 January 2025 to Wednesday 31 December 2025.', '2 rides, 175 km, 7 h in all.'] }; assert.deepEqual(wrongIn(draftOf({ title: 'Two rides in 2025' }, nothingHeld())!, y), []); const m: Against = { ...a('What did I do in May?'), facts: ['In May: Friday 1 to Sunday 31 May.', '2 rides, 141 km, 6 h in all.'] }; assert.deepEqual(wrongIn(draftOf({ title: 'Two rides, 141 km', says: 'From Friday 1 to Sunday 31 May.' }, nothingHeld())!, m), []);
+});
+
+/* ---- and what the third did ---- */
+test('a countdown, new year by itself, and what was planned', () => {
+  const c = at('2026-12-21'); for (const t of ['How many days until Christmas?', 'How many sleeps till Christmas?', 'How many weeks to go until May?', 'How many weeks until the summer?', 'What had I planned this week?', 'What was I supposed to do this week?']) assert.equal(doneThen(t, [], c), null, t); assert.ok(doneThen('What did I do from June until August?', [], c));
+  const is = (t: string, want: string) => { const s = doneThen(t, [], c); assert.notEqual(`${s?.from}..${s?.to}`, '2025-12-24..2026-01-01', `${t} ${want}`); }; is('What did I do on New Year’s Eve?', 'the 31st'); is('What did I do on New Year’s Day?', 'the 1st'); assert.equal(doneThen('What did I do over new year?', [], c)?.from, '2025-12-24');
+  assert.equal(askedPast('Have I ridden as far as last month?', [], c)?.each?.length, 2); assert.equal(askedPast('Have I spent as much as last month?', [], c)?.each?.length, 2);
+});
+test('more than last month has each month’s money', async () => { const t = await with_([paid('itm_a', 'Bean shop', '2026-11-12', -1450), paid('itm_c', 'Bean shop', '2026-12-12', -900)])('money', { what: 'spending' }, 'Have I spent more than last month?'); assert.match(t, /Last month: £14\.50/); assert.match(t, /This month: £35\.80/); });
+test('only some of the rides aren’t all of them', () => {
+  const facts = ['3 rides, 117 km, 1,180 m of climbing, 5 h 2 min in all.', 'Saturday 28 November: Canal and back, 61 km, 2 h 30 min', 'Saturday 14 November: River loop, 35 km, 1 h 30 min', 'Tuesday 3 November: Hill repeats, 21 km, 1 h 2 min']; for (const [asked, title] of [['How far did I ride on the River loop last month?', '35 km'], ['How far was my last ride last month?', '61 km'], ['How far was my Hill repeats ride last month?', '21 km'], ['How many rides did I do at weekends last month?', 'Two'], ['Did I ride last month?', 'Not much']] as const) assert.equal(otherSum({ title }, asked, facts), undefined, asked);
+  for (const [asked, title] of [['How far did I ride last month?', '61 km'], ['How many rides did I do in November?', 'Two rides'], ['Did I ride last month?', 'No']] as const) assert.match(otherSum({ title }, asked, facts) ?? '', /3 rides, 117 km/, asked);
 });
