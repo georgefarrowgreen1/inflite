@@ -64,7 +64,6 @@ struct FitsPage: View {
       if !Task.isCancelled { way.readies() }
     }
     #if DEBUG
-      .onAppear { if let to = UserDefaults.standard.string(forKey: "IFOpen").flatMap(FitsId.init(rawValue:)), way.told == nil { way.starts(at: to) } }
       .task { await plays() }
     #endif
   }
@@ -201,6 +200,16 @@ struct FitsPage: View {
   @ObservationIgnored private var base: Double?
   @ObservationIgnored private var turns = 0
   @ObservationIgnored private var isReady = false
+
+  #if DEBUG
+    /// (`-IFOpen ready`: it’s there from the first, whatever else is done as the page comes)
+    init() {
+      guard let to = UserDefaults.standard.string(forKey: "IFOpen").flatMap(FitsId.init(rawValue:)) else { return }
+      hand.place = to.place
+      middle = to.place
+      drawn = [to.place]
+    }
+  #endif
 
   var down: Double { downs[hand.open] ?? 0 }
   fileprivate func at(_ place: Int) -> Double { Double(seat(place) - middle) * step }
