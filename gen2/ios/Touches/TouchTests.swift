@@ -4,6 +4,7 @@ import XCTest
 /// what the web page would have been told is read back.
 @MainActor final class TouchTests: XCTestCase {
   private var app = XCUIApplication()
+  private var noted: [String] = []
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -160,6 +161,36 @@ import XCTest
       app.swipeUp(velocity: .slow)
     }
     XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
+  private func note(_ line: String) {
+    print(line)
+    noted.append(line)
+    if let to = ProcessInfo.processInfo.environment["VALLEY_OUT"] { try? noted.joined(separator: "\n").write(toFile: to + "/diag.txt", atomically: true, encoding: .utf8) }
+  }
+
+  func testWhatIsThere() {
+    continueAfterFailure = true
+    for (page, n) in ["search", "file", "mail", "race"].flatMap({ p in (1...5).map { (p, $0) } }) {
+      app.terminate()
+      app.launchArguments = ["-IFGallery", page, "-IFHeard", "1", "-IFTry", String(n)]
+      app.launch()
+      guard back.waitForExistence(timeout: 20) else { note("DIAG \(page) \(n) no back"); continue }
+      RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+      let box = app.textFields.firstMatch
+      for k in 0..<4 {
+        note("DIAG \(page) \(n) at \(k): back \(isFound(back)) \(back.label) \(back.frame)" + (page == "search" ? ", box \(isFound(box)) \(box.frame)" : ""))
+        app.swipeUp(velocity: 260)
+      }
+      if page == "search" {
+        let at = CGPoint(x: box.frame.midX, y: box.frame.midY)
+        for its in app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).allElementsBoundByIndex { note("DIAG \(page) \(n)  \(its.elementType.rawValue) \(its.label.prefix(40)) \(its.frame) \(its.isHittable)") }
+        note("DIAG \(page) \(n) order " + app.descendants(matching: .any).allElementsBoundByIndex.prefix(60).map { String($0.label.prefix(14)) }.filter { !$0.isEmpty }.joined(separator: " | "))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.x, dy: at.y)).tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        note("DIAG \(page) \(n) pressed, keyboard \(app.keyboards.firstMatch.exists)")
+      }
+    }
   }
 
   /// Once the page is still: its picture opens as it comes, and a page goes on a little after it’s pushed.

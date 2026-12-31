@@ -616,7 +616,7 @@ private struct TopBar: View {
     ZStack(alignment: .top) {
       if let paper {
         if isChat { ChatTop(paper: paper) } else {
-          Text(isSky ? [paper.title, paper.says ?? ""].joined(separator: " ") : paper.title)
+          if TryNow.n != 1 || named { Text(isSky ? [paper.title, paper.says ?? ""].joined(separator: " ") : paper.title)
             .font(.body.weight(.semibold))
             .lineLimit(1)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -627,9 +627,12 @@ private struct TopBar: View {
             .offset(y: named || still ? 0 : 10)
             .animation(.easeOut(duration: 0.22), value: named)
             .accessibilityHidden(true)
+            .modifier(TryNone())
+          }
         }
       }
       PageTop(paper: paper, back: back)
+        .modifier(TryRound())
         .opacity(isBarred ? 0 : 1)
         .animation(.easeOut(duration: 0.16), value: isBarred)
         .allowsHitTesting(!isBarred)
@@ -640,7 +643,7 @@ private struct TopBar: View {
     .animation(.easeInOut(duration: 0.2), value: isHero)
     // (over a picture that’s one thing to VoiceOver, and goes up under the clock, it’s read last as the menu is: from iOS 27 what’s read last is what’s on top where a finger is, and Back was found to be the picture. Two fingers drawn in a Z goes back from anywhere)
     // (-1 on what’s in the bar, with nothing gathered round it. Gathered as one, at -0.5, the picture was still found: tried on a Mac side by side)
-    .accessibilitySortPriority(isFront && stage.hero ? -1 : 0)
+    .modifier(TryOrder(hero: isFront && stage.hero))
     .background(alignment: .top) {
       SoftEdge(edge: .top, height: top + PageTop.tall + 26)
         .opacity(isChat ? 1 : min(1, veil * 1.6))
@@ -649,6 +652,14 @@ private struct TopBar: View {
         .allowsHitTesting(false)
     }
   }
+}
+
+private struct TryRound: ViewModifier {
+  @ViewBuilder func body(content: Content) -> some View { if TryNow.n == 3 { content.accessibilityElement(children: .contain) } else { content } }
+}
+private struct TryOrder: ViewModifier {
+  let hero: Bool
+  @ViewBuilder func body(content: Content) -> some View { if TryNow.n == 4, !hero { content } else { content.accessibilitySortPriority(hero ? -1 : 0) } }
 }
 
 /// White over the lake or a picture; and as the phone has it once a page is scrolled up under the clock.

@@ -39,7 +39,7 @@ struct KeptScroll<Top: View, Inside: View>: View {
           .padding(.trailing, end)
           .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           .offset(y: -PageTop.tall)
-          .accessibilitySortPriority(1)
+          .modifier(TryFind())
       }
     }
     .onChange(of: shows, initial: true) { _, _ in tell() }
@@ -73,4 +73,16 @@ struct KeptScroll<Top: View, Inside: View>: View {
     if stage.veil != 0 { stage.veil = 0 }
     if stage.sheetUp { stage.sheetUp = false }
   }
+}
+
+enum TryNow { static let n = UserDefaults.standard.integer(forKey: "IFTry") }
+private struct TryFind: ViewModifier {
+  @ViewBuilder func body(content: Content) -> some View {
+    switch TryNow.n {
+    default: content.accessibilitySortPriority(-1)
+    }
+  }
+}
+struct TryNone: ViewModifier {
+  @ViewBuilder func body(content: Content) -> some View { if TryNow.n == 5 { content.accessibilityElement(children: .ignore).accessibilityHidden(true) } else { content } }
 }
