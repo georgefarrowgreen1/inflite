@@ -74,6 +74,26 @@ test('an iPhone only asks for a passkey as something’s pressed, and it’s ask
     await p.evaluate(() => hands.session.signOut()); slow = 2500; await p.goto('/'); await until('/signin', /Sign in with a passkey/); await press(); await until('/signin', /Your passkey is ready now. Press that once more/); await press(); await p.waitForTimeout(1200); if (await p.evaluate(() => globalThis.hands?.data.state.value) !== 'in') await press(); await isIn();
   } finally { await d.context.close(); }
 });
+/** And what it also does: a page nobody has touched is refused, whatever the app says was pressed on its own page over it. */
+const untouched = () => {
+  let touched = false, pressing = false; addEventListener('pointerdown', (e) => { if (e.isTrusted) touched = true; }, true); addEventListener('click', (e) => { if (e.isTrusted) { pressing = true; setTimeout(() => { pressing = false; }); } }, true);
+  const real = navigator.credentials.get.bind(navigator.credentials); navigator.credentials.get = (o) => touched && pressing ? real(o) : Promise.reject(new DOMException('', 'NotAllowedError'));
+};
+test('in an app that doesn’t see to it, whatever asks for a passkey is this page itself, which is touched', { timeout: 100_000 }, async () => {
+  type Told = App['heard'][0] & { paper?: { at: string } }; const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) InFliteApp/3.77.1';
+  const d = await device(b, s, { ...PHONE, userAgent: UA }), p = d.page; try {
+    await join_(d, await s.invite(), 'Ines'); await d.context.addInitScript(standIn, 11); await d.context.addInitScript(untouched); const isIn = () => p.waitForFunction(() => globalThis.hands?.data.state.value === 'in');
+    const heard = async (at: string) => (await app(p, (a) => a.heard) as Told[]).filter((m) => (m.paper?.at ?? m.path) === at && m.do !== 'native.at'), last = async (at: string, what: string) => { for (let i = 0; ; i++) { const m = (await heard(at)).at(-1); if (m?.do === what) return; if (i > 80) throw new Error(`${at}: ${JSON.stringify(m ?? null).slice(0, 400)}`); await p.waitForTimeout(100); } };
+    await p.evaluate(() => hands.session.signOut()); await p.goto('/'); const way = p.getByRole('button', { name: 'Sign in with a passkey' }); await way.waitFor(); await last('/signin', 'native.none'); await p.waitForTimeout(800); const its = await heard('/signin') as (Told & { paper?: { scene?: object; parts: { acts?: object[] }[] } })[]; assert.equal(its.at(-1)!.do, 'native.none', 'the app has no page of its own over it'); const only = its.filter((m) => m.do === 'native.paper'); assert.ok(only.length && only.every((m) => m.paper?.scene && !m.paper.parts.some((x) => x.acts?.length)), 'only what the lake’s like'); assert.deepEqual((await lookAt(p, 'phone', 'way-in-touched', OUT)).wrong, []);
+    await way.tap(); await isIn();
+    // (at an address of its own too, as after signing out: it's there for a moment once they're in, and is never read out to the app as if it were one of their pages, which would stay over all of it)
+    const inAt = async () => { await p.evaluate(() => hands.session.signOut()); await p.goto('/signin'); await way.waitFor(); await last('/signin', 'native.none'); await p.waitForTimeout(500); await app(p, (a) => { a.heard = []; }); await way.tap(); await isIn(); await p.waitForTimeout(3000); };
+    await inAt(); assert.ok(!(await heard('/signin')).some((m) => m.do === 'native.paper'), JSON.stringify(await heard('/signin')).slice(0, 600)); assert.notEqual(new URL(p.url()).pathname, '/signin');
+    // (opened again, nobody has touched it: what's in the middle of something is refused, and its one more press is here)
+    await p.goto('/settings'); await isIn(); await last('/settings', 'native.paper'); const going = p.evaluate(() => hands.session.confirm().then(() => 'done', (e: Error) => e.message)), mine = p.getByRole('dialog', { name: 'Use your passkey' }).getByRole('button', { name: 'Use my passkey' }); await mine.waitFor(); await last('/settings', 'native.none'); await p.waitForTimeout(600); assert.notEqual((await heard('/~over')).at(-1)?.do, 'native.paper');
+    await p.screenshot({ path: join(OUT, 'press-here.png') }); await mine.tap(); assert.equal(await Promise.race([going, p.waitForTimeout(8000).then(() => 'nothing')]), 'done'); await last('/settings', 'native.paper');
+  } finally { await d.context.close(); }
+});
 test('the way in is the app’s own page: what’s pressed there is done here, and it goes once they’re in', { timeout: 90_000 }, async () => {
   type Told = App['heard'][0] & { paper?: { at: string; waiting?: boolean; hello?: string[]; scene?: object; parts: { k: string; acts?: { id: string; label: string; off?: boolean }[] }[] } };
   const d = await device(b, s, { ...PHONE }), p = d.page; try {

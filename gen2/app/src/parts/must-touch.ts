@@ -1,0 +1,2 @@
+/** An app from before 3.78.1, whose own pages are over this one: iOS only lets a page ask for a passkey once the page itself has been touched, and nobody touches one that's underneath. So whatever asks is shown here instead. (A newer app sees to it. What it's called is all that's known of it on the way in) */
+export const mustTouch = (says = navigator.userAgent): boolean => { const v = /InFliteApp\/(\d+)\.(\d+)/.exec(says); return !!v && (Number(v[1]) < 3 || Number(v[1]) === 3 && Number(v[2]) < 78); };

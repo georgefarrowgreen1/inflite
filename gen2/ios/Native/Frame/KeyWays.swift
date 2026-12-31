@@ -34,7 +34,7 @@ struct KeyWays: View {
   private func leave() {
     if let box = Self.typing(in: Screen.window) { _ = box.resignFirstResponder() } else { back?() }
   }
-  private static func typing(in view: UIView?) -> UIView? {
+  static func typing(in view: UIView?) -> UIView? {
     guard let view else { return nil }
     if view.isFirstResponder, view is UITextField || view is UITextView { return view }
     for one in view.subviews { if let its = typing(in: one) { return its } }

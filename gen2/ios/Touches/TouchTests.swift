@@ -173,7 +173,7 @@ import XCTest
 
   func testTheCornersStayOnTop() {
     var under: [String] = []
-    for page in ["race", "route", "mail", "search"] {
+    for page in ["race", "route", "mail", "search", "file", "jobs", "likes", "connections"] {
       app.terminate()
       app.launchArguments = ["-IFGallery", page, "-IFHeard", "1"]
       app.launch()

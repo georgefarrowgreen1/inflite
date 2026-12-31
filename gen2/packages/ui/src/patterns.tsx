@@ -1,5 +1,5 @@
-// The shared patterns (person, receipt, sheet), and the frame they sit in. The other two, a moment and a plan, are in cards.tsx: all of this file is in the first
-// load, so it has only what the frame draws with, and what goes with that.
+// The shared patterns (person, sheet), and the frame they sit in. All of this file is in the first load, so it has only what the frame draws with, and what goes
+// with that. The others (a moment, a plan, a receipt, and the frame of joining and signing in) are in cards.tsx.
 import { goes } from './goes.ts';
 import type { ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
@@ -22,9 +22,6 @@ export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, g
 export const Thing = ({ glyph, src, ...row }: Omit<RowProps, 'lead'> & { glyph: GlyphName; /** its own picture, small */ src?: string }) => <Row {...row} lead={<Tile glyph={glyph} src={src} />} />;
 
 
-/* 4. receipt: what was done, and the way back */
-export const Receipt = ({ title, children, onUndo, undone, action, undoLabel = 'Undo' }: Kids & { title: string; onUndo?: () => void; undone?: boolean; action?: ComponentChildren; undoLabel?: string }) =>
-  <div class="i-card" role="status"><b>{undone ? 'Undone' : title}</b>{children && <p>{children}</p>}<div class="i-acts">{onUndo && !undone && <Button onClick={onUndo}>{undoLabel}</Button>}{action}</div></div>;
 interface Toast { id: number; text: string; undo?: () => void; undoLabel?: string; /** it's about what's in the open item's column */ pane: boolean }
 const toast = signal<Toast | null>(null); let toastTimer: ReturnType<typeof setTimeout> | undefined, toastId = 0, inPane = false;
 /** (what's said is nearly always about whatever was last pressed, so it's shown over the column that's in) */
@@ -165,7 +162,3 @@ export const You = ({ id, name, src }: { id: string; name: string; src?: string 
 /** `whole`: anywhere on it opens it, and it has a row's arrow to say so. For one with nothing else on it to press. */
 export const Card = ({ title, children, actions, href, onOpen, on, whole }: Kids & { whole?: boolean; title?: ComponentChildren; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean }) =>
   <div class="i-card" data-on={on || undefined} data-whole={whole || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{whole && <Glyph name="next" />}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
-
-/** Joining and signing in. `actions` sit at the foot, and `links` under them: smaller, side by side. No title: which page it'll be isn't known yet. `front`: in a Lakeside, it stands on the
- *  picture itself, where any other step is a sheet over it. */
-export const Welcome = ({ title, hello, orb, children, actions, links, lead, front }: Kids & { title?: string; /** shown in place of the title, which is still what's read out */ hello?: ComponentChildren; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren; links?: ComponentChildren; front?: boolean }) => <main class="i-welcome" id="main" data-front={front || undefined}><div>{orb && <Orb size="medium" />}{title && <h1 tabIndex={-1}>{hello ? <><span class="i-sr">{title}</span>{hello}</> : title}</h1>}{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}{links && <div class="i-welcome-links">{links}</div>}</div>}</div></main>;
