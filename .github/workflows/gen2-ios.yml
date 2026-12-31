@@ -71,7 +71,9 @@ jobs:
           xcrun simctl list devices available --json | node -e '
             const all = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
             const runtimes = Object.keys(all).filter((k) => /iOS-2[67]-/.test(k)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).reverse();
-            const phone = runtimes.flatMap((k) => all[k]).find((d) => /^iPhone/.test(d.name));
+            // (one with one screen: the iPhone that folds has two, and a picture of it has to be told which)
+            const phones = runtimes.flatMap((k) => all[k]).filter((d) => /^iPhone/.test(d.name) && !/Duo/.test(d.name));
+            const phone = phones.find((d) => /Pro/.test(d.name)) ?? phones[0];
             if (!phone) throw new Error("There is no iPhone with iOS 26 or 27 here.");
             console.error(phone.name); console.log("PHONE=" + phone.udid);
           ' >> "$GITHUB_ENV"
