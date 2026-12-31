@@ -47,24 +47,46 @@ import UIKit
 
   // MARK: - Whether it can
 
-  private static var looked: (can: Bool, at: Date)?
-  /// Only where the phone does it by itself. (A phone can become able to, once it’s fetched their language, so a no is asked again.)
+  /// It’s no until it’s known, and whatever shows it is drawn again once it is.
+  private var isAble = false
+  @ObservationIgnored private var looked = Date.distantPast
+  @ObservationIgnored private var looking: Task<Void, Never>?
+  /// Only where the phone does it by itself. iOS has been seen to take many seconds to say, so nothing that’s being drawn waits for it. (A phone can become able to, once it’s
+  /// fetched their language, so a no is asked again.)
   static var can: Bool {
-    if let looked, looked.can || Date().timeIntervalSince(looked.at) < 60 { return looked.can }
-    let now = canNow()
-    looked = (now, Date())
-    return now
+    let its = shared
+    if !its.isAble, its.looking == nil, Date().timeIntervalSince(its.looked) > 60 { its.looks() }
+    return its.isAble
   }
-  private static func canNow() -> Bool {
+  /// The same, for whoever has a moment to wait, and no longer than that.
+  static func known() async -> Bool {
+    for _ in 0..<15 {
+      if can || shared.looking == nil { break }
+      try? await Task.sleep(nanoseconds: 100_000_000)
+    }
+    return can
+  }
+  private func looks() {
+    looking = Task {
+      let now = await Task.detached(priority: .userInitiated) { Self.canNow() }.value
+      looked = Date()
+      looking = nil
+      if isAble != now { isAble = now }
+    }
+  }
+  private nonisolated static func canNow() -> Bool {
     if #available(iOS 26.0, *), SpeechTranscriber.isAvailable { return true }
     return HearOlder.recognizer() != nil
   }
 
   /// Ask’s opened: their language is fetched now if it isn’t here, so that the first time they hold it there’s nothing to wait for.
   func ready() {
-    guard #available(iOS 26.0, *), Self.can, Date().timeIntervalSince(gotReady) > 600, AVAudioApplication.shared.recordPermission != .denied else { return }
-    gotReady = Date()
-    Task { await HearNow.fetch() }
+    guard #available(iOS 26.0, *), Date().timeIntervalSince(gotReady) > 600, AVAudioApplication.shared.recordPermission != .denied else { return }
+    Task {
+      guard await Self.known(), Date().timeIntervalSince(gotReady) > 600 else { return }
+      gotReady = Date()
+      await HearNow.fetch()
+    }
   }
 
   // MARK: - Talking
@@ -645,7 +667,7 @@ private final class HearTurner: @unchecked Sendable {
     self.names = names
   }
 
-  static func recognizer() -> SFSpeechRecognizer? {
+  nonisolated static func recognizer() -> SFSpeechRecognizer? {
     for wish in HearSums.wishes(Locale.preferredLanguages) {
       if let one = SFSpeechRecognizer(locale: Locale(identifier: wish)), one.supportsOnDeviceRecognition { return one }
     }

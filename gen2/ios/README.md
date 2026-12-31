@@ -59,6 +59,7 @@ ios/
     Hearing.swift               A  hold the orb and talk
     Eye.swift                   A  a picture for Ask, and the words on it
     ConnectSheet.swift          A  signing in to another service
+    Chooser.swift               A  a file the page asks for: Photos, the camera, a scan or Files, from where they pressed
     Downloads.swift             A  saving and showing a file, and saying that a slow one’s coming
     AppNotices.swift            A  permission, the device’s address and keys, and what’s pressed on one
     NoticeActs.swift            A  what’s pressed that waits for the page (pure, tested)
@@ -171,8 +172,8 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
 - `UTImportedTypeDeclarations`: FIT, GPX and TCX, by their makers’ names for them.
 - Words shown when iOS asks:
   - `NSHealthShareUsageDescription`: “InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.”
-  - `NSCameraUsageDescription`: “To take a picture you’re adding, sending or showing to Ask.” Asked the first time they want the camera, never as Ask opens.
-  - `NSMicrophoneUsageDescription`: “To hear what you ask when you hold the orb and talk, or to record something you’re sending.” Asked the first time the orb’s held.
+  - `NSCameraUsageDescription`: “To take a picture or a video, or scan a page, that you’re adding, sending or showing to Ask.” Asked the first time they want the camera, never as Ask opens, or as they’re asked where a file’s to come from.
+  - `NSMicrophoneUsageDescription`: “To hear what you ask when you hold the orb and talk, or to record something you’re sending.” Asked the first time the orb’s held, or the camera’s used for a video.
   - `NSSpeechRecognitionUsageDescription`: “To turn what you say to Ask into words, on this iPhone.” iOS asks this only where Apple’s newer way of hearing isn’t there, so mostly before iOS 26.
   - `NSLocationWhenInUseUsageDescription`: “To show the weather where you are, and to record your rides, runs and walks when you ask.” It’s never asked for always: a ride begins with the app in front.
   - `NSLocationTemporaryUsageDescriptionDictionary`, `Ride`: “To measure how far you go while you record, InFlite needs to know exactly where you are.”
@@ -251,6 +252,8 @@ The keychain outlives a deleted app, so on the first opening after an install it
 
 Also: swipe back works; the page fills the screen and `contentInsetAdjustmentBehavior` is `.never`, as the page already leaves room for the notch; the page’s `alert`, `confirm` and `prompt` are shown; the camera and microphone are allowed only for the site’s own host, and iOS still asks; the page is loaded again if iOS ends its process; Safari’s inspector works in staging only.
 
+**Choosing a file.** `<input type="file">` has a menu of WebKit’s own, which it puts where the web view was last touched. Under a page of the app’s own that’s nowhere near what they pressed, so there the app answers (`runOpenPanel`, `App/Chooser.swift`, iOS 18.4 on): Photos, Camera, Scan (a PDF) and Files, in a small list at the finger, or at once where only one will do. WebKit says no more than whether it’s several or a folder, so a script in a world of its own reads the field’s `accept`, `capture` and `data-wants` (what it was asked for by name, which a phone isn’t told) as it’s pressed. Once the page itself is touched, WebKit’s menu is back: which it is changes with each press, as WebKit looks at what its delegate answers only when it’s given one. Before 18.4 there’s no way to say where that menu goes, and it’s left. What’s chosen is copied to `tmp/chosen` for the page to read, since it reads a file only as it’s sent. The copies go when that page does, at the next opening and on signing out; and one that’s two days old goes as another’s chosen.
+
 **Storage.** iOS clears a website’s storage after seven days without a visit only in Safari and its like. In the app the page’s database, its cache and its sealed keys live in the app’s own container, and go only when the app is deleted. They’re left out of copies to iCloud or a computer (`Web.keepHere`), as the app’s own files are: a phone set up from a copy signs in again, and anything the old one hadn’t sent yet isn’t on it. The page still asks for persistent storage, and works if refused. iOS can remove caches when a phone is very full, so the server stays the true copy.
 
 **Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. The native offline screen is only for when there’s nothing kept, as at a first opening: “No connection”, “InFlite needs a connection to open here. It’ll open by itself when there is one.”, and “Try again”. It’s tried again when the phone says the connection’s back, and after 5, 10, 20 and then every 60 seconds.
@@ -289,7 +292,8 @@ export interface Hello {
   can: { health: boolean; model: AppleModel; ride?: boolean;
     /** Apple’s model can look things up here: which it is, and the tokens it has room for. Left out while it isn’t ready */ mind?: { size: 'small' | 'large'; room: number; name: string };
     /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean;
-    /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean };
+    /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean;
+    /** a file that’s asked for is chosen in the app, from where they pressed. Left out before iOS 18.4 */ picks?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;

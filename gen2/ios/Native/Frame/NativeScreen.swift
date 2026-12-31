@@ -105,8 +105,10 @@ struct NativeScreen: View {
         Stage.shared.clear()
       }
     }
-    .task(id: native.isComing ? native.path : "") {
-      guard native.isComing else { return }
+    // (from when the page has said where it is. Until then it’s the web page that’s opening, which has nothing of its own to show yet and may take longer than this: opened
+    // where they were or by a link, the page they came for was put aside before it could come, and stayed so. One that’s there and never speaks is `isMute`’s)
+    .task(id: native.isComing && native.hasSpoken ? native.path : "") {
+      guard native.isComing, native.hasSpoken else { return }
       let path = native.path
       try? await Task.sleep(nanoseconds: 6_000_000_000)
       if !Task.isCancelled, native.isComing, native.path == path { Stage.shared.whole = path }

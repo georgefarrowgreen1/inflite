@@ -27,7 +27,7 @@ import { useTiles } from './library-tiles.tsx';
 import { CARDS, libraryPaper, sayFirst, type Kept } from './library-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { useRooms } from './rooms.tsx';
-import { sheet, tried, useOnItsWay, usePages, usePaper, useStrip, useShellSaid } from './wires.tsx';
+import { chooseHere, sheet, tried, useOnItsWay, usePages, usePaper, useStrip, useShellSaid } from './wires.tsx';
 
 type Got = AnswerOf<'library.get'>;
 /** Into the Bin, with the way back; a folder with things in it asks what becomes of them. */
@@ -48,7 +48,7 @@ const upDoes = (): Does => { const does: Does = {}; for (const u of uploads.valu
 /** Everything that can be added, each with its own sheet. */
 function addAll(into?: string): Does {
   const add = (k: AddKind) => sheet((off) => <AddSheet kind={k} over={into ? { space: into } : undefined} onClose={off} />);
-  return { ...addDoes({ space: into }), 'add:note': () => add('note'), 'add:list': () => add('list'), 'add:trip': () => add('trip'), 'add:files': () => sheet((off) => <FilesSheet files={[]} space={into} onClose={off} />), 'add:route': () => sheet((off) => <BringSheet files={[]} onClose={off} />), 'add:folder': () => sheet((off) => <FolderNew space={into} onClose={off} onDone={(id) => { off(); go(`/library/folder/${id}`); }} />) };
+  return { ...addDoes({ space: into }), 'add:note': () => add('note'), 'add:list': () => add('list'), 'add:trip': () => add('trip'), 'add:files': () => { const ask = (files: File[]) => sheet((off) => <FilesSheet files={files} space={into} onClose={off} />); if (!chooseHere(ask)) ask([]); }, 'add:route': () => sheet((off) => <BringSheet files={[]} onClose={off} />), 'add:folder': () => sheet((off) => <FolderNew space={into} onClose={off} onDone={(id) => { off(); go(`/library/folder/${id}`); }} />) };
 }
 const Shelf: Maker = ({ at, query, say }) => {
   const [kind, title, about] = SECTIONS.find(([k]) => k === query.kind) ?? SECTIONS[0]!, { spaces, ready, may, nameOf } = useSpaces(), wants = query.space, space = wants && (wants === 'me' || spaces.some((s) => s.id === wants)) ? wants : undefined, ask = { kind, space }, inner = rooms10(), clock = useNow(), shell = useShellSaid(at), guest = me.value?.role === 'guest', mail = useMayMail(), files = kind === 'all' || kind === 'file';

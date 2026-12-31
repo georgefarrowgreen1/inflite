@@ -8,6 +8,7 @@ import UIKit
   private var window: UIWindow?
   /// What wants them white. One page goes as the next comes, in either order.
   private var wanted: Set<String> = []
+  var isWhite: Bool { !wanted.isEmpty }
 
   private final class Clear: UIViewController {
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }

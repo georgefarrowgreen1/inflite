@@ -1,7 +1,7 @@
 // What screens put in their pages and the frame never does: a moment, a plan, what's known about something, why it moved, the hours' weather, and the way to each app.
 // They're apart from patterns.tsx so that they come with the first screen that has one, and not before anything's drawn.
 import type { ComponentChildren } from 'preact';
-import { Button, Check, Source } from './base.tsx';
+import { Button, Check, Orb, Source } from './base.tsx';
 import { Glyph } from './glyphs.tsx';
 import { Open, Shut } from './open.tsx';
 import { Menu, type MenuItem } from './patterns.tsx';
@@ -46,3 +46,11 @@ export const WeatherStrip = ({ hours, label = 'Weather by the hour' }: { hours: 
 export type AppId = 'weather' | 'fitness' | 'money' | 'mail' | 'astra' | 'status';
 const appNames: Record<AppId, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra', status: 'Status' };
 export const Apps = ({ show = ['weather', 'fitness', 'money', 'mail'] }: { show?: AppId[] }) => <nav class="i-apps" aria-label="Apps">{show.map((a) => <a href={`/${a}`} key={a}><i style={{ '--app': `var(--app-${a})` }}><Glyph name={a} /></i>{appNames[a]}</a>)}</nav>;
+
+/* receipt: what was done, and the way back */
+export const Receipt = ({ title, children, onUndo, undone, action, undoLabel = 'Undo' }: Kids & { title: string; onUndo?: () => void; undone?: boolean; action?: ComponentChildren; undoLabel?: string }) =>
+  <div class="i-card" role="status"><b>{undone ? 'Undone' : title}</b>{children && <p>{children}</p>}<div class="i-acts">{onUndo && !undone && <Button onClick={onUndo}>{undoLabel}</Button>}{action}</div></div>;
+
+/** Joining and signing in. `actions` sit at the foot, and `links` under them: smaller, side by side. No title: which page it'll be isn't known yet. `front`: in a Lakeside, it stands on the
+ *  picture itself, where any other step is a sheet over it. */
+export const Welcome = ({ title, hello, orb, children, actions, links, lead, front }: Kids & { title?: string; /** shown in place of the title, which is still what's read out */ hello?: ComponentChildren; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren; links?: ComponentChildren; front?: boolean }) => <main class="i-welcome" id="main" data-front={front || undefined}><div>{orb && <Orb size="medium" />}{title && <h1 tabIndex={-1}>{hello ? <><span class="i-sr">{title}</span>{hello}</> : title}</h1>}{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}{links && <div class="i-welcome-links">{links}</div>}</div>}</div></main>;

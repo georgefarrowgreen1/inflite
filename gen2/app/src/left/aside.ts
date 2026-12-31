@@ -39,6 +39,15 @@ export async function held(n: Notes = notes, first = early()): Promise<(name: st
   return (name) => name.startsWith('inflight') ? chat : hive && name.startsWith(HIVE);
 }
 
+/** Signing out: what the first generation's modules and Hive kept here goes, but for what `held` says it hadn't sent. (Hive's model and settings are the device's own.) */
+export async function emptied(): Promise<void> {
+  const keeps = await held();
+  try { for (const k of Object.keys(localStorage)) if (/^(ifl:hive:|radar\w*:|inflight-lock$)/.test(k) && !keeps(k)) localStorage.removeItem(k); } catch { /* storage is off */ }
+  const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `${HIVE}${x}:v1`)]; let all = named;
+  try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith(HIVE)) ? [name] : []); } catch { /* not every browser can say what there is */ }
+  for (const n of all) if (!keeps(n)) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
+}
+
 /* ---- when it's over ---- */
 const HELD = 30 * DAY, YEAR = 365 * DAY;
 /** Takes away what's finished with. Nothing goes until this address is InFlite 2's for good (`settled`), and then only what was all answered 30 days ago, with nothing in it since, nor anything that couldn't be saved and that nobody's looked at. What's

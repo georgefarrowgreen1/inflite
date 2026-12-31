@@ -111,6 +111,24 @@ import WebKit
     let bar = ComingBar(download.progress) { [weak self] in self?.stop(id) }
     bar.name = its.file?.lastPathComponent
     going[id]?.bar = bar
+    put(bar, over: window)
+  }
+
+  /// Something else that takes a moment, said in the same place until it’s come: what they chose for the page (App/Chooser.swift).
+  static func coming(_ name: String, _ progress: Progress, stops: @escaping () -> Void) -> UIView? {
+    guard let one, let window = Screen.window else { return nil }
+    let bar = ComingBar(progress, stops: stops)
+    bar.name = name
+    one.put(bar, over: window)
+    return bar
+  }
+  static func came(_ bar: UIView?) {
+    guard let bar else { return }
+    bar.removeFromSuperview()
+    if let one, one.bars.arrangedSubviews.isEmpty { one.bars.removeFromSuperview() }
+  }
+
+  private func put(_ bar: ComingBar, over window: UIWindow) {
     if bars.superview !== window {
       bars.removeFromSuperview()
       window.addSubview(bars)

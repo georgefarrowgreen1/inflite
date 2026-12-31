@@ -35,7 +35,9 @@ const kept = (p: Page) => p.evaluate(() => new Promise<{ rides: number; sending:
 /** The one activity there is of it in InFlite. */
 const only = async ({ core, account }: Out) => (await core.prepare("SELECT i.id, i.title FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ? AND i.deleted IS NULL").bind(account).all<{ id: string; title: string }>()).results;
 const whole = (p: Page, id: string): Promise<FitActivity> => p.evaluate((id) => hands.data.call('fitness.activity', { params: { id } }), id), streams = (p: Page, id: string): Promise<AnswerOf<'fitness.streams'>> => p.evaluate((id) => hands.data.call('fitness.streams', { params: { id } }), id);
-const start = async (p: Page) => { if (!await p.getByRole('heading', { level: 1, name: 'Record' }).count()) await p.evaluate(() => hands.router.go('/fitness/record')); await said(p, 'Ready, within 5 m'); await press(p, 'Start'); await p.getByRole('button', { name: 'Pause' }).waitFor(); };
+/** Found, before a start. A real phone goes on saying where it is; this browser says it once, as it's told, and by the time a slow machine has the page up that's too old to go by. */
+const found = async (p: Page) => { await p.getByRole('heading', { level: 1, name: 'Record' }).waitFor(); for (let i = 0; ; i++) { await p.context().setGeolocation(FROM); try { await p.getByText('Ready, within 5 m').filter({ visible: true }).first().waitFor({ timeout: 4000 }); return; } catch { if (i > 5) return said(p, 'Ready, within 5 m'); } } };
+const start = async (p: Page) => { if (!await p.getByRole('heading', { level: 1, name: 'Record' }).count()) await p.evaluate(() => hands.router.go('/fitness/record')); await found(p); await press(p, 'Start'); await p.getByRole('button', { name: 'Pause' }).waitFor(); };
 
 describe('a ride, from Start to the activity it becomes', { concurrency: 3 }, () => {
   test('begun, the page lost, opened again ten minutes later, carried on, finished and saved: one activity, with the gap in it', { timeout: 150_000 }, async () => {
@@ -51,7 +53,7 @@ describe('a ride, from Start to the activity it becomes', { concurrency: 3 }, ()
     assert.deepEqual(await until('nothing left here', () => kept(q), (x) => !x.sending && !x.rides), NONE); assert.equal(o.sent.length, 1); assert.deepEqual(d.errors, []); await d.close();
   });
   test('with no connection from before the start until after it’s saved, and InFlite shut and opened in between: it arrives, once', { timeout: 150_000 }, async () => {
-    const o = await out('Tom'), { d, p, go } = o; await p.close(); await d.context.setOffline(true); const q = await d.tab('/fitness/record'); await q.getByRole('radio', { name: 'Run', exact: true }).click(); await said(q, 'Ready, within 5 m'); await press(q, 'Start'); await go(6); await press(q, 'Lap'); await go(8); await press(q, 'Pause'); await press(q, 'Finish'); await heading(q, 'Your run');
+    const o = await out('Tom'), { d, p, go } = o; await p.close(); await d.context.setOffline(true); const q = await d.tab('/fitness/record'); await q.getByRole('radio', { name: 'Run', exact: true }).click(); await found(q); await press(q, 'Start'); await go(6); await press(q, 'Lap'); await go(8); await press(q, 'Pause'); await press(q, 'Finish'); await heading(q, 'Your run');
     // (pressed once, there are two of them, as there will be in the activity)
     for (const n of [1, 2]) await said(q, `Lap ${n}`); await press(q, 'Save');
     await heading(q, 'Saved on this phone'); await said(q, 'It goes to InFlite when there’s a connection.'); assert.deepEqual(await kept(q), { rides: 0, sending: 1, key: false }); assert.equal((await only(o)).length, 0); await q.close();
