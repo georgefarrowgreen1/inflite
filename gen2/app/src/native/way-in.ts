@@ -10,6 +10,7 @@ import type { Act, Paper, Scene } from './paper.ts';
 
 /** What the app calls it. Nothing in InFlite is at it as far as the app's other pages go. */
 export const WAY_IN = '/signin';
+/** `told` in what it does isn't pressed: it's done once the app has been sent the paper. */
 export const wayIn = signal<{ paper: Paper; does: Does } | null>(null);
 
 export interface WayInSays {
