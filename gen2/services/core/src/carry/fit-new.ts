@@ -40,6 +40,8 @@ export async function newHere(c: Ctx): Promise<boolean> {
     await steadily(async () => {
       for (let lots = 0; !await others(g);) if (++lots >= LOTS) throw new Refused('busy', undefined, { retry: 2 }); while (!await nights(g)); await planned(g); await commit(db, [], [sure(db, `NOT EXISTS (${SPOKE})`, me, JSON.stringify(CONNECTED)), db.prepare(HOME).bind(me, FITNESS, now, '{"none":true}'), mark(db, me, { state: 'on', switched: now, looked: now, error: null, tries: 0, kept: { ...kept, step: undefined } })]);
     }, () => new Refused('busy', undefined, { retry: 2 })); c.touch(me, 'fitness'); c.touch(me);
+    // (InFlite’s own rule about their usual ride is theirs to set from now on)
+    c.touch(me, 'account');
     // (it's theirs now, whatever becomes of this: a ride without its figures has them once it's next changed)
     await byHand(c).catch((e) => broke('carry.fitness.by-hand', e)); return true;
   } finally { await freed(db, me, lock).catch(() => {}); }

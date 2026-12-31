@@ -6,7 +6,7 @@ import { tellSaid, type Notice } from '../../services/chat/src/tell.ts'; import 
 import { ADA, MAYA, NAN, TOM, nap, newKey, phone, world, type Phone, type World } from './chat-world.ts';
 
 /* ---- what it says ---- */
-interface Hands { shows?: 'words' | 'names' | 'none' | null; newest?: NoticeDeps['newest']; pause?: NoticeDeps['pause']; app?: NoticeDeps['app'] }
+interface Hands { shows?: 'words' | 'names' | 'none' | null; newest?: NoticeDeps['newest']; pause?: NoticeDeps['pause']; app?: NoticeDeps['app']; /** what's written down of when InFlite last said who this is */ meta?: Record<string, unknown> }
 /** Maya, with an account key kept on her device as session.ts keeps it, and everyone else. `sent` is what InFlite would send her now, and `shown` what her device makes of it with nothing of InFlite open. */
 async function run(others: string[], go: (o: { w: World; on: (a: string) => Promise<Phone>; maya: Phone; put: (d: Phone, chat: string, b: Draft | string) => Promise<void>; sent: (chat: string, held?: number) => Promise<Sent>; shown: (m: Sent, o?: Hands) => Promise<Sent>; asked: string[]; wrote: () => number }) => Promise<void>, before?: (w: World) => Promise<void>) {
   const w = await world(others), ak = newAccountKey(), k = await newKeys(ak, 1); await w.enter(MAYA, await mineOf((await openKeys(ak, k.sealed)).chat)); await before?.(w);
@@ -19,8 +19,8 @@ async function run(others: string[], go: (o: { w: World; on: (a: string) => Prom
       async sent(chat, held = 1) {
         await w.DB.prepare('UPDATE members SET held = ?3, owed = 1, told = NULL WHERE chat = ?1 AND account = ?2').bind(chat, MAYA, held).run(); const n = (await tellSaid({ DB: w.DB }, chat, Date.now())).find((x: Notice) => x.account === MAYA)!; assert.ok(n, 'she’s told'); const { kind: _, account: _a, ...m } = n as Notice & { kind: string }; return m;
       },
-      shown: (m, { shows = 'words', ...o } = {}) => noticeOf({
-        app: async () => ({ get: async (t, key) => kept(shows)[`${t} ${key}`], end() {} }), chats: async (a) => a === MAYA ? { get: (t, key) => maya.db.get(t as 'chats', key), end() {} } : null,
+      shown: (m, { shows = 'words', meta = {}, ...o } = {}) => noticeOf({
+        app: async () => ({ get: async (t, key) => ({ ...kept(shows), ...meta })[`${t} ${key}`], end() {} }), chats: async (a) => a === MAYA ? { get: (t, key) => maya.db.get(t as 'chats', key), end() {} } : null,
         newest: async (chat, limit) => { asked.push(`${chat} ${limit}`); return maya.call('chat.older', { params: { id: chat }, query: { limit } }); }, pause: () => new Promise(() => {}), ...o })(m),
     });
   } finally { for (const d of all) d.stop(); await nap(20); }
@@ -33,6 +33,10 @@ test('names and words: what was said, and the same with only a name, or with nei
   const c = await two(w); await maya.look(); const tom = await on(TOM); await put(tom, c, 'Eight at the bridge?'); await maya.look(); const m = await sent(c); assert.deepEqual([m.title, m.body, m.tag, m.chat], ['Tom', 'Sent you a message', c, c]);
   assert.deepEqual(await shown(m), { ...m, body: 'Eight at the bridge?' }); assert.deepEqual(asked, [`${c} ${SOME}`]);
   for (const shows of ['names', null] as const) assert.deepEqual(await shown(m, { shows }), m); assert.deepEqual(await shown(m, { shows: 'none' }), { ...m, title: 'InFlite', body: 'You have a new message' }); assert.equal(asked.length, 1, 'nothing’s fetched for a name, or for none');
+}));
+test('30 days with no word from InFlite of who this is: the words aren’t opened with what’s kept here, and it’s as it was sent', () => run([TOM], async ({ w, on, maya, put, sent, shown, asked }) => {
+  const c = await two(w); await maya.look(); const tom = await on(TOM); await tom.look(); await put(tom, c, 'Tea?'); const m = await sent(c), DAY = 864e5, ago = (days: number) => ({ 'meta sure': Date.now() - days * DAY }); assert.ok(JSON.stringify(await shown(m, { meta: ago(29) })).includes('Tea?')); asked.length = 0;
+  for (const meta of [ago(31), /* and with the clock put back */ { 'meta sure': Date.now() + DAY, 'meta gone': { of: Date.now() + DAY, ms: 31 * DAY, last: Date.now() + 32 * DAY } }]) { if ('meta gone' in meta) meta['meta gone'].of = meta['meta sure']; assert.ok(!JSON.stringify(await shown(m, { meta })).includes('Tea?')); assert.deepEqual(await shown(m, { meta }), await shown(m, { shows: 'names' })); } assert.deepEqual(asked, []);
 }));
 test('every one it’s about is there, oldest first, and none that it isn’t', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
   const c = await two(w); await maya.look(); const tom = await on(TOM); await put(tom, c, 'An old one'); await put(maya, c, 'Yes'); for (const t of ['Eight?', 'Or nine', 'Bring lights']) await put(tom, c, t); const m = await sent(c, 3); assert.equal(m.body, 'Sent you 3 messages');

@@ -182,14 +182,19 @@ struct SidePages<Behind: View, Mini: View, Inside: View>: View {
     var shows: Bool
     var spoken: Bool
   }
-  /// Which is open: at once as they show, a moment after any other’s settled, and again to a web page that’s begun again.
+  /// Which is open: at once as they show, a moment after any other’s settled, and again to a web page that’s begun again. Before there’s a web page to hear it (they were
+  /// opened as they were kept) it’s nobody’s to know, and nothing waits to be told: which one it is by the time there is comes first, whatever they’ve turned to since.
   private func saysPage() async {
-    let now = Told(open: hand.open, isStill: true, shows: shows, spoken: native.hasSpoken)
-    guard shows, hand.isStill, way.told?.id != now.open || way.told?.spoken != now.spoken else { return }
+    guard native.hasSpoken else {
+      way.told = nil
+      return
+    }
+    let open = hand.open
+    guard shows, hand.isStill, way.told != open else { return }
     if way.told != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
     guard !Task.isCancelled else { return }
-    way.told = (now.open, now.spoken)
-    native.press("page", value: now.open)
+    way.told = open
+    native.press("page", value: open)
   }
 
   private func measure(_ room: CGRect) {
@@ -245,8 +250,8 @@ struct SidePages<Behind: View, Mini: View, Inside: View>: View {
 
   /// How far down each was left.
   @ObservationIgnored var downs: [String: Double] = [:]
-  /// Which one the web page was last told of, and whether it had spoken by then.
-  @ObservationIgnored var told: (id: String, spoken: Bool)?
+  /// Which one the web page that’s there was last told of.
+  @ObservationIgnored var told: String?
   /// They’ve been somewhere else since.
   @ObservationIgnored var isLeft = false
   /// Where the open one is just now, on its way or not: a finger takes hold of it there.
@@ -442,12 +447,25 @@ private struct SideScroll<Inside: View>: View, Equatable {
   let way: FitsWay
   let inside: Inside
   @State private var position = ScrollPosition(edge: .top)
-  @State private var mind = SideMind()
+  @State private var mind: SideMind
   /// All that’s on it, where that has to be known.
   @State private var tall: Double = 0
   @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still
+
+  init(id: String, paper: Paper, notes: [Part], isFirst: Bool, foot: CGFloat, slack: CGFloat, way: FitsWay, inside: Inside) {
+    self.id = id
+    self.paper = paper
+    self.notes = notes
+    self.isFirst = isFirst
+    self.foot = foot
+    self.slack = slack
+    self.way = way
+    self.inside = inside
+    // (known from the first: it says it’s at its top before it’s told it’s come, and where it was left was lost to that)
+    _mind = State(initialValue: SideMind(back: way.downs[id].flatMap { $0 > 1 ? $0 : nil }))
+  }
 
   nonisolated static func == (a: SideScroll, b: SideScroll) -> Bool { a.id == b.id && a.paper == b.paper && a.foot == b.foot && a.slack == b.slack && a.isFirst == b.isFirst }
 
@@ -477,16 +495,18 @@ private struct SideScroll<Inside: View>: View, Equatable {
       moved(to: now)
     }
     .onAppear {
-      guard let y = way.downs[id], y > 1 else { return }
-      mind.back = y
-      position.scrollTo(y: CGFloat(y))
+      if let y = mind.back { position.scrollTo(y: CGFloat(y)) }
     }
     .task {
-      guard let y = mind.back else { return }
-      // (once more, where it hadn’t been laid out yet, and then wherever it’s come to is where it is)
-      try? await Task.sleep(nanoseconds: 60_000_000)
-      if abs(mind.seen - y) > 1 { position.scrollTo(y: CGFloat(y)) }
-      try? await Task.sleep(nanoseconds: 100_000_000)
+      guard mind.back != nil else { return }
+      // (again, where it hadn’t been laid out yet, and then wherever it’s come to is where it is. The same place asked for twice is asked for once, so it’s a hair further every other time)
+      for n in 1...4 {
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        guard !Task.isCancelled, let y = mind.back else { return }
+        if abs(mind.seen - y) > 1 { position.scrollTo(y: CGFloat(y + (n % 2 == 1 ? 0.5 : 0))) }
+      }
+      try? await Task.sleep(nanoseconds: 50_000_000)
+      guard mind.back != nil else { return }
       mind.back = nil
       moved(to: mind.seen)
     }
@@ -529,4 +549,5 @@ private final class SideMind {
   /// Where it was left, until it’s there again.
   var back: Double?
   var turned: Double = 0
+  init(back: Double?) { self.back = back }
 }

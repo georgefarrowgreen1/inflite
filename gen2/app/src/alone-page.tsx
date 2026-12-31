@@ -14,6 +14,7 @@ import { AskOlder, Notices, Show, getReady } from './shell.tsx';
 export default function AlonePage() {
   const w = at.value, now = state.value, kept = useKept(), narrow = useNarrow(), u = units.value, q = w.list.query, map = w.pane?.params.map === 'yes';
   useEffect(() => { if (now === 'in') getReady(); }, [now]); useFaces(now === 'in' && !!me.value);
+  if (now === 'shut') return <Show of={{ screen: 'connect', params: {}, query: {}, title: NAME }} />;
   if (w.bare) return <><Show of={w.list} /><AskOlder /></>;
   const spot = q.lat && q.lon ? { lat: +q.lat, lon: +q.lon } : null, on = (p: typeof kept.all[number]) => w.list.screen === 'weather' && !map && (q.item ? false : q.place ? q.place === p.id : spot ? near(p, spot) : !!p.home);
   return <><FrameAlone name={NAME} home={`${HOME}/`} parts={[{ label: 'Rain map', glyph: 'rain', href: '/weather/map', on: map }]} keptAs="Your places" kept={kept.all.map((p) => ({ label: p.label, glyph: p.home ? 'home' : 'pin', href: toKept(p), end: p.now ? warmth(p.now.temp, u) : undefined, on: on(p) }))}

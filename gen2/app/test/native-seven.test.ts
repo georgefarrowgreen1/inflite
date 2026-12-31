@@ -46,7 +46,9 @@ test('everything an older app’s Fitness has can still be got to', () => {
   const rows = ways(seven().p).hrefs; for (const h of ['/fitness/plan', '/fitness/season', '/fitness/routes', '/astra', '/fitness/progress', '/fitness/ride', '/fitness/friends', '/fitness/you', '/fitness/heart', '/fitness/sources', '/fitness/gear', '/fitness/races/rac_etape', '/fitness/session/ses_today']) assert.ok(rows.has(h), h);
 });
 test('what an older app is given is what it was before there were seven', () => {
-  const a = asks(), was = fitnessPaper(a); fitsPaper({ a, day: answeredOf(a), six: null, year: null, season, nights: NIGHTS, more: NONE }); assert.deepEqual(fitnessPaper(a), was); assert.deepEqual(Object.keys(was).sort(), ['does', 'paper']); assert.equal(was.paper.parts[0]!.k, 'land');
+  const a = asks(), was = fitnessPaper(a); fitsPaper({ a, day: answeredOf(a), six: null, year: null, season, nights: NIGHTS, more: NONE }); assert.deepEqual(fitnessPaper(a), was); assert.equal(was.paper.parts[0]!.k, 'land'); assert.ok(!was.paper.parts.some((x) => x.k.startsWith('fits')));
+  // (beside it is what that app may keep of it, which is still of its own kinds: ./native-fitness.test.ts says what's in it)
+  assert.deepEqual(Object.keys(was).sort(), ['does', 'kept', 'paper']); assert.deepEqual(was.kept!.parts.map((x) => x.id), ['land', 'next', 'body', 'week']);
 });
 test('done, resting, ill, and with a session that was made easier', () => {
   const done = seven({ f: with_({ session: null, done: [one.id] }, { next: null }), done: [one, { ...brief, id: 'itm_old', day: on(-2) }] }); assert.equal(done.all.got!.title, 'That’s today done'); assert.deepEqual(ids(done.all.now), ['did', 'felt']); assert.equal(done.all.got!.next, undefined); assert.equal((done.all.parts!.find((x) => x.id === 'lately') as Extract<Part, { k: 'outs' }>).items[0]!.id, 'itm_old');
@@ -127,8 +129,10 @@ test('nothing here yet: it’s a page still, with the ways to begin on it', () =
 test('no page says anything it doesn’t know, whatever’s missing', () => {
   for (const o of [{ online: false }, { online: false, fresh: false, week: null, weekLost: true }, { busy: true }, { guest: true, owner: false }, { front: {} }, { done: null }, { f: with_({}, { race: null }) }, { f: with_({}, { numbers: {} }) }, { f: with_({ check: null }) , telling: { sleep: 2 } }] as Partial<Asked>[]) for (const x of [{}, { nights: null, season: null, splits: undefined }] as Partial<FitsAsk>[]) { const { p } = seven(o, x), text = JSON.stringify(p); assert.doesNotMatch(text, /Peak|null (?:min|km)|0 out of 100/); for (const y of p.parts.slice(-7) as FitsParts[]) assert.ok(inside(y).every((z) => z.id)); }
 });
-test('the page that’s open is kept past its maker, for them and nobody else, and Fitness isn’t kept on the phone', () => {
-  assert.equal(wasOpen('acc_maya'), false); assert.equal(openOf('acc_maya'), 'all'); opens('acc_maya', 'ride'); assert.equal(openOf('acc_maya'), 'ride'); assert.equal(openOf('acc_ben'), 'all'); assert.equal(wasOpen('acc_ben'), false); assert.ok(!KEEPS.includes('/fitness'));
+test('the page that’s open is kept past its maker, for them and nobody else, and what’s kept on the phone doesn’t say which it was', () => {
+  assert.equal(wasOpen('acc_maya'), false); assert.equal(openOf('acc_maya'), 'all'); opens('acc_maya', 'ride'); assert.equal(openOf('acc_maya'), 'ride'); assert.equal(openOf('acc_ben'), 'all'); assert.equal(wasOpen('acc_ben'), false);
+  // (kept to open on, it's all seven and none of them the open one: the app begins at All)
+  assert.ok(KEEPS.includes('/fitness')); const a = asks(), { kept } = fitsPaper({ a, day: answeredOf(a), six: null, year: null, season, nights: NIGHTS, more: NONE }); assert.deepEqual(kept!.parts.map((x) => x.id), ['all', 'ready', 'week', 'shape', 'power', 'race', 'ride']); assert.ok(!('open' in kept!));
 });
 test('a session’s bars are its own length, hard where the week counts it hard, and strength has none', () => {
   const bits = fitBits(T, {}); assert.ok(Math.abs(bits.reduce((t, b) => t + b[0], 0) - 68) < .1); assert.equal(Math.round(bits.filter((b) => b[2] >= 4).reduce((t, b) => t + b[0], 0)), 36); assert.deepEqual(fitBits(LIFT, {}), []);

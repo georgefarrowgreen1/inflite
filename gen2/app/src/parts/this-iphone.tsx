@@ -77,5 +77,5 @@ export function ThisIphone() {
     <div><Label>Notifications</Label><ThisDevice of={notifying} /></div>
     {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}<OnWatch /></Stack></div>}
     <Asking />
-    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><Pace /><Drawn /><PhoneSettings /></Stack></div></Stack>;
+    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows>{h.can.keeps && h.native === 'on' && <Text size={2} tone="mut">Your days, People, Fitness and Library’s front page are kept on this iPhone, so they open at once. Of Library, that’s only the names of notes, lists and files, and the day a file came. These pages can’t be read while it’s locked, and go when you sign out.</Text>}<Pace /><Drawn /><PhoneSettings /></Stack></div></Stack>;
 }

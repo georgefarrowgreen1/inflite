@@ -92,6 +92,8 @@ export async function saidTo(db: D1Database, me: string, chat: string, msg: stri
 export const membersOf = async (db: D1Database, chat: string) => (await db.prepare('SELECT account FROM members WHERE chat = ?1 AND left IS NULL ORDER BY joined, account').bind(chat).all<{ account: string }>()).results.map((r) => r.account);
 /** Tells each of these people's devices that something in Chat changed for them. (Nobody's listening for someone who hasn't come across.) */
 export const heard = (c: { touch(space: string, kind: 'chat'): void }, accounts: Iterable<string>) => { for (const a of new Set(accounts)) if (!isOld(a)) c.touch(a, 'chat'); };
+/** And that whose photo they may see has changed with it (knows.ts), as their list of those has it. */
+export const faces = (c: { touch(space: string, kind: 'photos'): void }, accounts: Iterable<string>) => { for (const a of new Set(accounts)) if (!isOld(a)) c.touch(a, 'photos'); };
 
 /* ---- rows as they're answered ---- */
 const ids = (all: string[] | null) => all && JSON.stringify(all), list = (n: number, col: string) => `(?${n} IS NULL OR ${col} IN (SELECT value FROM json_each(?${n})))`;

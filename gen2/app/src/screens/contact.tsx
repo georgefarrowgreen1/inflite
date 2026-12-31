@@ -9,7 +9,7 @@ import { Page } from '../parts/page.tsx';
 
 const FIELDS = ['name', 'email', 'words'], MOST = 4000;
 export default function Contact(_: ScreenProps) {
-  const who = me.value, [name, setName] = useState<string | null>(null), [email, setEmail] = useState<string | null>(null), [words, setWords] = useState(''), [trap, set] = useState(''), [sent, done] = useState(false), [left, leave] = useState(false), doing = useDoing(), bad = doing.error, key = useRef(newId('key'));
+  const /* (nor is who they are said here, once nothing else kept is: ./connect.tsx) */ who = state.value === 'in' ? me.value : null, [name, setName] = useState<string | null>(null), [email, setEmail] = useState<string | null>(null), [words, setWords] = useState(''), [trap, set] = useState(''), [sent, done] = useState(false), [left, leave] = useState(false), doing = useDoing(), bad = doing.error, key = useRef(newId('key'));
   // (someone who's signed in is known already. What they've put in its place is theirs)
   const by = name ?? who?.name ?? '', at = email ?? who?.email ?? '', whole = !!by.trim() && wholeAddress(at) && !!words.trim(), about = (f: string) => bad?.field === f ? bad.message : undefined;
   // (nothing's cleared until it's gone, and one that may have gone already is sent again as the same one)

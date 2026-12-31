@@ -120,6 +120,19 @@ async function plans(db: D1Database) {
   for (const sql of seen.filter((q) => !/who = CASE|SELECT key FROM stored WHERE account = \?1 UNION/.test(q))) { const plan = (await db.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(...(/\?2/.test(sql) ? ['[]', 1] : ['[]'])).all<{ detail: string }>()).results.map((r) => r.detail).join('\n'); assert.doesNotMatch(plan, /SCAN (i|v|c|x|s|stored|items|versions|carried)\b/, `${sql}\n${plan}`); assert.doesNotMatch(plan, /SEARCH i USING INDEX items_owner/, sql); }
 }
 test('what names a key is looked up, never read through', async () => plans((await stage()).db));
+test('what somebody’s Google Drive says of itself is only told on when Storage would say something else', async () => {
+  const s = await stage(), GB = 1e9, me = background(ada, 'connector'), told = async (body: object) => { const r = await s.core.call(me, 'drive.told', { body: body as never }); assert.ok(r.ok); return (r.touched ?? []).map(({ space, kind, seq }) => [space, kind, seq]); }, NOTE = [['acc_ada', 'items', undefined]], room = async () => (await s.core.ok(ada, 'files.room')).drive!;
+  await s.core.ok(me, 'drive.on', { body: { who: 'ada@example.com' } }); assert.deepEqual(await told({ used: 3.21 * GB, most: 15 * GB }), NOTE, 'the first time');
+  for (const more of [0, 4e3, 9e5, 2e7]) assert.deepEqual(await told({ used: 3.21 * GB + more, most: 15 * GB }), [], `${more} bytes more`); assert.equal((await room()).used, 3.23 * GB, 'it’s kept all the same');
+  assert.deepEqual(await told({ used: 3.26 * GB, most: 15 * GB }), NOTE); assert.deepEqual(await told({ used: 3.26 * GB, most: 100 * GB }), NOTE); assert.deepEqual(await told({ used: 3.26 * GB, most: null }), NOTE, 'no end to it'); assert.deepEqual(await told({ used: 3.27 * GB, most: null }), []); await told({ used: 3.27 * GB, most: 15 * GB });
+  assert.deepEqual(await told({ full: true }), NOTE); assert.deepEqual(await told({ full: true }), []); assert.deepEqual(await told({ used: 3.27 * GB + 5e3, most: 15 * GB }), [], 'fuller still'); assert.deepEqual(await told({ used: 3.27 * GB, most: 15 * GB }), NOTE, 'a little room was made, so it isn’t full any more'); assert.deepEqual(await told({ full: false }), []);
+  assert.deepEqual(await told({ folder: 'fld_1' }), NOTE, 'its folder is a link there'); assert.deepEqual(await told({ folder: 'fld_1' }), []); assert.deepEqual(await told({ older: 'fld_2' }), []); assert.deepEqual(await told({ changes: [] }), []);
+});
+test('a few KB more there, and the one file that waits doesn’t fit: Storage says so, so it’s told', async () => {
+  const s = await stage(), GB = 1e9, me = background(ada, 'connector'), told = async (used: number) => { const r = await s.core.call(me, 'drive.told', { body: { used, most: 15 * GB } }); assert.ok(r.ok); return (r.touched ?? []).length; }, full = async () => (await s.core.ok(ada, 'files.room')).drive!.full;
+  await s.core.ok(me, 'drive.on', { body: { who: 'ada@example.com' } }); await s.db.prepare('UPDATE drives SET after = 0').run(); await s.old('itm_film', ada, { size: 5000 }); await s.tidy(0); await told(15 * GB - 9000);
+  assert.equal(await full(), false); assert.equal(await told(15 * GB - 6000), 0); assert.equal(await full(), false); assert.equal(await told(15 * GB - 4000), 1); assert.equal(await full(), true); assert.equal(await told(15 * GB - 3000), 0); assert.equal(await told(15 * GB - 5000), 1); assert.equal(await full(), false);
+});
 test('all of it again on a real D1 and a real R2', async () => {
   for (const [name, run] of Object.entries(LIFE)) {
     const mf = new Miniflare(convertV4MiniflareOptions({ cf: false, workers: [{ name: 'core', modules: true, script: 'export default { fetch: () => new Response() }', compatibilityDate: '2026-10-01', d1Databases: { DB: 'core' }, r2Buckets: { FILES: 'files' } }] }));

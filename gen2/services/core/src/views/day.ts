@@ -45,7 +45,8 @@ async function gather(db: D1Database, actor: Actor, spaces: string[], w: Window,
   const early = iso(Math.min(w.from, now) - 2 * DAY).slice(0, 10), late = addDays(w.toDay, 2), ask = (where: string, ...v: (string | number)[]) => among(db, spaces, where, ...v), told = unsaid(actor, 'items.id');
   const parts: Record<Exclude<Part, 'plans'>, () => Promise<Row[]>> = {
     events: async () => (await Promise.all([ask(`type IN ${timed} AND repeats = 0 AND starts >= ?1 AND starts < ?2 AND (starts >= ?3 OR ends > ?3)${told}`, w.from - OLDEST, w.to, w.from), ask(`type IN ${timed} AND repeats = 0 AND all_day >= ?1 AND all_day < ?2 AND (all_day >= ?3 OR all_day_until >= ?3)${told}`, addDays(w.fromDay, -400), w.toDay, w.fromDay)])).flat(),
-    repeats: () => ask(`repeats = 1 AND type IN ${timed}${told}`),
+    // (the plus has it look among what repeats, items_repeats, and not through every event and ride they've ever had. In order, as of two that are the same it's the first that's shown)
+    repeats: () => ask(`repeats = 1 AND +type IN ${timed}${told} ORDER BY space, +type, updated, n`),
     tasks: () => ask("type = 'task' AND (json_extract(data, '$.done') IS NULL OR json_extract(data, '$.done') >= ?1) AND (json_extract(data, '$.done') IS NOT NULL OR (json_extract(data, '$.due') IS NULL AND json_extract(data, '$.list') IS NULL) OR json_extract(data, '$.due') < ?2)", early, late),
     money: () => only('money', () => ask("type = 'money' AND json_extract(data, '$.kind') IN ('bill', 'subscription') AND (json_extract(data, '$.due') < ?1 OR json_extract(data, '$.paid') >= ?2)", late, early)),
     messages: () => only('message', () => ask("type = 'message' AND json_extract(data, '$.kind') = 'pigeon' AND json_extract(data, '$.lands') >= ?1 AND json_extract(data, '$.lands') < ?2", early, late)),

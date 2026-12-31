@@ -13,7 +13,7 @@ import type { Place } from '@inflite/ui';
 import { ALONE, NAME, elsewhere } from './alone.ts';
 import { load } from './load.ts';
 
-export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'assistant' | 'sees' | 'likes' | 'more' | 'jobs' | 'checked' | 'allow' | 'about' | 'coming' | 'contact' | 'stayed' | 'leaving' | 'not-found';
+export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'assistant' | 'sees' | 'likes' | 'more' | 'jobs' | 'checked' | 'allow' | 'about' | 'coming' | 'contact' | 'stayed' | 'leaving' | 'connect' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
 export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
 export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }

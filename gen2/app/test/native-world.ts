@@ -12,8 +12,9 @@ const { isPlace } = await import('../src/router.ts'); export { isPlace };
 export interface Who { account: string; role: string; theme: string; fresh: boolean }
 export class CallFailed extends Error { code: string; constructor(code: string, message = code) { super(message); this.code = code; } }
 export const failed = (e: unknown) => e instanceof CallFailed ? e : new CallFailed('broken');
-export const me = signal<Who | null>(null), state = signal<'opening' | 'in' | 'out'>('opening'), online = signal(true), changes = signal<ReadonlyMap<string, { item: object | null }>>(new Map());
-export const at = { called: [] as { name: string; body?: Record<string, unknown>; params?: Record<string, string> }[], went: [] as string[], said: [] as string[], made: new Map<string, Record<string, unknown>>(), kept: new Map<string, unknown>(), key: 'open' as 'open' | 'locked' | 'none', confirmed: 0, notified: 0, answers: {} as Record<string, (a: { body?: Record<string, unknown> }) => unknown>, order: [] as string[], /** what was handed over as training files, and whether there's no room for another */ sent: [] as { name: string; file: ArrayBuffer }[], full: false };
+export const me = signal<Who | null>(null), state = signal<'opening' | 'in' | 'out' | 'shut'>('opening'), online = signal(true), changes = signal<ReadonlyMap<string, { item: object | null }>>(new Map());
+export const at = { called: [] as { name: string; body?: Record<string, unknown>; params?: Record<string, string> }[], went: [] as string[], said: [] as string[], made: new Map<string, Record<string, unknown>>(), kept: new Map<string, unknown>(), key: 'open' as 'open' | 'locked' | 'none', confirmed: 0, notified: 0, answers: {} as Record<string, (a: { body?: Record<string, unknown> }) => unknown>, order: [] as string[], /** what was handed over as training files, and whether there's no room for another */ sent: [] as { name: string; file: ArrayBuffer }[], full: false, /** whose things aren't shown until InFlite says it's still them */ shut: '' };
+export const shut = () => at.shut;
 let n = 0;
 export async function call(name: string, a: { body?: Record<string, unknown>; params?: Record<string, string> } = {}): Promise<unknown> {
   at.called.push({ name, ...a }); at.order.push(name); const mine = at.answers[name]; if (mine) return mine(a);
@@ -43,6 +44,6 @@ const DOES: Record<string, (m: Heard) => unknown> = {
 export const bridge = { async postMessage(m: Heard) { app.heard.push(structuredClone(m)); at.order.push(m.do); await Promise.resolve(); return structuredClone(await (app.does[m.do] ?? DOES[m.do] ?? (() => null))(m)); } };
 export const plug = () => { Object.assign(globalThis, { webkit: { messageHandlers: { inflite: bridge } } }); };
 /** Everything as it was before anyone signed in. */
-export async function fresh() { state.value = 'opening'; me.value = null; online.value = true; await settle(); app.heard = []; app.hello = structuredClone(HELLO); app.shares = []; app.files.length = 0; app.does = {}; Object.assign(at, { called: [], went: [], said: [], made: new Map(), kept: new Map(), key: 'open', confirmed: 0, notified: 0, answers: {}, order: [], sent: [], full: false }); }
+export async function fresh() { state.value = 'opening'; me.value = null; online.value = true; await settle(); app.heard = []; app.hello = structuredClone(HELLO); app.shares = []; app.files.length = 0; app.does = {}; Object.assign(at, { called: [], went: [], said: [], made: new Map(), kept: new Map(), key: 'open', confirmed: 0, notified: 0, answers: {}, order: [], sent: [], full: false, shut: '' }); }
 export const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 1)); };
 export const signIn = async (x: Partial<Who> = {}) => { me.value = { account: 'acc_ada', role: 'member', theme: 'auto', fresh: true, ...x }; state.value = 'in'; await settle(); };

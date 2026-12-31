@@ -123,7 +123,7 @@ test('whoever leaves a space, or is put out of it, takes away what they’d show
     const r = await s.core.call(by, 'spaces.leave', { params: { id: 'spc_club', account: 'acc_ada' } }); assert.ok(r.ok);
     for (const t of ['fit_shares', 'fit_boards']) assert.deepEqual(await of(t), ['acc_tom'], t); assert.deepEqual([await of('fit_kudos'), await of('fit_words')], [[], []], 'what he said of hers went with it, and what she said of his was hers');
     assert.deepEqual((await s.rows('SELECT event, account, finish FROM astra_entries ORDER BY event, account')).map((x) => Object.values(x)), [['ast_ada', 'acc_ada', 900], ['ast_ada', 'acc_tom', null], ['ast_tom', 'acc_tom', null]], 'she’s out of what’s to come, and a finish stands'); for (const t of ['astra_asked', 'astra_captains']) assert.deepEqual([...new Set((await s.rows<{ account: string }>(`SELECT account FROM ${t}`)).map((x) => x.account))], ['acc_tom'], t);
-    assert.deepEqual([...new Set((await s.rows<{ host: string }>('SELECT host FROM astra_events')).map((x) => x.host))], ['acc_tom'], 'what she arranged for them is run by whoever runs the space'); assert.deepEqual(r.touched!.filter((t) => t.space === 'spc_club').map((t) => t.kind).sort(), ['astra', 'fitness', 'items']);
+    assert.deepEqual([...new Set((await s.rows<{ host: string }>('SELECT host FROM astra_events')).map((x) => x.host))], ['acc_tom'], 'what she arranged for them is run by whoever runs the space'); assert.deepEqual(r.touched!.filter((t) => t.space === 'spc_club').map((t) => t.kind).sort(), ['astra', 'fitness', 'gone', 'items']);
   }
 });
 test('their rides go with them, whether they’re here or in the Bin, and still say whose they are', async () => {

@@ -3,11 +3,12 @@ import type { Me } from '@inflite/client';
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Checklist, Row, Rows, Sheet, say, type Step } from '@inflite/ui';
-import { kept, load, me, online, useRoute } from '../data.ts';
+import { kept, load, me, online, seen, useRoute } from '../data.ts';
 import { at, go } from '../router.ts';
 import { connected } from './getting-in.ts';
 import { useNow } from './now.ts';
 import { FEW, WEEK, leftOf, onDay, type Left } from './setup.ts';
+import { stands } from './still-you.ts';
 import { useUnwritten } from './unwritten.ts';
 import { count } from './words.ts';
 import { changeYou } from './you.tsx';
@@ -16,11 +17,13 @@ import { changeYou } from './you.tsx';
 const here = signal<{ whose?: string; notices?: string | null; until?: number }>({});
 const learn = (whose: string, more: { notices?: string | null; until?: number }) => { const was = here.peek(); here.value = { ...(was.whose === whose ? was : { whose }), ...more }; };
 const UNTIL = 'setup.until';
+/** How notifications stand here, for whoever's in. (By the time it's known they may have gone) */
+const look = (whose: string) => load.quietly(() => import('../notices.ts')).then((n) => n.notifying()).catch(() => null).then((notices) => { if (me.peek()?.account === whose) learn(whose, { notices }); });
 /** What's left, or null while it isn't known. */
 export function useLeft(): Left[] | null {
-  const who = me.value, whose = who?.account, path = at.value.path, guest = who?.role === 'guest', unwritten = useUnwritten(), is = here.value.whose === whose ? here.value : {}, live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 });
-  // (asked again whenever they've been somewhere, which may have been to turn them on)
-  useEffect(() => { if (!whose) return; void load.quietly(() => import('../notices.ts')).then((n) => n.notifying()).catch(() => null).then((notices) => learn(whose, { notices })); }, [whose, path]);
+  const who = me.value, whose = who?.account, page = /^\/settings\/[^?#]+/.exec(at.value.path)?.[0], guest = who?.role === 'guest', unwritten = useUnwritten(), is = here.value.whose === whose ? here.value : {}, live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 });
+  // (looked at again where it may have changed: coming back, from the phone's own settings perhaps; turned on or off on any screen here; and as they leave a page of Settings)
+  const back = seen.value, now = stands.value; useEffect(() => { if (whose && (back || is.notices === undefined)) void look(whose); }, [whose, back, now]); useEffect(() => whose && page ? () => { void look(whose); } : undefined, [whose, page]);
   useEffect(() => { if (whose) void kept.get<number>(UNTIL).catch(() => 0).then((until) => learn(whose, { until: Math.max(until ?? 0, here.peek().whose === whose ? here.peek().until ?? 0 : 0) })); }, [whose]);
   return !who || is.until === undefined || unwritten === undefined ? null : leftOf(who, live.data ? live.data.connections.some((c) => c.kind === 'calendar' && connected(c)) : live.error && !live.waiting ? null : undefined, is.notices, unwritten);
 }

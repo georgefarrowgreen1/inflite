@@ -58,8 +58,8 @@ function days(all: DayLike[], changes: Changes): DayLike[] {
   });
 }
 
-const isItem = (v: Any) => typeof v.id === 'string' && typeof v.type === 'string' && typeof v.version === 'number' && !!v.data;
-const isBrief = (v: Any) => typeof v.id === 'string' && typeof v.type === 'string' && typeof v.updated === 'string' && !v.data;
+export const isItem = (v: Any) => typeof v.id === 'string' && typeof v.type === 'string' && typeof v.version === 'number' && !!v.data;
+export const isBrief = (v: Any) => typeof v.id === 'string' && typeof v.type === 'string' && typeof v.updated === 'string' && !v.data;
 /** Every item and every row naming one, wherever it is in an answer. The same object comes back when nothing in it changed. */
 function walk(v: unknown, changes: Changes): unknown {
   if (Array.isArray(v)) { let differs = false; const out = v.flatMap((x) => { const r = x && typeof x === 'object' ? walk(x, changes) : x; if (r !== x) differs = true; return r === GONE ? [] : [r]; }); return differs ? out : v; }
@@ -71,12 +71,6 @@ function walk(v: unknown, changes: Changes): unknown {
 const GONE = Symbol('gone'), SHELF = { note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route' } as const;
 const briefOf = (i: Item): Brief => ({ id: i.id, type: i.type, title: i.title, space: i.space, source: i.source, updated: i.updated, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), ...(i.type === 'trip' ? { end: 'Trip' } : i.type === 'document' ? { end: SHELF[i.data.kind] } : {}) });
 const madeHere = (changes: Changes, has: { id: string }[], want: (i: Item) => boolean) => { const ids = new Set(has.map((x) => x.id)); return [...changes.values()].flatMap((c) => c.item && c.made && !ids.has(c.item.id) && want(c.item) ? [c.item] : []).reverse(); };
-/** Whether an answer still says anything of these items or spaces. A sealed item's own line says nothing of what's in it. */
-export function speaks(v: unknown, of: ReadonlySet<string>, sealed: ReadonlySet<string>): boolean {
-  if (typeof v === 'string') return of.has(v); if (!v || typeof v !== 'object') return false; if (Array.isArray(v)) return v.some((x) => speaks(x, of, sealed)); const o = v as Any;
-  if (isItem(o) || isBrief(o)) return of.has(o.space as string) || (of.has(o.id as string) && !(sealed.has(o.id as string) && o.sealed));
-  return Object.entries(o).some(([k, x]) => of.has(k) || speaks(x, of, sealed));
-}
 /** The Bin, with what's been removed here, and without what's been put back. (Which folder a thing was in, and who else has put things there, is core's to say) */
 type Bin = AnswerOf<'bin.list'>; type InBin = Bin['items'][number];
 const KEPT = 30 * 864e5, sortOf = (x: { type: string; kind?: string }) => (x.type !== 'document' ? x.type : x.kind === 'folder' ? 'file' : x.kind) as Bin['kinds'][number]['kind'], bare = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();

@@ -131,5 +131,5 @@ export async function goBack(g: Go): Promise<Answer> {
   while (!await restore(g));
   const left = await onlyHere(g), n = (await mineOf(g, "AND i.deleted IS NULL")).length;
   await over([sure(db, 'NOT EXISTS (SELECT 1 FROM came WHERE account = ?1 AND settled = 0 AND source IN (SELECT value FROM json_each(?2)))', me, j(CONNECTED)), db.prepare(`UPDATE carried SET state = 'copied', here = NULL WHERE account = ?1 AND area = '${AREA}' AND state = 'here' AND kind = 'activity'`).bind(me), db.prepare(`DELETE FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind IN ('settings', 'times', 'prescriptions', 'social', 'trial')`).bind(me),
-    ...journalled(db, [line(c, me, `Fitness is in the older InFlite again: ${count(n, 'activity', 'activities')}`, 'you', c.actor.name)]), db.prepare('DELETE FROM guard')]); c.touch(me, 'fitness'); c.touch(me); return { state: 'back', parts: [], stuck: 0, left, next: null };
+    ...journalled(db, [line(c, me, `Fitness is in the older InFlite again: ${count(n, 'activity', 'activities')}`, 'you', c.actor.name)]), db.prepare('DELETE FROM guard')]); c.touch(me, 'fitness'); c.touch(me); /* (and which rules are theirs to set) */ c.touch(me, 'account'); return { state: 'back', parts: [], stuck: 0, left, next: null };
 }

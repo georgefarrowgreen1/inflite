@@ -81,3 +81,33 @@ test('nothing’s sent down a line that’s closing: it’s given up on, and ano
   const l = live({ open: () => { const w = { close() {}, send: (x: string) => { sent.push(x); }, readyState: 1 }; made.push(w); return w as never; }, heard() {}, catchUp() {}, wanted: () => true });
   l.start(); made[0]!.onopen!(); t.mock.timers.tick(30e3); assert.deepEqual(sent, ['ping']); made[0]!.readyState = 2; t.mock.timers.tick(30e3); assert.equal(sent.length, 1); t.mock.timers.tick(1000); assert.equal(made.length, 2); l.stop();
 });
+/** A stream whose clock is the test's, and what it asks for. `answers`: whether a ping gets one. */
+function told(t: import('node:test').TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e12 }); t.mock.method(Math, 'random', () => 0); type W = { onopen?: (() => void) | null; onmessage?: ((e: { data: string }) => void) | null; closed: boolean; close(): void; send(x: string): void; readyState: number };
+  const it = { made: [] as W[], answers: true, pings: 0, said: [] as string[], heard: [] as string[], wanted: true, tick: (ms: number) => { t.mock.timers.tick(ms); }, open: () => { const w = it.made.at(-1)!; w.readyState = 1; w.onopen!(); }, says: (data: string) => { it.made.at(-1)!.onmessage!({ data }); } };
+  const l = live({ open: () => { const w: W = { closed: false, close() { w.closed = true; w.readyState = 3; }, send() { it.pings++; if (it.answers) queueMicrotask(() => { w.onmessage?.({ data: 'pong' }); }); }, readyState: 0 }; it.made.push(w); return w as never; }, heard: (n) => { it.heard.push(n.t); }, catchUp: (open) => { it.said.push(open ? 'open' : 'look'); }, wanted: () => it.wanted }); return Object.assign(it, { l });
+}
+test('a stream that’s open is hearing of changes for as long as something’s heard on it, and each has a number of its own', async (t) => {
+  const s = told(t); assert.equal(s.l.alive(), 0); s.l.start(); assert.equal(s.l.alive(), 0, 'it’s only opening'); s.open(); const one = s.l.alive(); assert.ok(one); for (let i = 0; i < 6; i++) { s.tick(30e3); await Promise.resolve(); assert.equal(s.l.alive(), one, 'it answers every ping'); }
+  s.answers = false; s.tick(39e3); assert.equal(s.l.alive(), one); s.tick(2e3); assert.equal(s.l.alive(), 0, 'nothing for forty seconds: nobody can say'); s.l.stop(); s.l.start(); s.open(); assert.ok(s.l.alive() > one); s.l.stop(); assert.equal(s.l.alive(), 0);
+});
+test('back at the page, a stream proves itself with an answer, and is taken to hear nothing until it has', async (t) => {
+  const s = told(t); s.l.start(); s.open(); assert.deepEqual(s.said, ['open']); const one = s.l.alive(); s.answers = false; s.l.prove(); s.l.prove(); assert.deepEqual([s.pings, s.l.alive()], [1, 0]);
+  // (what had come before it was away is handed on, and proves nothing)
+  s.says('{"t":"changed","kind":"items","space":"me"}'); assert.deepEqual([s.heard, s.l.alive()], [['changed'], 0]); s.says('pong'); assert.deepEqual([s.l.alive(), s.said], [one, ['open', 'open']]); s.tick(5000); assert.equal(s.made.length, 1, 'it’s the same one'); s.l.stop();
+});
+test('and an answer to an earlier ping isn’t the one that’s waited for', (t) => {
+  const s = told(t); s.answers = false; s.l.start(); s.open(); s.tick(30e3); assert.equal(s.pings, 1); s.l.prove(); s.says('pong'); assert.equal(s.l.alive(), 0); s.says('pong'); assert.ok(s.l.alive()); s.l.stop();
+});
+test('one that doesn’t answer in two seconds is let go of, and another’s opened at once', (t) => {
+  const s = told(t); s.answers = false; s.l.start(); s.open(); s.l.prove(); s.tick(1999); assert.equal(s.made.length, 1); s.tick(1); assert.deepEqual([s.made.length, s.made[0]!.closed], [2, true]); s.open(); assert.ok(s.l.alive()); assert.deepEqual(s.said, ['open', 'open']); s.tick(5000); assert.equal(s.made.length, 2);
+  // (there's none, or it's closing: one is opened. Nobody's looking: none is)
+  s.made[1]!.readyState = 2; s.l.prove(); assert.equal(s.made.length, 3); s.l.stop(); s.l.prove(); assert.equal(s.made.length, 4); s.open(); s.l.prove(); s.wanted = false; s.tick(2000); assert.equal(s.made.length, 4); assert.equal(s.l.open, false);
+});
+test('how things stand, said while a stream is still to prove itself, is gone by once it has, and never if it doesn’t', async (t) => {
+  const s = told(t); s.answers = false; s.l.start(); s.open(); s.l.prove(); s.says('{"t":"hello","at":"x"}'); s.says('{"t":"changed","kind":"items","space":"me"}'); assert.deepEqual([s.heard, s.l.alive()], [['changed'], 0]); s.says('pong'); assert.ok(s.l.alive()); assert.deepEqual(s.heard, ['changed', 'hello']); s.l.prove(); s.says('pong'); assert.deepEqual(s.heard, ['changed', 'hello'], 'once');
+  s.l.prove(); s.says('{"t":"hello","at":"y"}'); s.tick(2000); assert.equal(s.made.length, 2); s.open(); s.l.prove(); s.says('pong'); assert.deepEqual(s.heard, ['changed', 'hello']); s.l.stop();
+});
+test('what comes after a long silence may be from before it: the stream has to prove itself first', async (t) => {
+  const s = told(t); s.answers = false; s.l.start(); s.open(); t.mock.timers.setTime(1e12 + 60e3); s.pings = 0; s.says('{"t":"changed","kind":"mail","space":"me"}'); assert.deepEqual([s.heard, s.l.alive()], [['changed'], 0]); const owed = s.pings; for (let i = 0; i < owed + 3 && !s.l.alive(); i++) s.says('pong'); assert.ok(s.l.alive()); s.l.stop();
+});

@@ -1,6 +1,6 @@
 // A heart through the day: sent again and again and only ever counted once, what it says of a night, and that it eases a hard day only with something else.
 import { after, before, mock, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Actor, Fitness, HeartDay } from '@inflite/contract'; import { nightSeen, wallOf } from '@inflite/fit'; import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
-import { joined, nightIn } from '../src/fitness/heart.ts'; import { readySaid } from '../src/fitness/nights.ts'; import { addDays, dayAt, startOf } from '../src/views/when.ts'; import { ada, maya } from './scene.ts'; import { HOUR, NOW, says, stage } from './fit-rides.ts';
+import { joined, nightIn } from '../src/fitness/heart.ts'; import { readySaid } from '../src/fitness/nights.ts'; import { addDays, dayAt, startOf } from '../src/views/when.ts'; import { ada, maya, shared } from './scene.ts'; import { HOUR, NOW, says, stage } from './fit-rides.ts';
 
 type S = Awaited<ReturnType<typeof stage>>; const today = dayAt('Europe/London', NOW), day = (n: number) => addDays(today, n), live = background(ada, 'connector');
 // (it’s noon: a night isn’t told of until it’s over, so before six there’d be none of today’s)
@@ -28,6 +28,16 @@ test('it’s kept once however often it’s sent, it makes their nights, and it�
 test('faster asleep eases nothing by itself, and with a low variability it’s why they aren’t ready', async () => {
   const s = await stage(); for (let n = -40; n < 0; n += 20) await send(s, Array.from({ length: 20 }, (_, i) => heart(n + i, 49 + i % 3, { hrv: 58 + i % 5 })));
   const ready = async () => (await s.core.ok(ada, 'fitness.get', {})).today.ready!; await send(s, [heart(0, 60)]); const one = await ready(); assert.doesNotMatch(one.say, /faster|variability/); await send(s, [{ ...heart(0, 60), hrv: [[70, 30], [300, 31]] }]); const two = await ready(); assert.ok(two.score <= one.score - 15, `${two.score} from ${one.score}`); assert.match(two.say, /variability is under its usual/i); assert.match(two.say, /10 faster than usual as you slept/); assert.deepEqual((await see(s)).usual.asleep?.length, 2);
+});
+test('readings taken away are said to have gone, as no list of changes says it, so what a phone keeps of them goes too; and ones that arrive or change aren’t', async () => {
+  const s = await stage(), kinds = (r: { ok: boolean; touched?: { space: string; kind?: string }[] }) => { assert.ok(r.ok); return (r.touched ?? []).map((t) => `${t.kind ?? 'items'} ${t.space}`).toSorted(); }, me = ada.account, night = (body: object | null) => s.core.call(ada, 'fitness.night', { params: { day: today }, body } as never);
+  assert.deepEqual(kinds(await s.core.call(live, 'fitness.heart.apply', { body: { connector: 'apple-health', days: [heart(0)] } })), [`fitness ${me}`]); assert.deepEqual(kinds(await night({ minutes: 400 })), [`fitness ${me}`]); assert.deepEqual(kinds(await night({ minutes: 410 })), [`fitness ${me}`]);
+  assert.deepEqual(kinds(await night(null)), [`fitness ${me}`, `gone ${me}`]); assert.deepEqual(kinds(await night(null)), [], 'there’s none to go'); assert.deepEqual(kinds(await s.core.call(ada, 'fitness.heart.forget', {})), [`fitness ${me}`, `gone ${me}`]);
+  await send(s, [heart(0)]); const end = (keep: boolean) => s.core.call(live, 'source.end', { body: { connector: 'apple-health', keep } }); assert.ok(!kinds(await end(true)).includes(`gone ${me}`), 'kept'); assert.ok(kinds(await end(false)).includes(`gone ${me}`));
+});
+test('somebody leaves a space, or is taken out of it: those who are left hear that something’s gone', async () => {
+  const s = await stage(); await shared(s.env, 'spc_club', 'Book club', [[maya, 'owner'], [ada, 'edit']]);
+  const left = await s.core.call(maya, 'spaces.leave', { params: { id: 'spc_club', account: ada.account } }); assert.ok(left.ok); assert.ok(left.touched?.some((t) => t.kind === 'gone' && t.space === 'spc_club')); assert.ok(left.touched?.some((t) => t.space === ada.account), 'and they see it’s gone from theirs');
 });
 
 /* ---- what the score's made of ---- */

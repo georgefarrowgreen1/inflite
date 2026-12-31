@@ -5,9 +5,9 @@ import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
-import { underApp } from '../parts/under-app.ts';
+import { underApp } from '../parts/under-app.ts'; import { veiled } from '../parts/veiled.ts';
 import { under } from '@inflite/ui/orb-live.ts';
-import { load, me, state } from '../data.ts';
+import { Quiet, load, me, onGone, shut, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { older } from '../older.ts';
 import { mustTouch } from '../parts/must-touch.ts';
@@ -40,8 +40,8 @@ const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: 
 const keep = keeping({ can: () => hello.peek()?.can.keeps === true, who: () => me.peek()?.account, till: () => { const { zone, today } = nowHere(); return instantOn(zone, addDays(today, 1), '00:00'); }, keep: (paper, till) => ask('native.keep', { paper, till }) });
 /** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
 let held: string | undefined;
-/** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most. */
-const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays = true; try { void does.get(path)?.[id]?.(value); } finally { replays = false; } });
+/** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most: but for which of Fitness's pages is open, which the app says only once. */
+const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays = true; try { void does.get(path)?.[id]?.(value); } finally { replays = false; } }, 5000, (id) => id === 'page');
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
@@ -100,11 +100,12 @@ function One({ url, shows }: { url: string; shows: boolean }) {
   useEffect(() => { live.current = true; ready.delete(path); left.delete(path); if (!open) leave(); else void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => { if (live.current) leave(); }); return () => { live.current = false; ready.delete(path); early.drop(path); }; }, [path, open]);
   if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept) => { if (!live.current || !p && path === held) return; if (!p && SINCE4.includes(f!.way)) return leave(); left.delete(path); said(path, p, d, kept); }} /></Safe>;
 }
-/** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. */
+/** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. They're drawn from what's here (Quiet), so they ask for nothing that is.
+ *  `anew`: something's been taken back, and what the app keeps is to be drawn again without it. What each is made from may have it on it still, so then each asks for what isn't good any more. */
 const SOON = ['/week', '/people', '/fitness', '/library', '/month'];
-function Warm({ at }: { at: string }) {
-  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => { set(n + 1); /* (and then what Ask will need, for one that's asked from the orb) */ if (n + 1 === SOON.length && mind11()) void load.quietly(() => import('../screens/ask/mind/mind.ts')).then((m) => m.readyMind()).catch(() => {}); }, n < 0 ? 2500 : 4000); return () => clearTimeout(t); }, [n]);
-  return url && url !== at ? <One key={url} url={url} shows={false} /> : null;
+function Warm({ at, anew }: { at: string; anew: boolean }) {
+  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => { set(n + 1); /* (and then what Ask will need, for one that's asked from the orb) */ if (n + 1 === SOON.length && mind11()) void load.quietly(() => import('../screens/ask/mind/mind.ts')).then((m) => m.readyMind()).catch(() => {}); }, n < 0 ? anew ? 0 : 2500 : anew ? 4000 : 1000); return () => clearTimeout(t); }, [n]);
+  return url && url !== at ? <Quiet.Provider value={!anew}><One key={url} url={url} shows={false} /></Quiet.Provider> : null;
 }
 /** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
 let inSaid: string | undefined;
@@ -112,7 +113,7 @@ const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(pap
 /** Back only changes what's asked of the page that's here, as from one person in Settings to all of them. (The router keeps where they were: `Trail`.) */
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
-  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && used, clear = worn.value && used, stays = backStays(path);
+  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && !veiled.value && used, clear = worn.value && used, stays = backStays(path);
   const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
@@ -124,8 +125,9 @@ function All() {
     reads = reading({ wanted: () => { const yes = here() !== WAY_IN /* (it's there a moment after they're in, and read, it'd be taken for the way in's own page, over all of it) */ && !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
-  useEffect(() => { if (on) return; cover.clear(); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
-  return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm at={path} />}</> : null;
+  const [taken, take] = useState(0); useEffect(() => onGone(() => { keep.again(); take((n) => n + 1); }), []);
+  useEffect(() => { if (on) return; cover.clear(!!shut()); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
+  return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm key={taken} at={path} anew={taken > 0} />}</> : null;
 }
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };

@@ -28,6 +28,15 @@ const IN = 's.holder = ?1 AND s.place IS NOT NULL AND s.gone IS NULL AND s.lost 
 const NAME = `coalesce((SELECT i.title FROM items i WHERE ${DOC} AND ${FILE} = +s.key ORDER BY i.deleted IS NOT NULL, i.created, i.id LIMIT 1), (SELECT i.title FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key ORDER BY i.created, i.id LIMIT 1), '')`;
 const USED = `EXISTS (SELECT 1 FROM items i WHERE ${DOC} AND ${FILE} = +s.key AND i.deleted IS NULL)`, OLD = `NOT EXISTS (SELECT 1 FROM items i WHERE ${DOC} AND ${FILE} = +s.key)`;
 const named = (s: string) => s || 'File';
+/** Room as Storage says it: to a tenth of a GB. Null: it isn't known, or has no end. */
+const tenth = (n: number | null) => n === null ? null : Math.round(n / 1e8);
+/** Whether Storage would say something else of their Drive now. The number is for all they have with Google, their mail too, so it's a little different nearly every time it's looked at. */
+async function saysOther(db: D1Database, was: Drive, now: Drive): Promise<boolean> {
+  if (tenth(was.used) !== tenth(now.used) || tenth(was.most) !== tenth(now.most) || !!was.full !== !!now.full) return true;
+  // (it says it's full, too, when nothing that waits would fit: room.ts, `drive`)
+  const [less, more] = [roomThere(was), roomThere(now)].sort((a, b) => a - b); if (less === more) return false;
+  return !!await db.prepare(`SELECT 1 AS x FROM stored s WHERE ${GOES} AND s.made > ?2 AND s.size > ?3 AND s.size <= ?4 LIMIT 1`).bind(now.account, now.after, less, more).first();
+}
 
 /** Has live see to someone's Drive now, if they keep files in one. Never waited for: it looks every so often anyway. */
 export async function tended(env: Env, account: string): Promise<void> {
@@ -169,8 +178,8 @@ export const driveViews: Pick<Handlers<'core', Env>, 'drive.look' | 'drive.set' 
   },
   async 'drive.told'(c) {
     const db = c.env.DB, me = c.actor.account, b = c.body, d = await driveOf(db, me); if (!d || d.state === 'off') return { ok: true };
-    if (b.folder !== undefined || b.older !== undefined) await db.prepare('UPDATE drives SET folder = CASE WHEN ?2 THEN ?3 ELSE folder END, older = CASE WHEN ?4 THEN ?5 ELSE older END WHERE account = ?1').bind(me, b.folder === undefined ? 0 : 1, b.folder ?? null, b.older === undefined ? 0 : 1, b.older ?? null).run();
-    if (b.used !== undefined) { await db.prepare('UPDATE drives SET used = ?2, most = ?3, full = CASE WHEN ?3 - ?2 > most - used THEN NULL ELSE full END WHERE account = ?1').bind(me, b.used, b.most ?? null).run(); if (d.used !== b.used || d.most !== (b.most ?? null)) c.touch(me); }
+    if (b.folder !== undefined || b.older !== undefined) { await db.prepare('UPDATE drives SET folder = CASE WHEN ?2 THEN ?3 ELSE folder END, older = CASE WHEN ?4 THEN ?5 ELSE older END WHERE account = ?1').bind(me, b.folder === undefined ? 0 : 1, b.folder ?? null, b.older === undefined ? 0 : 1, b.older ?? null).run(); if (b.folder !== undefined && b.folder !== d.folder) c.touch(me); }
+    if (b.used !== undefined) { await db.prepare('UPDATE drives SET used = ?2, most = ?3, full = CASE WHEN ?3 - ?2 > most - used THEN NULL ELSE full END WHERE account = ?1').bind(me, b.used, b.most ?? null).run(); const now = await driveOf(db, me); if (now && await saysOther(db, d, now)) c.touch(me); }
     // (looked at again in a while: they may have made room)
     if (b.full !== undefined) { await db.prepare('UPDATE drives SET full = ?2 WHERE account = ?1').bind(me, b.full ? +c.now + 6 * HOUR : null).run(); if (!!d.full !== b.full) c.touch(me); }
     if (b.changes?.length) await seen(c, b.changes); return { ok: true };

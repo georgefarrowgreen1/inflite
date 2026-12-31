@@ -23,11 +23,11 @@ export const sayOf = (day: Answered): Act | undefined => { const x = day.corner.
 export function titleOf({ a, day }: Pick<FitsAsk, 'a' | 'day'>): string {
   if (!day.did.length || !day.next || day.next.over) return day.said.title; const to = a.week?.find((d) => d.date === a.today)?.lines.filter((l) => l.state === 'ahead').length; return `${cap(word(day.did.length))} done, ${to ? word(to) : 'more'} to go`;
 }
-/** Today in a line. A session is its name and when, and what it's like out only where that's when it is: the best hours were found without looking at it. */
-function lineOf({ a, day }: FitsAsk): string | undefined {
+/** Today in a line. A session is its name and when, and what it's like out only where that's when it is: the best hours were found without looking at it. `sky`: nothing of that where it's kept (./fits-kept.ts), as it's soon out of date. */
+export function lineOf({ a, day }: FitsAsk, sky = true): string | undefined {
   const { next } = day, said = { ...day.said, says: day.said.says && shorter(day.said.says) }, s = next && !next.over ? next.s : null; if (said.mood === 'race') return a.f.race && said.says && said.says !== a.f.race.name ? `${a.f.race.name}. ${said.says}` : said.says; if (!s) return said.says;
   const { best, session, off } = a.f.today, at = s.starts ? timeAt(a.zone, s.starts) : '', named = `${s.workout.name}${at && ` at ${at}`}.`; if (session?.id === s.id && session.eased) return [said.says, at && `It’s at ${at}.`].filter(Boolean).join(' '); if (off && said.says) return `${said.says} ${named}`;
-  const its = session?.id === s.id ? bestFor(a.f, s, a.zone, a.now) : null; if (!its || !best) return named; const from = s.starts ? Date.parse(s.starts) : NaN, inside = from >= Date.parse(best.from) && from + s.is.minutes * 6e4 <= Date.parse(best.to), like = its.say.split(': ').slice(1).join(': '); return `${named} ${cap(inside && like ? like : its.say)}`;
+  const its = sky && session?.id === s.id ? bestFor(a.f, s, a.zone, a.now) : null; if (!its || !best) return named; const from = s.starts ? Date.parse(s.starts) : NaN, inside = from >= Date.parse(best.from) && from + s.is.minutes * 6e4 <= Date.parse(best.to), like = its.say.split(': ').slice(1).join(': '); return `${named} ${cap(inside && like ? like : its.say)}`;
 }
 function nextOf({ a, day }: FitsAsk): FitsAll['next'] {
   const { next } = day; if (!next) return undefined; const { s, over } = next, n = usedOf(a.f.numbers), start = over ? undefined : day.can.find((x) => x.kind === 'go'), more = changesOf(day), says = askedSaid(s.workout, n, Math.round(s.is.minutes));

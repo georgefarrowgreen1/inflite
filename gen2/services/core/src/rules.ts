@@ -170,7 +170,7 @@ export const rules: Pick<Core, 'rules.list' | 'rules.set' | 'rules.run' | 'rules
     const around: Around = { c, now, zone, rows: results, near };
     for (const id of on) {
       // (one rule that can't look, because the forecast is down say, doesn't stop the others)
-      try { const r = await RUN[id]!(around, modes.get(id)!.mode); sum.did += r.did; sum.suggested += r.suggested; if (r.did + r.suggested) await did(c, id); }
+      try { const r = await RUN[id]!(around, modes.get(id)!.mode); sum.did += r.did; sum.suggested += r.suggested; if (r.did + r.suggested) { await did(c, id); /* (when it last did something is on its page) */ c.touch(c.mine, 'account'); } }
       catch (e) { if (!(e instanceof Refused)) broke(`rule:${id}`, e); }
     }
     return sum;

@@ -1,7 +1,7 @@
 // The recorder in ./runner.ts, joined to this page: its clock, its lock and tabs, its sensors, its screen. The recorder's screen and the
 // line at the top of the others are all that fetch it, so that with no ride there's nothing of it.
-import { signal } from '@preact/signals';
-import { call, me } from '../../data.ts';
+import { computed, signal } from '@preact/signals';
+import { call, me, shut, state } from '../../data.ts';
 import { load } from '../../load.ts';
 import { holding } from '../hold.ts';
 import { inApp } from '../in-app.ts';
@@ -26,15 +26,17 @@ interface Battery extends EventTarget { level: number; charging: boolean } const
 void (navigator as { getBattery?(): Promise<Battery> }).getBattery?.().then((b) => { const read = () => { power.value = { level: b.level, charging: b.charging }; }; read(); for (const e of ['levelchange', 'chargingchange']) b.addEventListener(e, read); }, () => {});
 
 const kept = (name: string): Key => ({ get: () => { try { return localStorage.getItem(name); } catch { return null; } }, set: (id) => { try { if (id) localStorage.setItem(name, id); else localStorage.removeItem(name); } catch { /* storage is off: only the line at the top is missed */ } } });
+/** Whose rides they are. A ride goes on for whoever began it, though nothing else that's kept is shown until InFlite says it's still them: ./shut.tsx is all that says so then. */
+const whose = computed(() => me.value ?? (state.value === 'shut' && shut() ? { account: shut(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : null));
 export const recorder = recorderOf({
-  open: openRides, any: async () => (await ridesHere()).length > 0, me, now: Date.now, ticks: () => performance.now(), later, every: (f, ms) => { const t = setInterval(f, ms); return () => clearInterval(t); }, power, hidden, holding, call, id: rideId, save: saveRide,
+  open: openRides, any: async () => (await ridesHere()).length > 0, me: whose, now: Date.now, ticks: () => performance.now(), later, every: (f, ms) => { const t = setInterval(f, ms); return () => clearInterval(t); }, power, hidden, holding, call, id: rideId, save: saveRide,
   key: kept(RIDE), under: kept(UNDER), unit: () => units.peek().distance,
   // (where a browser hasn't got locks there's no telling, so this tab has it)
   lock: (name) => navigator.locks ? new Promise((ok, no) => { navigator.locks.request(name, { ifAvailable: true }, (got) => got ? new Promise<void>((letGo) => { ok(letGo); }) : ok(null)).catch(no); }) : Promise.resolve(() => {}),
   tabs: { post: (n) => channel?.postMessage(n), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   place: (d) => pageSource({ ...d, geo: navigator.geolocation }),
   // (a page in the app has no Bluetooth of its own: the app says what they say)
-  sensors: (d) => native ? appSensors({ now: d.now, near: () => native.ask('ride.sensors', { how: 'near' }), who: () => me.peek()?.account ?? null, shown: () => !hidden.peek() }) : sensors({ ...d, later, bluetooth: (navigator as { bluetooth?: Bluetooth }).bluetooth }),
+  sensors: (d) => native ? appSensors({ now: d.now, near: () => native.ask('ride.sensors', { how: 'near' }), who: () => whose.peek()?.account ?? null, shown: () => !hidden.peek() }) : sensors({ ...d, later, bluetooth: (navigator as { bluetooth?: Bluetooth }).bluetooth }),
   phone: native && phoneSource({ can: native.ridesHere, ride: native.ride, look: native.lookForRide, done: native.rideDone, ask: native.ask }), ready,
   async awake(lost) { const w = await navigator.wakeLock.request('screen'); w.addEventListener('release', lost); return () => { void w.release().catch(() => {}); }; },
   leaving: (f) => addEventListener('pagehide', f), left: async () => { const e = await navigator.storage?.estimate?.(); return e?.quota === undefined || e.usage === undefined ? null : e.quota - e.usage; }, lasting: () => { void navigator.storage?.persist?.().catch(() => {}); },

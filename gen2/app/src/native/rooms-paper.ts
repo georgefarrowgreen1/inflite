@@ -7,7 +7,7 @@ import { addActs } from './add-acts.ts';
 import { list, upTo } from './bits.ts';
 import { SEALED, type Kept } from './library-paper.ts';
 import { letterRow, type LineIn } from './mail-paper.ts';
-import type { Act, Face, Paper, Part } from './paper.ts';
+import type { Act, Face, Paper, Part, Row } from './paper.ts';
 import type { Due, PostRow } from './parts-rooms.ts';
 
 const MAY = 14 * 864e5, FRESH = 3, SEEN = 2, BILLS = 3, NOTES = 3, LISTS = 2, TICKS = 5, TRIPS = 3, SHEETS = 10;
@@ -47,9 +47,9 @@ export interface RoomsIn {
 const KINDS = { files: ['Files', 'file', 'file'], notes: ['Notes', 'note', 'note'], lists: ['Lists', 'list', 'list'], trips: ['Trips', 'trip', 'trip'] } as const;
 type Sort = keyof typeof KINDS;
 const hrefFor = (s: Sort) => `/library?kind=${KINDS[s][2]}`;
-const sortOf = (x: Kept): Sort | null => x.type === 'trip' ? 'trips' : x.kind === 'note' ? 'notes' : x.kind === 'list' ? 'lists' : x.kind === 'file' ? 'files' : null;
+const sortOf = (x: Pick<Kept, 'type' | 'kind'>): Sort | null => x.type === 'trip' ? 'trips' : x.kind === 'note' ? 'notes' : x.kind === 'list' ? 'lists' : x.kind === 'file' ? 'files' : null;
 /** Which sorts come first: whatever was changed last is nearest. */
-export function sortsIn(all: Kept[]): Sort[] { const seen = new Set<Sort>(); for (const x of all) { const s = sortOf(x); if (s) seen.add(s); } for (const s of Object.keys(KINDS) as Sort[]) seen.add(s); return [...seen]; }
+export function sortsIn(all: Pick<Kept, 'type' | 'kind'>[]): Sort[] { const seen = new Set<Sort>(); for (const x of all) { const s = sortOf(x); if (s) seen.add(s); } for (const s of Object.keys(KINDS) as Sort[]) seen.add(s); return [...seen]; }
 
 export function headline(o: Pick<RoomsIn, 'post' | 'purse' | 'ready'>): string {
   const p = o.post, soon = o.purse?.soon; if (p?.ask) return `${clip(shortName({ name: p.ask.row.from, address: p.ask.row.address }), 24)} needs an answer`;
@@ -71,11 +71,14 @@ const purseOf = (m: PurseIn): Part => ({ id: 'money', k: 'purse', title: 'Money'
 const named = (x: Kept, o: RoomsIn) => x.sealed ? o.opened.get(x.id)?.title || SEALED : x.title || 'Untitled';
 const jot = (x: Kept, o: RoomsIn) => { const says = x.sealed ? o.opened.get(x.id)?.gist || 'Only your devices can open this' : x.detail; return { id: x.id, title: named(x, o), ...(says ? { says: clip(says, 140) } : {}), href: hrefOf(x), ...(x.sealed ? { sealed: true as const } : {}) }; };
 
+const SCAN: Act = { id: 'add:files', label: 'Scan or add', glyph: 'plus' };
+/** Whether what's said of a file is when it runs out, and not when it came. */
+export const runsOut = (x: Kept): boolean => /^Expire/.test(x.detail ?? '');
 function kept(s: Sort, o: RoomsIn): Part[] {
   const [title] = KINDS[s], href = hrefFor(s), all = o[s];
   if (s === 'files') {
-    const own = all.filter((x) => x.kind !== 'folder'), few = own.length ? own : all, add: Act | undefined = !o.guest && few.length < 3 ? { id: 'add:files', label: 'Scan or add', glyph: 'plus' } : undefined; if (!few.length && !add) return [];
-    return [{ id: s, k: 'sheets', title, href, items: few.slice(0, SHEETS).map((x) => { const look = o.looks.get(x.id), detail = /^Expire/.test(x.detail ?? '') ? x.detail : look?.when ?? x.detail; return { id: x.id, title: named(x, o), ...(detail ? { detail } : {}), glyph: x.sealed ? 'lock' : glyphOf(x), ...(look?.pic ? { pic: look.pic } : {}), href: hrefOf(x) }; }), ...(add ? { add } : {}) }];
+    const own = all.filter((x) => x.kind !== 'folder'), few = own.length ? own : all, add: Act | undefined = !o.guest && few.length < 3 ? SCAN : undefined; if (!few.length && !add) return [];
+    return [{ id: s, k: 'sheets', title, href, items: few.slice(0, SHEETS).map((x) => { const look = o.looks.get(x.id), detail = runsOut(x) ? x.detail : look?.when ?? x.detail; return { id: x.id, title: named(x, o), ...(detail ? { detail } : {}), glyph: x.sealed ? 'lock' : glyphOf(x), ...(look?.pic ? { pic: look.pic } : {}), href: hrefOf(x) }; }), ...(add ? { add } : {}) }];
   }
   if (!all.length) return [];
   if (s === 'lists') return [{ id: s, k: 'lists', title, href, lists: all.slice(0, LISTS).map((x) => {
@@ -84,14 +87,44 @@ function kept(s: Sort, o: RoomsIn): Part[] {
   }) }];
   return [{ id: s, k: 'jots', ink: s === 'trips' ? 'trip' : 'note', title, href, items: all.slice(0, s === 'trips' ? TRIPS : NOTES).map((x) => jot(x, o)) }];
 }
+/** The round buttons. Those with something to show are in the order they're down the page, so that the bar and the page go the same way, and the rest go to a page of their own. */
+function jumpOf(has: ReadonlySet<string>, sorts: Sort[], o: { mail: boolean; letters?: boolean; bill?: boolean }): Part {
+  const all = [...(o.mail ? [{ id: 'mail', label: 'Mail', glyph: 'mail', href: '/mail', ...(o.letters ? { fresh: true as const } : {}) }] : []), { id: 'money', label: 'Money', glyph: 'money', href: '/money', ...(o.bill ? { fresh: true as const } : {}) }, ...sorts.map((s) => ({ id: s as string, label: KINDS[s][0], glyph: KINDS[s][1], href: hrefFor(s) }))];
+  return { id: 'jump', k: 'jump', items: [...all.filter((j) => has.has(j.id)), ...all.filter((j) => !has.has(j.id))] };
+}
+/** What's always at its foot, and in its corner. */
+const REST: Row[] = [{ id: 'every', title: 'Everything', glyph: 'library', href: '/library?kind=all' }, { id: 'routes', title: 'Routes', glyph: 'route', href: '/fitness/routes' }, { id: 'bin', title: 'Bin', glyph: 'bin', href: '/bin' }];
+function cornerOf(guest: boolean): Act[] { const menu: Act = { ...addActs(true, guest ? ['event', 'todo', 'note', 'list', 'route', 'trip'] : undefined)[0]! }; menu.acts = [...menu.acts!, { id: 'add:folder', label: 'Folder', glyph: 'folder' }]; return [{ id: 'search', label: 'Find', glyph: 'search', href: '/search' }, menu]; }
 export function roomsPaper(o: RoomsIn): Omit<Paper, 'at'> {
   const mail = o.post ? postOf(o.post) : [], cash = o.purse && !o.noMoney ? [purseOf(o.purse)] : [], sorts = sortsIn(o.all), rooms = [...mail, ...cash, ...sorts.flatMap((s) => kept(s, o))], has = new Set(rooms.map((x) => x.id));
-  const jumps = [...(o.post === undefined ? [] : [{ id: 'mail', label: 'Mail', glyph: 'mail', href: '/mail', ...(o.post && (o.post.unread || o.post.ask) ? { fresh: true as const } : {}) }]), { id: 'money', label: 'Money', glyph: 'money', href: '/money', ...(o.purse?.soon && !o.noMoney ? { fresh: true as const } : {}) }, ...sorts.map((s) => ({ id: s as string, label: KINDS[s][0], glyph: KINDS[s][1], href: hrefFor(s) }))];
-  const menu: Act = { ...addActs(true, o.guest ? ['event', 'todo', 'note', 'list', 'route', 'trip'] : undefined)[0]! }; menu.acts = [...menu.acts!, { id: 'add:folder', label: 'Folder', glyph: 'folder' }];
   return { title: headline(o), look: 'plain', parts: [
-    // (those with something to show are in the order they're down the page, so that the bar and the page go the same way)
-    { id: 'jump', k: 'jump', items: [...jumps.filter((j) => has.has(j.id)), ...jumps.filter((j) => !has.has(j.id))] }, ...o.notes0,
+    jumpOf(has, sorts, { mail: o.post !== undefined, letters: !!o.post && !!(o.post.unread || o.post.ask), bill: !!o.purse?.soon && !o.noMoney }), ...o.notes0,
     ...(o.pinned.length ? [{ id: 'top', k: 'jots', ink: 'top', title: 'At the top', href: '/library?kind=all', items: o.pinned.slice(0, 6).map((x) => jot(x, o)) } satisfies Part] : []), ...rooms,
-    ...list('rest', [{ id: 'every', title: 'Everything', glyph: 'library', href: '/library?kind=all' }, { id: 'routes', title: 'Routes', glyph: 'route', href: '/fitness/routes' }, { id: 'bin', title: 'Bin', glyph: 'bin', href: '/bin' }]),
-  ], acts: [{ id: 'search', label: 'Find', glyph: 'search', href: '/search' }, menu], ...(o.ready ? {} : { waiting: true }) };
+    ...list('rest', REST),
+  ], acts: cornerOf(o.guest), ...(o.ready ? {} : { waiting: true }) };
+}
+
+/* ---- as the app may keep it ---- */
+/** An answer of what's kept, and whether it has come and is right. */
+export interface Answer { data: { items: Kept[]; pinned?: Kept[] } | undefined; error: unknown; waiting: boolean }
+/** All that the kept page is made from. Letters, money, trips, what's in a list, what's been opened and pictures aren't here to be put on it. */
+export interface KeptIn { /** newest first, with those at the top */ all: Answer; files: Answer; notes: Answer; lists: Answer; /** the day a file came, by its id: only where the page itself says when it did */ days: ReadonlyMap<string, string>; /** Mail's theirs */ mail: boolean; guest: boolean }
+/** What a thing is called and where it opens: all that's kept of one. */
+interface Named { id: string; type: 'document'; kind: 'file' | 'note' | 'list'; title: string }
+const MAYBE = ['file', 'note', 'list'] as const;
+/** Only a note, a list or a file, and only its name. One that's sealed isn't there at all: there's nothing to say that something is. */
+const names = (all: Kept[], only?: Named['kind']): Named[] => all.flatMap((x) => { const kind = MAYBE.find((k) => k === x.kind); return x.type === 'document' && kind && !x.sealed && (!only || only === kind) ? [{ id: x.id, type: x.type, kind, title: x.title || 'Untitled' }] : []; });
+/** Library as the app may keep it to open on (keep.ts): the names of notes, lists and files, and the ways to everything. It's made from what's named here and nothing else, never by taking parts out of the page above.
+ *  Mail, Money and trips are only buttons, which is how the page above has them until it knows what's in them: nothing's said of what is, nor that nothing is.
+ *  Somebody with nothing to name has one too, with only those ways on it: it takes the place of the one before, so that a name goes from it when the last thing there was has. Null: not all of it is known. */
+export function keptRooms(o: KeptIn): Omit<Paper, 'at'> | null {
+  const { all, files, notes, lists } = o; if ([all, files, notes, lists].some((r) => !r.data || r.error || r.waiting)) return null;
+  const link = (x: Named) => ({ id: x.id, title: x.title, href: hrefOf(x) }), top = names(all.data!.pinned ?? []).slice(0, 6), own = { files: names(files.data!.items, 'file').slice(0, SHEETS), notes: names(notes.data!.items, 'note').slice(0, NOTES), lists: names(lists.data!.items, 'list').slice(0, LISTS) };
+  const room = (s: Sort): Part[] => {
+    // (with no files, there's still the way to begin with one: the page above always has it then, and what's under it is where it'll be)
+    const none = s === 'files' && !own.files.length && !o.guest; if (s === 'trips' || !own[s].length && !none) return []; const of = { id: s, title: KINDS[s][0], href: hrefFor(s) };
+    return s === 'files' ? [{ ...of, k: 'sheets', items: own.files.map((x) => { const day = o.days.get(x.id); return { ...link(x), ...(day ? { detail: day } : {}), glyph: glyphOf(x) }; }), ...(none ? { add: SCAN } : {}) }] : s === 'notes' ? [{ ...of, k: 'jots', ink: 'note', items: own.notes.map(link) }] : [{ ...of, k: 'lists', lists: own.lists.map((x) => ({ ...link(x), left: '', items: [] })) }];
+  };
+  const sorts = sortsIn(names(all.data!.items)), rooms = sorts.flatMap(room);
+  return { title: 'Library', look: 'plain', parts: [jumpOf(new Set(rooms.map((x) => x.id)), sorts, { mail: o.mail }), ...(top.length ? [{ id: 'top', k: 'jots', ink: 'top', title: 'At the top', href: '/library?kind=all', items: top.map(link) } satisfies Part] : []), ...rooms, ...list('rest', REST)], acts: cornerOf(o.guest) };
 }

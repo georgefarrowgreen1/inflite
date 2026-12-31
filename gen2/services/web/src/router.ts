@@ -73,6 +73,8 @@ async function bytes(w: World, r: Request, n: RouteName, a: Actor | null, given:
   if (res.status === 101) return res;
   const cookies = ours(res.headers.getSetCookie()), out = new Headers(res.headers); takeAfter(w, out); w.cookies.push(...cookies);
   for (const k of [...out.keys()]) if (!SHOW.includes(k)) out.delete(k);
+  // (one that's opened by itself, not by a page of ours, isn't kept by the browser: Back would show it with no connection, whoever's there by then and however long it's been)
+  if (r.headers.get('sec-fetch-mode') === 'navigate') out.set('cache-control', 'private, no-store');
   const to = out.get('location'); if (to && !/^\/(?![/\\])/.test(to) && !to.startsWith(`${w.own}/`)) { say('sent somewhere else', { request: w.request, route: n }); throw new Refused('broken'); }
   if (spec.raw === 'in' && res.ok) return Response.json(checkOut(w, n, await res.json()), { status: res.status });
   return new Response(res.body, { status: res.status, headers: out });

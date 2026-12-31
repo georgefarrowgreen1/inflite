@@ -1,7 +1,7 @@
 // Fitness's front page, for the app to draw. It asks for what the web's own does (../screens/fitness/overview.tsx, answer.tsx, off.tsx) and does the same with it.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
-import type { Check } from '@inflite/contract';
+import { keyOf } from '@inflite/client'; import type { Check } from '@inflite/contract';
 import { changes, me, online } from '../data.ts';
 import { putBack } from '../parts/acts.tsx';
 import { linksOf, offeredTo } from '../parts/getting-in.ts';
@@ -10,17 +10,18 @@ import { addDays } from '../parts/words.ts';
 import { canSend } from '../screens/fitness/answer.tsx';
 import { Asked } from '../screens/fitness/change.tsx';
 import { HurtSheet, IllSheet } from '../screens/fitness/off.tsx';
-import { dropBreak, felt, giveBack, laterOn, move, notToday, setBreak, tell, useAfter, useAstra, useFitness, useFitnessHome, useForm, useLately, useSeason, useSources, useTraining, waits } from '../screens/fitness/reads.ts';
+import { dropBreak, felt, giveBack, laterOn, move, notToday, setBreak, tell, useAfter, useAstra, useFitness, useFitnessHome, useForm, useLately, useSources, useTraining, waits } from '../screens/fitness/reads.ts';
 import { betterOf, offSaid, stillOf } from '../screens/fitness/season-words.ts';
-import { useDated, useGoing } from '../screens/fitness/going.tsx';
 import { asNow, comingSaid, lateOf, linesOf, mondayOf, sendSaid, stoppedOf, todayOf, trainers } from '../screens/fitness/week.ts';
 import { older } from './bits.ts';
 import { answeredOf, fitnessPaper, type Asked as Its } from './fitness-paper.ts';
-import { feel, feltNow, pressMore, useFitsMore } from './fits-more.tsx';
-import { fitsPaper, openOf, opens, wasOpen, type FitsPress } from './fits-paper.ts';
+import { feel, feltNow, ofToday, pressMore, useFitsMore, useKnown, useKnownDated, useKnownGoing, useLooked } from './fits-more.tsx';
+import { fitsPaper, openOf, opens, wasOpen, type FitsAsk, type FitsPress } from './fits-paper.ts';
+import { seasonBy } from './fits-race.ts';
 import { useBehind } from './front.ts';
 import { NIGHTS } from './heart-paper.ts';
 import { fits12, front9, glassy, useScene, whole } from './here.ts';
+import { sure } from './keep.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import type { Paper } from './paper.ts';
@@ -34,18 +35,22 @@ export default Fitness;
 /** How long Fitness shows before the rest of its seven pages is asked for: nobody who only goes by waits on it, or has it asked for. */
 const REST = 1000;
 function Front({ at, say, shows }: MakerProps) {
-  const clock = useNow(), { today, zone, now } = clock, f = useFitness(), from = mondayOf(today), asked = useTraining(from), front = front9(), lately = useLately(front ? 10 : 3), sources = useSources(), form = useForm(addDays(today, -41), addDays(today, 1)), scene = useScene('ridge'), astra = useAstra() === 'here', shell = useShellSaid(at), glass = glassy(), seven = fits12(), who = me.value?.account ?? '', [open, turn] = useState<FitsId>(() => openOf(who)), [rested, rest] = useState(() => wasOpen(who)), on = seven && shows && rested, year = useSeason(on || glass && !front), behind = useBehind(front, clock), blocks = useBlocks(front ? lately.data?.activities ?? [] : [], today);
+  const clock = useNow(), { today, zone, now } = clock, f = useFitness(), from = mondayOf(today), asked = useTraining(from), front = front9(), lately = useLately(front ? 10 : 3), sources = useSources(), form = useForm(addDays(today, -41), addDays(today, 1)), scene = useScene('ridge'), astra = useAstra() === 'here', shell = useShellSaid(at), glass = glassy(), seven = fits12(), who = me.value?.account ?? '', [open, turn] = useState<FitsId>(() => openOf(who)), [rested, rest] = useState(() => wasOpen(who)), on = seven && shows && rested, early = glass && !front, year = useKnown('season.get', seven || early ? {} : null, on || early), behind = useBehind(front, clock), blocks = useBlocks(front ? lately.data?.activities ?? [] : [], today);
   // (left open over Sunday night, what's held is last week's: it isn't “This week”, and nor is it one that's lost till it couldn't be read)
   const w = seven && asked.data && asked.data.from !== from ? { ...asked, data: undefined } : asked;
-  // (for an app that has it as seven pages, and only while it shows: made ready beforehand, it asks for just what an older one's does. Come back to from one of their pages, it's all wanted at once)
+  // (for an app that has it as seven pages, and only while it shows: made ready beforehand, it asks for just what an older one's does. Come back to from one of their pages, it's all wanted at once. What this device has of the rest already is on them from the first)
   useEffect(() => { if (!seven || !shows || rested) return; const t = setTimeout(() => { opens(who, openOf(who)); rest(true); }, REST); return () => clearTimeout(t); }, [seven, shows, rested]);
-  const nights = useDated('fitness.nights', 'nights two weeks', on ? { query: { from: addDays(today, 1 - NIGHTS), to: addDays(today, 1) } } : null), months = useGoing(on ? 'all' : null, '12m'), splits = useMemo(() => new Map(w.data?.days.flatMap((x) => x.split ? [[x.date, x.split] as const] : [])), [w.data]);
+  const nights = useKnownDated('fitness.nights', 'nights two weeks', seven ? { query: { from: addDays(today, 1 - NIGHTS), to: addDays(today, 1) } } : null, on), months = useKnownGoing(seven ? 'all' : null, '12m', today, on), season = seven ? seasonBy({ data: year.data?.season, at: year.at }, f, today) : year.data?.season ?? null, splits = useMemo(() => new Map(w.data?.days.flatMap((x) => x.split ? [[x.date, x.split] as const] : [])), [w.data]);
   const [telling, tells] = useState<Partial<Check> | null>(null), [later, wait] = useState(laterOn), [busy, does_] = useState(false), [kept, keep] = useState(''), sessions = w.data?.days.flatMap((x) => x.sessions) ?? [], d = f.data && asNow(f.data, sessions, changes.value, zone, today), all = sources.data?.connections, role = me.value?.role;
-  const week = w.data ? linesOf(w.data, zone, today, changes.value) : null, late = lately.data ? lateOf(lately.data.activities, week ?? [], zone, Infinity) : null, /* (as they've just said they felt, till InFlite has it) */ done = seven && late ? late.map((x) => { const said = feltNow(x.id); return said ? { ...x, effort: said } : x; }) : late, t = d && todayOf(d), it = t?.is === 'done' ? done?.find((x) => x.id === t.at) : undefined, after = useAfter(it?.id ?? null).data, more = useFitsMore({ on, open, f: f.data, done, owner: role === 'owner', today }), s = t?.is === 'session' ? t.session : null, plan = w.data?.plan;
+  const week = w.data ? linesOf(w.data, zone, today, changes.value) : null, late = lately.data ? lateOf(lately.data.activities, week ?? [], zone, Infinity) : null, /* (as they've just said they felt, till InFlite has it) */ done = seven && late ? late.map((x) => { const said = feltNow(x.id); return said ? { ...x, effort: said } : x; }) : late, t = d && todayOf(d), it = t?.is === 'done' ? done?.find((x) => x.id === t.at) : undefined, after = useAfter(it?.id ?? null).data, rest_ = useFitsMore({ seven, on, open, f: f.data, done, owner: role === 'owner', zone, today, season }), s = t?.is === 'session' ? t.session : null, plan = w.data?.plan;
   const its: Its | undefined = d && {
     f: d, fresh: f.data!.today.day === today, today, now, zone, online: online.value, astra, week, ahead: sessions, weekLost: !!w.error && !w.waiting, done, after, kept: !!after?.changed && kept === it?.id, form: form.data?.days ?? [], waits: !!s && waits(s.id), telling, later: later === today, busy, owner: role === 'owner', guest: role === 'guest', notes: [...shell, ...older(f, online.value, clock)],
-    ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}), glass, season: year.data?.season ?? null, whole: whole(), ...(front ? { front: behind, blocks } : {}),
-  }, got: { paper: Omit<Paper, 'at'>; does: Record<string, FitsPress> } | undefined = its && (seven ? fitsPaper({ a: its, day: answeredOf({ ...its, front: behind }), six: form.data ?? null, year: months.data ?? null, season: year.data?.season ?? null, nights: nights.data ?? null, nightsLost: !!nights.error && !nights.waiting, splits, more }) : fitnessPaper(its));
+    ...(plan ? { plan: `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` } : {}), sources: all ? trainers(offeredTo(linksOf(all, false), role)) : null, stopped: all ? stoppedOf(all) : [], coming: all ? comingSaid(all, d.count, d.waiting) : null, sendSaid: s && canSend(d, s, { zone, today }) ? sendSaid(all ?? []) : null, ...(scene ? { scene } : {}), glass, season, whole: whole(), ...(front ? { front: behind, blocks } : {}),
+  };
+  // (what's kept is made of today's answers alone, so where any of these is of another day, it's all worked out again without that. It's only for the moment before today's is in, or with no connection)
+  const days = { zone, today }, all_ = [w, lately, form, year, months, nights, ...rest_.all], as = (a: Its, x: Omit<FitsAsk, 'a' | 'day'>): FitsAsk => ({ a, day: answeredOf({ ...a, front: behind }), ...x }), alone = (): FitsAsk => as({ ...its!, week: ofToday(w, days) && its!.week, weekLost: false, done: ofToday(lately, days) && its!.done, form: ofToday(form, days)?.days ?? [] }, { six: ofToday(form, days), year: ofToday(months, days), season: ofToday(year, days) && season, nights: ofToday(nights, days), splits, more: rest_.kept });
+  const got: { paper: Omit<Paper, 'at'>; does: Record<string, FitsPress>; kept?: Omit<Paper, 'at'> } | undefined = its && (seven ? fitsPaper(as(its, { six: form.data ?? null, year: months.data ?? null, season, nights: nights.data ?? null, nightsLost: nights.lost, splits, more: rest_.more }), its.fresh && all_.some((x) => x.data !== undefined && !ofToday<unknown>(x, days)) ? alone() : undefined) : fitnessPaper(its));
+  const looked = useLooked(seven && !!f.data, [w.data ? undefined : keyOf('fitness.week', { query: { from } }), lately.data ? undefined : keyOf('fitness.activities', { query: { limit: 10 } }), form.data ? undefined : keyOf('fitness.progress', { query: { from: addDays(today, -41), to: addDays(today, 1) } }), year.missing, months.missing, nights.missing, ...rest_.all.map((x) => x.missing)]);
   // (one thing at a time, and what went wrong with it is said in passing)
   const run = async <T,>(go: () => Promise<T>) => { if (busy) return { ok: false as const }; does_(true); try { return await tried(go); } finally { does_(false); } }, check = d?.today.check, off = d?.today.off;
   const press = (p: FitsPress) => async (value?: string) => {
@@ -56,5 +61,5 @@ function Front({ at, say, shows }: MakerProps) {
     if ('felt' in p) return value ? seven ? tried(() => feel(p.felt, Number(value))) : run(() => felt(p.felt, Number(value))) : undefined; if ('undo' in p) { if ((await run(() => putBack(p.undo))).ok) keep(it?.id ?? ''); return; } if ('still' in p) return run(() => setBreak(stillOf(p.still, today), p.still, 'A few days more, then'));
     const over = betterOf(p.over, today); return run(() => over ? setBreak(over, p.over, 'Good. Easy days first') : dropBreak(p.over, 'Good'));
   };
-  const does: Does = { [AGAIN]: () => f.refresh(), ...(seven ? { page: (v?: string) => { const to = FITS_IDS.find((x) => x === v); if (to) { opens(who, to); turn(to); } } } : {}), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, press(p)])) }; usePaper(say, got?.paper ?? (f.error && !f.waiting ? lost('Your training', f.error, online.value, scene ? { scene } : {}) : undefined), does); return null;
+  const does: Does = { [AGAIN]: () => f.refresh(), ...(seven ? { page: (v?: string) => { const to = FITS_IDS.find((x) => x === v); if (to) { opens(who, to); turn(to); } } } : {}), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, press(p)])) }; usePaper(say, !looked ? undefined : got?.paper ?? (f.error && !f.waiting ? lost('Your training', f.error, online.value, scene ? { scene } : {}) : undefined), does, sure(f, w, lately) && (!seven || sure(form, year, nights, months, ...rest_.all)) ? got?.kept : undefined); return null;
 }

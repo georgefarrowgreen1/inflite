@@ -9,12 +9,13 @@
 //   makePass(), takeShares(), healthOn(), healthOff(), signInTo()       the things that take several steps
 //
 // The pass and the Health key go to the app, which keeps them in its keychain. Nothing here writes them down.
-import { computed, effect, signal, type Signal } from '@preact/signals';
+import { computed, effect, signal, untracked, type Signal } from '@preact/signals';
 import { say } from '@inflite/ui';
-import { CallFailed, call, changes, confirmThen, failed, items, kept, load, me, online, refresh, state } from './data.ts';
+import { CallFailed, call, changes, confirmThen, failed, items, kept, load, me, online, refresh, shut, state } from './data.ts';
 import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
+import { veiled } from './parts/veiled.ts';
 import type { NoticeAct } from './native/acts.ts';
 import type { Field } from './screens/ask/mind/types.ts';
 import type { Find } from './native/finds.ts';
@@ -97,8 +98,10 @@ export const hello: Signal<Hello | null> = signal(null);
 let nth = 0;
 /** Tells the app who's signed in here. `null` empties it, so it's only ever said once InFlite has said so. */
 async function tell(account: string | null): Promise<Hello> { const mine = ++nth, h = await ask('hello', { account }); if (mine === nth) hello.value = h; return h; }
+/** Whose this page is: also while nothing of theirs is shown, until InFlite says it's still them (native/shut.ts), as what's theirs in the app stays theirs. */
+const whose = () => state.value === 'in' ? me.value?.account : state.value === 'shut' ? shut() || undefined : undefined;
 /** As it is now, for something that may have been changed outside the page. */
-export async function latest(): Promise<Hello | null> { const who = me.peek(); if (state.peek() !== 'in' || !who) return hello.peek(); return tell(who.account).catch(() => hello.peek()); }
+export async function latest(): Promise<Hello | null> { const account = untracked(whose); if (!account) return hello.peek(); return tell(account).catch(() => hello.peek()); }
 
 /* ---- its pass ---- */
 /** What widgets and sharing get in with: a token with only what those need, which ends when this device is signed out. */
@@ -195,7 +198,7 @@ export async function signInTo(url: string, id: string): Promise<void> { try { a
 export const ridesHere = () => hello.value?.can.ride === true;
 const riding = signal<RideNow | null>(null);
 /** The ride the app has going, or finished from the lock screen and not collected yet. Null when there's none, or it's somebody else's: it's kept for them, and nobody here sees it. */
-export const ride = computed(() => { const now = riding.value; return now && now.account === me.value?.account ? now : null; });
+export const ride = computed(() => { const now = riding.value; return now && now.account === (me.value?.account ?? whose()) ? now : null; });
 /** What it has now. The page asks when it opens; after that the app says, once a second and at every mark. */
 export async function lookForRide(): Promise<RideNow | null> { if (!ridesHere()) return null; riding.value = await ask('ride.look', {}); return ride.peek(); }
 /** This device's page has all of it, checked, so the app lets it go. */
@@ -206,16 +209,16 @@ const isRide = (x: unknown): x is RideNow => { const r = x as RideNow | null; re
 let gave = 0;
 /** The week, for a widget of it on this phone: its own pass can't read training. When InFlite's opened or come back to, and no more than every ten minutes. */
 async function giveTraining(): Promise<void> {
-  const who = me.peek(), h = hello.peek(); if (!h?.training || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - gave < 6e5) return; gave = Date.now();
+  const who = me.peek(), h = hello.peek(); if (!h?.training || shut() || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - gave < 6e5) return; gave = Date.now();
   try {
     const { weeksOf } = await load.quietly(() => import('./native/training.ts')), { home } = await call('fitness.get', { query: { look: '1' } }), training = home === 'here' ? await weeksOf((from) => call('fitness.week', { query: { from } }), who.zone, Date.now()) : null;
-    if (me.peek()?.account === who.account) await ask('widgets.keep', { account: who.account, training });
+    if (me.peek()?.account === who.account && !shut()) await ask('widgets.keep', { account: who.account, training });
   } catch { gave = 0; }
 }
 let found = 0, finding = 0; const going = new Set<string>();
 /** What the iPhone's own search can find of theirs. As InFlite's opened or come back to, once the page is still, and no more than every ten minutes. (What's sealed is sealed from the start, so nothing here has to be taken back) */
 async function giveFinds(): Promise<void> {
-  const who = me.peek(), h = hello.peek(), ours = () => state.peek() === 'in' && me.peek()?.account === who?.account; if (!h?.can.finds || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - found < 6e5) return; found = Date.now(); const mine = ++finding;
+  const who = me.peek(), h = hello.peek(), ours = () => state.peek() === 'in' && !shut() && me.peek()?.account === who?.account; if (!h?.can.finds || shut() || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - found < 6e5) return; found = Date.now(); const mine = ++finding;
   try {
     await new Promise((r) => setTimeout(r, FINDS_AFTER.ms)); if (!ours() || mine !== finding) return;
     const { findsOf } = await load.quietly(() => import('./native/finds.ts')), finds = await findsOf({ people: () => call('people.list'), events: (from, cursor) => call('items.list', { query: { type: 'event', from, limit: 100, cursor } }), library: (kind, cursor) => call('library.get', { query: { kind, limit: 100, cursor } }) }, who.zone, Date.now());
@@ -275,12 +278,13 @@ export const trainer = signal<TrainerNow | null>(null), tv = signal<{ here: bool
 let begun = false;
 export function begin(): void {
   if (begun || !inApp()) return; begun = true; addEventListener('inflite:native', heard);
-  const who = computed(() => state.value === 'in' ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
+  const who = computed(() => state.value === 'in' && !veiled.value ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
   effect(() => { quietly(ask('look', { theme: theme.value })); });
   effect(() => {
     const account = who.value; tried = ''; gave = found = 0; going.clear(); sharesLocked.value = false; if (!account) return;
     quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
+  effect(() => { if (state.value === 'shut' || veiled.value) quietly(load.quietly(() => import('./native/shut.ts')).then((m) => m.putAway())); });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
   effect(() => { if (who.value && hello.value?.training) void giveTraining(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void giveTraining(); void giveFinds(); } });
   effect(() => { if (who.value && hello.value?.can.finds) void giveFinds(); }); effect(lessToFind);

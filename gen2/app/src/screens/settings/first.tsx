@@ -29,7 +29,7 @@ function Joined({ of: l, at, onLook }: { of: FirstLook; at: number; onLook: () =
       {left.some((x) => x.who === null) && <Text size={2} tone="mut">Whose they are couldn’t be looked up just now. Look again in a minute.</Text>}{l.asleep ? <Text size={2} tone="mut">{asleepSaid(l.asleep)}</Text> : null}{l.behind?.length ? <Text size={2} tone="mut">{behindSaid(l.behind)}</Text> : null}<Text size={2} tone="mut">{`Looked ${whenSaid(new Date(at).toISOString(), clock.zone, clock.now)}.`}</Text>
       {done.length > 0 && <Fold label={`${count(done.length, 'part')} done`} open={folded} onToggle={fold}><Rows>{done.map((name) => <Row key={name} title={name} end={<Glyph name="check" label="Done" />} />)}</Rows></Fold>}</Stack></div>
     <div><Label>The address</Label><Rows><Row wrap title={address.title} detail={address.detail} /></Rows></div>
-    <div><Label>Stop using it</Label><Stack gap={3}><Text size={2} tone="mut">{not ?? 'Nothing’s left, and nothing has arrived from there for a month.'}</Text><Button wide disabled={!!not || !online.value} onClick={() => stop(true)}>Stop using it</Button></Stack></div>
+    <div><Label>Stop using it</Label><Stack gap={3}><Text size={2} tone="mut">{not ?? 'Nothing’s left there that InFlite needs.'}</Text><Button wide disabled={!!not || !online.value} onClick={() => stop(true)}>Stop using it</Button></Stack></div>
     {one && <Whose of={one} shutYet={l.moves === false} onClose={() => set(null)} />}{stopping && <Turn to="shut" onClose={() => stop(false)} />}</>;
 }
 

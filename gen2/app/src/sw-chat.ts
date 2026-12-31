@@ -13,6 +13,7 @@ import { aboutOf, opener } from './chat/open.ts';
 import { NO_KEYS, type Keys, type ListSaid } from './chat/trust.ts';
 import { ICON, ICONS, type IconNote } from './parts/icon-count.ts';
 import { tidied } from './parts/shared-here.ts';
+import { LONG, goneBy, type Gone } from '@inflite/client/away.ts';
 import { iconOf, type IconDeps } from './sw-icon.ts';
 import { takeIn } from './sw-share.ts';
 
@@ -82,6 +83,8 @@ export const noticeOf = (d: NoticeDeps) => async (m: Sent): Promise<Sent> => {
     try {
       const account = await app.get('meta', 'account') as string | undefined, shows = account && (await app.get('keys', `${account} chat.show`) as Shows | undefined ?? 'names'); if (!account || shows === 'none') return; now = m;
       // (they've said, for all their devices, that a notice shouldn't say who it's from: then it doesn't say what they said, either)
+      // (nor are the words opened, with what's kept here, once it's 30 days since InFlite said who this is: what it sent is all that's shown)
+      const sure = await app.get('meta', 'sure') as number | undefined; if (sure && goneBy(sure, await app.get('meta', 'gone') as Gone | undefined, Date.now()).ms >= LONG) return;
       if (shows === 'words' && m.chat && m.title !== 'InFlite') { const body = await words(d, app, account, { ...m, chat: m.chat }, late.signal); if (body && !late.signal.aborted) now = { ...m, body }; }
     } finally { app.end(); }
   };

@@ -16,16 +16,17 @@ import { useWhose } from '../parts/whose.ts';
 import { go } from '../router.ts';
 import { facesOf } from '../screens/people.tsx';
 import { missing, older } from './bits.ts';
-import { glassy, whole } from './here.ts';
+import { glassy, useScene, whole } from './here.ts';
+import { sure } from './keep.ts';
 import type { Does, Maker } from './made.ts';
-import { peoplePaper } from './people-paper.ts';
-import { picOf, sheet, tried, useStrip, useShellSaid } from './wires.tsx';
+import { closest, keptPeople, peoplePaper } from './people-paper.ts';
+import { picOf, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 /** `MANY`: of everyone, for an app with a way straight to a letter: there'd be no Z to go to if the list stopped at M. */
 const FEW = 20, MANY = 500;
 const People: Maker = ({ at, query, say }) => {
   const clock = useNow(), mails = useMayMail(), known = useRoute('people.list', {}), mail = useRoute('mail.list', mails ? { query: { limit: 50 } } : null), whose = useWhose(), { emails } = whose, everyone = known.data?.people ?? [], here = home.value === 'here', blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), glass = glassy(), [all, showAll] = useState(glass ? MANY : FEW);
-  const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock, blocked), [rows.value, mail.data, known.data, emails, clock.now, clock.zone, blocked]), face = facesOf(everyone, whose);
+  const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock, blocked), [rows.value, mail.data, known.data, emails, clock.now, clock.zone, blocked]), face = facesOf(everyone, whose), scene = useScene('shore');
   const opening = !talks.length && (standing.value === 'opening' || mail.waiting) || !known.data && !known.error, asking = standing.value === 'ready' || standing.value === 'offline' || here && live.value, stands = standingSaid(standing.value, online.value, here && live.value);
   // (nobody and nothing yet is what the web's page says best: how to begin, or what's still on its way from the older InFlite)
   const none = Object.keys(query).length > 0 || !me.value || !opening && !talks.length && !everyone.length && !known.data?.shared?.length;
@@ -48,12 +49,15 @@ const People: Maker = ({ at, query, say }) => {
     };
     does[`yes:${r.id}`] = said(true); does[`no:${r.id}`] = said(false); does[`unask:${r.id}`] = async () => { if ((await tried(async () => (await theirs()).unask(r.id))).ok) pass('Taken back'); };
   }
-  useStrip(say, 'shore', none ? null : opening ? undefined : peoplePaper({
+  const paper = none ? null : opening ? undefined : peoplePaper({
     at, talks, most, all, letters: lettersLeft(mail.data, clock.now) ?? talks.filter((x) => x.letter?.unread).length, everyone: known.data?.people, shared: known.data?.shared ?? [], near: birthdays(everyone), here, mails, chats: standing.value !== 'none', requests: asking ? requests.value : [], away: !online.value, standing: stands && (online.value || standing.value !== 'offline') ? stands : null,
     notes: [...shell, ...older(noMail ? { error: { ...noMail, message: `Your mail couldn’t be opened. ${noMail.message}` }, at: 0 } : mail.data ? mail : { error: null, at: 0 }, online.value, clock, 'mail:again'), ...missing(mail.data?.missing), ...older(known.data ? known : { error: null, at: 0 }, online.value, clock, 'people:again')],
     ...(err ? { lost: { title: err.code === 'offline' && !online.value ? 'You’re offline' : 'The people you know couldn’t be opened', text: err.code === 'offline' && !online.value ? 'The people you know hasn’t been opened on this device before. Connect once and it’ll be here after that.' : err.message } } : {}),
     glassy: glass, whole: whole(), clock, there: (t) => !t.group && !!about?.has(t.key), face: (t) => picOf(face(t)), photo: (account) => picOf(faceOf(account)), asker: (r) => picOf(pictureOf(r.avatar)),
-  }), does);
+  });
+  // (never with somebody who's just gone on it still)
+  const kept = paper && glass && whole() && everyone.length && sure(known) ? keptPeople({ at, everyone, all, mails, chats: standing.value !== 'none', near: closest(talks, everyone, clock.now), photo: (account) => picOf(faceOf(account)) }) : undefined;
+  usePaper(say, paper && scene ? { ...paper, scene } : paper, does, kept);
   return null;
 };
 export default People;

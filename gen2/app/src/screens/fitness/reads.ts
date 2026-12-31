@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AnswerOf, Check, FitBrief, Fitness, Season, SendBody, Session, Stretch, Went } from '@inflite/contract';
 import { say } from '@inflite/ui';
-import { answer, call, changes, did, failed, items, newId, online, refresh, useRoute, type CallFailed, type Read } from '../../data.ts';
+import { answer, call, changes, did, echoed, failed, items, newId, online, refresh, useRoute, type CallFailed, type Read } from '../../data.ts';
 import { putBack } from '../../parts/acts.tsx'; import { nowHere } from '../../parts/now.ts'; import { useHome, type Home } from '../../parts/rooms.tsx'; import { addDays, instantOn, timeAt } from '../../parts/words.ts';
 import { badStart, movedSaid } from './week.ts';
 
@@ -38,7 +38,7 @@ export const bothOf = <A, B>(a: Read<A>, b: Read<B>): Read<[A, B]> => ({ data: a
 /* ---- changing ---- */
 /** A change made here that InFlite hasn't had yet, because there's no connection. */
 export const waits = (id: string): boolean => !online.value && changes.value.has(id);
-const again = () => { void refresh((_, service) => service === 'core'); };
+const again = () => { void echoed(); };
 type Of = Pick<Session, 'id' | 'workout' | 'is'>;
 /** Puts it on a day, at a time or at none. It shows straight away, waits for a connection if there isn't one, and can be undone. */
 export function move(s: Of, day: string, time: string | null): boolean {

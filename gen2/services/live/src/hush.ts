@@ -127,7 +127,7 @@ export async function rouse(h: Hands, actor: Actor): Promise<boolean> {
   if ((await rowsIn(h.env, h.account, 'weather')).some((r) => r.state === 'moved' || r.state === 'returning')) try { h.signal.throwIfAborted(); mark(await tellThere(h, actor) ? 'weather' : 'places'); } catch (e) { if (!(e instanceof Refused)) throw e; all = false; }
   const rows = await rowsIn(h.env, h.account, 'diary'); if (rows.some((r) => Object.keys(wasOf(r).silenced ?? {}).length)) { mark('diary'); if (!await ringThere(h, actor)) all = false; }
   // (and its rule that moves a ride does so again: core knows what it was set to)
-  if (rows.some((r) => wasOf(r).rules)) { mark('rules'); await asking(h.env.CORE, actor, 'rules.move', { body: { back: true, quiet: true } }); } return all;
+  if (rows.some((r) => wasOf(r).rules)) { mark('rules'); await h.spread((await asking(h.env.CORE, actor, 'rules.move', { body: { back: true, quiet: true } })).touched); } return all;
 }
 /** They're staying after all: what was woken is made quiet again, if it still lives here. What can't be yet is looked at when they're next here. */
 export async function quietAgain(h: Hands, actor: Actor): Promise<true> {
@@ -135,7 +135,7 @@ export async function quietAgain(h: Hands, actor: Actor): Promise<true> {
     h.signal.throwIfAborted();
     // (the next reading of its reminders stops each that rings)
     if (area === 'diary') { h.ring('sync:gen1-reminders', h.d.now()); continue; }
-    if (area === 'rules') { if ((await rowsIn(h.env, h.account, 'diary')).some((r) => r.state === 'moved' && wasOf(r).rules)) try { await asking(h.env.CORE, actor, 'rules.move', { body: { back: false, quiet: true } }); } catch (e) { if (!(e instanceof Refused)) throw e; left.push(area); } continue; }
+    if (area === 'rules') { if ((await rowsIn(h.env, h.account, 'diary')).some((r) => r.state === 'moved' && wasOf(r).rules)) try { await h.spread((await asking(h.env.CORE, actor, 'rules.move', { body: { back: false, quiet: true } })).touched); } catch (e) { if (!(e instanceof Refused)) throw e; left.push(area); } continue; }
     if (area === 'weather' || area === 'places') {
       if (!(await rowsIn(h.env, h.account, 'weather')).some((r) => r.state === 'moved')) continue;
       // (one it says no to is somewhere that isn't a place here any more: the older one goes on telling them, and Weather offers to)

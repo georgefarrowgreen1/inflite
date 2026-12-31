@@ -43,7 +43,8 @@ function allow(name: Service, c: Call): asserts c is Call {
 function context(env: unknown, c: Call, wait: (p: Promise<unknown>) => void) {
   const out = { touched: [] as Touched[], cookie: [] as string[], tell: [] as NonNullable<Extract<Reply, { ok: true }>['tell']>, status: 200 };
   const x = { env, actor: c.actor, params: c.params, query: c.query, body: c.body, mine: c.actor?.account ?? '', request: c.request, origin: c.origin, agent: c.agent ?? '', place: c.place ?? null, headers: c.headers ?? {}, raw: c.raw ?? null, key: c.key ?? null, now: new Date(),
-    touch: (space: string, kind: Touched['kind'] = 'items', seq?: number, soon?: Touched['soon']) => { const had = out.touched.find((t) => t.space === space && t.kind === kind && t.soon?.chat === soon?.chat && t.soon?.who === soon?.who && t.soon?.typing === soon?.typing); if (had) had.seq = Math.max(had.seq ?? 0, seq ?? 0) || undefined; else out.touched.push({ space, kind, seq, ...(soon ? { soon } : {}) }); },
+    // (a change to a thing is found by its number, and one without a number is something else that no sync would find: each is told, and neither is lost in the other)
+    touch: (space: string, kind: Touched['kind'] = 'items', seq?: number, soon?: Touched['soon']) => { const had = out.touched.find((t) => t.space === space && t.kind === kind && (kind !== 'items' || (t.seq === undefined) === (seq === undefined)) && t.soon?.chat === soon?.chat && t.soon?.who === soon?.who && t.soon?.typing === soon?.typing); if (had) had.seq = Math.max(had.seq ?? 0, seq ?? 0) || undefined; else out.touched.push({ space, kind, seq, ...(soon ? { soon } : {}) }); },
     tell: (n: (typeof out.tell)[number]) => { out.tell.push(n); }, cookie: (l: string) => { out.cookie.push(l); }, status: (n: number) => { out.status = n; }, later: wait } as unknown as Context<RouteName, unknown>;
   return { x, out };
 }

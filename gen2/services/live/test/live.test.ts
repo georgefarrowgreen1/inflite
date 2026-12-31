@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHmac } from 'node:crypto';
-import { Refused, type LiveNote } from '@inflite/contract'; import { b64u, unb64u } from '@inflite/server';
+import { Refused, SignedOut, type LiveNote, type Marks } from '@inflite/contract'; import { b64u, unb64u } from '@inflite/server';
 import { authorization, lock, pack, pushable, vapid } from '../src/push.ts'; import { sign } from '../src/hooks.ts'; import { ME, browser, event, world, signedIn } from './stand.ts';
 const quiet = async (f: () => Promise<unknown>) => { const old = console.error; console.error = () => {}; try { await f(); } finally { console.error = old; } };
 const MIN = 60e3, HOUR = 60 * MIN, code = (r: { ok: boolean; error?: { code: string } } | { ok: true }) => 'error' in r && r.error ? r.error.code : 'ok';
@@ -10,6 +10,53 @@ test('a change is said to everyone in its space and nobody else, straight away',
   await tell(w, [{ space: 'spc_home', seq: 7 }, { space: 'acc_ada', seq: 3, kind: 'mail' }]); const shared: LiveNote = { t: 'changed', kind: 'items', space: 'spc_home', seq: 7 };
   for (const s of [ada, phone]) assert.deepEqual(new Set(s.said.map((n) => JSON.stringify(n))), new Set([JSON.stringify(shared), JSON.stringify({ t: 'changed', kind: 'mail', space: 'me', seq: 3 })])); assert.deepEqual(tom.said, [shared]); assert.deepEqual(maya.said, []);
   w.core['spaces.accounts'] = () => ({ accounts: ['acc_ada'] }); await tell(w, [{ space: 'spc_home', seq: 8 }]); assert.equal(tom.said.length, 1, 'no longer in it'); w.core['spaces.accounts'] = () => { throw new Error('down'); }; await quiet(() => tell(w, [{ space: 'spc_home' }, { space: 'acc_tom' }])); assert.equal(tom.said.length, 2, 'one space failing doesn’t silence another');
+});
+/** The counts as an account's object has them. */
+const marksOf = (w: World, account = 'acc_ada') => { const v = (w.object(account).me as unknown as { recall(k: string): string | undefined }).recall('marks'); return v ? JSON.parse(v) as Marks : null; }, plain = ({ born: _, ...m }: Marks) => m, NONE = { core: 0, mail: 0, connections: 0, account: 0, photos: 0, fitness: 0, astra: 0, gone: 0 };
+/** They've opened a stream once, which is when the counts begin. */
+const begun = (w: World, ...accounts: string[]) => { for (const a of accounts.length ? accounts : ['acc_ada']) (w.object(a).me as unknown as { marks(): Marks }).marks(); return marksOf(w)!; };
+const known = (n: LiveNote) => { const { mark: _, ...rest } = n as LiveNote & { mark?: number }; return rest; };
+test('each kind is counted, with no stream open, by a note that nothing else would find', async () => {
+  const w = await world(); w.env.MARKS = 'on'; assert.equal(marksOf(w), null); begun(w, 'acc_ada', 'acc_tom');
+  await tell(w, [{ space: 'acc_ada', seq: 3 }, { space: 'acc_ada', seq: 4, kind: 'chat' }, { space: 'acc_ada', kind: 'chat' }]); assert.deepEqual(plain(marksOf(w)!), NONE, 'a thing is found by its number, and chats by their own sync');
+  await tell(w, [{ space: 'acc_ada', seq: 5 }, { space: 'acc_ada' }]); const { born } = marksOf(w)!; assert.match(born, /^brn_\w{20}$/); assert.deepEqual(plain(marksOf(w)!), { ...NONE, core: 1 }, 'one with a number beside it doesn’t hide it');
+  await tell(w, [{ space: 'acc_ada', kind: 'mail' }, { space: 'acc_ada', kind: 'mail', seq: 9 }, { space: 'acc_ada', kind: 'fitness' }]); await tell(w, ['connections', 'photos', 'astra', 'account', 'gone'].map((kind) => ({ space: 'acc_ada', kind }))); const all = { core: 1, mail: 2, connections: 1, account: 1, photos: 1, fitness: 1, astra: 1, gone: 1 }; assert.deepEqual(plain(marksOf(w)!), all);
+  // (put away and woken again, as after a while with nothing to do)
+  w.object('acc_ada').wake(); const s = w.socket('acc_ada', 'ses_1'); await tell(w, [{ space: 'spc_home' }, { space: 'acc_ada', seq: 6 }, { space: 'acc_ada', kind: 'mail' }]); assert.deepEqual(marksOf(w), { born, ...all, core: 2, mail: 3 });
+  const by = (a: LiveNote, b: LiveNote) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1; assert.deepEqual(s.said.sort(by), ([{ t: 'changed', kind: 'items', space: 'spc_home', mark: 2 }, { t: 'changed', kind: 'items', space: 'me', seq: 6 }, { t: 'changed', kind: 'mail', space: 'me', mark: 3 }] satisfies LiveNote[]).sort(by)); assert.deepEqual(plain(marksOf(w, 'acc_tom')!), { ...NONE, core: 1 }, 'everyone in a space has their own');
+});
+test('however many there are at once, the counts are written down once; and they begin again, by another name, when all there was has been deleted', async () => {
+  const w = await world(), me = w.object('acc_ada').me as unknown as { remember(k: string, v: string): void }, real = me.remember.bind(me); begun(w); await tell(w, [{ space: 'acc_ada', kind: 'mail' }]); let n = 0; me.remember = (k, v) => { if (k === 'marks') n++; real(k, v); };
+  await tell(w, ['mail', 'photos', 'items', 'fitness'].map((kind) => ({ space: 'acc_ada', kind }))); assert.equal(n, 1); await tell(w, [{ space: 'acc_ada', seq: 1 }]); assert.equal(n, 1, 'nothing counted, nothing written');
+  const { born } = marksOf(w)!; await w.t.ok(sys(w), 'live.remove'); assert.equal(marksOf(w), null);
+  // (a late word of something leaves nothing where there's nobody any more; and a page that's still open is told it with no number, so it asks)
+  w.env.MARKS = 'on'; const s = w.socket('acc_ada', 'ses_1'); await tell(w, [{ space: 'acc_ada', kind: 'mail' }, { space: 'acc_ada', kind: 'account' }]); assert.equal(marksOf(w), null); assert.deepEqual(s.said, [{ t: 'changed', kind: 'mail', space: 'me' }, { t: 'changed', kind: 'account', space: 'me' }]);
+  assert.notEqual(begun(w).born, born); await tell(w, [{ space: 'acc_ada', kind: 'mail' }]); assert.deepEqual(plain(marksOf(w)!), { ...NONE, mail: 1 });
+});
+test('while they aren’t to be said a note is as it always was, and what changes is counted all the same', async () => {
+  for (const MARKS of [undefined, 'off', '']) { const w = await world(), s = w.socket('acc_ada', 'ses_1'); begun(w); w.env.MARKS = MARKS; await tell(w, [{ space: 'acc_ada', kind: 'mail' }]); assert.deepEqual(s.said, [{ t: 'changed', kind: 'mail', space: 'me' }]); assert.equal(marksOf(w)!.mail, 1); w.env.MARKS = 'on'; await tell(w, [{ space: 'acc_ada', kind: 'mail' }]); assert.deepEqual(s.said[1], { t: 'changed', kind: 'mail', space: 'me', mark: 2 }); }
+});
+/** An account's object that doesn't answer the first so many times it's told of something. */
+function deaf(w: World, account: string, times: number) { const { ACCOUNT } = w.env, get = ACCOUNT.get.bind(ACCOUNT); let left = times; ACCOUNT.get = (id) => { const a = get(id); return (id as unknown as string) !== account ? a : { ...a, run: async (...x) => { if (x[1] === 'tell' && left-- > 0) throw new Error('reset'); return a.run(...x); } }; }; }
+test('an object that doesn’t answer, then a space nobody can say who’s in: the note comes in the end, and is counted', async () => {
+  const w = await world(), ada = w.socket('acc_ada', 'ses_1'), tom = w.socket('acc_tom', 'ses_tom'); w.env.MARKS = 'on'; begun(w, 'acc_ada', 'acc_tom'); deaf(w, 'acc_ada', 1);
+  await quiet(() => tell(w, [{ space: 'spc_home' }, { space: 'spc_home', seq: 4 }])); assert.deepEqual([ada.said.length, tom.said.length], [0, 2]); await w.pass(1000); assert.deepEqual(ada.said.map(known).sort((a, b) => Object.keys(a).length - Object.keys(b).length), [{ t: 'changed', kind: 'items', space: 'spc_home' }, { t: 'changed', kind: 'items', space: 'spc_home', seq: 4 }]); assert.equal(tom.said.length, 2, 'nobody else hears it again'); assert.equal(marksOf(w)!.core, 1);
+  const who = w.core['spaces.accounts']!; let down = 1; w.core['spaces.accounts'] = (c) => { if (down-- > 0) throw new Error('down'); return who(c); };
+  await quiet(() => tell(w, [{ space: 'spc_home' }, { space: 'acc_ada', kind: 'mail' }])); assert.equal(ada.said.length, 3, 'what could be said was'); await w.pass(1000); assert.deepEqual([ada.said.length, tom.said.length], [4, 3]); assert.deepEqual([marksOf(w)!.core, marksOf(w)!.mail, marksOf(w, 'acc_tom')!.core], [2, 1, 2]); assert.equal(w.queue.length, 0);
+});
+test('a mailbox connected, its sign-in run out, and disconnected with its letters kept: what’s made from it hears of each', async () => {
+  const touched = [{ space: 'acc_ada', kind: 'mail' as const }], w = await world({ mail: { 'mail.box': () => ({ ok: true, body: { ok: true }, touched }) } as never }); begun(w); let out = false; w.does.pull = async () => { if (out) throw new SignedOut(); return { items: [], cursor: null }; }; const mails = () => marksOf(w)!.mail; let was = mails(); const more = () => { const is = mails(); assert.ok(is > was, `${is}`); was = is; };
+  await w.t.ok(w.ada, 'connections.start', { params: { id: 'box' }, body: { fields: { email: 'ada@post.example', password: 'pw' } } }); await w.pass(1000); more(); out = true; await quiet(() => w.pass(2 * HOUR)); assert.equal((await w.state('box')).state, 'signed-out'); more();
+  await w.t.ok(w.ada, 'connections.end', { params: { id: 'box' }, query: { keep: '1' } } as never); await w.pass(1000); assert.deepEqual((w.asked('mail.box').at(-1)!.body as unknown as { state: string }).state, 'signed-out'); more();
+});
+test('one that goes on failing is tried less and less often, by itself, and then written down as what it is', async () => {
+  const w = await world(), ada = w.socket('acc_ada', 'ses_1'), from = w.now(), at: number[] = []; w.core['spaces.accounts'] = (c) => { if ((c.params as unknown as { id: string }).id !== 'spc_lost') return { accounts: ['acc_ada'] }; at.push(w.now() - from); throw new Error('down'); };
+  await quiet(async () => { await tell(w, [{ space: 'spc_lost' }, { space: 'spc_home' }]); assert.equal(w.queue.filter((q) => q.job.do === 'tell').length, 1); await w.pass(2 * HOUR); }); assert.equal(at.length, 9); const gaps = at.slice(2).map((t, i) => t - at[i + 1]!); assert.deepEqual(gaps, [...gaps].sort((a, b) => a - b)); assert.ok(gaps[0]! >= 5000 && at.at(-1)! < HOUR, gaps.join());
+  assert.equal(ada.said.length, 1); assert.deepEqual((await w.env.DB.prepare('SELECT what FROM given_up').all()).results, [{ what: 'Telling open screens what changed' }]); assert.deepEqual((await w.env.DB.prepare('SELECT what, code FROM troubles').all()).results, [{ what: 'Open screens aren’t being told what changed.', code: 'live.tell' }]);
+});
+test('that someone was typing is never said late', async () => {
+  const w = await world(), s = w.socket('acc_ada', 'ses_1'); deaf(w, 'acc_ada', 1); w.core['spaces.accounts'] = () => { throw new Error('down'); }; const soon = { chat: 'cht_1', who: 'acc_tom', typing: true }, both: object[] = ['acc_ada', 'spc_home'].map((space) => ({ space, kind: 'chat', soon }));
+  await quiet(() => tell(w, both as Parameters<typeof tell>[1])); assert.equal(w.queue.length, 0); await w.pass(HOUR); assert.deepEqual(s.said, []);
 });
 test('someone typing is said to whoever’s looking and to nobody else, wakes nothing, and is kept nowhere', async () => {
   const w = await world(), ada = w.socket('acc_ada', 'ses_1'), tom = w.socket('acc_tom', 'ses_tom'), maya = w.socket('acc_maya', 'ses_maya'), b = await browser(), before = w.calls.length; await w.t.ok(w.ada, 'push.on', { body: b.sub }); await w.pass(1000); const alarm = w.object('acc_ada').alarm, asked = w.calls.length;

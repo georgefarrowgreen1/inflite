@@ -63,7 +63,7 @@ final class PageTests: XCTestCase {
   }
   /// Fitness’s seven, all in one paper: always all of them and in this order, nothing in one called what something in another is, and one button at most that stands out on each.
   func testFitnessIsSevenPages() throws {
-    for name in ["fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half"] {
+    for name in ["fits", "fits-done", "fits-rest", "fits-ill", "fits-noheart", "fits-nopower", "fits-norace", "fits-noplan", "fits-new", "fits-half", "fits-kept"] {
       let one = try paper(name), seven = one.parts.compactMap { part -> FitsMore? in if case .fits(let p) = part.what { p } else { nil } }
       XCTAssertEqual(seven.map(\.id), FitsId.allCases, name)
       XCTAssertEqual(one.fits.count, 7, name)
@@ -111,6 +111,28 @@ final class PageTests: XCTestCase {
       XCTAssertEqual(one.shelfIds, ShelfId.allCases, "it keeps its place")
       XCTAssertTrue(one.hasMore)
     }
+  }
+  /// As it’s kept to open on (`native.keep`): the same seven with nothing over them, where they rode only on its way, and every button a way to a page.
+  func testFitnessAsItsKeptIsAllSevenAndOnlyLeadsSomewhere() throws {
+    let whole = try paper("fits"), kept = try paper("fits-kept")
+    XCTAssertEqual(kept.at, "/fitness")
+    XCTAssertFalse(kept.hasMore, "all of it can be read")
+    XCTAssertTrue(kept.fitsNotes.isEmpty)
+    XCTAssertNotEqual(kept, whole)
+    guard case .all(let all)? = kept.fits[.all], case .all(let its)? = whole.fits[.all], case .ride(let ride)? = kept.fits[.ride] else { return XCTFail("one can’t be read") }
+    XCTAssertEqual(all.got?.title, its.got?.title)
+    XCTAssertEqual(all.got?.week, its.got?.week)
+    XCTAssertEqual(all.got?.next?.acts?.map(\.id), ["start"])
+    if case .waits = ride.state {} else { XCTFail("a ride is a map of where they were") }
+    var acts = all.got?.next?.acts ?? []
+    for page in kept.fits.values {
+      acts += page.asks ?? []
+      for part in page.now + page.parts {
+        if case .acts(let p) = part.what { acts += p.acts }
+        if case .list(let p) = part.what { for row in p.rows { XCTAssertNotNil(row.href, row.id) } }
+      }
+    }
+    for act in acts { XCTAssertNotNil(act.href, act.id) }
   }
   private func goes(_ page: FitsMore) -> Int {
     var acts: [Act] = []

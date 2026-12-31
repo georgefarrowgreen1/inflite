@@ -94,6 +94,12 @@ test('somebody else’s there and the last one’s address wouldn’t go yet: it
   await notify(); const sub = at.sub!, end = sub.unsubscribe; sub.unsubscribe = async () => { throw new Error('AbortError'); }; me.value = { account: 'acc_tom' }; await stayOn().catch(() => {}); sub.unsubscribe = end; assert.equal(at.sub, sub);
   assert.equal(await stayOn().then(notifying), 'off'); assert.deepEqual([at.sub, at.store.size, at.rows.filter((r) => r.account === 'acc_tom')], [null, 0, []]);
 });
+test('InFlite’s key is asked for once while the page is open, again when it didn’t come, and afresh when they turn notifications on', async () => {
+  Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async () => {} } } } }); at.app = { notices: 'off', endpoint: 'https://push.example/phone' }; const keys = () => at.called.filter((c) => c === 'push.key').length;
+  assert.equal(await notify(), 'on'); assert.equal(keys(), 1); for (let i = 0; i < 23; i++) assert.equal(await notifying(), 'on'); await Promise.all([notifying(), stayOn(), notifying()]); assert.equal(keys(), 1, '23 pages, and staying on');
+  at.app.notices = 'off'; assert.equal(await notifying(), 'off', 'turned off in the phone’s own settings, it’s known the next time it’s looked at'); assert.equal(await notify(), 'on'); assert.equal(keys(), 2);
+  at.down = 'push.key'; await assert.rejects(notify()); assert.equal(await notifying(), 'on'); at.down = ''; await Promise.all([notifying(), notifying()]); assert.equal(keys(), 5, 'one that failed is asked for again, once for both'); await notifying(); assert.equal(keys(), 5);
+});
 test('signed out in the iPhone app while iOS is still finding its address: the app’s are off, and whoever’s next is told nothing they didn’t ask for', async () => {
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async () => {} } } } });
   for (const next of [null, { account: 'acc_tom' }]) { at.app = { notices: 'on', endpoint: 'https://push.example/phone' }; me.value = { account: 'acc_maya' }; const go = hold(), was = keepNotified().catch(() => {}); await later(); const gone = letGoHere(); me.value = next; go(); await was; await gone; assert.deepEqual([at.app.notices, at.rows, at.store.size, pushes()], ['off', [], 0, 0]); }

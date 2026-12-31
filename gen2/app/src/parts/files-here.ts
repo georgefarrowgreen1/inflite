@@ -160,13 +160,13 @@ export function filesHere(d: HereDeps) {
       urls.value = new Map([...urls.peek(), [item.id, { file, url: d.url(b.slice(0, b.size, safeType(item.data.mime))) }]]);
     }).catch(() => {}).finally(() => looking.delete(k));
   }
-  /** Where it's shown from, while drawing. Once it's been given InFlite's own address it keeps that while there's a connection: a film isn't started again because it's been kept. */
-  function src(item: Doc): string | undefined {
+  /** Where it's shown from, while drawing. Once it's been given InFlite's own address it keeps that while there's a connection: a film isn't started again because it's been kept. `card`: small, among others, which isn't opening it. */
+  function src(item: Doc, { card = false } = {}): string | undefined {
     const file = item.data.file, all = rows.value, on = d.online.value, there = urls.value.get(item.id), far = d.address(item.id), r = all?.get(item.id); if (!file) return far;
     // (looked at from here, it's been opened as much as if it had been fetched)
-    if (r?.file === file && d.now() - r.used > 36e5) void wasOpened(item).catch(() => {}); if (given.get(item.id) === file && on) return far;
+    if (!card && r?.file === file && d.now() - r.used > 36e5) void wasOpened(item).catch(() => {}); if (given.get(item.id) === file && on) return far;
     if (!all) return undefined; if (r?.file === file) { if (there?.file === file) return there.url; look(item); return undefined; }
-    if (on) { given.set(item.id, file); const mine = life; d.later(() => { if (mine === life) void wasOpened(item); }, 1500); } return far;
+    if (on && !card) { given.set(item.id, file); const mine = life; d.later(() => { if (mine === life) void wasOpened(item); }, 1500); } return far;
   }
   /** Its bytes from this device, or undefined when they aren't here. */
   async function bytes(item: Doc): Promise<Blob | undefined> { if (!rows.peek()) await begin(); if (!isHere(item)) return undefined; const b = await d.db.get<Blob>('bytes', key(item.id)).catch(() => undefined); if (b) void wasOpened(item).catch(() => {}); return b; }

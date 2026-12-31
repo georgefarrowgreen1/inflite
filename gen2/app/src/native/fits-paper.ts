@@ -5,6 +5,7 @@ import type { Got } from '../screens/fitness/says.ts';
 import type { Asked, Press } from './fitness-paper.ts';
 import { allOf } from './fits-all.ts';
 import type { FitsMore, MorePress } from './fits-more.tsx';
+import { keptFits } from './fits-kept.ts';
 import { powerOf } from './fits-power.ts';
 import { raceOf } from './fits-race.ts';
 import { readyPageOf } from './fits-ready.ts';
@@ -40,8 +41,10 @@ export const wasOpen = (who: string): boolean => open?.who === who;
 /** All, for somebody else's account, or until one's been said. */
 export const openOf = (who: string): FitsId => open?.who === who ? open.page : 'all';
 
-export function fitsPaper(o: FitsAsk): { paper: Page; does: Record<string, FitsPress> } {
-  // (All's two pictures are drawn from Week and Shape, and their headings are said by those too)
-  const ready = readyPageOf(o), week = weekOf(o), shape = shapeOf(o), seven = [allOf(o, week, shape), ready, week, shape, powerOf(o), raceOf(o), rideOf(o)];
-  return { does: Object.assign({}, ...seven.map((x) => x.does)) as Record<string, FitsPress>, paper: { title: 'Fitness', look: 'plain', parts: [...o.a.notes, ...seven.map((x) => x.part)] } };
+/** The seven, in their order. (All's two pictures are drawn from Week and Shape, and their headings are said by those too) */
+function sevenOf(o: FitsAsk): FitsMade[] { const ready = readyPageOf(o), week = weekOf(o), shape = shapeOf(o); return [allOf(o, week, shape), ready, week, shape, powerOf(o), raceOf(o), rideOf(o)]; }
+/** `kept`: the same as it may be kept to open on (./fits-kept.ts), once it's today's. `alone`: what that's made of, where some of this is of another day: the same without it. */
+export function fitsPaper(o: FitsAsk, alone = o): { paper: Page; does: Record<string, FitsPress>; kept?: Page } {
+  const seven = sevenOf(o);
+  return { does: Object.assign({}, ...seven.map((x) => x.does)) as Record<string, FitsPress>, paper: { title: 'Fitness', look: 'plain', parts: [...o.a.notes, ...seven.map((x) => x.part)] }, ...(o.a.fresh ? { kept: keptFits(alone, alone === o ? seven : sevenOf(alone)) } : {}) };
 }

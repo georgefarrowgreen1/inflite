@@ -39,9 +39,11 @@ function memoryOf(env: Env, account: string): Memory {
   let all = memories.get(env); if (!all) memories.set(env, all = new Map()); let m = all.get(account); if (!m) all.set(account, m = { turn: null, last: '', holds: new Map(), dealt: new Map(), due: new Set(), way: new Map() }); return m;
 }
 const due = (m: Memory, at: number) => { m.due.add(Math.ceil(at / MIN) * MIN); };
+/** What core said others should hear of: that one's on its way now, waits again, or can't go. What it was asked for stands, whether or not that could be said. */
+const say = (r: Rider, x: { touched: Touched[]; tell: Tell[] }) => r.spread(x.touched, x.tell).catch((e) => broke('tell', e));
 /** Ones to send that weren't got to go back to core, which would otherwise keep them for a quarter of an hour, saying they're on their way. */
 async function giveBack(r: Rider, m: Memory, actor: Actor, connector: string, left: Wanted['send']): Promise<void> {
-  for (const { item } of left) try { await asking(r.env.CORE, actor, 'fitness.passed', { body: { connector, item, did: 'send', ok: false, again: 0 } }); } catch { return due(m, r.d.now() + OUT); }
+  for (const { item } of left) try { await asking(r.env.CORE, actor, 'fitness.passed', { body: { connector, item, did: 'send', ok: false, again: 0 } }).then((x) => say(r, x)); } catch { return due(m, r.d.now() + OUT); }
 }
 const none = (e: unknown) => e instanceof Refused && ['cannot', 'not_found'].includes(e.code);
 /** What core or a service says when it's the one in trouble, not what it was asked for. */
@@ -61,7 +63,7 @@ export async function rides(r: Rider): Promise<number | null> {
     // (what's new there comes before what's behind it. Once for each read, in case it's not to be)
     if (row.next !== null && row.next <= now && m.way.get(c.id) !== row.next) { m.way.set(c.id, row.next); next = Math.min(next, now + SOON); continue; }
     const resting = m.holds.get(`${c.id}:fetch`) ?? 0; if (resting > now) { next = Math.min(next, resting); if (!c.upload) continue; }
-    let w: Wanted; try { w = (await asking(env.CORE, actor, 'fitness.wanted', { body: { connector: c.id, limit: MOST } })).body; } catch (e) { if (none(e)) return null; throw e; }
+    let w: Wanted; try { const x = await asking(env.CORE, actor, 'fitness.wanted', { body: { connector: c.id, limit: MOST } }); w = x.body; await say(r, x); } catch (e) { if (none(e)) return null; throw e; }
     const send = c.upload ? w.send.filter((x) => !m.dealt.has(x.item)) : [], fetch = c.record && resting <= now ? w.fetch.filter((x) => !m.dealt.has(`${c.id}:${x.ref}`)).sort((a, b) => Date.parse(b.starts) - Date.parse(a.starts)) : []; if (send.length < w.send.length) due(m, now + OUT); if (!send.length && !fetch.length) continue;
     // (left to go on by itself: a slow service must never hold up a reminder)
     const turn = { until: now + 3 * MIN }; m.turn = turn; m.last = c.id; let has = false, began!: () => void; const start = new Promise<void>((f) => { began = f; });
@@ -75,7 +77,8 @@ export async function rides(r: Rider): Promise<number | null> {
 /** A turn with one connection: what they've asked to send first, then what's to fetch, the newest first, one at a time. */
 async function go(r: Rider, m: Memory, o: Lent, send: Wanted['send'], fetch: Wanted['fetch']): Promise<void> {
   const { env, d } = r, { connector: c, actor, api, signal } = o, began = d.now(); let touched: Touched[] = [], tell: Tell[] = [], told = began, inARow = 0, leave: Refused | null = null;
-  const flush = async () => { const t = [...new Map(touched.map((x) => [`${x.space} ${x.kind}`, x])).values()], s = tell; touched = []; tell = []; told = d.now(); if (t.length || s.length) await r.spread(t, s).catch((e) => broke('spread', e)); };
+  // (one with a number and one without are two things to tell, as in packages/server/src/handle.ts)
+  const flush = async () => { const t = [...new Map(touched.map((x) => [`${x.space} ${x.kind} ${x.seq === undefined}`, x])).values()], s = tell; touched = []; tell = []; told = d.now(); if (t.length || s.length) await r.spread(t, s).catch((e) => broke('spread', e)); };
   // (screens hear every few seconds, not twenty times over)
   const heard = async (x: { touched: Touched[]; tell: Tell[] }) => { touched.push(...x.touched); tell.push(...x.tell); if (x.tell.length || d.now() - told > 5000) await flush(); };
   const got = new Set<string>(), hold = (seconds: number, only = '') => m.holds.set(c.id + only, d.now() + seconds * 1000);

@@ -42,7 +42,7 @@ const session = () => load.quietly(() => import('../session.ts'));
 /** Null at every other address, and in the iPhone app, which has the address it's made with. */
 const moving: Mover | null = ((to) => to === null || inApp() ? null : mover({
   // (when InFlite can't say, whatever it said last stands)
-  to, lives: () => call('health').then((h) => h.lives ?? null, () => undefined), /* (as a sign-in ends, there's a moment with nobody here before that's said) */ who: () => state.peek() === 'in' && !me.peek() ? 'opening' : state.peek(), online: online.peek.bind(online), icon: () => matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || !!(navigator as { standalone?: boolean }).standalone, free,
+  to, lives: () => call('health').then((h) => h.lives ?? null, () => undefined), /* (as a sign-in ends, there's a moment with nobody here before that's said) */ who: () => state.peek() === 'shut' || state.peek() === 'in' && !me.peek() ? 'opening' : state.peek() as 'in' | 'out' | 'opening', online: online.peek.bind(online), icon: () => matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches || !!(navigator as { standalone?: boolean }).standalone, free,
   leaving: async () => (await session()).leaving(), problems: () => problems.peek().length, behind, finishing: (half) => placeOf(half).split('?')[0] === location.pathname, onlyHere, path: () => location.pathname + location.search, hash: () => location.hash, now: Date.now, pause,
   // (even if they couldn't be stopped: told twice for a while is better than not at all)
   async handOver() { const n = await load.quietly(() => import('../notices.ts')); if (await n.notifying() !== 'on') return false; await n.stopNotifying().catch(() => {}); return true; },

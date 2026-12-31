@@ -1,6 +1,6 @@
 // A ride the iPhone app records, seen from the page: only by whose it is, and only from an app that can.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { app, fresh, plug, settle, signIn } from './native-world.ts'; const native = await import('../src/native.ts'); type Now = NonNullable<typeof native.ride.value>;
+import { app, at, fresh, plug, settle, signIn, state } from './native-world.ts'; const native = await import('../src/native.ts'); type Now = NonNullable<typeof native.ride.value>;
 const now = (x: Partial<Now> = {}): Now => ({ id: 'itm_ride-1-abc', account: 'acc_ada', sport: 'ride', state: 'on', ms: 61000, moving: 60000, metres: 400, climb: 3, spd: 7, acc: 5, battery: .8, rows: 61, ...x });
 
 /** (read again each time: it's changed from outside) */
@@ -19,4 +19,8 @@ test('each thing asked goes as it’s written down', async () => {
   await fresh(); await signIn(); app.does['ride.start'] = () => now(); await native.ask('ride.start', { id: 'itm_ride-1-abc', account: 'acc_ada', sport: 'ride', words: { pause: 'Pause' } }); await native.ask('ride.mark', { id: 'itm_ride-1-abc', is: 'pause' }).catch(() => {}); app.does['ride.start'] = () => { throw new Error('blocked'); };
   assert.deepEqual(app.heard.filter((h) => h.do.startsWith('ride.')), [{ v: 1, do: 'ride.start', id: 'itm_ride-1-abc', account: 'acc_ada', sport: 'ride', words: { pause: 'Pause' } }, { v: 1, do: 'ride.mark', id: 'itm_ride-1-abc', is: 'pause' }]);
   await assert.rejects(native.plainly(native.ask('ride.start', { id: 'x', account: 'acc_ada', sport: 'ride', words: {} })), /Settings on this iPhone/);
+});
+test('it’s still theirs while nothing that’s kept is shown, until InFlite says it’s still them; and the app’s told so, not that nobody’s here', async () => {
+  await fresh(); app.says({ t: 'ride', now: now() }); at.shut = 'acc_ada'; state.value = 'shut'; await settle(); assert.equal(shown()?.id, 'itm_ride-1-abc'); app.heard = []; await native.latest(); assert.deepEqual(app.asked('hello'), [{ v: 1, do: 'hello', account: 'acc_ada' }]);
+  await fresh(); at.shut = 'acc_tom'; state.value = 'shut'; await settle(); assert.equal(shown(), null, 'Tom doesn’t see Ada’s'); await fresh(); app.heard = []; await native.latest(); assert.deepEqual(app.asked('hello'), [], 'nor is anybody named before that’s known');
 });

@@ -1,5 +1,5 @@
 // Small things that several of the app's own pages are made of, in the words the web's pages use (parts/state.tsx, shell.tsx). Pure.
-import { ago, within } from '../parts/words.ts';
+import { ago, dateName, dayAt, daysFrom, timeAt, weekdayName, within } from '../parts/words.ts';
 import type { Act, Part, Row } from './paper.ts';
 
 /** The web's own page for a place the app draws: any maker that's asked for it says it has none. */
@@ -18,10 +18,16 @@ export const missing = (all: Away[] | undefined): Part[] => !all?.length ? [] : 
 export function older(of: { error: { code: string; message: string } | null; at: number }, online: boolean, c: { now: number; zone: string }, id = 'again'): Part[] {
   return !of.error || of.error.code === 'offline' && !online ? [] : [{ id: `older:${id}`, k: 'list', rows: [{ id: `older:${id}`, title: `${of.error.message}${of.at ? ` This is from ${within(ago(of.at, c.now, c.zone))}.` : ''}`, glyph: 'cloud', tone: 'late', acts: [{ id, label: 'Try again' }] }] }];
 }
+/** With no connection, when the oldest of what's on the page is from (`asOf`): "9:40", "yesterday", "Tuesday", "22 December". When nothing on it has a time, or it's one this device's clock hasn't come to, it's only that it's what was known last. Said here and by the shell's own line (parts/known.tsx). */
+export function offlineSaid(at: number | undefined, { now, zone }: { now: number; zone: string }): string {
+  // (`now` is to the minute)
+  if (!at || at > now + 2 * 60e3) return 'You’re offline. This is what InFlite knew last.'; const day = dayAt(zone, at), today = dayAt(zone, now), n = daysFrom(day, today);
+  return `You’re offline. This is from ${n <= 0 ? timeAt(zone, at).replace(/^0/, '') : n === 1 ? 'yesterday' : n < 7 ? weekdayName(day) : dateName(day, today)}.`;
+}
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
 /** What the shell says over every page, which can't be seen under the app's: there's no connection, some of what they did hasn't gone yet, or something only they can settle. */
-export function shellSaid(at: string, o: { online: boolean; waiting: number; slow: boolean; problems: { message: string }[] }): Part[] {
-  const text = !o.online ? o.waiting ? `You’re offline. ${many(o.waiting)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.' : o.slow && o.waiting ? `${many(o.waiting)} still to send. InFlite keeps trying.` : '';
+export function shellSaid(at: string, o: { online: boolean; waiting: number; slow: boolean; problems: { message: string }[]; /** what's said of it with no connection (`offlineSaid`) */ from?: string }): Part[] {
+  const text = !o.online ? o.waiting ? `You’re offline. ${many(o.waiting)} will be sent when you’re back.` : o.from ?? 'You’re offline. This is what InFlite knew last.' : o.slow && o.waiting ? `${many(o.waiting)} still to send. InFlite keeps trying.` : '';
   return [...(o.problems[0] ? [{ id: 'problems', k: 'list', rows: [{ id: 'problem', title: o.problems[0].message, glyph: 'cloud', tone: 'late', acts: [{ id: 'problem:see', label: 'Look at it', href: wholeOf(at) }] }] } satisfies Part] : []), ...(text ? [{ id: 'offline', k: 'say', text, quiet: true } satisfies Part] : [])];
 }
 export const more = (id: string, on: boolean): { end?: Act } => on ? { end: { id, label: 'Show more' } } : {};

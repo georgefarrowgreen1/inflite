@@ -3,6 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { HOLD, WAIT, follow, held, hold, home, homeIs, type Home } from '../src/chat/home.ts';
 
 const turn = () => new Promise((r) => setTimeout(r)), chat: LiveNote = { t: 'changed', kind: 'chat' }, hello: LiveNote = { t: 'hello', at: '2026-12-21T09:00:00.000Z' };
+const DAY = 864e5;
 /** A device, and what InFlite would say. `says`: null is nothing yet, 'no' is that it can't be reached. */
 function device(o: { says?: Home | 'no' | null; kept?: Record<string, unknown>; who?: string | null } = {}) {
   const w = { says: o.says === undefined ? 'gen1' as const : o.says, asked: 0, now: 0, kept: { ...o.kept } as Record<string, unknown>, who: signal<string | null>(o.who === undefined ? 'maya' : o.who), waits: [] as (() => void)[], late: [] as [number, () => void][], hear: (_: LiveNote) => {}, end: () => {} } as { says: Home | 'no' | null; asked: number; now: number; kept: Record<string, unknown>; who: ReturnType<typeof signal<string | null>>; waits: (() => void)[]; late: [number, () => void][]; hear(n: LiveNote): void; end(): void };
@@ -37,6 +38,24 @@ test('back in touch after a while, it asks, since it may not have been told', as
 test('back in touch, it asks however lately it had: what it missed can’t have been told', async () => {
   const w = device(); try { await turn(); w.hear(hello); await turn(); assert.equal(w.asked, 1); w.now += 5e3; w.says = 'here'; w.hear(hello); await turn(); assert.deepEqual([w.asked, home.value], [2, 'here']); } finally { w.end(); }
 });
+test('the stream opening while it’s still being asked isn’t a second question', async () => {
+  for (const before of [true, false]) {
+    const w = device({ says: null }); try {
+      if (before) w.hear(hello); await turn(); if (!before) w.hear(hello); w.says = 'gen1'; w.waits[0]!(); await turn(); assert.deepEqual([w.asked, home.value], [1, 'gen1']); w.hear(hello); await turn(); assert.equal(w.asked, 2, 'the next is the stream coming back');
+    } finally { w.end(); }
+  }
+  const late = device(); try { await turn(); late.now += 61e3; late.says = 'here'; late.hear(hello); await turn(); assert.deepEqual([late.asked, home.value], [2, 'here'], 'and one that took a minute to open is news'); } finally { late.end(); }
+});
+test('once chats are known to be here it’s asked once a day, however often InFlite’s opened, and by a clock that’s been put back too', async () => {
+  let kept: Record<string, unknown> = {}; const noon = Date.parse('2027-03-14T12:00:00Z');
+  const opened = async (at: number, says: Home | 'no' = 'here') => { const w = device({ says, kept }); w.now = at; try { await turn(); w.hear(hello); await turn(); kept = w.kept; return [w.asked, home.value]; } finally { w.end(); } };
+  assert.deepEqual(await opened(noon), [1, 'here']); for (const later of [1e3, 36e5, DAY - 1]) assert.deepEqual(await opened(noon + later), [0, 'here'], `${later} ms on`);
+  assert.deepEqual(await opened(noon + DAY, 'no'), [1, 'here'], 'the next day'); assert.deepEqual(await opened(noon + DAY + 1e3), [1, 'here'], 'one that couldn’t be answered doesn’t count'); assert.deepEqual(await opened(noon + 2 * DAY), [0, 'here']);
+  assert.deepEqual(await opened(noon - 30 * DAY), [1, 'here'], 'a clock put back a month'); assert.deepEqual(await opened(noon - 30 * DAY + 5), [0, 'here']);
+  // (a device from before this was kept has nothing to go by, and one that knows they're in the older InFlite goes on asking each time)
+  kept = { 'maya chat.home': 'here' }; assert.deepEqual(await opened(noon), [1, 'here']); kept = { 'maya chat.home': 'gen1', 'maya chat.asked': noon }; assert.deepEqual(await opened(noon + 5), [1, 'here'], 'so it hears that they’ve moved'); kept = {}; assert.deepEqual([await opened(noon, 'gen1'), await opened(noon + 5, 'gen1')], [[1, 'gen1'], [1, 'gen1']]);
+  const w = device({ says: 'here', kept: { 'maya chat.home': 'here', 'maya chat.asked': noon } }); w.now = noon + 5; try { await turn(); homeIs('gen1'); assert.deepEqual([w.asked, home.value], [0, 'gen1'], 'its own client still says when they go back'); } finally { w.end(); }
+});
 test('told that chats have moved while it can’t be asked, it tries again by itself, less and less often, until it knows', async () => {
   const w = device(); try {
     await turn(); w.says = 'no'; w.hear(chat); await turn(); w.hear(chat); await turn(); assert.deepEqual([w.asked, home.value, w.late.map(([ms]) => ms)], [3, 'gen1', [WAIT, 20e3]], 'one wait, however often it’s told');
@@ -50,7 +69,7 @@ test('its own client says when it goes back, and that’s remembered', async () 
 });
 test('someone else on this device is asked about afresh, and an answer about the last person isn’t theirs', async () => {
   const w = device({ says: null }); try {
-    await turn(); w.who.value = 'tom'; assert.equal(home.value, null); await turn(); assert.equal(w.asked, 2); w.says = 'here'; w.waits[0]!(); await turn(); assert.equal(home.value, null); assert.deepEqual(w.kept, {}); w.waits[1]!(); await turn(); assert.equal(home.value, 'here'); assert.deepEqual(w.kept, { 'tom chat.home': 'here' });
+    await turn(); w.who.value = 'tom'; assert.equal(home.value, null); await turn(); assert.equal(w.asked, 2); w.says = 'here'; w.waits[0]!(); await turn(); assert.equal(home.value, null); assert.deepEqual(w.kept, {}); w.waits[1]!(); await turn(); assert.equal(home.value, 'here'); assert.deepEqual(w.kept, { 'tom chat.home': 'here', 'tom chat.asked': 0 });
     w.who.value = null; assert.equal(home.value, null); await turn(); assert.equal(w.asked, 2, 'nobody’s asked about when nobody’s signed in');
   } finally { w.end(); }
 });

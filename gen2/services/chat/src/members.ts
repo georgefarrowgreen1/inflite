@@ -5,7 +5,7 @@ import { GROUP_MOST, Refused, type ChatJoin, type ChatNote } from '@inflite/cont
 import { newId } from '@inflite/server';
 import type { C, Views } from './env.ts';
 import { spread } from './feed.ts';
-import { MOST, again, canChat, chatFor, counted, fits, hadChat, hashSaid, heard, here, inChat, leave, membersOf, must, note, otherOf, owe, put, sizeOf, sure, tie, whyFull, type ChatRec } from './store.ts';
+import { MOST, again, canChat, chatFor, counted, faces, fits, hadChat, hashSaid, heard, here, inChat, leave, membersOf, must, note, otherOf, owe, put, sizeOf, sure, tie, whyFull, type ChatRec } from './store.ts';
 import { say } from './asks.ts';
 import { tellOf } from './tell.ts';
 
@@ -67,7 +67,7 @@ export const memberViews: Views<'chat.group' | 'chat.change' | 'chat.add' | 'cha
         db.prepare("INSERT INTO chats (id, kind, name, runs, list, made, last) VALUES (?1, 'group', ?2, ?3, 1, ?4, ?4)").bind(id, name, me, now), ...await sealed(db, me, id, join, { is: 'joined', who: others }, now), enters(db, id, all), ...spread(db, 'chat', id, id, { chat: id }),
       ]);
       if (!ok) { await whyFull(c.env, me, { counts: { words: size }, room: { words: size } }, now); return null; }
-      heard(c, all); for (const n of await Promise.all(others.map((a) => tellOf(db, a, { is: 'added', by: me, chat: id })))) say(c, n); return { chat: await chatFor(db, me, id) };
+      heard(c, all); faces(c, all); for (const n of await Promise.all(others.map((a) => tellOf(db, a, { is: 'added', by: me, chat: id })))) say(c, n); return { chat: await chatFor(db, me, id) };
     });
   },
   async 'chat.change'(c: C<'chat.change'>) {
@@ -97,7 +97,7 @@ export const memberViews: Views<'chat.group' | 'chat.change' | 'chat.add' | 'cha
         db.prepare('UPDATE chats SET list = ?2 WHERE id = ?1').bind(id, join.n), ...await sealed(db, me, id, join, { is: 'joined', who: [who] }, now), enters(db, id, [who]), ...spread(db, 'said', theirs, id, { accounts: [who] }), ...(without.length ? spread(db, 'chat', id, id, { accounts: without }) : []), ...spread(db, 'chat', id, id, { chat: id }),
       ]);
       if (!ok) { await whyFull(c.env, me, { counts: { words: size }, room: { words: size } }, now); return null; }
-      heard(c, [...had, who]); say(c, await tellOf(db, who, { is: 'added', by: me, chat: id })); return { chat: await chatFor(db, me, id) };
+      heard(c, [...had, who]); faces(c, [...had, who]); say(c, await tellOf(db, who, { is: 'added', by: me, chat: id })); return { chat: await chatFor(db, me, id) };
     });
   },
   async 'chat.out'(c: C<'chat.out'>) {
@@ -113,7 +113,7 @@ export const memberViews: Views<'chat.group' | 'chat.change' | 'chat.add' | 'cha
         here(db), must(db, 'SELECT 1 FROM chats WHERE id = ?1 AND list = ?2 AND (?3 OR runs = ?4) AND NOT EXISTS (SELECT 1 FROM said WHERE id = ?5)', id, chat.list, self, me, join?.id ?? ''), inIt(db, id, who), ...(join ? counted(db, me, 'words', size, now) : []),
         ...(join ? [db.prepare('UPDATE chats SET list = ?2 WHERE id = ?1').bind(id, join.n), ...await sealed(db, me, id, join, self ? { is: 'left' } : { is: 'out', who: [who] }, now), ...goes(db, id, who)] : leaving(db, id, me, now)),
       ]);
-      if (!ok) return null; heard(c, had); return done;
+      if (!ok) return null; heard(c, had); faces(c, had); return done;
     });
   },
   async 'chat.end'(c: C<'chat.end'>) {

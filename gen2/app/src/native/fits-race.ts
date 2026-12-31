@@ -1,9 +1,9 @@
 // Race: how long there is, each week to it as tall as its hours, and how long it would take them. A week that's still to come is drawn only where there's a plan they made. Pure.
-import type { SeasonWeek } from '@inflite/contract';
+import type { Fitness, Season, SeasonWeek } from '@inflite/contract';
 import { minutesShort } from '@inflite/ui/more/written.ts';
 import { addDays, dateName, daysFrom, weekdayName } from '../parts/words.ts';
 import { timeSaid } from '../screens/fitness/race.ts';
-import { mainNext } from '../screens/fitness/season-words.ts';
+import { mainNext, racesAhead } from '../screens/fitness/season-words.ts';
 import { minutesOf, mondayOf } from '../screens/fitness/week.ts';
 import type { FitsAsk, FitsMade } from './fits-paper.ts';
 import type { FitsRace } from './parts-fits.ts';
@@ -17,8 +17,15 @@ const NAMES: Record<Phase, string> = { steady: 'Steady', building: 'Building', e
 /** How far back, how far on with nothing to go to, and the most there's room for. */
 const BACK = 5, ON = 12, MOST = 40;
 
-/** The one it all goes to: the season's next main one, or whatever InFlite has as next. */
-export const raceFor = (o: { a: Pick<FitsAsk['a'], 'f' | 'today'>; season: FitsAsk['season'] }): { id: string; name: string; day: string } | null => { const m = o.season && mainNext(o.season); return m ? { id: m.id, name: m.name, day: m.day } : o.a.f.race && o.a.f.race.day >= o.a.today ? o.a.f.race : null; };
+/** The season as it may be gone by. Today's answer says which race is next as well, so where that came after it (`at` and `f.at`: when each was asked for) and says another, one's been moved, renamed, added or taken away
+ *  since: then the whole of it is of a year that isn't so any more, and there's none till it's been asked for again. */
+export function seasonBy(season: { data: Season | undefined; at: number }, f: { data: Pick<Fitness, 'race'> | undefined; at: number }, today: string): Season | null {
+  const s = season.data; if (!s || !f.data || season.at >= f.at) return s ?? null; const next = f.data.race, first = racesAhead(s, today)[0]; if (!next || next.day < today) return first ? null : s;
+  // (one that's further off than the season goes isn't in it)
+  const its = s.races.find((r) => r.id === next.id); return (its ? its.day === next.day && its.name === next.name : next.day > s.to) && !(first && first.day < next.day) ? s : null;
+}
+/** The one it all goes to: the season's next main one, or whatever InFlite has as next. One that's been never is, however old the season is. */
+export const raceFor = (o: { a: Pick<FitsAsk['a'], 'f' | 'today'>; season: FitsAsk['season'] }): { id: string; name: string; day: string } | null => { const m = o.season && mainNext(o.season, o.a.today); return m ? { id: m.id, name: m.name, day: m.day } : o.a.f.race && o.a.f.race.day >= o.a.today ? o.a.f.race : null; };
 /** "7 h 55", and what's under an hour to the second. */
 export const howLong = (secs: number): string => secs < 3600 ? timeSaid(secs) : minutesShort(Math.round(secs / 60));
 

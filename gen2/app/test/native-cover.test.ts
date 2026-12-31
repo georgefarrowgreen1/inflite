@@ -41,6 +41,10 @@ test('it’s told each time the app’s page may have come over this one, or gon
   here = '/mail'; c.moved(); assert.equal(took(), false); here = '/money'; c.moved(); assert.equal(took(), true); refuse = true; c.put('/money', page('Money, later')); assert.equal(took(), true); await new Promise((r) => setTimeout(r, 1)); assert.equal(took(), false, 'the app wouldn’t have it'); refuse = false; c.put('/money', page('Money')); took();
   c.clear(); assert.equal(took(), false, 'signed out');
 });
+test('what it was given is taken back page by page, whatever its address, when nothing that’s kept is to be shown; signed out, the app empties itself', () => {
+  const { c, took } = world(); for (const at of ['/people', '/item/itm_a', '/settings/you']) c.put(at, page(at)); c.put('/mail', null); took(); c.clear(true); assert.deepEqual(took(), ['none /people', 'none /item/itm_a', 'none /settings/you']); assert.ok(!c.on()); c.clear(true); assert.deepEqual(took(), []);
+  c.put('/people', page('People')); assert.deepEqual(took(), ['paper /people People'], 'it’s given again'); c.clear(); assert.deepEqual(took(), []);
+});
 /** What's open over the page, with an app that won't take one that says "new" on it. */
 function sheets() {
   const heard: string[] = [], changed: boolean[] = [], none = async (at: string) => { heard.push(`none ${at}`); }, x = sheetOf({ paper: async (p) => { heard.push(`paper ${p.at} ${p.title}`); if (/new/.test(p.title)) throw new Error('wrong'); }, none }, '/~over', () => { changed.push(x.refused()); });

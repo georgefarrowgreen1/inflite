@@ -21,10 +21,11 @@ import { useFree, type Free } from '../screens/mail/asked.tsx';
 import { useOwn } from '../screens/mail/shared.tsx';
 import { shownAt } from '../screens/item/file.tsx';
 import { laidOut, type Letters } from './mail-paper.ts';
+import { sure } from './keep.ts';
 import type { Does } from './made.ts';
 import { leftBy } from './money-paper.ts';
 import type { Act, Part } from './paper.ts';
-import { mayAsk, monthLine, questionIn, roomsPaper, thenSaid, type AList, type Asking, type PostIn, type PurseIn } from './rooms-paper.ts';
+import { keptRooms, mayAsk, monthLine, questionIn, roomsPaper, runsOut, thenSaid, type AList, type Asking, type PostIn, type PurseIn } from './rooms-paper.ts';
 import type { Kept } from './library-paper.ts';
 import { picOf } from './wires.tsx';
 
@@ -77,22 +78,25 @@ export function usePurse(on: boolean): PurseIn | null | undefined {
 type Doc = Extract<Item, { type: 'document' }>;
 /** A list's own lines, to tick here. */
 function OneList({ id, on }: { id: string; on: (id: string, is: Doc | null) => void }) { const { item } = useItem(id), is = item?.type === 'document' && !item.sealed ? item : null; useEffect(() => { on(id, is); }, [is]); return null; }
-/** What a file looks like, where it's a picture, and when it came. */
-function OneFile({ id, on }: { id: string; on: (id: string, is: { pic?: string; when?: string }) => void }) {
-  const { now, zone } = useNow(), { item: i } = useItem(id), file = i?.type === 'document' && i.data.kind === 'file' ? i : undefined, pic = file?.data.mime?.startsWith('image/') ? picOf(shownAt(file as Parameters<typeof shownAt>[0])) : undefined, when = i ? ago(i.created, now, zone) : undefined;
-  useEffect(() => { on(id, { ...(pic ? { pic } : {}), ...(when ? { when } : {}) }); }, [pic, when]); return null;
+/** What a file looks like, where it's a picture, and when it came. `day`: that by its day alone, which is as true at the end of it. */
+interface Seen { pic?: string; when?: string; day?: string }
+function OneFile({ id, on }: { id: string; on: (id: string, is: Seen) => void }) {
+  const { now, today, zone } = useNow(), { item: i } = useItem(id), file = i?.type === 'document' && i.data.kind === 'file' ? i : undefined, pic = file?.data.mime?.startsWith('image/') ? picOf(shownAt(file as Parameters<typeof shownAt>[0], { card: true })) : undefined, when = i ? ago(i.created, now, zone) : undefined, day = i ? cap(dayShort(dayAt(zone, i.created), today)) : undefined;
+  useEffect(() => { on(id, { ...(pic ? { pic } : {}), ...(when ? { when } : {}), ...(day ? { day } : {}) }); }, [pic, when, day]); return null;
 }
 const of = (kind: 'note' | 'list' | 'file' | 'trip') => ({ query: { kind, space: undefined } });
-/** All of it. `notes`: what Library has to say first, whichever page of it this is. */
-export function useRooms(on: boolean, notes: Part[], adds: Does): { paper: ReturnType<typeof roomsPaper> | null | undefined; does: Does; draws: ComponentChild } {
-  const who = on ? me.value : null, guest = who?.role === 'guest', mail = useMayMail(), noMoney = !!who?.day?.off?.includes('money'), first = useRoute('library.get', on ? { query: { kind: 'all', space: undefined } } : null), fresh = { fresh: MIN }, some = (k: Parameters<typeof of>[0]) => useRoute('library.get', on ? of(k) : null, fresh).data?.items ?? [];
-  const files = some('file'), jots = some('note'), lists = some('list'), trips = some('trip'), pinned = first.data?.pinned ?? [], { may } = useSpaces(), sealed = [...pinned, ...jots.slice(0, 3), ...lists.slice(0, 2)], words = useOpened(first.data, on && sealed.some((x) => x.sealed)), opened = new Map([...words].map(([id, w]) => [id, { title: w.title, ...(gistOf(w) ? { gist: gistOf(w)! } : {}) }]));
-  const post = usePost(on && mail && !guest), purse = usePurse(on && !noMoney), [docs, putDoc] = useState<ReadonlyMap<string, Doc>>(new Map()), [looks, putLook] = useState<ReadonlyMap<string, { pic?: string; when?: string }>>(new Map()), [held, hold] = useState<ReadonlySet<string>>(new Set());
+/** All of it. `notes`: what Library has to say first, whichever page of it this is. `kept`: as the app may keep it, once all it's made from is here and right. */
+export function useRooms(on: boolean, notes: Part[], adds: Does): { paper: ReturnType<typeof roomsPaper> | null | undefined; kept?: ReturnType<typeof roomsPaper>; does: Does; draws: ComponentChild } {
+  const who = on ? me.value : null, guest = who?.role === 'guest', mail = useMayMail(), noMoney = !!who?.day?.off?.includes('money'), first = useRoute('library.get', on ? { query: { kind: 'all', space: undefined } } : null), fresh = { fresh: MIN }, some = (k: Parameters<typeof of>[0]) => useRoute('library.get', on ? of(k) : null, fresh);
+  const its = { files: some('file'), notes: some('note'), lists: some('list') }, files = its.files.data?.items ?? [], jots = its.notes.data?.items ?? [], lists = its.lists.data?.items ?? [], trips = some('trip').data?.items ?? [], pinned = first.data?.pinned ?? [], { may } = useSpaces(), sealed = [...pinned, ...jots.slice(0, 3), ...lists.slice(0, 2)], words = useOpened(first.data, on && sealed.some((x) => x.sealed)), opened = new Map([...words].map(([id, w]) => [id, { title: w.title, ...(gistOf(w) ? { gist: gistOf(w)! } : {}) }]));
+  const post = usePost(on && mail && !guest), purse = usePurse(on && !noMoney), [docs, putDoc] = useState<ReadonlyMap<string, Doc>>(new Map()), [looks, putLook] = useState<ReadonlyMap<string, Seen>>(new Map()), [held, hold] = useState<ReadonlySet<string>>(new Set());
   if (!on) return { paper: null, does: {}, draws: null };
   const two = lists.filter((x) => !x.sealed).slice(0, 2), seen = files.filter((x) => x.kind === 'file' && !x.sealed).slice(0, 10), checks = new Map<string, AList>(), does: Does = { ...adds, ...post.does };
   for (const x of two) { const d = docs.get(x.id); if (!d) continue; const all = d.data.checks ?? []; checks.set(x.id, { id: x.id, title: d.title, space: d.space, items: all, held });
     for (const c of all) does[`tick:${x.id}:${c.id}`] = (v) => { hold((s) => new Set(s).add(c.id)); try { items.change(x.id, { data: { checks: all.map((y) => y.id === c.id ? { ...y, done: v !== 'off' } : y) } }); } catch (e) { pass(failed(e).message); } }; }
   const lost = !!first.error && !first.waiting && !first.data, kept = (all: Kept[]): Kept[] => all;
-  return { does, paper: lost ? null : !first.data ? undefined : roomsPaper({ post: post.post, purse: purse ?? null, noMoney, all: kept(first.data.items), pinned: kept(pinned), files, notes: jots, lists, trips, checks, looks, opened, may, guest, notes0: notes, /* (it's never said that all's quiet by what hasn't been read) */ ready: post.post !== null && purse !== undefined }),
+  // (never with something on it still that's just been taken away or sealed)
+  const keep = sure(first, its.files, its.notes, its.lists) ? keptRooms({ all: first, ...its, days: new Map(seen.flatMap((x) => { const day = looks.get(x.id)?.day; return day && !runsOut(x) ? [[x.id, day]] : []; })), mail: mail && !guest, guest }) : null;
+  return { does, ...(keep ? { kept: keep } : {}), paper: lost ? null : !first.data ? undefined : roomsPaper({ post: post.post, purse: purse ?? null, noMoney, all: kept(first.data.items), pinned: kept(pinned), files, notes: jots, lists, trips, checks, looks, opened, may, guest, notes0: notes, /* (it's never said that all's quiet by what hasn't been read) */ ready: post.post !== null && purse !== undefined }),
     draws: <>{post.draws}{two.map((x) => <OneList key={x.id} id={x.id} on={(id, is) => putDoc((was) => { const n = new Map(was); if (is) n.set(id, is); else n.delete(id); return n; })} />)}{seen.map((x) => <OneFile key={x.id} id={x.id} on={(id, is) => putLook((was) => new Map(was).set(id, is))} />)}</> };
 }
