@@ -160,6 +160,23 @@ import XCTest
     XCTAssertEqual(under, [], "something else is found where these are")
   }
 
+  func testTheCornersStayOnTop() {
+    var under: [String] = []
+    for page in ["race", "route", "mail", "search"] {
+      app.terminate()
+      app.launchArguments = ["-IFGallery", page, "-IFHeard", "1"]
+      app.launch()
+      let corner = page == "mail" ? app.buttons["New message"] : back
+      XCTAssertTrue(corner.waitForExistence(timeout: 20), page)
+      for n in 0..<5 {
+        if !corner.isHittable { under.append("\(page), the corner, at \(n)") }
+        if page == "search", !app.textFields.firstMatch.isHittable { under.append("\(page), the box, at \(n)") }
+        app.swipeUp(velocity: 260)
+      }
+    }
+    XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
   func testTodayIsScrolledAndTicked() {
     let first = words("Review the plans"), was = first.frame.minY
     app.swipeUp()
