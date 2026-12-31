@@ -15,7 +15,7 @@ const alone = (h) => ({ stay: [[`${h}/v2/*`, 'web']], holes: [[`${h}/api/*`, nul
 const on = (...names) => names.map((n) => `${n}.${ZONE}`);
 /** Each step's routes. stay: laid first, and left when going back. holes (no Worker: whoever has the domain answers): laid before `wide`, and taken off after it, so what's in one never belongs to the wrong one, even for a second. */
 export const DOORS = {
-  spare: pages(...on('os', 'next')), money: pages(...on('finance')), weather: alone(`weather.${ZONE}`), mail: pages(...on('email')), chat: pages(...on('chat')), fitness: pages(...on('fitness')), astra: pages(...on('astra')),
+  spare: pages(...on('os')), money: pages(...on('finance')), weather: alone(`weather.${ZONE}`), mail: pages(...on('email')), chat: pages(...on('chat')), fitness: pages(...on('fitness')), astra: pages(...on('astra')),
   status: { stay: [], holes: [], wide: [[`status.${ZONE}/*`, 'status']] },
   home: home(HOMES.live),
 };

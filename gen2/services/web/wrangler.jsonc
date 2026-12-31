@@ -32,7 +32,8 @@
   // STATUS_ORIGIN: the status page's own address. APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
   // ALSO: the other addresses it answers at, comma separated, whether or not they're laid yet. ALONE: those of them that are one app by itself. ORIGIN is always this InFlite's.
   // HOME: where it is for people, one of ALSO, for as long as that's given to it (tools/switch.mjs, home): what's sent to people leads there by itself, and to ORIGIN before and after. SEND_ON: how many days after that ORIGIN sends people on to it by itself; empty, never
-  "vars": { "ORIGIN": "https://inflite.ai", "HOME": "https://inflite.ai", "ALSO": "https://weather.inflite.ai", "ALONE": "https://weather.inflite.ai=weather", "SEND_ON": "", "STATUS_ORIGIN": "https://status.inflite.ai", "APPLE_APP": "39TN8W8UW4.ai.inflite.app" },
+  // NO_MONTH: until then the older InFlite can be stopped without a quiet month first, as the owner said on 31 December 2026. Nothing may be left there all the same
+  "vars": { "ORIGIN": "https://inflite.ai", "HOME": "https://inflite.ai", "ALSO": "https://weather.inflite.ai", "ALONE": "https://weather.inflite.ai=weather", "SEND_ON": "", "NO_MONTH": "2027-01-31T23:59:00Z", "STATUS_ORIGIN": "https://status.inflite.ai", "APPLE_APP": "39TN8W8UW4.ai.inflite.app" },
   // (HUB_KEY is optional: the first generation believes where a request came from only while its own Workers hold the same one, and today they hold none)
   "secrets": { "required": ["GEN2_KEY"] },
   "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
@@ -47,7 +48,7 @@
       { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },
       { "name": "RATE_30", "namespace_id": "4303", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4304", "simple": { "limit": 120, "period": 60 } }
     ],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai", "HOME": "https://1.2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai,https://1-weather.2-next.inflite.ai", "ALONE": "https://1-weather.2-next.inflite.ai=weather", "SEND_ON": "7", "STATUS_ORIGIN": "https://status.2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "HOME": "https://1.2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai,https://1-weather.2-next.inflite.ai", "ALONE": "https://1-weather.2-next.inflite.ai=weather", "SEND_ON": "7", "NO_MONTH": "", "STATUS_ORIGIN": "https://status.2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
     "secrets": { "required": ["GEN2_KEY"] },
     "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] }
   } }
