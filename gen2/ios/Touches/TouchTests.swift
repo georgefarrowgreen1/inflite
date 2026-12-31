@@ -36,7 +36,7 @@ import XCTest
     pullFromTheEdge()
     sees("Two to answer")
     app.buttons["Library"].tap()
-    sees("Ideas for the garden")
+    sees("All quiet")
     app.buttons["Ask"].tap()
     sees("Am I ready for Saturday?")
     app.buttons["Today"].tap()
@@ -45,7 +45,7 @@ import XCTest
 
   func testAPageReadOffTheWebIsUsed() {
     app.terminate()
-    app.launchArguments = ["-IFGallery", "read-sheet"]
+    app.launchArguments = ["-IFGallery", "read-sheet", "-IFHeard", "1"]
     app.launch()
     let name = app.textFields["What is it?"].firstMatch
     XCTAssertTrue(name.waitForExistence(timeout: 20))
@@ -58,7 +58,7 @@ import XCTest
 
   func testAnEmailIsWritten() {
     app.terminate()
-    app.launchArguments = ["-IFGallery", "read-write"]
+    app.launchArguments = ["-IFGallery", "read-write", "-IFHeard", "1"]
     app.launch()
     let page = app.textViews["Message"].firstMatch
     XCTAssertTrue(page.waitForExistence(timeout: 20))
@@ -77,7 +77,7 @@ import XCTest
 
   func testAMapIsPressedAndSeenLarger() {
     app.terminate()
-    app.launchArguments = ["-IFGallery", "read-chart"]
+    app.launchArguments = ["-IFGallery", "read-chart", "-IFHeard", "1"]
     app.launch()
     let stop = app.buttons["The tea room"].firstMatch
     XCTAssertTrue(stop.waitForExistence(timeout: 20))
@@ -93,7 +93,7 @@ import XCTest
 
   func testTheBikeIsTurnedAbout() {
     app.terminate()
-    app.launchArguments = ["-IFGallery", "read-garage"]
+    app.launchArguments = ["-IFGallery", "read-garage", "-IFHeard", "1"]
     app.launch()
     let model = app.descendants(matching: .any)["model"].firstMatch
     XCTAssertTrue(model.waitForExistence(timeout: 20))
@@ -222,7 +222,7 @@ import XCTest
   /// Turned on its side and back, on the page with the most on it.
   func testARideIsRecorded() {
     app.terminate()
-    app.launchArguments = ["-IFGallery", "ride-on"]
+    app.launchArguments = ["-IFGallery", "ride-on", "-IFHeard", "1"]
     app.launch()
     app.buttons["Pause"].firstMatch.tap()
     XCTAssertTrue(says("press pause"), told)
@@ -252,13 +252,21 @@ import XCTest
   func testOnItsSide() {
     XCUIDevice.shared.orientation = .landscapeLeft
     sees("Lunch with Priya at one")
-    XCTAssertTrue(app.buttons["People"].isHittable)
+    let people = app.buttons["People"], till = Date().addingTimeInterval(6)
+    while Date() < till, !people.isHittable { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+    keeps("side")
+    XCTAssertTrue(people.isHittable, "\(people.exists ? "\(people.frame) in \(app.frame)" : "it isn’t there")")
     XCUIDevice.shared.orientation = .portrait
     sees("Lunch with Priya at one")
   }
 
   // MARK: -
 
+  /// A picture of it, beside the others (Send/look.sh), for what can only be seen while it’s being used.
+  private func keeps(_ name: String) {
+    guard let folder = ProcessInfo.processInfo.environment["VALLEY_OUT"] else { return }
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("touch-\(name).png"))
+  }
   private var told: String { app.staticTexts["heard"].label }
 
   /// (somewhere in all that was said)

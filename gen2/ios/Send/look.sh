@@ -20,8 +20,9 @@ tests() { # NAME WHICH
 }
 # (a branch with `quick` in its name: what's worked out, and the pages in Send/new.txt only, light and dark. For a first look at new ones; a release has all of it)
 quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
+# (one with `touch` in it: only what presses the app)
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
-tests tests InFliteTests || bad=1
+[[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
 [ -n "$quick" ] || {
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
@@ -29,6 +30,8 @@ codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install
 tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
 }
 }
+small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
+[[ "${GITHUB_REF_NAME:-}" == *touch* ]] && { for f in "$out"/valley/touch-*.png; do [ -f "$f" ] && small "$f" "$(basename "$f" .png).jpg" 700; done; exit $bad; }
 app="$made/Build/Products/LiveDebug-iphonesimulator/InFlite.app"; id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$phone" "$app"; xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
 [ -n "$quick" ] || {
@@ -98,7 +101,6 @@ print("CRASH",sys.argv[1].split("/")[-1],d.get("procLaunch"),d.get("exception",{
 for x in t["frames"][:22]: print("CRASH   ",d["usedImages"][x["imageIndex"]].get("name"),str(x.get("symbol",x.get("imageOffset")))[:200],x.get("sourceFile",""),x.get("sourceLine",""))
 P
 done
-small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }
 for f in "$out"/*.jpg; do [ -f "$f" ] && small "$f" "$(basename "$f")" 390; done
 # (the widgets have names of their own: Tests/WidgetPictures.swift)
 for f in "$out"/valley/*.png; do [ -f "$f" ] || continue; n=$(basename "$f" .png); case $n in widget-*) ;; *) n="valley-$n";; esac; small "$f" "$n.jpg" 390; done
