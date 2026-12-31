@@ -342,11 +342,12 @@ private struct MenuOrb: View {
       .task(id: Doing(path: path, isBusy: isBusy, isOn: talk.isOn, isDown: isDown)) { await tires() }
       .scaleEffect(talk.isOn && !still && end == nil ? 1.12 : 1)
       .frame(width: Room.menu, height: Room.menu)
-      .footGlass(end == nil ? .menu : .none, live: true)
-      .background { MindHalo(isOn: end == nil && (talk.isOn || busy)) }
+      // (in with the orb, and not behind the two of them: what’s only near the line’s glass is seen through it, blurred)
       .background(alignment: .trailing) {
         if let end { MindSign(name: end.sign, wide: end.wide, glows: talk.isOn).padding(.trailing, CGFloat(FootLine.capsuleIn)).transition(.opacity) }
       }
+      .footGlass(end == nil ? .menu : .none, live: true)
+      .background { MindHalo(isOn: end == nil && (talk.isOn || busy)) }
       .frame(width: across, height: Room.menu, alignment: .trailing)
   }
 
