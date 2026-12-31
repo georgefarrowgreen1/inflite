@@ -40,6 +40,10 @@ function oneAt(t: string, i: number, c: Clock, past: boolean): Said | null {
       if (of === 'month') { const a = k === 0 ? first(its.to) : addMonths(first(its.from), k! - 1); return out(n, a, monthEnd(a)); } const size = of === 'fortnight' || of === 'couple of weeks' ? 14 : of === 'few days' ? 4 : of === 'half' ? Math.ceil(long / 2) : 7; return k === 0 ? out(n, addDays(its.to, 1 - size), its.to) : out(n, addDays(its.from, size * (k! - 1)), [addDays(its.from, size * k! - 1), its.to].sort()[0]!);
     }
   }
+  // the days right before something, or after it: "the week before Christmas"
+  if ((m = is('(?:the |a )?(day|week|weekend|fortnight|month) (before|after)'))) { const of = m[1]!, k = i + m[0].length + 1, its = oneAt(t, k, c, past) ?? (/^the /.test(t.slice(k)) ? oneAt(t, k + 4, c, past) : null); if (its) {
+    const n = its.end - i, b = m[2] === 'before', e = b ? addDays(its.from, -1) : addDays(its.to, 1), long = of === 'week' ? 6 : of === 'fortnight' ? 13 : 0; if (of === 'day') return one(n, e); if (of === 'weekend') { const s = b ? addDays(lastWeekend(e), addDays(lastWeekend(e), 1) > e ? -7 : 0) : addDays(e, (6 - weekday(e) + 7) % 7); return out(n, s, addDays(s, 1)); }
+    if (of === 'month') { const a = b ? addDays(addMonths(e, -1), 1) : e; return out(n, a, b ? e : addDays(addMonths(e, 1), -1)); } return b ? out(n, addDays(e, -long), e) : out(n, e, addDays(e, long)); } }
   // so many of them
   if ((m = is(`(?:the |my |these |this )?(?:last|past|previous) ${N} (day|week|weekend|month|year)s`)) && num(m[1]!) && !/^ of\b/.test(rest.slice(m[0].length))) return m[2] === 'weekend' ? out(m[0].length, addDays(weekOf(today), 5 - 7 * num(m[1]!)), today) : out(m[0].length, back(num(m[1]!), m[2]!), today, `the last ${m[1]!.replace(/^a /, '')} ${m[2]}s`);
   if ((m = is('(?:the|this|these) (?:past|last) (week|month|year|fortnight)|(?:last|past) (fortnight)')) && !/^ (?:of|in)\b/.test(rest.slice(m[0].length))) return out(m[0].length, back(1, m[1] ?? m[2]!), today, `the last ${m[1] ?? m[2]}`);
@@ -67,7 +71,8 @@ function saidIn(text: string, c: Clock, past: boolean): Said[] {
   while (i < t.length) { if (i && /[\w-]/.test(t[i - 1]!) || !/\w/.test(t[i]!)) { i++; continue; } const x = oneAt(t, i, c, past); if (!x) { i++; continue; } all.push(x); i = x.end; }
   // "3 to 9 May", "from the 3rd to the 9th of May": the first has only its number
   const lone = new RegExp(`(?:${WD} )?(?:the )?${NTH} ?(?:to|until|till|and|-) ?(?:the )?$`); for (const x of all) if (x.day) { const m = lone.exec(t.slice(0, x.at)), d = m && `${x.from.slice(0, 8)}${m[2]!.padStart(2, '0')}`; if (m && d && real(d) && d < x.from) { x.from = d; x.at = m.index; x.said = daysName(d, x.to, today); delete x.day; } }
-  const out: Said[] = []; for (const x of all) {
+  // ("before Christmas" isn't Christmas)
+  const out: Said[] = []; for (const x of all.filter((x) => !past || x.day || !/\bbefore (?:the )?$/.test(t.slice(0, x.at)))) {
     const l = out.at(-1), gap = l && t.slice(l.end, x.at), between = l && /\b(?:between|from)(?: the)? $/.test(t.slice(0, l.at)); if (l && gap && (/^ ?(?:to|until|till|up to|through(?: to)?|-) ?(?:the )?$/.test(gap) && !/\bcompared?\b/.test(t.slice(0, l.at)) || between && /^ and (?:the )?$/.test(gap))) {
       // (without years they're the last, or the next, there were: the first of them is never after the second)
       let from = l.from; while (from > x.to) from = addMonths(from, -12); const at = !past && x.to < l.from ? { from: l.from, to: addMonths(x.to, 12) } : { from, to: x.to }; out[out.length - 1] = { ...at, said: at.from.endsWith('-01') && at.to === monthEnd(at.to) ? cased(`${t.slice(l.at, l.end)} to ${t.slice(x.at, x.end)}`) : daysName(at.from, at.to, today), at: l.at, end: x.end }; continue;
@@ -95,7 +100,7 @@ export function endsIn(from: string, to: string, c: Clock, past: boolean, dayIn:
 /** The days to look at: what the model gave, when that's part of what they asked about, and otherwise what they asked about. It's what they said that's meant, and never a date that it worked out wrong for itself. Null when neither says. */
 export function settled(from: string, to: string, theirs: Stretch | null, c: Clock, dayIn: DayIn): Stretch | null {
   const x = endsIn(from, to, c, true, dayIn), a = x.from, b = x.to ?? (from ? a : undefined), own = a && b && a <= b ? { from: a, to: b, said: (to ? null : stretchIn(from, c, true)?.said) ?? '' } : null; if (!theirs) return own; if (!own || own.from < theirs.from || own.to > theirs.to && own.from >= theirs.from || own.to > theirs.to) return theirs;
-  const its = [theirs, ...theirs.each ?? []].find((s) => s.from === own.from && s.to === own.to); if (its) return its; if (theirs.open && !to && own.from === own.to) return { ...theirs, from: own.from }; return theirs.each ? own : own.from === theirs.from && (theirs.open || own.from === own.to) ? theirs : own;
+  const its = [theirs, ...theirs.each ?? []].find((s) => s.from === own.from && s.to === own.to); if (its) return its; const starts = !to && own.from === own.to && theirs.each?.find((s) => s.from === own.from); if (starts) return starts; if (theirs.open && !to && own.from === own.to) return { ...theirs, from: own.from }; return theirs.each ? own : own.from === theirs.from && (theirs.open || own.from === own.to) ? theirs : own;
 }
 
 /* ---- what they asked about ---- */
@@ -110,17 +115,29 @@ export const goesOn = (asked: string): boolean => ABOUT.test(asked) && asked.tri
 const OTHERS = /\b(?:my (?:training|fitness|form|plan|weight|ftp)|spen[dt]|spending|paid|pay|cost|costs|bills?|bought|owe|earn\w*|slept|sleep|heart|pulse|hrv|weigh\w*|weather|rain\w*|temperature|windy?|sunny|said|say|ask(?:ed)?|told|tell|repl(?:y|ied)|wrote|written|write|mail|emails?|letters?|notes?|messages?|agree\w*|promis\w+|decid\w+|book\w*|arrang\w+|order\w*|cancel\w*|add(?:ed)?|sen[dt]|put (?:in|on|down)|put .{1,20} (?:in|on|down) (?:my|the|our)|draft\w*|mov(?:e|ed))\b/i;
 const THEY = /\b(?:did|didn't|was|were|has|have|had) (?!i\b|we\b|my\b|our\b|it\b|that\b|there\b|the (?:last|past|previous|week|month|year|summer|winter|spring|autumn)|last\b|this\b|on\b|in\b|at\b|over\b|a\b|an\b|any|most|more|less|best|longest|not\b|been|done|busy|quiet|happen|january|february|march|april|may|june|july|august|september|october|november|december|christmas)[a-z']+/i, OF_MINE = /\b(?:i|we|my|our|me|us)\b/i;
 const WANTS = /\b(?:rides?|riding|runs?|running|swims?|swimming|walks?|sessions?|times|how (?:far|many|much|long|often)|busy|about|recap|sum(?:mary| up)|look(?:ing)? back|longest|highlights?|review)\b/i, SOME: Clock = { today: '2026-07-15', zone: 'Europe/London', now: Date.parse('2026-07-15T11:00:00Z') } as Clock;
+/** They're telling it something, and not asking: "I've been ill this week". */
+const TOLD = /^\W*(?:remember|i|i've|i'd|i'm|we|we've|we're)\b|^\W*my (?:[\w-]+ ){1,3}(?:hurts?|is|was|has|aches?|felt|feels|came)\b/i;
+/** What's still to be done, and what somebody has: neither's been. */
+const STILL = /\b(?:to (?:be|get|have)|needs?|want|be|get|getting)\b(?: [\w']+){0,3} done\b|\b(?:not|haven't(?: i| we)?|still)\b(?: [\w']+){0,2} done\b/i, HAVING = /\bha(?:s|ve) (?:got )?(?:an?|any|to)\b|\b(?:has|have) \w+ got\b/i;
+/** With no word of having done it, this week is what's on, unless it's plainly to be added up. */
+const SOON = /\bthis (?:week|weekend|month|year)\b|\b(?:at|over) the weekend\b/i, SUMS = /^\W*(?:how (?:many|far|much|often)|recap|sum|review|look back|highlights)\b|\bso far\b/i;
 /** They want to know what they did over a stretch that's been: "what did I do last month", "how many rides in May", "who did I see last week". */
 export function asksDone(asked: string, before: readonly { asked: string }[]): boolean {
-  const last = before.at(-1)?.asked; if (last && goesOn(asked)) return !ahead(asking(asked)) && !OTHERS.test(asked) && asksDone(last, before.slice(0, -1)); const s = asking(asked); if (ahead(s) || OTHERS.test(s) || THEY.test(s) && !OF_MINE.test(s.replace(THEY, ''))) return false;
-  const verb = WAS.test(s); return (verb || !NOW.test(s) && WANTS.test(s)) && !!stretchIn(s, SOME, true) && (verb || !/^\W*(?:make|write|plan|add|put|book|find|remind|set|move|do|give|build)\b/i.test(s));
+  const last = before.at(-1)?.asked; if (last && goesOn(asked)) return !ahead(asking(asked)) && !OTHERS.test(asked) && !/\bthis weekend\b/i.test(asked) && asksDone(last, before.slice(0, -1)); const s = asking(asked); if (TOLD.test(s) || (STILL.test(s) || HAVING.test(s)) && !/\bdid(?:n't)?\b/i.test(s) || ahead(s) || OTHERS.test(s) || THEY.test(s) && !OF_MINE.test(s.replace(THEY, ''))) return false;
+  const verb = WAS.test(s); return (verb || !NOW.test(s) && WANTS.test(s) && (!SOON.test(s) || SUMS.test(s))) && !!stretchIn(s, SOME, true) && (verb || !/^\W*(?:make|write|plan|add|put|book|find|remind|set|move|do|give|build)\b/i.test(s));
 }
 /** The stretch of the past a question's about, and null when it isn't about one. What's asked straight after goes on from what was asked before it: "What about last week?" */
 export function askedPast(asked: string, before: readonly { asked: string }[], c: Clock): Stretch | null {
   const s = asking(asked), last = before.at(-1)?.asked, on = !!last && goesOn(asked) && !ahead(asking(last)); if (ahead(s)) return null;
   // ("and the week before?" is of what was just asked about)
   const m = on && /\bthe (week|month|year|weekend) before(?! last)\b|\bbefore that\b/i.exec(s); if (m) { const of = askedPast(last, before.slice(0, -1), c); return of && earlier(of, m[1]?.toLowerCase()); }
-  const x = stretchIn(s, c, true); if (!x || x.from > c.today || x.from === x.to && x.from !== c.today) return null; return on && (WAS.test(asking(last)) || askedPast(last, before.slice(0, -1), c)) || WAS.test(s) || asksDone(asked, []) || x.to < c.today && !NOW.test(s) && /\b(?:last|past|previous|ago)\b/i.test(s) ? x : null;
+  let x = stretchIn(s, c, true); if (x && !x.open && !x.each && x.to < c.today) {
+    // (since something that was then: "since my race in May")
+    const after = /\bsince\b(.*)$/i.exec(s)?.[1]; if (after && stretchIn(after, c, true)?.from === x.from) x = { ...x, to: c.today, said: `since ${x.said.replace(/^(?:in|over|at) /, '')}`, open: true };
+    // (it's only what now is held against: "more than last month?")
+    else if (/\b(?:than|compared (?:to|with)|vs|versus|against)(?: (?:i|we|it|that)(?: (?:did|was|were|had|rode|ran))?)?(?: (?:in|over|at|on))?(?: the)? $/i.test(s.slice(0, Math.max(0, s.toLowerCase().indexOf(x.said.toLowerCase().replace(/^(?:in|over|at) /, '')))))) { const next = addDays(x.to, 1), now = ['this week', 'this month', 'this year'].map((w) => stretchIn(w, c, true)!).find((y) => y.from === next) ?? { from: next, to: c.today, said: 'since then' }; x = { from: x.from, to: c.today, said: `${x.said} and ${now.said}`, each: [plain(x), plain(now)] }; }
+  }
+  if (!x || x.from > c.today || x.from === x.to && x.from !== c.today) return null; return on && (WAS.test(asking(last)) || askedPast(last, before.slice(0, -1), c)) || WAS.test(s) || asksDone(asked, []) || x.to < c.today && !NOW.test(s) && /\b(?:last|past|previous|ago)\b/i.test(s) ? x : null;
 }
 /** The one just before it, of the same kind: the month before a month. */
 export function earlier(s: Stretch, of?: string): Stretch {
