@@ -125,6 +125,29 @@ final class MindPageTests: XCTestCase {
     XCTAssertTrue(arc.way(from: 9, to: 9).isEmpty)
   }
 
+  func testTheRainIsSaidClearOfThePins() {
+    let arc = MindArc(hours: [], up: 8.3, down: 15.9, wide: 360, rise: 92), size = (wide: 44.0, tall: 21.0)
+    func covers(_ at: (x: Double, y: Double), _ pins: [MindPin]) -> Bool {
+      arc.places(pins).contains { place in
+        abs(arc.x(place.hour) - at.x) < size.wide / 2 + 15 && abs(arc.y(place.hour) - at.y) < size.tall / 2 + 15
+      }
+    }
+    // (with nothing there, it’s where it’s always been)
+    let alone = arc.words(from: 13, to: 20, size: size, pins: [])
+    XCTAssertEqual(alone.x, arc.x(13 + 7 * 0.38) + 8, accuracy: 0.01)
+    XCTAssertEqual(alone.y, arc.y(13 + 7 * 0.38) - 28, accuracy: 0.01)
+    for hour in stride(from: 6.0, through: 21, by: 0.5) {
+      for kind in [nil, .new, .found] as [MindPin.Kind?] {
+        let pins = [pin("a", hour, kind), pin("b", hour + 2), pin("c", 12)]
+        for wet in [(13.0, 20.0), (9, 11), (15, 15.5), (0, 24)] {
+          let at = arc.words(from: wet.0, to: wet.1, size: size, pins: pins)
+          XCTAssertFalse(covers(at, pins), "\(hour) \(wet)")
+          XCTAssertTrue(at.x >= size.wide / 2 && at.x <= 360 - size.wide / 2 && at.y >= size.tall / 2 - 72.01, "\(hour) \(wet)")
+        }
+      }
+    }
+  }
+
   // MARK: - Lines, bars and pieces
 
   func testALineGoesThroughItsPointsAndNeverPastThem() {

@@ -7,6 +7,7 @@ struct MindDayView: View {
   @State private var hours: [String: Double] = [:]
   @State private var rained: Double = 0
   @State private var wide: CGFloat = 361
+  @State private var saidSize = CGSize(width: 40, height: 21)
   @Environment(\.accessibilityReduceMotion) private var still
 
   /// Room over the top of it for a time, from its top to its lower end, and under that.
@@ -75,13 +76,14 @@ struct MindDayView: View {
   private func settle() { hours = places }
 
   private func rain(_ said: String, _ arc: MindArc, _ wet: (from: Double, to: Double)) -> some View {
-    let hour = wet.from + (min(wet.to, arc.last) - wet.from) * 0.38
+    let at = arc.words(from: wet.from, to: wet.to, size: (Double(saidSize.width), Double(saidSize.height)), pins: day.pins)
     return Text(said)
       .font(.callout.weight(.semibold))
       .foregroundStyle(Glow.hex(0xb4d8ff))
       .mindShade()
       .fixedSize()
-      .position(x: CGFloat(arc.x(hour)) + 8, y: CGFloat(arc.y(hour)) - 28)
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { now in saidSize = now }
+      .position(x: CGFloat(at.x), y: CGFloat(at.y))
       .opacity(rained)
   }
 }
