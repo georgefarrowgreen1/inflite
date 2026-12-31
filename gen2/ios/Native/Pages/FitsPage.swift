@@ -39,7 +39,8 @@ struct FitsPage: View {
         FitsBar(pages: pages, hand: hand) { go($0) }
           .frame(maxWidth: Room.widest)
           .offset(y: CGFloat(RoomsSums.barAt))
-          .foundOverPage()
+          // (read after the page, as the menu is: on iOS 27 what’s read last is what’s found on top where VoiceOver’s finger is)
+          .accessibilitySortPriority(-1)
       }
       // (a page to the side is past the clock’s side of a phone that’s lying down as well)
       .onChange(of: Double(room.size.width + room.safeAreaInsets.leading + room.safeAreaInsets.trailing), initial: true) { _, now in way.step = max(1, now) }

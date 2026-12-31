@@ -171,13 +171,6 @@ private struct ActBack: ViewModifier {
 }
 
 /// Several to press: beside each other where they fit, and one under the other where they don’t. The one that stands out is last.
-extension View {
-  /// A bar over a page is what VoiceOver’s finger finds where it is, whatever’s gone by under it. From iOS 27 what’s read last is what’s on top, and before that it was what’s read first.
-  @ViewBuilder func foundOverPage() -> some View {
-    if #available(iOS 27, *) { accessibilitySortPriority(-1) } else { accessibilitySortPriority(1) }
-  }
-}
-
 struct ActsRow: View {
   let acts: [Act]
   @Environment(\.dynamicTypeSize) private var type
