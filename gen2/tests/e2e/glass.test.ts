@@ -38,7 +38,7 @@ test('a new app’s pages are in glass, and it’s told they’re see-through', 
     assert.deepEqual(await x.p.evaluate(() => { const e = document.createElement('i'), root = document.documentElement, was = root.dataset.under; e.className = 'i-skel'; document.body.appendChild(e); const says = [true, false].map((on) => { if (on) root.dataset.under = ''; else delete root.dataset.under; return getComputedStyle(e).animationPlayState; }); e.remove(); if (was !== undefined) root.dataset.under = was; return says; }), ['paused', 'running']);
     // (its own pages turned off, all of it goes, and the app's told that too. It says so from then on, whatever it's asked)
     await app(x.p, (a) => { a.heard = []; a.hello.native = 'off'; a.says({ t: 'state', hello: { ...a.hello } }); }); await x.p.waitForFunction(() => !document.documentElement.dataset.in); assert.ok(!(await app(x.p, (a) => a.heard)).some((m) => m.clear));
-    await x.go('/library'); await x.p.waitForTimeout(400); assert.equal(await x.skin(), 'glass', 'the page asks the app afresh, and it’s on there');
+    await x.go('/library'); for (const till = Date.now() + 8000; await x.skin() !== 'glass' && Date.now() < till;) await x.p.waitForTimeout(50); assert.equal(await x.skin(), 'glass', 'the page asks the app afresh, and it’s on there');
   } finally { await x.shut(); }
 });
 for (const [who, native] of [['a browser', undefined], ['an app from before', 1]] as const) test(`${who} has none of it`, { timeout: 60_000 }, async () => {
