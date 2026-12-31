@@ -91,7 +91,7 @@ export const nightViews: Pick<Handlers<'core', Env>, 'fitness.nights' | 'fitness
     const db = c.env.DB, me = c.actor.account, { day } = c.params, b = c.body, today = dayAt(zoneOr(c.actor.zone), +c.now); if (day > today) throw new Refused('cannot', AHEAD, { field: 'day' });
     if (b && b.hrv === undefined && b.rest === undefined && b.minutes === undefined) throw new Refused('bad_request', 'Write in how long you slept, your resting heart rate or your heart rate variability.');
     const had = await db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND day = ?2 AND source = ?3`).bind(me, day, YOU).first<Kept>(), now: Kept | null = b && { day, source: YOU, hrv: b.hrv ?? null, hrv_low: null, hrv_high: null, rest: b.rest ?? null, minutes: b.minutes ?? null, score: null, asleep: null };
-    if (now ? !had || !same(had, now) : had) { await together(db, [now ? put(db, me, [now], +c.now) : db.prepare('DELETE FROM fit_nights WHERE account = ?1 AND day = ?2 AND source = ?3').bind(me, day, YOU), planDue(db, me, +c.now)]); c.touch(me, 'fitness'); if (day === today) await again(c, today); }
+    if (now ? !had || !same(had, now) : had) { await together(db, [now ? put(db, me, [now], +c.now) : db.prepare('DELETE FROM fit_nights WHERE account = ?1 AND day = ?2 AND source = ?3').bind(me, day, YOU), planDue(db, me, +c.now)]); c.touch(me, 'fitness'); if (!now) c.touch(me, 'gone'); if (day === today) await again(c, today); }
     // (a key that may only write is told of nothing but what it wrote)
     if (outside(c.actor) && !may(c.actor, 'rides:read')) return { night: now && nightFrom(now) }; return { night: (await nightsOf(c, day, day)).on(day) };
   },

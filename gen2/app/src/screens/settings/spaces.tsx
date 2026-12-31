@@ -1,7 +1,7 @@
 // Spaces: what's shared, with whom, and who runs it. And asking someone to join.
 import { useState } from 'preact/hooks';
 import { Button, Choice, Detail, Empty, Field, Line, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { call, me, online, refresh, useRoute } from '../../data.ts';
+import { call, echoed, me, online, useRoute } from '../../data.ts';
 import { go } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { until } from '../../parts/getting-in.ts';
@@ -13,7 +13,7 @@ import { Gone, NeedsConnection, Ready } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 
 type Query = { query: Record<string, string> };
-const again = () => refresh((_, s) => s === 'core');
+const again = echoed;
 
 export function Spaces() {
   const all = useRoute('spaces.list', {}), guest = me.value?.role === 'guest', [making, make] = useState(false);

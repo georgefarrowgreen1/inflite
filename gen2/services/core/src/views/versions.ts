@@ -78,7 +78,7 @@ export const versionViews: Pick<Handlers<'core', Env>, 'file.versions' | 'file.v
   async 'versions.empty'(c) {
     const { before, item } = c.body; if (item && (await opened(c, item)).row.owner !== c.actor.account) throw new Refused('not_allowed', 'Only whoever has that file can clear what it was before.');
     const { results } = await c.env.DB.prepare("DELETE FROM versions WHERE at <= ?2 AND item IN (SELECT id FROM items WHERE owner = ?1 AND type = 'document' AND deleted IS NULL AND (?3 IS NULL OR id = ?3)) RETURNING key").bind(c.actor.account, Date.parse(before), item ?? null).all<{ key: string }>();
-    await letGo(c.env, results.map((r) => r.key), +c.now); return { count: results.length };
+    await letGo(c.env, results.map((r) => r.key), +c.now); if (results.length) c.touch(c.actor.account); return { count: results.length };
   },
   async 'file.copy'(c) {
     const db = c.env.DB, me = c.actor.account, b = c.body, src = await find(db, c.actor, c.params.id), d = src.type === 'document' ? dataOf<'document'>(src) : null; if (d?.kind !== 'file' && d?.kind !== 'folder') throw new Refused('cannot', 'Only files and folders can be copied.'); if (d.kind === 'file') await opened(c, src.id);

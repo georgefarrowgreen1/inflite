@@ -45,6 +45,11 @@ test('what changed is told once for each space and kind, and someone typing is n
   assert.deepEqual(await told((touch) => { touch('acc_a', 'chat', 3); touch('acc_a', 'chat', undefined, on); touch('acc_a', 'chat', undefined, { ...on }); touch('acc_a', 'chat', undefined, { ...on, who: 'acc_tom' }); touch('acc_a', 'chat', undefined, off); touch('acc_a', 'chat', 4); }),
     [{ space: 'acc_a', kind: 'chat', seq: 4 }, { space: 'acc_a', kind: 'chat', soon: on }, { space: 'acc_a', kind: 'chat', soon: { ...on, who: 'acc_tom' } }, { space: 'acc_a', kind: 'chat', soon: off }]);
 });
+test('a change with a number and one without are told as two, and each still joins its own', async () => {
+  const t = tester('core', stub({ 'plans.dismiss': async (c: { touch(space: string, kind?: 'items', seq?: number): void }) => { c.touch('acc_a', 'items', 4); c.touch('acc_a'); c.touch('acc_a', 'items', 7); c.touch('acc_a'); c.touch('acc_a', 'items', 5); c.touch('spc_b'); c.touch('spc_b', 'items', 2); return { ok: true }; } }), { DB: testDb() });
+  const r = await t.call(testActor(), 'plans.dismiss', { params: { id: 'pln_1' } }); assert.ok(r.ok);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.touched)), [{ space: 'acc_a', kind: 'items', seq: 7 }, { space: 'acc_a', kind: 'items' }, { space: 'spc_b', kind: 'items' }, { space: 'spc_b', kind: 'items', seq: 2 }]);
+});
 test('a link to chat isn’t kept with the answers to be given again, because whoever has it may use it', async () => {
   let n = 0; const d = await db(), t = tester('chat', { 'chat.link': async () => { n++; return { url: 'https://2.inflite.ai/people/ask#a-code-that-is-shown-once', until: '2026-12-29T09:00:00Z' }; } } as unknown as Handlers<'chat', { DB: D1Database }>, { DB: d }), a = testActor();
   assert.equal((await t.call(a, 'chat.link', { key: 'k1' })).ok, true); const again = await t.call(a, 'chat.link', { key: 'k1' }); assert.equal(!again.ok && again.error.code, 'already_done'); assert.equal(n, 1);

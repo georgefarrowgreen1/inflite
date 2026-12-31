@@ -41,7 +41,7 @@ const often = (x: Trouble, t: Clock) => x.times === 1 ? `Once, ${when(x.last, t)
 const ranAt = (j: Job, t: Clock) => t.now - Date.parse(j.at) > 5 * MIN && when(j.at, t);
 const ranSaid = (j: Job, t: Clock) => { const ran = ranAt(j, t); return `${ran ? `Last ran ${ran}. ` : ''}${j.say ?? 'It didn’t finish.'}`; };
 /** Troubles that come of a job being given up on. Each such job is in `gave`, which is what there is to do about it, so these aren't counted besides. */
-export const BY_JOB: ReadonlySet<string> = new Set(['found', 'send', 'hooks', 'deliver', 'unknown'].map((k) => `live.${k}`));
+export const BY_JOB: ReadonlySet<string> = new Set(['found', 'send', 'hooks', 'deliver', 'tell', 'unknown'].map((k) => `live.${k}`));
 
 export interface Need { key: string; glyph: GlyphName; title: string; detail: string; facts: [name: string, answer: string][]; /** what to do, when it isn't one of the two below */ todo?: string; /** what was given up on, newest first: it can be tried again, or let go */ jobs?: string[]; /** this many older accounts weren't there: they say whether they've gone */ older?: number }
 const WATCHED = 'InFlite looks at itself every ten minutes, and tells you when this has stopped. If it goes on, copy this for whoever mends it.';

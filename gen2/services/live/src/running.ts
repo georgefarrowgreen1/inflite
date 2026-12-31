@@ -6,9 +6,9 @@ import { tell } from './notices.ts';
 import { asking, broke, system, type Deps, type Env, type Job } from './types.ts';
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR, PAGE = '/settings/running', TAG = 'running', EVERY = 'It failed every time it was tried.';
-const WHAT: Record<string, string> = { found: 'Adding what was found in a message', send: 'Sending a message from a connected mailbox', hooks: 'Telling someone’s webhooks what changed', deliver: 'Telling a webhook what changed' };
+const WHAT: Record<string, string> = { found: 'Adding what was found in a message', send: 'Sending a message from a connected mailbox', hooks: 'Telling someone’s webhooks what changed', deliver: 'Telling a webhook what changed', tell: 'Telling open screens what changed' };
 /** The same, as what's wrong while it goes on. */
-const WRONG: Record<string, string> = { found: 'What’s found in messages isn’t being added.', send: 'Messages from connected mailboxes aren’t being sent.', hooks: 'Webhooks aren’t being told what changed.', deliver: 'Webhooks aren’t being told what changed.', push: 'Notifications aren’t being sent.' };
+const WRONG: Record<string, string> = { found: 'What’s found in messages isn’t being added.', send: 'Messages from connected mailboxes aren’t being sent.', hooks: 'Webhooks aren’t being told what changed.', deliver: 'Webhooks aren’t being told what changed.', push: 'Notifications aren’t being sent.', tell: 'Open screens aren’t being told what changed.' };
 
 /* ---- given up ---- */
 /** Writes down a job nothing more will be tried with, for thirty days (./account.ts tidies). `id` is the job's own, so that the same one is only written once. */

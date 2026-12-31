@@ -226,7 +226,7 @@ export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 
     // (once Fitness lives here a ride is InFlite's own, whoever told us of it: those only this service knew of go with the rest)
     const here = !keep && RIDES.has(connector) && connector !== FITNESS && (await partsHere(db, me)).has(FITNESS); if (here) await handedBack(c, me, connector); const rides = here ? await serviceGone(c.env, me, connector) : null;
     const r = await sweep(db, { where: `owner = ?1 AND (source = ?2${rides ? ' OR id IN (SELECT value FROM json_each(?3))' : ''})`, binds: [me, connector, ...rides ? [JSON.stringify(rides.items)] : []], keep, now: +c.now, first: keep ? [remember(db, { where: 'owner = ?1 AND source = ?2', settled: '0', binds: [me, connector], now: +c.now })] : [], also: [...rides ? [...rides.also, ...going(db, rides.keys, +c.now)] : [], db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? kept(connector) : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
-    if (rides) await letGo(c.env, rides.keys, +c.now); for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); if (rides) c.touch(me, 'fitness'); return { removed: keep ? 0 : r.count };
+    if (rides) await letGo(c.env, rides.keys, +c.now); for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); if (rides) { c.touch(me, 'fitness'); c.touch(me, 'gone'); } return { removed: keep ? 0 : r.count };
   },
 };
 /** The source won't have it, now or later. What it has is what's true, so the change is put back and says why. */

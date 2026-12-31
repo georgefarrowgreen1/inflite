@@ -34,6 +34,12 @@ test('a folder keeps what’s in it, folders in it too, and what’s added later
   // one of them taken off by itself stays off, and is back when it's asked for; the rest go with the folder
   await h.takeOff(x.w.lib[2]!); await rest(); assert.ok(!x.bytes().includes('itm_a')); assert.equal(h.hereOf('itm_a'), undefined); await h.keep(x.w.lib[3]!); await h.takeOff(f); await rest(); assert.deepEqual([x.bytes(), x.kept()], [['itm_b'], [['itm_b', 'files/itm_b-1']]]);
 });
+test('a small picture among others isn’t one that’s been opened: it’s fetched by whoever shows it, and by nobody else; opened, it’s kept', async () => {
+  const a = doc('itm_a'), x = world([a]), h = x.open(); assert.equal(h.src(a, { card: true }), undefined, 'still looking'); await h.begin(); await rest(); for (let i = 0; i < 3; i++) assert.equal(h.src(a, { card: true }), '/v2/files/itm_a'); await rest(); assert.deepEqual([x.w.fetched, x.kept()], [[], []]);
+  assert.equal(h.src(a), '/v2/files/itm_a'); await rest(); assert.deepEqual([x.w.fetched, x.kept()], [['itm_a'], [['itm_a', 'files/itm_a-1']]]); assert.equal(h.src(a, { card: true }), '/v2/files/itm_a', 'and it stays the picture it was, so the app isn’t sent it again');
+  // from this device once it's here, and nobody's taken to have looked at it since
+  const again = await started(x), used = () => ([...x.db.shelves.kept.values()][0] as Kept).used, was = used(); x.w.now += 2 * 36e5; again.src(a, { card: true }); await rest(); x.online.value = false; assert.match(again.src(a, { card: true })!, /^blob:/); assert.equal(used(), was); again.src(a); await rest(); assert.notEqual(used(), was); assert.deepEqual(x.w.fetched, ['itm_a']);
+});
 test('replaced somewhere else: the old bytes are never shown as the new, and the new come', async () => {
   const a = doc('itm_a'), b = doc('itm_b'), x = world([a, b]), h = await started(x); await h.keep(a); await rest(); await h.wasOpened(b); h.src(a); h.src(b); await rest(); assert.match(h.src(a)!, /^blob:/); assert.match(h.src(b)!, /^blob:/); x.online.value = false;
   const a2 = doc('itm_a', { file: 'files/itm_a-2', size: 5 }), b2 = doc('itm_b', { file: 'files/itm_b-2' }); x.w.lib = [a2, b2]; assert.equal(h.src(a2), '/v2/files/itm_a'); assert.equal(await h.bytes(a2), undefined); await h.right(); await rest();

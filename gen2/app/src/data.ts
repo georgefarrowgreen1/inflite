@@ -30,6 +30,8 @@
 //                                                                  // whose message can be shown as it is; e.code is the contract's
 //   await confirmThen(() => call('invite.make', { body }));        // for routes marked `fresh`: asks for the passkey if it has to
 //   refresh((name) => name.startsWith('mail.'))                    // ask again for what's on the screen, after a call that changed it
+//   echoed()                                                       // the same for everything of InFlite's own (not mail), after a button there: it waits for
+//                                                                  // the stream to say what changed, so that only that is asked for
 //   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size, from parts/upload.ts; gives its item. Waits out a lost connection
 //   addressOf('file.get', { params: { id } })                      // the address of a file. To show one use srcOf in parts/kept-files.ts, which knows what's on this device
 //   onLive((note) => {})                                           // the stream's own notes, for chats; gives a function that stops
@@ -42,7 +44,7 @@
 //   await load.quietly(() => import('./chat.ts'))                  // the same, offering nothing: what asked says so itself, or does without
 //   void load.later(() => import('./native.ts')).then(…, () => {}) // nobody's asked: it waits for a connection. Don't make anyone wait for it
 //   await afresh()                                                 // the way on, for a button: opens the page again, once nothing would be lost
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { createContext } from 'preact'; import { useContext, useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
@@ -66,7 +68,7 @@ export const state = signal<'opening' | 'in' | 'out'>('opening');
 /** The whole of what's kept here, whoever's it is: for what somebody left (parts/left-unsent-here.ts), and nothing else. */
 export const disk = await openDb();
 shop = store({
-  db: disk, call, lock, say, reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false,
+  db: disk, call, lock, say, reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false, alive: () => stream.alive(), seen: () => document.visibilityState === 'visible',
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   left() { try { filed.set('left', true); } catch { /* storage is off: it stays as it is, and is shown to nobody */ } },
   out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
@@ -100,7 +102,8 @@ const filesLeft = (whose: string, how: 'on purpose' | 'ended') => lock('inflite:
   catch { unfiled(); try { indexedDB.deleteDatabase('inflite2-files'); } catch { /* none, or not allowed one */ } }
 });
 
-export const { me, online, waiting, problems, onLive, refresh } = shop;
+export const { me, online, waiting, problems, onLive, refresh, echoed } = shop;
+export { asOf, onGone } from '@inflite/client';
 /** Goes up whenever an item here may have changed, for what follows them all. And whether this browser is still this person's. */
 export const { stirred, same, changes, flush: flushItems } = shop;
 /** False in a private window that forgets everything when it's closed: say so before someone writes much offline. */
@@ -152,17 +155,17 @@ loadWith({
 
 /* ---- the stream ---- */
 const stream = live({
-  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + addressOf('live')), heard: shop.heard, catchUp: () => { void shop.catchUp(); for (const f of misses) f(); }, opened: () => shop.reached(true),
+  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + addressOf('live')), heard: shop.heard, catchUp: (open) => { void (open ? shop.back() : shop.catchUp()); for (const f of misses) f(); }, opened: () => shop.reached(true),
   wanted: () => state.peek() === 'in' && document.visibilityState === 'visible' && navigator.onLine !== false,
 });
 /** Whether the page is being looked at. */
 export const seen = signal(document.visibilityState === 'visible');
-let hid = 0, rest: ReturnType<typeof setTimeout> | undefined;
+let rest: ReturnType<typeof setTimeout> | undefined;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(rest); seen.value = document.visibilityState === 'visible';
   // (a phone freezes the page soon after this, with a stream it thinks is open)
-  if (document.visibilityState !== 'visible') { hid = Date.now(); rest = setTimeout(() => stream.stop(), 20e3); return; }
-  if (state.peek() !== 'in') return; if (!stream.open && Date.now() - hid > 2000) void shop.catchUp(); stream.start();
+  if (document.visibilityState !== 'visible') { rest = setTimeout(() => stream.stop(), 20e3); return; }
+  if (state.peek() === 'in') { stream.prove(); void shop.back(); }
 });
 addEventListener('online', () => { shop.reached(true); void shop.flush(); stream.start(); });
 addEventListener('offline', () => { shop.reached(false); stream.stop(); });
@@ -188,10 +191,12 @@ export async function open(): Promise<void> {
 
 /* ---- reading ---- */
 export interface Read<T> { data: T | undefined; error: CallFailed | null; waiting: boolean; stale: boolean; at: number; refresh(): Promise<void> }
+/** Round a page that's made ready before anyone looks at it: it's drawn from what this device has, asks only for what it has nothing of, and doesn't count as on the screen. */
+export const Quiet = createContext(false);
 // (what was asked for before it was known who's here is forgotten with whoever it might have been for, so it's asked for again)
 export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: RouteOptions & { hold?: boolean } = {}): Read<AnswerOf<N>> {
   const key = ask && keyOf(name, ask), at = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra, o), [key, me.value?.account]), last = useRef<AnswerOf<N> | undefined>(undefined);
-  useEffect(() => at?.use(), [at]);
+  const quiet = useContext(Quiet); useEffect(() => at?.use(quiet), [at, quiet]);
   const data = at?.data.value; if (data !== undefined) last.current = data;
   const held = data === undefined && o.hold ? last.current : data;
   return { data: held, error: at?.error.value ?? null, waiting: !!at && held === undefined && at.waiting.value, stale: at ? at.stale.value || held !== data : false, at: at?.at.value ?? 0, refresh: at ? at.refresh : async () => {} };

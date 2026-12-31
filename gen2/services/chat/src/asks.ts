@@ -7,7 +7,7 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { hashText, iso, newId, secret } from '@inflite/server';
 import { DAY, type C, type Views } from './env.ts';
 import { drop, spread } from './feed.ts';
-import { MOST, again, asksFor, befriend, canChat, chatFor, counted, heard, here, homeOf, must, noBlock, pairKey, peopleAround, personOf, sure, whyFull } from './store.ts';
+import { MOST, again, asksFor, befriend, canChat, chatFor, counted, faces, heard, here, homeOf, must, noBlock, pairKey, peopleAround, personOf, sure, whyFull } from './store.ts';
 import { tellOf, type Notice } from './tell.ts';
 
 type Row = { id: string; no: number | null };
@@ -68,7 +68,7 @@ async function askThem(c: C<'chat.ask'>, account: string | undefined, handle: st
       ...(hear.length ? spread(db, 'ask', id, null, { accounts: hear }) : []),
     ]);
     if (!ok) { await whyFull(c.env, me, { counts: { asks: 1 } }, now); if (!waits && (await asksFor(db, me)).filter((a) => a.dir === 'out').length >= MOST.asks) throw new Refused('cannot', `${MOST.asks} people haven’t answered you yet. Take one back first.`); return null; }
-    heard(c, hear); if (makes) say(c, await tellOf(db, who!, { is: 'ask', by: me })); return { state: 'asked' };
+    heard(c, hear); if (makes) faces(c, [who!]); if (makes) say(c, await tellOf(db, who!, { is: 'ask', by: me })); return { state: 'asked' };
   });
 }
 
@@ -83,14 +83,14 @@ export const askViews: Views<'chat.find' | 'chat.ask' | 'chat.answer' | 'chat.un
     return again(db, async () => {
       const a = await db.prepare(`SELECT id, no, "by" FROM asks a WHERE id = ?1 AND "to" = ?2 AND no IS NULL AND ${noBlock('a."by"', 'a."to"')}`).bind(id, me).first<Row & { by: string }>(); if (!a) throw new Refused('not_found', ANSWERED);
       if (c.body.yes) { const chat = await befriend(db, me, a.by, now, [here(db), still(db, a)]); return chat ? { chat: await friends(c, chat, a.by) } : null; }
-      if (!await sure(db, [here(db), ...turned(db, a, me, now)])) return null; heard(c, [me]); return {};
+      if (!await sure(db, [here(db), ...turned(db, a, me, now)])) return null; heard(c, [me]); faces(c, [me]); return {};
     });
   },
   async 'chat.unask'(c: C<'chat.unask'>) {
     const db = c.env.DB, me = c.actor.account, now = c.now.getTime(), id = c.params.id;
     return again(db, async () => {
       const a = await db.prepare('SELECT id, no, "to" FROM asks WHERE id = ?1 AND "by" = ?2 AND coalesce(no, 0) >= 0').bind(id, me).first<Row & { to: string }>(); if (!a) throw new Refused('not_found', 'They’ve answered, or you’ve taken it back already.');
-      if (!await sure(db, [here(db), ...taken(db, a, me, a.to, now)])) return null; heard(c, a.no === null ? [me, a.to] : [me]); return done;
+      if (!await sure(db, [here(db), ...taken(db, a, me, a.to, now)])) return null; heard(c, a.no === null ? [me, a.to] : [me]); if (a.no === null) faces(c, [a.to]); return done;
     });
   },
   // (kept only as what it comes to, so nobody who reads the database could use one. What's after # is never sent to a server or logged)

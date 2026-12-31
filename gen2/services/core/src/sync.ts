@@ -9,13 +9,16 @@ const parse = (since: string) => new Map(since.split(',').flatMap((s) => { const
 
 export const sync: Pick<Handlers<'core', Env>, 'sync.pull'> = {
   async 'sync.pull'(c) {
-    const db = c.env.DB, since = new Map([...parse(c.query.since)].map(([s, n]) => [spaceOf(c.actor, s), n])), all = await visible(db, c.actor), spaces: Pulled[] = [], seen = new Set<string>();
+    const db = c.env.DB, since = new Map([...parse(c.query.since)].map(([s, n]) => [spaceOf(c.actor, s), n])), all = await visible(db, c.actor), spaces: Pulled[] = [], seen = new Set<string>(), said = all.filter((s) => since.has(s));
+    // (how far each space the device knows has got, in one question: one that's no further than the device is has nothing to read)
+    const reached = new Map(said.length ? (await db.prepare('SELECT space, seq FROM spaces_seq WHERE space IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(said)).all<{ space: string; seq: number }>()).results.map((r) => [r.space, r.seq]) : []);
     // (a space that isn't theirs any more: whatever the device kept of it goes)
     for (const s of since.keys()) if (!all.includes(s)) spaces.push({ space: s, seq: 0, items: [], gone: [], reset: true });
     let room = BYTES, rows = ROWS, more = false; const gone: { at: Pulled; ids: string[] }[] = [];
     for (const space of all) {
       let from = since.get(space) ?? 0;
       if (rows <= 0 || room <= 0) { more = true; break; }
+      if (since.has(space) && (reached.get(space) ?? 0) === from) continue;
       const read = (after: number) => db.batch([
         db.prepare('SELECT coalesce((SELECT seq FROM spaces_seq WHERE space = ?1), 0) AS seq').bind(space),
         db.prepare('SELECT * FROM (SELECT *, sum(length(data)) OVER (ORDER BY seq ROWS UNBOUNDED PRECEDING) - length(data) AS before FROM (SELECT * FROM items WHERE space = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3)) WHERE before < ?4').bind(space, after, rows + 1, room),

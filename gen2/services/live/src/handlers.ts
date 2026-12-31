@@ -72,9 +72,11 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
       await Promise.all(results.map((r) => inside(c.env, r.account, 'rang', c.params.id))); return ok;
     }
     // (the key says whose it is. A wrong one and a connection that isn't there answer alike)
-    const key = /^Bearer\s+(ifk_[\w-]{20,100})$/i.exec(c.headers.authorization ?? '')?.[1], row = key ? await c.env.DB.prepare('SELECT account FROM connections WHERE key_hash = ?1 AND id = ?2').bind(await hashText(key), c.params.id).first<{ account: string }>() : null;
+    const key = /^Bearer\s+(ifk_[\w-]{20,100})$/i.exec(c.headers.authorization ?? '')?.[1], row = key ? await c.env.DB.prepare('SELECT account, last FROM connections WHERE key_hash = ?1 AND id = ?2').bind(await hashText(key), c.params.id).first<{ account: string; last: number | null }>() : null;
     if (!row) throw new Refused('signed_out', 'That key isn’t right. Make a new one in InFlite’s settings, under Connections.');
-    await inside(c.env, row.account, 'receive', c.params.id, await sent(c)); return ok;
+    await inside(c.env, row.account, 'receive', c.params.id, await sent(c));
+    // (the first of all: they may be looking at Settings for it to say that it works)
+    if (row.last === null) c.touch(row.account, 'connections'); return ok;
   },
 
   'hooks.list': async (c) => ({ hooks: await hooks.list(c.env, c.mine) }),

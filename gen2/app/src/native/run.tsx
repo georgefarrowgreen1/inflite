@@ -7,7 +7,7 @@ import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
 import { underApp } from '../parts/under-app.ts';
 import { under } from '@inflite/ui/orb-live.ts';
-import { load, me, state } from '../data.ts';
+import { Quiet, load, me, onGone, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { nowHere } from '../parts/now.ts';
 import { addDays, instantOn } from '../parts/words.ts';
@@ -94,11 +94,12 @@ function One({ url, shows }: { url: string; shows: boolean }) {
   useEffect(() => { live.current = true; ready.delete(path); left.delete(path); if (!open) leave(); else void load.quietly(open).then((x) => { if (live.current) set({ is: x.default }); }, () => { if (live.current) leave(); }); return () => { live.current = false; ready.delete(path); early.drop(path); }; }, [path, open]);
   if (!M) return null; const Is = M.is; return <Safe key={path} path={path}><Is at={path} {...(f?.id ? { id: f.id } : {})} query={query} shows={shows} say={(p, d, kept) => { if (!live.current || !p && path === held) return; if (!p && SINCE4.includes(f!.way)) return leave(); left.delete(path); said(path, p, d, kept); }} /></Safe>;
 }
-/** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. */
+/** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. They're drawn from what's here (Quiet), so they ask for nothing that is.
+ *  `anew`: something's been taken back, and what the app keeps is to be drawn again without it. What each is made from may have it on it still, so then each asks for what isn't good any more. */
 const SOON = ['/week', '/people', '/fitness', '/library', '/month'];
-function Warm({ at }: { at: string }) {
-  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => { set(n + 1); /* (and then what Ask will need, for one that's asked from the orb) */ if (n + 1 === SOON.length && mind11()) void load.quietly(() => import('../screens/ask/mind/mind.ts')).then((m) => m.readyMind()).catch(() => {}); }, n < 0 ? 2500 : 4000); return () => clearTimeout(t); }, [n]);
-  return url && url !== at ? <One key={url} url={url} shows={false} /> : null;
+function Warm({ at, anew }: { at: string; anew: boolean }) {
+  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => { set(n + 1); /* (and then what Ask will need, for one that's asked from the orb) */ if (n + 1 === SOON.length && mind11()) void load.quietly(() => import('../screens/ask/mind/mind.ts')).then((m) => m.readyMind()).catch(() => {}); }, n < 0 ? anew ? 0 : 2500 : anew ? 4000 : 1000); return () => clearTimeout(t); }, [n]);
+  return url && url !== at ? <Quiet.Provider value={!anew}><One key={url} url={url} shows={false} /></Quiet.Provider> : null;
 }
 /** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
 let inSaid: string | undefined;
@@ -117,8 +118,9 @@ function All() {
     reads = reading({ wanted: () => { const yes = !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
+  const [taken, take] = useState(0); useEffect(() => onGone(() => { keep.again(); take((n) => n + 1); }), []);
   useEffect(() => { if (on) return; cover.clear(); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
-  return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm at={path} />}</> : null;
+  return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm key={taken} at={path} anew={taken > 0} />}</> : null;
 }
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */
 export const fetchPage = (): void => { const f = fits(plain(at.peek().path)), open = f && PAGES[f.way]; if (open) quietly(open()); };

@@ -33,6 +33,10 @@ test('the newest first, twenty a turn, each handed to core as it came, until the
   for (let i = 0; i < 4; i++) { await r.pass(0); n.push(r.ingested.length); await r.pass(3000); } assert.ok(n.every((x, i) => x - (n[i - 1] ?? 0) <= 20), n.join()); assert.equal(r.ingested.length, 45); assert.equal(new Set(r.ingested.map((x) => x.ref)).size, 45); for (const x of r.ingested) assert.equal(x.text, x.ref);
   const turn = r.asked.slice(0, 20).map((x) => x.starts!); assert.deepEqual(turn, [...turn].sort().reverse()); await r.pass(MIN); assert.equal(r.me().due('rides'), undefined, 'and then it’s quiet'); const q = r.w.asked('fitness.ingest')[0]!; assert.deepEqual({ ...q.query }, { connector: 'cloud', ref: r.ingested[0]!.ref, kind: 'fit' });
 });
+test('what several recordings changed is told once for each space and kind, and one without a number isn’t lost in one that has it', async () => {
+  let n = 0; const r = await riding({ want: many(2), core: { 'fitness.ingest': (c) => { const l = r.want.cloud!, seq = ++n; l.splice(l.findIndex((x) => x.ref === (c.query as unknown as { ref: string }).ref), 1); return new Response('{"id":"itm_1","fresh":true}', { headers: { 'x-inflite-after': encodeURIComponent(JSON.stringify({ touched: [{ space: 'acc_ada', kind: 'items' }, { space: 'acc_ada', kind: 'items', seq }, { space: 'acc_ada', kind: 'fitness' }], tell: [] })) } }); } } });
+  const s = r.socket('acc_ada', 'ses_1'); await r.go(); await r.pass(10e3); assert.equal(n, 2); const said = s.said.filter((x) => x.t === 'changed' && x.kind !== 'connections').map((x) => JSON.stringify(x)); assert.deepEqual(said.sort(), [{ t: 'changed', kind: 'fitness', space: 'me' }, { t: 'changed', kind: 'items', space: 'me' }, { t: 'changed', kind: 'items', space: 'me', seq: 2 }].map((x) => JSON.stringify(x)).sort());
+});
 test('a slow recording never holds up a reminder', async () => {
   let give!: () => void, rang = 0; const wait = new Promise<void>((f) => { give = f; }), r = await riding({ want: many(2), core: { 'day.alerts': () => { rang = r.now(); return { alerts: [], next: null }; } } }); r.does.record = async () => { await wait; return file(); }; (r.me() as unknown as { remember(k: string, v: string): void }).remember('devices', '1'); await r.go(); rang = 0;
   // (its own waits are run through, so that ten seconds of a service saying nothing aren't ten here)
@@ -121,4 +125,9 @@ test('one core goes on wanting, whatever it’s given, isn’t fetched round and
 test('years of one service’s don’t keep another’s waiting, nor what’s new there', async () => {
   const r = await riding({ want: many(60), two: true }); r.want.watch2 = many(20); await r.t.ok(r.ada, 'connections.start', { params: { id: 'watch2' }, body: { fields: { key: 'k' } } }); let pulls = 0; r.w.does.pull = async () => { pulls++; return { items: [event(`e${pulls}`)], cursor: String(pulls) }; }; await r.go(); await r.pass(7000); assert.ok(r.asked.some((a) => a.ref.startsWith('w-')) && r.asked.some((a) => !a.ref.startsWith('w-')), 'turn and turn about');
   r.want.cloud!.push(...many(400).map((x) => ({ ...x, ref: `m${x.ref}` }))); const before = pulls; await r.ring(); await r.t.ok({ ...r.ada, via: 'system' } as Actor, 'live.sync'); await r.pass(HOUR); assert.ok(pulls > before); assert.equal(r.want.cloud!.length, 0);
+});
+test('that a ride’s on its way, waits again or can’t go is told to open pages as it happens', async () => {
+  const touched = [{ space: 'acc_ada', kind: 'fitness' as const }], did: string[] = [], as = (what: string, body: object) => { did.push(what); return { ok: true, body, touched, tell: [] }; };
+  const r = await riding({ core: { 'fitness.wanted': () => as('wanted', { fetch: did.includes('passed') ? [] : [{ ref: 'r0', starts: null, tries: 0 }], send: [], more: false }), 'fitness.passed': () => as('passed', { ok: true }) } as never }); r.does.record = async () => null;
+  const s = r.socket('acc_ada', 'ses_1'), heard = () => s.said.filter((x) => x.t === 'changed' && x.kind === 'fitness').length; await r.go(); await r.pass(10e3); assert.ok(did.includes('wanted') && did.includes('passed'), did.join()); assert.equal(heard(), did.length);
 });

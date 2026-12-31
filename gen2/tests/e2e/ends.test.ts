@@ -147,7 +147,7 @@ test('Money with nothing in it offers what somebody could begin with', { timeout
 test('having no connection is said once, over what was known last', { timeout: 60_000 }, async () => {
   const all = ['/people', '/library', '/money', '/fitness'], twice: string[] = []; for (const to of all) await open(to); await p.context().setOffline(true); try {
     // (each is asked for again when it's come to, and that's what fails)
-    for (const to of all) { await p.evaluate((x) => { hands.router.go(x); hands.data.refresh(() => true); }, to); await p.getByText('You’re offline. This is what InFlite knew last.').waitFor(); await p.waitForTimeout(700); if (await p.getByText('InFlite can’t be reached', { exact: false }).filter({ visible: true }).count()) twice.push(to); }
+    for (const to of all) { await p.evaluate((x) => { hands.router.go(x); hands.data.refresh(() => true); }, to); await p.getByText(/^You’re offline\. This is (what InFlite knew last|from .+)\.$/).waitFor(); await p.waitForTimeout(700); if (await p.getByText('InFlite can’t be reached', { exact: false }).filter({ visible: true }).count()) twice.push(to); }
   } finally { await p.context().setOffline(false); } await p.getByText('You’re offline.', { exact: false }).waitFor({ state: 'detached' }); assert.deepEqual(twice, []);
 });
 test('with colours the reader’s own, what’s chosen and what can be pressed can still be told', { timeout: 60_000 }, async () => {

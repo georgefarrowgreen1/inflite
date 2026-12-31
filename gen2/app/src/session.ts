@@ -33,6 +33,7 @@ import { setUnwritten } from './parts/unwritten.ts';
 import { holding } from './parts/hold.ts';
 import { earlierCopy, joined, letGo as letEarlierGo, openCopy, putBy, tidy, type Here } from './parts/earlier.ts';
 import { inApp } from './parts/in-app.ts';
+import { forgetRides, hasDb, ridesHere, unsaved } from './parts/ride/db.ts';
 import { loadWaits } from './parts/waits.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
 import { stillYou } from './parts/still-you.ts';
@@ -588,15 +589,17 @@ const openOlder = (k: Key, s: string, id: string): Promise<Note> => plainly(open
 
 /* ---- out ---- */
 /** What's kept outside the device's own store, for whoever's signed in: rides, what Astra hasn't sent, and what the older Fitness left. Each is only
- *  opened where there is one, and none of it goes when a sign-in just runs out. */
+ *  opened where there is one, and none of it goes when a sign-in just runs out. A part that doesn't arrive never keeps them in: they're asked, as with one that can't be read, and what it looks after stays here under
+ *  their account, for when they're back. */
 async function elsewhere(account: string): Promise<{ count(): Promise<number>; /** whether a ride by that id is one of those */ has(ride: string): Promise<boolean>; send(): Promise<void>; forget(): Promise<unknown> }> {
-  const { forgetRides, hasDb, ridesHere, unsaved } = await load(() => import('./parts/ride/db.ts')), orOne = (p: Promise<number>) => p.catch(() => 1), [rides, astra, older] = await Promise.all([ridesHere(), hasDb('inflite2-astra').then((x) => x ? load(() => import('./screens/astra/left.ts')) : null), hasDb('fitness').then((x) => x ? load(() => import('./parts/fit/older.ts')) : null)]);
+  const orOne = (p: Promise<number>) => p.catch(() => 1), lost = () => 'lost' as const, there = <T>(m: T | 'lost' | null) => m && m !== 'lost' ? m : null;
+  const [rides, astra, older] = await Promise.all([ridesHere(), hasDb('inflite2-astra').then((x) => x ? load.quietly(() => import('./screens/astra/left.ts')).catch(lost) : null), hasDb('fitness').then((x) => x ? load.quietly(() => import('./parts/fit/older.ts')).catch(lost) : null)]);
   return {
     // (one that can't be read may have something in it: they're asked, and can still go)
-    async count() { return (await Promise.all([...rides.map((db) => orOne(unsaved(db, account))), astra ? orOne(astra.left(account)) : 0, older ? orOne(older.leftHere().then((l) => Number(!!l.changes) + Number(!!l.ride))) : 0])).reduce((a, n) => a + n, 0); },
+    async count() { return (await Promise.all([...rides.map((db) => orOne(unsaved(db, account))), astra === 'lost' ? 1 : astra ? orOne(astra.left(account)) : 0, older === 'lost' ? 1 : older ? orOne(older.leftHere().then((l) => Number(!!l.changes) + Number(!!l.ride))) : 0])).reduce((a, n) => a + n, 0); },
     async has(id) { return (await Promise.all(rides.map(async (db) => [...await db.rides(account), ...await db.waiting(account)].some((r) => r.id === id)).map((p) => p.catch(() => false)))).includes(true); },
     async send() { if (rides.length) await (await load(() => import('./parts/rides.ts'))).flush(); },
-    forget: () => Promise.allSettled([...rides.map((db) => forgetRides(db, account)), astra?.forget(account), older?.forgetOlder(), 'caches' in globalThis && load.quietly(() => import('./parts/map/kept.ts')).then((m) => m.forgetMaps())]),
+    forget: () => Promise.allSettled([...rides.map((db) => forgetRides(db, account)), there(astra)?.forget(account), there(older)?.forgetOlder(), 'caches' in globalThis && load.quietly(() => import('./parts/map/kept.ts')).then((m) => m.forgetMaps())]),
   };
 }
 /** For as long as someone would wait without wondering. What isn't done by then goes on by itself. */

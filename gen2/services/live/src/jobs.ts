@@ -40,6 +40,8 @@ async function one(env: Env, d: Deps, j: Job, last: boolean) {
     case 'hooks': return hooks.look(env, d, j.account, j.received);
     case 'deliver': { const again = await hooks.deliver(env, d, j); if (again !== null) await env.JOBS.send({ ...j, tries: j.tries + 1 }, { delaySeconds: again }); return; }
     case 'push': return arrive(env, d, j);
+    // (told or counted twice does no harm: a device looks once more)
+    case 'tell': if (j.account && j.notes) await inside(env, j.account, 'tell', j.notes); if (j.touched) await tellAll(env, j.touched, [], { now: d.now(), again: true }); return;
     default: broke('job', { name: 'unknown job' });
   }
 }

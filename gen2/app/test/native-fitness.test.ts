@@ -84,3 +84,26 @@ test('two in a day are what they come to, each to be opened, and one that doesn�
   assert.match(`${got.paper.title}`, /^Two rides, done$/); const its = (part(got.paper, 'done') as Extract<Part, { k: 'figures' }>).items; assert.deepEqual(its.map((x) => x.value).slice(0, 2), ['1 h 30 min', '45 km']); assert.equal((part(got.paper, 'each') as Extract<Part, { k: 'list' }>).rows.length, 2); assert.ok(!part(got.paper, 'look'));
   assert.match(JSON.stringify(part(got.paper, 'form:not')), /One of your last 12 activities doesn’t say/);
 });
+
+/* ---- as the app may keep it (../src/native/keep.ts) ---- */
+const sixWeeks = Array.from({ length: 42 }, (_, i) => ({ day: on(i - 41), load: i % 3 * 40, fitness: 34 + i / 6, fatigue: 40 + i % 5, form: -3 })), press = (p: unknown): string[] => JSON.stringify(p).match(/"acts":\[.*?\]/g) ?? [];
+/** Everything on the page that isn't for keeping, each said once. */
+const NOT = { mail: 'Your order from Whitby Books', chat: 'See you at the harbour', ask: 'Nadia wants to chat', address: '12 Harbour Row', phone: '+44 7700 900123', plan: 'Picnic at Keswick', on: 'Ada Lind is on now', ride: 'Saturday, with Ben and Jo', friend: 'Jo Reyes', source: 'Garmin has stopped', coming: 'Bringing in 40 more', bike: 'Chain: about 300 km left', name: 'Whitby build', sent: 'Send it to the Garmin' };
+const front = (o: Partial<Asked> = {}) => { const note = (id: string, text: string): Part => ({ id, k: 'say', text }); return paper({ glass: true, whole: true, owner: true, astra: true, form: sixWeeks, plan: NOT.name, coming: NOT.coming, sendSaid: NOT.sent, stopped: [{ id: 'con_1', say: NOT.source, todo: 'Sign in again' }], sources: trainers([]),
+  notes: [note('a', NOT.mail), note('b', NOT.chat), note('c', NOT.ask), note('d', NOT.address), note('e', NOT.phone), note('f', NOT.plan), note('g', NOT.on)], front: { routes: { count: 14 }, out: { says: NOT.ride, faces: [{ id: 'per_jo', name: NOT.friend }] }, bikes: NOT.bike }, ...o }); };
+test('kept, it’s today’s answer, what’s next, the week, the six weeks and the figures, and nothing to press but a way to a page', () => {
+  const got = front(), kept = got.kept!, text = JSON.stringify(kept), full = JSON.stringify(got.paper); for (const [k, x] of Object.entries(NOT)) assert.ok(!text.includes(x), k); for (const k of ['mail', 'ask', 'plan', 'ride', 'friend', 'source', 'coming', 'bike'] as const) assert.ok(full.includes(NOT[k]), `the page itself says ${k}`);
+  assert.deepEqual([kept.title, kept.look, kept.scene, kept.says, kept.parts.map((x) => x.id)], ['Fitness', 'plain', undefined, undefined, ['land', 'next', 'body', 'form', 'week']]); const land = kept.parts[0] as Extract<Part, { k: 'land' }>; assert.equal(land.days.length, 42); assert.equal(land.title, (got.paper.parts[0] as typeof land).title, 'it’s the same answer'); assert.equal((part(kept, 'next') as Extract<Part, { k: 'next' }>).acts, undefined);
+  // (whatever's under a button leads somewhere by itself: there's nobody to do anything else yet)
+  const flat = kept.acts!.flatMap((a) => a.acts ?? [a]); assert.ok(flat.length && flat.every((a) => a.href?.startsWith('/fitness/') && !a.sure)); assert.equal(press(kept.parts).length, 0); assert.ok(!text.includes('/fitness/friends'));
+});
+test('kept, it’s the same answer after a ride, when they’re very tired and when they’re ill, with nothing half said', () => {
+  const did = { ...brief, id: 'itm_now', day: TODAY, starts: at(TODAY, '08:00') }, done = front({ f: with_({ session: null, done: [did.id] }, { next: null }), done: [did], after: { ...answers['fitness.after'] } }).kept!; assert.ok(!part(done, 'felt') && !part(done, 'changed') && !part(done, 'lately') && !part(done, 'did'));
+  const f = with_({ check: null }), half = front({ f, telling: { sleep: 0, legs: 2 } }), said = front({ f }).kept; assert.ok(part(half.paper, 'legs')); assert.deepEqual(half.kept, said, 'what they’re saying makes no difference to it');
+  const ill = front({ f: with_({ session: null, off: { id: 'brk_1', revision: 1, kind: 'hurt', name: 'Left knee', from: on(-2), asks: TODAY } as never }) }); assert.match(JSON.stringify(ill.paper), /left knee/i); assert.doesNotMatch(JSON.stringify(ill.kept), /knee/i);
+});
+test('only today’s is kept, and only from an app that begins with it; and a week that couldn’t be read is only left out', () => {
+  assert.equal(front({ fresh: false }).kept, undefined); assert.equal(paper({ glass: true, whole: true }).kept, undefined); assert.equal(paper().kept, undefined); const lost = front({ week: null, weekLost: true }); assert.ok(part(lost.paper, 'week')); assert.deepEqual(lost.kept!.parts.map((x) => x.id), ['land', 'next', 'body', 'form']);
+  const shut = front({ week: week.map((d) => ({ ...d, lines: d.lines.map((l) => ({ ...l, item: { ...l.item, title: 'Sealed words', sealed: true } })) })) as typeof week }); assert.ok(!JSON.stringify(shut.kept).includes('Sealed words'));
+  const none = front({ f: with_({ session: null, check: null, night: null }, { count: 0, next: null, race: null, form: null, settings: { ...fitness.settings, plan: { is: 'none' } } as Fitness['settings'] }), week: [], form: [] }); assert.equal(none.kept, undefined, 'nothing here yet');
+});

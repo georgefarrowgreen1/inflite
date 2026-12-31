@@ -3,10 +3,11 @@ import type { ComponentChild } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
 import type { MoveId } from '@inflite/contract';
-import { failed, load, me, online, problems, useRoute, waiting, type CallFailed } from '../data.ts';
+import { asOf, failed, load, me, online, problems, useRoute, waiting, type CallFailed } from '../data.ts';
 import { canSignIn } from '../parts/coming-in.ts';
+import { useNow } from '../parts/now.ts';
 import { asks } from '../router.ts';
-import { keyOf, shellSaid } from './bits.ts';
+import { keyOf, offlineSaid, shellSaid } from './bits.ts';
 import type { Does, MakerProps } from './made.ts';
 import { useScene } from './here.ts';
 import type { Paper, Part, View } from './paper.ts';
@@ -24,8 +25,8 @@ export function useStrip(say: MakerProps['say'], view: View, paper: Omit<Paper, 
 export const Not = ({ say, wait }: { say: MakerProps['say']; wait: boolean }) => { usePaper(say, wait ? undefined : null); return null; };
 /** What the shell says, as parts to go first. (A change that goes in a moment isn't news.) */
 export function useShellSaid(at: string): Part[] {
-  const [slow, set] = useState(false), n = waiting.value; useEffect(() => { set(false); if (!n || !online.value) return; const t = setTimeout(() => set(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
-  return shellSaid(at, { online: online.value, waiting: n, slow, problems: problems.value });
+  const [slow, set] = useState(false), n = waiting.value, clock = useNow(); useEffect(() => { set(false); if (!n || !online.value) return; const t = setTimeout(() => set(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
+  return shellSaid(at, { online: online.value, waiting: n, slow, problems: problems.value, from: offlineSaid(asOf(), clock) });
 }
 /** The app's name for a picture, which it's given if it hasn't got it. */
 export const picOf = (src: string | undefined): string | undefined => { if (!src) return; const key = keyOf(src); sendPic(key, src); return key; };

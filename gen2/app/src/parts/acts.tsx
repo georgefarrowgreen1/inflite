@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, say } from '@inflite/ui';
 import type { AnswerOf, RouteName } from '@inflite/contract';
-import { call, confirmThen, did, failed, items, load, online, refresh, type Patch } from '../data.ts';
+import { call, confirmThen, did, echoed, failed, items, load, online, type Patch } from '../data.ts';
 import type { Action } from './kinds.ts';
 import { saidOf } from './said.ts';
 import { listOf } from './words.ts';
 
 export type Plan = AnswerOf<'plans.approve'>['plan'];
-const again = () => refresh((_, service) => service === 'core');
+const again = echoed;
 /** What a message a plan wrote is called in Mail, where it waits as a draft for the person to read and send. */
 export const draftId = (plan: string, step: string) => `${plan}_${step}`;
 const written = (p: Plan) => p.steps.filter((s) => s.do === 'draft' && s.draft?.via === 'mail' && p.results.some((r) => r.step === s.id && r.ok));

@@ -161,3 +161,27 @@ for (const what of ['changed', 'removed'] as const) test(`its answer was lost, a
   await again.start(); const sent = again.flush(); await until(() => asked); if (what === 'changed') server.there(i, { title: 'Coats' }); else server.thereGone(i); await again.pull(); answer(); await sent; await until(() => !again.waiting.value);
   assert.equal(server.log.length, 1, 'done once'); const now = await db.get<{ title: string }>('items', i); assert.equal(now?.title, what === 'changed' ? 'Coats' : undefined); assert.equal(again.item(i).item.value?.title, now?.title);
 });
+/* ---- the part that comes after the first screen (later.ts) ---- */
+const parted = (quietly: <T>(from: () => Promise<T>) => Promise<T>) => Object.assign(<T>(from: () => Promise<T>) => from(), { later: <T>(from: () => Promise<T>) => from(), quietly });
+test('what’s asked for before the rest of the store has come waits for it, and isn’t lost', async () => {
+  const server = core(), id = (await (await signed(server)).t.items.make(dinner).saved).id, asked: string[] = [], call = (async (n: string, a: object) => { asked.push(n); return server.call(n as never, a as never); }) as unknown as typeof server.call;
+  let come = () => {}, loads = 0; const here = new Promise<void>((r) => { come = r; }), db = memoryDb(), t = browser({ call }, db).tab({ part: parted(async (from) => { loads++; await here; return from(); }) });
+  await t.signedIn(person()); const l = t.route('items.list'); l.use(); await until(() => l.data.value); let done = false; const pulled = t.pull().then(() => { done = true; }); t.heard({ t: 'changed', kind: 'items', space: 'me' }); await rest(); assert.deepEqual([done, asked.includes('sync.pull'), loads], [false, false, 1], 'it’s fetched once, for them all');
+  const before = asked.filter((n) => n === 'items.list').length; come(); await pulled; assert.equal((await db.get<{ title: string }>('items', id))?.title, 'Dinner'); await until(() => asked.filter((n) => n === 'items.list').length > before);
+});
+test('when the rest of the store doesn’t come, what’s changed is sent, the screen is asked for again, and it’s tried again', async () => {
+  const server = core(), db = memoryDb(), said: string[] = []; let no = true, loads = 0; const t = browser(server, db).tab({ say: (x) => { said.push(x); }, part: parted(async (from) => { loads++; if (no) throw new CallFailed('broken'); return from(); }) });
+  await t.signedIn(person()); const { id } = await t.items.make(dinner).saved, l = t.route('items.list'); l.use(); await until(() => l.data.value); server.there(id, { title: 'Supper' }); t.heard({ t: 'changed', kind: 'items', space: 'me' });
+  await until(() => l.data.value!.items[0]!.title === 'Supper'); server.there(id, { title: 'Lunch' }); await t.catchUp(); assert.equal(l.data.value!.items[0]!.title, 'Lunch'); assert.equal((await db.get<{ title: string }>('items', id))?.title, 'Dinner', 'what’s kept stays as it was');
+  await until(() => loads > 2); no = false; await until(async () => (await db.get<{ title: string }>('items', id))?.title === 'Lunch'); assert.deepEqual(said, [], 'nobody’s told: nothing’s been lost'); await until(() => t.item(id).item.value?.title === 'Lunch');
+});
+test('the ways out need nothing more to be loaded', async () => {
+  for (const how of ['signedOut', 'ended'] as const) {
+    const server = core(), db = memoryDb(), b = browser(server, db), part = parted(async () => { throw new CallFailed('offline'); }), t = b.tab({ part }), two = b.tab({ part }); await t.signedIn(person()); await two.start(); await t.items.make(dinner).saved; const l = t.route('items.list'); await l.refresh();
+    server.who = null; await t[how](); assert.equal(t.me.value, null); await until(() => two.outs() === 1 && t.outs() === 1); for (const x of ['items', 'answers', 'queue', 'keys'] as const) assert.deepEqual(await db.all(x), [], `${how}: ${x}`); await rest(40); assert.equal((await db.all('items')).length, 0);
+  }
+});
+test('signed out while the rest of the store was on its way: nothing’s asked for them, or kept', async () => {
+  const server = core(), db = memoryDb(), asked: string[] = [], call = (async (n: string, a: object) => { asked.push(n); return server.call(n as never, a as never); }) as unknown as typeof server.call; let come = () => {}; const here = new Promise<void>((r) => { come = r; });
+  await (await signed(server)).t.items.make(dinner).saved; const t = browser({ call }, db).tab({ part: parted(async (from) => { await here; return from(); }) }); await t.signedIn(person()); const pulled = t.pull(); await t.signedOut(); come(); await pulled; await rest(); assert.ok(!asked.includes('sync.pull')); assert.deepEqual(await db.all('items'), []);
+});

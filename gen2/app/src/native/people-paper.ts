@@ -1,6 +1,6 @@
 // What's on People, in the app's own page for it (people.tsx), from what the web's page has: ../screens/people.tsx says the same. Pure.
 import { glyphOf, hrefOf } from '../parts/kinds.ts';
-import { dateName, dayAt, daysFrom } from '../parts/words.ts';
+import { cap, dateName, dayAt, daysFrom } from '../parts/words.ts';
 import { chatHref, isNew, waitingSaid, type Conversation, type Listed, type Request, type Way } from '../parts/talk.ts';
 import { list, more, quietly, wholeOf } from './bits.ts';
 import type { Act, Paper, Part, Row } from './paper.ts';
@@ -68,11 +68,14 @@ function people(o: PeopleIn, everyone: Listed[]): Part[] {
   const last = out.at(-1); if (last?.k === 'list' && everyone.length > room) last.end = room < PAGEFUL ? { id: 'all:more', label: 'Show more' } : { id: 'all:find', label: 'Find someone else', glyph: 'search', href: `${o.at}?find=` };
   return out;
 }
+/** How to begin with somebody, and what else is always here. */
+const menuOf = (o: Pick<PeopleIn, 'chats' | 'mails'>): Act[] => [...(o.chats ? [{ id: 'chat', label: 'Chat', glyph: 'chat' }, { id: 'group', label: 'Group', glyph: 'people' }] : []), ...(o.mails ? [{ id: 'mail', label: 'Mail', glyph: 'mail', href: '/mail/new' }] : []), { id: 'person', label: 'Someone new', glyph: 'plus' }];
+const findOf = (at: string): Act => ({ id: 'find', label: 'Find someone or something said', glyph: 'search', href: `${at}?find=` }), BIN: Row = { id: 'bin', title: 'Bin', glyph: 'bin', href: '/bin?kind=person' };
 export function peoplePaper(o: PeopleIn): Omit<Paper, 'at'> {
   const { talks, everyone } = o, says = waitingSaid(talks, o.letters), asks = askedRows(o.requests, o.here, o.away, o.asker), s = o.standing, wide = s && s.way !== 'none' && s.way !== 'again';
   const start: Act[] = [...(o.chats ? [{ id: 'group', label: 'A group', glyph: 'people' }] : []), ...(o.mails ? [{ id: 'mail', label: 'A mail', glyph: 'mail', href: '/mail/new' }] : []), { id: 'person', label: 'Someone new', glyph: 'plus' }];
   // (somebody who's only an address so far is in the list and not among the faces. What's new is over what's been read, whichever's pinned: the faces have those)
-  const pool = o.whole ? closest(talks, everyone ?? [], o.clock?.now ?? Date.now()) : [], faces = o.whole ? [] : o.glassy ? talks.filter((t) => !t.name.includes('@')).slice(0, 4) : [], lines = o.glassy ? talks.toSorted((a, b) => Number(isNew(b)) - Number(isNew(a)) || b.at - a.at) : talks, menu: Act[] = [...(o.chats ? [{ id: 'chat', label: 'Chat', glyph: 'chat' }, { id: 'group', label: 'Group', glyph: 'people' }] : []), ...(o.mails ? [{ id: 'mail', label: 'Mail', glyph: 'mail', href: '/mail/new' }] : []), { id: 'person', label: 'Someone new', glyph: 'plus' }];
+  const pool = o.whole ? closest(talks, everyone ?? [], o.clock?.now ?? Date.now()) : [], faces = o.whole ? [] : o.glassy ? talks.filter((t) => !t.name.includes('@')).slice(0, 4) : [], lines = o.glassy ? talks.toSorted((a, b) => Number(isNew(b)) - Number(isNew(a)) || b.at - a.at) : talks, menu = menuOf(o);
   return { title: 'People', ...(says ? { says } : {}), look: o.whole ? 'plain' : 'strip',
     parts: [...o.notes, ...(s ? list('standing', [{ id: 'standing', title: s.title, detail: s.text, glyph: 'chat', tone: 'late', ...(s.way === 'again' ? { acts: [{ id: 'chats:again', label: 'Try again' }] } : wide ? { acts: [{ id: 'chats:open', label: s.way === 'open' ? 'Open them' : s.way === 'setup' ? 'Make my key' : 'Bring them', href: wholeOf(o.at) }] } : {}) }]) : []),
       ...list('asked', asks), ...(asks.length && o.away ? quietly('asked:away', 'Answering needs a connection.') : []),
@@ -84,6 +87,20 @@ export function peoplePaper(o: PeopleIn): Omit<Paper, 'at'> {
       ...list('near', o.near.map((p) => ({ ...oneRow(p, o.photo(p.account)), id: `near:${p.id}` })), { title: 'Birthdays soon' }),
       ...(o.glassy ? people(o, everyone ?? []) : everyone?.length ? list('everyone', everyone.slice(0, o.all).map((p) => oneRow(p, o.photo(p.account))), { title: 'Everyone', ...more('all:more', everyone.length > o.all) }) : []),
       ...(o.lost ? list('lost', [{ id: 'lost', title: o.lost.title, detail: o.lost.text, glyph: 'people', tone: 'late', acts: [{ id: 'people:again', label: 'Try again' }] }]) : []),
-      ...(o.glassy ? [] : [{ id: 'start', k: 'acts', acts: start } satisfies Part]), ...list('rest', [{ id: 'bin', title: 'Bin', glyph: 'bin', href: '/bin?kind=person' }])],
-    acts: [{ id: 'find', label: 'Find someone or something said', glyph: 'search', href: `${o.at}?find=` }, ...(o.glassy ? [{ id: 'new', label: 'New', glyph: 'plus', acts: menu }] : o.chats ? [{ id: 'chat', label: 'New chat', glyph: 'plus' }] : [])] };
+      ...(o.glassy ? [] : [{ id: 'start', k: 'acts', acts: start } satisfies Part]), ...list('rest', [BIN])],
+    acts: [findOf(o.at), ...(o.glassy ? [{ id: 'new', label: 'New', glyph: 'plus', acts: menu }] : o.chats ? [{ id: 'chat', label: 'New chat', glyph: 'plus' }] : [])] };
+}
+
+/** All that the kept page is made from. `face`, `there` and the like aren't here: a face is by somebody's own account, and nothing's said of when they were last heard from. */
+export type Kept = Pick<PeopleIn, 'at' | 'chats' | 'mails' | 'all' | 'photo'> & { everyone: Listed[]; /** who they're closest to, by id, and how close: 0 to 1 */ near: { id: string; near: number }[] };
+/** A day, as core says one of a birthday. Anything else under a name may be a plan's own words. */
+const SOON = /^Birthday (?:on )?(today|tomorrow|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{4})?)$/;
+/** People as the app may keep it to open on (keep.ts): names, faces, whose birthday it nearly is, and how to begin with somebody. It's made from what's named here and nothing else, never by taking parts out of
+ *  the page above: what somebody said, asked for or shared, where they are and what's planned with them aren't for it. Somebody known only by an address or a number hasn't a name to keep. */
+export function keptPeople(o: Kept): Omit<Paper, 'at'> {
+  const named = o.everyone.filter((p) => !!under(p.name)), by = new Map(named.map((p) => [p.id, p])), face = (p: Listed) => faceIs(p.id, p.name, o.photo(p.account)), href = (p: Listed) => `/people/${encodeURIComponent(p.id)}`;
+  const row = (p: Listed, id = `one:${p.id}`, detail?: string): Row => ({ id, title: p.name, ...(detail ? { detail } : {}), ...face(p), href: href(p) }), pool = o.near.flatMap((x) => { const p = by.get(x.id); return p ? [{ id: `face:${p.id}`, name: first(p.name), ...face(p), href: href(p), near: x.near }] : []; });
+  const soon = named.flatMap((p) => { const day = SOON.exec(p.detail ?? '')?.[1]; return day ? [row(p, `near:${p.id}`, cap(day))] : []; }), letters: Part[] = []; let left = Math.min(o.all, PAGEFUL);
+  for (const { letter, people } of byLetter(named)) { const some = people.slice(0, left); if (!some.length) break; left -= some.length; letters.push({ id: `letter:${letter}`, k: 'list', title: letter, letter: true, rows: some.map((p) => row(p)) }); }
+  return { title: 'People', look: 'plain', parts: [...(pool.length ? [{ id: 'faces', k: 'faces', items: pool } satisfies Part] : []), ...list('near', soon, { title: 'Birthdays soon' }), ...letters, ...list('rest', [BIN])], acts: [findOf(o.at), { id: 'new', label: 'New', glyph: 'plus', acts: menuOf(o) }] };
 }

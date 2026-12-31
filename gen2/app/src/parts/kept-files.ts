@@ -19,8 +19,8 @@ const here = filesHere({
   url: (b) => URL.createObjectURL(b), unurl: (u) => URL.revokeObjectURL(u), later: (go, ms) => { setTimeout(go, ms); }, tabs: { post: (n: HereNote) => channel?.postMessage(n), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<HereNote>) => f(e.data)) },
 });
 
-/** Where a file is shown from. Read it while drawing: the screen is drawn again when it changes. Undefined while this device is still looking. */
-export const srcOf = (item: FileItem): string | undefined => here.src(item);
+/** Where a file is shown from. Read it while drawing: the screen is drawn again when it changes. Undefined while this device is still looking. `card`: as one of many, which doesn't count as opening it. */
+export const srcOf = (item: FileItem, how?: { card?: boolean }): string | undefined => here.src(item, how);
 /** The file itself, just as if it had been chosen on this device. */
 export async function bytesOf(item: FileItem, signal?: AbortSignal): Promise<File> {
   if (!item.data.file) throw new CallFailed('cannot', 'This one is kept somewhere else, so only its page can be opened here.');

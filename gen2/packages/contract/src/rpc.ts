@@ -5,8 +5,8 @@ import type { NoticeKind, RouteName, Routes } from './routes.ts';
 import type { Found } from './connector.ts';
 /** What the front door hands a service. Everything in it has been checked against the contract. */
 export interface Call<N extends RouteName = RouteName> { route: N; actor: Actor | null; params: ParamsOf<N>; query: QueryOf<N>; body: BodyOf<N>; request: string; key?: string; origin: string; agent?: string; place?: string; raw?: ReadableStream<Uint8Array> | null; /** raw routes: the few of the request's that matter. signin.gen1: `gen1`, the first generation's own sign-in cookie */ headers?: Record<string, string> }
-/** Which spaces changed, so that the front door can tell the live stream. 'me' is spelt acc_…: an account's private space. `soon`: someone's typing in one of theirs, which is told to whoever's looking and written nowhere. */
-export interface Touched { space: string; seq?: number; kind?: 'items' | 'mail' | 'connections' | 'account' | 'chat' | 'photos' | 'fitness' | 'astra'; soon?: { chat: string; who: string; typing: boolean } }
+/** Which spaces changed, so that the front door can tell the live stream. 'me' is spelt acc_…: an account's private space. `gone`: something there isn't theirs to see any more that no sync would find, like somebody who's left, or readings that have been deleted, so what a device has copied elsewhere is taken back; it goes with a note of the kind that changed. `soon`: someone's typing in one of theirs, which is told to whoever's looking and written nowhere. */
+export interface Touched { space: string; seq?: number; kind?: 'items' | 'mail' | 'connections' | 'account' | 'chat' | 'photos' | 'fitness' | 'astra' | 'gone'; soon?: { chat: string; who: string; typing: boolean } }
 /** Something to say to someone's devices. `kind` is what it is; when it may come is live's to say (services/live/src/notices.ts), never its sender's. `urgent`: at any hour. `until`: not worth saying after this. `ttl`: seconds a device that can’t be reached is waited for. `chat`: which one it's from, so that a device that can open it may say the words itself. `place`: where to, when it's time to set off, for a device that can show the way. */
 export interface Telling { account: string; title: string; body?: string; url: string; tag?: string; kind: NoticeKind; urgent?: true; until?: string; ttl?: number; chat?: string; place?: string }
 export type Reply<T = unknown> = { ok: true; body: T; status?: number; touched?: Touched[]; cookie?: string[]; tell?: Telling[] } | { ok: false; error: { code: ErrorCode; message: string; current?: number; field?: string; retry?: number }; cookie?: string[] };
@@ -32,5 +32,10 @@ export interface StopJob { do: 'stop'; account: string; id: string }
 export interface CrossJob { do: 'cross'; account: string; way: 'on' | 'back'; at: string }
 /** Something people were asked to by email may have changed in somebody's day: live asks core (asked.due) and tells mail (mail.moved). Nobody's in particular. */
 export interface AskedJob { do: 'asked' }
-/** What the live stream says. It never carries content, only that something changed and where to look. */
-export type LiveNote = { t: 'hello'; at: string } | { t: 'changed'; kind: NonNullable<Touched['kind']>; space?: string; seq?: number } | { t: 'typing'; chat: string; who: string; on: boolean } | { t: 'signed-out' };
+/** The kinds that are counted. Items are found by the one sync, and a note about them moves `core` only when it has no `seq`; chats have a sync of their own. */
+export type Marked = 'core' | Exclude<NonNullable<Touched['kind']>, 'items' | 'chat'>;
+/** How many times each kind has changed for somebody. The numbers only go up, for as long as `born` is the same: with another, they've been counted from the beginning again. */
+export type Marks = { born: string } & Record<Marked, number>;
+/** What the live stream says. It never carries content, only that something changed and where to look. `marks` and `mark` aren't always there: without them a device asks, as it can't tell what has moved.
+ *  `mark` is the new number of the kind the note is about (`core`'s, for a note about items), and isn't on one that counts nothing. */
+export type LiveNote = { t: 'hello'; at: string; marks?: Marks } | { t: 'changed'; kind: NonNullable<Touched['kind']>; space?: string; seq?: number; mark?: number } | { t: 'typing'; chat: string; who: string; on: boolean } | { t: 'signed-out' };

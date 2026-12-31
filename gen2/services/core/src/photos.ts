@@ -72,7 +72,9 @@ export async function keep(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'touch'>, pict
       .bind(me, key, v, is ? is.jpeg.length : 0, is && is.sha, came?.gen1 ?? +c.now, came?.gen1 ?? null, came ? 1 : 0, came?.over ?? null),
   ]).catch(async (e: unknown) => { await free(key); throw e; }) as [D1Result<{ key: string | null }>, D1Result<{ owed: number }>];
   if (!now.results.length) { await free(key); return null; }
-  await free(was.results[0]?.key); for (const s of await visible(db, c.actor)) c.touch(s, 'photos'); return { v, owed: !!now.results[0]!.owed };
+  await free(was.results[0]?.key); for (const s of await visible(db, c.actor)) c.touch(s, 'photos');
+  // (and whoever's their friend in Chat with no space in common, who sees it too)
+  for (const { account } of (await db.prepare('SELECT account FROM ties WHERE other = ?1 AND friends = 1 AND blocked = 0').bind(me).all<{ account: string }>()).results) c.touch(account, 'photos'); return { v, owed: !!now.results[0]!.owed };
 }
 /** What someone asked for, seen through even if they've gone meanwhile, so that no photo is left with nothing naming it. Then the first generation is told, where they've moved it: what doesn't get there stays owed, and is tried again when live next asks. */
 function chosen(c: Context<'photo.put' | 'photo.remove', Env>, picture: Uint8Array | null) {

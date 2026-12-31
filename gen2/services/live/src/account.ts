@@ -1,7 +1,7 @@
 // One of these for each account: its open streams, its connections, and one clock for whatever is due next. All that
 // happens to a connection happens here, in one place at a time, so a sync, a pause and a new sign-in can't cross.
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
-import { Refused, SignedOut, TryLater, callIt, type Actor, type Api, type BodyOf, type Connector, type Given, type LiveNote, type Mark, type MoveId, type Pull, type Takes, type Touched } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, callIt, type Actor, type Api, type BodyOf, type Connector, type Given, type LiveNote, type Mark, type Marked, type Marks, type MoveId, type Pull, type Takes, type Touched } from '@inflite/contract';
 import { background, hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
 import { apply, applyNights, fitnessHere, type Applied } from './apply.ts';
 import { endRiding, heedRiding } from './astra.ts';
@@ -39,6 +39,10 @@ type Asked = BodyOf<'connections.give'>['what'];
 interface Kept { fields?: Record<string, string>; tokens?: Tokens }
 interface Run { id: string; full: boolean; stop: AbortController; done: Promise<void>; /** when it's read next if this never ends */ again?: number }
 interface Seat { access: string; since: number }
+/** Each kind that's counted, before anything has changed. One added later starts here for everybody. */
+const NONE: Record<Marked, number> = { core: 0, mail: 0, connections: 0, account: 0, photos: 0, fitness: 0, astra: 0, gone: 0 };
+/** The kind a note counts for. The one sync finds a thing by its number, so a note with one counts nothing; without, something of core's changed that no sync would find. */
+const countsFor = (n: LiveNote): Marked | null => n.t !== 'changed' || n.kind === 'items' && n.seq !== undefined ? null : n.kind === 'items' ? 'core' : Object.hasOwn(NONE, n.kind) ? n.kind as Marked : null;
 /** What a run has gathered that others should hear of. */
 interface Haul { touched: Touched[]; tell: Tell[]; received: string[]; mail: number; hurt: number; /** changes it asked to have again later */ later: number; /** the server its mail was read from */ host?: string }
 
@@ -194,11 +198,22 @@ export class Account {
     const open = this.ctx.getWebSockets(); if (open.length >= STREAMS) shut(open.sort((a, b) => seat(a).since - seat(b).since)[0]!, 4000, 'too many');
     const [theirs, ours] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(ours); ours.serializeAttachment({ access, since: now } satisfies Seat);
-    ours.send(JSON.stringify({ t: 'hello', at: iso(now) } satisfies LiveNote));
+    const marks = this.marks(); ours.send(JSON.stringify({ t: 'hello', at: iso(now), ...this.saysMarks() && { marks } } satisfies LiveNote));
     return new Response(null, { status: 101, webSocket: theirs });
   }
+  /** Whether the counts are said. They're kept either way, so that they're right from the moment they are. */
+  private saysMarks() { return this.env.MARKS === 'on'; }
+  private counted(): Marks | null { const had = this.recall('marks'); return had ? { ...NONE, ...JSON.parse(had) as Marks } : null; }
+  /** How many times each kind has changed for them. It begins with the first stream they open, and only then: until one has, there's no device to tell. `born` is made with it, so that numbers begun again, as when all here has been emptied, are never taken for these. */
+  private marks(): Marks { const had = this.counted(); if (had) return had; const m = { born: newId('brn'), ...NONE }; this.remember('marks', JSON.stringify(m)); return m; }
+  /** Counts what these say has changed, written down once however many there are; and gives them back with their new numbers. One that comes with nothing begun, as after the account's been deleted, leaves nothing here: it's said without a number, and a device asks. */
+  private count(notes: LiveNote[]): LiveNote[] {
+    if (!notes.some(countsFor)) return notes;
+    const m = this.counted(); if (!m) return notes; const out = notes.map((n) => { const k = countsFor(n); return k ? { ...n, mark: ++m[k] } : n; }); this.remember('marks', JSON.stringify(m)); return this.saysMarks() ? out : notes;
+  }
   private send(notes: LiveNote[]) {
-    const now = this.d.now(), lines = notes.map((n) => JSON.stringify(n));
+    // (counted before anything goes out, and whether or not a stream is open: one that opens later has to hear that it moved)
+    const now = this.d.now(), lines = this.count(notes).map((n) => JSON.stringify(n));
     // (one open for half a day is closed, so that who's behind it is asked again when it comes back)
     for (const s of this.ctx.getWebSockets()) { if (now - seat(s).since > STREAM) { shut(s, 4000, 'again'); continue; } for (const l of lines) try { s.send(l); } catch { break; } }
     if (!notes.some((n) => n.t === 'changed' && n.kind === 'items')) return;
@@ -392,7 +407,7 @@ export class Account {
     const same = !going(had) || c.many || (there && had.there ? had.there === there : who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
     // (someone else's sign-in: what the last one gave isn't this one's)
     if (!same) await this.clearAway(c, false, true);
-    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
+    if (c.kind === 'mail' && this.env.MAIL) await this.spread((await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } })).touched);
     if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
     const takes = c.takes?.(kept.tokens?.scope);
     await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made, there, takes, since) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6, ?8, ?9, ?6)
@@ -457,7 +472,7 @@ export class Account {
     this.forget(`whole:${c.id}`); this.forget(`begun:${c.id}`); this.forget(`marks:${c.id}`); this.forget(`off:${c.id}`); this.sql('DELETE FROM memo WHERE k LIKE ?', `hurt:${c.id}:%`);
     if (c.id === STORE) { if (!another) await this.spread((await asking(this.env.CORE, system(this.account), 'drive.off')).touched); this.forget(`going:${c.id}`); }
     const { touched } = await asking(this.env.CORE, system(this.account), 'source.end', { body: { connector: c.id, keep: keepData } });
-    if (c.kind === 'mail' && this.env.MAIL) { if (keepData) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: (await rowOf(this.env, this.account, c.id))?.who ?? '', state: 'signed-out' } }); else touched.push(...(await asking(this.env.MAIL, system(this.account), 'mail.remove', { body: { mailbox: c.id } })).touched); }
+    if (c.kind === 'mail' && this.env.MAIL) { const mail = keepData ? await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: (await rowOf(this.env, this.account, c.id))?.who ?? '', state: 'signed-out' } }) : await asking(this.env.MAIL, system(this.account), 'mail.remove', { body: { mailbox: c.id } }); touched.push(...mail.touched); }
     await this.spread(touched);
   }
   async remove(actor?: Actor) { this.removing = true; try { await this.empty(actor); } finally { this.removing = false; } }
@@ -519,7 +534,7 @@ export class Account {
   private async mirrors(c: Connector, row: Row): Promise<boolean> {
     const mail = this.env.MAIL, k = `marks:${c.id}`; if (!mail || c.kind !== 'mail' || !c.mark) return false;
     try {
-      if (!this.recall(k)) { await asking(mail, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'on', marks: true } }); this.remember(k, '1'); }
+      if (!this.recall(k)) { const { touched } = await asking(mail, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'on', marks: true } }); this.remember(k, '1'); await this.spread(touched); }
       return (await asking(mail, system(this.account), 'mail.marks', { params: { id: c.id }, query: { limit: 1 } })).body.mirror;
     } catch (e) { if (e instanceof Refused && e.code === 'cannot') return false; throw e instanceof Refused ? new TryLater(e.extra.retry ?? 120, 'mail isn’t answering') : e; }
   }
@@ -649,7 +664,7 @@ export class Account {
     if (out && c.signIn.how !== 'none') {
       await this.env.DB.prepare("UPDATE connections SET state = 'signed-out', note = ?3, next = NULL WHERE account = ?1 AND id = ?2 AND state IN ('on', 'failing')").bind(this.account, c.id, `Sign in to ${callIt(c.name)} again to carry on.`).run();
       this.timer(`sync:${c.id}`, null); this.tokens.delete(c.id); await this.log(c.id, 'failed', `${callIt(c.name, true)} needs you to sign in again`);
-      if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'signed-out' } }).catch((x) => broke('mail.box', x));
+      if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'signed-out' } }).then((x) => this.spread(x.touched)).catch((x) => broke('mail.box', x));
       this.noteConnections(); return;
     }
     const wait = e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0, quiet = out || e instanceof TryLater || (e instanceof Refused && ['source_down', 'busy', 'slow_down'].includes(e.code)), fails = row.fails + 1, old = c.kind === 'inflite', most = old && isAway(e) ? AWAY : undefined;

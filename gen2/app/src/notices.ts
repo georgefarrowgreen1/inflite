@@ -13,6 +13,7 @@
 //   olderEnded()      there too: whether it was ended for this one to begin, and they'd gone before it had. Said once, and not after somebody else has signed in
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { CallFailed, answer, call, kept, load, me, online, refresh } from './data.ts';
+import type { AnswerOf } from '@inflite/contract';
 import { ALONE } from './alone.ts';
 import { deviceName, en, un } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
@@ -20,6 +21,11 @@ import { inApp } from './parts/in-app.ts';
 const no = (message: string) => new CallFailed('cannot', message);
 export type Notifying = 'on' | 'off' | /** it was on here, and the browser ended it by itself */ 'lost' | /** turned down before: only the browser's own settings can change it */ 'blocked' | /** an iPhone or iPad: InFlite has to be on the Home Screen first */ 'install' | 'cannot' | /** the iPhone app: only iPhone Settings can change it */ 'refused' | /** the iPhone app: InFlite can't send there yet */ 'soon' | /** at Weather's own address: the older Weather tells this browser, and only one of them can */ 'older';
 const able = () => 'Notification' in globalThis && 'PushManager' in globalThis, may = () => Notification.permission, worker = async () => { const r = await navigator.serviceWorker?.getRegistration(); return r?.active ? r : null; };
+
+/* ---- InFlite's key ---- */
+/** Asked for once while this page is open, however many ask. One that didn't come isn't kept, and nor is one from before they turn notifications on (`notify`), which is when it has to be the one there is now. */
+let once: Promise<AnswerOf<'push.key'>> | undefined;
+const pushKey = (): Promise<AnswerOf<'push.key'>> => { if (once) return once; const mine = once = call('push.key'); mine.catch(() => { if (once === mine) once = undefined; }); return mine; };
 
 /* ---- what was asked for here ---- */
 /** That someone wants them on this browser, and what InFlite last knew it by. It isn't with the rest of what's kept (`kept`), as that goes when a sign-in runs
@@ -35,7 +41,7 @@ const over = (who: string | undefined) => !who || me.peek()?.account !== who || 
 const alone = <T>(go: () => Promise<T>): Promise<T> => navigator.locks ? navigator.locks.request('inflite:notices', go) as Promise<T> : go();
 
 export async function notifying(): Promise<Notifying> {
-  if (inApp()) { const h = await (await load.quietly(() => import('./native.ts'))).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
+  if (inApp()) { const h = await (await load.quietly(() => import('./native.ts'))).latest(), can = await pushKey().then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
   if (!able()) return /iPhone|iPad/.test(deviceName()) && !matchMedia('(display-mode: standalone)').matches ? 'install' : 'cannot';
   if (may() === 'denied') return 'blocked'; if (await olders()) return 'older'; const has = async () => may() === 'granted' ? await (await worker())?.pushManager.getSubscription() : null, on = (s: Awaited<ReturnType<typeof has>>) => !!s && mine()?.at === s.endpoint;
   let s = await has(); if (on(s)) return 'on'; if (!wanted() && (!s || await theirs(s))) return 'off';
@@ -43,7 +49,7 @@ export async function notifying(): Promise<Notifying> {
   await stayOn().catch(() => {}); s = await has(); return on(s) || (s && !online.peek() && (!ALONE || mine()?.at)) ? 'on' : mine()?.at ? 'lost' : 'off';
 }
 /** Whether the first generation made it, which was told things at this address too. Nothing from here comes to one made with its key, and it's ./left/go.ts that asks for one of ours instead, and says so. */
-const theirs = async (s: PushSubscription) => { const its = en(s.options.applicationServerKey), key = its && await call('push.key').then((k) => k.key, () => null); return !!key && its !== key; };
+const theirs = async (s: PushSubscription) => { const its = en(s.options.applicationServerKey), key = its && await pushKey().then((k) => k.key, () => null); return !!key && its !== key; };
 /** The key InFlite's are made with, known here so that one can be told from the older Weather's with nobody signed in. It's in what sw.js can read as well. */
 const KEY = 'inflite:notices-key', keyHere = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 /** At Weather's own address, the one the older Weather was given, if that's what this browser has. Nobody's asked for InFlite's here until its key is known, so then it can only be that. */
@@ -62,7 +68,7 @@ export const olderStops = (): Promise<void> => alone(async () => { const s = awa
 /** Subscribes this browser and says so to InFlite, for `who` asked for it. `afresh`: the one it has isn't working. */
 async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, afresh = false): Promise<void> {
   const still = async (s?: PushSubscription) => { if (!over(who)) return; await s?.unsubscribe(); throw no('You’ve been signed out here.'); };
-  await still(); const { key: pub } = await call('push.key'); if (!who || !pub) throw no('Notifications can’t be turned on just now. Try again in a minute.'); if (ALONE) try { localStorage.setItem(KEY, pub); } catch { /* storage is off, and nothing's known here for long */ }
+  await still(); const { key: pub } = await pushKey(); if (!who || !pub) throw no('Notifications can’t be turned on just now. Try again in a minute.'); if (ALONE) try { localStorage.setItem(KEY, pub); } catch { /* storage is off, and nothing's known here for long */ }
   // (one made for an older key is no use, and stands in the way of a new one. Nothing's ended for somebody who has gone since)
   let s = await r.pushManager.getSubscription(), ended = false; const before = [s?.endpoint, mine()?.at]; await still(); if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { ended = !!ALONE && s.endpoint !== mine()?.at; await (ended ? makeWay(r, s, who) : s.unsubscribe()); s = null; }
   const begin = async (): Promise<string> => {
@@ -79,7 +85,7 @@ async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, 
 }
 /** Asks the browser, then InFlite. Call it from a tap: a browser won't ask otherwise. `afresh`: it's on, and nothing comes. */
 export async function notify(afresh = false): Promise<Notifying> {
-  const who = me.peek()?.account; if (wanted()?.who === '') await alone(ended); if (inApp()) return notifyApp(who);
+  const who = me.peek()?.account; once = undefined; if (wanted()?.who === '') await alone(ended); if (inApp()) return notifyApp(who);
   if (!able() || may() === 'denied') return notifying(); if (await Notification.requestPermission() !== 'granted') return may() === 'denied' ? 'blocked' : mine() ? 'lost' : 'off';
   const r = await worker(); if (!r) throw no('Notifications can’t be turned on just now. Try again in a minute.');
   // (what the older one told them of is asked for here first: refused, that one goes on)
@@ -128,7 +134,7 @@ async function stay(): Promise<void> {
 /** In the iPhone app a web page can't be notified, so the app is: iOS asks, and gives an address and keys that go to InFlite as a browser's would. */
 const PLACE = 'notices', native = async <K extends 'notices.ask' | 'notices.off'>(what: K) => { const n = await load(() => import('./native.ts')); return n.plainly(n.ask(what, {})); };
 async function notifyApp(who: string | undefined): Promise<Notifying> {
-  if (!(await call('push.key')).apple) return 'soon'; const n = await load(() => import('./native.ts')); let at; try { at = await n.ask('notices.ask', {}); } catch (e) { if (e instanceof n.AppFailed && e.code === 'blocked') return 'refused'; return n.plainly(Promise.reject(e)); }
+  if (!(await pushKey()).apple) return 'soon'; const n = await load(() => import('./native.ts')); let at; try { at = await n.ask('notices.ask', {}); } catch (e) { if (e instanceof n.AppFailed && e.code === 'blocked') return 'refused'; return n.plainly(Promise.reject(e)); }
   await stillInApp(who);
   // (an iPhone that InFlite doesn't know of would say it's on and never hear anything)
   try { await call('push.on', { body: { endpoint: at.endpoint, keys: at.keys, device: deviceName() } }); } catch (e) { await n.ask('notices.off', {}).catch(() => {}); throw e; } await kept.set(PLACE, at.endpoint).catch(() => {}); return 'on';
@@ -138,6 +144,6 @@ const stillInApp = async (who: string | undefined) => { if (!over(who)) return; 
 const stayInApp = async () => { if (me.peek() && (await (await load.quietly(() => import('./native.ts'))).latest())?.notices === 'on') await keepNotified(); };
 /** iOS gives the app a new address now and then: InFlite is told when it isn't the one it has, or when it has lost it, as it does with a sign-in that's ended. Asks nobody anything. */
 export const keepNotified = (): Promise<void> => alone(async () => {
-  if (wanted()?.who === '') return ended(); const who = me.peek()?.account, at = await native('notices.ask'); await stillInApp(who); const was = await kept.get<string>(PLACE), { data, old } = await answer('push.list', {}); if (old || was === at.endpoint && data.devices.some((d) => d.here) || !(await call('push.key')).apple) return; await stillInApp(who);
+  if (wanted()?.who === '') return ended(); const who = me.peek()?.account, at = await native('notices.ask'); await stillInApp(who); const was = await kept.get<string>(PLACE), { data, old } = await answer('push.list', {}); if (old || was === at.endpoint && data.devices.some((d) => d.here) || !(await pushKey()).apple) return; await stillInApp(who);
   await call('push.on', { body: { endpoint: at.endpoint, keys: at.keys, device: deviceName() } }); await kept.set(PLACE, at.endpoint); if (was && was !== at.endpoint) await call('push.off', { body: { endpoint: was } }).catch(() => {});
 });

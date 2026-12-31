@@ -17,6 +17,7 @@ import { older } from './bits.ts';
 import { fitnessPaper, type Press } from './fitness-paper.ts';
 import { useBehind } from './front.ts';
 import { front9, glassy, useScene, whole } from './here.ts';
+import { sure } from './keep.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { useBlocks } from './outing-blocks.ts';
@@ -42,5 +43,5 @@ function Front({ at, say }: MakerProps) {
     if ('felt' in p) return value ? run(() => felt(p.felt, Number(value))) : undefined; if ('undo' in p) { if ((await run(() => putBack(p.undo))).ok) keep(it?.id ?? ''); return; } if ('still' in p) return run(() => setBreak(stillOf(p.still, today), p.still, 'A few days more, then'));
     const over = betterOf(p.over, today); return run(() => over ? setBreak(over, p.over, 'Good. Easy days first') : dropBreak(p.over, 'Good'));
   };
-  const does: Does = { [AGAIN]: () => f.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, press(p)])) }; usePaper(say, got?.paper ?? (f.error && !f.waiting ? lost('Your training', f.error, online.value, scene ? { scene } : {}) : undefined), does); return null;
+  const does: Does = { [AGAIN]: () => f.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, press(p)])) }; usePaper(say, got?.paper ?? (f.error && !f.waiting ? lost('Your training', f.error, online.value, scene ? { scene } : {}) : undefined), does, sure(f, w, lately) ? got?.kept : undefined); return null;
 }

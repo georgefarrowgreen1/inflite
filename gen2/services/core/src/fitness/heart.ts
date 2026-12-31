@@ -29,7 +29,7 @@ export const heartViews: Pick<Handlers<'core', Env>, 'fitness.heart' | 'fitness.
     const it = results.find((r) => r.source === nights.source) ?? results[0], d = it && read(it); return { day, beats: d?.beats ?? [], hrv: d?.hrv ?? [], night: nights.on(day), why: nights.facts(day), usual: nights.usual(day), first: ends?.first ?? null, last: ends?.last ?? null };
   },
   /** All of what came through the day. Their nights stay, as each is a night's and not this. */
-  async 'fitness.heart.forget'(c) { await c.env.DB.prepare('DELETE FROM fit_heart WHERE account = ?1').bind(c.actor.account).run(); c.touch(c.actor.account, 'fitness'); return { ok: true as const }; },
+  async 'fitness.heart.forget'(c) { await c.env.DB.prepare('DELETE FROM fit_heart WHERE account = ?1').bind(c.actor.account).run(); c.touch(c.actor.account, 'fitness'); c.touch(c.actor.account, 'gone'); return { ok: true as const }; },
   async 'fitness.heart.apply'(c) { return keepHeart(c, c.body.connector, c.body.days); },
 };
 export async function keepHeart(c: Ctx, connector: string, days: HeartDay[]): Promise<{ changed: number }> {

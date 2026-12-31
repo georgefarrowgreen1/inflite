@@ -199,7 +199,7 @@ async function last(g: Go): Promise<boolean> {
       // (every day that had something planned there has it here: a session, a race, or a day off that was asked for)
       sure(db, "NOT EXISTS (SELECT 1 FROM came c JOIN items i ON i.id = c.item WHERE c.account = ?1 AND c.source = ?2 AND c.settled = 0 AND (c.ref LIKE 'plan:%' OR c.ref LIKE 'offer:%') AND i.deleted IS NULL AND coalesce(json_extract(i.data, '$.effort'), '') <> 'Event' AND NOT EXISTS (SELECT 1 FROM fit_sessions s WHERE s.id = i.id) AND NOT EXISTS (SELECT 1 FROM fit_races r WHERE r.item = i.id))", me, FITNESS), sure(db, 'EXISTS (SELECT 1 FROM fit_people WHERE account = ?1)', me),
       db.prepare(HOME).bind(me, FITNESS, now, '{}'), db.prepare(`UPDATE carried SET state = 'here' WHERE account = ?1 AND area = '${AREA}' AND state = 'copied'`).bind(me), mark(db, me, { state: 'on', switched: now, looked: now, error: null, tries: 0, kept: JSON.parse(j(kept)) as Go['kept'] }), ...journalled(db, [line(c, me, `Fitness lives here now: ${count(s.activities[1], 'activity', 'activities')}`, 'you', c.actor.name)])]);
-    Object.assign(g, { kept: JSON.parse(j(kept)) as Go['kept'], x: { ...g.x, state: 'on', switched: now } }); for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); c.touch(me, 'fitness'); c.touch(me);
+    Object.assign(g, { kept: JSON.parse(j(kept)) as Go['kept'], x: { ...g.x, state: 'on', switched: now } }); for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); c.touch(me, 'fitness'); c.touch(me); /* (and which rules are theirs to set) */ c.touch(me, 'account');
   }, busy); return true;
 }
 

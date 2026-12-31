@@ -30,8 +30,8 @@ export const isGuest = () => me.value?.role === 'guest';
 export function saveAs(href: string, name: string): void { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); }
 /** Once core has changed something that wasn't an item's own change, everything here that shows it asks again. */
 const fresh = async () => { await items.fetch(); await refresh((n) => n.startsWith('file.') || n === 'items.get' || n === 'library.get'); };
-/** Where it's shown from. A browser goes on showing the picture it had at an address, so it's told when that's another. */
-export const shownAt = (item: AFile): string | undefined => { const src = srcOf(item); return src?.startsWith('/') ? `${src}?v=${encodeURIComponent(item.data.file ?? '')}` : src; };
+/** Where it's shown from. A browser goes on showing the picture it had at an address, so it's told when that's another. `card`: for a small one among others, which isn't opening it. */
+export const shownAt = (item: AFile, how?: { card?: boolean }): string | undefined => { const src = srcOf(item, how); return src?.startsWith('/') ? `${src}?v=${encodeURIComponent(item.data.file ?? '')}` : src; };
 /** Whether it can be read just now: there's a connection, or it's on this device. */
 export const inReach = (item: AFile) => !!item.data.file && (online.value || hereOf(item.id)?.state === 'here');
 

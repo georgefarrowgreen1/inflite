@@ -83,7 +83,8 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
     ...journalled(db, [said(c, space, account === c.actor.account ? `${who.name} left` : `${who.name} was removed`, 'you', c.actor.name)]),
   ]);
   // (whoever they're riding with in Astra may have been with them only by this space, whatever was arranged there)
-  c.touch(space); c.touch(account); c.touch(account, 'astra'); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
+  // (and who's in a space they've left, or who's left one of theirs, is in answers that no sync puts right)
+  for (const to of [space, account]) { c.touch(to); c.touch(to, 'gone'); } c.touch(account, 'astra'); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
   if (any(did.slice(0, shown.length))) c.touch(space, 'fitness'); if (any(did.slice(shown.length, shown.length + ridden.length))) c.touch(space, 'astra');
 }
 /** Closes it. Everything goes back to whoever added it, so nothing anyone made is lost. */
@@ -104,14 +105,15 @@ async function close(c: Ctx, space: string): Promise<void> {
     // (what was removed here is in its owner's Bin. Emptied, it stays known by its ref, so that its source can't bring it back, and a ride for what's known of it)
     ...await astraShut(c, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR title <> '' OR links <> '[]' OR data <> json_extract(?2, '$.' || type) OR ${training()})`).bind(space, blanks()), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
     db.prepare('DELETE FROM moved WHERE space = ?1').bind(space), db.prepare('DELETE FROM members WHERE space = ?1').bind(space), db.prepare('DELETE FROM spaces WHERE id = ?1').bind(space), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(space), ...journalled(db, entries)]);
-  for (const m of all) { c.touch(m.account); c.touch(m.account, 'astra'); }
+  for (const m of all) { c.touch(m.account); c.touch(m.account, 'gone'); c.touch(m.account, 'astra'); }
 }
 
 export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.change' | 'spaces.member' | 'spaces.leave' | 'spaces.remove' | 'spaces.accounts' | 'spaces.enter'> = {
   async 'spaces.list'(c) {
     const db = c.env.DB, a = c.actor, ids = (await visible(db, a)).filter((s) => s !== a.account);
     // (someone's name is kept beside their membership, and follows when they change it)
-    await db.prepare('UPDATE members SET name = ?2 WHERE account = ?1 AND name <> ?2').bind(a.account, a.name).run();
+    const { results: renamed } = await db.prepare('UPDATE members SET name = ?2 WHERE account = ?1 AND name <> ?2 RETURNING space').bind(a.account, a.name).all<{ space: string }>();
+    for (const s of renamed) c.touch(s.space);
     const own: Space = { id: 'me', name: 'Just you', kind: 'private', role: 'owner', members: [], version: 1, created: iso(0) };
     return { spaces: [own, ...(ids.length ? await describe(db, a, ids) : [])] };
   },

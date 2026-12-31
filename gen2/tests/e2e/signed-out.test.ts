@@ -22,3 +22,10 @@ test('a file that was opened isn’t in the browser once they’ve signed out, n
   await join(d, await s.invite(), 'Tom'); at = await looked(p); assert.ok(await has(p, at)); await d.context.clearCookies(); await p.evaluate(() => hands.data.call('spaces.list').catch(() => {})); await p.evaluate(() => hands.data.refresh(() => true)); await p.waitForFunction(() => hands.data.state.value === 'out'); await gone(p, at);
   await d.close();
 });
+test('signing out needs nothing more to arrive than has: with no part of the app to be had they’re out all the same, and asked first when something can’t be looked at', { timeout: 90_000 }, async () => {
+  // (no service worker, which would have them)
+  const d = await device(b, s, { serviceWorkers: 'block' }), p = d.page, stop = (r: { abort(): Promise<void> }) => r.abort(), files = (u: URL) => !u.pathname.startsWith('/v2/'), out = (anyway: boolean) => p.evaluate((x) => hands.session.signOut(x), anyway);
+  await join(d, await s.invite(), 'Ben Nolan'); await d.context.route(files, stop); assert.equal(await out(true), 0); await p.waitForFunction(() => hands.data.state.value === 'out'); await d.context.unroute(files, stop);
+  await p.goto('/'); await join(d, await s.invite(), 'Jo Reyes'); await p.evaluate(() => new Promise<void>((ok, no) => { const r = indexedDB.open('inflite2-astra', 1); r.onupgradeneeded = () => { r.result.createObjectStore('here'); }; r.onsuccess = () => { r.result.close(); ok(); }; r.onerror = () => no(r.error); }));
+  await d.context.route(files, stop); assert.equal(await out(false) - await p.evaluate(() => hands.data.unsent()), 1, 'it may have a ride in it'); assert.equal(await p.evaluate(() => hands.data.state.value), 'in'); assert.equal(await out(true), 0); await p.waitForFunction(() => hands.data.state.value === 'out'); await d.close();
+});

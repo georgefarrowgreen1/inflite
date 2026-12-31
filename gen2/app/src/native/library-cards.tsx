@@ -12,7 +12,7 @@ import { picOf } from './wires.tsx';
 const ASKED = new Set(['note', 'list', 'file', 'route']);
 type AFile = Parameters<typeof shownAt>[0];
 function Look({ id, on }: { id: string; on: (id: string, is: Inside) => void }) {
-  const { item: i } = useItem(id), d = i?.type === 'document' && !i.data.sealed ? i.data : undefined, src = d?.kind === 'file' && d.mime?.startsWith('image/') ? shownAt(i as AFile) : undefined;
+  const { item: i } = useItem(id), d = i?.type === 'document' && !i.data.sealed ? i.data : undefined, src = d?.kind === 'file' && d.mime?.startsWith('image/') ? shownAt(i as AFile, { card: true }) : undefined;
   const is: Inside = !d ? {} : d.kind === 'route' ? { line: markOf(i as Parameters<typeof markOf>[0]) } : d.kind === 'file' ? { pic: picOf(src) } : { words: wordsIn(d) }, key = JSON.stringify(is);
   useEffect(() => { on(id, is); }, [key]); return null;
 }

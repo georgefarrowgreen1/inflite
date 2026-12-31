@@ -1,4 +1,4 @@
-import type { Actor, Api, AskedJob, Connector, CrossJob, Found, FoundJob, MarkJob, RouteName, SendJob, ServiceBinding, StopJob, Telling, Touched } from '@inflite/contract';
+import type { Actor, Api, AskedJob, Connector, CrossJob, Found, FoundJob, LiveNote, MarkJob, RouteName, SendJob, ServiceBinding, StopJob, Telling, Touched } from '@inflite/contract';
 import { Refused, TryLater, type AnswerOf, type BodyOf, type ParamsOf, type QueryOf } from '@inflite/contract';
 import { faultOf, newId, type Gen1Env } from '@inflite/server';
 import type { Account } from './account.ts';
@@ -8,6 +8,8 @@ export type Note = Omit<Tell, 'account'>;
 export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob | AskedJob
   /** something of this account's changed: work out what, and tell its webhooks */
   | { do: 'hooks'; account: string; received?: string[] }
+  /** open streams that couldn't be told of a change: which space's, when nobody could say who's in it; or whose, and what to tell them, when their own object didn't answer (./tell.ts) */
+  | { do: 'tell'; touched?: Touched[]; account?: string; notes?: LiveNote[] }
   | { do: 'deliver'; hook: string; id: string; body: string; tries: number }
   | { do: 'push'; account: string; note: Note; at: number; tries?: number; /** one device, on a second try */ only?: string; /** and those that wait on it (./push.ts) */ held?: string[] };
 /** Objects of ours that are only ever asked by fetch: one for each name. */
@@ -16,6 +18,7 @@ export interface Env extends Gen1Env {
   DB: D1Database; KEEP_KEY: string; /** where people reach InFlite: the address services send them back to */ ORIGIN?: string; /** every address of ours, comma separated, `ORIGIN` among them: they’re sent back to the one they left from */ ORIGINS?: string;
   /** the iPhone app, TEAMID.bundle.id; and the owner's Apple push key, its id and its .p8 text. Without all three the app isn't notified */ APPLE_APP?: string; APNS_KEY_ID?: string; APNS_KEY?: string;
   /** what may move here from the first generation, and for whom: see ./moving.ts */ MOVES?: string;
+  /** 'on': streams say how many times each kind of thing has changed, so that a device only asks for what has. Anything else, and they don't (./account.ts) */ MARKS?: string;
   CORE: ServiceBinding; IDENTITY: ServiceBinding; MAIL?: ServiceBinding; /** for moving chats across (moves/chat.ts), and whether a notice that waited is still so (still.ts): nothing else asks it */ CHAT?: ServiceBinding;
   /** where people ride together, and where someone's phone meets their ride (./astra.ts). Without them each way in says it can't yet, and that's how to turn them off: the objects themselves are for good */
   WORLD?: Rooms; PAIR?: Rooms;
