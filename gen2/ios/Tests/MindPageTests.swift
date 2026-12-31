@@ -236,7 +236,10 @@ final class MindPageTests: XCTestCase {
     XCTAssertEqual(MindWord.stretches(" \n"), [])
   }
   func testMoreWordsNeverMoveTheOnesBefore() {
-    let all = (0..<60).map { MindFlow.Size(wide: Double(20 + ($0 * 37) % 70), high: 22, breaks: $0 == 30 ? 2 : 0) }
+    let all: [MindFlow.Size] = (0..<60).map { (i: Int) -> MindFlow.Size in
+      let wide: Int = 20 + (i * 37) % 70
+      return MindFlow.Size(wide: Double(wide), high: 22, breaks: i == 30 ? 2 : 0)
+    }
     let whole = MindFlow(all, room: 340, space: 5, line: 3, paragraph: 12)
     for count in 1...60 {
       let some = MindFlow(Array(all.prefix(count)), room: 340, space: 5, line: 3, paragraph: 12)
