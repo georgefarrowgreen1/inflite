@@ -53,11 +53,14 @@ const listed = (l?: Listed[]) => (l ?? []).map((x) => ({ type: x.type, id: un(x.
 const evaluated = (o: OptionsJson) => { const first = o.extensions?.prf?.eval?.first; return first ? { prf: { eval: { first: un(first) } } } : undefined; };
 /** Whether this browser can make and use passkeys at all. */
 export const canPasskey = () => 'PublicKeyCredential' in globalThis && !!navigator.credentials;
-/** One more press, for a phone or a browser that only asks for a passkey while something's being pressed: `go` is done in that same moment. */
+/** One more press, for a phone or a browser that only asks for a passkey while something's being pressed: `go` is done in that same moment.
+ *  It goes with whoever it was asked of, and before what it's for has run out: the browser has two minutes after it, and the server five in all. */
 function askPress<T>(go: () => Promise<T>, making: boolean): Promise<T> {
   return new Promise<T>((ok, no) => {
     // (the other sheet may be what asked: it stays under this one, as it was)
-    const was = older.peek(), ask: OlderAsk = { why: 'press', making, over: was, done() { if (older.peek() !== ask) return; const p = go(); older.value = was; p.then(ok, no); }, no() { if (older.peek() !== ask) return; older.value = was; no(new Error('Not now')); } }; older.value = ask;
+    const was = older.peek(), who = me.peek()?.account, end = () => { if (older.peek() !== ask) return false; older.value = was; clearTimeout(late); stop(); return true; };
+    const ask: OlderAsk = { why: 'press', making, over: was, done() { if (older.peek() !== ask) return; const p = go(); end(); p.then(ok, no); }, no() { if (end()) no(new Error('Not now')); } }, late = setTimeout(() => ask.no(), 170e3); older.value = ask;
+    const stop = effect(() => { if (me.value?.account !== who) queueMicrotask(() => ask.no()); });
   });
 }
 /** Safari and the iPhone app only ask for a passkey while something's being pressed, and once for nothing on each page. After that it's refused at once, with nothing shown,
@@ -101,10 +104,10 @@ async function make(o: OptionsJson): Promise<Proof> {
   return { id: c.id, prf, credential: outside(c, { clientDataJSON: en(r.clientDataJSON), attestationObject: en(r.attestationObject), transports: r.getTransports?.() ?? [] }) };
 }
 const options = (o: Record<string, unknown>) => o as unknown as OptionsJson;
-/** What asking for a passkey takes, got before it's pressed, so that nothing's waited for once it is. It's good for five minutes, and until it's been used: one that was cancelled does again. */
-type Start = AnswerOf<'signin.start'>; let readied: { start: Start; at: number } | null = null, readying: Promise<void> | null = null; const LASTS = 4 * 60e3;
+/** What asking for a passkey takes, got before it's pressed, so that nothing's waited for once it is. It's good for five minutes, two of which are the browser's, and until it's been used: one that was cancelled does again. */
+type Start = AnswerOf<'signin.start'>; let readied: { start: Start; at: number } | null = null, readying: Promise<void> | null = null; const LASTS = 3 * 60e3;
 export function readySignIn(): Promise<void> {
-  if (!strict() || !canPasskey() || readied && Date.now() - readied.at < LASTS - 90e3) return Promise.resolve();
+  if (!strict() || !canPasskey() || readied && Date.now() - readied.at < LASTS - 30e3) return Promise.resolve();
   return readying ??= (async () => { const at = Date.now(), start = await call('signin.start', { body: { purpose: 'signin' } }); readied = { start, at }; })().catch(() => { /* (it's asked for as it's pressed, then) */ }).finally(() => { readying = null; });
 }
 const isReady = (): boolean => !!readied && Date.now() - readied.at < LASTS;
@@ -208,7 +211,7 @@ export async function join({ invite, name }: { invite: string; name: string }): 
 }
 export async function signIn(/** they're in: their key may still take a moment */ told?: (r: Entered) => void): Promise<Entered> {
   // (with one that's ready it's asked for in the very moment it's pressed: even an `await` of nothing would be too late)
-  if (!isReady()) { await readying; if (!isReady()) readied = { at: Date.now(), start: await call('signin.start', { body: { purpose: 'signin' } }) }; }
+  if (!isReady() || !strict()) { await readying; if (!isReady() || !strict()) readied = { at: Date.now(), start: await call('signin.start', { body: { purpose: 'signin' } }) }; }
   const { start } = readied!, p = await use(options(start.options), 'say'); if (readied?.start === start) readied = null;
   const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } })).catch((e: unknown) => { void readySignIn(); throw e; });
   const e = { ...await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)), first: r.first }; remember(p); told?.(e);
