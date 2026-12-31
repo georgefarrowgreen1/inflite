@@ -1,0 +1,67 @@
+// What somebody did over a stretch that's been: which days those are, what's told of them, and that nothing from another time ever is.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Item } from '@inflite/contract';
+import { READS } from '../src/screens/ask/mind/looks-read.ts';
+import { OWN } from '../src/screens/ask/mind/looks-own.ts';
+import { likely, choose, everyLook } from '../src/screens/ask/mind/looks.ts';
+import { asksDone, askedPast, doneThen, endsIn, stretchIn, withoutWhen } from '../src/screens/ask/mind/period.ts';
+import { dayIn } from '../src/screens/ask/mind/coach-reads.ts';
+import { draftOf, nothingHeld, outOf, righted, wrongIn, type Against } from '../src/screens/ask/mind/reply.ts';
+import type { Args, Ctx, Found } from '../src/screens/ask/mind/types.ts';
+import { TODAY, clock, records, things } from './ask-world.ts';
+import { instantOn } from '../src/parts/words.ts';
+
+const span = (t: string, past = true) => { const s = stretchIn(t, clock, past); return s && [s.from, s.to]; }, asked = (t: string, last?: string) => { const s = doneThen(t, last ? [{ asked: last }] : [], clock); return s && [s.from, s.to]; };
+test('which days a stretch is', () => {
+  for (const [t, from, to] of [['last month', '2026-11-01', '2026-11-30'], ['last week', '2026-12-14', '2026-12-20'], ['this week', '2026-12-21', TODAY], ['the last three weeks', '2026-12-01', TODAY], ['in November', '2026-11-01', '2026-11-30'], ['in January', '2026-01-01', '2026-01-31'], ['2026-11', '2026-11-01', '2026-11-30'], ['2025', '2025-01-01', '2025-12-31'], ['last year', '2025-01-01', '2025-12-31'], ['last weekend', '2026-12-19', '2026-12-20'], ['since March', '2026-03-01', TODAY], ['since the start of the year', '2026-01-01', TODAY], ['last summer', '2026-06-01', '2026-08-31'], ['two weeks ago', '2026-12-07', '2026-12-13'], ['three months ago', '2026-09-01', '2026-09-30'], ['the month before last', '2026-10-01', '2026-10-31'], ['at Christmas', '2025-12-24', '2026-01-01'], ['3 to 9 May', '2026-05-03', '2026-05-09'], ['2026-11-02 to 2026-11-08', '2026-11-02', '2026-11-08'], ['lately', '2026-11-24', TODAY], ['this last month', '2026-11-22', TODAY], ['the past week', '2026-12-15', TODAY]] as const) assert.deepEqual(span(t), [from, to], t);
+  for (const t of ['yesterday', 'last Saturday', 'tomorrow', 'the 14th', 'soon', '']) assert.equal(span(t), null, t); assert.deepEqual(span('next week', false), ['2026-12-28', '2027-01-03']); assert.deepEqual(span('this week', false), ['2026-12-21', '2026-12-27']); assert.deepEqual(endsIn('last month', '', clock, true, dayIn), { from: '2026-11-01', to: '2026-11-30' }); assert.deepEqual(endsIn('the blue one', '', clock, true, dayIn), { unread: true });
+});
+test('when they’re asking what they did, and when they aren’t', () => {
+  for (const t of ['What did I do last month?', 'How many rides did I do last month?', 'Who did I see last month?', 'How far did I ride last month?', 'Recap last month', 'Can you tell me what I did last month?', 'How was last month?']) assert.deepEqual(asked(t), ['2026-11-01', '2026-11-30'], t);
+  for (const t of ['What’s on this week?', 'How’s this week looking?', 'What did Ada say last week?', 'What did I spend last month?', 'What did I agree to last week?', 'What have I got on this week?', 'Am I going to be busy in May?', 'What did I do yesterday?', 'Should I do the same as last week?', 'How’s my training gone this last month?']) assert.equal(asked(t), null, t);
+  assert.deepEqual(asked('What about last week?', 'What did I do last month?'), ['2026-12-14', '2026-12-20']); assert.deepEqual(asked('And in October?', 'How far did I ride last month?'), ['2026-10-01', '2026-10-31']); assert.equal(asked('What about last week?', 'What did I spend last month?'), null); assert.deepEqual(askedPast('What about last week?', [{ asked: 'What did I spend last month?' }], clock)?.from, '2026-12-14'); assert.equal(asked('What about next week?', 'What did I do last week?'), null);
+  assert.equal(withoutWhen('what did I do last month'), 'what did I do'); assert.equal(withoutWhen('the plumber in November'), 'the plumber');
+});
+
+/* ---- a life ---- */
+type Did = { id: string; title: string; sport: string; starts: string; day: string; minutes: number; distance: number; climb: number; load: number; how: string; indoor: boolean; from: string[]; records: string[]; recorded: boolean };
+const did = (id: string, title: string, day: string, minutes: number, km: number, climb: number, sport = 'ride', records: string[] = []): Did => ({ id, title, sport, starts: instantOn(clock.zone, day, '09:00'), day, minutes, distance: km * 1000, climb, load: minutes, how: 'power', indoor: false, from: [], records, recorded: true });
+const DID = [did('w1', 'River loop', '2026-12-16', 90, 34, 210), did('n4', 'Canal and back', '2026-11-28', 150, 61, 390, 'ride', ['Your longest since June']), did('n3', 'Easy run', '2026-11-19', 32, 5, 40, 'run'), did('n2', 'River loop', '2026-11-14', 92, 35, 220), did('n1', 'Hill repeats', '2026-11-03', 60, 21, 430), did('o1', 'October loop', '2026-10-10', 70, 28, 200), did('old', 'The last month before the big one', '2020-08-30', 45, 14, 60)];
+const event = (id: string, title: string, day: string, from: string, to: string, more: object = {}): Item => ({ id, type: 'event', title, space: 'me', owner: 'acc_maya', source: 'inflite', links: [], version: 1, created: '2026-10-01T09:00:00Z', updated: '2026-10-01T09:00:00Z', starts: instantOn(clock.zone, day, from), ends: instantOn(clock.zone, day, to), data: { zone: clock.zone, ...more } }) as unknown as Item;
+const LIFE = [event('itm_gallery', 'Gallery with Ada', '2026-11-07', '11:00', '13:00'), event('itm_yoga', 'Yoga', '2026-11-04', '18:30', '19:30', { repeat: { every: 'week', interval: 1, until: '2026-11-30' } }), event('itm_board', 'Board games', '2026-12-17', '19:00', '22:00'), event('itm_then', 'Last week of term', '2020-07-17', '09:00', '10:00')];
+const paid = (id: string, title: string, day: string, amount: number): Item => ({ ...event(id, title, day, '09:00', '09:00'), type: 'money', data: { kind: 'payment', amount, currency: 'GBP', paid: instantOn(clock.zone, day, '09:00'), payee: title } }) as unknown as Item;
+let asks: Record<string, unknown>[] = [];
+const ctx = (asked: string, o: { before?: string[]; none?: boolean; fails?: boolean } = {}): Ctx => ({ r: { ...records({ things: [...things, ...LIFE, paid('itm_p1', 'Bean shop', '2026-11-12', -1450), paid('itm_p2', 'Bean shop', '2026-12-12', -900)] }), mail: async () => [], search: async () => [] }, signal: new AbortController().signal, asked, before: (o.before ?? []).map((a) => ({ asked: a, said: '' })), on: '/', known: [], write: async () => null,
+  read: async (name: string, q: { query?: Record<string, string> }) => { if (name === 'fitness.activities') { if (o.fails) throw new Error('away'); asks.push(q.query!); const all = o.none ? [] : DID.filter((x) => x.day >= q.query!.from! && x.day <= q.query!.to! && (!q.query!.sport || x.sport === q.query!.sport)); return { activities: all, next: null, count: all.length }; } if (name === 'mail.access') return { on: false }; throw new Error(name); } }) as unknown as Ctx;
+const look = async (name: string, args: Args, said: string, o?: Parameters<typeof ctx>[1]): Promise<Found> => { asks = []; const f = await [...READS, ...OWN].find((l) => l.name === name)!.run(args, ctx(said, o)); assert.ok(f.text.length <= 1200); return f; };
+const OTHERS = /2020|October loop|Last week of term|Board games|16 December/;
+test('last month is told whole, added up, and nothing else is in it', async () => {
+  const f = await look('what_they_did', { when: 'last month' }, 'What did I do last month?'); assert.match(f.text, /Last month: Sunday 1 to Monday 30 November/); assert.match(f.text, /3 rides, 117 km/); assert.match(f.text, /1 run, 5 km/); assert.match(f.text, /The longest: Saturday 28 November: Canal and back, 61 km/); assert.match(f.text, /Your longest since June/); assert.match(f.text, /The month before that: 1 ride, 28 km/); assert.match(f.text, /Gallery with Ada/); assert.match(f.text, /Yoga, 4 times/); assert.doesNotMatch(JSON.stringify([f.text, f.finds, f.facts]), OTHERS);
+  assert.equal(f.picture?.p, 'bars'); assert.ok(f.picture?.p === 'bars' && f.picture.items.length === 30 && f.picture.items.filter((x) => x.ink === 'build').length === 4); assert.ok(f.blocks!.some((b) => b.b === 'figures')); assert.ok(f.finds!.length >= 3 && new Set(f.finds!.map((x) => x.id)).size === f.finds!.length); assert.ok(f.finds!.every((x) => x.href && x.detail));
+});
+test('it’s the same however the model asks for it', async () => {
+  const want = (await look('what_they_did', { when: 'last month' }, 'What did I do last month?')).text;
+  for (const [name, args] of [['what_they_did', { when: '2026-11-01', to: '2026-11-30' }], ['what_they_did', { when: '' }], ['what_they_did', { when: '2020-08-30' }], ['search_everything', { words: 'last month' }], ['search_everything', { words: 'month' }], ['search_everything', { words: '' }]] as const) assert.equal((await look(name, args, 'What did I do last month?')).text.split('\n').slice(1).join(), want.split('\n').slice(1).join(), `${name} ${JSON.stringify(args)}`);
+  for (const args of [{ day: 'last month' }, { day: '2026-11-01', to: '2026-11-30' }]) { const f = await look('read_day', args, 'What did I do last month?'); assert.match(f.text, /3 rides, 117 km/); assert.doesNotMatch(f.text, OTHERS); }
+  assert.match((await look('read_day', { day: 'the blue one' }, 'What did I do?')).text, /isn’t a day that can be read/);
+});
+test('straight on from it, only some of it, and days with nothing in them', async () => {
+  const w = await look('what_they_did', { when: 'last week' }, 'What about last week?', { before: ['What did I do last month?'] }); assert.match(w.text, /Last week: Monday 14 to Sunday 20 December/); assert.match(w.text, /1 ride, 34 km/); assert.match(w.text, /Board games/); assert.doesNotMatch(w.text, /Gallery|2020/);
+  const rides = await look('what_they_did', { when: 'in November', only: 'ride' }, 'How far did I ride in November?'); assert.match(rides.text, /3 rides, 117 km/); assert.doesNotMatch(rides.text, /run|Gallery|diary/); assert.equal(asks[0]!.sport, 'ride'); const yoga = await look('what_they_did', { when: 'last month', about: 'yoga' }, 'How many times did I go to yoga last month?'); assert.match(yoga.text, /Yoga, 4 times/); assert.doesNotMatch(yoga.text, /Gallery|Canal/);
+  const none = await look('what_they_did', { when: 'in February' }, 'What did I do in February?', { none: true }); assert.match(none.text, /Nothing was recorded or in the diary then/); assert.equal(none.picture, undefined); assert.match((await look('what_they_did', { when: 'last month' }, 'What did I do last month?', { fails: true })).text, /Gallery[^]*training couldn’t be read/);
+  assert.match((await look('what_they_did', { when: '2027-02-01', to: '2027-02-03' }, 'What’s on then?')).text, /still to come/);
+});
+test('what was spent last month stops when the month does', async () => { const f = await look('money', { what: 'spending', since: 'last month' }, 'What did I spend last month?'); assert.match(f.text, /£14\.50/); assert.doesNotMatch(f.text, /£9\.00|£23\.50/); assert.match((await look('money', { what: 'spending' }, 'What about last month?', { before: ['How much have I spent this month?'] })).text, /£14\.50/); });
+test('it’s the look-up that’s given, whatever size the model is', async () => {
+  const all = await everyLook(); for (const room of [1100, 2400]) for (const [q, before] of [['What did I do last month?', []], ['What about last week?', [{ asked: 'What did I do last month?' }]], ['How many rides did I do in November?', []], ['Who did I see last week?', []]] as const) assert.ok(choose(likely({ asked: q, on: '/', before }).groups, all, room, { asked: q, before }).looks.some((l) => l.name === 'what_they_did'), `${q} ${room}`); assert.ok(!asksDone('What did I spend last month?', []));
+});
+
+/* ---- what's said of it ---- */
+const then = stretchIn('last month', clock, true)!, against = (facts: string[]): Against => ({ facts, asked: 'What did I do last month?', around: { clock }, looked: true, held: nothingHeld(), then });
+test('a day that isn’t in it is never the answer', () => {
+  for (const s of ['Sunday 30 August 2020', 'You rode in October', 'A big ride on 16 December', 'Back in 2017 you rode a lot', 'You rode yesterday']) assert.ok(outOf(s, then, TODAY), s); for (const s of ['Canal and back on 28 November', 'Three rides in November', 'More than in October', 'Your longest since June', '117 km', 'Quiet, with one long ride']) assert.equal(outOf(s, then, TODAY), undefined, s);
+  const facts = ['Sunday 30 August 2020: The last month before the big one, 14 km, 45 min', 'Saturday 28 November: Canal and back, 61 km, 2 h 30 min'], a = against(facts), bad = draftOf({ title: 'Sunday 30 August 2020', says: 'The last month before the big one, 14 km.', next: ['Did you try anything?', 'What about last week?'] }, a.held)!; assert.deepEqual(bad.next, ['What about last week?']);
+  const why = wrongIn(bad, a); assert.ok(why.some((w) => /only a date/.test(w)) && why.some((w) => /isn’t in Sunday 1 to Monday 30 November/.test(w)), why.join('\n')); assert.equal(righted(bad, a).title, '');
+  const good = draftOf({ title: 'One long ride by the canal', says: 'Canal and back on Saturday 28 November was 61 km.' }, a.held)!; assert.deepEqual(wrongIn(good, a), []);
+});

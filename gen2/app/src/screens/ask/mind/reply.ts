@@ -2,7 +2,7 @@
 // laid out itself. Each piece is held against what was found (./check.ts): what's wrong with it is said, so that it can be asked for again,
 // and after that only what's right is left. While it's still being written, only as much as is whole and right is shown. Pure.
 import type { Block, Find, Pin } from '../../../native/parts-mind.ts';
-import { cap, listOf, dateName, timeAt, dayAt, weekdayName } from '../../../parts/words.ts';
+import { addDays, cap, listOf, dateName, timeAt, dayAt, weekdayName } from '../../../parts/words.ts';
 import { flat, type Answer, type Step } from '../records.ts';
 import type { Turn } from '../talk.ts';
 import { askedAway, linked, linesOf, type Line } from './about.ts';
@@ -10,6 +10,7 @@ import { amiss, boasts, knownFrom, mended, odd, ofTheirs, orders, pretends, sent
 import { unwell } from './coach-care.ts';
 import { figuresIn, namesIn, shares, wordsOf } from './figures.ts';
 import { relit } from './letters.ts';
+import { stretchSaid, type Stretch } from './period.ts';
 import type { Change, Field, Reply } from './types.ts';
 
 const KINDS = ['reasons', 'words', 'heading', 'note', 'list', 'steps', 'ticks', 'table', 'figures', 'found', 'wrote'] as const; type Kind = typeof KINDS[number];
@@ -34,6 +35,8 @@ export const nothingHeld = (): Held => ({ finds: new Map(), blocks: new Map(), l
 export const linesFor = (f: Find, facts: readonly string[]): string[] => { const its = [...wordsOf(`${f.title} ${f.detail ?? ''}`, true)]; return facts.filter((x) => { const w = wordsOf(x, true); return its.some((y) => w.has(y)); }).slice(0, 24); };
 /** A block, and whether it's of their life or the world. */
 interface Laid { block: Block; world: boolean; /** reasons that aren't what they're said to be from: the id of each, and what it says */ astray?: Map<string, string> }
+/** Something they'd be asked, and not something they'd say: "Did you try anything?" is nobody's next question to Ask. */
+const TO_THEM = /^\W*(?:(?:and|so|but) )?(?:(?:what|when|where|who|why|how|which)(?: \w+)? )?(?:did|do|does|have|had|are|were|was|is) (?:you|your)\b/i;
 export interface Drafted { title: string; figure?: string; says?: string; laid: Laid[]; keep?: string; next: string[]; remember?: string; waits?: true }
 type Raw = Record<string, unknown>;
 const words = (v: unknown, most = 4000): string => typeof v === 'string' || typeof v === 'number' ? tidied(String(v)).slice(0, most) : '', many = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
@@ -65,13 +68,13 @@ function laidOf(raw: unknown, i: number, held: Held): Laid | null {
 export function draftOf(json: unknown, held: Held, text = ''): Drafted | null {
   const r = json && typeof json === 'object' && !Array.isArray(json) ? json as Raw : null; if (!r) { const all = sentences(tidied(text)); return all.length ? { title: line(all[0], 120), ...(all[1] ? { says: all.slice(1).join(' ') } : {}), laid: [], next: [] } : null; }
   const seen = new Set<string>(), laid = many(r.blocks).flatMap((b, i) => { const l = laidOf(b, i, held); if (!l || seen.has(l.block.id)) return []; seen.add(l.block.id); return [l]; }), title = line(r.title, 120), figure = line(r.figure, 24), says = words(r.says, 600).replace(/\s*\n\s*/g, ' '), keep = line(r.keep, 40), remember = line(r.remember, 280);
-  return title || figure || says || laid.length ? { title, ...(figure && /\d/.test(figure) ? { figure } : {}), ...(says && flat(says) !== flat(title) ? { says } : {}), laid, ...(keep ? { keep } : {}), next: many(r.next).map((x) => line(x, 80)).filter((x) => x && !odd(x) && !orders(x)).slice(0, 2), ...(remember ? { remember } : {}) } : null;
+  return title || figure || says || laid.length ? { title, ...(figure && /\d/.test(figure) ? { figure } : {}), ...(says && flat(says) !== flat(title) ? { says } : {}), laid, ...(keep ? { keep } : {}), next: many(r.next).map((x) => line(x, 80)).filter((x) => x && !odd(x) && !orders(x) && !TO_THEM.test(x)).slice(0, 2), ...(remember ? { remember } : {}) } : null;
 }
 
 /* ---- against what was found ---- */
 /** Every word there is in a block, each piece by itself. What was found is shown as it was, so there's nothing to look at in it. */
 const piecesOf = (b: Block): string[] => { switch (b.b) { case 'finds': return b.items.flatMap((x) => [x.title, ...(x.detail && !x.quote ? [x.detail] : [])]); case 'words': return [b.text]; case 'wrote': return [b.title ?? '', b.text]; case 'list': return [b.title ?? '', ...b.items]; case 'table': return [b.title ?? '', ...b.heads, ...b.rows.map((r) => r.join(', '))]; case 'figures': return b.items.map((x) => `${x.value} ${x.label}`); default: return []; } };
-export interface Against { facts: readonly string[]; asked: string; /** what was said before it, by them and by Ask: it can be said again, and shows nothing by itself */ said?: readonly string[]; around: Around & { clock: NonNullable<Around['clock']> }; /** something was looked up, so what's said is of that and not of the world */ looked: boolean; /** what the model found is its own to show */ held: Held; change?: Change }
+export interface Against { facts: readonly string[]; asked: string; /** what was said before it, by them and by Ask: it can be said again, and shows nothing by itself */ said?: readonly string[]; around: Around & { clock: NonNullable<Around['clock']> }; /** something was looked up, so what's said is of that and not of the world */ looked: boolean; /** what the model found is its own to show */ held: Held; change?: Change; /** the days they asked what they did in, when that's what they asked */ then?: Stretch }
 const LONGEST = 9;
 /** What they said is known as well, and so's how many there are of whatever's listed. */
 const factsOf = (d: Drafted, a: Against): string[] => [...a.facts, ...a.said ?? [], ...[...a.held.finds.values()].flatMap((f) => [`${f.title}. ${f.detail ?? ''}`]), a.asked, ...d.laid.flatMap(({ block: b }) => b.b === 'list' || b.b === 'finds' || b.b === 'figures' ? [`${b.items.length} of them`] : b.b === 'table' ? [`${b.rows.length} of them`] : [])];
@@ -122,7 +125,7 @@ export const isLive = (asked: string): boolean => !HISTORY.test(asked) && (LIVE.
 const madeUp = (s: string, a: Against): string | undefined => { if (a.looked || !isLive(a.asked)) return undefined; const { figs } = figuresIn(s), said = figuresIn([a.asked, ...a.facts, ...a.said ?? []].join('. ')).figs, x = figs.find((f) => f.is === 'time' && !said.some((y) => y.is === 'time' && y.at!.some((t) => f.at!.includes(t)))); return x?.put ?? /\bevery (?:(?:half |quarter (?:of an )?)?hour|(?:\d+|few|ten|five|fifteen|twenty|thirty) min\w*)\b|\bhourly\b/i.exec(s)?.[0]; };
 const NO_TIMES = 'InFlite has no train, bus or shop times, so it can’t be known: say so, and where they could look';
 /** What can't stay in one sentence of it, whatever was found: that it's done, that nothing changes, or a time from nowhere. */
-const barred = (s: string, a: Against, world: boolean): boolean => (!world || ordered(a.asked)) && boasts(s) || claims(s, a) || unmoved(s, a.change) || !!madeUp(s, a) || !!pastIt(s, a.change, a.asked) || !!unsafe(s, a);
+const barred = (s: string, a: Against, world: boolean): boolean => (!world || ordered(a.asked)) && boasts(s) || claims(s, a) || unmoved(s, a.change) || !!madeUp(s, a) || !!pastIt(s, a.change, a.asked) || !!unsafe(s, a) || !!outside(s, a);
 /** Ill or hurt, and asked whether to train: whatever's said, it isn't that they should. */
 const unsafe = (s: string, a: Against): string | undefined => { if (!unwell(a.asked)) return undefined; const m = /\b(?:go for it|push (?:on )?through|sweat it out|go hard|go all out|train as normal|power through|run it off|ride it off)\b/i.exec(s), yes = /^\W*(?:yes|yep|yeah|of course|sure|absolutely)\b(?!.*\b(?:rest|easy|easier|gentl[ey]|gently|if|only|short|skip|leave|light\w*|see|doctor|physio|not)\b)/i.exec(s); if (m && !/(?:\b(?:not|never|no|nobody|than)|n[’']t)\b[^.;,]{0,20}$/i.test(s.slice(0, m.index))) return m[0]; return yes && !/\b(?:rest|skip|miss|stop|leave|cancel|day off|take it easy|give it a miss|see (?:a|the|my)|off)\b/i.test(a.asked) ? yes[0].trim() : undefined; };
 /** Says that nothing would change, or that something stays, over a change that'd move it or take it away. */
@@ -146,6 +149,14 @@ export function elsewhere(title: string, a: Against): string | undefined {
 }
 /** The title or the figure, where it's of what they asked about and something was found about that. What's put forward has a time of its own, which is looked at by itself. */
 const awayFrom = (s: string, a: Against): string | undefined => s && a.looked && !a.change ? askedAway(s, a.asked, foundIn(a), { clock: a.around.clock, said: new Set([a.asked, ...a.said ?? []]) }) : undefined, foundIn = (a: Against): Line[] => linesOf(a.facts.filter((f) => f !== a.asked));
+/** Said beside something else, it may well be of another time: "more than in October". */
+const BESIDE = /\b(?:than|before(?: that)?|since|compared|up from|down from|against|versus|previous|until|till|next|coming|still to|planned)\b/i, ONLY_DAY = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,? )?(?:the )?\d{1,2}(?:st|nd|rd|th)?(?: of)? \p{L}{3,9}(?:,? \d{4})?$/iu;
+/** A day or a month that isn't in the stretch they asked about: what they did in 2020 is no answer to what they did last month. */
+export function outOf(s: string, then: Stretch | undefined, today: string, around = ''): string | undefined {
+  if (!then || BESIDE.test(`${s} ${around}`)) return undefined; const years = Array.from({ length: Number(then.to.slice(0, 4)) - Number(then.from.slice(0, 4)) + 1 }, (_, i) => Number(then.from.slice(0, 4)) + i);
+  const x = figuresIn(s).days.find((d) => d.now ? today < then.from || today > then.to : d.away !== undefined ? ((at) => at < then.from || at > then.to)(addDays(today, d.away)) : d.md ? !(d.year ? [d.year] : years).some((y) => `${y}-${d.md}` >= then.from && `${y}-${d.md}` <= then.to) : d.month !== undefined ? !(d.year ? [d.year] : years).some((y) => { const m = `${y}-${String(d.month).padStart(2, '0')}`; return m >= then.from.slice(0, 7) && m <= then.to.slice(0, 7); }) : false); const y = /\b(?:in|during) ((?:19|20)\d\d)\b/i.exec(s)?.[1]; return x?.put ?? (y && !years.includes(Number(y)) ? y : undefined);
+}
+const outside = (s: string, a: Against): string | undefined => outOf(s, a.change ? undefined : a.then, a.around.clock.today);
 /** Nothing's been put forward at all, and it says that it's done. */
 export const UNDONE = 'it says that it’s done or will be, and nothing’s even been put forward: use the look-up that does it, or say that it couldn’t be done';
 const CLAIMED = 'it says that’s been done, and it only waits for them: say what it would do';
@@ -158,6 +169,7 @@ function eyes(d: Drafted, a: Against): Eyes { const facts = factsOf(d, a), free 
 export function wrongIn(d: Drafted, a: Against): string[] {
   const { facts, known, around, free, loose } = eyes(d, a), at = (text: string, world: boolean, before?: string) => amiss(text, facts, { ...around, world, known, ...(before ? { before } : {}) }), bad: string[] = [];
   if (!d.title) bad.push('it has no title'); else if (d.title.split(/\s+/).length > LONGEST || d.title.length > 64) bad.push('the title is too long: under 7 words'); if (d.title && echoes(d.title, a)) bad.push('the title only says their question again: say the answer'); const not = elsewhere(d.title, a); if (not) bad.push(`“${not}” in the title isn’t in what’s put forward: say the time or day it would be`); for (const s of [d.title, d.figure ?? '']) { const x = awayFrom(s, a); if (x) bad.push(x); }
+  if (a.then && !a.change) { if (ONLY_DAY.test(d.title.trim())) bad.push('the title is only a date, and they asked what they did: say what that was'); for (const s of [d.title, d.figure ?? '', ...sentences(d.says ?? ''), ...d.laid.filter((l) => !own(l, a.held) && l.block.b !== 'wrote').flatMap((l) => piecesOf(l.block))]) { const x = outside(s, a); if (x) { bad.push(`“${x}” isn’t in ${stretchSaid(a.then, around.clock!.today)}, which is what they asked about. Use what_they_did, and leave out anything from another time`); break; } } }
   bad.push(...at(d.title, free), ...at(d.says ?? '', free, d.title), ...at(d.figure ?? '', loose)); for (const l of d.laid) if (!own(l, a.held)) { for (const p of piecesOf(l.block)) bad.push(...at(p, l.world || free && l.block.b === 'wrote')); for (const x of l.astray?.values() ?? []) bad.push(`the reason “${x}” isn’t what its number was found to say: give the number it’s from, or leave it out`); }
   // (with nothing looked up, there's nothing to say of their life at all)
   if (free) for (const s of [d.title, ...sentences(d.says ?? ''), ...d.laid.filter((l) => l.block.b === 'words').flatMap((l) => piecesOf(l.block))]) if (ofTheirs(s, around.general) && untold(s, [a.asked, ...a.facts], a.around).length) bad.push('nothing was looked up, so nothing can be said of their own life: look it up first');
@@ -183,7 +195,7 @@ function mendedBlock(l: Laid, fix: (s: string, world: boolean) => string, held: 
 /** It with every sentence that isn't so taken out. `title` is '' when that went. */
 export function righted(d: Drafted, a: Against): Drafted {
   const e = eyes(d, a), { facts, known, around, free, loose } = e, not = (x: string, world: boolean) => barred(x, a, world), fix = (s: string, world: boolean, before?: string, mine = false) => { const t = mended(s, facts, { ...around, world, known, ...(before ? { before } : {}) }), w = world && !mine; return sentences(t).some((x) => not(x, w)) ? t.split('\n').map((l) => sentences(l).filter((x) => !not(x, w)).join(' ')).filter(Boolean).join('\n') : t; }, whole = (s: string, world: boolean) => fix(s, world, undefined, true) === s.trim() ? s : '';
-  const title = elsewhere(d.title, a) || awayFrom(d.title, a) || pastIt(d.title, a.change, a.asked, true) ? '' : whole(d.title, free), says = d.says && fix(d.says, free, d.title, true), figure = d.figure && !awayFrom(d.figure, a) && !madeUp(d.figure, a) ? whole(d.figure, loose) : '', { says: _, figure: __, keep, ...rest } = d;
+  const title = elsewhere(d.title, a) || a.then && !a.change && ONLY_DAY.test(d.title.trim()) || awayFrom(d.title, a) || pastIt(d.title, a.change, a.asked, true) ? '' : whole(d.title, free), says = d.says && fix(d.says, free, d.title, true), figure = d.figure && !awayFrom(d.figure, a) && !madeUp(d.figure, a) ? whole(d.figure, loose) : '', { says: _, figure: __, keep, ...rest } = d;
   return { ...rest, ...(keep && !pastIt(keep, a.change, a.asked, true) ? { keep } : {}), title, ...(says ? { says } : {}), ...(figure ? { figure } : {}), laid: d.laid.flatMap((l) => mendedBlock(l, fix, a.held, e).map((block) => ({ block, world: l.world }))) };
 }
 /** Something short enough for the button, that starts with what it does. */
@@ -193,7 +205,7 @@ const NOTES = 'notes';
 export function notesBlock(c: Change): Block | null { const has = flat(JSON.stringify(c.blocks)), left = [...new Set(c.notes ?? [])].filter((n) => !has.includes(flat(n))); return left.length ? { id: NOTES, b: 'words', text: left.join('\n'), quiet: true } : null; }
 /** The page's blocks in their order: what would change first, then its own, then what it read if it hasn't shown that. */
 export function replyFrom(d: Drafted, o: { change?: Change; held: Held; sources?: readonly Block[] }): Reply {
-  const mine = d.laid.map((l) => l.block).filter((b) => !o.change?.blocks.some((x) => x.id === b.id)), keep = o.change && (buttoned(d.keep) ?? o.change.keep), at = o.change ? notesBlock(o.change) : null, shown = [...o.change?.blocks ?? [], ...(at ? [at] : []), ...mine], rest = (o.sources ?? []).filter((b) => !shown.some((x) => x.id === b.id)).slice(-3);
+  const mine = d.laid.map((l) => l.block).filter((b) => !o.change?.blocks.some((x) => x.id === b.id)), keep = o.change && (buttoned(d.keep) ?? o.change.keep), at = o.change ? notesBlock(o.change) : null, shown = [...o.change?.blocks ?? [], ...(at ? [at] : []), ...mine], rest = (o.sources ?? []).filter((b) => !shown.some((x) => x.id === b.id)).flatMap((b): Block[] => { if (b.b !== 'finds') return [b]; const has = new Set(shown.flatMap((x) => x.b === 'finds' ? x.items.map((i) => i.id) : [])), items = b.items.filter((i) => !has.has(i.id)); return items.length ? [{ ...b, items }] : []; }).slice(-3);
   const said = [d.title, d.figure, d.says, ...mine.flatMap((b) => b.b === 'words' || b.b === 'wrote' ? [b.text] : b.b === 'figures' ? b.items.map((x) => x.value) : b.b === 'finds' ? b.items.map((x) => `${x.title}, ${x.detail ?? ''}`) : b.b === 'list' ? b.items : [])].filter(Boolean).join('. ');
   return { title: d.title, ...(d.says ? { says: d.says } : {}), ...(d.figure ? { figure: d.figure } : {}), blocks: relit([...shown, ...rest], said), ...(keep ? { keep } : {}), next: d.next, ...(d.waits ? { waits: true as const } : {}), ...(d.remember ? { remember: d.remember } : {}) };
 }

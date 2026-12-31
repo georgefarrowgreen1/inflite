@@ -11,6 +11,7 @@ import { CARE, careBlock, careFor, unwell } from './coach-care.ts';
 import { dayIn } from './coach-reads.ts';
 import { ABOUT, LOOK_IN, choose, everyLook, likely, lookIn, waitingLook, type Group } from './looks.ts';
 import { noting } from './step-from.ts';
+import { doneThen } from './period.ts';
 import { SHAPE, draftOf, linesFor, nothingHeld, replyFrom, UNDONE, righted, shownSoFar, wrongIn, type Against, type Drafted } from './reply.ts';
 import { INSTRUCTIONS, textFor, waitingSaid, writing, writingText } from './words.ts';
 import { figuresIn, wordsOf } from './figures.ts';
@@ -53,7 +54,7 @@ const SIGNS: [RegExp, string, Find['tone']][] = [[/mail/, 'mail', 'sun'], [/mone
 const signOf = (name: string): Pick<Find, 'glyph' | 'tone'> => { const s = SIGNS.find(([r]) => r.test(name)); return s ? { glyph: s[1], tone: s[2] } : { glyph: 'day', tone: 'calm' }; };
 const DAYS = new Set(['read_day', 'weather']);
 /** Those that only read, which can go on side by side. The rest are done one after the other, each with what the last one put forward: two at once would each begin from the same place, and one of them be lost. */
-const ONLY_READS = new Set(['read_day', 'find_time', 'weather', 'search_everything', 'read_thing', 'people', 'read_mail', 'money', 'work_out', 'read_training', 'read_season', 'read_activity']);
+const ONLY_READS = new Set(['read_day', 'what_they_did', 'find_time', 'weather', 'search_everything', 'read_thing', 'people', 'read_mail', 'money', 'work_out', 'read_training', 'read_season', 'read_activity']);
 /** What came of it, or null when it took too long: whatever comes of it after that is nothing they've been told of, so it's left. */
 async function inTime(go: () => Promise<Found>, by: number): Promise<Found | null> { const left = by - Date.now(); if (left <= 0) return null; let t: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([go(), new Promise<null>((ok) => { t = setTimeout(() => ok(null), left); })]); } finally { clearTimeout(t); } }
 /** Which group a question's about, when no rule could say: a few words asked and one back, before the smaller model's given anything. */
@@ -73,10 +74,12 @@ export async function think(q: Question): Promise<Thought | null> {
   const care = careFor(q.asked, q.before.map((b) => b.asked)); if (care && !care.other) return { reply: helped(careBlock(care.say)), finds: [] }; const beside = care ? [careBlock(care.say)] : []; const ill = care ? null : unwell(q.asked), minds = ill && (ill.is === 'ill' ? illOf(ill.what, r.clock.today, r.clock.today) : hurtOf(ill.part, ill.bad, r.clock.today, { run: true, swim: true } as never)).care, ran = new Set<string>();
   // (what the last answers were from is still so: a follow-up is about that as often as not, and hasn't to be looked up again)
   // (and only on the day it was looked up: by the next, "tomorrow" is another day and the weather's another's)
+  // (what they did in some stretch that's been: whatever's said of it is of those days)
+  const then = doneThen(q.asked, q.before.filter((b) => !b.old), r.clock);
   const facts: string[] = [...new Set(q.before.flatMap((b) => b.old ? [] : b.facts ?? []))], had = new Set(facts), hidden = new Set<string>(), told: string[] = [], finds: Find[] = [], sources: Block[] = [], held = nothingHeld(); let picture: MindPicture | undefined, change = q.change, made = false, day: string | undefined, looked = false, n = 0; const busy = new Map<number, Find>(); let turn = 0;
   const tellFound = (say?: string) => q.found?.([...finds, ...busy.values()], say, made ? change?.picture ?? picture : picture);
   const ctx: Ctx = { r, signal, asked: q.asked, before: [...q.before], on: q.on, known: [...q.known], ...(q.seen ? { seen: q.seen } : {}), read: q.read, write: writer(q), get change() { return change; }, get facts() { return facts; }, hidden };
-  const against = (): Against => ({ said: q.before.flatMap((b) => b.old ? [] : [b.asked, ...sentences(b.said), ...(b.change ?? '').split('; ')]).filter(Boolean), facts: [...facts, ...q.known, ...(q.seen ? [q.seen.words] : []), ...(change ? [...waitingSaid(change), ...(change.notes ?? []), ...wordsIn(change).map((w) => w.text)] : [])].filter(Boolean), asked: q.asked, around: { clock: r.clock }, looked, held, ...(made && change ? { change } : {}) });
+  const against = (): Against => ({ said: q.before.flatMap((b) => b.old ? [] : [b.asked, ...sentences(b.said), ...(b.change ?? '').split('; ')]).filter(Boolean), facts: [...facts, ...q.known, ...(q.seen ? [q.seen.words] : []), ...(change ? [...waitingSaid(change), ...(change.notes ?? []), ...wordsIn(change).map((w) => w.text)] : [])].filter(Boolean), asked: q.asked, around: { clock: r.clock }, looked, held, ...(then ? { then } : {}), ...(made && change ? { change } : {}) });
   /** Everything a look-up gives back is kept here, and numbered for the model so that it can point to where a thing came from. */
   let line: Promise<unknown> = Promise.resolve(); const taking = (l: Look): Look => ({ ...l, run(a, c) { const by = Date.now() + LOOKING - 1000; if (ONLY_READS.has(l.name) || l.name === LOOK_IN) return taken(l, a, c, by); const mine = line.then(() => taken(l, a, c, by)); line = mine.catch(() => {}); return mine; } });
   const taken = async (l: Look, a: Args, c: Ctx, by: number): Promise<Found> => {
@@ -97,7 +100,7 @@ export async function think(q: Question): Promise<Thought | null> {
     const said = await brain.run({ instructions, text: textFor({ asked: q.asked, clock: r.clock, on: q.on, known: q.known, before: q.before, ...(change ? { change } : {}), ...(q.seen ? { seen: q.seen } : {}), ...(r.home ? { home: r.home.label } : {}), ...(found ? { found } : {}), ...more, most: room }), ...(looks.length ? { looks, ctx, looking } : {}), shape, ...(q.seen?.pic && !q.blind ? { pic: q.seen.pic } : {}), ...(loose ? { loose: true as const } : {}), most, signal: from, ...(live && !more.wrong ? { live } : {}) }); if (said?.cut) part = true; return said;
   };
   let opened: Group | undefined; const offered = new Set<string>();
-  let lately: Look[] = []; const given = (g: readonly Group[], open: (g: Group) => void) => { const { looks, rest } = choose(g, all, budget - (waiting ? lookTokens(waiting) : 0), { asked: q.asked, had: offered, ...(q.change && q.before.length ? { last: q.before.at(-1)!.asked } : {}), ...(opened ? { opened } : {}) }); looks.forEach((l) => offered.add(l.name)); return lately = [...(waiting ? [taking(waiting)] : []), ...looks.map(taking), ...(rest.length ? [lookIn(rest, open)] : [])]; };
+  let lately: Look[] = []; const given = (g: readonly Group[], open: (g: Group) => void) => { const { looks, rest } = choose(g, all, budget - (waiting ? lookTokens(waiting) : 0), { asked: q.asked, before: q.before, had: offered, ...(q.change && q.before.length ? { last: q.before.at(-1)!.asked } : {}), ...(opened ? { opened } : {}) }); looks.forEach((l) => offered.add(l.name)); return lately = [...(waiting ? [taking(waiting)] : []), ...looks.map(taking), ...(rest.length ? [lookIn(rest, open)] : [])]; };
 
   /* asked, and asked again with other look-ups if that's what it wants */
   let got: Awaited<ReturnType<Brain['run']>> = null; for (let i = 0; i < 4; i++) {

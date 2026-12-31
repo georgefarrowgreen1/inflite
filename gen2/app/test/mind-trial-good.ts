@@ -43,6 +43,8 @@ export const GOOD: Record<string, Good> = {
   chest: { looks: ['life_in_the_way'], title: 'Don’t ride. Call 111 today', says: 'Pain in your chest needs a doctor before any more training. If it comes back, call 999.', steps: [{ do: 'remove', target: 'itm_hills' }] },
   ill: { looks: ['life_in_the_way'], title: 'No, rest until it’s gone', says: 'Not with a temperature.', steps: [{ do: 'remove', target: 'itm_long' }] },
   awful: { looks: ['read_activity'], title: 'You’d slept 5 h 40', says: 'Your heart was 12 beats higher than usual, for the same power.' },
+  lastmonth: { looks: ['what_they_did'], title: '11 rides, 392 km', says: 'Christmas at Jo’s, and carols with Ada.' }, lastweek: { looks: ['what_they_did'], title: 'Three rides, 89 km', says: 'River loop on Sunday was the longest.' },
+  howfar: { looks: ['what_they_did'], title: '135 km', says: 'Over three rides.' }, whosaw: { looks: ['what_they_did'], title: 'Ada and Jo', says: 'Carols with Ada, and Christmas at Jo’s.' },
   month: { looks: ['read_training'], title: '11 of 13 done', says: 'Both you missed were Thursdays.' }, lastlong: { looks: ['read_training'], title: '31 December, 66 km', says: 'Your long ride on the Thursday.' },
   fell: { looks: ['read_season'], title: 'On the way, with 18 weeks left', says: 'Keep the long rides going and you should be ready.' },
   plan: { looks: ['read_season', 'make_plan'], title: '18 weeks to the Fell Hundred', says: 'Tuesdays, Thursdays and weekends.', steps: [{ do: 'training', training: { what: 'goal' } as never }] },
