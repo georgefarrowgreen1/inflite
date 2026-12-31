@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, DayNote, Empty, FileButton, Label, Line, Person, Rows, Select, Sheet, Stack, Text, Title, type MenuItem } from '@inflite/ui';
 import { me, online, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
-import { AddButton } from '../parts/add.tsx';
+import { AddButton, AddSheet } from '../parts/add.tsx';
 import { Glance, Timeline, Moments, useDays, type Glancing } from '../parts/days.tsx';
 import { ahead, isToDo, nextOf, over } from '../parts/days.ts';
 import { faceOf } from '../parts/faces.ts';
@@ -29,14 +29,15 @@ export default function OneSpace({ params, query }: ScreenProps) {
   return <>{!s && <Title title="Space" end=<Me /> />}<Ready of={all} what="This space">{({ spaces }) => !s || s.kind === 'private' ? <Gone what="This space" href="/library" back="Go to Library" /> : <One key={s.id} of={s} all={spaces} query={query} />}</Ready></>;
 }
 function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<string, string> }) {
-  const who = me.value!, { today } = useNow(), show = (Object.keys(SHOW) as Show[]).find((x) => x === query.show) ?? 'all', may = s.role !== 'view', day = isDay(query.day ?? '') ? query.day! : today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null), to = (x: Show) => `/space/${s.id}${x === 'all' ? '' : `?show=${x}`}`, dayHref = (d: string) => `${to('calendar')}${d === today ? '' : `&day=${d}`}`;
+  const who = me.value!, { today } = useNow(), show = (Object.keys(SHOW) as Show[]).find((x) => x === query.show) ?? 'all', may = s.role !== 'view', day = isDay(query.day ?? '') ? query.day! : today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null), [adding, add] = useState(false), to = (x: Show) => `/space/${s.id}${x === 'all' ? '' : `?show=${x}`}`, dayHref = (d: string) => `${to('calendar')}${d === today ? '' : `&day=${d}`}`;
   const next = useNext(s.id, day); useBeside(next.href, next.still, 'clock');
-  const sections: MenuItem[] = (Object.keys(SHOW) as Show[]).map((x) => ({ label: SHOW[x], href: to(x), on: x === show })), title = (detail: string) => <Title title={s.name} detail={detail} sections={sections} slim={show === 'calendar' && reading ? dayName(reading, today) : undefined} end={<>{may && <AddButton over={{ space: s.id, day }} />}<Me /></>} />;
+  const sections: MenuItem[] = (Object.keys(SHOW) as Show[]).map((x) => ({ label: SHOW[x], href: to(x), on: x === show })), title = (detail: string) => <Title title={s.name} detail={detail} sections={sections} slim={show === 'calendar' && reading ? dayName(reading, today) : undefined} end={<>{may && <AddButton onOpen={() => add(true)} />}<Me /></>} />;
   const looks = !may && <Banner>{`You can look at what’s in ${s.name}, but not change it.`}</Banner>;
+  const sheet = adding && <AddSheet over={{ space: s.id, day }} onClose={() => add(false)} />;
   if (show === 'calendar') return <><Timeline key={`${day} ${again.value}`} focus={day} space={s.id} within={s.name} onReading={setReading} head={<>{title(`Calendar from ${/^[TY]o|^Ye/.test(dayName(day, today)) ? dayName(day, today).toLowerCase() : dayName(day, today)}`)}<Stack gap={3}><Line><Button onClick={() => look('week')}>Week</Button><Button onClick={() => look('month')}>Month</Button>{day !== today && <Button href={dayHref(today)}>Today</Button>}</Line>{looks}</Stack></>}
-    none={() => <Empty title={day === today ? 'Nothing here today' : 'Nothing here that day'}>{may ? 'What anyone adds to this space shows here, and in everyone’s day.' : 'What’s added to this space shows here, and in your day.'}</Empty>} />{glance && <Glance by={glance} day={day} space={s.id} hrefOf={dayHref} onClose={() => look(null)} />}</>;
+    none={() => <Empty title={day === today ? 'Nothing here today' : 'Nothing here that day'}>{may ? 'What anyone adds to this space shows here, and in everyone’s day.' : 'What’s added to this space shows here, and in your day.'}</Empty>} />{glance && <Glance by={glance} day={day} space={s.id} hrefOf={dayHref} onClose={() => look(null)} />}{sheet}</>;
   return <>{title(show === 'all' ? whoIsIn(s, who.account) : SHOW[show])}<Stack>{show !== 'people' && looks}
-    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}{show === 'all' && <Outings of={s} />}{show === 'people' && <Tell of={s} />}</Stack></>;
+    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}{show === 'all' && <Outings of={s} />}{show === 'people' && <Tell of={s} />}</Stack>{sheet}</>;
 }
 /** What people here have shared of their rides and runs. Most households never have one, so it's its own part and says nothing until it's needed, or if Fitness can't be asked. */
 function Outings({ of: s }: { of: Shared }) {
