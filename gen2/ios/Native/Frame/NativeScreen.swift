@@ -29,6 +29,13 @@ struct NativeScreen: View {
   private var covers: Bool { native.isOn && !isTroubled && whole != native.path && !isMute && (native.paper != nil || native.isComing) }
   /// The web page is see-through, so the lake and its frost are behind it as they are behind the app’s own.
   private var isUnder: Bool { native.isOn && native.isClear && !isTroubled }
+  /// How long the page has to speak, in seconds.
+  private static var patience: UInt64 {
+    #if DEBUG
+      if Pretend.isAwaited { return 300 }
+    #endif
+    return 12
+  }
   private enum Word { case said, away, awaited }
   /// Whether the page has yet to speak, with somebody here to notice.
   private var word: Word { web.state != .up || native.hasSpoken ? .said : phase == .active ? .awaited : .away }
@@ -88,6 +95,8 @@ struct NativeScreen: View {
       // (a field in the one that’s going keeps the keyboard up otherwise)
       Screen.window?.endEditing(true)
     }
+    // (what’s pressed there first is what asks for a passkey, which it’s ready for by then)
+    .onChange(of: wayIn != nil, initial: true) { _, now in if now { web.attend() } }
     .onChange(of: native.path) { _, now in if Stage.shared.whole != nil, Stage.shared.whole != now { Stage.shared.whole = nil } }
     .onChange(of: native.papers.isEmpty) { _, none in
       if none, native.whose == nil {
@@ -105,7 +114,7 @@ struct NativeScreen: View {
     .task(id: word) {
       if word == .said, isMute { isMute = false }
       guard word == .awaited, !isMute else { return }
-      try? await Task.sleep(nanoseconds: 12_000_000_000)
+      try? await Task.sleep(nanoseconds: Self.patience * 1_000_000_000)
       if !Task.isCancelled { isMute = true }
     }
     .task(id: web.state == .up) {

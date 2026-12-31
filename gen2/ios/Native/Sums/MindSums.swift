@@ -219,6 +219,36 @@ struct MindArc: Equatable {
     return zip(kept, xs).map { Place(key: $0.key, hour: hour(x: $1)) } + pins.filter { $0.kind == .was }.map { Place(key: $0.key, hour: held($0.at)) }
   }
 
+  /// Where words that belong to part of the day go, over the line and clear of every pin and its time: near where they’d be with nothing there, then further along that part, then higher, and with no room there, a little either side of it.
+  func words(from: Double, to: Double, size: (wide: Double, tall: Double), pins: [MindPin], room: Double = 72) -> (x: Double, y: Double) {
+    let a = held(min(from, to)), b = held(max(from, to)), hours = Dictionary(places(pins).map { ($0.key, $0.hour) }, uniquingKeysWith: { one, _ in one })
+    let taken: [(left: Double, right: Double, top: Double, foot: Double)] = pins.flatMap { pin -> [(left: Double, right: Double, top: Double, foot: Double)] in
+      guard let hour = hours[pin.key] else { return [] }
+      let half: Double = pin.isLit ? 25 : 18, across = x(hour), down = y(hour) - (pin.kind == .found ? 14 : 0)
+      let disc = (left: across - half, right: across + half, top: down - half, foot: down + half)
+      return pin.kind == .found ? [disc, (left: across - 28, right: across + 28, top: down - 46, foot: down)] : [disc]
+    }
+    func spot(_ hour: Double, _ up: Double) -> (x: Double, y: Double) {
+      let half = size.wide / 2
+      return (min(max(half, wide - half), max(half, x(hour) + 8)), max(size.tall / 2 - room, y(hour) - up))
+    }
+    func isClear(_ at: (x: Double, y: Double)) -> Bool {
+      let left = at.x - size.wide / 2, right = at.x + size.wide / 2, top = at.y - size.tall / 2, foot = at.y + size.tall / 2
+      return !taken.contains { $0.left < right && $0.right > left && $0.top < foot && $0.foot > top }
+    }
+    let usual = a + (b - a) * 0.38, inside = [0.38, 0.5, 0.26, 0.62, 0.14, 0.74, 0.02, 0.86, 1].map { a + (b - a) * $0 }
+    let beside = [0.75, 1.5, 2.25, 3, 4].flatMap { [b + $0, a - $0] }
+    for hours in [inside, beside] {
+      for up in [28.0, 40, 54, 70] {
+        for hour in hours {
+          let at = spot(hour, up)
+          if isClear(at) { return at }
+        }
+      }
+    }
+    return spot(usual, 28)
+  }
+
   /// Where a pin that moves sets out from: its own ring, or where the last picture had it.
   static func from(_ pin: MindPin, among pins: [MindPin], last: [String: Double]) -> Double {
     if let had = last[pin.key] { return had }

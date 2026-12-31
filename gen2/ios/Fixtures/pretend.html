@@ -56,6 +56,8 @@
     await says();
     await ask('native.keep', { paper: paper('/week'), till: new Date(Date.now() + 6 * 3600e3).toISOString() });
   };
-  if (how !== 'mute') setTimeout(begins, how === 'late' ? 9000 : 0);
+  // (a late one speaks once the test says to, however long it took to get there)
+  let begun = false; window.pretendSpeaks = () => { if (!begun && how === 'late') { begun = true; begins(); } return true; };
+  if (how === '') setTimeout(begins, 0);
 })();
 </script></body></html>

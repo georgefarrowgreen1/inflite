@@ -39,7 +39,8 @@ struct KeptScroll<Top: View, Inside: View>: View {
           .padding(.trailing, end)
           .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           .offset(y: -PageTop.tall)
-          .accessibilitySortPriority(1)
+          // (as the corner’s buttons are, OwnPages: read last once something’s behind it, or that’s what a finger finds)
+          .accessibilitySortPriority(offset < 6 ? 0 : -1)
       }
     }
     .onChange(of: shows, initial: true) { _, _ in tell() }
@@ -70,6 +71,7 @@ struct KeptScroll<Top: View, Inside: View>: View {
   private func tell() {
     guard shows else { return }
     stage.isAtTop = offset < 6
+    if stage.over != (offset >= 6) { stage.over = offset >= 6 }
     if stage.veil != 0 { stage.veil = 0 }
     if stage.sheetUp { stage.sheetUp = false }
   }
