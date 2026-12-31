@@ -151,8 +151,9 @@ import XCTest
     var under: [String] = []
     for n in 0..<6 {
       for its in ["Mail", "Money", "Files", "Notes", "Lists", "Trips", "Today", "People", "Ask"] {
-        let one = app.buttons[its].firstMatch
-        if one.exists, !one.isHittable { under.append("\(its) at \(n)") }
+        // (a page’s own parts can have the same names, and be off the screen: one of them has to be found)
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", its)).allElementsBoundByIndex.filter { $0.exists }
+        if !all.contains(where: { $0.isHittable }) { under.append("\(its) at \(n): \(all.map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))×\(Int($0.frame.height))" })") }
       }
       app.swipeUp(velocity: .slow)
     }
@@ -235,7 +236,7 @@ import XCTest
     // (up from under the menu)
     for _ in 0..<4 where its.frame.maxY > app.frame.height - 160 { app.swipeUp(velocity: .slow) }
     its.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-    XCTAssertTrue(says("press", " off"), told)
+    XCTAssertTrue(says("press", " off"), "\(told), \(its.label) at \(its.frame) is \(its.value ?? "nothing"), found there: \(its.isHittable)")
   }
 
   /// Turned on its side and back, on the page with the most on it.
