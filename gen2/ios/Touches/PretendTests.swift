@@ -4,6 +4,8 @@ import XCTest
 /// (`-IFPretend 1`, Fixtures/pretend.html), which says what it’s heard on every page. Nothing here uses a connection.
 @MainActor final class PretendTests: XCTestCase {
   private var app = XCUIApplication()
+  /// As long as a page may take to be there: on a Mac that’s only just started, iOS takes most of a minute over each of the first few. It’s only waited for when it isn’t.
+  private static let long: TimeInterval = 150
 
   override func setUp() async throws {
     continueAfterFailure = false
@@ -22,28 +24,28 @@ import XCTest
     sees("Days to come")
     XCTAssertTrue(words("Heard nothing").exists, "the page had spoken already, so this proves nothing")
     tells("speaks")
-    sees("Heard press mark, then go /week", within: 40)
+    sees("Heard press mark, then go /week", within: Self.long)
   }
 
   func testAPageThatNeverSpeaksIsShownItself() {
     opensOnce()
     opens("mute")
     sees("Mark it")
-    XCTAssertTrue(app.webViews.staticTexts["The page itself"].waitForExistence(timeout: 30), "what was kept of Today is still in the way")
+    XCTAssertTrue(app.webViews.staticTexts["The page itself"].waitForExistence(timeout: Self.long), "what was kept of Today is still in the way")
   }
 
   func testNoConnectionAndThenOne() {
     opens(isNew: true, more: ["-IFPretendOffline", "1"])
     sees("No connection")
     tells("returns")
-    sees("Today, pretending", within: 40)
+    sees("Today, pretending", within: Self.long)
   }
 
   // MARK: - After it has
 
   func testThePageEndsThreeDeepAndBackStillGoesWhereItDid() {
     opens(isNew: true)
-    sees("Today, pretending")
+    sees("Today, pretending", within: Self.long)
     app.buttons["Library"].tap()
     sees("Things kept")
     press("Go further in")
@@ -52,7 +54,7 @@ import XCTest
     sees("Heard go /library, then go /item/itm_1, then go /item/itm_2")
     tells("ends")
     // (a new one, which has heard nothing and has nowhere behind it)
-    sees("Heard nothing", within: 40)
+    sees("Heard nothing", within: Self.long)
     sees("The second thing")
     back.tap()
     sees("The first thing")
@@ -79,16 +81,16 @@ import XCTest
     RunLoop.current.run(until: Date().addingTimeInterval(4))
     XCTAssertTrue(words("Days to come").exists, "it’s gone back to the page they left")
     tells("speaks")
-    sees("Heard go /week", within: 40)
+    sees("Heard go /week", within: Self.long)
   }
 
   func testALinkFollowedAsThePageEndsIsOpened() {
     opens(isNew: true)
-    sees("Today, pretending")
+    sees("Today, pretending", within: Self.long)
     tells("deafens")
     tells("links")
     tells("ends")
-    sees("Days to come", within: 40)
+    sees("Days to come", within: Self.long)
     RunLoop.current.run(until: Date().addingTimeInterval(3.5))
     sees("Days to come")
     // (it was opened there, and not told to go)
@@ -98,7 +100,7 @@ import XCTest
   func testASheetTheAppCanNotDrawIsShownOnThePage() {
     opens(isNew: true)
     press("Open a sheet")
-    XCTAssertTrue(app.webViews.staticTexts["The sheet itself"].waitForExistence(timeout: 40), "nothing showed")
+    XCTAssertTrue(app.webViews.staticTexts["The sheet itself"].waitForExistence(timeout: Self.long), "nothing showed")
     app.webViews.buttons["Shut it"].tap()
     sees("Heard press sheet")
   }
@@ -115,7 +117,7 @@ import XCTest
 
   func testItOpensWhereTheyWere() {
     opens(isNew: true)
-    sees("Today, pretending", within: 40)
+    sees("Today, pretending", within: Self.long)
     app.buttons["Library"].tap()
     sees("Things kept")
     press("Go further in")
@@ -124,14 +126,14 @@ import XCTest
     RunLoop.current.run(until: Date().addingTimeInterval(3))
     app.terminate()
     opens()
-    sees("The first thing", within: 40)
-    sees("Heard nothing")
+    sees("The first thing", within: Self.long)
+    sees("Heard nothing", within: Self.long)
     back.tap()
     sees("Things kept")
     // (only once: an opening that comes to nothing isn’t tried again)
     app.terminate()
     opens()
-    sees("Today, pretending", within: 40)
+    sees("Today, pretending", within: Self.long)
   }
 
   // MARK: -
@@ -146,7 +148,7 @@ import XCTest
   private func opensOnce() {
     opens(isNew: true)
     // (nothing’s kept to open on, so it’s as long as the page takes to be there, which on a Mac with others at work is a while)
-    sees("Today, pretending", within: 40)
+    sees("Today, pretending", within: Self.long)
     sees("Heard nothing")
     RunLoop.current.run(until: Date().addingTimeInterval(3))
     app.terminate()
@@ -177,7 +179,7 @@ import XCTest
   private var isThere: [String] {
     guard let all = try? app.snapshot() else { return ["nothing"] }
     var found: [String] = [], next: [XCUIElementSnapshot] = [all]
-    while !next.isEmpty, found.count < 16 {
+    while !next.isEmpty, found.count < 40 {
       let one = next.removeFirst()
       if !one.label.isEmpty { found.append(one.label) }
       next.append(contentsOf: one.children)
@@ -186,7 +188,7 @@ import XCTest
   }
   private func press(_ text: String, line: UInt = #line) {
     let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    XCTAssertTrue(its.waitForExistence(timeout: 40), "nothing to press called “\(text)”, but \(isThere)", line: line)
+    XCTAssertTrue(its.waitForExistence(timeout: Self.long), "nothing to press called “\(text)”, but \(isThere)", line: line)
     its.tap()
   }
 }
