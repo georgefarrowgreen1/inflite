@@ -36,10 +36,10 @@ export type Read = <N extends RouteName>(name: N, ask: Ask<N>) => Promise<Answer
 export interface Telling { call<N extends RouteName>(name: N, ask: Ask<N>): Promise<Answer<N>>; fresh(): void; code(e: unknown): CallFailed['code'] }
 export interface Ctx {
   /** A look-up reads InFlite through this and never through data.ts, as the trial answers it from a life that's made up (./reading.ts has the real one). A route that gives bytes gives its Response */ read: Read;
-  /** what's been found so far this time, by any look-up */ facts?: readonly string[]; /** those of them that are how their body is, which nothing's written for somebody else from */ hidden?: ReadonlySet<string>; /** what stands in for InFlite when a change is kept, in tests */ tell?: Telling;
+  /** what's been found so far this time, by any look-up */ facts?: readonly string[]; /** those of them that only say nothing was found */ misses?: readonly string[]; /** those of them that are how their body is, which nothing's written for somebody else from */ hidden?: ReadonlySet<string>; /** what stands in for InFlite when a change is kept, in tests */ tell?: Telling;
   r: Reads | Records; signal: AbortSignal; /** what they said, and what was said before it */ asked: string; before: Turned[]; /** where they were when they asked, as a path */ on: string; /** what's waiting to be kept, which this may change */ change?: Change;
   /** what they've told it to remember */ known: string[]; /** the words read off a picture they took, and the picture's key */ seen?: { words: string; pic: string };
-  /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true }): Promise<string | null>;
+  /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true; /** a recipe's in it: its amounts are of the world */ amounts?: true; /** tokens it may take, for something long */ most?: number }): Promise<string | null>;
 }
 /** A turn of what's been said so far, for the model to have. */
 export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[]; /** from an earlier day: what they asked then is here to go on from, and nothing's shown by it */ old?: true }
@@ -51,7 +51,7 @@ export interface Brain {
   run(o: Run): Promise<{ text: string; json?: unknown; /** there wasn't room for all of what they said */ cut?: true; /** the app still has the conversation, to be gone on with, and this many tokens are in it */ held?: number } | null>;
 }
 export interface Run {
-  instructions: string; text: string; looks?: readonly Look[]; ctx?: Ctx; shape?: readonly Field[]; pic?: string; /** more freely, for writing something new */ loose?: true; /** tokens it may write */ most?: number; signal: AbortSignal; /** the conversation this is of, for the app to keep. `more`: it goes on with one, saying only this, where the app has it still; `text` is what's said where it hasn't */ talk?: { id: string; more?: { text: string; used: number } };
+  instructions: string; text: string; looks?: readonly Look[]; ctx?: Ctx; shape?: readonly Field[]; pic?: string; /** more freely, for writing something new */ loose?: true; /** something long's to be written, which is worth a longer wait */ long?: true; /** tokens it may write */ most?: number; signal: AbortSignal; /** the conversation this is of, for the app to keep. `more`: it goes on with one, saying only this, where the app has it still; `text` is what's said where it hasn't */ talk?: { id: string; more?: { text: string; used: number } };
   live?: (sofar: string) => void; /** told as each look-up starts and ends */ looking?: (l: Look, a: Args, f?: Found) => void;
 }
 /** What it says, all of it its own words. */
