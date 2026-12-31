@@ -73,7 +73,7 @@
       {
        "id": "b:more:trains",
        "label": "Trains",
-       "glyph": "route"
+       "glyph": "train"
       },
       {
        "id": "b:more:say:What to pack",

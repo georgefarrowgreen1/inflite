@@ -166,7 +166,11 @@ import Foundation
     one.calls.missed(call)
     give(one, call, nil)
   }
-  private func give(_ one: Going, _ call: String, _ text: String?) { one.waiting.removeValue(forKey: call)?.give(.success(MindCalls.told(text))) }
+  private func give(_ one: Going, _ call: String, _ text: String?) {
+    let told = MindCalls.told(text)
+    if text != nil { one.calls.came(call, told) }
+    one.waiting.removeValue(forKey: call)?.give(.success(told))
+  }
 
   // MARK: - Thinking
 
@@ -194,7 +198,11 @@ import Foundation
       // (a picture, where the model can see one. The page has put in the words that were read off it either way)
       if let image = one.ask.pic.flatMap({ Eye.shared.image($0) }), let prompt = MindMade.prompt(one.ask.text, image) {
         do { return try await say(one, plan, schema, prompt) } catch {
-          guard one.why == nil, MindMade.isBlind(error) else { throw error }
+          // (it couldn’t see after all, or it’s too long with the picture, or it won’t look at what’s in it)
+          guard one.why == nil, MindMade.isBlind(error) || MindCalls.mayGoWithout(Self.code(error)) else { throw error }
+          for next in one.waiting.values { next.give(.failure(CancellationError())) }
+          one.waiting = [:]
+          one.calls.again()
         }
       }
       return try await say(one, plan, schema, Prompt(one.ask.text))

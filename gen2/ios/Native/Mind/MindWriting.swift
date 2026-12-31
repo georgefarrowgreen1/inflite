@@ -81,6 +81,9 @@ struct MindDraftView: View {
         Spacer(minLength: 0)
         MindPen(label: "Change the words", isOpen: $isOpen).padding(.trailing, -10)
       }
+      if let subject = draft.subject, !subject.isEmpty {
+        Text(subject).font(.system(.headline, weight: .semibold)).foregroundStyle(Ink.main).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Subject: \(subject)")
+      }
       MindEdits(id: id, text: draft.text, font: .system(size: size), label: "Note to \(draft.to)", isOpen: $isOpen) { text in
         Text(text).font(.system(size: size)).lineSpacing(3).foregroundStyle(Ink.main).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
       }

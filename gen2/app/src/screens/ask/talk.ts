@@ -127,7 +127,7 @@ export async function keepFact(fact: string): Promise<Partial<Turn>> { const why
 
 /* ---- plans ---- */
 const LATE = 'The time for part of this has gone. Change that part, or leave it out.';
-const CHANGED = 'Something in it has changed since this was suggested. Ask again.';
+const CHANGED = 'Something in it has changed since this was suggested. Ask again.', ALREADY = 'That’s how it is already, so there’s nothing to do.', UNSURE = 'InFlite couldn’t be reached, so it may or may not have been done. Look at your day before you try again.';
 /** Puts a plan forward. InFlite keeps it, so it can be approved from any device; with no connection it waits here. */
 export async function offer(o: { title: string; steps: Step[]; notes: string[]; on?: string; asked: string; off?: string[]; from?: Item[]; made?: number }): Promise<Offer> {
   const base = { title: o.title, steps: o.steps, notes: o.notes, made: o.made ?? Date.now(), off: (o.off ?? []).filter((id) => o.steps.some((s) => s.id === id)), state: 'open' as const, asked: o.asked, ...(o.on ? { on: o.on } : {}), ...(o.from ? { from: o.from } : {}) }; if (online.peek() && !o.steps.some((s) => s.do === 'restore')) try { const { plan } = await call('plans.make', { body: { title: o.title, asked: o.asked, steps: o.steps as Plan['steps'] } }); return { ...base, id: plan.id, ...(plan.mark ? { mark: plan.mark } : {}), here: false }; } catch (e) { if (failed(e).code !== 'offline') throw e; } return { ...base, id: newId('key'), here: true };
@@ -150,7 +150,7 @@ export async function doOffer(turn: string): Promise<void> {
     const left = await without(o, steps), was = o; o = o.here ? { ...o, ...left, off: [] } : await offer({ ...o, ...left }); if (!was.here) await call('plans.dismiss', { params: { id: was.id } }).catch(() => {});
     steps = o.steps; patch(turn, { offer: { ...o, state: left.notes.length ? 'open' : 'busy' } }); if (left.notes.length) return;
   } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
-  if (o.here) try { const now = new Map((await items.all()).map((x) => [x.id, x])), left = caughtUp(steps, o.from ?? [], (id) => now.get(id)); if (!left) throw new CallFailed('cannot', CHANGED); if (!left.length) throw new CallFailed('cannot', 'That’s how it is already, so there’s nothing to do.'); steps = left;
+  if (o.here) try { const now = new Map((await items.all()).map((x) => [x.id, x])), left = caughtUp(steps, o.from ?? [], (id) => now.get(id)); if (!left) throw new CallFailed('cannot', CHANGED); if (!left.length) throw new CallFailed('cannot', ALREADY); steps = left;
     // (from the Bin first, as that needs InFlite itself: with none of it back, nothing else is done either. If somebody else has put all of it back, that part is done)
     const backs = steps.filter((s) => s.do === 'restore'), back = backs.length ? await putBack(backs) : null; if (back) { if (!back.done.length && back.left.length) throw new CallFailed('cannot', [...back.left, ...back.was].join(' ')); steps = steps.flatMap((s) => s.do === 'restore' ? back.done.filter((x) => x.id === s.id) : [s]); if (back.left.length) patch(turn, { wrong: back.left.join(' ') }); if (back.was.length) patch(turn, { foot: back.was.join(' ') }); if (!steps.length) { patchOffer(turn, { state: 'gone' }); return; } }
     const changes = doHere(steps); await keepDrafts(o.id, steps.filter((s) => s.do === 'draft').map((s) => ({ id: s.id, draft: s.draft }))); patchOffer(turn, { state: 'done', changes, steps }); return; } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
@@ -163,22 +163,32 @@ export async function undoOffer(turn: string): Promise<boolean> {
 /* ---- Ask's mind (./mind/mind.ts) ---- */
 /** What it was asked, for what's kept on this device. What it answered comes from their records, so that never is. */
 export function noted(id: string, asked: string): void { if (!asked || talk.peek().turns.some((t) => t.id === id)) return; const t = talk.peek(); talk.value = { ...t, turns: [...t.turns, { id, asked, at: Date.now(), model: true, before: true }] }; void save(); }
+/** Whether InFlite did a plan that no answer came back about: it may have, and only the answer been lost. Null: that can't be asked just now either. */
+async function cameOf(o: Offer): Promise<Plan | 'no' | null> { if (o.here) return 'no'; try { const plan = (await call('plans.list', {})).plans.find((p) => p.id === o.id); return plan && plan.state !== 'undone' && plan.results.some((x) => x.ok) ? plan : 'no'; } catch { return null; } }
+/** `undone`: it was done and put back, so what it made is in the Bin by its own name. `rest`: some of it was done, and couldn't be put back. */
+export type Done = { plan?: string; undo: () => Promise<boolean> } | { wrong: string; undone?: true; rest?: { plan?: string; undo: () => Promise<boolean> } };
 /** Does what it put forward, once that's been kept: a plan like any other, so InFlite checks it, writes it down and can put it back. All of it, or none.
  *  `made`: when it was put forward, and `from`: what it was written from. It's called by what it does, as every plan is, and never by a model's words for it. */
-export async function doNow(id: string, o: { steps: Step[]; notes: string[]; on?: string; asked: string; made?: number; from?: Item[] }): Promise<{ plan?: string; undo: () => Promise<boolean> } | { wrong: string }> {
+export async function doNow(id: string, o: { steps: Step[]; notes: string[]; on?: string; asked: string; made?: number; from?: Item[] }): Promise<Done> {
   const its = () => talk.peek().turns.find((t) => t.id === id), back = (t: Turn) => { if (!its()) talk.value = { ...talk.peek(), turns: [...talk.peek().turns, t] }; }; back({ id, asked: o.asked, at: Date.now(), model: true, before: true });
+  /** InFlite's own word for what became of it. True: it was done. */
+  const known = async (x: Offer): Promise<boolean | null> => { const plan = await cameOf(x); if (!plan) return null; if (plan === 'no') return false; patchOffer(id, { state: 'done', plan, steps: x.steps.filter((s) => plan.results.some((r) => r.step === s.id && r.ok)) }); return true; };
   try {
-    const was = its()?.offer; if (!(was?.state === 'open' && was.steps === o.steps)) {
+    const was = its()?.offer, from = o.from ?? was?.from; let sure: boolean | null = false; if (was?.state === 'open' && lost.has(was.id)) { sure = await known(was); if (sure === null) return { wrong: UNSURE }; lost.delete(was.id); }
+    if (!sure && !(was?.state === 'open' && was.steps === o.steps)) {
       // (looked at before there's any plan of it: one that's too late, or is of something that isn't as it was, was never asked for)
-      const made = o.made ?? Date.now(), clock = nowHere(); if (o.steps.some((s) => gone(s, made, clock))) return { wrong: LATE }; const all = new Map((await items.all()).map((x) => [x.id, x])), get = (x: string) => all.get(x); if (o.from && !caughtUp(o.steps, o.from, get)) return { wrong: CHANGED };
-      // (what was looked at just now is what may go, and nothing newer: InFlite refuses one that says another version)
-      if (was?.state === 'open') await drop(id); const about = new Set(o.steps.map((s) => s.target)), steps = o.from ? versioned(o.steps, get, true) : o.steps, next = await offer({ ...o, steps, title: nameFor(steps, o.on, clock), made, from: o.from ?? [...all.values()].filter((x) => about.has(x.id)) }); patch(id, { offer: next, wrong: undefined });
+      const made = o.made ?? Date.now(), clock = nowHere(); if (o.steps.some((s) => gone(s, made, clock))) return { wrong: LATE }; const all = new Map((await items.all()).map((x) => [x.id, x])), get = (x: string) => all.get(x), now = from ? caughtUp(o.steps, from, get) : o.steps; if (!now) return { wrong: CHANGED }; if (!now.length && o.steps.length) return { wrong: ALREADY };
+      // (what was looked at just now is what's changed or goes, and nothing newer: InFlite refuses one that says another version)
+      if (was?.state === 'open') await drop(id); const about = new Set(o.steps.map((s) => s.target)), steps = from ? versioned(now, get, true) : now, next = await offer({ ...o, steps, title: nameFor(steps, o.on, clock), made, from: from ?? [...all.values()].filter((x) => about.has(x.id)) }); patch(id, { offer: next, wrong: undefined });
     }
-    await doOffer(id); const done = its(), now = done?.offer; if (!done || now?.state !== 'done') { const wrong = done?.wrong; if (now?.state === 'open') await drop(id); return { wrong: wrong ?? 'That couldn’t be done just now, so nothing’s changed. Try again.' }; }
+    const asked = its()!.offer!.steps; if (!sure) await doOffer(id); if (its()?.offer?.state === 'open' && !its()!.wrong) { const open = its()!.offer!; if (await known(open) === null) { lost.add(open.id); return { wrong: UNSURE }; } }
+    const done = its(), now = done?.offer; if (!done || now?.state !== 'done') { const wrong = done?.wrong; if (now?.state === 'open') await drop(id); return { wrong: wrong ?? 'That couldn’t be done just now, so nothing’s changed. Try again.' }; }
     // (asked for long after, when what was said has been cleared away, it can still be put back)
-    const undo = () => { back(done); return undoOffer(id); }, left = now.here ? [] : o.steps.filter((s) => !now.steps.some((x) => x.id === s.id)); if (left.length) return { wrong: await undo() ? `“${left[0]!.say.replace(/\.$/, '')}” couldn’t be done, so none of it was.` : `“${left[0]!.say.replace(/\.$/, '')}” couldn’t be done. The rest was, and it’s in Changes.` };
-    return { ...(now.here ? {} : { plan: now.id }), undo };
+    const undo = () => { back(done); return undoOffer(id); }, plan = now.here ? {} : { plan: now.id }, left = now.here ? [] : asked.filter((s) => !now.steps.some((x) => x.id === s.id)), what = left.length ? `“${left[0]!.say.replace(/\.$/, '')}” couldn’t be done` : ''; if (what) return await undo() ? { wrong: `${what}, so none of it was.`, undone: true } : { wrong: `${what}. The rest was, and it’s in Changes.`, rest: { ...plan, undo } };
+    return { ...plan, undo };
   } catch (e) { return { wrong: failed(e).message }; }
 }
+/** Plans nobody could say came to anything, by their ids: they're looked up before they're done again. */
+const lost = new Set<string>();
 /** A plan that's been put right by hand: a new one takes its place. */
 export async function replace(turn: string, steps: Step[]): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; try { const next = await offer({ ...o, ...await without(o, steps), off: [] }); if (!o.here) await call('plans.dismiss', { params: { id: o.id } }).catch(() => {}); patch(turn, { offer: next, wrong: undefined }); } catch (e) { patch(turn, { wrong: failed(e).message }); } }

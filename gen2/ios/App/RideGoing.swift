@@ -251,3 +251,16 @@ final class RideGoing {
     return [words]
   }
 }
+
+/// What’s to be said aloud, kept while they’re talking to Ask and said in its order once they’ve finished: “Your battery’s low” is only ever said once.
+struct RideHeld {
+  private var kept: [String] = []
+  var any: Bool { !kept.isEmpty }
+  /// What’s to be said now, of this and all that’s been kept.
+  mutating func now(_ new: [String], isTalking: Bool) -> [String] {
+    kept += new
+    guard !isTalking else { return [] }
+    defer { kept = [] }
+    return kept
+  }
+}

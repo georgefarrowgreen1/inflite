@@ -25,6 +25,9 @@ import UIKit
   private let place = CLLocationManager()
   private let heights = CMAltimeter()
   private lazy var voice = AVSpeechSynthesizer()
+  private var held = RideHeld()
+  /// Until they’ve finished talking to Ask, where there’s something to be said, or the sound to be given back, after.
+  private var waits: Task<Void, Never>?
   private var asking: [CheckedContinuation<Void, Never>] = []
   private var beat: Timer?
 
@@ -310,7 +313,10 @@ import UIKit
 
   private func tell(_ one: RideGoing) { if one.ride.account == who { Web.shared.tell(.ride(now(one))) } }
 
-  private func say(_ all: [String]) {
+  private func say(_ new: [String]) {
+    // (they’re talking to Ask: saying it now would take the microphone from them. It’s said once they’ve finished, as some of it’s only ever said once)
+    let all = held.now(new, isTalking: isTalking)
+    if held.any { wait() }
     guard !all.isEmpty else { return }
     // (over their music, which is quieter for as long as it takes)
     let session = AVAudioSession.sharedInstance()
@@ -325,7 +331,21 @@ import UIKit
   }
 
   private func hush() {
-    if !voice.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    guard !voice.isSpeaking else { return }
+    // (the microphone has it now)
+    if isTalking { return wait() }
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  private var isTalking: Bool { waits != nil || Hearing.shared.state != .off }
+  /// Nothing else waits for this: the ride’s recorded all the while.
+  private func wait() {
+    guard waits == nil else { return }
+    waits = Task { @MainActor in
+      await Hearing.shared.over()
+      waits = nil
+      if held.any { say([]) } else { hush() }
+    }
   }
 
   // MARK: The lock screen

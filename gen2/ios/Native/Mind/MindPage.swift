@@ -255,13 +255,15 @@ private struct MindTells: ViewModifier {
 
   private struct Told: Equatable {
     var state: MindPart.State
+    /// It’s being kept, or put back.
+    var isKeeping: Bool
     var isWhole: Bool
     var finds: Int
   }
   private var told: Told {
     var finds = 0
     for block in mind.blocks { if case .finds(let its) = block.what { finds += its.filter { $0.going != true }.count } }
-    return Told(state: mind.state, isWhole: !mind.writing, finds: finds)
+    return Told(state: mind.state, isKeeping: mind.isKeeping, isWhole: !mind.writing, finds: finds)
   }
 
   func body(content: Content) -> some View {
@@ -278,9 +280,15 @@ private struct MindTells: ViewModifier {
   }
 
   private func say(_ was: Told, _ now: Told) {
-    if now.state == .look, was.state != .look {
+    let isOver = was.isKeeping && !now.isKeeping, isAnswer = now.isWhole && (now.state == .made || now.state == .done)
+    if isOver, let missed = mind.missed {
+      // (what’s written above it is the answer they’ve heard already)
+      AccessibilityNotification.Announcement(missed).post()
+    } else if isOver, now.state == .done {
+      AccessibilityNotification.Announcement(mind.undo == nil ? "Done" : "Done. You can undo it").post()
+    } else if now.state == .look, was.state != .look {
       if let words = mind.pill.words { AccessibilityNotification.Announcement(words).post() }
-    } else if now.isWhole, now.state == .made || now.state == .done, was.state != now.state || !was.isWhole {
+    } else if isAnswer, isOver || !was.isWhole || was.state != now.state {
       let words = [mind.figure, mind.title, mind.says].compactMap { $0 }.joined(separator: ". ")
       if !words.isEmpty { AccessibilityNotification.Announcement(words).post() }
     }

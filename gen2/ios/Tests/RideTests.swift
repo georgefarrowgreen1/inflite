@@ -421,4 +421,17 @@ final class RideTests: XCTestCase {
     m["line"] = String(repeating: "a", count: PageAsk.most)
     XCTAssertThrowsError(try PageAsk.read(m), "and only for a ride that’s beginning")
   }
+
+  // MARK: Saying it
+
+  func testWhatsSaidAloudWaitsWhileTheyTalkToAsk() {
+    var held = RideHeld()
+    XCTAssertEqual(held.now(["1 kilometre"], isTalking: false), ["1 kilometre"])
+    XCTAssertEqual(held.now(["2 kilometres"], isTalking: true), [])
+    XCTAssertEqual(held.now(["Low battery"], isTalking: true), [])
+    XCTAssertTrue(held.any)
+    XCTAssertEqual(held.now([], isTalking: false), ["2 kilometres", "Low battery"], "in the order it happened, and none of it lost")
+    XCTAssertFalse(held.any)
+    XCTAssertEqual(held.now([], isTalking: false), [])
+  }
 }

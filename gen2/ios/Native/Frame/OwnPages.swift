@@ -228,6 +228,10 @@ struct OwnPages: View {
         SoftEdge(edge: .bottom, height: Room.menu + edges.bottom + 30)
           .opacity(menu > 0 ? 1 : 0)
           .frame(maxHeight: .infinity, alignment: .bottom)
+      } else if !isOut, let mind = its?.mind, mind.state != .ready {
+        MindFade(isLake: MindSums.ground(mind, isLake: true) == .lake, high: Room.menu + edges.bottom + 44)
+          .opacity(menu > 0 ? 1 : 0)
+          .frame(maxHeight: .infinity, alignment: .bottom)
       }
       // (one that rests behind another has no buttons of its own: hidden or not, the phone still offers them to whatever reads or presses for somebody)
       // (nor has one that’s only kept, while others move)

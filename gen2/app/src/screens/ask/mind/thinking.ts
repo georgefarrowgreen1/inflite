@@ -2,25 +2,26 @@
 // was found before anyone sees it. What isn't so is asked for again once, with what was wrong, and then its sentence goes. Everything
 // comes in by its arguments, so the app, the tests and the trial all go the same way. Nothing here changes anything, or keeps anything.
 import type { Block, Find, MindPicture } from '../../../native/parts-mind.ts';
+import { hurtOf, illOf } from '../../fitness/season-words.ts';
 import { flat, type Records } from '../records.ts';
-import { GONE, LOOKING, cutTo, fieldTokens, lookTokens, tokens } from './brain.ts';
+import { GONE, LOOKING, asideOf, cutTo, fieldTokens, lookTokens, tokens } from './brain.ts';
 import { called, isOurs, private_, remade, wordsIn } from './change.ts';
 import { amiss, mended, sentences, tidied, untold } from './check.ts';
-import { CARE, careBlock, careFor } from './coach-care.ts';
+import { CARE, careBlock, careFor, unwell } from './coach-care.ts';
 import { dayIn } from './coach-reads.ts';
 import { ABOUT, LOOK_IN, choose, everyLook, likely, lookIn, waitingLook, type Group } from './looks.ts';
 import { noting } from './step-from.ts';
-import { SHAPE, draftOf, linesFor, nothingHeld, replyFrom, righted, shownSoFar, wrongIn, type Against, type Drafted } from './reply.ts';
+import { SHAPE, draftOf, linesFor, nothingHeld, replyFrom, UNDONE, righted, shownSoFar, wrongIn, type Against, type Drafted } from './reply.ts';
 import { INSTRUCTIONS, textFor, waitingSaid, writing, writingText } from './words.ts';
 import { figuresIn, wordsOf } from './figures.ts';
 import type { Args, Brain, Change, Ctx, Found, Look, Read, Reply, Run, Turned } from './types.ts';
 
 export interface Question {
-  asked: string; on: string; r: Records; brain: Brain; read: Read; /** what they've told it to remember */ known: readonly string[]; before: readonly Turned[]; /** what's waiting to be kept */ change?: Change; seen?: { words: string; pic: string }; /** the picture itself isn't here to be looked at, only the words on it */ blind?: true; signal: AbortSignal;
+  asked: string; on: string; r: Records; brain: Brain; read: Read; /** what they've told it to remember */ known: readonly string[]; before: readonly Turned[]; /** what's waiting to be kept */ change?: Change; seen?: { words: string; pic: string }; /** the picture itself isn't here to be looked at, only the words on it */ blind?: true; /** it was longer than can be asked, and this is the first of it */ part?: true; signal: AbortSignal;
   /** as much of the answer as there is, all of it checked, and what it would change */ live?(so: Reply, change?: Change): void; /** the same, as it came */ raw?(sofar: string): void; looking?: Run['looking'];
   /** what's been found so far, and what it's doing */ found?(finds: Find[], busy: string | undefined, picture?: MindPicture): void;
 }
-export interface Thought { reply?: Reply; finds: Find[]; picture?: MindPicture; change?: Change; day?: string; /** what the next question may be answered from as well */ facts?: string[]; /** it was stopped */ stopped?: true }
+export interface Thought { reply?: Reply; finds: Find[]; picture?: MindPicture; change?: Change; day?: string; /** what the next question may be answered from as well */ facts?: string[]; /** what it found of other people's words, for when no answer came of it */ letters?: Block[]; /** it was stopped */ stopped?: true }
 
 /* ---- what's put forward, joined up ---- */
 type WithId = { id?: string };
@@ -69,16 +70,17 @@ export async function think(q: Question): Promise<Thought | null> {
   const { brain, signal, r } = q, large = brain.size === 'large', instructions = INSTRUCTIONS[brain.size], shape = SHAPE[brain.size], tight = brain.room < 6000, loose = WRITES.test(q.asked), most = Math.min(Math.floor(brain.room * (tight ? .13 : .16)) + (loose ? tight ? 150 : 500 : 0), 2400);
   // (somebody who should get help now is told so, in words that are never the model's, and nothing else is thought about)
   // (unless it's of somebody else, and what they've asked for is a message about it: then it's said over what they asked for)
-  const care = careFor(q.asked, q.before.map((b) => b.asked)); if (care && !care.other) return { reply: helped(careBlock(care.say)), finds: [] }; const beside = care ? [careBlock(care.say)] : [];
+  const care = careFor(q.asked, q.before.map((b) => b.asked)); if (care && !care.other) return { reply: helped(careBlock(care.say)), finds: [] }; const beside = care ? [careBlock(care.say)] : []; const ill = care ? null : unwell(q.asked), minds = ill && (ill.is === 'ill' ? illOf(ill.what, r.clock.today, r.clock.today) : hurtOf(ill.part, ill.bad, r.clock.today, { run: true, swim: true } as never)).care, ran = new Set<string>();
   // (what the last answers were from is still so: a follow-up is about that as often as not, and hasn't to be looked up again)
-  const facts: string[] = [...new Set(q.before.flatMap((b) => b.facts ?? []))], had = new Set(facts), hidden = new Set<string>(), told: string[] = [], finds: Find[] = [], sources: Block[] = [], held = nothingHeld(); let picture: MindPicture | undefined, change = q.change, made = false, day: string | undefined, looked = false, n = 0; const busy = new Map<number, Find>(); let turn = 0;
+  // (and only on the day it was looked up: by the next, "tomorrow" is another day and the weather's another's)
+  const facts: string[] = [...new Set(q.before.flatMap((b) => b.old ? [] : b.facts ?? []))], had = new Set(facts), hidden = new Set<string>(), told: string[] = [], finds: Find[] = [], sources: Block[] = [], held = nothingHeld(); let picture: MindPicture | undefined, change = q.change, made = false, day: string | undefined, looked = false, n = 0; const busy = new Map<number, Find>(); let turn = 0;
   const tellFound = (say?: string) => q.found?.([...finds, ...busy.values()], say, made ? change?.picture ?? picture : picture);
   const ctx: Ctx = { r, signal, asked: q.asked, before: [...q.before], on: q.on, known: [...q.known], ...(q.seen ? { seen: q.seen } : {}), read: q.read, write: writer(q), get change() { return change; }, get facts() { return facts; }, hidden };
-  const against = (): Against => ({ facts: [...facts, ...q.known, ...q.before.flatMap((b) => [b.asked, ...sentences(b.said), ...(b.change ?? '').split('; ')]), ...(q.seen ? [q.seen.words] : []), ...(change ? [...waitingSaid(change), ...(change.notes ?? []), ...wordsIn(change).map((w) => w.text)] : [])].filter(Boolean), asked: q.asked, around: { clock: r.clock }, looked, held, ...(made && change ? { change } : {}) });
+  const against = (): Against => ({ said: q.before.flatMap((b) => b.old ? [] : [b.asked, ...sentences(b.said), ...(b.change ?? '').split('; ')]).filter(Boolean), facts: [...facts, ...q.known, ...(q.seen ? [q.seen.words] : []), ...(change ? [...waitingSaid(change), ...(change.notes ?? []), ...wordsIn(change).map((w) => w.text)] : [])].filter(Boolean), asked: q.asked, around: { clock: r.clock }, looked, held, ...(made && change ? { change } : {}) });
   /** Everything a look-up gives back is kept here, and numbered for the model so that it can point to where a thing came from. */
   let line: Promise<unknown> = Promise.resolve(); const taking = (l: Look): Look => ({ ...l, run(a, c) { const by = Date.now() + LOOKING - 1000; if (ONLY_READS.has(l.name) || l.name === LOOK_IN) return taken(l, a, c, by); const mine = line.then(() => taken(l, a, c, by)); line = mine.catch(() => {}); return mine; } });
   const taken = async (l: Look, a: Args, c: Ctx, by: number): Promise<Found> => {
-    const f = await inTime(() => l.run(a, c), by); if (!f) return { text: GONE, facts: [], no: GONE }; if (l.name === LOOK_IN) return f; looked = true; for (const x of [...f.facts, ...(f.change?.notes ?? []), ...(f.no ? [f.no] : [])]) { facts.push(x); if (f.private?.includes(x) || private_(x, '').length) hidden.add(x); } if (DAYS.has(l.name)) day = dayIn(typeof a.day === 'string' ? a.day : '', r.clock) ?? (l.name === 'weather' ? r.clock.today : day);
+    const f = await inTime(() => l.run(a, c), by); if (!f) return { text: GONE, facts: [], no: GONE }; if (l.name === LOOK_IN) return f; looked = true; ran.add(l.name); for (const x of [...f.facts, ...(f.change?.notes ?? []), ...(f.no ? [f.no] : [])]) { facts.push(x); if (f.private?.includes(x) || private_(x, '').length) hidden.add(x); } if (DAYS.has(l.name)) day = dayIn(typeof a.day === 'string' ? a.day : '', r.clock) ?? (l.name === 'weather' ? r.clock.today : day);
     const marks: string[] = []; for (const x of f.finds ?? []) { const had = [...held.finds].find(([, y]) => y.id === x.id && y.title === x.title); let k = had?.[0]; if (k === undefined) { k = ++n; held.finds.set(k, x); held.lines.set(k, linesFor(x, f.facts)); if (finds.length < 12) finds.push(x); } if (marks.length < 8) marks.push(`[${k}] ${cutTo(called(x.title), 44)}`); }
     for (const b of f.blocks ?? []) { if (sources.some((x) => x.id === b.id)) continue; const k = ++n; sources.push(b); held.blocks.set(k, b); marks.push(`[${k}] ${b.b === 'source' ? `what ${cutTo(called(b.who), 30)} wrote${b.when ? ` ${b.when.toLowerCase()}` : ''}` : `the ${b.b === 'keys' ? 'key' : b.b}`}, to show whole`); }
     if (f.picture) picture = f.picture; if (f.change) { const its = await noting(f.change, r); change = change && !same(change, its) ? await noting(await joined(change, its, c), r) : its; made = true; }
@@ -88,11 +90,11 @@ export async function think(q: Question): Promise<Thought | null> {
 
   /* which look-ups it has */
   const all = await everyLook(), first = likely({ asked: q.asked, on: q.on, before: q.before, ...(q.change ? { change: q.change } : {}), ...(q.seen ? { seen: q.seen } : {}) }); let groups = first.groups; if (!first.sure && !large && !loose) { const g = await sorted(q); if (signal.aborted) return { finds, stopped: true }; if (g) groups = [g, ...groups.filter((x) => x !== g)]; }
-  const waiting = q.change ? await waitingLook() : null, budget = Math.floor(brain.room * (tight ? .23 : .3)), fixed = tokens(instructions) + shape.reduce((k, f) => k + fieldTokens(f), 0) + most;
+  const waiting = q.change ? await waitingLook() : null, /* (something long they've pasted takes its room from the look-ups: there's always one of them, and a way to the rest) */ budget = Math.floor(brain.room * (tight ? .23 : .3)) - Math.max(0, tokens(q.asked) - 180), fixed = tokens(instructions) + shape.reduce((k, f) => k + fieldTokens(f), 0) + most;
   const live = q.live || q.raw ? (s: string) => { q.raw?.(s); if (!q.live || signal.aborted) return; const so = shownSoFar(s, against()); if (so) q.live(beside.length ? { ...so, blocks: [...beside, ...so.blocks] } : so, made ? change : undefined); } : undefined;
-  const run = async (looks: Look[], more: { wrong?: { said: string; why: readonly string[] } } = {}, from = signal) => {
-    const room = Math.max(900, (brain.room - fixed - looks.reduce((k, l) => k + lookTokens(l), 0) - (looks.length ? Math.min(brain.room * .28, 2400) : 0)) * 3.3), found = told.length ? told.slice(-6).map((t) => cutTo(t, Math.floor(room * .55 / Math.min(6, told.length)))) : undefined;
-    return brain.run({ instructions, text: textFor({ asked: q.asked, clock: r.clock, on: q.on, known: q.known, before: q.before, ...(change ? { change } : {}), ...(q.seen ? { seen: q.seen } : {}), ...(r.home ? { home: r.home.label } : {}), ...(found ? { found } : {}), ...more, most: room }), ...(looks.length ? { looks, ctx, looking } : {}), shape, ...(q.seen?.pic && !q.blind ? { pic: q.seen.pic } : {}), ...(loose ? { loose: true as const } : {}), most, signal: from, ...(live && !more.wrong ? { live } : {}) });
+  let part = !!q.part; const run = async (looks: Look[], more: { wrong?: { said: string; why: readonly string[] } } = {}, from = signal) => {
+    const room = Math.max(900, (brain.room - fixed - looks.reduce((k, l) => k + lookTokens(l), 0) - asideOf(brain.room, looks.length)) * 3.3), found = told.length ? told.slice(-6).map((t) => cutTo(t, Math.floor(room * .55 / Math.min(6, told.length)))) : undefined;
+    const said = await brain.run({ instructions, text: textFor({ asked: q.asked, clock: r.clock, on: q.on, known: q.known, before: q.before, ...(change ? { change } : {}), ...(q.seen ? { seen: q.seen } : {}), ...(r.home ? { home: r.home.label } : {}), ...(found ? { found } : {}), ...more, most: room }), ...(looks.length ? { looks, ctx, looking } : {}), shape, ...(q.seen?.pic && !q.blind ? { pic: q.seen.pic } : {}), ...(loose ? { loose: true as const } : {}), most, signal: from, ...(live && !more.wrong ? { live } : {}) }); if (said?.cut) part = true; return said;
   };
   let opened: Group | undefined; const offered = new Set<string>();
   let lately: Look[] = []; const given = (g: readonly Group[], open: (g: Group) => void) => { const { looks, rest } = choose(g, all, budget - (waiting ? lookTokens(waiting) : 0), { asked: q.asked, had: offered, ...(q.change && q.before.length ? { last: q.before.at(-1)!.asked } : {}), ...(opened ? { opened } : {}) }); looks.forEach((l) => offered.add(l.name)); return lately = [...(waiting ? [taking(waiting)] : []), ...looks.map(taking), ...(rest.length ? [lookIn(rest, open)] : [])]; };
@@ -106,24 +108,29 @@ export async function think(q: Question): Promise<Thought | null> {
   if (!got && told.length) got = await run([]).catch(() => null); if (signal.aborted) return { finds, stopped: true };
   const urgent = sources.find((b) => b.id === CARE); if (urgent) return { reply: helped(urgent), finds: [] };
   // (asked something back about what's waiting, "which Ben?", it's still waiting: it stays on the page, with its button)
-  const asksBack = (d: Drafted) => !!q.change && d.laid.every((l) => l.block.b === 'words') && /\?$/.test((d.says || d.title).trim()), out = (d: Drafted): Thought => { const own = made ? change : asksBack(d) ? q.change : undefined, reply = replyFrom(remembered(d, q), { ...(own ? { change: own } : {}), held, sources }), short = facts.length > had.size || !had.size ? useful(facts, reply, hidden) : [...had], pic = own?.picture ?? picture ?? (q.seen?.pic ? { p: 'photo' as const, pic: q.seen.pic, says: 'The picture you took' } : undefined), on = own?.day ?? day; return { reply: beside.length ? { ...reply, blocks: [...beside, ...reply.blocks] } : reply, finds, ...(short.length ? { facts: short } : {}), ...(pic ? { picture: pic } : {}), ...(own ? { change: own } : {}), ...(on ? { day: on } : {}) }; };
-  let draft = got && draftOf(got.json, held, got.text); if (!draft) return null;
+  const asksBack = (d: Drafted) => !!q.change && d.laid.every((l) => l.block.b === 'words') && /\?$/.test((d.says || d.title).trim()), out = (d: Drafted): Thought => { const own = made ? change : asksBack(d) ? q.change : undefined, reply = replyFrom(remembered(d, q), { ...(own ? { change: own } : {}), held, sources }), short = facts.length > had.size || !had.size ? useful(facts, reply, hidden) : [...had], pic = own?.picture ?? picture ?? (q.seen?.pic ? { p: 'photo' as const, pic: q.seen.pic, says: 'The picture you took' } : undefined), on = own?.day ?? day;
+    // (what InFlite says of being ill or hurt is said whenever they ask about training with it, whether or not the look-up that says it was used)
+    const after: Block[] = minds && !ran.has('life_in_the_way') && !JSON.stringify(reply).includes(minds.slice(0, 40)) ? [{ id: 'care-after', b: 'words', text: minds, quiet: true }] : []; if (part) after.push({ id: 'part', b: 'words', text: 'That was long, so only part of it was read. Ask about the rest by itself.', quiet: true }); return { reply: beside.length || after.length ? { ...reply, blocks: [...beside, ...reply.blocks, ...after] } : reply, finds, ...(short.length ? { facts: short } : {}), ...(pic ? { picture: pic } : {}), ...(own ? { change: own } : {}), ...(on ? { day: on } : {}) }; };
+  // (no answer came of it. What was found is still theirs to see: ./mind.ts)
+  const none = (): Thought => ({ finds, ...(sources.length ? { letters: sources.filter((b) => b.b === 'source').slice(0, 3) } : {}), ...(picture && !made ? { picture } : {}) }); let draft = got && draftOf(got.json, held, got.text); if (!draft) return none();
 
   /* held against what was found */
   const why = wrongIn(draft, against()); if (!why.length) return out(draft);
   // (what's right of the first one stays up while it's put right, and the whole of the second takes its place at once: words that are there and then aren't are worse than words that wait)
-  const unseen = !looked && !loose, sums = lately.filter((l) => l.name === 'work_out' && why.some((w) => /use work_out/.test(w))); tellFound('Checking it over'); const next = await run(unseen ? lately.filter((l) => l.name !== LOOK_IN) : sums, { wrong: { said: got!.json === undefined ? got!.text : JSON.stringify(got!.json), why } }).catch(() => null); if (signal.aborted) return { finds, stopped: true };
+  // (and what it says is done, with nothing put forward, needs what would put it forward, which it may not have been given)
+  const undone = why.includes(UNDONE), unseen = !looked && !loose, sums = lately.filter((l) => l.name === 'work_out' && why.some((w) => /use work_out/.test(w))); tellFound('Checking it over'); const next = await run(undone ? given([...new Set<Group>(['changes', ...groups])], () => {}).filter((l) => l.name !== LOOK_IN) : unseen ? lately.filter((l) => l.name !== LOOK_IN) : sums, { wrong: { said: got!.json === undefined ? got!.text : JSON.stringify(got!.json), why } }).catch(() => null); if (signal.aborted) return { finds, stopped: true };
   const second = next && draftOf(next.json, held, next.text), left = second ? wrongIn(second, against()) : why; if (second && !left.length) return out(second);
   // (whichever has more left of it once what's wrong has gone. With no title of its own, the first thing that's right is one)
-  const a = against(), some = [...(second ? [righted(second, a)] : []), righted(draft, a)].map((d) => titled(d, change && made ? change : undefined)).filter((d) => d.title && (d.says || d.figure || d.laid.length || made || d.title.length > 3)); draft = some[0] ?? null; return draft && out(draft);
+  const a = against(), some = [...(second ? [righted(second, a)] : []), righted(draft, a)].map((d, i, all) => titled(d, change && made ? change : undefined, !!(i === all.length - 1 ? draft : second)!.title)).filter((d) => d.title && (d.says || d.figure || d.laid.length || made || d.title.length > 3)); draft = some[0] ?? null; return draft ? out(draft) : none();
 }
 /** What's said to somebody who needs help now, and nothing with it. */
 export const helped = (b: Block): Reply => ({ title: 'Get help with this now', blocks: [b], next: [] });
 const TURN = Symbol('turn');
-/** With a title from the rest of it, where its own had to go. '' when there's nothing short enough to be one. */
-function titled(d: Drafted, change?: Change): Drafted {
-  if (d.title) return d; const [one, ...rest] = sentences(d.says ?? ''); if (one && one.length <= 64) { const { says: _, ...x } = d; return { ...x, title: one.replace(/(?<!…)\.$/, ''), ...(rest.length ? { says: rest.join(' ') } : {}) }; }
-  if (d.figure) { const { figure, ...x } = d; return { ...x, title: figure }; } const step = change && (change.steps[0]?.say ?? change.acts?.[0]?.say); return step && step.length <= PLAIN ? { ...d, title: sentences(step)[0]!.replace(/\.$/, '').slice(0, 64), ...(d.says ? {} : { says: 'It waits for you to keep it.' }) } : d;
+/** With a title from the rest of it, where its own had to go. '' when there's nothing short enough to be one. `wrong`: it had one, and that wasn't so. What came after an answer that's wrong isn't the
+ *  answer: made one, it reads as though it were. What's put forward has its own words for it, and a figure that's right is one by itself; with neither there's no answer here. */
+function titled(d: Drafted, change?: Change, wrong = false): Drafted {
+  if (d.title) return d; if (wrong && !change) { const { figure, ...x } = d; return figure ? { ...x, title: figure } : d; } const [one, ...rest] = sentences(d.says ?? ''); if (one && one.length <= 64) { const { says: _, ...x } = d; return { ...x, title: one.replace(/(?<!…)\.$/, ''), ...(rest.length ? { says: rest.join(' ') } : {}) }; }
+  if (d.figure) { const { figure, ...x } = d; return { ...x, title: figure }; } const step = change && (change.steps[0]?.say ?? change.acts?.[0]?.say); return step && step.length <= PLAIN ? { ...d, title: sentences(step)[0]!.replace(/\.$/, '').slice(0, 64), ...(d.says ? {} : { says: 'It waits for you to keep it.', waits: true as const }) } : d;
 }
 /** Something lasting they've said is only offered, in the words that'd keep it, and only when they said it. */
 function remembered(d: Drafted, q: Question): Drafted {

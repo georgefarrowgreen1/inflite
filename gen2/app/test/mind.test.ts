@@ -29,7 +29,7 @@ test('it looks, answers in its own words, and shows where that came from', async
 test('what isn’t so is asked for again with what was wrong, and then its sentence goes', async () => {
   const wrong = { title: 'Dinner’s at 20:15', says: 'It’s at Tom’s. Bring £45 with you.' }, right = { title: 'Dinner’s at 19:00', says: 'It’s at Tom’s.' }, look: Step = async (o) => { await use(o, 'read_day', { day: 'today' }); return wrong; };
   const a = scripted([look, (o) => { assert.match(o.text, /20:15/); assert.match(o.text, /£45/); assert.match(o.text, /can’t be shown/); assert.match(o.text, /19:00 to 21:30/); return right; }]), m = await mind('When’s dinner?', { on: '/', trial: tried(a) }); assert.equal(m.reply!.title, 'Dinner’s at 19:00'); assert.equal(a.runs.length, 2);
-  const c = scripted([look, () => wrong]), n = await mind('When’s dinner?', { on: '/', trial: tried(c) }); assert.equal(c.runs.length, 2); assert.equal(n.state, 'made'); assert.ok(!/20:15|45/.test(JSON.stringify(n.reply))); assert.equal(n.reply!.title, 'It’s at Tom’s');
+  const c = scripted([look, () => wrong]), n = await mind('When’s dinner?', { on: '/', trial: tried(c) }); assert.equal(c.runs.length, 2); assert.ok(!/20:15|45/.test(JSON.stringify(n))); assert.equal(n.state, 'wrong', 'with what it was asked wrong twice, what’s left isn’t made the answer'); assert.ok(n.finds.length, 'and what was found is there to read');
   const none = await mind('When’s dinner?', { on: '/', trial: tried(scripted([() => null])) }); assert.equal(none.state, 'wrong');
 });
 test('with nothing looked up, nothing’s said of their life; a poem is anybody’s', async () => {

@@ -7,17 +7,18 @@ import { newId, type Ask } from '@inflite/client/call.ts';
 import type { Block, Find, MindPicture, Pin, Side } from '../../../native/parts-mind.ts';
 import { load } from '../../../load.ts';
 import { bodyOf as asBody, checksOf } from '../../../parts/draft.ts';
-import { glyphOf, hrefOf } from '../../../parts/kinds.ts';
+import { hrefOf } from '../../../parts/kinds.ts';
+import { signOf } from './sign.ts';
 import { sunOf } from '../../../parts/lake.ts';
 import { plainOf } from '../../../parts/note.ts';
 import { hoursOn } from '../../../parts/sky.ts';
 import { MIN, addDays, cap, dateName, dayAt, dayShort, lengthName, listOf, money, timeAt, weekdayName } from '../../../parts/words.ts';
 import { onePerson } from '../answers.ts';
 import { patchOf } from '../leave-out.ts';
-import { spokenTime } from '../planner.ts';
+import { saidDraft, spokenTime } from '../planner.ts';
 import { daysFromThings, firstName, flat, minutesOf, recordOf, type Answer, type Forecast, type Moment, type Records, type Step } from '../records.ts';
 import type { Clock } from '../when.ts';
-import { amiss, mended, orders, tidied } from './check.ts'; import { evened } from './figures.ts'; import { seen } from './others.ts';
+import { amiss, mended, orders, tidied } from './check.ts'; import { seen } from './others.ts'; import { closed, lately, opened, private_, spoken } from './tell.ts'; export { private_, spoken };
 import type { Change, Ctx, Found } from './types.ts';
 
 /* ---- what it's made with ---- */
@@ -35,13 +36,19 @@ export const called = (title: string) => orders(title) ? 'something in the diary
 export interface Someone { id: string; name: string; mail?: string; account?: string; chat?: string; via?: 'mail' | 'chat' }
 type Sent = NonNullable<import('@inflite/client').Ask<'mail.send'>['body']>;
 /** A message that goes once it's kept. `plan`: something they're asked to, which arrives as a card to say yes or no on. */
-export interface Word { is: 'word'; id: string; to: Someone[]; text: string; subject: string; via: 'mail' | 'chat'; plan?: Sent['plan']; /** the thing they're asked to, which that follows */ of?: string; /** what it was asked to say, for writing it again */ say?: string }
+export interface Word { is: 'word'; id: string; to: Someone[]; text: string; subject: string; via: 'mail' | 'chat'; plan?: Sent['plan']; /** the thing they're asked to, which that follows */ of?: string; /** what it was asked to say, for writing it again */ say?: string; /** its subject is only how it begins, so it's as the words now begin */ begins?: true }
+/** A subject made of a message's own first words. */
+export function beginning(t: string): string { const first = t.replace(/^[^,]{1,40},\s*/, '').replace(/^(?:but|and|so|or|also|then)\b,?\s+/i, '').split(/[.?!](?=\s|$)|\n/)[0]!.trim(), w = first.split(' '); return cap(w.slice(0, 8).join(' ')) + (w.length > 8 ? '…' : ''); }
+/** A message saying something else now, and called by what it says now if that's how it was called. */
+export const reworded = (w: Word, text: string, say = w.say): Word => ({ ...w, text, ...(say === undefined ? {} : { say }), ...(w.begins ? { subject: beginning(text) } : {}) });
 /** How a bigger one is shown and kept (a trip, a race off a poster), so that it still is when some of it changes. */
 export interface Frame { is: 'frame'; picture?: MindPicture; over?: Block[]; under?: Block[]; bare?: true; keep?: string; go?: string; /** what it was asked with, for whoever made it */ of?: Record<string, unknown> }
 export const frameOf = (x: Pick<Change, 'parts'>): Frame | undefined => (x.parts ?? []).find((p): p is Frame => (p as Frame | null)?.is === 'frame');
 /** What was worked out for it, so that it's left out when it's worked out again. */
 interface Noted { is: 'noted'; notes: string[] }
 export const wordsIn = (x: Pick<Change, 'parts'>): Word[] => (x.parts ?? []).filter((p): p is Word => (p as Word | null)?.is === 'word');
+/** What a session's held to (./looks-change.ts) is said of it as it was put, so it goes when it's put another way, or taken out. */
+const staleIn = (x: Pick<Change, 'parts'>, steps: Step[], fresh: readonly unknown[]): unknown[] => { type Held = { is?: string; of?: string } | null; const is = (p: unknown) => (p as Held)?.is === 'held', again = new Set(fresh.filter(is).map((p) => (p as Held)!.of)), here = new Set(steps.map((s) => s.item?.id ?? s.target)); return (x.parts ?? []).filter((p) => is(p) && (again.has((p as Held)!.of) || !here.has((p as Held)!.of))); };
 const notedIn = (x: Pick<Change, 'parts'>) => new Set((x.parts ?? []).flatMap((p) => (p as Noted | null)?.is === 'noted' ? (p as Noted).notes : []));
 type Act = NonNullable<Change['acts']>[number] & { id?: string };
 
@@ -51,7 +58,8 @@ export const sends = {
   /** By InFlite's mail, which waits a few seconds before it goes: for as long as that it can be taken back. */
   async mail(w: Word): Promise<{ undo: () => Promise<unknown> }> {
     const [{ call, refresh }, { blank, bodyOf }] = await Promise.all([load(() => import('../../../data.ts')), load(() => import('../../../parts/mail.ts'))]), again = () => refresh((_, service) => service === 'mail');
-    const { id } = await call('mail.send', { body: bodyOf(blank(`ask_${w.id}`, { to: w.to.flatMap((p) => p.mail ? [{ name: p.name, address: p.mail }] : []), subject: w.subject, text: w.text, ...(w.plan ? { plan: w.plan } : {}) })) }); void again();
+    // (it's told by its own name, which is this message's and nothing else's: already sent, it went the last time, and only the answer to that was lost)
+    const own = `ask_${w.id}`, { id } = await call('mail.send', { body: bodyOf(blank(own, { to: w.to.flatMap((p) => p.mail ? [{ name: p.name, address: p.mail }] : []), subject: w.subject, text: w.text, ...(w.plan ? { plan: w.plan } : {}) })) }).catch((e: unknown) => { if ((e as { code?: string }).code === 'already_done') return { id: own }; throw e; }); void again();
     return { undo: async () => { await call('mail.unsend', { params: { id } }); void again(); } };
   },
   /** In their chat, sealed on this device as everything there is. What they're asked to goes as the card a chat has for it. */
@@ -62,8 +70,22 @@ export const sends = {
   },
 };
 const named = (w: Word) => listOf(w.to.map((p) => firstName(p.name)));
+/** Who one of the things it does tells, by that thing's own name. Undefined: it isn't a message. */
+export const toldBy = (x: Pick<Change, 'parts'>, act: { id?: string }): string | undefined => { const w = wordsIn(x).find((y) => `act~${y.id}` === act.id); return w && named(w); };
+/** The same change, to be done once more after it was done and put back: what it made before is in the Bin by that name, so it's made again by another. */
+export function renewed(x: Change, more: unknown): { change: Change; more: unknown } {
+  const ids = new Map(x.steps.flatMap((s) => s.do === 'create' && s.item?.id ? [[s.item.id, newId(s.item.type)] as const] : [])); if (!ids.size) return { change: x, more };
+  const over = (v: unknown): unknown => typeof v === 'string' ? [...ids].reduce((s, [a, b]) => s.replaceAll(a, b), v) : Array.isArray(v) ? v.map(over) : v && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v) as null) ? Object.fromEntries(Object.entries(v).map(([k, y]) => [k, over(y)])) : v;
+  const { acts, ...rest } = x, now = over(rest) as Change; return { change: { ...now, ...(acts ? { acts: acts.map((a) => { const w = wordsIn(now).find((y) => `act~${y.id}` === (a as Act).id); return w ? actOf(w) : a; }) } : {}) }, more: over(more) };
+}
+/** The things a message speaks of, as they were when it was written: gone or at another time since, what it says isn't so. Null when they're as they were. The card that goes with it says how it is now. */
+export function movedSince(x: Change, now: (id: string) => Item | undefined): { change: Change; says: string } | null {
+  /* (what this change itself moves or takes off is looked at with its steps) */ const own = new Set(x.steps.flatMap((s) => s.target && (s.do === 'remove' || s.do === 'move-session' || s.patch && ('starts' in s.patch || 'allDay' in s.patch)) ? [s.target] : [])); if (!wordsIn(x).length) return null; const was = (x.from ?? []).find((i) => { if (own.has(i.id)) return false; const n = now(i.id); return !n || n.starts !== i.starts || n.allDay !== i.allDay; }); if (!was) return null; const n = now(was.id);
+  const put = new Map(wordsIn(x).flatMap((w) => w.of === was.id && w.plan ? [[w, n ? { ...w, plan: { ...w.plan, ...(n.starts ? { starts: n.starts, ...(n.ends ? { ends: n.ends } : {}) } : n.allDay ? { allDay: n.allDay } : {}) } } : (({ plan: _, of: __, ...r }) => r)(w)] as const] : []));
+  return { says: n ? `${was.title} has changed since this was written. Read it again before you send it.` : `${was.title} isn’t in your diary now. Read this again before you send it.`, change: { ...x, from: (x.from ?? []).flatMap((i) => i.id !== was.id ? [i] : n ? [n] : []), parts: (x.parts ?? []).map((p) => put.get(p as Word) ?? p), acts: (x.acts ?? []).map((a) => { const w = [...put].find(([y]) => `act~${y.id}` === (a as Act).id); return w ? actOf(w[1]) : a; }) } };
+}
 export const actOf = (w: Word): Act => ({ id: `act~${w.id}`, say: w.via === 'mail' ? `Email ${named(w)}` : `Write to ${named(w)} in Chat`, go: () => sends[w.via](w) });
-const draftOf = (w: Word): Block => ({ id: `draft~${w.id}`, b: 'draft', to: named(w), ...(w.to.length === 1 ? { face: { id: w.to[0]!.id, name: w.to[0]!.name } } : {}), text: w.text, via: w.via });
+const draftOf = (w: Word): Block => ({ id: `draft~${w.id}`, b: 'draft', to: named(w), ...(w.to.length === 1 ? { face: { id: w.to[0]!.id, name: w.to[0]!.name } } : {}), text: w.text, via: w.via, /* (what a letter's called goes with it, so it's there to be read with it) */ ...(w.via === 'mail' && w.subject ? { subject: w.subject } : {}) });
 
 /* ---- the days as they'd be ---- */
 interface Touch { step: Step; was?: Item; now?: Item }
@@ -163,12 +185,12 @@ async function missed(r: Records, by: Map<string, Touch>): Promise<string[]> {
 
 /* ---- as it's drawn ---- */
 const hourOf = (c: Clock, at: string) => Math.round(minutesOf(timeAt(c.zone, at)) / 60 * 100) / 100, wasSaid = (l: Line, c: Clock) => !l.from ? '' : l.from.day === l.day ? l.from.time ? `was at ${spokenTime(l.from.time)}` : 'was any time' : `was ${dayShort(l.from.day, c.today)}${l.from.time ? ` at ${spokenTime(l.from.time)}` : ''}`;
-const glyph = (m: Moment) => glyphOf({ id: m.item ?? m.id, type: m.type, title: m.title }), lengthOf = (l: Line) => { const n = l.m.until && l.m.at ? (Date.parse(l.m.until) - Date.parse(l.m.at)) / MIN : 0; return n ? lengthName(n) : ''; };
+const glyph = (m: Moment) => signOf({ id: m.item ?? m.id, type: m.type, title: m.title, sealed: m.sealed }), lengthOf = (l: Line) => { const n = l.m.until && l.m.at ? (Date.parse(l.m.until) - Date.parse(l.m.at)) / MIN : 0; return n ? lengthName(n) : ''; };
 type Row = Extract<Block, { b: 'rows' }>['items'][number];
 function rowsOf(lines: Line[], c: Clock, many = false): Row[] {
   const out: Row[] = []; for (const l of lines) {
     const { m } = l, time = m.slot === 'timed' && m.at ? timeAt(c.zone, m.at) : '', detail = l.off ? 'goes' : l.fresh ? [lengthOf(l), wasSaid(l, c), l.from ? '' : m.where ?? m.detail ?? cash(l.item).replace(/, $/, '')].filter(Boolean).join(', ') : [m.where ?? m.detail, lengthOf(l)].filter(Boolean)[0] ?? '', who = m.with?.length === 1 ? m.with[0] : undefined;
-    if (m.leave && m.at && !l.off) out.push({ id: `go~${m.id}`, time: timeAt(c.zone, m.leave), title: `Leave for ${m.where ?? m.title}`, detail: lengthName((Date.parse(m.at) - Date.parse(m.leave)) / MIN), glyph: 'pin', ...(l.fresh ? { new: true as const } : {}) });
+    if (m.leave && m.at && !l.off) out.push({ id: `go~${m.id}`, time: timeAt(c.zone, m.leave), title: `Leave for ${m.where ?? m.title}`, detail: lengthName((Date.parse(m.at) - Date.parse(m.leave)) / MIN), glyph: 'car', ...(l.fresh ? { new: true as const } : {}) });
     out.push({ id: `${l.off ? 'off~' : ''}${m.id}`, time: many ? `${cap(dayShort(l.day, c.today))}${time ? ` ${time}` : ''}` : time || (m.slot === 'all-day' ? 'All day' : m.type === 'money' ? 'Due' : 'To do'), title: m.title, ...(detail ? { detail: cap(detail) } : {}), glyph: glyph(m), ...(who ? { face: { id: who.id, name: who.name } } : {}), ...(l.fresh ? { new: true as const } : {}), ...(l.off ? { off: true as const } : {}), ...(l.step?.do === 'create' || l.step?.do === 'training' ? {} : { href: hrefOf(m) }) });
   } return many ? out : out.sort((a, b) => /^\d/.test(a.time) && /^\d/.test(b.time) ? a.time < b.time ? -1 : a.time > b.time ? 1 : 0 : 0);
 }
@@ -227,8 +249,8 @@ function keepFor(steps: Step[]): string {
 export const foundOf = (m: Made): Found => ({ text: m.text, facts: m.facts, ...(m.finds.length ? { finds: m.finds } : {}), ...(m.change.picture ? { picture: m.change.picture } : {}), change: m.change });
 /** The same change with some of it other, and more put to it: what was put in it elsewhere, and isn't drawn here, stays as it is. */
 export function remade(was: Change, now: Partial<Making>, c: Ctx, more: Pick<Making, 'words' | 'notes' | 'parts'> = {}): Promise<Made> {
-  const mine = new Set(wordsIn(was).map((w) => `act~${w.id}`)), noted = notedIn(was), f = frameOf({ parts: [...more.parts ?? [], ...was.parts ?? []] }), foreign = was.blocks.filter((b) => !isOurs(b) && !f?.over?.some((x) => x.id === b.id) && !f?.under?.some((x) => x.id === b.id)), its = foreign.length > 0 && !was.blocks.some(isOurs);
-  return changeOf({ steps: was.steps, words: [...wordsIn(was), ...more.words ?? []], parts: [...(was.parts ?? []).filter((p) => !['word', 'noted', ...(more.parts?.length ? ['frame'] : [])].includes((p as { is?: string } | null)?.is ?? '')), ...more.parts ?? []], notes: [...(was.notes ?? []).filter((n) => !noted.has(n)), ...more.notes ?? []], ...(was.day ? { day: was.day } : {}), ...(was.go ? { go: was.go } : {}),
+  const mine = new Set(wordsIn(was).map((w) => `act~${w.id}`)), stale = staleIn(was, now.steps ?? was.steps, more.parts ?? []), noted = new Set([...notedIn(was), ...stale.flatMap((p) => (p as Noted).notes)]), f = frameOf({ parts: [...more.parts ?? [], ...was.parts ?? []] }), foreign = was.blocks.filter((b) => !isOurs(b) && !f?.over?.some((x) => x.id === b.id) && !f?.under?.some((x) => x.id === b.id)), its = foreign.length > 0 && !was.blocks.some(isOurs);
+  return changeOf({ steps: was.steps, words: [...wordsIn(was), ...more.words ?? []], parts: [...(was.parts ?? []).filter((p) => !stale.includes(p) && !['word', 'noted', ...(more.parts && frameOf(more) ? ['frame'] : [])].includes((p as { is?: string } | null)?.is ?? '')), ...more.parts ?? []], notes: [...(was.notes ?? []).filter((n) => !noted.has(n)), ...more.notes ?? []], ...(was.day ? { day: was.day } : {}), ...(was.go ? { go: was.go } : {}),
     ...(f ? { ...(f.picture ? { picture: f.picture } : {}), ...(f.over ? { over: f.over } : {}), ...(f.under ? { under: f.under } : {}), ...(f.bare ? { bare: true as const } : {}), ...(f.keep ? { keep: f.keep } : {}), ...(f.go ? { go: f.go } : {}) } : {}), ...(!f && its ? { ...(was.picture ? { picture: was.picture } : {}), keep: was.keep } : {}),
     theirs: { blocks: foreign, acts: (was.acts ?? []).filter((a) => !mine.has((a as Act).id ?? '')) }, ...now }, c);
 }
@@ -237,28 +259,23 @@ export function remade(was: Change, now: Partial<Making>, c: Ctx, more: Pick<Mak
 /** With a message, a note or a list as they've written it themselves. Theirs is never looked over: it's their own. */
 export function retold(change: Change, block: string, text: string): Change {
   const said = text.replace(/\r\n?/g, '\n').trim().slice(0, 20_000); if (!said) return change; const [kind, id] = [block.split('~')[0], block.slice(block.indexOf('~') + 1)], put = (b: Block) => change.blocks.map((x) => x.id === block ? b : x);
-  if (kind === 'draft') { const w = wordsIn(change).find((x) => x.id === id); if (!w) return change; const now = { ...w, text: said }; return { ...change, parts: (change.parts ?? []).map((p) => p === w ? now : p), acts: (change.acts ?? []).map((a) => (a as Act).id === `act~${id}` ? actOf(now) : a), blocks: put(draftOf(now)) }; }
+  // (one Ask's own rules put forward, by its step: ./reply.ts)
+  const step = change.steps.find((s) => s.draft && block === `draft-${s.id}`), was = change.blocks.find((b) => b.id === block);
+  if (step?.draft && was?.b === 'draft') { const now: Step = { ...step, draft: { ...step.draft, text: said }, say: saidDraft(step.say.replace(/^to /, '').split(': “')[0]!, said) }; return { ...change, steps: change.steps.map((s) => s === step ? now : s), blocks: put({ ...was, text: said }) }; }
+  if (kind === 'draft') { const w = wordsIn(change).find((x) => x.id === id); if (!w) return change; /* (written again from here, it's from what they've put, not from what they took out) */ const now = reworded(w, said, said); return { ...change, parts: (change.parts ?? []).map((p) => p === w ? now : p), acts: (change.acts ?? []).map((a) => (a as Act).id === `act~${id}` ? actOf(now) : a), blocks: put(draftOf(now)) }; }
   if (kind !== 'wrote' && kind !== 'list') return change; const s = change.steps.find((x) => x.id === id), i = s?.item; if (!s || i?.type !== 'document') return change;
   const now: Step = kind === 'wrote' ? { ...s, item: { ...i, data: { ...i.data, body: asBody(said) } } } : { ...s, item: { ...i, data: { ...i.data, checks: checksOf(said, key) } } }, [b] = written(now); return { ...change, steps: change.steps.map((x) => x === s ? now : x), blocks: b ? put(b) : change.blocks };
 }
 export const edited = retold;
 
 /* ---- writing to somebody ---- */
-/** How somebody's body is, and what they have, is theirs alone. The first are never in anything that's sent; the rest only when it's what they asked to say. */
-const NEVER = /\b(?:heart ?rate|heartbeat|hrv|bpm|beats a minute|resting (?:heart|pulse)|pulse|slept|sleep(?:ing)?|asleep|deep sleep|rem)\b|\bheart\b[^.\n]{0,40}(?:\b(?:beats?|high(?:er)?|low(?:er)?|fast|slow|pounding|settled?|average|usual|racing|slower|faster)\b|\d)|(?:\d|\bbeats\b)[^.\n]{0,20}\bheart\b|\b(?:last|a short|short|a bad|bad) night\b[^.\n]{0,40}\d ?(?:h|hours?|hrs?|m|mins?|minutes?)\b|\d ?(?:h|hours?|hrs?|m|mins?|minutes?)\b[^.\n]{0,30}\b(?:last|short|bad) night\b|\b(?:recovery|readiness)\b[^.\n]{0,24}\d|\d ?%? ?[^.\n]{0,12}\b(?:recovery|readiness|recovered)\b/i;
-/** Told by its own words too, when it's an appointment: what somebody's being treated for is as private as what they've got. */
-const OWN_ONLY = /[£$€]\s?\d|\b\d[\d,.]*\s?(?:pounds|quid|euros|dollars)\b|\b(?:balance|savings|salary|overdraft|ftp|threshold|fatigue|blood|medicines?|medication|tablets|diagnos\w+|pregnan\w+|kilos|bmi|weigh(?:s|t|ed)?|ill(?:ness)?|poorly|unwell|injur\w+|hurts?|pain|knee|sore|doctor|hospital|clinic|surgery|dentist|chemo\w*|radiotherapy|counsell\w+|therap(?:y|ies|ist)|(?:mri|ct|bone|brain|baby|body|ultra ?sound) scans?|scans?|x-?rays?|ultrasound|biops\w+|physio\w*|osteopath|chiropract\w+|anti-?depressants?|psychiatr\w+|psycholog\w+|depress(?:ed|ion)|anxiety|cancer|ivf|smear|dialysis|rehab|prescription|inhaler|insulin|vasectomy|hrt|gp)\b|\b(?:fitness|form|load)\b[^.\n]{0,20}\d|\d+\s?(?:w|watts)\b/gi;
-/** What's in it that isn't to be told to anybody else, as it was put. */
-export function private_(text: string, asked: string): string[] { const never = NEVER.exec(text) ?? NEVER.exec(evened(text)), all = flat(asked), has = (x: string) => { const w = flat(x).split(' ').filter(Boolean); return w.every((y) => all.split(' ').some((z) => z === y || y.length > 4 && z.startsWith(y.slice(0, y.length - 2)))); }; return [...(never && (/\d/.test(text) || /\d/.test(never[0]) || !has(never[0])) ? [never[0]] : []), ...(text.match(OWN_ONLY) ?? []).filter((x) => !has(x))]; }
-/** Everything they've said themselves so far: the only words a request can come from. */
-export const spoken = (c: Ctx) => [...c.before.map((b) => b.asked), c.asked].join('\n');
 /** A message in their own words, from what was found. Every time, day, place and name in it is one that's there. Null: it couldn't be written from that. */
-export async function written_(c: Ctx, o: { to: Someone[]; say: string; from?: string[]; what?: string; was?: string }): Promise<string | null> {
-  const names = listOf(o.to.map((p) => firstName(p.name))), theirs = spoken(c), from = (o.from ?? []).filter((f) => !private_(f, theirs).length), source = [o.say, theirs, names, ...o.to.map((p) => p.name), ...from], ok = (t: string) => { const bad = [...amiss(t, source, { clock: c.r.clock, done: true }), ...private_(t, theirs).map((x) => `“${x}” is private to them`)]; return t.length > 900 ? [...bad, 'it’s too long'] : bad; }; let more = '';
+export async function written_(c: Ctx, o: { to: Someone[]; say: string; from?: string[]; what?: string; was?: string; /** what there is to be told, besides what it's from */ open?: readonly string[] }): Promise<string | null> {
+  const names = listOf(o.to.map((p) => firstName(p.name))), theirs = spoken(c), bad_ = closed(c, [o.say, names, ...o.to.map((p) => p.name), ...(o.from ?? []), ...(o.open ?? [])], o.say), from = (o.from ?? []).filter((f) => !private_(f, `${lately(c)}\n${o.say}`, false, c.asked).length), source = [o.say, theirs, names, ...o.to.map((p) => p.name), ...from], ok = (t: string) => { const bad = [...amiss(t, source, { clock: c.r.clock, done: true }), ...bad_(t).map((x) => `“${x}” is private to them`)]; return t.length > 900 ? [...bad, 'it’s too long'] : bad; }; let more = '';
   for (let i = 0; i < 2 && !c.signal.aborted; i++) {
     const got = await c.write({ about: `${o.what ?? 'A short message'} from the person you’re helping to ${names}, in the person’s own voice: “I”, British English, warm and plain, one to three sentences. Begin with ${names}. No sign-off, no subject, nothing but the message. What they want to say: ${o.say.slice(0, 600)}${o.was ? `\nIt says this now, and is to be changed as they’ve asked: ${o.was}` : ''}${more}`, from: from.slice(0, 12).join('\n') }); if (!got) break;
     const t = tidied(got).replace(/^(?:message|text|email)\s*:\s*/i, '').replace(/^[“"']|[”"']$/g, '').trim(), bad = ok(t); if (!t) continue; if (!bad.length) return t; more = `\n(It was “${t.slice(0, 200)}”, but ${bad.slice(0, 3).join(', and ')}. Write it again without that.)`;
-    if (i) { const left = mended(t, source, { clock: c.r.clock, done: true }); if (left.length > 12 && !ok(left).length) return left; }
+    if (i) { const left = mended(opened(t, bad_), source, { clock: c.r.clock, done: true }); if (left.length > 12 && !ok(left).length) return left; }
   }
   // (with nothing written, it's as they put it themselves)
   const own = tidied(o.say).replace(/[^.?!]$/, '$&.'), t = own ? `${/^(?:hi|hello|dear)\b/i.test(own) || own.toLowerCase().startsWith(names.toLowerCase()) ? '' : `${names}, `}${/^(?:I\b|I’|\p{Lu}\S*\s\p{Lu})/u.test(own) ? own : own.charAt(0).toLowerCase() + own.slice(1)}` : ''; return t && !ok(t).length ? cap(t) : null;

@@ -4,6 +4,7 @@
 import type { Item, ItemOf } from '@inflite/contract';
 import type { Block, Find, MindPicture, Pin, Tone } from '../../../native/parts-mind.ts';
 import { detailOf, glyphOf, hrefOf } from '../../../parts/kinds.ts';
+import { signOf } from './sign.ts';
 import { plainOf } from '../../../parts/note.ts';
 import { chanceOf, hoursOn } from '../../../parts/sky.ts';
 import { addDays, birthdayName, cap, dateName, dayAt, dayShort, daysFrom, degrees, lengthName, listOf, speed, timeAt, weekday } from '../../../parts/words.ts';
@@ -29,10 +30,10 @@ export function lineOf(m: Placed, c: Clock): string {
   const at = m.slot === 'timed' && m.at ? `${timeAt(c.zone, m.at)}${m.until ? ` to ${timeAt(c.zone, m.until)}` : ''}` : m.slot === 'all-day' ? 'all day' : m.type === 'money' ? 'to pay' : 'to do', long = m.at && m.until ? (Date.parse(m.until) - Date.parse(m.at)) / 6e4 : 0;
   return `${dated(m.day, c.today)}, ${at}: ${inside(m)}${m.where ? `, at ${called(m.where)}` : m.detail && !m.sealed ? `, ${called(m.detail)}` : ''}${m.with?.length ? `, with ${listOf(m.with.map((p) => called(p.name)))}` : ''}${long > 0 && long < 1440 ? `, ${lengthName(long)}` : ''}${m.leave ? `, leaving at ${timeAt(c.zone, m.leave)}` : ''}${m.due && m.due < m.day ? `, which was due ${dateName(m.due, c.today)}` : ''}${m.past ? ' (over)' : ''}`;
 }
-export const findOf = (m: Placed, c: Clock): Find => find(m.id, glyphOf(m), toneOf(m.type), m.sealed ? 'Something sealed' : m.title, `${cap(dayShort(m.day, c.today))}${m.slot === 'timed' && m.at ? `, ${timeAt(c.zone, m.at)}` : ''}${m.where ? `, ${m.where}` : ''}`, hrefOf(m));
+export const findOf = (m: Placed, c: Clock): Find => find(m.id, signOf(m), toneOf(m.type), m.sealed ? 'Something sealed' : m.title, `${cap(dayShort(m.day, c.today))}${m.slot === 'timed' && m.at ? `, ${timeAt(c.zone, m.at)}` : ''}${m.where ? `, ${m.where}` : ''}`, hrefOf(m));
 
 /* ---- a day ---- */
-const pinOf = (m: Placed, c: Clock): Pin => { const time = timeAt(c.zone, m.at!); return { id: m.id, at: Math.round(minutesOf(time) / 60 * 100) / 100, time, glyph: glyphOf(m), is: 'found' }; };
+const pinOf = (m: Placed, c: Clock): Pin => { const time = timeAt(c.zone, m.at!); return { id: m.id, at: Math.round(minutesOf(time) / 60 * 100) / 100, time, glyph: signOf(m), is: 'found' }; };
 async function pictureOf(r: Records, day: string, all: Placed[], says: string): Promise<{ picture: MindPicture; said?: string }> { const s = await skyOn(r, day); return { picture: { p: 'day', pins: all.filter((m) => m.slot === 'timed' && m.at && dayAt(r.clock.zone, m.at) === day).slice(0, 10).map((m) => pinOf(m, r.clock)), ...(s.wet.length ? { wet: s.wet } : {}), ...(s.said ? { wetSaid: s.said } : {}), up: s.up, down: s.down, says }, ...(s.said ? { said: s.said } : {}) }; }
 const LONGEST = 31;
 const read_day: Look = {

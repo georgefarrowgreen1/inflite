@@ -167,6 +167,18 @@ final class MindPageTests: XCTestCase {
     XCTAssertFalse(MindFoot.isSmall(.hears, keeps: true) || MindFoot.isSmall(.asks, keeps: false))
   }
 
+  /// What’s said aloud once they’ve said yes: that it’s being done, and why it wasn’t.
+  func testWhatWasntKeptSaysWhy() throws {
+    func part(_ json: String) throws -> MindPart { try JSONDecoder().decode(MindPart.self, from: Data(json.utf8)) }
+    let keeping = try part(#"{"state":"made","blocks":[],"pill":{"words":"Doing that now","busy":true}}"#)
+    let writing = try part(#"{"state":"made","blocks":[],"pill":{"words":"Writing it down","press":"stop","busy":true}}"#)
+    let failed = try part(#"{"state":"made","title":"Yes","blocks":[{"id":"wrong","b":"words","text":"That time’s gone"}],"pill":{}}"#)
+    XCTAssertTrue(keeping.isKeeping)
+    XCTAssertFalse(writing.isKeeping || failed.isKeeping)
+    XCTAssertNil(keeping.missed)
+    XCTAssertEqual(failed.missed, "That time’s gone")
+  }
+
   func testAPlaceIsAPartOrAPoint() {
     XCTAssertEqual(MindSums.along(0.3, of: 96, among: [0.3, 0.93]), 0.3)
     XCTAssertEqual(MindSums.along(36, of: 41, among: [8, 36]), 0.9)
@@ -217,6 +229,15 @@ final class MindPageTests: XCTestCase {
     XCTAssertEqual(runs[0].values, [0.4, 0.5])
     XCTAssertEqual(MindBeats.near([nil, 0.4, 0.5, nil], 3), 0.5)
     XCTAssertNil(MindBeats.near([nil, nil], 0))
+    // (over the bars, from one end of its own room to the other, and level where it hardly moved)
+    let raised = MindBeats.raised([0.3, nil, 0.7, 0.5]).map { $0.map { ($0 * 100).rounded() / 100 } }
+    XCTAssertEqual(raised, [0.34, nil, 0.96, 0.65])
+    XCTAssertEqual(MindBeats.raised([0.5, 0.5]), [0.65, 0.65])
+    // (a figure’s over the top of the line about there)
+    let beats: [Double?] = (0..<48).map { (i: Int) -> Double? in i == 20 ? 0.9 : i == 40 ? 0.95 : 0.4 }
+    XCTAssertEqual(MindBeats.top(beats, 18), 20)
+    XCTAssertEqual(MindBeats.top(beats, 30), 30)
+    XCTAssertNil(MindBeats.top([nil, nil], 0))
   }
 
   // MARK: - Words
@@ -270,10 +291,34 @@ final class MindPageTests: XCTestCase {
     XCTAssertFalse(MindHold.said(" … "))
     XCTAssertTrue(MindHold.said("Hi"))
     XCTAssertEqual(MindHold.next(said: false, quiet: 3), .goesOn)
-    XCTAssertEqual(MindHold.next(said: false, quiet: 8), .stops)
+    XCTAssertEqual(MindHold.next(said: false, quiet: 8), .asks, "what they said may still be being worked out")
     XCTAssertEqual(MindHold.next(said: true, quiet: 1), .goesOn)
     XCTAssertEqual(MindHold.next(said: true, quiet: 2.5), .asks)
   }
+  func testLettingGoAsksWhetherOrNotTheWordsHaveCome() {
+    XCTAssertEqual(MindHold.left(isAway: false, isCancelled: false, isStarting: false), .asks)
+    XCTAssertEqual(MindHold.left(isAway: true, isCancelled: false, isStarting: false), .stops)
+    XCTAssertEqual(MindHold.left(isAway: true, isCancelled: false, isStarting: true), .stops)
+    XCTAssertEqual(MindHold.left(isAway: false, isCancelled: true, isStarting: false), .stops, "the phone took the finger")
+    XCTAssertEqual(MindHold.left(isAway: false, isCancelled: true, isStarting: true), .waits, "iOS is asking whether it may listen")
+  }
+
+  func testAHillsWordsStayOnThePageAndClearOfIt() {
+    let wide = 393.0, curve = MindCurve([0, 0.24, 0.45, 0.6, 0.76, 0.88, 1]), hill = { (x: Double) in 190 * (1 - curve.at(x / wide)) }
+    let ends = [0.12, 0.4].map { (x: $0 * wide, y: hill($0 * wide)) }, sizes = [(wide: 89.0, high: 18.0), (wide: 85.0, high: 18.0)]
+    let its = MindSums.labels(ends, sizes: sizes, top: -60, hill: hill)
+    XCTAssertEqual(its[0].x, 16, "it would have begun off the side")
+    for x in stride(from: its[0].x, through: its[0].x + 89, by: 2) { XCTAssertLessThan(its[0].y + 18, hill(x)) }
+    XCTAssertGreaterThanOrEqual(abs(its[0].y - its[1].y), 18, "nor on the other’s")
+    let beside = MindSums.labels([ends[0], (x: ends[1].x, y: its[0].y + 40)], sizes: sizes, top: -60, hill: hill)
+    XCTAssertEqual(beside[1].y, its[0].y + 8, accuracy: 0.001)
+    XCTAssertEqual(beside[0].y, beside[1].y - 20, accuracy: 0.001, "lifted over it, where they’d meet")
+    XCTAssertEqual(its[1].x, ends[1].x - 95, accuracy: 0.001, "one with room is where it was")
+    XCTAssertEqual(its[1].y, ends[1].y - 32, accuracy: 0.001)
+    XCTAssertEqual(MindSums.labels([(x: 200, y: 4)], sizes: [(wide: 80, high: 18)], top: -20, hill: hill)[0].y, -20, "never over the top")
+    XCTAssertTrue(MindSums.labels([], sizes: [], top: 0, hill: hill).isEmpty)
+  }
+
   func testWhatsHeardIsInTwo() {
     let its = MindHold.parts("Can I still get", settled: 5)
     XCTAssertEqual(its.settled + "|" + its.rest, "Can I| still get")

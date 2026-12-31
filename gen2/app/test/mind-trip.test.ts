@@ -38,6 +38,12 @@ test('it never makes up a hotel or a train, and says what has to be looked up', 
 test('the ways suit what they’ve done lately, never far past their longest, and one day’s easy', () => {
   for (const n of [3, 4, 5]) { const l = lengths(n, { longest: 60000, week: 120000, rides: 8 }); assert.equal(l.length, n); assert.ok(Math.max(...l) <= 60000 * 1.1 + 1000, String(l)); assert.equal(l.indexOf(Math.min(...l)), easyDay(n)); } assert.ok(Math.max(...lengths(4, { longest: 0, week: 0, rides: 0 })) <= 45000, 'somebody who hasn’t ridden lately is given short ones');
 });
+test('there are no rides in it while they’re ill, and only a word about it when it’s weeks away', async () => {
+  const off = (more: object) => ({ read: async (n: string, a: { body: Body }) => n === 'fitness.get' ? { home: 'here', pace: { road: 24 }, today: { off: { id: 'b', revision: 1, from: TODAY, ...more } } } : reading()(n, a) }), soon = { place: 'Keswick', days: 3, when: 'Wednesday' };
+  const f = await trip(soon, 'Three days riding round Keswick from Wednesday', off({ kind: 'ill', worse: true })); assert.ok(f.change); assert.equal(rides(f.change).length, 0); assert.match(JSON.stringify(f.change.notes), /You’ve said you’re ill, so there are no rides in it/);
+  assert.ok(rides((await trip(soon, 'Three days riding round Keswick from Wednesday')).change!).length > 0, 'and there are when they’re well'); assert.ok(rides((await trip(soon, 'Three days riding round Keswick from Wednesday', off({ kind: 'hurt', part: 'knee', sports: ['run'] }))).change!).length > 0, 'a knee that only stops them running leaves the rides');
+  const may = await trip(MAY, undefined, off({ kind: 'ill' })); assert.ok(rides(may.change!).length > 0); assert.match(JSON.stringify(may.change!.notes), /only ride if you’re better by then/);
+});
 test('days that have something on are passed over, and it says who it can’t see', async () => {
   const f = await trip(MAY), first = its(f.change!).allDay!, busy = { ...things.find((i) => i.title === 'Dinner with Uma')!, id: 'itm_busy', title: 'Wedding in Bath', starts: `${first}T12:00:00.000Z`, ends: `${first}T20:00:00.000Z` } as Item, g = await trip(MAY, undefined, { r: life([busy]) }), t = its(g.change!); assert.ok(t.allDay! > first || t.allDayUntil! < first, t.allDay!); assert.match(g.change!.notes!.join(' '), /only sees what Ben shares/);
 });

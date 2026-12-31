@@ -41,7 +41,7 @@ export type Block = { id: string } & (
   /** What it read, as it was written, and the lines the answer's from lit. */
   | { b: 'source'; who: string; face?: Face; glyph?: string; when?: string; href?: string; lines: { text: string; lit?: true }[] }
   /** A message that'd be sent. The pen opens it to be changed: `{id: draft.id, value: the new words}`. */
-  | { b: 'draft'; to: string; face?: Face; text: string; via: 'mail' | 'chat' }
+  | { b: 'draft'; to: string; face?: Face; /** what a letter's called, which goes with it */ subject?: string; text: string; via: 'mail' | 'chat' }
   /** Something it's written: a note, a letter, a poem. The pen changes it, as a draft's does. */
   | { b: 'wrote'; title?: string; text: string }
   /** A line of its own among the words, as under a photo of a race: how fit they'd be, 0 to 1 and evenly spaced, with a mark on the day. `at` as a picture's `line` has it. */

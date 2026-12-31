@@ -12,6 +12,8 @@ import type { Look } from './types.ts';
 const KINDS = ['away', 'busy', 'ill', 'hurt'] as const, SPORTS: Partial<Record<Sport, string>> = { run: 'running', swim: 'swimming', ride: 'riding', strength: 'weights' };
 export interface Way { body: Body; /** what it means for training, and what's under that */ title: string; detail?: string; care?: string; had?: Stretch; glyph: string; /** what it's called: "Your knee" */ name: string }
 const POINTS = 48;
+/** It's less than it was, by their own word. */
+const EASED = /\b(?:better|gone|cleared(?: up)?|recover(?:ed|ing)|eas(?:ed|ing)|on the mend|no longer|not as bad|passed|settled|(?:only|just) (?:a |the )?(?:slight |little |bit of a )?(?:cold|sniffles?|niggl\w*|twinge|sore)[^.]*\bnow|now (?:only|just|it[’']s (?:only|just)))\b/i;
 
 /** Where along a stretch of days this one is, 0 to 1. */
 const along = (from: string, to: string, day: string) => round2(Math.min(1, Math.max(0, daysFrom(from, day) / Math.max(1, daysFrom(from, to)))));
@@ -50,14 +52,17 @@ export const life_in_the_way: Look = {
       const kind = oneIn(w, 'kind', KINDS), said = wordIn(w, 'what'), words = `${said} ${items.length === 1 ? c.asked : ''}`, a = dayIn(wordIn(w, 'from'), clock, kind === 'ill' || kind === 'hurt') ?? today, b = dayIn(wordIn(w, 'to'), clock); if (!kind) continue;
       let way: Way;
       if (kind === 'hurt') way = hurtWay(partOf(said || c.asked), badOf(words), today, fit.settings);
-      else if (kind === 'ill') { const o = illOf(illnessOf(words) as Ill, a > today || daysFrom(a, today) > 60 ? today : a, today); way = { body: o.stretch, title: o.title, detail: o.detail, care: o.care, glyph: 'ill', name: 'Being ill' }; }
+      else if (kind === 'ill') { const o = illOf(illnessOf(words.replace(/\b(?:the |my |a )?(?:fever|temperature|cough|chest)\b[^.,;]{0,24}\b(?:gone|better|cleared|passed)\b/gi, '')) as Ill, a > today || daysFrom(a, today) > 60 ? today : a, today); way = { body: o.stretch, title: o.title, detail: o.detail, care: o.care, glyph: 'ill', name: 'Being ill' }; }
       else {
         if (!b || b < today) { lacks.push(`${kind === 'away' ? 'Being away' : 'Being busy'}${said ? ` (${named(said)})` : ''}: ask until when.`); continue; }
         const from = a < today ? today : a > b ? today : a, days = daysFrom(from, b) + 1, hours = numberIn(w, 'hours', 0, 40), share = kind === 'busy' ? hours === undefined ? .5 : usual ? Math.min(1, round2(hours * 60 / usual)) : .5 : hours && usual ? Math.min(1, round2(hours * 60 / usual)) : undefined, name = said && said.length <= 40 && !/['’]/.test(said) ? cap(named(said)) : undefined; if (daysFrom(today, b) > 540) { lacks.push('That’s too far ahead to plan round.'); continue; }
         way = { body: { kind, from, to: b, ...(name ? { name } : {}), ...(share ? { share } : {}) }, glyph: kind === 'away' ? 'trip' : 'clock', name: name ?? (kind === 'away' ? 'Being away' : 'Being busy'), title: kind === 'away' && !share ? `Nothing planned for ${lastsSaid(days)}` : `Shorter sessions for ${lastsSaid(days)}`, detail: `${from > today ? `From ${dateName(from, today)}` : 'From now'} to ${dateName(b, today)}${kind === 'away' && days >= 4 ? ', then easy days when you’re back' : ''}` };
       }
-      // (one that's down already is changed, so that nobody's ill twice)
-      const had = was.breaks.find((x): x is Stretch => x.id !== 'new' && x.kind === way.body.kind && !used.has(x.id) && x.from <= (way.body.to ?? way.body.asks ?? '9999') && (x.to ?? '9999') >= way.body.from); if (had) { used.add(had.id); way.had = had; if (had.from < way.body.from) way.body.from = had.from; } ways.push(way);
+      // (one that's down already is changed, so that nobody's ill twice. Something else that hurts is one of its own: a twinge in a shoulder doesn't mend a knee)
+      const had = was.breaks.find((x): x is Stretch => x.id !== 'new' && x.kind === way.body.kind && !used.has(x.id) && (x.kind !== 'hurt' || !x.name || !way.body.name || x.name.toLowerCase() === way.body.name.toLowerCase()) && x.from <= (way.body.to ?? way.body.asks ?? '9999') && (x.to ?? '9999') >= way.body.from); if (had) {
+        // (and a runny nose on top of a fever is still a fever, until they say that it's gone)
+        if (had.worse && !had.asks && !way.body.worse && !EASED.test(words) && (kind === 'ill' || kind === 'hurt' && !way.body.name)) { const { asks: _, ...body } = way.body, o = kind === 'ill' ? illOf('chest', had.from, today) : null; way = { ...way, body: { ...body, ...(had.name ? { name: had.name } : {}), ...(had.sports ? { sports: had.sports } : {}), worse: true }, title: o?.title ?? 'Stop, and see somebody today', detail: o?.detail ?? 'Your plan’s on hold until you say you’re better.', care: o?.care ?? way.care! }; }
+        used.add(had.id); way.had = had; if (had.from < way.body.from) way.body.from = had.from; } ways.push(way);
     }
     if (!ways.length) return told([...lacks, 'Nothing has been changed.']);
     // (one InFlite can't try is still kept: it only isn't in the picture)

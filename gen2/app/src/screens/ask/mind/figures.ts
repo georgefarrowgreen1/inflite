@@ -8,7 +8,7 @@ const UNIT = '(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|nights?|weeks?|
 function figured(s: string): string {
   const one = '(?:' + [...WORDS.slice(2), ...TENS.flatMap((t) => [`${t}[- ](?:${WORDS.slice(1, 10).join('|')})`, t])].sort((a, b) => b.length - a.length).join('|') + ')', of = (w: string) => { const [a, b] = w.toLowerCase().split(/[- ]/), n = WORDS.indexOf(a!); return n >= 0 ? n : (TENS.indexOf(a!) + 2) * 10 + (b ? WORDS.indexOf(b) : 0); };
   return s
-    .replace(new RegExp(`\\bone(?=[- ](?:and a half )?${UNIT}| o[’']clock)`, 'gi'), '1').replace(/\b(at|by|until|till|before|after|from|past|to) one(?=[,.?!;]|$| (?:and|or|but|on|to|today|tomorrow|this)\b)/gi, '$1 1')
+    .replace(new RegExp(`(?<!-)\\bone(?=[- ](?:and a half )?${UNIT}| o[’']clock)`, 'gi'), '1').replace(/\b(at|by|until|till|before|after|from|past|to) one(?=[,.?!;]|$| (?:and|or|but|on|to|today|tomorrow|this)\b)/gi, '$1 1')
     .replace(new RegExp(`\\b(?:a|one|(${one})) hundred(?: and (${one}|one)\\b)?`, 'gi'), (_, h?: string, r?: string) => String((h ? of(h) : 1) * 100 + (r ? r.toLowerCase() === 'one' ? 1 : of(r) : 0))).replace(new RegExp(`\\b(?:a|one|(${one})) thousand\\b`, 'gi'), (_, h?: string) => String((h ? of(h) : 1) * 1000)).replace(/\ba dozen\b/gi, '12')
     .replace(new RegExp(`\\b${one}\\b`, 'gi'), (w) => String(of(w)))
     .replace(/\b(\d+) and a half(?= )/gi, '$1.5').replace(/\b(?:three|3) quarters of an hour\b/gi, '45 minutes').replace(/\b(?:a )?quarter of an hour\b/gi, '15 minutes').replace(/\b(?:an|1) hour and a half\b/gi, '90 minutes').replace(/\b(?:an|1) hour and a quarter\b/gi, '75 minutes').replace(/\bhalf an hour\b/gi, '30 minutes').replace(/\ban hour\b/gi, '1 hour');
@@ -19,25 +19,30 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const monthOf = (w: string) => MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1, two = (n: number) => String(n).padStart(2, '0'); export const num = (s: string) => Number(s.replace(/,(?=\d{3})/g, '').replace(/,$/, ''));
 export type Sort = 'time' | 'money' | 'long' | 'far' | 'days' | 'share' | 'num';
 /** A figure: when it is, in minutes after midnight (either, where it doesn't say which half of the day), or how much, in pence, minutes, metres or days. */
-export interface Fig { is: Sort; n: number; /** a time's, all it could be */ at?: number[]; unit?: string; put: string; i: number; /** "about", "nearly" */ near?: boolean; /** a bare number after "at": it may only be a number */ maybe?: boolean; /** and after "at", "by", "from" or "until", with nothing counted after it, it's a time and nothing else */ only?: boolean; /** written as InFlite writes a time, which is by the whole day: its first is what it is, and the other half of the day is only how somebody might mean it */ whole?: boolean }
-export interface When { put: string; i: number; /** MM-DD */ md?: string; year?: number; weekday?: number; month?: number; nth?: number; away?: number }
+export interface Fig { is: Sort; n: number; /** a time's, all it could be */ at?: number[]; unit?: string; put: string; i: number; /** "about", "nearly" */ near?: boolean; /** a time's: "just after" it, or "just before" */ side?: 1 | -1; /** a bare number after "at": it may only be a number */ maybe?: boolean; /** and after "at", "by", "from" or "until", with nothing counted after it, it's a time and nothing else */ only?: boolean; /** written as InFlite writes a time, which is by the whole day: its first is what it is, and the other half of the day is only how somebody might mean it */ whole?: boolean }
+export interface When { put: string; i: number; /** MM-DD */ md?: string; year?: number; weekday?: number; month?: number; nth?: number; away?: number; /** "today", "tonight", "this evening": it's now, by the clock and by nothing that was found */ now?: true; /** "this Tuesday" is the next there is, and no other */ this?: true }
 const NEAR = /\b(?:about|around|nearly|almost|roughly|over|under|just over|just under|more than|less than|some|up to|at least|close to|getting on for)\s*$/i;
+const JUST = /\b(?:just|soon|shortly|not long|a bit|a little) (after|past|gone|before)\s*$/i;
+/** Whether something that's at `t` could be said so: to the minute, or near it where that's how it's put, and on the side of it that's said. */
+export const timeFits = (x: Fig, t: number): boolean => x.at!.some((a) => { const on = (((t - a) % 1440) + 1440) % 1440, by = Math.min(on, 1440 - on); return by === 0 || !!x.near && by <= 10 || x.side === 1 && on <= 10 || x.side === -1 && 1440 - on <= 10; });
 const COUNTED: Record<string, [Sort, number, string?]> = { hour: ['long', 60], hr: ['long', 60], h: ['long', 60], minute: ['long', 1], min: ['long', 1], day: ['days', 1], night: ['days', 1], week: ['days', 7], km: ['far', 1000], kilometre: ['far', 1000], mile: ['far', 1609.344], mi: ['far', 1609.344] };
 
 /** Every figure and every day in it. What one pattern has taken is blanked, so that nothing's read twice: 16 May isn't a 16 as well. */
 export function figuresIn(text: string): { figs: Fig[]; days: When[]; rest: string } {
   let s = ` ${evened(text)} `; const figs: Fig[] = [], days: When[] = [];
   const take = (r: RegExp, go: (m: RegExpMatchArray & { index: number }) => boolean | void) => { for (const m of [...s.matchAll(r)] as (RegExpMatchArray & { index: number })[]) if (go(m) !== false) s = s.slice(0, m.index) + '\u0001'.repeat(m[0].length) + s.slice(m.index + m[0].length); };
-  const fig = (is: Sort, n: number, m: { index: number; 0: string }, more: Partial<Fig> = {}) => { figs.push({ is, n, put: m[0].trim().replace(/[.,]+$/, ''), i: m.index, ...(NEAR.test(s.slice(Math.max(0, m.index - 24), m.index)) ? { near: true } : {}), ...more }); }, time = (at: number[], m: { index: number; 0: string }, more: Partial<Fig> = {}) => fig('time', at[0]!, m, { at, ...more });
+  const fig = (is: Sort, n: number, m: { index: number; 0: string }, more: Partial<Fig> = {}) => { figs.push({ is, n, put: m[0].trim().replace(/[.,]+$/, ''), i: m.index, ...(NEAR.test(s.slice(Math.max(0, m.index - 24), m.index)) ? { near: true } : {}), ...more }); }, time = (at: number[], m: { index: number; 0: string }, more: Partial<Fig> = {}) => { const just = JUST.exec(`${s.slice(Math.max(0, m.index - 24), m.index)}${/^(?:after|before|past|gone)(?= )/i.exec(m[0])?.[0] ?? ''}`)?.[1]?.toLowerCase(); fig('time', at[0]!, m, { at, ...(just ? { side: just === 'before' ? -1 as const : 1 as const } : {}), ...more }); };
   /* days */
   take(/\b(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d)[\d:.]*(?:Z|[+-]\d\d:?\d\d)?)?/g, (m) => { days.push({ put: m[0], i: m.index, md: `${m[2]}-${m[3]}`, year: Number(m[1]) }); if (m[4]) time([Number(m[4]) * 60 + Number(m[5])], m); });
   take(/\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d\d)\b/g, (m) => { days.push({ put: m[0], i: m.index, md: `${two(Number(m[2]))}-${two(Number(m[1]))}`, year: Number(m[3]!.length === 2 ? `20${m[3]}` : m[3]) }); });
+  take(/\b(?:New Year's (Eve|Day)|Christmas (Eve|Day)|(Boxing) Day)\b/g, (m) => { days.push({ put: m[0], i: m.index, md: m[1] ? m[1] === 'Eve' ? '12-31' : '01-01' : m[3] ? '12-26' : m[2] === 'Eve' ? '12-24' : '12-25' }); });
   const NTH = '(?<!\\d[:.])(\\d{1,2})(?:st|nd|rd|th)?', LEAD = `(?:\\b${WEEKDAY},? (?:the )?)?`;
   take(new RegExp(`${LEAD}\\b${NTH} (?:to|and|or|until|till) ${LEAD}${NTH}(?: of)? ${MONTH}\\b(?:,? (\\d{4}))?`, 'gi'), (m) => { const mo = monthOf(m[5]!); if (!m[5]!.match(/^\p{Lu}/u)) return false; for (const [w, d] of [[m[1], m[2]], [m[3], m[4]]]) days.push({ put: `${d} ${m[5]}`, i: m.index, md: `${two(mo)}-${two(Number(d))}`, ...(m[6] ? { year: Number(m[6]) } : {}), ...(w ? { weekday: DAYS.indexOf(w.slice(0, 3).toLowerCase()) + 1 } : {}) }); });
   take(new RegExp(`${LEAD}\\b${NTH}(?: of)? ${MONTH}\\b(?:,? (\\d{4}))?`, 'gi'), (m) => { if (!/^\p{Lu}/u.test(m[3]!) || Number(m[2]) > 31) return false; days.push({ put: m[0].trim(), i: m.index, md: `${two(monthOf(m[3]!))}-${two(Number(m[2]))}`, ...(m[4] ? { year: Number(m[4]) } : {}), ...(m[1] ? { weekday: DAYS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1 } : {}) }); });
   take(new RegExp(`${LEAD}\\b${MONTH} (?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b(?!:|\\.\\d| ?(?:am|pm|%))(?:,? (\\d{4}))?`, 'g'), (m) => { if (Number(m[3]) > 31) return false; days.push({ put: m[0].trim(), i: m.index, md: `${two(monthOf(m[2]!))}-${two(Number(m[3]))}`, ...(m[4] ? { year: Number(m[4]) } : {}), ...(m[1] ? { weekday: DAYS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1 } : {}) }); });
   take(new RegExp(`(?:\\b${WEEKDAY},? )?\\bthe (\\d{1,2})(?:st|nd|rd|th)\\b(?! (?:time|of\\b|one\\b|email|letter|week|day\\b))`, 'gi'), (m) => { days.push({ put: m[0].trim(), i: m.index, nth: Number(m[2]), ...(m[1] ? { weekday: DAYS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1 } : {}) }); });
-  take(new RegExp(`\\b${WEEKDAY}(?:s|(?='))?\\b`, 'g'), (m) => { if (/^(?:Sun|Sat|Wed|Mon|Fri)$/.test(m[1]!) && /^(?:\s+[a-z])/.test(s.slice(m.index + m[0].length)) && m[1] === 'Sun') return false; days.push({ put: m[0], i: m.index, weekday: DAYS.indexOf(m[1]!.slice(0, 3).toLowerCase()) + 1 }); });
+  take(new RegExp(`\\b${WEEKDAY}(?:s|(?='))?\\b`, 'g'), (m) => { if (/^(?:Sun|Sat|Wed|Mon|Fri)$/.test(m[1]!) && /^(?:\s+[a-z])/.test(s.slice(m.index + m[0].length)) && m[1] === 'Sun') return false; days.push({ put: m[0], i: m.index, weekday: DAYS.indexOf(m[1]!.slice(0, 3).toLowerCase()) + 1, ...(/\bthis $/i.test(s.slice(0, m.index)) ? { this: true as const } : {}) }); });
+  take(/\b(?:a|1) (week|fortnight) (?:from )?today\b/gi, (m) => { days.push({ put: m[0], i: m.index, away: /^w/i.test(m[1]!) ? 7 : 14 }); });
   take(/\b(?:the day after tomorrow|the day before yesterday|tomorrow|yesterday)\b/gi, (m) => { days.push({ put: m[0], i: m.index, away: /after/i.test(m[0]) ? 2 : /before/i.test(m[0]) ? -2 : /^t/i.test(m[0]) ? 1 : -1 }); });
   take(new RegExp(`\\b(?:(?:in|by|until|till|for|of|to|from|since|before|after|through|early|late|mid|this|next|last|and) )?${MONTH}\\b`, 'g'), (m) => { if (/^(?:May|Mar|March|Dec|Jan|Jun|Jul|Aug|Oct|Nov|Sep|Sept|Feb|Apr)$/.test(m[0]) && /^(?:May|March|Mar)$/.test(m[0])) return false; days.push({ put: m[1]!, i: m.index, month: monthOf(m[1]!) }); });
   /* times */
@@ -46,7 +51,7 @@ export function figuresIn(text: string): { figs: Fig[]; days: When[]; rest: stri
   // (7:30 may be of an evening, unless it's 07:30. And 7.30 is a time after "at", and a number anywhere else)
   const clock = (h: string, mins: string, m: { index: number; 0: string }, more: Partial<Fig> = {}) => { const n = Number(h) % 24, t = n * 60 + Number(mins); time(n >= 1 && n <= 12 && !h.startsWith('0') ? [t, (t + 720) % 1440] : [t], m, { ...(h.length > 1 ? { whole: true } : {}), ...more }); }, OF = '(?! ?(?:km|kilomet|mi|m\\b|metre|kg|g\\b|h\\b|hours?|hrs?|min|sec|s\\b|%|per|days?|weeks?|litres?|l\\b|W\\b|watts?|of\\b|times\\b|pounds?|euros?|each\\b))';
   take(/\b([01]?\d|2[0-4]):([0-5]\d)\b(?!:\d)/g, (m) => { clock(m[1]!, m[2]!, m); });
-  take(new RegExp(`\\b(at|by|from|until|till|before|after|since) (\\d{1,2})\\.([0-5]\\d)\\b(?!\\.\\d)${OF}`, 'gi'), (m) => { if (Number(m[2]) > 23) return false; clock(m[2]!, m[3]!, m, { put: `${m[2]}.${m[3]}` }); });
+  take(new RegExp(`\\b(at|by|from|until|till|before|after|since|(?<=\\bjust )(?:past|gone)) (\\d{1,2})\\.([0-5]\\d)\\b(?!\\.\\d)${OF}`, 'gi'), (m) => { if (Number(m[2]) > 23) return false; clock(m[2]!, m[3]!, m, { put: `${m[2]}.${m[3]}` }); });
   take(new RegExp(`(?<=\\u0001 (?:to|until|till|and|or) )(\\d{1,2})\\.([0-5]\\d)\\b(?!\\.\\d)${OF}`, 'gi'), (m) => { if (Number(m[1]) > 23) return false; clock(m[1]!, m[2]!, m); });
   take(/\b(half|(?:a )?quarter|\d{1,2}(?: minutes)?) past (\d{1,2})\b/gi, (m) => { const n = /half/i.test(m[1]!) ? 30 : /quarter/i.test(m[1]!) ? 15 : parseInt(m[1]!, 10); time(half(Number(m[2]), n), m); });
   take(/\b((?:a )?quarter|\d{1,2} minutes) to (\d{1,2})\b(?! ?(?:km|miles|minutes|hours|%))/gi, (m) => { const n = /quarter/i.test(m[1]!) ? 15 : parseInt(m[1]!, 10); time(half(Number(m[2]) + 11, 60 - n), m); });
@@ -54,6 +59,7 @@ export function figuresIn(text: string): { figs: Fig[]; days: When[]; rest: stri
   take(/\b(?:noon|midday)\b/gi, (m) => { time([720], m); }); take(/\bmidnight\b/gi, (m) => { time([0, 1440], m); });
   /* amounts */
   take(/(?:([£€$])|\b(GBP|EUR|USD) ?)(\d[\d,]*(?:\.\d{1,2})?)(?: ?(k|m|bn|thousand|million|billion)\b)?/gi, (m) => { const by = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, bn: 1e9, billion: 1e9 }[(m[4] ?? '').toLowerCase()] ?? 1; fig('money', Math.round(num(m[3]!) * by * 100), m, { unit: ({ '£': 'GBP', '€': 'EUR', $: 'USD' } as Record<string, string>)[m[1] ?? ''] ?? m[2]!.toUpperCase() }); });
+  take(/\b(\d[\d,]*) ?(?:pounds?|quid)(?:,?(?: and)? (\d{1,2}) ?(?:pence|p)\b| (\d{2})(?=\s*(?:[,.;?!)]|$)))/gi, (m) => { fig('money', num(m[1]!) * 100 + Number(m[2] ?? m[3]), m, { unit: 'GBP' }); });
   take(/\b(\d[\d,]*(?:\.\d{1,2})?) ?(pounds?|quid|euros?|dollars?|pence|p)\b/gi, (m) => { const u = m[2]!.toLowerCase(); fig('money', Math.round(num(m[1]!) * (/^p(?:ence)?$/.test(u) ? 1 : 100)), m, { unit: /^eu/.test(u) ? 'EUR' : /^do/.test(u) ? 'USD' : 'GBP' }); });
   take(/\b(\d[\d,.]*) ?(?:%|per ?cent\b|percent\b)/gi, (m) => { fig('share', num(m[1]!), m); });
   /* how long, how far */
@@ -71,6 +77,8 @@ export function figuresIn(text: string): { figs: Fig[]; days: When[]; rest: stri
   // (and "Six at the Crown", "seven tomorrow" may be one too)
   take(/(?<![\p{L}\d])(\d{1,2})(?= (?:at (?:the |\p{Lu})|tomorrow\b|tonight\b|sharp\b))/gu, (m) => { const n = Number(m[1]); if (!n || n > 12) return false; time(half(n, 0), m, { n, maybe: true }); });
   take(/(?<![\p{L}\d])\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?/gu, (m) => { const n = num(m[0].replace(/[a-z]+$/i, '')); if (/(?:st|nd|rd|th)$/.test(m[0])) return; fig('num', n, m); });
+  // (last of all, as what's before it has to be able to see it: "at seven today")
+  take(/\b(?:today|tonight|this (?:morning|afternoon|evening))\b/gi, (m) => { days.push({ put: m[0], i: m.index, away: 0, now: true }); });
   return { figs: figs.sort((a, b) => a.i - b.i), days: days.sort((a, b) => a.i - b.i), rest: s };
 }
 
@@ -87,7 +95,8 @@ const HOUSE = /^(?:OK|TV|UK|EU|US|GPS|BBQ|PE|GP|DIY|PDF|PS|RSVP|AM|PM|QR|PIN|ID|
 export const bare = (w: string) => w.replace(/['’]s$|s['’]$/, ''); export const flat = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’‘]/g, "'");
 /** The names in it: whatever has a capital in the middle of a sentence, and at the start of one when what's after it says it's somebody. */
 export function namesIn(text: string): { put: string; i: number }[] {
-  const s = seen(text), out: { put: string; i: number }[] = [], re = /[\p{L}\p{N}][\p{L}\p{N}’'&-]*/gu; let last = -1, name = -1;
+  // (a day with a name of its own is nobody's)
+  const s = seen(text).replace(/\b(?:New Year[’']s (?:Eve|Day)|Christmas (?:Eve|Day)|Boxing Day)\b/g, (x) => x.toLowerCase()), out: { put: string; i: number }[] = [], re = /[\p{L}\p{N}][\p{L}\p{N}’'&-]*/gu; let last = -1, name = -1;
   for (const m of s.matchAll(re)) {
     const w = m[0], i = m.index, gap = last < 0 ? '' : s.slice(last, i), first = last < 0 || /[.!?…:;\n“"‘(•–—]\s*$/.test(gap) || /[.!?…:;\n“"(•–—]/.test(gap); last = i + w.length; const after = s.slice(last, last + 24);
     if (!/^\p{Lu}/u.test(w) || w.length === 1 || HOUSE.test(bare(w)) || DAYISH.test(bare(w)) || PLAIN.has(flat(w)) && first || PLAIN.has(flat(bare(w))) && first) { name = -1; continue; }

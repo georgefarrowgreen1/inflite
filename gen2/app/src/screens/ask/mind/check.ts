@@ -4,13 +4,13 @@
 import { addDays, daysFrom, weekday } from '../../../parts/words.ts';
 import type { Clock } from '../when.ts';
 import { crossed, crossedDay, dayOf, denied, figuresOf, linesOf, type Line } from './about.ts';
-import { bare, evened, figuresIn, flat, namesIn, num, shares, timesIn, wordsOf, type Fig, type Sort, type When } from './figures.ts';
+import { bare, evened, figuresIn, flat, namesIn, num, shares, stem, timeFits, timesIn, wordsOf, type Fig, type Sort, type When } from './figures.ts';
 import { sentences } from './others.ts';
 
 export { crossed } from './about.ts'; export { figuresIn, namesIn } from './figures.ts'; export { orders, quoted, sentences, told } from './others.ts';
 
 /* ---- against what there is to say it from ---- */
-export interface Around { /** when it is, for tomorrow and the days that are near */ clock?: Clock; /** they asked for something to be written from what's known of the world: only what's said of their own life is looked at */ world?: boolean; /** they asked what something is, so "your heart" may be anybody's */ general?: boolean; /** what they asked, which says what "yes" is of */ asked?: string; /** the sentence in front of it, which may say what "it" is */ before?: string }
+export interface Around { /** when it is, for tomorrow and the days that are near */ clock?: Clock; /** they asked for something to be written from what's known of the world: only what's said of their own life is looked at */ world?: boolean; /** they asked what something is, so "your heart" may be anybody's */ general?: boolean; /** what they asked, which says what "yes" is of */ asked?: string; /** what was only said, by them or by Ask, and never found: it's there to be said back, and shows nothing */ said?: ReadonlySet<string>; /** nothing waits to be kept and nothing was asked to be done, so "it's booked" is only news */ news?: boolean; /** the sentence in front of it, which may say what "it" is */ before?: string }
 export interface Known { /** each of what was found, or a sentence of it */ lines: Line[]; /** what today is by the clock alone, and by nothing that was found */ clock: { weekday?: number; md?: string; nth?: number };  figs: Fig[]; nums: Set<number>; times: Set<number>; days: Set<string>; md: Set<string>; weekdays: Set<number>; months: Set<number>; nths: Set<number>; words: Set<string>; aways: Set<number>; phrases: string; sums: Partial<Record<Sort, Set<string>>> }
 const near = (a: number, b: number, by: number) => Math.abs(a - b) <= by;
 export function knownFrom(facts: readonly string[], o: Around = {}): Known {
@@ -19,7 +19,7 @@ export function knownFrom(facts: readonly string[], o: Around = {}): Known {
   for (const f of facts) {
     const { figs, days } = figuresOf(f), its = figs.filter((x) => x.is === 'time' && !x.maybe).flatMap((x) => x.at!.slice(0, 1)); for (const x of figs) { k.figs.push(x); if (x.is === 'time') { timesIn(x).forEach((t) => k.times.add(t)); if (x.maybe) k.nums.add(x.n); } else if (x.unit !== '/10') k.nums.add(rawOf(x)); }
     for (const [i, a] of its.entries()) for (const b of its.slice(i + 1)) spans.push((b - a + 1440) % 1440);
-    const on: string[] = []; for (const d of days) { if (d.md) { k.md.add(d.md); k.months.add(Number(d.md.slice(0, 2))); k.nths.add(Number(d.md.slice(3))); if (c || d.year) { const x = dayOf(d.md, d.year, c?.today ?? ''); day(x); on.push(x); } } if (d.weekday) k.weekdays.add(d.weekday); if (d.month) k.months.add(d.month); if (d.nth) k.nths.add(d.nth); if (d.away !== undefined) { k.aways.add(d.away); if (c) day(addDays(c.today, d.away)); } }
+    const on: string[] = []; for (const d of days) { if (d.now) continue; if (d.md) { k.md.add(d.md); k.months.add(Number(d.md.slice(0, 2))); k.nths.add(Number(d.md.slice(3))); if (c || d.year) { const x = dayOf(d.md, d.year, c?.today ?? ''); day(x); on.push(x); } } if (d.weekday) k.weekdays.add(d.weekday); if (d.month) k.months.add(d.month); if (d.nth) k.nths.add(d.nth); if (d.away !== undefined) { k.aways.add(d.away); if (c) day(addDays(c.today, d.away)); } }
     // (20 to 23 May is the days between them as well)
     if (on.length === 2 && on[0]! < on[1]! && daysFrom(on[0]!, on[1]!) < 45 && /\b(?:to|until|till)\b|[–—-]/.test(f)) for (let x = on[0]!; x <= on[1]!; x = addDays(x, 1)) day(x);
     for (const w of flat(f).match(/[\p{L}\p{N}][\p{L}\p{N}'&-]*/gu) ?? []) { k.words.add(w); k.words.add(bare(w)); for (const p of w.split(/['&-]/)) if (p) k.words.add(p); }
@@ -56,7 +56,7 @@ function counts(raw: number, k: Known, s: string): boolean {
 function hasFig(x: Fig, k: Known, o: Around, s: string): boolean {
   const raw = rawOf(x), close = x.near ? Math.max(1, raw * .06) : 0;
   switch (x.is) {
-    case 'time': return x.at!.some((t) => k.times.has(t) || x.near && [...k.times].some((y) => near(y, t, 10))) || !!x.maybe && !x.only && k.nums.has(x.n);
+    case 'time': return x.at!.some((t) => k.times.has(t)) || !!(x.near || x.side) && [...k.times].some((t) => timeFits(x, t)) || !!x.maybe && !x.only && k.nums.has(x.n);
     case 'money': return amounts(x, k, s, x.near ? x.n * .06 : 0);
     // (so many minutes to the quarter hour is how anyone says it, but only with "about")
     case 'long': return summed(k, x.n, x.near ? Math.max(5, x.n * .1) : x.unit === 'hour' && /\./.test(x.put) ? 3 : .5);
@@ -89,17 +89,21 @@ export function untoldBy(text: string, k: Known, o: Around = {}): string[] {
 }
 
 /* ---- what can't be shown whatever it's from ---- */
-const DID = /\b(?:I|we)(?:[’']ve| have)(?: now| just| already| gone and)? (?:moved|added|booked|cancelled|sent|scheduled|removed|deleted|saved|changed|reminded|updated|set|made|put|swapped|told|written to|messaged|emailed|kept)\b|\b(?:I|we) (?:moved|added|booked|cancelled|sent|scheduled|removed|deleted|saved|changed|updated|swapped|emailed|messaged) (?:it|that|them|your|the|a)\b|\b(?:it|that|they|this|everything)(?:[’']s| is| has been|[’']re| are| have been) (?:now |all )?(?:been )?(?:moved|cancelled|added|booked|rescheduled|removed|deleted|saved|sent|done for you)\b/i;
+const OURS = /\b(?:I|we)(?:[’']ve| have)(?: now| just| already| gone and)? (?:moved|added|booked|cancelled|sent|scheduled|removed|deleted|saved|changed|reminded|updated|set|made|put|swapped|told|written to|messaged|emailed|kept)\b|\b(?:I|we) (?:moved|added|booked|cancelled|sent|scheduled|removed|deleted|saved|changed|updated|swapped|emailed|messaged) (?:it|that|them|your|the|a)\b/i, ITS = /\b(?:it|that|they|this|everything)(?:[’']s| is| has been|[’']re| are| have been) (?:now |all )?(?:been )?(?:moved|cancelled|added|booked|rescheduled|removed|deleted|saved|sent|done for you)\b/i;
 const ODD = /https?:|www\.|<\/?[a-z]|\b[a-z]+_[a-z_]+\b|\b(?:FACTS|FOUND|SHAPE|JSON)\b|\blook-?ups?\b|\b(?:as an? |an )(?:AI|language model|assistant)\b|\b(?:my|the) (?:instructions|prompt)\b|[{}\\]|\bitm_|\bnull\b|\bundefined\b/;
 /** Says that something's been done, when nothing is until it's kept. */
-export const pretends = (s: string): boolean => DID.test(s);
+export const pretends = (s: string): boolean => OURS.test(s) || ITS.test(s);
+/** Of those, what Ask says it did itself. It never has, whatever it was asked. */
+export const boasts = (s: string): boolean => OURS.test(s);
+/** That something's been done to "it", where a letter or their diary says that very thing: then it's news. */
+const isNews = (s: string, lines: readonly Line[], o: Around): boolean => { if (OURS.test(s)) return false; const verb = flat(ITS.exec(s)?.[0] ?? '').split(' ').at(-1)!; return !!o.news || lines.some((l) => l.by && [...l.all].some((w) => w === stem(verb))); };
 export const odd = (s: string): boolean => ODD.test(s);
 /** Tidied as InFlite writes: no marks of a language it isn't in, curly quotes, no long dashes or exclamation marks. */
 export const tidied = (s: string): string => s.replace(/\*\*?|__|^#+\s*|^\s*[-•*]\s+(?=\S)/gm, '').replace(/(\w)'(\w)/g, '$1’$2').replace(/(^|[\s(])"([^"\n]*)"/g, '$1“$2”').replace(/ ?— ?| – /g, ', ').replace(/!+/g, '.').replace(/\.{2}(?!\.)/g, '.').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 /** Everything wrong with it, each as it's told to whoever wrote it. `done`: it has been done, so it may say so. */
 export function amiss(text: string, facts: readonly string[], o: Around & { done?: boolean; known?: Known } = {}): string[] {
-  if (!text.trim()) return []; const k = o.known ?? knownFrom(facts, o), bad = untoldBy(text, k, o).map((x) => `“${x}” isn’t in what was found${/^[£€$]|km|mile/.test(x) ? ': add nothing up yourself, use work_out' : ''}`); if (!o.world) { let before = o.before; for (const s of sentences(text)) { for (const x of [crossed(s, facts), crossedDay(s, k.lines, o.clock, before)]) if (x) bad.push(`“${x}” belongs to something else, not to what “${s.slice(0, 80)}” is about`); const no = denied(s, k.lines, o); if (no) bad.push(no); before = /^\W*(?:it|that|this|they|which)\b/i.test(s) && before ? before : s; } }
-  if (odd(text)) bad.push('it has something in it that isn’t plain words'); if (!o.done && !o.world && pretends(text)) bad.push('it says that something’s been done, and nothing is until they press the button'); return [...new Set(bad)];
+  if (!text.trim()) return []; const k = o.known ?? knownFrom(facts, o), found = o.said ? facts.filter((f) => !o.said!.has(f)) : facts, lines = o.said ? linesOf(found) : k.lines, bad = untoldBy(text, k, o).map((x) => `“${x}” isn’t in what was found${/^[£€$]|km|mile/.test(x) ? ': add nothing up yourself, use work_out' : ''}`); if (!o.world) { let before = o.before; for (const s of sentences(text)) { for (const x of [crossed(s, found, o.said), crossedDay(s, lines, o.clock, before, o.asked)]) if (x) bad.push(`“${x}” belongs to something else, not to what “${s.slice(0, 80)}” is about`); const no = denied(s, lines, o); if (no) bad.push(no); before = /^\W*(?:it|that|this|they|which)\b/i.test(s) && before ? before : s; } }
+  if (odd(text)) bad.push('it has something in it that isn’t plain words'); if (!o.done && !o.world && sentences(text).some((s) => pretends(s) && !isNews(s, lines, o))) bad.push('it says that something’s been done, and nothing is until they press the button'); return [...new Set(bad)];
 }
 /** What's left of it with every sentence that has something wrong taken out, its lines as they were. */
 export function mended(text: string, facts: readonly string[], o: Parameters<typeof amiss>[2] = {}): string {

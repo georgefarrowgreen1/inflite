@@ -5,6 +5,8 @@ import { load } from '../../../load.ts';
 import type { FromApp } from '../../../native.ts';
 import type { Args, Brain, Field, Found, Look, Run } from './types.ts';
 
+/** What's over the question itself, which is always the last of what it's given (./words.ts). */
+export const THEY_SAY = 'THEY SAY\n';
 type Native = Pick<typeof import('../../../native.ts'), 'ask' | 'minding'>;
 type Heard = Extract<FromApp, { t: 'look' | 'wrote' }>;
 /** Near enough, and never too few: figures and names take more of them than plain words do. */
@@ -33,15 +35,21 @@ export const read = (json: string): unknown => { try { return JSON.parse(json); 
 export const cutTo = (s: string, most: number): string => { if (s.length <= most) return s; const t = s.slice(0, Math.max(0, most - 1)), line = t.lastIndexOf('\n'), word = t.search(/\s+\S*$/); return `${line > most * .6 ? t.slice(0, line) : word > most * .4 ? t.slice(0, word) : t}…`; };
 export const GONE = 'That couldn’t be looked up just now. Say so if it matters, and don’t guess.'; const SPENT = 'There’s no room to look anything else up. Answer now from what’s been found.', NONE = 'There’s no such look-up. Use one you’ve been given, or answer.';
 
+/** What's kept free for what's looked up: less of it with fewer to look with, so that something long they've pasted has the room instead. */
+export const asideOf = (room: number, looks: number): number => looks ? Math.min(room * .3, 2400, 400 + looks * 250) : 0;
+/** To so many letters, out of the middle: what's asked is at the end of it, so that's what's kept, whole where it can be. `cut`: some of what they said has gone. */
+function middled(text: string, space: number): { text: string; cut?: true } {
+  if (text.length <= space) return { text }; const from = text.lastIndexOf(THEY_SAY), asked = from < 0 ? 0 : text.length - from + 2, tail = Math.floor(Math.min(Math.max(space * .62, asked), space * .85));
+  return { text: `${cutTo(text, Math.floor(space * .97) - tail)}\n…\n${text.slice(-tail).replace(/^\S*\s/, '')}`, ...(asked > tail ? { cut: true as const } : {}) };
+}
 /** What each run in hand does with what the app says: one may be going on inside another, when a look-up has something written. */
 const going = new Map<string, (d: Heard) => void>();
 let nth = 0;
 export function brainOver(native: Native, is: { size: 'large' | 'small'; room: number; name: string }): Brain {
   const room = Math.max(2048, is.room), hear = (d: Heard) => going.get(d.id)?.(d);
-  async function once(o: Run, less: boolean, had: string[]): Promise<{ text: string; json?: unknown } | 'long' | null> {
+  async function once(o: Run, less: boolean, had: string[]): Promise<{ text: string; json?: unknown; cut?: true } | 'long' | null> {
     const id = `mind-${Date.now().toString(36)}-${++nth}`, looks = o.looks ?? [], most = o.most ?? (is.size === 'large' ? 1100 : 700), fixed = tokens(o.instructions) + looks.reduce((n, l) => n + lookTokens(l), 0) + (o.shape ?? []).reduce((n, f) => n + fieldTokens(f), 0) + most;
-    // (what's asked is at the end of it, so that's what's always kept)
-    const aside = looks.length ? Math.min(room * .3, 2400) : 0, space = Math.max(300, (room - fixed - aside) * (less ? .55 : 1)) * 3.4, text = o.text.length > space ? `${cutTo(o.text, Math.floor(space * .35))}\n…\n${o.text.slice(-Math.floor(space * .62)).replace(/^\S*\s/, '')}` : o.text; let left = room - fixed - tokens(text);
+    const { text, cut } = middled(o.text, Math.max(300, (room - fixed - asideOf(room, looks.length)) * (less ? .55 : 1)) * 3.4); let left = room - fixed - tokens(text);
     const found = async (d: Extract<Heard, { t: 'look' }>) => {
       const l = looks.find((x) => x.name === d.name), give = (text: string) => { left -= tokens(text) + 20; native.ask('mind.found', { id, call: d.call, text }).catch(() => {}); }; if (!l || !o.ctx) return give(NONE); if (left < 150) return give(SPENT); left -= tokens(d.args) + 20;
       const a = argsFor(l.takes, read(d.args)); o.looking?.(l, a); let f: Found, t: ReturnType<typeof setTimeout> | undefined;
@@ -52,15 +60,15 @@ export function brainOver(native: Native, is: { size: 'large' | 'small'; room: n
     going.set(id, (d) => { if (d.t === 'wrote') { if (!o.signal.aborted) o.live?.(d.text); } else void found(d); }); native.minding.on = hear;
     try {
       const said = await Promise.race([stop, native.ask('mind.run', { id, instructions: o.instructions, text, ...(looks.length ? { looks: looks.map(({ name, about, takes }) => ({ name, about, takes })) } : {}), ...(o.shape ? { shape: o.shape } : {}), ...(o.pic ? { pic: o.pic } : {}), ...(o.loose ? { loose: true as const } : {}), most, ...(o.live ? { live: true as const } : {}) })]);
-      if (!said || o.signal.aborted) return null; return { text: said.text, ...(said.json === undefined ? {} : { json: read(said.json) }) };
+      if (!said || o.signal.aborted) return null; return { text: said.text, ...(said.json === undefined ? {} : { json: read(said.json) }), ...(cut ? { cut } : {}) };
     } catch (e) { return (e as { code?: string }).code === 'wrong' ? 'long' : null; } finally { clearTimeout(clock); o.signal.removeEventListener('abort', stopped); going.delete(id); }
   }
   return {
     size: is.size, room: is.room, name: is.name,
     async run(o) {
       if (o.signal.aborted) return null; const had: string[] = [], first = await once(o, false, had); if (first !== 'long') return first; if (o.signal.aborted) return null;
-      // (what was found the first time is handed to it, and isn't looked up twice)
-      const again = await once(had.length ? { ...o, looks: (o.looks ?? []).slice(0, 4), text: `ALREADY FOUND\n${had.map((h) => cutTo(h, is.size === 'large' ? 700 : 350)).join('\n')}\n\n${o.text}` } : { ...o, looks: o.looks?.slice(0, 6) }, true, had); return again === 'long' ? null : again;
+      // (what was found the first time is handed to it, and isn't looked up twice. A picture takes room that can't be counted here, and the words on it are in what's asked: they go without it)
+      const { pic: _, ...bare } = o, again = await once(had.length ? { ...bare, looks: (o.looks ?? []).slice(0, 4), text: `ALREADY FOUND\n${had.map((h) => cutTo(h, is.size === 'large' ? 700 : 350)).join('\n')}\n\n${o.text}` } : { ...bare, ...(o.looks ? { looks: o.looks.slice(0, 6) } : {}) }, true, had); return again === 'long' ? null : again;
     },
   };
 }

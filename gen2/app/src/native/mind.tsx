@@ -1,11 +1,11 @@
 // The page Ask makes to answer something, in the app: what Ask's mind has kept of what they asked (screens/ask/mind/mind.ts), said as a paper (./mind-paper.ts), with what each thing
 // pressed on it does (./mind-does.ts). It's fetched by ./ask.tsx once there's a mind to ask. The web's own page underneath says the same in its own way (screens/ask/minded.tsx).
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { me } from '../data.ts'; import { spoken } from '../native.ts'; import { nowHere } from '../parts/now.ts'; import { afresh, minded } from '../screens/ask/mind/mind.ts'; import { reads } from '../screens/ask/reads.ts'; import { lookBack, startAfresh, talk } from '../screens/ask/talk.ts';
+import { me } from '../data.ts'; import { spoken } from '../native.ts'; import { nowHere } from '../parts/now.ts'; import { LONG_AGO, afresh, minded } from '../screens/ask/mind/mind.ts'; import { reads } from '../screens/ask/reads.ts'; import { lookBack, startAfresh, talk } from '../screens/ask/talk.ts';
 import { sceneThen, type Seen } from './ask-parts.ts'; import { useScene } from './here.ts'; import type { Does, Maker } from './made.ts'; import { chosen, isBusy, isMind, openFirst, press, put, useMinded } from './mind-does.ts'; import { aboutOf, mindPaper, shownOf } from './mind-paper.ts'; import { usePaper, useShellSaid } from './wires.tsx';
 
 /** Long enough ago that they've come to ask something else, and lately enough that it was asked on the way here. */
-const LONG_AGO = 2 * 3600e3, JUST_NOW = 15_000;
+const JUST_NOW = 15_000;
 
 const Mind: Maker = ({ at, query, say }) => {
   const seen = useMinded(), { of } = seen, who = me.value, shell = useShellSaid(at), whole = 'whole' in query, about = useMemo(() => aboutOf(of), [of]), hid = !!who?.day?.off.includes('weather');

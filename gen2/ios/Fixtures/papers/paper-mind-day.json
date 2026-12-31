@@ -112,13 +112,13 @@
       "id": "train",
       "at": 11.53,
       "time": "11:32",
-      "glyph": "route"
+      "glyph": "train"
      },
      {
       "id": "dinner",
       "at": 19.5,
       "time": "19:30",
-      "glyph": "calendar"
+      "glyph": "meal"
      }
     ],
     "wet": [
@@ -153,7 +153,7 @@
        "time": "11:10",
        "title": "Leave for the station",
        "detail": "20 minutes, by car",
-       "glyph": "route",
+       "glyph": "car",
        "new": true
       },
       {
@@ -172,7 +172,7 @@
        "time": "15:00",
        "title": "Collect the wheel",
        "detail": "Northside Cycles",
-       "glyph": "trip",
+       "glyph": "bag",
        "href": "/item/itm_wheel"
       }
      ]

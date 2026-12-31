@@ -73,6 +73,7 @@ struct EyeTaken {
     guard mine == nth, let asked else { return }
     nth += 1
     self.asked = nil
+    photos?.stop()
     photos = nil
     up?.dismiss(animated: true)
     up = nil
@@ -132,11 +133,11 @@ struct EyeTaken {
     // (as it is, and not another copy made of it first)
     how.preferredAssetRepresentationMode = .current
     let picker = PHPickerViewController(configuration: how)
-    let photos = EyePhotos { [weak self] given in
+    let photos = EyePhotos { [weak self] photos, given in
       guard let self else { return }
       guard let given else { return self.done(mine, .success(nil)) }
       Task { @MainActor in
-        guard let photo = await EyePhotos.data(given) else { return self.got(mine, nil) }
+        guard let photo = await photos.data(given) else { return self.got(mine, nil) }
         let page = await EyeReader.page(photo, wasSeen: nil, screen: nil)
         self.got(mine, page)
       }
@@ -156,26 +157,43 @@ private final class EyeHolder: UIHostingController<EyeCameraPage> {
 }
 
 @MainActor private final class EyePhotos: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
-  private let chosen: @MainActor (NSItemProvider?) -> Void
-  private var hasChosen = false
-  init(_ chosen: @escaping @MainActor (NSItemProvider?) -> Void) { self.chosen = chosen }
+  private let chosen: @MainActor (EyePhotos, NSItemProvider?) -> Void
+  private var pick = EyePick()
+  /// One that’s being fetched, which can take a minute where it’s only in iCloud, and whoever’s waiting for it.
+  private var going: Progress?
+  private var waiting: Once<Data?>?
+  init(_ chosen: @escaping @MainActor (EyePhotos, NSItemProvider?) -> Void) { self.chosen = chosen }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-    // (a second press while the first’s being fetched)
-    guard !hasChosen else { return }
-    hasChosen = true
-    chosen(results.first?.itemProvider)
+    let given = results.first?.itemProvider
+    does(given == nil ? pick.left() : pick.chose(), given)
   }
-  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-    guard !hasChosen else { return }
-    hasChosen = true
-    chosen(nil)
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { does(pick.left(), nil) }
+  private func does(_ next: EyePick.Next, _ given: NSItemProvider?) {
+    switch next {
+    case .takes: chosen(self, given)
+    case .leaves: chosen(self, nil)
+    case .nothing: break
+    }
   }
 
-  nonisolated static func data(_ given: NSItemProvider) async -> Data? {
-    await withCheckedContinuation { next in
-      _ = given.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in next.resume(returning: data) }
+  func data(_ given: NSItemProvider) async -> Data? {
+    try? await withCheckedThrowingContinuation { (next: CheckedContinuation<Data?, Error>) in
+      let one = Once(next)
+      waiting = one
+      going = Self.fetch(given, one)
     }
+  }
+  /// (it answers on a thread of its own)
+  private nonisolated static func fetch(_ given: NSItemProvider, _ one: Once<Data?>) -> Progress {
+    given.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in one.give(.success(data)) }
+  }
+  /// Nobody wants it any more, however far it’s got.
+  func stop() {
+    going?.cancel()
+    going = nil
+    waiting?.give(.success(nil))
+    waiting = nil
   }
 }
 

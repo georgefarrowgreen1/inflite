@@ -1,0 +1,74 @@
+// Ask's mind as it runs on a phone, with InFlite's own core behind it: what's asked goes to a model that does what a test says, what's kept goes through core and can be put back, and
+// mail and chat keep what's sent to them. Only the page itself, the app's bridge and the two ways anything leaves are stood in for. Nobody in it is real.
+import { readFileSync } from 'node:fs'; import { createRequire, registerHooks } from 'node:module'; import { fileURLToPath } from 'node:url';
+import { signal } from '@preact/signals'; import { CallFailed, failed } from '@inflite/client'; import { newId } from '@inflite/client/call.ts'; import type { Item, NewItem, RouteName } from '@inflite/contract'; import { testActor, tester } from '@inflite/server/testing.ts';
+import { handlers } from '../../services/core/src/handlers.ts'; import { envWith } from '../../services/core/test/scene.ts'; import { addDays, instantOn } from '../src/parts/words.ts';
+import type { Asking } from '../src/screens/ask/mind/mind.ts'; import type { Minded } from '../src/screens/ask/mind/types.ts';
+
+/* ---- what's stood in for ---- */
+type Any = Record<string, unknown>; type Ask = { params?: { id: string }; body?: Any & { id: string }; query?: Any };
+export interface Mail { id: string; text: string; to: { address: string }[]; plan?: { starts?: string }; gone?: true; /** it's left, so it can't come back */ went?: true } export interface Said { msg: string; to: string; t: string; at: number; back?: true }
+export const world = { online: signal(true), model: false, chats: [] as Any[], /** what goes wrong, by the route's name (or `chat`) */ fail: {} as Record<string, ((a: Ask) => unknown) | undefined>, mails: [] as Mail[], said: [] as Said[], told: [] as string[], asked: [] as string[], went: [] as string[] };
+const G = globalThis as unknown as { pretend: Record<string, Any> }, page = new EventTarget();
+Object.assign(globalThis, { location: new URL('https://inflite.ai/ask'), history: { state: null }, addEventListener: page.addEventListener.bind(page), document: { documentElement: { dataset: {} }, visibilityState: 'visible', addEventListener() {}, removeEventListener() {} } });
+const PLACES: [RegExp, string][] = [[/\/data\.ts$/, 'data'], [/^@inflite\/ui$/, 'ui'], [/\/router\.ts$/, 'router'], [/chat\/index\.ts$/, 'chat'], [/\/engine\.ts$/, 'engine'], [/(?:^|\/)native\.ts$/, 'native'], [/\/hive\.ts$/, 'hive'], [/\/memory\.ts$/, 'memory'], [/\/post\.ts$/, 'post']], esbuild = createRequire(import.meta.url)('esbuild') as typeof import('esbuild');
+/** What a file takes from one of them, so that it's there to be taken, whether or not a test has any use for it. */
+const taken = (parent: string, s: string): string[] => { if (!parent.startsWith('file:')) return []; const src = readFileSync(fileURLToPath(parent), 'utf8'); return [...src.matchAll(/import \{([^}]*)\} from '([^']+)'/g)].flatMap((m) => m[2] === s ? m[1]!.split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type ')).map((x) => x.split(' as ')[0]!) : []); };
+registerHooks({
+  resolve(s, c, next) { const p = c.parentURL ?? ''; if (!p.includes('/app/src/')) return next(s, c); const is = PLACES.find(([r]) => r.test(s))?.[1]; if (!is) return next(s, c); return { url: `pretend:${is}/${[...new Set([...Object.keys(G.pretend[is]!), ...taken(p, s)])].join(',')}`, shortCircuit: true }; },
+  load(u, c, next) { const m = /^pretend:(\w+)\/(.*)$/.exec(u); if (m) return { format: 'module', shortCircuit: true, source: `const p = globalThis.pretend.${m[1]}; export const { ${m[2]} } = p;` }; return u.endsWith('.tsx') ? { format: 'module', shortCircuit: true, source: esbuild.transformSync(readFileSync(fileURLToPath(u), 'utf8'), { loader: 'tsx', jsx: 'automatic', jsxImportSource: 'preact', format: 'esm' }).code } : next(u, c); },
+});
+
+/* ---- InFlite ---- */
+const env = envWith(), core = tester('core', handlers, env), me = testActor({ account: 'acc_ada', name: 'Ada', role: 'owner' }); let copy: Item[] = [], kept: { id: string; text: string }[] = [];
+const run = async <T>(name: string, a: object = {}): Promise<T> => await core.ok(me, name as 'items.get', a as never) as T;
+export const sync = async (): Promise<void> => { copy = (await run<{ items: Item[] }>('items.list', { query: { limit: 100 } })).items; };
+async function call(name: RouteName, a: Ask = {}): Promise<unknown> {
+  world.asked.push(name); if (!world.online.peek()) throw new CallFailed('offline', 'You’re offline.'); const got = await world.fail[name]?.(a); if (got !== undefined) return got; const { mails } = world;
+  if (name === 'mail.access') return { on: true }; if (name === 'mail.send') { const m = a.body as unknown as Mail; if (mails.some((x) => x.id === m.id && !x.gone)) throw new CallFailed('already_done', 'That’s already been sent.'); mails.push({ ...m }); return { id: m.id }; }
+  if (name === 'mail.unsend') { const m = mails.find((x) => x.id === a.params!.id && !x.gone); if (!m || m.went) throw new CallFailed('cannot', 'It’s already gone.'); m.gone = true; return { ok: true }; } if (name.startsWith('mail.')) return { threads: [], next: null, unread: 0, missing: [] };
+  if (name === 'chat.sync') return { home: 'here', seq: 0, more: false, chats: world.chats, people: [], said: [], marks: [], asks: [], later: [], kept: [], out: { chats: [], said: [], asks: [], later: [] } };
+  const r = await core.call(me, name as 'items.get', a as never) as { ok: boolean; body?: unknown; error?: { code: string; message: string } }; if (!r.ok) throw new CallFailed(r.error!.code as 'cannot', r.error!.message); await core.settled(); return JSON.parse(JSON.stringify(r.body)) as unknown;
+}
+const load = Object.assign(<T>(g: () => T) => g(), { quietly: <T>(g: () => T) => g(), later: <T>(g: () => T) => g() }), one = (id: string) => copy.find((x) => x.id === id)!, put = (id: string, now: Item | undefined) => { copy = copy.flatMap((x) => x.id === id ? now ? [now] : [] : [x]); };
+type Undo = { undo(): Promise<void> };
+/** Changes made on the device itself, with no connection. */
+const items = { all: async () => [...copy], fetch: async () => {}, undo: async (x: Undo) => { await x.undo(); return true; }, make: (i: Item): Undo => { copy = [...copy, { ...i, version: 1 }]; return { undo: async () => put(i.id, undefined) }; }, change: (id: string, p: Partial<Item>): Undo => { const was = one(id); put(id, { ...was, ...p, data: { ...was.data, ...p.data } } as Item); return { undo: async () => put(id, was) }; }, remove: (id: string): Undo => { const was = one(id); put(id, undefined); return { undo: async () => { copy = [...copy, was]; } }; } };
+
+/* ---- the model ---- */
+export interface Turn { o: { text: string; looks?: { name: string }[] }; look(name: string, a?: Any): Promise<string>; wrote(x: unknown): void } type Does = (t: Turn) => unknown;
+export const runs: Turn['o'][] = []; const steps: Does[] = [], waits = new Map<string, (t: string) => void>(); let nth = 0;
+/** What it does each time it's run, in turn. With none, there's no model on this phone. */
+export const model = (...s: Does[]): void => { world.model = s.length > 0; steps.splice(0, steps.length, ...s); };
+const minding: { on: ((d: Any) => void) | null } = { on: null };
+async function bridge(name: string, o: Any & Turn['o']): Promise<unknown> {
+  if (name === 'mind.found') waits.get(o['call'] as string)?.(o.text); if (name !== 'mind.run') return null; runs.push(o); const f = steps.shift(); if (!f) return null;
+  const look = (n: string, a: Any = {}) => new Promise<string>((ok, no) => { if (!o.looks?.some((l) => l.name === n)) return no(new Error(`it has no ${n}`)); const id = `c${++nth}`; waits.set(id, ok); minding.on!({ t: 'look', id: o['id'], call: id, name: n, args: JSON.stringify(a) }); });
+  const got = await f({ o, look, wrote: (x) => minding.on!({ t: 'wrote', id: o['id'], text: typeof x === 'string' ? x : JSON.stringify(x) }) }); return got == null ? null : typeof got === 'string' ? { text: got } : { text: '', json: JSON.stringify(got) };
+}
+G.pretend = {
+  data: { CallFailed, failed, call, newId, load, items, confirmThen: <T>(g: () => T) => g(), answer: async (n: RouteName, a: Ask) => ({ data: await call(n, a), old: false }), refresh: async () => { if (world.online.peek()) await sync(); }, online: world.online, me: signal({ account: 'acc_ada', name: 'Ada', role: 'owner', zone: 'Europe/London', epoch: 1, has: {} }), state: signal('in'), useRoute: () => ({ data: undefined }), did: () => {}, kept: { get: async () => undefined, set: async () => {} }, lock: <T>(_: string, g: () => T) => g(), flush: async () => {} },
+  ui: { say: (t: string) => { world.told.push(t); } }, router: { at: signal({ path: '/ask' }), go: (to: string) => { world.went.push(to); }, back: () => { world.went.push('back'); }, isPlace: () => true },
+  chat: { say: async (to: string, m: { t: string }) => { await world.fail['chat']?.({}); world.said.push({ msg: `msg_${world.said.length}`, to, at: Date.now(), t: m.t }); }, search: async (q: string, to: string) => world.said.filter((c) => !c.back && c.to === to && c.t.includes(q)), takeBack: async (id: string) => { world.said.find((c) => c.msg === id)!.back = true; } },
+  engine: { mindHere: async () => world.model ? { size: 'large', room: 8192, name: 'stand-in' } : null, apple: signal(null), canWrite: () => false, engine: signal({ state: 'off' }), look: async () => ({ state: 'off' }), grounded: async () => null, thinker: async () => null },
+  hive: { hive: async () => null, helpers: async () => undefined }, memory: { memory: signal({ state: 'open', rows: [] }), recall: async () => ({ state: 'open', rows: kept }), remember: async (text: string) => { kept.push({ id: `m${kept.length}`, text }); }, forget: async (ids: string[]) => { kept = kept.filter((r) => !ids.includes(r.id)); }, facts: async () => kept.map((r) => r.text) },
+  post: { keepDraft: async () => {}, binDraft: async () => {}, flush: async () => {} }, native: { minding, plainly: <T>(p: T) => p, hello: signal({ can: { mind: true } }), spoken: signal(null), latest: async () => ({}), ask: bridge },
+};
+
+/* ---- what a test does with it ---- */
+export const M = await import('../src/screens/ask/mind/mind.ts'), D = await import('../src/native/mind-does.ts'), S = await import('../src/screens/ask/mind/store.ts'), T = await import('../src/screens/ask/talk.ts');
+export const make = async (item: NewItem): Promise<Item> => { const r = await run<{ item: Item }>('items.make', { body: item }); await sync(); return r.item; };
+/** As InFlite has it now. Undefined: it's gone. */
+export const item = async (id: string): Promise<Item | undefined> => { const r = await core.call(me, 'items.get', { params: { id } }) as { ok: boolean; body: { item: Item } }; return r.ok ? r.body.item : undefined; };
+export const live = async (q: string): Promise<Item[]> => { await sync(); return copy.filter((i) => i.title.includes(q)); };
+export const plans = async (state?: string) => (await run<{ plans: { id: string; state: string; title: string }[] }>('plans.list')).plans.filter((p) => !state || p.state === state);
+export const today = (): string => new Date().toISOString().slice(0, 10), when = (d: number, t: string): string => new Date(instantOn('Europe/London', addDays(today(), d), t)).toISOString();
+export const event = (title: string, d: number, a: string, b: string, data: Any = {}) => make({ type: 'event', title, starts: when(d, a), ends: when(d, b), data: { zone: 'Europe/London', ...data } } as NewItem), person = (name: string, address: string) => make({ type: 'person', title: name, data: { kind: 'person', emails: [address], phones: [] } } as NewItem);
+/** Changed by somebody else, or on another device of theirs. */
+export const elsewhere = async (id: string, body: Any): Promise<void> => { const { version } = (await item(id))!; await run('items.change', { params: { id }, body: { version, ...body } }); await sync(); }, taken_ = async (id: string): Promise<void> => { const { version } = (await item(id))!; await run('items.remove', { params: { id }, query: { version } }); await sync(); };
+export const asks = (q: string, o: Partial<Asking> = {}): Promise<Minded> => M.mind(q, { on: '/ask', ...o }), last = (): Minded => M.minded.peek().at(-1)!, of = (id: string): Minded => M.minded.peek().find((m) => m.id === id)!;
+/** One that moves something. */
+export const moves = (what: string, to: string, title: string): Does => async ({ look }) => { await look('move_thing', { what, to }); return { title, keep: 'Move it' }; };
+/** With nothing in it but the people, and nothing asked. */
+export const clear = async (): Promise<void> => { wipe(); await sync(); for (const i of copy) if (i.type !== 'person') await taken_(i.id); }, soon = () => new Promise<void>((ok) => { setTimeout(ok, 60); });
+export const wipe = (): void => { M.minded.value = []; T.startAfresh(); Object.assign(world, { fail: {}, model: false, mails: [], said: [], told: [], asked: [], went: [], chats: [] }); world.online.value = true; runs.length = 0; steps.length = 0; };

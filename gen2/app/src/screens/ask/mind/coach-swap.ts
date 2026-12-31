@@ -10,7 +10,7 @@ import { clockOf as clockFrom, minutesOf, taken, type DayView, type Forecast, ty
 import { helpFirst } from './coach-care.ts';
 import { stopped } from './coach-life.ts';
 import { freeOn, hardDay } from './coach-ride.ts';
-import { signsOf } from './coach-session.ts';
+import { saidToThem, signsOf } from './coach-session.ts';
 import { HERE, carried, clockOf, dayIn, dayNumber, find, inDay, named, soon, told, waiting, wordIn } from './coach-reads.ts';
 import type { Ctx, Look } from './types.ts';
 
@@ -23,7 +23,10 @@ const outside = (s: Session) => !indoors(s) && (s.sport === 'ride' || s.sport ==
 export function swapOf(o: Two): Swap {
   const { a, b, on, next, fit, plan, zone, now } = o, no = (not: string): Swap => ({ why: [], moves: [], not }); if (!on && !next) return no('There’s nothing planned on either day.'); const both = [on, next].filter((s): s is Session => !!s);
   if (both.some((s) => s.state !== 'planned')) return no('One of them’s been done already.'); if (both.some((s) => s.workout.kind === 'Event') || fit.race && (fit.race.day === a || fit.race.day === b)) return no('One of them’s a race, so it stays where it is.'); if (both.some((s) => s.held)) return no('One of them was put there by hand, so it’s left where it is.'); if (both.some((s) => s.version < 1)) return no('They aren’t in the diary yet.'); if (both.some((s) => stopped(fit.today.off, s))) return no('They’re ill or hurt, and the plan goes round that already.');
-  const hard = (d: string) => hardDay(d, o.done, plan) || plan.sessions.some((s) => s.day === d && s.state === 'planned' && s.is.hard); if (next?.is.hard && !on?.is.hard && hard(addDays(a, -1))) return no('The day before was hard, so today stays easy.'); if (on?.is.hard && !next?.is.hard && hard(addDays(b, 1))) return no('The day after’s a hard one, so it would put two together.');
+  // (wherever the hard one's going, both the days beside it are looked at, without the two that change places. And nothing hard comes to today when two things say to go easy)
+  const hard = (d: string) => d === a || d === b ? !!(d === a ? next : on)?.is.hard : hardDay(d, o.done, plan) || plan.sessions.some((s) => s.day === d && s.state === 'planned' && s.is.hard), said = (d: string) => inDay(d, fit.today.day), single = !!on?.is.hard !== !!next?.is.hard;
+  if (single && next?.is.hard) { if (hard(addDays(a, -1))) return no(a === fit.today.day ? 'The day before was hard, so today stays easy.' : `The day before’s a hard one, so ${said(a)} stays easy.`); if (hard(addDays(a, 1))) return no(`The day after ${said(a).replace(/^on /, '')} is a hard one, so it would put two together.`); const signs = a === fit.today.day ? signsOf(fit) : []; if (signs.length > 1) return no(`${cap(saidToThem(signs[0]!))}, and ${saidToThem(signs[1]!)}, so today stays easy.`); }
+  if (single && on?.is.hard) { if (hard(addDays(b, 1))) return no('The day after’s a hard one, so it would put two together.'); if (hard(addDays(b, -1))) return no(`The day before ${said(b).replace(/^on /, '')} is a hard one, so it would put two together.`); }
   const view = (d: string) => o.days.find((x) => x.date === d), busy = (d: string) => { const v = view(d); return v ? taken(d, v.moments.filter((m) => m.type !== 'activity'), zone) : []; }, usual = (d: string) => fit.settings.at[dayNumber(d)] ?? '09:00', today = fit.today.day;
   /** When a session of this long would go on that day: at its usual time, or the first there is. */
   const timeOn = (d: string, minutes: number, at: string): string | null => { const early = d === today ? minutesOf(timeAt(zone, now)) + 30 : 420, all = busy(d), fits = (m: number) => m >= early && m + minutes <= 1290 && all.every((t) => t.to <= m || t.from >= m + minutes), first = minutesOf(at); if (fits(first)) return at; for (let m = Math.ceil(Math.max(early, 420) / 15) * 15; m + minutes <= 1290; m += 15) if (fits(m)) return clockFrom(m); return null; };

@@ -197,7 +197,8 @@ struct MindClimbView: View {
         ZStack(alignment: .topLeading) {
           MindCurveShape(curve: curve, closes: true).fill(LinearGradient(colors: [Glow.hex(0x1a2150), MindInks.ground], startPoint: .top, endPoint: .bottom))
           MindCurveShape(curve: curve).trim(from: 0, to: drawn).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-          ForEach(Array(climb.marks.enumerated()), id: \.offset) { nth, mark in piece(mark, curve, size, drawn) }
+          ForEach(Array(climb.marks.enumerated()), id: \.offset) { nth, mark in piece(mark, curve, drawn) }
+          labels(curve, size).opacity(drawn)
         }
         .frame(height: Self.high)
         .padding(.top, Self.over)
@@ -210,20 +211,41 @@ struct MindClimbView: View {
     .accessibilityAddTraits(.isImage)
   }
 
-  private func piece(_ mark: MindClimb.Piece, _ curve: MindCurve, _ size: CGSize, _ drawn: Double) -> some View {
-    let from = along(mark.from), to = along(mark.to), top = MindTraceView.spot(curve, from + (to - from) * 0.62, size), ink = mark.hard > 1 ? Glow.hex(0xff7d62) : MindInks.sun
+  private func piece(_ mark: MindClimb.Piece, _ curve: MindCurve, _ drawn: Double) -> some View {
+    let from = along(mark.from), to = along(mark.to), ink = mark.hard > 1 ? Glow.hex(0xff7d62) : MindInks.sun
     return ZStack(alignment: .topLeading) {
       MindCurveShape(curve: curve, from: from, to: to, closes: true).fill(LinearGradient(colors: [ink.opacity(0.4), ink.opacity(0)], startPoint: .top, endPoint: .bottom)).opacity(drawn)
       MindCurveShape(curve: curve, from: from, to: to).trim(from: 0, to: drawn).stroke(ink, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-      // (its words end just before the hill’s under them)
-      Text(mark.label)
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Color.white)
-        .mindShade()
-        .fixedSize()
-        .frame(width: max(1, top.x - 10), height: 22, alignment: .trailing)
-        .offset(x: 0, y: max(-Self.over + 4, top.y - 34))
-        .opacity(drawn)
+    }
+  }
+
+  /// What each part’s called. (They’re laid out together, as where one goes is by how wide it is and where the others are.)
+  private func labels(_ curve: MindCurve, _ size: CGSize) -> some View {
+    let ends = climb.marks.map { mark in
+      let from = along(mark.from), to = along(mark.to)
+      return MindTraceView.spot(curve, from + (to - from) * 0.62, size)
+    }
+    return MindHillWords(ends: ends, curve: curve, top: -Self.over + 4) {
+      ForEach(Array(climb.marks.enumerated()), id: \.offset) { _, mark in
+        Text(mark.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.white).mindShade().fixedSize()
+      }
+    }
+    .frame(width: size.width, height: size.height)
+  }
+}
+
+private struct MindHillWords: Layout {
+  let ends: [CGPoint]
+  let curve: MindCurve
+  let top: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let wide = Double(max(1, bounds.width)), high = Double(bounds.height), sizes: [CGSize] = subviews.map { $0.sizeThatFits(.unspecified) }
+    let places = MindSums.labels(
+      ends.map { (x: Double($0.x), y: Double($0.y)) }, sizes: sizes.map { (wide: Double($0.width), high: Double($0.height)) }, top: Double(top), hill: { high * (1 - curve.at($0 / wide)) })
+    for (n, view) in subviews.enumerated() where n < places.count {
+      view.place(at: CGPoint(x: bounds.minX + CGFloat(places[n].x), y: bounds.minY + CGFloat(places[n].y)), anchor: .topLeading, proposal: .unspecified)
     }
   }
 }
@@ -234,15 +256,17 @@ struct MindEffortView: View {
   private static let high: CGFloat = 200
 
   private var count: Int { max(effort.bars.count, effort.heart.count) }
+  /// How much of the picture the bars have: their heart’s over them.
+  private static let share: Double = 0.62
 
   var body: some View {
     MindDraws { drawn in
       GeometryReader { room in
-        let size = CGSize(width: room.size.width, height: Self.high)
+        let size = CGSize(width: room.size.width, height: Self.high), heart = MindBeats.raised(effort.heart)
         ZStack(alignment: .topLeading) {
-          MindEfforts(bars: effort.bars, up: drawn).fill(LinearGradient(colors: [Glow.hex(0xffb067), Glow.hex(0xf0693f).opacity(0.55)], startPoint: .top, endPoint: .bottom))
-          MindBeatLine(heart: effort.heart).trim(from: 0, to: drawn).stroke(MindInks.heart, style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
-          ForEach(Array(effort.marks.enumerated()), id: \.offset) { nth, mark in label(mark, size, isLast: nth == effort.marks.count - 1).opacity(drawn) }
+          MindEfforts(bars: effort.bars, up: drawn * Self.share).fill(LinearGradient(colors: [Glow.hex(0xffb067), Glow.hex(0xf0693f).opacity(0.55)], startPoint: .top, endPoint: .bottom))
+          MindBeatLine(heart: heart).trim(from: 0, to: drawn).stroke(MindInks.heart, style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
+          ForEach(Array(effort.marks.enumerated()), id: \.offset) { nth, mark in label(mark, heart, size, isLast: nth == effort.marks.count - 1).opacity(drawn) }
         }
         .frame(height: Self.high)
         .padding(.top, 44)
@@ -257,8 +281,9 @@ struct MindEffortView: View {
   }
 
   /// What it was there, in plain figures, with a dot on the line at the last of them.
-  private func label(_ mark: MindFlag, _ size: CGSize, isLast: Bool) -> some View {
-    let x = MindSums.along(mark.at, of: count, among: effort.marks.map(\.at)), beat = MindBeats.near(effort.heart, x * Double(max(1, effort.heart.count - 1))) ?? 0.5
+  private func label(_ mark: MindFlag, _ heart: [Double?], _ size: CGSize, isLast: Bool) -> some View {
+    let last = Double(max(1, heart.count - 1)), said = MindSums.along(mark.at, of: count, among: effort.marks.map(\.at))
+    let top = MindBeats.top(heart, said * last), x = top.map { Double($0) / last } ?? said, beat = top.flatMap { heart[$0] } ?? 0.5
     let across = CGFloat(x) * size.width, down = size.height * CGFloat(1 - beat)
     return ZStack(alignment: .topLeading) {
       if isLast { Circle().fill(MindInks.heart).frame(width: 14, height: 14).position(x: across, y: down) }

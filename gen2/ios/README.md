@@ -525,7 +525,7 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 - **A shape.** With `shape` the answer’s JSON in those fields, in that order, and is only given whole. A field with `may` that was left out isn’t there.
 - **As it’s written.** With `live`, `wrote` has all of it so far. With a shape that’s always JSON that can be read, of what’s certain: words come as they’re written, but a number, a yes or a choice only once something’s come after it, as `6` may be about to be `62`. A thing in a list isn’t there until it has something in it. So nothing that’s been shown is taken back, only added to.
 - **How it chooses its words.** The likeliest each time, so the same question has the same answer. `loose` is freer, for writing something new.
-- **A picture** goes to the model where it can see one (iOS 27, on the phones whose model does). Anywhere else the words that were read from it, which the page puts in `text`, are all there is.
+- **A picture** goes to the model where it can see one (iOS 27, on the phones whose model does). Anywhere else the words that were read from it, which the page puts in `text`, are all there is. It’s the same where it won’t take the picture: too long with it, or it won’t look at what’s in it. It’s asked again without, and what it had looked up by then isn’t looked up twice.
 - **`can.mind`** is the model on this phone. `large` is iOS 27’s advanced one; anything else is `small`. `room` is in tokens, for the instructions, the look-ups, what they found, the question and the answer together, and is 4,096 where iOS doesn’t say.
 - **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next.
 
@@ -537,7 +537,8 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 - **Their language**, or else British English. iOS fetches what it needs the first time Ask’s opened.
 - **What it’s told to listen for** is the names of their people, routes and trips, as `finds.keep` gave them: in memory only, and gone when they sign out.
 - **The microphone** is on only while they hold it. Music stops for it and goes on after. A call, another app or a locked phone stops it, and nothing’s asked. Two minutes at most.
-- **`asked`** goes to the page once they’ve let go, with everything they said, 2,000 characters at most. Nothing heard is nothing sent.
+- **`asked`** goes to the page once they’ve let go, with everything they said, 2,000 characters at most. Nothing heard is nothing sent, and they’re told so. Words can be seconds behind, so letting go always waits for them, four seconds at most; only sliding away, pressing elsewhere or the phone taking the finger forgets them.
+- **A ride that’s being recorded** says its kilometres aloud, and holds them until they’ve finished talking (`RideHeld`).
 
 ### Showing it something
 

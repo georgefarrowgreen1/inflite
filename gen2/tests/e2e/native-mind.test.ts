@@ -7,14 +7,14 @@ import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { isPa
 interface Says { do: string; id?: string; path?: string; paper?: Paper; text?: string }
 /** What it's asked to run, as the bridge has it (app/src/native.ts). */
 interface Run { do: 'mind.run'; id: string; instructions: string; text: string; looks?: { name: string }[]; shape?: { name: string }[]; pic?: string; live?: true }
-interface Given { heard: Says[]; papers: Record<string, Paper | null>; path: string; found: Record<string, (text: string) => void>; says(d: object): void; look(run: string, name: string, args: object): Promise<string> }
+interface Given { heard: Says[]; papers: Record<string, Paper | null>; path: string; found: Record<string, (text: string) => void>; /** why there's no picture to be had */ no?: string; says(d: object): void; look(run: string, name: string, args: object): Promise<string> }
 declare global { var phoned: Given; var thinks: (r: Run) => Promise<{ text: string; json?: string } | null> }
 const standIn = () => {
   const hello = { v: 1, app: { version: '3.1.0', build: '30' }, ios: '27.0', can: { health: false, model: 'ready', native: 11, mind: { size: 'large', room: 8192, name: 'Apple' }, hears: true }, native: 'on', pass: null, health: 'off', notices: 'off', waiting: 0 } as Record<string, unknown>;
   let n = 0; const phoned: Given = globalThis.phoned = { heard: [], papers: {}, path: '', found: {}, says: (detail) => { dispatchEvent(new CustomEvent('inflite:native', { detail })); }, look: (id, name, args) => new Promise<string>((ok) => { const call = `c${++n}`; phoned.found[call] = ok; phoned.says({ t: 'look', id, call, name, args: JSON.stringify(args) }); }) };
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async (m: Says & { on?: boolean; account?: string; expires?: string; call?: string }) => {
     m = JSON.parse(JSON.stringify(m)) as typeof m; phoned.heard.push(m);
-    if (m.do === 'native.at') phoned.path = m.path!; if (m.do === 'native.paper') phoned.papers[m.paper!.at] = m.paper!; if (m.do === 'native.none') phoned.papers[m.path!] = null; if (m.do === 'mind.found') { phoned.found[m.call!]?.(m.text!); return null; } if (m.do === 'mind.run') return thinks(m as unknown as Run); if (m.do === 'eye.take') return { pic: 'eye:1', words: 'FELL HUNDRED\nSunday 16 May 2027, 8 am\nKeswick', wide: 1200, high: 1600 };
+    if (m.do === 'native.at') phoned.path = m.path!; if (m.do === 'native.paper') phoned.papers[m.paper!.at] = m.paper!; if (m.do === 'native.none') phoned.papers[m.path!] = null; if (m.do === 'mind.found') { phoned.found[m.call!]?.(m.text!); return null; } if (m.do === 'mind.run') return thinks(m as unknown as Run); if (m.do === 'eye.take' && phoned.no) throw new Error(phoned.no); if (m.do === 'eye.take') return { pic: 'eye:1', words: 'FELL HUNDRED\nSunday 16 May 2027, 8 am\nKeswick', wide: 1200, high: 1600 };
     if (m.do === 'native.use') hello.native = m.on ? 'on' : 'off'; if (m.do === 'token.set') hello.pass = { account: m.account, id: m.id, expires: m.expires };
     return m.do === 'hello' || m.do === 'native.use' || m.do === 'token.set' ? JSON.parse(JSON.stringify(hello)) as unknown : m.do === 'shares.take' ? { shares: [] } : null;
   } } } } });
@@ -73,6 +73,11 @@ test('an order hidden in a letter does nothing, even to a model that would follo
 test('a picture goes with what’s asked, and is what’s shown', { timeout: 60_000 }, async () => {
   think = (r) => answers(r) ? { title: 'A ride in Keswick', says: 'The Fell Hundred is on 16 May, at 8 am.', blocks: [], next: [] } : null; await go(ASK); await once((m) => m.state === 'ready'); await press('eye:camera', 'Could I do this?'); const x = await once((m) => m.state === 'made' && !m.writing, 'photo'); assert.equal(x.mind.asked, 'Could I do this?'); assert.ok(ran.at(-1)!.pic === 'eye:1' || ran.some((r) => r.pic === 'eye:1')); assert.match(ran.findLast(answers)!.text, /FELL HUNDRED/i); assert.match(said(x.mind.picture), /eye:1/); clean();
 });
+test('the camera isn’t allowed: they’re told where that’s changed, and it can be pressed again', { timeout: 60_000 }, async () => {
+  await go(ASK); await once((m) => m.state === 'ready'); const told = (text: string) => p.waitForFunction((text) => phoned.heard.some((h) => h.do === 'native.said' && String((h as { text?: string }).text).includes(text)), text, { timeout: 10_000 });
+  for (const [no, text] of [['blocked', 'Settings on this iPhone doesn’t allow that'], ['off', 'This iPhone can’t do that just now'], ['busy', 'still doing the last one']] as const) { await p.evaluate((no) => { phoned.no = no; }, no); await press('eye:camera'); await told(text); }
+  await p.evaluate(() => { delete phoned.no; }); assert.equal((await now())?.mind.state, 'ready'); clean();
+});
 test('stopped, it says so, and it can be asked again', { timeout: 60_000 }, async () => {
   const wait = gate(); think = async (r) => { if (!answers(r)) return null; await wait.shut; return null; }; await go(ASK); await once((m) => m.state === 'ready'); await press('say', 'What’s on tomorrow?'); await once((m) => m.state === 'look'); await press('stop'); const x = await once((m) => m.state !== 'look', 'stopped'); wait.open(); if (x.mind.state === 'made') assert.equal(x.mind.pill.press, 'again');
   think = (r) => answers(r) ? { title: 'Nothing I’m sure of', blocks: [], next: [] } : null; if (x.mind.state === 'made') { await press('again'); await once((m) => m.state === 'made' && m.pill.press !== 'again'); } clean();
@@ -82,7 +87,7 @@ test('something it wrote is theirs to change before they use it', { timeout: 60_
   await press(b.id, 'The kettle clicks.'); await once((m) => m.blocks.some((y) => y.id === b.id && y.b === 'wrote' && y.text === 'The kettle clicks.')); await press('new'); await once((m) => m.state === 'ready'); clean();
 });
 test('the web’s own page under it says the same, for when the app’s can’t be drawn', { timeout: 60_000 }, async () => {
-  think = moves; await go(`${ASK}?whole=1`); await p.waitForFunction(() => phoned.papers['/ask'] === null); await p.getByRole('button', { name: /What|Plan|How|Write|Help|Move|Am I/ }).first().waitFor(); await p.getByRole('textbox', { name: 'Ask' }).fill('Move choir to six'); await p.keyboard.press('Enter'); const keep = p.getByRole('button', { name: 'Move it' }); await keep.waitFor(); await p.screenshot({ path: `${OUT}/web.png` }); assert.equal(at(await its()), '19:00');
+  think = moves; await go(`${ASK}?whole=1`); await p.waitForFunction(() => phoned.papers['/ask'] === null); await p.getByRole('button', { name: /What|Plan|How|Write|Help|Move|Am I/ }).first().waitFor(); await p.getByRole('textbox', { name: 'Ask' }).fill('Move choir to six'); await p.keyboard.press('Enter'); const keep = p.getByRole('button', { name: 'Move it' }); await keep.waitFor(); await p.screenshot({ path: `${OUT}/web.png` }); assert.equal(at(await its()), '19:00'); await p.locator('[aria-live="polite"]').filter({ hasText: /six|18:00/i }).first().waitFor({ state: 'attached' }); /* (it's read out, once it's all there) */
   await p.getByRole('button', { name: 'Leave it as it was' }).click(); await keep.waitFor({ state: 'detached' }); assert.equal(at(await its()), '19:00'); clean();
 });
 test('what InFlite offers itself is a line on Today, that opens as a page, and is put away for the day', { timeout: 90_000 }, async () => {

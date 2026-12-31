@@ -191,6 +191,8 @@ private struct MenuOrb: View {
   @GestureState private var touches = false
 
   private var isAsk: Bool { path == "/ask" }
+  /// A press begins to listen. Where the phone has no model of its own, Ask is the older page, and a press goes to its top.
+  private var talksHere: Bool { isAsk && Hearing.can && native.papers[path]?.mind != nil }
   private var talk: MindTalk { MindTalk.shared }
 
   var body: some View {
@@ -208,11 +210,11 @@ private struct MenuOrb: View {
       .onDisappear { wait?.cancel() }
       .grows("/ask", corner: Room.menu / 2)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(talk.how == .tapped ? "Ask it now" : isAsk && Hearing.can ? "Talk to Ask" : "Ask")
-      .accessibilityHint(isAsk ? "" : Hearing.can ? "Hold to talk" : "")
-      .accessibilityAddTraits(isAsk && !Hearing.can ? [.isButton, .isSelected] : .isButton)
+      .accessibilityLabel(talk.how == .tapped ? "Ask it now" : talksHere ? "Talk to Ask" : "Ask")
+      .accessibilityHint(!talksHere && Hearing.can ? "Hold to talk" : "")
+      .accessibilityAddTraits(isAsk && !talksHere ? [.isButton, .isSelected] : .isButton)
       .accessibilityAction { pressed() }
-      .modifier(TalkAction(isOn: Hearing.can && !isAsk, does: { talk.tap(on: path) }))
+      .modifier(TalkAction(isOn: Hearing.can && !talksHere, does: { talk.tap(on: path) }))
       .accessibilityShowsLargeContentViewer {
         Image(systemName: "sun.max.fill")
         Text("Ask")
@@ -261,7 +263,7 @@ private struct MenuOrb: View {
     }
   }
   private func pressed() {
-    if talk.how == .tapped { talk.tap(on: path) } else if !isAsk { native.open("/ask") } else if native.papers[path]?.mind != nil, Hearing.can { talk.tap(on: path) } else { Stage.shared.toTop += 1 }
+    if talk.how == .tapped { talk.tap(on: path) } else if !isAsk { native.open("/ask") } else if talksHere { talk.tap(on: path) } else { Stage.shared.toTop += 1 }
   }
 }
 

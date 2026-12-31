@@ -44,6 +44,23 @@ enum MindSums {
     return starts.enumerated().map { $1 + Double($0) * least }
   }
 
+  /// Where the words on a hill’s parts go, by their top left. Each ends just before its own part’s under it (`ends`, which is on the hill), and stays there where there’s room. One
+  /// that would begin off the side of the page begins near its edge instead, and as it’s then over more of the hill it’s lifted clear of it, and of the words that were there. `hill`: how far
+  /// down it is at each place across. Nothing goes over `top`.
+  static func labels(_ ends: [(x: Double, y: Double)], sizes: [(wide: Double, high: Double)], top: Double, hill: (Double) -> Double) -> [(x: Double, y: Double)] {
+    let side = 16.0, clear = 7.0, home = zip(ends, sizes).map { (x: $0.x - 10 - $1.wide, y: max(top, $0.y - 23 - $1.high / 2)) }
+    var out = home
+    for (n, one) in home.enumerated() where one.x < 0 {
+      let size = sizes[n], over = stride(from: side, through: side + size.wide, by: 4).map(hill).min() ?? ends[n].y
+      var y = min(one.y, over - clear - size.high)
+      // (its words end further on now, and there may be others there already)
+      let others = home.indices.filter { $0 != n && home[$0].x >= 0 && home[$0].x < side + size.wide + 8 }.map { (from: home[$0].y, to: home[$0].y + sizes[$0].high) }
+      for other in others.sorted(by: { $0.to > $1.to }) where y < other.to + 2 && y + size.high + 2 > other.from { y = other.from - 2 - size.high }
+      out[n] = (side, max(top, y))
+    }
+    return out
+  }
+
   /// Bars side by side: where each begins, and how wide they are. `flag` leaves room for one at the end.
   static func bars(_ count: Int, wide: Double, flag: Bool) -> (starts: [Double], wide: Double) {
     guard count > 0, wide > 0 else { return ([], 0) }
@@ -98,7 +115,7 @@ enum MindSums {
     guard count > 0 else { return ([], true) }
     var wides = (0..<count).map { n in
       let longest = ([n < heads.count ? heads[n] : ""] + rows.map { n < $0.count ? $0[n] : "" }).map(\.count).max() ?? 0
-      return min(most, max(letter * 3, Double(longest) * letter + 2))
+      return min(most, max(letter * 3, Double(longest) * letter + 9))
     }
     let all = wides.reduce(0, +) + gap * Double(count - 1)
     if all < room { wides[0] += room - all }
@@ -272,6 +289,25 @@ enum MindBeats {
     }
     return runs
   }
+  /// Drawn over the bars and not across them: the lowest of it is 0.34 of the way up, and the highest nearly at the top. One that hardly changes stays level.
+  static func raised(_ values: [Double?]) -> [Double?] {
+    let its = values.compactMap { $0 }.filter(\.isFinite)
+    guard let low = its.min(), let high = its.max() else { return values }
+    let over = max(high - low, 0.12), middle = (high + low) / 2
+    return values.map { value in
+      guard let value, value.isFinite else { return nil }
+      return 0.65 + (value - middle) / over * 0.62
+    }
+  }
+  /// The top of the line about there, for its figure to be over: the highest within a twelfth of it on either side.
+  static func top(_ values: [Double?], _ place: Double) -> Int? {
+    let at = Int(place.rounded()), far = max(1, values.count / 12)
+    let near = values.indices.filter { abs($0 - at) <= far && values[$0]?.isFinite == true }
+    return near.max { a, b in
+      let one = values[a] ?? 0, other = values[b] ?? 0
+      return one == other ? abs(a - at) > abs(b - at) : one < other
+    }
+  }
   /// How high it is there, or as near there as it’s known.
   static func near(_ values: [Double?], _ place: Double) -> Double? {
     let at = Int(place.rounded())
@@ -377,15 +413,18 @@ enum MindHold {
   static let after = 0.28
   /// How far it’s slid away to think better of it.
   static let far = 96.0
-  /// How long words that are on their way are waited for, once it’s let go and nothing’s been heard.
-  static let late = 1.0
 
   static func isAway(_ x: Double, _ y: Double) -> Bool { (x * x + y * y).squareRoot() > far }
   static func said(_ text: String) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
 
-  enum Next: Equatable { case goesOn, asks, stops }
-  /// For somebody who pressed once to talk and has nothing to let go of: it’s asked once they’ve been quiet for a while, and stops where nothing’s said at all.
-  static func next(said: Bool, quiet: Double) -> Next { said ? (quiet >= 2.5 ? .asks : .goesOn) : quiet >= 8 ? .stops : .goesOn }
+  enum Left: Equatable { case waits, stops, asks }
+  /// The finger’s gone. Only sliding away, or the phone taking the finger, forgets it. Whether any words have come yet has nothing to do with it: they can be seconds behind, and
+  /// are asked or missed out loud, never thrown away quietly. (The first time, iOS’s own question takes the finger, before it’s listening: it says when it’s ready.)
+  static func left(isAway: Bool, isCancelled: Bool, isStarting: Bool) -> Left { isAway ? .stops : isStarting ? .waits : isCancelled ? .stops : .asks }
+
+  enum Next: Equatable { case goesOn, asks }
+  /// For somebody who pressed once to talk and has nothing to let go of: it’s asked once they’ve been quiet for a while. Where nothing’s come at all it’s longer, and what was said may still be being worked out.
+  static func next(said: Bool, quiet: Double) -> Next { quiet >= (said ? 2.5 : 8) ? .asks : .goesOn }
 
   /// What’s heard in two: what won’t change, and what may yet. `settled` is how many letters won’t, and only whole words are said to be.
   static func parts(_ text: String, settled: Int) -> (settled: String, rest: String) {

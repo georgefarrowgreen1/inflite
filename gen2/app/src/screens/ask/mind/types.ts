@@ -42,13 +42,13 @@ export interface Ctx {
   /** has the model write something by itself: a message, a list. Null when it couldn't */ write(o: { about: string; from: string; shape?: readonly Field[]; loose?: true }): Promise<string | null>;
 }
 /** A turn of what's been said so far, for the model to have. */
-export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[] }
+export interface Turned { asked: string; said: string; change?: string; /** what it was answered from */ facts?: readonly string[]; /** from an earlier day: what they asked then is here to go on from, and nothing's shown by it */ old?: true }
 
 /** The model, whichever it is. The app's is Apple's (./brain.ts), and tests and the trial can put another in its place. */
 export interface Brain {
   /** `large`: the 20-billion one. `room`: how many tokens it has for everything */ size: 'large' | 'small'; room: number; name: string;
   /** Runs it once, with its look-ups. With a `shape` it answers in those fields, as JSON in `json`; `live` hears that as it's written. Null when it couldn't. */
-  run(o: Run): Promise<{ text: string; json?: unknown } | null>;
+  run(o: Run): Promise<{ text: string; json?: unknown; /** there wasn't room for all of what they said */ cut?: true } | null>;
 }
 export interface Run {
   instructions: string; text: string; looks?: readonly Look[]; ctx?: Ctx; shape?: readonly Field[]; pic?: string; /** more freely, for writing something new */ loose?: true; /** tokens it may write */ most?: number; signal: AbortSignal;
@@ -57,12 +57,16 @@ export interface Run {
 /** What it says, all of it its own words. */
 export interface Reply {
   /** a few words, large: the answer itself */ title: string; /** a sentence or two under it */ says?: string; /** a figure that's the whole of the answer: £1,960 */ figure?: string;
-  /** the rest of the page, as it chose to lay it out */ blocks: Block[]; /** on the button, when there's something to keep */ keep?: string; /** what they might say next, in their words */ next: string[]; /** something they've told it that's worth remembering, as they'd put it */ remember?: string; /** its title's still being written, so it may stop in the middle of what it was going to say */ begun?: true;
+  /** the rest of the page, as it chose to lay it out */ blocks: Block[]; /** on the button, when there's something to keep */ keep?: string; /** what they might say next, in their words */ next: string[]; /** its set words say that it's still to be kept, so they go once it is */ waits?: true; /** something they've told it that's worth remembering, as they'd put it */ remember?: string; /** its title's still being written, so it may stop in the middle of what it was going to say */ begun?: true;
 }
 export type MindState = 'idle' | 'look' | 'made' | 'busy' | 'done' | 'wrong';
+/** One thing that's been done of a change, and its way back. `to`: who it told. */
+export interface Did { what: string; undo(): Promise<unknown>; to?: string }
+/** What's done of one that couldn't all be: `went`, the acts that have gone to somebody and can't come back, and `told`, who they were; `left`, what else wouldn't go back, `steps` among it when that's the plan. */
+export interface Partly { went: string[]; told: string[]; left: Did[]; plan?: string }
 /** One thing asked, and all that's come of it. */
 export interface Minded {
   id: string; asked: string; on: string; at: number; state: MindState; /** "Looking at Saturday" */ busy?: string; finds: Find[]; reply?: Reply; picture?: MindPicture; change?: Change; /** Ask's plan for the change, in InFlite */ plan?: string; wrong?: string; undo?: () => Promise<unknown>; /** a picture that went with it */ pic?: string;
   /** the day it's about, for the page's own light and weather */ day?: string; /** InFlite's offering this itself, and wasn't asked */ first?: true;
-  /** what it was answered from, the lines most use to whatever's asked next */ facts?: string[]; /** whose it is: nobody else who signs in here sees it */ account?: string;
+  /** what it was answered from, the lines most use to whatever's asked next */ facts?: string[]; /** what of it is done already, from a time it couldn't all be: it isn't done twice */ part?: Partly; /** they've been told that something a message speaks of has moved since */ told?: true; /** whose it is: nobody else who signs in here sees it */ account?: string;
 }

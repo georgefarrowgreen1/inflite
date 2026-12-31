@@ -34,7 +34,7 @@ struct MindDayView: View {
       }
       ForEach(day.pins.filter { hours[$0.key] != nil || $0.kind == .was || hours.isEmpty }, id: \.key) { pin in
         MindPinView(pin: pin)
-          .modifier(MindOnArc(arc: arc, hour: at(pin)))
+          .modifier(MindOnArc(arc: arc, hour: at(pin), lifted: pin.kind == .found ? 14 : 0))
           .transition(.opacity)
           .zIndex(pin.isLit ? 2 : pin.kind == .was ? 0 : 1)
       }
@@ -118,11 +118,13 @@ private struct MindTrail: Shape {
 private struct MindOnArc: ViewModifier, Animatable {
   let arc: MindArc
   var hour: Double
+  /// What’s just been found is held up off the line, clear of what’s beside it.
+  var lifted: CGFloat = 0
   var animatableData: Double {
     get { hour }
     set { hour = newValue }
   }
-  func body(content: Content) -> some View { content.position(x: CGFloat(arc.x(hour)), y: CGFloat(arc.y(hour))) }
+  func body(content: Content) -> some View { content.position(x: CGFloat(arc.x(hour)), y: CGFloat(arc.y(hour)) - lifted) }
 }
 
 private struct MindPinView: View {
@@ -139,7 +141,8 @@ private struct MindPinView: View {
     }
     .overlay(alignment: .top) {
       if pin.kind == .found {
-        Text(pin.time).font(.headline).monospacedDigit().foregroundStyle(Color.white).mindShade().fixedSize().alignmentGuide(.top) { $0.height + 8 }
+        // (its foot is over the disc’s own top, however large the letters are)
+        Text(pin.time).font(.headline).monospacedDigit().foregroundStyle(Color.white).mindShade().fixedSize().frame(height: 0, alignment: .bottom).offset(y: -5)
       }
     }
     // (it grows out of its own place, and not from the middle of the day)

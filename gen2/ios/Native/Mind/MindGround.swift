@@ -9,13 +9,34 @@ struct MindGround: View {
 
   var body: some View {
     ZStack {
-      if ground == .lake { AskDusk(isBright: isBright).transition(.opacity) } else {
+      if ground == .lake {
+        AskDusk(isBright: isBright).transition(.opacity)
+        // (what’s written goes on down over the water, which is darker the further down it is, whatever the hour)
+        LinearGradient(stops: [.init(color: .clear, location: 0.34), .init(color: MindInks.shade.opacity(0.62), location: 0.66), .init(color: MindInks.shade.opacity(0.9), location: 1)], startPoint: .top, endPoint: .bottom)
+          .padding(.horizontal, -400)
+          .ignoresSafeArea()
+          .transition(.opacity)
+      } else {
         MindInks.ground.padding(.horizontal, -400).ignoresSafeArea().transition(.opacity)
         if ground == .photo, case .photo(let p) = picture { MindBlurred(pic: p.pic).transition(.opacity) }
       }
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+/// What passes under the buttons is gone before it gets there, so that nothing’s read through them.
+struct MindFade: View {
+  let isLake: Bool
+  let high: CGFloat
+  private var ink: Color { isLake ? MindInks.shade : MindInks.ground }
+  var body: some View {
+    LinearGradient(stops: [.init(color: ink.opacity(0), location: 0), .init(color: ink.opacity(0.88), location: 0.4), .init(color: ink.opacity(0.97), location: 0.75)], startPoint: .top, endPoint: .bottom)
+      .frame(height: high)
+      .padding(.horizontal, -400)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 

@@ -22,8 +22,8 @@ export function broken(b: Omit<Stretch, 'id' | 'revision'> & { id?: string }, s:
   const p = planned(b), others = (['ride', ...s.run ? ['run' as const] : [], ...s.swim ? ['swim' as const] : []] as Sport[]).some((x) => p.sports && !p.sports.includes(x));
   return { id: p.id, kind: p.kind, from: p.from, ...(p.to ? { to: p.to } : {}), ...(p.asks ? { asks: p.asks } : {}), share: p.kind === 'ill' ? p.worse ? 0 : .3 : p.kind === 'hurt' ? others ? p.worse ? .7 : .9 : p.worse ? 0 : .6 : p.share };
 }
-/** What they're in the middle of, if anything: being ill or hurt says more than being away. */
-export const offNow = (all: Stretch[], today: string): Stretch | null => { const now = all.filter((b) => b.from <= today && (!b.to || b.to >= today)); return (['ill', 'hurt', 'away', 'busy'] as const).map((k) => now.find((b) => b.kind === k)).find((b) => !!b) ?? null; };
+/** What they're in the middle of, if anything: being ill or hurt says more than being away, and of two of a kind it's the one that stops the most. */
+export const offNow = (all: Stretch[], today: string): Stretch | null => { const now = all.filter((b) => b.from <= today && (!b.to || b.to >= today)); return (['ill', 'hurt', 'away', 'busy'] as const).map((k) => { const its = now.filter((b) => b.kind === k); return its.find((b) => b.worse && !b.sports?.length) ?? its.find((b) => b.worse) ?? its[0]; }).find((b) => !!b) ?? null; };
 /** Whether these days can be. `since`: when it began, for one that's here already: however long ago that was, it can be ended. */
 export function right(b: { kind: Stretch['kind']; from: string; to?: string }, today: string, since?: string): void {
   const no = (field: string, say: string) => new Refused('bad_request', say, { field }); if (b.to && b.to < b.from) throw no('to', 'It ends before it begins. Choose a later day.'); if (b.from !== since && Math.abs(daysFrom(today, b.from)) > FAR || b.to && daysFrom(today, b.to) > FAR) throw no('from', 'Choose a day within a year and a half.');

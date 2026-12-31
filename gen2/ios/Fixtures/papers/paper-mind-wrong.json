@@ -1,6 +1,6 @@
 {
  "at": "/ask",
- "title": "That didn’t come to anything it could be sure of",
+ "title": "I couldn’t find enough to answer that",
  "look": "full",
  "scene": {
   "view": "reeds",
@@ -36,7 +36,7 @@
    "k": "mind",
    "state": "made",
    "asked": "What’s Ben up to in May?",
-   "title": "That didn’t come to anything it could be sure of",
+   "title": "I couldn’t find enough to answer that",
    "blocks": [
     {
      "id": "finds",

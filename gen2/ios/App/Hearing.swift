@@ -31,6 +31,8 @@ import UIKit
   @ObservationIgnored private var pipe: HearPipe?
   @ObservationIgnored private var writer: HearWriter?
   @ObservationIgnored private var begun: Task<Void, Never>?
+  /// There’s something writing down what’s said. Until then it’s waiting in the pipe.
+  @ObservationIgnored private var hasBegun = false
   @ObservationIgnored private var limit: Task<Void, Never>?
   @ObservationIgnored private var watching: [NSObjectProtocol] = []
   /// Bars that have been heard and not shown yet: sound comes ten times a second, and the wave moves thirty.
@@ -40,7 +42,6 @@ import UIKit
 
   /// The longest somebody can go on for, in seconds.
   private static let longest: UInt64 = 120
-  private static let getting = "Getting ready to hear you. Try again in a minute."
 
   private init() {}
 
@@ -92,7 +93,7 @@ import UIKit
     if #available(iOS 26.0, *), let now = await HearNow.best(names: names) {
       writer = now
     } else {
-      guard let older = HearOlder.recognizer() else { return end(mine, Self.getting) }
+      guard let older = HearOlder.recognizer() else { return end(mine, HearSums.getting) }
       guard await HearOlder.may() else { return end(mine, "InFlite can’t turn what you say into words. You can turn on Speech Recognition in Settings.") }
       writer = HearOlder(older, names: names)
     }
@@ -125,8 +126,9 @@ import UIKit
           guard let self, self.nth == mine else { return }
           self.hear(words, isFinal: isFinal, isWhole: isWhole)
         }
+        if self.nth == mine { self.hasBegun = true }
       } catch {
-        if self.nth == mine { self.drop(error is HearGetting ? Self.getting : "That didn’t work. Try again in a moment.") }
+        if self.nth == mine { self.drop(error is HearGetting ? HearSums.getting : "That didn’t work. Try again in a moment.") }
       }
     }
     limit = Task { @MainActor in
@@ -157,16 +159,25 @@ import UIKit
     // (anything it says after this is too late, and it’s put down if it was slow)
     nth += 1
     writer?.cancel()
+    let hadBegun = hasBegun
     let said = String(heard.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
     rest()
     state = .off
-    if said.isEmpty { why = why ?? "Didn’t catch that. Hold it and say it again." } else { Web.shared.tell(.asked(text: said, on: on)) }
+    if said.isEmpty { why = why ?? HearSums.nothing(hasBegun: hadBegun) } else { Web.shared.tell(.asked(text: said, on: on)) }
   }
 
   /// They thought better of it, or it’s been taken away: nothing’s said to the page.
   func cancel() {
     guard state != .off else { return }
     drop(nil)
+  }
+
+  /// Once nobody’s talking, and the microphone’s been given back: whoever else has something to say waits for this.
+  func over() async {
+    repeat {
+      while state != .off { try? await Task.sleep(nanoseconds: 200_000_000) }
+      await mic.rest()
+    } while state != .off
   }
 
   /// Someone else is here, or nobody.
@@ -255,6 +266,7 @@ import UIKit
     pipe = nil
     writer = nil
     begun = nil
+    hasBegun = false
     limit?.cancel()
     limit = nil
     showing?.cancel()
@@ -319,6 +331,9 @@ private final class HearMic: @unchecked Sendable {
       self.giveBack()
     }
   }
+
+  /// Once it’s done all it’s been told to.
+  func rest() async { await withCheckedContinuation { next in line.async { next.resume() } } }
 
   private func done(_ what: @escaping () throws -> Void) async throws {
     try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in line.async { next.resume(with: Result(catching: what)) } }
@@ -456,6 +471,7 @@ private final class HearPipe: @unchecked Sendable {
   private var analyzer: SpeechAnalyzer?
   private var feed: AsyncStream<AnalyzerInput>.Continuation?
   private var listening: Task<Void, Never>?
+  private var isOver = false
 
   private init(_ ears: [Ear], names: [String]) {
     self.ears = ears
@@ -503,6 +519,8 @@ private final class HearPipe: @unchecked Sendable {
       Task { await Self.fetch() }
       throw HearGetting()
     }
+    // (it was given up on while their language was being fetched)
+    guard !isOver else { throw CancellationError() }
     let analyzer = SpeechAnalyzer(modules: [ear.module], options: SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .lingering))
     self.analyzer = analyzer
     if !names.isEmpty {
@@ -557,6 +575,7 @@ private final class HearPipe: @unchecked Sendable {
     await listening?.value
   }
   func cancel() {
+    isOver = true
     feed?.finish()
     listening?.cancel()
     let analyzer = analyzer

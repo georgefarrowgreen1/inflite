@@ -21,6 +21,8 @@ import UIKit
   private(set) var asked = 0
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var wasAtTop = true
+  /// The page is kept where it is by a finger on the orb.
+  @ObservationIgnored private var isKeeping = false
 
   /// A made-up page of somebody talking, for its picture.
   static let madeUp: Bool = {
@@ -50,8 +52,15 @@ import UIKit
     guard how == .none, Hearing.can else { return }
     // (the page isn’t pulled down by a finger that’s holding the orb)
     wasAtTop = Stage.shared.isAtTop
+    isKeeping = true
     Stage.shared.isAtTop = false
     begin(.held, path)
+  }
+  /// It can be pulled down again. (A page that’s come since has said so for itself.)
+  private func letsPage() {
+    guard isKeeping else { return }
+    isKeeping = false
+    if !Stage.shared.isAtTop { Stage.shared.isAtTop = wasAtTop }
   }
   func slid(_ by: CGSize) {
     guard how == .held else { return }
@@ -60,21 +69,14 @@ import UIKit
   }
   /// The finger’s gone. `cancelled` where the phone took it away.
   func letGo(cancelled: Bool) {
+    // (it may have stopped listening by itself before the finger went)
+    letsPage()
     guard how == .held else { return }
-    Stage.shared.isAtTop = wasAtTop
-    if !isAway, Hearing.shared.state == .starting { return early() }
-    if cancelled || isAway { return stop() }
-    if MindHold.said(text) { return ask() }
-    // (the last words may still be on their way)
-    let mine = turn
-    Task { @MainActor in
-      let until = Date().addingTimeInterval(MindHold.late)
-      while Date() < until {
-        try? await Task.sleep(nanoseconds: 50_000_000)
-        guard turn == mine else { return }
-        if MindHold.said(text) { return ask() }
-      }
-      stop()
+    switch MindHold.left(isAway: isAway, isCancelled: cancelled, isStarting: Hearing.shared.state == .starting) {
+    case .waits: early()
+    case .stops: stop()
+    // (the last words may still be on their way, or all of them: Hearing waits for those, and says so if nothing came)
+    case .asks: ask()
     }
   }
 
@@ -93,7 +95,8 @@ import UIKit
   func tap(on path: String) {
     switch how {
     case .none: if Hearing.can { begin(.tapped, path) }
-    case .tapped: if isAsking { break } else if MindHold.said(text) { ask() } else { stop() }
+    // (pressed again before it could hear anything, they’ve thought better of it)
+    case .tapped: if isAsking { break } else if Hearing.shared.state == .starting { stop() } else { ask() }
     case .held: break
     }
   }
@@ -107,6 +110,7 @@ import UIKit
   }
 
   func stop() {
+    letsPage()
     guard how != .none else { return }
     end()
     Hearing.shared.cancel()
@@ -143,23 +147,23 @@ import UIKit
         switch MindHold.next(said: MindHold.said(text), quiet: Date().timeIntervalSince(since)) {
         case .goesOn: break
         case .asks: return ask()
-        case .stops: return stop()
         }
       }
       try? await Task.sleep(nanoseconds: 120_000_000)
     }
   }
 
-  /// Its words stay up until they’ve been taken.
+  /// Its words stay up until they’ve been taken. With none yet, it isn’t felt as asked until there are some.
   private func ask() {
     guard !isAsking else { return }
     turn += 1
     isAsking = true
-    let mine = turn
-    asked += 1
+    let mine = turn, isSaid = MindHold.said(text)
+    if isSaid { asked += 1 }
     Task { @MainActor in
       await Hearing.shared.finish()
       guard turn == mine else { return }
+      if !isSaid, MindHold.said(text) { asked += 1 }
       end()
       explain()
     }
@@ -197,7 +201,7 @@ struct MindHearing: View {
         .padding(.bottom, -120)
         .contentShape(Rectangle())
         // (pressed anywhere else, it stops)
-        .onTapGesture { if talk.how == .tapped { talk.stop() } }
+        .onTapGesture { if talk.how == .tapped || talk.isAsking { talk.stop() } }
         .accessibilityHidden(true)
       words
         .frame(maxWidth: Room.widest, alignment: .leading)

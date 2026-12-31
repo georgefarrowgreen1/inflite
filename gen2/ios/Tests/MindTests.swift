@@ -160,6 +160,25 @@ final class MindTests: XCTestCase {
     XCTAssertEqual(MindCalls.told("Dinner at 19:00"), "Dinner at 19:00")
   }
 
+  func testAskedAgainWithoutItsPictureItHasWhatWasFound() {
+    var calls = MindCalls()
+    XCTAssertEqual(calls.next("read_day", "a"), .ask("c1"))
+    XCTAssertEqual(calls.next("find", "b"), .ask("c2"))
+    calls.came("c1", "Dinner at 19:00")
+    calls.again()
+    XCTAssertEqual(calls.next("read_day", "a"), .say("Dinner at 19:00"), "it isn’t looked up twice")
+    XCTAssertEqual(calls.next("read_day", "a"), .say(MindCalls.already))
+    XCTAssertEqual(calls.next("find", "b"), .ask("c4"), "that never came, and a name’s never used again")
+    calls.came("c2", "too late")
+    calls.again()
+    XCTAssertEqual(calls.next("find", "b"), .ask("c5"))
+  }
+
+  func testAPictureItWontTakeIsntTheEndOfIt() {
+    for why in [BridgeCode.wrong, .failed] { XCTAssertTrue(MindCalls.mayGoWithout(why)) }
+    for why in [BridgeCode.stopped, .busy, .off] { XCTAssertFalse(MindCalls.mayGoWithout(why)) }
+  }
+
   func testEightTimesASecondAtMost() {
     var pace = MindPace()
     XCTAssertTrue(pace.isDue("Y", at: 10))
@@ -221,7 +240,23 @@ final class MindTests: XCTestCase {
     XCTAssertEqual(bars.suffix(2), [0.2, 0.9])
   }
 
+  func testWhyThereAreNoWords() {
+    XCTAssertTrue(HearSums.nothing(hasBegun: true).hasPrefix("Didn’t catch that"))
+    XCTAssertEqual(HearSums.nothing(hasBegun: false), HearSums.getting, "nothing was listening yet")
+  }
+
   // MARK: Looking
+
+  func testAPhotoThatsSlowToComeCanBeThoughtBetterOf() {
+    var pick = EyePick()
+    XCTAssertEqual(pick.chose(), .takes)
+    XCTAssertEqual(pick.chose(), .nothing, "pressed twice")
+    XCTAssertEqual(pick.left(), .leaves)
+    XCTAssertEqual(pick.left(), .nothing)
+    XCTAssertEqual(pick.chose(), .nothing)
+    var other = EyePick()
+    XCTAssertEqual(other.left(), .leaves)
+  }
 
   func testHowBigItsKept() {
     XCTAssertTrue(EyeSums.fit(4000, 3000) == (1600, 1200))

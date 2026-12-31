@@ -304,6 +304,10 @@ enum MindSaid {
 
 /// The look-ups of one use of the model: which the page is asked for, and which the model’s told it needn’t have asked.
 struct MindCalls {
+  /// A picture the model can’t take, as it’s too long with it or it won’t look at what’s in it, is no reason for no answer: the words on it are there without it. Not when it was
+  /// stopped, or there’s no model to ask.
+  static func mayGoWithout(_ why: BridgeCode) -> Bool { why == .wrong || why == .failed }
+
   /// Each is read by the model, and there’s only so much room: past this it says what it can with what it has.
   static let most = 12
   static let already = "You’ve looked that up already. Use what was found."
@@ -317,16 +321,28 @@ struct MindCalls {
   }
 
   private var many = 0
+  /// (each has a name of its own for as long as there’s this question, so that one that comes late is never taken for another)
+  private var nth = 0
   private var asked: [String: String] = [:]
+  private var found: [String: String] = [:]
 
   mutating func next(_ name: String, _ args: String) -> Next {
     let what = name + " " + args
     if asked.values.contains(what) { return .say(Self.already) }
     if many >= Self.most { return .say(Self.enough) }
     many += 1
-    let call = "c\(many)"
+    nth += 1
+    let call = "c\(nth)"
     asked[call] = what
+    if let text = found[what] { return .say(text) }
     return .ask(call)
+  }
+  /// What came of one.
+  mutating func came(_ call: String, _ text: String) { if let what = asked[call] { found[what] = text } }
+  /// It’s being asked from the start again, and knows nothing of the time before: what was found then is there to be told, and isn’t looked up twice.
+  mutating func again() {
+    many = 0
+    asked = [:]
   }
   /// It never came, so it may be asked for again.
   mutating func missed(_ call: String) { asked[call] = nil }
@@ -415,6 +431,10 @@ enum HearSums {
   }
 
   static func pushed(_ levels: [Float], _ new: [Float]) -> [Float] { Array((levels + new).suffix(bars)) }
+
+  static let getting = "Getting ready to hear you. Try again in a minute."
+  /// They’ve finished, and there are no words. Where nothing had begun to write them down, it isn’t that they weren’t heard.
+  static func nothing(hasBegun: Bool) -> String { hasBegun ? "Didn’t catch that. Hold it and say it again." : getting }
 }
 
 // MARK: - Looking
@@ -439,6 +459,26 @@ struct EyeLine: Equatable {
   var right: Double { x + wide }
   var foot: Double { y + high }
   var middle: Double { y + high / 2 }
+}
+
+/// Choosing a photo. One that’s chosen may be a while coming, and they can think better of it until it’s here.
+struct EyePick {
+  enum Next: Equatable { case takes, leaves, nothing }
+  private var hasChosen = false
+  private var hasLeft = false
+
+  /// (a second press while the first’s being fetched is nothing)
+  mutating func chose() -> Next {
+    guard !hasChosen, !hasLeft else { return .nothing }
+    hasChosen = true
+    return .takes
+  }
+  /// Cancel, or the page pulled down.
+  mutating func left() -> Next {
+    guard !hasLeft else { return .nothing }
+    hasLeft = true
+    return .leaves
+  }
 }
 
 enum EyeSums {

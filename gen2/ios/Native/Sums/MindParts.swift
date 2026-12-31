@@ -289,6 +289,8 @@ struct MindDraft: Decodable, Equatable {
   enum Via: String, Decodable { case mail, chat }
   var to: String
   var face: Face?
+  /// What a letter’s called, which goes with it.
+  var subject: String?
   var text: String
   var via: Via
 }
@@ -345,6 +347,16 @@ struct MindPill: Decodable, Equatable {
   var drop: String?
   /// What’s typed is told by this id.
   var field: String?
+}
+
+extension MindPart {
+  /// What they said yes to is being done, or put back. (Thinking and writing can be stopped, and this can’t.)
+  var isKeeping: Bool { state != .look && pill.busy == true && pill.press == nil }
+  /// Why it wasn’t kept, or wasn’t put back.
+  var missed: String? {
+    for block in blocks where block.id == "wrong" { if case .words(let its) = block.what { return its.text } }
+    return nil
+  }
 }
 
 extension Paper {

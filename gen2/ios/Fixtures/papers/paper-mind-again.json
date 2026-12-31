@@ -105,13 +105,13 @@
       "id": "train",
       "at": 11.53,
       "time": "11:32",
-      "glyph": "route"
+      "glyph": "train"
      },
      {
       "id": "dinner",
       "at": 19.5,
       "time": "19:30",
-      "glyph": "calendar"
+      "glyph": "meal"
      }
     ],
     "wet": [
