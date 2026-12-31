@@ -97,13 +97,14 @@ private struct FitsRaceWeeks: View {
   private func laid(_ wide: Double) -> some View {
     let its = FitsRaceBars(weeks: got.weeks, now: got.now, scheme: scheme), bar = its.box(at, wide: wide, tall: Double(tall)), glass = max(23, bar.width + 10.5)
     return ZStack(alignment: .topLeading) {
-      its.equatable().scaleEffect(y: isDrawn ? 1 : 0.02, anchor: .bottom)
+      // (under the bars, which stay sharp)
       Color.clear
         .frame(width: glass, height: bar.height + 24)
         .lens(glass / 2, held: isHeld || FitsHand.isHeldForItsPicture)
         .offset(x: bar.midX - glass / 2, y: bar.minY - 12)
         .opacity(isDrawn ? 1 : 0)
         .allowsHitTesting(false)
+      its.equatable().scaleEffect(y: isDrawn ? 1 : 0.02, anchor: .bottom)
     }
     .contentShape(Rectangle())
     .modifier(Slid { x in

@@ -90,12 +90,16 @@ private struct FitsShapePicture: View {
   private func laid(_ wide: Double) -> some View {
     let lines = FitsLines.spots(span, wide: wide, tall: Double(tall))
     return ZStack(alignment: .topLeading) {
+      // (under the lines, which stay sharp)
+      FitsShapeGlass(wide: wide, tall: tall, isHeld: isHeld || FitsHand.isHeldForItsPicture, x: part * wide)
+        .opacity(isDrawn ? 1 : 0)
+        .allowsHitTesting(false)
       FitsShapeLines(span: span, scheme: scheme)
         .equatable()
         .id(span.id)
         .transition(.opacity)
         .mask(alignment: .leading) { Rectangle().padding(.vertical, -20).frame(width: isDrawn ? CGFloat(wide) : 0) }
-      FitsShapeGlass(fit: lines.fit, tired: lines.tired, wide: wide, tall: tall, isHeld: isHeld || FitsHand.isHeldForItsPicture, x: part * wide)
+      FitsShapeDots(fit: lines.fit, tired: lines.tired, wide: wide, x: part * wide)
         .opacity(isDrawn ? 1 : 0)
         .allowsHitTesting(false)
     }
@@ -210,10 +214,8 @@ private extension Path {
   }
 }
 
-/// The glass, and a dot on each line inside it, which goes along the bends of its line however it’s moved.
+/// The glass, drawn in from the edge at either end, so that all of it is seen.
 private struct FitsShapeGlass: View, Animatable {
-  let fit: [FitsSums.Spot]
-  let tired: [FitsSums.Spot]
   let wide: Double
   let tall: CGFloat
   let isHeld: Bool
@@ -222,18 +224,35 @@ private struct FitsShapeGlass: View, Animatable {
     get { x }
     set { x = newValue }
   }
+
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      Color.clear
+      Color.clear.frame(width: 46, height: tall + 8).lens(23, held: isHeld).position(x: CGFloat(min(max(x, 25), wide - 25)), y: tall / 2)
+    }
+  }
+}
+
+/// A dot on each line, over the glass, which goes along the bends of its line however it’s moved.
+private struct FitsShapeDots: View, Animatable {
+  let fit: [FitsSums.Spot]
+  let tired: [FitsSums.Spot]
+  let wide: Double
+  var x: Double
+  var animatableData: Double {
+    get { x }
+    set { x = newValue }
+  }
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    // (at either end they’re drawn in from the edge, so that all of each is seen)
-    let dot = min(max(x, 10), wide - 10), glass = CGFloat(min(max(x, 25), wide - 25))
+    let dot = min(max(x, 10), wide - 10)
     ZStack(alignment: .topLeading) {
       Color.clear
       if let y = FitsLines.height(fit, at: dot) { Circle().fill(FitsInk.of(FitsScale.fit, scheme)).frame(width: 17, height: 17).position(x: CGFloat(dot), y: CGFloat(y)) }
       if let last = tired.last, last.x + 1 >= x, let y = FitsLines.height(tired, at: dot) {
         Circle().fill(FitsInk.of(FitsScale.tired, scheme)).frame(width: 14, height: 14).position(x: CGFloat(dot), y: CGFloat(y))
       }
-      Color.clear.frame(width: 46, height: tall + 8).lens(23, held: isHeld).position(x: glass, y: tall / 2)
     }
   }
 }

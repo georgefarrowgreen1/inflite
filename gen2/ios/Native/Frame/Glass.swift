@@ -4,7 +4,8 @@ extension View {
   /// Liquid Glass, for what floats: clear, with the lake seen through it. A material before iOS 26, or solid for someone who asked for
   /// less transparency or more contrast. `live`: it’s pressed, so it gives and shines under the finger.
   func glass(_ corner: CGFloat = 26, live: Bool = false) -> some View { modifier(GlassBack(corner: corner, live: live)) }
-  /// The one thing that’s held or slid over a picture, on Fitness’s seven: glass that bends what’s under it and blurs none of it. It sees for itself when it can be real glass.
+  /// The one thing that’s held or slid over a picture, on Fitness’s seven: it goes under the lines and bars themselves, since Apple’s glass smears whatever it’s
+  /// laid on. It sees for itself when it can be real glass.
   /// Never on a card, nor on other glass.
   func lens(_ corner: CGFloat, held: Bool = false) -> some View { modifier(LensBack(corner: corner, held: held)) }
   /// What a list sits on: calm and flat, never glass.
