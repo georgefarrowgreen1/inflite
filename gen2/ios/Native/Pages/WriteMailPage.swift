@@ -108,10 +108,10 @@ private struct LetterSheet: View {
           .disabled(act.off == true)
           .accessibilityLabel(act.label)
       }
+      .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       Spacer(minLength: 0)
-      if let state = its.state { Text(state).font(.footnote).foregroundStyle(Ink.soft).padding(.trailing, 6) }
+      if let state = its.state { Text(state).font(.footnote).foregroundStyle(Ink.soft).multilineTextAlignment(.trailing).padding(.trailing, 6) }
     }
-    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
   }
 
   // MARK: Beginning

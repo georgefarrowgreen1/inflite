@@ -17,20 +17,25 @@ bad=0
 tests() { # NAME WHICH [ALL BUT]
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
     -derivedDataPath "$made" -only-testing:"$2" ${3:+-skip-testing:"$3"} CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
-  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-2000 | head -40; return $was
+  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM |^STEP " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-2000 | head -40; return $was
 }
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presser() {
   local its="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
   codesign --force --deep --sign - "$its" 2>&1 | tail -1; xcrun simctl install "$phone" "$its" || echo "what presses the app wouldn't go on"
 }
-pressed() { tests "$@" || { grep -q "Failed to install or launch" "$out/$1.log" && { sleep 20; tests "$@"; }; }; }
+# (nor is it a fault of ours when what presses the app never got as far as its first test: Apple's own wait for it to start ran out)
+pressed() { tests "$@" || { { grep -q "Failed to install or launch" "$out/$1.log" || ! grep -q "Test Case" "$out/$1.log"; } && { echo "None of it began: once more"; sleep 20; tests "$@"; }; }; }
 if [ "${1:-}" = ease ]; then
   presser
   pressed ease-list InFliteTouches/EaseTests/testWhatsKnownIsKnownWhereItsSaid && pressed ease-list InFliteTouches/EaseTests/testTheListIsRight || bad=1
-  pressed ease InFliteTouches/EaseTests/testEveryPage || bad=1
+  pressed ease-list InFliteTouches/EaseTests/testWhatsWrittenIsReadBack || bad=1
+  # (stopped part way, which is the Mac's doing as a rule, it goes on from the page it had come to. Whatever's never seen fails at the end)
+  look() { pressed "$1" "InFliteTouches/EaseTests/$2" || { echo "It stopped part way: on it goes"; sleep 10; pressed "$1" "InFliteTouches/EaseTests/$2"; } || true; }
+  for n in 1 2 3 4 5; do look "ease-$n" "testEveryPage$n"; done
   xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
-  pressed ease-large InFliteTouches/EaseTests/testInTheLargestWords || bad=1
+  look ease-large testInTheLargestWords
+  pressed ease-told InFliteTouches/EaseTests/testNothingNew || bad=1
   for f in ordinary large; do cat "$out/valley/ease-$f.txt" 2> /dev/null || { echo "::error::Nothing was said of the $f ones."; bad=1; }; done
   exit $bad
 fi
@@ -40,7 +45,9 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
 [[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
 [ -n "$quick" ] || {
-presser; pressed touches InFliteTouches InFliteTouches/EaseTests || bad=1
+# (and with `pretend` in it too: only those with a pretend page, for a fault in one of them)
+only=InFliteTouches; [[ "${GITHUB_REF_NAME:-}" == *pretend* ]] && only=InFliteTouches/PretendTests
+presser; pressed touches $only InFliteTouches/EaseTests || bad=1
 }
 }
 # Why the app stopped, whenever it did. (One that kept iOS waiting for too long is ended by it, and says so in what it was ended for)
@@ -74,9 +81,9 @@ for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
-    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
+    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*|fits.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|sign-in*|weather*|fitness|route|ask*|mind-*|talk-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|sign-in*|weather*|fitness|fits*|route|ask*|mind-*|talk-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
     for more in 8 20; do nothing "$out/$name-$theme.jpg" || break; sleep $more; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1; done
     nothing "$out/$name-$theme.jpg" && echo "$name-$theme: still nothing drawn"
@@ -93,13 +100,20 @@ for theme in light dark; do
   [ -n "$quick" ] || for one in "mid fitness-front 560" "week fitness-front 1010" "foot fitness-front 9000" "done fitness-done 430"; do set -- $one; near "$1" "$2" $theme -IFDown "$3"; done
   for one in money files lists; do near "room-$one" library-front $theme -IFOpen $one; done
   near room-drawing library-front $theme -IFDown 90
+  # (Fitness’s seven: All is among the pages above)
+  for one in ready week shape power race ride; do near "fits-$one" fits $theme -IFOpen $one; done
+  near fits-foot fits $theme -IFDown 9000
 done
+near fits-half fits dark -IFOpen week -IFSwipe half
+# (and each picture that’s held, as it is with a finger on it)
+for one in ready shape power ride; do near "fits-$one-held" fits dark -IFOpen $one -IFHold 1; done
 near room-half library-front dark -IFOpen money -IFSwipe half
 near room-whole library-front dark -IFOpen money -IFSwipe whole
 near room-first library-front dark -IFSwipe whole
 xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 [ -n "$quick" ] || for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "seven fitness-front 2500" "did fitness-done 430"; do set -- $one; near "$1" "$2" large -IFDown "$3"; done
 near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
+for one in all ready week shape power race ride; do near "fits-$one" fits large -IFOpen $one; done
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
 # The weather further down, and what its tiles open

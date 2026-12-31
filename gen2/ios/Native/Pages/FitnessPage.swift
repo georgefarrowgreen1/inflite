@@ -56,7 +56,7 @@ struct FitnessPage: View {
   }
 
   var body: some View {
-    if let land = Self.land(paper) { FrontPage(paper: paper, land: land) } else if let hills {
+    if !paper.fits.isEmpty { FitsPage(paper) } else if let land = Self.land(paper) { FrontPage(paper: paper, land: land) } else if let hills {
       HeroScroll(paper, tall: 440, titled: false) { HillsView(hills, tall: 440, top: 112) } inside: { inside }
         .environment(\.arrows, true)
     } else {

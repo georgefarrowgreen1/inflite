@@ -70,3 +70,12 @@ test('a programme keeps its own days when they’re busy or a race is near', () 
 test('a few days away has as many easy days after it as it says', () => {
   assert.deepEqual([1, 3, 4, 6, 7, 13, 14, 30].map(fit.easyAfter), [0, 0, 2, 2, 4, 4, 7, 7]); const p = plan({ breaks: [{ id: 'a', kind: 'away', from: on(1), to: on(5), share: 0 }] }); for (const d of [6, 7]) for (const s of at(p, d)) assert.ok(!s.is.hard && s.is.minutes <= 61, `${s.day} ${s.is.minutes}`);
 });
+test('how tired they’d be as each week ends, by the days there are, and what’s left of it on a race’s morning', () => {
+  // (every day's load known, and all of it done, so it can be summed by itself: each day's share of what's over seven or forty-two days)
+  const loads = Array.from({ length: 56 }, (_, i) => [0, 60, 90, 0, 45, 130, 75][i % 7]! + (i > 27 ? 20 : 0)), from = on(2), m = fit.seasonOf({ today: from, fitness: 40, fatigue: 52, days: [60, 60, 60, 60, 60, 60, 60], mode: 'build', races: [], breaks: [], kept: 1, planned: Object.fromEntries(loads.map((x, i) => [on(i, from), x])), until: on(55, from) }); assert.equal(m.weeks.length, 8);
+  const at = (n: number, first: number, long: number) => { const keep = Math.exp(-1 / long); return first * keep ** n + (1 - keep) * loads.slice(0, n).reduce((sum, x, i) => sum + x * keep ** (n - 1 - i), 0); };
+  m.weeks.forEach((w, i) => { assert.equal(w.fatigue, Math.round(at((i + 1) * 7, 52, 7)), w.from); assert.equal(w.fitness, Math.round(at((i + 1) * 7, 40, 42)), w.from); });
+  // form on a Monday's race is the two as the week before it ended, for whatever else is in the way
+  for (const breaks of [[], [{ id: 'a', kind: 'away' as const, from: on(20), to: on(27), share: 0 }]]) for (const n of [37, 65, 93]) { const y = fit.seasonOf(ask({ breaks, races: [{ id: 'big', name: 'It', day: on(n), kind: 'race' }] })), was = week(y, on(n - 1)), r = race(y); assert.equal(r.fitness, was.fitness); assert.ok(Math.abs(r.form - (was.fitness - was.fatigue)) <= 1, `${r.form}: ${was.fitness} and ${was.fatigue}`); }
+  for (const w of fit.seasonOf(ask()).weeks) assert.ok(Number.isInteger(w.fatigue) && w.fatigue >= 0);
+});

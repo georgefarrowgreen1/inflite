@@ -57,6 +57,7 @@ struct StudioTV: View {
 /// The gear, and one either side of it. Large, for a hand that’s come off the bars.
 struct StudioGears: View {
   let part: GearsBit
+  @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 44
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var pressed = 0
@@ -65,7 +66,7 @@ struct StudioGears: View {
     HStack(spacing: 14) {
       button(part.easier)
       VStack(spacing: -2) {
-        Text(part.value).font(.system(size: 44, weight: .bold)).monospacedDigit().contentTransition(still ? .opacity : .numericText()).animation(Animation.small, value: part.value)
+        Text(part.value).font(.system(size: large, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(still ? .opacity : .numericText()).animation(Animation.small, value: part.value)
         Text(part.label).font(.subheadline).opacity(0.85)
       }
       .foregroundStyle(Color.white)
@@ -91,6 +92,8 @@ struct StudioGears: View {
       Glyph(act.glyph ?? "plus", size: 30).foregroundStyle(Color.white).frame(width: 74, height: 64).background(Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 26, style: .continuous)).contentShape(Rectangle())
     }
     .buttonStyle(Pressing())
+    // (VoiceOver has the two and the gear as one; this is for whoever presses by saying a name)
+    .accessibilityLabel(act.label)
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.4 : 1)
   }

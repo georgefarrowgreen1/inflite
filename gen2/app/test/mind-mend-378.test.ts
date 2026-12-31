@@ -14,6 +14,7 @@ import { everyLook } from '../src/screens/ask/mind/looks.ts';
 import { calledFor, madeFor } from '../src/screens/ask/mind/made.ts';
 import { swap_days } from '../src/screens/ask/mind/coach-swap.ts';
 import { mind, minded, sinceThen, turnsOf, type Tried } from '../src/screens/ask/mind/mind.ts';
+import { BEFORE } from '../src/screens/ask/mind/well.ts';
 import { fitting, onceOnly } from '../src/screens/ask/mind/once.ts';
 import { think } from '../src/screens/ask/mind/thinking.ts';
 import type { Args, Brain, Ctx, Found, Minded, Read, Run } from '../src/screens/ask/mind/types.ts';
@@ -300,7 +301,7 @@ test('a hard one that’s waiting is put away, or made easy, once they say they 
   assert.ok((await coached('Which day is it for?', steady({ title: 'Which day would you like?' }), { change, before: was })).change, 'somebody who’s well still has theirs');
 });
 test('what they said this morning still counts, though much has been said since', async () => {
-  const at = clock.now, turn = (asked: string, ago: number, more: object = {}) => ({ id: asked, asked, on: '/', at: at - ago * 6e4, state: 'made', finds: [], reply: { title: 'So', blocks: [], next: [] }, ...more }) as unknown as Minded, late = [turn('I’ve got a fever', 300), turn('I feel sick', 125, { state: 'wrong', reply: undefined }), ...['One', 'Two', 'Three', 'Four', 'Five'].map((x, i) => turn(x, 20 - i))]; assert.deepEqual(sinceThen(late, clock).slice(0, 2), ['I’ve got a fever', 'I feel sick']); assert.deepEqual(sinceThen([turn('I’ve got a fever', 30 * 60)], clock), []);
+  const at = clock.now, turn = (asked: string, ago: number, more: object = {}) => ({ id: asked, asked, on: '/', at: at - ago * 6e4, state: 'made', finds: [], reply: { title: 'So', blocks: [], next: [] }, ...more }) as unknown as Minded, late = [turn('I’ve got a fever', 300), turn('I feel sick', 125, { state: 'wrong', reply: undefined }), ...['One', 'Two', 'Three', 'Four', 'Five'].map((x, i) => turn(x, 20 - i))]; assert.deepEqual(sinceThen(late, clock).slice(0, 2), ['I’ve got a fever', 'I feel sick']); /* (a fever from the day before last is over or it isn't, and last night's is only a maybe: ./mind-decide.test.ts) */ assert.deepEqual(sinceThen([turn('I’ve got a fever', 50 * 60)], clock), []); assert.deepEqual(sinceThen([turn('I’ve got a fever', 30 * 60)], clock), [`${BEFORE}I’ve got a fever`]);
   assert.equal(notWellNow({ asked: 'Make me a hard ride', before: turnsOf(late, clock), today: sinceThen(late, clock) }), true); await gentle('Make me a hard ride', { how: 'hard' }, { today: ['I’ve got a fever', 'What’s on tomorrow?'] }); await gentle('Make me a hard ride', { how: 'hard' }, { known: ['I’m pregnant'] });
 });
 test('nothing hard is moved nearer, made longer or swapped in for somebody who isn’t well', async () => {

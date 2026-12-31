@@ -16,8 +16,18 @@ test('what’s been and what’s to come, joined up, with the races on it', asyn
   // (nobody else's)
   assert.deepEqual((await s.call<{ season: Season }>('season.get', {}, tom)).season.races, []);
 });
+test('each week that’s been has what the plan had it down as, and nothing where it never had it; and each to come how tired they’d be', async () => {
+  const s = await going(); assert.ok((await season(s)).past.every((w) => !('phase' in w)), 'the plan began this week'); const was = await s.rows<{ planned: string }>("SELECT planned FROM fit_people WHERE account = 'acc_ada'"), kept = JSON.parse(was[0]!.planned) as { weeks: { from: string; phase: string | null }[] }, at = (n: number) => addDays(MON, n * 7), had: [string, string | null][] = [[at(-5), 'base'], [at(-4), 'build'], [at(-3), 'easier'], [at(-2), null], [at(-30), 'race']];
+  await s.run("UPDATE fit_people SET planned = ?1 WHERE account = 'acc_ada'", JSON.stringify({ ...kept, weeks: [...had.map(([from, phase]) => ({ from, phase })), ...kept.weeks] })); const y = await season(s); assert.deepEqual(y.past.filter((w) => w.phase).map((w) => [w.from, w.phase]), had.slice(0, 3)); assert.ok(y.past.length > 5);
+  // (a week on, this one's a week that's been, and it says what `plan.get` says of it)
+  await s.set({ plan: { is: 'programme', id: 'base', from: MON } }); s.to(addDays(MON, 8)); await s.tick(); const z = await season(s), of = new Map((await s.get(at(-6), 56)).weeks.map((w) => [w.from, w.phase])); assert.equal(z.past.at(-1)!.from, MON); assert.ok(z.past.at(-1)!.phase); for (const w of z.past.slice(-6)) assert.equal(w.phase ?? null, of.get(w.from), w.from);
+  await race(s, 'rac_main', 'Fells Century', 91); const r = await season(s), main = r.races.find((x) => x.id === 'rac_main')!, before = r.weeks.find((w) => w.from === addDays(main.day, -7))!; assert.ok(r.weeks.every((w) => Number.isInteger(w.fatigue) && w.fatigue! >= 0)); assert.equal(main.fitness, before.fitness, 'a race on a Monday: the morning of it is how the week before ended'); assert.ok(Math.abs(main.form - (before.fitness - before.fatigue!)) <= 1); const tried = await tryIt(s, { do: 'day' }); assert.ok(tried.season.weeks.every((w) => w.fatigue !== undefined));
+});
 test('this week has what’s been done in it once', async () => {
   const s = await going(); s.to(addDays(MON, 2), '20:00'); await done(s, [{ day: addDays(MON, 1), secs: 3600, load: 50 }, { day: addDays(MON, 2), secs: 3600, load: 40 }]); const y = await season(s); assert.ok(y.weeks[0]!.load >= 90 && y.weeks[0]!.load < 420, `${y.weeks[0]!.load}`); assert.ok(y.weeks[0]!.minutes >= 120 && y.weeks[0]!.minutes <= 480, `${y.weeks[0]!.minutes}`);
+  // (what's done and what the plan has still to come, and nothing twice, whenever in the week it's asked)
+  const all = async (s: S, today: number) => { const y = (await season(s)).weeks[0]!.minutes, w = await s.get(MON, 7), left = w.sessions.filter((x) => x.state === 'planned' && x.day >= addDays(MON, today)).reduce((n, x) => n + x.is.minutes, 0), did = (await s.rows<{ m: number }>("SELECT sum(seconds) / 60.0 AS m FROM fit_activities WHERE account = 'acc_ada' AND day >= ?1", MON))[0]!.m; assert.ok(Math.abs(y - did - left) <= 5, `${y}, with ${did} done and ${left} to come`); }; await all(s, 2);
+  const long = await going(), ride = (n: number) => done(long, [{ day: addDays(MON, n), secs: 3 * 3600, load: 150 }]); long.to(addDays(MON, 6), '06:00'); await long.tick(); await all(long, 6); long.to(addDays(MON, 6), '20:00'); await ride(6); await all(long, 6);
 });
 test('trying a thing says what it would do, and changes nothing', async () => {
   const s = await going(); await race(s, 'rac_main', 'Summit 160', 100); const before = await s.whole();

@@ -8,6 +8,10 @@ extension View {
   func lineGlass() -> some View { footGlass(.line) }
   /// What floats at the foot. The menu’s glass becomes the line’s as Ask opens, and the orb’s goes into that: it’s one piece all along, so only what it’s like changes.
   func footGlass(_ kind: FootGlass.Kind, live: Bool = false) -> some View { modifier(FootGlass(kind: kind, live: live)) }
+  /// The one thing that’s held or slid over a picture, on Fitness’s seven: it goes under the lines and bars themselves, since Apple’s glass smears whatever it’s
+  /// laid on. It sees for itself when it can be real glass.
+  /// Never on a card, nor on other glass.
+  func lens(_ corner: CGFloat, held: Bool = false) -> some View { modifier(LensBack(corner: corner, held: held)) }
   /// What a list sits on: calm and flat, never glass.
   func card(_ corner: CGFloat = 26) -> some View { modifier(CardBack(corner: corner)) }
   /// Pressed to open a page: the page opens out of this, and closes into it again. `href` is where it goes, and `corner` how round it is.
@@ -28,6 +32,9 @@ struct GlassTogether<Inside: View>: View {
   }
 }
 
+/// The light on the edge of a piece of glass.
+@MainActor private let glassEdge = LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.18), .white.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
 private struct GlassBack: ViewModifier {
   let corner: CGFloat
   let live: Bool
@@ -38,11 +45,7 @@ private struct GlassBack: ViewModifier {
   private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: corner, style: .continuous) }
   /// Only a breath of the evening, or of the day: what’s behind is always seen through it.
   private var tint: Color { Self.tint(scheme) }
-  private var edge: LinearGradient { Self.edge }
   static func tint(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0.08, green: 0.085, blue: 0.17).opacity(0.2) : Color.white.opacity(0.3) }
-  static var edge: LinearGradient {
-    LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.18), .white.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
-  }
 
   func body(content: Content) -> some View {
     if solid || contrast == .increased {
@@ -58,7 +61,7 @@ private struct GlassBack: ViewModifier {
       content
         .background(tint, in: shape)
         .background(.ultraThinMaterial, in: shape)
-        .overlay { shape.strokeBorder(edge, lineWidth: 0.8) }
+        .overlay { shape.strokeBorder(glassEdge, lineWidth: 0.8) }
         .contentShape(shape)
     }
   }
@@ -111,9 +114,69 @@ struct FootGlass: ViewModifier {
         .background { light }
         .background { shape.fill(GlassBack.tint(scheme)).opacity(isMenu) }
         .background { shape.fill(.ultraThinMaterial).opacity(isThere) }
-        .overlay { shape.strokeBorder(GlassBack.edge, lineWidth: 0.8).opacity(isMenu).allowsHitTesting(false) }
+        .overlay { shape.strokeBorder(glassEdge, lineWidth: 0.8).opacity(isMenu).allowsHitTesting(false) }
         .contentShape(shape)
     }
+  }
+}
+
+/// Glass can’t see other glass, and a picture scrolls under the bar and over the menu. So it’s real only while its page is open and still, and all of it is clear of those two;
+/// or while a finger’s on it. At any other time it’s the plain fill and edge that an iPhone before iOS 26 has, which are always there under it, and only the glass comes and goes.
+private struct LensBack: ViewModifier {
+  let corner: CGFloat
+  let held: Bool
+  /// (one word of where it is, and never where: nothing’s drawn again for a scroll)
+  @State private var isClear = false
+  @Environment(FitsHand.self) private var hand: FitsHand?
+  @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.colorScheme) private var scheme
+
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: corner, style: .continuous) }
+  private var isReal: Bool { held || shows && isClear && hand?.isStill != false }
+
+  func body(content: Content) -> some View {
+    if solid || contrast == .increased {
+      content
+        .overlay { shape.strokeBorder(Ink.main, lineWidth: 2) }
+        .contentShape(shape)
+    } else {
+      let bar: Double = hand?.barFoot ?? 0, menu: Double = hand?.menuTop ?? .infinity
+      plain(content)
+        .modifier(LensGlass(shape: shape, isReal: isReal, held: held))
+        .onGeometryChange(for: Bool.self) { room in
+          let place = room.frame(in: .global)
+          return FitsSums.isClear(top: Double(place.minY), foot: Double(place.maxY), bar: bar, menu: menu)
+        } action: { isClear = $0 }
+        .contentShape(shape)
+    }
+  }
+
+  /// No material: that would blur the very figure they’re reading.
+  private func plain(_ content: Content) -> some View {
+    let isDark = scheme == .dark
+    return content
+      .background(Color.white.opacity(isDark ? 0.1 : 0.34), in: shape)
+      .overlay { shape.strokeBorder(glassEdge, lineWidth: 1.2) }
+      // (white on white has no edge without one)
+      .overlay { shape.stroke(isDark ? Color.black.opacity(0.4) : Color(red: 0.2, green: 0.2, blue: 0.31).opacity(0.17), lineWidth: 0.6) }
+  }
+}
+
+private struct LensGlass: ViewModifier {
+  let shape: RoundedRectangle
+  let isReal: Bool
+  let held: Bool
+
+  func body(content: Content) -> some View {
+    if #available(iOS 26, *) {
+      let glass: Glass = isReal ? Glass.clear.interactive(held) : Glass.identity
+      content
+        .glassEffect(glass, in: shape)
+        // (they change places at once)
+        .animation(nil, value: isReal)
+    } else { content }
   }
 }
 

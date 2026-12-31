@@ -51,7 +51,8 @@ struct OutPanel: View {
     HStack(alignment: .lastTextBaseline, spacing: 8) {
       if let main = ride.main {
         HStack(alignment: .lastTextBaseline, spacing: 7) {
-          OutNumber(value: main.value, size: isSide ? min(66, 58 * scale) : min(96, 84 * scale))
+          // (whole on the narrowest phone too, beside the other two)
+          OutNumber(value: main.value, size: isSide ? min(66, 58 * scale) : min(96, 84 * scale), least: 0.35)
           Text(main.unit).font(.body).foregroundStyle(Ink.soft).lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
@@ -63,7 +64,7 @@ struct OutPanel: View {
           ForEach(side) { fig in
             HStack(spacing: 7) {
               Glyph(fig.tone == .heart ? "heart" : "bolt", size: 18)
-              OutNumber(value: fig.value, size: isSide ? 25 : 31)
+              OutNumber(value: fig.value, size: isSide ? min(29, 25 * scale) : min(36, 31 * scale))
             }
             .foregroundStyle(OutInk.of(fig.tone))
             .accessibilityElement(children: .ignore)

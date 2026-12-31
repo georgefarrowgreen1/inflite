@@ -18,6 +18,7 @@ import { afterOf } from './talk-after.ts'; import { onceOf, putAgain, sameThing 
 import { byHand, mender } from './talk-move.ts'; import { isAsking, sortOf } from './talk-sort.ts'; import type { Limit } from './talk-types.ts'; import { noneSending, tenSeconds, willSend, wontSend } from './talk-wait.ts';
 import type { Brain, Change, Ctx, Did, Minded, Partly, Read, Reply, Run, Turned } from './types.ts';
 import { waitingSaid } from './words.ts';
+import { fromBefore } from './well.ts';
 
 export { minded }; export { mine } from './store.ts';
 /** What the trial puts in place of everything that's really theirs: with it nothing's read from InFlite, put on the page, or kept. */
@@ -40,8 +41,8 @@ whenOut(() => { going?.stop.abort(); going = null; overtaken = null; talk = null
 export const LONG_AGO = 2 * 3600e3;
 /** What's been said so far, as the model has it. Of an earlier day, or from hours ago, only what they asked: what was true of "tomorrow" then isn't now. */
 export const turnsOf = (all: readonly Minded[], c?: Clock): Turned[] => all.filter((m) => m.reply && m.state !== 'wrong').slice(-5).map((m, i, us) => c && (dayAt(c.zone, m.at) !== c.today || c.now - m.at > LONG_AGO) ? { asked: m.asked || '(a picture)', said: '', old: true } : { asked: m.asked || '(a picture)', said: cutTo([m.reply!.title, m.reply!.figure, m.reply!.says, ...m.reply!.blocks.flatMap((b) => b.b === 'words' ? [b.text] : b.b === 'list' ? [b.items.join(', ')] : b.b === 'finds' ? b.items.map((f) => [f.title, f.detail].filter(Boolean).join(': ')) : [])].filter(Boolean).map((x) => String(x).replace(/[.\s]+$/, '')).join('. '), 640), ...(m.change ? { change: waitingSaid(m.change).join('; ') } : {}), ...(m.facts?.length && i >= us.length - 2 ? { facts: m.facts } : {}) });
-/** All they've asked lately, answered or not: somebody who said this morning that they've a fever still has one, whatever's been asked since. */
-export const sinceThen = (all: readonly Minded[], c: Clock): string[] => all.filter((m) => m.asked && (dayAt(c.zone, m.at) === c.today || c.now - m.at < 12 * 3600e3)).map((m) => m.asked);
+/** All they've asked lately, answered or not: somebody who said this morning that they've a fever still has one, whatever's been asked since. What they said before today is marked as that, as a broken ankle's still broken and a cold may have gone (./well.ts). */
+export const sinceThen = (all: readonly Minded[], c: Clock): string[] => all.flatMap((m) => !m.asked ? [] : dayAt(c.zone, m.at) === c.today || c.now - m.at < 12 * 3600e3 ? [m.asked] : fromBefore(m.asked, (c.now - m.at) / 3600e3));
 const blank = (id: string, asked: string, o: Asking): Minded => ({ id, asked, on: o.on, at: Date.now(), state: 'look', busy: o.pic ? 'Looking at your picture' : 'Thinking', finds: [], ...(o.pic ? { pic: o.pic } : {}) });
 
 const now_ = () => load.quietly(() => import('../../../parts/now.ts'));

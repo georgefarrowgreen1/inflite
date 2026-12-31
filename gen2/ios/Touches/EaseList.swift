@@ -22,12 +22,13 @@ struct EaseList {
     /// `*` for any page, or `*:large`.
     let paper: String
     let type: String
-    /// Any part of the words, or `*` for whatever they are.
+    /// Any part of the words, `=You` for those and no more, or `*` for whatever they are.
     let words: String
 
     func has(_ found: EaseFound) -> Bool {
       let isPage = paper == found.paper || paper == "*" && !found.paper.hasSuffix(":large") || paper == "*:large" && found.paper.hasSuffix(":large")
-      return isPage && type == found.type && (words == "*" || found.words.contains(words))
+      let isIts = words == "*" || (words.hasPrefix("=") ? found.words == String(words.dropFirst()) : found.words.contains(words))
+      return isPage && type == found.type && isIts
     }
   }
   var known: [Known] = []
@@ -68,4 +69,20 @@ struct EaseList {
       return name != "*" && !papers.contains(name)
     }
   }
+}
+
+/// What’s been looked at so far and what was found, written down page by page: `seen today`, then `found today clipped Lunch with`. Pure.
+struct EaseKept {
+  var seen: [String] = []
+  var found: [EaseFound] = []
+
+  init(_ text: String) {
+    for line in text.split(whereSeparator: \.isNewline) {
+      let bits = line.split(separator: " ", maxSplits: 3).map(String.init)
+      if bits.count == 2, bits[0] == "seen" { seen.append(bits[1]) }
+      if bits.count > 2, bits[0] == "found" { found.append(EaseFound(bits[1], bits[2], bits.count > 3 ? bits[3] : "")) }
+    }
+  }
+  /// (what was found first, so that a page that’s down as seen has all of it)
+  static func text(_ page: String, _ found: [EaseFound]) -> String { found.map { "found \($0.line)\n" }.joined() + "seen \(page)\n" }
 }

@@ -1,0 +1,4542 @@
+{
+ "at": "/fitness",
+ "title": "Fitness",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "all",
+   "k": "fitsAll",
+   "label": "All",
+   "says": "All, a hard one today",
+   "got": {
+    "title": "A hard one today",
+    "text": "Three by twelve at 18:00. Best between 12:00 and 14:00: dry, light westerly.",
+    "next": {
+     "name": "Three by twelve",
+     "time": "1 h 8",
+     "says": "Three by twelve, 1 hour 8 minutes: 36 of them hard, in three parts",
+     "href": "/fitness/session/ses_today",
+     "bits": [
+      [
+       10,
+       0.34,
+       2
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       12,
+       0.7,
+       4
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.2,
+       1
+      ]
+     ],
+     "acts": [
+      {
+       "id": "start",
+       "label": "Start, 1 h 8",
+       "href": "/fitness/record?session=ses_today",
+       "kind": "go",
+       "glyph": "play"
+      },
+      {
+       "id": "more",
+       "label": "Change",
+       "acts": [
+        {
+         "id": "change",
+         "label": "Change it"
+        },
+        {
+         "id": "move",
+         "label": "Put it at 12:00"
+        },
+        {
+         "id": "send",
+         "label": "Send it to your computer",
+         "glyph": "computer"
+        }
+       ]
+      }
+     ]
+    },
+    "week": {
+     "title": "This week",
+     "end": "2 h 20 of 7 h 45"
+    },
+    "shape": {
+     "title": "Shape",
+     "end": "Fitter than in November"
+    }
+   },
+   "now": [
+    {
+     "id": "how",
+     "k": "list",
+     "rows": [
+      {
+       "id": "how",
+       "title": "How are you today?",
+       "glyph": "heart",
+       "press": "page:ready"
+      }
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "id": "stopped",
+     "k": "list",
+     "rows": [
+      {
+       "id": "stopped:watch",
+       "title": "Your watch has stopped sending",
+       "tone": "late",
+       "glyph": "cloud",
+       "acts": [
+        {
+         "id": "see:watch",
+         "label": "Sign in again",
+         "href": "/settings/connections/watch"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lately",
+     "k": "outs",
+     "title": "Lately",
+     "end": {
+      "id": "all:done",
+      "label": "All of them",
+      "href": "/fitness/activities"
+     },
+     "items": [
+      {
+       "id": "itm_w1",
+       "href": "/fitness/activities/itm_w1",
+       "title": "Short and sharp",
+       "sort": "ride",
+       "glyph": "bike",
+       "value": "1 h 20",
+       "says": "Tuesday, 18:10, 80 min, load 91",
+       "blocks": [
+        [
+         15,
+         0.62,
+         2
+        ],
+        [
+         6,
+         0.85,
+         4
+        ],
+        [
+         3,
+         0.45,
+         1
+        ],
+        [
+         6,
+         0.85,
+         4
+        ],
+        [
+         3,
+         0.45,
+         1
+        ],
+        [
+         6,
+         1,
+         5
+        ],
+        [
+         3,
+         0.45,
+         1
+        ],
+        [
+         6,
+         1,
+         5
+        ],
+        [
+         3,
+         0.45,
+         1
+        ],
+        [
+         18,
+         0.85,
+         4
+        ],
+        [
+         11,
+         0.45,
+         1
+        ]
+       ],
+       "time": "1 h 20",
+       "detail": "Tuesday"
+      },
+      {
+       "id": "itm_w0",
+       "href": "/fitness/activities/itm_w0",
+       "title": "Canal path run",
+       "sort": "run",
+       "glyph": "shoes",
+       "value": "10.4",
+       "unit": "km",
+       "says": "Monday, 07:40, 10 km, 1 hour, load 74",
+       "shape": [
+        20,
+        30,
+        84,
+        26,
+        86,
+        74,
+        34,
+        92,
+        10,
+        56,
+        20,
+        30
+       ],
+       "time": "1 h",
+       "detail": "Monday"
+      },
+      {
+       "id": "itm_l0",
+       "href": "/fitness/activities/itm_l0",
+       "title": "River loop",
+       "sort": "ride",
+       "glyph": "bike",
+       "value": "46",
+       "unit": "km",
+       "says": "Sunday, 10:05, 46 km, 112 min, load 118, best 5 minutes this month",
+       "shape": [
+        50,
+        6,
+        90,
+        40,
+        64,
+        90,
+        30,
+        76,
+        12,
+        36,
+        50,
+        6
+       ],
+       "mark": "flag",
+       "time": "1 h 52",
+       "detail": "Sunday"
+      },
+      {
+       "id": "itm_l1",
+       "href": "/fitness/activities/itm_l1",
+       "title": "Round the head of the lake",
+       "sort": "ride",
+       "glyph": "bike",
+       "value": "52.3",
+       "unit": "km",
+       "says": "24 December, 09:30, 52 km, 2 h 4 min, load 67",
+       "shape": [
+        10,
+        50,
+        20,
+        20,
+        50,
+        12,
+        80,
+        30,
+        88,
+        60,
+        60,
+        88,
+        30,
+        80,
+        10,
+        50
+       ],
+       "time": "2 h 4",
+       "detail": "24 December"
+      },
+      {
+       "id": "itm_l2",
+       "href": "/fitness/activities/itm_l2",
+       "title": "Along the river",
+       "sort": "run",
+       "glyph": "shoes",
+       "value": "8.2",
+       "unit": "km",
+       "says": "22 December, 08:10, 8.2 km, 45 min, load 94",
+       "shape": [
+        12,
+        44,
+        30,
+        40,
+        48,
+        52,
+        66,
+        46,
+        90,
+        58
+       ],
+       "time": "45 min",
+       "detail": "22 December"
+      }
+     ]
+    },
+    {
+     "id": "to",
+     "k": "list",
+     "rows": [
+      {
+       "id": "race",
+       "title": "Fells Century",
+       "detail": "94 days",
+       "glyph": "flag",
+       "href": "/fitness/races/rac_fells"
+      },
+      {
+       "id": "season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      },
+      {
+       "id": "routes",
+       "title": "Routes",
+       "detail": "14 kept",
+       "glyph": "route",
+       "href": "/fitness/routes"
+      },
+      {
+       "id": "astra",
+       "title": "Astra",
+       "detail": "Ride indoors",
+       "glyph": "astra",
+       "href": "/astra"
+      },
+      {
+       "id": "progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "friends",
+       "title": "Friends",
+       "detail": "Saturday, with Ada and Jo",
+       "glyph": "people",
+       "href": "/fitness/friends"
+      },
+      {
+       "id": "bikes",
+       "title": "Your bikes",
+       "detail": "Chain: about 300 km left",
+       "glyph": "bike",
+       "href": "/fitness/gear"
+      }
+     ],
+     "title": "More"
+    },
+    {
+     "id": "you",
+     "k": "list",
+     "rows": [
+      {
+       "id": "ill",
+       "title": "I’m ill",
+       "glyph": "ill",
+       "press": "ill"
+      },
+      {
+       "id": "hurt",
+       "title": "Something hurts",
+       "glyph": "plaster",
+       "press": "hurt"
+      },
+      {
+       "id": "ride",
+       "title": "Go for a ride",
+       "glyph": "bike",
+       "href": "/fitness/ride"
+      },
+      {
+       "id": "heart",
+       "title": "Your heart",
+       "glyph": "heart",
+       "href": "/fitness/heart"
+      },
+      {
+       "id": "numbers",
+       "title": "You and your numbers",
+       "glyph": "gauge",
+       "href": "/fitness/you"
+      },
+      {
+       "id": "sources",
+       "title": "Where it comes from",
+       "glyph": "link",
+       "href": "/fitness/sources"
+      }
+     ],
+     "title": "You"
+    }
+   ]
+  },
+  {
+   "id": "ready",
+   "k": "fitsReady",
+   "label": "Ready",
+   "says": "Ready, 63 out of 100",
+   "got": {
+    "title": "A hard one today",
+    "text": "Going by your training alone.",
+    "score": {
+     "value": "63",
+     "at": 0.63,
+     "says": "63 out of 100. A hard one today"
+    }
+   },
+   "now": [
+    {
+     "id": "ask",
+     "k": "list",
+     "rows": [
+      {
+       "id": "ask",
+       "title": "How are you today?",
+       "glyph": "heart"
+      }
+     ]
+    },
+    {
+     "id": "sleep",
+     "k": "choose",
+     "label": "Sleep",
+     "items": [
+      {
+       "id": "0",
+       "label": "Poor"
+      },
+      {
+       "id": "1",
+       "label": "Fine"
+      },
+      {
+       "id": "2",
+       "label": "Good"
+      }
+     ],
+     "on": ""
+    },
+    {
+     "id": "legs",
+     "k": "choose",
+     "label": "Legs",
+     "items": [
+      {
+       "id": "0",
+       "label": "Poor"
+      },
+      {
+       "id": "1",
+       "label": "Fine"
+      },
+      {
+       "id": "2",
+       "label": "Good"
+      }
+     ],
+     "on": ""
+    },
+    {
+     "id": "mood",
+     "k": "choose",
+     "label": "Mood",
+     "items": [
+      {
+       "id": "0",
+       "label": "Poor"
+      },
+      {
+       "id": "1",
+       "label": "Fine"
+      },
+      {
+       "id": "2",
+       "label": "Good"
+      }
+     ],
+     "on": ""
+    },
+    {
+     "id": "told",
+     "k": "acts",
+     "acts": [
+      {
+       "id": "save",
+       "label": "Save",
+       "off": true
+      },
+      {
+       "id": "later",
+       "label": "Not today"
+      }
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "id": "why",
+     "k": "list",
+     "rows": [
+      {
+       "id": "why:week",
+       "title": "Your last week",
+       "detail": "Load 444. Usually 390 to 520",
+       "end": "As usual",
+       "glyph": "gauge"
+      }
+     ],
+     "title": "Why"
+    },
+    {
+     "id": "nights",
+     "k": "list",
+     "rows": [
+      {
+       "id": "nights",
+       "title": "Connect a watch",
+       "detail": "And your nights are here too.",
+       "glyph": "link",
+       "href": "/fitness/sources"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "week",
+   "k": "fitsWeek",
+   "label": "Week",
+   "says": "Week, 2 hours 20 of 7 hours 45 done",
+   "got": {
+    "title": "Two done, three to go",
+    "text": "Hard today, easy on Saturday, and Sunday’s the long one.",
+    "href": "/fitness/plan",
+    "days": [
+     {
+      "id": "2026-12-28",
+      "short": "M",
+      "name": "Monday",
+      "time": "1 h",
+      "title": "Canal path run",
+      "text": "1 h, all of it easy.",
+      "was": [
+       60,
+       0,
+       0
+      ],
+      "href": "/fitness/activities/itm_w0",
+      "says": "Monday, Canal path run, 1 hour easy, done"
+     },
+     {
+      "id": "2026-12-29",
+      "short": "T",
+      "name": "Tuesday",
+      "time": "1 h 20",
+      "title": "Short and sharp",
+      "text": "38 min easy and 42 min hard.",
+      "was": [
+       38,
+       42,
+       0
+      ],
+      "href": "/fitness/activities/itm_w1",
+      "says": "Tuesday, Short and sharp, 38 minutes easy and 42 hard, done"
+     },
+     {
+      "id": "2026-12-30",
+      "short": "W",
+      "name": "Wednesday",
+      "title": "Easy spin",
+      "text": "Not done.",
+      "missed": true,
+      "href": "/fitness/session/ses_w2",
+      "says": "Wednesday, Easy spin, not done"
+     },
+     {
+      "id": "2026-12-31",
+      "short": "T",
+      "name": "Thursday",
+      "time": "1 h 8",
+      "title": "Three by twelve",
+      "text": "32 min easy and 36 min hard.",
+      "ahead": [
+       32,
+       36,
+       0
+      ],
+      "today": true,
+      "href": "/fitness/session/ses_today",
+      "says": "Today, Three by twelve, 32 minutes easy and 36 hard, still to come"
+     },
+     {
+      "id": "2027-01-01",
+      "short": "F",
+      "name": "Friday",
+      "title": "Rest",
+      "href": "/fitness/plan",
+      "says": "Friday, rest"
+     },
+     {
+      "id": "2027-01-02",
+      "short": "S",
+      "name": "Saturday",
+      "time": "1 h 2",
+      "title": "Easy spin",
+      "text": "1 h 2, all of it easy.",
+      "ahead": [
+       62,
+       0,
+       0
+      ],
+      "href": "/fitness/session/ses_w5",
+      "says": "Saturday, Easy spin, 1 hour 2 minutes easy"
+     },
+     {
+      "id": "2027-01-03",
+      "short": "S",
+      "name": "Sunday",
+      "time": "2 h 30",
+      "title": "Long ride",
+      "text": "1 h 54 easy and 36 min hard.",
+      "ahead": [
+       114,
+       36,
+       0
+      ],
+      "href": "/fitness/session/ses_w6",
+      "says": "Sunday, Long ride, 1 hour 54 minutes easy and 36 hard"
+     }
+    ],
+    "strips": [
+     {
+      "id": "easy",
+      "label": "Easy",
+      "value": "1 h 38",
+      "end": "of 5 h 51",
+      "at": 0.28,
+      "says": "Easy, 1 hour 38 of 5 hours 51"
+     },
+     {
+      "id": "hard",
+      "label": "Hard",
+      "value": "42 min",
+      "end": "of 1 h 54",
+      "at": 0.37,
+      "says": "Hard, 42 minutes of 1 hour 54"
+     }
+    ]
+   }
+  },
+  {
+   "id": "shape",
+   "k": "fitsShape",
+   "label": "Shape",
+   "says": "Shape, fitness 44, tired 45",
+   "got": {
+    "names": [
+     "Fitness",
+     "Tired"
+    ],
+    "spans": [
+     {
+      "id": "8w",
+      "label": "8 weeks",
+      "title": "Fitter than in November",
+      "text": "You’re neither fresh nor tired. Pink is when you’re more tired than fit, and blue is when you’re fresh.",
+      "later": "If you keep to your plan",
+      "figures": [
+       {
+        "value": "+10",
+        "label": "since November"
+       },
+       {
+        "value": "47",
+        "label": "on 13 January"
+       }
+      ],
+      "says": "Fitness 44, up 10 since 20 November. Tired 45. 47 on 13 January if you keep to your plan",
+      "now": 41,
+      "x": [
+       0,
+       0.019,
+       0.037,
+       0.056,
+       0.074,
+       0.093,
+       0.111,
+       0.13,
+       0.148,
+       0.167,
+       0.185,
+       0.204,
+       0.222,
+       0.241,
+       0.259,
+       0.278,
+       0.296,
+       0.315,
+       0.333,
+       0.352,
+       0.37,
+       0.389,
+       0.407,
+       0.426,
+       0.444,
+       0.463,
+       0.481,
+       0.5,
+       0.519,
+       0.537,
+       0.556,
+       0.574,
+       0.593,
+       0.611,
+       0.63,
+       0.648,
+       0.667,
+       0.685,
+       0.704,
+       0.722,
+       0.741,
+       0.759,
+       0.778,
+       0.796,
+       0.815,
+       0.833,
+       0.852,
+       0.87,
+       0.889,
+       0.907,
+       0.926,
+       0.944,
+       0.963,
+       0.981,
+       1
+      ],
+      "fit": [
+       34.2,
+       34.4,
+       34.6,
+       34.9,
+       35.1,
+       35.3,
+       35.5,
+       35.7,
+       36,
+       36.2,
+       36.4,
+       36.6,
+       36.8,
+       37.1,
+       37.3,
+       37.5,
+       37.7,
+       38,
+       38.2,
+       38.4,
+       38.6,
+       38.9,
+       39.1,
+       39.3,
+       39.6,
+       39.8,
+       40,
+       40.3,
+       40.5,
+       40.8,
+       41,
+       41.3,
+       41.5,
+       41.8,
+       42,
+       42.3,
+       42.5,
+       42.8,
+       43.1,
+       43.4,
+       43.7,
+       44,
+       44.2,
+       44.5,
+       44.7,
+       44.9,
+       45.2,
+       45.4,
+       45.6,
+       45.8,
+       46.1,
+       46.3,
+       46.5,
+       46.8,
+       47
+      ],
+      "tired": [
+       39.6,
+       41.9,
+       43.8,
+       45.4,
+       46.2,
+       46.5,
+       46.2,
+       45.4,
+       44.3,
+       42.8,
+       41.2,
+       39.5,
+       38,
+       36.9,
+       36,
+       35.5,
+       35.3,
+       35.7,
+       36.2,
+       36.9,
+       37.7,
+       38.6,
+       39.3,
+       39.7,
+       40,
+       39.9,
+       39.5,
+       38.9,
+       38.1,
+       37.3,
+       36.4,
+       35.9,
+       35.6,
+       35.7,
+       36.2,
+       37.3,
+       39.6,
+       41.8,
+       43.6,
+       44.8,
+       45.3,
+       45,
+       44.1,
+       43.2,
+       42.4,
+       41.8,
+       41.4,
+       41.3,
+       41.4,
+       41.8,
+       42.4,
+       43.3,
+       44.4,
+       45.6,
+       46.9
+      ],
+      "at": [
+       "20 November",
+       "21 November",
+       "22 November",
+       "23 November",
+       "24 November",
+       "25 November",
+       "26 November",
+       "27 November",
+       "28 November",
+       "29 November",
+       "30 November",
+       "1 December",
+       "2 December",
+       "3 December",
+       "4 December",
+       "5 December",
+       "6 December",
+       "7 December",
+       "8 December",
+       "9 December",
+       "10 December",
+       "11 December",
+       "12 December",
+       "13 December",
+       "14 December",
+       "15 December",
+       "16 December",
+       "17 December",
+       "18 December",
+       "19 December",
+       "20 December",
+       "21 December",
+       "22 December",
+       "23 December",
+       "24 December",
+       "25 December",
+       "26 December",
+       "27 December",
+       "28 December",
+       "29 December",
+       "30 December",
+       "Today",
+       "1 January",
+       "2 January",
+       "3 January",
+       "4 January",
+       "5 January",
+       "6 January",
+       "7 January",
+       "8 January",
+       "9 January",
+       "10 January",
+       "11 January",
+       "12 January",
+       "13 January"
+      ],
+      "said": [
+       [
+        "34",
+        "40"
+       ],
+       [
+        "34",
+        "42"
+       ],
+       [
+        "35",
+        "44"
+       ],
+       [
+        "35",
+        "45"
+       ],
+       [
+        "35",
+        "46"
+       ],
+       [
+        "35",
+        "47"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "36",
+        "45"
+       ],
+       [
+        "36",
+        "44"
+       ],
+       [
+        "36",
+        "43"
+       ],
+       [
+        "36",
+        "41"
+       ],
+       [
+        "37",
+        "40"
+       ],
+       [
+        "37",
+        "38"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "37",
+        "36"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "35"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "36"
+       ],
+       [
+        "38",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "39",
+        "39"
+       ],
+       [
+        "39",
+        "39"
+       ],
+       [
+        "39",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "40"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "41",
+        "38"
+       ],
+       [
+        "41",
+        "37"
+       ],
+       [
+        "41",
+        "36"
+       ],
+       [
+        "41",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "42",
+        "37"
+       ],
+       [
+        "43",
+        "40"
+       ],
+       [
+        "43",
+        "42"
+       ],
+       [
+        "43",
+        "44"
+       ],
+       [
+        "43",
+        "45"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "44",
+        "44"
+       ],
+       [
+        "45",
+        "43"
+       ],
+       [
+        "45",
+        "42"
+       ],
+       [
+        "45",
+        "42"
+       ],
+       [
+        "45",
+        "41"
+       ],
+       [
+        "45",
+        "41"
+       ],
+       [
+        "46",
+        "41"
+       ],
+       [
+        "46",
+        "42"
+       ],
+       [
+        "46",
+        "42"
+       ],
+       [
+        "46",
+        "43"
+       ],
+       [
+        "47",
+        "44"
+       ],
+       [
+        "47",
+        "46"
+       ],
+       [
+        "47",
+        "47"
+       ]
+      ],
+      "ends": [
+       "20 November",
+       "13 January"
+      ],
+      "did": [
+       "Load 38",
+       "Load 55",
+       "Nothing recorded",
+       "Load 89",
+       "Load 45",
+       "Nothing recorded",
+       "Load 79",
+       "Load 96",
+       "Load 52",
+       "Nothing recorded",
+       "Load 86",
+       "Load 42",
+       "Nothing recorded",
+       "Load 76",
+       "Load 93",
+       "Load 49",
+       "Nothing recorded",
+       "Load 83",
+       "Load 39",
+       "Nothing recorded",
+       "Load 73",
+       "Load 90",
+       "Load 46",
+       "Nothing recorded",
+       "Load 80",
+       "Load 97",
+       "Nothing recorded",
+       "Load 70",
+       "Load 87",
+       "Load 43",
+       "Nothing recorded",
+       "Load 77",
+       "Load 94",
+       "Nothing recorded",
+       "Load 67",
+       "Load 84",
+       "Nothing recorded",
+       "Load 118",
+       "Load 74",
+       "Load 91",
+       "Nothing recorded",
+       "Nothing recorded"
+      ]
+     },
+     {
+      "id": "6m",
+      "label": "6 months",
+      "title": "Fitter than in August",
+      "later": "About, by the end of that week",
+      "figures": [
+       {
+        "value": "+13",
+        "label": "since August"
+       },
+       {
+        "value": "About 50",
+        "label": "on 21 February"
+       }
+      ],
+      "says": "Fitness 44, up 13 since 27 August. About 50 by 21 February",
+      "now": 18,
+      "x": [
+       0,
+       0.039,
+       0.079,
+       0.118,
+       0.157,
+       0.197,
+       0.236,
+       0.275,
+       0.315,
+       0.354,
+       0.393,
+       0.433,
+       0.472,
+       0.511,
+       0.551,
+       0.59,
+       0.629,
+       0.669,
+       0.708,
+       0.725,
+       0.764,
+       0.803,
+       0.843,
+       0.882,
+       0.921,
+       0.961,
+       1
+      ],
+      "fit": [
+       31.4,
+       31.3,
+       31.1,
+       31,
+       31,
+       31,
+       31,
+       31.1,
+       31.2,
+       31.4,
+       31.6,
+       31.8,
+       34,
+       35.5,
+       37.1,
+       38.6,
+       40.3,
+       42,
+       44,
+       45,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       50
+      ],
+      "tired": [
+       26.5,
+       37.9,
+       33.9,
+       35.3,
+       33.8,
+       21.8,
+       29.7,
+       40.6,
+       33.4,
+       33.2,
+       31.4,
+       23.4,
+       37,
+       46.2,
+       36.9,
+       37.7,
+       38.9,
+       36.2,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       42,
+       50,
+       51
+      ],
+      "at": [
+       "27 August",
+       "3 September",
+       "10 September",
+       "17 September",
+       "24 September",
+       "1 October",
+       "8 October",
+       "15 October",
+       "22 October",
+       "29 October",
+       "5 November",
+       "12 November",
+       "19 November",
+       "26 November",
+       "3 December",
+       "10 December",
+       "17 December",
+       "24 December",
+       "Today",
+       "3 January",
+       "10 January",
+       "17 January",
+       "24 January",
+       "31 January",
+       "7 February",
+       "14 February",
+       "21 February"
+      ],
+      "said": [
+       [
+        "31",
+        "27"
+       ],
+       [
+        "31",
+        "38"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "35"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "22"
+       ],
+       [
+        "31",
+        "30"
+       ],
+       [
+        "31",
+        "41"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "32",
+        "31"
+       ],
+       [
+        "32",
+        "23"
+       ],
+       [
+        "34",
+        "37"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "45",
+        "46"
+       ],
+       [
+        "45",
+        "47"
+       ],
+       [
+        "46",
+        "48"
+       ],
+       [
+        "47",
+        "48"
+       ],
+       [
+        "48",
+        "49"
+       ],
+       [
+        "48",
+        "42"
+       ],
+       [
+        "49",
+        "50"
+       ],
+       [
+        "50",
+        "51"
+       ]
+      ],
+      "ends": [
+       "27 August",
+       "21 February"
+      ]
+     },
+     {
+      "id": "1y",
+      "label": "Year",
+      "title": "Fitter than a year ago",
+      "later": "About, by the end of that week",
+      "figures": [
+       {
+        "value": "+9",
+        "label": "in a year"
+       },
+       {
+        "value": "About 53",
+        "label": "on 4 April"
+       }
+      ],
+      "says": "Fitness 44, up 9 in a year. About 53 by 4 April",
+      "now": 51,
+      "x": [
+       0,
+       0.016,
+       0.031,
+       0.047,
+       0.062,
+       0.078,
+       0.093,
+       0.109,
+       0.124,
+       0.14,
+       0.155,
+       0.171,
+       0.186,
+       0.202,
+       0.217,
+       0.233,
+       0.248,
+       0.264,
+       0.279,
+       0.295,
+       0.31,
+       0.326,
+       0.341,
+       0.357,
+       0.373,
+       0.388,
+       0.404,
+       0.419,
+       0.435,
+       0.45,
+       0.466,
+       0.481,
+       0.497,
+       0.512,
+       0.528,
+       0.543,
+       0.559,
+       0.574,
+       0.59,
+       0.605,
+       0.621,
+       0.636,
+       0.652,
+       0.667,
+       0.683,
+       0.698,
+       0.714,
+       0.729,
+       0.745,
+       0.761,
+       0.776,
+       0.792,
+       0.798,
+       0.814,
+       0.829,
+       0.845,
+       0.86,
+       0.876,
+       0.891,
+       0.907,
+       0.922,
+       0.938,
+       0.953,
+       0.969,
+       0.984,
+       1
+      ],
+      "fit": [
+       35,
+       35.3,
+       35.6,
+       35.9,
+       36.2,
+       36.4,
+       36.6,
+       36.7,
+       36.9,
+       36.9,
+       37,
+       37,
+       37,
+       36.9,
+       36.8,
+       36.6,
+       36.4,
+       36.2,
+       36,
+       35.7,
+       35.4,
+       35.1,
+       34.7,
+       34.4,
+       34,
+       33.7,
+       33.3,
+       33,
+       32.7,
+       32.4,
+       32.1,
+       31.8,
+       31.6,
+       31.4,
+       31.3,
+       31.1,
+       31,
+       31,
+       31,
+       31,
+       31.1,
+       31.2,
+       31.4,
+       31.6,
+       31.8,
+       34,
+       35.5,
+       37.1,
+       38.6,
+       40.3,
+       42,
+       44,
+       45,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       50,
+       50,
+       51,
+       52,
+       52,
+       53,
+       53
+      ],
+      "tired": [
+       26.1,
+       40.6,
+       41.9,
+       37.3,
+       40,
+       30.9,
+       30.5,
+       45.7,
+       42.8,
+       35.7,
+       38.1,
+       31.3,
+       34.9,
+       48.4,
+       40.3,
+       32.5,
+       36.4,
+       32.2,
+       37.9,
+       47.5,
+       35.1,
+       28.8,
+       35.5,
+       33.2,
+       38.7,
+       43.7,
+       28.8,
+       26.3,
+       36,
+       33.8,
+       37.6,
+       38.4,
+       23.8,
+       26.5,
+       37.9,
+       33.9,
+       35.3,
+       33.8,
+       21.8,
+       29.7,
+       40.6,
+       33.4,
+       33.2,
+       31.4,
+       23.4,
+       37,
+       46.2,
+       36.9,
+       37.7,
+       38.9,
+       36.2,
+       45,
+       46,
+       47,
+       48,
+       48,
+       49,
+       42,
+       50,
+       51,
+       52,
+       43,
+       53,
+       54,
+       40,
+       48
+      ],
+      "at": [
+       "8 January",
+       "15 January",
+       "22 January",
+       "29 January",
+       "5 February",
+       "12 February",
+       "19 February",
+       "26 February",
+       "5 March",
+       "12 March",
+       "19 March",
+       "26 March",
+       "2 April",
+       "9 April",
+       "16 April",
+       "23 April",
+       "30 April",
+       "7 May",
+       "14 May",
+       "21 May",
+       "28 May",
+       "4 June",
+       "11 June",
+       "18 June",
+       "25 June",
+       "2 July",
+       "9 July",
+       "16 July",
+       "23 July",
+       "30 July",
+       "6 August",
+       "13 August",
+       "20 August",
+       "27 August",
+       "3 September",
+       "10 September",
+       "17 September",
+       "24 September",
+       "1 October",
+       "8 October",
+       "15 October",
+       "22 October",
+       "29 October",
+       "5 November",
+       "12 November",
+       "19 November",
+       "26 November",
+       "3 December",
+       "10 December",
+       "17 December",
+       "24 December",
+       "Today",
+       "3 January",
+       "10 January",
+       "17 January",
+       "24 January",
+       "31 January",
+       "7 February",
+       "14 February",
+       "21 February",
+       "28 February",
+       "7 March",
+       "14 March",
+       "21 March",
+       "28 March",
+       "4 April"
+      ],
+      "said": [
+       [
+        "35",
+        "26"
+       ],
+       [
+        "35",
+        "41"
+       ],
+       [
+        "36",
+        "42"
+       ],
+       [
+        "36",
+        "37"
+       ],
+       [
+        "36",
+        "40"
+       ],
+       [
+        "36",
+        "31"
+       ],
+       [
+        "37",
+        "31"
+       ],
+       [
+        "37",
+        "46"
+       ],
+       [
+        "37",
+        "43"
+       ],
+       [
+        "37",
+        "36"
+       ],
+       [
+        "37",
+        "38"
+       ],
+       [
+        "37",
+        "31"
+       ],
+       [
+        "37",
+        "35"
+       ],
+       [
+        "37",
+        "48"
+       ],
+       [
+        "37",
+        "40"
+       ],
+       [
+        "37",
+        "33"
+       ],
+       [
+        "36",
+        "36"
+       ],
+       [
+        "36",
+        "32"
+       ],
+       [
+        "36",
+        "38"
+       ],
+       [
+        "36",
+        "48"
+       ],
+       [
+        "35",
+        "35"
+       ],
+       [
+        "35",
+        "29"
+       ],
+       [
+        "35",
+        "36"
+       ],
+       [
+        "34",
+        "33"
+       ],
+       [
+        "34",
+        "39"
+       ],
+       [
+        "34",
+        "44"
+       ],
+       [
+        "33",
+        "29"
+       ],
+       [
+        "33",
+        "26"
+       ],
+       [
+        "33",
+        "36"
+       ],
+       [
+        "32",
+        "34"
+       ],
+       [
+        "32",
+        "38"
+       ],
+       [
+        "32",
+        "38"
+       ],
+       [
+        "32",
+        "24"
+       ],
+       [
+        "31",
+        "27"
+       ],
+       [
+        "31",
+        "38"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "35"
+       ],
+       [
+        "31",
+        "34"
+       ],
+       [
+        "31",
+        "22"
+       ],
+       [
+        "31",
+        "30"
+       ],
+       [
+        "31",
+        "41"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "31",
+        "33"
+       ],
+       [
+        "32",
+        "31"
+       ],
+       [
+        "32",
+        "23"
+       ],
+       [
+        "34",
+        "37"
+       ],
+       [
+        "36",
+        "46"
+       ],
+       [
+        "37",
+        "37"
+       ],
+       [
+        "39",
+        "38"
+       ],
+       [
+        "40",
+        "39"
+       ],
+       [
+        "42",
+        "36"
+       ],
+       [
+        "44",
+        "45"
+       ],
+       [
+        "45",
+        "46"
+       ],
+       [
+        "45",
+        "47"
+       ],
+       [
+        "46",
+        "48"
+       ],
+       [
+        "47",
+        "48"
+       ],
+       [
+        "48",
+        "49"
+       ],
+       [
+        "48",
+        "42"
+       ],
+       [
+        "49",
+        "50"
+       ],
+       [
+        "50",
+        "51"
+       ],
+       [
+        "50",
+        "52"
+       ],
+       [
+        "51",
+        "43"
+       ],
+       [
+        "52",
+        "53"
+       ],
+       [
+        "52",
+        "54"
+       ],
+       [
+        "53",
+        "40"
+       ],
+       [
+        "53",
+        "48"
+       ]
+      ],
+      "ends": [
+       "8 January",
+       "4 April"
+      ]
+     }
+    ]
+   },
+   "parts": [
+    {
+     "id": "shape:to",
+     "k": "list",
+     "rows": [
+      {
+       "id": "shape:progress",
+       "title": "Progress",
+       "glyph": "fitness",
+       "href": "/fitness/progress"
+      },
+      {
+       "id": "shape:season",
+       "title": "Your season",
+       "glyph": "flag",
+       "href": "/fitness/season"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "power",
+   "k": "fitsPower",
+   "label": "Power",
+   "says": "Power, most to gain at five minutes",
+   "got": {
+    "title": "Made for the long ones",
+    "text": "The most to gain is at five minutes.",
+    "petals": [
+     {
+      "id": "5",
+      "label": "5 s",
+      "value": "812 W",
+      "could": "840 W",
+      "at": 0.97,
+      "title": "5 seconds, 812 W",
+      "text": "Your best in the last year is 840 W, on 2 May.",
+      "says": "5 seconds, 812 watts. It could be 840"
+     },
+     {
+      "id": "30",
+      "label": "30 s",
+      "value": "560 W",
+      "could": "585 W",
+      "at": 0.96,
+      "title": "30 seconds, 560 W",
+      "text": "Your best in the last year is 585 W, on 2 May.",
+      "says": "30 seconds, 560 watts. It could be 585"
+     },
+     {
+      "id": "60",
+      "label": "1 min",
+      "value": "418 W",
+      "could": "432 W",
+      "at": 0.97,
+      "title": "1 minute, 418 W",
+      "text": "Your best in the last year is 432 W, on 6 June.",
+      "says": "1 minute, 418 watts. It could be 432"
+     },
+     {
+      "id": "300",
+      "label": "5 min",
+      "value": "296 W",
+      "could": "322 W",
+      "at": 0.92,
+      "title": "5 minutes, 296 W",
+      "text": "Your best in the last year is 322 W, on 14 June.",
+      "says": "5 minutes, 296 watts. It could be 322"
+     },
+     {
+      "id": "1200",
+      "label": "20 min",
+      "value": "258 W",
+      "could": "262 W",
+      "at": 0.98,
+      "title": "20 minutes, 258 W",
+      "text": "Your best in the last year is 262 W, on 21 June.",
+      "says": "20 minutes, 258 watts. It could be 262"
+     },
+     {
+      "id": "3600",
+      "label": "1 h",
+      "value": "241 W",
+      "could": "248 W",
+      "at": 0.97,
+      "title": "1 hour, 241 W",
+      "text": "Going by your other efforts, it could be about 248 W.",
+      "says": "1 hour, 241 watts. It could be 248"
+     }
+    ],
+    "helps": {
+     "name": "VO₂ max 5 × 4",
+     "time": "1 h 5",
+     "says": "VO₂ max 5 by 4, 1 hour 5 minutes: 20 of them hard, in five parts",
+     "href": "/fitness/workouts/vo2-5x4",
+     "bits": [
+      [
+       15,
+       0.34,
+       2
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       4,
+       0.86,
+       5
+      ],
+      [
+       4,
+       0.2,
+       1
+      ],
+      [
+       10,
+       0.34,
+       2
+      ]
+     ],
+     "text": "It takes the place of Endurance that day.",
+     "act": {
+      "id": "add",
+      "label": "Add it to Tuesday",
+      "kind": "go"
+     }
+    }
+   }
+  },
+  {
+   "id": "race",
+   "k": "fitsRace",
+   "label": "Race",
+   "says": "Race, 94 days to Fells Century",
+   "got": {
+    "days": {
+     "value": "94",
+     "label": "days to go"
+    },
+    "title": "Fells Century",
+    "text": "Sunday 4 April. The building starts on 11 January.",
+    "href": "/fitness/races/rac_fells",
+    "weeks": [
+     {
+      "id": "2026-11-23",
+      "minutes": 270,
+      "phase": "steady",
+      "title": "Week of 23 November",
+      "text": "4 h 30",
+      "says": "Week of 23 November: 4 h 30"
+     },
+     {
+      "id": "2026-11-30",
+      "minutes": 300,
+      "phase": "steady",
+      "title": "Week of 30 November",
+      "text": "5 h",
+      "says": "Week of 30 November: 5 h"
+     },
+     {
+      "id": "2026-12-07",
+      "minutes": 330,
+      "phase": "steady",
+      "title": "Week of 7 December",
+      "text": "5 h 30",
+      "says": "Week of 7 December: 5 h 30"
+     },
+     {
+      "id": "2026-12-14",
+      "minutes": 225,
+      "phase": "steady",
+      "title": "Week of 14 December",
+      "text": "3 h 45",
+      "says": "Week of 14 December: 3 h 45"
+     },
+     {
+      "id": "2026-12-21",
+      "minutes": 360,
+      "phase": "steady",
+      "title": "Week of 21 December",
+      "text": "6 h",
+      "says": "Week of 21 December: 6 h"
+     },
+     {
+      "id": "2026-12-28",
+      "minutes": 420,
+      "phase": "steady",
+      "title": "This week",
+      "text": "Steady, about 7 h",
+      "says": "This week: Steady, about 7 h"
+     },
+     {
+      "id": "2027-01-04",
+      "minutes": 390,
+      "phase": "steady",
+      "title": "Week of 4 January",
+      "text": "Steady, about 6 h 30",
+      "says": "Week of 4 January: Steady, about 6 h 30"
+     },
+     {
+      "id": "2027-01-11",
+      "minutes": 400,
+      "phase": "building",
+      "title": "Week of 11 January",
+      "text": "Building, about 6 h 40",
+      "says": "Week of 11 January: Building, about 6 h 40"
+     },
+     {
+      "id": "2027-01-18",
+      "minutes": 430,
+      "phase": "building",
+      "title": "Week of 18 January",
+      "text": "Building, about 7 h 10",
+      "says": "Week of 18 January: Building, about 7 h 10"
+     },
+     {
+      "id": "2027-01-25",
+      "minutes": 460,
+      "phase": "building",
+      "title": "Week of 25 January",
+      "text": "Building, about 7 h 40",
+      "says": "Week of 25 January: Building, about 7 h 40"
+     },
+     {
+      "id": "2027-02-01",
+      "minutes": 300,
+      "phase": "building",
+      "title": "Week of 1 February",
+      "text": "Building, about 5 h",
+      "says": "Week of 1 February: Building, about 5 h"
+     },
+     {
+      "id": "2027-02-08",
+      "minutes": 470,
+      "phase": "building",
+      "title": "Week of 8 February",
+      "text": "Building, about 7 h 50",
+      "says": "Week of 8 February: Building, about 7 h 50"
+     },
+     {
+      "id": "2027-02-15",
+      "minutes": 480,
+      "phase": "building",
+      "title": "Week of 15 February",
+      "text": "Building, about 8 h",
+      "says": "Week of 15 February: Building, about 8 h"
+     },
+     {
+      "id": "2027-02-22",
+      "minutes": 500,
+      "phase": "building",
+      "title": "Week of 22 February",
+      "text": "Building, about 8 h 20",
+      "says": "Week of 22 February: Building, about 8 h 20"
+     },
+     {
+      "id": "2027-03-01",
+      "minutes": 330,
+      "phase": "building",
+      "title": "Week of 1 March",
+      "text": "Building, about 5 h 30",
+      "says": "Week of 1 March: Building, about 5 h 30"
+     },
+     {
+      "id": "2027-03-08",
+      "minutes": 490,
+      "phase": "building",
+      "title": "Week of 8 March",
+      "text": "Building, about 8 h 10",
+      "says": "Week of 8 March: Building, about 8 h 10"
+     },
+     {
+      "id": "2027-03-15",
+      "minutes": 510,
+      "phase": "building",
+      "title": "Week of 15 March",
+      "text": "Building, about 8 h 30",
+      "says": "Week of 15 March: Building, about 8 h 30"
+     },
+     {
+      "id": "2027-03-22",
+      "minutes": 330,
+      "phase": "easing",
+      "title": "Week of 22 March",
+      "text": "Easing off, about 5 h 30",
+      "says": "Week of 22 March: Easing off, about 5 h 30"
+     },
+     {
+      "id": "2027-03-29",
+      "minutes": 640,
+      "phase": "race",
+      "title": "Week of 29 March",
+      "text": "Race week, about 10 h 40",
+      "says": "Week of 29 March: Race week, about 10 h 40"
+     }
+    ],
+    "now": 5,
+    "phases": [
+     {
+      "at": 0,
+      "label": "Steady"
+     },
+     {
+      "at": 7,
+      "label": "Building"
+     },
+     {
+      "at": 17,
+      "label": "Easing off"
+     },
+     {
+      "at": 18,
+      "label": "Race week"
+     }
+    ],
+    "times": [
+     {
+      "value": "7 h 55",
+      "label": "As you are"
+     },
+     {
+      "value": "7 h 20",
+      "label": "Your goal",
+      "text": "It asks for 12 W more."
+     }
+    ]
+   }
+  },
+  {
+   "id": "ride",
+   "k": "fitsRide",
+   "label": "Ride",
+   "says": "Ride, River loop, 1 hour 52",
+   "got": {
+    "title": "River loop",
+    "text": "Sunday. 1 h 52, your quickest yet round here.",
+    "href": "/fitness/activities/itm_l0",
+    "way": {
+     "x": [
+      951,
+      959,
+      966,
+      973,
+      979,
+      985,
+      989,
+      993,
+      996,
+      998,
+      1000,
+      1000,
+      999,
+      998,
+      996,
+      993,
+      989,
+      984,
+      978,
+      972,
+      965,
+      958,
+      950,
+      941,
+      932,
+      923,
+      914,
+      904,
+      894,
+      884,
+      874,
+      863,
+      853,
+      843,
+      833,
+      823,
+      813,
+      803,
+      793,
+      784,
+      774,
+      765,
+      756,
+      747,
+      738,
+      729,
+      720,
+      711,
+      703,
+      694,
+      685,
+      676,
+      668,
+      659,
+      650,
+      641,
+      633,
+      624,
+      615,
+      606,
+      597,
+      588,
+      579,
+      570,
+      561,
+      552,
+      543,
+      533,
+      524,
+      514,
+      505,
+      495,
+      485,
+      475,
+      465,
+      455,
+      444,
+      433,
+      422,
+      410,
+      399,
+      386,
+      374,
+      361,
+      348,
+      335,
+      321,
+      307,
+      292,
+      278,
+      263,
+      248,
+      233,
+      218,
+      203,
+      188,
+      173,
+      159,
+      145,
+      131,
+      117,
+      104,
+      92,
+      80,
+      69,
+      59,
+      49,
+      41,
+      33,
+      26,
+      20,
+      14,
+      10,
+      6,
+      4,
+      2,
+      0,
+      0,
+      0,
+      1,
+      2,
+      4,
+      6,
+      9,
+      12,
+      15,
+      18,
+      22,
+      26,
+      29,
+      33,
+      37,
+      40,
+      44,
+      48,
+      51,
+      55,
+      58,
+      62,
+      65,
+      68,
+      72,
+      75,
+      79,
+      83,
+      86,
+      90,
+      95,
+      99,
+      104,
+      108,
+      113,
+      119,
+      124,
+      130,
+      136,
+      143,
+      149,
+      156,
+      163,
+      170,
+      178,
+      185,
+      193,
+      201,
+      209,
+      217,
+      225,
+      234,
+      242,
+      250,
+      259,
+      268,
+      276,
+      285,
+      294,
+      303,
+      312,
+      321,
+      330,
+      340,
+      349,
+      359,
+      369,
+      379,
+      390,
+      400,
+      411,
+      422,
+      434,
+      445,
+      456,
+      468,
+      480,
+      492,
+      504,
+      516,
+      528,
+      540,
+      552,
+      564,
+      575,
+      587,
+      599,
+      610,
+      621,
+      632,
+      643,
+      653,
+      663,
+      674,
+      684,
+      693,
+      703,
+      712,
+      722,
+      731,
+      740,
+      749,
+      759,
+      768,
+      777,
+      787,
+      796,
+      806,
+      815,
+      825,
+      835,
+      845,
+      855,
+      865,
+      875,
+      885,
+      895,
+      905,
+      915,
+      924,
+      934,
+      943,
+      951
+     ],
+     "y": [
+      233,
+      242,
+      252,
+      262,
+      273,
+      283,
+      294,
+      305,
+      317,
+      328,
+      339,
+      351,
+      363,
+      374,
+      386,
+      397,
+      408,
+      419,
+      430,
+      440,
+      450,
+      460,
+      470,
+      479,
+      488,
+      496,
+      504,
+      512,
+      520,
+      527,
+      534,
+      540,
+      546,
+      552,
+      558,
+      564,
+      569,
+      574,
+      579,
+      584,
+      589,
+      593,
+      598,
+      602,
+      607,
+      611,
+      615,
+      619,
+      623,
+      627,
+      631,
+      634,
+      638,
+      641,
+      645,
+      648,
+      651,
+      654,
+      657,
+      660,
+      663,
+      666,
+      668,
+      671,
+      673,
+      676,
+      679,
+      681,
+      684,
+      687,
+      690,
+      692,
+      695,
+      698,
+      702,
+      705,
+      708,
+      711,
+      715,
+      718,
+      722,
+      725,
+      729,
+      732,
+      735,
+      738,
+      741,
+      743,
+      745,
+      746,
+      748,
+      748,
+      748,
+      748,
+      747,
+      745,
+      743,
+      740,
+      736,
+      731,
+      726,
+      720,
+      713,
+      706,
+      697,
+      689,
+      679,
+      670,
+      659,
+      648,
+      637,
+      626,
+      614,
+      602,
+      590,
+      577,
+      565,
+      552,
+      540,
+      528,
+      516,
+      504,
+      492,
+      480,
+      469,
+      458,
+      447,
+      436,
+      425,
+      415,
+      405,
+      395,
+      385,
+      376,
+      367,
+      357,
+      348,
+      339,
+      330,
+      322,
+      313,
+      304,
+      296,
+      287,
+      279,
+      270,
+      262,
+      254,
+      245,
+      237,
+      229,
+      222,
+      214,
+      206,
+      199,
+      191,
+      184,
+      177,
+      171,
+      164,
+      157,
+      151,
+      145,
+      139,
+      133,
+      127,
+      122,
+      116,
+      111,
+      106,
+      100,
+      95,
+      90,
+      85,
+      80,
+      75,
+      70,
+      64,
+      59,
+      54,
+      50,
+      45,
+      40,
+      35,
+      31,
+      27,
+      23,
+      19,
+      15,
+      12,
+      9,
+      6,
+      4,
+      2,
+      1,
+      0,
+      0,
+      0,
+      1,
+      2,
+      3,
+      5,
+      8,
+      11,
+      14,
+      18,
+      22,
+      27,
+      31,
+      36,
+      42,
+      47,
+      53,
+      58,
+      64,
+      70,
+      76,
+      82,
+      88,
+      94,
+      100,
+      106,
+      112,
+      118,
+      124,
+      130,
+      136,
+      142,
+      148,
+      155,
+      161,
+      168,
+      175,
+      183,
+      190,
+      198,
+      206,
+      215,
+      224,
+      233
+     ],
+     "up": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.01,
+      0.01,
+      0.01,
+      0.02,
+      0.02,
+      0.02,
+      0.03,
+      0.04,
+      0.05,
+      0.06,
+      0.07,
+      0.09,
+      0.11,
+      0.12,
+      0.15,
+      0.17,
+      0.19,
+      0.22,
+      0.25,
+      0.28,
+      0.3,
+      0.33,
+      0.36,
+      0.39,
+      0.41,
+      0.43,
+      0.45,
+      0.46,
+      0.47,
+      0.48,
+      0.48,
+      0.48,
+      0.47,
+      0.45,
+      0.44,
+      0.42,
+      0.4,
+      0.37,
+      0.34,
+      0.31,
+      0.29,
+      0.26,
+      0.23,
+      0.2,
+      0.18,
+      0.15,
+      0.13,
+      0.11,
+      0.09,
+      0.08,
+      0.06,
+      0.05,
+      0.04,
+      0.03,
+      0.03,
+      0.02,
+      0.02,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.02,
+      0.02,
+      0.03,
+      0.03,
+      0.04,
+      0.05,
+      0.06,
+      0.07,
+      0.08,
+      0.1,
+      0.12,
+      0.14,
+      0.16,
+      0.18,
+      0.21,
+      0.24,
+      0.28,
+      0.31,
+      0.35,
+      0.39,
+      0.44,
+      0.48,
+      0.53,
+      0.58,
+      0.62,
+      0.67,
+      0.72,
+      0.76,
+      0.81,
+      0.85,
+      0.88,
+      0.92,
+      0.94,
+      0.97,
+      0.98,
+      1,
+      1,
+      1,
+      0.99,
+      0.98,
+      0.96,
+      0.93,
+      0.9,
+      0.87,
+      0.83,
+      0.79,
+      0.75,
+      0.7,
+      0.65,
+      0.61,
+      0.56,
+      0.51,
+      0.46,
+      0.42,
+      0.38,
+      0.34,
+      0.3,
+      0.27,
+      0.23,
+      0.21,
+      0.18,
+      0.16,
+      0.15,
+      0.14,
+      0.13,
+      0.13,
+      0.14,
+      0.16,
+      0.18,
+      0.21,
+      0.24,
+      0.28,
+      0.32,
+      0.35,
+      0.38,
+      0.41,
+      0.42,
+      0.43,
+      0.42,
+      0.4,
+      0.37,
+      0.33,
+      0.29,
+      0.25,
+      0.21,
+      0.17,
+      0.13,
+      0.1,
+      0.07,
+      0.05,
+      0.04,
+      0.02,
+      0.02,
+      0.01,
+      0.01,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "hard": [
+      0.57,
+      0.59,
+      0.6,
+      0.62,
+      0.64,
+      0.65,
+      0.66,
+      0.67,
+      0.67,
+      0.67,
+      0.67,
+      0.66,
+      0.65,
+      0.64,
+      0.63,
+      0.61,
+      0.59,
+      0.58,
+      0.56,
+      0.54,
+      0.52,
+      0.51,
+      0.49,
+      0.48,
+      0.47,
+      0.47,
+      0.46,
+      0.46,
+      0.47,
+      0.48,
+      0.49,
+      0.5,
+      0.52,
+      0.53,
+      0.55,
+      0.57,
+      0.59,
+      0.61,
+      0.62,
+      0.64,
+      0.65,
+      0.66,
+      0.67,
+      0.67,
+      0.68,
+      0.67,
+      0.67,
+      0.66,
+      0.65,
+      0.64,
+      0.63,
+      0.62,
+      0.61,
+      0.6,
+      0.59,
+      0.58,
+      0.58,
+      0.58,
+      0.58,
+      0.58,
+      0.59,
+      0.61,
+      0.62,
+      0.64,
+      0.66,
+      0.68,
+      0.7,
+      0.72,
+      0.74,
+      0.75,
+      0.76,
+      0.77,
+      0.77,
+      0.76,
+      0.75,
+      0.74,
+      0.71,
+      0.69,
+      0.66,
+      0.63,
+      0.59,
+      0.56,
+      0.52,
+      0.49,
+      0.46,
+      0.42,
+      0.4,
+      0.37,
+      0.35,
+      0.34,
+      0.33,
+      0.32,
+      0.32,
+      0.32,
+      0.32,
+      0.33,
+      0.35,
+      0.36,
+      0.38,
+      0.4,
+      0.42,
+      0.45,
+      0.47,
+      0.5,
+      0.52,
+      0.55,
+      0.57,
+      0.59,
+      0.61,
+      0.63,
+      0.65,
+      0.66,
+      0.66,
+      0.67,
+      0.67,
+      0.67,
+      0.66,
+      0.65,
+      0.64,
+      0.63,
+      0.61,
+      0.59,
+      0.58,
+      0.56,
+      0.54,
+      0.53,
+      0.51,
+      0.5,
+      0.49,
+      0.49,
+      0.49,
+      0.49,
+      0.5,
+      0.51,
+      0.53,
+      0.55,
+      0.57,
+      0.6,
+      0.63,
+      0.66,
+      0.69,
+      0.73,
+      0.76,
+      0.8,
+      0.83,
+      0.86,
+      0.89,
+      0.92,
+      0.94,
+      0.95,
+      0.97,
+      0.97,
+      0.98,
+      0.97,
+      0.96,
+      0.94,
+      0.92,
+      0.89,
+      0.86,
+      0.83,
+      0.79,
+      0.74,
+      0.7,
+      0.65,
+      0.61,
+      0.56,
+      0.52,
+      0.48,
+      0.44,
+      0.41,
+      0.38,
+      0.35,
+      0.33,
+      0.31,
+      0.3,
+      0.31,
+      0.33,
+      0.35,
+      0.36,
+      0.38,
+      0.39,
+      0.4,
+      0.4,
+      0.41,
+      0.41,
+      0.4,
+      0.4,
+      0.4,
+      0.4,
+      0.41,
+      0.42,
+      0.43,
+      0.44,
+      0.46,
+      0.48,
+      0.51,
+      0.54,
+      0.57,
+      0.61,
+      0.65,
+      0.69,
+      0.71,
+      0.73,
+      0.74,
+      0.72,
+      0.69,
+      0.64,
+      0.59,
+      0.52,
+      0.46,
+      0.41,
+      0.37,
+      0.35,
+      0.36,
+      0.38,
+      0.39,
+      0.4,
+      0.43,
+      0.47,
+      0.51,
+      0.54,
+      0.56,
+      0.58,
+      0.58,
+      0.58,
+      0.58,
+      0.57,
+      0.56,
+      0.54,
+      0.53,
+      0.51,
+      0.5,
+      0.49,
+      0.48,
+      0.47,
+      0.46,
+      0.46,
+      0.47,
+      0.47,
+      0.48
+     ],
+     "loop": true
+    },
+    "ends": [
+     "Start",
+     "46 km"
+    ],
+    "top": {
+     "at": 167,
+     "text": "Top, 214 m"
+    },
+    "stops": [
+     {
+      "at": 0,
+      "them": 0,
+      "gap": "Level",
+      "part": 0,
+      "text": "The start",
+      "figures": [
+       {
+        "value": "197 W",
+        "label": "180 on your best"
+       }
+      ],
+      "says": "At the start, level with your best before this. 197 watts"
+     },
+     {
+      "at": 3,
+      "them": 3,
+      "gap": "Level",
+      "part": 0,
+      "text": "0.6 km in",
+      "figures": [
+       {
+        "value": "203 W",
+        "label": "186 on your best"
+       }
+      ],
+      "says": "0.6 kilometres in, level with your best before this. 203 watts"
+     },
+     {
+      "at": 6,
+      "them": 6.1,
+      "gap": "2 s behind",
+      "part": 0,
+      "text": "1.2 km in",
+      "figures": [
+       {
+        "value": "207 W",
+        "label": "190 on your best"
+       }
+      ],
+      "says": "1.2 kilometres in, 2 seconds behind your best before this. 207 watts"
+     },
+     {
+      "at": 9,
+      "them": 9.1,
+      "gap": "3 s behind",
+      "part": 0,
+      "text": "1.7 km in",
+      "figures": [
+       {
+        "value": "209 W",
+        "label": "192 on your best"
+       }
+      ],
+      "says": "1.7 kilometres in, 3 seconds behind your best before this. 209 watts"
+     },
+     {
+      "at": 12,
+      "them": 12.2,
+      "gap": "4 s behind",
+      "part": 0,
+      "text": "2.3 km in",
+      "figures": [
+       {
+        "value": "207 W",
+        "label": "190 on your best"
+       }
+      ],
+      "says": "2.3 kilometres in, 4 seconds behind your best before this. 207 watts"
+     },
+     {
+      "at": 15,
+      "them": 15.2,
+      "gap": "5 s behind",
+      "part": 0,
+      "text": "2.9 km in",
+      "figures": [
+       {
+        "value": "202 W",
+        "label": "185 on your best"
+       }
+      ],
+      "says": "2.9 kilometres in, 5 seconds behind your best before this. 202 watts"
+     },
+     {
+      "at": 18,
+      "them": 18.2,
+      "gap": "6 s behind",
+      "part": 0,
+      "text": "3.5 km in",
+      "figures": [
+       {
+        "value": "195 W",
+        "label": "178 on your best"
+       }
+      ],
+      "says": "3.5 kilometres in, 6 seconds behind your best before this. 195 watts"
+     },
+     {
+      "at": 21,
+      "them": 21.2,
+      "gap": "6 s behind",
+      "part": 0,
+      "text": "4 km in",
+      "figures": [
+       {
+        "value": "188 W",
+        "label": "171 on your best"
+       }
+      ],
+      "says": "4 kilometres in, 6 seconds behind your best before this. 188 watts"
+     },
+     {
+      "at": 24,
+      "them": 24.2,
+      "gap": "6 s behind",
+      "part": 0,
+      "text": "4.6 km in",
+      "figures": [
+       {
+        "value": "184 W",
+        "label": "167 on your best"
+       }
+      ],
+      "says": "4.6 kilometres in, 6 seconds behind your best before this. 184 watts"
+     },
+     {
+      "at": 27,
+      "them": 27.2,
+      "gap": "6 s behind",
+      "part": 0,
+      "text": "5.2 km in",
+      "figures": [
+       {
+        "value": "183 W",
+        "label": "166 on your best"
+       }
+      ],
+      "says": "5.2 kilometres in, 6 seconds behind your best before this. 183 watts"
+     },
+     {
+      "at": 30,
+      "them": 30.2,
+      "gap": "6 s behind",
+      "part": 0,
+      "text": "5.8 km in",
+      "figures": [
+       {
+        "value": "186 W",
+        "label": "169 on your best"
+       }
+      ],
+      "says": "5.8 kilometres in, 6 seconds behind your best before this. 186 watts"
+     },
+     {
+      "at": 33,
+      "them": 33.2,
+      "gap": "5 s behind",
+      "part": 0,
+      "text": "6.4 km in",
+      "figures": [
+       {
+        "value": "192 W",
+        "label": "175 on your best"
+       }
+      ],
+      "says": "6.4 kilometres in, 5 seconds behind your best before this. 192 watts"
+     },
+     {
+      "at": 36,
+      "them": 36.2,
+      "gap": "4 s behind",
+      "part": 0,
+      "text": "6.9 km in",
+      "figures": [
+       {
+        "value": "199 W",
+        "label": "182 on your best"
+       }
+      ],
+      "says": "6.9 kilometres in, 4 seconds behind your best before this. 199 watts"
+     },
+     {
+      "at": 39,
+      "them": 39.1,
+      "gap": "4 s behind",
+      "part": 0,
+      "text": "7.5 km in",
+      "figures": [
+       {
+        "value": "205 W",
+        "label": "188 on your best"
+       }
+      ],
+      "says": "7.5 kilometres in, 4 seconds behind your best before this. 205 watts"
+     },
+     {
+      "at": 42,
+      "them": 42.1,
+      "gap": "2 s behind",
+      "part": 0,
+      "text": "8.1 km in",
+      "figures": [
+       {
+        "value": "209 W",
+        "label": "192 on your best"
+       }
+      ],
+      "says": "8.1 kilometres in, 2 seconds behind your best before this. 209 watts"
+     },
+     {
+      "at": 45,
+      "them": 45,
+      "gap": "Level",
+      "part": 0,
+      "text": "8.7 km in",
+      "figures": [
+       {
+        "value": "209 W",
+        "label": "192 on your best"
+       }
+      ],
+      "says": "8.7 kilometres in, level with your best before this. 209 watts"
+     },
+     {
+      "at": 48,
+      "them": 48,
+      "gap": "Level",
+      "part": 0,
+      "text": "9.2 km in",
+      "figures": [
+       {
+        "value": "207 W",
+        "label": "190 on your best"
+       }
+      ],
+      "says": "9.2 kilometres in, level with your best before this. 207 watts"
+     },
+     {
+      "at": 51,
+      "them": 50.9,
+      "gap": "2 s ahead",
+      "part": 0,
+      "text": "9.8 km in",
+      "figures": [
+       {
+        "value": "203 W",
+        "label": "186 on your best"
+       }
+      ],
+      "says": "9.8 kilometres in, 2 seconds ahead of your best before this. 203 watts"
+     },
+     {
+      "at": 54,
+      "them": 53.9,
+      "gap": "4 s ahead",
+      "part": 0,
+      "text": "10 km in",
+      "figures": [
+       {
+        "value": "199 W",
+        "label": "182 on your best"
+       }
+      ],
+      "says": "10 kilometres in, 4 seconds ahead of your best before this. 199 watts"
+     },
+     {
+      "at": 57,
+      "them": 56.8,
+      "gap": "6 s ahead",
+      "part": 0,
+      "text": "11 km in",
+      "figures": [
+       {
+        "value": "197 W",
+        "label": "180 on your best"
+       }
+      ],
+      "says": "11 kilometres in, 6 seconds ahead of your best before this. 197 watts"
+     },
+     {
+      "at": 60,
+      "them": 59.8,
+      "gap": "7 s ahead",
+      "part": 0,
+      "text": "12 km in",
+      "figures": [
+       {
+        "value": "199 W",
+        "label": "182 on your best"
+       }
+      ],
+      "says": "12 kilometres in, 7 seconds ahead of your best before this. 199 watts"
+     },
+     {
+      "at": 63,
+      "them": 62.8,
+      "gap": "8 s ahead",
+      "part": 0,
+      "text": "12 km in, 2% up",
+      "figures": [
+       {
+        "value": "205 W",
+        "label": "188 on your best"
+       }
+      ],
+      "says": "12 kilometres in, 8 seconds ahead of your best before this. 205 watts"
+     },
+     {
+      "at": 66,
+      "them": 65.7,
+      "gap": "9 s ahead",
+      "part": 0,
+      "text": "13 km in, 2% up",
+      "figures": [
+       {
+        "value": "212 W",
+        "label": "195 on your best"
+       }
+      ],
+      "says": "13 kilometres in, 9 seconds ahead of your best before this. 212 watts"
+     },
+     {
+      "at": 69,
+      "them": 68.7,
+      "gap": "9 s ahead",
+      "part": 0,
+      "text": "13 km in, 2% up",
+      "figures": [
+       {
+        "value": "219 W",
+        "label": "202 on your best"
+       }
+      ],
+      "says": "13 kilometres in, 9 seconds ahead of your best before this. 219 watts"
+     },
+     {
+      "at": 72,
+      "them": 71.7,
+      "gap": "10 s ahead",
+      "part": 0,
+      "text": "14 km in, 2% up",
+      "figures": [
+       {
+        "value": "221 W",
+        "label": "204 on your best"
+       }
+      ],
+      "says": "14 kilometres in, 10 seconds ahead of your best before this. 221 watts"
+     },
+     {
+      "at": 75,
+      "them": 74.6,
+      "gap": "11 s ahead",
+      "part": 0,
+      "text": "14 km in",
+      "figures": [
+       {
+        "value": "217 W",
+        "label": "200 on your best"
+       }
+      ],
+      "says": "14 kilometres in, 11 seconds ahead of your best before this. 217 watts"
+     },
+     {
+      "at": 78,
+      "them": 77.6,
+      "gap": "12 s ahead",
+      "part": 0,
+      "text": "15 km in",
+      "figures": [
+       {
+        "value": "208 W",
+        "label": "191 on your best"
+       }
+      ],
+      "says": "15 kilometres in, 12 seconds ahead of your best before this. 208 watts"
+     },
+     {
+      "at": 81,
+      "them": 80.5,
+      "gap": "12 s ahead",
+      "part": 0,
+      "text": "16 km in",
+      "figures": [
+       {
+        "value": "195 W",
+        "label": "178 on your best"
+       }
+      ],
+      "says": "16 kilometres in, 12 seconds ahead of your best before this. 195 watts"
+     },
+     {
+      "at": 84,
+      "them": 83.4,
+      "gap": "13 s ahead",
+      "part": 0,
+      "text": "16 km in, 2% down",
+      "figures": [
+       {
+        "value": "182 W",
+        "label": "165 on your best"
+       }
+      ],
+      "says": "16 kilometres in, 13 seconds ahead of your best before this. 182 watts"
+     },
+     {
+      "at": 87,
+      "them": 86.4,
+      "gap": "14 s ahead",
+      "part": 0,
+      "text": "17 km in, 2% down",
+      "figures": [
+       {
+        "value": "172 W",
+        "label": "155 on your best"
+       }
+      ],
+      "says": "17 kilometres in, 14 seconds ahead of your best before this. 172 watts"
+     },
+     {
+      "at": 90,
+      "them": 89.3,
+      "gap": "15 s ahead",
+      "part": 0,
+      "text": "17 km in, 2% down",
+      "figures": [
+       {
+        "value": "166 W",
+        "label": "149 on your best"
+       }
+      ],
+      "says": "17 kilometres in, 15 seconds ahead of your best before this. 166 watts"
+     },
+     {
+      "at": 93,
+      "them": 92.3,
+      "gap": "16 s ahead",
+      "part": 0,
+      "text": "18 km in, 2% down",
+      "figures": [
+       {
+        "value": "165 W",
+        "label": "148 on your best"
+       }
+      ],
+      "says": "18 kilometres in, 16 seconds ahead of your best before this. 165 watts"
+     },
+     {
+      "at": 96,
+      "them": 95.3,
+      "gap": "17 s ahead",
+      "part": 0,
+      "text": "18 km in",
+      "figures": [
+       {
+        "value": "168 W",
+        "label": "151 on your best"
+       }
+      ],
+      "says": "18 kilometres in, 17 seconds ahead of your best before this. 168 watts"
+     },
+     {
+      "at": 99,
+      "them": 98.3,
+      "gap": "17 s ahead",
+      "part": 0,
+      "text": "19 km in",
+      "figures": [
+       {
+        "value": "175 W",
+        "label": "158 on your best"
+       }
+      ],
+      "says": "19 kilometres in, 17 seconds ahead of your best before this. 175 watts"
+     },
+     {
+      "at": 102,
+      "them": 101.3,
+      "gap": "18 s ahead",
+      "part": 0,
+      "text": "20 km in",
+      "figures": [
+       {
+        "value": "184 W",
+        "label": "167 on your best"
+       }
+      ],
+      "says": "20 kilometres in, 18 seconds ahead of your best before this. 184 watts"
+     },
+     {
+      "at": 105,
+      "them": 104.3,
+      "gap": "19 s ahead",
+      "part": 0,
+      "text": "20 km in",
+      "figures": [
+       {
+        "value": "194 W",
+        "label": "177 on your best"
+       }
+      ],
+      "says": "20 kilometres in, 19 seconds ahead of your best before this. 194 watts"
+     },
+     {
+      "at": 108,
+      "them": 107.3,
+      "gap": "20 s ahead",
+      "part": 0,
+      "text": "21 km in",
+      "figures": [
+       {
+        "value": "202 W",
+        "label": "185 on your best"
+       }
+      ],
+      "says": "21 kilometres in, 20 seconds ahead of your best before this. 202 watts"
+     },
+     {
+      "at": 111,
+      "them": 110.2,
+      "gap": "21 s ahead",
+      "part": 0,
+      "text": "21 km in",
+      "figures": [
+       {
+        "value": "207 W",
+        "label": "190 on your best"
+       }
+      ],
+      "says": "21 kilometres in, 21 seconds ahead of your best before this. 207 watts"
+     },
+     {
+      "at": 114,
+      "them": 113.2,
+      "gap": "22 s ahead",
+      "part": 0,
+      "text": "22 km in",
+      "figures": [
+       {
+        "value": "209 W",
+        "label": "192 on your best"
+       }
+      ],
+      "says": "22 kilometres in, 22 seconds ahead of your best before this. 209 watts"
+     },
+     {
+      "at": 117,
+      "them": 116.2,
+      "gap": "23 s ahead",
+      "part": 0,
+      "text": "23 km in",
+      "figures": [
+       {
+        "value": "207 W",
+        "label": "190 on your best"
+       }
+      ],
+      "says": "23 kilometres in, 23 seconds ahead of your best before this. 207 watts"
+     },
+     {
+      "at": 120,
+      "them": 119.1,
+      "gap": "24 s ahead",
+      "part": 0,
+      "text": "23 km in",
+      "figures": [
+       {
+        "value": "201 W",
+        "label": "184 on your best"
+       }
+      ],
+      "says": "23 kilometres in, 24 seconds ahead of your best before this. 201 watts"
+     },
+     {
+      "at": 123,
+      "them": 122.1,
+      "gap": "25 s ahead",
+      "part": 0,
+      "text": "24 km in",
+      "figures": [
+       {
+        "value": "195 W",
+        "label": "178 on your best"
+       }
+      ],
+      "says": "24 kilometres in, 25 seconds ahead of your best before this. 195 watts"
+     },
+     {
+      "at": 126,
+      "them": 125.1,
+      "gap": "26 s ahead",
+      "part": 0,
+      "text": "24 km in",
+      "figures": [
+       {
+        "value": "189 W",
+        "label": "172 on your best"
+       }
+      ],
+      "says": "24 kilometres in, 26 seconds ahead of your best before this. 189 watts"
+     },
+     {
+      "at": 129,
+      "them": 128.1,
+      "gap": "27 s ahead",
+      "part": 0,
+      "text": "25 km in",
+      "figures": [
+       {
+        "value": "186 W",
+        "label": "169 on your best"
+       }
+      ],
+      "says": "25 kilometres in, 27 seconds ahead of your best before this. 186 watts"
+     },
+     {
+      "at": 132,
+      "them": 131,
+      "gap": "28 s ahead",
+      "part": 0,
+      "text": "25 km in",
+      "figures": [
+       {
+        "value": "187 W",
+        "label": "170 on your best"
+       }
+      ],
+      "says": "25 kilometres in, 28 seconds ahead of your best before this. 187 watts"
+     },
+     {
+      "at": 135,
+      "them": 134,
+      "gap": "30 s ahead",
+      "part": 0,
+      "text": "26 km in",
+      "figures": [
+       {
+        "value": "193 W",
+        "label": "176 on your best"
+       }
+      ],
+      "says": "26 kilometres in, 30 seconds ahead of your best before this. 193 watts"
+     },
+     {
+      "at": 138,
+      "them": 137,
+      "gap": "31 s ahead",
+      "part": 0,
+      "text": "27 km in",
+      "figures": [
+       {
+        "value": "203 W",
+        "label": "186 on your best"
+       }
+      ],
+      "says": "27 kilometres in, 31 seconds ahead of your best before this. 203 watts"
+     },
+     {
+      "at": 141,
+      "them": 140,
+      "gap": "32 s ahead",
+      "part": 0,
+      "text": "27 km in, 2% up",
+      "figures": [
+       {
+        "value": "216 W",
+        "label": "199 on your best"
+       }
+      ],
+      "says": "27 kilometres in, 32 seconds ahead of your best before this. 216 watts"
+     },
+     {
+      "at": 144,
+      "them": 143,
+      "gap": "33 s ahead",
+      "part": 0,
+      "text": "28 km in, 2% up",
+      "figures": [
+       {
+        "value": "229 W",
+        "label": "212 on your best"
+       }
+      ],
+      "says": "28 kilometres in, 33 seconds ahead of your best before this. 229 watts"
+     },
+     {
+      "at": 147,
+      "them": 146,
+      "gap": "34 s ahead",
+      "part": 0,
+      "text": "28 km in, 3% up",
+      "figures": [
+       {
+        "value": "239 W",
+        "label": "222 on your best"
+       }
+      ],
+      "says": "28 kilometres in, 34 seconds ahead of your best before this. 239 watts"
+     },
+     {
+      "at": 150,
+      "them": 149,
+      "gap": "35 s ahead",
+      "part": 1,
+      "text": "29 km in, 3% up",
+      "figures": [
+       {
+        "value": "246 W",
+        "label": "229 on your best"
+       }
+      ],
+      "says": "29 kilometres in, 35 seconds ahead of your best before this. 246 watts"
+     },
+     {
+      "at": 153,
+      "them": 152,
+      "gap": "37 s ahead",
+      "part": 1,
+      "text": "29 km in, 4% up",
+      "figures": [
+       {
+        "value": "246 W",
+        "label": "229 on your best"
+       }
+      ],
+      "says": "29 kilometres in, 37 seconds ahead of your best before this. 246 watts"
+     },
+     {
+      "at": 156,
+      "them": 155,
+      "gap": "38 s ahead",
+      "part": 1,
+      "text": "30 km in, 4% up",
+      "figures": [
+       {
+        "value": "240 W",
+        "label": "223 on your best"
+       }
+      ],
+      "says": "30 kilometres in, 38 seconds ahead of your best before this. 240 watts"
+     },
+     {
+      "at": 159,
+      "them": 157.9,
+      "gap": "39 s ahead",
+      "part": 1,
+      "text": "31 km in, 3% up",
+      "figures": [
+       {
+        "value": "228 W",
+        "label": "211 on your best"
+       }
+      ],
+      "says": "31 kilometres in, 39 seconds ahead of your best before this. 228 watts"
+     },
+     {
+      "at": 162,
+      "them": 160.9,
+      "gap": "40 s ahead",
+      "part": 2,
+      "text": "31 km in, 2% up",
+      "figures": [
+       {
+        "value": "213 W",
+        "label": "196 on your best"
+       }
+      ],
+      "says": "31 kilometres in, 40 seconds ahead of your best before this. 213 watts"
+     },
+     {
+      "at": 165,
+      "them": 163.7,
+      "gap": "42 s ahead",
+      "part": 2,
+      "text": "32 km in",
+      "figures": [
+       {
+        "value": "196 W",
+        "label": "179 on your best"
+       }
+      ],
+      "says": "32 kilometres in, 42 seconds ahead of your best before this. 196 watts"
+     },
+     {
+      "at": 168,
+      "them": 166.5,
+      "gap": "43 s ahead",
+      "part": 2,
+      "text": "32 km in",
+      "figures": [
+       {
+        "value": "180 W",
+        "label": "163 on your best"
+       }
+      ],
+      "says": "32 kilometres in, 43 seconds ahead of your best before this. 180 watts"
+     },
+     {
+      "at": 171,
+      "them": 169.2,
+      "gap": "44 s ahead",
+      "part": 2,
+      "text": "33 km in, 2% down",
+      "figures": [
+       {
+        "value": "169 W",
+        "label": "152 on your best"
+       }
+      ],
+      "says": "33 kilometres in, 44 seconds ahead of your best before this. 169 watts"
+     },
+     {
+      "at": 174,
+      "them": 171.9,
+      "gap": "45 s ahead",
+      "part": 2,
+      "text": "33 km in, 3% down",
+      "figures": [
+       {
+        "value": "163 W",
+        "label": "146 on your best"
+       }
+      ],
+      "says": "33 kilometres in, 45 seconds ahead of your best before this. 163 watts"
+     },
+     {
+      "at": 177,
+      "them": 174.7,
+      "gap": "47 s ahead",
+      "part": 3,
+      "text": "34 km in, 4% down",
+      "figures": [
+       {
+        "value": "168 W",
+        "label": "151 on your best"
+       }
+      ],
+      "says": "34 kilometres in, 47 seconds ahead of your best before this. 168 watts"
+     },
+     {
+      "at": 180,
+      "them": 177.5,
+      "gap": "48 s ahead",
+      "part": 3,
+      "text": "35 km in, 4% down",
+      "figures": [
+       {
+        "value": "174 W",
+        "label": "157 on your best"
+       }
+      ],
+      "says": "35 kilometres in, 48 seconds ahead of your best before this. 174 watts"
+     },
+     {
+      "at": 183,
+      "them": 180.4,
+      "gap": "50 s ahead",
+      "part": 3,
+      "text": "35 km in, 4% down",
+      "figures": [
+       {
+        "value": "176 W",
+        "label": "159 on your best"
+       }
+      ],
+      "says": "35 kilometres in, 50 seconds ahead of your best before this. 176 watts"
+     },
+     {
+      "at": 186,
+      "them": 183.5,
+      "gap": "51 s ahead",
+      "part": 3,
+      "text": "36 km in, 3% down",
+      "figures": [
+       {
+        "value": "175 W",
+        "label": "158 on your best"
+       }
+      ],
+      "says": "36 kilometres in, 51 seconds ahead of your best before this. 175 watts"
+     },
+     {
+      "at": 189,
+      "them": 186.6,
+      "gap": "52 s ahead",
+      "part": 4,
+      "text": "36 km in, 2% down",
+      "figures": [
+       {
+        "value": "177 W",
+        "label": "160 on your best"
+       }
+      ],
+      "says": "36 kilometres in, 52 seconds ahead of your best before this. 177 watts"
+     },
+     {
+      "at": 192,
+      "them": 189.7,
+      "gap": "54 s ahead",
+      "part": 5,
+      "text": "37 km in",
+      "figures": [
+       {
+        "value": "180 W",
+        "label": "163 on your best"
+       }
+      ],
+      "says": "37 kilometres in, 54 seconds ahead of your best before this. 180 watts"
+     },
+     {
+      "at": 195,
+      "them": 193,
+      "gap": "55 s ahead",
+      "part": 5,
+      "text": "38 km in",
+      "figures": [
+       {
+        "value": "188 W",
+        "label": "171 on your best"
+       }
+      ],
+      "says": "38 kilometres in, 55 seconds ahead of your best before this. 188 watts"
+     },
+     {
+      "at": 198,
+      "them": 196.2,
+      "gap": "57 s ahead",
+      "part": 5,
+      "text": "38 km in, 2% up",
+      "figures": [
+       {
+        "value": "201 W",
+        "label": "184 on your best"
+       }
+      ],
+      "says": "38 kilometres in, 57 seconds ahead of your best before this. 201 watts"
+     },
+     {
+      "at": 201,
+      "them": 199.3,
+      "gap": "58 s ahead",
+      "part": 5,
+      "text": "39 km in, 3% up",
+      "figures": [
+       {
+        "value": "214 W",
+        "label": "197 on your best"
+       }
+      ],
+      "says": "39 kilometres in, 58 seconds ahead of your best before this. 214 watts"
+     },
+     {
+      "at": 204,
+      "them": 202.3,
+      "gap": "1 min ahead",
+      "part": 5,
+      "text": "39 km in, 3% up",
+      "figures": [
+       {
+        "value": "215 W",
+        "label": "198 on your best"
+       }
+      ],
+      "says": "39 kilometres in, 1 minute ahead of your best before this. 215 watts"
+     },
+     {
+      "at": 207,
+      "them": 205.1,
+      "gap": "1 min 1 ahead",
+      "part": 5,
+      "text": "40 km in",
+      "figures": [
+       {
+        "value": "198 W",
+        "label": "181 on your best"
+       }
+      ],
+      "says": "40 kilometres in, 1 minute 1 second ahead of your best before this. 198 watts"
+     },
+     {
+      "at": 210,
+      "them": 207.6,
+      "gap": "1 min 3 ahead",
+      "part": 5,
+      "text": "40 km in, 2% down",
+      "figures": [
+       {
+        "value": "176 W",
+        "label": "159 on your best"
+       }
+      ],
+      "says": "40 kilometres in, 1 minute 3 seconds ahead of your best before this. 176 watts"
+     },
+     {
+      "at": 213,
+      "them": 210,
+      "gap": "1 min 4 ahead",
+      "part": 5,
+      "text": "41 km in, 3% down",
+      "figures": [
+       {
+        "value": "171 W",
+        "label": "154 on your best"
+       }
+      ],
+      "says": "41 kilometres in, 1 minute 4 seconds ahead of your best before this. 171 watts"
+     },
+     {
+      "at": 216,
+      "them": 212.7,
+      "gap": "1 min 6 ahead",
+      "part": 5,
+      "text": "42 km in, 3% down",
+      "figures": [
+       {
+        "value": "175 W",
+        "label": "158 on your best"
+       }
+      ],
+      "says": "42 kilometres in, 1 minute 6 seconds ahead of your best before this. 175 watts"
+     },
+     {
+      "at": 219,
+      "them": 216,
+      "gap": "1 min 7 ahead",
+      "part": 5,
+      "text": "42 km in, 2% down",
+      "figures": [
+       {
+        "value": "188 W",
+        "label": "171 on your best"
+       }
+      ],
+      "says": "42 kilometres in, 1 minute 7 seconds ahead of your best before this. 188 watts"
+     },
+     {
+      "at": 222,
+      "them": 219.3,
+      "gap": "1 min 9 ahead",
+      "part": 5,
+      "text": "43 km in",
+      "figures": [
+       {
+        "value": "197 W",
+        "label": "180 on your best"
+       }
+      ],
+      "says": "43 kilometres in, 1 minute 9 seconds ahead of your best before this. 197 watts"
+     },
+     {
+      "at": 225,
+      "them": 222.4,
+      "gap": "1 min 10 ahead",
+      "part": 5,
+      "text": "43 km in",
+      "figures": [
+       {
+        "value": "198 W",
+        "label": "181 on your best"
+       }
+      ],
+      "says": "43 kilometres in, 1 minute 10 seconds ahead of your best before this. 198 watts"
+     },
+     {
+      "at": 228,
+      "them": 225.4,
+      "gap": "1 min 12 ahead",
+      "part": 5,
+      "text": "44 km in",
+      "figures": [
+       {
+        "value": "193 W",
+        "label": "176 on your best"
+       }
+      ],
+      "says": "44 kilometres in, 1 minute 12 seconds ahead of your best before this. 193 watts"
+     },
+     {
+      "at": 231,
+      "them": 228.4,
+      "gap": "1 min 14 ahead",
+      "part": 5,
+      "text": "44 km in",
+      "figures": [
+       {
+        "value": "187 W",
+        "label": "170 on your best"
+       }
+      ],
+      "says": "44 kilometres in, 1 minute 14 seconds ahead of your best before this. 187 watts"
+     },
+     {
+      "at": 234,
+      "them": 231.4,
+      "gap": "1 min 15 ahead",
+      "part": 5,
+      "text": "45 km in",
+      "figures": [
+       {
+        "value": "184 W",
+        "label": "167 on your best"
+       }
+      ],
+      "says": "45 kilometres in, 1 minute 15 seconds ahead of your best before this. 184 watts"
+     },
+     {
+      "at": 237,
+      "them": 234.3,
+      "gap": "1 min 17 ahead",
+      "part": 5,
+      "text": "46 km in",
+      "figures": [
+       {
+        "value": "183 W",
+        "label": "166 on your best"
+       }
+      ],
+      "says": "46 kilometres in, 1 minute 17 seconds ahead of your best before this. 183 watts"
+     },
+     {
+      "at": 239,
+      "them": 236.3,
+      "gap": "1 min 18 ahead",
+      "part": 5,
+      "text": "46 km in",
+      "figures": [
+       {
+        "value": "185 W",
+        "label": "168 on your best"
+       }
+      ],
+      "says": "46 kilometres in, 1 minute 18 seconds ahead of your best before this. 185 watts"
+     }
+    ],
+    "titles": [
+     "Out along the flat",
+     "On the long climb",
+     "Along the flat",
+     "Coming down",
+     "Up and down",
+     "The way home"
+    ],
+    "felt": {
+     "id": "felt:itm_l0",
+     "title": "How did it feel?",
+     "on": "4",
+     "items": [
+      {
+       "id": "2",
+       "label": "Easy"
+      },
+      {
+       "id": "4",
+       "label": "Steady"
+      },
+      {
+       "id": "6",
+       "label": "Hard"
+      },
+      {
+       "id": "8",
+       "label": "Very hard"
+      },
+      {
+       "id": "10",
+       "label": "All out"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

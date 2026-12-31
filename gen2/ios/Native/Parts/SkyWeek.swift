@@ -47,10 +47,9 @@ struct SkyWeek: View {
           .modifier(Told(day: day, isOn: day.day == on))
       }
       if days.count > 7 {
-        Button(all ? "Fewer days" : "More days") { withAnimation(still ? nil : Animation.page) { all.toggle() } }
-          .font(.body.weight(.semibold))
-          .foregroundStyle(Glow.words)
-          .frame(maxWidth: .infinity, minHeight: 56)
+        Button { withAnimation(still ? nil : Animation.page) { all.toggle() } } label: {
+          Text(all ? "Fewer days" : "More days").font(.body.weight(.semibold)).foregroundStyle(Glow.words).frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
+        }
       }
     }
     .padding(8)

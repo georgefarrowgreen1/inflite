@@ -31,6 +31,8 @@ export const rooms10 = (): boolean => (hello.value?.can.native ?? 0) >= 10;
 export const mind11 = (): boolean => (hello.value?.can.native ?? 0) >= 11 && !!hello.value?.can.mind;
 /** Whether Ask's pages there have the line at their foot, and so are told of it. It's a word of its own and not a number, as what's going back to today's foot is that alone (ios: `FootLine.isOn`). */
 export const talks = (): boolean => mind11() && !!hello.value?.can.talk;
+/** Whether Fitness is seven pages side by side, in one paper. */
+export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

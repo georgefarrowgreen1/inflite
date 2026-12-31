@@ -16,7 +16,7 @@ import { chosenIn } from './settings.ts';
 const BACK = 2, MONTHS = 12, LATELY = 56, WEEK = 7, monday = (d: string) => addDays(d, 1 - weekday(d));
 /** The first of the month so many on from this day's. */
 const month = (day: string, n: number) => { const m = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + n; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}-01`; };
-interface Ground { today: string; from: string; to: string; settings: FitSettings; ask: SeasonAsk; races: Race[]; breaks: Stretch[]; past: Season['past']; /** this week's so far */ done: { load: number; minutes: number }; guessed: boolean; series: Load[] }
+interface Ground { today: string; from: string; to: string; settings: FitSettings; ask: SeasonAsk; races: Race[]; breaks: Stretch[]; past: Season['past']; /** this week's so far, and today's of that */ done: { load: number; minutes: number; today: number }; guessed: boolean; series: Load[] }
 
 /** All that the year's worked out from. */
 async function groundOf(c: Asking): Promise<Ground> {
@@ -27,11 +27,12 @@ async function groundOf(c: Asking): Promise<Ground> {
   const races = weighed(theyHave, today), settings = p?.settings ?? chosenIn(null), series = seriesOf(days, today), morning = seriesOf(days as DayDone[], addDays(today, -1)).at(-1), guessed = !formOf(days, today, series), level = LEVELS[settings.level], known = !guessed && morning, by = new Map(times.results.map((t) => [t.day, t]));
   const sum = (first: string, last: string) => { let load = 0, minutes = 0; for (const [d, t] of by) if (d >= first && d <= last) { load += t.load; minutes += t.minutes; } return { load, minutes }; }, long = Math.min(LATELY, days.length ? daysFrom(days[0]!.day, today) : 0), lately = sum(since, addDays(today, -1));
   // what's planned for the days the plan has got to. One with nothing on it is a day off, and what's been done today counts with what's left of it
-  const plan: { [day: string]: number } = {}, end = p?.planned && settings.plan.is !== 'none' ? p.planned.end : today; for (let d = today; d <= end && d <= addDays(today, 14); d = addDays(d, 1)) if (d !== today || by.has(d)) plan[d] = by.get(d)?.load ?? 0; for (const s of sessions) if (s.state === 'planned') plan[s.day] = (plan[s.day] ?? 0) + s.is.load;
-  const past: Season['past'] = []; for (let m = monday(from) < from ? addDays(monday(from), 7) : monday(from); m < monday(today); m = addDays(m, 7)) { const w = sum(m, addDays(m, 6)), at = series.find((x) => x.day === wallOf(addDays(m, 6))); if (at) past.push({ from: m, load: Math.round(w.load), minutes: Math.round(w.minutes), fitness: Math.round(at.ctl) }); }
+  const plan: { [day: string]: number } = {}, lasts: { [day: string]: number } = {}, end = p?.planned && settings.plan.is !== 'none' ? p.planned.end : today; for (let d = today; d <= end && d <= addDays(today, 14); d = addDays(d, 1)) if (d !== today || by.has(d)) { plan[d] = by.get(d)?.load ?? 0; lasts[d] = by.get(d)?.minutes ?? 0; } for (const s of sessions) if (s.state === 'planned') { plan[s.day] = (plan[s.day] ?? 0) + s.is.load; lasts[s.day] = (lasts[s.day] ?? 0) + s.is.minutes; }
+  // (what a week that's been was for, as the plan had it: one it never had, or had no word for, says nothing)
+  const was = new Map((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), past: Season['past'] = []; for (let m = monday(from) < from ? addDays(monday(from), 7) : monday(from); m < monday(today); m = addDays(m, 7)) { const w = sum(m, addDays(m, 6)), at = series.find((x) => x.day === wallOf(addDays(m, 6))), phase = was.get(m); if (at) past.push({ from: m, load: Math.round(w.load), minutes: Math.round(w.minutes), fitness: Math.round(at.ctl), ...(phase ? { phase } : {}) }); }
   const theirs = races.filter((r) => !r.result && r.day >= today && r.day <= to);
-  return { today, from, to, settings, races, breaks, past, done: sum(monday(today), today), guessed, series, ask: {
-    today, fitness: known ? known.ctl : level, fatigue: known ? known.atl : level, days: settings.days, mode: settings.mode, planned: plan, phases: Object.fromEntries((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), until: to,
+  return { today, from, to, settings, races, breaks, past, done: { ...sum(monday(today), today), today: by.get(today)?.minutes ?? 0 }, guessed, series, ask: {
+    today, fitness: known ? known.ctl : level, fatigue: known ? known.atl : level, days: settings.days, mode: settings.mode, planned: plan, lasts, did: by.get(today)?.minutes ?? 0, phases: Object.fromEntries((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), until: to,
     races: theirs.map((r) => ({ id: r.id, name: r.name, day: r.day, kind: r.kind, ...(r.matters ? { matters: r.matters } : {}), ...(r.target ? { minutes: Math.round(r.target / 60) } : {}) })), breaks: breaks.map((b) => broken(b, settings)),
     ...(went && went.n >= 8 ? { kept: went.did / went.n } : {}), ...(long >= 21 && !guessed ? { usual: lately.load / long * 7, ...(lately.minutes > 300 ? { rate: lately.load / lately.minutes * 60 } : {}) } : {}) } };
 }
@@ -48,10 +49,10 @@ function sayOf(r: SeasonRace | null, off: Stretch | null, g: Pick<Ground, 'ask'>
 function yearOf(g: Ground, ask = g.ask, breaks = g.breaks, races: Pick<Race, 'id' | 'name' | 'day' | 'kind' | 'matters' | 'result'>[] = g.races): Season {
   const made = seasonOf(ask), at = new Map(made.races.map((r) => [r.id, r])), fit = (day: string) => Math.round(g.series.find((d) => d.day === wallOf(day))?.ctl ?? 0);
   const all: SeasonRace[] = races.filter((r) => r.day <= g.to).map((r) => { const m = at.get(r.id), is = { id: r.id, name: r.name, day: r.day, kind: r.kind, matters: r.matters ?? 'main' as const }; return m ? { ...is, days: m.days, fitness: m.fitness, low: m.low, high: m.high, form: m.form, taper: m.taper, state: m.state, wants: m.wants } : { ...is, days: daysFrom(g.today, r.day), fitness: fit(r.day), low: fit(r.day), high: fit(r.day), form: 0, taper: 0, state: 'been' as const, wants: null }; }).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-  const next = nextOf(all.filter((r) => r.state !== 'been')), before = next && next.days > 21 ? made.weeks.filter((w) => w.from > g.today && w.from < next.day && (w.phase === 'base' || w.phase === 'build')) : [], whole = before.length > 1 ? before : made.weeks.slice(1, 13), weeks = made.weeks.map(({ breaks: _, ...w }, i) => i ? w : { ...w, load: w.load + Math.round(g.done.load) - (g.ask.planned?.[g.today] !== undefined ? Math.round(lookToday(g)) : 0), minutes: Math.round((w.minutes + g.done.minutes) / 5) * 5 });
+  const next = nextOf(all.filter((r) => r.state !== 'been')), before = next && next.days > 21 ? made.weeks.filter((w) => w.from > g.today && w.from < next.day && (w.phase === 'base' || w.phase === 'build')) : [], whole = before.length > 1 ? before : made.weeks.slice(1, 13), weeks = made.weeks.map(({ breaks: _, ...w }, i) => i ? w : { ...w, load: w.load + Math.round(g.done.load) - (g.ask.planned?.[g.today] !== undefined ? Math.round(lookToday(g)) : 0), minutes: Math.round((w.minutes + g.done.minutes - g.done.today) / 5) * 5 });
   return { today: g.today, from: g.from, to: g.to, fitness: Math.round(ask.fitness), guessed: g.guessed, past: g.past, weeks, races: all, breaks, ...sayOf(next, offNow(breaks, g.today), { ask }), hours: whole.length ? Math.round(whole.reduce((n, w) => n + w.minutes, 0) / whole.length / 5) * 5 : 0 };
 }
-/** What's been done today is in this week's sum already. */
+/** What's been done today is in this week's sum already (its minutes too: `did`). */
 const lookToday = (g: Ground) => g.series.at(-1)?.day === wallOf(g.today) ? g.series.at(-1)!.tss : 0;
 
 /* ---- what if ---- */

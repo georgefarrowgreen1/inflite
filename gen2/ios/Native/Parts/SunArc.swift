@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// The sun’s way over the lake, with the day’s things along it. The sun’s dragged, and at night the moon: what’s behind goes with it. What’s
 /// said of the hour it’s at is the page’s to choose.
@@ -205,54 +204,4 @@ struct HourTag: View {
 /// Where the way is on the screen. (Kept, and not watched: nothing’s drawn again because it moved)
 final class SunSpot {
   var origin: CGPoint = .zero
-}
-
-/// The sun pulled along its way: at once and any way when it’s the sun itself that’s taken, and only across from anywhere else.
-private struct SunPull: UIGestureRecognizerRepresentable {
-  let spot: SunSpot
-  let sun: CGPoint
-  /// How far across the way’s own view the finger is.
-  let moved: (CGFloat) -> Void
-  let ended: () -> Void
-
-  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-    var spot: SunSpot?
-    var sun: CGPoint = .zero
-
-    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-      guard let pan = gesture as? UIPanGestureRecognizer, let spot else { return false }
-      let v = pan.velocity(in: nil)
-      if abs(v.x) > abs(v.y) * 1.2 { return true }
-      let at = pan.location(in: nil), by = pan.translation(in: nil)
-      let x = at.x - by.x - spot.origin.x - sun.x, y = at.y - by.y - spot.origin.y - sun.y
-      return x * x + y * y < 34 * 34
-    }
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-      other is UIPanGestureRecognizer && other.view is UIScrollView
-    }
-  }
-
-  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-    let pan = UIPanGestureRecognizer()
-    pan.maximumNumberOfTouches = 1
-    context.coordinator.spot = spot
-    context.coordinator.sun = sun
-    pan.delegate = context.coordinator
-    return pan
-  }
-
-  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
-    context.coordinator.spot = spot
-    context.coordinator.sun = sun
-  }
-
-  func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-    switch recognizer.state {
-    case .began, .changed: moved(recognizer.location(in: nil).x - spot.origin.x)
-    case .ended, .cancelled, .failed: ended()
-    default: break
-    }
-  }
 }

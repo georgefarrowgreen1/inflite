@@ -33,3 +33,13 @@ talk-10
 talk-11
 talk-12
 talk-13
+fits
+fits-done
+fits-rest
+fits-ill
+fits-noheart
+fits-nopower
+fits-norace
+fits-noplan
+fits-new
+fits-half

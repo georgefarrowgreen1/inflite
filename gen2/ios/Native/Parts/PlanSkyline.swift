@@ -200,34 +200,3 @@ private struct PlanColumn: View {
     }
   }
 }
-
-/// Held for a moment, and then wherever the finger goes. Until it’s been held the page scrolls and the days are slid as ever.
-private struct DayHold: UIGestureRecognizerRepresentable {
-  let began: (CGFloat) -> Void
-  let moved: (CGFloat) -> Void
-  /// Whether it was let go, and not taken away.
-  let ended: (Bool) -> Void
-
-  final class Coordinator {}
-  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-  func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-    let hold = UILongPressGestureRecognizer()
-    hold.minimumPressDuration = 0.38
-    hold.allowableMovement = 8
-    return hold
-  }
-
-  func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {}
-
-  func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-    let x = recognizer.location(in: nil).x
-    switch recognizer.state {
-    case .began: began(x)
-    case .changed: moved(x)
-    case .ended: ended(true)
-    case .cancelled, .failed: ended(false)
-    default: break
-    }
-  }
-}

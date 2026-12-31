@@ -3,6 +3,7 @@ import SwiftUI
 /// Rides and races on other days: the day over its time, how hard it is as a colour, and what it is.
 struct StudioMeets: View {
   let part: MeetsBit
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -10,7 +11,7 @@ struct StudioMeets: View {
       VStack(spacing: 0) {
         ForEach(part.rows) { row in
           StudioMeet(row: row)
-          if row.id != part.rows.last?.id { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 82) }
+          if row.id != part.rows.last?.id { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, type.isAccessibilitySize ? 31 : 82) }
         }
       }
       .padding(.vertical, 4)
@@ -25,18 +26,14 @@ private struct StudioMeet: View {
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    let on = row.on == true
+    // (in the largest words the day goes over what it is, and all of it’s there)
+    let on = row.on == true, isOver = type.isAccessibilitySize
     Button { if !on { native.open(row.href) } } label: {
       HStack(spacing: 12) {
-        VStack(alignment: .leading, spacing: 1) {
-          Text(row.day).font(.body.weight(.bold)).foregroundStyle(Ink.main)
-          Text(row.time).font(.footnote).monospacedDigit().foregroundStyle(Ink.soft)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .frame(width: type.isAccessibilitySize ? 86 : 50, alignment: .leading)
+        if !isOver { when.lineLimit(1).minimumScaleFactor(0.6).frame(width: 50, alignment: .leading) }
         Capsule().fill(StudioInk.of(row.pace)).frame(width: 5, height: 36)
         VStack(alignment: .leading, spacing: 2) {
+          if isOver { when.padding(.bottom, 4) }
           Text(row.title).font(.body.weight(.semibold)).foregroundStyle(Ink.main)
           Text(row.detail).font(.subheadline).foregroundStyle(Ink.soft)
         }
@@ -54,6 +51,13 @@ private struct StudioMeet: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(row.says)
     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+  }
+
+  private var when: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      Text(row.day).font(.body.weight(.bold)).foregroundStyle(Ink.main)
+      Text(row.time).font(.footnote).monospacedDigit().foregroundStyle(Ink.soft)
+    }
   }
 }
 
