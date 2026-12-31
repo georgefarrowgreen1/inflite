@@ -55,6 +55,10 @@ private struct MindDoing: View {
   @Environment(Native.self) private var native
 
   var body: some View {
+    pill.accessibilityShowsLargeContentViewer { if press == nil { Text(words) } else { Label(words, systemImage: "stop.fill") } }
+  }
+
+  @ViewBuilder private var pill: some View {
     if let press {
       Button { native.press(press) } label: { inside.contentShape(Rectangle()) }
         .buttonStyle(Pressing(small: 0.98))

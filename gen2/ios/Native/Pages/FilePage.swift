@@ -48,6 +48,8 @@ struct FilePage: View {
       .minimumScaleFactor(0.8)
       .padding(.horizontal, 6)
       .accessibilityAddTraits(.isHeader)
+      // (it’s in the bar, which has only so much room, so it shows itself large when it’s held)
+      .accessibilityShowsLargeContentViewer { Text(paper.title) }
   }
 
   private var panel: some View {

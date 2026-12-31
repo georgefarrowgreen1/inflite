@@ -42,13 +42,23 @@ final class RainOver: UIView {
     dot.borderColor = UIColor.white.cgColor
     dot.backgroundColor = UIColor(Glow.hex(0xffad55)).cgColor
     for its in [way, halo, dot] { layer.addSublayer(its) }
-    name.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 22)
+    name.font = Self.font(nil)
     name.adjustsFontForContentSizeCategory = true
     name.textColor = .white
     Self.shade(name.layer)
     addSubview(name)
+    // (it’s as wide as its words were, so it’s measured again when they’re made larger while it’s open)
+    registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (its: RainOver, _: UITraitCollection) in
+      its.name.font = Self.font(its.traitCollection)
+      its.name.sizeToFit()
+      its.setNeedsLayout()
+    }
   }
   required init?(coder: NSCoder) { nil }
+
+  private static func font(_ traits: UITraitCollection?) -> UIFont {
+    UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 22, compatibleWith: traits)
+  }
 
   /// Pointing to the right and ending at the place, with a little of a bend to it.
   private static let arrow: CGPath = {

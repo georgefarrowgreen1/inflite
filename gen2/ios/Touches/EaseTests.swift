@@ -40,6 +40,9 @@ import XCTest
     XCTAssertEqual(list.stale([lunch], seen: ["today", "week"]).map(\.type), ["dynamicType"])
     XCTAssertEqual(list.stale([], seen: ["today:large"]).map(\.type), ["trait"])
     XCTAssertEqual(list.strangers(["week"]).map(\.paper), ["today"])
+    let whole = EaseList("today clipped =You # a pin\n"), you = EaseFound("today", "clipped", "You"), more = EaseFound("today", "clipped", "You’re on time")
+    XCTAssertEqual(whole.fresh([you, more]), [more])
+    XCTAssertEqual(whole.stale([more], seen: ["today"]).map(\.words), ["=You"])
   }
   // (a fifth of them at a time, each written down as it’s seen: a Mac that can’t shut the app stops a test there and then, and what it had found would go with it)
   func testEveryPage1() throws { try look(fifth(0), isLarge: false) }
@@ -111,9 +114,9 @@ import XCTest
       let its = issue.element.flatMap { $0.exists ? $0 : nil }
       // (what a test reads of what was pressed is never on anybody’s phone)
       if its?.identifier == "heard" { return true }
-      let type = Self.types.first { $0.1 == issue.auditType }?.0 ?? "other", label = its?.label ?? ""
-      // (one with nothing to call it by is told by where it is)
-      let place = its.map { ", kind \($0.elementType.rawValue) at \(Self.place($0.frame))" } ?? ""
+      let type = Self.types.first { $0.1 == issue.auditType }?.0 ?? "other", label = (its?.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      // (one with nothing to call it by is told by where it is; and where Apple can’t even say which it is, by all that it does say)
+      let place = its.map { ", kind \($0.elementType.rawValue) at \(Self.place($0.frame))" } ?? ". \(issue.detailedDescription)"
       found.append(EaseFound(page, type, label.isEmpty ? issue.compactDescription + place : label))
       return true
     }

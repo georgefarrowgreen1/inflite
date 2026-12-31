@@ -139,6 +139,8 @@ struct RoomRow: View {
             .offset(x: step * CGFloat(i) - 3)
             .accessibilityLabel(item.label)
             .accessibilityValue(item.fresh == true ? "Something new" : "")
+            // (their names stay the size they are, as the menu’s do, and show large when they’re held)
+            .accessibilityShowsLargeContentViewer { Label(item.label, systemImage: Glyph.symbol(item.glyph)) }
         }
       }
     }

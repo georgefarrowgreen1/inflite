@@ -4,10 +4,451 @@
 #
 # paper   its name in Fixtures/papers, today; or today:large, in the largest words. * is every one, and *:large every one of those.
 # type    dynamicType, elementDetection, hitRegion, description, clipped or trait, as Apple has them; or unnamed or wide, which are ours.
-# words   any part of what's written on it, or * for whatever it is.
+# words   any part of what's written on it; =S for just that and no more; or * for whatever it is.
 #
 # Without a reason it isn't taken, and one that isn't so any more fails, so this can only get shorter by itself. The colours of words aren't looked at:
 # Apple's check can't judge them over glass or a picture.
 #
 # Until the first run's been read, nothing fails. Put right what's real, give the rest a reason here, and take this next line out:
 only told
+
+# The menu, and what’s in the bars and the glass: the size they are, as Apple’s own are, and large when they’re held
+* dynamicType Today # the menu’s words stay the size they are, and show large when held
+* dynamicType People # the menu’s words stay the size they are, and show large when held
+* dynamicType Library # the menu’s words stay the size they are, and show large when held
+* dynamicType Fitness # the menu’s words stay the size they are, and show large when held
+*:large dynamicType Today # the menu’s words stay the size they are, and show large when held
+*:large dynamicType People # the menu’s words stay the size they are, and show large when held
+*:large dynamicType Library # the menu’s words stay the size they are, and show large when held
+*:large dynamicType Fitness # the menu’s words stay the size they are, and show large when held
+day dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+today dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+today:large dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+today-night dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+today-free dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-again dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-hear dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-most dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-day dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-day:large dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-done dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-look dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+mind-words dynamicType Week # the way back, as in Apple’s own bars: shows large when held
+week dynamicType October # the way back, as in Apple’s own bars: shows large when held
+week:large dynamicType October # the way back, as in Apple’s own bars: shows large when held
+mind-mail dynamicType Mail # the way back, as in Apple’s own bars: shows large when held
+mind-list dynamicType Trip # the way back, as in Apple’s own bars: shows large when held
+mind-after dynamicType Yes, ease Thursday # in the menu’s glass: shows large when held
+mind-first dynamicType Swap them # in the menu’s glass: shows large when held
+mind-again dynamicType Keep and send # in the menu’s glass: shows large when held
+mind-most dynamicType Keep it and tell all # in the menu’s glass: shows large when held
+mind-session dynamicType Start # in the menu’s glass: shows large when held
+mind-back dynamicType Move them # in the menu’s glass: shows large when held
+mind-life dynamicType Change the plan # in the menu’s glass: shows large when held
+mind-day dynamicType Keep it # in the menu’s glass: shows large when held
+mind-day:large dynamicType Keep it # in the menu’s glass: shows large when held
+mind-list dynamicType Keep the list # in the menu’s glass: shows large when held
+mind-photo dynamicType Add the race # in the menu’s glass: shows large when held
+mind-trip dynamicType Keep the trip # in the menu’s glass: shows large when held
+mind-plan dynamicType Start this plan # in the menu’s glass: shows large when held
+mind-mail dynamicType Say yes, for a Monday # in the menu’s glass: shows large when held
+mind-wrong dynamicType Try again # in the menu’s glass: shows large when held
+mind-wrote dynamicType Make it shorter # in the menu’s glass: shows large when held
+mind-none dynamicType Look for the plumber # in the menu’s glass: shows large when held
+mind-table dynamicType Tell Northside yes # in the menu’s glass: shows large when held
+mind-done dynamicType Tell Ada I’ll be there # in the menu’s glass: shows large when held
+mind-words dynamicType Writing it down # in the menu’s glass: shows large when held
+mind-look dynamicType Looking at Saturday # in the menu’s glass: shows large when held
+library-quiet dynamicType Mail # a round button’s name, as the menu’s: shows large when held
+library-quiet dynamicType Money # a round button’s name, as the menu’s: shows large when held
+library-quiet dynamicType Files # a round button’s name, as the menu’s: shows large when held
+library-quiet dynamicType Notes # a round button’s name, as the menu’s: shows large when held
+library-quiet dynamicType Lists # a round button’s name, as the menu’s: shows large when held
+library-quiet dynamicType Trips # a round button’s name, as the menu’s: shows large when held
+library-front dynamicType Mail # a round button’s name, as the menu’s: shows large when held
+library-front dynamicType Money # a round button’s name, as the menu’s: shows large when held
+library-front dynamicType Files # a round button’s name, as the menu’s: shows large when held
+library-front dynamicType Notes # a round button’s name, as the menu’s: shows large when held
+library-front dynamicType Lists # a round button’s name, as the menu’s: shows large when held
+library-front dynamicType Trips # a round button’s name, as the menu’s: shows large when held
+library-front:large dynamicType Mail # a round button’s name, as the menu’s: shows large when held
+library-front:large dynamicType Money # a round button’s name, as the menu’s: shows large when held
+library-front:large dynamicType Files # a round button’s name, as the menu’s: shows large when held
+library-front:large dynamicType Notes # a round button’s name, as the menu’s: shows large when held
+library-front:large dynamicType Lists # a round button’s name, as the menu’s: shows large when held
+library-front:large dynamicType Trips # a round button’s name, as the menu’s: shows large when held
+chat dynamicType Sam # a name in the bar: shows large when held
+chat dynamicType Aviemore, snowing # a name in the bar: shows large when held
+chat:large dynamicType Sam # a name in the bar: shows large when held
+chat:large dynamicType Aviemore, snowing # a name in the bar: shows large when held
+group dynamicType Sunday riders # a name in the bar: shows large when held
+group dynamicType Four of you # a name in the bar: shows large when held
+file dynamicType Harbour house # a name in the bar: shows large when held
+file:large dynamicType Harbour house # a name in the bar: shows large when held
+
+# The riding page, whose words stop at accessibility1 as the owner chose: larger, and half of it wouldn’t be on the page
+ride-climb dynamicType * # the riding page stops at accessibility1
+ride-ready dynamicType * # the riding page stops at accessibility1
+ride-on dynamicType * # the riding page stops at accessibility1
+ride-on:large dynamicType * # the riding page stops at accessibility1
+ride-turn dynamicType * # the riding page stops at accessibility1
+ride-paused dynamicType * # the riding page stops at accessibility1
+
+# In place of a picture
+chat dynamicType =S # initials on a face, and the name’s beside it or said
+chat:large dynamicType =S # initials on a face, and the name’s beside it or said
+day dynamicType =S # initials on a face, and the name’s beside it or said
+today-night dynamicType DH # initials on a face, and the name’s beside it or said
+settings dynamicType AL # initials on a face, and the name’s beside it or said
+settings:large dynamicType AL # initials on a face, and the name’s beside it or said
+space dynamicType TL # initials on a face, and the name’s beside it or said
+space dynamicType PS # initials on a face, and the name’s beside it or said
+event dynamicType PR # initials on a face, and the name’s beside it or said
+event dynamicType AS # initials on a face, and the name’s beside it or said
+event dynamicType TH # initials on a face, and the name’s beside it or said
+event dynamicType RL # initials on a face, and the name’s beside it or said
+group dynamicType SR # initials on a face, and the name’s beside it or said
+letter dynamicType =Y # initials on a face, and the name’s beside it or said
+letter:large dynamicType =Y # initials on a face, and the name’s beside it or said
+mail dynamicType NC # initials on a face, and the name’s beside it or said
+mail dynamicType PS # initials on a face, and the name’s beside it or said
+mail dynamicType AK # initials on a face, and the name’s beside it or said
+mail dynamicType =D # initials on a face, and the name’s beside it or said
+mail:large dynamicType PS # initials on a face, and the name’s beside it or said
+friends dynamicType =P # initials on a face, and the name’s beside it or said
+friends dynamicType =T # initials on a face, and the name’s beside it or said
+friends dynamicType =Y # initials on a face, and the name’s beside it or said
+mail-new dynamicType PS # initials on a face, and the name’s beside it or said
+read-write dynamicType =S # initials on a face, and the name’s beside it or said
+read-write dynamicType =P # initials on a face, and the name’s beside it or said
+today dynamicType PS # initials on a face, and the name’s beside it or said
+today:large dynamicType PS # initials on a face, and the name’s beside it or said
+people:large dynamicType TB # initials on a face, and the name’s beside it or said
+mind-mail dynamicType HP # initials on a face, and the name’s beside it or said
+connections dynamicType =W # a letter in place of a picture, and the name’s beside it
+connections dynamicType =C # a letter in place of a picture, and the name’s beside it
+connections dynamicType =A # a letter in place of a picture, and the name’s beside it
+connections dynamicType =D # a letter in place of a picture, and the name’s beside it
+connections dynamicType =G # a letter in place of a picture, and the name’s beside it
+connections dynamicType =S # a letter in place of a picture, and the name’s beside it
+library dynamicType Ideas for the garden # a note drawn small, and its name’s under it
+library dynamicType A bench by the pond # a note drawn small, and its name’s under it
+library dynamicType Move the roses to the south wall # a note drawn small, and its name’s under it
+library dynamicType Herbs near the back door # a note drawn small, and its name’s under it
+mind-photo dynamicType FELL HUNDRED # a made-up photo, only in the tests
+mind-photo dynamicType Sunday 16 May, 8 am, Keswick # a made-up photo, only in the tests
+mind-photo dynamicType 161 km, 2,400 m # a made-up photo, only in the tests
+second dynamicType On your computer, open # on a drawn screen, as wide as it fits, and said
+second dynamicType inflite.ai/astra # on a drawn screen, as wide as it fits, and said
+
+# A picture’s own words, which stop where there’s no more room for them
+month dynamicType 1 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 2 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 3 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 4 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 5 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 6 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 7 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 8 # a day of the month, seven across: its week’s said, and it opens larger
+month dynamicType 9 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 1 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 2 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 3 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 4 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 5 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 6 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 7 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 8 # a day of the month, seven across: its week’s said, and it opens larger
+month:large dynamicType 9 # a day of the month, seven across: its week’s said, and it opens larger
+mind-again dynamicType Rain # on a picture that’s said whole
+mind-most dynamicType Rain # on a picture that’s said whole
+mind-day dynamicType Rain # on a picture that’s said whole
+mind-day:large dynamicType Rain # on a picture that’s said whole
+mind-done dynamicType Rain # on a picture that’s said whole
+mind-look dynamicType Rain # on a picture that’s said whole
+mind-words dynamicType Rain # on a picture that’s said whole
+mind-look dynamicType 11:32 # on a picture that’s said whole
+mind-life dynamicType Fell Hundred # on a picture that’s said whole
+mind-session dynamicType 11 min at 6% # on a picture that’s said whole
+mind-session dynamicType 4 min at 11% # on a picture that’s said whole
+mind-after dynamicType 171 # on a picture that’s said whole
+mind-after dynamicType 162 # on a picture that’s said whole
+today dynamicType 12:24 # by the sun on its way over, and said
+today dynamicType 14° # by the sun on its way over, and said
+today:large dynamicType 12:24 # by the sun on its way over, and said
+today:large dynamicType 14° # by the sun on its way over, and said
+today-night dynamicType 22:24 # by the sun on its way over, and said
+today-night dynamicType 8° # by the sun on its way over, and said
+today-free dynamicType 10:30 # by the sun on its way over, and said
+today-free dynamicType 25° # by the sun on its way over, and said
+day dynamicType 07:30 # by the sun on its way over, and said
+day dynamicType 8° # by the sun on its way over, and said
+weather-clear dynamicType 00:00 # under a chart: the hour it’s at is larger under it, and said
+weather-clear dynamicType 06:00 # under a chart: the hour it’s at is larger under it, and said
+weather-clear dynamicType 12:00 # under a chart: the hour it’s at is larger under it, and said
+weather-clear dynamicType 18:00 # under a chart: the hour it’s at is larger under it, and said
+weather-next dynamicType 00:00 # under a chart: the hour it’s at is larger under it, and said
+weather-next dynamicType 06:00 # under a chart: the hour it’s at is larger under it, and said
+weather-next dynamicType 12:00 # under a chart: the hour it’s at is larger under it, and said
+weather-next dynamicType 18:00 # under a chart: the hour it’s at is larger under it, and said
+weather-clear dynamicType Tonight # the day’s name over its chart, which grows to accessibility1
+weather-next dynamicType Thursday # the day’s name over its chart, which grows to accessibility1
+rain dynamicType Now # a mark on a chart that’s said
+rain dynamicType 11:00 # a mark on a chart that’s said
+rain dynamicType 13:00 # a mark on a chart that’s said
+rain dynamicType 15:00 # a mark on a chart that’s said, and in the words at the foot
+rain dynamicType Here by noon # over a map: grows to accessibility2
+rain dynamicType Heavy for an hour # over a map: grows to accessibility2
+rain dynamicType Keswick # a name on a map: grows to 22
+race dynamicType days # on a picture: grows to accessibility1
+race dynamicType Fells Century # on a picture: grows to accessibility1
+race dynamicType Saturday 20 March, 08:00 # on a picture: grows to accessibility1
+races dynamicType days # on a picture: grows to accessibility1
+races dynamicType Fells Century # on a picture: grows to accessibility1
+races dynamicType Saturday 20 March, 08:00 # on a picture: grows to accessibility1
+race:large dynamicType days # on a picture: grows to accessibility1
+race:large dynamicType Fells Century # on a picture: grows to accessibility1
+race:large dynamicType Saturday 20 March, 08:00 # on a picture: grows to accessibility1
+race dynamicType 14% # how steep, on the hills, and said
+race dynamicType 17% # how steep, on the hills, and said
+races dynamicType 14% # how steep, on the hills, and said
+races dynamicType 17% # how steep, on the hills, and said
+race:large dynamicType 14% # how steep, on the hills, and said
+race:large dynamicType 17% # how steep, on the hills, and said
+fitness dynamicType =You # on the hills, and said
+fitness dynamicType You’re on time # over the hills: grows to accessibility1, and said
+fitness dynamicType 80 days to Fells Century # on the hills, and said
+season:large dynamicType =You # on the hills, and said
+season:large dynamicType You’re on time # over the hills: grows to accessibility1, and said
+season:large dynamicType 80 days to Fells Century # on the hills, and said
+fitness-done dynamicType Two rides, 58 km # over the mountains: grows to accessibility1
+fitness-front dynamicType You slept as you usually do # over the mountains: grows to accessibility1
+fitness-front:large dynamicType You slept as you usually do # over the mountains: grows to accessibility1
+fitness-rest dynamicType This is when the work turns into fitness # over the mountains: grows to accessibility1
+checked dynamicType Sat # a mark on a line: the day’s written whole over it
+checked dynamicType Sun # a mark on a line: the day’s written whole over it
+fit-plan dynamicType =F # under a chart: the day’s written whole under it
+fit-plan dynamicType =T # under a chart: the day’s written whole under it
+fit-plan dynamicType =S # under a chart: the day’s written whole under it
+fit-plan dynamicType =W # under a chart: the day’s written whole under it
+bin dynamicType 2 # days left, in a ring that grows to 56, and said
+bin dynamicType 4 # days left, in a ring that grows to 56, and said
+bin dynamicType 21 # days left, in a ring that grows to 56, and said
+bin dynamicType 23 # days left, in a ring that grows to 56, and said
+bin dynamicType 30 # days left, in a ring that grows to 56, and said
+friends dynamicType 62 km, 2 h 30 min # over a map: grows to accessibility2
+mail-new dynamicType Lunch, Thursday at 12:30 # over the letter: grows to accessibility2
+mail-new dynamicType You’re free, and it’s dry # over the letter: grows to accessibility2
+mail-new dynamicType Let Priya say yes or no # over the letter: grows to accessibility2
+mail-new dynamicType Not now # over the letter: grows to accessibility2
+
+# As large as it’ll go
+race dynamicType 80 # 112 points already
+races dynamicType 80 # 112 points already
+race:large dynamicType 80 # 112 points already
+astra-ride dynamicType 211 # 150 points already
+second-ride dynamicType 212 # 150 points already
+event dynamicType On now # 104 points already
+events dynamicType On now # 104 points already
+workouts dynamicType 1 h 15 # 66 points already
+library-quiet dynamicType All quiet # grows to 60
+library-front dynamicType Ben needs an answer # grows to 60
+library-front:large dynamicType Ben needs an answer # grows to 60
+company dynamicType £8.42 # grows to 96
+held dynamicType £1,863.60 # grows to 96
+held:large dynamicType £1,863.60 # grows to 96
+storage dynamicType 588 # grows to 104
+
+# Apple’s check has these wrong. They’re Apple’s own text styles, or grow by hand as those do, and nothing stops them; but the page is laid another way as they grow, and it loses them
+activity dynamicType 74 # it grows: the check loses it as the page is laid another way
+activity dynamicType Average speed # it grows: the check loses it as the page is laid another way
+activity dynamicType 412 # it grows: the check loses it as the page is laid another way
+activity dynamicType Moving # it grows: the check loses it as the page is laid another way
+activity dynamicType Distance # it grows: the check loses it as the page is laid another way
+activity dynamicType Climbed # it grows: the check loses it as the page is laid another way
+activity dynamicType 28.4 # it grows: the check loses it as the page is laid another way
+activity dynamicType 23.0 # it grows: the check loses it as the page is laid another way
+race dynamicType distance # it grows: the check loses it as the page is laid another way
+race dynamicType 141 km # it grows: the check loses it as the page is laid another way
+race dynamicType on average # it grows: the check loses it as the page is laid another way
+race dynamicType 180 to 238 W # it grows: the check loses it as the page is laid another way
+race dynamicType most of the way # it grows: the check loses it as the page is laid another way
+race dynamicType climbing # it grows: the check loses it as the page is laid another way
+race dynamicType 4:50:00 # it grows: the check loses it as the page is laid another way
+race dynamicType 1,305 m # it grows: the check loses it as the page is laid another way
+race dynamicType aiming for # it grows: the check loses it as the page is laid another way
+race dynamicType 198 # it grows: the check loses it as the page is laid another way
+races dynamicType aiming for # it grows: the check loses it as the page is laid another way
+races dynamicType 4:50:00 # it grows: the check loses it as the page is laid another way
+races dynamicType 141 km # it grows: the check loses it as the page is laid another way
+races dynamicType distance # it grows: the check loses it as the page is laid another way
+races dynamicType climbing # it grows: the check loses it as the page is laid another way
+races dynamicType 1,305 m # it grows: the check loses it as the page is laid another way
+numbers dynamicType 48 # it grows: the check loses it as the page is laid another way
+numbers dynamicType resting heart # it grows: the check loses it as the page is laid another way
+numbers dynamicType kilos # it grows: the check loses it as the page is laid another way
+numbers dynamicType 71.5 # it grows: the check loses it as the page is laid another way
+library dynamicType left this month # it grows: the check loses it as the page is laid another way
+library dynamicType Mail # it grows: the check loses it as the page is laid another way
+library dynamicType £412 # it grows: the check loses it as the page is laid another way
+library dynamicType 2 new # it grows: the check loses it as the page is laid another way
+library dynamicType Priya Shah and Dan # it grows: the check loses it as the page is laid another way
+library dynamicType Money # it grows: the check loses it as the page is laid another way
+library-quiet dynamicType £412 # it grows: the check loses it as the page is laid another way
+library-quiet dynamicType left this month # it grows: the check loses it as the page is laid another way
+library-front dynamicType £412 # it grows: the check loses it as the page is laid another way
+library-front dynamicType left this month # it grows: the check loses it as the page is laid another way
+space dynamicType Round the tarn # it grows: the check loses it as the page is laid another way
+space dynamicType 24 km # it grows: the check loses it as the page is laid another way
+space dynamicType Changed today # it grows: the check loses it as the page is laid another way
+space dynamicType Boiler warranty # it grows: the check loses it as the page is laid another way
+space dynamicType PDF, 240 KB # it grows: the check loses it as the page is laid another way
+space dynamicType Kitchen # it grows: the check loses it as the page is laid another way
+letter dynamicType Priya Shah # it grows: the check loses it as the page is laid another way
+letter dynamicType 18:24 # it grows: the check loses it as the page is laid another way
+company dynamicType Day # it grows: the check loses it as the page is laid another way
+company dynamicType Down 10p today, 1.2% # it grows: the check loses it as the page is laid another way
+company dynamicType 5 years # it grows: the check loses it as the page is laid another way
+company dynamicType Year # it grows: the check loses it as the page is laid another way
+company dynamicType Week # it grows: the check loses it as the page is laid another way
+company dynamicType Month # it grows: the check loses it as the page is laid another way
+held dynamicType Week # it grows: the check loses it as the page is laid another way
+held dynamicType Month # it grows: the check loses it as the page is laid another way
+held dynamicType Year # it grows: the check loses it as the page is laid another way
+held dynamicType 5 years # it grows: the check loses it as the page is laid another way
+held dynamicType Day # it grows: the check loses it as the page is laid another way
+fit-plan dynamicType The weeks to come # it grows: the check loses it as the page is laid another way
+fit-plan dynamicType Fells Century in ten weeks # it grows: the check loses it as the page is laid another way
+sign-in-again dynamicType I have an invitation # it grows: the check loses it as the page is laid another way
+sign-in-again dynamicType I can’t get in # it grows: the check loses it as the page is laid another way
+workouts dynamicType Fells rehearsal # it grows: the check loses it as the page is laid another way
+today dynamicType 19:30 # it grows: the check loses it as the page is laid another way
+today dynamicType Dinner # it grows: the check loses it as the page is laid another way
+today dynamicType At home # it grows: the check loses it as the page is laid another way
+today dynamicType That’s the day # it grows: the check loses it as the page is laid another way
+today-night dynamicType 22:00 # it grows: the check loses it as the page is laid another way
+today-night dynamicType 23:00 # it grows: the check loses it as the page is laid another way
+today-night dynamicType 00:00 # it grows: the check loses it as the page is laid another way
+today-night dynamicType 7° # it grows: the check loses it as the page is laid another way
+today-night dynamicType See tomorrow # it grows: the check loses it as the page is laid another way
+mind-list dynamicType Three pairs of socks # it grows: the check loses it as the page is laid another way
+mind-list dynamicType Base layers # it grows: the check loses it as the page is laid another way
+mind-list dynamicType Fleece # it grows: the check loses it as the page is laid another way
+outings dynamicType The last four weeks # it grows: the check loses it as the page is laid another way
+storage dynamicType MB of 1 GB # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType Today at 08:12 # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType moving # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType 612 # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType km/h # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType 1:46 # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType 48.9 # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType How did it feel? # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType km # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType 27.7 # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType Save # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType Hard, but good # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType River loop # it grows: the check loses it as the page is laid another way
+ride-finished dynamicType m climbed # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType Hold to finish # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType slope # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType 148 # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType Lap # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType Pause # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType 30.2 # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType km/h # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType 3.7% # it grows: the check loses it as the page is laid another way
+astra-ride dynamicType heart rate # it grows: the check loses it as the page is laid another way
+second-ride dynamicType Pause # it grows: the check loses it as the page is laid another way
+second-ride dynamicType Climb # it grows: the check loses it as the page is laid another way
+second-ride dynamicType 148 # it grows: the check loses it as the page is laid another way
+second-ride dynamicType slope # it grows: the check loses it as the page is laid another way
+second-ride dynamicType heart rate # it grows: the check loses it as the page is laid another way
+second-ride dynamicType Map # it grows: the check loses it as the page is laid another way
+second-ride dynamicType 4.2% # it grows: the check loses it as the page is laid another way
+second-ride dynamicType All roads # it grows: the check loses it as the page is laid another way
+second-ride dynamicType Lap # it grows: the check loses it as the page is laid another way
+
+# Nothing’s cut: each has another line to go on to, and is laid another way as the words grow
+race clipped 141 km # goes one under another as the words grow, and fits
+race clipped 1,305 m # goes one under another as the words grow, and fits
+race clipped 4:50:00 # goes one under another as the words grow, and fits
+races clipped 141 km # goes one under another as the words grow, and fits
+races clipped 1,305 m # goes one under another as the words grow, and fits
+races clipped 4:50:00 # goes one under another as the words grow, and fits
+letter clipped Priya Shah # goes on to another line, with the time under it
+ride-finished clipped How did it feel? # goes on to another line, and the page scrolls
+ride-finished clipped Hard, but good # goes on to another line, and the page scrolls
+fit-plan clipped Fells Century in ten weeks # goes under the title as the words grow
+read-menu clipped Put in the bin # the sheet grows with its words, and scrolls
+read-menu clipped Share with a space # the sheet grows with its words, and scrolls
+read-menu clipped Rename # the sheet grows with its words, and scrolls
+read-sheet clipped New event # the sheet grows with its words, and scrolls
+read-sheet clipped Overlaps Dinner at Tom’s # the sheet grows with its words, and scrolls
+read-sheet clipped Tomorrow, 20:00 # the sheet grows with its words, and scrolls
+read-sheet clipped Thursday, 18:15 # the sheet grows with its words, and scrolls
+today clipped At home # fits its line at every size the wheel has, and past that it’s a list with no limit
+today clipped With Sam # fits its line at every size the wheel has, and past that it’s a list with no limit
+today clipped Northside Cycles # fits its line at every size the wheel has, and past that it’s a list with no limit
+ask-ready clipped Five weeks ago # goes on to another line
+mind-again clipped Email to Ada # only “To Ada” is drawn, and all of it: the rest is said
+
+# Cut short on purpose, and all of it’s a press away
+mail clipped Text clipped # the start of what somebody wrote
+week clipped Lunch with Priya, Post the parcel # a day in a line, which has no limit in the largest words
+library clipped Ideas for the garden # a card’s name, which has three lines in the largest words
+
+# Not for a finger, or it’s larger than it looks
+* hitRegion Legal # Apple’s own link on its map
+* hitRegion What’s shown # the dots are VoiceOver’s to move: a finger swipes the whole page
+*:large hitRegion Legal # Apple’s own link on its map
+*:large hitRegion What’s shown # the dots are VoiceOver’s to move: a finger swipes the whole page
+planner-busy hitRegion Search # all of what’s round it is pressed too, 46 high or more
+planner-empty hitRegion Search # all of what’s round it is pressed too, 46 high or more
+search hitRegion Search # all of what’s round it is pressed too, 46 high or more
+mail-new hitRegion Saved # only read, and never pressed
+mind-table hitRegion Nolan’s. Price # only read, and never pressed
+ride-climb hitRegion Top # only read, and never pressed
+ride-paused hitRegion 30 km to go # only read, and never pressed
+ride-ready hitRegion GPS good # only read, and never pressed
+ride-ready hitRegion 62 # only read, and never pressed
+ride-ready hitRegion Power # only read, and never pressed
+planner-busy hitRegion In progress # it only turns: Stop has a button of its own
+
+# Only drawn, and VoiceOver passes it by. Apple’s check asks for the name of what’s hidden as well
+* description kind 1 at -200, 0, 840 by # the soft edge under the clock
+* description kind 1 at -200, 830, 840 by 126 # the soft edge over the menu
+* description kind 1 at -400, 816, 1240 by 140 # the dark over the menu, on Ask
+* description kind 1 at -400, 0, 1240 by 956 # the dark behind Ask
+* description kind 1 at 0, -86, 440 by 224 # the dark under the clock, once it’s scrolled
+*:large description kind 1 at -200, 0, 840 by # the soft edge under the clock
+*:large description kind 1 at -200, 830, 840 by 126 # the soft edge over the menu
+*:large description kind 1 at -400, 816, 1240 by 140 # the dark over the menu, on Ask
+*:large description kind 1 at -400, 0, 1240 by 956 # the dark behind Ask
+*:large description kind 1 at 0, -86, 440 by 224 # the dark under the clock, once it’s scrolled
+file description kind 1 at 0, 0, 440 by 956 # the colour behind the page
+file:large description kind 1 at 0, 0, 440 by 956 # the colour behind the page
+astra description kind 1 at 0, 0, 440 by 956 # the colour behind the page
+astra-ride description kind 1 at 0, 0, 440 by 956 # the colour behind the page
+second-ride description kind 1 at 0, 0, 440 by 956 # the colour behind the page
+library-quiet description kind 1 at 16, 63, 348 by 50 # the glass of the bar before it’s there: its buttons have names
+library-front description kind 1 at 16, 63, 348 by 50 # the glass of the bar before it’s there: its buttons have names
+library-front:large description kind 1 at 16, 63, 348 by 50 # the glass of the bar before it’s there: its buttons have names
+rain description kind 1 at 0, 581, 440 by 374 # the dark behind the words
+ride-ready description kind 1 at 0, 488, 440 by # the hills: how far and how high is written under them
+ride-paused description kind 1 at 0, 518, 440 by # the hills: how far and how high is written under them
+mail description ada@inflite.ai # it’s their address, and is said as one
+mail:large description ada@inflite.ai # it’s their address, and is said as one
+
+# Drawn, and said by something else. (Apple doesn’t say which words it means: these are what there is on each)
+trip elementDetection Potentially inaccessible text # initials on faces: the names are in words beside them or under them
+trip:large elementDetection Potentially inaccessible text # initials on faces: the names are in words beside them or under them
+space elementDetection Potentially inaccessible text # initials on faces: the names are in words beside them or under them
+chat-about elementDetection Potentially inaccessible text # initials on faces: the names are in words beside them or under them
+library-front elementDetection Potentially inaccessible text # initials on faces: the names are in words beside them or under them
+read-workout elementDetection Potentially inaccessible text # the name by a field, which says it itself
+read-sheet elementDetection Potentially inaccessible text # the name by a field, which says it itself
+read-notices elementDetection Potentially inaccessible text # the name by a field, which says it itself
+group elementDetection Potentially inaccessible text # who and when: each message says both
+progress elementDetection Potentially inaccessible text # the months under a chart: the figure over it says each day of it
+ride-paused elementDetection Potentially inaccessible text # names on Apple’s map: how far there is to go is written under it
+note elementDetection Potentially inaccessible element # the plus by the field that says Add something

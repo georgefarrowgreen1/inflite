@@ -185,6 +185,7 @@ struct FiguresPartView: View {
 private struct FigureView: View {
   let item: FiguresPart.Item
   let isBig: Bool
+  @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
 
   /// “42.6 km” is 42.6 of something; “4 h 12 m” and “Not yet” are all one.
@@ -194,6 +195,9 @@ private struct FigureView: View {
     return (String(bits[0]), String(bits[1]))
   }
 
+  /// “180 to 238 W” in larger words: it goes on to a second line, and isn’t made smaller than the words round it.
+  private var isLong: Bool { type > .large && split.unit == nil && item.value.contains(" ") }
+
   var body: some View {
     VStack(alignment: .leading, spacing: isBig ? 2 : 1) {
       if isBig { label }
@@ -201,8 +205,8 @@ private struct FigureView: View {
         .monospacedDigit()
         .contentTransition(still ? .identity : .numericText())
         .animation(still ? nil : Animation.small, value: item.value)
-        .lineLimit(1)
-        .minimumScaleFactor(0.55)
+        .lineLimit(isLong ? 2 : 1)
+        .minimumScaleFactor(0.5)
       if !isBig { label }
       if let detail = item.detail { Text(detail).font(.footnote).foregroundStyle(Ink.soft) }
     }

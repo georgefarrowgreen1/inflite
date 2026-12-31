@@ -98,7 +98,9 @@ private struct RainFoot: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
           Text(note).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
           if let again = rain.again {
-            Button(again.label) { native.press(again) }.font(.footnote.weight(.semibold)).foregroundStyle(Glow.accent).frame(minHeight: 44)
+            Button { native.press(again) } label: {
+              Text(again.label).font(.footnote.weight(.semibold)).foregroundStyle(Glow.accent).frame(minHeight: 44).contentShape(Rectangle())
+            }
           }
         }
         .frame(maxWidth: .infinity)
