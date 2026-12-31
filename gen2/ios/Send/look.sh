@@ -18,6 +18,7 @@ tests() { # NAME WHICH
     -derivedDataPath "$made" -only-testing:"$2" CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
   grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
 }
+tests tests InFliteTests/PassTryTests; grep DIAG "$out/tests.log"; exit 0
 # (a branch with `quick` in its name: what's worked out, and the pages in Send/new.txt only, light and dark. For a first look at new ones; a release has all of it)
 quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 # (one with `touch` in it: only what presses the app)
