@@ -17,7 +17,7 @@ bad=0
 tests() { # NAME WHICH [ALL BUT]
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
     -derivedDataPath "$made" -only-testing:"$2" ${3:+-skip-testing:"$3"} CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
-  grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
+  grep -E "Test Case .*(passed|failed)|Executed .* tests|^WARM " "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
 }
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presser() {
