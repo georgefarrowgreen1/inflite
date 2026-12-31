@@ -323,6 +323,7 @@ struct PageTop: View {
   private var mind: MindPart? { paper?.mind }
   private var new: Act? { acts.flatMap { [$0] + ($0.acts ?? []) }.first { $0.id == "new" } }
 
+  // (none of these is read before the page: from iOS 27, what’s read first is what’s underneath to VoiceOver’s finger)
   static func has(_ paper: Paper?, back: Bool) -> Bool { back || paper?.acts?.isEmpty == false }
   var body: some View {
     HStack(spacing: 10) {
@@ -331,14 +332,12 @@ struct PageTop: View {
           .buttonStyle(Pressing())
           .accessibilityLabel(back.label)
           .accessibilityShowsLargeContentViewer { Label(back.label, systemImage: Glyph.symbol("back")) }
-          .accessibilitySortPriority(2)
       } else if let mind, mind.state != .ready, let new {
         // (an answer that wasn’t asked from another page: back’s to where they could ask anything, with the menu there)
         Button { native.press(new) } label: { CornerLabel(glyph: "back") }
           .buttonStyle(Pressing())
           .accessibilityLabel("Back to the start of Ask")
           .accessibilityShowsLargeContentViewer { Label("Back to the start of Ask", systemImage: Glyph.symbol("back")) }
-          .accessibilitySortPriority(2)
       }
       Spacer(minLength: 0)
       if let mind, mind.state != .ready, mind.pill.field != nil {

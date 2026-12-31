@@ -153,6 +153,8 @@ import XCTest
       for its in ["Mail", "Money", "Files", "Notes", "Lists", "Trips", "Today", "People", "Ask"] {
         // (a page’s own parts can have the same names, and be off the screen: one of them has to be found)
         let all = app.buttons.matching(NSPredicate(format: "label == %@", its)).allElementsBoundByIndex.filter { $0.exists }
+        // (the menu’s own names go as it’s made small, so there’s nothing then to find)
+        if n > 0, all.isEmpty, ["Today", "People"].contains(its) { continue }
         if !all.contains(where: { $0.isHittable }) { under.append("\(its) at \(n): \(all.map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))×\(Int($0.frame.height))" })") }
       }
       app.swipeUp(velocity: .slow)
@@ -169,7 +171,7 @@ import XCTest
       let corner = page == "mail" ? app.buttons["New message"] : back
       XCTAssertTrue(corner.waitForExistence(timeout: 20), page)
       for n in 0..<5 {
-        if !corner.isHittable { under.append("\(page), the corner, at \(n)") }
+        if !corner.isHittable { under.append("\(page), the corner, at \(n): \(corner.label), \(corner.frame)") }
         if page == "search", !app.textFields.firstMatch.isHittable { under.append("\(page), the box, at \(n)") }
         app.swipeUp(velocity: 260)
       }
