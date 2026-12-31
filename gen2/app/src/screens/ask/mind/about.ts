@@ -31,7 +31,7 @@ function dateOf(d: When, today: string): string | undefined {
 }
 const dayAs = (d: When, today: string) => ({ date: dateOf(d, today), on: d.weekday });
 /** Whether one could be the other: a date and a date, or one of them only a day of the week. */
-function sameDay(a: When, b: When, today: string): boolean { const x = dayAs(a, today), y = dayAs(b, today); if (x.date && y.date) return x.date === y.date; const w = (z: typeof x) => z.date ? weekday(z.date) : z.on; return !!w(x) && w(x) === w(y); }
+function sameDay(a: When, b: When, today: string): boolean { const x = dayAs(a, today), y = dayAs(b, today); if (!!a.nth && !a.md !== (!!b.nth && !b.md) && (a.md || b.md) && x.date && y.date) return Number(x.date.slice(8)) === Number(y.date.slice(8)); if (x.date && y.date) return x.date === y.date; const w = (z: typeof x) => z.date ? weekday(z.date) : z.on; return !!w(x) && w(x) === w(y); }
 const isOn = (l: Line, d: When, today: string): boolean => { if (l.days.some((x) => sameDay(d, x, today))) return true; if (!l.range) return false; const [a, b] = l.days.map((x) => dateOf(x, today)), x = dateOf(d, today); return !!a && !!b && (x ? x >= a && x <= b : !!d.weekday && daysFrom(a, b) < 45 && Array.from({ length: Math.min(7, daysFrom(a, b) + 1) }, (_, n) => weekday(addDays(a, n))).includes(d.weekday)); };
 const isDay = (d: When) => d.month === undefined;
 
