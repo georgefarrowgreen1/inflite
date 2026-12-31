@@ -115,7 +115,8 @@ enum MindSums {
     guard count > 0 else { return ([], true) }
     var wides = (0..<count).map { n in
       let longest = ([n < heads.count ? heads[n] : ""] + rows.map { n < $0.count ? $0[n] : "" }).map(\.count).max() ?? 0
-      return min(most, max(letter * 3, Double(longest) * letter + 9))
+      // (a few letters can all be wide ones, as in “11 km”; over a long line it evens out)
+      return min(most, max(letter * 3, Double(longest) * letter + (longest <= 6 ? 6 : 2)))
     }
     let all = wides.reduce(0, +) + gap * Double(count - 1)
     if all < room { wides[0] += room - all }

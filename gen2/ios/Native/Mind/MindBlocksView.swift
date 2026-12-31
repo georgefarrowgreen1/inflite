@@ -320,7 +320,7 @@ private struct MindTableView: View {
   let table: MindTable
   @State private var room: CGFloat = 361
   @ScaledMetric(relativeTo: .callout) private var letter: CGFloat = 8.6
-  private static let gap: CGFloat = 16
+  private static let gap: CGFloat = 14
 
   var body: some View {
     let its = MindSums.columns(table.heads, table.rows, letter: Double(letter), most: MindSums.widest(letter: Double(letter), room: Double(room)), gap: Double(Self.gap), room: Double(room))
