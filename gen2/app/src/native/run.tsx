@@ -60,13 +60,13 @@ export const covered = cover.on; under.is = cover.on;
 /** Nothing goes on moving under there, where it can't be seen, and it all goes on from where it was as this page shows (packages/ui/src/glass.css). On a TV it's this page that's looked at. */
 const rests = (): void => { const to = document.documentElement.dataset; underApp.value = cover.on() && !tv.peek().on; if (underApp.peek()) to.under = ''; else delete to.under; };
 /** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
- *  over whatever's there, but only of a page that shows, so it waits a moment for the app to have heard. */
+ *  over whatever's there, and only in the moment something's pressed, so nothing's waited for first: this page is there under the app's own all the while. */
 let watched = (): void => {};
 function watch(): void {
   let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || (reads ? blind : !!document.querySelector('dialog[open]'))); if (is === was) return; was = is; if (is && asking) over(null, {}); void cover.open(is); if (!is) reads?.soon(); }; watched = look;
   new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(() => { look(); rests(); }); look();
   const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
-  for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; look(); try { await Promise.race([cover.open(true), new Promise((ok) => setTimeout(ok, 300))]); return await go(o); } finally { asking--; look(); } }; }
+  for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; const asked = go(o); look(); try { return await asked; } finally { asking--; look(); } }; }
 }
 
 /** Something pressed on one of the app's pages, or typed on it. */

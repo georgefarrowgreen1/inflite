@@ -37,7 +37,7 @@ import { loadWaits } from './parts/waits.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
 import { stillYou } from './parts/still-you.ts';
 import { forgotten, letGoHere, stayOn } from './notices.ts';
-import { askOlder } from './older.ts';
+import { askOlder, older, type OlderAsk } from './older.ts';
 export { keepNotified, notify, notifying, stopNotifying, type Notifying } from './notices.ts';
 
 const no = (message: string, field?: string) => new CallFailed('cannot', message, { field });
@@ -53,24 +53,47 @@ const listed = (l?: Listed[]) => (l ?? []).map((x) => ({ type: x.type, id: un(x.
 const evaluated = (o: OptionsJson) => { const first = o.extensions?.prf?.eval?.first; return first ? { prf: { eval: { first: un(first) } } } : undefined; };
 /** Whether this browser can make and use passkeys at all. */
 export const canPasskey = () => 'PublicKeyCredential' in globalThis && !!navigator.credentials;
-async function asked(go: () => Promise<Credential | null>, making: boolean, site?: string): Promise<PublicKeyCredential> {
+/** One more press, for a phone or a browser that only asks for a passkey while something's being pressed: `go` is done in that same moment.
+ *  It goes with whoever it was asked of, and before what it's for has run out: the browser has two minutes after it, and the server five in all. */
+function askPress<T>(go: () => Promise<T>, making: boolean): Promise<T> {
+  return new Promise<T>((ok, no) => {
+    // (the other sheet may be what asked: it stays under this one, as it was)
+    const was = older.peek(), who = me.peek()?.account, end = () => { if (older.peek() !== ask) return false; older.value = was; clearTimeout(late); stop(); return true; };
+    const ask: OlderAsk = { why: 'press', making, over: was, done() { if (older.peek() !== ask) return; const p = go(); end(); p.then(ok, no); }, no() { if (end()) no(new Error('Not now')); } }, late = setTimeout(() => ask.no(), 170e3); older.value = ask;
+    const stop = effect(() => { if (me.value?.account !== who) queueMicrotask(() => ask.no()); });
+  });
+}
+/** Safari and the iPhone app only ask for a passkey while something's being pressed, and once for nothing on each page. After that it's refused at once, with nothing shown,
+ *  and in the words of a sheet that was cancelled: nobody's as quick as this. */
+const strict = () => inApp() || 'GestureEvent' in globalThis, AT_ONCE = 600;
+/** `again`: what's done when it's refused at once. `ask` asks for one more press, and carries on; `say` leaves that to the page it was pressed on. */
+async function asked(go: () => Promise<Credential | null>, making: boolean, site?: string, again: 'ask' | 'say' | 'no' = 'ask'): Promise<PublicKeyCredential> {
   if (!canPasskey()) throw no('This browser can’t use passkeys. Open InFlite in Safari, Chrome, Edge or Firefox, or sign in with your phone.', 'passkey');
+  // (nothing may be waited for before this: what's pressed only counts until then)
+  const from = performance.now();
   try { const c = await go(); if (c) return c as PublicKeyCredential; throw no('No passkey was used. Try again.', 'passkey'); }
   catch (e) {
+    if (again !== 'no' && strict() && (e as Error).name === 'NotAllowedError' && performance.now() - from < AT_ONCE) {
+      if (again === 'say') throw no(ONCE_MORE, 'press'); let pressed = false;
+      return askPress(() => { pressed = true; return asked(go, making, site, 'no'); }, making).catch((x: unknown) => { if (pressed) throw x; const e = no(CANCELLED, 'passkey'); notNow.add(e); throw e; });
+    }
     if (e instanceof CallFailed) throw e; const name = (e as Error).name;
     if (name === 'InvalidStateError' && making) throw no('This device already has a passkey for InFlite. Sign in with that one.', 'passkey');
     // (one made at the first generation's old address works here only in a browser that lets the two be one)
     if (name === 'SecurityError' && site && site !== location.hostname && !location.hostname.endsWith(`.${site}`)) throw no('Your passkey is from InFlite’s old address, and this browser can’t use it here.', 'gen1');
     if (name === 'SecurityError') throw no('Passkeys don’t work at this address. Open InFlite at its own address.', 'passkey');
     if (name === 'NotSupportedError' || name === 'ConstraintError') throw no('This device can’t make that kind of passkey. Try your phone.', 'passkey');
-    throw no('That was cancelled, or took too long. Try again.', 'passkey');
+    throw no(CANCELLED, 'passkey');
   }
 }
+/** Those who said "Not now" aren't asked again for the same thing. */
+const notNow = new WeakSet<object>();
+const CANCELLED = 'That was cancelled, or took too long. Try again.', ONCE_MORE = 'Your passkey is ready now. Press that once more.';
 // Written out by hand: toJSON() would put what the passkey's PRF gave into what's sent, and that opens the account key.
 const outside = (c: PublicKeyCredential, response: Record<string, unknown>) => ({ id: c.id, rawId: en(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment ?? undefined, clientExtensionResults: {}, response });
 const prfOf = (c: PublicKeyCredential) => { const r = c.getClientExtensionResults().prf, f = r?.results?.first; return { can: r?.enabled === true, got: f ? new Uint8Array(f instanceof ArrayBuffer ? f : (f as Uint8Array).slice()) as Bytes : null }; };
-async function use(o: OptionsJson): Promise<Proof> {
-  const { extensions: _, ...plain } = o, c = await asked(() => navigator.credentials.get({ publicKey: { ...plain as object, challenge: un(o.challenge), allowCredentials: listed(o.allowCredentials), extensions: evaluated(o) } as PublicKeyCredentialRequestOptions }), false, o.rpId), r = c.response as AuthenticatorAssertionResponse;
+async function use(o: OptionsJson, again?: 'say' | 'no'): Promise<Proof> {
+  const { extensions: _, ...plain } = o, c = await asked(() => navigator.credentials.get({ publicKey: { ...plain as object, challenge: un(o.challenge), allowCredentials: listed(o.allowCredentials), extensions: evaluated(o) } as PublicKeyCredentialRequestOptions }), false, o.rpId, again), r = c.response as AuthenticatorAssertionResponse;
   return { id: c.id, prf: prfOf(c).got, credential: outside(c, { clientDataJSON: en(r.clientDataJSON), authenticatorData: en(r.authenticatorData), signature: en(r.signature), userHandle: en(r.userHandle) }) };
 }
 async function make(o: OptionsJson): Promise<Proof> {
@@ -81,6 +104,13 @@ async function make(o: OptionsJson): Promise<Proof> {
   return { id: c.id, prf, credential: outside(c, { clientDataJSON: en(r.clientDataJSON), attestationObject: en(r.attestationObject), transports: r.getTransports?.() ?? [] }) };
 }
 const options = (o: Record<string, unknown>) => o as unknown as OptionsJson;
+/** What asking for a passkey takes, got before it's pressed, so that nothing's waited for once it is. It's good for five minutes, two of which are the browser's, and until it's been used: one that was cancelled does again. */
+type Start = AnswerOf<'signin.start'>; let readied: { start: Start; at: number } | null = null, readying: Promise<void> | null = null; const LASTS = 3 * 60e3;
+export function readySignIn(): Promise<void> {
+  if (!strict() || !canPasskey() || readied && Date.now() - readied.at < LASTS - 30e3) return Promise.resolve();
+  return readying ??= (async () => { const at = Date.now(), start = await call('signin.start', { body: { purpose: 'signin' } }); readied = { start, at }; })().catch(() => { /* (it's asked for as it's pressed, then) */ }).finally(() => { readying = null; });
+}
+const isReady = (): boolean => !!readied && Date.now() - readied.at < LASTS;
 
 /* ---- the account key, on this device ---- */
 export type KeyState = 'open' | 'locked' | 'none';
@@ -180,8 +210,10 @@ export async function join({ invite, name }: { invite: string; name: string }): 
   const r = await entered(who, k.sealed, { ak, epoch: 1, sealed: k.sealed }); if (!spare) return r; await setUnwritten(spare.hint); return { ...r, recovery: spare.code };
 }
 export async function signIn(/** they're in: their key may still take a moment */ told?: (r: Entered) => void): Promise<Entered> {
-  const start = await call('signin.start', { body: { purpose: 'signin' } }), p = await use(options(start.options));
-  const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } }));
+  // (with one that's ready it's asked for in the very moment it's pressed: even an `await` of nothing would be too late)
+  if (!isReady() || !strict()) { await readying; if (!isReady() || !strict()) readied = { at: Date.now(), start: await call('signin.start', { body: { purpose: 'signin' } }) }; }
+  const { start } = readied!, p = await use(options(start.options), 'say'); if (readied?.start === start) readied = null;
+  const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } })).catch((e: unknown) => { void readySignIn(); throw e; });
   const e = { ...await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)), first: r.first }; remember(p); told?.(e);
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
@@ -224,7 +256,7 @@ async function anyWith(p: Proof | null, all: Locked[]): Promise<Key | null> { fo
 async function byLeft(all: Locked[]): Promise<Key | null> {
   const left = all.flatMap((x) => x.wraps).filter((w) => w.left && w.kind === 'passkey'); if (!left.length) return null;
   for (const rpId of new Set([/(^|\.)inflite\.ai$/.test(location.hostname) ? 'inflite.ai' : location.hostname, 'georgefarrowgreen.com'])) {
-    const p = await use({ challenge: en(crypto.getRandomValues(new Uint8Array(32)).buffer)!, rpId, allowCredentials: left.map((w) => ({ id: w.for, type: 'public-key' as const })), extensions: { prf: { eval: { first: en(PRF_SALT.buffer)! } } }, ...{ userVerification: 'required' } }).catch(() => null), k = await anyWith(p, all); if (k) return k;
+    const p = await use({ challenge: en(crypto.getRandomValues(new Uint8Array(32)).buffer)!, rpId, allowCredentials: left.map((w) => ({ id: w.for, type: 'public-key' as const })), extensions: { prf: { eval: { first: en(PRF_SALT.buffer)! } } }, ...{ userVerification: 'required' } }).catch((e: unknown) => { if (notNow.has(e as object)) throw e; return null; }), k = await anyWith(p, all); if (k) return k;
   }
   return null;
 }

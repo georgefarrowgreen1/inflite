@@ -237,15 +237,17 @@ function heard(e: Event) {
   else if (d.t === 'acts') void takeActs();
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
   else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
-  else if (d.t === 'press') { const p = d as Extract<FromApp, { t: 'press' }>; void drawing?.then((n) => n.pressed(p.at, p.id, p.value)); }
-  else if (d.t === 'back') { const { to } = d as Extract<FromApp, { t: 'back' }>; void drawing?.then((n) => n.wentBack(typeof to === 'string' && /^\/(?![/\\])/.test(to) && isPlace(to) ? to : undefined)); }
+  // (at once where it can be: a passkey is only asked for in the same moment as something's pressed)
+  else if (d.t === 'press') { const p = d as Extract<FromApp, { t: 'press' }>; toDrawing((n) => n.pressed(p.at, p.id, p.value)); }
+  else if (d.t === 'back') { const { to } = d as Extract<FromApp, { t: 'back' }>; toDrawing((n) => n.wentBack(typeof to === 'string' && /^\/(?![/\\])/.test(to) && isPlace(to) ? to : undefined)); }
   else if (d.t === 'look' || d.t === 'wrote') minding.on?.(d as Extract<FromApp, { t: 'look' | 'wrote' }>);
   else if (d.t === 'asked') { const a = d as Extract<FromApp, { t: 'asked' }>; if (typeof a.text === 'string' && a.text.trim() && state.peek() === 'in') { spoken.value = { text: a.text.trim().slice(0, 2000), on: typeof a.on === 'string' && /^\/(?![/\\])/.test(a.on) ? a.on : '/' }; go('/ask'); } }
   else if (d.t === 'trainer' && d.now) trainer.value = d.now as TrainerNow;
   else if (d.t === 'tv') { const t = d as Extract<FromApp, { t: 'tv' }>; tv.value = { here: t.here === true, on: t.on === true }; }
 }
 /** The app's own pages, once it's said it has some. */
-let drawing: Promise<typeof import('./native/run.tsx')> | undefined;
+type Drawing = typeof import('./native/run.tsx'); let drawing: Promise<Drawing> | undefined, drawn: Drawing | undefined;
+const toDrawing = (tell: (n: Drawing) => void): void => { if (drawn) tell(drawn); else void drawing?.then(tell); };
 /** Whoever's running Apple's model just now (screens/ask/mind/brain.ts) hears what it wants looked up, and what it's written. */
 export const minding: { on?: (d: Extract<FromApp, { t: 'look' | 'wrote' }>) => void } = {};
 /** What they've just said to the orb, for Ask to take up (native/mind.tsx), and the page they said it on. */
@@ -268,7 +270,7 @@ export function begin(): void {
   // (the part that draws may not come, on a poor connection: it's asked for again after a while, and as the connection comes back. Till then the app has nobody to tell it anything)
   const tries = signal(0); let missed = 0;
   // (Weather by itself is never in the app, so has none of these)
-  if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { void tries.value; void online.value; if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); const mine = drawing; void mine.then((n) => n.begin(), () => { if (drawing === mine) { drawing = undefined; setTimeout(() => { tries.value++; }, Math.min(60e3, 5e3 * 2 ** missed++)); } }); } });
+  if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { void tries.value; void online.value; if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); const mine = drawing; void mine.then((n) => { n.begin(); drawn = n; }, () => { if (drawing === mine) { drawing = undefined; setTimeout(() => { tries.value++; }, Math.min(60e3, 5e3 * 2 ** missed++)); } }); } });
   // (until the app's said which it is, it's as it was last time. It doesn't say on the way in, where nobody's signed in yet)
   effect(() => { const h = hello.value; wear(h ? (h.can.native ?? 0) >= 2 && h.native === 'on' : wasGlass(), online.value); });
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
