@@ -137,13 +137,14 @@ struct OwnPages: View {
   }
 
   /// All of it, with the hand that holds it.
-  private func inHand(_ space: Space) -> some View {
+  @ViewBuilder private func inHand(_ space: Space) -> some View {
+    if Trying.n == 7 { set(space) } else { set(space).gesture(pull).gesture(pinch) }
+  }
+  private func set(_ space: Space) -> some View {
     stack(space)
       .frame(width: space.all.width, height: space.all.height, alignment: .topLeading)
       .contentShape(Rectangle())
       .offset(x: -space.edges.leading, y: -space.edges.top)
-      .gesture(pull, isEnabled: Trying.n != 7)
-      .gesture(pinch, isEnabled: Trying.n != 7)
       .onChange(of: space.all, initial: true) { (_: CGSize, now: CGSize) in room = now }
   }
 
