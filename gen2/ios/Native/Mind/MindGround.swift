@@ -32,7 +32,7 @@ struct MindFade: View {
   let high: CGFloat
   private var ink: Color { isLake ? MindInks.shade : MindInks.ground }
   var body: some View {
-    LinearGradient(stops: [.init(color: ink.opacity(0), location: 0), .init(color: ink.opacity(0.88), location: 0.4), .init(color: ink.opacity(0.97), location: 0.75)], startPoint: .top, endPoint: .bottom)
+    LinearGradient(stops: [.init(color: ink.opacity(0), location: 0), .init(color: ink.opacity(0.9), location: 0.34), .init(color: ink, location: 0.56)], startPoint: .top, endPoint: .bottom)
       .frame(height: high)
       .padding(.horizontal, -400)
       .allowsHitTesting(false)
