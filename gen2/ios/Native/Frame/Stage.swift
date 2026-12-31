@@ -68,6 +68,8 @@ extension EnvironmentValues {
   @Entry var pageScene: Scene? = nil
   /// The valley’s covered, so nothing need be drawn.
   @Entry var valleyRests: Bool = false
+  /// It rests under a sheet, and can still be seen above it.
+  @Entry var valleyIsUnder: Bool = false
   /// Pages they’ve been to stay ready behind the one that shows.
   @Entry var pageShows: Bool = true
   /// What the title leaves at its end for the corner’s acts, where there’s no back button and it’s beside them.

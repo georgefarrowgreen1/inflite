@@ -6,6 +6,7 @@ import AVFoundation
 import CoreLocation
 import CoreMotion
 import UIKit
+import UserNotifications
 
 @MainActor final class RideRecorder: NSObject {
   static let shared = RideRecorder()
@@ -30,6 +31,8 @@ import UIKit
   private var waits: Task<Void, Never>?
   private var asking: [CheckedContinuation<Void, Never>] = []
   private var beat: Timer?
+  /// A little longer before iOS puts the app to sleep.
+  private var spare = UIBackgroundTaskIdentifier.invalid
 
   /// The ride’s own clock: what the phone said the time was, and all that’s gone by since. Someone setting the phone’s clock
   /// doesn’t move it, and it goes on while the phone sleeps.
@@ -59,8 +62,9 @@ import UIKit
   /// The app has come to the front.
   func front() {
     recover()
+    pace()
     // (iOS ends a Live Activity after eight hours, and lets a new one be made only from here. One they swiped away stays away)
-    if running, let going, lock.map({ $0.activityState == .ended }) ?? true { show(going, again: true) }
+    if running, let going, isBare { show(going, again: true) }
   }
 
   /// The app’s leaving the front, or iOS is ending it.
@@ -148,6 +152,7 @@ import UIKit
   func forget(_ account: String) {
     if let going, going.ride.account == account {
       stop()
+      RideNudge.takeOff()
       going.book.remove()
       takeOff(going.ride.id)
       self.going = nil
@@ -186,12 +191,14 @@ import UIKit
     case .resume:
       if !running { listen() }
       place.desiredAccuracy = kCLLocationAccuracyBest
-    // (it still has to hear something, or iOS would put the app to sleep and nobody could carry on from the lock screen)
+    // (it still has to hear something, or iOS would put the app to sleep and nobody could carry on from the lock screen. Not for ever: `leave`)
     case .pause: place.desiredAccuracy = kCLLocationAccuracyHundredMeters
     case .end: stop()
     default: break
     }
-    show(going, again: what == .resume && lock == nil && UIApplication.shared.applicationState == .active)
+    if what != .pause { RideNudge.takeOff() }
+    pace()
+    show(going, again: what == .resume && isBare && UIApplication.shared.applicationState == .active)
     tell(going)
     if what == .end {
       over = going
@@ -235,9 +242,17 @@ import UIKit
         MainActor.assumeIsolated { self?.rise = (metres, .now) }
       }
     }
+    pace()
+  }
+
+  /// Once a second; or each ten while it’s paused with nobody looking, when there’s only the lock screen to keep from looking old.
+  private func pace() {
+    guard running else { return }
+    let isIdle = going?.state == .paused && UIApplication.shared.applicationState == .background, each: TimeInterval = isIdle ? 10 : 1
+    if let beat, beat.isValid, beat.timeInterval == each { return }
     beat?.invalidate()
-    let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.second() } }
-    timer.tolerance = 0.1
+    let timer = Timer(timeInterval: each, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.second() } }
+    timer.tolerance = each / 10
     RunLoop.main.add(timer, forMode: .common)
     beat = timer
   }
@@ -253,8 +268,32 @@ import UIKit
     UIDevice.current.isBatteryMonitoringEnabled = false
   }
 
+  /// Paused for hours, and forgotten or finished with: where they are and what they wear are let go of. Nothing’s added to the ride or taken
+  /// from it, and it’s carried on or finished as one that iOS closed the app on is.
+  private func leave(_ one: RideGoing) {
+    one.settle()
+    stop()
+    show(one)
+    tell(one)
+    // (iOS puts the app to sleep as soon as it hears nothing, and the lock screen would go on offering what can’t be done from there)
+    spare = UIApplication.shared.beginBackgroundTask(withName: "ride") { [weak self] in MainActor.assumeIsolated { self?.endSpare() } }
+    let last = telling, isTheirs = one.ride.account == who && UIApplication.shared.applicationState != .active
+    Task { @MainActor [weak self] in
+      await last?.value
+      if isTheirs, await AppNotices.shared.state() == "on", let self, !self.running, self.going === one { await RideNudge.say(one.ride.sport) }
+      self?.endSpare()
+    }
+  }
+  private func endSpare() {
+    guard spare != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(spare)
+    spare = .invalid
+  }
+
   private func second() {
     guard let going else { return }
+    if going.isLeft(at: clock) { return leave(going) }
+    pace()
     say(going.tick(at: clock, reading(), battery: battery))
     show(going)
     if UIApplication.shared.applicationState == .active { tell(going) }
@@ -308,7 +347,7 @@ import UIKit
 
   private func now(_ one: RideGoing) -> RideNow {
     let on = one === going && running
-    return one.now(at: clock, on ? reading() : nil, battery: on ? battery : nil)
+    return one.now(at: clock, on ? reading() : nil, battery: on ? battery : nil, heard: on)
   }
 
   private func tell(_ one: RideGoing) { if one.ride.account == who { Web.shared.tell(.ride(now(one))) } }
@@ -355,6 +394,9 @@ import UIKit
     // (if iOS ends the app nobody’s left to say so, but what’s shown says when it’s too old to believe)
     return ActivityContent(state: what, staleDate: [.on, .paused].contains(what.state) ? now.addingTimeInterval(150) : nil)
   }
+
+  /// There’s none on the lock screen, or iOS has ended it. One they swiped away stays away.
+  private var isBare: Bool { lock.map { $0.activityState == .ended } ?? true }
 
   /// `again`: a new one if there has to be. iOS only allows that while the app’s in front.
   private func show(_ one: RideGoing, again: Bool = false) {
@@ -407,4 +449,19 @@ extension RideRecorder: CLLocationManagerDelegate {
 
 extension RideRecorder: AVSpeechSynthesizerDelegate {
   nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { Task { @MainActor in self.hush() } }
+}
+
+/// Said once of a ride that’s been left paused, with nothing of the ride in it. Pressed, it opens the ride’s page.
+private enum RideNudge {
+  private static let id = "ride-paused"
+
+  static func say(_ sport: String) async {
+    let words = UNMutableNotificationContent()
+    words.title = "Your \(["run", "walk"].contains(sport) ? sport : "ride") is still paused"
+    words.body = "It’s all kept. InFlite has stopped using your location and sensors. Open it to carry on or finish."
+    words.sound = .default
+    words.userInfo = ["url": "/fitness/record"]
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: words, trigger: nil))
+  }
+  static func takeOff() { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id]) }
 }

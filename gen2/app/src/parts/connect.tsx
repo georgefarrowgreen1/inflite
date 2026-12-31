@@ -30,6 +30,6 @@ export function Connect({ of: c, again, called, onDone, onKey, main = true }: { 
 /** The key a service sends with: shown once, with where it goes. */
 function KeyShown({ id, name, value, onDone }: { id: string; name: string; value: string; onDone: () => void }) {
   const to = `${location.origin}/v2/in/${id}`, key = `Bearer ${value}`;
-  if (id === 'apple-health') return <Stack><CopyBox prose label="Paste this into Shortcuts on your iPhone" value={healthPrompt(to, key)} /><Button wide onClick={onDone}>Done</Button></Stack>;
-  return <Stack><Text>{`Your key for ${name} is ready. It’s only shown now, so copy it before you go.`}</Text><CopyBox label="Send to this address" value={to} /><CopyBox label="With this as the Authorization header" value={key} hint="Anyone who has it can add readings to your account, and nothing else." /><Button kind="go" wide onClick={onDone}>I’ve copied it</Button></Stack>;
+  if (id === 'apple-health') return <Stack><CopyBox brief prose label="Paste this into Shortcuts on your iPhone" value={healthPrompt(to, key)} /><Button wide onClick={onDone}>Done</Button></Stack>;
+  return <Stack><Text>{`Your key for ${name} is ready. It’s only shown now, so copy it before you go.`}</Text><CopyBox label="Send to this address" value={to} /><CopyBox brief label="With this as the Authorization header" value={key} hint="Anyone who has it can add readings to your account, and nothing else." /><Button kind="go" wide onClick={onDone}>I’ve copied it</Button></Stack>;
 }

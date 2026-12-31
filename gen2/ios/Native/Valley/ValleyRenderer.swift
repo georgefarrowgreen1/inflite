@@ -21,15 +21,24 @@ final class ValleyRenderer {
     var scale = 1.5
     /// Whether to trace rays, where this iPhone can.
     var rays = true
+    /// It’s of somewhere else, or another hour, and by itself: it has shadows of its own, and the live one’s are left as they are.
+    var alone = false
+    /// Whether the mirrored world may be kept from one picture to the next, while there’s nothing new in it.
+    var keeps = false
+    /// How much of the rain or the snow in front of it all shows.
+    var fall = 1.0
   }
 
   let device: MTLDevice
-  let ground: ValleyGround
+  /// (once it’s been sent to the GPU, only how high it is and its squares are left in it)
+  private(set) var ground: ValleyGround
   let climb: ValleyGround.Way
   /// Whether the ground can be traced: its structure’s built, and so are the shaders that use it.
   var canTrace: Bool { rays != nil }
   /// Whether this chip’s built for it.
   let mayTrace: Bool
+  /// Said on the main thread when the GPU’s given up on a picture, and so there may be nothing in what was kept from it.
+  var lost: () -> Void = {}
 
   private let queue: MTLCommandQueue
   private let library: MTLLibrary
@@ -90,13 +99,17 @@ final class ValleyRenderer {
     let down: Int
     let colour: MTLTexture
     let depth: MTLTexture
-    let flat: MTLTexture
+    var flat: MTLTexture
   }
   private var world: Sheets?
   private var mirror: Sheets?
+  /// The mirrored world a moment before the one that’s in `mirror`, as large. Only once it’s being kept.
+  private var older: MTLTexture?
+  private var kept = MirrorKept()
   private let worldPass = MTLRenderPassDescriptor()
   private let mirrorPass = MTLRenderPassDescriptor()
   private let shadowPass = MTLRenderPassDescriptor()
+  private let alonePass = MTLRenderPassDescriptor()
   private let tracedPass = MTLRenderPassDescriptor()
   private let showPass = MTLRenderPassDescriptor()
 
@@ -105,11 +118,16 @@ final class ValleyRenderer {
   private var counted = 0
   private var tracedShown = 0.0
   private static let enough = 64
+  /// Whether the picture just begun has the mirrored world drawn for it.
+  private var hasMirror = false
+  /// The shadows of a picture that’s by itself.
+  private var alone: MTLTexture?
 
   // How the last ones went, from whichever thread Metal says it on
   private let lock = NSLock()
-  private var took = 0.0
+  private var took = LakePace.Cost()
   private var full = false
+  private var tally = LakeTally()
 
   private static let colourFormat = MTLPixelFormat.bgra8Unorm
   private static let depthFormat = MTLPixelFormat.depth32Float
@@ -122,11 +140,14 @@ final class ValleyRenderer {
     guard let device else { throw Wrong.none("no Metal") }
     // (its own bundle: the app’s, or the tests’)
     let bundle = Bundle(for: ValleyRenderer.self)
+    let library = try device.makeDefaultLibrary(bundle: bundle)
+    // (they’re built while the ground’s read)
+    let shaders = Building(device, library, plans)
     let ground = try ValleyGround.read { bundle.url(forResource: $0, withExtension: "bin") }
-    return try ValleyRenderer(device, try device.makeDefaultLibrary(bundle: bundle), ground)
+    return try ValleyRenderer(device, library, ground, shaders)
   }
 
-  private init(_ device: MTLDevice, _ library: MTLLibrary, _ ground: ValleyGround) throws {
+  private init(_ device: MTLDevice, _ library: MTLLibrary, _ ground: ValleyGround, _ shaders: Building) throws {
     guard let queue = device.makeCommandQueue() else { throw Wrong.none("queue") }
     self.device = device
     self.library = library
@@ -137,20 +158,6 @@ final class ValleyRenderer {
     self.climb = climb
     mayTrace = device.supportsRaytracing && device.supportsRaytracingFromRender && device.supportsFamily(.apple9)
 
-    // Shaders
-    func pair(_ vertex: String, _ fragment: String, leafy: Bool = false) throws -> Pair {
-      Pair(
-        world: try Self.shader(device, library, vertex, "valley_\(fragment)_f", leafy: leafy),
-        mirror: try Self.shader(device, library, vertex, "valley_\(fragment)_mirror_f", leafy: leafy))
-    }
-    landShader = try pair("valley_ground_v", "ground")
-    treeShader = try pair("valley_tree_v", "tree", leafy: true)
-    skyShader = try pair("valley_whole_v", "sky")
-    waterShader = try Self.shader(device, library, "valley_water_v", "valley_water_f", blend: .over)
-    wayShader = try Self.shader(device, library, "valley_way_v", "valley_way_f", blend: .over)
-    fallShader = try Self.shader(device, library, "valley_whole_v", "valley_fall_f", blend: .added)
-    shadowShader = try Self.shader(device, library, "valley_whole_v", "valley_shadow_f", onto: .r16Float)
-    showShader = try Self.shader(device, library, "valley_whole_v", "valley_show_f", onto: Self.colourFormat)
     func depth(_ compare: MTLCompareFunction, _ write: Bool) throws -> MTLDepthStencilState {
       let d = MTLDepthStencilDescriptor()
       d.depthCompareFunction = compare
@@ -207,45 +214,119 @@ final class ValleyRenderer {
     blit.endEncoding()
     loading.commit()
 
-    func shade() throws -> MTLTexture {
-      let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: Self.shadowSide, height: Self.shadowSide, mipmapped: false)
-      d.storageMode = .private
-      d.usage = [.renderTarget, .shaderRead]
-      guard let t = device.makeTexture(descriptor: d) else { throw Wrong.none("shadow") }
-      return t
-    }
-    shadow = try shade()
-    traced = try shade()
+    // Shaders, in the order of `plans`
+    let built = try shaders.all()
+    landShader = Pair(world: built[0], mirror: built[1])
+    treeShader = Pair(world: built[2], mirror: built[3])
+    skyShader = Pair(world: built[4], mirror: built[5])
+    waterShader = built[6]
+    wayShader = built[7]
+    fallShader = built[8]
+    shadowShader = built[9]
+    showShader = built[10]
+
+    guard let shadow = Self.shade(device), let traced = Self.shade(device) else { throw Wrong.none("shadow") }
+    self.shadow = shadow
+    self.traced = traced
     guard let said = device.makeBuffer(length: Self.slot * Self.slots * 3, options: [.storageModeShared, .cpuCacheModeWriteCombined]) else { throw Wrong.none("said") }
     self.said = said
     order = Array(ground.squares.indices)
     shadowPass.colorAttachments[0].texture = shadow
     shadowPass.colorAttachments[0].loadAction = .dontCare
     shadowPass.colorAttachments[0].storeAction = .store
+    alonePass.colorAttachments[0].loadAction = .dontCare
+    alonePass.colorAttachments[0].storeAction = .store
     tracedPass.colorAttachments[0].texture = traced
     tracedPass.colorAttachments[0].storeAction = .store
     showPass.colorAttachments[0].loadAction = .dontCare
     showPass.colorAttachments[0].storeAction = .store
+
+    // iOS refuses anything it’s sent once the app’s been left, and then there’d be no mountains in any of it: it’s all made again, another time.
+    loading.waitUntilCompleted()
+    guard loading.status == .completed else { throw Wrong.none("loading") }
+    self.ground.sent()
+  }
+
+  private static func shade(_ device: MTLDevice) -> MTLTexture? {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: shadowSide, height: shadowSide, mipmapped: false)
+    d.storageMode = .private
+    d.usage = [.renderTarget, .shaderRead]
+    return device.makeTexture(descriptor: d)
   }
 
   private enum Blend { case none, over, added, kept }
 
-  private static func shader(
-    _ device: MTLDevice, _ library: MTLLibrary, _ vertex: String, _ fragment: String, blend: Blend = .none, leafy: Bool = false, onto: MTLPixelFormat? = nil
-  ) throws -> MTLRenderPipelineState {
+  /// What a shader’s made of.
+  private struct Plan {
+    let vertex: String
+    let fragment: String
+    var blend = Blend.none
+    var leafy = false
+    /// Nil for the world and the mirrored one, which are drawn four times over and know how far off things are.
+    var onto: MTLPixelFormat?
+  }
+  /// In the order they’re taken in `init`.
+  private static let plans: [Plan] = [
+    Plan(vertex: "valley_ground_v", fragment: "valley_ground_f"),
+    Plan(vertex: "valley_ground_v", fragment: "valley_ground_mirror_f"),
+    Plan(vertex: "valley_tree_v", fragment: "valley_tree_f", leafy: true),
+    Plan(vertex: "valley_tree_v", fragment: "valley_tree_mirror_f", leafy: true),
+    Plan(vertex: "valley_whole_v", fragment: "valley_sky_f"),
+    Plan(vertex: "valley_whole_v", fragment: "valley_sky_mirror_f"),
+    Plan(vertex: "valley_water_v", fragment: "valley_water_f", blend: .over),
+    Plan(vertex: "valley_way_v", fragment: "valley_way_f", blend: .over),
+    Plan(vertex: "valley_whole_v", fragment: "valley_fall_f", blend: .added),
+    Plan(vertex: "valley_whole_v", fragment: "valley_shadow_f", onto: .r16Float),
+    Plan(vertex: "valley_whole_v", fragment: "valley_show_f", onto: colourFormat),
+  ]
+  /// And where rays can be traced.
+  private static let rayPlans: [Plan] = [
+    Plan(vertex: "valley_water_v", fragment: "valley_water_rays_f", blend: .over), Plan(vertex: "valley_whole_v", fragment: "valley_shadow_rays_f", blend: .kept, onto: .r16Float),
+  ]
+
+  /// Shaders being built, side by side: each takes a moment, and there are cores for several.
+  private final class Building: @unchecked Sendable {
+    private let lock = NSLock()
+    private let group = DispatchGroup()
+    private var made: [MTLRenderPipelineState?]
+
+    init(_ device: MTLDevice, _ library: MTLLibrary, _ plans: [Plan]) {
+      made = [MTLRenderPipelineState?](repeating: nil, count: plans.count)
+      let count = plans.count
+      DispatchQueue.global(qos: .userInitiated).async(group: group) { [self] in
+        DispatchQueue.concurrentPerform(iterations: count) { (i: Int) -> Void in
+          let one = try? ValleyRenderer.shader(device, library, plans[i])
+          lock.lock()
+          made[i] = one
+          lock.unlock()
+        }
+      }
+    }
+    /// All of them, once they’re done, or an error.
+    func all() throws -> [MTLRenderPipelineState] {
+      group.wait()
+      lock.lock()
+      defer { lock.unlock() }
+      let all = made.compactMap { $0 }
+      guard all.count == made.count else { throw Wrong.none("shaders") }
+      return all
+    }
+  }
+
+  private static func shader(_ device: MTLDevice, _ library: MTLLibrary, _ plan: Plan) throws -> MTLRenderPipelineState {
     let d = MTLRenderPipelineDescriptor()
-    d.label = fragment
-    d.vertexFunction = library.makeFunction(name: vertex)
-    d.fragmentFunction = library.makeFunction(name: fragment)
-    guard d.vertexFunction != nil, d.fragmentFunction != nil else { throw Wrong.none(fragment) }
-    if onto == nil {
+    d.label = plan.fragment
+    d.vertexFunction = library.makeFunction(name: plan.vertex)
+    d.fragmentFunction = library.makeFunction(name: plan.fragment)
+    guard d.vertexFunction != nil, d.fragmentFunction != nil else { throw Wrong.none(plan.fragment) }
+    if plan.onto == nil {
       d.rasterSampleCount = samples
       d.depthAttachmentPixelFormat = depthFormat
-      d.isAlphaToCoverageEnabled = leafy
+      d.isAlphaToCoverageEnabled = plan.leafy
     }
-    guard let to = d.colorAttachments[0] else { throw Wrong.none(fragment) }
-    to.pixelFormat = onto ?? colourFormat
-    switch blend {
+    guard let to = d.colorAttachments[0] else { throw Wrong.none(plan.fragment) }
+    to.pixelFormat = plan.onto ?? colourFormat
+    switch plan.blend {
     case .none: break
     case .over:
       to.isBlendingEnabled = true
@@ -274,6 +355,7 @@ final class ValleyRenderer {
   /// something; if anything’s missing there’s nothing to do, and all’s drawn as it was.
   func trace() -> (() -> Void)? {
     guard mayTrace else { return nil }
+    let shaders = Building(device, library, Self.rayPlans)
     let built: Rays? = autoreleasepool {
       let made = ground.traced()
       guard
@@ -308,10 +390,8 @@ final class ValleyRenderer {
       pack.endEncoding()
       packing.commit()
       packing.waitUntilCompleted()
-      guard packing.status == .completed, let water = try? Self.shader(device, library, "valley_water_v", "valley_water_rays_f", blend: .over),
-        let shadow = try? Self.shader(device, library, "valley_whole_v", "valley_shadow_rays_f", blend: .kept, onto: .r16Float)
-      else { return nil }
-      return Rays(rock: rock, water: water, shadow: shadow)
+      guard packing.status == .completed, let two = try? shaders.all() else { return nil }
+      return Rays(rock: rock, water: two[0], shadow: two[1])
     }
     guard let built else { return nil }
     return { [self] in rays = built }
@@ -334,10 +414,7 @@ final class ValleyRenderer {
     let colour = device.makeTexture(descriptor: d)
     d.pixelFormat = Self.depthFormat
     let depth = device.makeTexture(descriptor: d)
-    let f = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.colourFormat, width: across, height: down, mipmapped: false)
-    f.usage = [.renderTarget, .shaderRead]
-    f.storageMode = .private
-    guard let colour, let depth, let flat = device.makeTexture(descriptor: f) else { return nil }
+    guard let colour, let depth, let flat = self.flat(across, down) else { return nil }
     let to = pass.colorAttachments[0]
     to?.texture = colour
     to?.resolveTexture = flat
@@ -351,24 +428,45 @@ final class ValleyRenderer {
     return Sheets(across: across, down: down, colour: colour, depth: depth, flat: flat)
   }
 
+  private func flat(_ across: Int, _ down: Int) -> MTLTexture? {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.colourFormat, width: across, height: down, mipmapped: false)
+    d.usage = [.renderTarget, .shaderRead]
+    d.storageMode = .private
+    return device.makeTexture(descriptor: d)
+  }
+
   private var isFull: Bool {
     lock.lock()
     defer { lock.unlock() }
     return full
   }
-  /// How long the GPU took over the last picture, in seconds; 0 if there’s been none since this was asked.
-  func cost() -> Double {
+  /// How long the GPU took over the dearest picture since this was last asked, and whether any had the mirrored world to draw; 0 if there’s been none.
+  func cost() -> LakePace.Cost {
     lock.lock()
     defer {
-      took = 0
+      took = LakePace.Cost()
       lock.unlock()
     }
     return took
+  }
+  /// How it’s all gone so far.
+  var tallied: LakeTally {
+    lock.lock()
+    defer { lock.unlock() }
+    return tally
+  }
+  func tell(_ change: (inout LakeTally) -> Void) {
+    lock.lock()
+    change(&tally)
+    lock.unlock()
   }
   /// Lets go of what pictures are drawn on, while nobody’s looking.
   func rest() {
     world = nil
     mirror = nil
+    older = nil
+    alone = nil
+    kept.forget()
     for pass in [worldPass, mirrorPass] {
       pass.colorAttachments[0].texture = nil
       pass.colorAttachments[0].resolveTexture = nil
@@ -388,8 +486,6 @@ final class ValleyRenderer {
       return false
     }
     guard let buffer = begin(s, shot) else {
-      // (nothing that was asked for will be drawn, the shadows with it)
-      lit = SIMD4<Int32>(repeating: Int32.min)
       gate.signal()
       return false
     }
@@ -412,11 +508,13 @@ final class ValleyRenderer {
     let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.colourFormat, width: shot.across, height: shot.down, mipmapped: false)
     d.usage = .renderTarget
     d.storageMode = .shared
-    guard let to = device.makeTexture(descriptor: d), let buffer = begin(s, shot) else {
+    var its = shot
+    its.alone = true
+    guard let to = device.makeTexture(descriptor: d), let buffer = begin(s, its) else {
       gate.signal()
       return false
     }
-    finish(buffer, shot, onto: to)
+    finish(buffer, its, onto: to)
     buffer.addCompletedHandler { its in done(its.status == .completed ? Self.image(to) : nil) }
     buffer.commit()
     return true
@@ -457,33 +555,71 @@ final class ValleyRenderer {
     return out
   }
 
-  /// All of a picture but bringing it down to the screen. Holds one of the three until the GPU’s done with it.
+  /// Where the light is, and how high the water: the shadows are drawn again when this isn’t what it was.
+  private static func key(_ light: ValleyLight, _ level: Double) -> SIMD4<Int32> {
+    let place: SIMD4<Double> = SIMD4<Double>(light.towards, level) * 1000
+    return SIMD4<Int32>(Int32(place.x.rounded()), Int32(place.y.rounded()), Int32(place.z.rounded()), Int32(place.w.rounded()))
+  }
+  /// Whether the shadows there are now are this one’s too.
+  func isLit(_ s: ValleyState) -> Bool { Self.key(SceneSums.light(s), s.level) == lit }
+
+  /// All of a picture but bringing it down to the screen. Holds one of the three until the GPU’s done with it. Nil, with nothing changed, if there’s
+  /// nothing to draw it on.
   private func begin(_ s: ValleyState, _ shot: Shot) -> MTLCommandBuffer? {
     let wide = max(8, Int((Double(shot.across) * shot.scale).rounded()))
     let tall = max(8, Int((Double(shot.down) * shot.scale).rounded()))
+    let across = max(8, shot.across)
+    let down = max(8, shot.down)
+    let had = mirror?.colour
     let w = sheets(world, wide, tall, worldPass)
-    let m = sheets(mirror, max(8, shot.across), max(8, shot.down), mirrorPass)
+    let its = sheets(mirror, across, down, mirrorPass)
     world = w
-    mirror = m
-    guard w != nil, let m, let buffer = queue.makeCommandBuffer() else { return nil }
+    mirror = its
+    if had !== its?.colour {
+      older = nil
+      kept.forget()
+    }
+    if shot.alone, alone == nil { alone = Self.shade(device) }
+    let shadows: MTLTexture? = shot.alone ? alone : shadow
+    guard w != nil, var m = its, let shadows, let buffer = queue.makeCommandBuffer() else { return nil }
 
     let tracing = shot.rays ? rays : nil
     let light = SceneSums.light(s)
     let frame = SceneSums.Frame(aspect: Double(shot.across) / max(1, Double(shot.down) / shot.part), part: shot.part)
-    let place: SIMD4<Double> = SIMD4<Double>(light.towards, s.level) * 1000
-    let key = SIMD4<Int32>(Int32(place.x.rounded()), Int32(place.y.rounded()), Int32(place.z.rounded()), Int32(place.w.rounded()))
-    let moved = key != lit
-    lit = key
-    // (while the light moves, or without rays, the shadows walked over the heights are the ones that show)
-    let settled = tracing != nil && !moved && counted >= Self.enough
-    tracedShown = min(1, max(0, tracedShown + (settled ? 0.06 : -0.2)))
-    if moved { counted = 0 }
+    let key = Self.key(light, s.level)
+    let moved = shot.alone || key != lit
+    if !shot.alone {
+      lit = key
+      // (while the light moves, or without rays, the shadows walked over the heights are the ones that show)
+      let settled = tracing != nil && !moved && counted >= Self.enough
+      tracedShown = min(1, max(0, tracedShown + (settled ? 0.06 : -0.2)))
+      if moved { counted = 0 }
+    }
 
     var one = SceneSums.uniforms(s, light, frame: frame, across: wide, down: tall)
-    var two = SceneSums.uniforms(s, light, frame: frame, across: max(8, shot.across), down: max(8, shot.down), mirrored: true)
-    let fit = SIMD4<Float>(Float(max(8, shot.across)) / Float(m.across), Float(max(8, shot.down)) / Float(m.down), Float(tracedShown), 0)
+    var two = SceneSums.uniforms(s, light, frame: frame, across: across, down: down, mirrored: true)
+    let fit = SIMD4<Float>(Float(across) / Float(m.across), Float(down) / Float(m.down), shot.alone ? 0 : Float(tracedShown), 0)
     one.fit = fit
     two.fit = fit
+
+    // The mirrored world: the one there is, if there’s nothing new in it.
+    var turned = MirrorKept.Turn()
+    if shot.keeps, !shot.alone { turned = kept.turn(two, clock: s.clock, wind: s.wind) } else { kept.forget() }
+    if turned.swaps {
+      if let other = older ?? self.flat(m.across, m.down) {
+        older = m.flat
+        m.flat = other
+        mirror = m
+        mirrorPass.colorAttachments[0].resolveTexture = other
+        two.sun.w = Float(s.clock + turned.ahead)
+        two.air.y = Float(s.drift + turned.ahead * SceneSums.blown(s.wind))
+      } else {
+        kept.forget()
+        turned = MirrorKept.Turn()
+      }
+    }
+    one.fit.w = Float(turned.older)
+
     var three = one
     three.size.x = Float(Self.shadowSide)
     three.size.y = Float(Self.shadowSide)
@@ -493,7 +629,8 @@ final class ValleyRenderer {
     said.contents().storeBytes(of: two, toByteOffset: base + Self.slot, as: SceneSums.Uniforms.self)
     said.contents().storeBytes(of: three, toByteOffset: base + 2 * Self.slot, as: SceneSums.Uniforms.self)
 
-    if moved, let e = buffer.makeRenderCommandEncoder(descriptor: shadowPass) {
+    if shot.alone { alonePass.colorAttachments[0].texture = shadows }
+    if moved, let e = buffer.makeRenderCommandEncoder(descriptor: shot.alone ? alonePass : shadowPass) {
       e.label = "Shadows"
       e.setRenderPipelineState(shadowShader)
       e.setFragmentBuffer(said, offset: base + 2 * Self.slot, index: 0)
@@ -501,7 +638,7 @@ final class ValleyRenderer {
       e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
       e.endEncoding()
     }
-    if let tracing, !moved, counted < Self.enough, tracedShown <= 0 {
+    if let tracing, !shot.alone, !moved, counted < Self.enough, tracedShown <= 0 {
       tracedPass.colorAttachments[0].loadAction = counted == 0 ? .clear : .load
       if let e = buffer.makeRenderCommandEncoder(descriptor: tracedPass) {
         e.label = "Traced shadows"
@@ -520,19 +657,29 @@ final class ValleyRenderer {
       }
     }
 
-    if let e = buffer.makeRenderCommandEncoder(descriptor: mirrorPass) {
+    // (only as much of each is cleared and kept as is drawn on, however large it is, and none of the mirrored world that no water looks at)
+    let top = LakeSums.top(two, down)
+    mirrorPass.renderTargetWidth = across
+    mirrorPass.renderTargetHeight = down
+    worldPass.renderTargetWidth = wide
+    worldPass.renderTargetHeight = tall
+    hasMirror = false
+    if turned.draws, top < down, let e = buffer.makeRenderCommandEncoder(descriptor: mirrorPass) {
       e.label = "Mirrored"
-      see(e, max(8, shot.across), max(8, shot.down))
-      scene(e, two, base + Self.slot, eye: SIMD3<Float>(two.eye.x, two.eye.y, two.eye.z), mirrored: true)
+      see(e, across, down, from: top)
+      scene(e, two, base + Self.slot, shadows, eye: SIMD3<Float>(two.eye.x, two.eye.y, two.eye.z), mirrored: true)
       e.endEncoding()
+      hasMirror = true
+      tell { $0.mirrors += 1 }
     }
     if let e = buffer.makeRenderCommandEncoder(descriptor: worldPass) {
       e.label = "The valley"
       see(e, wide, tall)
-      scene(e, one, base, eye: SIMD3<Float>(one.eye.x, one.eye.y, one.eye.z), mirrored: false)
+      scene(e, one, base, shadows, eye: SIMD3<Float>(one.eye.x, one.eye.y, one.eye.z), mirrored: false)
 
       e.setDepthStencilState(over)
       e.setFragmentTexture(m.flat, index: 5)
+      e.setFragmentTexture(older ?? m.flat, index: 8)
       if let tracing {
         e.setRenderPipelineState(tracing.water)
         e.setFragmentAccelerationStructure(tracing.rock, bufferIndex: 2)
@@ -545,9 +692,11 @@ final class ValleyRenderer {
         e.setVertexBuffer(way, offset: 0, index: 1)
         e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: wayCount)
       }
-      if Self.falls(s) {
+      if shot.fall > 0.002, Self.falls(s) {
+        var much = SIMD4<Float>(Float(shot.fall), 0, 0, 0)
         e.setDepthStencilState(always)
         e.setRenderPipelineState(fallShader)
+        e.setFragmentBytes(&much, length: MemoryLayout<SIMD4<Float>>.stride, index: 1)
         e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
       }
       e.endEncoding()
@@ -562,13 +711,13 @@ final class ValleyRenderer {
     return false
   }
 
-  private func see(_ e: MTLRenderCommandEncoder, _ across: Int, _ down: Int) {
+  private func see(_ e: MTLRenderCommandEncoder, _ across: Int, _ down: Int, from top: Int = 0) {
     e.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(across), height: Double(down), znear: 0, zfar: 1))
-    e.setScissorRect(MTLScissorRect(x: 0, y: 0, width: across, height: down))
+    e.setScissorRect(MTLScissorRect(x: 0, y: top, width: across, height: down - top))
   }
 
   /// The ground, its trees, then the sky behind them.
-  private func scene(_ e: MTLRenderCommandEncoder, _ u: SceneSums.Uniforms, _ offset: Int, eye: SIMD3<Float>, mirrored: Bool) {
+  private func scene(_ e: MTLRenderCommandEncoder, _ u: SceneSums.Uniforms, _ offset: Int, _ shadow: MTLTexture, eye: SIMD3<Float>, mirrored: Bool) {
     e.setVertexBuffer(said, offset: offset, index: 0)
     e.setFragmentBuffer(said, offset: offset, index: 0)
     e.setVertexTexture(heights, index: 3)
@@ -656,18 +805,34 @@ final class ValleyRenderer {
     }
     showPass.colorAttachments[0].texture = nil
     let gate = self.gate
+    let hasMirror = self.hasMirror
     buffer.addCompletedHandler { [weak self] done in
       gate.signal()
       guard let self else { return }
       let spent = done.gpuEndTime - done.gpuStartTime
+      let isLost = done.error != nil
       let code = (done.error as? MTLCommandBufferError)?.code
       self.lock.lock()
-      if done.error == nil { self.took = max(self.took, spent) }
+      if isLost { self.tally.lost += 1 } else {
+        self.took.most = max(self.took.most, spent)
+        if hasMirror { self.took.hasMirror = true }
+        self.tally.add(spent)
+      }
       let first = code == .memoryless && !self.full
       if first { self.full = true }
       self.lock.unlock()
-      // (what it’s drawn on is made again, with memory of its own)
-      if first { DispatchQueue.main.async { self.rest() } }
+      if isLost { DispatchQueue.main.async { self.again(first) } }
     }
+  }
+
+  /// The GPU couldn’t finish a picture, and the shadows or the mirrored world may have been in it: they’re drawn again. `all` makes what it’s drawn on
+  /// again too, with memory of its own.
+  private func again(_ all: Bool) {
+    lit = SIMD4<Int32>(repeating: Int32.min)
+    counted = 0
+    tracedShown = 0
+    kept.forget()
+    if all { rest() }
+    lost()
   }
 }

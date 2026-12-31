@@ -117,4 +117,11 @@ final class ArcTests: XCTestCase {
     XCTAssertTrue(ArcSums.isMoon(2, up: 3.5, down: 0.5))
     XCTAssertTrue(ArcSums.isMoon(23, up: nil, down: nil))
   }
+
+  func testADayInWords() {
+    XCTAssertEqual(SkyWord.day("Dentist", glyph: "rain", high: "9°", low: "3°"), "Dentist, Rain, High 9°, low 3°")
+    XCTAssertEqual(SkyWord.day("", glyph: "sun", high: "9°", low: nil), "Sunny, High 9°")
+    XCTAssertEqual(SkyWord.day("Nothing yet", glyph: nil, high: nil, low: "3°"), "Nothing yet, Low 3°")
+    XCTAssertEqual(SkyWord.day("Nothing yet", glyph: "tornado", high: nil, low: nil), "Nothing yet", "never the name of one it doesn’t know")
+  }
 }

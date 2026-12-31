@@ -107,6 +107,69 @@ final class LakeTests: XCTestCase {
     XCTAssertEqual(held.at(when.addingTimeInterval(60)).todos[1].when, "Today")
   }
 
+  /// A made-up day of just these.
+  private func only(_ lines: [DayAnswer.Line], _ next: [DayAnswer.Line] = []) -> Kept<DayAnswer> {
+    let days = [DayAnswer.Day(date: "2026-12-21", zone: "Europe/London", moments: lines), DayAnswer.Day(date: "2026-12-22", zone: "Europe/London", moments: next)]
+    return Kept(value: DayAnswer(days: days), at: at("2026-12-21T08:00:00Z"), account: "acc_ada")
+  }
+  private func line(_ id: String, _ type: String, _ slot: String, _ title: String, _ when: String? = nil) -> DayAnswer.Line {
+    let item = id.components(separatedBy: CharacterSet(charactersIn: "@#")).first ?? id
+    return DayAnswer.Line(id: id, item: id.hasPrefix("pln_") ? nil : item, type: type, slot: slot, at: when.map(at), until: nil, title: title, past: false)
+  }
+
+  func testTickingTodaysLeavesTomorrows() {
+    let day = only([line("itm_pill", "task", "to-do", "Pill")], [line("itm_pill@2026-12-22", "task", "to-do", "Pill")]), when = at("2026-12-21T12:00:00Z")
+    let held = LakeHeld(account: "acc_ada", day: day, ticks: [Ticked(item: "itm_pill", done: true, at: when, went: true)])
+    XCTAssertEqual(held.at(when).todos.map(\.when), ["Done"])
+    XCTAssertEqual(held.at(when.addingTimeInterval(16 * 60)).todos.map(\.when), ["Tomorrow"])
+    XCTAssertEqual(held.at(when).left, 0)
+  }
+
+  /// It’s still to be done, though its time has gone, and it doesn’t hide what’s to come.
+  func testATodoStaysOnceItsTimeHasGone() throws {
+    let call = line("itm_bank", "task", "timed", "Ring the bank", "2026-12-21T14:00:00Z"), dinner = line("itm_eat", "event", "timed", "Dinner", "2026-12-21T17:00:00Z")
+    func face(_ lines: [DayAnswer.Line], _ time: String) throws -> DayFace { try XCTUnwrap(WidgetWords.face(only(lines), nil, at: at(time))) }
+    let before = try face([call], "2026-12-21T13:59:00Z"), after = try face([call], "2026-12-21T14:00:00Z")
+    XCTAssertEqual([before.title, before.time], ["Ring the bank", "14:00"])
+    XCTAssertEqual([after.title, after.under, after.small], ["Ring the bank", "Was for 14:00", "Was for 14:00"])
+    XCTAssertNil(after.time)
+    XCTAssertEqual(try face([call, dinner], "2026-12-21T14:00:00Z").rows.map(\.title), ["Dinner", "Ring the bank"])
+    XCTAssertEqual(try face([call, dinner], "2026-12-21T14:00:00Z").rows.map(\.time), ["17:00", "14:00"])
+    XCTAssertTrue(LakeHeld(account: "acc_ada", day: only([call])).turns(after: at("2026-12-21T13:00:00Z")).contains(at("2026-12-21T14:00:00Z")))
+  }
+
+  /// A time that’s being voted on isn’t a plan, nor is what’s only been suggested. A part of a trip is, though it’s named the same way.
+  func testOnlyWhatsPlannedIsNext() throws {
+    let votes = ["2026-12-21T12:00:00Z", "2026-12-21T17:00:00Z", "2026-12-21T19:00:00Z"].enumerated().map { line("itm_eat@2026-12-21#\($0)", "event", "timed", "Team dinner?", $1) }
+    let ask = line("itm_eat@2026-12-21", "event", "to-do", "Vote: Team dinner"), offer = line("pln_1", "event", "timed", "Swim", "2026-12-21T11:00:00Z"), chore = line("pln_2", "task", "to-do", "Buy bread")
+    let some = try XCTUnwrap(WidgetWords.face(only(votes + [ask, offer, chore], [offer, line("itm_run", "event", "timed", "Run", "2026-12-22T08:00:00Z")]), nil, at: at("2026-12-21T09:00:00Z")))
+    XCTAssertEqual(some.beads, [])
+    XCTAssertEqual(some.rows.map(\.title), ["Vote: Team dinner"])
+    XCTAssertEqual(try XCTUnwrap(WidgetWords.face(only(votes, [line("pln_3", "event", "timed", "Yoga", "2026-12-22T07:00:00Z"), line("itm_run", "event", "timed", "Run", "2026-12-22T08:00:00Z")]), nil, at: at("2026-12-21T09:00:00Z"))).title, "Run tomorrow")
+    let train = try XCTUnwrap(WidgetWords.face(only([line("trp_1@2026-12-21#a", "trip", "timed", "Train to Penrith", "2026-12-21T10:30:00Z")]), nil, at: at("2026-12-21T09:00:00Z")))
+    XCTAssertEqual([train.title, train.under], ["Train to Penrith", "Free until then"])
+    XCTAssertEqual(train.beads.count, 1)
+  }
+
+  // MARK: Which is brought up
+
+  func testAWidgetMattersMostJustBeforeItsNeeded() throws {
+    let held = LakeHeld(account: "acc_ada", day: try day(), weather: try weather(["cloud", "cloud", "cloud", "rain", "rain", "rain", "cloud", "cloud", "cloud", "cloud"]))
+    func weight(_ what: LakeFor, _ time: String, _ held: LakeHeld) -> Double { held.weight(of: what, held.at(at(time)), at: at(time)) }
+    // (they’ve to leave at ten to two for the ride)
+    XCTAssertEqual(["2026-12-21T12:49:00Z", "2026-12-21T12:50:00Z", "2026-12-21T13:49:00Z", "2026-12-21T13:55:00Z", "2026-12-21T15:00:00Z"].map { weight(.day, $0, held) }, [20, 100, 100, 90, 40])
+    XCTAssertTrue(held.turns(after: at("2026-12-21T08:10:00Z")).contains(at("2026-12-21T12:50:00Z")), "there’s a picture for it to come up with")
+    // Rain at eleven: said two hours before, and less once it’s falling.
+    XCTAssertEqual(["2026-12-21T08:10:00Z", "2026-12-21T09:10:00Z", "2026-12-21T11:10:00Z", "2026-12-21T14:10:00Z"].map { weight(.weather, $0, held) }, [10, 100, 60, 10])
+    XCTAssertEqual(["2026-12-21T12:00:00Z", "2026-12-21T19:00:00Z"].map { weight(.todos, $0, held) }, [40, 60])
+    XCTAssertEqual(weight(.todos, "2026-12-21T12:00:00Z", LakeHeld(account: "acc_ada", day: only([line("itm_a", "event", "timed", "Lunch", "2026-12-21T12:30:00Z")]))), 0)
+    var training = held
+    training.training = Kept(value: try XCTUnwrap(TrainingGiven.read(week())), at: at("2026-12-21T08:00:00Z"), account: "acc_ada")
+    XCTAssertEqual(["2026-12-22T09:00:00Z", "2026-12-23T09:00:00Z"].map { weight(.training, $0, training) }, [10, 80])
+    XCTAssertEqual([LakeFor.training, .ask].map { weight($0, "2026-12-21T09:00:00Z", held) }, [0, 0])
+    XCTAssertEqual([LakeFor.day, .todos, .weather].map { weight($0, "2026-12-21T12:50:00Z", LakeHeld(account: "acc_ada")) }, [0, 0, 0], "nothing to show")
+  }
+
   func testATickTakesTheNewestVersionAndAsksOnce() async throws {
     let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ticks-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -118,7 +181,7 @@ final class LakeTests: XCTestCase {
     var n = 0
     let went = await tick(2) { _ in
       n += 1
-      return n == 1 ? (409, #"{"error":{"code":"changed_elsewhere","message":"It’s been changed.","request":"r","current":5}}"#) : (200, #"{"id":"itm_card","version":6}"#)
+      return n == 1 ? (409, #"{"error":{"code":"changed_elsewhere","message":"It’s been changed.","request":"r","current":5}}"#) : (200, #"{"item":{"id":"itm_card","version":6},"journal":"jrn_1"}"#)
     }
     XCTAssertTrue(went)
     XCTAssertEqual(PretendSite.asked.map { $0.components(separatedBy: " ").prefix(2).joined(separator: " ") }, ["PATCH /v2/items/itm_card", "PATCH /v2/items/itm_card"])

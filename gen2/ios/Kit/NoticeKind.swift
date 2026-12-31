@@ -24,6 +24,14 @@ enum NoticeKind: Equatable {
     }
   }
 
+  /// The set it has on this iPhone. Done and Tomorrow go to InFlite with the widgets’ pass, so somebody without one (a guest, or whoever has
+  /// ended it) is offered only what the phone can do by itself. The rest are done by the page, which needs none.
+  func category(hasPass: Bool) -> String {
+    if case .todo = self, !hasPass { return Self.passless }
+    return category
+  }
+  static let passless = "todo-open"
+
   /// From the `url` and `tag` each notice has, as the services write them: services/core/src/views/alerts.ts, services/chat/src/tell.ts and
   /// services/core/src/weather/notices.ts. Nil for the rest, which only open.
   static func of(url: String?, tag: String?) -> NoticeKind? {

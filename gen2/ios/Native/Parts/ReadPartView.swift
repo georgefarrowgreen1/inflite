@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// The parts a page that’s read off the web’s is made of (app/src/native/reader.ts). Anything typed or chosen is told by the part’s id.
 struct ReadPartView: View {
@@ -255,15 +256,19 @@ private struct InputPartView: View {
         .lineLimit(isLong ? 1...12 : 1...1)
         .keyboardType(keys)
         .textContentType(content)
-        .textInputAutocapitalization(isPlain ? .never : .sentences)
+        .textInputAutocapitalization(capitals)
         .autocorrectionDisabled(isPlain)
         .submitLabel(part.kind == "search" ? .search : .return)
         .onSubmit { enter() }
     }
   }
 
-  private var isPlain: Bool { ["email", "url", "tel", "number"].contains(part.kind) || ["email", "url", "numeric", "decimal"].contains(part.keys ?? "") }
+  /// A key, such as the one that opens their notes: a word put right in it isn’t the key any more, and the keyboard’s to learn nothing of it.
+  private var isKey: Bool { part.plain == true }
+  private var capitals: TextInputAutocapitalization { isKey ? .characters : isPlain ? .never : .sentences }
+  private var isPlain: Bool { isKey || ["email", "url", "tel", "number"].contains(part.kind) || ["email", "url", "numeric", "decimal"].contains(part.keys ?? "") }
   private var keys: UIKeyboardType {
+    if isKey { return .asciiCapable }
     switch part.keys ?? part.kind {
     case "email": return .emailAddress
     case "url": return .URL
@@ -557,16 +562,29 @@ private struct CodePartView: View {
   @State private var copied = 0
   /// (copied here, by the phone itself)
   private var rest: [Act] { (part.acts ?? []).filter { !$0.label.hasPrefix("Cop") } }
+  /// How long something that opens an account, or a part of one, can be pasted.
+  private static let brief: TimeInterval = 10 * 60
+  private var says: String { copied == 0 ? "Copy" : part.brief == true ? "Copied for ten minutes" : "Copied" }
+
+  /// What opens something is gone from what’s copied by itself. (It’s shown only once, so it can still be pasted on a computer of theirs.) Anything else is copied as anything is.
+  private func copy() {
+    guard part.brief == true else {
+      UIPasteboard.general.string = part.text
+      return
+    }
+    let until = Date().addingTimeInterval(Self.brief)
+    UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: part.text]], options: [.expirationDate: until])
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if !part.label.isEmpty { Text(part.label).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.main) }
       Text(part.text).font(.system(.callout, design: .monospaced)).foregroundStyle(Ink.main).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
       Button {
-        UIPasteboard.general.string = part.text
+        copy()
         copied += 1
       } label: {
-        Text(copied > 0 ? "Copied" : "Copy").font(.body.weight(.semibold)).foregroundStyle(Glow.onAccent).frame(maxWidth: .infinity, minHeight: 48).background(Glow.accent, in: Capsule())
+        Text(says).font(.body.weight(.semibold)).foregroundStyle(Glow.onAccent).frame(maxWidth: .infinity, minHeight: 48).background(Glow.accent, in: Capsule())
       }
       .buttonStyle(Pressing())
       .sensoryFeedback(.success, trigger: copied)

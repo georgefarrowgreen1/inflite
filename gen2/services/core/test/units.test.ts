@@ -31,6 +31,6 @@ test('a row of the library, one found, and one in a list', async () => {
 });
 test('the weather: a week’s days, and why', async () => {
   const env = envWith(), c = tester('core', handlers as Handlers<'core', Env>, env), today = dayAt('Europe/London', Date.now());
-  await online((u) => u.pathname === '/v1/forecast' ? meteo('Europe/London', addDays(today, -1), 17, { gust: 72, temp: () => 10 }) : undefined, async () => { const f = await c.ok(us, 'weather.get', { query: {} }); assert.match(f.say, /50°.*45 mph/); assert.equal(f.now.temp, 10); }); await c.settled();
+  await online((u) => u.pathname === '/v1/forecast' ? meteo('Europe/London', addDays(today, -1), 17, { gust: 72, temp: () => 10 }) : undefined, async () => { const f = await c.ok(us, 'weather.get', { query: {} }); assert.match(f.say, /50°.*45 mph/); assert.equal(f.now.temp, 10); assert.deepEqual([f.temp, (await c.ok(ada, 'weather.get', { query: {} })).temp], ['f', 'c'], 'which way to show it, for the widgets'); }); await c.settled();
 });
 test('nothing at all is said in minutes', () => { assert.deepEqual([0, .4, 1, 59.6, 60, 120, 150].map(lengthOf), ['0 min', '0 min', '1 min', '1 hour', '1 hour', '2 hours', '2 h 30 min']); });

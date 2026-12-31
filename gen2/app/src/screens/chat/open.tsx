@@ -10,6 +10,7 @@ import { AddToGroup, ChatsAway } from '../../parts/chats.tsx';
 import { unblock, useBlocked } from '../../parts/chats-here.tsx';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { useNow } from '../../parts/now.ts';
+import { underApp } from '../../parts/under-app.ts';
 import { LOOKS, chatHref, markOf } from '../../parts/talk.ts';
 import { listOf, timeAt } from '../../parts/words.ts';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
@@ -52,9 +53,10 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   useLayoutEffect(() => { if (!at && newest.current && !opening) { newest.current = false; hold.current?.foot(); } });
 
   /* ---- being here, and having read it ---- */
-  const looking = seen.value, last = lines.findLast((l) => !isOut(l));
+  const looking = seen.value, hid = underApp.value, last = lines.findLast((l) => !isOut(l));
   useEffect(() => { if (!looking || chat.over) return; here(id, true); const t = setInterval(() => here(id, true), 45e3); return () => { clearInterval(t); here(id, false); }; }, [id, looking, !chat.over]);
-  useEffect(() => { if (!last || opening || !looking || !foot.at || talk.newer) return; upto.current = last.at; if (chat.unread || chat.again) void read(id, last.at).catch(() => {}); }, [last?.at, opening, looking, foot.at, !talk.newer, chat.unread, chat.again]);
+  // (under the app's own page it's that one they're reading: ../../native/chat.tsx)
+  useEffect(() => { if (!last || opening || !looking || hid || !foot.at || talk.newer) return; upto.current = last.at; if (chat.unread || chat.again) void read(id, last.at).catch(() => {}); }, [last?.at, opening, looking, hid, foot.at, !talk.newer, chat.unread, chat.again]);
   const fresh = base.lines.filter((l) => !l.mine && !l.happened && !l.not && l.at > upto.current).length;
 
   /* ---- what can be done ---- */

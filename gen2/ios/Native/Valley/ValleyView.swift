@@ -30,6 +30,8 @@ struct ValleyView: View {
   let day: Int?
   let height: CGFloat?
   @Environment(\.valleyRests) private var rests
+  @Environment(\.valleyIsUnder) private var isUnder
+  @Environment(\.pageShows) private var shows
 
   init(scene: Scene, hour: Double? = nil, day: Int? = nil, height: CGFloat? = nil) {
     self.scene = scene
@@ -39,7 +41,7 @@ struct ValleyView: View {
   }
 
   var body: some View {
-    ValleyCanvasView(scene: scene, hour: hour, day: day, isStrip: height != nil, rests: rests)
+    ValleyCanvasView(scene: scene, hour: hour, day: day, isStrip: height != nil, rests: rests, isUnder: isUnder, shows: shows)
       .frame(height: height)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
@@ -52,6 +54,8 @@ private struct ValleyCanvasView: UIViewRepresentable {
   let day: Int?
   let isStrip: Bool
   let rests: Bool
+  let isUnder: Bool
+  let shows: Bool
 
   func makeUIView(context: Context) -> ValleyCanvas {
     let view = ValleyCanvas(frame: .zero)
@@ -61,6 +65,8 @@ private struct ValleyCanvasView: UIViewRepresentable {
   func updateUIView(_ view: ValleyCanvas, context: Context) { tell(view) }
   private func tell(_ view: ValleyCanvas) {
     view.rests = rests
+    view.isUnder = isUnder
+    view.shows = shows
     view.take(scene, hour: hour, day: day, isStrip: isStrip)
   }
   static func dismantleUIView(_ view: ValleyCanvas, coordinator: ()) { ValleyStage.shared.leave(view) }
@@ -83,6 +89,16 @@ private struct ValleyCanvasView: UIViewRepresentable {
       ValleyStage.shared.rested(self)
     }
   }
+  /// It rests under a sheet, and can still be seen above it: what falls goes first, so that no drop’s left hanging there.
+  fileprivate var isUnder = false {
+    didSet {
+      guard isUnder, !oldValue, rests else { return }
+      owes = true
+      ValleyStage.shared.rested(self)
+    }
+  }
+  /// Its page is the one that shows. One that’s kept behind another gets a picture it’s owed as it’s come back to.
+  fileprivate var shows = true { didSet { if shows, !oldValue, owes { ValleyStage.shared.rested(self) } } }
   /// It rests without a whole, settled picture of what it shows. It gets that one, and then it rests.
   fileprivate var owes = true
   /// What’s wanted here.
@@ -216,6 +232,10 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   /// It couldn’t be made: the plain sky’s what there is.
   private var failed = false
   private var isAway = false
+  /// They left while something was being got ready, and iOS may have refused it for that.
+  private var hasLeft = false
+  /// Rays are being got ready.
+  private var tracing = false
   private var state = ValleyState()
   private var want = ValleyState()
   private var hasState = false
@@ -238,6 +258,15 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   private var moved = 0.0
   /// Something’s changed that a still picture hasn’t shown yet.
   private var stale = true
+  /// How much of the rain or snow shows. It goes once they’ve been reading over the frost for a moment, or as a sheet comes over, so that no
+  /// drop’s left hanging there.
+  private var fall = 1.0
+  /// When the screen’s turn before this one was, by the screen’s own clock, and how long each was then. 0 if it wasn’t drawing.
+  private var turned = 0.0
+  private var each = 0.0
+  /// How many pictures in a row the GPU’s given up on, and when the last was.
+  private var fails = 0
+  private var failedAt = 0.0
 
   /// How well it’s drawn, the best first: how many times the screen’s own size, whether with rays, and how often at most.
   private struct Look {
@@ -254,27 +283,27 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   ]
   /// Under frost nothing small can be seen, so a plain one is as good.
   private static let frosted = Look(scale: 1, rays: false, rate: 30)
-  /// All of it’s under frost, where it can be seen at all.
+  /// All of it’s under frost, where it can be seen at all. Once nothing’s on its way under there and no finger’s down, it stops.
   var isFrosted = false { didSet { if isFrosted != oldValue { wake() } } }
-  /// Which of those, moving and at rest; when a better one may be tried again; and how many of the best a warm iPhone goes without.
-  private var steps = [0, 0]
-  private var hold = [0.0, 0.0]
+  /// Which of those, moving and at rest, and how many of the best a warm iPhone goes without.
+  private var pace = LakePace()
   private var warm = 0
   private var warmed = 0.0
-  private var frames = 0
-  private var wasResting = false
 
   private override init() {
     super.init()
     let tell = NotificationCenter.default
     tell.addObserver(self, selector: #selector(away), name: UIApplication.didEnterBackgroundNotification, object: nil)
     tell.addObserver(self, selector: #selector(back), name: UIApplication.willEnterForegroundNotification, object: nil)
+    tell.addObserver(self, selector: #selector(fronted), name: UIApplication.didBecomeActiveNotification, object: nil)
+    tell.addObserver(self, selector: #selector(short), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
     tell.addObserver(self, selector: #selector(eased), name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     // (said on a thread of its own)
     tell.addObserver(self, selector: #selector(powered), name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
   }
   @objc private func away() {
     isAway = true
+    if loading || tracing { hasLeft = true }
     for one in canvases { one.canvas?.sheets.drop() }
     link?.isPaused = true
     finger = false
@@ -284,6 +313,20 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     isAway = false
     for held in canvases { held.canvas?.owes = true }
     wake()
+    again()
+  }
+  @objc private func fronted() { again() }
+  /// What couldn’t be got ready while they were somewhere else: iOS refuses the GPU anything then.
+  private func again() {
+    guard !canvases.isEmpty else { return }
+    if renderer == nil { load() } else { trace() }
+  }
+  /// iOS wants some memory back. What the lake’s drawn on is most of what it has, and it’s made again when it’s next drawn. While it’s being drawn
+  /// that’d be at once, so then it’s kept.
+  @objc private func short() {
+    guard link?.isPaused ?? true else { return }
+    for one in canvases { one.canvas?.sheets.drop() }
+    renderer?.rest()
   }
   @objc private func eased() { wake() }
   @objc nonisolated private func powered() { DispatchQueue.main.async { ValleyStage.shared.wake() } }
@@ -379,8 +422,12 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     goal.face = ValleyPlace.shared.hasOwnMoon ? 0 : 1
     goal.camera = SceneSums.lifted(goal.camera, ground: renderer.ground.at(goal.camera.at.x, goal.camera.at.z), level: goal.level)
     _ = SceneSums.step(&its, towards: goal, by: 0, still: true)
+    var shot = self.shot(canvas, Self.resting[step(1)])
+    // (lit from somewhere else, it has shadows of its own)
+    shot.alone = !renderer.isLit(its)
+    if canvas.isUnder, !isStill { shot.fall = 0 }
     canvas.picture.presentsWithTransaction = together
-    if renderer.show(its, shot(canvas, Self.resting[step(1)]), on: canvas.sheets, together: together) {
+    if renderer.show(its, shot, on: canvas.sheets, together: together) {
       canvas.owes = false
       canvas.drew(atOnce: together)
     }
@@ -424,33 +471,69 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   // MARK: - Getting it ready
 
   private func load() {
-    guard renderer == nil, !loading else { return }
+    guard renderer == nil, !loading, !failed, !isAway else { return }
     loading = true
+    hasLeft = UIApplication.shared.applicationState == .background
     DispatchQueue.global(qos: .userInitiated).async {
       let made = try? ValleyRenderer.make()
       DispatchQueue.main.async { ValleyStage.shared.ready(made) }
     }
   }
   private func ready(_ made: ValleyRenderer?) {
-    // (it’s not tried again until the app’s next opened)
+    loading = false
     guard let made else {
+      // (they’d gone somewhere else before it was done: it’s made when they’re back. Otherwise it’s not tried again until the app’s next opened)
+      if isAway || UIApplication.shared.applicationState == .background { return }
+      // (or gone and come straight back, while it was still being made)
+      if hasLeft { return load() }
       failed = true
       link?.isPaused = true
       return
     }
     renderer = made
+    made.lost = { ValleyStage.shared.gone() }
     let first = made.mayTrace ? 0 : made.device.supportsFamily(.apple7) ? 1 : 3
-    steps = [first, first == 0 ? 0 : 1]
+    pace.steps = [first, first == 0 ? 0 : 1]
     lift()
     state = want
     wake()
+    trace()
+  }
+  /// Gets rays ready, where this iPhone has them and they aren’t yet.
+  private func trace() {
+    guard let renderer, renderer.mayTrace, !renderer.canTrace, !tracing, !isAway else { return }
+    tracing = true
+    hasLeft = UIApplication.shared.applicationState == .background
     DispatchQueue.global(qos: .utility).async {
-      let traced = made.trace()
+      let traced = renderer.trace()
       DispatchQueue.main.async {
         traced?()
-        ValleyStage.shared.stale = true
+        ValleyStage.shared.traced(traced != nil)
       }
     }
+  }
+  private func traced(_ isDone: Bool) {
+    tracing = false
+    stale = true
+    // (tried once more if they’d left while it was being got ready, and are back)
+    if !isDone, hasLeft { trace() }
+  }
+  /// The GPU gave up on a picture. It’s drawn again, a few times at most: one that can’t be drawn would never stop.
+  private func gone() {
+    let now = CACurrentMediaTime()
+    fails = now - failedAt > 30 ? 1 : fails + 1
+    failedAt = now
+    guard !isAway, fails <= 3 else { return }
+    for held in canvases { held.canvas?.owes = true }
+    wake()
+  }
+
+  /// How it’s all gone, for Speed’s Copy: a few lines, or none if there’s been no lake.
+  var says: [String] {
+    guard var its = renderer?.tallied else { return [] }
+    its.steps = pace.steps
+    its.warm = warm
+    return its.says
   }
 
   // MARK: - Each time the screen changes
@@ -466,10 +549,13 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     }
     if link?.isPaused == true || last == 0 {
       last = moved
+      turned = 0
       // (hours of water make a clock too coarse to move smoothly)
       if state.clock > 7200 { state.clock = 4 }
     }
     link?.isPaused = false
+    // (it answers at once, however slowly it was going)
+    if rate < 60 { often(60) }
   }
 
   private func often(_ rate: Int) {
@@ -496,6 +582,10 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     }
     if canvas !== aimed { aim(canvas, quick: false) }
     let now = CACurrentMediaTime()
+    let since = turned > 0 ? (link?.timestamp ?? 0) - turned : 0
+    let long = max(each, (link?.targetTimestamp ?? 0) - (link?.timestamp ?? 0))
+    turned = link?.timestamp ?? 0
+    each = (link?.targetTimestamp ?? 0) - turned
     if canvas.rests, now - moved > 6 {
       // (nobody’s seen it in all that time: it’s asked for again when it’s uncovered)
       link?.isPaused = true
@@ -506,7 +596,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
       once(other)
       if !other.owes { return }
     }
-    let dt = min(0.05, max(0, now - last))
+    let dt = min(isFrosted ? 0.13 : 0.05, max(0, now - last))
     // Nothing to draw with, or nobody to see it: it only looks now and then whether that’s changed.
     guard let renderer, canvas.picture.drawableSize.width >= 8, canvas.isSeen else {
       last = now
@@ -540,19 +630,31 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     if going || finger { moved = now }
     let resting = now - moved > 2.5
     let look = isFrosted ? Self.frosted : resting ? Self.resting[step(1)] : Self.moving[step(0)]
-    // (rain at thirty a second is a row of dashes. Water that nobody’s touched for a while goes a little slower, to spare the battery)
     let falls = ValleyRenderer.falls(state)
-    often(isFrosted ? 30 : resting && falls && look.scale >= 1.5 ? 60 : resting && !falls && now - moved > 30 ? 20 : look.rate)
+    // Reading over the frost, or under a sheet: what falls goes, and then nothing’s left that anybody could see move.
+    let clears = canvas.rests && canvas.isUnder
+    fall = LakeSums.fall(fall, goes: clears || isFrosted && resting, by: dt)
+    let isDone = isFrosted && resting && (fall == 0 || !falls)
+    // (rain at thirty a second is a row of dashes. Water that nobody’s touched for a while goes a little slower, to spare the battery)
+    if isFrosted { often(isDone ? 10 : 30) } else { often(resting && falls && look.scale >= 1.5 ? 60 : resting && !falls && now - moved > 30 ? 20 : look.rate) }
     place(canvas)
-    if renderer.show(state, shot(canvas, look), on: canvas.sheets, next: true) {
+    var shot = self.shot(canvas, look)
+    shot.keeps = true
+    shot.fall = fall
+    let isDrawn = renderer.show(state, shot, on: canvas.sheets, next: true)
+    renderer.tell { $0.turned(since: since, each: long, isDrawn: isDrawn, isSeen: !canvas.rests && !(isFrosted && resting)) }
+    if isDrawn {
       stale = false
       canvas.drew(atOnce: false)
-      if !going { canvas.owes = false }
+      if !going, !(clears && falls && fall > 0) { canvas.owes = false }
+      // (unless there’s one that still wants a picture of its own. One on a page kept behind another can’t have it yet, and asks as it’s come back to)
+      let isWanted = canvases.contains { (held: Held) -> Bool in held.canvas.map { $0.owes && $0.isSeen } ?? false }
+      if isDone, !isWanted { link?.isPaused = true }
     }
     if !isFrosted { judge(renderer, resting ? 1 : 0, canvas, now) }
   }
 
-  private func step(_ which: Int) -> Int { min((which == 0 ? Self.moving : Self.resting).count - 1, max(steps[which], warm)) }
+  private func step(_ which: Int) -> Int { min((which == 0 ? Self.moving : Self.resting).count - 1, max(pace.steps[which], warm)) }
 
   /// Whether it’s too much for this iPhone, or could be better: by how long the GPU takes, and how warm it’s got.
   private func judge(_ renderer: ValleyRenderer, _ which: Int, _ canvas: ValleyCanvas, _ now: Double) {
@@ -566,27 +668,10 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
       warm -= 1
       warmed = now
     }
-    // (the first few after a change are the last way’s)
-    if (which == 1) != wasResting {
-      wasResting = which == 1
-      frames = 0
-    }
-    frames += 1
-    if frames == 4 { _ = renderer.cost() }
-    guard frames >= 16 else { return }
-    frames = 0
-    let cost = renderer.cost()
-    guard cost > 0 else { return }
     let most = min(rate, canvas.window?.screen.maximumFramesPerSecond ?? 60)
     let room = 0.85 / Double(max(24, most))
     let count = (which == 0 ? Self.moving : Self.resting).count
-    if cost > room, steps[which] < count - 1 {
-      steps[which] += 1
-      hold[which] = now + 20
-    } else if cost < room * 0.4, steps[which] > (renderer.canTrace ? 0 : 1), now > hold[which] {
-      steps[which] -= 1
-      hold[which] = now + 20
-    }
+    pace.drew(resting: which == 1, now: now, room: room, best: renderer.canTrace ? 0 : 1, last: count - 1) { renderer.cost() }
   }
 
   /// Says where the climb’s two ends are.

@@ -44,7 +44,7 @@ private struct WeekRow: View {
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(isOn && day.name != "Today" ? "\(day.name), today" : day.name)
-    .accessibilityValue([day.says, day.high.map { "High \($0)" }].compactMap { $0 }.joined(separator: ", "))
+    .accessibilityValue(SkyWord.day(day.says, glyph: day.glyph, high: day.high, low: day.low))
     .accessibilityAddTraits(.isButton)
   }
 

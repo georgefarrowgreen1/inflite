@@ -24,6 +24,40 @@ final class SiriTests: XCTestCase {
     XCTAssertEqual(SiriWords.today(day, at: at("2026-12-23T09:00:00Z")), SiriWords.nothing, "a day that isn’t known is never said to be free")
   }
 
+  /// What’s been ticked on a widget since InFlite was asked isn’t read out as still to do, and what’s late is still to do and no longer at a time.
+  func testItKnowsWhatsBeenDone() {
+    let day = kept([("2026-12-21", [line("a", "task", "timed", "Ring the bank", "2026-12-21T14:00:00Z"), line("b", "task", "to-do", "Buy bread"), line("c@2026-12-21#1", "event", "timed", "Dinner?", "2026-12-21T19:00:00Z")])]), now = at("2026-12-21T15:00:00Z")
+    XCTAssertEqual(SiriWords.today(day, at: now), "Two things left today. Ring the bank to do and Buy bread to do.")
+    XCTAssertEqual(SiriWords.today(WidgetWords.ticked(day, [Ticked(item: "b", done: true, at: at("2026-12-21T14:30:00Z"), went: true)]), at: now), "One thing left today. Ring the bank to do.")
+  }
+
+  /// One that InFlite never answered for goes under the same key when it’s said again, so there’s only the one.
+  func testSayingItAgainAddsItOnce() {
+    let now = at("2026-12-21T09:00:00Z"), mark = { (s: String) in String(s.reversed()) }
+    func key(_ title: String, _ who: String, _ last: SiriTry?, _ after: TimeInterval) -> String { SiriTry.key(title, for: who, after: last, now: now.addingTimeInterval(after), mark: mark) }
+    let first = key("Buy bread", "acc_ada", nil, 0), last = SiriTry(account: "acc_ada", key: first, mark: mark(first + "Buy bread"), at: now)
+    XCTAssertTrue(first.hasPrefix("siri-"))
+    XCTAssertEqual(key("Buy bread", "acc_ada", last, 60), first)
+    for (title, who, after) in [("Buy milk", "acc_ada", 60), ("Buy bread", "acc_tom", 60), ("Buy bread", "acc_ada", 601), ("Buy bread", "acc_ada", -5)] as [(String, String, TimeInterval)] { XCTAssertNotEqual(key(title, who, last, after), first, "\(title), \(who), \(after)") }
+  }
+
+  /// It’s kept with what the widgets have: for whoever’s here, for ten minutes, and gone as they sign out.
+  func testWhatWasTriedGoesWithThem() {
+    let shelf = Shelf(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)), vault = MemoryVault(), now = at("2026-12-21T09:00:00Z")
+    defer { shelf.clear() }
+    let tried = SiriTry(account: "acc_ada", key: "siri-1", mark: "m", at: now)
+    tried.keep(on: shelf, vault: vault)
+    XCTAssertNil(SiriTry.last(on: shelf, now: now), "nobody’s here")
+    vault.keep(Pass(account: "acc_ada", id: "tok_1", token: "if2_ada", expires: now.addingTimeInterval(86_400)))
+    tried.keep(on: shelf, vault: vault)
+    XCTAssertEqual(SiriTry.last(on: shelf, now: now.addingTimeInterval(60)), tried)
+    XCTAssertNil(SiriTry.last(on: shelf, now: now.addingTimeInterval(600)))
+    XCTAssertNil(SiriTry.last(on: shelf, now: now), "it went once it was of no more use")
+    tried.keep(on: shelf, vault: vault)
+    Here.signOut(vault: vault, shelf: shelf)
+    XCTAssertNil(SiriTry.last(on: shelf, now: now))
+  }
+
   func testAnEmptyDaySaysWhatsNext() {
     XCTAssertEqual(SiriWords.today(kept([("2026-12-21", []), ("2026-12-22", [line("f", "event", "timed", "Dentist", "2026-12-22T09:15:00Z")])]), at: at("2026-12-21T20:00:00Z")), "Nothing else today. Next is Dentist, tomorrow at 9:15.")
     XCTAssertEqual(SiriWords.today(kept([("2026-12-21", [])]), at: at("2026-12-21T20:00:00Z")), "Nothing else today.")

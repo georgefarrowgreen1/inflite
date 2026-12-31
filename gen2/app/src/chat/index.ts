@@ -199,6 +199,8 @@ export const read = (chat: string, upto: number): Promise<void> => keeps((h) => 
 export const here = (chat: string, open: boolean, typing?: boolean): void => { at.peek()?.wire.here(chat, open, typing); told?.here(chat, open, typing !== undefined); };
 /** What's being written, as it's written. The words are on their other devices too; files stay on this one. */
 export const draft = (chat: string, what: Draft): Promise<void> => keeps((h) => h.kept.write(chat, what));
+/** What's kept of it is read again. For what's written in the app's own box, so that the web's, under it, has the same. */
+export const redraft = (chat: string): void => { at.peek()?.shown.redraft(chat); };
 export const setChat = (chat: string, { quiet, ...to }: Omit<Having, 'quiet'> & { /** until then */ quiet?: number | 'always' | null }): Promise<void> => keeps((h) => h.send.mine(chat, { ...to, ...(quiet === undefined ? {} : { quiet: typeof quiet === 'number' ? day(quiet) : quiet }) }));
 export const fade = (chat: string, days: 1 | 7 | 30 | null): Promise<void> => does((h) => h.fade(chat, days));
 /** Read it while drawing: it's nobody at all for a moment, and then who it is, and it follows them. */

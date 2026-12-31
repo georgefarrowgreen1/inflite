@@ -58,7 +58,7 @@ ios/
     Hearing.swift               A  hold the orb and talk
     Eye.swift                   A  a picture for Ask, and the words on it
     ConnectSheet.swift          A  signing in to another service
-    Downloads.swift             A  saving and showing a file
+    Downloads.swift             A  saving and showing a file, and saying that a slow one’s coming
     AppNotices.swift            A  permission, the device’s address and keys, and what’s pressed on one
     NoticeActs.swift            A  what’s pressed that waits for the page (pure, tested)
     OfflineScreen.swift         A  a first opening with no connection
@@ -210,7 +210,7 @@ Native code never reads the page’s cookie. It has a **pass**: a personal token
 | `GET /v2/day?from&to` | `day:read` | Today and To-dos. It brings the day’s own weather, so neither asks for that |
 | `GET /v2/weather` | `weather:read` | The weather widget |
 | `POST /v2/items` | `items:write` | A task from the share sheet |
-| `PATCH /v2/items/{id}` | `items:write` | A tick on a widget, and Done and Tomorrow on a notification. Only `done`, or `due` and `alert`, are ever sent |
+| `PATCH /v2/items/{id}` | `items:write` | A tick on a widget, and Done and Tomorrow on a notification. Only `done`, or `due` and `alert`, are ever sent. The answer has the to-do’s new `version`, and nothing else of it that the pass can’t read |
 | `POST /v2/files`, `PUT /v2/files/{id}/parts/{n}`, `POST /v2/files/{id}/finish` | `items:write` | A picture or file from the share sheet |
 
 Every `POST`, `PUT` and `PATCH` carries an `Idempotency-Key` that’s the same each time the same thing is tried.
@@ -241,9 +241,9 @@ The keychain outlives a deleted app, so on the first opening after an install it
 
 Also: swipe back works; the page fills the screen and `contentInsetAdjustmentBehavior` is `.never`, as the page already leaves room for the notch; the page’s `alert`, `confirm` and `prompt` are shown; the camera and microphone are allowed only for the site’s own host, and iOS still asks; the page is loaded again if iOS ends its process; Safari’s inspector works in staging only.
 
-**Storage.** iOS clears a website’s storage after seven days without a visit only in Safari and its like. In the app the page’s database, its cache and its sealed keys live in the app’s own container, and go only when the app is deleted. The page still asks for persistent storage, and works if refused. iOS can remove caches when a phone is very full, so the server stays the true copy.
+**Storage.** iOS clears a website’s storage after seven days without a visit only in Safari and its like. In the app the page’s database, its cache and its sealed keys live in the app’s own container, and go only when the app is deleted. They’re left out of copies to iCloud or a computer (`Web.keepHere`), as the app’s own files are: a phone set up from a copy signs in again, and anything the old one hadn’t sent yet isn’t on it. The page still asks for persistent storage, and works if refused. iOS can remove caches when a phone is very full, so the server stays the true copy.
 
-**Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. The native offline screen is only for a first opening with nothing kept: “No connection”, “InFlite needs a connection the first time it’s opened.”, and “Try again”.
+**Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. The native offline screen is only for when there’s nothing kept, as at a first opening: “No connection”, “InFlite needs a connection to open here. It’ll open by itself when there is one.”, and “Try again”. It’s tried again when the phone says the connection’s back, and after 5, 10, 20 and then every 60 seconds.
 
 **Links.** A universal link, a widget’s link, or a notification gives an address. `AppLink.page(for:)` turns it into a page of the site, or nothing. When the page is up it’s sent `go`; otherwise the address is what’s loaded. Never opened this way: `/v2`, `/oauth`, `/mcp`, `/apps`, `/api`, `/gen1`, `/frame`, `/assets`, `/hive`, `/.well-known`, and anything that names a file.
 
@@ -278,7 +278,7 @@ export interface Hello {
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
-  /** shared things not sent yet */ waiting: number;
+  /** shared things not sent yet */ waiting: number; /** those InFlite wouldn’t take, left out when there are none */ refused?: number;
   /** there’s a widget of their training on the phone, so it wants the week. Left out when there isn’t */ training?: true;
 }
 /** Something shared as words or a link, for the page to seal and keep. */
@@ -324,6 +324,7 @@ export interface RideNow {
   /** which of steps */ step?: number; /** readings so far */ rows: number;
   /** when the phone stopped the app, which is why it’s paused */ cut?: number;
   /** readings there’s no room for: held, and tried again */ unkept?: number;
+  /** paused, and nothing’s listened for until it’s carried on: it has been hours, or the app has been closed since */ rests?: true;
 }
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
@@ -365,7 +366,7 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
 | `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `near` is for the ride page (`can.native` 6), each second it’s open: it answers at once, looks for and joins what they’ve used before with nothing pressed, looks again for one that’s dropped out, and never brings up iOS’s question (`bluetooth: 'ask'`). What’s near and isn’t theirs is only offered. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
 | `widgets.keep` | `{ account, training }`: the week for the widget of it (`app/src/native/training.ts`), or null for none. `account` must be whoever `hello` last named, or `refused`. `start` and `page` must be InFlite’s own pages. Only when `hello.training` says there’s such a widget, as the page opens or is come back to, and every ten minutes at most |
-| `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most |
+| `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most, and again once something has been removed |
 | `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |
 | `acts.done` | `{ ids }`, one to twenty: done, or no longer there to do |
 
@@ -454,8 +455,10 @@ One lake is behind all of them: Weather has its sky, Today its peaks and To-dos 
 | `ask` | Ask and add | small, medium | Opens Ask, a new event, to-do or note, or recording. It asks for nothing |
 
 - **A `kind` is never changed**: it’s how a widget that’s already on somebody’s phone is known.
-- **One timeline** (`LakeProvider`). There’s an entry as each plan begins and ends, when it’s time to set off, on the hour, at sunrise, sunset and midnight, as the light changes, and once a tick’s been seen: 48 at most, a day ahead.
+- **One timeline** (`LakeProvider`). There’s an entry as each plan begins and ends, when it’s time to set off and an hour before, on the hour, at sunrise, sunset and midnight, as the light changes, and once a tick’s been seen: 48 at most, a day ahead.
 - **Asking.** `GET /v2/day` for a week, or `GET /v2/weather`. Whichever widget’s first asks for them all: the answer’s used by the rest for half an hour, unless something’s been changed on this phone (`Shelf.stir`, as the app goes to the background and as what’s shared is sent). iOS decides when.
+- **In a Smart Stack** each entry says how much it matters (`LakeHeld.weight`): Today in the hour before they’ve to go, Weather with rain on its way, To-dos in the evening, Training on a day with a session still to do.
+- **Temperatures** are as they’ve chosen in InFlite, which says so with each answer (`temp`). The phone’s own setting is only used if it doesn’t.
 - **Training** isn’t asked for: the pass can’t read it, and a stolen one shouldn’t. The page gives the app the week (`widgets.keep`).
 - **Ticking.** `TickIntent` sends `done` with the version the day gave, and once more with the newest if it’s been changed since. iOS shows it at once. What went stays crossed off for fifteen minutes; what didn’t is unticked, and says “Didn’t go” for a minute. The phone has to be unlocked.
 - The last answer is kept in the App Group and shown when there’s no connection, with “From 9:40” once it’s over three hours old. No home set: “Choose a place in Weather”. No pass: “Open InFlite to finish setting up”.
@@ -475,6 +478,7 @@ The extension takes text, one web link, pictures and files: up to 10 at once. It
 - **Text and links to Library** become a sealed note, and only the page can seal. They wait on the phone and the page keeps them the next time InFlite opens. The sheet says so: “Saved on this iPhone. It’ll be in Library when you next open InFlite.”
 - Everything goes to the person’s own space.
 - With no connection it waits, and goes when the app next opens or wakes. It says so.
+- **What InFlite won’t take** (no room left, a file the phone can’t read any more) is kept and not sent again by itself. The app says which it was and why, with Try again and Remove (`App/RefusedShares.swift`), and tries it once more each time it’s opened afresh. “This iPhone” in Settings counts them apart from those waiting.
 - Not signed in: “Sign in to InFlite first.” Nothing is kept.
 - **A FIT, GPX or TCX of something they’ve done** goes to **Fitness**, which is offered first when every file shared is one, each at most 25 MB. Its first bytes say what it is (`Training.of`). It waits on the phone, and the page takes it when InFlite next opens (`files.take`) and hands it on as it does any ride, since only the page knows what’s there already. The pass can’t write training, so nothing here sends it. A route goes to Library, and the sheet says it can be kept as a route from there.
 
@@ -488,13 +492,13 @@ Fitness’s recorder is a screen of the page’s, and works in any browser with 
 
 - **Kept first.** A ride is two files in the app’s own Application Support, `Rides/<id>.rows` and `Rides/<id>.json`, protected until the phone’s first unlocked and left out of backups. Each reading is written as it comes, and pushed to the disk every five, at every mark, and at once with a battery under a tenth. Whatever can’t be written is held and tried again (`unkept`). The app deletes nothing until `ride.done`, or `out`.
 - **What it comes to** is worked out from those readings by the page’s own rules (`gpsStep`), so live, read back, and in the page are the same. `Fixtures/ride.json` holds both ends to it. A run faster than 12 metres a second, or a walk faster than 4, is a mistake of the satellites’. Climbing counts from 3 metres by the barometer and 10 without, and never between the two. When a mark and a reading are at the same millisecond, `start` and `resume` come before it and the rest after.
-- **Where it is.** Best accuracy, never paused by iOS, with the blue mark that says location’s in use. Less exact while they’re paused, but not off: iOS would put the app to sleep, and nobody could carry on from the lock screen. The barometer says how far up or down, from the height the satellites first gave.
+- **Where it is.** Best accuracy, never paused by iOS, with the blue mark that says location’s in use. Less exact while they’re paused, but not off: iOS would put the app to sleep, and nobody could carry on from the lock screen. After three hours paused all of it is let go of, location, sensors and barometer: the ride stays paused just as it is, the lock screen says to open InFlite, the page says that they’re off (`rests`), and one notification says so too where they have InFlite’s on. Carrying on turns it all back on. It’s never finished or thrown away by itself. The barometer says how far up or down, from the height the satellites first gave.
 - **No signal** for twelve seconds is a `gap`: time goes on, sensors go on being kept, and nothing joins the two sides of it.
 - **If iOS stops the app**, or the battery goes, the ride is found at the next opening, paused where its readings end (`cut`), and they choose: carry on or finish.
 - **The lock screen** is a Live Activity: time (which counts by itself), distance, one more, the part of a workout that’s on, and Pause. Carry on and Finish show once it’s paused, so that it’s never finished by one touch in a pocket, and a late one after they’ve carried on does nothing. If nothing’s been heard for two and a half minutes it says that recording stopped. iOS ends one after eight hours; the ride goes on, and it’s shown again when the app is next opened.
 - **Aloud** the app says what the page gave it words for, over whatever’s playing, which is quieter meanwhile. The page doesn’t speak as well.
 - **Following a route**: the page’s own rules, in `RideFollow`, held to `Fixtures/follow.json`. Only leaving it and coming back are said: turns are the page’s.
-- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them.
+- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them. A ride indoors is recorded by the page and not the app, which asks `near` each second for what they say (`parts/ride/app-sensors.ts`).
 
 ### An indoor trainer, and a TV
 
@@ -527,7 +531,8 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 - **How it chooses its words.** The likeliest each time, so the same question has the same answer. `loose` is freer, for writing something new.
 - **A picture** goes to the model where it can see one (iOS 27, on the phones whose model does). Anywhere else the words that were read from it, which the page puts in `text`, are all there is. It’s the same where it won’t take the picture: too long with it, or it won’t look at what’s in it. It’s asked again without, and what it had looked up by then isn’t looked up twice.
 - **`can.mind`** is the model on this phone. `large` is iOS 27’s advanced one; anything else is `small`. `room` is in tokens, for the instructions, the look-ups, what they found, the question and the answer together, and is 4,096 where iOS doesn’t say.
-- **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next.
+- **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next. Before there’s been one, `mind.ready` says what most will be told and given.
+- **One conversation.** With `talk` the app keeps the session after it answers (`held`). The next question goes on in it (`on`) where the page says `more`, it’s the same conversation, and it’s told and given exactly the same: what’s been looked up needn’t be read again. The page is the one that says whether it still holds: the same day, nothing changed, nothing about their body in it, and room left (`going-on.ts`). If the app hasn’t got it any more, or it turns out too long, it begins afresh with `text`, which says what was said. Only one is kept, for ten minutes at most, and it goes with the page and on signing out.
 
 ### Talking to it
 
@@ -535,9 +540,9 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 
 - **Only on the phone.** From iOS 26 it’s Apple’s `SpeechAnalyzer`, which has no other way. Before that, or for a language it hasn’t got, it’s `SFSpeechRecognizer` told to stay on the phone, and not at all where it can’t. The sound’s never kept.
 - **Their language**, or else British English. iOS fetches what it needs the first time Ask’s opened.
-- **What it’s told to listen for** is the names of their people, routes and trips, as `finds.keep` gave them: in memory only, and gone when they sign out.
+- **What it’s told to listen for** is the names of their people, routes and trips, as `finds.keep` gave them: in memory only, and gone when they sign out. The better of iOS 26’s two ways takes no notice of that, so what it heard is looked at once it won’t change (`HearSums.chosen`, `mended`): another way it may have been heard that has one of their names, and then a name that’s nearly one of theirs, put as it’s spelt in InFlite. An ordinary word never is, nor what could be either of two.
 - **The microphone** is on only while they hold it. Music stops for it and goes on after. A call, another app or a locked phone stops it, and nothing’s asked. Two minutes at most.
-- **`asked`** goes to the page once they’ve let go, with everything they said, 2,000 characters at most. Nothing heard is nothing sent, and they’re told so. Words can be seconds behind, so letting go always waits for them, four seconds at most; only sliding away, pressing elsewhere or the phone taking the finger forgets them.
+- **`asked`** goes to the page once they’ve let go, with everything they said, 2,000 characters at most. If the page was loading again meanwhile it waits for it, a minute at most, and then they’re told. Nothing heard is nothing sent, and they’re told so. Words can be seconds behind, so letting go always waits for them, four seconds at most; only sliding away, pressing elsewhere or the phone taking the finger forgets them.
 - **A ride that’s being recorded** says its kilometres aloud, and holds them until they’ve finished talking (`RideHeld`).
 
 ### Showing it something
@@ -545,7 +550,7 @@ Whenever it can’t answer, Ask does what it does without one. Nothing in InFlit
 `Eye.swift`: the camera, or one from their photos, which iOS lets them choose without InFlite seeing the rest.
 
 - **The page is found** as it’s held (Vision, ten times a second) and marked at its corners. The picture’s straightened to it, or cut to what was on the screen if there wasn’t one, and is 1,600 pixels at the longest.
-- **The words** on it are read in the order somebody would: a column and then the next, but a price beside what it’s for.
+- **The words** on it are read in the order somebody would: a column and then the next, but a price beside what it’s for. From iOS 26 (`RecognizeDocumentsRequest`) a table has a row to a line with bars between, a list has one thing to a line, and what a square code says comes last. It’s only ever shown: nothing’s opened.
 - **It’s held in memory only**, the last twelve, under the key the page is given (`eye:…`), and the app’s own pages can draw it by that key. Nothing’s written to the phone or sent anywhere, and all of them go on signing out.
 
 ### Notifications
@@ -560,7 +565,7 @@ Web notifications don’t work in an app’s web view, so without this the app w
 
 | What it’s about | Its buttons | How |
 | --- | --- | --- |
-| A to-do that’s due | Done, In an hour, Tomorrow | With the pass, as a widget’s tick; “In an hour” is this phone’s own. If it didn’t go, the notification comes back and says so |
+| A to-do that’s due | Done, In an hour, Tomorrow | With the pass, as a widget’s tick; “In an hour” is this phone’s own, and all there is without a pass. It isn’t said again if it’s been done by then, as far as the app knew when it was last open. If it didn’t go, the notification comes back and says so |
 | A chat | Reply, Mark as read | Only the page has the keys to chat. So Reply opens the chat with the cursor in its box (`?write=1`), and nothing’s ever sent from the notification. Read waits for the page (`acts.take`) |
 | Someone who asks to chat | Yes, Not now | The page’s, signed in as it is. Yes opens the app |
 | A weather warning | See it | Opens it |
@@ -693,9 +698,10 @@ enum HealthDays {
 struct SharedThing: Codable, Identifiable { let id: UUID; let account: String; let at: Date; /* … */ }
 enum Sharing {
   static func waiting(shelf: Shelf = Shelf()) -> Int                // A: hello.waiting
+  static func refused(shelf: Shelf = Shelf()) -> Int                // A: hello.refused
   static func toSeal(shelf: Shelf = Shelf()) -> [ToSeal]            // A: shares.take
   static func sealed(_ ids: [UUID], shelf: Shelf = Shelf())         // A: shares.done
-  static func sendWaiting(api: Api = Api(), shelf: Shelf = Shelf()) async   // A: on opening and on waking
+  static func sendWaiting(again: Bool = false, api: Api = Api(), shelf: Shelf = Shelf()) async -> [SharedThing]   // A: on opening and on waking. Those it’s just been refused
 }
 struct ToSeal: Codable, Equatable { let id: UUID; let at: Date; let title: String; let text: String?; let link: String? }
 

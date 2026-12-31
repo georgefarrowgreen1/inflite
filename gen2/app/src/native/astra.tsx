@@ -1,7 +1,7 @@
 // Astra, for the app to draw. /astra asks for what the web's own page does (../screens/astra/home.tsx) and does the same things with it, and joins their trainer and strap by the
 // app. /astra/ride is the web's own screen, as the ride's drawn there, but for while that's on the TV: then the app has the ride's controls, from the ride itself (going.ts).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { frame, refused, type Command, type Frame } from '@inflite/astra/rules/pair.js';
 import { journeyStages } from '@inflite/astra/rules/book.js';
 import { canDraw, say as pass } from '@inflite/ui';
@@ -20,7 +20,7 @@ import { filesHere, own, saveAsItIs, seenMoved, throwAway, useHere } from '../sc
 import { STARTERS, TOURS, nameOf, passed, rideOn, soonOf, useRiding, whereOf } from '../screens/astra/home.tsx';
 import { laps, type PhoneSide } from '../screens/astra/phone-say.ts';
 import { ONLY_HERE, useWaiting, waitsSaid } from '../screens/astra/waits.ts';
-import { TRACE, WORLD, frontPaper, ridePaper, wayAsked, wayId, type Door, type Front, type Kit } from './astra-paper.ts';
+import { TRACE, WORLD, asHeard, frontPaper, hearing, ridePaper, wayAsked, wayId, type Door, type Front, type HeardOf, type Kit } from './astra-paper.ts';
 import { whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Row } from './paper.ts';
@@ -65,15 +65,18 @@ function Riding({ say }: Pick<MakerProps, 'say'>) {
 }
 
 /* ---- what they ride with ---- */
-const theirs = signal<Kit['theirs']>({});
+const theirs = signal<Kit['theirs']>({}), heard = signal<HeardOf | null>(null);
+/** All that's said of it is heard here, as what's drawn may miss what comes between. */
+effect(() => { const now = trainer.value, id = theirs.value.trainer?.id; heard.value = hearing(heard.peek(), now, id); });
 function useKit(shows: boolean): { kit: Kit | null; does: Does } {
   const can = !!hello.value?.can.trainer, who = me.value?.account, [look, set] = useState<Kit['looking']>(null), [busy, join] = useState<string | null>(null), [n, again] = useState(0), role = look?.role, open = shows && can ? role : undefined;
   const mine = async () => (await own(who!)).mine, know = async () => { theirs.value = await joinedOf(await mine()); return theirs.value; };
-  useEffect(() => { theirs.value = {}; if (!can || !who || !shows) return; let on = true; void (async () => {
+  useEffect(() => { theirs.value = {}; if (!can || !who || !shows) return; let on = true, is = false; void (async () => {
     tv.value = await ask('tv', { on: tv.peek().on }).catch(() => tv.peek());
     // (only for someone who's chosen one: asking the app where it is asks them about Bluetooth, the first time)
-    const it = await know(); for (let i = 0; on && i < 3 && (it.trainer || it.heart); i++) { const now = trainer.value = await ask('trainer', { how: 'find' }); if (!it.trainer || now.found.some((f) => f.id === it.trainer!.id && f.state !== 'away')) break; }
-  })().catch(() => {}); return () => { on = false; }; }, [can, who, shows]);
+    const it = await know(); for (let i = 0; on && i < 3 && (it.trainer || it.heart); i++) { const now = trainer.value = await ask('trainer', { how: 'find' }); if (!it.trainer || now.found.some((f) => f.id === it.trainer!.id && f.state !== 'away')) { is = true; break; } }
+    if (on && !is) heard.value = null;
+  })().catch(() => { if (on) heard.value = null; }); return () => { on = false; }; }, [can, who, shows]);
   useEffect(() => { if (!open) return; let on = true; void (async () => { while (on) { let found; try { found = await near(open); } catch (e) { if (on) set({ role: open, found: [], error: failed(e).message }); return; } if (!on) return; set({ role: open, found }); await new Promise((ok) => setTimeout(ok, 300)); } })(); return () => { on = false; }; }, [open, n]);
   if (!can || !who) return { kit: null, does: {} };
   const use = (r: Role, one: Joined) => async () => {
@@ -85,7 +88,7 @@ function useKit(shows: boolean): { kit: Kit | null; does: Does } {
   const does: Does = { 'look:trainer': () => set(role === 'trainer' ? null : { role: 'trainer', found: [] }), 'look:heart': () => set(role === 'heart' ? null : { role: 'heart', found: [] }), 'look:again': () => { if (role) set({ role, found: [] }); again(n + 1); }, tv: (v) => { wanted.value = v === 'on'; } };
   for (const s of look?.found ?? []) does[`use:${s.id}`] = use(look!.role, { id: s.id, name: s.name });
   for (const r of ['trainer', 'heart'] as const) { const id = theirs.value[r]?.id; if (id) does[`forget:${r}:${id}`] = () => tried(async () => { await plainly(forget(await mine(), r, id)); await know(); }); }
-  return { does, kit: { theirs: theirs.value, now: trainer.value, looking: look, busy, tv: { here: tv.value.here, wanted: wanted.value } } };
+  return { does, kit: { theirs: theirs.value, now: asHeard(trainer.value, heard.value), looking: look, busy, tv: { here: tv.value.here, wanted: wanted.value } } };
 }
 
 /* ---- the front page ---- */

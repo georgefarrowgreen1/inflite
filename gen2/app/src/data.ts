@@ -84,8 +84,8 @@ async function emptied() {
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
   for (const n of all) if (!held(n)) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
-  // (and the samples of rides they've looked at)
-  void load.quietly(() => import('./parts/fit/kept.ts')).then((m) => m.forgetTraces()).catch(() => {});
+  // (and the rides and maps they've looked at)
+  void load.quietly(() => import('./parts/looked-at.ts')).then((m) => m.forgetLookedAt()).catch(() => {});
 }
 
 /* ---- files on this device, in a database of their own (parts/files-db.ts) ---- */

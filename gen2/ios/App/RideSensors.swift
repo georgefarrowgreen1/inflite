@@ -35,6 +35,8 @@ import Foundation
   /// Until when it’s looking round for the ride page, and when that last asked.
   private var seeking: ContinuousClock.Instant?
   private var watched: ContinuousClock.Instant?
+  /// It stops looking for one that dropped out, with nobody there to ask.
+  private var ends: Task<Void, Never>?
   private var changes = 0
   private var isResting = false
   private let start = ContinuousClock.now
@@ -134,6 +136,8 @@ import Foundation
     asking = nil
     until = nil
     seeking = nil
+    ends?.cancel()
+    ends = nil
     central?.stopScan()
     Array(held.keys).forEach(leave)
   }
@@ -288,6 +292,11 @@ extension RideSensors: CBCentralManagerDelegate, CBPeripheralDelegate {
     MainActor.assumeIsolated {
       changes += 1
       one.discoverServices(RideService.allCases.map { CBUUID(string: $0.rawValue) })
+      // (all of theirs are back, and nobody’s choosing another: that’s all it was looking for)
+      if until == nil, seeking != nil, wanted.allSatisfy({ held[$0]?.state == .connected }) {
+        seeking = nil
+        central.stopScan()
+      }
     }
   }
 
@@ -305,6 +314,12 @@ extension RideSensors: CBCentralManagerDelegate, CBPeripheralDelegate {
       if riding != nil || asking != nil {
         seeking = ContinuousClock.now + .seconds(Self.lost)
         look()
+        // (with the phone locked nothing else asks, so it’s looked at again once that’s over)
+        ends?.cancel()
+        ends = Task { @MainActor [weak self] in
+          try? await Task.sleep(for: .seconds(Self.lost + 1))
+          if !Task.isCancelled { self?.look() }
+        }
       }
     }
   }

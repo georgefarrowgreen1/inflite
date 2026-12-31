@@ -44,6 +44,8 @@ struct SharedThing: Codable, Equatable, Identifiable {
   var files: [SharedFile]
   /// Its words are safely with the page.
   var sealed = false
+  /// InFlite wouldn’t take it, and why. It’s kept, as making room can put that right, and they say whether it’s tried again or goes.
+  var refused: String?
 
   /// Words and links for Library are sealed, and only the page can do that.
   var toSeal: Bool { place == .library && !sealed && (text != nil || link != nil) }
@@ -83,8 +85,9 @@ enum Sharing {
 
   // MARK: What the app asks
 
-  /// Everything not in InFlite yet.
-  static func waiting(shelf: Shelf = Shelf()) -> Int { things(shelf: shelf).count }
+  /// Everything that’s on its way in: not what InFlite wouldn’t take, unless some of it is still for the page.
+  static func waiting(shelf: Shelf = Shelf()) -> Int { things(shelf: shelf).filter { $0.refused == nil || $0.toSeal }.count }
+  static func refused(shelf: Shelf = Shelf()) -> Int { things(shelf: shelf).filter { $0.refused != nil }.count }
 
   static func toSeal(shelf: Shelf = Shelf()) -> [ToSeal] {
     things(shelf: shelf).filter(\.toSeal).prefix(20).map { ToSeal(id: $0.id, at: $0.at, title: $0.title, text: $0.text == $0.title ? nil : $0.text, link: $0.link) }

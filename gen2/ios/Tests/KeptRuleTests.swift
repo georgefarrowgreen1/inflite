@@ -19,4 +19,10 @@ final class KeptRuleTests: XCTestCase {
     let late = KeptPage(account: "p_maya", at: at(4, 23, 58), paper: Data())
     XCTAssertFalse(late.isGood(for: "p_maya", now: at(5, 0, 1), calendar: calendar), "that was yesterday")
   }
+
+  func testOneThatIsComeBackToGoesByTheSameRule() {
+    XCTAssertTrue(KeptPage.isFresh(at(4, 9), now: at(4, 20), calendar: calendar))
+    XCTAssertFalse(KeptPage.isFresh(at(4, 22), now: at(5, 7), calendar: calendar), "left in the evening, and opened in the morning")
+    XCTAssertFalse(KeptPage.isFresh(at(4, 1), now: at(4, 14), calendar: calendar), "the same day, and too long ago")
+  }
 }

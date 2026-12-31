@@ -338,6 +338,9 @@ enum SceneSums {
     c = abs(e) < 1e-5 ? v : c + e * k
   }
 
+  /// How fast cloud goes over, for a wind (0 to 1): what `drift` gains in a second.
+  static func blown(_ wind: Double) -> Double { 0.4 + wind * 5 }
+
   /// A moment on, towards `want`: the light and the weather, then where it’s seen from, a little sooner. `quick` while they’re dragging the hour;
   /// `still` goes straight there. True while there’s any way left to go.
   static func step(_ s: inout ValleyState, towards want: ValleyState, by dt: Double, quick: Bool = false, still: Bool = false) -> Bool {
@@ -394,7 +397,7 @@ enum SceneSums {
     s.camera.at += e * b
     if !still {
       s.clock += dt
-      s.drift += dt * (0.4 + s.wind * 5)
+      s.drift += dt * blown(s.wind)
     }
     return moving
   }
@@ -433,7 +436,8 @@ enum SceneSums {
     var land = F4()
     /// Pixels across and down; the side of the moon that’s lit; how far up the climb is lit.
     var size = F4()
-    /// How much of the mirrored picture’s texture was drawn on, across and down; how much of the traced shadow to use.
+    /// How much of the mirrored picture’s texture was drawn on, across and down; how much of the traced shadow to use;
+    /// and how much of the older of two mirrored pictures shows.
     var fit = F4(1, 1, 0, 0)
     /// Ways to look: ahead, right and up, so that ahead + right × x + up × y goes through that part of the picture. With each, one more:
     /// which way the sun is, east and south, and whether the moon’s own face is drawn.

@@ -33,6 +33,10 @@ struct PageMenu: View {
   private static let home = ["/week", "/day", "/month", "/weather", "/settings", "/new", "/item", "/coming"]
   private static let fit = ["/fitness", "/astra"]
 
+  /// What the menu calls a place it goes to. Nil for any other page.
+  static func name(_ path: String) -> String? { path == "/ask" ? "Ask" : places.first { $0.href == path }?.name }
+  static var ways: [String] { places.map(\.href) }
+
   /// Which of the four a page belongs to. Ask is none of them.
   static func place(_ path: String) -> String {
     if path == "/" || home.contains(where: { path.hasPrefix($0) }) { return "/" }
@@ -147,11 +151,17 @@ struct PageMenu: View {
     }
   }
 
+  /// Lifted well above or below the menu, it’s been thought better of, as with any button.
+  private func isOff(_ y: CGFloat) -> Bool { y < -60 || y > Room.menu + 60 }
   private func nth(_ x: CGFloat) -> Int { min(Self.places.count - 1, max(0, Int((x - 4) / each))) }
   private var slide: some Gesture {
     DragGesture(minimumDistance: 10)
       .updating($slides) { _, now, _ in now = true }
       .onChanged { drag in
+        guard !isOff(drag.location.y) else {
+          if over != nil { over = nil }
+          return
+        }
         let n = nth(drag.location.x)
         slid = min(CGFloat(Self.places.count - 1) * each, max(0, drag.location.x - 4 - each / 2))
         if over != n { over = n }
@@ -159,7 +169,7 @@ struct PageMenu: View {
       .onEnded { drag in
         let to = Self.places[nth(drag.location.x)].href
         over = nil
-        if path != to { native.open(to) }
+        if path != to, !isOff(drag.location.y) { native.open(to) }
       }
   }
 
@@ -187,6 +197,8 @@ private struct MenuOrb: View {
   /// It’s been held long enough to be listening, so letting go isn’t a press.
   @State private var isHeld = false
   @State private var wait: Task<Void, Never>?
+  /// Ask’s been open a while with nothing happening, so it rests.
+  @State private var isIdle = false
   /// (the phone can take a finger away: then nothing says that it ended)
   @GestureState private var touches = false
 
@@ -194,9 +206,24 @@ private struct MenuOrb: View {
   /// A press begins to listen. Where the phone has no model of its own, Ask is the older page, and a press goes to its top.
   private var talksHere: Bool { isAsk && Hearing.can && native.papers[path]?.mind != nil }
   private var talk: MindTalk { MindTalk.shared }
+  private var isBusy: Bool { busy || talk.isAsking }
+
+  private struct Doing: Equatable {
+    let path: String
+    let isBusy: Bool
+    let isOn: Bool
+    let isDown: Bool
+  }
+  private func tires() async {
+    isIdle = false
+    guard isAsk, !isBusy, !talk.isOn, !isDown else { return }
+    try? await Task.sleep(nanoseconds: 60_000_000_000)
+    if !Task.isCancelled { isIdle = true }
+  }
 
   var body: some View {
-    AskOrb(size: 38, awake: isAsk || talk.isOn, busy: busy || talk.isAsking)
+    AskOrb(size: 38, awake: isAsk && !isIdle || talk.isOn || isBusy, busy: isBusy)
+      .task(id: Doing(path: path, isBusy: isBusy, isOn: talk.isOn, isDown: isDown)) { await tires() }
       .scaleEffect(talk.isOn && !still ? 1.12 : 1)
       .frame(width: Room.menu, height: Room.menu)
       .glass(Room.menu / 2, live: true)
@@ -303,12 +330,14 @@ struct PageTop: View {
         Button(action: back.go) { CornerLabel(glyph: "back", words: back.words ?? (mind == nil ? nil : paper?.up?.label)) }
           .buttonStyle(Pressing())
           .accessibilityLabel(back.label)
+          .accessibilityShowsLargeContentViewer { Label(back.label, systemImage: Glyph.symbol("back")) }
           .accessibilitySortPriority(2)
       } else if let mind, mind.state != .ready, let new {
         // (an answer that wasn’t asked from another page: back’s to where they could ask anything, with the menu there)
         Button { native.press(new) } label: { CornerLabel(glyph: "back") }
           .buttonStyle(Pressing())
           .accessibilityLabel("Back to the start of Ask")
+          .accessibilityShowsLargeContentViewer { Label("Back to the start of Ask", systemImage: Glyph.symbol("back")) }
           .accessibilitySortPriority(2)
       }
       Spacer(minLength: 0)
@@ -316,6 +345,7 @@ struct PageTop: View {
         Button { MindTalk.shared.types.toggle() } label: { CornerLabel(glyph: "chat") }
           .buttonStyle(Pressing())
           .accessibilityLabel("Type to Ask")
+          .accessibilityShowsLargeContentViewer { Label("Type to Ask", systemImage: Glyph.symbol("chat")) }
       }
       ForEach(out) { act in CornerButton(act: act) }
       if !away.isEmpty { MoreActs(acts: away) }

@@ -152,6 +152,35 @@ final class SharingTests: XCTestCase {
     XCTAssertEqual(Sharing.things(shelf: shelf).map(\.id), [id])
   }
 
+  /// It says why, once, and is left alone until they say, or the app’s opened afresh.
+  func testWhatInFliteWontTakeSaysWhy() async throws {
+    try share(.library, title: "Film", file: "123456")
+    var times = 0
+    func go(again: Bool = false, _ answer: @escaping (URLRequest) -> (Int, String)?) async -> [SharedThing] {
+      let api = Api(vault: vault, shelf: shelf, session: PretendSite.session { times += 1; return answer($0) }, site: PretendSite.url)
+      return await Sharing.sendWaiting(again: again, api: api, shelf: shelf, vault: vault)
+    }
+    let full: (URLRequest) -> (Int, String)? = { _ in (403, #"{"error":{"code":"cannot","message":"There’s no room left for that.","request":"r"}}"#) }
+    let first = await go(full)
+    XCTAssertEqual(first.map(\.title), ["Film"])
+    XCTAssertEqual(first.map(\.refused), ["There’s no room left for that."])
+    XCTAssertEqual([Sharing.waiting(shelf: shelf), Sharing.refused(shelf: shelf)], [0, 1])
+    let second = await go(full)
+    XCTAssertEqual(second, [])
+    XCTAssertEqual(times, 1, "it isn’t sent each time")
+    let third = await go(again: true) { _ in nil }
+    XCTAssertEqual(third, [], "no connection says nothing of it")
+    XCTAssertEqual(Sharing.refused(shelf: shelf), 1)
+    _ = await go(again: true, well)
+    XCTAssertEqual(Sharing.things(shelf: shelf), [])
+    // One whose file has gone from the phone can never go.
+    try share(.library, id: UUID(), title: "Gone", file: "123456")
+    let gone = try XCTUnwrap(Sharing.things(shelf: shelf).first), its = try XCTUnwrap(Sharing.folder(of: gone.id, shelf: shelf))
+    try FileManager.default.removeItem(at: its.appendingPathComponent("f0"))
+    let fourth = await go(well)
+    XCTAssertEqual(fourth.map(\.refused), ["This iPhone couldn’t read it any more."])
+  }
+
   func testNothingGoesToSomeoneElse() async throws {
     try share(.task, account: "acc_tom")
     await send(well)

@@ -95,6 +95,20 @@ struct MindLook: Equatable {
   }
 }
 
+/// The conversation a use of the model is of: the app keeps it for the question after, for as long as it can be gone on from.
+struct MindOn: Equatable {
+  let id: String
+  /// What’s said where the app has it still, which leaves out all that’s in it. Without this it’s begun afresh.
+  var more: String?
+
+  fileprivate static func read(_ given: Any?) -> MindOn? {
+    guard let m = given as? [String: Any], let id = m["id"] as? String, id.range(of: "\\A[A-Za-z0-9-]{1,60}\\z", options: .regularExpression) != nil else { return nil }
+    if MindRead.isLeftOut(m["more"]) { return MindOn(id: id) }
+    guard let more = m["more"] as? String, !more.isEmpty, more.utf16.count <= 24_000 else { return nil }
+    return MindOn(id: id, more: more)
+  }
+}
+
 /// `mind.run`: one use of the model.
 struct MindRun: Equatable {
   let id: String
@@ -108,6 +122,15 @@ struct MindRun: Equatable {
   /// how many tokens it may write
   var most: Int?
   var live = false
+  var on: MindOn?
+
+  /// How long after it was answered one can be gone on from, in seconds. The page is stricter, and knows what’s changed.
+  static let lasts: Double = 600
+  /// Whether this goes on from one that was kept so many seconds ago: the same conversation, which was told and given exactly the same.
+  func goesOn(from was: MindRun, after seconds: Double) -> Bool {
+    guard let on, on.more != nil, pic == nil, on.id == was.on?.id else { return false }
+    return seconds >= 0 && seconds < Self.lasts && isSetUp(as: was)
+  }
 
   /// What it’s set up with, which is the same from one question to the next when the page can help it.
   func isSetUp(as other: MindRun) -> Bool { instructions == other.instructions && looks == other.looks }
@@ -128,7 +151,16 @@ struct MindRun: Equatable {
       guard let most = MindRead.whole(m["most"], 1...8192, usual: 0) else { return nil }
       run.most = most
     }
+    if !MindRead.isLeftOut(m["talk"]) {
+      guard let on = MindOn.read(m["talk"]) else { return nil }
+      run.on = on
+    }
     return run
+  }
+  /// `mind.ready`: what most questions will be told and given, before there’s been one.
+  static func usual(_ m: [String: Any], instructions: String) -> MindRun? {
+    guard let looks = MindLook.read(m["looks"]), !looks.isEmpty else { return nil }
+    return MindRun(id: "usual", instructions: instructions, text: "", looks: looks)
   }
 }
 
@@ -432,6 +464,102 @@ enum HearSums {
 
   static func pushed(_ levels: [Float], _ new: [Float]) -> [Float] { Array((levels + new).suffix(bars)) }
 
+  // MARK: Names
+
+  /// Which of the languages there’s spelling for is this one: the same place’s if there is one, or else the same language.
+  static func tongue(_ locale: String, of there: [String]) -> String? {
+    func plain(_ one: String) -> String { one.replacingOccurrences(of: "-", with: "_").lowercased() }
+    let its = plain(locale)
+    if let same = there.first(where: { plain($0) == its }) { return same }
+    let spoken = its.prefix { $0 != "_" }
+    return there.first { plain($0).prefix { $0 != "_" } == spoken }
+  }
+
+  /// Of the other ways it may have been heard, the first that’s the same but for a name of theirs being where the best one has none.
+  static func chosen(_ best: String, _ others: [String], names: [String], isRight: (String) -> Bool) -> String {
+    let theirs = Set(parts(names).map(folded)), had = parts([best])
+    guard !theirs.isEmpty, !had.isEmpty else { return best }
+    for other in others where other != best {
+      let now = parts([other])
+      guard now.count == had.count else { continue }
+      let changed = zip(had, now).filter { folded($0) != folded($1) }
+      guard !changed.isEmpty else { continue }
+      let isNamed = changed.allSatisfy { was, its in theirs.contains(folded(its)) && !theirs.contains(folded(was)) && isName(its) && !isRight(its.lowercased()) }
+      if isNamed { return other }
+    }
+    return best
+  }
+
+  /// Names that were nearly heard, put as they’re spelt in InFlite. Only what was heard as a name is looked at, and only where one of theirs is
+  /// close enough and no other is. An ordinary word’s never touched, and a name that’s right as it is only becomes one that’s said the same way.
+  static func mended(_ text: String, names: [String], isRight: (String) -> Bool) -> String {
+    let theirs = parts(names).filter { isName($0) && $0.count >= 4 }
+    guard !theirs.isEmpty else { return text }
+    let known = Set(theirs.map(folded))
+    var out = "", word = ""
+    func end() {
+      if !word.isEmpty { out += known.contains(folded(word)) ? word : near(word, theirs, isRight) ?? word }
+      word = ""
+    }
+    for one in text {
+      if one.isLetter { word.append(one) } else {
+        end()
+        out.append(one)
+      }
+    }
+    end()
+    return out
+  }
+  private static func near(_ word: String, _ theirs: [String], _ isRight: (String) -> Bool) -> String? {
+    guard isName(word) else { return nil }
+    let said = sound(word)
+    let alike = theirs.filter { sound($0) == said }, close = theirs.filter { isClose(word, $0) }
+    // (the spelling’s asked about last, as it takes the longest)
+    guard !alike.isEmpty || !close.isEmpty, !isRight(word.lowercased()) else { return nil }
+    let may = (alike.isEmpty && !isRight(word) ? close : alike).filter { !isRight($0.lowercased()) }
+    guard let first = may.first, may.allSatisfy({ folded($0) == folded(first) }) else { return nil }
+    return first
+  }
+  private static func parts(_ names: [String]) -> [String] { names.flatMap { $0.split { !$0.isLetter }.map(String.init) } }
+  private static func isName(_ word: String) -> Bool { word.count >= 3 && word.first?.isUppercase == true }
+  private static func folded(_ word: String) -> String { word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+
+  /// Roughly how a name’s said: Catherine and Katherine are the same, and so are Stephen and Steven.
+  static func sound(_ word: String) -> String {
+    let all = Array(folded(word).replacingOccurrences(of: "ph", with: "f"))
+    var out: [Character] = []
+    for (n, one) in all.enumerated() {
+      var its = one
+      switch one {
+      case "h" where n > 0: continue
+      case "c": its = n + 1 < all.count && "eiy".contains(all[n + 1]) ? "s" : "k"
+      case "q": its = "k"
+      case "v": its = "f"
+      case "y": its = "i"
+      case "z": its = "s"
+      default: break
+      }
+      if out.last != its { out.append(its) }
+    }
+    if out.count > 3, out.last == "e" { out.removeLast() }
+    return String(out)
+  }
+  /// One letter out, or two in a long one, and they begin the same.
+  private static func isClose(_ a: String, _ b: String) -> Bool {
+    let a = Array(folded(a)), b = Array(folded(b)), most = b.count >= 7 ? 2 : 1
+    guard a.count >= 4, a.first == b.first, abs(a.count - b.count) <= most else { return false }
+    var row = Array(0...b.count)
+    for (i, one) in a.enumerated() {
+      var next = [i + 1]
+      for (j, other) in b.enumerated() {
+        let swapped = row[j] + (one == other ? 0 : 1)
+        next.append(min(swapped, row[j + 1] + 1, next[j] + 1))
+      }
+      row = next
+    }
+    return row[b.count] <= most
+  }
+
   static let getting = "Getting ready to hear you. Try again in a minute."
   /// They’ve finished, and there are no words. Where nothing had begun to write them down, it isn’t that they weren’t heard.
   static func nothing(hasBegun: Bool) -> String { hasBegun ? "Didn’t catch that. Hold it and say it again." : getting }
@@ -459,6 +587,52 @@ struct EyeLine: Equatable {
   var right: Double { x + wide }
   var foot: Double { y + high }
   var middle: Double { y + high / 2 }
+}
+
+/// A table or a list in a picture, put into words as one, and where it is.
+struct EyeBlock: Equatable {
+  /// What’s in one place of a table, counted from its top left.
+  struct Cell: Equatable {
+    let row: Int
+    let column: Int
+    let text: String
+  }
+
+  let text: String
+  let place: EyeLine
+
+  init(_ text: String, x: Double, y: Double, wide: Double, high: Double) {
+    self.text = text
+    place = EyeLine(text: "", x: x, y: y, wide: wide, high: high)
+  }
+
+  /// A row to a line with a bar between its places, so that what’s in one is still known for whose it is. Nil if it’s no table: a box round some words is often taken for one.
+  static func table(_ cells: [Cell]) -> String? {
+    var rows: [Int: [Int: String]] = [:]
+    for cell in cells {
+      let text = flat(cell.text)
+      if !text.isEmpty, cell.row >= 0, cell.column >= 0, cell.column < 40 { rows[cell.row, default: [:]][cell.column] = text }
+    }
+    guard rows.count > 1, rows.values.filter({ $0.count > 1 }).count > 1 else { return nil }
+    let lines = rows.keys.sorted().map { at -> String in
+      let row = rows[at] ?? [:]
+      return (0...(row.keys.max() ?? 0)).map { row[$0] ?? "" }.joined(separator: " | ")
+    }
+    return lines.joined(separator: "\n")
+  }
+
+  /// One thing to a line, however many it was written over. A number or a letter is said, and any other mark is a dash.
+  static func list(_ items: [(mark: String, text: String)]) -> String? {
+    let lines = items.compactMap { item -> String? in
+      let mark = flat(item.mark), text = flat(item.text)
+      guard !text.isEmpty else { return nil }
+      guard mark.contains(where: { $0.isLetter || $0.isNumber }) else { return "- " + String(text.drop(while: { "-–•*·◦▪ ".contains($0) })) }
+      return text.hasPrefix(mark) ? text : mark + " " + text
+    }
+    return lines.count > 1 ? lines.joined(separator: "\n") : nil
+  }
+
+  static func flat(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 }
 
 /// Choosing a photo. One that’s chosen may be a while coming, and they can think better of it until it’s here.
@@ -553,6 +727,35 @@ enum EyeSums {
     guard all.count > mostWords else { return all }
     return String(all.prefix(mostWords))
   }
+
+  /// The same, with its tables and lists each kept together, and then what any square code on it says, which is only ever shown. One that has something
+  /// beside it, or that hasn’t got most of the words that are in its place, is read as lines like the rest.
+  static func words(_ lines: [EyeLine], blocks: [EyeBlock], codes: [String]) -> String {
+    var left = lines
+    var out: [String] = []
+    var foot = 0.0
+    for block in blocks.sorted(by: { $0.place.y < $1.place.y }) {
+      let its = block.place
+      // (one that’s in another is a part of that)
+      guard its.middle >= foot else { continue }
+      func isLevel(_ line: EyeLine) -> Bool { line.middle > its.y && line.middle < its.foot }
+      func isIn(_ line: EyeLine) -> Bool { isLevel(line) && line.x + line.wide / 2 > its.x && line.x + line.wide / 2 < its.right }
+      let inside = left.filter(isIn), beside = left.filter { isLevel($0) && !isIn($0) }
+      let much = inside.map { letters($0.text) }.reduce(0, +)
+      guard beside.isEmpty, letters(block.text) * 10 >= much * 8 else { continue }
+      out.append(words(left.filter { $0.middle <= its.y }))
+      out.append(block.text)
+      left = left.filter { $0.middle >= its.foot }
+      foot = its.foot
+    }
+    out.append(words(left))
+    var said: [String] = []
+    for code in codes.map(EyeBlock.flat) where !code.isEmpty && code.count <= 500 && !said.contains(code) { said.append(code) }
+    let tail = said.prefix(4).map { "Code: " + $0 }.joined(separator: "\n"), all = out.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    let read = String(all.prefix(mostWords - (tail.isEmpty ? 0 : tail.count + 2)))
+    return [read, tail].filter { !$0.isEmpty }.joined(separator: "\n\n")
+  }
+  private static func letters(_ text: String) -> Int { text.reduce(0) { $0 + ($1.isLetter || $1.isNumber ? 1 : 0) } }
 
   private static func parts(_ lines: [EyeLine], deep: Int) -> [[EyeLine]] {
     guard lines.count > 1, deep < 12 else { return lines.isEmpty ? [] : [lines] }

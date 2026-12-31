@@ -23,7 +23,7 @@ struct ValleyIn {
   float4 air;      // 176: wind, how far the clouds have blown, the snow line, how much of the moon’s lit
   float4 land;     // 192: dry, flooded, leaves out, how many days
   float4 size;     // 208: pixels across, down; the moon’s lit side; how far up the climb is lit
-  float4 fit;      // 224: how much of the mirrored picture was drawn on, across, down; how much of the traced shadow to use
+  float4 fit;      // 224: how much of the mirrored picture was drawn on, across, down; how much of the traced shadow to use; and of the older mirrored picture
   float4 ahead;    // 240: and which way the sun is, east
   float4 across;   // 256: and south
   float4 above;    // 272: and whether the moon’s own face is drawn
@@ -32,7 +32,7 @@ struct ValleyIn {
 };
 
 // Every texture, wherever it’s used: 0 which way the ground faces, 1 shadow, 2 the ground’s colour, 3 heights, 4 trees, 5 the mirrored
-// picture, 6 grain, 7 traced shadow.
+// picture, 6 grain, 7 traced shadow, 8 the mirrored picture of a moment before.
 constexpr sampler smooth_s(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear, max_anisotropy(8));
 constexpr sampler flat_s(coord::normalized, address::clamp_to_edge, filter::linear);
 constexpr sampler grain_s(coord::normalized, address::repeat, filter::linear);
@@ -564,15 +564,19 @@ static inline float3 shining(float3 p, Lie l, float4 w, constant ValleyIn& u, te
   float much = mix(0.16f, 1.15f * u.air.w, step(0.5f, u.zen.w));
   return u.sunc.xyz * l.glint * low * much * (1.0f - 0.94f * ramp(0.35f, 1.0f, w.x)) * shade(float2(p.x, p.z), u, shadow, traced);
 }
-static inline float4 mirrored(float2 s, constant ValleyIn& u, texture2d<float> mirror) {
-  return mirror.sample(flat_s, float2(s.x, 1.0f - s.y) * u.fit.xy, level(0.0f));
+// (while nothing in it changes there are two of it, a moment apart, and this goes from the one to the other)
+static inline float4 mirrored(float2 s, constant ValleyIn& u, texture2d<float> mirror, texture2d<float> older) {
+  float2 g = float2(s.x, 1.0f - s.y) * u.fit.xy;
+  float4 c = mirror.sample(flat_s, g, level(0.0f));
+  if (u.fit.w < 0.002f) return c;
+  return mix(c, older.sample(flat_s, g, level(0.0f)), u.fit.w);
 }
 fragment float4 valley_water_f(WaterOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], texture2d<float> heights [[texture(3)]],
                                texture2d<float> mirror [[texture(5)]], texture2d<float> grain [[texture(6)]], texture2d<float> shadow [[texture(1)]],
-                               texture2d<float> traced [[texture(7)]]) {
+                               texture2d<float> traced [[texture(7)]], texture2d<float> older [[texture(8)]]) {
   float4 w = weather(in.at.x / u.size.x, u);
   Lie l = lie(in.p, in.at.xy, w, u, heights, grain);
-  float3 rf = mirrored(l.s, u, mirror).rgb;
+  float3 rf = mirrored(l.s, u, mirror, older).rgb;
   return lake(in.p, l, rf * rf / 0.22f, shining(in.p, l, w, u, shadow, traced), in.at.xy, w, u, grain);
 }
 
@@ -581,10 +585,10 @@ fragment float4 valley_water_f(WaterOut in [[stage_in]], constant ValleyIn& u [[
 fragment float4 valley_water_rays_f(WaterOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], raytracing::primitive_acceleration_structure rock [[buffer(2)]],
                                     texture2d<float> facing [[texture(0)]], texture2d<float> shadow [[texture(1)]], texture2d<float> colour [[texture(2)]],
                                     texture2d<float> heights [[texture(3)]], texture2d<float> mirror [[texture(5)]], texture2d<float> grain [[texture(6)]],
-                                    texture2d<float> traced [[texture(7)]]) {
+                                    texture2d<float> traced [[texture(7)]], texture2d<float> older [[texture(8)]]) {
   float4 w = weather(in.at.x / u.size.x, u);
   Lie l = lie(in.p, in.at.xy, w, u, heights, grain);
-  float4 flat = mirrored(l.s, u, mirror);
+  float4 flat = mirrored(l.s, u, mirror, older);
   float3 rf = flat.rgb * flat.rgb / 0.22f;
   float trees = clamp(flat.a * 1.4f, 0.0f, 1.0f);
   if (trees < 0.98f && l.dp > -0.0002f) {
@@ -659,7 +663,8 @@ fragment float4 valley_shadow_rays_f(WholeOut in [[stage_in]], constant ValleyIn
 
 // MARK: - Rain and snow, in front of it all
 
-fragment float4 valley_fall_f(WholeOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]]) {
+// `much`: how much of it shows, in its first.
+fragment float4 valley_fall_f(WholeOut in [[stage_in]], constant ValleyIn& u [[buffer(0)]], constant float4& much [[buffer(1)]]) {
   float2 s = float2(in.q.x * 0.5f + 0.5f, 0.5f - in.q.y * 0.5f);
   float4 w = weather(s.x, u);
   float tm = u.sun.w;
@@ -689,7 +694,7 @@ fragment float4 valley_fall_f(WholeOut in [[stage_in]], constant ValleyIn& u [[b
       c = max(c, w.w * 0.85f * step(0.70f, h) * ramp(0.17f, 0.03f, length(fract(k) - 0.5f + (float2(h, fract(h * 9.0f)) - 0.5f) * 0.6f)));
     }
   }
-  float a = max(c, min(b, 0.5f));
+  float a = max(c, min(b, 0.5f)) * much.x;
   return float4(mix(u.hor.xyz, float3(1.0f), 0.5f) * a * mix(1.0f, 0.45f, u.zen.w), a);
 }
 

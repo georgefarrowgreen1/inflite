@@ -4,7 +4,7 @@ import WidgetKit
 
 struct TodoWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "todos", provider: LakeProvider(wants: .day)) { entry in
+    StaticConfiguration(kind: "todos", provider: LakeProvider(wants: .day, what: .todos)) { entry in
       LakeWidget(lake: entry.lake, part: .water, isCalm: true, opens: entry.lake.day != nil && entry.lake.todos.isEmpty ? "/new/todo" : "/") { TodoFaceView(lake: entry.lake, family: $0) }
     }
     .configurationDisplayName("To-dos")
@@ -112,7 +112,7 @@ struct TodoFaceView: View {
     if family == .systemSmall {
       VStack(alignment: .leading, spacing: 0) {
         Text(todo.title).font(Look.text(2).weight(.semibold)).lineLimit(isTight ? 2 : 1).minimumScaleFactor(isTight ? 0.55 : 1).privacySensitive()
-        if todo.missed { Text(todo.when).font(Look.text(1)).lineLimit(isTight ? 1 : nil).minimumScaleFactor(isTight ? 0.55 : 1) }
+        if todo.missed { Text(todo.when).font(Look.text(1)).lineLimit(isTight ? 1 : nil).minimumScaleFactor(isTight ? 0.55 : 1).privacySensitive() }
       }
     } else {
       HStack(spacing: Look.space2) {

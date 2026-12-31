@@ -12,6 +12,7 @@ import type { Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { plainly, storagePaper, type StorageIn } from './storage-paper.ts';
 import { UP } from './tune-bits.ts';
+import { openOut } from './out.ts';
 import { Not, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 type Maps = Pick<typeof import('../screens/fitness/routes/keep.tsx'), 'MAPS_SAID' | 'mapSaid' | 'mapsHere' | 'takeOff'> & Pick<typeof import('../parts/map/here.ts'), 'maps'>;
@@ -29,6 +30,6 @@ function All({ at, say }: MakerProps) {
   usePaper(say, !r ? room.error && !room.waiting ? lost('Your storage', room.error, on, { up: UP }) : undefined : !known ? undefined : !whole ? null : storagePaper({ r, is, now: clock.now, zone: clock.zone, off: !on, near: nearlySaid(r), here, across: files && acrossSaid(files), notes: [...shell, ...older(room, on, clock)],
     maps: m && kept.length ? { size: m.maps.size.value, says: m.MAPS_SAID, rows: kept.map((x) => ({ id: x.id, title: x.title, says: m.mapSaid(x, clock.zone, dayAt(clock.zone, clock.now)), href: `/fitness/routes/${encodeURIComponent(x.id)}` })) } : null }),
   { [AGAIN]: () => room.refresh(), clear: () => r && sheet((shut) => <ClearEarlier r={r} of={room} onClose={shut} />), off: () => takeAllOff(), ...Object.fromEntries((device?.asked ?? []).map((x) => [`off:${x.id}`, () => takeOff(x)])), ...Object.fromEntries(kept.map((x) => [`off:${x.id}`, () => m?.takeOff(x.id, x.title)])),
-    'drive:ask': open((shut) => <Ask onClose={shut} />), 'drive:folder': () => { if (d?.folder) window.open(folderAt(d.folder), '_blank', 'noopener'); }, ...(r && d && is ? { 'drive:move': open((shut) => <Move r={r} d={d} onClose={shut} />), 'drive:end': open((shut) => <End r={r} d={d} is={is} onClose={shut} />) } : {}) });
+    'drive:ask': open((shut) => <Ask onClose={shut} />), 'drive:folder': () => { if (d?.folder) openOut(folderAt(d.folder)); }, ...(r && d && is ? { 'drive:move': open((shut) => <Move r={r} d={d} onClose={shut} />), 'drive:end': open((shut) => <End r={r} d={d} is={is} onClose={shut} />) } : {}) });
   return null;
 }

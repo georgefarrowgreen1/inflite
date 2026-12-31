@@ -25,14 +25,14 @@ struct ValleyGround {
   enum Wrong: Error { case missing, damaged }
 
   /// Sixteen bits a place, as they go to the GPU: `value / 65535 * 3 - 0.09` km.
-  let heights: [UInt16]
+  private(set) var heights: [UInt16]
   /// The same in km.
   let high: [Float]
-  let forest: [UInt8]
+  private(set) var forest: [UInt8]
   /// Which way the ground faces (x, z), how open it is to the sky, and how thick the trees are.
-  let facing: [UInt8]
-  let tint: [UInt8]
-  let atlas: [UInt8]
+  private(set) var facing: [UInt8]
+  private(set) var tint: [UInt8]
+  private(set) var atlas: [UInt8]
 
   /// A square of the ground, or of the trees on it: a ball that holds it all, so what’s out of sight isn’t drawn.
   struct Square {
@@ -45,7 +45,7 @@ struct ValleyGround {
     var count = 0
   }
   /// Two for each tree: where it stands and how tall; then its kind, how wide, a number of its own, and which way round.
-  let trees: [SIMD4<Float>]
+  private(set) var trees: [SIMD4<Float>]
   let squares: [Square]
 
   // MARK: - Reading it
@@ -107,6 +107,16 @@ struct ValleyGround {
     self.atlas = atlas
     facing = Self.facing(high, forest)
     (trees, squares) = Self.planted(high, forest)
+  }
+
+  /// It’s all with the GPU now. What’s asked of it here from then on is only how high it is, and its squares.
+  mutating func sent() {
+    heights = []
+    forest = []
+    facing = []
+    tint = []
+    atlas = []
+    trees = []
   }
 
   /// How high the ground is somewhere, between the places it’s known.

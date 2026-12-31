@@ -144,7 +144,8 @@ import UIKit
       var its = utsname()
       uname(&its)
       let model = withUnsafeBytes(of: &its.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-      UIPasteboard.general.string = PaceSums.report(days, on: "\(Settings.version) (\(Settings.build)), \(model), iOS \(UIDevice.current.systemVersion)")
+      let told = PaceSums.report(days, on: "\(Settings.version) (\(Settings.build)), \(model), iOS \(UIDevice.current.systemVersion)")
+      UIPasteboard.general.string = ([told] + ValleyStage.shared.says).joined(separator: "\n")
     }
     return PaceSums.says(days)
   }

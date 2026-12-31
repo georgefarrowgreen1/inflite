@@ -5,7 +5,7 @@ import WidgetKit
 struct DayWidget: Widget {
   var body: some WidgetConfiguration {
     // (its name on people’s Home Screens already, so it stays)
-    StaticConfiguration(kind: "day", provider: LakeProvider(wants: .day)) { entry in
+    StaticConfiguration(kind: "day", provider: LakeProvider(wants: .day, what: .day)) { entry in
       LakeWidget(lake: entry.lake, part: .peaks, opens: entry.lake.day?.path ?? "/") { DayFaceView(lake: entry.lake, family: $0) }
     }
     .configurationDisplayName("Today")
@@ -76,7 +76,7 @@ struct DayFaceView: View {
     VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 3) {
         Text(day.long).font(Look.text(6).bold()).lineLimit(hasArc ? 1 : 2).minimumScaleFactor(0.7).privacySensitive()
-        Text(lake.from ?? lake.outlook ?? day.under).font(Look.text(3)).lineLimit(1).minimumScaleFactor(0.75)
+        Text(lake.from ?? lake.outlook ?? day.under).font(Look.text(3)).lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
       }
       .overLake(ink)
       .padding(.horizontal, 18)

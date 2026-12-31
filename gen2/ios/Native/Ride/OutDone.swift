@@ -91,9 +91,11 @@ private struct OutTrail: View {
 private struct OutFelt: View {
   let felt: OutPart.Felt
   @State private var mine: Int?
+  /// While a finger’s on it. If the page scrolls instead, it goes back by itself.
+  @GestureState private var sliding: Int?
   @Environment(Native.self) private var native
 
-  private var on: Int? { mine ?? felt.on }
+  private var on: Int? { sliding ?? mine ?? felt.on }
   private var most: Int { max(2, felt.words.count) }
   private var word: String? { on.flatMap { felt.words.indices.contains($0 - 1) ? felt.words[$0 - 1] : nil } }
 
@@ -130,13 +132,23 @@ private struct OutFelt: View {
       Circle().fill(Color.white).shadow(color: .black.opacity(0.3), radius: 5, y: 2).padding(1).frame(width: Self.tall, height: Self.tall).offset(x: x)
     }
     .contentShape(Rectangle().inset(by: -8))
-    .gesture(
-      DragGesture(minimumDistance: 0)
-        .onChanged { drag in
-          let along = min(1, max(0, (drag.location.x - Self.tall / 2) / far))
-          mine = 1 + Int((along * CGFloat(most - 1)).rounded())
-        }
-        .onEnded { _ in if let mine { say(mine) } })
+    .gesture(slide(far))
+    .simultaneousGesture(SpatialTapGesture().onEnded { tap in settle(at(tap.location.x, far)) })
+  }
+  /// Only a finger that goes along it slides it: one that goes up or down is scrolling the page.
+  private func slide(_ far: CGFloat) -> some Gesture {
+    DragGesture(minimumDistance: 10)
+      .updating($sliding) { drag, now, _ in if now != nil || Self.isAlong(drag) { now = at(drag.location.x, far) } }
+      .onEnded { drag in if sliding != nil || Self.isAlong(drag) { settle(at(drag.location.x, far)) } }
+  }
+  private static func isAlong(_ drag: DragGesture.Value) -> Bool { abs(drag.translation.width) > abs(drag.translation.height) }
+  private func at(_ x: CGFloat, _ far: CGFloat) -> Int {
+    let along: CGFloat = min(1, max(0, (x - Self.tall / 2) / far))
+    return 1 + Int((along * CGFloat(most - 1)).rounded())
+  }
+  private func settle(_ n: Int) {
+    mine = n
+    say(n)
   }
   private func say(_ n: Int) { native.press("felt", value: "\(n)") }
 }

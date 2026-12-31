@@ -143,6 +143,17 @@ final class WidgetTests: XCTestCase {
     XCTAssertEqual(WidgetAnswers.degrees(20, fahrenheit: true), "68°")
   }
 
+  /// What they’ve chosen in InFlite, whatever the phone’s set to. An answer from before it said goes by the phone.
+  func testTemperaturesAreReadAsInInFlite() throws {
+    let now = at("2026-12-21T09:20:00Z")
+    for (says, phone, wanted) in [("c", true, "8°"), ("f", false, "46°"), (nil, true, "46°"), (nil, false, "8°")] as [(String?, Bool, String)] {
+      var sky = try kept(weatherText, as: WeatherAnswer.self).value
+      sky.temp = says
+      let held = LakeHeld(account: "acc_ada", weather: Kept(value: sky, at: now, account: "acc_ada"), fahrenheit: phone)
+      XCTAssertEqual(held.at(now).weather?.temp, wanted, "\(says ?? "nothing") on a phone \(phone ? "in °F" : "in °C")")
+    }
+  }
+
   // MARK: Asking
 
   func testWhatWasKeptIsShownWithNoConnectionAndOnlyToWhoItsFor() async throws {
@@ -150,7 +161,7 @@ final class WidgetTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: folder) }
     let shelf = Shelf(folder: folder), vault = MemoryVault(), body = weatherText
     func ask(_ answer: @escaping (URLRequest) -> (Int, String)?) async -> WidgetAnswer<WeatherAnswer> {
-      await WidgetAnswers.weather(fahrenheit: false, api: Api(vault: vault, shelf: shelf, session: PretendSite.session(answer), site: PretendSite.url), shelf: shelf, vault: vault)
+      await WidgetAnswers.weather(api: Api(vault: vault, shelf: shelf, session: PretendSite.session(answer), site: PretendSite.url), shelf: shelf, vault: vault)
     }
     guard case .noPass = await ask({ _ in (200, body) }) else { return XCTFail("asked without a pass") }
     XCTAssertEqual(PretendSite.asked, [])
@@ -158,7 +169,7 @@ final class WidgetTests: XCTestCase {
     vault.keep(Pass(account: "acc_ada", id: "tok_1", token: "if2_test", expires: Date().addingTimeInterval(86400)))
     guard case .nothing = await ask({ _ in nil }) else { return XCTFail("there was nothing to show") }
     guard case .kept = await ask({ _ in (200, body) }) else { return XCTFail("the answer wasn’t used") }
-    XCTAssertEqual(PretendSite.asked, ["GET /v2/weather?temp=c"])
+    XCTAssertEqual(PretendSite.asked, ["GET /v2/weather"])
     guard case .kept(let old) = await ask({ _ in nil }) else { return XCTFail("the last answer wasn’t kept") }
     XCTAssertEqual(old.value.place, "Home")
     guard case .refused(422) = await ask({ _ in (422, #"{"error":{"code":"cannot","message":"Choose a place to see its weather.","request":"r"}}"#) }) else { return XCTFail("no place wasn’t noticed") }

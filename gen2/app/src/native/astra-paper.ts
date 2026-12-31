@@ -63,6 +63,10 @@ function kitRow(role: Role, k: Kit): Row {
   const how = role === 'heart' ? '' : f?.state === 'on' ? f.steers ? 'Connected. It feels the hills' : 'Connected' : f?.state === 'found' ? f.steers ? 'Ready. It feels the hills' : 'Ready' : 'Not heard just now';
   return { id: role, title: NAME[role], detail: it ? [it.name, how].filter(Boolean).join('. ') : NONE[role], glyph: role === 'trainer' ? 'gauge' : 'heart', ...(bpm !== undefined && { end: String(Math.round(bpm)) }), acts: [{ id: `look:${role}`, label: open ? 'Done' : it ? 'Change' : 'Choose' }], ...(it && { left: { id: `forget:${role}:${it.id}`, label: 'Forget', kind: 'danger', glyph: 'bin' } }) };
 }
+/** Their trainer, as it was last heard. The app stops looking a while after it's asked, and says `away` of one it isn't listening for: it's only gone if it was joined and dropped (`on`), or if somebody looked again and didn't hear it. */
+export interface HeardOf { id: string; on: boolean }
+export function hearing(was: HeardOf | null, now: TrainerNow | null, id: string | undefined): HeardOf | null { const had = id && was?.id === id ? was : null, state = id ? now?.found.find((f) => f.id === id)?.state : undefined; return !id || !state ? had : state === 'away' ? had?.on ? null : had : had && had.on === (state === 'on') ? had : { id, on: state === 'on' }; }
+export const asHeard = (now: TrainerNow | null, heard: HeardOf | null): TrainerNow | null => now && heard ? { ...now, found: now.found.map((f) => f.id === heard.id && f.state === 'away' ? { ...f, state: 'found' } : f) } : now;
 /** What they ride with: a trainer, a strap and the TV; and while they're choosing one, what's near. */
 export function kitParts(k: Kit): Part[] {
   const l = k.looking, rows = [kitRow('trainer', k), kitRow('heart', k), k.tv.here ? { id: 'tv', title: 'Show the ride on your TV', detail: 'This iPhone has the controls.', glyph: 'video', turn: { id: 'tv', on: k.tv.wanted } } : { id: 'tv', title: 'Ride on your TV', detail: 'In Control Centre, press Screen Mirroring and choose your TV.', glyph: 'video' }] satisfies Row[];

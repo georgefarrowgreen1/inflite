@@ -25,6 +25,8 @@ struct DayAnswer: Codable, Equatable {
     var with: [Person]?
     var session: Session?
     var actions: [Act]?
+    /// a to-do that comes round again: moving its day would move every one after it
+    var repeats: Bool?
   }
   struct Person: Codable, Equatable { let name: String }
   struct Sky: Codable, Equatable {
@@ -38,6 +40,8 @@ struct DayAnswer: Codable, Equatable {
     let place: String
     let hours: [WeatherAnswer.Hour]
     var day: All?
+    /// c or f: what they’ve chosen to read temperatures in, whatever the phone’s set to. The figures themselves are all in °C
+    var temp: String?
   }
   struct Session: Codable, Equatable {
     let sport: String
@@ -95,6 +99,8 @@ struct WeatherAnswer: Codable, Equatable {
   let hours: [Hour]
   let days: [Day]
   let updated: Date
+  /// c or f, as they’ve chosen in InFlite. Nil from an older InFlite, or in an answer kept from before
+  var temp: String?
 }
 
 // MARK: What's shown
@@ -229,8 +235,9 @@ enum WidgetAnswers {
     return await ask("/v2/day", days(from: now, zone: said), as: DayAnswer.self, name: dayName, api: api, shelf: shelf, vault: vault)
   }
 
-  static func weather(fahrenheit: Bool, api: Api, shelf: Shelf, vault: Vault) async -> WidgetAnswer<WeatherAnswer> {
-    await ask("/v2/weather", ["temp": fahrenheit ? "f" : "c"], as: WeatherAnswer.self, name: weatherName, api: api, shelf: shelf, vault: vault)
+  /// (what they read temperatures in is InFlite’s to know, so it isn’t said here)
+  static func weather(api: Api, shelf: Shelf, vault: Vault) async -> WidgetAnswer<WeatherAnswer> {
+    await ask("/v2/weather", as: WeatherAnswer.self, name: weatherName, api: api, shelf: shelf, vault: vault)
   }
 
   /// A week, for what's to be done in it. `to` is the day after the last one wanted.
@@ -246,18 +253,32 @@ enum WidgetAnswers {
     let next = date(midnight(after: now, zone), zone)
     let first = kept.value.days.first { $0.date == next }.flatMap { left(of: $0, at: now).first { $0.slot != "to-do" } }
     return DayPlan(
-      rows: left(of: today, at: now).map { row($0, zone) },
-      tomorrow: first.map { row($0, zone) },
+      rows: left(of: today, at: now).map { row($0, zone, at: now) },
+      tomorrow: first.map { row($0, zone, at: now) },
       from: age(kept.at, at: now, zone)
     )
   }
 
-  /// Timed things first, then all day, then to-dos, without what's over.
+  /// Timed things first, then all day, then to-dos, without what's over. A to-do's only behind them once it's done, however late it is
+  /// (as app/src/parts/days.ts has it): one whose time has gone is the first of the to-dos, so that it hides nothing that's still to come.
   static func left(of day: DayAnswer.Day, at now: Date) -> [DayAnswer.Line] {
-    // (money's never on a screen that anyone might see, whatever the pass may read)
-    let going = day.moments.filter { $0.type != "money" && $0.past != true && (over($0).map { $0 > now } ?? true) }
+    let going = day.moments.filter { isPlan($0) && $0.past != true && ($0.type == "task" || (over($0).map { $0 > now } ?? true)) }
     let timed = going.filter { $0.slot == "timed" }.sorted { ($0.at ?? .distantFuture) < ($1.at ?? .distantFuture) }
-    return timed + going.filter { $0.slot == "all-day" } + going.filter { $0.slot != "timed" && $0.slot != "all-day" }
+    let missed = timed.filter { isMissed($0, at: now) }, coming = timed.filter { !isMissed($0, at: now) }
+    return coming + going.filter { $0.slot == "all-day" } + missed + going.filter { $0.slot != "timed" && $0.slot != "all-day" }
+  }
+
+  /// Whether it's something of theirs that's happening: not a time that's still being voted on, nor something that's only been suggested, nor a
+  /// message (as app/src/parts/today.ts has it). And money's never on a screen that anyone might see, whatever the pass may read.
+  static func isPlan(_ line: DayAnswer.Line) -> Bool {
+    // (each part of a trip has a # in its id as well, and is a plan)
+    line.type != "money" && line.type != "message" && !line.id.hasPrefix("pln_") && !(line.type == "event" && line.id.contains("#"))
+  }
+
+  /// A to-do that had a time, which has gone.
+  static func isMissed(_ line: DayAnswer.Line, at now: Date) -> Bool {
+    guard line.type == "task", line.slot == "timed", line.past != true, let at = line.at else { return false }
+    return at <= now
   }
 
   /// When it's over, as the day itself has it: a thing with no end is over once it's begun.
@@ -267,11 +288,14 @@ enum WidgetAnswers {
     return until
   }
 
-  static func row(_ line: DayAnswer.Line, _ zone: TimeZone) -> DayPlan.Row {
-    let timed = line.slot == "timed"
+  /// A to-do whose time has gone has none to begin at any more, and says when it was for.
+  static func row(_ line: DayAnswer.Line, _ zone: TimeZone, at now: Date) -> DayPlan.Row {
+    let time = line.slot == "timed" ? line.at.map { clock($0, zone, "HH:mm") } : nil
+    let gone = isMissed(line, at: now), timed = line.slot == "timed" && !gone
     return DayPlan.Row(
-      id: line.id, title: line.title, time: timed ? line.at.map { clock($0, zone, "HH:mm") } : nil, path: path(line), symbol: WidgetWords.symbol(of: line),
-      starts: timed ? line.at : nil, ends: timed ? line.until : nil, leave: line.leave, place: line.where, detail: line.detail, tick: ticking(line))
+      id: line.id, title: line.title, time: time, path: path(line), symbol: WidgetWords.symbol(of: line),
+      starts: timed ? line.at : nil, ends: timed ? line.until : nil, leave: line.leave, place: line.where, detail: gone ? time.map { "Was for \($0)" } : line.detail,
+      tick: ticking(line))
   }
 
   /// One that's theirs to tick: InFlite says so with the line itself.

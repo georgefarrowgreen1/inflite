@@ -28,7 +28,7 @@ export interface StepNow { n: number; of: number; is: RideStep; target: string; 
 /** A ride as it is. Time is in ms, all less pauses; `quiet`: no signal, so the speed isn't known; `held`: readings that can't be put on the disk, and are tried again each 5 seconds. */
 export interface Now extends Values {
   id: string; sport: RideSport; indoor: boolean; name: string; session?: string; route?: string; where: Ride['where']; state: Ride['state']; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; quiet: boolean; laps: readonly Lap[]; lap: Lap; step: StepNow | null; /** 0 to 1 */ battery: number | null; held: number;
-  /** ms since it was paused */ paused?: number; /** ms: when it stopped being recorded, which nobody asked for. They choose: carry on, or finish */ cut?: number; /** that's more than a day ago, so it can only be finished */ late?: true;
+  /** ms since it was paused */ paused?: number; /** ms: when it stopped being recorded, which nobody asked for. They choose: carry on, or finish */ cut?: number; /** that's more than a day ago, so it can only be finished */ late?: true; /** paused in the iPhone app, which has let go of location and the sensors until it's carried on */ rests?: true;
 }
 /** One that's on in another tab: how it was at `at`, for the line at the top. */
 export interface Other { id: string; state: Ride['state']; ms: number; metres: number; at: number }
@@ -82,7 +82,7 @@ export function recorderOf(d: RunDeps) {
         id, sport: sport as RideSport, indoor, name, ...(session ? { session } : {}), ...(route ? { route } : {}), where, state, ...(app ? { ms: app.ms, moving: app.moving, metres: app.metres, climb: app.climb, spd: on ? app.spd : null, acc: on ? app.acc : null, quiet: on && app.spd === null, battery: app.battery, held: app.unkept ?? 0, hr: app.hr, pwr: app.pwr, cad: app.cad }
           : { ...time, metres: m.metres, climb: m.climb, spd: quiet ? null : m.speed(at), acc: on && !quiet ? m.acc : null, quiet: on && quiet && !indoor, battery: level, held: held.peek(), ...beats.values(at) }),
         laps: m.laps, lap: app ? { ms: Math.max(0, app.ms - m.laps.reduce((n, l) => n + l.ms, 0)), metres: Math.max(0, app.metres - m.laps.reduce((n, l) => n + l.metres, 0)) } : lap, step: stepAt(ride.steps, app?.ms ?? time.ms),
-        ...(state === 'paused' ? { paused: Math.max(0, at - (g.cut ?? pausedAt ?? at)) } : {}), ...(g.cut === undefined || state !== 'paused' ? {} : { cut: g.cut, ...(at - g.cut > LONGEST ? { late: true as const } : {}) }),
+        ...(state === 'paused' ? { paused: Math.max(0, at - (g.cut ?? pausedAt ?? at)) } : {}), ...(g.cut === undefined || state !== 'paused' ? {} : { cut: g.cut, ...(at - g.cut > LONGEST ? { late: true as const } : {}) }), ...(app?.rests && state === 'paused' ? { rests: true as const } : {}),
       };
     }); spread(at);
   }
@@ -132,7 +132,7 @@ export function recorderOf(d: RunDeps) {
 
   /* ---- one the iPhone app records ---- */
   /** What there is of it by now: its laps, and the line behind them. */
-  async function bring(g: Going): Promise<void> { try { const { bytes, marks } = await d.phone!.soFar(g.ride.id); if (going !== g || done.peek()) return; g.m = worked(g.ride, readingsOf([bytes.buffer]), marks); draw(); } catch { /* the app says how it is all the same, and it's asked again */ } }
+  async function bring(g: Going): Promise<void> { try { const { bytes, marks } = await d.phone!.soFar(g.ride.id); if (going !== g || done.peek()) return; g.m = worked(g.ride, readingsOf([bytes.buffer]), marks); /* (a page that's come back to it has only the app's word for when that was) */ const z = marks.at(-1); if (g.ride.state === 'paused' && z?.is === 'pause') pausedAt = Math.min(pausedAt ?? steady(), z.at); draw(); } catch { /* the app says how it is all the same, and it's asked again */ } }
   const ofApp = (n: RideNow): Partial<Ride> => ({ state: n.state, seen: Math.round(steady()), metres: Math.round(n.metres), secs: Math.round(n.ms / 1000) });
   async function follow(n: RideNow, from?: Ride): Promise<void> {
     const db = await d.open(), zone = d.me.peek()?.zone ?? 'Europe/London', started = Number(n.id.split('-')[1]), had = from ?? (await db.rides(n.account)).find((r) => r.id === n.id);

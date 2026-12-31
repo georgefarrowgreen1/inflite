@@ -163,7 +163,7 @@ import UIKit
     let said = String(heard.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
     rest()
     state = .off
-    if said.isEmpty { why = why ?? HearSums.nothing(hasBegun: hadBegun) } else { Web.shared.tell(.asked(text: said, on: on)) }
+    if said.isEmpty { why = why ?? HearSums.nothing(hasBegun: hadBegun) } else { Native.shared.asked(said, on: on) }
   }
 
   /// They thought better of it, or it’s been taken away: nothing’s said to the page.
@@ -456,11 +456,12 @@ private final class HearPipe: @unchecked Sendable {
 @MainActor private final class HearNow: HearWriter {
   /// The general one, or the one the keyboard uses, which more phones and more languages have.
   private enum Ear {
-    case speech(SpeechTranscriber)
+    /// (and what its spelling’s checked in, for names)
+    case speech(SpeechTranscriber, String?)
     case typing(DictationTranscriber)
     var module: any SpeechModule {
       switch self {
-      case .speech(let one): return one
+      case .speech(let one, _): return one
       case .typing(let one): return one
       }
     }
@@ -489,7 +490,8 @@ private final class HearPipe: @unchecked Sendable {
       let theirs = Locale(identifier: wish)
       var out: [Ear] = []
       if SpeechTranscriber.isAvailable, let its = await SpeechTranscriber.supportedLocale(equivalentTo: theirs) {
-        out.append(.speech(SpeechTranscriber(locale: its, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])))
+        let one = SpeechTranscriber(locale: its, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults, .alternativeTranscriptions], attributeOptions: [])
+        out.append(.speech(one, HearSums.tongue(its.identifier, of: UITextChecker.availableLanguages)))
       }
       if let its = await DictationTranscriber.supportedLocale(equivalentTo: theirs) {
         out.append(
@@ -535,7 +537,12 @@ private final class HearPipe: @unchecked Sendable {
     listening = Task { @MainActor in
       do {
         switch ear {
-        case .speech(let one): for try await part in one.results { heard(String(part.text.characters), part.isFinal, false) }
+        case .speech(let one, let tongue):
+          for try await part in one.results {
+            let first = String(part.text.characters)
+            // (only once it won’t change, or a word would go to and fro as they talk)
+            heard(part.isFinal ? named(first, part.alternatives.map { String($0.characters) }, tongue) : first, part.isFinal, false)
+          }
         case .typing(let one): for try await part in one.results { heard(String(part.text.characters), part.isFinal, false) }
         }
       } catch {}
@@ -543,6 +550,17 @@ private final class HearPipe: @unchecked Sendable {
     try await analyzer.start(inputSequence: sound)
     let turner = HearTurner(format)
     pipe.open { buffer in if let turned = turner.turned(buffer) { feed.yield(AnalyzerInput(buffer: turned)) } }
+  }
+
+  /// The general one isn’t told any names, so theirs are looked for in what it heard.
+  private func named(_ words: String, _ others: [String], _ tongue: String?) -> String {
+    guard let tongue, !names.isEmpty else { return words }
+    let speller = UITextChecker()
+    let isRight = { (word: String) -> Bool in
+      let all = NSRange(location: 0, length: word.utf16.count)
+      return speller.rangeOfMisspelledWord(in: word, range: all, startingAt: 0, wrap: false, language: tongue).location == NSNotFound
+    }
+    return HearSums.mended(HearSums.chosen(words, others, names: names, isRight: isRight), names: names, isRight: isRight)
   }
 
   /// The best one that’s here. With none, a few seconds are given to fetching it, as it’s often small and close by.

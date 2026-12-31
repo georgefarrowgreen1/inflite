@@ -1,6 +1,7 @@
 // A recording made on this device: start it, then keep it or throw it away. Nothing is kept anywhere until it's sent.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { failed, CallFailed } from '../data.ts';
+import { allowedIn } from './allowed.ts';
 
 const KINDS = ['audio/mp4', 'audio/webm', 'audio/ogg'];
 /** The type without its codecs, which is all a recording can carry with it. */
@@ -15,7 +16,7 @@ export function useRecorder(onDone: (b: Blob) => void, most = 120): { on: boolea
   const start = async () => {
     if (rec.current) return; no('');
     try {
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: Error) => { throw new CallFailed('cannot', e.name === 'NotFoundError' ? 'There’s no microphone on this device.' : 'InFlite can’t use the microphone. Allow it in your browser’s settings.'); });
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: Error) => { throw new CallFailed('cannot', e.name === 'NotFoundError' ? 'There’s no microphone on this device.' : `InFlite can’t use the microphone. Allow it in ${allowedIn()}.`); });
       const type = KINDS.find((k) => MediaRecorder.isTypeSupported(k)), r = new MediaRecorder(mic, type ? { mimeType: type } : {}), parts: Blob[] = []; rec.current = r;
       r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; r.onstop = () => { for (const t of mic.getTracks()) t.stop(); rec.current = null; tick(-1); if (keep.current && parts.length) done.current(new Blob(parts, { type: plainType(r.mimeType || type || '') })); };
       r.start(); tick(0);

@@ -79,6 +79,8 @@ struct OwnPages: View {
   private func isStudio(_ path: String) -> Bool { path.hasPrefix("/astra/") && native.papers[path]?.parts.contains { if case .studio = $0.what { true } else { false } } == true }
   /// The rain map, which is dark and all of the screen. One that’s read off the web is as any page is.
   private func isRain(_ path: String) -> Bool { path == "/weather/map" && native.papers[path]?.parts.contains { if case .late(.rain) = $0.what { true } else { false } } == true }
+  /// Astra’s front page, and a ride: what they draw is over all of the lake, so there’s none to see once they’ve arrived.
+  private func hasOwnGround(_ path: String) -> Bool { ["/astra", "/astra/ride", "/astra/phone"].contains(path) && native.papers[path] != nil && isFull(path) }
   private func isPlanner(_ path: String) -> Bool { native.papers[path]?.isPlanner == true }
   /// It’s dark whatever the hour.
   private func isWorkout(_ path: String) -> Bool { path.hasPrefix("/fitness/workouts/") && native.papers[path]?.parts.contains { if case .plan = $0.what { true } else { false } } == true }
@@ -127,9 +129,21 @@ struct OwnPages: View {
     GeometryReader { proxy in inHand(Space(proxy)) }
       .background { ClockWords(isOver: shows, isFull: isFull(front), scheme: tone(front)) }
       .background { HourEar(hears: lights) }
+      .background { if shows { keys } }
       .onChange(of: native.path) { (_: String, now: String) in follow(now) }
       .onChange(of: paper?.scene, initial: true) { (_: Scene?, now: Scene?) in if let now { heldScene = now } }
   }
+
+  /// (what’s open over the page is shut first, whoever hears the key)
+  private var keys: some View {
+    let isOver = native.over != nil, isHeld = isRiding || isOut(front)
+    var its = KeyWays(back: nil)
+    if isOver || canGoBack(front) { its.back = { leaves() } }
+    if !isOver, !isHeld { its.place = { goes($0) } }
+    return its
+  }
+  private func leaves() { if native.over != nil { native.shut() } else if held == nil { goBack() } }
+  private func goes(_ to: String) { if native.path == to { stage.toTop += 1 } else { native.open(to) } }
 
   private func lights(_ hour: Double?) {
     let now: Bool? = hour.map { SceneSums.isBright(paper?.scene ?? heldScene, hour: $0) }
@@ -167,11 +181,13 @@ struct OwnPages: View {
   }
 
   private func lakeLayer(_ lake: Lake, _ space: Space) -> some View {
-    let rests: Bool = lake.rests || !shows || phase == .background
+    // (nor under a sheet, where each touch in that would have it at its quickest)
+    let rests: Bool = lake.rests || !shows || phase == .background || native.over != nil
     let ground = Backdrop(scene: lake.scene ?? heldScene, look: .full, rests: rests)
     return HeldPage(hand: lake.hand ?? .whole(space.all), depth: lake.depth, room: space.all, from: lake.from, ground: ground, inside: EmptyView())
       .environment(\.colorScheme, tone(lake.id ?? front))
       .environment(\.overSky, isSky(lake.id ?? front))
+      .environment(\.valleyIsUnder, native.over != nil && !lake.rests)
       .opacity(lake.seen)
       .zIndex(Double(lake.at * 2 - 1))
   }
@@ -209,7 +225,7 @@ struct OwnPages: View {
     while first > 0, isFull(layers[first - 1].id), layers[first - 1].hand == nil { first -= 1 }
     let its = layers[last], shares = first < last
     let covered = layers[(last + 1)...].contains { $0.seen > 0 }
-    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || covered && isStill || native.papers[its.id]?.mind?.hidesLake == true)
+    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || isStill && (covered || hasOwnGround(its.id)) || native.papers[its.id]?.mind?.hidesLake == true)
   }
 
   private func page(_ layer: Layer, edges: EdgeInsets, menu: CGFloat) -> some View {
@@ -251,11 +267,20 @@ struct OwnPages: View {
   private func backLabel(_ path: String) -> String {
     if let words = backWords(path) { return "Back to \(words)" }
     if path == front, native.stays { return "Back" }
-    if Trail.near(path) == nil, let before = trail.before, path == front, let title = native.papers[before]?.title, !Trail.isPlace(before) { return "Back to \(title)" }
+    // (where `behind` says it goes, by the name the menu or that page has for it)
+    if Trail.near(path) == nil, !Trail.isPlace(path), let before = trail.before, path == front {
+      if let name = PageMenu.name(before) { return "Back to \(name)" }
+      if before == "/weather" { return "Back to Weather" }
+      let title = native.papers[before]?.title ?? ""
+      return title.isEmpty ? "Back" : "Back to \(title)"
+    }
     return native.papers[path]?.up.map { "Back to \($0.label)" } ?? "Back"
   }
-  /// Only from a day or a week is where it goes said beside the arrow.
-  private func backWords(_ path: String) -> String? { Trail.near(path) == nil && path != "/weather" ? nil : native.papers[path]?.up?.label }
+  /// Only from a day or a week is where it goes said beside the arrow, and from the weather where that’s where it goes.
+  private func backWords(_ path: String) -> String? {
+    if path == "/weather", path == front, let before = trail.before, before != native.papers[path]?.up?.href { return nil }
+    return Trail.near(path) == nil && path != "/weather" ? nil : native.papers[path]?.up?.label
+  }
 
   private func foot(_ down: CGFloat) -> some View {
     VStack(spacing: 10) {

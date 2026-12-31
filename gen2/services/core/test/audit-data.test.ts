@@ -32,6 +32,31 @@ test('a to-do for a day that comes round is told of at the same time each time, 
     } finally { mock.timers.reset(); }
   }
 });
+test('a reminder that was put off a day is on its own day again the next time round', async () => {
+  for (const [every, due, alert, next, then] of [['week', '2026-12-21', '2026-12-22T17:00:00.000Z', '2026-12-28', '2026-12-28T17:00:00.000Z'], ['day', '2026-12-22', '2026-12-23T08:00:00.000Z', '2026-12-23', '2026-12-23T08:00:00.000Z'], ['week', '2026-12-21T14:00:00.000Z', '2026-12-22T13:45:00.000Z', '2026-12-28T14:00:00.000Z', '2026-12-28T13:45:00.000Z']] as const) {
+    mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T18:00:00Z') }); try {
+      const { core, make } = await stage(), t = await make(ada, { type: 'task', title: 'Bins out', data: { due, alert, repeat: { every } } }), { item } = await core.ok(ada, 'items.change', { params: { id: t.id }, body: { version: 1, data: { done: '2026-12-22T18:00:00.000Z' } } as never });
+      assert.ok(item.type === 'task'); assert.deepEqual([item.data.due, item.data.alert], [next, then]);
+    } finally { mock.timers.reset(); }
+  }
+});
+test('a tick that’s taken back brings round again what had moved on, for whoever ticked it, if it was the last thing done to it', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T09:00:00Z') }); try {
+    const { core, make } = await stage(), key = (who: typeof ada) => testActor({ ...who, via: 'token', access: 'tok_1', scopes: ['day:read', 'weather:read', 'items:write'] as never, fresh: false });
+    const change = async (who: typeof ada, id: string, version: number, data: object) => (await core.ok(key(who), 'items.change', { params: { id }, body: { version, data } as never })).item as { version: number; data: { due?: string; alert?: string; done?: string; repeat?: object } };
+    const data = { due: '2026-12-21', alert: '2026-12-21T08:00:00.000Z', repeat: { every: 'week', count: 4 } }, bins = async () => make(ada, { type: 'task', title: 'Bins out', space: 'spc_home', data }), now = '2026-12-21T09:00:00.000Z';
+    const a = await bins(), was = (a as { data: object }).data, on = await change(ada, a.id, 1, { done: now }); assert.equal(on.data.due, '2026-12-28'); const off = await change(ada, a.id, on.version, { done: null }); assert.deepEqual(off.data, was); assert.equal(off.version, 3);
+    assert.equal((await change(ada, a.id, 3, { done: null })).version, 3, 'and once is enough');
+    const b = await bins(); await change(ada, b.id, 1, { done: now }); await core.ok(ada, 'items.change', { params: { id: b.id }, body: { version: 2, data: { notes: 'The green one' } } as never }); assert.equal((await change(ada, b.id, 3, { done: null })).data.due, '2026-12-28', 'changed since');
+    const c = await bins(); await change(ada, c.id, 1, { done: now }); assert.equal((await change(maya, c.id, 2, { done: null })).data.due, '2026-12-28', 'somebody else’s'); mock.timers.setTime(Date.parse('2026-12-21T10:30:00Z')); assert.equal((await change(ada, c.id, 2, { done: null })).data.due, '2026-12-28', 'long since');
+    // (what the widgets' own key may do: tick one, and put one off. It can't open it, change anything else of it, or have the rest of it said back)
+    const own = await make(ada, { type: 'task', title: 'Ring the vet', data: { due: '2026-12-21', notes: 'Ask for Priya' } }), later = await core.ok(key(ada), 'items.change', { params: { id: own.id }, body: { version: 1, data: { due: '2026-12-22', alert: '2026-12-22T09:00:00.000Z' } } as never });
+    assert.deepEqual([later.version, later.item.data], [2, { due: '2026-12-22', alert: '2026-12-22T09:00:00.000Z' }]); assert.equal(await refused(core.call(key(ada), 'items.get', { params: { id: own.id } })), 'not_allowed');
+    for (const more of [{ title: 'Ring' }, { data: { done: now, notes: null } }, { data: {} }]) assert.equal(await refused(core.call(key(ada), 'items.change', { params: { id: own.id }, body: { version: 2, ...more } as never })), 'not_found'); assert.equal(await refused(core.call({ ...key(ada), scopes: ['items:write'] as never }, 'items.change', { params: { id: own.id }, body: { version: 2, data: { done: now } } as never })), 'not_found');
+    const lunch = await make(ada, { type: 'event', title: 'Lunch', starts: '2026-12-21T12:00:00Z', data: {} }); assert.equal(await refused(core.call(key(ada), 'items.change', { params: { id: lunch.id }, body: { version: 1, data: { alert: null } } as never })), 'not_found');
+    const once = await make(ada, { type: 'task', title: 'Post it', data: { due: '2026-12-21' } }); await change(ada, once.id, 1, { done: now }); assert.equal((await change(ada, once.id, 2, { done: null })).data.done, undefined);
+  } finally { mock.timers.reset(); }
+});
 test('what a plan did in a shared space says only that step to the others there, and nothing of the rest of it', async () => {
   const { core, make } = await stage(), dinner = await make(maya, { type: 'event', title: 'Dinner', space: 'spc_home', starts: '2027-12-24T19:00:00Z', data: {} }), step = [{ id: 'a', do: 'create', say: 'x', item: { type: 'task', title: 'Buy Maya a ring', data: {} } }, { id: 'b', do: 'change', say: 'x', target: dinner.id, patch: { version: 1, title: 'Supper' } }];
   const app = testActor({ ...ada, via: 'app', access: 'app_1', scopes: ['plans:write', 'items:read', 'items:write'] as never, fresh: false }), { plan } = await core.ok(app, 'plans.make', { body: { title: 'x', steps: step as never } }); assert.match(plan.title, /ring/);

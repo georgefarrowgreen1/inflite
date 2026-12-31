@@ -5,10 +5,37 @@ struct OutPanel: View {
   let ride: OutPart
   /// Room for the buttons.
   let foot: CGFloat
+  /// Down the left of a phone that’s on its side, with the map beside it.
+  var isSide = false
   @Environment(Native.self) private var native
   @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
   var body: some View {
+    if isSide { left } else { under }
+  }
+
+  /// The hills give way first, and then it scrolls.
+  private var left: some View {
+    ViewThatFits(in: .vertical) {
+      half(hills: true)
+      half(hills: false)
+      ScrollView { half(hills: false) }.scrollIndicators(.hidden)
+    }
+    .padding(.top, 56)
+    .padding(.bottom, foot)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    .background(OutInk.panel.ignoresSafeArea(edges: [.leading, .vertical]))
+  }
+  private func half(hills: Bool) -> some View {
+    VStack(spacing: 0) {
+      if hills, let all = ride.hills { OutRidgeView(ridge: OutRidge(all), tall: 40, word: ride.state == .on ? all.top?.text : nil).ignoresSafeArea(edges: .leading) }
+      VStack(alignment: .leading, spacing: 10) { if ride.state == .ready { before } else { during } }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  private var under: some View {
     VStack(spacing: 0) {
       OutRidgeView(ridge: ride.hills.flatMap { OutRidge($0) }, tall: ride.hills == nil ? 0 : 84, word: ride.state == .on ? ride.hills?.top?.text : nil)
       VStack(alignment: .leading, spacing: 14) { if ride.state == .ready { before } else { during } }
@@ -24,7 +51,7 @@ struct OutPanel: View {
     HStack(alignment: .lastTextBaseline, spacing: 8) {
       if let main = ride.main {
         HStack(alignment: .lastTextBaseline, spacing: 7) {
-          OutNumber(value: main.value, size: min(96, 84 * scale))
+          OutNumber(value: main.value, size: isSide ? min(66, 58 * scale) : min(96, 84 * scale))
           Text(main.unit).font(.body).foregroundStyle(Ink.soft).lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
@@ -36,7 +63,7 @@ struct OutPanel: View {
           ForEach(side) { fig in
             HStack(spacing: 7) {
               Glyph(fig.tone == .heart ? "heart" : "bolt", size: 18)
-              OutNumber(value: fig.value, size: 31)
+              OutNumber(value: fig.value, size: isSide ? 25 : 31)
             }
             .foregroundStyle(OutInk.of(fig.tone))
             .accessibilityElement(children: .ignore)
@@ -101,19 +128,47 @@ private struct OutGround: View {
 struct OutClimb: View {
   let climb: OutPart.Climb
   let foot: CGFloat
+  /// Room for the buttons down the right, with the phone on its side. Nought: it’s upright.
+  var side: CGFloat = 0
   @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 4) {
-        HStack(alignment: .lastTextBaseline, spacing: 8) {
-          OutNumber(value: climb.value, size: min(112, 96 * scale))
-          Text(climb.unit).font(.title3.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-        }
-        Text(climb.detail).font(.body).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+    if side > 0 { wide } else { upright }
+  }
+
+  private func far(_ size: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(alignment: .lastTextBaseline, spacing: 8) {
+        OutNumber(value: climb.value, size: size)
+        Text(climb.unit).font(.title3.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
       }
-      .accessibilityElement(children: .combine)
-      .padding(.horizontal, 22)
+      Text(climb.detail).font(.body).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private var wide: some View {
+    HStack(spacing: 0) {
+      VStack(alignment: .leading, spacing: 12) {
+        Spacer(minLength: 0)
+        far(min(78, 66 * scale))
+        OutCells(cells: climb.cells, size: 29, isPlain: false)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 20)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      OutSlope(climb: climb).frame(minHeight: 60, maxHeight: .infinity).frame(maxWidth: .infinity)
+    }
+    .foregroundStyle(Ink.main)
+    .padding(.top, 58)
+    .padding(.bottom, foot)
+    .padding(.trailing, side)
+    .background(OutGround())
+  }
+
+  private var upright: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      far(min(112, 96 * scale)).padding(.horizontal, 22)
       OutSlope(climb: climb).frame(minHeight: 120, maxHeight: .infinity)
       OutCells(cells: climb.cells, size: 35, isPlain: false).padding(.horizontal, 22).padding(.bottom, 14)
     }
@@ -177,11 +232,47 @@ private struct OutSlope: View {
 struct OutSession: View {
   let session: OutPart.Session
   let foot: CGFloat
+  /// Room for the buttons down the right, with the phone on its side. Nought: it’s upright.
+  var side: CGFloat = 0
   @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
   private var isWater: Bool { session.low != nil && session.high != nil }
 
   var body: some View {
+    if side > 0 { wide } else { upright }
+  }
+
+  private var wide: some View {
+    HStack(spacing: 14) {
+      VStack(alignment: .leading, spacing: 10) {
+        Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+          OutNumber(value: session.left, size: min(72, 62 * scale))
+          Text(session.says).font(.headline).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        OutCells(cells: session.cells, size: 25)
+        OutBits(bits: session.bits, at: session.at, tall: 20)
+        Text(session.next).font(.footnote).foregroundStyle(Ink.soft).lineLimit(2)
+        Spacer(minLength: 0)
+      }
+      .padding(.leading, 20)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if let low = session.low, let high = session.high {
+        OutWater(low: low, high: high, now: session.now)
+          .frame(minHeight: 80, maxHeight: .infinity)
+          .frame(maxWidth: .infinity)
+          .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+      }
+    }
+    .foregroundStyle(Ink.main)
+    .padding(.top, 58)
+    .padding(.bottom, foot)
+    .padding(.trailing, side)
+    .background(OutGround())
+  }
+
+  private var upright: some View {
     VStack(spacing: 0) {
       VStack(spacing: 2) {
         OutNumber(value: session.left, size: min(118, 104 * scale))
@@ -303,26 +394,53 @@ private struct OutWave: Shape {
 struct OutFigures: View {
   let all: OutPart.All
   let foot: CGFloat
+  /// Room for the buttons down the right, with the phone on its side. Nought: it’s upright.
+  var side: CGFloat = 0
   @Environment(\.colorScheme) private var scheme
   @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
 
   var body: some View {
+    if side > 0 { wide } else { upright }
+  }
+
+  private func main(_ size: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 0) {
-        OutNumber(value: all.main.value, size: min(150, 132 * scale))
-        Text(all.detail ?? all.main.unit).font(.body).foregroundStyle(Ink.soft)
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(all.detail == nil ? all.main.said : "\(all.main.said). \(all.detail ?? "")")
+      OutNumber(value: all.main.value, size: size)
+      Text(all.detail ?? all.main.unit).font(.body).foregroundStyle(Ink.soft)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(all.detail == nil ? all.main.said : "\(all.main.said). \(all.detail ?? "")")
+  }
+  @ViewBuilder private func rest(_ size: CGFloat, _ gap: CGFloat) -> some View {
+    if !all.pair.isEmpty {
+      HStack(alignment: .top, spacing: 16) { ForEach(all.pair) { pair($0, size) } }
+      line(gap)
+    }
+    ForEach(0..<(all.cells.count + 1) / 2, id: \.self) { row in
+      if row > 0 { line(gap) }
+      HStack(alignment: .top, spacing: 16) { ForEach(all.cells[(row * 2)..<min(all.cells.count, row * 2 + 2)]) { OutCell(fig: $0, size: size) } }
+    }
+  }
+
+  private var wide: some View {
+    HStack(spacing: 24) {
+      main(min(110, 94 * scale)).frame(maxWidth: .infinity, alignment: .leading)
+      VStack(alignment: .leading, spacing: 0) { rest(31, 7) }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .frame(maxHeight: .infinity)
+    .foregroundStyle(Ink.main)
+    .padding(.horizontal, 20)
+    .padding(.top, 58)
+    .padding(.bottom, foot)
+    .padding(.trailing, side)
+    .background((scheme == .dark ? Color.black : Color.white).ignoresSafeArea())
+  }
+
+  private var upright: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      main(min(150, 132 * scale))
       Spacer(minLength: 10)
-      if !all.pair.isEmpty {
-        HStack(alignment: .top, spacing: 16) { ForEach(all.pair) { pair($0) } }
-        line
-      }
-      ForEach(0..<(all.cells.count + 1) / 2, id: \.self) { row in
-        if row > 0 { line }
-        HStack(alignment: .top, spacing: 16) { ForEach(all.cells[(row * 2)..<min(all.cells.count, row * 2 + 2)]) { OutCell(fig: $0, size: 48) } }
-      }
+      rest(48, 12)
       Spacer(minLength: 4)
     }
     .foregroundStyle(Ink.main)
@@ -334,10 +452,10 @@ struct OutFigures: View {
     .background((scheme == .dark ? Color.black : Color.white).ignoresSafeArea())
   }
 
-  private var line: some View { Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 12) }
-  private func pair(_ fig: OutPart.Fig) -> some View {
+  private func line(_ gap: CGFloat) -> some View { Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, gap) }
+  private func pair(_ fig: OutPart.Fig, _ size: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 7) {
-      OutCell(fig: fig, size: 48, isPlain: false)
+      OutCell(fig: fig, size: size, isPlain: false)
       if let zone = fig.zone {
         HStack(spacing: 4) { ForEach(1...5, id: \.self) { Capsule().fill($0 == zone ? OutInk.of(fig.tone) : AnyShapeStyle(Ink.fill)).frame(width: $0 == zone ? 34 : 15, height: 5) } }
           .accessibilityLabel("Zone \(zone) of 5")
@@ -352,6 +470,7 @@ struct OutDark: View {
   let ride: OutPart
   @Binding var isLocked: Bool
   @Environment(Native.self) private var native
+  @Environment(\.verticalSizeClass) private var tall
 
   private var cells: [OutPart.Fig] {
     let two = Array((ride.cells ?? []).prefix(2)), third = ride.side?.first ?? ride.cells?.dropFirst(2).first
@@ -360,50 +479,81 @@ struct OutDark: View {
   private var turn: OutPart.Pill? { ride.pill.flatMap { $0.turn != nil && ($0.soon == true || $0.now == true) ? $0 : nil } }
 
   var body: some View {
+    Group { if tall == .compact { wide } else { upright } }
+      .foregroundStyle(Color.white)
+      .padding(.horizontal, 22)
+      .padding(.vertical, 12)
+      .frame(maxWidth: Room.widest, maxHeight: .infinity)
+      .frame(maxWidth: .infinity)
+      .background(Color.black.ignoresSafeArea())
+      .contentShape(Rectangle())
+      .onTapGesture { if !isLocked { native.press("wake") } }
+      .accessibilityAction(named: "Show the rest") { if !isLocked { native.press("wake") } }
+      .environment(\.colorScheme, .dark)
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+  }
+
+  private var upright: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 8) {
-        if let turn {
-          Glyph("turn:\(turn.turn ?? "")", size: 30).foregroundStyle(Glow.accent)
-          Text(turn.text).font(.title.weight(.bold)).monospacedDigit().foregroundStyle(Color.white)
-        } else {
-          Glyph(isLocked ? "lock" : "battery", size: 17)
-          Text(ride.state == .paused ? "Paused" : "Still recording").font(.body)
-        }
-      }
-      .foregroundStyle(Color.white.opacity(0.68))
-      .frame(minHeight: 44)
+      top
       Spacer(minLength: 10)
-      if let main = ride.main {
-        OutNumber(value: main.value, size: 140).accessibilityLabel(main.said)
-        Text(main.unit).font(.title3).foregroundStyle(Color.white.opacity(0.68)).accessibilityHidden(true)
-      }
+      number(140)
       Spacer(minLength: 10)
-      HStack(alignment: .top, spacing: 10) {
-        ForEach(cells) { fig in
-          VStack(spacing: 2) {
-            OutNumber(value: fig.value, size: 40).foregroundStyle(OutInk.of(fig.tone))
-            Text(fig.unit).font(.footnote).foregroundStyle(Color.white.opacity(0.68)).lineLimit(1).minimumScaleFactor(0.7)
-          }
-          .frame(maxWidth: .infinity)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(fig.said)
-        }
-      }
+      three(40)
       Spacer(minLength: 20)
-      if isLocked { OutHold(glyph: "lock", label: "Hold to unlock") { isLocked = false } } else {
-        Text("Touch to see the rest").font(.body).foregroundStyle(Color.white.opacity(0.68)).frame(minHeight: 60)
+      way
+    }
+  }
+  /// On its side, what unlocks it is beside the figures.
+  private var wide: some View {
+    HStack(spacing: 24) {
+      VStack(spacing: 0) {
+        top
+        Spacer(minLength: 0)
+        number(104)
+        Spacer(minLength: 0)
+        three(34)
+      }
+      .frame(maxWidth: .infinity)
+      way.frame(width: 150)
+    }
+  }
+
+  private var top: some View {
+    HStack(spacing: 8) {
+      if let turn {
+        Glyph("turn:\(turn.turn ?? "")", size: 30).foregroundStyle(Glow.accent)
+        Text(turn.text).font(.title.weight(.bold)).monospacedDigit().foregroundStyle(Color.white)
+      } else {
+        Glyph(isLocked ? "lock" : "battery", size: 17)
+        Text(ride.state == .paused ? "Paused" : "Still recording").font(.body)
       }
     }
-    .foregroundStyle(Color.white)
-    .padding(.horizontal, 22)
-    .padding(.vertical, 12)
-    .frame(maxWidth: Room.widest, maxHeight: .infinity)
-    .frame(maxWidth: .infinity)
-    .background(Color.black.ignoresSafeArea())
-    .contentShape(Rectangle())
-    .onTapGesture { if !isLocked { native.press("wake") } }
-    .accessibilityAction(named: "Show the rest") { if !isLocked { native.press("wake") } }
-    .environment(\.colorScheme, .dark)
-    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    .foregroundStyle(Color.white.opacity(0.68))
+    .frame(minHeight: 44)
+  }
+  @ViewBuilder private func number(_ size: CGFloat) -> some View {
+    if let main = ride.main {
+      OutNumber(value: main.value, size: size).accessibilityLabel(main.said)
+      Text(main.unit).font(.title3).foregroundStyle(Color.white.opacity(0.68)).accessibilityHidden(true)
+    }
+  }
+  private func three(_ size: CGFloat) -> some View {
+    HStack(alignment: .top, spacing: 10) {
+      ForEach(cells) { fig in
+        VStack(spacing: 2) {
+          OutNumber(value: fig.value, size: size).foregroundStyle(OutInk.of(fig.tone))
+          Text(fig.unit).font(.footnote).foregroundStyle(Color.white.opacity(0.68)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(fig.said)
+      }
+    }
+  }
+  @ViewBuilder private var way: some View {
+    if isLocked { OutHold(glyph: "lock", label: "Hold to unlock") { isLocked = false } } else {
+      Text("Touch to see the rest").font(.body).foregroundStyle(Color.white.opacity(0.68)).multilineTextAlignment(.center).frame(minHeight: 60)
+    }
   }
 }

@@ -27,7 +27,9 @@ import WidgetKit
       case .background:
         Native.shared.sendWritten()
         RideRecorder.shared.settle()
+        Web.shared.keepHere()
         Shelf().stir()
+        AppNotices.shared.tidy()
         WidgetCenter.shared.reloadAllTimelines()
       default: break
       }
@@ -89,13 +91,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
   func front() {
     firstOpening()
+    // (nothing’s done if the page has spoken, or if it’s there already)
+    KeptToday.open()
     // (an extension may have found the pass gone, and it can’t tell the app)
     settle()
     RideRecorder.shared.front()
     Web.shared.front()
+    AppNotices.shared.seen(Native.shared.path)
+    AppNotices.shared.tidy()
     Task {
       await stillSignedIn()
-      await Sharing.sendWaiting()
+      await RefusedShares.send()
       await Bridge.sayIfChanged()
       Bridge.offerShares()
     }

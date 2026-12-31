@@ -45,7 +45,7 @@ import UIKit
   /// It isn’t hearing them quite yet, or has just stopped.
   var isWaiting: Bool { !Self.madeUp && Hearing.shared.state != .on }
 
-  /// A finger’s down on the orb: what it’ll need is got ready, in case.
+  /// A finger’s down on the orb, or they’ve begun to type: what it’ll need is got ready, in case.
   func touched() { Mind.shared.ready() }
 
   func hold(on path: String) {

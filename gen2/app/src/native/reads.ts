@@ -16,7 +16,7 @@ export const SHEET = '/~over';
 export interface Reads {
   /** What's on this page. Null: it can't all be read, so it's the web's own that shows. */ page: (paper: Omit<Paper, 'at'> | null, does: Does) => void;
   /** What's open over it. Null: nothing is. False: something that can't be read. */ over: (paper: Omit<Paper, 'at'> | null | false, does: Does) => void;
-  /** Whether this page is one to be read. */ wanted: () => boolean; pic: (key: string, src: string) => void; /** a drawing that's made already */ drawn?: (key: string, jpeg: Blob) => void;
+  /** Whether this page is one to be read. */ wanted: () => boolean; pic: (key: string, src: string) => void; /** a drawing: `make` is only called for one that hasn't been sent */ drawn?: (key: string, make: () => Promise<Blob>) => void;
 }
 const OPEN = 'dialog[open]', MENU = '.i-pop[role="menu"]', FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea';
 let names: Map<string, string> | undefined;
@@ -43,7 +43,7 @@ export function reading(to: Reads): { now: () => void; soon: () => void; stop: (
     const flat = c.getContext('2d'); if (!flat || !c.width || !c.height) return undefined; let under: Element | null = c, ground: string | undefined; while (under && !(ground = inked(getComputedStyle(under).backgroundColor))) under = under.parentElement;
     const by = Math.min(1, 720 / Math.max(c.width, c.height)), on = new OffscreenCanvas(Math.max(1, Math.round(c.width * by)), Math.max(1, Math.round(c.height * by))), x = on.getContext('2d')!; if (ground) { x.fillStyle = ground; x.fillRect(0, 0, on.width, on.height); } x.drawImage(c, 0, 0, on.width, on.height);
     const all = x.getImageData(0, 0, on.width, on.height).data, step = Math.max(4, Math.floor(all.length / 4 / 20000) * 4); let a = 5381; for (let i = 0; i < all.length; i += step) a = Math.imul(a, 33) ^ (all[i]! << 16 | all[i + 1]! << 8 | all[i + 2]!);
-    const key = `read:drawn-${(a >>> 0).toString(36)}`; if (to.drawn) void on.convertToBlob({ type: 'image/jpeg', quality: .85 }).then((b) => to.drawn!(key, b)); return key;
+    const key = `read:drawn-${(a >>> 0).toString(36)}`; to.drawn?.(key, () => on.convertToBlob({ type: 'image/jpeg', quality: .85 })); return key;
   };
   const eyes: Eyes = { glyph, pic: (img) => { const src = img.currentSrc || img.src; if (!src || !img.complete || !img.naturalWidth) return undefined; const key = keyFor(src); to.pic(key, src); return key; }, draws };
   let due: ReturnType<typeof setTimeout> | undefined, was = 0, at = '', since = 0, typing: Element | null = null;

@@ -100,6 +100,7 @@ struct LakeHeld {
   var weather: Kept<WeatherAnswer>?
   var training: Kept<TrainingGiven>?
   var ticks: [Ticked] = []
+  /// as the phone’s set, for a forecast that doesn’t say what they read it in
   var fahrenheit = false
   /// what to say with nothing to show
   var note: String?
@@ -110,7 +111,7 @@ struct LakeHeld {
   }
 
   func at(_ now: Date) -> Lake {
-    let theirs = sky
+    let theirs = sky, fahrenheit = theirs?.value.temp.map { $0 == "f" } ?? self.fahrenheit
     var lake = Lake(sky: WidgetAnswers.sky(theirs, for: account, at: now), doing: WidgetAnswers.doing(theirs, for: account, at: now), note: note)
     if let theirs {
       lake.weather = WidgetAnswers.plan(theirs, at: now, fahrenheit: fahrenheit)
@@ -135,7 +136,7 @@ struct LakeHeld {
   /// seen, and the light. As many as a widget can carry.
   func turns(after now: Date) -> [Date] {
     var all: [Date] = [now]
-    if let day { all += WidgetAnswers.turns(day, after: now) }
+    if let day { all += WidgetAnswers.turns(day, after: now) + WidgetWords.goings(day.value).map { $0.addingTimeInterval(-WidgetWords.soon) } }
     let theirs = sky
     if let theirs {
       all += WidgetAnswers.turns(theirs, after: now)
@@ -147,9 +148,52 @@ struct LakeHeld {
   }
 }
 
+// MARK: Which to bring up
+
+/// Which widget it is, as each has its own reason to come to the top of a stack.
+enum LakeFor { case day, todos, weather, training, ask }
+
+extension LakeHeld {
+  /// How much it matters that this one’s seen at a moment, from nothing to a hundred. iOS weighs each only against its own other moments, so
+  /// what counts is which of them stand out: the hour before they’ve to go, rain on its way, and a day with training still to do.
+  func weight(of what: LakeFor, _ lake: Lake, at now: Date) -> Double {
+    switch what {
+    case .day:
+      guard let day, lake.day != nil, let zone = WidgetAnswers.zone(day.value) else { return 0 }
+      let today = WidgetWords.ticked(day, ticks).value.days.first { $0.date == WidgetAnswers.date(now, zone) }, left = today.map { WidgetAnswers.left(of: $0, at: now) } ?? []
+      guard let next = left.first(where: { $0.slot == "timed" && !WidgetAnswers.isMissed($0, at: now) }) else { return left.isEmpty ? 5 : 20 }
+      if left.contains(where: { line in WidgetWords.going(line).map { $0 > now && $0.timeIntervalSince(now) <= WidgetWords.soon } ?? false }) { return 100 }
+      guard let starts = next.at else { return 20 }
+      // (on now, or they should be on their way to it)
+      return starts <= now ? 40 : (next.leave.map { $0 <= now } ?? false) ? 90 : 20
+    case .todos:
+      guard lake.day != nil, lake.left > 0 else { return 0 }
+      if lake.todos.contains(where: { $0.when == "Tonight" }) { return 60 }
+      return lake.todos.contains { $0.when == "Late" } ? 40 : 20
+    case .weather:
+      guard lake.weather != nil else { return 0 }
+      guard lake.rain != nil else { return 10 }
+      return ["rain", "snow", "storm"].contains(lake.doing?.kind ?? "") ? 60 : 100
+    case .training:
+      guard let train = lake.train else { return 0 }
+      return train.start != nil ? 80 : 10
+    case .ask: return 0
+    }
+  }
+}
+
 enum WidgetWords {
   /// How long something that’s been ticked is still there, crossed off.
   static let stays: TimeInterval = 15 * 60
+  /// How long before they’ve to go somewhere it’s the thing to be told of.
+  static let soon: TimeInterval = 3600
+
+  /// When they’ve to go for something with a time: when to set off, if that’s known, and when it starts if not.
+  static func going(_ line: DayAnswer.Line) -> Date? {
+    guard line.slot == "timed", line.past != true, WidgetAnswers.isPlan(line), let at = line.at else { return nil }
+    return line.leave.map { min($0, at) } ?? at
+  }
+  static func goings(_ answer: DayAnswer) -> [Date] { answer.days.flatMap(\.moments).compactMap(going) }
 
   // MARK: Hours
 
@@ -210,7 +254,7 @@ enum WidgetWords {
     guard let zone = WidgetAnswers.zone(kept.value), let plan = WidgetAnswers.plan(kept, at: now) else { return nil }
     let sky = WidgetAnswers.sky(weather, for: weather?.account, at: now), evening = parts(now, zone).hour >= 18
     let today = kept.value.days.first { $0.date == WidgetAnswers.date(now, zone) }?.moments ?? []
-    let timed = today.filter { $0.slot == "timed" && $0.at != nil && $0.detail != "Done" && $0.type != "money" }.sorted { $0.at! < $1.at! }
+    let timed = today.filter { $0.slot == "timed" && $0.at != nil && $0.detail != "Done" && WidgetAnswers.isPlan($0) }.sorted { $0.at! < $1.at! }
     // (two at once would sit on top of each other)
     var beads: [DayFace.Bead] = []
     for line in timed {
@@ -252,7 +296,7 @@ enum WidgetWords {
 
   // MARK: What’s to be done
 
-  /// What’s kept, with what’s been ticked here since.
+  /// What’s kept, with what’s been ticked here since. (One that comes round again is on its days ahead as well, and those are still to do)
   static func ticked(_ kept: Kept<DayAnswer>, _ ticks: [Ticked]) -> Kept<DayAnswer> {
     let since = ticks.filter { $0.went && $0.at >= kept.at }
     guard !since.isEmpty else { return kept }
@@ -260,7 +304,7 @@ enum WidgetWords {
     for d in answer.days.indices {
       for m in answer.days[d].moments.indices {
         let line = answer.days[d].moments[m]
-        guard line.type == "task", let tick = since.last(where: { $0.item == line.item }) else { continue }
+        guard line.type == "task", line.id == line.item, let tick = since.last(where: { $0.item == line.item }) else { continue }
         answer.days[d].moments[m].past = tick.done
         answer.days[d].moments[m].detail = tick.done ? "Done" : nil
         if tick.done { answer.days[d].moments[m].at = tick.at }
@@ -312,7 +356,7 @@ enum WidgetWords {
     let hours = days.flatMap { $0.weather?.hours ?? [] }.filter { seen.insert($0.at).inserted }.sorted { $0.at < $1.at }
     guard let now = hours.last(where: { $0.at <= kept.at }) ?? hours.first else { return nil }
     let whole = days.compactMap { d in d.weather?.day.map { WeatherAnswer.Day(date: d.date, high: $0.high, low: $0.low, sky: $0.sky, sunrise: $0.sunrise, sunset: $0.sunset) } }
-    let value = WeatherAnswer(place: sky.place, zone: first.zone, say: "", now: WeatherAnswer.Now(temp: now.temp, sky: now.sky, label: now.label), hours: hours, days: whole, updated: kept.at)
+    let value = WeatherAnswer(place: sky.place, zone: first.zone, say: "", now: WeatherAnswer.Now(temp: now.temp, sky: now.sky, label: now.label), hours: hours, days: whole, updated: kept.at, temp: sky.temp)
     return Kept(value: value, at: kept.at, account: kept.account)
   }
 

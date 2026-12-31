@@ -38,7 +38,7 @@ final class NoticeService: UNNotificationServiceExtension {
     if let url = notice.url { info["url"] = url }
     if let tag = notice.tag { info["tag"] = tag }
     // (which buttons it has is worked out here, as Apple isn’t told what it’s about)
-    if let kind = NoticeKind.of(url: notice.url, tag: notice.tag) { out.categoryIdentifier = kind.category }
+    if let kind = NoticeKind.of(url: notice.url, tag: notice.tag) { out.categoryIdentifier = kind.category(hasPass: Keychain().pass != nil) }
     out.userInfo = info
     return out
   }

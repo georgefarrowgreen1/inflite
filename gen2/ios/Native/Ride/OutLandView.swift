@@ -8,6 +8,9 @@ struct OutLandView: View {
   let isMoving: Bool
   /// What’s over its foot, so that they aren’t under it.
   let foot: CGFloat
+  /// And over either side, with the phone on its side.
+  var lead: CGFloat = 0
+  var trail: CGFloat = 0
   /// Another face of the page is over it.
   var isHidden = false
   @State private var position: MapCameraPosition = .automatic
@@ -32,11 +35,14 @@ struct OutLandView: View {
     .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
     .mapControlVisibility(.hidden)
     .safeAreaPadding(.bottom, foot)
+    .safeAreaPadding(.leading, lead)
+    .safeAreaPadding(.trailing, trail)
     .onChange(of: land.me, initial: true) { _, _ in look() }
     .onChange(of: isMoving) { _, _ in look() }
     .onChange(of: land.way) { _, _ in look() }
     .onChange(of: land.north) { _, _ in look() }
     .onChange(of: foot) { _, _ in look() }
+    .onChange(of: lead) { _, _ in look() }
     .onChange(of: isHidden) { _, _ in look() }
     .accessibilityHidden(true)
   }

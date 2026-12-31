@@ -242,6 +242,8 @@
   :root[data-in="glass"] { --surface: light-dark(#ffffff, #2a273b); --card: light-dark(#ffffff, #2a273b); --field: light-dark(#ffffff, #2a273b); --raised: light-dark(#ffffff, #56516e); --glass: light-dark(#ffffff, #3a3650); --glass-more: light-dark(#ffffff, #3a3650); --glass-sheet: light-dark(#f1f1f5, #1c1a2b); --blur: none; --blur-more: none; --bright: inset 0 0 0 1px var(--line); }
 }
 @media (prefers-contrast: more) { :root[data-in="glass"] { --ink: light-dark(#000000, #ffffff); --mut: light-dark(#2b2f3b, #e6e8f5); --line: light-dark(#6f7380, #b9bccb); --hair: light-dark(#9a9da8, #8a8ea3); .i-in { border-color: var(--line); } } }
+/* while the app's page is over this one, whatever would go on for ever rests (run.tsx). What comes to an end by itself still does: there are those that wait for it */
+:root[data-in="glass"][data-under] :is(.i-worth-ripples, .i-skel, .i-today-hero, .i-worth, .i-season, .i-talk-typing i, .i-talk-red, .i-week-days > li > i, .i-week-wait, .i-typed b), :root[data-in="glass"][data-under] .i-worth-ripples::after, :root[data-in="glass"][data-under] .i-today-rain::before { animation-play-state: paused; }
 /* (these give way to whatever else says where it goes) */
 :where(:root[data-in="glass"]) :is(.i-map-pin, .i-route-pin) { background: var(--lime); color: var(--on-lime); }
 :where(:root[data-in="glass"]) .i-toast { bottom: calc(var(--menu-at) + var(--menu) + 10px); }

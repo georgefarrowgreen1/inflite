@@ -17,6 +17,7 @@ import type { Does, Maker, MakerProps } from './made.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { ofDay, sceneOf, skyOf } from './scene.ts';
 import type { Press } from './today-paper.ts';
+import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const Day: Maker = (p) => { const { today } = useNow(), date = p.id ?? ''; return !isDay(date) || Object.keys(p.query).length ? <Not say={p.say} wait={false} /> : date === today ? <Not say={p.say} wait /> : <One key={date} {...p} date={date} />; };
@@ -28,7 +29,7 @@ const One = ({ at, date, say }: MakerProps & { date: string }) => {
   const got = d && dayPaper({ day: d, ...(new4 ? { whole: true, ...(next ? { next } : {}) } : {}), now, today, shows: me.value?.day ?? NONE, missing: r.data?.missing, write, isOn, every, face: (id, name) => { const pic = picOf(faceOf(accountOf(id))); return { id, name, ...(pic ? { pic } : {}) }; }, notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}) });
   const adds = addDoes({ over: { day: date } }), run = (p: Press) => () => {
     if (p === 'add') return adds.add!(); if (p === 'choose') return sheet((shut) => <ShowsSheet onClose={shut} />); if (p === 'every') return all(!every);
-    if ('out' in p) { location.href = p.out; return; } if ('tick' in p) return ticks(p.tick, p.act); return act(p.act, p.title);
+    if ('out' in p) { openOut(p.out); return; } if ('tick' in p) return ticks(p.tick, p.act); return act(p.act, p.title);
   };
   const does: Does = { ...adds, [AGAIN]: () => r.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])) };
   usePaper(say, !me.value ? null : got ? got.paper : !r.data && r.error && !r.waiting ? lost(dayName(date, today), r.error, online.value, { up: new4 ? { href: `/week/${date}`, label: 'Week' } : { href: '/', label: 'Today' } }) : r.data ? null : undefined, does); return null;

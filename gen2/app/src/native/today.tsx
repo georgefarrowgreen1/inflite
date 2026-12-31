@@ -21,6 +21,7 @@ import { useOffered } from './offered.ts';
 import { AGAIN, lost } from './page-bits.ts';
 import { ofDay, sceneOf, skyOf } from './scene.ts';
 import { todayPaper, type Press } from './today-paper.ts';
+import { openOut } from './out.ts';
 import { picOf, sheet, useOnItsWay, usePaper, useShellSaid } from './wires.tsx';
 
 const Today: Maker = ({ at, query, shows, say }) => {
@@ -37,7 +38,7 @@ const Today: Maker = ({ at, query, shows, say }) => {
   const run = (p: Press) => () => {
     if (p === 'add') return adds.add!(); if (p === 'choose') return sheet((shut) => <ShowsSheet onClose={shut} />); if (p === 'every') return folds.set('to-do', !folds.is('to-do'));
     // (somewhere that isn't InFlite opens where the phone opens such things, and this page stays where it is)
-    if ('out' in p) { location.href = p.out; return; } if ('tick' in p) return ticks(p.tick, p.act); return act(p.act, p.title);
+    if ('out' in p) { openOut(p.out); return; } if ('tick' in p) return ticks(p.tick, p.act); return act(p.act, p.title);
   };
   const does: Does = { ...adds, ...needs.does, ...offered.does, [AGAIN]: () => r.refresh(), ...Object.fromEntries(Object.entries(got?.does ?? {}).map(([id, p]) => [id, run(p)])) }, err = !r.data && !r.waiting ? r.error : null;
   // (/new and the like are this page with a sheet open, which is the web's to show)

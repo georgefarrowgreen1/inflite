@@ -16,6 +16,12 @@ final class TrailTests: XCTestCase {
     XCTAssertNil(trail.before)
   }
 
+  func testAPageComeToTwiceTakesUpWhereItWas() {
+    var trail = Trail("/people")
+    for path in ["/people/chat/p_sam", "/people/chat/p_sam/about", "/people/p_sam", "/people/chat/p_sam"] { _ = trail.go(to: path) }
+    XCTAssertEqual(trail.before, "/people", "which the page is told, as its own history has the person just behind")
+  }
+
   func testFurtherIn() {
     var trail = Trail("/fitness")
     XCTAssertEqual(trail.go(to: "/fitness/routes"), .deeper)

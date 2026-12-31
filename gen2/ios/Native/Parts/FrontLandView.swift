@@ -35,13 +35,15 @@ struct LandView: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   private var hue: FrontHue { .of(part.mood) }
+  /// The one that’s held, for as long as there is one there: the page may have been made again with fewer.
+  private var on: Int? { held.flatMap { part.days.indices.contains($0) ? $0 : nil } }
   private var lie: FrontLie { FrontLie(days: part.days.map(\.part), size: CGSize(width: wide, height: tall), crest: tall * 0.66) }
 
   var body: some View {
     ZStack(alignment: .topLeading) {
       LinearGradient(stops: hue.sky.map { .init(color: Glow.hex($0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom)
-      FrontRange(lie: lie, hue: hue, lights: part.days.map(\.light), drawn: still ? 1 : drawn, held: held)
-      if let held, part.days.indices.contains(held) { said(held) }
+      FrontRange(lie: lie, hue: hue, lights: part.days.map(\.light), drawn: still ? 1 : drawn, held: on)
+      if let on { said(on) }
       FrontWords(part: part).padding(.top, top)
     }
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = max(1, $0) }
@@ -49,14 +51,15 @@ struct LandView: View {
     .onTapGesture { native.open(part.href) }
     .modifier(Slid { x in slide(x) })
     .onChange(of: shows, initial: true) { _, now in if now, drawn == 0 { withAnimation(still ? nil : .easeInOut(duration: 1.3)) { drawn = 1 } } }
+    .onChange(of: part.days.count) { _, _ in held = nil }
     .sensoryFeedback(.selection, trigger: held) { _, now in now != nil }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(part.about)
-    .accessibilityValue(held.map { "\(part.days[$0].label), \(part.days[$0].value)" } ?? "")
+    .accessibilityValue(on.map { "\(part.days[$0].label), \(part.days[$0].value)" } ?? "")
     .accessibilityAddTraits([.isHeader, .isButton])
     .accessibilityAdjustableAction { way in
       guard !part.days.isEmpty else { return }
-      let last = part.days.count - 1, now = held ?? last
+      let last = part.days.count - 1, now = on ?? last
       held = way == .increment ? min(last, now + 1) : max(0, now - 1)
     }
     .accessibilityAction { native.open(part.href) }

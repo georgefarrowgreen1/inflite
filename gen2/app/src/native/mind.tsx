@@ -1,7 +1,7 @@
 // The page Ask makes to answer something, in the app: what Ask's mind has kept of what they asked (screens/ask/mind/mind.ts), said as a paper (./mind-paper.ts), with what each thing
 // pressed on it does (./mind-does.ts). It's fetched by ./ask.tsx once there's a mind to ask. The web's own page underneath says the same in its own way (screens/ask/minded.tsx).
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { me } from '../data.ts'; import { spoken } from '../native.ts'; import { nowHere } from '../parts/now.ts'; import { LONG_AGO, afresh, minded } from '../screens/ask/mind/mind.ts'; import { reads } from '../screens/ask/reads.ts'; import { lookBack, startAfresh, talk } from '../screens/ask/talk.ts';
+import { me } from '../data.ts'; import { spoken } from '../native.ts'; import { nowHere } from '../parts/now.ts'; import { LONG_AGO, afresh, minded, readyMind } from '../screens/ask/mind/mind.ts'; import { reads } from '../screens/ask/reads.ts'; import { lookBack, startAfresh, talk } from '../screens/ask/talk.ts';
 import { sceneThen, type Seen } from './ask-parts.ts'; import { useScene } from './here.ts'; import type { Does, Maker } from './made.ts'; import { chosen, isBusy, isMind, openFirst, press, put, useMinded } from './mind-does.ts'; import { aboutOf, mindPaper, shownOf } from './mind-paper.ts'; import { usePaper, useShellSaid } from './wires.tsx';
 
 /** Long enough ago that they've come to ask something else, and lately enough that it was asked on the way here. */
@@ -10,7 +10,7 @@ const JUST_NOW = 15_000;
 const Mind: Maker = ({ at, query, say }) => {
   const seen = useMinded(), { of } = seen, who = me.value, shell = useShellSaid(at), whole = 'whole' in query, about = useMemo(() => aboutOf(of), [of]), hid = !!who?.day?.off.includes('weather');
   // (what was asked this morning isn't what they've come back for, unless it waits for them. It's still in Earlier)
-  useEffect(() => { void lookBack(); const last = shownOf(minded.peek(), undefined); if (!spoken.peek() && last && !last.change && !isBusy(last) && Date.now() - last.at > LONG_AGO) afresh(); }, []);
+  useEffect(() => { void readyMind(); void lookBack(); const last = shownOf(minded.peek(), undefined); if (!spoken.peek() && last && !last.change && !isBusy(last) && Date.now() - last.at > LONG_AGO) afresh(); }, []);
   // (said to the orb, on any page; or asked where InFlite looks for things, which knows only of Ask's older way in: ../parts/palette.tsx)
   useEffect(() => { const s = spoken.value; if (!s) return; spoken.value = null; void put(s.text, { on: s.on }); }, [spoken.value]);
   useEffect(() => { const t = talk.peek().turns.at(-1); if (!t || t.before || isMind(t.id) || whole || Date.now() - t.at > JUST_NOW) return; startAfresh(); void put(t.asked); }, [talk.value]);

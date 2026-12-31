@@ -79,6 +79,7 @@ import WidgetKit
     func one(_ press: NoticeKind.Press, _ title: String, _ options: UNNotificationActionOptions) -> UNNotificationAction { UNNotificationAction(identifier: press.rawValue, title: title, options: options) }
     func set(_ kind: NoticeKind, _ actions: [UNNotificationAction]) -> UNNotificationCategory { UNNotificationCategory(identifier: kind.category, actions: actions, intentIdentifiers: [], options: []) }
     UNUserNotificationCenter.current().setNotificationCategories([
+      UNNotificationCategory(identifier: NoticeKind.passless, actions: [one(.hour, "In an hour", [])], intentIdentifiers: [], options: []),
       set(.todo(""), [one(.done, "Done", .authenticationRequired), one(.hour, "In an hour", []), one(.tomorrow, "Tomorrow", .authenticationRequired)]),
       set(.chat(""), [one(.reply, "Reply", .foreground), one(.read, "Mark as read", .authenticationRequired)]),
       set(.meet(""), [one(.yes, "Yes", .foreground), one(.no, "Not now", .authenticationRequired)]),
@@ -90,8 +91,86 @@ import WidgetKit
   func again(_ content: UNNotificationContent, in seconds: TimeInterval, saying body: String? = nil) async {
     guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return }
     if let body { copy.body = body }
+    // (the pass may have ended since it came)
+    if let kind = NoticeKind.of(url: copy.userInfo["url"] as? String, tag: copy.userInfo["tag"] as? String) { copy.categoryIdentifier = kind.category(hasPass: vault.pass != nil) }
+    // (when it was asked for: what’s been done since needn’t be said)
+    copy.userInfo["asked"] = Date().timeIntervalSince1970
     let when = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
     try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "again-\(content.threadIdentifier)", content: copy, trigger: when))
+  }
+
+  // MARK: - Those that have been seen to
+
+  /// They’re looking at a chat, so what came from it has been read.
+  func seen(_ path: String) {
+    guard UIApplication.shared.applicationState == .active, Web.shared.state == .up, case .chat(let chat)? = NoticeKind.of(url: path, tag: nil) else { return }
+    seen(chat: chat)
+  }
+
+  func seen(chat: String) {
+    Task {
+      let ids = await delivered().filter { $0.kind == .chat(chat) }.map(\.id)
+      if !ids.isEmpty { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids) }
+    }
+  }
+
+  /// Ticked or put off from a notification, so nothing more is said of it now, here or in an hour.
+  func over(_ item: String) async {
+    let center = UNUserNotificationCenter.current()
+    func isIts(_ content: UNNotificationContent) -> Bool { NoticeKind.of(url: content.userInfo["url"] as? String, tag: content.userInfo["tag"] as? String) == .todo(item) }
+    let coming = await center.pendingNotificationRequests().filter { isIts($0.content) }, here = await center.deliveredNotifications().filter { isIts($0.request.content) }
+    center.removePendingNotificationRequests(withIdentifiers: coming.map(\.identifier))
+    center.removeDeliveredNotifications(withIdentifiers: here.map(\.request.identifier))
+  }
+
+  /// Takes away what’s about a to-do that’s been done since it was said, and what was to be said again in an hour. Asked as the app comes to
+  /// the front and goes to the back: a widget can’t, and what’s ticked in the page isn’t known to be until InFlite says so. If it can’t be
+  /// asked, it’s still said.
+  func tidy() {
+    guard spare == .invalid else { return }
+    spare = UIApplication.shared.beginBackgroundTask(withName: "notices") { MainActor.assumeIsolated { AppNotices.shared.endSpare() } }
+    Task {
+      await tidied()
+      endSpare()
+    }
+  }
+  /// iOS lets it finish as the app goes to the back.
+  private var spare = UIBackgroundTaskIdentifier.invalid
+  private func endSpare() {
+    guard spare != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(spare)
+    spare = .invalid
+  }
+
+  private struct Told {
+    let id: String
+    let kind: NoticeKind
+    let at: Date
+  }
+
+  private func delivered() async -> [Told] {
+    await UNUserNotificationCenter.current().deliveredNotifications().compactMap { one in
+      let info = one.request.content.userInfo
+      return NoticeKind.of(url: info["url"] as? String, tag: info["tag"] as? String).map { Told(id: one.request.identifier, kind: $0, at: one.date) }
+    }
+  }
+
+  private func tidied() async {
+    let center = UNUserNotificationCenter.current()
+    let coming = await center.pendingNotificationRequests().compactMap { one -> Told? in
+      let info = one.content.userInfo
+      guard let asked = info["asked"] as? Double, let kind = NoticeKind.of(url: info["url"] as? String, tag: info["tag"] as? String) else { return nil }
+      return Told(id: one.identifier, kind: kind, at: Date(timeIntervalSince1970: asked))
+    }
+    let here = await delivered()
+    func item(_ one: Told) -> String? { if case .todo(let item) = one.kind { return item } else { return nil } }
+    guard (coming + here).contains(where: { item($0) != nil }) else { return }
+    var day: DayAnswer?
+    if case .kept(let kept) = await WidgetAnswers.day(api: Api(), shelf: Shelf(), vault: vault) { day = kept.value }
+    let ticks = Ticks.all()
+    func isOver(_ one: Told) -> Bool { item(one).map { Ticks.isDone($0, since: one.at, ticks: ticks, day: day) } ?? false }
+    center.removePendingNotificationRequests(withIdentifiers: coming.filter(isOver).map(\.id))
+    center.removeDeliveredNotifications(withIdentifiers: here.filter(isOver).map(\.id))
   }
 
   private func stop() {
@@ -155,23 +234,36 @@ import WidgetKit
     }
     switch (press, NoticeKind.of(url: path, tag: content.userInfo["tag"] as? String)) {
     case (.done, .todo(let item)):
-      if await Ticks.set(Ticking(item: item, version: 1), done: true) { WidgetCenter.shared.reloadAllTimelines() }
-      else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it isn’t ticked. Try again, or open InFlite") }
+      if await Ticks.set(Ticking(item: item, version: 1), done: true) { await gone(item) }
+      else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it isn’t ticked. \(Self.instead)") }
     case (.tomorrow, .todo(let item)):
-      if await Ticks.putOff(item, said: said) { WidgetCenter.shared.reloadAllTimelines() }
-      else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it’s still today’s. Try again, or open InFlite") }
+      if await Ticks.putOff(item, said: said) { await gone(item) }
+      else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it’s still today’s. \(Self.instead)") }
     case (.hour, .todo): await AppNotices.shared.again(content, in: 3600)
     case (.reply, .chat): if let path { Web.shared.open(AppLink.url(NoticeKind.writing(path))) }
-    case (.read, .chat(let chat)): later(NoticeAct(is: .read, of: chat, at: said))
-    case (.yes, .meet(let who)): later(NoticeAct(is: .yes, of: who, at: said))
-    case (.no, .meet(let who)): later(NoticeAct(is: .no, of: who, at: said))
+    case (.read, .chat(let chat)):
+      if await later(NoticeAct(is: .read, of: chat, at: said), content) { AppNotices.shared.seen(chat: chat) }
+    case (.yes, .meet(let who)): _ = await later(NoticeAct(is: .yes, of: who, at: said), content)
+    case (.no, .meet(let who)): _ = await later(NoticeAct(is: .no, of: who, at: said), content)
     case (_, _): if let path { Web.shared.open(AppLink.url(path)) }
     }
   }
 
   /// Something only the page can do, signed in as it is: at once if it’s there, and when it next is if not.
-  private func later(_ act: NoticeAct) {
-    NoticeActs.keep(act)
+  private func later(_ act: NoticeAct, _ content: UNNotificationContent) async -> Bool {
+    guard NoticeActs.keep(act) else {
+      await AppNotices.shared.again(content, in: 1, saying: "That didn’t go. Open InFlite to do it there")
+      return false
+    }
     Web.shared.tell(.acts)
+    return true
   }
+
+  private func gone(_ item: String) async {
+    WidgetCenter.shared.reloadAllTimelines()
+    await AppNotices.shared.over(item)
+  }
+
+  /// (without the widgets’ pass, which may have ended since it came, trying again won’t help)
+  private static var instead: String { Keychain().pass == nil ? "Open InFlite to do it there" : "Try again, or open InFlite" }
 }

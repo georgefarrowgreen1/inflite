@@ -26,6 +26,7 @@ import { older } from './bits.ts';
 import { whole } from './here.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import { dials, personPaper, type Got } from './person-paper.ts';
+import { openOut } from './out.ts';
 import { Not, picOf, sheet, tried, usePaper, useShellSaid } from './wires.tsx';
 
 type Them = Extract<Item, { type: 'person' }>;
@@ -48,7 +49,7 @@ function One({ at, say, them, got, notes, again }: MakerProps & { them: Them; go
     join: () => sheet((shut) => <Join them={them} onClose={shut} onDone={anew} />), same: once(() => joinThem(them, got.like!, anew)), block: () => online.value ? sheet((shut) => <Block account={inChat!} name={name} onClose={shut} />) : pass('Blocking someone needs a connection.'), report: () => sheet((shut) => <Report of={{ kind: 'person', account: d.account!, name }} onClose={shut} />),
     remove: () => fixed ? pass(fixed) : tried(() => { const c = items.remove(them.id); go('/people', { replace: true }); did(removedSaid(name), c); }), 'because:undo': () => because?.journal ? back(because.journal) : undefined, ...Object.fromEntries((history.data?.entries ?? []).map((e) => [`undo:${e.id}`, () => back(e.id)])),
     // (as a link that's pressed: the phone opens its own app for it)
-    ...Object.fromEntries(Object.entries(dials(reach)).map(([id, to]) => [id, () => { const a = document.createElement('a'); a.href = to; a.click(); }])),
+    ...Object.fromEntries(Object.entries(dials(reach)).map(([id, to]) => [id, () => { openOut(to); }])),
   };
   usePaper(say, personPaper({
     id: them.id, name, ...(pic ? { pic } : {}), business, clock, lead: lead ? `Birthday ${lead.toLowerCase()}` : blocked ? 'You’ve blocked them' : friend ? aboutNow(friend, clock) || undefined : business ? 'Business' : undefined, ...reach, address: d.address, birthday: d.birthday, turns: got.birthday?.turns, notes: d.notes,

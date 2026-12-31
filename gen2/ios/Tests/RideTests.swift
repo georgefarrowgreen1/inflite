@@ -364,6 +364,33 @@ final class RideTests: XCTestCase {
     XCTAssertEqual(one.now(at: t0 + 90_000_000, nil, battery: nil).ms, 102_000)
   }
 
+  func testOnePausedForHoursIsLetBe() throws {
+    let one = try RideGoing(new: ride(), at: t0, shelf: shelf)
+    go(one, 1...100)
+    XCTAssertFalse(one.isLeft(at: t0 + 100_000 + RideGoing.waited), "only one that’s paused")
+    XCTAssertTrue(one.press(.pause, at: t0 + 101_000))
+    XCTAssertFalse(one.isLeft(at: t0 + 100_000 + RideGoing.waited))
+    let late = t0 + 101_000 + RideGoing.waited, marks = one.book.record.marks, rows = one.book.count
+    XCTAssertEqual(one.tick(at: late, alone(0, hr: 60), battery: 0.1), [])
+    XCTAssertTrue(one.isLeft(at: late))
+    // (it’s as it was, and says that nothing’s listened for)
+    XCTAssertNil(one.now(at: late, nil, battery: nil).rests)
+    let now = one.now(at: late, nil, battery: nil, heard: false)
+    XCTAssertEqual([now.state, "\(now.rests ?? false)", "\(now.ms)"], ["paused", "true", "101000.0"])
+    XCTAssertEqual(now.words["rests"] as? Bool, true)
+    XCTAssertNil(now.cut)
+    XCTAssertEqual(one.book.record.marks, marks)
+    XCTAssertEqual(one.book.count, rows)
+    XCTAssertEqual(one.shown(at: late, reachable: false).state, .cut)
+    // (found again after the app was closed it’s the same, and it’s carried on with nothing added for the time between)
+    let back = RideGoing(try XCTUnwrap(shelf.read(id)), shelf: shelf)
+    XCTAssertEqual(back.now(at: late, nil, battery: nil, heard: false).rests, true)
+    XCTAssertTrue(one.press(.resume, at: late + 1000))
+    XCTAssertFalse(one.isLeft(at: late + 1000 + RideGoing.waited))
+    XCTAssertEqual(one.now(at: late + 11_000, nil, battery: nil).ms, 111_000)
+    XCTAssertNil(one.now(at: late + 11_000, nil, battery: nil, heard: false).rests)
+  }
+
   // MARK: The lock screen, and saying it
 
   func testWhatTheLockScreenShows() throws {

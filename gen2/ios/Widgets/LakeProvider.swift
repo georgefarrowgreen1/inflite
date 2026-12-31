@@ -6,6 +6,8 @@ import WidgetKit
 struct LakeEntry: TimelineEntry {
   let date: Date
   let lake: Lake
+  /// for a Smart Stack to bring it up when it’s worth seeing
+  var relevance: TimelineEntryRelevance?
 }
 
 /// What a widget has to ask for. The day comes with its own weather, and what’s for training came from the page.
@@ -25,9 +27,9 @@ private actor LakeAsks {
     day = nil
     return answer
   }
-  func theWeather(_ fahrenheit: Bool) async -> WidgetAnswer<WeatherAnswer> {
+  func theWeather() async -> WidgetAnswer<WeatherAnswer> {
     if let weather { return await weather.value }
-    let task = Task { await WidgetAnswers.weather(fahrenheit: fahrenheit, api: Api(), shelf: Shelf(), vault: Keychain()) }
+    let task = Task { await WidgetAnswers.weather(api: Api(), shelf: Shelf(), vault: Keychain()) }
     weather = task
     let answer = await task.value
     weather = nil
@@ -37,6 +39,7 @@ private actor LakeAsks {
 
 struct LakeProvider: TimelineProvider {
   let wants: LakeWants
+  let what: LakeFor
 
   func placeholder(in context: Context) -> LakeEntry { LakeEntry(date: Date(), lake: Lake.example) }
 
@@ -58,7 +61,7 @@ struct LakeProvider: TimelineProvider {
       case .weather:
         if let kept = WidgetAnswers.held(WidgetAnswers.weatherName, as: WeatherAnswer.self, shelf: shelf, vault: vault) { asked = kept.at }
         else {
-          switch await LakeAsks.shared.theWeather(Self.fahrenheit) {
+          switch await LakeAsks.shared.theWeather() {
           case .noPass: note = WidgetSays.setUp
           case .refused: note = WidgetSays.noPlace
           case .kept, .nothing: break
@@ -70,7 +73,11 @@ struct LakeProvider: TimelineProvider {
       var held = Self.held(note: note)
       // (somebody without a place has no weather, whatever was kept before)
       if wants == .weather, note == WidgetSays.noPlace { held.weather = nil; held.day = nil }
-      completion(Timeline(entries: held.turns(after: now).map { LakeEntry(date: $0, lake: held.at($0)) }, policy: .after(WidgetAnswers.next(asked, now: now))))
+      let entries = held.turns(after: now).map { at -> LakeEntry in
+        let lake = held.at(at), weight = held.weight(of: what, lake, at: at)
+        return LakeEntry(date: at, lake: lake, relevance: weight > 0 ? TimelineEntryRelevance(score: Float(weight)) : nil)
+      }
+      completion(Timeline(entries: entries, policy: .after(WidgetAnswers.next(asked, now: now))))
     }
   }
 
@@ -81,7 +88,7 @@ struct LakeProvider: TimelineProvider {
       training: shelf.read(TrainingGiven.name, as: TrainingGiven.self), ticks: Ticks.all(), fahrenheit: fahrenheit, note: note)
   }
 
-  /// As the phone is set, for temperatures.
+  /// As the phone is set, for temperatures: only for what was kept before InFlite said what they’ve chosen.
   private static var fahrenheit: Bool { UnitTemperature(forLocale: .current, usage: .weather) == .fahrenheit }
 }
 

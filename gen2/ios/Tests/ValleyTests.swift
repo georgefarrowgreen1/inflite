@@ -270,6 +270,12 @@ final class ValleyTests: XCTestCase {
     same(climb.at(1), V3(2.26755, 2.65500, -9.23865), 1e-3)
     XCTAssertLessThan(climb.at(0).y, climb.at(0.5).y)
     XCTAssertEqual(climb.ribbon.count, climb.places.count * 2)
+    // (what’s kept of it once it’s been sent still knows how high it is)
+    var kept = ground
+    kept.sent()
+    XCTAssertTrue(kept.heights.isEmpty && kept.trees.isEmpty)
+    XCTAssertEqual(kept.at(2.2, -9), ground.at(2.2, -9))
+    XCTAssertEqual(kept.squares.count, ground.squares.count)
   }
 
   // MARK: - The pictures
@@ -321,6 +327,47 @@ final class ValleyTests: XCTestCase {
         try look(try XCTUnwrap(valley.picture(s, with, times: 60), name), across, down, name + "-rays")
       }
     }
+  }
+
+  func testAPictureByItselfAndTheMirrorThatsKept() throws {
+    guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal here") }
+    let valley = try ValleyRenderer.make()
+    if let traced = valley.trace() { traced() }
+    func lifted(_ scene: Scene) -> ValleyState {
+      var s = SceneSums.state(scene)
+      s.camera = SceneSums.lifted(s.camera, ground: valley.ground.at(s.camera.at.x, s.camera.at.z), level: s.level)
+      return s
+    }
+    func off(_ a: [UInt8], _ b: [UInt8]) -> Double {
+      var sum = 0
+      for i in a.indices { sum += abs(Int(a[i]) - Int(b[i])) }
+      return Double(sum) / Double(max(1, a.count))
+    }
+    var here = lifted(scene(sky(13.2, cloud: 0.4)))
+    let there = lifted(scene(sky(17.6, cloud: 0.1, see: 30)))
+    var live = ValleyRenderer.Shot(across: 295, down: 639, scale: 1.5, rays: true)
+    var alone = ValleyRenderer.Shot(across: 200, down: 200, scale: 1.25, rays: false)
+    alone.alone = true
+
+    // One of somewhere else is the same whatever’s been drawn before it, and it leaves the live one as it was.
+    let before = try XCTUnwrap(valley.picture(here, live, times: 60))
+    let other = try XCTUnwrap(valley.picture(there, alone))
+    let after = try XCTUnwrap(valley.picture(here, live))
+    let first = try XCTUnwrap(try ValleyRenderer.make().picture(there, alone))
+    XCTAssertLessThan(off(before, after), 0.3)
+    XCTAssertLessThan(off(other, first), 0.3)
+
+    // A mirrored world that’s kept shows what one drawn each time does, and is drawn far less often.
+    live.keeps = true
+    let drawn = valley.tallied.mirrors
+    var kept: [UInt8] = []
+    for _ in 0..<30 {
+      _ = SceneSums.step(&here, towards: here, by: 1.0 / 30)
+      kept = try XCTUnwrap(valley.picture(here, live))
+    }
+    XCTAssertLessThan(valley.tallied.mirrors - drawn, 12)
+    live.keeps = false
+    XCTAssertLessThan(off(kept, try XCTUnwrap(valley.picture(here, live))), 0.8)
   }
 
   /// Keeps a picture, and sees that there’s something on it: not black, not all one colour, and the sky’s not the ground.

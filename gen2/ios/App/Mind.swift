@@ -37,6 +37,9 @@ import Foundation
   private var kept: (setUp: MindRun?, session: Any, line: MindLine)?
   private var last: MindRun?
   private var woken = Date.distantPast
+  /// The conversation as it was left by the last answer. The next question’s put at the end of it, where the page says that’s right, and what’s in
+  /// it already isn’t read again. One at a time, and never written down.
+  private var talk: (ask: MindRun, session: Any, line: MindLine, at: Date)?
 
   private init() {}
 
@@ -88,8 +91,11 @@ import Foundation
   func stop(id: String) {
     if let one = going.first(where: { $0.ask.id == id }) { end(one, .stopped) }
   }
-  /// The page has gone, so nobody’s waiting for any of it.
-  func stop() { for one in going { end(one, .stopped) } }
+  /// The page has gone, so nobody’s waiting for any of it, and there’s nobody to go on with what was said.
+  func stop() {
+    for one in going { end(one, .stopped) }
+    talk = nil
+  }
   /// Someone else is here, or nobody.
   func forget() {
     stop()
@@ -195,23 +201,60 @@ import Foundation
       let plan = one.ask.shape.map { MindPlan($0, name: "Answer") }
       let schema = try plan.map(MindMade.schema)
       if last == nil || !one.ask.looks.isEmpty { last = one.ask }
-      // (a picture, where the model can see one. The page has put in the words that were read off it either way)
-      if let image = one.ask.pic.flatMap({ Eye.shared.image($0) }), let prompt = MindMade.prompt(one.ask.text, image) {
-        do { return try await say(one, plan, schema, prompt) } catch {
-          // (it couldn’t see after all, or it’s too long with the picture, or it won’t look at what’s in it)
-          guard one.why == nil, MindMade.isBlind(error) || MindCalls.mayGoWithout(Self.code(error)) else { throw error }
-          for next in one.waiting.values { next.give(.failure(CancellationError())) }
-          one.waiting = [:]
-          one.calls.again()
+      // (whatever’s asked now is what the next goes on from, or nothing is. What’s written for a look-up is no part of it)
+      let was = one.inside == nil ? talk : nil
+      if one.inside == nil {
+        talk = nil
+        woken = .distantPast
+      }
+      if let was, let more = one.ask.on?.more, one.ask.goesOn(from: was.ask, after: Date().timeIntervalSince(was.at)), let session = was.session as? LanguageModelSession {
+        was.line.one = one
+        do {
+          let said = try await say(one, plan, schema, Prompt(more), session)
+          return await held(one, session, was.line, wentOn: true, said)
+        } catch {
+          // (there wasn’t room for it after all, or something in it is in the way: it’s begun afresh, and told what was said)
+          was.line.one = nil
+          guard one.why == nil, MindCalls.mayGoWithout(Self.code(error)) else { throw error }
+          anew(one)
         }
       }
-      return try await say(one, plan, schema, Prompt(one.ask.text))
+      // (a picture, where the model can see one. The page has put in the words that were read off it either way)
+      if let image = one.ask.pic.flatMap({ Eye.shared.image($0) }), let prompt = MindMade.prompt(one.ask.text, image) {
+        do { return try await say(one, plan, schema, prompt, try self.session(for: one).session) } catch {
+          // (it couldn’t see after all, or it’s too long with the picture, or it won’t look at what’s in it)
+          guard one.why == nil, MindMade.isBlind(error) || MindCalls.mayGoWithout(Self.code(error)) else { throw error }
+          anew(one)
+        }
+      }
+      let its = try self.session(for: one), said = try await say(one, plan, schema, Prompt(one.ask.text), its.session)
+      return await held(one, its.session, its.line, wentOn: false, said)
+    }
+    /// It’s asked from the start again.
+    private func anew(_ one: Going) {
+      for next in one.waiting.values { next.give(.failure(CancellationError())) }
+      one.waiting = [:]
+      one.calls.again()
+    }
+
+    /// Kept to be gone on from, where the page wants it, and what’s in it counted.
+    @available(iOS 26.0, *)
+    private func held(_ one: Going, _ session: LanguageModelSession, _ line: MindLine, wentOn: Bool, _ said: MindAnswer) async -> MindAnswer {
+      guard one.ask.on != nil, one.ask.pic == nil, one.inside == nil else { return said }
+      let used = await MindMade.count(session.transcript)
+      guard one.why == nil else { return said }
+      let now = Date()
+      talk = (one.ask, session, line, now)
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: UInt64(MindRun.lasts * 1_000_000_000))
+        if self.talk?.at == now { self.talk = nil }
+      }
+      return MindAnswer(text: said.text, json: said.json, held: true, wentOn: wentOn, used: used)
     }
 
     @available(iOS 26.0, *)
-    private func say(_ one: Going, _ plan: MindPlan?, _ schema: GenerationSchema?, _ prompt: Prompt) async throws -> MindAnswer {
+    private func say(_ one: Going, _ plan: MindPlan?, _ schema: GenerationSchema?, _ prompt: Prompt, _ session: LanguageModelSession) async throws -> MindAnswer {
       let ask = one.ask
-      let session = try session(for: one)
       let options = AppleOptions.made(loose: ask.loose, most: ask.most)
       guard let plan, let schema else {
         var text = ""
@@ -248,18 +291,18 @@ import Foundation
       Web.shared.tell(.wrote(id: one.ask.id, text: text))
     }
 
-    /// The one that’s been woken if it’s set up the same, and each is only ever used once: the next question is told what was said by the page.
+    /// The one that’s been woken if it’s set up the same, and each is only ever begun once: a question that doesn’t go on from the last is told
+    /// what was said by the page.
     @available(iOS 26.0, *)
-    private func session(for one: Going) throws -> LanguageModelSession {
+    private func session(for one: Going) throws -> (session: LanguageModelSession, line: MindLine) {
       if let kept, let setUp = kept.setUp, setUp.isSetUp(as: one.ask), let session = kept.session as? LanguageModelSession {
         self.kept = nil
-        woken = .distantPast
         kept.line.one = one
-        return session
+        return (session, kept.line)
       }
       let line = MindLine()
       line.one = one
-      return try MindMade.session(one.ask, line)
+      return (try MindMade.session(one.ask, line), line)
     }
   #endif
 
@@ -271,6 +314,8 @@ import Foundation
     #if canImport(FoundationModels)
       if #available(iOS 26.0, *) {
         woken = Date()
+        // (what they say next most likely goes on from what they’ve just read)
+        if let talk, Date().timeIntervalSince(talk.at) < MindRun.lasts, let session = talk.session as? LanguageModelSession { return session.prewarm() }
         let line = MindLine()
         if let last, let session = try? MindMade.session(last, line) {
           kept = (last, session, line)
@@ -282,6 +327,17 @@ import Foundation
         }
       }
     #endif
+  }
+
+  /// The page has said what most questions will be told and given, so that the first there is needn’t wait for it to be read.
+  func readied(_ usual: MindRun) {
+    guard last == nil else { return }
+    last = usual
+    // (it was woken a moment ago, when this wasn’t known)
+    if kept != nil, Date().timeIntervalSince(woken) < 45 {
+      woken = .distantPast
+      ready()
+    }
   }
 
   /// Which it is and how much room it has, for `hello`. Nil until it’s ready.
@@ -329,10 +385,19 @@ import Foundation
 struct MindAnswer {
   let text: String
   let json: String?
+  /// It’s been kept, to be gone on from.
+  var held = false
+  /// It went on from the one before.
+  var wentOn = false
+  /// How many tokens there are in the conversation now, where the phone can say.
+  var used: Int?
 
   var words: [String: Any] {
     var out: [String: Any] = ["text": text]
     if let json { out["json"] = json }
+    if held { out["held"] = true }
+    if wentOn { out["on"] = true }
+    if let used { out["used"] = used }
     return out
   }
 }
@@ -367,6 +432,13 @@ private final class MindLine: @unchecked Sendable {
         return MindTool(name: look.name, description: look.about, parameters: try schema(plan), plan: plan, line: line)
       }
       return LanguageModelSession(model: SystemLanguageModel.default, tools: tools, instructions: ask.instructions)
+    }
+
+    static func count(_ transcript: Transcript) async -> Int? {
+      #if compiler(>=6.4)
+        if #available(iOS 26.4, *) { return try? await SystemLanguageModel.default.tokenCount(for: transcript) }
+      #endif
+      return nil
     }
 
     static func schema(_ plan: MindPlan) throws -> GenerationSchema { try GenerationSchema(root: dynamic(plan), dependencies: []) }

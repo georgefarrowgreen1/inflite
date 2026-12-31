@@ -24,7 +24,9 @@ export function partsOf(all: Moment[], now: number, today: string): Parts {
 /** Late: its day has gone, or its time has. */
 export const isLate = (m: Moment, now: number, today: string) => missed(m, now) || (m.due ? m.due < today : m.slot === 'to-do' && /\bWas due\b/.test(m.detail ?? ''));
 /** Whether there's anything more with a time today. (A pigeon that's to land, and a time that's being voted on, aren't somewhere to be) */
-const isPlan = (m: Moment) => !asks(m) && m.type !== 'message' && m.type !== 'person' && !(m.type === 'event' && m.id.includes('#'));
+export const isPlan = (m: Moment) => !asks(m) && m.type !== 'message' && m.type !== 'person' && !(m.type === 'event' && m.id.includes('#'));
+/** What's on for the whole of a day: a holiday, or the trip they're on. Nothing that's only to be remembered then, such as a birthday or a bill. */
+export const allDayIn = (all: Moment[]): Moment | undefined => all.find((m) => m.slot === 'all-day' && (m.type === 'event' || m.type === 'trip' && !m.id.includes('#')) && isPlan(m));
 
 /* ---- the one thing that matters now ---- */
 export type Do = { does: 'finish' | 'longer' | 'later' | 'tick' | 'move' | 'leave' | 'ride' | 'record' | 'way' | 'join' | 'message' | 'tomorrow' | 'add' | 'connect' | 'open'; label: string };

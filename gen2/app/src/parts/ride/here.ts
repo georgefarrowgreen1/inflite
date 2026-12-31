@@ -7,6 +7,7 @@ import { holding } from '../hold.ts';
 import { inApp } from '../in-app.ts';
 import { rideId, saveRide } from '../rides.ts';
 import { units } from '../words.ts';
+import { appSensors } from './app-sensors.ts';
 import { RIDE, UNDER, openRides, ridesHere } from './db.ts';
 import { pageSource } from './page-source.ts';
 import { phoneSource } from './phone-source.ts';
@@ -31,7 +32,9 @@ export const recorder = recorderOf({
   // (where a browser hasn't got locks there's no telling, so this tab has it)
   lock: (name) => navigator.locks ? new Promise((ok, no) => { navigator.locks.request(name, { ifAvailable: true }, (got) => got ? new Promise<void>((letGo) => { ok(letGo); }) : ok(null)).catch(no); }) : Promise.resolve(() => {}),
   tabs: { post: (n) => channel?.postMessage(n), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
-  place: (d) => pageSource({ ...d, geo: navigator.geolocation }), sensors: (d) => sensors({ ...d, later, bluetooth: (navigator as { bluetooth?: Bluetooth }).bluetooth }),
+  place: (d) => pageSource({ ...d, geo: navigator.geolocation }),
+  // (a page in the app has no Bluetooth of its own: the app says what they say)
+  sensors: (d) => native ? appSensors({ now: d.now, near: () => native.ask('ride.sensors', { how: 'near' }), who: () => me.peek()?.account ?? null, shown: () => !hidden.peek() }) : sensors({ ...d, later, bluetooth: (navigator as { bluetooth?: Bluetooth }).bluetooth }),
   phone: native && phoneSource({ can: native.ridesHere, ride: native.ride, look: native.lookForRide, done: native.rideDone, ask: native.ask }), ready,
   async awake(lost) { const w = await navigator.wakeLock.request('screen'); w.addEventListener('release', lost); return () => { void w.release().catch(() => {}); }; },
   leaving: (f) => addEventListener('pagehide', f), left: async () => { const e = await navigator.storage?.estimate?.(); return e?.quota === undefined || e.usage === undefined ? null : e.quota - e.usage; }, lasting: () => { void navigator.storage?.persist?.().catch(() => {}); },

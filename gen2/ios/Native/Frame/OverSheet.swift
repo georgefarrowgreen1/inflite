@@ -19,6 +19,7 @@ struct OverSheet: View {
     Group {
       if let own = paper.adding { LetterAddView(its: own.its, others: paper.parts.filter { $0.id != own.id }, begins: paper.focus == own.its.say.id) } else { usual }
     }
+    .background { KeyWays(back: { native.shut() }) }
     .overlay(alignment: .bottom) { if let said = native.said { SaidView(said: said).padding(.bottom, foot + 10) } }
   }
 
@@ -69,6 +70,7 @@ struct OverSheet: View {
       }
       .buttonStyle(Pressing())
       .accessibilityLabel("Close")
+      .accessibilityShowsLargeContentViewer { Label("Close", systemImage: Glyph.symbol("close")) }
     }
     .padding(.leading, Room.side + 4)
     .padding(.trailing, Room.side)

@@ -4,7 +4,7 @@ import WidgetKit
 
 struct AskWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "ask", provider: LakeProvider(wants: .nothing)) { entry in
+    StaticConfiguration(kind: "ask", provider: LakeProvider(wants: .nothing, what: .ask)) { entry in
       LakeWidget(lake: entry.lake, part: .sky, isCalm: true, opens: "/ask") { AskFaceView(family: $0) }
     }
     .configurationDisplayName("Ask and add")

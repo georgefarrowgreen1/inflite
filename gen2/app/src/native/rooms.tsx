@@ -42,7 +42,7 @@ function Look({ row, own, on }: { row: Row; own: string[]; on: (id: string, is: 
   const free = useFree(theirs, reply), d = days?.days[0], starts = it?.kind === 'free' && it.time ? instantOn(zone, it.day, it.time) : '', hours = d && shown(d, me.value?.day ?? NONE, today).weather?.hours, dry = starts && hours ? dryFor(hours, starts, doingIn(words)?.minutes ?? 120, (at) => timeAt(zone, at)) : null;
   // (times to choose from are written on the letter's own page: there's more to look at than fits here)
   const acts: Act[] = !free ? [] : it?.kind === 'when' ? [{ id: `answer:${row.id}`, label: 'Answer', kind: 'go', href: `/mail/${encodeURIComponent(row.id)}` }] : free.acts.filter((a) => a.id !== 'times').map((a, i) => ({ id: `ask:${a.id}:${row.id}`, label: a.id === 'yes' ? 'I’m in' : 'Can’t make it', ...(i ? {} : { kind: 'go' as const }) }));
-  const is: Asking | null | undefined = !t ? undefined : !theirs || !it ? null : !free ? undefined : { row, says: questionIn(words), ...(it.kind === 'free' ? { then: thenSaid(free.says, dry) } : {}), acts }, key = JSON.stringify(is); its.current = free?.acts ?? []; last_.current = is ?? null;
+  const is: Asking | null | undefined = !t ? undefined : !theirs || !it ? null : !free ? undefined : { row, says: questionIn(words) || plain(row.subject), ...(it.kind === 'free' ? { then: thenSaid(free.says, dry) } : {}), acts }, key = JSON.stringify(is); its.current = free?.acts ?? []; last_.current = is ?? null;
   useEffect(() => { if (is !== undefined) on(row.id, is, Object.fromEntries((['yes', 'no'] as const).map((w) => [`ask:${w}:${row.id}`, () => its.current.find((a) => a.id === w)?.does()]))); }, [key]); return null;
 }
 /** Their mail as the inbox has it, and the one of it that wants an answer. */
@@ -59,9 +59,10 @@ function usePost(on: boolean): { post: PostIn | null | undefined; does: Does; dr
 
 /* ---- the month ---- */
 type Sums = typeof import('../screens/money/front.tsx');
-function usePurse(on: boolean): PurseIn | null {
-  const { today } = useNow(), m = useRoute('money.get', on ? {} : null, { fresh: 5 * MIN }).data, [sums, got] = useState<Sums>(), wants = !!m && !sums;
-  useEffect(() => { if (wants) void load.quietly(() => import('../screens/money/front.tsx')).then((x) => got(() => x), () => {}); }, [wants]); if (!m || !sums) return null;
+/** Undefined while it isn't known. Null: there's nothing to say, or it couldn't be read. */
+function usePurse(on: boolean): PurseIn | null | undefined {
+  const { today } = useNow(), { data: m, error } = useRoute('money.get', on ? {} : null, { fresh: 5 * MIN }), [sums, got] = useState<Sums>(), [lost, fail] = useState(false), wants = !!m && !sums;
+  useEffect(() => { if (wants) void load.quietly(() => import('../screens/money/front.tsx')).then((x) => got(() => x), () => fail(true)); }, [wants]); if (!on) return null; if (!m || !sums) return online.value && (lost || !!error) ? null : undefined;
   const month = sums.monthNow(m, today), { list } = sums.comingUp(m, today), out = list.filter((i) => i.data.amount < 0), said7 = today.slice(0, 7), long = daysFrom(`${said7}-01`, `${addDays(`${said7}-28`, 4).slice(0, 7)}-01`), first = out[0], late = first?.data.due && first.data.due < today;
   const its = month ? month.all.filter((i) => i.data.currency === month.currency) : [], left = month ? month.x.in - month.x.out : 0, days = month ? leftBy(its.map((i) => ({ day: i.allDay, amount: i.data.amount })), today, left) : [], line = monthLine({ days, long, month: said7, bills: out.flatMap((i) => i.data.due && i.data.due >= today && i.data.currency === month?.currency ? [{ day: i.data.due, amount: i.data.amount }] : []) });
   // (what they owe is said as it's written; a finger along the line says the most that went out on a day, and what that left)
@@ -92,6 +93,6 @@ export function useRooms(on: boolean, notes: Part[], adds: Does): { paper: Retur
   for (const x of two) { const d = docs.get(x.id); if (!d) continue; const all = d.data.checks ?? []; checks.set(x.id, { id: x.id, title: d.title, space: d.space, items: all, held });
     for (const c of all) does[`tick:${x.id}:${c.id}`] = (v) => { hold((s) => new Set(s).add(c.id)); try { items.change(x.id, { data: { checks: all.map((y) => y.id === c.id ? { ...y, done: v !== 'off' } : y) } }); } catch (e) { pass(failed(e).message); } }; }
   const lost = !!first.error && !first.waiting && !first.data, kept = (all: Kept[]): Kept[] => all;
-  return { does, paper: lost ? null : !first.data ? undefined : roomsPaper({ post: post.post, purse, noMoney, all: kept(first.data.items), pinned: kept(pinned), files, notes: jots, lists, trips, checks, looks, opened, may, guest, notes0: notes, ready: post.post !== null || !online.value }),
+  return { does, paper: lost ? null : !first.data ? undefined : roomsPaper({ post: post.post, purse: purse ?? null, noMoney, all: kept(first.data.items), pinned: kept(pinned), files, notes: jots, lists, trips, checks, looks, opened, may, guest, notes0: notes, /* (it's never said that all's quiet by what hasn't been read) */ ready: post.post !== null && purse !== undefined }),
     draws: <>{post.draws}{two.map((x) => <OneList key={x.id} id={x.id} on={(id, is) => putDoc((was) => { const n = new Map(was); if (is) n.set(id, is); else n.delete(id); return n; })} />)}{seen.map((x) => <OneFile key={x.id} id={x.id} on={(id, is) => putLook((was) => new Map(was).set(id, is))} />)}</> };
 }

@@ -34,3 +34,7 @@ test('from the ground up it says how many are for them and a line for each, with
   const p = page({ glassy: true, flow: true, unread: 2, letters: lay([row(), row({ id: 'b', unread: false })]) }); isPaper({ at: '/mail', ...p }); assert.deepEqual([p.title, p.says], ['Two for you', 'ada@inflite.ai']); assert.equal(lists(p).find((l) => l.id === 'seen')!.title, 'Seen'); assert.equal(page({ glassy: true, flow: true, unread: 0 }).title, 'Inbox');
 });
 test('the made-up Mail is a page this would say', () => { const p = madeUp('mail'); isPaper(p); assert.ok(lists(p).some((l) => l.rows.some((r) => r.detail?.startsWith('Not who it says')))); });
+test('what’s worth knowing about a letter is on a line of its own under its subject, which the app gives each a line of', () => {
+  const flow = { ...of, flow: true }; assert.equal(letterRow(row({ subject: 'Your wheel’s ready', preview: '', flag: true, files: 2 }), flow).detail, 'Your wheel’s ready\nFlagged · 2 files'); assert.equal(letterRow(row({ labels: ['No answer yet', 'club@ada.example'] }), flow).detail, 'Dinner\nNo answer yet · club@ada.example');
+  const seen = lists(madeUp('mail')).find((l) => l.id === 'seen')!.rows.map((r) => r.detail!.split('\n').at(-1)); assert.deepEqual(seen, ['Flagged · 2 files', 'No answer yet']);
+});

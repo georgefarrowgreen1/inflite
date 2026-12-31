@@ -143,11 +143,11 @@ function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | 
   const { due, done } = i.data, timed = due && due.length > 10 ? at(due) : null, on = timed === null ? due : dayAt(look.zone, timed), b = base(r, i, look, day, true), note = firstLine(i.data.notes), why = reason(r, i);
   if (done) { if (dayAt(look.zone, at(done)) !== day) return null; return { ...b, slot: 'timed', at: done, title: i.title, detail: 'Done', past: true, actions: canChange(r, look) ? [patch(i, 'undo', 'Not done', { done: null })] : [] }; }
   // (one that comes round again is worth seeing on its days ahead, though it's only the next that can be done)
-  if (on !== undefined && i.data.repeat && day > on && day > look.today && nextDay(i.data.repeat, on, addDays(day, -1), shortOf(r)) === day) return { ...b, id: `${i.id}@${day}`, ...(timed === null ? { slot: 'to-do' } : { slot: 'timed', at: iso(instantOn(look.zone, day, timeAt(look.zone, timed))) }), title: i.title, ...(note ? { detail: note } : {}), past: false, actions: [] };
+  if (on !== undefined && i.data.repeat && day > on && day > look.today && nextDay(i.data.repeat, on, addDays(day, -1), shortOf(r)) === day) return { ...b, id: `${i.id}@${day}`, ...(timed === null ? { slot: 'to-do' } : { slot: 'timed', at: iso(instantOn(look.zone, day, timeAt(look.zone, timed))) }), title: i.title, ...(note ? { detail: note } : {}), repeats: true, past: false, actions: [] };
   // what's late, and what has no date, belongs to today
   if (on !== undefined && on >= look.today ? on !== day : day !== look.today) return null;
   const late = on !== undefined && on < day, detail = lines([why.strong, late ? dueSay(on, day, look) : note || (on && !timed ? onTheDay('Due', day, look) : why.weak)]), actions = [...b.actions, ...(canChange(r, look) ? [patch(i, 'done', 'Done', { done: iso(look.now) })] : [])];
-  return { ...b, ...(on !== undefined ? { due: on } : {}), ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), ...(timed !== null && !late ? doing(r, look) : {}), past: false, actions };
+  return { ...b, ...(on !== undefined ? { due: on } : {}), ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), ...(timed !== null && !late ? doing(r, look) : {}), ...(i.data.repeat && on !== undefined ? { repeats: true } : {}), past: false, actions };
 }
 /** What marking it paid does: a bill that comes again moves on to its next day, and one that doesn't is done with. Either way,
  *  what the others owe `by` for a shared one is put down. */
@@ -259,7 +259,7 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
     for (const r of rows.people) add(r, (i) => i.type === 'person' ? birthdayLine(r, i, day, look) : null);
     for (const r of rows.polls) add(r, (i) => i.type === 'event' && i.data.poll ? pollLines(r, i, day, d, look) : null);
     const strip1 = wx && strip(wx.forecast, d.from, d.to, now, actor.units), whole = wx?.forecast.days.find((x) => x.date === day);
-    days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1, ...(old ? { old } : {}), ...wx.ground, ...(whole ? { day: { sky: whole.sky, high: whole.high, low: whole.low, ...(whole.sunrise ? { sunrise: whole.sunrise } : {}), ...(whole.sunset ? { sunset: whole.sunset } : {}) } } : {}) } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
+    days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1, temp: actor.units?.temp ?? 'c', ...(old ? { old } : {}), ...wx.ground, ...(whole ? { day: { sky: whole.sky, high: whole.high, low: whole.low, ...(whole.sunrise ? { sunrise: whole.sunrise } : {}), ...(whole.sunset ? { sunset: whole.sunset } : {}) } } : {}) } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
   }
   for (const source of bad) missing.push({ source, label: sourceName(source), message: 'Something from here couldn’t be read, so it isn’t shown.' });
   return { days, missing, look };

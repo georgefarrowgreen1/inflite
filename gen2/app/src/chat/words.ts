@@ -29,7 +29,7 @@ export interface ShownDeps {
 }
 export interface Shown {
   chats: ReadonlySignal<Chat[] | null>; friends: ReadonlySignal<Pal[]>; asks: ReadonlySignal<Asked[]>; unread: ReadonlySignal<number>; mine: ReadonlySignal<Me | null>; outgoing: ReadonlySignal<Outgoing[]>;
-  /** One chat, for useTalk to wrap: `use` while it's on the screen. The same `id` and `at` give the same one while anybody's using it. */ talk(id: string, at?: string): { talk: ReadonlySignal<Talk>; use(): () => void }; /** Those at the top of the list are had ready from now on, so that they open at once. For a quiet moment */ ready(): void;
+  /** One chat, for useTalk to wrap: `use` while it's on the screen. The same `id` and `at` give the same one while anybody's using it. */ talk(id: string, at?: string): { talk: ReadonlySignal<Talk>; use(): () => void }; /** What's being written in it is read again, by whatever shows it: it was written here, and not in the web's own box. */ redraft(chat: string): void; /** Those at the top of the list are had ready from now on, so that they open at once. For a quiet moment */ ready(): void;
   /** What was said, opened: from memory, or a few at a time. For search, forwarding, reports. */ words(all: Said[]): Promise<Map<string, Opened>>;
   readBy(id: string): Promise<ReadBy>; allOf(chat: string, what: 'photos' | 'files' | 'links'): Promise<{ line: string; at: number; file?: Had; link?: string }[]>; line(id: string): Promise<Line | null>;
   /** A key was agreed to, or a list came: what couldn't be opened is tried again. */ again(): void; stop(): void;
@@ -348,7 +348,7 @@ export function shown(d: ShownDeps): Shown {
   };
   const whole = async (id: string): Promise<{ s: Said; c: ChatRow } | null> => { await start; const s = await db.said(id), c = s && rows.peek().get(s.chat); return s && c ? { s, c } : null; };
   return {
-    chats, friends, asks, unread, mine, outgoing, words, ready() { wants = true; ready(); },
+    chats, friends, asks, unread, mine, outgoing, words, redraft(chat) { for (const w of windows.values()) if (w.chat.peek() === chat) void draft(w, chat); }, ready() { wants = true; ready(); },
     talk(id, at) {
       const w = windowOf(id, at), key = `${id} ${at ?? ''}`;
       return { talk: w.talk, use() { if (w.over && !over) { w.over = w.left = w.begun = false; w.ready.value = false; windows.set(key, w); void begin(w); } w.used++; early.delete(w); if (w.left) { w.left = false; const c = rows.peek().get(w.chat.peek() ?? ''); if (c) { newAt(w, mineIn(c).unread, [c.mine.read, readTo.get(c.id) ?? ''].sort().at(-1)!); void draft(w, c.id); void afresh(w); /* (it may have been had ready while there was no connection) */ if (w.back.peek().error) void older(w); } } let done = false; return () => { if (done) return; done = true; if (!--w.used) { w.left = true; void letGo(key, w); } }; } };

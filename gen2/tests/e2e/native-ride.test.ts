@@ -20,6 +20,8 @@ test('a ride from Start to saved, all of it by the app’s own page', { timeout:
   const worn = await ride('ready', (r) => r.signs!.some((x) => x.glyph === 'heart' && x.text === '121')); assert.deepEqual(worn.ride.more!.sensors.map((x) => [x.title, x.act?.id]), [['Chest strap', 'forget:s1'], ['Pedals', 'use:s2']]);
   await press('start'); await ride('on'); for (let i = 1; i <= 14; i++) { await d.context.setGeolocation({ ...FROM, latitude: FROM.latitude + i * 10 / 111_195 }); await p.waitForTimeout(1000); }
   const on = await ride('on', (r) => r.cells?.find((c) => c.id === 'distance')?.value === '0.1'); assert.deepEqual(on.ride.faces, ['road', 'figures']); assert.ok(on.ride.land?.me, 'where they are'); assert.deepEqual(on.ride.acts.map((a) => a.id), ['lap', 'pause']);
+  // (it's the page that records here, as it does indoors, and what their strap says is the app's to tell it)
+  await ride('on', (r) => r.side?.some((x) => x.id === 'hr' && x.value === '121') ?? false);
   await p.evaluate(() => { sessionStorage.setItem('pretend.away', '1'); }); await ride('on', (r) => /Finding it again/.test(r.more?.sensors[0]?.detail ?? '')); await p.evaluate(() => { sessionStorage.removeItem('pretend.away'); }); await ride('on', (r) => r.more?.sensors[0]?.value === '121');
   await press('lap'); await ride('on', (r) => (r.more?.laps.length ?? 0) > 0); await press('spare'); await ride('on', (r) => r.dim === true); await press('wake'); await ride('on', (r) => !r.dim);
   await press('pause'); const paused = await ride('paused'); assert.match(paused.ride.pill!.text, /^Paused/); assert.deepEqual(paused.ride.acts.map((a) => a.id), ['finish', 'carryOn']); await press('carryOn'); await ride('on'); await press('pause'); await ride('paused');

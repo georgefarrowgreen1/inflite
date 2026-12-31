@@ -61,6 +61,12 @@ enum WebRules {
     return .show
   }
 
+  /// The same file, asked for again. (What the page made itself has an address of its own each time, and one written out whole says nothing of which it is)
+  static func isSameFile(_ one: URL?, _ other: URL?) -> Bool {
+    guard let one, let other, ["http", "https"].contains(one.scheme?.lowercased() ?? "") else { return false }
+    return one == other
+  }
+
   /// A name that’s safe to save a file under, whatever the page called it.
   static func fileName(_ suggested: String) -> String {
     // (the last few would show a name back to front, and hide what kind of file it is)

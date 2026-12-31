@@ -38,7 +38,7 @@ final class BridgeTests: XCTestCase {
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "pace", "make.pick", "trainer", "tv",
       "widgets.keep", "finds.keep", "acts.take", "acts.done",
-      "mind.run", "mind.found", "mind.stop", "eye.take",
+      "mind.run", "mind.found", "mind.stop", "mind.ready", "eye.take",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
     XCTAssertEqual(try asked("good"), all)
@@ -100,6 +100,7 @@ final class BridgeTests: XCTestCase {
     let nobody = HelloAnswer(
       app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")
+    XCTAssertNil(nobody.words["refused"], "nothing was")
   }
 
   func testEveryIconHasItsPicture() {
@@ -128,7 +129,7 @@ final class BridgeTests: XCTestCase {
         event = .state(try JSONDecoder.inflite.decode(HelloAnswer.self, from: JSONSerialization.data(withJSONObject: hello)))
       case "ride": event = .ride(try JSONDecoder().decode(RideNow.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(said["now"]))))
       case "press": event = .press(at: try XCTUnwrap(said["at"] as? String), id: try XCTUnwrap(said["id"] as? String), value: said["value"] as? String)
-      case "back": event = .back
+      case "back": event = .back(to: said["to"] as? String)
       case "trainer":
         let now = try XCTUnwrap(said["now"] as? [String: Any])
         let first = try XCTUnwrap((now["found"] as? [[String: Any]])?.first)

@@ -34,23 +34,30 @@ private actor SharedTurn {
 extension Sharing {
   // MARK: From the app
 
-  /// Everything that's waiting and needs no sealing, oldest first.
-  static func sendWaiting(api: Api = Api(), shelf: Shelf = Shelf(), vault: Vault = Keychain()) async {
-    guard await SharedTurn.one.take() else { return }
+  /// Everything that's waiting and needs no sealing, oldest first. What InFlite wouldn’t take is left alone after that, unless it’s to be tried
+  /// `again`. Those it won’t take now are answered, for somebody to be told.
+  @discardableResult
+  static func sendWaiting(again: Bool = false, api: Api = Api(), shelf: Shelf = Shelf(), vault: Vault = Keychain()) async -> [SharedThing] {
+    guard await SharedTurn.one.take() else { return [] }
     tidy(shelf: shelf)
-    var changed = false
+    var changed = false, no: [SharedThing] = []
+    func refuse(_ id: UUID, _ why: String) { if let thing = change(id, shelf: shelf, { $0.refused = why }) { no.append(thing) } }
     all: for thing in things(shelf: shelf) {
       guard let account = vault.pass?.account else { break }
       // (never into someone else's InFlite)
       guard thing.account == account else { remove(thing.id, shelf: shelf); continue }
-      guard thing.toSend else { continue }
+      guard thing.toSend, again || thing.refused == nil else { continue }
       do {
         try await send(thing.id, api: api, shelf: shelf)
+        if thing.refused != nil { change(thing.id, shelf: shelf) { $0.refused = nil } }
         changed = true
-      } catch ApiFault.refused(status: _, code: _, message: _) {
-        continue
+      } catch ApiFault.refused(status: let status, code: _, message: let message) {
+        // (one that InFlite did answer well, and couldn’t be read, is asked again under the same key)
+        if status != 200 { refuse(thing.id, message) }
+      } catch SharedFault.unreadable {
+        refuse(thing.id, "This iPhone couldn’t read it any more.")
       } catch is SharedFault {
-        continue
+        refuse(thing.id, "It kept going missing on the way.")
       } catch {
         // signed out, no connection, or asked to wait: the rest would fare no better
         break all
@@ -58,6 +65,7 @@ extension Sharing {
     }
     await SharedTurn.one.give()
     if changed { refreshWidgets() }
+    return no
   }
 
   /// A task may belong in Next up. (There are no widgets to refresh where the app isn't, as in tests.)

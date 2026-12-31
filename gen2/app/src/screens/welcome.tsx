@@ -18,6 +18,7 @@ import { Elsewhere } from '../parts/locked.tsx';
 import { connected, inviteCode, kindOfWay, left, whoseSaid } from '../parts/getting-in.ts';
 import { hellos, hourAt } from '../parts/hellos.ts';
 import { inApp } from '../parts/in-app.ts';
+import { keyBox } from '../parts/key-box.ts';
 import { lakeOf, lightOf } from '../parts/lake.ts';
 import { Invited, type Landing } from '../parts/invited.tsx';
 import { useFirstly } from '../native/first.ts';
@@ -182,7 +183,7 @@ function WithRecoveryKey({ way, onStart }: { way: Way; onStart: () => void }) {
   const [code, set] = useState(''), doing = useDoing(), bad = doing.error, ours = !!bad && bad.field !== 'passkey' && bad.code !== 'offline';
   const enter = () => { if (!code.trim()) return; onStart(); void doing.run(async () => { const r = await session.recoverWith(code); way.to(r.key === 'locked' ? 'no-key' : 'in-again'); }); };
   return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers. You’ll make a new passkey for this device next." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Get back in'}</Button><Button wide disabled={!!doing.busy} onClick={() => way.back('/recover')}>Back</Button></>}>
-    <Field label="Recovery key" value={code} onInput={set} autoFocus autoComplete="off" rows={2} error={ours ? bad.message : undefined} />{!ours && <Trouble of={bad} />}</Page>;
+    <Field label="Recovery key" value={code} onInput={set} autoFocus {...keyBox} error={ours ? bad.message : undefined} />{!ours && <Trouble of={bad} />}</Page>;
 }
 /** It can take a day, so what's asked is kept on this device, and coming back here goes on with it. */
 function WithHelp({ way, onStart }: { way: Way; onStart: () => void }) {
@@ -234,7 +235,7 @@ function OpenHere({ onDone }: { onDone: () => void }) {
   if (!ways) return <Page title="Open your notes and messages"><Waiting lines={2} /></Page>;
   const last = <Button wide onClick={onDone}>Not now</Button>;
   if (!ways.recovery) return <Page title="Open your notes and messages" lead="You’re signed in, but what’s sealed isn’t open here yet. If this device had a passkey before, use it now." actions={<><Button kind="go" wide disabled={!!doing.busy} onClick={other}>{doing.busy ? 'Waiting for your passkey' : 'Use a passkey'}</Button>{last}</>}><Stack><Elsewhere ways={ways} /><Text size={2} tone="mut">You can do this later, in Settings.</Text><Trouble of={doing.error} /></Stack></Page>;
-  return <Page title="Open your notes and messages" lead="You’re signed in, but what’s sealed isn’t open here yet. Your recovery key opens it, and another passkey may." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={open}>Open them</Button><Button wide disabled={!!doing.busy} onClick={other}>Try another passkey</Button>{last}</>}><Field label="Recovery key" value={code} onInput={set} autoComplete="off" rows={2} hint="You can do this later, in Settings." error={doing.error?.message} /></Page>;
+  return <Page title="Open your notes and messages" lead="You’re signed in, but what’s sealed isn’t open here yet. Your recovery key opens it, and another passkey may." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={open}>Open them</Button><Button wide disabled={!!doing.busy} onClick={other}>Try another passkey</Button>{last}</>}><Field label="Recovery key" value={code} onInput={set} {...keyBox} hint="You can do this later, in Settings." error={doing.error?.message} /></Page>;
 }
 
 /* ---- the last two steps ---- */

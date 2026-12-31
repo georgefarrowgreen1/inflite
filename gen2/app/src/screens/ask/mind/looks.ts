@@ -67,7 +67,16 @@ export function choose(groups: readonly Group[], all: Groups, room: number, o: C
   const now = suited(o.asked ?? ''), wants = [...now.slice(0, 3), ...suited(o.last ?? '').filter((x) => x.at < 0 && !now.some((y) => y.name === x.name))].slice(0, 3); if (o.opened) { wants.filter((x) => x.group === o.opened && !o.had?.has(x.name)).forEach((x) => add(by(x.name))); (all[o.opened] ?? []).filter((l) => !o.had?.has(l.name)).forEach((l) => add(l, !out.length)); } wants.forEach((x) => add(by(x.name), !out.length));
   // (one of each likely group before the rest of any, as a question's often about two things: "am I fit enough to ride with Ada on Saturday")
   const bare = !out.length, first = groups.slice(0, 3); (all[first[0]!] ?? []).slice(0, 3).forEach((l) => add(l, bare)); for (const g of first.slice(1)) (all[g] ?? []).slice(0, 2).forEach((l) => add(l)); for (const g of first) (all[g] ?? []).forEach((l) => add(l)); for (const n of ALWAYS) add(by(n)); for (const g of groups.slice(3)) (all[g] ?? []).forEach((l) => add(l));
-  const at = new Map(every.map((l, i) => [l.name, i])); return { looks: out.sort((x, y) => at.get(x.name)! - at.get(y.name)!), rest: (Object.keys(all) as Group[]).filter((g) => all[g].length && all[g].some((l) => !out.includes(l)) && (g !== 'picture')) };
+  // (where the whole of what's left would go in, it does: nothing has to be asked for, and it's the same few pages from one question to the next, which the phone has read already)
+  const over = (Object.keys(all) as Group[]).filter((g) => g !== 'picture').flatMap((g) => all[g] ?? []).filter((l) => !out.includes(l)); if (over.reduce((n, l) => n + lookTokens(l), 0) <= left) over.forEach((l) => add(l));
+  return ordered(out, all);
+}
+/** In the one order, whatever they were chosen for, and the groups that aren't all there. */
+const ordered = (out: Look[], all: Groups): { looks: Look[]; rest: Group[] } => { const at = new Map(Object.values(all).flat().map((l, i) => [l.name, i])); return { looks: out.sort((x, y) => at.get(x.name)! - at.get(y.name)!), rest: (Object.keys(all) as Group[]).filter((g) => all[g].length && all[g].some((l) => !out.includes(l)) && (g !== 'picture')) }; };
+/** The very ones it had for the question before, where they'd do for this one: what's plainly asked for is among them, and something of what it's likeliest about. Null when they wouldn't. */
+export function sameAgain(names: readonly string[], all: Groups, a: Asked): { looks: Look[]; rest: Group[] } | null {
+  const every = Object.values(all).flat(), out = names.flatMap((n) => every.find((l) => l.name === n) ?? []), { groups, sure } = likely(a); if (out.length !== names.length) return null;
+  return suited(a.asked).every((x) => names.includes(x.name) || !every.some((l) => l.name === x.name)) && (!sure || !all[groups[0]!]?.length || all[groups[0]!].some((l) => names.includes(l.name))) ? ordered(out, all) : null;
 }
 /** What's waiting to be kept, changed by what they say next. It's only given when something is. */
 export function changeWaiting(amended: (change: Change, words: string, c: Ctx) => Promise<Found | null>): Look {

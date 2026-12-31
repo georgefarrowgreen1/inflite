@@ -5,6 +5,8 @@ import { Banner, Button, Field, Glyph, Label, Line, RoundButton, Row, Rows, Shee
 import { did, items, me, state, stirred, useItem, useRoute } from '../../data.ts';
 import type { Spot as Place } from '../../left/spots.ts';
 import { go } from '../../router.ts';
+import { allowedIn } from '../../parts/allowed.ts';
+import { inApp } from '../../parts/in-app.ts';
 import { PlacePick } from '../../parts/pick.tsx';
 import { found as foundAt, near, spotFrom, spotHref, toKm, warmth, whereIs, type Fcast, type Spot, type Units } from '../../parts/sky.ts';
 import { dropPlace, here, setHere } from '../../parts/weather/device.ts';
@@ -30,13 +32,13 @@ export function Places({ all, here, onOpen }: { all: Kept[]; here?: { lat: numbe
   const u = units.value; return <Rows>{all.map((p) => <Row key={p.id ?? `${p.lat},${p.lon}`} wrap on={!!here && near(p, here)} lead={<Glyph name={p.home ? 'home' : 'pin'} />} title={p.label} detail={`${p.home ? 'Home. ' : ''}${p.now ? `${p.now.label}, ${warmth(p.now.low, u)} to ${warmth(p.now.high, u)}.` : ''}`.trim() || undefined}
     href={onOpen ? undefined : toKept(p)} onOpen={onOpen && (() => onOpen(toKept(p)))} end={<>{p.now && <Text as="span" size={4} strong num>{warmth(p.now.temp, u)}</Text>}{(p.id || p.here && !p.home) && p.mine && <RoundButton glyph="close" label={`Take ${p.label} off your places`} onClick={() => forget(p)} />}</>} />)}</Rows>;
 }
-const LOST: Record<number, string> = { 1: 'This browser isn’t allowed to say where you are. Allow it in the browser’s settings, or find the place by name.', 3: 'Finding where you are took too long. Try again, or find the place by name.' };
+const LOST: Record<number, () => string> = { 1: () => inApp() ? `InFlite can’t see where you are. Allow it in ${allowedIn()}, or find the place by name.` : 'This browser isn’t allowed to say where you are. Allow it in the browser’s settings, or find the place by name.', 3: () => 'Finding where you are took too long. Try again, or find the place by name.' };
 /** What a spot found by where someone is is called, until they've given it a name. */
 export const HERE = 'Where you are';
 /** Asks this device where it is, only when it's pressed, and asks for the weather with no more of it than a forecast needs. */
 function WhereIAm({ onFound }: { onFound: (to: string) => void }) {
   const [busy, set] = useState(false), [wrong, fail] = useState('');
-  const look = () => { if (!('geolocation' in navigator)) return fail('This browser can’t say where you are. Find the place by name.'); set(true); fail(''); navigator.geolocation.getCurrentPosition(({ coords: c }) => { set(false); onFound(spotHref({ ...foundAt({ lat: c.latitude, lon: c.longitude }), label: HERE })); }, (e) => { set(false); fail(LOST[e.code] ?? 'Where you are couldn’t be found just now. Try again, or find the place by name.'); }, { maximumAge: 10 * 60e3, timeout: 15e3 }); };
+  const look = () => { if (!('geolocation' in navigator)) return fail('This browser can’t say where you are. Find the place by name.'); set(true); fail(''); navigator.geolocation.getCurrentPosition(({ coords: c }) => { set(false); onFound(spotHref({ ...foundAt({ lat: c.latitude, lon: c.longitude }), label: HERE })); }, (e) => { set(false); fail(LOST[e.code]?.() ?? 'Where you are couldn’t be found just now. Try again, or find the place by name.'); }, { maximumAge: 10 * 60e3, timeout: 15e3 }); };
   return <Stack gap={2}><Button glyph="pin" wide disabled={busy} onClick={look}>{busy ? 'Finding where you are' : 'Use where I am'}</Button>{wrong ? <Banner tone="bad">{wrong}</Banner> : <Text size={2} tone="mut">Only when you press this. The weather’s asked for to about a kilometre.</Text>}</Stack>;
 }
 export const Find = ({ onFound }: { onFound: (to: string) => void }) => <><PlacePick label="Find a place" onPick={(p) => onFound(spotHref({ ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label }))} /><WhereIAm onFound={onFound} /></>;

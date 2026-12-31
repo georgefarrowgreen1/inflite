@@ -55,12 +55,22 @@
         {
           "id": "e2",
           "title": "Northside Cycles",
-          "detail": "Your wheel’s ready",
+          "detail": "Your wheel’s ready\nFlagged · 2 files",
           "end": "11:32",
           "href": "/mail/t_2",
           "right": {"id": "archive:t_2", "label": "Archive", "glyph": "archive"},
           "left": {"id": "bin:t_2", "label": "Bin", "kind": "danger", "glyph": "bin"},
           "face": {"id": "m_northside", "name": "Northside Cycles"}
+        },
+        {
+          "id": "e5",
+          "title": "Amir Khan",
+          "detail": "The loft: three quotes, what each of them leaves out, and which I’d go with if it were mine\nNo answer yet",
+          "end": "Tue",
+          "href": "/mail/t_5",
+          "right": {"id": "archive:t_5", "label": "Archive", "glyph": "archive"},
+          "left": {"id": "bin:t_5", "label": "Bin", "kind": "danger", "glyph": "bin"},
+          "face": {"id": "p_amir", "name": "Amir Khan"}
         }
       ]
     },

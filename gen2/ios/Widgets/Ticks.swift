@@ -17,7 +17,8 @@ enum Ticks {
     let version: Int
     let data: Data
   }
-  private struct Changed: Decodable { let version: Int }
+  /// (that InFlite answered is all there is to know)
+  private struct Changed: Decodable {}
 
   /// The newest version’s taken once it’s known, as what they mean is the thing itself and not how it was.
   private static func change<Data: Encodable>(_ item: String, _ version: Int, _ data: Data, key: String, _ api: Api) async throws {
@@ -50,14 +51,14 @@ enum Ticks {
     let alert: Date
   }
 
-  /// The same again a day on: when it’s said, and when it’s due if that’s come. One that repeats is only said again, or all of it would move.
+  /// The same again a day on: when it’s said, and when it’s due if that’s come. One that comes round again is only said again, or every one after it would move as well.
   static func tomorrow(_ line: DayAnswer.Line?, said: Date, now: Date, zone: TimeZone) -> Move {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     var alert = calendar.date(byAdding: .day, value: 1, to: said) ?? said.addingTimeInterval(86_400)
     // (pressed a day or more after it came)
     while alert <= now { alert = calendar.date(byAdding: .day, value: 1, to: alert) ?? alert.addingTimeInterval(86_400) }
-    guard let line, line.id == line.item else { return Move(alert: alert) }
+    guard let line, line.id == line.item, line.repeats != true else { return Move(alert: alert) }
     if line.slot == "timed", let at = line.at {
       var due = at
       while due < WidgetAnswers.midnight(after: now, zone) { due = calendar.date(byAdding: .day, value: 1, to: due) ?? due.addingTimeInterval(86_400) }
@@ -67,11 +68,26 @@ enum Ticks {
     return Move(due: (line.due ?? "") < tomorrow ? tomorrow : nil, alert: alert)
   }
 
+  /// The one of its lines that can be done. (An answer from before InFlite said which come round again shows it by having its days ahead too)
+  static func its(_ item: String, in day: DayAnswer) -> DayAnswer.Line? {
+    let all = day.days.flatMap(\.moments).filter { $0.item == item && $0.past != true }
+    guard var line = all.first(where: { $0.id == item }) ?? all.first else { return nil }
+    if all.contains(where: { $0.id.hasPrefix("\(item)@") }) { line.repeats = true }
+    return line
+  }
+
+  /// Whether something they asked to be told of again in an hour has been done since: ticked on a widget or a notification, or the day has it
+  /// as done. If that isn’t known it’s still said: once too often is better than not at all.
+  static func isDone(_ item: String, since: Date, ticks: [Ticked], day: DayAnswer?) -> Bool {
+    if let tick = ticks.last(where: { $0.item == item && $0.went && $0.at >= since }) { return tick.done }
+    return day?.days.contains { $0.moments.contains { $0.id == item && $0.type == "task" && $0.past == true } } ?? false
+  }
+
   static func putOff(_ item: String, said: Date, now: Date = Date(), api: Api = Api(), shelf: Shelf = Shelf(), vault: Vault = Keychain()) async -> Bool {
     guard isItem(item) else { return false }
     var day = WidgetAnswers.held(WidgetAnswers.dayName, as: DayAnswer.self, shelf: shelf, vault: vault, now: now)
     if day == nil, case .kept(let kept) = await WidgetAnswers.day(api: api, shelf: shelf, vault: vault) { day = kept }
-    let line = day?.value.days.flatMap(\.moments).first { $0.item == item && $0.past != true }
+    let line = day.flatMap { its(item, in: $0.value) }
     let move = tomorrow(line, said: said, now: now, zone: day.flatMap { WidgetAnswers.zone($0.value) } ?? .current)
     guard (try? await change(item, line.flatMap(WidgetAnswers.ticking)?.version ?? 1, move, key: "move-\(UUID().uuidString)", api)) != nil else { return false }
     shelf.stir()

@@ -12,6 +12,7 @@ import { addressSaid, askedHere, backParts, newKeyUntil, sixIn, wholeAddress } f
 import { Trouble, cut, useDoing } from './doing.tsx';
 import { EarlierSteps } from './earlier-key.tsx';
 import { fromSaid } from './help-asked.tsx';
+import { keyBox } from './key-box.ts';
 import { Elsewhere } from './locked.tsx';
 import { useNow } from './now.ts';
 import { Page } from './page.tsx';
@@ -109,7 +110,7 @@ function NoKey({ to, onLeave }: Coming) {
 }
 function ByRecovery({ onBack, onOpen }: { onBack: () => void; onOpen: () => void }) {
   const [code, set] = useState(''), doing = useDoing(), open = () => { if (code.trim()) void doing.run(async () => { await session.openWith(code.trim()); onOpen(); }); };
-  return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={open}>{doing.busy ? 'Opening them' : 'Open them'}</Button><Button wide disabled={!!doing.busy} onClick={onBack}>Back</Button></>}><Field label="Recovery key" value={code} onInput={set} autoFocus autoComplete="off" rows={2} error={doing.error?.message} /></Page>;
+  return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={open}>{doing.busy ? 'Opening them' : 'Open them'}</Button><Button wide disabled={!!doing.busy} onClick={onBack}>Back</Button></>}><Field label="Recovery key" value={code} onInput={set} autoFocus {...keyBox} error={doing.error?.message} /></Page>;
 }
 /** The last resort. What's sealed stays where it is, and the key it's locked with is kept for a while, in case something turns up that opens it. */
 function StartAgain({ onBack, onDone, onLeave }: { onBack: () => void; onDone: () => void; onLeave: () => void }) {

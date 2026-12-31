@@ -141,6 +141,8 @@ test('what it can and can’t see is on the page about privacy', { timeout: 60_0
   const p = await at('/privacy'); await p.getByRole('heading', { name: 'Your chats' }).waitFor(); await p.getByText('It can’t see the words, photos or recordings').waitFor(); await p.getByText('Each message goes 30 days after it’s sent, for everyone').waitFor(); await seen(p, 'privacy-chats');
   // (maps, a letter's pictures and what Ask runs on are fetched by the device, not by InFlite: services/web/src/headers.ts lets a page ask for them)
   await p.getByText('they see your device’s internet address').waitFor();
+  // (and what an iPhone sends of theirs has a part of its own: it's what Health and the App Store lead to)
+  await p.getByRole('heading', { name: 'Apple Health, and the iPhone app' }).waitFor(); await p.getByText('Nobody else who uses InFlite sees them').waitFor();
   // (the older Chat keeps things otherwise, so nothing's said of it as if it were this one)
   const there = await at('/privacy', { home: 'gen1' }); await there.getByRole('heading', { name: 'What leaves InFlite' }).waitFor(); await there.waitForTimeout(500); assert.equal(await there.getByRole('heading', { name: 'Your chats' }).count(), 0); assert.equal(await there.getByText('Each message goes').count(), 0);
   const q = await at('/settings/you'); await says(q, 'People you chat with see your photo'); const old = await at('/settings/you', { home: 'gen1' }); await pane(old).getByRole('textbox', { name: 'Your name' }).waitFor(); assert.equal(await pane(old).getByText('People you chat with').count(), 0);

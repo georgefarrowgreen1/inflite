@@ -34,8 +34,16 @@ import UIKit
     var image: UIImage?
     /// The same, not unpacked: what’s left of it when the phone’s short of room.
     @ObservationIgnored var small: UIImage?
+    /// When it was last wanted, counted up, and so which to let go of first.
+    @ObservationIgnored var asked = 0
+    var isOpen: Bool { image != nil && image !== small }
+    var cost: Int { image.map { PicSums.cost(wide: Double($0.size.width * $0.scale), high: Double($0.size.height * $0.scale)) } ?? 0 }
   }
   @ObservationIgnored private var pics: [String: Pic] = [:]
+  @ObservationIgnored private var asks = 0
+  /// Those that were packed as the app left the front, the last wanted first: unpacked again as it comes back.
+  @ObservationIgnored private var packed: [String] = []
+  @ObservationIgnored private var rests = 0
   private(set) var isOn: Bool
   /// The web page that shows is see-through, for the lake and its frost to be behind that too.
   private(set) var isClear = false
@@ -58,6 +66,10 @@ import UIKit
   @ObservationIgnored private var headed = 0
   /// What was pressed before the page was there to hear it. It’s told as soon as it is.
   @ObservationIgnored private var early: [FromApp] = []
+  /// Which question it was that waited last.
+  @ObservationIgnored private var waited = 0
+  /// When what’s on Today was said.
+  @ObservationIgnored private var todayAt: Date?
 
   private static let kept = "native.off"
 
@@ -65,6 +77,16 @@ import UIKit
     isOn = !UserDefaults.standard.bool(forKey: Self.kept)
     NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.pack() }
+    }
+    // (iOS closes the biggest of what’s in the background first, and coming back is then a whole new opening)
+    NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.rest() }
+    }
+    NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.freshen()
+        self?.wake()
+      }
     }
   }
 
@@ -123,11 +145,37 @@ import UIKit
     if early.count >= 60 { early.removeFirst() }
     early.append(what)
   }
+  /// They held the orb and said this, on the page at `path`. Before the page is there it waits as what’s pressed does, but not for long: nobody wants
+  /// an answer to something they said a while ago and have stopped waiting for.
+  func asked(_ text: String, on path: String) {
+    sendWritten()
+    dropAsked()
+    tell(.asked(text: text, on: path))
+    guard !hasSpoken else { return }
+    waited += 1
+    let mine = waited
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 60_000_000_000)
+      guard let self, self.waited == mine, self.dropAsked() else { return }
+      self.said = Said(text: "That didn’t reach InFlite. Hold it and say it again.")
+    }
+  }
+  @discardableResult private func dropAsked() -> Bool {
+    let had = early.count
+    early.removeAll { if case .asked = $0 { return true } else { return false } }
+    return early.count < had
+  }
   /// The app’s just been opened, and this is how Today was left.
-  func open(on paper: Paper, whose account: String) {
+  func open(on paper: Paper, whose account: String, said: Date) {
     guard isOn, whose == nil, papers.isEmpty else { return }
     whose = account
     put(paper, at: paper.at)
+    todayAt = said
+  }
+  /// Come back to, before the page has spoken: a Today that’s gone out of date goes, and the page’s own is waited for.
+  func freshen(now: Date = Date()) {
+    guard !hasSpoken, let todayAt, papers["/"] != nil, !KeptPage.isFresh(todayAt, now: now) else { return }
+    put(nil, at: "/")
   }
   /// Opened by a link, before the web page is there: it’s on its way to that, and not to Today.
   func leads(to path: String) {
@@ -176,6 +224,7 @@ import UIKit
     return its
   }
   private func put(_ paper: Paper?, at path: String) {
+    if path == "/" { todayAt = paper == nil ? nil : Date() }
     let its = box(path)
     if its.paper != paper { its.paper = paper }
     let none = !boxes.values.contains { $0.paper != nil }
@@ -190,7 +239,12 @@ import UIKit
     pics[key] = its
     return its
   }
-  func picture(_ key: String) -> UIImage? { pic(key).image }
+  func picture(_ key: String) -> UIImage? {
+    let its = pic(key)
+    asks += 1
+    its.asked = asks
+    return its.image
+  }
   /// It’s unpacked here and not as it’s first drawn, which would hold up whatever’s moving.
   func take(picture: Data, _ key: String) {
     let its = pic(key)
@@ -200,18 +254,48 @@ import UIKit
       guard let image, pics[key] === its else { return }
       its.small = small
       its.image = image
+      asks += 1
+      its.asked = asks
+      trim()
     }
   }
   /// The phone’s short of room. The page sends each picture only once, so they’re kept, but as they came: one that shows is unpacked again as it’s drawn.
   private func pack() {
-    for its in pics.values where its.image !== its.small { its.image = its.small }
+    for its in pics.values where its.isOpen { its.image = its.small }
+  }
+  /// Only so much is kept unpacked: what was wanted longest ago is packed again.
+  private func trim() {
+    let open = pics.filter { $0.value.isOpen }.map { PicSums.Held(key: $0.key, asked: $0.value.asked, cost: $0.value.cost) }
+    for key in PicSums.over(open) { if let its = pics[key] { its.image = its.small } }
+  }
+  private func rest() {
+    rests += 1
+    packed = pics.filter { $0.value.isOpen }.sorted { $0.value.asked > $1.value.asked }.map(\.key)
+    pack()
+  }
+  /// One after another, away from the screen’s own thread.
+  private func wake() {
+    let keys = packed, mine = rests
+    packed = []
+    guard !keys.isEmpty else { return }
+    Task { @MainActor in
+      for key in keys {
+        // (put away again meanwhile)
+        guard rests == mine else { return }
+        guard let its = pics[key], let small = its.small, its.image === small else { continue }
+        let image = await Self.opened(small)
+        // (another has come for it since, or whose it was has gone)
+        if rests == mine, pics[key] === its, its.small === small, its.image === small { its.image = image }
+      }
+    }
   }
   /// A very large one is left for the phone to unpack as it’s drawn, and to let go of when it’s short of room.
   private nonisolated static func unpacked(_ picture: Data) async -> (small: UIImage?, image: UIImage?) {
     guard let image = UIImage(data: picture) else { return (nil, nil) }
     if image.size.width * image.scale * image.size.height * image.scale > 3_000_000 { return (image, image) }
-    return (image, await image.byPreparingForDisplay() ?? image)
+    return (image, await opened(image))
   }
+  private nonisolated static func opened(_ image: UIImage) async -> UIImage { await image.byPreparingForDisplay() ?? image }
 
   func use(_ on: Bool) {
     UserDefaults.standard.set(!on, forKey: Self.kept)
@@ -232,6 +316,7 @@ import UIKit
     for path in boxes.keys { put(nil, at: path) }
     for its in pics.values { its.image = nil }
     pics = [:]
+    packed = []
     early = []
     unsent = nil
     // (pictures of what they pressed, for a page to open out of)
@@ -287,12 +372,12 @@ import UIKit
   }
   func back() {
     sendWritten()
-    tell(.back)
+    tell(.back(to: nil))
   }
   /// Back to a page that’s known: it’s there at once.
   func back(to path: String) {
     sendWritten()
     head(path)
-    back()
+    tell(.back(to: path))
   }
 }

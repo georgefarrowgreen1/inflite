@@ -2,7 +2,7 @@
 // batch with their place in the space's history, their links, their words, the journal and what a connector must be told,
 // so all of it happens or none does. If a row has moved on since it was read, or would belong to someone who isn't in its
 // space, none does.
-import { Instant, Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem, whyFixed } from '@inflite/contract';
+import { Instant, Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem, whyFixed, may } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
 import { keptBack } from './asked.ts';
 import { broke, type Ctx } from './env.ts';
@@ -70,9 +70,9 @@ export function toItem(r: Row, actor: Actor): Item {
 }
 const ITEM_GONE = 'That isn’t here any more.', onlyTheirs = async (db: D1Database, id: string) => !!await db.prepare(`SELECT ${alone('?1')} AS n`).bind(id).first<number>('n');
 /** One item this person may see. Someone else's, a removed one and one that never was all read the same. */
-export async function find(db: D1Database, actor: Actor, id: string, o: { gone?: boolean } = {}): Promise<Row> {
+export async function find(db: D1Database, actor: Actor, id: string, o: { gone?: boolean; /** it's only to be ticked or put off: see `ticksOnly` */ ticks?: boolean } = {}): Promise<Row> {
   const r = await db.prepare('SELECT * FROM items WHERE id = ?1').bind(id).first<Row>();
-  if (!r || (r.deleted !== null && !o.gone) || !mayHave(actor, r) || !(await visible(db, actor)).includes(r.space)) throw new Refused('not_found', ITEM_GONE);
+  if (!r || (r.deleted !== null && !o.gone) || !(mayHave(actor, r) || o.ticks && r.type === 'task') || !(await visible(db, actor)).includes(r.space)) throw new Refused('not_found', ITEM_GONE);
   if (r.type === 'activity' && outside(actor) && await onlyTheirs(db, id)) throw new Refused('not_found', ITEM_GONE);
   return r;
 }
@@ -249,8 +249,12 @@ export function detach(c: Ctx, was: Row, now: Row): { stub: Write; also: D1Prepa
   return { stub: { was: null, now: row, push: true }, also: [sql(`DELETE FROM outbox WHERE item = ?1 AND connector = ?3 AND EXISTS (${waiting})`), sql(`UPDATE outbox SET item = ?1, before = NULL, version = ${row.version} WHERE item = ?2 AND connector = ?3`)] };
 }
 
-async function editable(c: Ctx, id: string, version: number | null): Promise<Row> {
-  const r = await find(c.env.DB, c.actor, id);
+/** What a patch changes, if that's only what's kept in `data`. */
+const fieldsOf = ({ version: _, ...p }: ItemPatch) => Object.entries(p).every(([k, v]) => k === 'data' || v === undefined) ? Object.keys(p.data ?? {}) : [];
+/** A key of someone's own that sees their day, to-dos and all, and may change things, can tick one of those or put it off, though it can't open it. It's what the widgets on an iPhone have, and all they ask. */
+const ticksOnly = (a: Actor, p: ItemPatch) => { const f = fieldsOf(p); return a.via === 'token' && may(a, 'day:read') && f.length > 0 && f.every((k) => k === 'done' || k === 'due' || k === 'alert'); };
+async function editable(c: Ctx, id: string, version: number | null, ticks = false): Promise<Row> {
+  const r = await find(c.env.DB, c.actor, id, { ticks });
   if (!mayWrite(c.actor, r.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   if (!await canEdit(c.env.DB, c.actor, r.space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.');
   if (version !== null && r.version !== version) throw new Refused('changed_elsewhere', undefined, { current: r.version });
@@ -331,10 +335,21 @@ function rolled(d: ItemData['task'], c: Ctx): boolean {
   const zone = zoneOr(c.actor.zone), timed = d.due.length > 10, first = timed ? dayAt(zone, ms(d.due)) : d.due, today = dayAt(zone, +c.now);
   if (d.repeat.count !== undefined && d.repeat.count <= 1) return false;
   const next = nextDay({ ...d.repeat, count: undefined }, first, first > today ? first : today); if (!next) return false;
-  const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next; if (d.alert) d.alert = iso(ms(d.alert) + shift(zone, from, d.due));
+  const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next;
+  // (a reminder that was put off past the day itself was put off this once: the next is on its own day again, at the time it's said now)
+  if (d.alert) d.alert = iso(ms(dayAt(zone, ms(d.alert)) > first ? iso(instantOn(zone, first, timeAt(zone, ms(d.alert)))) : d.alert) + shift(zone, from, d.due));
   // (one for the 31st still means the 31st after a short month)
   if (d.repeat.every === 'month' || d.repeat.every === 'year') d.repeat = { ...d.repeat, day: d.repeat.day ?? Number(first.slice(8)) };
   if (d.repeat.count !== undefined) d.repeat = { ...d.repeat, count: d.repeat.count - 1 }; delete d.done; return true;
+}
+/** A tick taken back by saying it isn't done, as a widget does. Something that comes round again had moved on to its next time, and so isn't
+ *  done already: it goes back to how it was before, if that tick was the last thing done to it, by the same person and within the hour. */
+async function unrolled(c: Ctx, was: Row, patch: ItemPatch): Promise<Row | null> {
+  const d = was.type === 'task' ? dataOf<'task'>(was) : null; if (!d?.repeat || d.done || String(fieldsOf(patch)) !== 'done' || patch.data!.done !== null) return null;
+  const e = await c.env.DB.prepare('SELECT at, account, did, before, version, undone, undoes FROM journal WHERE item = ?1 ORDER BY at DESC, rowid DESC LIMIT 1').bind(was.id).first<Pick<Entry, 'at' | 'account' | 'did' | 'before' | 'version' | 'undoes'> & { undone: number | null }>();
+  if (!e?.before || e.account !== c.actor.account || e.did !== 'changed' || e.version !== was.version || e.undone || e.undoes || +c.now - e.at > 3600e3) return null;
+  const before = JSON.parse(e.before) as Row; if (before.type !== 'task') return null; const left = dataOf<'task'>(before); if (left.done) return null;
+  left.done = iso(e.at); if (!rolled(left, { ...c, now: new Date(e.at) })) return null; return contentOf({ ...was, data: JSON.stringify(left) }) === contentOf(was) ? { ...was, data: before.data } : null;
 }
 const placesOf = (r: Row) => linksOf(r).filter((id) => id.startsWith(`${prefixOf('place')}_`));
 /** When to set off moves with an event. For another place it's no use, and is worked out again (rules.ts). */
@@ -385,8 +400,9 @@ async function elsewhere(c: Ctx, was: Row, now: Row, again: boolean): Promise<Ro
 }
 const spaceName = async (c: Ctx, id: string) => id === c.actor.account ? 'your own' : await c.env.DB.prepare('SELECT name FROM spaces WHERE id = ?1').bind(id).first<string>('name') ?? 'someone’s own';
 export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why = {}): Promise<Done> {
-  const was = await editable(c, id, patch.version);
+  const was = await editable(c, id, patch.version, ticksOnly(c.actor, patch));
   if (was.type === 'document' && STORED.some((k) => patch.data && k in patch.data)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
+  const back = await unrolled(c, was, patch); if (back) return write(c, was, back, because, `Put ${quoted(toItem(was, c.actor))} back as it was`);
   let next = patched(was, patch, c), again = false;
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
   if (was.type === 'event' && patch.links === undefined && patch.data?.location !== undefined) next = await elsewhere(c, was, next, patch.data.leave === undefined);

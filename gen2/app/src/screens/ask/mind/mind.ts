@@ -13,7 +13,7 @@ import { readerOver } from './reading.ts';
 import { cutShort, replyOfTurn } from './reply.ts';
 import { careBlock, careFor } from './coach-care.ts';
 import { at, mine as its, minded, patch, put, trim, waitingIn, whenOut } from './store.ts';
-import { helped, same, think } from './thinking.ts';
+import { helped, readied, same, think } from './thinking.ts'; import { LASTS, type Talk } from './going-on.ts';
 import type { Brain, Change, Ctx, Did, Minded, Partly, Read, Reply, Run, Turned } from './types.ts';
 import { waitingSaid } from './words.ts';
 
@@ -25,9 +25,11 @@ export interface Asking { on: string; /** the one on the page when they asked: a
 /** What's put forward so far goes with it, so that stopping it doesn't leave a change on the page with no way to keep it. */
 interface Going { id: string; stop: AbortController; change?: Change; /** what was waiting, which this may be taking in */ from?: string }
 let going: Going | null = null;
+/** What's been said that the next question may go on from (./going-on.ts): after which answer, and how InFlite stood when that was asked. Anything they keep, put back or put away is the end of it, and so is going. */
+let talk: { after: string; at: number; stirred: number; of: Talk } | null = null, isReadied = false;
 const data = () => load.quietly(() => import('../../../data.ts')), talking = () => load.quietly(() => import('../talk.ts')), why = async (e: unknown): Promise<string> => { try { return (await data()).failed(e).message; } catch { return 'That couldn’t be done just now. Try again.'; } };
 /** Signed out, there's nothing left of it, and nothing that's still being thought about. */
-whenOut(() => { going?.stop.abort(); going = null; });
+whenOut(() => { going?.stop.abort(); going = null; talk = null; isReadied = false; });
 /** What's said long after is hardly ever about what was. */
 export const LONG_AGO = 2 * 3600e3;
 /** What's been said so far, as the model has it. Of an earlier day, or from hours ago, only what they asked: what was true of "tomorrow" then isn't now. */
@@ -37,17 +39,17 @@ const blank = (id: string, asked: string, o: Asking): Minded => ({ id, asked, on
 /** Asks it. What's given back is what's on the page once it's finished. It never throws. */
 export async function mind(text: string, o: Asking): Promise<Minded> {
   const whole = text.trim(), asked = whole.slice(0, 2000), id = crypto.randomUUID(), first = blank(id, asked, o); if (o.trial) return tried(first, o.trial);
-  stopMind(); const stop = new AbortController(), { signal } = stop, on = () => !signal.aborted && !!at(id), theirs = minded.peek().filter(its), open = theirs.find((m) => m.first && m.id === o.of), was = [...theirs.filter((m) => !m.first), ...(open ? [open] : [])], wait = waitingIn(was), mine: Going = going = { id, stop, ...(wait ? { from: wait.id } : {}) }; put(first); trim();
+  const lately = talk; stopMind(); const stop = new AbortController(), { signal } = stop, on = () => !signal.aborted && !!at(id), theirs = minded.peek().filter(its), open = theirs.find((m) => m.first && m.id === o.of), was = [...theirs.filter((m) => !m.first), ...(open ? [open] : [])], wait = waitingIn(was), mine: Going = going = { id, stop, ...(wait ? { from: wait.id } : {}) }; put(first); trim();
   try {
     // (whatever else they've asked for, and whether or not there's a model here)
     const care = careFor(asked, was.slice(-5).map((m) => m.asked)); if (care && !care.other) { patch(id, { state: 'made', busy: undefined, reply: helped(careBlock(care.say)) }); return at(id)!; }
     if (await atOnce(asked, id, was)) return at(id) ?? first; const seen = o.pic ? { words: o.words ?? '', pic: o.pic } : undefined, [brain, { reads }, { facts }, from] = await Promise.all([theBrain(), load.quietly(() => import('../reads.ts')), load.quietly(() => import('../memory.ts')), data()]);
     if (!on()) return ended(id); if (!brain) { if (o.pic && !asked) { patch(id, { state: 'wrong', busy: undefined, wrong: 'That picture can’t be read just now. Say what it’s about, and it can be put in by hand.' }); return at(id) ?? first; } return await plainly(id, asked, signal); }
-    const r = reads(), known = await facts(), read = readerOver(from, signal);
-    const got = await think({ asked, on: o.on, r, brain, read, known, before: turnsOf(was, r.clock), ...(whole.length > 2000 ? { part: true as const } : {}), ...(wait ? { change: wait.change } : {}), ...(seen ? { seen } : {}), signal, live: (reply, change) => { if (!on()) return; if (change) mine.change = change; patch(id, { reply, busy: undefined }); }, found: (finds, busy, picture) => { if (on()) patch(id, { finds, busy: busy ?? at(id)?.busy, ...(picture ? { picture } : {}) }); } }).catch(() => null);
+    const r = reads(), known = await facts(), read = readerOver(from, signal), stirred = from.stirred.peek(), last = was.at(-1), goes = lately && last?.id === lately.after && last.state === 'made' && !last.change && lately.stirred === stirred && Date.now() - lately.at < LASTS ? lately.of : undefined;
+    const got = await think({ asked, on: o.on, r, brain, read, known, before: turnsOf(was, r.clock), ...(whole.length > 2000 ? { part: true as const } : {}), ...(wait ? { change: wait.change } : {}), ...(seen ? { seen } : {}), ...(goes ? { talk: goes } : {}), signal, live: (reply, change) => { if (!on()) return; if (change) mine.change = change; patch(id, { reply, busy: undefined }); }, found: (finds, busy, picture) => { if (on()) patch(id, { finds, busy: busy ?? at(id)?.busy, ...(picture ? { picture } : {}) }); } }).catch(() => null);
     if (!on()) return ended(id, mine.change); if (!got?.reply) return await plainly(id, asked, signal, got ?? undefined); (await talking()).noted(id, asked);
     // (what was waiting is in the new one now, and is only kept from there)
-    if (got.change && wait) void letGo(wait.id); const { reply, finds, picture, change, day, facts: from_ } = got, short = [...r.short].join(' '); patch(id, { state: 'made', busy: undefined, finds, reply: short ? { ...reply, blocks: [...reply.blocks, { id: 'short', b: 'words', text: short, quiet: true }] } : reply, picture, ...(change ? { change } : {}), ...(day ? { day } : {}), ...(from_ ? { facts: from_ } : {}) }); return at(id)!;
+    if (got.change && wait) void letGo(wait.id); const { reply, finds, picture, change, day, facts: from_ } = got, short = [...r.short].join(' '); /* (something that came while it was being thought about isn't in it, nor is what couldn't be read) */ if (got.talk && !short && from.stirred.peek() === stirred) talk = { after: id, at: Date.now(), stirred, of: got.talk }; patch(id, { state: 'made', busy: undefined, finds, reply: short ? { ...reply, blocks: [...reply.blocks, { id: 'short', b: 'words', text: short, quiet: true }] } : reply, picture, ...(change ? { change } : {}), ...(day ? { day } : {}), ...(from_ ? { facts: from_ } : {}) }); return at(id)!;
   } catch (e) { if (on()) patch(id, { state: 'wrong', busy: undefined, reply: undefined, wrong: await why(e) }); return at(id) ?? { ...first, state: 'wrong' }; } finally { if (going === mine) going = null; if (wait && at(wait.id)?.wrong === WITH) patch(wait.id, { wrong: undefined }); }
 }
 /** The same road, for the trial: everything it reads, and the model, are what it was given. */
@@ -111,7 +113,7 @@ const undoing = (id: string, did: readonly Did[]) => async (): Promise<{ told: s
 const has = (names: readonly string[]) => names.length > 1 || / and /.test(names[0] ?? '') ? 'have' : 'has', listed = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 /** Does it: what's in InFlite first, as one plan, and then what goes to somebody or has a way of its own. If any of it can't be done, what was is put back, but for a message that's gone: that isn't sent twice. */
 export async function keep(id: string): Promise<void> {
-  const m = at(id); let c = m?.change; if (!m || !c || m.state !== 'made') return; if (going && going.id !== id && going.from === id) { patch(id, { wrong: WITH }); return; } patch(id, { state: 'busy', wrong: undefined });
+  talk = null;  const m = at(id); let c = m?.change; if (!m || !c || m.state !== 'made') return; if (going && going.id !== id && going.from === id) { patch(id, { wrong: WITH }); return; } patch(id, { state: 'busy', wrong: undefined });
   const part: Partly = m.part ?? { went: [], told: [], left: [] }, did: Did[] = [...part.left], had = new Set([...part.went, ...part.left.map((d) => d.what)]); let { plan } = part, doing: string | undefined;
   // (a message says when something is, and that may have moved while it waited: they're told so once, and it's theirs to send)
   if (!m.told && c.parts?.length && c.from?.length) { const all = await data().then((d) => d.items.all()).catch(() => null), by = all && new Map(all.map((i) => [i.id, i])), moved = by && movedSince(c, (x) => by.get(x)); if (moved) { patch(id, { state: 'made', change: moved.change, told: true, wrong: moved.says }); return; } }
@@ -135,11 +137,11 @@ export async function keep(id: string): Promise<void> {
 function again(m: Minded, c: Change): Partial<Minded> { const { change, more } = renewed(c, m.reply); return { change, reply: more as Reply | undefined }; }
 /** Puts away what was waiting. Nothing it would have done has been, so there's nothing to put back. */
 export async function drop(id: string): Promise<void> {
-  const m = at(id); if (!m || m.state === 'busy' || m.state === 'done') return; if (m.first) { minded.value = minded.peek().filter((x) => x.id !== id); (await load.quietly(() => import('./first.ts'))).notToday(id); return; } await letGo(id);
+  talk = null;  const m = at(id); if (!m || m.state === 'busy' || m.state === 'done') return; if (m.first) { minded.value = minded.peek().filter((x) => x.id !== id); (await load.quietly(() => import('./first.ts'))).notToday(id); return; } await letGo(id);
 }
 /** Puts back what was kept. */
 export async function undo(id: string): Promise<void> {
-  const m = at(id); if (!m?.undo || m.state !== 'done') return; patch(id, { state: 'busy' });
+  talk = null;  const m = at(id); if (!m?.undo || m.state !== 'done') return; patch(id, { state: 'busy' });
   try {
     const { told = [] } = (await m.undo() ?? {}) as { told?: string[] }, only = told.length > 0 && !m.change?.steps.length && (m.change?.acts ?? []).every((a) => toldBy(m.change!, a as { id?: string })), who = listed(told);
     patch(id, { state: 'made', change: undefined, plan: undefined, picture: undefined, undo: undefined, wrong: undefined, finds: [], reply: told.length ? says(only ? 'That message has gone' : 'The rest is back as it was', { says: `${who} ${has(told)} already had the message, and it can’t be taken back.`, next: [only ? `Tell ${who} to ignore that` : `Tell ${who} it’s back as it was`] }) : says(BACK, m.asked ? { next: [m.asked] } : {}) });
@@ -154,6 +156,10 @@ export function edit(id: string, block: string, text: string): void {
 /** What they'd have remembered, in the words they've put it in. */
 function remade(c: Change, block: string, text: string): Change { const x = remembering(text, block.slice(MEMORY.length)), i = c.blocks.filter((b) => b.id.startsWith(MEMORY)).findIndex((b) => b.id === block), keeps = (c.parts ?? []).filter((p) => (p as { is?: string } | null)?.is === 'memory'), old = keeps[i], acts = (c.acts ?? []).filter((a) => a.say === `Remember “${(old as { text?: string } | undefined)?.text}”`); return { ...c, blocks: c.blocks.map((b) => b.id === block ? x.blocks[0]! : b), acts: (c.acts ?? []).map((a) => a === acts[0] ? x.acts![0]! : a), parts: (c.parts ?? []).map((p) => p === old ? x.parts![0] : p) }; }
 /** Stops what it's thinking about. What's been written stays, if it's an answer. */
-export function stopMind(): void { const g = going; if (!g) return; going = null; g.stop.abort(); ended(g.id, g.change); }
+export function stopMind(): void { talk = null; const g = going; if (!g) return; going = null; g.stop.abort(); ended(g.id, g.change); }
 /** Begins again, with nothing said before. Whatever InFlite has offered itself is still there. */
 export function afresh(): void { stopMind(); minded.value = minded.peek().filter((m) => m.state === 'busy' || m.first && m.state === 'made' && !!m.change); void talking().then((t) => t.startAfresh()).catch(() => {}); }
+/** What most questions are told and given, for the phone to have read before there's one: only where it's the same for them all, and once. An app that doesn't know of it is as it was. */
+export async function readyMind(): Promise<void> {
+  if (isReadied) return; isReadied = true; try { const [brain, { ask }] = await Promise.all([theBrain(), load.quietly(() => import('../../../native.ts'))]), its = brain && await readied(brain); if (its) await ask('mind.ready', its); } catch { /* it's fetched as they ask */ }
+}

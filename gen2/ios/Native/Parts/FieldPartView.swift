@@ -22,20 +22,29 @@ struct FieldPartView: View {
   private let add: Act?
   /// Ask’s own: a little larger, and the orb says it’s busy.
   private let isAsk: Bool
+  /// The page keeps what’s being written as it’s written, so that it’s still there if the phone closes the app: in a chat.
+  private let isKept: Bool
   @State private var typed = ""
+  /// What the page has of it, or was last told.
+  @State private var told = ""
+  /// What’s been typed is told once they’ve paused.
+  @State private var pause: Task<Void, Never>?
   /// Which box what’s typed is for: the page’s and its own.
   @State private var key: String?
   /// How many have been sent, for a tap under the finger each time.
   @State private var sent = 0
   @FocusState private var isIn: Bool
   @Environment(Native.self) private var native
+  @Environment(\.focusOn) private var focusOn
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.pageShows) private var shows
 
-  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false) {
+  init(_ part: FieldPart, id: String, add: Act? = nil, isAsk: Bool = false, isKept: Bool = false) {
     self.part = part
     self.id = id
     self.add = add
     self.isAsk = isAsk
+    self.isKept = isKept
   }
 
   private var sends: String? { part.busy == true ? nil : Typed.sends(typed) }
@@ -63,14 +72,48 @@ struct FieldPartView: View {
     .glass(tall / 2)
     .sensoryFeedback(.impact(weight: .light), trigger: sent)
     .onAppear {
+      if focusOn == id { isIn = true }
       guard key == nil else { return }
       let mine = "\(native.path) \(id)"
       key = mine
+      told = part.text ?? ""
       typed = Drafts.shared[mine] ?? part.text ?? ""
     }
-    .onChange(of: part.text) { was, now in typed = Typed.now(typed, was: was, said: now) }
-    // (what the page has already is the page’s to keep: it may be sent from somewhere else)
-    .onChange(of: typed) { _, now in if let key { Drafts.shared[key] = now == part.text ? nil : now } }
+    .onChange(of: focusOn) { _, now in if now == id { isIn = true } }
+    .onChange(of: part.text) { was, now in
+      let next = Typed.now(typed, was: was, said: now), said = now ?? ""
+      if next == said { told = next }
+      typed = next
+    }
+    .onChange(of: typed) { _, now in
+      // (what the page has already is the page’s to keep: it may be sent from somewhere else)
+      if let key { Drafts.shared[key] = now == part.text ? nil : now }
+      if isKept { keep(now) }
+    }
+  }
+
+  /// Tells the page what’s been typed, half a second after the last letter; and before anything else is pressed, or as the app’s left.
+  private func keep(_ now: String) {
+    if pause != nil { forget() }
+    guard now != told else { return }
+    let place = native.path
+    let tell: @MainActor () -> Void = {
+      forget()
+      guard native.path == place, native.over == nil else { return }
+      told = now
+      native.press("\(id):typed", value: now)
+    }
+    native.unsent = tell
+    pause = Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(500))
+      if !Task.isCancelled { tell() }
+    }
+  }
+  /// What was about to be told isn’t.
+  private func forget() {
+    pause?.cancel()
+    pause = nil
+    native.unsent = nil
   }
 
   private func plus(_ act: Act) -> some View {
@@ -105,18 +148,25 @@ struct FieldPartView: View {
     }
     .buttonStyle(Pressing(small: 0.9))
     .disabled(sends == nil)
+    // (pages they’ve been to are kept behind, each with a box of its own: only the one they’re in hears it)
+    .keyboardShortcut(shows && isIn ? KeyboardShortcut(.return, modifiers: .command) : nil)
     .accessibilityLabel(part.send)
   }
 
   /// What’s been typed goes with them, where the page takes it: it’s in the box there, and it’s the page’s from then on.
   private func more(_ act: Act) {
     guard act.href == nil else { return native.press(act) }
+    // (the page has it from this press, and isn’t to be told it after)
+    if pause != nil { forget() }
+    told = typed
     native.press(act.id, value: typed)
     if let key { Drafts.shared[key] = nil }
   }
 
   private func send() {
     guard let text = sends else { return }
+    if pause != nil { forget() }
+    told = ""
     native.press(id, value: text)
     sent += 1
     // (the box keeps the keyboard, ready for the next)

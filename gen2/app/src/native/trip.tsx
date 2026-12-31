@@ -25,6 +25,7 @@ import type { Does, Maker, MakerProps } from './made.ts';
 import type { Face } from './paper.ts';
 import type { MenuOne } from './plan-paper.ts';
 import { bookedId, momentAct, tripPaper } from './trip-paper.ts';
+import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const Page: Maker = (p) => {
@@ -42,7 +43,7 @@ function One({ at, say, trip, history, notes, again }: MakerProps & { trip: Trip
   const open = (first: Open) => sheet((shut) => <Sheets trip={trip} first={first} linked={all} shut={shut} />), checks = pack?.type === 'document' ? pack.data.checks ?? [] : [], routes = linked.filter((x) => x.type === 'document' && !x.sealed && x.data.kind === 'route' && x.data.line).length;
   const menu: (MenuOne & { does?: () => unknown })[] = [...(fixed ? [] : [{ label: 'Change', glyph: 'edit', does: () => open('change') }, ...(writable(spaces).length ? [{ label: 'Who can see it', glyph: 'people', does: () => open('share') }] : [])]), ...chat.entry.map((m) => ({ label: m.label, ...(m.glyph ? { glyph: m.glyph } : {}), does: m.onPick })), ...(fixed ? [] : [{ label: 'Remove', glyph: 'bin', danger: true, does: () => { did(removedSaid(`“${trip.title}”`), items.remove(trip.id)); closePane(); } }])];
   const does: Does = { 'trip:again': again, add: () => open('add'), pack: () => startPacking(trip), 'because:undo': () => because?.journal ? back(because.journal) : undefined, ...Object.fromEntries(menu.flatMap((m, i) => m.does ? [[`menu:${i}`, m.does]] : [])), ...Object.fromEntries(history.map((e) => [`undo:${e.id}`, () => back(e.id)])) };
-  for (const s of runs.flatMap((r) => r.stops)) { if (s.part) { const { part } = s; does[bookedId(s)] = () => open({ part }); } const m = s.moment; m?.actions.forEach((x, i) => { does[momentAct(m, i)] = () => x.href && !x.route ? void (location.href = x.href) : act(x, m.title); }); }
+  for (const s of runs.flatMap((r) => r.stops)) { if (s.part) { const { part } = s; does[bookedId(s)] = () => open({ part }); } const m = s.moment; m?.actions.forEach((x, i) => { does[momentAct(m, i)] = () => x.href && !x.route ? openOut(x.href) : act(x, m.title); }); }
   for (const c of checks) does[`pack:${c.id}`] = (v) => { try { items.change(id!, { data: { checks: checks.map((x) => x.id === c.id ? { ...x, done: v !== 'off' } : x) } }); } catch (e) { pass(failed(e).message); } };
   usePaper(say, tripPaper({
     at, trip, clock: a, today, lead: [leadOf(trip, a), trip.data.place && !trip.title.includes(trip.data.place) && trip.data.place].filter(Boolean).join(', '), people: who.map(face), detail: (i) => detailOf(i, zone, now), face, days: runs, notes: plainOf(trip.data.notes), missing: plans?.missing, groups, costs, cost: costOf(costs), map: { places: placed.filter((x) => x.type === 'place' && !x.sealed).length, routes },

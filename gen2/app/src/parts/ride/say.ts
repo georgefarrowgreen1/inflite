@@ -92,6 +92,8 @@ export const gpsSaid = (v: Pick<Now, 'acc' | 'quiet' | 'indoor'>): string => v.i
 
 /* ---- what happened ---- */
 /** "Lap 3: 1.00 km in 5:12" */
+/** Paused for hours in the app, or it's been closed since. After a day it can only be finished. */
+export const restsSaid = (v: Pick<Now, 'sport' | 'paused'>): string => (v.paused ?? 0) > 864e5 ? `Your ${oneOf(v.sport)} was paused more than a day ago, so it can’t be carried on with. It’s all kept, and you can finish it.` : `Your ${oneOf(v.sport)} is all kept. Location and your sensors are off, and come back on as you carry on.`;
 export const lapSaid = (lap: Lap, n: number, sport: string): string => `Lap ${n}: ${lap.metres >= 10 ? `${farName(lap.metres, sport)} in ` : ''}${clock(lap.ms)}`;
 /** Each lap of one that's over, with the one they stopped in, as the activity will have them. One lap by itself is the whole of it, so there are none. */
 export function lapsOf(of: Pick<Machine, 'laps' | 'lap' | 'brief'>): Lap[] { const all = [...of.laps], last = of.lap(), was = all.at(-1); if (was && of.brief) all[all.length - 1] = { ms: was.ms + last.ms, metres: was.metres + last.metres }; else all.push(last); return all.length > 1 ? all : []; }

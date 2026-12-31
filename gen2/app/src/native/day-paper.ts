@@ -4,7 +4,7 @@ import { buttonsOf, mondayOf, tickOf } from '../parts/days.ts';
 import { hrefOf, type Moment } from '../parts/kinds.ts';
 import { asks, comes, hidden, nameIn, orderOf } from '../parts/shows.ts';
 import { glyphFor } from '../parts/sky.ts';
-import { glyphOf, isLate, kindIn, rainSaid, saysOf } from '../parts/today.ts';
+import { glyphOf, isLate, isPlan, kindIn, rainSaid, saysOf } from '../parts/today.ts';
 import { addDays, dateName, daysFrom, degrees, instantOn, timeAt, weekdayName } from '../parts/words.ts';
 import { addActs, sayAct } from './add-acts.ts';
 import { list, missing } from './bits.ts';
@@ -15,9 +15,8 @@ import { afterOf, arcOf, pullsOf, type Asked as OfToday, type Press, type Shown 
 export type Asked = Pick<OfToday, 'now' | 'today' | 'shows' | 'missing' | 'write' | 'isOn' | 'every' | 'face' | 'scene' | 'notes'> & { day: Shown; /** the one after it, for what the wheel ends on */ next?: Shown; /** it's the app that was built from the ground up (./today-paper.ts) */ whole?: boolean };
 /** How many to-dos show before the rest are asked for. */
 const FEW = 4;
-const isPlan = (m: Moment) => m.slot === 'timed' && !!m.at && !asks(m) && m.type !== 'message' && m.type !== 'person' && !(m.type === 'event' && m.id.includes('#'));
 /** What the day's first thing is, and when. */
-const firstOf = (d: Shown): Moment | undefined => d.moments.filter(isPlan).toSorted((a, b) => Date.parse(a.at!) - Date.parse(b.at!))[0];
+const firstOf = (d: Shown): Moment | undefined => d.moments.filter((m) => m.slot === 'timed' && !!m.at && isPlan(m)).toSorted((a, b) => Date.parse(a.at!) - Date.parse(b.at!))[0];
 /** The hour the lake's shown at until the sun's dragged: when the day's first thing is, if it's light then, or else the middle of the day. */
 export function whenOf(d: Shown): number {
   const noon = Date.parse(instantOn(d.zone, d.date, '12:00')), at = Date.parse(firstOf(d)?.at ?? ''), up = Date.parse(d.weather?.day?.sunrise ?? ''), down = Date.parse(d.weather?.day?.sunset ?? ''); return at > up && at < down ? at : noon;

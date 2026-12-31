@@ -1,3 +1,4 @@
+import class Network.NWPathMonitor
 import SwiftUI
 import UIKit
 import WebKit
@@ -72,6 +73,11 @@ private struct WebHold: UIViewRepresentable {
   /// Where to go once there’s a page, or after trying again.
   private var next: URL?
   private var loads = 0
+  /// While there’s no connection to open it with: what says that one’s come back, whether there was none since it began to look, and how often it’s tried by itself.
+  private var line: NWPathMonitor?
+  private var wasCut = false
+  private var tries = 0
+  private var nextTry: Task<Void, Never>?
 
   // MARK: - Opening
 
@@ -80,6 +86,7 @@ private struct WebHold: UIViewRepresentable {
     begun = true
     Look.use(Look.chosen)
     load(next ?? Settings.site)
+    keepHere()
   }
 
   func again() { load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site) }
@@ -110,12 +117,62 @@ private struct WebHold: UIViewRepresentable {
     if gone || state == .trouble(.offline) { again() }
   }
 
-  private func load(_ url: URL) {
+  /// `quietly`: tried by itself, so what’s on the screen stays until there’s something to show.
+  private func load(_ url: URL, quietly: Bool = false) {
     gone = false
     next = url
+    stopWaiting()
     // (said again, it would be a change while SwiftUI is still drawing the first one)
-    if state != .up, state != .opening { state = .opening }
+    if !quietly, state != .up, state != .opening { state = .opening }
     view.load(URLRequest(url: url))
+  }
+
+  // MARK: - Waiting for a connection
+
+  /// It opens by itself once it can. The phone’s asked as well as tried, since it may have said there’s a connection all along, as when nothing answers.
+  private func waitForLine() {
+    stopWaiting()
+    let its = NWPathMonitor()
+    its.pathUpdateHandler = { path in
+      let isUp = path.status == .satisfied
+      Task { @MainActor in Web.shared.hears(line: isUp) }
+    }
+    its.start(queue: .main)
+    line = its
+    let after: [UInt64] = [5, 10, 20, 60], wait = after[min(tries, after.count - 1)]
+    tries += 1
+    nextTry = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+      if !Task.isCancelled { self?.triesAgain() }
+    }
+  }
+  private func hears(line isUp: Bool) {
+    guard line != nil else { return }
+    if !isUp { wasCut = true } else if wasCut { triesAgain() }
+  }
+  /// (away from the front there’s nobody to open it for: coming back tries again)
+  private func triesAgain() {
+    guard state == .trouble(.offline), UIApplication.shared.applicationState == .active else { return }
+    load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site, quietly: true)
+  }
+  private func stopWaiting() {
+    line?.cancel()
+    line = nil
+    nextTry?.cancel()
+    nextTry = nil
+    wasCut = false
+  }
+
+  /// What the page keeps, and its sign-in, stay on this phone: they’re left out of what’s copied to iCloud or a computer, as the app’s own are.
+  /// (WebKit makes both folders when it first needs them, so it’s said again as the app’s put away. It’s the folders that are marked and not the
+  /// site’s own inside, as WebKit sets that one itself)
+  func keepHere() {
+    guard let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else { return }
+    for name in ["WebKit", "Cookies"] {
+      var folder = library.appendingPathComponent(name, isDirectory: true), only = URLResourceValues()
+      only.isExcludedFromBackup = true
+      if FileManager.default.fileExists(atPath: folder.path) { try? folder.setResourceValues(only) }
+    }
   }
 
   /// A file for a window the app hasn’t got: asked for by itself, as there’s nothing here for it to take the place of.
@@ -239,6 +296,8 @@ extension Web: WKNavigationDelegate {
     listening = false
     gone = false
     next = nil
+    stopWaiting()
+    tries = 0
     state = .up
     bridge.pageGone()
     watch()
@@ -260,7 +319,8 @@ extension Web: WKNavigationDelegate {
   /// With a page already up, it stays, and the person is told. With none, there’s a screen that says so.
   private func failed(_ why: Trouble) {
     guard state == .up else {
-      state = .trouble(why)
+      if state != .trouble(why) { state = .trouble(why) }
+      if why == .offline { waitForLine() } else { stopWaiting() }
       return
     }
     next = nil

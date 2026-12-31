@@ -1,6 +1,7 @@
 // What can be asked of Siri, made into a shortcut, or put on the Action button. The first three answer without opening InFlite, with the
 // widgets’ own pass (which can’t read notes, mail or money), and only once the phone’s unlocked. The other two open it.
 import AppIntents
+import CryptoKit
 import WidgetKit
 
 struct TodayAct: AppIntent {
@@ -67,10 +68,12 @@ struct AskAct: AppIntent {
 enum SiriDay {
   static func said(_ words: (Kept<DayAnswer>) -> String) async -> String {
     let shelf = Shelf(), vault = Keychain()
-    if let kept = WidgetAnswers.held(WidgetAnswers.dayName, as: DayAnswer.self, shelf: shelf, vault: vault) { return words(kept) }
+    // (with what’s been ticked on this iPhone since InFlite was asked, as the widgets have it)
+    func says(_ kept: Kept<DayAnswer>) -> String { words(WidgetWords.ticked(kept, Ticks.all(shelf: shelf, vault: vault))) }
+    if let kept = WidgetAnswers.held(WidgetAnswers.dayName, as: DayAnswer.self, shelf: shelf, vault: vault) { return says(kept) }
     switch await WidgetAnswers.day(api: Api(), shelf: shelf, vault: vault) {
     case .noPass: return SiriWords.signIn
-    case .kept(let kept): return words(kept)
+    case .kept(let kept): return says(kept)
     case .refused, .nothing: return SiriWords.nothing
     }
   }
@@ -83,19 +86,29 @@ enum SiriDay {
   }
   private struct Made: Decodable {}
 
-  /// Says it’s added only when InFlite has it.
+  private static func mark(_ words: String) -> String { SHA256.hash(data: Data(words.utf8)).map { String(format: "%02x", $0) }.joined() }
+
+  /// Says it’s added only when InFlite has it, and that it isn’t only when InFlite said no.
   static func add(_ title: String) async -> String {
+    let shelf = Shelf(), vault = Keychain(), account = vault.pass?.account ?? "", now = Date()
+    let key = SiriTry.key(title, for: account, after: SiriTry.last(on: shelf, now: now), now: now, mark: mark)
     do {
-      _ = try await Api().post("/v2/items", New(title: title), key: "siri-\(UUID().uuidString)", as: Made.self)
-      Shelf().stir()
+      _ = try await Api().post("/v2/items", New(title: title), key: key, as: Made.self)
+      SiriTry.drop(from: shelf)
+      shelf.stir()
       WidgetCenter.shared.reloadAllTimelines()
       return SiriWords.added(title)
     } catch ApiFault.noPass {
       return SiriWords.signIn
     } catch ApiFault.signedOut {
+      SiriTry.drop(from: shelf)
       return SiriWords.signIn
+    } catch ApiFault.refused(status: let status, code: _, message: let message) where status != 200 {
+      SiriTry.drop(from: shelf)
+      return SiriWords.notAdded(message)
     } catch {
-      return "That wasn’t added. \(SiriWords.nothing)"
+      SiriTry(account: account, key: key, mark: mark(key + title), at: now).keep(on: shelf, vault: vault)
+      return SiriWords.maybeAdded
     }
   }
 }

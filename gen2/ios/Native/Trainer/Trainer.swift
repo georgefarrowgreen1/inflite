@@ -84,6 +84,8 @@ import UIKit
     be(account)
     hear(account)
     try await ready()
+    // (it begins looking afresh: what was near a while ago has to be heard again)
+    if until == nil { near = [:] }
     until = ContinuousClock.now + .seconds(Self.looks)
     central?.scanForPeripherals(withServices: [Self.service])
     watch()
@@ -436,7 +438,10 @@ import UIKit
   /// Two people may use this phone, and neither sees or rides on the other’s.
   private func be(_ account: String) {
     guard whose != account else { return }
-    if whose != nil { letGoAndLeave() }
+    if whose != nil {
+      letGoAndLeave()
+      near = [:]
+    }
     whose = account
   }
 
@@ -455,7 +460,9 @@ import UIKit
       guard let self, let until = self.until, ContinuousClock.now >= until else { return }
       self.until = nil
       self.central?.stopScan()
-      self.near = [:]
+      // (it’s stopped listening, which says nothing of one of theirs that it had heard)
+      let theirs = self.whose.flatMap { self.known[$0] } ?? []
+      self.near = self.near.filter { id, _ in theirs.contains { $0.id == id } }
       self.new()
     }
   }

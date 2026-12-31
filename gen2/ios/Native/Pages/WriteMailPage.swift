@@ -177,6 +177,7 @@ private struct LetterSend: View {
   let act: Act
   @State private var asks = false
   @Environment(Native.self) private var native
+  @Environment(\.pageShows) private var shows
 
   private var isReady: Bool { act.kind == .go }
 
@@ -192,6 +193,7 @@ private struct LetterSend: View {
     }
     .buttonStyle(Pressing())
     .disabled(act.off == true)
+    .keyboardShortcut(shows ? KeyboardShortcut(.return, modifiers: .command) : nil)
     .accessibilityLabel(act.label)
     .modifier(Asking(act: act, asks: $asks))
   }

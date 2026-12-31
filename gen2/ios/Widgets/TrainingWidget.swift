@@ -4,7 +4,7 @@ import WidgetKit
 
 struct TrainingWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "training", provider: LakeProvider(wants: .nothing)) { entry in
+    StaticConfiguration(kind: "training", provider: LakeProvider(wants: .nothing, what: .training)) { entry in
       LakeWidget(lake: entry.lake, part: .peaks, isCalm: true, opens: entry.lake.train?.page ?? "/fitness") { TrainFaceView(lake: entry.lake, family: $0) }
     }
     .configurationDisplayName("Training")

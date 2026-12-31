@@ -3,7 +3,7 @@ import { cursorOf, ms, readCursor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { said, unsaid } from './fitness/alone.ts';
 import { history } from './journal.ts';
-import { brief, canEdit, change, dataOf, find, findAll, linksOf, make, namedIn, remove, toItem, typesFor, visible, whenOf, write, type Done, type Row, type Why } from './store.ts';
+import { brief, canEdit, change, dataOf, find, findAll, linksOf, make, mayRead, namedIn, remove, toItem, typesFor, visible, whenOf, write, type Done, type Row, type Why } from './store.ts';
 import { dayAt, zoneOr } from './views/when.ts';
 import { weatherFor } from './views/weather.ts';
 type Core = Handlers<'core', Env>;
@@ -81,7 +81,11 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
     // (nor does anyone take a name that what's brought from the older InFlite will have)
     if (/^[a-z]+_[0-9a-f]{32}$/.test(c.body.id ?? '')) throw new Refused('bad_request', 'That id is kept for something else.', { field: 'id' });
     if ((c.actor.via === 'app' || c.actor.via === 'token') && c.body.id && !LIKE_OURS.test(c.body.id)) throw new Refused('bad_request', 'An id is itm_, per_ or plc_ and then twenty random characters. Leave it out and InFlite gives it one.', { field: 'id' }); const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
-  async 'items.change'(c) { const { item, journal } = await change(c, c.params.id, c.body); return { item, journal }; },
+  async 'items.change'(c) {
+    // (a key that may only tick it is told only that much of it back)
+    const { item, journal } = await change(c, c.params.id, c.body); if (item.type !== 'task' || mayRead(c.actor, item.type)) return { item, journal, version: item.version };
+    const { done, due, alert, repeat } = item.data; return { item: { ...item, links: [], data: { ...done && { done }, ...due && { due }, ...alert && { alert }, ...repeat && { repeat } } }, journal, version: item.version };
+  },
   async 'items.remove'(c) { const { journal, count } = await remove(c, c.params.id, c.query.version, {}, c.query.all); return { journal, count: count ?? 1 }; },
   async 'items.vote'(c) { return { item: (await vote(c, c.params.id, c.body.option, c.body.yes)).item }; },
   async 'items.settle'(c) { const { item, journal } = await settle(c, c.params.id, c.body.option, { version: c.body.version }); return { item, journal }; },

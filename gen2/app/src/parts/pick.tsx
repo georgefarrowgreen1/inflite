@@ -6,6 +6,7 @@ import { failed, items, me, online, useRoute, type CallFailed } from '../data.ts
 import { upload } from './upload.ts';
 import { faceOf } from './faces.ts';
 import { spotIn } from './given.ts';
+import { allowedIn } from './allowed.ts';
 import { useInHand } from './in-hand.ts';
 import { keptHere } from './kept-files.ts';
 import { detailOf, kindOf } from './kinds.ts';
@@ -28,9 +29,9 @@ export function PeoplePick({ label = 'Who’s in it', value, onChange }: { label
 
 /** `here`: where they are now, and `close` how sure that is, in metres. */
 export interface Found { label: string; detail?: string; lat: number; lon: number; here?: true; close?: number }
-const LOST = 'InFlite can’t see where you are. You can allow it in your browser’s settings, or find the place by name.';
+const refused = () => `InFlite can’t see where you are. You can allow it in ${allowedIn()}, or find the place by name.`;
 /** Asks this device where it is. Only when it's pressed, and only for this. Why it can't be said is in words. */
-export const whereIAm = (): Promise<Found> => new Promise((ok, no) => { if (!('geolocation' in navigator)) return no(new Error('This browser can’t say where you are. Find the place by name.')); navigator.geolocation.getCurrentPosition(({ coords: c }) => ok({ label: 'Where you are', lat: c.latitude, lon: c.longitude, here: true, close: Math.round(c.accuracy) }), (e) => no(new Error(e.code === 1 ? LOST : e.code === 3 ? 'Finding where you are took too long. Try again, or find the place by name.' : 'Where you are couldn’t be found just now. Try again, or find the place by name.')), { enableHighAccuracy: true, maximumAge: 60e3, timeout: 15e3 }); });
+export const whereIAm = (): Promise<Found> => new Promise((ok, no) => { if (!('geolocation' in navigator)) return no(new Error('This browser can’t say where you are. Find the place by name.')); navigator.geolocation.getCurrentPosition(({ coords: c }) => ok({ label: 'Where you are', lat: c.latitude, lon: c.longitude, here: true, close: Math.round(c.accuracy) }), (e) => no(new Error(e.code === 1 ? refused() : e.code === 3 ? 'Finding where you are took too long. Try again, or find the place by name.' : 'Where you are couldn’t be found just now. Try again, or find the place by name.')), { enableHighAccuracy: true, maximumAge: 60e3, timeout: 15e3 }); });
 const spotKey = (p: { lat: number; lon: number }) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 /** Those they've kept, home first: from this device, so that they're there with no connection. `wanted`: nothing's asked for until it is. */
 export function useKnown(wanted = true): Found[] { const who = me.value, home = who?.home, own = useRoute('items.list', who && wanted ? { query: { type: 'place', limit: 100 } } : null, { fresh: 60e3 }); return !wanted ? [] : [...(home ? [{ label: home.label, lat: home.lat, lon: home.lon }] : []), ...(own.data?.items ?? []).flatMap((i): Found[] => i.type === 'place' && i.data.saved ? [{ label: i.title, lat: i.data.lat, lon: i.data.lon }] : []).filter((p) => !(home && spotKey(p) === spotKey(home))).sort((a, b) => a.label.localeCompare(b.label, LOCALE))]; }

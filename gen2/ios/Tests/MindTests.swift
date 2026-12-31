@@ -73,6 +73,22 @@ final class MindTests: XCTestCase {
     }
   }
 
+  func testAConversationIsGoneOnFromWhileItsTheSame() throws {
+    func run(_ talk: String, _ instructions: String = "Be plain.") -> MindRun? {
+      (object(#"{"looks": [{"name": "read_day", "about": "What’s on a day", "takes": []}], "talk": \#(talk)}"#) as? [String: Any]).flatMap { MindRun.read($0, id: "r1", instructions: instructions, text: "Am I free?") }
+    }
+    let first = try XCTUnwrap(run(#"{"id": "talk-1"}"#)), next = try XCTUnwrap(run(#"{"id": "talk-1", "more": "And Sunday?"}"#))
+    XCTAssertEqual(next.on, MindOn(id: "talk-1", more: "And Sunday?"))
+    XCTAssertTrue(next.goesOn(from: first, after: 60) && next.goesOn(from: next, after: 0))
+    XCTAssertFalse(next.goesOn(from: first, after: MindRun.lasts), "a while ago")
+    XCTAssertFalse(first.goesOn(from: first, after: 1), "it’s to be begun")
+    XCTAssertFalse(try XCTUnwrap(run(#"{"id": "talk-2", "more": "And Sunday?"}"#)).goesOn(from: first, after: 1), "another one")
+    XCTAssertFalse(try XCTUnwrap(run(#"{"id": "talk-1", "more": "And Sunday?"}"#, "Be brief.")).goesOn(from: first, after: 1), "told something else")
+    for wrong in ["1", "{}", #"{"id": ""}"#, #"{"id": "a b"}"#, #"{"id": "a", "more": ""}"#, #"{"id": "a", "more": 1}"#] { XCTAssertNil(run(wrong), wrong) }
+    XCTAssertEqual(MindRun.usual(["looks": [["name": "read_day", "about": "a", "takes": [Any]()]]], instructions: "a")?.isSetUp(as: MindRun(id: "r1", instructions: "a", text: "b", looks: [MindLook(name: "read_day", about: "a", takes: [])])), true)
+    XCTAssertNil(MindRun.usual([:], instructions: "a"))
+  }
+
   // MARK: The plan of a shape
 
   func testEveryPartHasANameOfItsOwn() {
@@ -229,6 +245,47 @@ final class MindTests: XCTestCase {
     XCTAssertEqual(HearSums.wishes([]), ["en-GB"])
   }
 
+  /// As the phone’s own spelling would say: ordinary words, and names everybody has heard of.
+  private func isRight(_ word: String) -> Bool {
+    ["what", "is", "bringing", "the", "whale", "bridge", "rode", "will", "mark", "Mark", "Anna", "Steven", "Katherine", "Tomas", "with", "lunch", "fell", "Fell"].contains(word)
+  }
+  private func mended(_ text: String, _ names: String...) -> String { HearSums.mended(text, names: names, isRight: isRight) }
+
+  func testNamesThatWereNearlyHeard() {
+    XCTAssertEqual(mended("Lunch with Tamzin, and Tamzin’s brother", "Tamsin Hale", "Ada Wells"), "Lunch with Tamsin, and Tamsin’s brother")
+    XCTAssertEqual(mended("Ride the Braithwate loop", "Braithwaite and back"), "Ride the Braithwaite loop")
+    XCTAssertEqual(mended("What is Zoe bringing?", "Zoë Hart"), "What is Zoe bringing?", "it’s hers already")
+    XCTAssertEqual(mended("lunch with tamzin", "Tamsin Hale"), "lunch with tamzin", "it wasn’t heard as a name")
+    XCTAssertEqual(mended("Will is with Mark", "Willa Hart", "Marc Wells"), "Will is with Mark", "ordinary words")
+    XCTAssertEqual(mended("What rode the Fells?", "The Fell bridge"), "What rode the Fells?", "nor is an ordinary word a name because it’s in one")
+    XCTAssertEqual(mended("Lunch with Tamsun", "Tamsin Hale", "Tamsen Wells"), "Lunch with Tamsun", "it could be either")
+    XCTAssertEqual(mended("Lunch with Tamzin", "Tamsin Hale", "Tamzen Wells"), "Lunch with Tamsin", "but one’s said just the same")
+    XCTAssertEqual(mended("Lunch with Tamzin"), "Lunch with Tamzin")
+    XCTAssertEqual(mended("", "Tamsin"), "")
+  }
+
+  func testANameThatsRightOnlyBecomesOneThatsSaidTheSame() {
+    XCTAssertEqual(mended("Lunch with Anna", "Anne Hale"), "Lunch with Anna", "she’s somebody else")
+    XCTAssertEqual(mended("Lunch with Steven and Katherine", "Stephen Hale", "Catherine Wells"), "Lunch with Stephen and Catherine")
+    XCTAssertEqual(HearSums.sound("Thomas"), HearSums.sound("Tomas"))
+    XCTAssertNotEqual(HearSums.sound("Maria"), HearSums.sound("Marie"))
+  }
+
+  func testAnotherWayItWasHeardThatHasTheirName() {
+    func chosen(_ best: String, _ others: [String], _ names: String...) -> String { HearSums.chosen(best, others, names: names, isRight: isRight) }
+    XCTAssertEqual(chosen("Lunch with nave", ["", "Lunch with knave", "Lunch with Niamh"], "Niamh Hale"), "Lunch with Niamh")
+    XCTAssertEqual(chosen("Lunch with nave", ["Brunch with Niamh"], "Niamh Hale"), "Lunch with nave", "more is different than the name")
+    XCTAssertEqual(chosen("Lunch with Ada", ["Lunch with Niamh"], "Niamh Hale", "Ada Wells"), "Lunch with Ada", "one of theirs was heard")
+    XCTAssertEqual(chosen("Lunch with whale", ["Lunch with Mark"], "Mark Hale"), "Lunch with whale", "which may be a word and no name")
+    XCTAssertEqual(chosen("Lunch", ["Lunch"]), "Lunch")
+  }
+
+  func testWhatItsSpellingIsCheckedIn() {
+    XCTAssertEqual(HearSums.tongue("en-GB", of: ["en_US", "en_GB"]), "en_GB")
+    XCTAssertEqual(HearSums.tongue("en_IE", of: ["fr_FR", "en_US"]), "en_US")
+    XCTAssertNil(HearSums.tongue("cy_GB", of: ["en_GB"]))
+  }
+
   func testHowHighABarStands() {
     XCTAssertEqual(HearSums.level(0), 0)
     XCTAssertEqual(HearSums.level(.nan), 0)
@@ -314,5 +371,43 @@ final class MindTests: XCTestCase {
     }
     let left = (0..<4).map { "left hand column line \($0)" }.joined(separator: "\n"), right = (0..<4).map { "right hand column line \($0)" }.joined(separator: "\n")
     XCTAssertEqual(EyeSums.words(lines), "The Northside Cycles newsletter\n\n\(left)\n\n\(right)")
+  }
+
+  // MARK: Tables, lists and codes
+
+  func testATableKeepsWhatsInARowTogether() {
+    func cell(_ row: Int, _ column: Int, _ text: String) -> EyeBlock.Cell { EyeBlock.Cell(row: row, column: column, text: text) }
+    // (one that’s across several is there once for each)
+    let cells = [cell(0, 0, "Swimming\nlessons"), cell(0, 0, "Swimming\nlessons"), cell(1, 1, "Mon"), cell(1, 2, "Wed"), cell(2, 0, "Pool A"), cell(2, 1, "16:10"), cell(3, 0, "Pool B"), cell(3, 2, "17:40")]
+    XCTAssertEqual(EyeBlock.table(cells), "Swimming lessons\n | Mon | Wed\nPool A | 16:10\nPool B |  | 17:40")
+    XCTAssertNil(EyeBlock.table([cell(0, 0, "A note"), cell(1, 0, "in a box")]), "one place to a row is no table")
+    XCTAssertNil(EyeBlock.table([cell(0, 0, "A"), cell(0, 1, "note")]))
+    XCTAssertNil(EyeBlock.table([]))
+  }
+
+  func testAListHasOneThingToALine() {
+    XCTAssertEqual(EyeBlock.list([("•", "• Flour"), ("", "Two lemons,\nunwaxed"), ("•", " ")]), "- Flour\n- Two lemons, unwaxed")
+    XCTAssertEqual(EyeBlock.list([("1.", "Peel them"), ("2.", "2. Slice them")]), "1. Peel them\n2. Slice them")
+    XCTAssertNil(EyeBlock.list([("•", "Flour")]))
+  }
+
+  func testBlocksAreReadInTheirPlace() {
+    let lines = [line("Room hire", 0.1, 0.1), line("Hall", 0.1, 0.3, 0.2), line("£18.50", 0.6, 0.3, 0.2), line("Kitchen", 0.1, 0.4, 0.2), line("£7.25", 0.6, 0.4, 0.2), line("Pay by Friday", 0.1, 0.7)]
+    let table = EyeBlock("Hall | £18.50\nKitchen | £7.25", x: 0.08, y: 0.27, wide: 0.8, high: 0.2)
+    let within = EyeBlock("Kitchen | £7.25", x: 0.08, y: 0.38, wide: 0.8, high: 0.06)
+    XCTAssertEqual(EyeSums.words(lines, blocks: [within, table], codes: []), "Room hire\n\nHall | £18.50\nKitchen | £7.25\n\nPay by Friday")
+    let plain = EyeSums.words(lines)
+    XCTAssertEqual(EyeSums.words(lines, blocks: [], codes: []), plain)
+    XCTAssertEqual(EyeSums.words(lines, blocks: [EyeBlock("Hall", x: 0.08, y: 0.27, wide: 0.8, high: 0.2)], codes: []), plain, "it hasn’t got most of it")
+    XCTAssertEqual(EyeSums.words(lines, blocks: [EyeBlock("Hall\nKitchen", x: 0.08, y: 0.27, wide: 0.3, high: 0.2)], codes: []), plain, "there’s something beside it")
+    XCTAssertEqual(EyeSums.words([], blocks: [], codes: []), "")
+  }
+
+  func testWhatACodeSaysIsPutLast() {
+    let code = "https://example.org/hall?day=4"
+    XCTAssertEqual(EyeSums.words([line("Book the hall", 0.1, 0.1)], blocks: [], codes: [code, code, " ", String(repeating: "a", count: 501)]), "Book the hall\n\nCode: " + code)
+    let long = EyeSums.words((0..<400).map { line("Something to read number \($0)", 0.1, Double($0) / 400) }, blocks: [], codes: [code])
+    XCTAssertLessThanOrEqual(long.count, EyeSums.mostWords)
+    XCTAssertTrue(long.hasSuffix(code))
   }
 }

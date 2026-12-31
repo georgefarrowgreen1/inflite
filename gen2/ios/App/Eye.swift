@@ -570,13 +570,13 @@ private enum EyeReader {
 
   /// `wasSeen`: whether the camera was showing a page as it was taken. Nil for one from their photos.
   static func page(_ photo: Data, wasSeen: Bool?, screen: CGSize?) async -> EyePage? {
-    await Task.detached(priority: .userInitiated) { made(photo, wasSeen: wasSeen, screen: screen) }.value
+    await Task.detached(priority: .userInitiated) { await made(photo, wasSeen: wasSeen, screen: screen) }.value
   }
 
-  private static func made(_ photo: Data, wasSeen: Bool?, screen: CGSize?) -> EyePage? {
+  private static func made(_ photo: Data, wasSeen: Bool?, screen: CGSize?) async -> EyePage? {
     guard let source = CGImageSourceCreateWithData(photo as CFData, nil), let whole = upright(source) else { return nil }
     let page = cut(whole, isPhotographed: wasSeen != nil || isPhotographed(source), wasSeen: wasSeen == true, screen: screen)
-    let words = read(page)
+    let words = await words(page)
     let size = EyeSums.fit(page.width, page.height)
     guard let small = sized(page, size), let jpeg = jpeg(small) else { return nil }
     return EyePage(jpeg: jpeg, read: words, wide: size.wide, high: size.high)
@@ -628,6 +628,57 @@ private enum EyeReader {
   }
 
   /// The words on it, in the order somebody would read them. None is no fault: a picture needn’t have any.
+  private static func words(_ page: CGImage) async -> String {
+    if #available(iOS 26.0, *), let said = await paper(page), !said.isEmpty { return said }
+    return read(page)
+  }
+
+  /// iOS 26’s way, which knows a table and a list when it sees one, and reads square codes. Nil where it couldn’t.
+  @available(iOS 26.0, *)
+  private static func paper(_ page: CGImage) async -> String? {
+    var request = RecognizeDocumentsRequest()
+    request.textRecognitionOptions.useLanguageCorrection = true
+    request.textRecognitionOptions.automaticallyDetectLanguage = true
+    request.barcodeDetectionOptions.enabled = true
+    let known = request.supportedRecognitionLanguages
+    var wishes: [Locale.Language] = []
+    for one in Locale.preferredLanguages + ["en-GB"] {
+      let wish = Locale.Language(identifier: one)
+      let its = known.first { $0.isEquivalent(to: wish) } ?? known.first { $0.languageCode == wish.languageCode && $0.script == wish.script }
+      if let its, !wishes.contains(its) { wishes.append(its) }
+    }
+    if !wishes.isEmpty { request.textRecognitionOptions.recognitionLanguages = wishes }
+    guard let found = try? await request.perform(on: page, orientation: nil), let paper = found.first?.document else { return nil }
+
+    let lines: [EyeLine] = paper.text.lines.compactMap { line in
+      guard let best = line.topCandidates(1).first, best.confidence >= 0.3 else { return nil }
+      return place(line.boundingRegion, best.string)
+    }
+    var blocks: [EyeBlock] = []
+    for table in paper.tables {
+      var cells: [EyeBlock.Cell] = []
+      for cell in table.rows.joined() { cells.append(EyeBlock.Cell(row: cell.rowRange.lowerBound, column: cell.columnRange.lowerBound, text: cell.content.text.transcript)) }
+      if let text = EyeBlock.table(cells) { blocks.append(block(text, table.boundingRegion)) }
+    }
+    for list in paper.lists {
+      let items = list.items.map { (mark: $0.markerString, text: $0.itemString) }
+      if let text = EyeBlock.list(items) { blocks.append(block(text, list.boundingRegion)) }
+    }
+    return EyeSums.words(lines, blocks: blocks, codes: paper.barcodes.compactMap(\.payloadString))
+  }
+  /// (from the top left, as everything here is)
+  @available(iOS 26.0, *)
+  private static func place(_ region: NormalizedRegion, _ text: String) -> EyeLine {
+    let box = region.boundingBox.cgRect
+    return EyeLine(text: text, x: Double(box.minX), y: 1 - Double(box.maxY), wide: Double(box.width), high: Double(box.height))
+  }
+  @available(iOS 26.0, *)
+  private static func block(_ text: String, _ region: NormalizedRegion) -> EyeBlock {
+    let its = place(region, "")
+    return EyeBlock(text, x: its.x, y: its.y, wide: its.wide, high: its.high)
+  }
+
+  /// The way before iOS 26, and wherever that finds nothing.
   private static func read(_ page: CGImage) -> String {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate

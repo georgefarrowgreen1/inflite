@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Button, Choice, Field, Line, RouteLine, Row, Rows, Stack, Text, Tile, Waiting } from '@inflite/ui';
-import { items, me, stirred } from '../../../data.ts'; import { hrefOf } from '../../../parts/kinds.ts'; import { More, NoMatch } from '../../../parts/state.tsx'; import { useSpaces } from '../../../parts/where.tsx'; import { distance } from '../../../parts/words.ts';
+import { items, me, stirred } from '../../../data.ts'; import { allowedIn } from '../../../parts/allowed.ts'; import { hrefOf } from '../../../parts/kinds.ts'; import { More, NoMatch } from '../../../parts/state.tsx'; import { useSpaces } from '../../../parts/where.tsx'; import { distance } from '../../../parts/words.ts';
 import { markOf, routeSaid } from '../route.ts';
 import { inOrder, isRoute, lineOf, type RouteItem, type Sort } from './keeping.ts';
 
@@ -27,6 +27,6 @@ export function RouteRows({ of, ready, none, onPick, by = 'newest', onBy, here }
 }
 /** Where near is. It's worked out here, and nobody's told. */
 function From({ home, spot, onSpot }: { home?: string; spot: boolean; onSpot: (at: [number, number] | null) => void }) {
-  const [busy, set] = useState(false), [error, fail] = useState(''), look = () => { fail(''); if (!('geolocation' in navigator)) return fail('This browser can’t say where you are.'); set(true); navigator.geolocation.getCurrentPosition(({ coords: c }) => { set(false); onSpot([c.latitude, c.longitude]); }, (e) => { set(false); fail(e.code === 1 ? 'InFlite can’t see where you are. You can allow it in your browser’s settings.' : 'Your device couldn’t say where you are just now.'); }, { maximumAge: 6e5, timeout: 15e3 }); };
+  const [busy, set] = useState(false), [error, fail] = useState(''), look = () => { fail(''); if (!('geolocation' in navigator)) return fail('This browser can’t say where you are.'); set(true); navigator.geolocation.getCurrentPosition(({ coords: c }) => { set(false); onSpot([c.latitude, c.longitude]); }, (e) => { set(false); fail(e.code === 1 ? `InFlite can’t see where you are. You can allow it in ${allowedIn()}.` : 'Your device couldn’t say where you are just now.'); }, { maximumAge: 6e5, timeout: 15e3 }); };
   return <Stack gap={2}><Line gap={2}><Text size={2} tone="mut">{spot ? 'From where you are.' : home ? `From home, ${home}.` : 'Say where home is in Settings, or use where you are.'}</Text>{spot ? home && <Button kind="plain" onClick={() => onSpot(null)}>From home</Button> : <Button kind="plain" glyph="locate" disabled={busy} onClick={look}>{busy ? 'Finding you' : 'From where I am'}</Button>}</Line>{error && <Text size={2} tone="bad" live>{error}</Text>}</Stack>;
 }

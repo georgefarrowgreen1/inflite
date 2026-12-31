@@ -11,7 +11,7 @@
 // The pass and the Health key go to the app, which keeps them in its keychain. Nothing here writes them down.
 import { computed, effect, signal, type Signal } from '@preact/signals';
 import { say } from '@inflite/ui';
-import { CallFailed, call, confirmThen, failed, items, load, me, online, refresh, state } from './data.ts';
+import { CallFailed, call, changes, confirmThen, failed, items, load, me, online, refresh, state } from './data.ts';
 import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
@@ -27,7 +27,7 @@ export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto'; export type HomeIcon = 'porcelain' | 'daybreak' | 'petal';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean; /** Apple's model there can look things up: which it is, and how many tokens it has room for */ mind?: { size: 'large' | 'small'; room: number; name: string }; /** they can talk to it, and it stays on the phone */ hears?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean; /** it draws pages of its own (native/paper.ts), and which version of a paper it reads */ native?: number; /** what it's given can be found from the Home Screen */ finds?: boolean; /** it finds and steers an indoor trainer */ trainer?: boolean; /** it can say how fast it is on this phone */ pace?: boolean; /** Apple's model there can look things up: which it is, and how many tokens it has room for */ mind?: { size: 'large' | 'small'; room: number; name: string }; /** they can talk to it, and it stays on the phone */ hears?: boolean }; /** there's a widget of their training on the phone */ training?: true; /** whether its own pages are used */ native?: 'on' | 'off'; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number; /** how many InFlite wouldn't take, which aren't among those: an app from before says nothing of them */ refused?: number; /** which it has on the Home Screen; an older app doesn't say */ icon?: HomeIcon }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 /** A training file that was shared: the thing's `id`, and which of its files. */
@@ -52,19 +52,19 @@ export interface Asks {
   'native.at': [{ path: string; clear?: true; /** back from here is still this page */ stays?: true }, null]; 'native.paper': [{ paper: Paper }, null]; 'native.none': [{ path: string }, null]; 'native.pic': [{ key: string; jpeg: string }, null]; 'native.said': [{ text: string; act?: Act }, null]; 'native.use': [{ on: boolean }, Hello];
   /** (only an app whose `can.pace` says so) how fast it is here, in a line. `copy`: all of it is copied as well, for them to send */ 'pace': [{ copy?: true }, { says: string }];
   /** (only an app whose `can.mind` is there) Runs Apple's model with look-ups that are this page's: each comes as `{t: 'look', id, call, name, args}` and is answered by `mind.found`. With a `shape` the answer's JSON in those fields. `live`: `{t: 'wrote', id, text}` as it's written, all of it so far. `pic`: a picture `eye.take` gave */
-  'mind.run': [{ id: string; instructions: string; text: string; looks?: { name: string; about: string; takes: readonly Field[] }[]; shape?: readonly Field[]; pic?: string; loose?: true; most?: number; live?: true }, { text: string; json?: string }]; 'mind.found': [{ id: string; call: string; text: string }, null]; 'mind.stop': [{ id: string }, null];
+  'mind.run': [{ id: string; instructions: string; text: string; looks?: { name: string; about: string; takes: readonly Field[] }[]; shape?: readonly Field[]; pic?: string; loose?: true; most?: number; live?: true; /** the conversation it's of, which the app keeps for the next question. `more`: what's said where it has that one still, in place of `text`. An app from before knows of neither */ talk?: { id: string; more?: string } }, { text: string; json?: string; /** it has the conversation still, */ held?: true; /** went on with it this time, */ on?: true; /** and there are so many tokens in it, where the phone can say */ used?: number }]; /** What most questions will be told and given, for the phone to have read by the time there is one. An app from before doesn't know it */ 'mind.ready': [{ instructions: string; looks: { name: string; about: string; takes: readonly Field[] }[] }, null]; 'mind.found': [{ id: string; call: string; text: string }, null]; 'mind.stop': [{ id: string }, null];
   /** A picture they take or choose, which stays in the app under its key for as long as it's open, and the words on it. Null: they thought better of it */ 'eye.take': [{ from: 'camera' | 'photos' }, { pic: string; words: string; wide: number; high: number } | null];
   /** Apple's model chooses what a page answering a question is made of, by what each part is and never what's in it */ 'make.pick': [{ id: string; question: string; parts: Offer[]; views: Offer[] }, { parts: string[]; view: string }];
   /** the week for its widget of training, as they're to show it, or null for none; what was pressed on a notification that only this page can do; and those it's done */ 'widgets.keep': [{ account: string; training: TrainingGiven | null }, null]; /** (only an app whose `can.finds` says so) what the iPhone's own search can find, in place of what it had */ 'finds.keep': [{ account: string; finds: Find[] }, null]; 'acts.take': [{}, { acts: NoticeAct[] }]; 'acts.done': [{ ids: string[] }, null];
   'trainer': [{ how: 'find' } | { how: 'use' | 'forget'; id: string } | { how: 'aim'; watts: number } | { how: 'aim'; grade: number } | { how: 'aim'; free: true }, TrainerNow]; 'tv': [{ on: boolean }, { here: boolean; on: boolean }];
 }
 /** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
-export interface RideNow { id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished'; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null; /** which of `steps` */ step?: number; rows: number; /** ms: the phone stopped the app then, which is why it's paused */ cut?: number; /** readings the phone hasn't room for. It holds them and keeps trying */ unkept?: number }
+export interface RideNow { id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished'; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null; /** which of `steps` */ step?: number; rows: number; /** ms: the phone stopped the app then, which is why it's paused */ cut?: number; /** readings the phone hasn't room for. It holds them and keeps trying */ unkept?: number; /** it's paused, and the app isn't listening for places or sensors until it's carried on */ rests?: true }
 /** One part of a workout. `watts`: from and to. */
 export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away'; /** (from `near`) it's one of theirs, and what it says now */ mine?: boolean; now?: Partial<Record<'hr' | 'pwr' | 'cad', number>> }
 export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow }
-  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back' } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' }
+  | { t: 'press'; at: string; id: string; value?: string } | { t: 'back'; to?: string } | { t: 'trainer'; now: TrainerNow } | { t: 'tv'; here: boolean; on: boolean } | { t: 'acts' }
   | { t: 'look'; id: string; call: string; name: string; /** JSON */ args: string } | { t: 'wrote'; id: string; text: string } | /** they held the orb and said this, on the page at `on` */ { t: 'asked'; text: string; on: string };
 export interface Offer { id: string; what: string }
 /** An indoor trainer. `aim`: what it was last told, if it took it. */
@@ -204,15 +204,20 @@ async function giveTraining(): Promise<void> {
     if (me.peek()?.account === who.account) await ask('widgets.keep', { account: who.account, training });
   } catch { gave = 0; }
 }
-let found = 0;
+let found = 0, finding = 0; const going = new Set<string>();
 /** What the iPhone's own search can find of theirs. As InFlite's opened or come back to, once the page is still, and no more than every ten minutes. (What's sealed is sealed from the start, so nothing here has to be taken back) */
 async function giveFinds(): Promise<void> {
-  const who = me.peek(), h = hello.peek(), ours = () => state.peek() === 'in' && me.peek()?.account === who?.account; if (!h?.can.finds || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - found < 6e5) return; found = Date.now();
+  const who = me.peek(), h = hello.peek(), ours = () => state.peek() === 'in' && me.peek()?.account === who?.account; if (!h?.can.finds || state.peek() !== 'in' || !who || who.role === 'guest' || !passHere(h, who.account) || Date.now() - found < 6e5) return; found = Date.now(); const mine = ++finding;
   try {
-    await new Promise((r) => setTimeout(r, FINDS_AFTER.ms)); if (!ours()) return;
+    await new Promise((r) => setTimeout(r, FINDS_AFTER.ms)); if (!ours() || mine !== finding) return;
     const { findsOf } = await load.quietly(() => import('./native/finds.ts')), finds = await findsOf({ people: () => call('people.list'), events: (from, cursor) => call('items.list', { query: { type: 'event', from, limit: 100, cursor } }), library: (kind, cursor) => call('library.get', { query: { kind, limit: 100, cursor } }) }, who.zone, Date.now());
-    if (ours()) await ask('finds.keep', { account: who.account, finds });
-  } catch { found = 0; }
+    if (ours() && mine === finding) await ask('finds.keep', { account: who.account, finds });
+  } catch { if (mine === finding) found = 0; }
+}
+/** What's been removed here isn't to be found any more, whatever the ten minutes say: it's all given again once InFlite has let go of it, and once for several removed together. */
+function lessToFind(): void {
+  const now = changes.value; let gone = false; for (const id of going) if (now.get(id)?.item !== null) { going.delete(id); gone = true; } for (const [id, c] of now) if (c.item === null) going.add(id);
+  if (gone || going.size) found = 0; if (gone) void giveFinds();
 }
 /** (after Today has been drawn, so that it never waits for this) */
 export const FINDS_AFTER = { ms: 6000 };
@@ -227,12 +232,13 @@ const takeActs = (): Promise<void> => acting ??= (async () => {
 /* ---- what it says ---- */
 function heard(e: Event) {
   const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null; now: unknown }> | null>).detail; if (!d || typeof d !== 'object') return;
-  if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash); }
+  if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash, /* (Reply, in the chat they have open already) */ { replace: u.searchParams.has('write') && u.pathname === location.pathname }); }
   else if (d.t === 'shares') void takeShares();
   else if (d.t === 'acts') void takeActs();
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
   else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
-  else if (d.t === 'press' || d.t === 'back') { const p = d as Extract<FromApp, { t: 'press' }>; void drawing?.then((n) => d.t === 'back' ? n.wentBack() : n.pressed(p.at, p.id, p.value)); }
+  else if (d.t === 'press') { const p = d as Extract<FromApp, { t: 'press' }>; void drawing?.then((n) => n.pressed(p.at, p.id, p.value)); }
+  else if (d.t === 'back') { const { to } = d as Extract<FromApp, { t: 'back' }>; void drawing?.then((n) => n.wentBack(typeof to === 'string' && /^\/(?![/\\])/.test(to) && isPlace(to) ? to : undefined)); }
   else if (d.t === 'look' || d.t === 'wrote') minding.on?.(d as Extract<FromApp, { t: 'look' | 'wrote' }>);
   else if (d.t === 'asked') { const a = d as Extract<FromApp, { t: 'asked' }>; if (typeof a.text === 'string' && a.text.trim() && state.peek() === 'in') { spoken.value = { text: a.text.trim().slice(0, 2000), on: typeof a.on === 'string' && /^\/(?![/\\])/.test(a.on) ? a.on : '/' }; go('/ask'); } }
   else if (d.t === 'trainer' && d.now) trainer.value = d.now as TrainerNow;
@@ -253,14 +259,16 @@ export function begin(): void {
   const who = computed(() => state.value === 'in' ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
   effect(() => { quietly(ask('look', { theme: theme.value })); });
   effect(() => {
-    const account = who.value; tried = ''; gave = found = 0; sharesLocked.value = false; if (!account) return;
+    const account = who.value; tried = ''; gave = found = 0; going.clear(); sharesLocked.value = false; if (!account) return;
     quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
   effect(() => { if (who.value && hello.value?.training) void giveTraining(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { void giveTraining(); void giveFinds(); } });
-  effect(() => { if (who.value && hello.value?.can.finds) void giveFinds(); });
+  effect(() => { if (who.value && hello.value?.can.finds) void giveFinds(); }); effect(lessToFind);
+  // (the part that draws may not come, on a poor connection: it's asked for again after a while, and as the connection comes back. Till then the app has nobody to tell it anything)
+  const tries = signal(0); let missed = 0;
   // (Weather by itself is never in the app, so has none of these)
-  if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); void drawing.then((n) => n.begin(), () => { drawing = undefined; }); } });
+  if (typeof INFLITE_ALONE === 'undefined' || !INFLITE_ALONE) effect(() => { void tries.value; void online.value; if (hello.value?.can.native && hello.value.native === 'on') { drawing ??= load.quietly(() => import('./native/run.tsx')); const mine = drawing; void mine.then((n) => n.begin(), () => { if (drawing === mine) { drawing = undefined; setTimeout(() => { tries.value++; }, Math.min(60e3, 5e3 * 2 ** missed++)); } }); } });
   // (until the app's said which it is, it's as it was last time. It doesn't say on the way in, where nobody's signed in yet)
   effect(() => { const h = hello.value; wear(h ? (h.can.native ?? 0) >= 2 && h.native === 'on' : wasGlass(), online.value); });
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)

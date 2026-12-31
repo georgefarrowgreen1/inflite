@@ -5,7 +5,7 @@ import WidgetKit
 struct WeatherWidget: Widget {
   var body: some WidgetConfiguration {
     // (its name on people’s Home Screens already, so it stays)
-    StaticConfiguration(kind: "weather", provider: LakeProvider(wants: .weather)) { entry in
+    StaticConfiguration(kind: "weather", provider: LakeProvider(wants: .weather, what: .weather)) { entry in
       LakeWidget(lake: entry.lake, part: .sky, opens: "/weather") { WeatherFaceView(lake: entry.lake, family: $0) }
     }
     .configurationDisplayName("Weather")

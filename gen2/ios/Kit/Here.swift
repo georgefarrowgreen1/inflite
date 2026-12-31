@@ -49,6 +49,8 @@ enum Here {
     notes.set(account, forKey: seen)
   }
   private static let seen = "account.seen"
+  /// Whoever the page last said is here. Only the app can ask, and it’s nobody’s once the keys for notifications have gone.
+  static func lastSeen(_ notes: UserDefaults = .standard) -> String? { notes.string(forKey: seen) }
 
   private static func forget(_ vault: Vault, _ shelf: Shelf) {
     VaultName.allCases.forEach(vault.remove)

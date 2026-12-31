@@ -29,7 +29,8 @@ struct AskOrb: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-      TimelineView(.animation(paused: phase == .background)) { now in Drawn(size: size, t: had + max(0, now.date.timeIntervalSince(since)) * pace) }
+      // (it’s slow, so the screen needn’t be at its fastest for it, with all the glass over the lake to be put together each time)
+      TimelineView(.animation(minimumInterval: pace > 1 ? 1.0 / 60 : 1.0 / 30, paused: phase == .background)) { now in Drawn(size: size, t: had + max(0, now.date.timeIntervalSince(since)) * pace) }
         // (it wakes afresh when they come back, so that its time never grows too long to count finely)
         .onChange(of: phase) { was, _ in
           guard was == .background else { return }

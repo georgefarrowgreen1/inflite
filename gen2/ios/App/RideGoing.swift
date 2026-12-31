@@ -23,6 +23,8 @@ struct RideNow: Codable, Equatable {
   let cut: Double?
   /// readings that couldn’t be written to the phone. They’re held, and tried again
   let unkept: Int?
+  /// it’s paused, and nothing’s being listened for: it has been so long, or the app has been closed since
+  var rests: Bool?
 
   /// As the page gets it: what isn’t known of these three is said, and of the rest left out.
   var words: [String: Any] {
@@ -36,6 +38,7 @@ struct RideNow: Codable, Equatable {
     out["step"] = step
     out["cut"] = cut
     out["unkept"] = unkept
+    out["rests"] = rests
     return out
   }
 }
@@ -65,6 +68,8 @@ final class RideGoing {
   /// Milliseconds: longer than this with no place and there’s no signal; and how long the last speed’s taken over.
   private static let silent = 12_000.0, over = 15_000.0
   private static let day = 86_400_000.0
+  /// Milliseconds: paused for so long, and it’s more likely to have been forgotten than to be carried on with from the lock screen.
+  static let waited = 10_800_000.0
   /// Milliseconds: once no place has come for the first, a sensor’s kept by itself each second, and with none only the time,
   /// so that a phone that stops never loses more than the last.
   private static let waits = 3_000.0, alone = 900.0, bare = 5_000.0
@@ -199,17 +204,22 @@ final class RideGoing {
     sums.mark(what, at: last)
   }
 
+  /// It’s been paused for so long that nothing need be listened for any more. It’s still theirs to carry on or finish, just as it is.
+  func isLeft(at: Double) -> Bool { state == .paused && at - last >= Self.waited }
+
   /// Nothing’s left on its way to the disk.
   func settle() { book.flush(sure: true) }
 
   // MARK: What it says
 
-  func now(at: Double, _ sensors: RideReading?, battery: Double?) -> RideNow {
+  /// `heard`: the phone’s listening for it.
+  func now(at: Double, _ sensors: RideReading?, battery: Double?, heard: Bool = true) -> RideNow {
     let time = sums.now(at: max(at, last)), going = state == .on, near = { (x: Double) in (x * 10).rounded() / 10 }
     return RideNow(
       id: ride.id, account: ride.account, sport: ride.sport, state: state.rawValue, ms: time.ms.rounded(), moving: time.moving.rounded(), metres: near(sums.metres),
       climb: near(sums.climb), spd: going && !quiet ? sums.spd : nil, acc: going && !quiet ? sums.acc : nil, hr: sensors?.hr, pwr: sensors?.pwr, cad: sensors?.cad,
-      battery: battery, step: stepNow(at: max(at, last))?.index, rows: book.count, cut: book.record.cut, unkept: book.held.isEmpty ? nil : book.held.count)
+      battery: battery, step: stepNow(at: max(at, last))?.index, rows: book.count, cut: book.record.cut, unkept: book.held.isEmpty ? nil : book.held.count,
+      rests: state == .paused && !heard && book.record.cut == nil ? true : nil)
   }
 
   /// `clock`: what the ride’s own time is as a date. `reachable`: the app can start it again from here.

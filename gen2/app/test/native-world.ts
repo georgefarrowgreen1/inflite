@@ -12,7 +12,7 @@ const { isPlace } = await import('../src/router.ts'); export { isPlace };
 export interface Who { account: string; role: string; theme: string; fresh: boolean }
 export class CallFailed extends Error { code: string; constructor(code: string, message = code) { super(message); this.code = code; } }
 export const failed = (e: unknown) => e instanceof CallFailed ? e : new CallFailed('broken');
-export const me = signal<Who | null>(null), state = signal<'opening' | 'in' | 'out'>('opening'), online = signal(true);
+export const me = signal<Who | null>(null), state = signal<'opening' | 'in' | 'out'>('opening'), online = signal(true), changes = signal<ReadonlyMap<string, { item: object | null }>>(new Map());
 export const at = { called: [] as { name: string; body?: Record<string, unknown>; params?: Record<string, string> }[], went: [] as string[], said: [] as string[], made: new Map<string, Record<string, unknown>>(), kept: new Map<string, unknown>(), key: 'open' as 'open' | 'locked' | 'none', confirmed: 0, notified: 0, answers: {} as Record<string, (a: { body?: Record<string, unknown> }) => unknown>, order: [] as string[], /** what was handed over as training files, and whether there's no room for another */ sent: [] as { name: string; file: ArrayBuffer }[], full: false };
 let n = 0;
 export async function call(name: string, a: { body?: Record<string, unknown>; params?: Record<string, string> } = {}): Promise<unknown> {

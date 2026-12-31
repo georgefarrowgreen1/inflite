@@ -6,13 +6,15 @@ struct TuneLooks: View {
   let id: String
   @State private var mine: String?
   @Environment(Native.self) private var native
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     TuneThree(label: part.label, items: part.items, on: mine ?? part.on, corner: 24) { to in
       mine = to
       native.press(id, value: to)
     } picture: { its in
-      TunePage(look: its).frame(height: 158)
+      // (in a row it’s the same page, smaller)
+      if type.isAccessibilitySize { TunePage(look: its).frame(width: 103, height: 157).scaleEffect(0.7).frame(width: 72, height: 110) } else { TunePage(look: its).frame(height: 158) }
     }
     .modifier(TuneMine(mine: $mine, on: part.on))
   }
@@ -24,6 +26,7 @@ struct TuneIcons: View {
   let id: String
   @State private var mine: String?
   @Environment(Native.self) private var native
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -32,7 +35,8 @@ struct TuneIcons: View {
         mine = to
         native.press(id, value: to)
       } picture: { its in
-        TuneIcon(name: its).frame(width: 92, height: 92)
+        // (smaller where three of them wouldn’t fit side by side)
+        TuneIcon(name: its).aspectRatio(1, contentMode: .fit).frame(maxWidth: type.isAccessibilitySize ? 64 : 92)
       }
     }
     .modifier(TuneMine(mine: $mine, on: part.on))
@@ -56,7 +60,7 @@ private struct TuneMine: ViewModifier {
   }
 }
 
-/// A few pictures side by side with their names under them.
+/// A few pictures side by side with their names under them; with the largest text, one under another with their names beside them, so that no word’s broken.
 private struct TuneThree<Its: View>: View {
   let label: String
   let items: [TuneChoice]
@@ -65,32 +69,51 @@ private struct TuneThree<Its: View>: View {
   let choose: (String) -> Void
   @ViewBuilder let picture: (String) -> Its
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    HStack(alignment: .top, spacing: 14) {
+    let isRows = type.isAccessibilitySize
+    let way = isRows ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+    way {
       ForEach(items) { item in
         let isOn = item.id == on
-        Button { if !isOn { choose(item.id) } } label: {
-          VStack(spacing: 11) {
-            picture(item.id)
-              .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-              .overlay { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Ink.line, lineWidth: 0.5) }
-              .padding(6)
-              .overlay { RoundedRectangle(cornerRadius: corner + 6, style: .continuous).strokeBorder(Glow.turned, lineWidth: 3).opacity(isOn ? 1 : 0) }
-            Text(item.label).font(.subheadline.weight(isOn ? .bold : .regular)).foregroundStyle(isOn ? Ink.main : Ink.soft).multilineTextAlignment(.center)
-          }
-          .frame(maxWidth: .infinity)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressing())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.label)
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        Button { if !isOn { choose(item.id) } } label: { one(item, isOn: isOn, isRow: isRows) }
+          .buttonStyle(Pressing())
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(item.label)
+          .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
       }
     }
     .animation(still ? nil : Animation.small, value: on)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(label)
+  }
+
+  @ViewBuilder private func one(_ item: TuneChoice, isOn: Bool, isRow: Bool) -> some View {
+    if isRow {
+      HStack(spacing: 14) {
+        ringed(item, isOn: isOn, corner: corner * 0.7)
+        name(item, isOn: isOn).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .contentShape(Rectangle())
+    } else {
+      VStack(spacing: 11) {
+        ringed(item, isOn: isOn, corner: corner)
+        name(item, isOn: isOn).multilineTextAlignment(.center)
+      }
+      .frame(maxWidth: .infinity)
+      .contentShape(Rectangle())
+    }
+  }
+  private func ringed(_ item: TuneChoice, isOn: Bool, corner: CGFloat) -> some View {
+    picture(item.id)
+      .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Ink.line, lineWidth: 0.5) }
+      .padding(6)
+      .overlay { RoundedRectangle(cornerRadius: corner + 6, style: .continuous).strokeBorder(Glow.turned, lineWidth: 3).opacity(isOn ? 1 : 0) }
+  }
+  private func name(_ item: TuneChoice, isOn: Bool) -> some View {
+    Text(item.label).font(.subheadline.weight(isOn ? .bold : .regular)).foregroundStyle(isOn ? Ink.main : Ink.soft)
   }
 }
 

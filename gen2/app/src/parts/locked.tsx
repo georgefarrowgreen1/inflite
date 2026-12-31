@@ -5,6 +5,7 @@ import { Button, Field, Sheet, Text, say } from '@inflite/ui';
 import { load } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { otherWays } from '../session.ts';
+import { keyBox } from './key-box.ts';
 import { unlock } from './sealed.ts';
 import { setUnwritten } from './unwritten.ts';
 import { WriteDown } from './ways-back.tsx';
@@ -34,7 +35,7 @@ const NotHere = ({ ways, onClose }: { ways: Others; onClose: () => void }) => <S
   <Elsewhere ways={ways} /></Sheet>;
 function ByRecovery({ onClose, onOpen }: { onClose: () => void; onOpen: () => unknown }) {
   const [code, set] = useState(''), doing = useDoing(), open = async () => { if (code.trim() && (await doing.run(async () => { await (await session()).openWith(code.trim()); await unlock(); })).ok) { onClose(); void onOpen(); } };
-  return <Sheet title="Use your recovery key" onClose={onClose} footer={<Button kind="go" disabled={!code.trim() || !!doing.busy} onClick={() => { void open(); }}>{doing.busy ? 'Opening' : 'Open them'}</Button>}><Text tone="mut">Your passkey here can’t open what’s sealed, but your recovery key can. It’s the line of letters and numbers you wrote down.</Text><Field label="Recovery key" value={code} onInput={set} rows={2} autoComplete="off" autoFocus error={doing.error?.message} /></Sheet>;
+  return <Sheet title="Use your recovery key" onClose={onClose} footer={<Button kind="go" disabled={!code.trim() || !!doing.busy} onClick={() => { void open(); }}>{doing.busy ? 'Opening' : 'Open them'}</Button>}><Text tone="mut">Your passkey here can’t open what’s sealed, but your recovery key can. It’s the line of letters and numbers you wrote down.</Text><Field label="Recovery key" value={code} onInput={set} {...keyBox} autoFocus error={doing.error?.message} /></Sheet>;
 }
 /** What was said in the first generation's Chat. `bring` is for a screen that has more to do once they're here. */
 export function OldMessages({ onClose, bring = async (password) => (await session()).bringChat(password) }: { onClose: () => void; bring?: (password: string) => Promise<void> }) {

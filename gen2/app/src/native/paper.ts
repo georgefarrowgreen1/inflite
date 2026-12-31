@@ -96,7 +96,7 @@ export type Part = { id: string } & (
   | { k: 'peaks'; /** the race, and them */ top: string; you: string }
   | { k: 'breathe' }
   // (from here on, only for an app whose `can.native` is 2 or more: ./here.ts has `glassy()`. An older one would only say there's more to see)
-  | { k: 'arc'; /** the day's things with a time, along the sun's way over the lake */ items: { id: string; /** hours after midnight */ at: number; time: string; title: string; detail?: string; glyph?: string; face?: Face; href: string; /** (4) it's to do, at a time */ tick?: { id: string; on: boolean } }[] }
+  | { k: 'arc'; /** the day's things with a time, along the sun's way over the lake */ items: { id: string; /** hours after midnight */ at: number; time: string; title: string; detail?: string; glyph?: string; face?: Face; href: string; /** (4) it's to do, at a time */ tick?: { id: string; on: boolean } }[]; /** today, with no weather to say it with: the hour it is where their diary is, to five minutes */ now?: number }
   | { k: 'tiles'; /** a few places, each with the one thing worth knowing about it */ items: { id: string; name: string; glyph: string; value?: string; detail?: string; href: string; /** the lake as it is now behind it */ lake?: boolean; line?: number[]; /** 0 to 1 */ ring?: number }[] }
   | { k: 'cards'; title?: string; /** things as they look, side by side */ items: { id: string; title: string; detail?: string; glyph: string; pic?: string; /** the first of what's written in it */ words?: string[]; /** a route's shape, encoded, five places */ line?: string; href: string }[] }
   | { k: 'faces'; items: { id: string; name: string; face: Face; on?: boolean; href: string; /** (4) how close they are, 0 to 1, which is how big they're drawn; and what's waiting from them */ near?: number; says?: string; count?: number }[] }
@@ -110,13 +110,13 @@ export type Part = { id: string } & (
   | { k: 'write'; label: string; holds?: string; lines: WroteLine[] }
   /** Who it's to: each can be taken out by its `id`, and `options` are people they know who are like what's typed. */
   | { k: 'people'; label: string; items: { id: string; label: string; bad?: boolean }[]; value: string; options: { id: string; label: string; detail?: string }[]; error?: string; acts?: Act[] }
-  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string; /** (4) what was understood of it */ said?: Understood }
+  | { k: 'input'; label: string; kind: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel' | 'long' | 'color'; value: string; hint?: string; error?: string; off?: boolean; /** in it while it's empty */ holds?: string; /** as `autocomplete` */ fill?: string; /** as `inputmode` */ keys?: string; /** a key, typed as it’s written: capitals, and nothing put right or learned */ plain?: boolean; most?: number; min?: string; max?: string; /** what always comes after what's typed: @inflite.ai */ after?: string; /** (4) what was understood of it */ said?: Understood }
   | { k: 'pick'; label: string; on: string; items: { id: string; label: string }[]; hint?: string; error?: string; off?: boolean }
   | { k: 'slide'; label: string; value: number; from: number; to: number; step: number; says?: string; hint?: string; error?: string; off?: boolean }
   | { k: 'note'; text: string; bad?: boolean; acts?: Act[] }
   | { k: 'none'; title: string; text?: string; acts?: Act[]; /** (4) */ glyph?: string }
   | { k: 'going'; label: string; /** 0 to 1; left out while nobody knows */ part?: number; said?: string }
-  | { k: 'code'; /** to be copied exactly */ label: string; text: string; hint?: string; acts?: Act[] }
+  | { k: 'code'; /** to be copied exactly */ label: string; text: string; /** it opens something, so it’s only copied for a few minutes */ brief?: boolean; hint?: string; acts?: Act[] }
   | { k: 'fold'; label: string; open: boolean; press: string; parts: Part[] }
   | { k: 'card'; parts: Part[]; says?: string; href?: string; press?: string; chosen?: boolean }
   | ({ k: 'ride' } & RideShown)

@@ -69,6 +69,8 @@ enum PageAsk: Equatable {
   case mindRun(MindRun)
   case mindFound(id: String, call: String, text: String)
   case mindStop(id: String)
+  /// what most questions will be told and given, to be read before there’s one
+  case mindReady(MindRun)
   /// a picture they take or choose, and the words on it
   case eyeTake(EyeFrom)
   case trainerFind
@@ -177,6 +179,9 @@ enum PageAsk: Equatable {
       guard let found = m["text"] as? String, found.utf16.count <= 8000 else { throw BridgeCode.wrong }
       return .mindFound(id: try text(m, "id", id), call: try text(m, "call", id), text: found)
     case "mind.stop": return .mindStop(id: try text(m, "id", id))
+    case "mind.ready":
+      guard let usual = MindRun.usual(m, instructions: try words(m, "instructions", 12_000)) else { throw BridgeCode.wrong }
+      return .mindReady(usual)
     case "eye.take":
       guard let from = EyeFrom(rawValue: try words(m, "from", 10)) else { throw BridgeCode.wrong }
       return .eyeTake(from)
@@ -325,8 +330,10 @@ struct HelloAnswer: Codable, Equatable {
   var native: String?
   /// There’s a widget of their training on this phone, so the page gives it the week. Left out when there’s none.
   var training: Bool?
+  /// How many shared things InFlite wouldn’t take. They aren’t among those `waiting`. Left out when there are none.
+  var refused: Int?
 
-  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil, training: Bool? = nil) {
+  init(app: Version, ios: String, can: Can, pass: Holds?, health: String, notices: String, waiting: Int, icon: String? = nil, native: String? = nil, training: Bool? = nil, refused: Int? = nil) {
     v = 1
     self.app = app
     self.ios = ios
@@ -338,9 +345,10 @@ struct HelloAnswer: Codable, Equatable {
     self.icon = icon
     self.native = native
     self.training = training
+    self.refused = refused
   }
 
-  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native, training }
+  enum CodingKeys: String, CodingKey { case v, app, ios, can, pass, health, notices, waiting, icon, native, training, refused }
 
   /// (written out, so that no pass is said as null and not left out)
   func encode(to encoder: Encoder) throws {
@@ -356,6 +364,7 @@ struct HelloAnswer: Codable, Equatable {
     try c.encodeIfPresent(icon, forKey: .icon)
     try c.encodeIfPresent(native, forKey: .native)
     try c.encodeIfPresent(training, forKey: .training)
+    try c.encodeIfPresent(refused, forKey: .refused)
   }
 
   /// As the web view hands it to the page.
@@ -395,7 +404,8 @@ enum FromApp {
   case ride(RideNow)
   /// One of the app’s own pages: something on it was pressed or typed, or they went back.
   case press(at: String, id: String, value: String?)
-  case back
+  /// `to`: the page the app shows for it, where it knows. The page goes there, though what’s behind it in its own history may be another.
+  case back(to: String?)
   /// Four times a second at most while one’s joined, and when that changes.
   case trainer(TrainerNow)
   /// Whether there’s a screen to show the ride on, and whether it’s there.
@@ -419,7 +429,7 @@ enum FromApp {
       var out = ["t": "press", "at": at, "id": id]
       if let value { out["value"] = value }
       return out
-    case .back: return ["t": "back"]
+    case .back(let to): return to.map { ["t": "back", "to": $0] } ?? ["t": "back"]
     case .trainer(let now): return ["t": "trainer", "now": now.words]
     case .tv(let here, let on): return ["t": "tv", "here": here, "on": on]
     case .acts: return ["t": "acts"]

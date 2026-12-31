@@ -243,6 +243,8 @@ struct CornerButton: View {
     .disabled(act.off == true)
     .opacity(act.off == true ? 0.5 : 1)
     .accessibilityLabel(act.label)
+    // (not on a menu of Apple’s, which being held opens)
+    .accessibilityShowsLargeContentViewer { Label(act.label, systemImage: Glyph.symbol(act.glyph ?? "more")) }
     .accessibilityAddTraits(act.on == true ? .isSelected : [])
     .modifier(Asking(act: act, asks: $asks))
   }

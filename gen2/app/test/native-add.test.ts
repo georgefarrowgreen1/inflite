@@ -31,6 +31,14 @@ test('they’re only said to be free when it’s known', () => {
   const h = say(WORDS); assert.equal(thenOf(h, undefined, [], c), undefined); assert.equal(thenOf(h, { ...day(), weather: null }, [{ source: 'calendar' }], c), undefined); assert.deepEqual(thenOf(h, { ...day(), weather: null }, [], c), { glyph: 'calendar', free: 'You’re free' });
   assert.equal(thenOf(say('Lunch on Friday'), day(), [], c)!.free, 'You’ve nothing on that day'); assert.equal(thenOf(say('Call Tom on Friday at ten'), day(), [], c), undefined); assert.equal(thenOf(h, day([{ title: 'Quiz night', at: '2027-01-01T19:30:00Z', until: '2027-01-01T21:30:00Z' }]), [], c)!.free, 'You have Quiz night at 19:30');
 });
+test('a holiday or a trip that day is said, and a time that’s being voted on isn’t somewhere to be', () => {
+  const on = (o: { id?: string; type?: string; slot?: string; title: string; at?: string; until?: string }[]) => ({ ...day(), weather: null, moments: o.map((m, i) => ({ id: `m${i}`, type: 'event', slot: 'all-day', ...m })) }) as unknown as Day, lunch = say('Lunch on Friday'), h = say(WORDS), free = (d: Day, x = h) => thenOf(x, d, [], c), away = { title: 'Holiday in Wales' }, quiz = { title: 'Quiz night', slot: 'timed', at: '2027-01-01T19:30:00Z', until: '2027-01-01T21:30:00Z' };
+  assert.equal(free(on([away]), lunch)!.free, 'Holiday in Wales is on that day'); assert.deepEqual(free(on([{ ...away, type: 'trip' }])), { glyph: 'calendar', free: 'Holiday in Wales is on that day' }); assert.equal(thenOf(lunch, on([away]), [{ source: 'calendar' }], c), undefined);
+  const both = free(on([away, quiz]))!; assert.deepEqual([both.free, both.busy], ['You have Quiz night at 19:30', true]); assert.equal(free(on([away, quiz]), lunch)!.free, 'You have Quiz night that day');
+  for (const [type, id] of [['person', 'p1'], ['money', 'm1'], ['activity', 'a1'], ['event', 'pln_1'], ['event', 'e1#2'], ['trip', 't1#0']] as const) assert.equal(free(on([{ title: 'Something', type, id }]), lunch)!.free, 'You’ve nothing on that day', type);
+  const votes = [1, 2, 3].map((n) => ({ ...quiz, title: 'Team dinner?', id: `e1#${n}` })); assert.equal(free(on(votes), lunch)!.free, 'You’ve nothing on that day'); assert.deepEqual(free(on([...votes, { ...quiz, id: 'pln_2' }])), { glyph: 'calendar', free: 'You’re free' });
+  assert.ok(free(on([{ title: 'A very long name for it '.repeat(20) }]), lunch)!.free!.length < 90);
+});
 test('nothing said yet has no card, what’s wrong is said, and another sheet’s left as it was', () => {
   const none = addPaper(sheet(''), null); assert.equal(adding(none).card, undefined); assert.ok(!adding(none).kinds.some((k) => k.on)); assert.ok(addPaper(sheet('', { error: 'Say what it is.' }), null).parts.some((x) => x.k === 'note' && x.bad));
   const other: Omit<Paper, 'at'> = { title: 'New note', look: 'plain', parts: [{ id: 'type:Title', k: 'input', label: 'Title', kind: 'text', value: '' }] }; assert.equal(addPaper(other, null), other);

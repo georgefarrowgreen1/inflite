@@ -35,10 +35,12 @@ export function afterOf(next: Shown | undefined, date: string, day: string, toda
   const detail = !next ? undefined : first ? `${day} starts at ${timeAt(next.zone, first.at!)}` : next.moments.length || next.hid ? `Nothing at a set time ${on}` : `Nothing planned ${on}`;
   return list('after', [{ id: 'after', title: 'That’s the day', ...(detail ? { detail } : {}), glyph: 'moon', href: date === today ? '/' : `/day/${date}` }]);
 }
-/** What's to do is pulled to a side as well as ticked: done, or for the day after. (One that comes round again has its own next day, so it's only done) */
+/** The hour it is there, to five minutes: with no weather there's no scene to say it (scene.ts), and a page that's the same isn't said again. */
+export function hourNow(zone: string, now: number): number { const t = timeAt(zone, now); return Math.round(Math.floor((Number(t.slice(0, 2)) + Number(t.slice(3, 5)) / 60) * 12 + 1e-6) / 12 * 100) / 100; }
+/** What's to do is pulled to a side as well as ticked: done, or for the day after. (One that comes round again has its own next day, and moving this one would move all of them, so it's only done) */
 export function pullsOf(m: Moment, tick: Action | undefined, to: string, label: string, does: Record<string, Press>): Pick<Row, 'right' | 'left'> {
   if (!tick) return {}; const body = tick.body as { version?: number; data?: Record<string, unknown> } | undefined; does[`done:${m.id}`] = { tick: m, act: tick }; const right: Act = { id: `done:${m.id}`, label: tick.label, glyph: 'check' };
-  if (m.type !== 'task' || m.slot !== 'to-do' || tick.route !== 'items.change' || body?.version === undefined || body.data?.due !== undefined) return { right };
+  if (m.type !== 'task' || m.slot !== 'to-do' || tick.route !== 'items.change' || body?.version === undefined || m.repeats) return { right };
   does[`later:${m.id}`] = { act: { kind: 'move', label: `Move to ${/^To/.test(label) ? label.toLowerCase() : label}`, route: 'items.change', params: tick.params, body: { version: body.version, data: { due: to } } }, title: m.title }; return { right, left: { id: `later:${m.id}`, label, glyph: 'clock' } };
 }
 export function todayPaper(a: Asked): { paper: Page; does: Record<string, Press> } | null {
@@ -85,7 +87,7 @@ export function todayPaper(a: Asked): { paper: Page; does: Record<string, Press>
     const its = coming.find((m) => m.id === first), about = (its ? row(its).acts ?? [] : []).filter((x) => !can.some((y) => y && y.label === x.label)), others = coming.filter((m) => !held.has(m.id));
     return { does, paper: {
       title: onWay ? onWay.title : is.title, ...(onWay ? { says: onWay.says } : is.says ? { says: cap(is.says) } : {}), look: 'full', ...(a.scene ? { scene: a.scene } : {}), up: { href: '/week', label: 'Week' },
-      parts: [...a.notes.filter((x) => x.k === 'say'), arc!, ...(held.size ? afterOf(tomorrow, addDays(today, 1), 'Tomorrow', today) : []), ...acts('now', [...can, ...(its && held.has(its.id) ? about : [])]), ...a.notes.filter((x) => x.k !== 'say'), ...missing(a.missing), ...a.needs, ...list('later', others.map((m) => row(m)), { title: 'Also today' }), ...todo, ...also, ...before, ...next3],
+      parts: [...a.notes.filter((x) => x.k === 'say'), a.scene ? arc! : { ...arc!, now: hourNow(zone, now) }, ...(held.size ? afterOf(tomorrow, addDays(today, 1), 'Tomorrow', today) : []), ...acts('now', [...can, ...(its && held.has(its.id) ? about : [])]), ...a.notes.filter((x) => x.k !== 'say'), ...missing(a.missing), ...a.needs, ...list('later', others.map((m) => row(m)), { title: 'Also today' }), ...todo, ...also, ...before, ...next3],
       acts: [...sayAct(), { id: 'settings', label: 'Settings', glyph: 'gear', href: '/settings' }],
     } };
   }

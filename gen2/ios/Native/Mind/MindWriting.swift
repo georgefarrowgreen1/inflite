@@ -189,7 +189,11 @@ struct MindBox: View {
     }
     .onChange(of: isOpened) { _, now in if now { isIn = true } }
     .onChange(of: typed) { _, now in Drafts.shared[MindTalk.typed] = now }
-    .onChange(of: isIn) { was, now in if was, !now, sends == nil { MindTalk.shared.types = false } }
+    .onChange(of: isIn) { was, now in
+      // (it’s got ready while they type, as it is while they talk)
+      if now, !was { MindTalk.shared.touched() }
+      if was, !now, sends == nil { MindTalk.shared.types = false }
+    }
   }
 
   /// Once there are words there’s less room, so the two are one: what’s typed is asked about the picture.
@@ -224,6 +228,7 @@ struct MindBox: View {
         Image(systemName: "arrow.up").font(.system(size: 19, weight: .bold)).foregroundStyle(Glow.onAccent).frame(width: 44, height: 44).background(Glow.go, in: Circle()).padding(7).contentShape(Rectangle())
       }
       .buttonStyle(Pressing(small: 0.9))
+      .keyboardShortcut(isIn ? KeyboardShortcut(.return, modifiers: .command) : nil)
       .accessibilityLabel("Ask")
       .transition(.scale(scale: 0.6).combined(with: .opacity))
     } else if Hearing.can {

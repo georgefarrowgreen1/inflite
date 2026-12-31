@@ -92,7 +92,10 @@ private struct ModelCanvasView: UIViewRepresentable {
   static func renderer() async -> ModelRenderer? {
     let task = making ?? Task.detached(priority: .userInitiated) { try? ModelRenderer.make() }
     making = task
-    return await task.value
+    let made = await task.value
+    // (it’s tried again the next time one’s wanted)
+    if made == nil, making == task { making = nil }
+    return made
   }
 }
 
@@ -108,6 +111,9 @@ private struct ModelCanvasView: UIViewRepresentable {
   private var began: CFTimeInterval?
   private var link: CADisplayLink?
   private var isShown = false
+  /// What draws it is being asked for, and that’s to be asked for once more if it can’t be had.
+  private var isAsking = false
+  private var asksAgain = false
   /// One’s being drawn. The next waits for it, so that a finger never does.
   private var isDrawing = false
 
@@ -120,6 +126,7 @@ private struct ModelCanvasView: UIViewRepresentable {
     picture.isOpaque = false
     picture.opacity = 0
     layer.addSublayer(picture)
+    NotificationCenter.default.addObserver(self, selector: #selector(fronted), name: UIApplication.didBecomeActiveNotification, object: nil)
   }
   required init?(coder: NSCoder) { return nil }
 
@@ -145,12 +152,27 @@ private struct ModelCanvasView: UIViewRepresentable {
       link = nil
       return
     }
-    guard renderer == nil else { return wake() }
+    if renderer == nil { ask() } else { wake() }
+  }
+  /// Leaving the app as it was first being made has iOS refuse it, so whatever’s still missing is asked for again as they’re back.
+  @objc private func fronted() { ask() }
+  private func ask() {
+    guard window != nil, renderer == nil else { return }
+    if isAsking {
+      asksAgain = true
+      return
+    }
+    isAsking = true
+    asksAgain = false
     Task { [weak self] in
       let made = await ModelStage.renderer()
-      self?.renderer = made
-      self?.wake()
+      self?.asked(made)
     }
+  }
+  private func asked(_ made: ModelRenderer?) {
+    isAsking = false
+    renderer = made
+    if made == nil, asksAgain { ask() } else { wake() }
   }
 
   override func layoutSubviews() {

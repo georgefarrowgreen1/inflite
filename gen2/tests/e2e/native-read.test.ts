@@ -49,8 +49,22 @@ test('back from one of a page’s own is still that page, and the app’s told s
   await p.evaluate(() => { pretend.says({ t: 'go', url: '/settings/spaces?space=spc_none' }); }); await p.waitForFunction(() => location.search !== ''); await p.waitForFunction(() => (globalThis as unknown as { was: unknown[] }).was.length === 1); assert.deepEqual(await stays(), [at, true]);
   await p.evaluate(() => { pretend.says({ t: 'back' }); }); await p.waitForFunction(() => (globalThis as unknown as { was: unknown[] }).was.length === 2); assert.deepEqual(await stays(), [at, false]); assert.deepEqual(c.maya.device.errors.splice(0), []);
 });
+test('back goes to the page the app shows for it, though this one’s history has another just behind, or none', { timeout: 40_000 }, async () => {
+  const say = (x: object) => p.evaluate((y) => { pretend.says(y as never); }, x), is = (path: string) => p.waitForFunction((to) => location.pathname === to && pretend.path === to, path), to = async (url: string) => { await say({ t: 'go', url }); await is(url); };
+  await go('/library'); await to('/settings'); await to('/bin'); await to('/settings'); await say({ t: 'back', to: '/library' }); await is('/library'); await to('/settings'); await say({ t: 'back', to: '/library' }); await is('/library');
+  // (an app from before doesn't say where, and it's the history's)
+  await to('/bin'); await say({ t: 'back' }); await is('/library');
+  // (loaded again, there's nothing behind it)
+  await to('/bin'); await p.evaluate(() => { history.replaceState(null, ''); }); await p.reload(); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); await is('/bin'); await say({ t: 'back', to: '/settings' }); await is('/settings'); assert.deepEqual(c.maya.device.errors.splice(0), []);
+});
 test('a sheet’s the app’s own, over the page: it’s filled in, and shut', { timeout: 40_000 }, async () => {
   await go('/library'); await paper('/library'); await p.getByRole('button', { name: /^Add/ }).first().evaluate((e) => (e as HTMLElement).click()); await press(OVER, named(await paper(OVER, (y) => !!y.menu), 'A list').id); const x = await paper(OVER, (y) => !y.menu), f = all(x.parts).find((q) => q.k === 'input'); assert.ok(f, JSON.stringify(x)); await press(OVER, f.id, 'Garden'); await paper(OVER, (y) => all(y.parts).some((q) => q.k === 'input' && q.value === 'Garden')); assert.ok(x.title && x.parts.length, JSON.stringify(x).slice(0, 500)); assert.ok(await p.evaluate(() => pretend.papers['/library']), 'the page under it went'); await press(OVER, 'close'); const asks = await paper(OVER, (y) => acts(y).some((q) => q.label === 'Throw it away')); await press(OVER, named(asks, 'Throw it away').id); await p.waitForFunction(() => pretend.papers['/~over'] === null && !document.querySelector('dialog[open]'));
+});
+test('a token’s copied for a little while only, and a key is typed as it’s written', { timeout: 60_000 }, async () => {
+  await go('/settings/tools'); await paper('/settings/tools'); await p.getByRole('button', { name: 'Make one' }).evaluate((e) => (e as HTMLElement).click()); const x = await paper(OVER), f = all(x.parts).find((q) => q.k === 'input')!; assert.ok(!('plain' in f), JSON.stringify(f));
+  await p.locator('dialog[open] input').first().evaluate((e) => { e.setAttribute('autocapitalize', 'characters'); e.setAttribute('inputmode', 'email'); }); const key = all((await paper(OVER, (y) => all(y.parts).some((q) => q.k === 'input' && !!q.plain))).parts).find((q) => q.k === 'input')!; assert.equal('keys' in key && key.keys, 'email');
+  await press(OVER, f.id, 'Kitchen display'); await paper(OVER, (y) => all(y.parts).some((q) => q.k === 'input' && q.value === 'Kitchen display')); await press(OVER, named(await paper(OVER), 'Make it').id);
+  const made = await paper(OVER, (y) => all(y.parts).some((q) => q.k === 'code')); assert.deepEqual(all(made.parts).flatMap((q) => q.k === 'code' ? [q.brief] : []), [true, true]); await press(OVER, 'close'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
 });
 test('something new is said in a line, and each thing in it’s known', { timeout: 40_000 }, async () => {
   // (only the newest app has it)

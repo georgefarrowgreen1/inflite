@@ -11,7 +11,7 @@ import { speaks } from './habits.ts'; import { recorder } from './here.ts';
 import { CannotKeep, OpenSettings, Refused, thisPhone } from './notes.tsx';
 import { useToday } from './reads.ts'; import { Road } from './road.tsx';
 import type { Now } from './runner.ts';
-import { clock, farSaid, figure, figures, gpsSaid, into, lapSaid, least, oneOf, shapeOf, stepSaid, waitedSaid } from './say.ts';
+import { clock, farSaid, figure, figures, gpsSaid, into, lapSaid, least, oneOf, restsSaid, shapeOf, stepSaid, waitedSaid } from './say.ts';
 import { Sensing } from './sensing.tsx';
 
 /** What it was begun with, whichever page or app began it. */
@@ -35,7 +35,7 @@ export function Riding({ v }: { v: Now }) {
       : waited !== null ? <Banner action={<Button onClick={() => { recorder.waited.value = null; }}>OK</Button>}>{waitedSaid(waited, v.indoor)}</Banner>
         : power <= .05 ? <Banner tone="bad" action={!dim && !paused && <Button onClick={save}>Save power</Button>}>Finish soon. Everything so far is safe.</Banner> : power <= .2 && !later && !paused ? <Banner action={<Line gap={2}><Button onClick={() => notNow(true)}>Not now</Button><Button onClick={save}>Save power</Button></Line>}>{`Battery at ${Math.round(power * 100)}%. Save power?`}</Banner>
           : recorder.sleepy.value ? <Banner action={<Button onClick={() => { void recorder.awake(); }}>Keep it awake</Button>}>This screen may turn off.</Banner>
-            : page && !v.indoor && !paused && place.is === 'blocked' ? <Banner action={inApp() ? <OpenSettings /> : undefined}>{`InFlite can’t see where you are, so there’s no distance. ${inApp() ? 'Allow it in Settings.' : 'Allow location for this page in your browser’s settings.'}`}</Banner> : null;
+            : page && !v.indoor && !paused && place.is === 'blocked' ? <Banner action={inApp() ? <OpenSettings /> : undefined}>{`InFlite can’t see where you are, so there’s no distance. ${inApp() ? 'Allow it in Settings.' : 'Allow location for this page in your browser’s settings.'}`}</Banner> : v.rests ? <Banner>{restsSaid(v)}</Banner> : null;
   const chips = lap && !paused ? <Source><Text as="span" size={3} strong num>{lap}</Text></Source> : <>{v.hr !== undefined && !paused && <Source><Glyph name="fitness" />{`Heart rate, ${Math.round(v.hr)}`}</Source>}<Source>{over ? 'Finished' : paused ? `Paused for ${clock(v.paused ?? 0)}` : <><Glyph name="locate" />{gpsSaid(v)}</>}</Source></>;
   const cells = paused ? [figure('distance', v), figure('moving', v), v.indoor ? figure('lapTime', v) : figure('climb', v)] : dim ? least(all) : all.cells, main = paused ? { ...figure('time', v), unit: 'time so far' } : dim && lap ? { ...all.main, unit: lap } : all.main, blocked = place.is === 'blocked' || place.is === 'cannot', way = !v.indoor && (!!v.route || !blocked || recorder.fixes.value.length > 0);
   return <><RideScreen label={over ? `Your ${one}, finished` : paused ? `Your ${one}, paused` : `Recording a ${one}`} told={told} main={main} cells={cells} dim={dim} locked={locked} onWake={() => { recorder.sparing.value = false; notNow(true); }} note={<><Refused of={doing.error} />{note}</>}

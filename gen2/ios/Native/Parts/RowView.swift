@@ -186,16 +186,25 @@ struct RowView: View {
         .tracking(-0.2)
         .foregroundStyle(Ink.main)
         .strikethrough(row.tick != nil && (mine ?? row.tick?.on ?? false), color: nil)
-      if let detail = row.detail {
-        Text(detail)
-          .font(.subheadline)
-          .foregroundStyle(Ink.soft)
-          // (what somebody said is only begun here: all of it’s where it leads)
-          .lineLimit(row.face == nil || row.href == nil || type.isAccessibilitySize ? nil : row.end == nil ? 2 : 1)
-      }
+      if let detail = row.detail { said(detail).font(.subheadline).foregroundStyle(Ink.soft) }
     }
     .multilineTextAlignment(.leading)
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// What somebody said is only begun here: all of it’s where it leads. Where the page has set it out in lines, as a letter’s subject and that it’s
+  /// flagged or has files, there’s one of each, so that a long subject never pushes the rest out.
+  @ViewBuilder private func said(_ detail: String) -> some View {
+    let lines: [String] = detail.split(separator: "\n").prefix(3).map(String.init)
+    if row.face == nil || row.href == nil || type.isAccessibilitySize {
+      Text(detail)
+    } else if lines.count > 1 {
+      VStack(alignment: .leading, spacing: 1) {
+        ForEach(lines.indices, id: \.self) { i in Text(lines[i]).lineLimit(1) }
+      }
+    } else {
+      Text(detail).lineLimit(row.end == nil ? 2 : 1)
+    }
   }
 
   @ViewBuilder private var end: some View {

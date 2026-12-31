@@ -14,9 +14,16 @@ const MAY = 14 * 864e5, FRESH = 3, SEEN = 2, BILLS = 3, NOTES = 3, LISTS = 2, TI
 const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${upTo(t, n - 1).trimEnd()}…` : t; };
 /** Whether a letter's one that might be waiting for them: somebody the guard has nothing against, lately, with a question in it. */
 export const mayAsk = (r: Letter, now: number): boolean => !r.wary && !r.stranger && !r.news && proved(r) && !r.labels.includes('Unverified') && Date.parse(r.at) > now - MAY && /\?/.test(`${r.subject} ${r.preview}`);
-/** The question in it, in their own words and without the hello before it: the last one, where there are several. A line on its own is a thought of its own. */
+/** (a full stop that ends a word and not a sentence) */
+const SHORT = /(?:^|[\s(])(?:mrs?|ms|dr|st|prof|[a-z]\.[a-z])\.$/i, HELLO = /^(?:hi|hiya|hello|hey|dear|(?:good )?(?:morning|afternoon|evening))\b[^,?]{0,40},\s*(?=\S)/i;
+/** What's said in a paragraph, one sentence at a time. Web addresses aren't words, and the stops in 7.30 and Mr. Green end nothing. */
+function sentences(words: string): string[] {
+  const out: string[] = []; let on = false;
+  for (const x of words.replace(/\b(?:https?:\/\/|www\.)\S+/gi, (a) => a.endsWith('?') ? '? ' : ' ').replace(/\s+/g, ' ').replace(/ \?/g, '?').trim().split(/(?<=[.!?]["”’)]?) /)) { if (on) out[out.length - 1] += ` ${x}`; else out.push(x); on = SHORT.test(x.slice(-8)); } return out;
+}
+/** The question in it, in their own words and without the hello before it: the last one, where there are several. A line on its own is a thought of its own. Nothing, where all that's asked is a word. */
 export function questionIn(words: string): string {
-  const all = words.split(/\n\s*\n/).flatMap((x) => x.replace(/\s+/g, ' ').match(/[^.!?]*\?/g) ?? []), last = plain(all.at(-1) ?? '').replace(/^[\s,–-]+/, '').replace(/^(?:hi|hiya|hello|hey|dear|(?:good )?(?:morning|afternoon|evening))\b[^,?]{0,40},\s*(?=\S)/i, '');
+  const all = words.split(/\n\s*\n/).flatMap(sentences).filter((x) => x.includes('?')).map((x) => plain(x.slice(0, x.lastIndexOf('?') + 1)).replace(/^[\s,–-]+/, '').replace(HELLO, '')), last = all.findLast((x) => /\S \S/.test(x)) ?? '';
   return clip(last.charAt(0).toUpperCase() + last.slice(1), 160);
 }
 /** What's known of the day it asks about, on one line: “You’re free, and it’s dry until two”. */

@@ -89,6 +89,9 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `fit/workout.ts` | A workout read the same everywhere: `drawnOf` for `Shape`, `readOf` for `StepList`, `hardSaid`, `sizeOf`, `usedOf(numbers)`, and `levelsFor(sport)` and `zonesFor(sport)`, as a run and a swim have five of their own. |
 | `fit/send.tsx` | `<SendWorkout id workout day? onClose />`: its file for a cycling computer or a watch, and what to do with it there. `id` may be a session's. |
 | `map/map.tsx` | `<MapView label lines points view use onOpen size instead wanted? … />`: a map on a screen, asked about first. Without one it's `instead`, and says so with another go at it. |
+| `looked-at.ts` | `forgetLookedAt()`: the rides and maps kept only because they've looked at them, gone as a sign-in ends, however it does. |
+| `allowed.ts` | `allowedIn()`: where somebody who said no to the microphone or to where they are can say yes, in a browser or in the app. |
+| `key-box.ts` | `keyBox`: how a `Field` for a recovery key is typed in. |
 | `map/kept.ts` | Maps kept on this device: `openMaps(account)`, `mapsFor(account)`, `forgetMaps()`. They're only ever for whoever kept them. |
 | `map/here.ts` | The maps kept on this device, joined to this page: `keepMap(id, title, line)`, `keptFor(id)` for `MapView`'s `kept`, `keptMaps` (the ids of routes whose map is here), `maps`, and `canKeepMaps`. |
 | `map/poi.ts` | `placesBy(way, { piece, told?, signal? })`: places to stop within 300 m of a route, read out of the map's own squares. `missed` when some of the way wasn't looked at, `lost` when some of it didn't come. |

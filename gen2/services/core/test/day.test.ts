@@ -64,6 +64,8 @@ test('to-dos: due, late, undated, done', async () => {
 test('a to-do that comes round again shows on its days ahead, and only the next can be done', async () => {
   const env = envWith(); await add(env, ada, { type: 'task', title: 'Water the plants', data: { due: T, repeat: { every: 'week' } } }); await add(env, ada, { type: 'task', title: 'Pill', data: { due: at(T, '21:00'), repeat: { every: 'day' } } });
   assert.deepEqual(await lines(env), ['to-do / Water the plants / Due today / [Done]', '21:00 / Pill / [Done]']); assert.deepEqual(await lines(env, plain, '2026-12-24'), ['to-do / Water the plants', '21:00 / Pill']); assert.deepEqual(await lines(env, plain, FRI), ['21:00 / Pill']);
+  // (said on each of its days, and on nothing else: whoever would move one has all the rest to think of)
+  await add(env, ada, { type: 'task', title: 'Post it', data: { due: T } }); assert.deepEqual((await days(env, plain)).days[0]!.moments.map((m) => [m.title, m.repeats]).sort(), [['Pill', true], ['Post it', undefined], ['Water the plants', true]]); assert.deepEqual((await days(env, plain, FRI)).days[0]!.moments.map((m) => m.repeats), [true]);
 });
 test('bills: the day before, the day, late, and paid, one time or every month', async () => {
   const env = envWith(), bill = (title: string, due: string, data = {}): NewItem => ({ type: 'money', title, data: { kind: 'bill', amount: -1200, currency: 'GBP', due, ...data } });

@@ -122,6 +122,9 @@ final class ModelRenderer {
     pass.depthAttachment.clearDepth = 1
     buffer.makeRenderCommandEncoder(descriptor: pass)?.endEncoding()
     buffer.commit()
+    // (iOS refuses it if the app’s been left just then, and it’d all be in shade: it’s made again when it’s next wanted)
+    buffer.waitUntilCompleted()
+    guard buffer.status == .completed else { throw Wrong.none("texture") }
 
     let s = MTLSamplerDescriptor()
     s.minFilter = .linear

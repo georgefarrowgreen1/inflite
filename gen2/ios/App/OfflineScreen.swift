@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What’s shown when the page can’t be: a first opening with no connection, or a page that didn’t come.
+/// What’s shown when the page can’t be: with no connection and nothing kept, as at a first opening, or when a page didn’t come.
 struct OfflineScreen: View {
   let why: Web.Trouble
   /// It’s what’s on the screen, with none of the app’s own pages over it: then the clock’s white, as the sky’s deep.
@@ -9,7 +9,7 @@ struct OfflineScreen: View {
 
   private var title: String { why == .offline ? "No connection" : "InFlite didn’t open" }
   private var more: String {
-    why == .offline ? "InFlite needs a connection the first time it’s opened." : "Something went wrong here. Wait a moment, then try again."
+    why == .offline ? "InFlite needs a connection to open here. It’ll open by itself when there is one." : "Something went wrong here. Wait a moment, then try again."
   }
 
   @State private var sky = HourSky.at(Date())

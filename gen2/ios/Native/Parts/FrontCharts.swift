@@ -11,6 +11,8 @@ struct FrontBalanceView: View {
   @Environment(\.dynamicTypeSize) private var type
   @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 38
 
+  /// The one that’s held, for as long as there is one there: the page may have been made again with fewer.
+  private var on: Int? { held.flatMap { part.days.indices.contains($0) ? $0 : nil } }
   private static let tall: CGFloat = 160
   private static let tired = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.56, blue: 0.604, alpha: 1) : UIColor(red: 0.74, green: 0.16, blue: 0.25, alpha: 1) })
 
@@ -20,9 +22,9 @@ struct FrontBalanceView: View {
       figures.padding(.top, 10).padding(.bottom, 12)
       chart.frame(height: Self.tall).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = max(1, $0) }
       HStack {
-        Text(held.map { part.days[$0].label } ?? part.ends.first ?? "")
+        Text(on.map { part.days[$0].label } ?? part.ends.first ?? "")
         Spacer(minLength: 8)
-        if held == nil { Text(part.ends.last ?? "") }
+        if on == nil { Text(part.ends.last ?? "") }
       }
       .font(.footnote)
       .foregroundStyle(Ink.soft)
@@ -35,15 +37,16 @@ struct FrontBalanceView: View {
     .contentShape(Rectangle())
     .onTapGesture { native.open(part.href) }
     .modifier(Slid { x in slide(x) })
+    .onChange(of: part.days.count) { _, _ in held = nil }
     .sensoryFeedback(.selection, trigger: held) { _, now in now != nil }
     .firstSeen { withAnimation(still ? nil : .easeInOut(duration: 1.1)) { drawn = 1 } }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(part.title). \(part.about)")
-    .accessibilityValue(held.map { "\(part.days[$0].label), \(part.days[$0].value)" } ?? "")
+    .accessibilityValue(on.map { "\(part.days[$0].label), \(part.days[$0].value)" } ?? "")
     .accessibilityAddTraits(.isButton)
     .accessibilityAdjustableAction { way in
       guard !part.days.isEmpty else { return }
-      let last = part.days.count - 1, now = held ?? last
+      let last = part.days.count - 1, now = on ?? last
       held = way == .increment ? min(last, now + 1) : max(0, now - 1)
     }
     .accessibilityAction { native.open(part.href) }
@@ -63,7 +66,7 @@ struct FrontBalanceView: View {
 
   private func figure(_ one: FrontBalance.Figure, was at: Int) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 5) {
-      Text(held.flatMap { FrontSums.numbers(part.days[$0].value, at) } ?? one.value).font(.system(size: large, weight: .bold)).tracking(-1).monospacedDigit().contentTransition(still ? .identity : .numericText())
+      Text(on.flatMap { FrontSums.numbers(part.days[$0].value, at) } ?? one.value).font(.system(size: large, weight: .bold)).tracking(-1).monospacedDigit().contentTransition(still ? .identity : .numericText())
       Text(one.label).font(.body.weight(.semibold))
     }
     .lineLimit(1)
@@ -80,9 +83,9 @@ struct FrontBalanceView: View {
       FrontGap(a: a, b: b).fill(Glow.hex(0xff6f7d).opacity(0.2)).opacity(drawn)
       FrontCurve(points: b).trim(from: 0, to: drawn).stroke(Glow.hex(0xf5606f), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
       FrontCurve(points: a).trim(from: 0, to: drawn).stroke(Glow.hex(0xf6a64f), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-      let n = held ?? a.count - 1
+      let n = on ?? a.count - 1
       if a.indices.contains(n) {
-        if held != nil { Rectangle().fill(Ink.line).frame(width: 1.5, height: Self.tall).offset(x: a[n].x - 0.75) }
+        if on != nil { Rectangle().fill(Ink.line).frame(width: 1.5, height: Self.tall).offset(x: a[n].x - 0.75) }
         Circle().fill(Glow.hex(0xf5606f)).frame(width: 13, height: 13).position(b[n]).opacity(drawn)
         Circle().fill(Color.white).overlay { Circle().strokeBorder(Glow.hex(0xf6a64f), lineWidth: 3) }.frame(width: 16, height: 16).position(a[n]).opacity(drawn)
       }

@@ -57,12 +57,18 @@ struct ChatPage: View {
       }
       .onChange(of: items) { was, now in came(TalkChange.of(was, now), now) }
       .onChange(of: stage.toTop) { _, _ in if shows { toFoot() } }
-      .onChange(of: shows, initial: true) { _, _ in tell() }
+      .onChange(of: shows, initial: true) { _, _ in
+        tell()
+        // (it’s taken to be at its foot, unless it’s said not to be)
+        if shows, !isAtFoot { native.press("foot", value: "off") }
+      }
+      // (what comes while they’re further up hasn’t been read yet)
+      .onChange(of: isAtFoot) { _, now in if shows { native.press("foot", value: now ? "on" : "off") } }
   }
 
   @ViewBuilder private var foot: some View {
     if let box, case .field(let field) = box.what {
-      FieldPartView(field, id: box.id, add: add)
+      FieldPartView(field, id: box.id, add: add, isKept: true)
         .frame(maxWidth: Room.widest)
         .padding(.horizontal, Room.side)
         .padding(.bottom, 8)

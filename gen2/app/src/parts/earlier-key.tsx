@@ -7,6 +7,7 @@ import * as session from '../session.ts';
 import { earlierDays, openedBy, toOpen } from './coming-back.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { kindOfWay } from './getting-in.ts';
+import { keyBox } from './key-box.ts';
 import { useNow } from './now.ts';
 import { WriteDown } from './ways-back.tsx';
 import { listOf } from './words.ts';
@@ -38,7 +39,7 @@ export function EarlierSteps({ onClose, onDone, onEnd }: { onClose: () => void; 
     const byCode = key.recovery || openedBy(all, 'recovery'), byKey = key.passkey || openedBy(all, 'passkey');
     const open = (by?: string) => void doing.run(async () => { const did = await session.openEarlier(by).catch((e: unknown) => { const f = failed(e); throw by && f.code === 'cannot' ? new CallFailed('cannot', f.message, { field: 'code' }) : e; }); if (!did) throw new CallFailed('cannot', `That passkey can’t open it.${byCode ? ' Use the recovery key you had then.' : ' Try one you had before, or a device you used then.'}`); know(await session.earlierKey()); }, by ? 'code' : 'passkey');
     if (!key.open) return <Stack><Text tone="mut">Open it with something you had before the new one: a passkey, or the recovery key you wrote down then. A device you used then opens it by itself.</Text>
-      {byCode && <><Field label="Your earlier recovery key" value={code} onInput={type} rows={2} autoComplete="off" error={doing.error?.field === 'code' ? doing.error.message : undefined} /><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={() => open(code.trim())}>{doing.busy === 'code' ? 'Opening it' : 'Open it'}</Button></>}
+      {byCode && <><Field label="Your earlier recovery key" value={code} onInput={type} {...keyBox} error={doing.error?.field === 'code' ? doing.error.message : undefined} /><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={() => open(code.trim())}>{doing.busy === 'code' ? 'Opening it' : 'Open it'}</Button></>}
       {byKey && <Button kind={byCode ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => open()}>{doing.busy === 'passkey' ? 'Waiting for your passkey' : 'Use a passkey'}</Button>}
       {!byCode && !byKey && <Text>Nothing on this device opens it. Open InFlite on a device you used then, and go to Settings, then Ways back in.</Text>}<Trouble of={doing.error} but={['code']} /></Stack>;
     // (someone back in with only what they had before has just that one open: the one they have now has to be open here too)

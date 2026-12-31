@@ -3,7 +3,7 @@
 // one, and it's handed its page again as that shuts; and what's said in passing is said over the app's page. Only run.tsx uses it.
 import { MOST, type Paper } from './paper.ts';
 
-export interface Told { paper: (p: Paper) => Promise<unknown>; none: (path: string) => Promise<unknown>; said: (text: string, act?: { label: string; does: () => unknown }) => void }
+export interface Told { paper: (p: Paper) => Promise<unknown>; none: (path: string) => Promise<unknown>; said: (text: string, act?: { label: string; does: () => unknown }) => void; /** Whether the app's page is over this one may be different now. */ changed?: () => void }
 export interface Cover {
   /** What's on a path, or that there's nothing for it. The same again is nothing. */ put: (path: string, paper: Omit<Paper, 'at'> | null) => void;
   /** Something's open over this page, and can't be drawn by the app; or isn't any more. It settles once the app has heard. */ open: (yes: boolean) => Promise<unknown>;
@@ -18,11 +18,11 @@ export function coverOf(to: Told, here: () => string, seen: (text: string) => bo
   const on = () => !!sent.get(here());
   const pass = () => { if (last) soon(() => { const x = last; if (!x || !on()) return; last = null; if (!seen(x.text)) return; unsay(); to.said(x.text, x.undo && { label: x.label ?? 'Undo', does: x.undo }); }); };
   const tell = (path: string): Promise<unknown> => {
-    const p = open && path === here() ? undefined : papers.get(path), json = p?.json ?? ''; if (sent.get(path) === json) return Promise.resolve(); sent.set(path, json); if (json && path === here()) pass();
+    const p = open && path === here() ? undefined : papers.get(path), json = p?.json ?? ''; if (sent.get(path) === json) return Promise.resolve(); sent.set(path, json); to.changed?.(); if (json && path === here()) pass();
     return p ? to.paper(p.all).catch(() => { if (papers.get(path) === p) { papers.delete(path); return tell(path); } }) : to.none(path).catch(() => {});
   };
   return {
-    on, moved: () => { if (open) void tell(here()); else if (on()) pass(); }, clear: () => { papers.clear(); sent.clear(); last = null; }, open: (yes) => { open = yes; return tell(here()); },
+    on, moved: () => { to.changed?.(); if (open) void tell(here()); else if (on()) pass(); }, clear: () => { papers.clear(); sent.clear(); last = null; to.changed?.(); }, open: (yes) => { open = yes; return tell(here()); },
     put(path, paper) {
       if (!paper) papers.delete(path); else { let all: Paper = { at: path, ...paper }, json = JSON.stringify(all); if (HALF.test(json)) { all = JSON.parse(json, (_, v: unknown) => typeof v === 'string' ? whole(v) : v) as Paper; json = JSON.stringify(all); } if (json.length * 2 > MOST && new TextEncoder().encode(json).length > MOST - 200) papers.delete(path); else papers.set(path, { all, json }); }
       void tell(path);

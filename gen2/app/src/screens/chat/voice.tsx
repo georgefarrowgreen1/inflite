@@ -4,6 +4,7 @@ import { effect, signal, type Signal } from '@preact/signals';
 import { Banner, Button, Line as Across, Stack, Text, VoicePlay, VoiceRecord, playVoice, stopVoice } from '@inflite/ui';
 import { fileOf, type Had, type Line, type Put } from '../../chat/index.ts';
 import { CallFailed, failed, me, online } from '../../data.ts';
+import { allowedIn } from '../../parts/allowed.ts';
 import { useInHand } from '../../parts/in-hand.ts';
 import { canRecord, plainType } from '../../parts/record.ts';
 import { useNear } from './photos.tsx';
@@ -51,7 +52,7 @@ interface Rec { stop(): Promise<Made | null>; level(): number; secs(): number }
 /** Begins at once. `cut`: the microphone's been taken away, by a call or by being unplugged. */
 async function begin(cut: () => void): Promise<Rec> {
   if (!canRecord()) throw new CallFailed('cannot', 'This browser can’t record. Try another, or send a file.');
-  const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: Error) => { throw new CallFailed('cannot', e.name === 'NotFoundError' ? 'There’s no microphone on this device.' : e.name === 'NotReadableError' ? 'Something else is using the microphone. Try again when it’s finished.' : 'InFlite can’t use the microphone. Allow it in your browser’s settings.'); });
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: Error) => { throw new CallFailed('cannot', e.name === 'NotFoundError' ? 'There’s no microphone on this device.' : e.name === 'NotReadableError' ? 'Something else is using the microphone. Try again when it’s finished.' : `InFlite can’t use the microphone. Allow it in ${allowedIn()}.`); });
   const off = () => { for (const t of mic.getTracks()) t.stop(); };
   try {
     const type = KINDS.find((k) => MediaRecorder.isTypeSupported(k)), r = new MediaRecorder(mic, type ? { mimeType: type } : {}), parts: Blob[] = [], levels: number[] = [], ear = new AudioContext(), hears = ear.createAnalyser(), wave = new Float32Array(hears.fftSize = 1024), began = performance.now(); let ended = 0, now = 0;

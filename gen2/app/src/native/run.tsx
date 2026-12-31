@@ -5,12 +5,14 @@ import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
+import { underApp } from '../parts/under-app.ts';
 import { under } from '@inflite/ui/orb-live.ts';
 import { load, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
-import { at, back } from '../router.ts';
+import { at, back, go, heed } from '../router.ts';
+import { behindOf } from './behind.ts';
 import { coverOf } from './cover.ts';
-import { daily, glassy, rides, fits7, rest8, whole } from './here.ts';
+import { daily, glassy, mind11, rides, fits7, rest8, whole } from './here.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
 import { NATIVE, SINCE4, SINCE6, SINCE7, SINCE8, isNative, type Act, type Paper } from './paper.ts';
@@ -28,7 +30,7 @@ let overSaid = '';
 function over(paper: Omit<Paper, 'at'> | null, what: Does): void { const json = paper ? JSON.stringify(paper) : ''; if (paper) does.set(SHEET, what); else does.delete(SHEET); if (json === overSaid) return; overSaid = json; quietly(paper ? ask('native.paper', { paper: { at: SHEET, ...paper } }) : ask('native.none', { path: SHEET })); }
 /** Reading this page (reads.ts), where the app draws whatever's read. */
 let reads: ReturnType<typeof reading> | undefined, blind = false;
-const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }), said: (text, act) => tellApp(text, act) }, () => plain(at.peek().path), (text) => [...document.querySelectorAll('.i-toast span')].some((x) => x.textContent === text), unsay);
+const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: (path) => ask('native.none', { path }), said: (text, act) => tellApp(text, act), changed: () => rests() }, () => plain(at.peek().path), (text) => [...document.querySelectorAll('.i-toast span')].some((x) => x.textContent === text), unsay);
 /** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
 let held: string | undefined;
 /** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most. */
@@ -49,18 +51,20 @@ export const sendPic: SendPic = (key, src) => {
   })().catch(() => { pics.delete(key); });
 };
 /** One that's made already, as big as it's to be. */
-const sendMade = (key: string, jpeg: Blob): void => { if (pics.has(key)) return; pics.add(key); void jpeg.arrayBuffer().then((b) => ask('native.pic', { key, jpeg: base64(new Uint8Array(b)) })).catch(() => { pics.delete(key); }); };
+const sendMade = (key: string, make: () => Promise<Blob>): void => { if (pics.has(key)) return; pics.add(key); void make().then((jpeg) => jpeg.arrayBuffer()).then((b) => ask('native.pic', { key, jpeg: base64(new Uint8Array(b)) })).catch(() => { pics.delete(key); }); };
 /** Something said in passing, with a way to undo it: over the app's own page, where this one's can't be seen. */
 let undo: (() => unknown) | undefined;
 export function tellApp(text: string, act?: { label: string; does: () => unknown }): void { undo = act?.does; const a: Act | undefined = act && { id: 'said:undo', label: act.label }; quietly(ask('native.said', { text: text.slice(0, 500), ...(a ? { act: a } : {}) })); }
 /** The app's own page covers this one just now. */
 export const covered = cover.on; under.is = cover.on;
+/** Nothing goes on moving under there, where it can't be seen, and it all goes on from where it was as this page shows (packages/ui/src/glass.css). On a TV it's this page that's looked at. */
+const rests = (): void => { const to = document.documentElement.dataset; underApp.value = cover.on() && !tv.peek().on; if (underApp.peek()) to.under = ''; else delete to.under; };
 /** A sheet or a question that's open here, or a passkey that's being asked for: the web page shows for as long as it is. The phone asks for a passkey itself,
  *  over whatever's there, but only of a page that shows, so it waits a moment for the app to have heard. */
 let watched = (): void => {};
 function watch(): void {
   let asking = 0, was = false; const look = () => { const is = !tv.peek().on && (asking > 0 || (reads ? blind : !!document.querySelector('dialog[open]'))); if (is === was) return; was = is; if (is && asking) over(null, {}); void cover.open(is); if (!is) reads?.soon(); }; watched = look;
-  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(look); look();
+  new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] }); /* (on the TV, the phone's only the ride's controls, and Astra's ride is a dialog) */ tv.subscribe(() => { look(); rests(); }); look();
   const c = navigator.credentials as unknown as Record<'get' | 'create', (o?: object) => Promise<Credential | null>> | undefined; if (!c) return;
   for (const k of ['get', 'create'] as const) { const go = c[k].bind(c); c[k] = async (o) => { asking++; look(); try { await Promise.race([cover.open(true), new Promise((ok) => setTimeout(ok, 300))]); return await go(o); } finally { asking--; look(); } }; }
 }
@@ -69,8 +73,10 @@ function watch(): void {
 export function pressed(path: string, id: string, value?: string): void { if (id === 'said:undo') { void undo?.(); undo = undefined; return; } if (path === WAY_IN) return void wayIn.peek()?.does[id]?.(value);
   // (what's read is read again first, unless it's typing: it's what's there now that's pressed)
   if (reads && (path === SHEET || path === held || !made(path))) { /* (one they've come back to is read afresh: what it had before was of what's gone) */ if (path !== SHEET && path !== held && !ready.has(path)) return early.wait(path, id, value); if (!/^(type|slide):/.test(id)) reads.now(); void does.get(path)?.[id]?.(value); /* (the app has put it away already, so if it's still open here it's to be shown again) */ if (path === SHEET && id === 'close') { overSaid = 'shut'; reads.soon(); } return; } if (path === plain(at.peek().path) && !ready.has(path)) return early.wait(path, id, value); void does.get(path)?.[id]?.(value); }
-// (Astra's own screens are left as they're left there, so that what's changed is kept)
-export const wentBack = (): void => { const x = held && document.querySelector<HTMLElement>(`${STUDIO}[open] .rr-close`); if (x) x.click(); else back(); };
+const behind = behindOf(), entry = () => history.state as { n?: number; from?: string } | null;
+/** `to`: the page the app shows for it already, where it knows. */
+// (Astra's own screens are left as they're left there, so that what's changed is kept; and a page of steps sees to its own)
+export const wentBack = (to?: string): void => { const x = held && document.querySelector<HTMLElement>(`${STUDIO}[open] .rr-close`); if (x) x.click(); else if (!heed.pop && behind.instead(to, entry())) go(to!, { replace: true }); else back(); };
 
 /** Which of NATIVE it is, and its `:id`. */
 export function fits(path: string): { way: (typeof NATIVE)[number]; id?: string } | null {
@@ -86,20 +92,20 @@ function One({ url, shows }: { url: string; shows: boolean }) {
 /** The places the menu goes to, and the week and the month round today, are made ready one at a time once the page has settled: each opens as it is at once, and is put right as it's got to. */
 const SOON = ['/week', '/people', '/fitness', '/library', '/month'];
 function Warm({ at }: { at: string }) {
-  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => set(n + 1), n < 0 ? 2500 : 4000); return () => clearTimeout(t); }, [n]);
+  const [n, set] = useState(-1), url = SOON[n]; useEffect(() => { if (n >= SOON.length) return; const t = setTimeout(() => { set(n + 1); /* (and then what Ask will need, for one that's asked from the orb) */ if (n + 1 === SOON.length && mind11()) void load.quietly(() => import('../screens/ask/mind/mind.ts')).then((m) => m.readyMind()).catch(() => {}); }, n < 0 ? 2500 : 4000); return () => clearTimeout(t); }, [n]);
   return url && url !== at ? <One key={url} url={url} shows={false} /> : null;
 }
 /** The way in, over whatever address it's at, for as long as it's here. An app that has no page for it only ever sees this one. */
 let inSaid: string | undefined;
 const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(paper) : ''; if (json === inSaid) return; inSaid = json; quietly(paper ? ask('native.paper', { paper }) : ask('native.none', { path: WAY_IN })); };
 /** Back only changes what's asked of the page that's here, as from one person in Settings to all of them. (The router keeps where they were: `Trail`.) */
-const backStays = (path: string): boolean => { const s = history.state as { n?: number; from?: string } | null; return !!s?.n && plain(s.from ?? '') === path; };
+const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
   const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && used, clear = worn.value && used, stays = backStays(path);
   const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
-  const reader = on && daily();
+  useEffect(() => { behind.at(path, entry()?.n ?? 0); }, [path]); const reader = on && daily();
   useEffect(() => { if (on && !made(path) && !daily()) none(path); cover.moved(); reads?.soon(); }, [path, on]);
   useEffect(() => {
     if (!reader) return; const here = () => plain(at.peek().path);

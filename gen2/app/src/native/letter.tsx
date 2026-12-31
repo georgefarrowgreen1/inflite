@@ -16,6 +16,7 @@ import { whole } from './here.ts';
 import { letterPaper } from './letter-paper.ts';
 import type { Does, Maker, MakerProps } from './made.ts';
 import type { Act } from './paper.ts';
+import { openOut } from './out.ts';
 import { Not, picOf, sheet, usePaper, useShellSaid } from './wires.tsx';
 
 const Letter: Maker = (p) => { const x = standing.value, its = x && x.id === p.id && !x.only && whole() && !Object.keys(p.query).length; return its ? <Open key={x.id} {...p} x={x} /> : <Not say={p.say} wait={false} />; };
@@ -38,7 +39,7 @@ function Open({ at, say, x }: MakerProps & { x: Standing }) {
     answers: [{ id: 'reply', label: 'Reply', glyph: 'reply' }, ...(x.many ? [{ id: 'all', label: 'Reply to all', glyph: 'people' }] : []), { id: 'forward', label: 'Forward', glyph: 'forward' }],
   });
   // (somewhere that isn't InFlite opens where the phone opens such things)
-  for (const [id, href] of Object.entries(out)) does[id] = () => { location.href = href; };
+  for (const [id, href] of Object.entries(out)) does[id] = () => { openOut(href); };
   usePaper(say, paper, does); return null;
 }
 export default Letter;

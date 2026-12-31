@@ -13,6 +13,9 @@ struct NativeScreen: View {
   /// Somebody’s signed in on this phone, as far as it knows before the page says.
   @State private var isKnown = Keychain().pass != nil
   @State private var isSlow = false
+  /// The web page is there and hasn’t said a word in all this time, so what’s kept of Today can’t be used: its own can.
+  @State private var isMute = false
+  @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var still
 
   init(web: Web, native: Native) {
@@ -23,9 +26,12 @@ struct NativeScreen: View {
   private var isTroubled: Bool { if case .trouble = web.state { return true } else { return false } }
   /// The way in, over all of it.
   private var wayIn: Paper? { native.isOn && !isTroubled ? native.wayIn : nil }
-  private var covers: Bool { native.isOn && !isTroubled && whole != native.path && (native.paper != nil || native.isComing) }
+  private var covers: Bool { native.isOn && !isTroubled && whole != native.path && !isMute && (native.paper != nil || native.isComing) }
   /// The web page is see-through, so the lake and its frost are behind it as they are behind the app’s own.
   private var isUnder: Bool { native.isOn && native.isClear && !isTroubled }
+  private enum Word { case said, away, awaited }
+  /// Whether the page has yet to speak, with somebody here to notice.
+  private var word: Word { web.state != .up || native.hasSpoken ? .said : phase == .active ? .awaited : .away }
   /// Just opened, and the page hasn’t said who’s here.
   private var opens: Bool {
     // (with nobody known here, that’s until it’s said where it is: it may be the way in, or a page of its own)
@@ -95,6 +101,12 @@ struct NativeScreen: View {
       let path = native.path
       try? await Task.sleep(nanoseconds: 6_000_000_000)
       if !Task.isCancelled, native.isComing, native.path == path { Stage.shared.whole = path }
+    }
+    .task(id: word) {
+      if word == .said, isMute { isMute = false }
+      guard word == .awaited, !isMute else { return }
+      try? await Task.sleep(nanoseconds: 12_000_000_000)
+      if !Task.isCancelled { isMute = true }
     }
     .task(id: web.state == .up) {
       guard web.state == .up else { return }

@@ -158,6 +158,18 @@ final class KitTests: XCTestCase {
     XCTAssertNil(shelf.read("day", as: [Int].self), "another shape")
   }
 
+  /// InFlite has the true copy, so none of it goes into a backup: said each time, as signing out takes the whole folder.
+  func testNothingKeptIsBackedUp() throws {
+    let vault = MemoryVault()
+    vault.keep(ada)
+    func isLeftOut() throws -> Bool? { try URL(fileURLWithPath: folder.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup }
+    shelf.keep(["a"], as: "day", account: "acc_ada", vault: vault)
+    XCTAssertEqual(try isLeftOut(), true)
+    shelf.clear()
+    shelf.stir()
+    XCTAssertEqual(try isLeftOut(), true)
+  }
+
   // MARK: - Calling
 
   private struct Thing: Codable, Equatable { let name: String }

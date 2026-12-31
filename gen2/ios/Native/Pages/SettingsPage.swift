@@ -9,7 +9,7 @@ struct SettingsPage: View {
   var body: some View {
     // (its name is in the bar, once who they are has gone up under it)
     PageScroll(paper, title: you == nil ? nil : "") {
-      if let you { AccountTop(row: you).padding(.top, -14).padding(.bottom, 12) }
+      if let you { AccountTop(row: you, page: paper.title).padding(.top, -14).padding(.bottom, 12) }
       ForEach(cards) { card in SettingsCardView(card: card) }
       PaperParts(paper: paper, parts: [])
     }
@@ -106,6 +106,8 @@ private struct SettingsRows: View {
 /// Who they are: their photo, their name and what they sign in as. Pressed, it’s the page about them.
 private struct AccountTop: View {
   let row: PaperRow
+  /// What the page is called, which is only read out: it’s the page’s heading, for whoever goes by those.
+  let page: String
   @Environment(Native.self) private var native
 
   var body: some View {
@@ -122,6 +124,9 @@ private struct AccountTop: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(Pressing(small: 0.985))
+    .accessibilityLabel([page, row.title, row.detail ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+    .accessibilityHint("Opens the page about you")
+    .accessibilityAddTraits(.isHeader)
     .grows(row.href, corner: 26)
     .frame(maxWidth: .infinity)
   }

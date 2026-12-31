@@ -1,11 +1,11 @@
 // The page's end of the iPhone app's bridge: what it sends is what the app's own tests take (ios/Fixtures/bridge.json), what it
 // does with what comes back, and that an ordinary browser never notices.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { CallFailed, HELLO, app, at, bridge, fresh, me, online, plug, settle, signIn, state } from './native-world.ts';
+import { CallFailed, HELLO, app, at, bridge, changes, fresh, me, online, plug, settle, signIn, state } from './native-world.ts';
 import { NewItem } from '@inflite/contract';
 import type { Asks, FromApp, Hello, ToSeal } from '../src/native.ts';
 // (after the world is in place)
-const { inApp } = await import('../src/parts/in-app.ts'), native = await import('../src/native.ts'), { apple, chooseApple, grounded, look, thinker } = await import('../src/screens/ask/engine.ts');
+const { inApp } = await import('../src/parts/in-app.ts'), { allowedIn } = await import('../src/parts/allowed.ts'), native = await import('../src/native.ts'), { apple, chooseApple, grounded, look, thinker } = await import('../src/screens/ask/engine.ts');
 
 interface Fixture { good: { say: string; message: Record<string, unknown> }[]; bad: { say: string; message: Record<string, unknown>; code: string }[]; hello: Hello; toSeal: ToSeal; events: FromApp[] }
 const F = JSON.parse(readFileSync(join(import.meta.dirname, '../../ios/Fixtures/bridge.json'), 'utf8')) as Fixture;
@@ -16,7 +16,7 @@ test('an ordinary browser: nothing’s listened for, nothing’s sent, and askin
   for (const w of [{}, { messageHandlers: {} }, { messageHandlers: { other: bridge } }, { messageHandlers: { inflite: {} } }]) { Object.assign(globalThis, { webkit: w }); assert.equal(inApp(), false); } await fresh();
 });
 test('every message is one the app takes, letter for letter, and every refusal is one of its words', async () => {
-  plug(); assert.ok(inApp()); const known = new Set(Object.keys({ hello: 0, 'token.set': 0, out: 0, 'health.ask': 0, 'health.on': 0, 'health.off': 0, 'health.now': 0, 'model.run': 0, 'model.stop': 0, 'mind.run': 0, 'mind.found': 0, 'mind.stop': 0, 'eye.take': 0, 'notices.ask': 0, 'notices.off': 0, 'shares.take': 0, 'shares.done': 0, 'connect.open': 0, look: 0, icon: 0, settings: 0, 'files.take': 0, 'files.read': 0, 'files.done': 0, 'ride.start': 0, 'ride.look': 0, 'ride.mark': 0, 'ride.rows': 0, 'ride.done': 0, 'ride.sensors': 0, 'native.at': 0, 'native.paper': 0, 'native.none': 0, 'native.pic': 0, 'native.said': 0, 'native.use': 0, 'pace': 0, 'make.pick': 0, 'trainer': 0, 'tv': 0, 'widgets.keep': 0, 'finds.keep': 0, 'acts.take': 0, 'acts.done': 0 } satisfies Record<keyof Asks, 0>)), said = new Set<string>();
+  plug(); assert.ok(inApp()); const known = new Set(Object.keys({ hello: 0, 'token.set': 0, out: 0, 'health.ask': 0, 'health.on': 0, 'health.off': 0, 'health.now': 0, 'model.run': 0, 'model.stop': 0, 'mind.run': 0, 'mind.found': 0, 'mind.stop': 0, 'mind.ready': 0, 'eye.take': 0, 'notices.ask': 0, 'notices.off': 0, 'shares.take': 0, 'shares.done': 0, 'connect.open': 0, look: 0, icon: 0, settings: 0, 'files.take': 0, 'files.read': 0, 'files.done': 0, 'ride.start': 0, 'ride.look': 0, 'ride.mark': 0, 'ride.rows': 0, 'ride.done': 0, 'ride.sensors': 0, 'native.at': 0, 'native.paper': 0, 'native.none': 0, 'native.pic': 0, 'native.said': 0, 'native.use': 0, 'pace': 0, 'make.pick': 0, 'trainer': 0, 'tv': 0, 'widgets.keep': 0, 'finds.keep': 0, 'acts.take': 0, 'acts.done': 0 } satisfies Record<keyof Asks, 0>)), said = new Set<string>();
   for (const g of F.good) { const { v, do: what, ...body } = g.message; said.add(what as string); assert.equal(v, 1); assert.ok(known.has(what as string), what as string); app.heard = []; await native.ask(what as 'hello', body as { account: string }); assert.deepEqual(app.heard, [g.message], g.say); } assert.deepEqual(said, known);
   for (const code of [...new Set(F.bad.map((b) => b.code)), 'refused', 'off', 'blocked', 'busy', 'stopped', 'failed']) { app.does.settings = () => { throw new Error(code); }; await assert.rejects(native.ask('settings', {}), { message: code }); const e = await native.plainly(native.ask('settings', {})).catch((x: unknown) => x as Error & { code: string }) as Error & { code: string }; assert.equal(e.code, 'cannot'); assert.match(e.message, /^[A-Z].{10,160}\.$/); assert.doesNotMatch(e.message, /—|bridge|error/i); }
   app.does.settings = () => { throw new Error('NSCocoaErrorDomain 4097'); }; await assert.rejects(native.ask('settings', {}), { message: 'failed' }); await fresh();
@@ -84,6 +84,17 @@ test('names go to the iPhone’s own search only where it has one, for whoever�
   at.answers['people.list'] = () => ({ people: [{ id: 'per_1', name: 'Tom', kind: 'person' }], shared: [] }); at.answers['items.list'] = () => ({ items: [], next: null }); at.answers['library.get'] = () => ({ items: [], next: null, pinned: [] });
   app.hello.pass = pass; await signIn(); await look2(); assert.equal(asks().length, 0, 'an older app isn’t asked'); assert.equal(of('people.list').length, 0);
   app.hello = { ...app.hello, can: { ...app.hello.can, finds: true } } as typeof app.hello; await look2(); assert.deepEqual(asks().map((m) => [m.account, m.finds]), [['acc_ada', [{ path: '/people/per_1', kind: 'person', title: 'Tom' }]]]); await look2(); assert.equal(asks().length, 1, 'not every time'); await fresh();
+});
+test('somebody who said no to the microphone, or to where they are, is sent to where they can say yes', () => {
+  const had = (globalThis as { webkit?: unknown }).webkit; delete (globalThis as { webkit?: unknown }).webkit; assert.equal(allowedIn(), 'your browser’s settings'); plug(); assert.equal(allowedIn(), 'Settings, under InFlite'); (globalThis as { webkit?: unknown }).webkit = had;
+});
+test('what’s been removed isn’t to be found any more: they’re given again once it has gone from InFlite, once for several, and not for what’s only changed', async () => {
+  const asks = () => app.asked('finds.keep').map((m) => (m.finds as { title: string }[]).map((f) => f.title)), people = [{ id: 'per_1', name: 'Tom' }, { id: 'per_2', name: 'Priya' }, { id: 'per_3', name: 'Sam' }], some = async () => { for (let i = 0; i < 6; i++) await settle(); }; native.FINDS_AFTER.ms = 0;
+  at.answers['people.list'] = () => ({ people: [...people], shared: [] }); at.answers['items.list'] = () => ({ items: [], next: null }); at.answers['library.get'] = () => ({ items: [], next: null, pinned: [] });
+  app.hello = { ...app.hello, pass: { account: 'acc_ada', id: 'tok_9', expires: inDays(300) }, can: { ...app.hello.can, finds: true } } as typeof app.hello; await signIn(); app.says({ t: 'state', hello: app.hello as unknown as Hello }); await some(); assert.deepEqual(asks(), [['Tom', 'Priya', 'Sam']]);
+  changes.value = new Map([['per_3', { item: { id: 'per_3' } }]]); changes.value = new Map(); await some(); assert.equal(asks().length, 1, 'a change isn’t a removal');
+  changes.value = new Map([['per_1', { item: null }], ['per_2', { item: null }]]); await some(); assert.equal(asks().length, 1, 'InFlite hasn’t heard yet, so it would only be the same again');
+  people.splice(0, 1); changes.value = new Map([['per_2', { item: null }]]); people.splice(0, 1); changes.value = new Map(); await some(); assert.deepEqual(asks().slice(1), [['Sam']]); await fresh();
 });
 test('Health: the phone’s question, then a yes that it’s them, then a key only the app keeps; and what fails leaves nothing half done', async () => {
   await signIn({ fresh: false }); at.order = []; await native.healthOn(false); assert.deepEqual(at.order.filter((x) => !['hello', 'look'].includes(x)), ['health.ask', 'token.make', 'token.make', 'token.set', 'connections.start', 'health.on']); assert.equal(at.confirmed, 1); assert.equal(native.hello.value!.health, 'on'); assert.doesNotMatch(JSON.stringify([[...at.kept], native.hello.value]), /ifk_/);

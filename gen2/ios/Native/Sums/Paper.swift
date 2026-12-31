@@ -274,6 +274,8 @@ struct ArcPart: Codable, Equatable {
     var tick: Flag?
   }
   var items: [Bead]
+  /// The hour it is where their diary is, when there’s no weather to say it with.
+  var now: Double?
 }
 /// A few places, each with the one thing worth knowing about it.
 struct TilesPart: Codable, Equatable {
@@ -351,6 +353,8 @@ struct InputPart: Codable, Equatable {
   var holds: String?
   var fill: String?
   var keys: String?
+  /// A key, typed as it’s written: capitals, and nothing put right or learned.
+  var plain: Bool?
   var most: Int?
   var min: String?
   var max: String?
@@ -412,6 +416,8 @@ struct GoingPart: Codable, Equatable {
 struct CodePart: Codable, Equatable {
   var label: String
   var text: String
+  /// It opens something, so it’s only copied for this iPhone and a few minutes.
+  var brief: Bool?
   var hint: String?
   var acts: [Act]?
 }

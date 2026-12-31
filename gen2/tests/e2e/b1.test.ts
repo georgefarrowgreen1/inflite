@@ -86,6 +86,7 @@ test('another device is let in by its code, then the one the phone shows, and ty
 });
 test('back in with a recovery key, on a new device', { timeout: 60_000 }, async () => {
   await p.waitForFunction(() => hands.data.state.value !== 'opening'); const code = await p.evaluate(async () => { const r = await hands.session.newRecovery(); await r.save(); return r.code; }), d = await fresh('/signin'), q = d.page; await q.getByRole('link', { name: 'I can’t get in' }).click(); await title(q, 'Get back in'); await fine(q, 'recover'); await press(q, /^A recovery key/);
+  assert.deepEqual(await q.getByLabel('Recovery key').evaluate((e) => ['autocorrect', 'autocapitalize', 'spellcheck', 'inputmode', 'autocomplete'].map((n) => e.getAttribute(n))), ['off', 'characters', 'false', 'email', 'off'], 'nothing puts it right as it’s typed');
   await q.getByLabel('Recovery key').fill('ABCD-ABCD'); await press(q, 'Get back in'); await q.locator('[aria-invalid=true]').waitFor(); await fine(q, 'recover-key-wrong'); await q.getByLabel('Recovery key').fill(code.toLowerCase()); await press(q, 'Get back in'); await title(q, 'You’re back in'); await fine(q, 'recover-in'); assert.equal(await q.evaluate(() => hands.session.keyState.value), 'open');
   assert.equal(await q.evaluate(async (id) => (await hands.session.openSealed((await hands.data.call('items.get', { params: { id } })).item)).title, c.ids.sealed), 'Present ideas', 'with what was sealed');
 });

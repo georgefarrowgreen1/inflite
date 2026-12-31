@@ -57,6 +57,14 @@ final class WebRulesTests: XCTestCase {
     XCTAssertEqual(way("blob:https://inflite.ai/1"), .refuse)
   }
 
+  func testAFileThatIsOnItsWayIsNotFetchedAgain() {
+    let file = URL(string: "https://inflite.ai/v2/files/itm_1"), other = URL(string: "https://inflite.ai/v2/files/itm_2")
+    XCTAssertTrue(WebRules.isSameFile(file, file))
+    XCTAssertFalse(WebRules.isSameFile(file, other))
+    XCTAssertFalse(WebRules.isSameFile(nil, nil))
+    for made in ["blob:https://inflite.ai/1", "data:text/plain,hello"] { XCTAssertFalse(WebRules.isSameFile(URL(string: made), URL(string: made)), made) }
+  }
+
   func testOtherApps() {
     for url in ["mailto:ada@home.example", "tel:01632960000", "sms:01632960000", "maps:?q=Leeds"] {
       XCTAssertEqual(way(url, .main, tapped: true), .outside, url)

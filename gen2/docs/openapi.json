@@ -9280,6 +9280,11 @@
           "journal": {
            "type": "string",
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
           }
          },
          "required": [
@@ -14947,6 +14952,13 @@
            "type": "string",
            "minLength": 1,
            "maxLength": 64
+          },
+          "temp": {
+           "type": "string",
+           "enum": [
+            "c",
+            "f"
+           ]
           },
           "say": {
            "type": "string"
@@ -59692,6 +59704,13 @@
           "type": "string",
           "maxLength": 300
          },
+         "temp": {
+          "type": "string",
+          "enum": [
+           "c",
+           "f"
+          ]
+         },
          "day": {
           "type": "object",
           "properties": {
@@ -59985,6 +60004,9 @@
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
+     },
+     "repeats": {
+      "type": "boolean"
      },
      "actions": {
       "default": [],

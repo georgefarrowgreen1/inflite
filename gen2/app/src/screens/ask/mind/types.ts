@@ -48,10 +48,10 @@ export interface Turned { asked: string; said: string; change?: string; /** what
 export interface Brain {
   /** `large`: the 20-billion one. `room`: how many tokens it has for everything */ size: 'large' | 'small'; room: number; name: string;
   /** Runs it once, with its look-ups. With a `shape` it answers in those fields, as JSON in `json`; `live` hears that as it's written. Null when it couldn't. */
-  run(o: Run): Promise<{ text: string; json?: unknown; /** there wasn't room for all of what they said */ cut?: true } | null>;
+  run(o: Run): Promise<{ text: string; json?: unknown; /** there wasn't room for all of what they said */ cut?: true; /** the app still has the conversation, to be gone on with, and this many tokens are in it */ held?: number } | null>;
 }
 export interface Run {
-  instructions: string; text: string; looks?: readonly Look[]; ctx?: Ctx; shape?: readonly Field[]; pic?: string; /** more freely, for writing something new */ loose?: true; /** tokens it may write */ most?: number; signal: AbortSignal;
+  instructions: string; text: string; looks?: readonly Look[]; ctx?: Ctx; shape?: readonly Field[]; pic?: string; /** more freely, for writing something new */ loose?: true; /** tokens it may write */ most?: number; signal: AbortSignal; /** the conversation this is of, for the app to keep. `more`: it goes on with one, saying only this, where the app has it still; `text` is what's said where it hasn't */ talk?: { id: string; more?: { text: string; used: number } };
   live?: (sofar: string) => void; /** told as each look-up starts and ends */ looking?: (l: Look, a: Args, f?: Found) => void;
 }
 /** What it says, all of it its own words. */

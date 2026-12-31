@@ -22,11 +22,11 @@ import Foundation
   }
   static func forget() { line.async { if let file { try? FileManager.default.removeItem(at: file) } } }
 
-  /// As the app opens, before anything’s drawn.
+  /// As the app opens, before anything’s drawn, and again as it comes to the front: iOS may have started it by itself with the phone locked, when this can’t be read.
   static func open() {
-    guard Gallery.paper == nil, let file, let account = Keychain().pass?.account, let data = try? Data(contentsOf: file), let kept = try? JSONDecoder().decode(KeptPage.self, from: data) else { return }
+    guard Gallery.paper == nil, !Native.shared.hasSpoken, Native.shared.whose == nil, let file, let account = Keychain().pass?.account, let data = try? Data(contentsOf: file), let kept = try? JSONDecoder().decode(KeptPage.self, from: data) else { return }
     guard kept.isGood(for: account, now: Date()), let paper = try? JSONDecoder().decode(Paper.self, from: kept.paper), paper.at == "/" else { return forget() }
-    Native.shared.open(on: paper, whose: account)
+    Native.shared.open(on: paper, whose: account, said: kept.at)
   }
 }
 

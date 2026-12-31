@@ -6,6 +6,7 @@ import { answer, useRoute } from '../../data.ts';
 import { plain, said, shortName, type Draft, type Letter } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
 import { askedFree, clash, type Asked } from '../../parts/spot.ts';
+import { allDayIn, isPlan } from '../../parts/today.ts';
 import { addDays, cap, dayAt, dayShort, timeAt } from '../../parts/words.ts';
 import { freeTimes, type Plan } from './plan.tsx';
 
@@ -26,8 +27,8 @@ export function useFree(of: Letter | null, begin: (over: Partial<Draft>) => void
   const { now, zone, today } = useNow(), asks = useMemo((): Asked | null => { if (!of) return null; const x = askedFree(said(of.text).words, { now: Date.parse(of.at), zone, today: dayAt(zone, of.at) }); return !x || (x.kind === 'free' ? x.starts ? Date.parse(x.starts) <= now : x.day < today : x.to <= today) ? null : x; }, [of?.id, zone, today]), [day, setDay] = useState<string>(), [busy, setBusy] = useState(false), name = of ? shortName(of.from) : '';
   const on = asks?.kind === 'free' ? `${dayShort(asks.day, today)}` : '', when = asks?.kind === 'free' ? `${/^to/.test(on) ? '' : 'on '}${on}${asks.time ? ` at ${asks.time}` : ''}` : '', [free, setFree] = useState(true);
   useEffect(() => { setDay(undefined); if (asks?.kind !== 'free') return; let live = true; void answer('day.get', { query: { from: asks.day, to: addDays(asks.day, 1) } }).then(({ data }) => {
-    if (!live) return; const things = data.days[0]?.moments.filter((m) => m.slot === 'timed' && m.at).map((m) => ({ title: plain(m.title) || 'something', starts: m.at!, ends: m.until })) ?? [], hit = asks.starts ? clash(asks.starts, 60, things) : null, first = things[0];
-    setFree(!hit); setDay(asks.starts ? hit ? `You have ${hit} ${when.replace(/ at .*$/, '')} at ${timeAt(zone, things.find((t) => t.title === hit)!.starts)}.` : `You’re free ${when}.` : !first ? `You’ve nothing ${when}.` : `You have ${first.title} at ${timeAt(zone, first.starts)} ${when}${things.length > 1 ? `, and ${things.length - 1} more` : ''}.`);
+    if (!live) return; const its = data.days[0]?.moments ?? [], things = its.filter((m) => m.slot === 'timed' && m.at && isPlan(m)).map((m) => ({ title: plain(m.title) || 'something', starts: m.at!, ends: m.until })), all = allDayIn(its), away = all && plain(all.title), then = when.replace(/ at .*$/, ''), hit = asks.starts ? clash(asks.starts, 60, things) : null, first = things[0];
+    setFree(!hit); setDay(asks.starts ? hit ? `You have ${hit} ${then} at ${timeAt(zone, things.find((t) => t.title === hit)!.starts)}.` : away ? `You have ${away} ${then}.` : `You’re free ${when}.` : !first ? away ? `You have ${away} ${then}.` : `You’ve nothing ${when}.` : `You have ${first.title} at ${timeAt(zone, first.starts)} ${when}${things.length > 1 ? `, and ${things.length - 1} more` : ''}.`);
   }, () => {}); return () => { live = false; }; }, [asks]);
   if (!asks) return null;
   if (asks.kind === 'when') return { says: `${name} asks when you’re free${/^on /.test(asks.name) ? ` ${asks.name}` : `, ${asks.name}`}.`, acts: [{ id: 'times', label: busy ? 'Looking' : 'Offer times you’re free', off: busy, does: () => { setBusy(true); void freeTimes(asks.doing, asks.from < today ? today : asks.from, asks.to, zone, now).then((times) => { if (times.length < 2) return say(`You haven’t two times free ${asks.name}.`); begin({ ...asPage(`Hi ${name},\n\nHere are some times I’m free. Pick whichever suits you.`), plan: { title: asks.doing.title, zone, ask: true, times } satisfies Plan }); }, () => say('Your free times can’t be looked up just now.')).finally(() => setBusy(false)); } }] };

@@ -239,20 +239,21 @@ private struct TodayParts {
   let warmths: [(at: Double, temp: String)]
 
   init(_ paper: Paper) {
-    var left = paper.parts[...], words: [Part] = [], beads: [ArcPart.Bead] = [], after: PaperRow?
+    var left = paper.parts[...], words: [Part] = [], beads: [ArcPart.Bead] = [], after: PaperRow?, said: Double?
     while let part = left.first, case .say = part.what {
       words.append(part)
       left.removeFirst()
     }
     if let part = left.first, case .arc(let arc) = part.what {
       beads = arc.items
+      said = arc.now
       left.removeFirst()
     }
     if let part = left.first, part.id == "after", !beads.isEmpty, case .list(let list) = part.what {
       after = list.rows.first
       left.removeFirst()
     }
-    let isToday = paper.at == "/", now = paper.scene?.now.at ?? (isToday ? Self.clockNow : 12)
+    let isToday = paper.at == "/", now = paper.scene?.now.at ?? (isToday ? said ?? Self.clockNow : 12)
     let wheel = ArcSums.wheel(beads.map(\.at), now: isToday ? now : nil, after: after != nil)
     self.words = words
     self.beads = beads
@@ -267,7 +268,7 @@ private struct TodayParts {
     }
   }
 
-  /// With no weather there’s no hour in the page either, so the sun’s where the phone’s own clock has it.
+  /// With no weather, and a page from before it said the hour by itself, the sun’s where the phone’s own clock has it.
   private static var clockNow: Double {
     let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
     return Double(now.hour ?? 12) + Double(now.minute ?? 0) / 60

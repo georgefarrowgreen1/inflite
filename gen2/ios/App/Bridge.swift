@@ -47,12 +47,12 @@ import WidgetKit
     return await mine.value
   }
 
-  /// The page was loaded again or ended: nobody’s waiting for what it asked.
+  /// The page was loaded again or ended: nobody’s waiting for what it asked. (Somebody may be talking to the orb: what they say needs nothing of
+  /// the page until it’s said, and waits for the next one.)
   func pageGone() {
     AppleModel.shared.stop()
     PagePicker.shared.stop()
     Mind.shared.stop()
-    Hearing.shared.cancel()
     Eye.shared.close()
     Trainer.shared.pageGone()
     TVScreen.shared.comeBack()
@@ -120,6 +120,10 @@ import WidgetKit
     case .mindStop(let id):
       Mind.shared.stop(id: id)
       return NSNull()
+    case .mindReady(let usual):
+      _ = try someone()
+      Mind.shared.readied(usual)
+      return NSNull()
     case .eyeTake(let from):
       _ = try someone()
       guard let taken = try await Eye.shared.take(from: from) else { return NSNull() }
@@ -164,6 +168,7 @@ import WidgetKit
 
     case .nativeAt(let path, let clear, let stays):
       Native.shared.at(path, clear: clear, stays: stays)
+      AppNotices.shared.seen(path)
       if who != nil, path == "/ask" || path.hasPrefix("/ask/") {
         Mind.shared.ready()
         Hearing.shared.ready()
@@ -261,7 +266,7 @@ import WidgetKit
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,
-      native: Native.shared.isOn ? "on" : "off", training: await hasTraining() ? true : nil)
+      native: Native.shared.isOn ? "on" : "off", training: await hasTraining() ? true : nil, refused: Sharing.refused() > 0 ? Sharing.refused() : nil)
   }
 
   /// Whether they’ve put a widget of their training on this phone. Without one the page isn’t asked for any.

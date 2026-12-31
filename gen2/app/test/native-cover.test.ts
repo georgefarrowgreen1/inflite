@@ -1,5 +1,5 @@
 // What the app has been handed and when it's told to show the web's page instead (../src/native/cover.ts), with an app that only writes down what it's told.
-import assert from 'node:assert/strict'; import { test } from 'node:test';
+import assert from 'node:assert/strict'; import { test } from 'node:test'; import { globSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
 import type { Paper } from '../src/native/paper.ts'; import { MOST } from '../src/native/paper.ts';
 const { coverOf } = await import('../src/native/cover.ts');
 
@@ -34,4 +34,16 @@ test('Said as a sheet shut, it’s said again over the page that comes back, unl
 test('half an emoji, where words were cut short, is left out of what the app’s given, and whole ones stay', async () => {
   const given: string[] = [], c = coverOf({ paper: async (p) => { given.push(p.title); }, none: async () => {}, said: () => {} }, () => '/', () => false, () => {});
   c.put('/', { title: 'See you 🚲\ud83d', look: 'plain', parts: [] }); c.put('/', { title: 'Plain \\ud83d', look: 'plain', parts: [] }); await Promise.resolve(); assert.deepEqual(given, ['See you 🚲', 'Plain \\ud83d']);
+});
+test('it’s told each time the app’s page may have come over this one, or gone from over it, so that what’s under rests only while it’s covered', async () => {
+  let here = '/money', refuse = false; const heard: boolean[] = [], c = coverOf({ paper: async () => { if (refuse) throw new Error('wrong'); }, none: async () => {}, said: () => {}, changed: () => { heard.push(c.on()); } }, () => here, () => false, () => {}), took = () => heard.splice(0).at(-1);
+  c.put('/money', page('Money')); assert.equal(took(), true); await c.open(true); assert.equal(took(), false, 'a sheet of this page’s shows'); await c.open(false); assert.equal(took(), true); c.put('/money', null); assert.equal(took(), false); c.put('/money', page('Money')); took();
+  here = '/mail'; c.moved(); assert.equal(took(), false); here = '/money'; c.moved(); assert.equal(took(), true); refuse = true; c.put('/money', page('Money, later')); assert.equal(took(), true); await new Promise((r) => setTimeout(r, 1)); assert.equal(took(), false, 'the app wouldn’t have it'); refuse = false; c.put('/money', page('Money')); took();
+  c.clear(); assert.equal(took(), false, 'signed out');
+});
+test('whatever would move for ever rests under the app’s page, and nothing that comes to an end is stopped', () => {
+  const at = join(import.meta.dirname, '../../packages/ui/src'), bare = (f: string) => readFileSync(join(at, f), 'utf8').replace(/\/\*[^]*?\*\//g, ''), rests = /([^{}]*)\{ animation-play-state: paused; \}/.exec(bare('glass.css'))![1]!;
+  const endless = globSync('**/*.css', { cwd: at }).flatMap((f) => [...bare(f).matchAll(/([^{}]*)\{[^{}]*animation:[^;}]*\binfinite\b[^{}]*\}/g)].flatMap((m) => m[1]!.split(',').map((s) => s.trim().replace(/\[[^\]]*\]/g, '')))); assert.ok(endless.length > 8);
+  for (const s of endless) assert.ok(rests.includes(s), `${s} goes on moving where nobody can see it`);
+  assert.match(rests, /^\s*:root\[data-in="glass"\]\[data-under\] :is/); assert.equal(rests.split(':root').length, rests.split('[data-under]').length);
 });
