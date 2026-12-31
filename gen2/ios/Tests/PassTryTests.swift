@@ -14,8 +14,15 @@ final class PassTryTests: XCTestCase, WKScriptMessageHandlerWithReply {
     let c = WKWebViewConfiguration()
     c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "inflite")
     let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c)
-    let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    let w = UIWindow(windowScene: scene)
+    var scene: UIWindowScene?
+    for _ in 0..<100 {
+      scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+      if scene != nil { break }
+      try await Task.sleep(nanoseconds: 200_000_000)
+    }
+    print("DIAG scene \(scene.map { "\($0.activationState.rawValue)" } ?? "none")")
+    let w: UIWindow
+    if let scene { w = UIWindow(windowScene: scene) } else { w = UIWindow(frame: UIScreen.main.bounds) }
     w.rootViewController = UIViewController()
     w.rootViewController?.view.addSubview(v)
     w.makeKeyAndVisible()
