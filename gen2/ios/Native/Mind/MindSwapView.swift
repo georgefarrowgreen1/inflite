@@ -83,7 +83,7 @@ private struct MindSwapSide: View {
           .font(.system(size: disc * 0.42, weight: .medium))
           .foregroundStyle(isOn ? MindInks.dark : Color.white)
           .frame(width: disc, height: disc)
-          .background(isOn ? AnyShapeStyle(MindInks.sun) : AnyShapeStyle(Color.white.opacity(0.26)), in: Circle())
+          .background { if isOn { Circle().fill().mindGilt() } else { Circle().fill(Color.white.opacity(0.26)) } }
           .padding(.bottom, 11)
         Text(side.title).font(.system(.title3, weight: .bold)).foregroundStyle(Color.white)
         if let detail = side.detail, !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(Color.white.opacity(0.85)) }

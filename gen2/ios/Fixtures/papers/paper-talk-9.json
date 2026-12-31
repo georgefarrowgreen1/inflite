@@ -1,0 +1,128 @@
+{
+ "at": "/ask",
+ "title": "I can’t find it",
+ "says": "I looked in Mail, your notes and your diary.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 20.6,
+   "cloud": 0.3,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 8,
+   "temp": 8
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "What’s the door code for Jo’s cottage?",
+   "title": "I can’t find it",
+   "says": "I looked in Mail, your notes and your diary.",
+   "blocks": [
+    {
+     "id": "near",
+     "b": "words",
+     "text": "The nearest I have"
+    },
+    {
+     "id": "jo",
+     "b": "source",
+     "who": "Jo Reyes",
+     "face": {
+      "id": "per_jo",
+      "name": "Jo Reyes"
+     },
+     "when": "12 April",
+     "href": "/mail/thr_jo",
+     "lines": [
+      {
+       "text": "“The cottage is the last one on the harbour, in Whitby.”",
+       "lit": true
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "words": "Ask Jo",
+    "press": "say:0",
+    "field": "say",
+    "line": {
+     "words": "Or say what you remember",
+     "less": [
+      "Say more"
+     ],
+     "about": "Jo’s cottage"
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "say:0",
+       "label": "Ask Jo"
+      },
+      {
+       "id": "eye:photos",
+       "label": "I’ve got a photo"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

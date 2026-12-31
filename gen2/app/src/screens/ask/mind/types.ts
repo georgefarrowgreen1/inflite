@@ -6,6 +6,7 @@ import type { Answer, Ask, CallFailed } from '@inflite/client';
 import type { Block, Find, MindPicture } from '../../../native/parts-mind.ts';
 import type { Reads } from '../reads.ts';
 import type { Records, Step } from '../records.ts';
+import type { After, Sort } from './talk-types.ts';
 
 /** One thing asked for, of a look-up or of an answer. `may`: it can be left out. */
 export type Field = { name: string; about: string; may?: true } & (
@@ -24,7 +25,7 @@ export interface Found {
 export interface Change {
   /** what's done, as Ask's plans are: each can be undone */ steps: Step[]; /** or what only a route of its own does (time away, a plan begun). It gives back a way to undo it */ acts?: { say: string; go(): Promise<{ undo?: () => Promise<unknown> }> }[];
   /** what's on the page while it waits */ picture?: MindPicture; blocks: Block[]; /** on the button that keeps it, if the model has no better: "Keep it" */ keep: string;
-  /** the day it's about */ day?: string; /** what's worth knowing before saying yes */ notes?: string[]; /** its asked-for parts, so that what's said next can change it */ parts?: unknown[]; /** somewhere to go once it's done */ go?: string; /** the things it's about, as they were when it was put forward (./step-from.ts) */ from?: Item[];
+  /** the day it's about */ day?: string; /** what's worth knowing before saying yes */ notes?: string[]; /** its asked-for parts, so that what's said next can change it */ parts?: unknown[]; /** somewhere to go once it's done */ go?: string; /** the things it's about, as they were when it was put forward (./step-from.ts) */ from?: Item[]; /** what they'd said that it goes against and was let, as it's what they asked for: which things they said that in (./talk-limits.ts, `letBy`) */ let?: string[];
 }
 export interface Look {
   /** a short snake_case verb and noun: `read_day` */ name: string; /** what it's for and when to use it, in a sentence or two. The model reads this */ about: string; takes: readonly Field[];
@@ -64,9 +65,17 @@ export type MindState = 'idle' | 'look' | 'made' | 'busy' | 'done' | 'wrong';
 export interface Did { what: string; undo(): Promise<unknown>; to?: string }
 /** What's done of one that couldn't all be: `went`, the acts that have gone to somebody and can't come back, and `told`, who they were; `left`, what else wouldn't go back, `steps` among it when that's the plan. */
 export interface Partly { went: string[]; told: string[]; left: Did[]; plan?: string }
+/** What a page put forward that isn't waiting any more, for if they'd have it after all: ./talk-back.ts. */
+export interface Once { change: Change; reply?: Reply; picture?: MindPicture; day?: string }
 /** One thing asked, and all that's come of it. */
 export interface Minded {
   id: string; asked: string; on: string; at: number; state: MindState; /** "Looking at Saturday" */ busy?: string; finds: Find[]; reply?: Reply; picture?: MindPicture; change?: Change; /** Ask's plan for the change, in InFlite */ plan?: string; wrong?: string; undo?: () => Promise<unknown>; /** a picture that went with it */ pic?: string;
   /** the day it's about, for the page's own light and weather */ day?: string; /** InFlite's offering this itself, and wasn't asked */ first?: true;
   /** what it was answered from, the lines most use to whatever's asked next */ facts?: string[]; /** what of it is done already, from a time it couldn't all be: it isn't done twice */ part?: Partly; /** they've been told that something a message speaks of has moved since */ told?: true; /** whose it is: nobody else who signs in here sees it */ account?: string;
+  /* (what makes several of these one talk: ./talk-types.ts) */
+  /** the page they were on when they said it, by its id, and what saying it does to that */ of?: string; sort?: Sort;
+  /** the words on the gold button as they pressed it, which count as something they said */ pressed?: string; /** what the page says once it's kept, by ./talk-after.ts: what it answered is still `reply` */ after?: After;
+  /** what was to go to somebody and hasn't: they pressed Stop inside the ten seconds, or InFlite was shut in them. What else there was has been done */ unsent?: { to: string; why: 'stopped' | 'shut' };
+  /** what it put forward, once something said since has taken its place or it's been put back */ once?: Once;
+  /** it was stopped before there was an answer, and only its words are left: they're no page, and what they rule out still holds */ heard?: true;
 }

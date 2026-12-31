@@ -52,9 +52,17 @@ export interface Pill {
   /** what it's doing, or something they might say next, which pressing says */ words?: string; /** `words` is to be pressed: its id */ press?: string; busy?: true;
   /** the gold one, and the one that puts it all back */ keep?: { id: string; label: string }; drop?: string;
   /** what's typed is told by this id. Without one there's nowhere to type */ field?: string;
+  /** (these three are only said to an app whose `can.talk` is there: ./here.ts, `talks`. Any other has the ones above, and today's foot) the one line that's at the foot of every page of Ask's */ line?: Saying; /** the one row over it. Left out: there's nothing there */ slot?: Slot; /** what they might say, two at the most, over the keyboard until the first letter */ next?: Act[];
 }
+/** What the line says, in InFlite's words and never the model's (./mind-line.ts). `less`: shorter ways of it, the longest first, for where it won't fit; the last of them is what it says at the largest sizes of text. `about`: what it names, for whoever hears it: “Ask, about Saturday”. */
+export interface Saying { words: string; less?: string[]; about?: string }
+/** What's over the line: one thing at a time, so there's never a gold one beside a quiet one, or two rows. `quiet`: one or two. `going`: it's been pressed, and can't be again. `stop`: what's pressed to stop it. `till`: when something goes to somebody, in ms, for the seconds to be counted down to. */
+export type Slot = { s: 'gold'; id: string; label: string; going?: true } | { s: 'quiet'; items: Act[] } | { s: 'doing'; words: string; stop?: string; till?: number };
+/** Everything said in this talk, from the second thing on. `title`: what the talk's about. `rows`: the oldest first, each with what they said, what came of it and, pressed, the way back to it. `on`: the page they're at. `kept`: it was, and `unsent`: it's a message that hasn't gone. `fresh`: begins something new. */
+export interface SaidSoFar { title: string; rows: { id: string; asked: string; title: string; mark?: 'kept' | 'unsent'; on?: true }[]; fresh: Act }
 export interface MindShown {
   state: 'ready' | 'look' | 'made' | 'done'; /** what they said, small, over the answer */ asked?: string; title?: string; says?: string; figure?: string;
   /** its words are still being written */ writing?: true; picture?: MindPicture; blocks: Block[]; pill: Pill; /** what they could ask, when nothing has been */ openers?: Act[]; /** it's offering this itself, and wasn't asked */ first?: true; /** the way back to it, once it's kept */ undo?: string;
+  /** (as the pill's `line`: only an app that knows of it is told) all that's been said, once there's more than one thing: the words over the title and a button at the top open it */ said?: SaidSoFar; /** (as that) something's being asked of what's been kept already, which is still what's on the page: nothing on it's to be kept again */ kept?: true;
 }
 export type MindParts = { k: 'mind' } & MindShown;

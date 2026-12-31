@@ -4,6 +4,10 @@ extension View {
   /// Liquid Glass, for what floats: clear, with the lake seen through it. A material before iOS 26, or solid for someone who asked for
   /// less transparency or more contrast. `live`: it’s pressed, so it gives and shines under the finger.
   func glass(_ corner: CGFloat = 26, live: Bool = false) -> some View { modifier(GlassBack(corner: corner, live: live)) }
+  /// The line at the foot of Ask’s pages: the lightest glass there is, with a bright top edge, so that it’s the first thing seen down there. Nothing else has this.
+  func lineGlass() -> some View { footGlass(.line) }
+  /// What floats at the foot. The menu’s glass becomes the line’s as Ask opens, and the orb’s goes into that: it’s one piece all along, so only what it’s like changes.
+  func footGlass(_ kind: FootGlass.Kind, live: Bool = false) -> some View { modifier(FootGlass(kind: kind, live: live)) }
   /// What a list sits on: calm and flat, never glass.
   func card(_ corner: CGFloat = 26) -> some View { modifier(CardBack(corner: corner)) }
   /// Pressed to open a page: the page opens out of this, and closes into it again. `href` is where it goes, and `corner` how round it is.
@@ -33,8 +37,10 @@ private struct GlassBack: ViewModifier {
 
   private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: corner, style: .continuous) }
   /// Only a breath of the evening, or of the day: what’s behind is always seen through it.
-  private var tint: Color { scheme == .dark ? Color(red: 0.08, green: 0.085, blue: 0.17).opacity(0.2) : Color.white.opacity(0.3) }
-  private var edge: LinearGradient {
+  private var tint: Color { Self.tint(scheme) }
+  private var edge: LinearGradient { Self.edge }
+  static func tint(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0.08, green: 0.085, blue: 0.17).opacity(0.2) : Color.white.opacity(0.3) }
+  static var edge: LinearGradient {
     LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.18), .white.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing)
   }
 
@@ -53,6 +59,59 @@ private struct GlassBack: ViewModifier {
         .background(tint, in: shape)
         .background(.ultraThinMaterial, in: shape)
         .overlay { shape.strokeBorder(edge, lineWidth: 0.8) }
+        .contentShape(shape)
+    }
+  }
+}
+
+/// The glass at the foot. What it’s on is never made again as it changes from one sort to another, so a finger that’s on the orb stays on it.
+struct FootGlass: ViewModifier {
+  enum Kind { case menu, line, none }
+  let kind: Kind
+  let live: Bool
+  @Environment(\.accessibilityReduceTransparency) private var solid
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.colorScheme) private var scheme
+
+  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Room.menu / 2, style: .continuous) }
+  private var isThere: Double { kind == .none ? 0 : 1 }
+  private var isLine: Double { kind == .line ? 1 : 0 }
+  private var isMenu: Double { kind == .menu ? 1 : 0 }
+
+  /// White over the glass, and the light along its top. The sums say how much there has to be (FootLine).
+  private var light: some View {
+    shape
+      .fill(LinearGradient(colors: [Color.white.opacity(FootLine.light.top), Color.white.opacity(FootLine.light.foot)], startPoint: .top, endPoint: .bottom))
+      .overlay { shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(FootLine.edge.top), Color.white.opacity(FootLine.edge.foot)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+      .opacity(isLine)
+      .allowsHitTesting(false)
+  }
+  @available(iOS 26, *) private var glass: Glass {
+    switch kind {
+    case .menu: .regular.tint(GlassBack.tint(scheme)).interactive(live)
+    // (what gives and shines under the finger isn’t for somewhere they write)
+    case .line: .regular
+    case .none: .identity
+    }
+  }
+
+  func body(content: Content) -> some View {
+    if solid || contrast == .increased {
+      content
+        .background { shape.fill(Look.surface).opacity(isThere) }
+        .overlay { shape.strokeBorder(Look.line, lineWidth: 1).opacity(isThere).allowsHitTesting(false) }
+        .contentShape(shape)
+    } else if #available(iOS 26, *) {
+      content
+        .background { light }
+        .glassEffect(glass, in: shape)
+        .contentShape(shape)
+    } else {
+      content
+        .background { light }
+        .background { shape.fill(GlassBack.tint(scheme)).opacity(isMenu) }
+        .background { shape.fill(.ultraThinMaterial).opacity(isThere) }
+        .overlay { shape.strokeBorder(GlassBack.edge, lineWidth: 0.8).opacity(isMenu).allowsHitTesting(false) }
         .contentShape(shape)
     }
   }

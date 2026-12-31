@@ -1,8 +1,8 @@
 // What Ask's mind came to, on the web's own page: the same as the app's own page of it says (native/mind.tsx), from the same place, in rows and words and without its pictures. It's under the app's
 // page, for when that can't be drawn or is in the way of something only this one can do. Only fetched in the app, where there's a mind (../ask.tsx).
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskTurn, Button, Card, Field, Figures, Glyph, Hidden, Label, Line, Message, Orb, Row, Rows, Say, Stack, Text } from '@inflite/ui';
-import { isBusy, press, useMinded } from '../../native/mind-does.ts'; import { mindPaper, type Press } from '../../native/mind-paper.ts'; import type { Block } from '../../native/parts-mind.ts';
+import { press, useMinded } from '../../native/mind-does.ts'; import { mindPaper, type Press } from '../../native/mind-paper.ts'; import type { Block, SaidSoFar, Slot } from '../../native/parts-mind.ts';
 
 /** Its own line breaks are part of what it says. */
 const Lines = ({ of }: { of: string }) => <Stack gap={1}>{of.split('\n').map((l, i) => <Text key={i}>{l || '\u00a0'}</Text>)}</Stack>;
@@ -19,12 +19,28 @@ function Shown({ of: b, does, run }: { of: Block; does: Record<string, Press>; r
     case 'chips': return <><AskPicks items={b.items.filter((x) => does[x.id]).map((x) => ({ label: x.label, as: x.id }))} onPick={run} />{b.items.some((x) => x.href) && <Line>{b.items.filter((x) => x.href).map((x) => <Button key={x.id} href={x.href}>{x.label}</Button>)}</Line>}</>; default: return null;
   }
 }
+/** How many seconds it is until something goes to somebody. It isn't read out as it counts: that it's going to be sent was. */
+function Counts({ till }: { till: number }) {
+  const left = () => Math.max(0, Math.ceil((till - Date.now()) / 1000)), [n, set] = useState(left); useEffect(() => { set(left()); const t = setInterval(() => set(left()), 250); return () => clearInterval(t); }, [till]); return <Text as="span" num tone="mut">in {n}</Text>;
+}
+/** The one row over the box, as it is over the line in the app: gold, one or two quiet ones, or what it's doing. */
+function Over({ slot, run }: { slot: Slot; run: (id: string) => void }) {
+  switch (slot.s) {
+    case 'gold': return <Line><Button kind="go" disabled={slot.going} onClick={() => run(slot.id)}>{slot.label}</Button></Line>;
+    case 'quiet': return <Line>{slot.items.map((a) => a.href ? <Button key={a.id} href={a.href}>{a.label}</Button> : <Button key={a.id} onClick={() => run(a.id)}>{a.label}</Button>)}</Line>;
+    case 'doing': return <AskThinks end={slot.stop && <>{slot.till !== undefined && <Counts till={slot.till} />}<Button onClick={() => run(slot.stop!)}>Stop</Button></>}>{slot.words}</AskThinks>;
+  }
+}
+/** Everything that's been said, each a press from its page. */
+const MARK = { kept: 'Kept', unsent: 'Not sent yet' };
+const SoFar = ({ said, run }: { said: SaidSoFar; run: (id: string) => void }) => <div><Label>{said.title}</Label><Rows>{said.rows.map((x) => <Row key={x.id} wrap on={x.on} title={x.asked} detail={x.title} end={x.mark && <Text as="span" size={2} tone="mut">{MARK[x.mark]}</Text>} onOpen={() => run(x.id)} />)}</Rows></div>;
 export default function Minded() {
-  const seen = useMinded(), { of } = seen, [text, write] = useState(''), { paper, does } = mindPaper({ ...seen, shell: [], about: { is: 'none' } }), m = (paper.parts[0] as Extract<(typeof paper.parts)[number], { k: 'mind' }>), { pill } = m, run = (id: string, value?: string) => { const p = does[id]; if (p) void press(p, of, value); }, send = () => { const t = text; write(''); run('say', t); };
-  // (read out once it's all there, and again when it's kept, put back or couldn't be: never word by word)
-  const now = of && !m.writing ? `${of.id} ${m.state} ${of.wrong ?? ''}` : '', heard = of && !m.writing && m.state !== 'look' ? [of.state === 'done' ? 'Done' : '', of.wrong ?? '', m.title ?? '', m.says ?? ''].filter(Boolean).join('. ') : '';
+  const seen = useMinded(), { of } = seen, [text, write] = useState(''), [all, open] = useState(false), { paper, does } = mindPaper({ ...seen, shell: [], about: { is: 'none' } }), m = (paper.parts[0] as Extract<(typeof paper.parts)[number], { k: 'mind' }>), { slot, line } = m.pill, { said } = m;
+  const run = (id: string, value?: string) => { const p = does[id]; if (p) void press(p, of, value); }, send = () => { const t = text; write(''); open(false); run('say', t); }, looks = m.state === 'look', gone = !!said && all;
+  // (read out once it's all there, and again when it's kept, put back or couldn't be: never word by word. While something they've said on it is thought about, the page is the one that was there)
+  const ready = of && !m.writing && !looks, page = looks ? of?.of ?? of?.id : of?.id, now = ready ? `${of.id} ${m.state} ${of.wrong ?? ''}` : '', heard = ready ? [m.state === 'done' && of.state === 'done' ? 'Done' : '', of.wrong ?? '', m.title ?? '', m.says ?? ''].filter(Boolean).join('. ') : '';
   return <AskRoom open={!of}>{!of ? <><AskHead><Orb size="large" /></AskHead>{m.blocks.map((b) => <Shown key={b.id} of={b} does={does} run={run} />)}{m.openers && <AskPicks items={m.openers.map((o) => ({ label: o.label, as: o.id }))} onPick={run} />}</>
-    : <Stack gap={4}>{m.asked && <Message mine>{m.asked}</Message>}{m.state !== 'look' && <AskTurn key={of.id} label="Answer" asked={!m.writing} now={now}><Stack gap={4}><AskSaid detail={m.says}>{m.title ?? ''}</AskSaid>{m.picture && <Text size={2} tone="mut">{m.picture.says}</Text>}{m.blocks.map((b) => <Shown key={b.id} of={b} does={does} run={run} />)}</Stack></AskTurn>}{m.state === 'look' && m.blocks.map((b) => <Shown key={b.id} of={b} does={does} run={run} />)}
-      {pill.busy ? <AskThinks end={pill.press && <Button onClick={() => run(pill.press!)}>Stop</Button>}>{pill.words}</AskThinks> : <Line>{pill.keep && <Button kind="go" onClick={() => run(pill.keep!.id)}>{pill.keep.label}</Button>}{pill.press && pill.words && <Button onClick={() => run(pill.press!)}>{pill.words}</Button>}{pill.drop && <Button kind="plain" onClick={() => run(pill.drop!)}>Leave it as it was</Button>}{m.undo && <Button onClick={() => run(m.undo!)}>Undo</Button>}<Button kind="plain" onClick={() => run('new')}><Glyph name="plus" /> Start afresh</Button></Line>}</Stack>}
-    {/* (the cursor's still in the box for whoever typed it, so it's said from here, which is there before there's anything to say) */}<Hidden live>{heard}</Hidden><AskBox><Say label="Ask" placeholder="Ask anything" value={text} onInput={write} onSend={send} busy={isBusy(of)} quiet={!text.trim()} /></AskBox></AskRoom>;
+    : <Stack gap={4}>{gone && <SoFar said={said} run={(id) => { open(false); run(id); }} />}{m.asked && <Message mine>{m.asked}</Message>}{m.title && <AskTurn key={page} label="Answer" asked={!m.writing} now={now}><Stack gap={4}><AskSaid detail={m.says}>{m.title}</AskSaid>{m.picture && <Text size={2} tone="mut">{m.picture.says}</Text>}{m.blocks.map((b) => <Shown key={b.id} of={b} does={does} run={run} />)}</Stack></AskTurn>}{!m.title && m.blocks.map((b) => <Shown key={b.id} of={b} does={does} run={run} />)}
+      <Line>{said && <Button kind="plain" aria-expanded={all} onClick={() => open(!all)}>Said so far</Button>}<Button kind="plain" onClick={() => { open(false); run('new'); }}><Glyph name="plus" /> Start something new</Button></Line></Stack>}
+    {/* (the cursor's still in the box for whoever typed it, so it's said from here, which is there before there's anything to say) */}<Hidden live>{heard}</Hidden><AskBox><Stack gap={3}>{slot && <Over slot={slot} run={run} />}<Say label="Ask" placeholder={line?.words ?? 'Ask anything'} value={text} onInput={write} onSend={send} quiet={!text.trim()} /></Stack></AskBox></AskRoom>;
 }

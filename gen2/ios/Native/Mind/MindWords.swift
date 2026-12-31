@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 private struct MindBreaks: LayoutValueKey { static let defaultValue = 0 }
@@ -144,8 +145,11 @@ struct MindHead: View {
   /// Nothing under it has been begun.
   private var isLast: Bool { mind.writing && MindSums.written(mind.blocks) == nil }
   private var title: String? { mind.title.flatMap { $0 == big || $0.isEmpty ? nil : $0 } }
+  @Environment(\.mindLooks) private var looks
 
-  var body: some View {
+  var body: some View { if looks == .before { whole } else { MindHeadline(mind: mind, isOver: isOver, big: big, title: title, isLast: isLast) } }
+
+  private var whole: some View {
     VStack(alignment: .leading, spacing: 6) {
       if let asked = mind.asked, !asked.isEmpty {
         Text(asked)
@@ -182,4 +186,118 @@ struct MindHead: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, Room.side)
   }
+}
+
+/// The same on a page with the line, where one answer changes into the next. Only the words over the title are theirs, so those come up into their place as something’s said; the title stays until there’s another, and then the one fades into the other.
+private struct MindHeadline: View {
+  let mind: MindPart
+  let isOver: Bool
+  let big: String?
+  let title: String?
+  let isLast: Bool
+  @State private var turns = Turns()
+  @ScaledMetric(relativeTo: .title) private var large: CGFloat = 32
+  @ScaledMetric(relativeTo: .largeTitle) private var figure: CGFloat = 59
+  @ScaledMetric(relativeTo: .body) private var body17: CGFloat = 17
+  @AccessibilityFocusState private var reads: Reads?
+  @Environment(\.pageShows) private var shows
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  private enum Reads: Hashable { case title, figure }
+  /// Which title it is, and which words under it: one that’s only written further is the same one. (Kept, and not watched)
+  private final class Turns {
+    private var over: (words: String, nth: Int) = ("", 0), under: (words: String, nth: Int) = ("", 0)
+    private static func next(_ had: inout (words: String, nth: Int), _ now: String) -> Int {
+      if MindSaidSums.isAnother(had.words, now) { had.nth += 1 }
+      had.words = now
+      return had.nth
+    }
+    func title(_ now: String) -> Int { Self.next(&over, now) }
+    func says(_ now: String) -> Int { Self.next(&under, now) }
+  }
+
+  private var rises: AnyTransition { still ? .opacity : .asymmetric(insertion: .offset(y: 24).combined(with: .opacity), removal: .opacity) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      // (each in a place of its own, so that what’s going is under what’s coming and doesn’t push it down)
+      if let asked = mind.asked, !asked.isEmpty {
+        ZStack(alignment: .topLeading) { MindAskedWords(mind: mind).id(asked).transition(rises) }.padding(.bottom, 7)
+      }
+      if let big { number(big) }
+      if let title {
+        ZStack(alignment: .topLeading) {
+          MindTitle(text: title, size: big == nil ? min(large, 58) : body17 + 3, tight: big == nil).id(turns.title(title)).transition(.opacity)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityFocused($reads, equals: .title)
+      }
+      if let says = mind.says, !says.isEmpty {
+        ZStack(alignment: .topLeading) {
+          MindWords(text: says, writing: isLast, font: .system(size: body17 + 0.5), line: 3).foregroundStyle(Color.white.opacity(0.94)).id(turns.says(says)).transition(.opacity)
+        }
+        .padding(.top, 6)
+        .transition(.opacity)
+      }
+    }
+    .foregroundStyle(Color.white)
+    .mindShade(isOver)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, Room.side)
+    .onChange(of: answered) { was, now in if shows, let now, now != was { read(now) } }
+  }
+
+  private func number(_ big: String) -> some View {
+    Text(big)
+      .font(.system(size: min(figure, 96), weight: .bold))
+      .tracking(-2)
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.4)
+      .contentTransition(.numericText())
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityFocused($reads, equals: .figure)
+      .transition(.opacity)
+  }
+
+  /// The whole of an answer, once it’s come, and nil until then: what whoever can’t see the page is taken to.
+  private var answered: String? {
+    guard !mind.writing, !mind.isKeeping, mind.state == .made || mind.state == .done, mind.missed == nil else { return nil }
+    return [mind.state.rawValue, mind.asked, mind.figure, mind.title, mind.says].compactMap { $0 }.joined(separator: "\n")
+  }
+  /// They’re taken to the title, which is read to them, and everything else is after it. Where they’re on it already nothing would be said of its having changed, so it’s said.
+  private func read(_ words: String) {
+    let to: Reads = title == nil ? .figure : .title
+    if reads == to {
+      AccessibilityNotification.Announcement([mind.figure, title, mind.says].compactMap { $0 }.joined(separator: ". ")).post()
+      return
+    }
+    Task { @MainActor in
+      // (once it’s been drawn: there’s nothing to go to before that)
+      try? await Task.sleep(nanoseconds: 450_000_000)
+      if shows { reads = to }
+    }
+  }
+}
+
+/// The title. One that’s a little too long for the line is made a little smaller, and only then does it take two.
+private struct MindTitle: View {
+  let text: String
+  let size: CGFloat
+  /// It’s large, and its letters closer.
+  let tight: Bool
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      words(1).lineLimit(1)
+      words(0.95).lineLimit(1)
+      words(0.9).lineLimit(1)
+      words(0.85).lineLimit(1)
+      words(1).fixedSize(horizontal: false, vertical: true)
+    }
+    .contentTransition(.opacity)
+  }
+  private func words(_ part: CGFloat) -> some View { Text(verbatim: text).font(.system(size: size * part, weight: .bold)).tracking(tight ? -0.9 * part : -0.2) }
 }

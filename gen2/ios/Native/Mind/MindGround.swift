@@ -5,14 +5,22 @@ struct MindGround: View {
   let ground: MindSums.Ground
   let picture: MindPicture?
   let isBright: Bool
+  /// It has the line at its foot, and the lake’s seen there behind that: it’s less dark (MindSaidSums.shade), as each row brings a little shade of its own.
+  var hasLine = false
   @Environment(Native.self) private var native
+
+  private var shade: [Gradient.Stop] {
+    hasLine
+      ? MindSaidSums.shade.map { Gradient.Stop(color: MindInks.shade.opacity($0.dark), location: CGFloat($0.at)) }
+      : [.init(color: .clear, location: 0.34), .init(color: MindInks.shade.opacity(0.62), location: 0.66), .init(color: MindInks.shade.opacity(0.9), location: 1)]
+  }
 
   var body: some View {
     ZStack {
       if ground == .lake {
         AskDusk(isBright: isBright).transition(.opacity)
         // (what’s written goes on down over the water, which is darker the further down it is, whatever the hour)
-        LinearGradient(stops: [.init(color: .clear, location: 0.34), .init(color: MindInks.shade.opacity(0.62), location: 0.66), .init(color: MindInks.shade.opacity(0.9), location: 1)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: shade, startPoint: .top, endPoint: .bottom)
           .padding(.horizontal, -400)
           .ignoresSafeArea()
           .transition(.opacity)

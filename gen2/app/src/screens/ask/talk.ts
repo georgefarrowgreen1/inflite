@@ -161,6 +161,8 @@ export async function undoOffer(turn: string): Promise<boolean> {
   if (o.here) { const back = o.steps.filter((s) => s.do === 'restore'); if (back.length) { const left = await binAgain(back); patch(turn, { wrong: left.join(' ') || undefined }); if (left.length) return false; } for (const c of [...o.changes ?? []].reverse()) ok = await items.undo(c) && ok; await binDrafts(o.id, o.steps.filter((s) => s.do === 'draft')); } else ok = !!await undoPlan(o.id, { quiet: true }); if (ok) patchOffer(turn, { state: 'undone' }); return ok;
 }
 /* ---- Ask's mind (./mind/mind.ts) ---- */
+/** Puts back a plan that was kept before InFlite was shut, when there's no more of it here than its name (./mind/talk-keep.ts). */
+export const undonePlan = async (plan: string): Promise<boolean> => !!await undoPlan(plan, { quiet: true });
 /** What it was asked, for what's kept on this device. What it answered comes from their records, so that never is. */
 export function noted(id: string, asked: string): void { if (!asked || talk.peek().turns.some((t) => t.id === id)) return; const t = talk.peek(); talk.value = { ...t, turns: [...t.turns, { id, asked, at: Date.now(), model: true, before: true }] }; void save(); }
 /** Whether InFlite did a plan that no answer came back about: it may have, and only the answer been lost. Null: that can't be asked just now either. */

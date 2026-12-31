@@ -15,6 +15,10 @@ private struct MindEdits<Read: View>: View {
   @FocusState private var isIn: Bool
   @Environment(Native.self) private var native
 
+  private var talk: MindTalk { MindTalk.shared }
+  /// There’s another place to write on this page, so which of them has the cursor is shown.
+  private var hasLine: Bool { native.papers["/ask"]?.mind?.hasLine == true }
+
   var body: some View {
     Group {
       if isOpen {
@@ -23,16 +27,29 @@ private struct MindEdits<Read: View>: View {
           .foregroundStyle(Ink.main)
           .tint(MindInks.sun)
           .focused($isIn)
+          // (it’s here they’re writing, and not in the line)
+          .padding(6)
+          .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(hasLine ? 0.08 : 0)) }
+          .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(hasLine ? 0.4 : 0), lineWidth: 1).allowsHitTesting(false) }
+          .padding(-6)
           .onAppear {
             typed = mine ?? text
             Task { @MainActor in isIn = true }
           }
       } else { read(mine ?? text) }
     }
-    .onChange(of: isIn) { was, now in if was && !now { done() } }
+    .onChange(of: isIn) { was, now in
+      // (the foot says “Done” for as long as the cursor’s here)
+      if now { talk.note = id } else if talk.note == id { talk.note = nil }
+      if was && !now { done() }
+    }
+    .onChange(of: talk.note) { was, now in if was == id, now == nil, isOpen { done() } }
     .onChange(of: isOpen) { was, now in if was && !now { done() } }
     .onChange(of: text) { _, _ in mine = nil }
-    .onDisappear { if isOpen { done() } }
+    .onDisappear {
+      if talk.note == id { talk.note = nil }
+      if isOpen { done() }
+    }
   }
 
   private func done() {
@@ -91,7 +108,7 @@ struct MindDraftView: View {
     .padding(.horizontal, 18)
     .padding(.top, 8)
     .padding(.bottom, 18)
-    .glass(26)
+    .mindBack(26)
     .padding(.horizontal, Room.side)
     .modifier(MindArrives(nth: 1))
   }

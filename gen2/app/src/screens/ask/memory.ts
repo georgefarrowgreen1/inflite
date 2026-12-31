@@ -2,7 +2,7 @@
 // only their account key opens, so nobody else who uses this browser can read it, and neither can InFlite.
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { failed, load, me } from '../../data.ts';
-import { hive, type Row } from './hive.ts';
+import { hive, type Row } from './hive.ts'; import { TALK, endTalk } from './mind/talk-now.ts';
 
 export const MOST = 24, LONGEST = 280;
 /** `none`: there's no account key yet. `locked`: there is, and this device hasn't opened it. `off`: it can't be kept here. */
@@ -13,7 +13,8 @@ let whose: string | undefined;
 let of = 0;
 // (a new account key can come with a new one for Ask, when it isn't made from the last)
 me.subscribe((who) => { if (of !== (of = who?.epoch ?? 0)) key = null; if (who?.account === whose) return; whose = who?.account; key = null; memory.value = null; });
-async function keyFor(): Promise<CryptoKey> { const of = me.peek()?.account ?? ''; if (key?.of !== of) key = { of, key: await crypto.subtle.importKey('raw', new Uint8Array(await (await load.quietly(() => import('../../session.ts'))).askKey()), 'AES-GCM', false, ['encrypt', 'decrypt']) }; return key.key; }
+/** Ask's own key. The talk that's going on is locked with it too (./mind/talk-keep.ts). */
+export async function keyFor(): Promise<CryptoKey> { const of = me.peek()?.account ?? ''; if (key?.of !== of) key = { of, key: await crypto.subtle.importKey('raw', new Uint8Array(await (await load.quietly(() => import('../../session.ts'))).askKey()), 'AES-GCM', false, ['encrypt', 'decrypt']) }; return key.key; }
 type Vault = (k: () => Promise<CryptoKey>, on?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) => { edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] }): Promise<Row[]> };
 /** What's here is locked with a key Ask had before they started again, and that's been brought back: it's opened with that, and locked with the one it has now.
  *  The one takes the other's place in a single write, so there's never a moment with neither. */
@@ -50,7 +51,7 @@ export async function remember(fact: string): Promise<string | null> {
 }
 export const correct = (id: string, fact: string) => edit({ mutate: (rows) => rows.map((r) => r.id === id ? { ...r, text: cut(fact) || r.text } : r) });
 export const forget = (ids: string[]) => edit({ mutate: (rows) => rows.filter((r) => !ids.includes(r.id)) });
-/** Everything, even when it can't be opened. */
-export const forgetAll = () => edit({ clear: true });
+/** Everything, even when it can't be opened. The talk that's going on may have some of it in it, so that ends, and what's held of it goes. */
+export const forgetAll = async (): Promise<Memory> => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(TALK)) localStorage.removeItem(k); } catch { /* storage is off, so there's none */ } const s = await load.quietly(() => import('./mind/store.ts')).catch(() => null); if (s?.minded.peek().length) await endTalk().catch(() => {}); return edit({ clear: true }); };
 /** After the key's been opened here. */
 export const reread = () => edit(undefined, true);

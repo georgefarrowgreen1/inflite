@@ -1,0 +1,107 @@
+{
+ "at": "/ask",
+ "title": "What do you need?",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 19.4,
+   "cloud": 0.3,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 8,
+   "temp": 11
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "eye",
+   "label": "Show it something",
+   "glyph": "image",
+   "small": true,
+   "acts": [
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/",
+  "label": "Today"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "ready",
+   "title": "What do you need?",
+   "blocks": [],
+   "openers": [
+    {
+     "id": "open:0",
+     "label": "Am I ready for Saturday?",
+     "glyph": "bike"
+    },
+    {
+     "id": "open:1",
+     "label": "What needs me in my mail?",
+     "glyph": "mail"
+    },
+    {
+     "id": "open:2",
+     "label": "Plan me a weekend away",
+     "glyph": "trip"
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "line": {
+     "words": "Ask anything"
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "carry",
+       "label": "Carry on with Saturday"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

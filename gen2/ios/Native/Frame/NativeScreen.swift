@@ -175,6 +175,12 @@ private struct GalleryScreen: View {
     }
     #if DEBUG
       .task { if Strain.isOn { await Strain.run() } }
+      // (what’s been said so far, open over its page for its picture)
+      .task {
+        guard UserDefaults.standard.string(forKey: "IFGallery") == "talk-6" else { return }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        if !Task.isCancelled { MindSoFar.shared.isOpen = true }
+      }
     #endif
   }
 }

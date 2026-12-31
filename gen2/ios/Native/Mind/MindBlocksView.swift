@@ -5,15 +5,18 @@ struct MindBlockView: View {
   let block: MindBlock
   /// It’s the last, and more’s still being written.
   var writing = false
+  /// It’s what’s said of the thing under it, and stands out as a heading does.
+  var leads = false
+  @Environment(\.mindLooks) private var looks
 
   var body: some View {
     switch block.what {
     case .finds(let its): MindFindsView(finds: its)
-    case .rows(let its): MindRowsView(rows: its)
+    case .rows(let its): if looks == .before { MindRowsView(rows: its) } else { MindDayRows(rows: its) }
     case .keys(let its): MindKeysView(keys: its)
-    case .blocks(let its, let says): MindPiecesView(pieces: its, says: says)
+    case .blocks(let its, let says): if looks != .before, MindSaidSums.isGentle(its) { MindEasyView(pieces: its, says: says) } else { MindPiecesView(pieces: its, says: says) }
     case .figures(let its): MindFiguresView(figures: its)
-    case .words(let its): MindPassageView(passage: its, writing: writing)
+    case .words(let its): MindPassageView(passage: its, writing: writing, leads: leads)
     default: MindBlockMore(block: block, writing: writing)
     }
   }
@@ -23,12 +26,13 @@ struct MindBlockView: View {
 private struct MindBlockMore: View {
   let block: MindBlock
   let writing: Bool
+  @Environment(\.mindLooks) private var looks
 
   var body: some View {
     switch block.what {
     case .list(let its): MindListView(list: its)
     case .table(let its): MindTableView(table: its)
-    case .source(let its): MindSourceView(source: its)
+    case .source(let its): if looks == .before { MindSourceView(source: its) } else { MindNoteView(source: its) }
     case .draft(let its): MindDraftView(draft: its, id: block.id)
     case .wrote(let its): MindWroteView(wrote: its, id: block.id, writing: writing)
     case .chips(let its): MindChipsView(acts: its)
@@ -161,6 +165,133 @@ private struct MindRowView: View {
   }
 }
 
+// MARK: - The day, on a page with the line
+
+/// The day as a list, straight over the lake: when, what, and a little about it. What would go in has its time in gold, and nothing else is said of it: there’s no tick until it’s been done. One that’s the same as it was doesn’t move as others change.
+private struct MindDayRows: View {
+  let rows: [MindRow]
+  /// They’ve come, so what joins them only fades in.
+  @State private var isThere = false
+  @ScaledMetric(relativeTo: .body) private var much: CGFloat = 100
+
+  var body: some View {
+    let clock = min(CGFloat(MindSaidSums.column(rows.map(\.time))) * much / 100, 150), lit = rows.first { $0.new == true }?.id
+    VStack(spacing: 0) {
+      ForEach(Array(rows.enumerated()), id: \.element.id) { nth, row in
+        MindGoes(href: row.href) { MindDayRow(row: row, clock: clock).equatable() }
+          .modifier(MindSpot(isFirst: row.id == lit))
+          .modifier(MindArrives(nth: isThere ? 0 : nth, apart: 0.06, rises: isThere ? 0 : 16))
+          .transition(.opacity)
+      }
+    }
+    .onAppear { isThere = true }
+  }
+}
+
+private struct MindDayRow: View, Equatable {
+  let row: MindRow
+  let clock: CGFloat
+  @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.mindLooks) private var looks
+
+  nonisolated static func == (a: MindDayRow, b: MindDayRow) -> Bool { a.row == b.row && a.clock == b.clock }
+
+  private var lit: Bool { row.new == true }
+  private var off: Bool { row.off == true }
+
+  var body: some View {
+    let laid = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
+    laid {
+      time.lineLimit(1).minimumScaleFactor(0.7).frame(width: type.isAccessibilitySize ? nil : clock, alignment: .leading)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(row.title).font(.system(.body, weight: .bold)).tracking(-0.2).foregroundStyle(Color.white).strikethrough(off).contentTransition(.opacity)
+        if let detail = row.detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Color.white.opacity(0.9)).contentTransition(.opacity).transition(.opacity) }
+      }
+      .multilineTextAlignment(.leading)
+      .fixedSize(horizontal: false, vertical: true)
+      if !type.isAccessibilitySize {
+        Spacer(minLength: 0)
+        if let face = row.face { FaceView(face, size: 40).padding(.leading, 12) }
+      }
+    }
+    .mindShade()
+    .opacity(off ? 0.55 : 1)
+    .padding(.horizontal, Room.side)
+    .padding(.vertical, 8)
+    .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(off ? "Would go" : lit && looks != .kept ? "New" : "")
+  }
+
+  @ViewBuilder private var time: some View {
+    let its = Text(row.time).font(.system(.body, weight: .semibold)).contentTransition(.opacity)
+    if lit { its.mindGilt() } else { its.foregroundStyle(Color.white) }
+  }
+}
+
+/// Where the first thing that’s lit is on the page, for it to be kept in sight as they type (MindPage).
+private struct MindSpot: ViewModifier {
+  let isFirst: Bool
+  @Environment(\.mindSpots) private var spots
+
+  func body(content: Content) -> some View {
+    content.onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(MindPlace.page)).maxY } action: { now in if isFirst { spots?.lit = now } }
+  }
+}
+
+/// A session with nothing hard in it: one low, quiet shape, with how long each part is under it. No colour in it says to go harder.
+private struct MindEasyView: View {
+  let pieces: [MindPiece]
+  let says: String
+  @State private var wide: CGFloat = 349
+
+  var body: some View {
+    let laid = MindSums.pieces(pieces.map(\.wide), wide: Double(wide), gap: 0), minutes = MindSaidSums.minutes(pieces.map(\.wide), says: says) ?? []
+    VStack(alignment: .leading, spacing: 8) {
+      MindLow()
+        .fill(Color.white.opacity(0.38))
+        .overlay(alignment: .topLeading) {
+          ForEach(Array(laid.dropFirst().enumerated()), id: \.offset) { _, its in
+            Capsule().fill(Color.white.opacity(0.7)).frame(width: 1.4, height: 16).offset(x: CGFloat(its.x) - 0.7, y: 14)
+          }
+        }
+        .frame(height: 36)
+      if minutes.count == laid.count, let long = minutes.max() {
+        ZStack(alignment: .topLeading) {
+          ForEach(Array(zip(minutes, laid).enumerated()), id: \.offset) { _, its in
+            Text(its.0 == long ? "\(its.0) minutes" : "\(its.0)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.white).fixedSize().frame(width: 0).offset(x: CGFloat(its.1.x + its.1.wide / 2))
+          }
+        }
+        .mindShade()
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+    .padding(.horizontal, Room.side)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(says)
+    .accessibilityAddTraits(.isImage)
+  }
+}
+/// Up gently at one end, down gently at the other, and level between.
+private struct MindLow: Shape {
+  func path(in rect: CGRect) -> Path {
+    let end = min(84, rect.width * 0.22), out = min(42, rect.width * 0.11), high = rect.height
+    func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x, y: rect.minY + y * high) }
+    let wide = rect.width
+    return Path { path in
+      path.move(to: at(8, 1))
+      path.addCurve(to: at(3, 0.72), control1: at(1, 1), control2: at(-2, 0.86))
+      path.addCurve(to: at(end, 0), control1: at(end * 0.22, 0.33), control2: at(end * 0.52, 0))
+      path.addLine(to: at(wide - out, 0))
+      path.addCurve(to: at(wide - 2, 0.72), control1: at(wide - out * 0.52, 0), control2: at(wide - out * 0.3, 0.36))
+      path.addCurve(to: at(wide - 8, 1), control1: at(wide + 1, 0.86), control2: at(wide - 1, 1))
+      path.closeSubpath()
+    }
+  }
+}
+
 // MARK: - Keys, a session, figures
 
 private struct MindKeysView: View {
@@ -265,12 +396,13 @@ private struct MindFiguresView: View {
 private struct MindPassageView: View {
   let passage: MindPassage
   let writing: Bool
+  var leads = false
   @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
   @ScaledMetric(relativeTo: .title3) private var large: CGFloat = 20
 
   var body: some View {
     let isLarge = passage.large == true
-    MindWords(text: passage.text, writing: writing, font: isLarge ? .system(size: large, weight: .semibold) : .system(size: size), tracking: isLarge ? -0.2 : 0, line: isLarge ? 2 : 4)
+    MindWords(text: passage.text, writing: writing, font: isLarge ? .system(size: large, weight: .semibold) : .system(size: size, weight: leads ? .semibold : .regular), tracking: isLarge ? -0.2 : 0, line: isLarge ? 2 : 4)
       .foregroundStyle(passage.quiet == true ? AnyShapeStyle(Ink.soft) : AnyShapeStyle(Ink.main))
       .mindShade()
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -306,11 +438,11 @@ private struct MindListView: View {
 
   @ViewBuilder private func mark(_ nth: Int) -> some View {
     if list.numbered == true {
-      Text("\(nth + 1)").font(.system(.body, weight: .semibold)).monospacedDigit().foregroundStyle(MindInks.sun).frame(minWidth: lead, alignment: .leading)
+      Text("\(nth + 1)").font(.system(.body, weight: .semibold)).monospacedDigit().mindGilt().frame(minWidth: lead, alignment: .leading)
     } else if list.ticks == true {
       Image(systemName: "circle").font(.body).foregroundStyle(Ink.soft).frame(minWidth: lead, alignment: .leading).accessibilityHidden(true)
     } else {
-      Circle().fill(MindInks.sun).frame(width: 6, height: 6).frame(minWidth: lead, alignment: .leading).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }.accessibilityHidden(true)
+      Circle().fill().mindGilt().frame(width: 6, height: 6).frame(minWidth: lead, alignment: .leading).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }.accessibilityHidden(true)
     }
   }
 }
@@ -388,6 +520,43 @@ private struct MindSourceView: View {
       .multilineTextAlignment(.leading)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
+    .modifier(MindArrives(nth: 0))
+  }
+}
+
+/// The same on a page with the line: who wrote it and when, and what they wrote, on glass over the lake. The part the answer’s from is what’s large.
+private struct MindNoteView: View {
+  let source: MindSource
+
+  var body: some View {
+    MindGoes(href: source.href) {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack(spacing: 12) {
+          if let face = source.face { FaceView(face, size: 44) } else { MindDisc(glyph: source.glyph ?? "note", fill: Color.white.opacity(0.2), ink: .white) }
+          VStack(alignment: .leading, spacing: 1) {
+            Text(source.who).font(.system(.body, weight: .bold)).tracking(-0.2).foregroundStyle(Color.white)
+            if let when = source.when { Text(when).font(.subheadline).foregroundStyle(Color.white.opacity(0.9)) }
+          }
+          Spacer(minLength: 0)
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(Array(source.lines.enumerated()), id: \.offset) { _, line in
+            Text(line.text)
+              .font(line.lit == true ? .system(.title3, weight: .semibold) : .body)
+              .tracking(line.lit == true ? -0.3 : 0)
+              .lineSpacing(line.lit == true ? 4 : 2)
+              .foregroundStyle(Color.white.opacity(line.lit == true ? 1 : 0.84))
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+      }
+      .multilineTextAlignment(.leading)
+      .padding(.horizontal, 20)
+      .padding(.vertical, 18)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .mindBack(30)
+    }
+    .padding(.horizontal, Room.side - 2)
     .modifier(MindArrives(nth: 0))
   }
 }

@@ -12,7 +12,7 @@ export interface Threads { list(): Promise<{ id: string; title: string; updated:
 interface Modules {
   router: { routeLocal(mode: string, text: string): { task?: string; text?: string }; builtIn(r: { task: string; text: string }): { result: string } };
   capabilities: { memoryProposal(raw: string): { fact: string } | null };
-  private: { memoryVault(owner: string, current: () => boolean, keyFor: () => Promise<CryptoKey>, storage: Storage): { edit(change?: { clear?: boolean; mutate?: (rows: Row[], now: number) => Row[] }): Promise<Row[]> }; dictate(scope: AbortSignal, show: (why: string) => void, accept: (text: string) => void, done: () => void): Promise<void> };
+  private: { memoryVault(owner: string, current: () => boolean, keyFor: () => Promise<CryptoKey>, storage: Storage): { edit(change?: { clear?: boolean; mutate?: (rows: Row[], now: number) => Row[] }): Promise<Row[]> }; encryptedRows(prefix: string, owner: string, current: () => boolean, keyFor: () => Promise<CryptoKey>, storage: Storage): { edit(change?: { clear?: boolean; mutate?: (rows: Row[], now: number) => Row[] }): Promise<Row[]> }; dictate(scope: AbortSignal, show: (why: string) => void, accept: (text: string) => void, done: () => void): Promise<void> };
   history: { localHistory(owner: string, current: () => boolean): Threads };
   data: { insightPrompt(source: { topic: string; facts: string; combined?: string[]; dialogue?: string[] }, question: string): string | undefined };
   tool: { sharedLocalChat(): { run(input: { task: 'insight'; text: string }, signal: AbortSignal, report?: (s: string) => void): Promise<{ text: string }>; release(): void }; errors: Record<string, string> };

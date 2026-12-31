@@ -52,7 +52,7 @@ struct MindTraceView: View {
         MindCurveShape(curve: MindCurve(was)).stroke(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [0.1, 7]))
       }
       MindCurveShape(curve: curve).trim(from: 0, to: drawn).stroke(isSmall ? MindInks.go : Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-      if let dip { MindCurveShape(curve: curve, from: dip.from, to: dip.to).trim(from: 0, to: drawn).stroke(MindInks.sun, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)) }
+      if let dip { MindCurveShape(curve: curve, from: dip.from, to: dip.to).trim(from: 0, to: drawn).stroke(style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)).mindGilt() }
     }
   }
 }
@@ -64,8 +64,8 @@ private struct MindMark: View {
 
   var body: some View {
     ZStack(alignment: .topLeading) {
-      MindDrop(spot: spot, foot: high).stroke(MindInks.sun, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2.5, 5]))
-      Circle().fill(MindInks.sun).frame(width: 15, height: 15).position(spot)
+      MindDrop(spot: spot, foot: high).stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2.5, 5])).mindGilt()
+      Circle().fill().mindGilt().frame(width: 15, height: 15).position(spot)
     }
   }
 }
@@ -97,7 +97,7 @@ private struct MindFlagView: View {
   var body: some View {
     ZStack(alignment: .bottomLeading) {
       Capsule().fill(Color.white).frame(width: 2.4, height: 30)
-      MindPennant().fill(MindInks.sun).frame(width: 17, height: 13).scaleEffect(x: isLeft ? -1 : 1).offset(x: isLeft ? -16.6 : 2, y: -17)
+      MindPennant().fill().mindGilt().frame(width: 17, height: 13).scaleEffect(x: isLeft ? -1 : 1).offset(x: isLeft ? -16.6 : 2, y: -17)
     }
     .frame(width: 2.4, height: 30, alignment: .bottomLeading)
     .overlay(alignment: isLeft ? .topTrailing : .topLeading) {

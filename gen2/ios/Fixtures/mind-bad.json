@@ -2208,5 +2208,1012 @@
     "field": "say"
    }
   }
+ },
+ {
+  "say": "a line with no words",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "line": {
+     "words": ""
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "next:0",
+       "label": "Make it eight"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "say": "a row nobody knows",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "waving"
+    }
+   }
+  }
+ },
+ {
+  "say": "a quiet row with nothing in it",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "quiet",
+     "items": []
+    }
+   }
+  }
+ },
+ {
+  "say": "three in a row",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "a",
+       "label": "a"
+      },
+      {
+       "id": "b",
+       "label": "b"
+      },
+      {
+       "id": "c",
+       "label": "c"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "say": "a line and nowhere to type",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "next:0",
+       "label": "Make it eight"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "say": "gold that says nothing of what it does",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Keep it"
+    },
+    "keep": {
+     "id": "keep",
+     "label": "Keep it"
+    }
+   }
+  }
+ },
+ {
+  "say": "a row over a line that isn’t there",
+  "part": {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "meal"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "car",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "bag",
+       "href": "/item/itm_wheel"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "field": "say",
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "next:0",
+       "label": "Make it eight"
+      }
+     ]
+    }
+   }
+  }
  }
 ]

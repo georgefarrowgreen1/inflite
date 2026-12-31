@@ -22,8 +22,12 @@ struct MindPart: Decodable, Equatable {
   var first: Bool
   /// What’s pressed to undo it, once it’s kept.
   var undo: String?
+  /// All that’s been said in this talk, from the second thing on.
+  var said: MindSaidSoFar?
+  /// Something’s being asked of what’s been kept already, and that’s still what’s on the page.
+  var stays: Bool
 
-  private enum Keys: String, CodingKey { case state, asked, title, says, figure, writing, picture, blocks, pill, openers, first, undo }
+  private enum Keys: String, CodingKey { case state, asked, title, says, figure, writing, picture, blocks, pill, openers, first, undo, said, stays = "kept" }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
     state = try c.decode(State.self, forKey: .state)
@@ -38,6 +42,8 @@ struct MindPart: Decodable, Equatable {
     openers = (try c.decodeIfPresent([MindMaybe<Act>].self, forKey: .openers) ?? []).compactMap(\.it)
     first = try c.decodeIfPresent(Bool.self, forKey: .first) ?? false
     undo = try c.decodeIfPresent(String.self, forKey: .undo)
+    said = try c.decodeIfPresent(MindMaybe<MindSaidSoFar>.self, forKey: .said)?.it
+    stays = try c.decodeIfPresent(Bool.self, forKey: .stays) ?? false
   }
 }
 
@@ -347,9 +353,83 @@ struct MindPill: Decodable, Equatable {
   var drop: String?
   /// What’s typed is told by this id.
   var field: String?
+  /// What the one line at the foot says. Only where this is there is the foot the line and its slot (MindFootSums.swift): otherwise it’s the one above.
+  var line: MindSaying?
+  var slot: MindSlot?
+  /// What they might say, over the keyboard until the first letter.
+  var next: [Act]?
+}
+
+extension MindPill {
+  private enum Keys: String, CodingKey { case words, press, busy, keep, drop, field, line, slot, next }
+  /// (in an extension, so that one with nothing in it can still be made. Whatever can’t be read of the last three is left out by itself, and never costs them their answer)
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    words = try c.decodeIfPresent(String.self, forKey: .words)
+    press = try c.decodeIfPresent(String.self, forKey: .press)
+    busy = try c.decodeIfPresent(Bool.self, forKey: .busy)
+    keep = try c.decodeIfPresent(Keep.self, forKey: .keep)
+    drop = try c.decodeIfPresent(String.self, forKey: .drop)
+    field = try c.decodeIfPresent(String.self, forKey: .field)
+    line = try c.decodeIfPresent(MindMaybe<MindSaying>.self, forKey: .line)?.it
+    slot = try c.decodeIfPresent(MindMaybe<MindSlot>.self, forKey: .slot)?.it
+    next = try c.decodeIfPresent([MindMaybe<Act>].self, forKey: .next)?.compactMap(\.it)
+  }
+}
+
+/// What the line says, by InFlite and never by the model.
+struct MindSaying: Decodable, Equatable {
+  var words: String
+  /// Shorter ways of it, the longest first. The last is for the largest sizes of text.
+  var less: [String]?
+  /// What it names, for whoever hears it: “Ask, about Saturday”.
+  var about: String?
+}
+
+/// The one row over the line. One thing at a time, so there’s never a gold one beside a quiet one.
+enum MindSlot: Decodable, Equatable {
+  /// `going`: it’s been pressed, and can’t be again.
+  case gold(id: String, label: String, going: Bool)
+  /// One or two.
+  case quiet([Act])
+  /// `stop`: what’s pressed to stop it. `till`: when something goes to somebody, for its seconds to be counted.
+  case doing(String, stop: String?, till: Date?)
+
+  private enum Keys: String, CodingKey { case s, id, label, going, items, words, stop, till }
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self), kind = try c.decode(String.self, forKey: .s)
+    switch kind {
+    case "gold": self = .gold(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), going: try c.decodeIfPresent(Bool.self, forKey: .going) ?? false)
+    case "quiet": self = .quiet(Array(try c.decode([MindMaybe<Act>].self, forKey: .items).compactMap(\.it).prefix(2)))
+    case "doing": self = .doing(try c.decode(String.self, forKey: .words), stop: try c.decodeIfPresent(String.self, forKey: .stop), till: try c.decodeIfPresent(Double.self, forKey: .till).map { Date(timeIntervalSince1970: $0 / 1000) })
+    default: throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Nothing over the line is called \(kind)"))
+    }
+  }
+}
+
+/// All that’s been said in a talk, the oldest first.
+struct MindSaidSoFar: Decodable, Equatable {
+  struct Row: Decodable, Equatable, Identifiable {
+    /// `kept`: it was. `unsent`: a message that hasn’t gone.
+    enum Mark: String { case kept, unsent }
+    var id: String
+    var asked: String
+    var title: String
+    var mark: String?
+    /// The page they’re at.
+    var on: Bool?
+    var isMarked: Mark? { mark.flatMap { Mark(rawValue: $0) } }
+  }
+  /// What the talk’s about.
+  var title: String
+  var rows: [Row]
+  /// Begins something new.
+  var fresh: Act
 }
 
 extension MindPart {
+  /// It has the line at its foot, and all that goes with it. Otherwise it’s as an older page is.
+  var hasLine: Bool { FootLine.isOn && pill.line != nil }
   /// What they said yes to is being done, or put back. (Thinking and writing can be stopped, and this can’t.)
   var isKeeping: Bool { state != .look && pill.busy == true && pill.press == nil }
   /// Why it wasn’t kept, or wasn’t put back.

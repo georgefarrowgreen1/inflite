@@ -1,0 +1,197 @@
+{
+ "at": "/ask",
+ "title": "Eight works",
+ "says": "62 km instead of 80.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 19.4,
+   "cloud": 0.3,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 8,
+   "temp": 11
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/week",
+  "label": "Week"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "That’s early. A shorter one?",
+   "title": "Eight works",
+   "says": "62 km instead of 80.",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "glyph": "bike",
+      "at": 7.33,
+      "time": "7:20",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "glyph": "bike",
+      "at": 8,
+      "time": "8:00",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      21
+     ]
+    ],
+    "wetSaid": "Rain from one",
+    "up": 6.1,
+    "down": 20.05,
+    "says": "Saturday, with your ride at eight instead of 7:20, Ada’s train at 11:32 and rain from one"
+   },
+   "blocks": [
+    {
+     "id": "day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "8:00",
+       "title": "Long ride",
+       "detail": "62 km in 2 h 20, home by 10:20",
+       "glyph": "bike",
+       "new": true
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes by car",
+       "glyph": "car"
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       }
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Put it in at eight"
+    },
+    "drop": "drop",
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Put it in at eight"
+    },
+    "next": [
+     {
+      "id": "say:0",
+      "label": "What about nine?"
+     },
+     {
+      "id": "say:1",
+      "label": "Where shall we have lunch?"
+     }
+    ]
+   },
+   "said": {
+    "title": "Saturday",
+    "rows": [
+     {
+      "id": "was:m1",
+      "asked": "Can I still get my long ride in?",
+      "title": "Yes, if you’re out by 7:20"
+     },
+     {
+      "id": "was:m2",
+      "asked": "That’s early. A shorter one?",
+      "title": "Eight works",
+      "on": true
+     }
+    ],
+    "fresh": {
+     "id": "new",
+     "label": "Start something new"
+    }
+   }
+  }
+ ]
+}

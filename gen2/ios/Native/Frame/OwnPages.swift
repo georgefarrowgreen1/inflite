@@ -34,6 +34,8 @@ struct OwnPages: View {
   @State private var isStill = true
   /// Whether it’s broad day at the hour the sun’s been dragged to, while it has been.
   @State private var isLit: Bool?
+  @ScaledMetric(relativeTo: .body) private var text: CGFloat = 100
+  @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.colorScheme) private var scheme
   @Environment(\.scenePhase) private var phase
@@ -72,8 +74,10 @@ struct OwnPages: View {
   private func look(_ path: String) -> Paper.Look { native.papers[path]?.look ?? (path == "/" || path.hasPrefix("/day/") || path == "/weather" || path == "/ask" || path.hasPrefix("/astra") ? .full : .plain) }
   private func isFull(_ path: String) -> Bool { look(path) == .full }
   private func isSky(_ path: String) -> Bool { path == "/weather" && native.papers[path]?.isSky == true }
+  /// Ask has a line at its foot in the menu’s place, which goes up with the keyboard and never away.
+  private func hasLine(_ path: String) -> Bool { path == "/ask" && native.papers[path]?.mind?.hasLine == true }
   /// Not over a conversation, whose own box is at the foot.
-  private var hasMenu: Bool { !typing && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) && !isAlone(front) }
+  private var hasMenu: Bool { (!typing || hasLine(front)) && !front.hasPrefix("/astra") && !NativePaths.isChat(front) && !isOut(front) && !isAlone(front) }
   /// One workout, planning a route, the rain and the first time in have the whole screen, with what there is to press at their own foot.
   private func isAlone(_ path: String) -> Bool { isWorkout(path) || isPlanner(path) || isRain(path) || path == "/welcome" }
   /// Astra’s garage, events, times and the big screen are as dark as her valley is, where they’re drawn by the app.
@@ -114,8 +118,10 @@ struct OwnPages: View {
       edges = space.safeAreaInsets
       all = CGSize(width: space.size.width + edges.leading + edges.trailing, height: space.size.height + edges.top + edges.bottom)
     }
-    /// How far the menu’s let down towards the foot of the screen, as in Apple’s own.
-    var down: CGFloat { edges.bottom > 20 ? 12 : -8 }
+    /// The keyboard’s what’s at the foot, or the bar there is for one that’s plugged in. (By itself the phone keeps 34 clear, at most)
+    var isOverKeys: Bool { edges.bottom > 44 }
+    /// How far the menu’s let down towards the foot of the screen, as in Apple’s own. Over the keyboard there’s only ever the line, which is held a little above it.
+    var down: CGFloat { isOverKeys ? -CGFloat(FootLine.overKeys) : edges.bottom > 20 ? 12 : -8 }
   }
 
   // (in small pieces: it’s too much for the compiler as one)
@@ -174,7 +180,7 @@ struct OwnPages: View {
     ZStack(alignment: .topLeading) {
       lakeLayer(lakeOf, space)
       ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in pageLayer(layer, at: at, space) }
-      foot(space.down)
+      foot(space)
         .padding(.bottom, space.edges.bottom)
         .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
         // (read last, after everything the pages put in an order of their own. iOS 27 also goes by that order for what’s on top where VoiceOver’s finger is: level with a page’s, the menu was found to be what’s under it)
@@ -195,8 +201,18 @@ struct OwnPages: View {
       .zIndex(Double(lake.at * 2 - 1))
   }
 
+  /// How much of its foot a page keeps clear for the menu, or for the line and what’s over it.
+  private func clear(_ path: String, _ space: Space) -> CGFloat {
+    guard hasMenu else { return 0 }
+    guard hasLine(path), let mind = native.papers[path]?.mind, let now = lineNow(mind, space) else { return Room.menu - space.down + 12 }
+    let holds = FootLine.holdsGold(tall: Double(space.all.height), text: Double(text) / 100, isLargest: type.isAccessibilitySize), rest = MindFootNow.of(mind, hands: .rest, hasWords: false, holdsGold: holds)
+    // (where gold’s the last thing on the page itself, no room’s kept for it here as well)
+    return CGFloat(FootLine.clear(slot: now.slot, atRest: rest?.slot ?? .nothing, isStart: mind.state == .ready || rest?.isGoldInPage == true, isOverKeys: space.isOverKeys, down: Double(space.down), tall: Double(space.all.height), text: Double(text) / 100, grown: Double(MindTalk.shared.grown)))
+  }
+  private func lineNow(_ mind: MindPart?, _ space: Space) -> MindFootNow? { MindTalk.shared.foot(mind, tall: space.all.height, text: text / 100, isLargest: type.isAccessibilitySize) }
+
   private func pageLayer(_ layer: Layer, at: Int, _ space: Space) -> some View {
-    let menu: CGFloat = hasMenu ? Room.menu - space.down + 12 : 0
+    let menu = clear(layer.id, space)
     let isFront = layer.id == front
     return HeldPage(hand: layer.hand ?? .whole(space.all), depth: layer.depth, room: space.all, from: layer.from, ground: ground(layer.id), inside: page(layer, edges: space.edges, menu: menu))
       .offset(x: layer.slid * space.all.width)
@@ -246,7 +262,8 @@ struct OwnPages: View {
         SoftEdge(edge: .bottom, height: Room.menu + edges.bottom + 30)
           .opacity(menu > 0 ? 1 : 0)
           .frame(maxHeight: .infinity, alignment: .bottom)
-      } else if !isOut, let mind = its?.mind, mind.state != .ready {
+      } else if !isOut, let mind = its?.mind, mind.state != .ready, !mind.hasLine {
+        // (with the line at its foot, the page itself fades what goes under it, and the lake’s seen there)
         MindFade(isLake: MindSums.ground(mind, isLake: true) == .lake, high: Room.menu + edges.bottom + 44)
           .opacity(menu > 0 ? 1 : 0)
           .frame(maxHeight: .infinity, alignment: .bottom)
@@ -284,21 +301,28 @@ struct OwnPages: View {
     return Trail.near(path) == nil && path != "/weather" ? nil : native.papers[path]?.up?.label
   }
 
-  private func foot(_ down: CGFloat) -> some View {
+  /// How far over the line what’s said in passing is, to be clear of what’s between them.
+  private func over(_ space: Space) -> CGFloat {
+    guard hasLine(front), let now = lineNow(native.papers[front]?.mind, space) else { return 0 }
+    let row: Double = now.slot == .nothing ? 0 : FootLine.gap + FootLine.slot(tall: Double(space.all.height), text: Double(text) / 100)
+    return CGFloat(row) + MindTalk.shared.grown
+  }
+
+  private func foot(_ space: Space) -> some View {
     VStack(spacing: 10) {
       // (under a sheet it’d never be seen: it’s over that instead)
       if let said = native.said, shows, native.over == nil {
         SaidView(said: said)
           // (clear of the box they write in)
-          .padding(.bottom, hasMenu ? 0 : NativePaths.isChat(front) ? 72 : 10)
+          .padding(.bottom, hasMenu ? over(space) : NativePaths.isChat(front) ? 72 : 10)
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
       if hasMenu {
-        PageMenu(path: front)
+        PageMenu(path: front, screen: space.all)
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
     }
-    .offset(y: hasMenu ? down : 0)
+    .offset(y: hasMenu ? space.down : 0)
     .animation(still ? nil : Animation.small, value: native.said)
     .animation(still ? nil : Animation.menu, value: hasMenu)
     .environment(\.pageShows, shows)

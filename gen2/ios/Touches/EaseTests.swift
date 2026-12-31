@@ -6,7 +6,7 @@ import XCTest
   /// One of each way a page is laid out. Send/look.sh makes the words the largest there are first.
   private static let large = [
     "today", "week", "month", "plan", "people", "person", "chat", "mail", "letter", "library-front", "note", "trip", "file", "money", "held", "settings", "weather", "fitness-front", "season", "heart",
-    "route", "activity", "workout", "race", "ride-on", "mind-day", "read-add", "sign-in",
+    "route", "activity", "workout", "race", "ride-on", "mind-day", "talk-1", "talk-4", "talk-9", "read-add", "sign-in",
   ]
   private static let types: [(String, XCUIAccessibilityAuditType)] = [
     ("dynamicType", .dynamicType), ("elementDetection", .elementDetection), ("hitRegion", .hitRegion), ("description", .sufficientElementDescription), ("clipped", .textClipped), ("trait", .trait),

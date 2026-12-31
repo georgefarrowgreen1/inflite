@@ -2,20 +2,21 @@
 // kept of what they asked (screens/ask/mind/mind.ts). What's said is the mind's own words, checked there against what was found. What's made sure of here is that it can
 // be drawn: nothing half there, too long, or leading anywhere but InFlite; that ids stay as they were, so nothing jumps as words arrive; and that the gold button says
 // what it does. Pure: ./mind.tsx has the page's side.
-import type { Change, Minded } from '../screens/ask/mind/types.ts';
+import type { Minded } from '../screens/ask/mind/types.ts'; import { talkOf } from '../screens/ask/mind/talk-now.ts'; import type { Sending } from '../screens/ask/mind/talk-types.ts';
 import { dayAt } from '../parts/words.ts';
 import { upTo } from './bits.ts';
+import { GOLD, LABEL, labelOf, line } from './mind-gold.ts'; import { footOf, isLooking, looksBack, missingSaid, saidOf, type FootSeen } from './mind-line.ts';
 import type { Act, Paper, Part, Scene } from './paper.ts';
 import type { Block, Find, MindPicture, MindShown, Pill, Pin } from './parts-mind.ts';
+export { labelOf, sends } from './mind-gold.ts';
 
 /** As much as there may be of anything on it. (`words` is Ask's own, `kept` something it's written for them, which is never cut: they may be changing it) */
-export const LIMITS = { blocks: 24, finds: 12, rows: 40, keys: 40, bits: 60, figures: 6, list: 120, heads: 5, table: 60, lines: 40, chips: 6, openers: 6, pins: 16, ways: 12, bars: 80, points: 240, marks: 8, title: 120, says: 400, asked: 240, line: 300, cell: 90, words: 6000, kept: 30_000, label: 24, pill: 60 } as const;
+export const LIMITS = { blocks: 24, finds: 12, rows: 40, keys: 40, bits: 60, figures: 6, list: 120, heads: 5, table: 60, lines: 40, chips: 6, openers: 6, pins: 16, ways: 12, bars: 80, points: 240, marks: 8, title: 120, says: 400, asked: 240, line: 300, cell: 90, words: 6000, kept: 30_000, label: LABEL, gold: GOLD, pill: 60 } as const;
 /** What's pressed on it, and what for. */
-export type Press = 'keep' | 'drop' | 'undo' | 'stop' | 'again' | 'new' | 'say' | { say: string } | { edit: string } | { eye: 'camera' | 'photos' } | { show: string };
+export type Press = 'keep' | 'drop' | 'undo' | 'stop' | 'again' | 'new' | 'say' | 'carry' | 'rest' | 'use' | { say: string } | { edit: string; /** the page it's on, where that isn't the one they've just asked something of */ of?: string } | { eye: 'camera' | 'photos' } | { show: string };
 
 /* ---- one that can be drawn ---- */
 const L = LIMITS, one = (n: number) => Math.min(1, Math.max(0, Math.round(n * 1e4) / 1e4)), real = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n), part = (n: unknown) => real(n) ? one(n) : 0;
-const line = (s: string | undefined, most: number = L.line): string => { const t = (s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? `${upTo(t, most - 1).trimEnd()}…` : t; };
 /** Its own line breaks are part of what it says: a poem's are most of it. */
 const long = (s: string | undefined, most: number): string => { const t = (s ?? '').replace(/[^\S\n]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); return t.length > most ? `${upTo(t, most - 1).trimEnd()}…` : t; };
 /** Only ever somewhere in InFlite. */
@@ -61,18 +62,6 @@ function sound(x: Block, does: Record<string, Press>): Block | null {
   }
 }
 
-/* ---- the gold button ---- */
-const DOING = /^(?:yes[, ]+)?(?:please )?(?:keep|add|send|move|swap|start|begin|change|put|make|save|remove|delete|cancel|clear|take|tick|mark|write|remind|invite|reply|answer|tell|ask|message|do|set|plan|share|skip|rest|ease|shorten|cut|finish|book|bring|switch|drop|turn|use|have|give|leave|go|meet|try|update|rename|pack|fix|join|say|accept|decline|let|pause|carry|repeat|fit|train|ride|run|stick|undo|restore|spread|split|push|pull|hold|get|buy|ring|call|pick|choose|pin)\b/i;
-const SENDS = /\b(?:send|tell|reply|answer|message|invite|ask|write to|email|text|let \S+ know|say)\b/i, TAKES = /\b(?:remove|delete|cancel|clear|take|drop|bin|skip|get rid)\b/i, NEVER = /\b(?:pay|buy|order|book|ring|call)\b/i;
-/** Whether keeping it tells somebody something. */
-export const sends = (c: Pick<Change, 'steps' | 'blocks' | 'acts'>): boolean => c.steps.some((s) => s.do === 'draft' || s.do === 'rsvp' || s.do === 'settle') || c.blocks.some((b) => b.b === 'draft') || !!c.acts?.some((a) => SENDS.test(a.say));
-const takes = (c: Pick<Change, 'steps' | 'acts'>): boolean => c.steps.length > 0 && !c.acts?.length && c.steps.every((s) => s.do === 'remove');
-/** What the gold button says: the mind's own words for it, where they're short, begin with something to do, and are true of what pressing it does. Otherwise the change's own. */
-export function labelOf(said: string | undefined, c: Pick<Change, 'steps' | 'blocks' | 'acts' | 'keep'>): string {
-  const own = line(c.keep, 40) || 'Keep it', s = line(said, 200).replace(/[.!…\s]+$/, ''), t = `${s.charAt(0).toUpperCase()}${s.slice(1)}`; if (!t || [...t].length >= L.label || !DOING.test(t) || /[?;\n]|:(?!\d)/.test(t)) return own;
-  return SENDS.test(t) !== sends(c) || TAKES.test(t) !== takes(c) && (takes(c) || /\b(?:remove|delete|cancel)\b/i.test(t) && !c.steps.some((x) => x.do === 'remove' || x.do === 'rsvp')) || NEVER.test(t) && !NEVER.test(own) ? own : t;
-}
-
 /* ---- where it's looked at from ---- */
 const DAY = /(?:\/day\/|[?&]day=)(\d{4}-\d\d-\d\d)\b/, READ = new Set<Block['b']>(['source', 'table', 'wrote', 'list', 'draft']), FIT = new Set<MindPicture['p']>(['line', 'bars', 'climb', 'effort']);
 /** What a page is about, which is what's behind it. `day`: that day's own light and weather, at `at` minutes after midnight where there's a time that matters. `fit`: Fitness's. `here`: as it is where they are. `none`: words to read, or a map or a picture of its own. */
@@ -92,8 +81,10 @@ export function upOf(on: string): Pick<Paper, 'up'> { const p = on.split(/[?#]/)
 /* ---- which of them it is ---- */
 /** InFlite's own offer, and not something they asked. */
 export const isOffer = (m: Minded): boolean => m.first === true;
+/** What's behind a talk's pages: what its first was about, and the same for all of it, so that the lake doesn't change as they go on. The first that has something to be behind it: a letter hasn't. */
+export function behindOf(talk: readonly Minded[], of: Minded | undefined): About { for (const m of talk) { const x = aboutOf(m); if (!isLooking(m) && x.is !== 'none') return x; } return aboutOf(of); }
 /** What's on the page, of all that's been asked: the one they've gone back to or opened, and otherwise the last. An offer isn't until it's opened. */
-export const shownOf = (all: readonly Minded[], id: string | undefined): Minded | undefined => (id ? all.find((m) => m.id === id) : undefined) ?? all.filter((m) => !isOffer(m)).at(-1);
+export const shownOf = (all: readonly Minded[], id: string | undefined): Minded | undefined => (id ? all.find((m) => m.id === id) : undefined) ?? all.filter((m) => !isOffer(m) && !m.heard).at(-1);
 /** The one that's to be said on Today, if there is one: made, not begun on or put away, and today's. */
 export const offeredOf = (all: readonly Minded[], gone: readonly string[], today: string, zone: string): Minded | undefined => all.findLast((m) => isOffer(m) && m.state === 'made' && !!m.reply && !gone.includes(m.id) && dayAt(zone, m.at) === today);
 
@@ -101,7 +92,9 @@ export const offeredOf = (all: readonly Minded[], gone: readonly string[], today
 export interface MindSeen {
   /** what's on it: the last thing asked, or one they've gone back to. None: nothing's been asked */ of?: Minded; /** what else has been asked since it was last begun afresh, the oldest first */ others: readonly Minded[];
   /** what they could ask, theirs first. Undefined: still being read */ openers?: readonly { line: string; as: string; glyph?: string }[]; /** waiting for a yes */ plans: readonly { id: string; title: string }[]; /** there are conversations from before */ past: boolean; /** what the shell says */ shell: readonly Part[];
-  /** the app has a camera to look with */ eyes: boolean; /** what's behind it. Null: nothing's known of the weather, or it's hidden */ scene?: Scene | null; about: About;
+  /** the app has a camera to look with */ eyes: boolean; /** what's behind it. Null: nothing's known of the weather, or it's hidden */ scene?: Scene | null; about: About; /** what's inside its ten seconds, before it goes to somebody */ sending?: Sending | null;
+  /** all of what makes it one talk, for an app that has the line at the foot (./here.ts, `talks`), and the web's own page. Left out: it's as it was before there was one. `rests`: they're at Ask's start with one going. `from`: where they came to Ask from. `people`: as in ./mind-line.ts */
+  talk?: { all: readonly Minded[]; waits?: Minded; rests: boolean; today: string; zone: string; from?: string; people?: readonly string[] };
 }
 export type Page = { paper: Omit<Paper, 'at'>; does: Record<string, Press> };
 /** What the shell says over every page, in what this one's made of. */
@@ -110,7 +103,9 @@ const EYES: Act[] = [{ id: 'eye:camera', label: 'Take a picture of something', g
 const KEPT = (past: boolean): Act[] => [...(past ? [{ id: 'earlier', label: 'Earlier', glyph: 'clock', href: '/ask/earlier' }] : []), { id: 'memory', label: 'What Ask remembers', glyph: 'lock', href: '/ask/memory' }];
 export const SAY = 'say', NOTHING = 'What do you need?', FIRST = 'Something for you';
 
-export function mindPaper(s: MindSeen): Page {
+export const mindPaper = (s: MindSeen): Page => s.talk ? lined(s, s.talk) : page(s);
+/** With the foot there was before the line. All that's on the page is made here, for either. */
+function page(s: MindSeen): Page {
   const does: Record<string, Press> = { [SAY]: 'say', new: 'new', ...(s.eyes ? { 'eye:camera': { eye: 'camera' }, 'eye:photos': { eye: 'photos' } } : {}) }, m = s.of, plain = s.about.is === 'none', behind: Pick<Paper, 'look' | 'scene'> = plain ? { look: 'plain' } : { look: 'full', ...(s.scene ? { scene: s.scene } : {}) };
   const laid = (title: string, says: string | undefined, mind: MindShown, acts: Act[], more: Pick<Paper, 'up'> = {}): Page => ({ does, paper: { title, ...(says ? { says } : {}), ...behind, parts: [{ id: 'mind', k: 'mind', ...fitted(mind) }], acts, ...more } });
   if (!m) {
@@ -118,7 +113,7 @@ export function mindPaper(s: MindSeen): Page {
     return laid(NOTHING, undefined, { state: 'ready', title: NOTHING, blocks: [...shelled(s.shell), ...(s.plans.length ? [{ id: 'waits', b: 'finds', items: s.plans.slice(0, 3).map((p) => ({ id: p.id, glyph: 'check', tone: 'sun' as const, title: line(p.title), detail: 'Waiting for you', href: `/ask/plan/${encodeURIComponent(p.id)}` })) } satisfies Block] : [])], pill: { field: SAY }, ...(openers?.length ? { openers } : {}) },
       [...(s.eyes ? [{ id: 'eye', label: 'Show it something', glyph: 'image', small: true, acts: EYES }] : []), { id: 'more', label: 'More', glyph: 'more', small: true, acts: KEPT(s.past) }]);
   }
-  does.again = 'again'; const was = s.others.filter((x) => x.id !== m.id && x.asked && x.reply).slice(-4), first = isOffer(m), asked = line(m.asked, L.asked), r = m.reply, looking = m.state === 'look' || m.state === 'idle' && !r, writing = looking && !!r, failed = !!m.wrong && !r;
+  does.again = 'again'; const was = s.others.filter((x) => x.id !== m.id && x.asked && x.reply).slice(-4), first = isOffer(m), asked = line(m.asked, L.asked), r = m.reply, looking = isLooking(m), writing = looking && !!r, failed = !!m.wrong && !r;
   const corner: Act[] = [{ id: 'more', label: 'More', glyph: 'more', small: true, acts: [...(first && !looking ? (r?.next ?? []).slice(0, 2).map((x, i): Act => { does[`say:${i}`] = { say: x }; return { id: `say:${i}`, label: line(x, L.pill), glyph: 'bell' }; }) : []), { id: 'new', label: 'Start afresh', glyph: 'plus' }, ...(!looking && m.state !== 'busy' && m.state !== 'done' && (asked || m.pic) ? [{ id: 'again', label: 'Ask that again', glyph: 'repeat' }] : []), ...(s.eyes ? EYES : []), ...was.map((x): Act => { does[`was:${x.id}`] = { show: x.id }; return { id: `was:${x.id}`, label: line(x.asked, L.pill), glyph: 'undo' }; }), ...KEPT(s.past)] }];
   const finds = apart(m.finds.filter((f) => f.title.trim()).slice(-L.finds)).map((f) => found(f, looking && !writing)), up = upOf(m.on), picture = pictured(m.picture ?? m.change?.picture ?? (m.pic ? { p: 'photo', pic: m.pic, says: 'What you took a picture of' } : undefined)), over = { ...(asked && !first ? { asked } : {}), ...(picture ? { picture } : {}), ...(first ? { first: true as const } : {}) }, at: Block[] = finds.length ? [{ id: 'finds', b: 'finds', items: finds }] : [];
   // (it's still finding out: what it's doing, and what's in so far)
@@ -131,6 +126,8 @@ export function mindPaper(s: MindSeen): Page {
   const next = [...new Set(r.next.map((x) => line(x, L.pill)).filter(Boolean))].slice(0, 4), blocks: Block[] = [...(m.wrong ? [{ id: 'wrong', b: 'words', text: line(m.wrong, L.says) } satisfies Block] : []), ...own, ...(shown ? [] : at)];
   const chips = !c && !writing && m.state !== 'busy' ? next.slice(1) : []; if (chips.length) blocks.push({ id: 'next', b: 'chips', items: chips.map((x, i) => { does[`next:${i + 1}`] = { say: x }; return { id: `next:${i + 1}`, label: x }; }) }); if (!writing && s.shell.length) blocks.push(...shelled(s.shell));
   const pill = (): Pill => {
+    // (somebody's about to be told something. For these ten seconds it can be stopped, whichever foot there is, and one that was stopped can be sent after all)
+    if (s.sending?.id === m.id) { does.stop = 'stop'; return { words: line(`Sending to ${s.sending.to}`, L.pill), press: 'stop', busy: true, field: SAY }; } if (done && m.unsent && m.change) { does.keep = 'keep'; return { words: line(`Send it to ${m.unsent.to}`, L.pill), press: 'keep', field: SAY }; }
     if (writing) { does.stop = 'stop'; return { words: line(m.busy, L.pill) || 'Writing it down', press: 'stop', busy: true, field: SAY }; } if (m.state === 'busy') return { words: line(m.busy, L.pill) || 'Doing that now', busy: true };
     if (c) { does.keep = 'keep'; does.drop = 'drop'; return { keep: { id: 'keep', label: labelOf(r.keep, c) }, drop: 'drop', field: SAY }; } if (first) does.drop = 'drop';
     if (next[0]) does['next:0'] = { say: next[0] }; return { ...(next[0] ? { words: next[0], press: 'next:0' } : {}), ...(first ? { drop: 'drop' } : {}), field: SAY };
@@ -138,10 +135,39 @@ export function mindPaper(s: MindSeen): Page {
   return laid(title, says || undefined, { state: done ? 'done' : 'made', ...over, title, ...(says ? { says } : {}), ...(figure && (figure !== title || writing) ? { figure } : {}), ...(writing ? { writing: true } : {}), blocks, pill: pill(), ...undo }, corner, up);
 }
 
+/* ---- the page of a talk ---- */
+/** It's how things are now, and what was where before has gone. What it put in is still marked as what's its own: the app draws that white from here on, as it says it's kept. */
+const settled = (m: MindShown): Pick<MindShown, 'blocks' | 'picture'> => ({ blocks: m.blocks, ...(m.picture ? { picture: m.picture.p === 'day' ? { ...m.picture, pins: m.picture.pins.filter((x) => x.is !== 'was') } : m.picture } : {}) });
+/** Something they'd be waiting to read as it's written. */
+const LONG = new Set<Block['b']>(['wrote', 'list', 'table']);
+/** The page that stays while what they've just said is thought about: the one they said it on. One that's on its way to something else, or that's being written out, makes way as soon as there are words. */
+function staysOf(m: Minded, all: readonly Minded[]): Minded | undefined {
+  if (!isLooking(m) || !m.of || m.reply && (m.sort === 'on' || m.sort === 'new' || m.reply.blocks.some((b) => LONG.has(b.b)))) return undefined; const x = all.find((y) => y.id === m.of && y.id !== m.id); return x?.reply && !isLooking(x) ? x : undefined;
+}
+/** Once it's kept, and while it's being put back, it's how things are. */
+const isKept = (m: Minded): boolean => m.state === 'done' || m.state === 'busy' && !!m.undo;
+function lined(s: MindSeen, t: NonNullable<MindSeen['talk']>): Page {
+  const talk = talkOf(t.all), know = { talk, ...(t.waits ? { waits: t.waits } : {}), today: t.today }, m = s.of && looksBack(s.of, know), seen: FootSeen = { ...(m ? { of: m } : {}), ...know, sending: s.sending ?? null, zone: t.zone, eyes: s.eyes, ...(t.people ? { people: t.people } : {}) }, foot = footOf(seen), { slot } = foot, said = m && saidOf(seen);
+  const stays = m && staysOf(m, t.all), under = stays && looksBack(stays, know), on = under ?? m, from = page(on && isKept(on) ? { ...s, of: { ...on, state: 'done' } } : { ...s, ...(on ? { of: on } : {}) }), now = under ? page(s) : from, its = mindOf(from), was = mindOf(now).pill, does: Record<string, Press> = {};
+  for (const [id, p] of Object.entries(from.does)) if (!/^(?:next:|was:|keep$|drop$|stop$|undo$)/.test(id)) does[id] = under && typeof p === 'object' && 'edit' in p ? { ...p, of: under.id } : p; does.rest = 'rest';
+  // (what's pressed there says what it is: the slot's own, and each page there's a way back to)
+  for (const [id, say] of Object.entries(foot.says)) does[id] = { say }; for (const x of [...(said?.rows ?? []), ...(slot?.s === 'quiet' ? slot.items : [])]) { const id = /^was:(.+)$/.exec(x.id)?.[1]; if (id) does[x.id] = { show: id }; }
+  if (slot?.s === 'quiet') for (const { id } of slot.items) if (id === 'carry' || id === 'use' || id === 'undo' || id === 'keep' || id === 'again') does[id] = id; if (slot?.s === 'doing' && slot.stop) does.stop = 'stop'; const gold = slot?.s === 'gold' && !slot.going ? slot : undefined; if (gold) { does.keep = 'keep'; does.drop = 'drop'; }
+  const first = slot?.s === 'quiet' ? slot.items.find((a) => !a.href) : undefined, busy = slot?.s === 'doing' ? { words: slot.words, ...(slot.stop ? { press: slot.stop } : {}), busy: true as const } : slot?.s === 'gold' && slot.going ? { words: was.words ?? 'Doing that now', busy: true as const } : undefined;
+  const leaves = !gold && !busy && !!m && isOffer(m) && !isKept(m); if (leaves) does.drop = 'drop'; const pill: Pill = { ...(busy ?? (gold ? { keep: { id: 'keep', label: gold.label }, drop: 'drop' } : { ...(first ? { words: first.label, press: first.id } : {}), ...(leaves ? { drop: 'drop' } : {}) })), field: SAY, line: foot.line, ...(slot ? { slot } : {}), ...(foot.next ? { next: foot.next } : {}) };
+  if (!m) return { does, paper: { ...from.paper, parts: [{ id: 'mind', k: 'mind', ...fitted({ ...its, pill }) }], ...(upOf(t.from ?? '').up ? upOf(t.from!) : { up: { href: '/', label: 'Today' } }) } };
+  const kept = isKept(on!), after = kept ? on!.after : undefined, title = (after && line(after.title, L.title)) || line(missingSaid(on!), L.title) || from.paper.title, says = after ? long(after.says, L.says) : from.paper.says, asked = line((m.state === 'done' || m.state === 'busy' && !!m.undo) && m.pressed || m.asked, L.asked), looking = isLooking(m) && (!!under || !m.reply), back = kept && m.state === 'done' && m.undo ? { undo: 'undo' } : {}; if (back.undo) does.undo = 'undo';
+  const { asked: _, title: __, says: ___, figure, undo: ____, pill: _____, writing, picture, blocks, state, first: offered, ...rest } = its, all = blocks.filter((b) => b.id !== 'next'), so = kept ? settled({ ...its, blocks: all }) : { blocks: all, ...(picture ? { picture } : {}) };
+  const mind: MindShown = { ...rest, state: looking ? 'look' : kept ? 'done' : state, ...(looking && kept ? { kept: true as const } : {}), ...(asked && !isOffer(m) ? { asked } : {}), ...(looking && !under ? {} : { title }), ...(looking && !under || !says ? {} : { says }), ...(figure && !after ? { figure } : {}), ...(writing && !under ? { writing } : {}), ...so, pill, ...(offered && !under ? { first: offered } : {}), ...back, ...(said ? { said } : {}) };
+  const acts = now.paper.acts?.map((a) => a.id !== 'more' ? a : { ...a, acts: (a.acts ?? []).filter((x) => !(said && x.id.startsWith('was:'))).map((x) => x.id === 'new' ? { ...x, label: 'Start something new' } : x) }); for (const a of acts?.flatMap((x) => x.acts ?? []) ?? []) { const p = now.does[a.id]; if (p && !does[a.id]) does[a.id] = p; }
+  const { says: ______, up: _______, ...paper } = from.paper; return { does, paper: { ...paper, title, ...(says ? { says } : {}), ...(now.paper.up ? { up: now.paper.up } : {}), parts: [{ id: 'mind', k: 'mind', ...fitted(mind) }], ...(acts ? { acts } : {}) } };
+}
+const mindOf = (p: Page): MindShown => { const { k: _, id: __, ...m } = p.paper.parts[0] as { k: 'mind'; id: string } & MindShown; return m; };
+
 /** Under what one paper may be. What can't be all there is cut from its end, and it says so: never what they're to send or keep, which is what they'd be saying yes to. */
 const ROOM = 180_000, bytes = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length;
 export function fitted(m: MindShown): MindShown {
-  if (bytes(m) <= ROOM) return m; const blocks = [...m.blocks]; for (let i = blocks.length - 1; i >= 0 && bytes({ ...m, blocks }) > ROOM; i--) if (blocks[i]!.b !== 'draft' && blocks[i]!.b !== 'wrote' && blocks[i]!.b !== 'rows') blocks.splice(i, 1);
+  if (bytes(m) <= ROOM) return m; const blocks = m.blocks.filter((b) => b.id !== 'short'); for (let i = blocks.length - 1; i >= 0 && bytes({ ...m, blocks }) > ROOM; i--) if (blocks[i]!.b !== 'draft' && blocks[i]!.b !== 'wrote' && blocks[i]!.b !== 'rows') blocks.splice(i, 1);
   return { ...m, blocks: [...blocks, { id: 'short', b: 'words', text: 'There was more than fits here.', quiet: true }] };
 }
 

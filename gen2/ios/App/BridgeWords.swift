@@ -348,6 +348,8 @@ struct HelloAnswer: Codable, Equatable {
     var watch: Bool?
     /// A file the page asks for is chosen in the app, from where they pressed (App/Chooser.swift). Left out before iOS 18.4, and in an app from before.
     var picks: Bool?
+    /// Its pages of Ask’s have a line at the foot to say more in, so the page tells it what that says (Native/Sums/MindFootSums.swift). Left out where they haven’t, and in an app from before.
+    var talk: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

@@ -11,10 +11,24 @@ import UIKit
   private(set) var isAway = false
   /// The box to type in is open on an answer, where it isn’t always.
   var types = false
+  /// The cursor’s in the line, with the keyboard up.
+  var isIn = false
+  /// The cursor’s in something it’s written, by that block’s id: the slot says “Done”.
+  var note: String?
+  /// The text’s so large that gold and the line would have too much of the screen: gold’s the last thing on the page, and the line alone stays at the foot.
+  var goldInPage = false
+  /// There’s something in the line that hasn’t been asked: gold’s away until it has been, or it’s cleared.
+  var hasWords = false
+  /// What they’ve said has just gone to the page, which hasn’t shown it yet. Gold doesn’t come back for that moment.
+  private(set) var isSent = false
+  /// How much taller the line is than it comes, for what’s being typed in it.
+  var grown: CGFloat = 0
   /// Where what’s typed is kept until it’s asked.
   static let typed = "/ask say"
   /// They’ve gone to take or choose a picture, with what’s typed to go with it.
   @ObservationIgnored var shows = false
+  /// Goes up as what’s in the line has gone with a picture, for the line to be empty again.
+  private(set) var spent = 0
   /// They’ve finished, and it’s on its way.
   private(set) var isAsking = false
   /// Goes up as each question’s asked, to be felt.
@@ -23,16 +37,21 @@ import UIKit
   @ObservationIgnored private var wasAtTop = true
   /// The page is kept where it is by a finger on the orb.
   @ObservationIgnored private var isKeeping = false
+  @ObservationIgnored private var sends = 0
 
-  /// A made-up page of somebody talking, for its picture.
-  static let madeUp: Bool = {
+  /// Which made-up page it is, for its picture. (nil in an app anybody has)
+  private static let gallery: String? = {
     #if DEBUG
-      return UserDefaults.standard.string(forKey: "IFGallery") == "mind-hear"
+      return UserDefaults.standard.string(forKey: "IFGallery")
     #else
-      return false
+      return nil
     #endif
   }()
-  private static let said = (text: "Ada’s coming on Saturday, can I still get my long ride in", settled: 25)
+  /// Somebody talking, on the page from before and on one with the line.
+  static let madeUp: Bool = gallery == "mind-hear" || gallery == "talk-3"
+  /// And somebody typing.
+  static let typedUp: String? = gallery == "talk-2" ? "What about nine" : nil
+  private static let said = gallery == "talk-3" ? (text: "That’s early. A shorter one?", settled: 28) : (text: "Ada’s coming on Saturday, can I still get my long ride in", settled: 25)
   private static let loud: [Float] = (0..<28).map { n in
     let at = Double(n), fast: Double = abs(sin(at * 0.9)), slow: Double = 0.5 + 0.5 * abs(cos(at * 0.37))
     return Float(0.12 + 0.5 * fast * slow)
@@ -44,6 +63,28 @@ import UIKit
   var level: [Float] { Self.madeUp ? Self.loud : Hearing.shared.level }
   /// It isn’t hearing them quite yet, or has just stopped.
   var isWaiting: Bool { !Self.madeUp && Hearing.shared.state != .on }
+
+  /// What they’re at, for the foot.
+  var hands: MindFootNow.Hands { isOn ? .talks : isIn ? .types : note != nil ? .note : .rest }
+  /// What the foot is just now, on a screen this tall and with text this much larger than it comes. Nil where the page has no line.
+  func foot(_ mind: MindPart?, tall: CGFloat, text: CGFloat, isLargest: Bool) -> MindFootNow? {
+    guard let mind, mind.hasLine else { return nil }
+    return MindFootNow.of(mind, hands: hands, hasWords: hasWords, isSent: isSent, holdsGold: FootLine.holdsGold(tall: Double(tall), text: Double(text), isLargest: isLargest))
+  }
+  /// They’ve asked something. The page has it in a moment; if it never says so, what was there comes back.
+  func sent() {
+    // (asked by itself, so they thought better of the picture)
+    shows = false
+    sends += 1
+    let mine = sends
+    isSent = true
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 1_600_000_000)
+      if sends == mine { isSent = false }
+    }
+  }
+  /// The page has changed, so it has it.
+  func reached() { if isSent { isSent = false } }
 
   /// A finger’s down on the orb, or they’ve begun to type: what it’ll need is got ready, in case.
   func touched() { Mind.shared.ready() }
@@ -105,8 +146,21 @@ import UIKit
   func showed() {
     guard shows else { return }
     shows = false
+    spent += 1
     Drafts.shared[Self.typed] = nil
     types = false
+  }
+
+  /// It’s begun to look into something: a picture, if that’s what they typed to go with one.
+  func looks(into asked: String?) {
+    guard shows, MindSaidSums.wentWith(Drafts.shared[Self.typed] ?? "", asked: asked) else { return }
+    showed()
+  }
+  /// What’s in the line, to go with a picture that’s asked for anywhere else: the corner, or the row over the line. Nil for anything that isn’t one, and on a page without the line, whose box sends its own.
+  func words(for id: String) -> String? {
+    guard id.hasPrefix("eye:"), Native.shared.papers["/ask"]?.mind?.hasLine == true, let typed = Typed.sends(Drafts.shared[Self.typed] ?? "") else { return nil }
+    shows = true
+    return typed
   }
 
   func stop() {
@@ -121,6 +175,10 @@ import UIKit
     let mine = turn
     isAway = false
     types = false
+    // (the keyboard goes as they talk. What’s typed stays in the line for afterwards)
+    isIn = false
+    // (a note they were putting right is kept as they left it)
+    note = nil
     how = now
     Hearing.shared.why = nil
     Task { @MainActor in
@@ -164,6 +222,7 @@ import UIKit
       await Hearing.shared.finish()
       guard turn == mine else { return }
       if !isSaid, MindHold.said(text) { asked += 1 }
+      if MindHold.said(text) { sent() }
       end()
       explain()
     }
@@ -245,14 +304,16 @@ struct MindHearing: View {
 
 /// Their voice, as it’s heard. Only this is drawn again as it changes.
 struct MindWave: View {
+  var count = 28
+  var wide: CGFloat = 3.2
+  var gap: CGFloat = 3.5
   @Environment(\.accessibilityReduceMotion) private var still
-  private static let count = 28
 
   var body: some View {
-    let bars = still ? Array(repeating: 0.3, count: Self.count) : MindHold.bars(MindTalk.shared.level, count: Self.count)
-    HStack(spacing: 3.5) {
-      ForEach(0..<Self.count, id: \.self) { n in
-        Capsule().fill(Color.white).frame(width: 3.2, height: 34).scaleEffect(y: CGFloat(bars[n]))
+    let bars = still ? Array(repeating: 0.3, count: count) : MindHold.bars(MindTalk.shared.level, count: count)
+    HStack(spacing: gap) {
+      ForEach(0..<count, id: \.self) { n in
+        Capsule().fill(Color.white).frame(width: wide, height: 34).scaleEffect(y: CGFloat(bars[n]))
       }
     }
     .animation(still ? nil : .linear(duration: 0.1), value: bars)

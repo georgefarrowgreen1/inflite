@@ -1,0 +1,148 @@
+{
+ "at": "/ask",
+ "title": "Friday’s yours again",
+ "says": "23 hours in all, none on Friday.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 12,
+   "cloud": 0.5,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 8,
+   "temp": 11
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/week",
+  "label": "Week"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "And keep Friday free",
+   "title": "Friday’s yours again",
+   "says": "23 hours in all, none on Friday.",
+   "blocks": [
+    {
+     "id": "week",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ben",
+       "time": "Mon",
+       "title": "Say yes to Ben Nolan",
+       "detail": "“Monday’s fine, thank you”"
+      },
+      {
+       "id": "tax",
+       "time": "Wed",
+       "title": "Tax papers",
+       "detail": "2 hours, moved from Friday"
+      },
+      {
+       "id": "water",
+       "time": "Thu",
+       "title": "Water bill reminder",
+       "detail": "£37, due Friday"
+      },
+      {
+       "id": "long",
+       "time": "Sun",
+       "title": "Long ride",
+       "detail": "3 hours, dry all day"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Do these, and email Ben"
+    },
+    "drop": "drop",
+    "field": "say",
+    "line": {
+     "words": "Say more about the week",
+     "about": "the week"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Do these, and email Ben"
+    }
+   },
+   "said": {
+    "title": "The week",
+    "rows": [
+     {
+      "id": "was:w1",
+      "asked": "Sort my week out",
+      "title": "Four things, and Friday’s full"
+     },
+     {
+      "id": "was:w2",
+      "asked": "And keep Friday free",
+      "title": "Friday’s yours again",
+      "on": true
+     }
+    ],
+    "fresh": {
+     "id": "new",
+     "label": "Start something new"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "at": "/ask",
+ "title": "A note to Ada",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 19.4,
+   "cloud": 0.3,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 8,
+   "temp": 11
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/week",
+  "label": "Week"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Write to Ada",
+   "title": "A note to Ada",
+   "blocks": [
+    {
+     "id": "draft",
+     "b": "draft",
+     "to": "Ada",
+     "face": {
+      "id": "per_ada",
+      "name": "Ada Lind"
+     },
+     "text": "I’ll be there for the 11:32. I’ll have been out on the bike, so lunch is on me.",
+     "via": "chat"
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Send to Ada"
+    },
+    "drop": "drop",
+    "field": "say",
+    "line": {
+     "words": "Say more about the note",
+     "about": "the note"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Send to Ada"
+    }
+   },
+   "said": {
+    "title": "Saturday",
+    "rows": [
+     {
+      "id": "was:m1",
+      "asked": "Can I still get my long ride in?",
+      "title": "Yes, if you’re out by 7:20"
+     },
+     {
+      "id": "was:m2",
+      "asked": "That’s early. A shorter one?",
+      "title": "Eight works",
+      "mark": "kept"
+     },
+     {
+      "id": "was:m3",
+      "asked": "Write to Ada",
+      "title": "I’ll be there for the 11:32",
+      "mark": "unsent",
+      "on": true
+     }
+    ],
+    "fresh": {
+     "id": "new",
+     "label": "Start something new"
+    }
+   }
+  }
+ ]
+}

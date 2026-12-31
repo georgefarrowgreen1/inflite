@@ -411,6 +411,8 @@ import UIKit
   }
   func press(_ id: String, value: String? = nil, careful: Bool = false) {
     sendWritten()
+    // (what they’ve typed in Ask’s line goes with a picture, wherever that’s asked for)
+    let value = value ?? MindTalk.shared.words(for: id)
     tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value), careful: careful)
   }
   /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.

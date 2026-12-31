@@ -20,3 +20,16 @@ mind-ready
 mind-most
 mind-none
 mind-wrong
+talk-1
+talk-2
+talk-3
+talk-4
+talk-5
+talk-6
+talk-7
+talk-8
+talk-9
+talk-10
+talk-11
+talk-12
+talk-13

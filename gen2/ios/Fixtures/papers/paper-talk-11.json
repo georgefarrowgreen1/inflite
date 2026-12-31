@@ -1,0 +1,158 @@
+{
+ "at": "/ask",
+ "title": "Yes, if you’re out by 7:20",
+ "says": "You’d meet Ada’s train, and miss the rain.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 19.4,
+   "cloud": 0.3,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 8,
+   "temp": 11
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/week",
+  "label": "Week"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Can I still get my long ride in?",
+   "title": "Yes, if you’re out by 7:20",
+   "says": "You’d meet Ada’s train, and miss the rain.",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "glyph": "bike",
+      "at": 7.33,
+      "time": "7:20",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "train"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      21
+     ]
+    ],
+    "wetSaid": "Rain from one",
+    "up": 6.1,
+    "down": 20.05,
+    "says": "Saturday, with your ride at 7:20 until 10:20, Ada’s train at 11:32 and rain from one"
+   },
+   "blocks": [
+    {
+     "id": "day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "80 km in 3 hours, home by 10:20",
+       "glyph": "bike",
+       "new": true
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes by car",
+       "glyph": "car"
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       }
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "words": "Keeping",
+    "busy": true,
+    "field": "say",
+    "line": {
+     "words": "Say more about Saturday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Saturday"
+    },
+    "slot": {
+     "s": "gold",
+     "id": "keep",
+     "label": "Keeping",
+     "going": true
+    }
+   }
+  }
+ ]
+}

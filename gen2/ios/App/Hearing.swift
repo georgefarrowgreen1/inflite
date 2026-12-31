@@ -66,6 +66,8 @@ import UIKit
     }
     return can
   }
+  /// They’ve said it can’t use the microphone, so there’s no use offering it.
+  static var isRefused: Bool { AVAudioApplication.shared.recordPermission == .denied }
   private func looks() {
     looking = Task {
       let now = await Task.detached(priority: .userInitiated) { Self.canNow() }.value

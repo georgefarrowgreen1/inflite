@@ -2,9 +2,12 @@ import SwiftUI
 
 /// The four places and Ask, floating at the foot. A finger slides along them, and they’re gone to where it’s lifted. While they read down a page
 /// it draws in to one round button; it comes back as they scroll up, or when it’s pressed. On an answer of Ask’s the same piece of glass says what it’s
-/// doing or puts it back, and while the orb’s held it shows their voice. The orb never moves.
+/// doing or puts it back, and while the orb’s held it shows their voice. Where the page has a line (MindFootNow), that glass is the line, with the orb in its end and one row
+/// over it. The orb never moves.
 struct PageMenu: View {
   let path: String
+  /// How large the screen is.
+  let screen: CGSize
   @Environment(Native.self) private var native
   @Environment(Stage.self) private var stage
   @Environment(\.accessibilityReduceMotion) private var still
@@ -17,7 +20,9 @@ struct PageMenu: View {
   /// Which the finger’s over, and where it is, while it slides along.
   @State private var over: Int?
   @State private var slid: CGFloat = 0
-  @State private var window = CGSize(width: 390, height: 844)
+  /// What’s typed in the line, where there is one.
+  @State private var typed = MindTyped()
+  @ScaledMetric(relativeTo: .body) private var text: CGFloat = 100
   /// (the phone can take a finger away, to go home: then nothing says that it ended)
   @GestureState private var slides = false
 
@@ -50,11 +55,13 @@ struct PageMenu: View {
   /// Ask’s answer, where that’s what shows.
   private var mind: MindPart? { path == "/ask" ? native.papers[path]?.mind : nil }
   private var hears: Bool { MindTalk.shared.isOn }
-  private var foot: MindFoot { MindFoot.of(mind, hears: hears) }
+  /// The line and what’s over it, where the page has one. The rest of this is the menu’s, and the foot’s from before.
+  private var line: MindFootNow? { MindTalk.shared.foot(mind, tall: screen.height, text: text / 100, isLargest: type.isAccessibilitySize) }
+  private var foot: MindFoot { mind?.hasLine == true ? .places : MindFoot.of(mind, hears: hears) }
   private var keep: MindPill.Keep? { hears || foot == .places ? nil : mind?.pill.keep }
   private var isTucked: Bool { stage.tucked && over == nil && !spoken && !switched && !type.isAccessibilitySize }
   /// The glass is one round button: the place they’re at while they read, or what puts an answer back.
-  private var isSmall: Bool { foot == .places ? isTucked : MindFoot.isSmall(foot, keeps: keep != nil) }
+  private var isSmall: Bool { mind?.hasLine == true ? false : foot == .places ? isTucked : MindFoot.isSmall(foot, keeps: keep != nil) }
 
   private func go(_ href: String) {
     if isSmall {
@@ -62,52 +69,89 @@ struct PageMenu: View {
     } else if path == href { stage.toTop += 1 } else { native.open(href) }
   }
 
+  // (in pieces: it’s too much for the compiler as one)
   var body: some View {
+    let line = line
+    moved(line)
+      // (the page is dark behind it while it listens)
+      .environment(\.colorScheme, hears ? .dark : scheme)
+      // (as in Apple’s own bars, the menu stays the size it is and shows itself large when it’s held. The line’s words are for reading, so they’re as large as any)
+      .dynamicTypeSize(...(line == nil ? DynamicTypeSize.xLarge : DynamicTypeSize.accessibility5))
+      .padding(.horizontal, 20)
+      .sensoryFeedback(.selection, trigger: over ?? at)
+      .modifier(MindFelt())
+      .sensoryFeedback(.impact(weight: .light), trigger: typed.sent)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(foot == .places && line == nil ? "InFlite" : "Ask")
+      // (over the whole screen, and under the menu)
+      .background(alignment: .bottom) { if hears { heard(line != nil).transition(.opacity) } }
+      .animation(.easeOut(duration: still ? 0.15 : 0.28), value: hears)
+      .modifier(MindReaches(mind: mind, isGoldInPage: line?.isGoldInPage == true))
+      // (gone to a page with no menu, or the app put away: nobody’s holding it any more. Being asked whether it may hear isn’t either)
+      .onDisappear { MindTalk.shared.stop() }
+      .onChange(of: phase) { _, now in if now == .background { MindTalk.shared.stop() } }
+  }
+
+  /// What they’re saying, on a page that’s dimmed for it, or over the line with the page left where it is.
+  private func heard(_ hasLine: Bool) -> some View {
+    Group { if hasLine { MindSpoken() } else { MindHearing(foot: Room.menu) } }.frame(width: screen.width, height: screen.height)
+  }
+
+  private func moved(_ line: MindFootNow?) -> some View {
+    let moves: Animation = still ? .easeInOut(duration: 0.15) : Animation.menu
+    return laid(line)
+      .animation(moves, value: isSmall)
+      .animation(moves, value: foot)
+      .animation(moves, value: keep)
+      .animation(moves, value: line == nil)
+  }
+
+  /// (its room is the same whatever’s in it, and all of it’s laid out from the foot of that: a line that grows, or a row that comes, never moves the orb)
+  private func laid(_ line: MindFootNow?) -> some View {
+    Color.clear
+      .frame(maxWidth: 460)
+      .frame(height: Room.menu)
+      .overlay(alignment: .bottom) { bar(line) }
+      .overlay(alignment: .bottom) {
+        if let line {
+          MindSlotView(slot: line.slot, tall: screen.height)
+            .padding(.bottom, Room.menu + MindTalk.shared.grown + CGFloat(FootLine.gap))
+            .accessibilityElement(children: .contain)
+            .accessibilitySortPriority(3)
+            .transition(.opacity)
+        }
+      }
+      .overlay(alignment: .bottom) { if line != nil { MindSends(typed: typed, wide: screen.width) } }
+  }
+
+  /// The glass, and the orb at its end.
+  private func bar(_ line: MindFootNow?) -> some View {
     GlassTogether(spacing: 8) {
-      HStack(spacing: 10) {
-        slot
-        if let keep { MindKeeps(keep: keep).transition(still ? .opacity : .scale(scale: 0.5, anchor: .leading).combined(with: .opacity)) } else if isSmall { Spacer(minLength: 0) }
-        orb
+      ZStack(alignment: .bottomTrailing) {
+        HStack(spacing: 10) {
+          slot(line)
+          if let keep { MindKeeps(keep: keep).transition(still ? .opacity : .scale(scale: 0.5, anchor: .leading).combined(with: .opacity)) } else if isSmall { Spacer(minLength: 0) }
+        }
+        // (the line goes under the orb, and the menu only as far as it)
+        .padding(.trailing, line == nil ? Room.menu + 10 : 0)
+        orb(line)
       }
     }
-    .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: isSmall)
-    .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: foot)
-    .animation(still ? .easeInOut(duration: 0.15) : Animation.menu, value: keep)
-    // (the page is dark behind it while it listens)
-    .environment(\.colorScheme, hears ? .dark : scheme)
-    // (as in Apple’s own bars, it stays the size it is and shows itself large when it’s held)
-    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    .frame(maxWidth: 460)
-    .padding(.horizontal, 20)
-    .sensoryFeedback(.selection, trigger: over ?? at)
-    .modifier(MindFelt())
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(foot == .places ? "InFlite" : "Ask")
-    // (over the whole screen, and under the menu)
-    .background(alignment: .bottom) {
-      if hears {
-        MindHearing(foot: Room.menu)
-          .frame(width: window.width, height: window.height)
-          .transition(.opacity)
-      }
-    }
-    .animation(.easeOut(duration: still ? 0.15 : 0.28), value: hears)
-    .onChange(of: hears, initial: true) { _, now in if now, let its = Screen.window?.bounds.size { window = its } }
-    // (gone to a page with no menu, or the app put away: nobody’s holding it any more. Being asked whether it may hear isn’t either)
-    .onDisappear { MindTalk.shared.stop() }
-    .onChange(of: phase) { _, now in if now == .background { MindTalk.shared.stop() } }
   }
 
   /// One piece of glass, whatever’s in it: what’s in it comes and goes as it grows and draws in.
-  private var slot: some View {
+  private func slot(_ line: MindFootNow?) -> some View {
     ZStack {
-      if foot == .places { tabs.transition(.opacity) } else { MindPillView(foot: foot, isSmall: isSmall).transition(.opacity) }
+      if let line, let saying = mind?.pill.line {
+        MindLineInside(saying: saying, line: line.line, field: mind?.pill.field ?? "say", typed: typed, wide: screen.width).transition(.opacity)
+      } else if foot == .places { tabs.transition(.opacity) } else { MindPillView(foot: foot, isSmall: isSmall).transition(.opacity) }
     }
-    .frame(width: isSmall ? Room.menu : nil, height: Room.menu)
+    // (only the line’s ever taller, for what’s typed in it)
+    .frame(width: isSmall ? Room.menu : nil, height: line == nil ? Room.menu : nil)
     .frame(maxWidth: isSmall ? nil : .infinity)
-    .clipShape(Capsule())
-    .glass(Room.menu / 2, live: true)
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isSmall, $0 > 120 { wide = $0 } }
+    .clipShape(RoundedRectangle(cornerRadius: Room.menu / 2, style: .continuous))
+    .footGlass(line == nil ? .menu : .line, live: true)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isSmall, line == nil, $0 > 120 { wide = $0 } }
   }
 
   private var each: CGFloat { max(1, (wide - 8) / CGFloat(Self.places.count)) }
@@ -184,13 +228,54 @@ struct PageMenu: View {
     .contentShape(Rectangle())
   }
 
-  private var orb: some View { MenuOrb(path: path, busy: mind?.pill.busy == true) }
+  private func orb(_ line: MindFootNow?) -> some View { MenuOrb(path: path, busy: mind?.pill.busy == true, end: line.map { end($0) }) }
+
+  /// What’s beside the orb in the line, and what pressing the two of them does: it asks what’s typed, or listens, or, where it can’t hear them, brings the keyboard.
+  private func end(_ line: MindFootNow) -> MindLineEnd {
+    let hasWords = MindTalk.shared.hasWords, isDeaf = !Hearing.can || Hearing.isRefused
+    let isGold: Bool = if case .gold(_, _, false) = mind?.pill.slot { true } else { false }
+    let its = mind
+    return MindLineEnd(
+      wide: screen.width, sign: hasWords || hears ? "arrow.up" : isDeaf ? "keyboard" : "mic", hasWords: hasWords, isDeaf: isDeaf, about: its?.pill.line?.about, hasSaid: its?.said != nil, hasGold: isGold,
+      press: {
+        if hasWords { typed.ask(native, field: its?.pill.field ?? "say") } else if isDeaf { MindTalk.shared.isIn = true } else { MindTalk.shared.tap(on: path) }
+      })
+  }
+}
+
+/// Tells whoever draws the page whether gold’s for it to draw, and that what was asked has reached it.
+private struct MindReaches: ViewModifier {
+  let mind: MindPart?
+  let isGoldInPage: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: mind) { _, _ in MindTalk.shared.reached() }
+      .onChange(of: isGoldInPage, initial: true) { _, now in if MindTalk.shared.goldInPage != now { MindTalk.shared.goldInPage = now } }
+      .onDisappear { MindTalk.shared.goldInPage = false }
+  }
+}
+
+/// The end of the line, which is one place to press: a sign, and the orb.
+struct MindLineEnd {
+  let wide: CGFloat
+  let sign: String
+  let hasWords: Bool
+  /// It can’t hear them, or mayn’t.
+  let isDeaf: Bool
+  let about: String?
+  /// There’s more that’s been said than what’s on the page.
+  let hasSaid: Bool
+  let hasGold: Bool
+  let press: () -> Void
 }
 
 /// Ask, wherever they are. Pressed, it opens Ask; held, it listens for as long as it’s held. On Ask, where it’s open already, a press begins to listen and the next one asks.
 private struct MenuOrb: View {
   let path: String
   let busy: Bool
+  /// It’s in the end of the line, and has no glass of its own.
+  let end: MindLineEnd?
   @Environment(Native.self) private var native
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var isDown = false
@@ -221,31 +306,58 @@ private struct MenuOrb: View {
     if !Task.isCancelled { isIdle = true }
   }
 
+  /// As wide as what’s pressed, from the end of the glass.
+  private var across: CGFloat { end.map { CGFloat(FootLine.capsule(wide: Double($0.wide)) + FootLine.capsuleIn) } ?? Room.menu }
+
   var body: some View {
-    AskOrb(size: 38, awake: isAsk && !isIdle || talk.isOn || isBusy, busy: isBusy)
-      .task(id: Doing(path: path, isBusy: isBusy, isOn: talk.isOn, isDown: isDown)) { await tires() }
-      .scaleEffect(talk.isOn && !still ? 1.12 : 1)
-      .frame(width: Room.menu, height: Room.menu)
-      .glass(Room.menu / 2, live: true)
-      .background { MindHalo(isOn: talk.isOn || busy) }
-      .scaleEffect(isDown && !still ? 0.93 : 1)
-      .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isDown)
-      .animation(still ? nil : Animation.menu, value: talk.isOn)
-      .contentShape(Circle())
-      .gesture(hand)
-      .onChange(of: touches) { _, now in if !now, isDown { lost() } }
-      .onDisappear { wait?.cancel() }
-      .grows("/ask", corner: Room.menu / 2)
+    pressable
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(talk.how == .tapped ? "Ask it now" : talksHere ? "Talk to Ask" : "Ask")
-      .accessibilityHint(!talksHere && Hearing.can ? "Hold to talk" : "")
-      .accessibilityAddTraits(isAsk && !talksHere ? [.isButton, .isSelected] : .isButton)
+      .accessibilityLabel(label)
+      .accessibilityHint(hint)
+      .accessibilityAddTraits(isAsk && !talksHere && end == nil ? [.isButton, .isSelected] : .isButton)
       .accessibilityAction { pressed() }
-      .modifier(TalkAction(isOn: Hearing.can && !talksHere, does: { talk.tap(on: path) }))
+      .modifier(TalkAction(isOn: Hearing.can && !talksHere && end == nil, does: { talk.tap(on: path) }))
+      .modifier(LineActions(end: end))
+      .accessibilitySortPriority(end == nil ? 0 : 1)
       .accessibilityShowsLargeContentViewer {
         Image(systemName: "sun.max.fill")
         Text("Ask")
       }
+  }
+
+  private var pressable: some View {
+    drawn
+      .scaleEffect(isDown && !still ? (end == nil ? 0.93 : 0.97) : 1)
+      .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isDown)
+      .animation(still ? nil : Animation.menu, value: talk.isOn)
+      .contentShape(end == nil ? AnyShape(Circle()) : AnyShape(Rectangle()))
+      .gesture(hand)
+      .onChange(of: touches) { _, now in if !now, isDown { lost() } }
+      .onDisappear { wait?.cancel() }
+      .grows("/ask", corner: Room.menu / 2)
+  }
+
+  private var drawn: some View {
+    AskOrb(size: 38, awake: isAsk && !isIdle || talk.isOn || isBusy, busy: isBusy)
+      .task(id: Doing(path: path, isBusy: isBusy, isOn: talk.isOn, isDown: isDown)) { await tires() }
+      .scaleEffect(talk.isOn && !still && end == nil ? 1.12 : 1)
+      .frame(width: Room.menu, height: Room.menu)
+      .footGlass(end == nil ? .menu : .none, live: true)
+      .background { MindHalo(isOn: end == nil && (talk.isOn || busy)) }
+      .background(alignment: .trailing) {
+        if let end { MindSign(name: end.sign, wide: end.wide, glows: talk.isOn).padding(.trailing, CGFloat(FootLine.capsuleIn)).transition(.opacity) }
+      }
+      .frame(width: across, height: Room.menu, alignment: .trailing)
+  }
+
+  private var hint: String {
+    if let end { return end.isDeaf && !end.hasWords ? "Brings the keyboard" : "" }
+    return !talksHere && Hearing.can ? "Hold to talk" : ""
+  }
+  private var label: String {
+    if talk.how == .tapped { return "Ask it now" }
+    if let end { return end.hasWords ? "Ask what you’ve typed" : end.about.map { "Ask, about \($0)" } ?? "Ask" }
+    return talksHere ? "Talk to Ask" : "Ask"
   }
 
   private var hand: some Gesture {
@@ -266,7 +378,8 @@ private struct MenuOrb: View {
     isDown = true
     isHeld = false
     talk.touched()
-    guard Hearing.can, !talk.isOn else { return }
+    // (where they’ve typed something, or said it can’t use the microphone, it does the same however long it’s pressed for)
+    guard Hearing.can, !talk.isOn, end?.hasWords != true, end?.isDeaf != true else { return }
     wait = Task { @MainActor in
       try? await Task.sleep(nanoseconds: UInt64(MindHold.after * 1_000_000_000))
       guard !Task.isCancelled, isDown else { return }
@@ -290,7 +403,7 @@ private struct MenuOrb: View {
     }
   }
   private func pressed() {
-    if talk.how == .tapped { talk.tap(on: path) } else if !isAsk { native.open("/ask") } else if talksHere { talk.tap(on: path) } else { Stage.shared.toTop += 1 }
+    if talk.how == .tapped { talk.tap(on: path) } else if let end { end.press() } else if !isAsk { native.open("/ask") } else if talksHere { talk.tap(on: path) } else { Stage.shared.toTop += 1 }
   }
 }
 
@@ -299,6 +412,20 @@ private struct TalkAction: ViewModifier {
   let isOn: Bool
   let does: () -> Void
   func body(content: Content) -> some View { if isOn { content.accessibilityAction(named: "Talk to Ask", does) } else { content } }
+}
+
+/// What else can be done from the end of the line, for whoever can’t see what’s on the page.
+private struct LineActions: ViewModifier {
+  let end: MindLineEnd?
+  @Environment(Native.self) private var native
+
+  func body(content: Content) -> some View {
+    content.accessibilityActions {
+      if end?.hasSaid == true { Button("What’s been said") { MindSoFar.shared.isOpen = true } }
+      // (said for them, as anything pressed in the slot is. Nothing’s changed by it)
+      if end?.hasGold == true { Button("Leave it as it was") { native.press("say", value: "leave it") } }
+    }
+  }
 }
 
 /// The way back from a page.
@@ -332,6 +459,12 @@ struct PageTop: View {
           .buttonStyle(Pressing())
           .accessibilityLabel(back.label)
           .accessibilityShowsLargeContentViewer { Label(back.label, systemImage: Glyph.symbol("back")) }
+      } else if let mind, mind.state != .ready, mind.hasLine {
+        // (a talk that wasn’t begun from another page: back’s to where anything can be asked, which offers to carry on with it)
+        Button { native.press("rest") } label: { CornerLabel(glyph: "back") }
+          .buttonStyle(Pressing())
+          .accessibilityLabel("Back to the start of Ask")
+          .accessibilityShowsLargeContentViewer { Label("Back to the start of Ask", systemImage: Glyph.symbol("back")) }
       } else if let mind, mind.state != .ready, let new {
         // (an answer that wasn’t asked from another page: back’s to where they could ask anything, with the menu there)
         Button { native.press(new) } label: { CornerLabel(glyph: "back") }
@@ -340,14 +473,16 @@ struct PageTop: View {
           .accessibilityShowsLargeContentViewer { Label("Back to the start of Ask", systemImage: Glyph.symbol("back")) }
       }
       Spacer(minLength: 0)
-      if let mind, mind.state != .ready, mind.pill.field != nil {
-        Button { MindTalk.shared.types.toggle() } label: { CornerLabel(glyph: "chat") }
-          .buttonStyle(Pressing())
-          .accessibilityLabel("Type to Ask")
-          .accessibilityShowsLargeContentViewer { Label("Type to Ask", systemImage: Glyph.symbol("chat")) }
+      if let mind, mind.state != .ready, mind.hasLine { MindTopEnd(mind: mind, acts: acts) } else {
+        if let mind, mind.state != .ready, mind.pill.field != nil {
+          Button { MindTalk.shared.types.toggle() } label: { CornerLabel(glyph: "chat") }
+            .buttonStyle(Pressing())
+            .accessibilityLabel("Type to Ask")
+            .accessibilityShowsLargeContentViewer { Label("Type to Ask", systemImage: Glyph.symbol("chat")) }
+        }
+        ForEach(out) { act in CornerButton(act: act) }
+        if !away.isEmpty { MoreActs(acts: away) }
       }
-      ForEach(out) { act in CornerButton(act: act) }
-      if !away.isEmpty { MoreActs(acts: away) }
     }
     .padding(.horizontal, 16)
     .frame(height: Self.tall)

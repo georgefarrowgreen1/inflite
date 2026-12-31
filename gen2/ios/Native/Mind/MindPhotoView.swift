@@ -45,7 +45,8 @@ struct MindPhotoView: View {
     .frame(maxHeight: most)
     .overlay {
       MindCorners()
-        .stroke(MindInks.sun, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+        .stroke(style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+        .mindGilt()
         .padding(isHeld || still ? -13 : -34)
         .opacity(isHeld ? 1 : 0)
         .allowsHitTesting(false)

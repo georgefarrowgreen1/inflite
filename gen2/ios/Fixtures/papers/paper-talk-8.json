@@ -1,0 +1,139 @@
+{
+ "at": "/ask",
+ "title": "Rest, or go gently",
+ "says": "The hills can wait until you’re better.",
+ "look": "full",
+ "scene": {
+  "view": "reeds",
+  "now": {
+   "at": 9,
+   "cloud": 0.8,
+   "rain": 0,
+   "snow": 0,
+   "see": 0.9,
+   "wind": 1,
+   "temp": 7
+  },
+  "month": 3.5,
+  "up": 6.1,
+  "down": 20.05,
+  "moon": 0.32,
+  "ground": 0
+ },
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start something new",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Got a cold. What about Thursday’s hills?",
+   "title": "Rest, or go gently",
+   "says": "The hills can wait until you’re better.",
+   "blocks": [
+    {
+     "id": "easy",
+     "b": "words",
+     "text": "One hour, so easy you could chat all the way",
+     "large": true
+    },
+    {
+     "id": "parts",
+     "b": "blocks",
+     "items": [
+      {
+       "wide": 0.17,
+       "high": 0.3,
+       "zone": 1
+      },
+      {
+       "wide": 0.75,
+       "high": 0.4,
+       "zone": 1
+      },
+      {
+       "wide": 0.08,
+       "high": 0.25,
+       "zone": 1
+      }
+     ],
+     "says": "Its parts, from the warm-up to the cool-down, 1 hour in all."
+    },
+    {
+     "id": "watts",
+     "b": "words",
+     "text": "About 120 watts, on the flat"
+    }
+   ],
+   "pill": {
+    "words": "Rest on Thursday",
+    "press": "say:0",
+    "field": "say",
+    "line": {
+     "words": "Say more about Thursday",
+     "less": [
+      "Say more"
+     ],
+     "about": "Thursday"
+    },
+    "slot": {
+     "s": "quiet",
+     "items": [
+      {
+       "id": "say:0",
+       "label": "Rest on Thursday"
+      },
+      {
+       "id": "say:1",
+       "label": "Make it easy"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

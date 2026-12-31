@@ -4,6 +4,7 @@
 // them turns up afterwards.
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { load } from '../../../load.ts';
+import { waitsIn } from './talk-now.ts';
 import type { Change, Minded } from './types.ts';
 
 export const minded = signal<Minded[]>([]);
@@ -17,11 +18,11 @@ export const put = (it: Minded): void => { if (!mine(it)) return; const m = whos
 export const patch = (id: string, p: Partial<Minded>): void => { if (at(id)) minded.value = minded.peek().map((m) => m.id === id ? { ...m, ...p } : m); };
 /** It's being tried out on a made-up life (../trial/start.ts), which has the model to itself: InFlite offers nothing meanwhile. */
 export const trying = signal(false);
-const MOST = 40;
-/** Those from long ago in one sitting go, so that an open page doesn't fill up. */
-export const trim = (): void => { if (minded.peek().length > MOST) minded.value = minded.peek().slice(-MOST); };
-/** What's waiting to be kept, and whose it is. Something further back than the last few things said has been forgotten about. */
-export const waitingIn = (all: readonly Minded[]): (Minded & { change: Change }) | undefined => { const m = all.slice(-4).findLast((x) => x.change && x.state === 'made'); return m as (Minded & { change: Change }) | undefined; };
+const MOST = 40, ALL = 200;
+/** What's from long ago in one sitting is only what was asked and what came of it by its title, so that an open page doesn't fill up. What waits stays whole, and so does what's being done. */
+export const trim = (): void => { const all = minded.peek(); if (all.length <= MOST) return; const old = all.length - MOST, light = (m: Minded): Minded => m.change && m.state === 'made' || m.state === 'busy' || m.state === 'look' || m.first || !m.finds.length && !m.facts && !m.picture && !m.once && !m.reply?.blocks.length ? m : (({ facts: _, picture: __, change: ___, once: ____, ...x }) => ({ ...x, finds: [], ...(x.reply ? { reply: { ...x.reply, blocks: [], next: [] } } : {}) }))(m); minded.value = all.map((m, i) => i < old ? light(m) : m).filter((m, i) => i >= all.length - ALL || !!m.change && m.state === 'made'); };
+/** What's waiting to be kept, and whose it is, however much has been said since. */
+export const waitingIn = (all: readonly Minded[]): (Minded & { change: Change }) | undefined => { const m = waitsIn(all), first = all.findLast((x) => x.first); /* (one InFlite offered is only among these once it's been opened, and then it's the last) */ return (first && first === all.findLast((x) => !x.heard) && first.change && first.state === 'made' ? first : m) as (Minded & { change: Change }) | undefined; };
 export const waiting = computed(() => waitingIn(minded.value));
 export const clear = (): void => { minded.value = []; };
 
