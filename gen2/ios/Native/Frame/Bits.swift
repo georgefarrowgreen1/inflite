@@ -171,6 +171,15 @@ private struct ActBack: ViewModifier {
 }
 
 /// Several to press: beside each other where they fit, and one under the other where they don’t. The one that stands out is last.
+extension View {
+  /// What’s over a page, once things go by under it: from iOS 27 what’s read last is what VoiceOver’s finger finds on top, so it’s read last there. Before that what’s drawn on top is, and it’s left as it is.
+  func readLast(_ isOver: Bool = true) -> some View {
+    var isNew = false
+    if #available(iOS 27, *) { isNew = true }
+    return accessibilitySortPriority(isOver && isNew ? -1 : 0)
+  }
+}
+
 struct ActsRow: View {
   let acts: [Act]
   @Environment(\.dynamicTypeSize) private var type

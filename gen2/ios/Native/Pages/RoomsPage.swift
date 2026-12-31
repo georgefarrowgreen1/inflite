@@ -86,7 +86,7 @@ struct RoomsPage: View {
         RoomBar(items: jump.items, search: paper.acts?.first { $0.id == "search" }, count: rooms.count, hand: hand, page: paper.at) { go($0) }
           .frame(maxWidth: Room.widest)
           // (read after the page, as the menu is: on iOS 27 what’s read last is what’s found on top where VoiceOver’s finger is)
-          .accessibilitySortPriority(-1)
+          .readLast()
       }
       .onChange(of: room.size, initial: true) { _, now in
         hand.wide = Double(now.width)

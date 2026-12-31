@@ -40,7 +40,7 @@ struct KeptScroll<Top: View, Inside: View>: View {
           .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           .offset(y: -PageTop.tall)
           // (as the corner’s buttons are, OwnPages: read last once something’s behind it, or that’s what a finger finds)
-          .accessibilitySortPriority(offset < 6 ? 0 : -1)
+          .readLast(offset >= 6)
       }
     }
     .onChange(of: shows, initial: true) { _, _ in tell() }
