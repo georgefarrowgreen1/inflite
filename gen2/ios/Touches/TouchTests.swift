@@ -162,6 +162,15 @@ import XCTest
     XCTAssertEqual(under, [], "something else is found where these are")
   }
 
+  /// Once the page is still: its picture opens as it comes, and a page goes on a little after it’s pushed.
+  private func isFound(_ its: XCUIElement) -> Bool {
+    for _ in 0..<8 {
+      if its.isHittable { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+    }
+    return false
+  }
+
   func testTheCornersStayOnTop() {
     var under: [String] = []
     for page in ["race", "route", "mail", "search"] {
@@ -171,8 +180,8 @@ import XCTest
       let corner = page == "mail" ? app.buttons["New message"] : back
       XCTAssertTrue(corner.waitForExistence(timeout: 20), page)
       for n in 0..<5 {
-        if !corner.isHittable { under.append("\(page), the corner, at \(n): \(corner.label), \(corner.frame)") }
-        if page == "search", !app.textFields.firstMatch.isHittable { under.append("\(page), the box, at \(n)") }
+        if !isFound(corner) { under.append("\(page), the corner, at \(n): \(corner.label), \(corner.frame)") }
+        if page == "search", !isFound(app.textFields.firstMatch) { under.append("\(page), the box, at \(n): \(app.textFields.firstMatch.frame)") }
         app.swipeUp(velocity: 260)
       }
     }
