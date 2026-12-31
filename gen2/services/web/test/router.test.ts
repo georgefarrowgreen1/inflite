@@ -219,3 +219,9 @@ test('until inflite.ai is one of ours, it’s only the file iPhones look for', a
   const s = stage({ env: { APPLE_APP: 'TEAM.example' } }); for (const p of ['/', '/v2/spaces', '/mcp', '/oauth/token']) { const r = await s.go(at(NEW, p)); assert.equal(r.status, 404, p); assert.equal(r.headers.get('strict-transport-security'), null); }
   assert.equal((await s.go(at(NEW, '/.well-known/apple-app-site-association'))).status, 200); const t = two({ env: { APPLE_APP: 'TEAM.example' } }); for (const p of ['/', '/.well-known/apple-app-site-association']) assert.equal((await t.go(at(NEW, p))).status, 200, p);
 });
+test('a file opened at its own address isn’t kept by the browser, so Back finds nothing of it with no connection; one that a page asks for is asked about again as ever', async () => {
+  const s = stage(), get = async (h: Record<string, string>) => { const r = await s.go('/v2/files/itm_1', { headers: { ...s.as('good'), ...h } }); assert.equal(await r.text(), 'hello'); return r.headers.get('cache-control'); };
+  s.answers['file.get'] = () => new Response('hello', { headers: { 'cache-control': 'private, no-cache', etag: '"1"' } });
+  for (const dest of ['document', 'iframe']) assert.equal(await get({ 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': dest }), 'private, no-store', dest);
+  assert.equal(await get({ 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' }), 'private, no-cache');
+});

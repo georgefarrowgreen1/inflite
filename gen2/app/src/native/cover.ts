@@ -7,7 +7,7 @@ export interface Told { paper: (p: Paper) => Promise<unknown>; none: (path: stri
 export interface Cover {
   /** What's on a path, or that there's nothing for it. The same again is nothing. */ put: (path: string, paper: Omit<Paper, 'at'> | null) => void;
   /** Something's open over this page, and can't be drawn by the app; or isn't any more. It settles once the app has heard. */ open: (yes: boolean) => Promise<unknown>;
-  /** The app's page is over this one. */ on: () => boolean; /** It has moved to another path. */ moved: () => void; /** The app's own pages aren't used now. */ clear: () => void;
+  /** The app's page is over this one. */ on: () => boolean; /** It has moved to another path. */ moved: () => void; /** The app's own pages aren't used now. `back`: and what's on those it was given is taken back. */ clear: (back?: boolean) => void;
   /** Something's to be said in passing. True: it was, over the app's page. */ say: (text: string, undo?: () => unknown, label?: string) => boolean;
 }
 /** Half an emoji, as words cut short may end in, which the app couldn’t read: JSON says one by its number, and nothing else so. */
@@ -42,7 +42,7 @@ export function coverOf(to: Told, here: () => string, seen: (text: string) => bo
     return p ? to.paper(p.all).catch(() => { if (papers.get(path) === p) { papers.delete(path); return tell(path); } }) : to.none(path).catch(() => {});
   };
   return {
-    on, moved: () => { to.changed?.(); if (open) void tell(here()); else if (on()) pass(); }, clear: () => { papers.clear(); sent.clear(); last = null; to.changed?.(); }, open: (yes) => { open = yes; return tell(here()); },
+    on, moved: () => { to.changed?.(); if (open) void tell(here()); else if (on()) pass(); }, clear: (back) => { const given = back ? [...sent].flatMap(([path, json]) => json ? [path] : []) : []; papers.clear(); sent.clear(); for (const path of given) to.none(path).catch(() => {}); last = null; to.changed?.(); }, open: (yes) => { open = yes; return tell(here()); },
     put(path, paper) {
       const x = paper && fitting(path, paper); if (x) papers.set(path, x); else papers.delete(path); void tell(path);
     },

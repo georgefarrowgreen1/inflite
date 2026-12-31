@@ -19,11 +19,11 @@ import { OnlyShown, asks, at, beside, closePane, go, holdBeside, look, openBesid
 /* ---- screens, each fetched when it's first wanted ---- */
 /** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
 type Screen = ComponentType<ScreenProps>;
-const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = INFLITE_ALONE ? { welcome: () => import('./screens/welcome.tsx'), weather: () => import('./screens/weather.tsx'), 'not-found': () => import('./screens/not-found.tsx') } as unknown as typeof screens : {
+const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = INFLITE_ALONE ? { welcome: () => import('./screens/welcome.tsx'), weather: () => import('./screens/weather.tsx'), connect: () => import('./screens/connect.tsx'), 'not-found': () => import('./screens/not-found.tsx') } as unknown as typeof screens : {
   welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
   'chat-gen1': () => import('./screens/chat-gen1.tsx'), 'ask-link': () => import('./screens/ask-link.tsx'),
   library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), record: () => import('./screens/record.tsx'), astra: () => import('./screens/astra.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
-  settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), assistant: () => import('./screens/assistant.tsx'), sees: () => import('./screens/sees.tsx'), likes: () => import('./screens/likes.tsx'), more: () => import('./screens/more.tsx'), jobs: () => import('./screens/jobs.tsx'), checked: () => import('./screens/checked.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), coming: () => import('./screens/coming.tsx'), contact: () => import('./screens/contact.tsx'), stayed: () => import('./screens/stayed.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
+  settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), assistant: () => import('./screens/assistant.tsx'), sees: () => import('./screens/sees.tsx'), likes: () => import('./screens/likes.tsx'), more: () => import('./screens/more.tsx'), jobs: () => import('./screens/jobs.tsx'), checked: () => import('./screens/checked.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), coming: () => import('./screens/coming.tsx'), contact: () => import('./screens/contact.tsx'), stayed: () => import('./screens/stayed.tsx'), leaving: () => import('./screens/leaving.tsx'), connect: () => import('./screens/connect.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
 if (!INFLITE_ALONE) follow({ who: computed(() => me.value?.account ?? null), ask: () => call('chat.start').then((r) => r.home), heard: onLive, kept, pause, now: Date.now });
 /** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
@@ -120,7 +120,7 @@ function sideOf(w: Where): Shown | null | undefined {
 
 const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra' };
 /** An account that's on its way out has one page, in place of everything but the pages about InFlite, and what a letter gives anyone to put right: an email address, or someone getting in. */
-const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => /^(about|contact|coming|undo|stop)$/.test(w.list.params.step ?? w.list.screen);
+const only = (screen: ScreenName, title: string): Shown => ({ screen, params: {}, query: {}, title }), LEAVING = only('leaving', 'Your account'), anyones = (w: Where) => /^(about|contact|coming|undo|stop)$/.test(w.list.params.step ?? w.list.screen);
 /** At the address InFlite 2 had before it had inflite.ai's, or staging's, it goes there when it's time. Anywhere else is where the first generation was. */
 export const early = /^2(-next)?\./.test(location.hostname);
 /** Somebody whose things have to come from the older InFlite is told so once, before anything else (./parts/must.tsx). `who`: they may have some there, and it's the moment. What there is to show, null for nothing, and undefined until it's known, which is never for long. */
@@ -130,7 +130,7 @@ function useMet(who: string | null | false) {
   useEffect(() => { if (!INFLITE_ALONE && who && !(who in is)) void Promise.race([load.quietly(() => import('./parts/must.tsx')), pause(4000)]).then((m) => m!.meet(who, give)).catch(() => give(null)); }, [who]);
   return { Must: who && is[who], met: () => give(null) };
 }
-export const Shell = () => <><Page /><AskOlder /><Safe of="" or={<></>}>{asks.value}</Safe>{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
+export const Shell = () => <><Page /><AskOlder /><Safe of="" or={<></>}>{state.value !== 'shut' && asks.value}</Safe>{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false, gone: 0, who: '' }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
@@ -139,9 +139,10 @@ function Page() {
   // (so do rides. And maps that were kept here are only for whoever kept them)
   const mine = inside ? who.account : null; useEffect(() => { if (mine) void load.later(() => import('./parts/round.ts')).then((m) => m.lookRound(mine)).catch(() => {}); }, [mine]);
   const { Must, met } = useMet(!INFLITE_ALONE && inside && who.has.gen1 && !leaving && !w.bare && !w.whole && !rideOpen() && mine);
+  if (now === 'shut' && !anyones(w)) return <Show of={only('connect', 'InFlite')} />;
   if ((now === 'opening' || Must === undefined) && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   // (a ride in Astra outlasts a sign-in, and what's said when it's saved has to be seen)
-  if (!inside && !w.open) return <><Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} /><Toasts /></>;
+  if (!inside && !w.open) return <><Show of={only('welcome', 'Welcome')} /><Toasts /></>;
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <OnlyShown.Provider value={w.pane && false}><Show of={LEAVING} /></OnlyShown.Provider>;
   if (w.bare) return <Show of={screen} />; if (Must) return <Must onDone={met} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);

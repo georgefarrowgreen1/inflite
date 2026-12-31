@@ -5,9 +5,9 @@ import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { unsay } from '@inflite/ui';
 import { goes } from '@inflite/ui/goes.ts';
-import { underApp } from '../parts/under-app.ts';
+import { underApp } from '../parts/under-app.ts'; import { veiled } from '../parts/veiled.ts';
 import { under } from '@inflite/ui/orb-live.ts';
-import { Quiet, load, me, onGone, state } from '../data.ts';
+import { Quiet, load, me, onGone, shut, state } from '../data.ts';
 import { ask, hello, tv } from '../native.ts';
 import { older } from '../older.ts';
 import { mustTouch } from '../parts/must-touch.ts';
@@ -111,7 +111,7 @@ const sayIn = (paper: Paper | null) => { const json = paper ? JSON.stringify(pap
 /** Back only changes what's asked of the page that's here, as from one person in Settings to all of them. (The router keeps where they were: `Trail`.) */
 const backStays = (path: string): boolean => { const s = entry(); return !!s?.n && plain(s.from ?? '') === path; };
 function All() {
-  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && used, clear = worn.value && used, stays = backStays(path);
+  const url = at.value.path, path = plain(url), used = hello.value?.native === 'on', on = state.value === 'in' && !veiled.value && used, clear = worn.value && used, stays = backStays(path);
   const way = glassy() && used ? wayIn.value?.paper ?? null : null; useEffect(() => { if (glassy()) sayIn(way); if (way) wayIn.peek()?.does.told?.(); }, [way]);
   // (in the glass look this page is see-through, and the lake behind it is the app's)
   useEffect(() => { if (clear) tell(); }, [clear]); useEffect(() => { quietly(ask('native.at', { path, ...(clear && { clear }), ...(stays && { stays }) })); }, [path, on, clear, stays]);
@@ -123,7 +123,7 @@ function All() {
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
   const [taken, take] = useState(0); useEffect(() => onGone(() => { keep.again(); take((n) => n + 1); }), []);
-  useEffect(() => { if (on) return; cover.clear(); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
+  useEffect(() => { if (on) return; cover.clear(!!shut()); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm key={taken} at={path} anew={taken > 0} />}</> : null;
 }
 /** The file that makes the page that's open now, asked for before it's to be drawn (native.ts). Which app it is isn't known yet, so nothing's said of it. */

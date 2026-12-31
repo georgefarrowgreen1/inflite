@@ -3,6 +3,7 @@
 import { batch, computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item, LiveNote, RouteName, Service } from '@inflite/contract';
 import type { Patch } from './apply.ts';
+import type { Gone } from './away.ts';
 import { CallFailed, factOf, failed, type Ask, type Call, type Extra } from './call.ts';
 import type { Db, Table, Write } from './db.ts';
 import type { Later } from './later.ts';
@@ -30,7 +31,7 @@ export interface StoreDeps {
   /** this account's sign-in has ended. `whose`: this is the tab that wiped what was theirs, once it had; undefined when another did. `on purpose`: signed out here, so what they hadn't sent went too. Otherwise it waits for them to come back */
   out(whose?: string, how?: 'on purpose' | 'ended'): void;
   /** somebody else has come in, and what the last person here hadn't sent is still on this device */ left?(): void;
-  now?(): number; reachable?(): boolean; later?(go: () => void, ms: number): void;
+  now?(): number; /** what the time is by InFlite's own clock, as it last said */ real?(): number | undefined; reachable?(): boolean; later?(go: () => void, ms: number): void;
   /** which stream is open and sure to be hearing of changes now, or 0. Without this, everything's asked for as it's looked at */ alive?(): number; /** whether the page is looked at */ seen?(): boolean;
 }
 export interface RouteOptions { /** false: never written to this device */ keep?: boolean; /** ask again after this many ms while it's on the screen */ every?: number; /** an answer this young (ms) isn't asked for again */ fresh?: number }
@@ -75,7 +76,13 @@ export function store(d: StoreDeps) {
   const me = signal<Me | null>(null), online = signal(true), ready = signal(false);
   let life = 0, commits = 0;
   /** While what was kept for whoever's just gone is being taken away, nothing's read from this device: a page that's drawn again meanwhile would be shown it. */
-  let going: Promise<unknown> | undefined; const goes = <T>(x: Promise<T>) => { going = x; return x; }, read = <T>(t: Table, k: string) => Promise.resolve(going).then(() => d.db.get<T>(t, k));
+  let going: Promise<unknown> | undefined; const goes = <T>(x: Promise<T>) => { going = x; return x; }, read = <T>(t: Table, k: string) => Promise.resolve(going).then(() => shut ? undefined : d.db.get<T>(t, k));
+  /** Whose things are here but aren't to be read or shown, as InFlite hasn't said for 30 days that it's still them (away.ts). It's '' again as soon as it has. */
+  let shut = '';
+  /** A part of this that isn't in the first load, from its own file. */
+  const part = <T>(from: () => Promise<T>): Promise<T> => (d.part?.quietly ?? ((f) => f()))(from);
+  /** What this page has heard of that for itself: there may be no room to write it down. InFlite has just said it's them. */
+  const heardOf: { gone?: Gone } = {}, itsThem = (): Gone => { shut = ''; const t = now(); return heardOf.gone = { of: t, ms: 0, last: t, real: d.real?.() || undefined }; };
   /** Goes up whenever an item here may have changed, for what follows them all: files kept on this device. */
   const stirred = signal(0), moved = () => { stirred.value++; };
   const items = new Map<string, Signal<Item | null | undefined>>(), entries = new Map<string, Entry>(), hearers = new Set<(n: LiveNote) => void>();
@@ -164,12 +171,12 @@ export function store(d: StoreDeps) {
   /* ---- items ---- */
   /** What's in later.ts, which isn't in the first load. When it doesn't come, that's a sync that failed: what's kept is shown, and it's tried again before long. */
   let more: Later | undefined, coming: Promise<Later> | undefined;
-  const rest = () => coming ??= (d.part?.quietly ?? ((from) => from()))(() => import('./later.ts')).then((m) => more = m.rest({ d, entries, items, me, account, held, settled, life: () => life, commits: (n = 0) => commits += n, moved, later, write, check, refresh, catchUp, sending: () => q.ops.peek().some((o) => o.sent && o.state === 'waiting') }))
+  const rest = () => coming ??= part(() => import('./later.ts')).then((m) => more = m.rest({ d, entries, items, me, account, held, settled, life: () => life, commits: (n = 0) => commits += n, moved, later, write, check, refresh, catchUp, sending: () => q.ops.peek().some((o) => o.sent && o.state === 'waiting') }))
     .catch((e) => { later(() => { coming = undefined; void pull(); }, 15e3); throw e; });
   /** Does something with it, for whoever's here now: nothing, if they've gone by the time it's come. */
   const using = async <T>(go: (m: Later) => T) => { const mine = life, m = more ?? await rest(); if (mine === life) return go(m); };
   const pull = async () => { if (account()) await using((m) => m.pull()).catch(() => {}); };
-  const all = async (want: (i: Item) => boolean = () => true): Promise<Item[]> => { const c = q.changes.peek(), out = (await d.db.all<Item>('items')).flatMap(([id, i]) => c.has(id) ? [] : [i]); for (const n of c.values()) if (n.item) out.push(n.item); return out.filter(want); };
+  const all = async (want: (i: Item) => boolean = () => true): Promise<Item[]> => { const c = q.changes.peek(), out = shut ? [] : (await d.db.all<Item>('items')).flatMap(([id, i]) => c.has(id) ? [] : [i]); if (!shut) for (const n of c.values()) if (n.item) out.push(n.item); return out.filter(want); };
 
   /* ---- who ---- */
   /** Someone is signed in: `me` is them. What a different person left on this device goes first, but for what they hadn't sent. */
@@ -179,14 +186,23 @@ export function store(d: StoreDeps) {
     // (what's said of someone who's here already doesn't sign them in again, if they've gone since it was asked)
     if (again && mine !== life) return; if (again && !had) { forget(); return d.out(); }
     if (had !== who.account) { forget(); await goes(empty()); if ((await d.db.all('keys')).length + (await d.db.all('queue')).length) d.left?.(); if (had) d.tabs.post({ t: 'out' }); } else if (account() && !again) forget();
-    mine = life; await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }], [], again && had === who.account ? had : undefined); if (again && mine !== life) return;
+    // (someone who's kept here already is shown, whether or not there's room to write down that it's still them)
+    mine = life; const put = itsThem(); await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }, { in: 'meta', key: 'sure', put: put.of }, { in: 'meta', key: 'gone', put }], [], again && had === who.account ? had : undefined).catch((e) => { if (had !== who.account) throw e; }); if (again && mine !== life) return;
     me.value = who; d.tabs.post({ t: 'me', me: who }); await q.show(); ready.value = true; void q.flush(); void using((m) => m.first()).catch(() => {}); later(q.ready, 5000);
   }
-  /** Opens what's kept, before anything is asked: the person who was here last, or null. */
+  /** Looks at how long it's been since InFlite said it's still them, and writes that down. True once that's too long: then none of it's read until it has (`shut`), and what they hadn't sent stays as it is. */
+  async function lapsed(who = account()): Promise<boolean> {
+    const mine = life, n = heardOf.gone?.of; if (!who || !await part(() => import('./away.ts')).then((m) => m.tooLong(d.db, who, now(), heardOf))) return false;
+    // (it may have been heard from meanwhile)
+    if (mine !== life || n !== heardOf.gone?.of) return false; shut = who; return true;
+  }
+  /** Opens what's kept, before anything is asked: the person who was here last, or null, as when it's `shut`. */
   async function start(): Promise<Me | null> {
-    const [who, had] = await Promise.all([d.db.get<Me>('meta', 'me'), d.db.get<string>('meta', 'account')]).catch(() => [undefined, undefined]);
-    if (who && who.account === had) { me.value = who; await q.show(); ready.value = true; return who; }
-    ready.value = true; return null;
+    const [who, had, gone] = await Promise.all([d.db.get<Me>('meta', 'me'), d.db.get<string>('meta', 'account'), d.db.get<Gone>('meta', 'gone')]).catch((): [] => []), by = gone && now() - gone.last;
+    // (it's only waited for when it may be up, as that part has a file of its own. If that won't come, what's been counted is shut, and what never was is shown)
+    const look = who && who.account === had && lapsed(had).catch(() => !!gone);
+    if (look && (by! >= 0 && gone!.ms + by! < 30 * 864e5 || !await look)) { me.value = who; await q.show(); ready.value = true; return who; }
+    if (look) shut = who.account; ready.value = true; return null;
   }
   /** Asks who this is, and writes it down before any tab can sign out: afterwards there would be nobody to wipe it. Gives null when nobody is signed in; keeps going with what's here when it can't be asked. */
   let checking: Promise<Me | null> | null = null, turn = 0, giveUp = () => {};
@@ -196,11 +212,11 @@ export function store(d: StoreDeps) {
     const at = turn; return checking ??= d.lock('inflite:who', async () => {
       if (at !== turn) return me.peek(); const mine = life, over = new Promise<never>((_, no) => { giveUp = () => no(new CallFailed('offline')); });
       // (told of a change of theirs while this was on its way, it may be from before it)
-      try { for (let i = 0; ; i++) { const n = told, who = await Promise.race([d.call('me.get'), over]); if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
-      catch (e) { if (failed(e).code !== 'signed_out') return me.peek(); if (mine === life && account()) await ended(); return null; }
+      try { for (let i = 0; ; i++) { const n = told, who = await Promise.race([d.call('me.get'), over]); if (!who.account) throw who; if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
+      catch (e) { if (failed(e).code !== 'signed_out') return me.peek(); if (mine === life && (account() || shut)) await ended(); return null; }
     }).finally(() => { checking = null; });
   }
-  function forget() { life++; noMore(); commits++; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
+  function forget() { life++; shut = ''; noMore(); commits++; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
   /** One of their own things. It's handed over before anything's looked at, as the page may be going; then it goes again if this browser isn't theirs any more. */
   async function putOwn(who: string, key: string, put: unknown): Promise<void> {
     await d.db.write([{ in: 'keys', key, put }]); const had = await d.db.get<string>('meta', 'account').catch(() => who);
@@ -224,7 +240,7 @@ export function store(d: StoreDeps) {
   const half = async (): Promise<string[]> => (await own()).flatMap(([k]) => isHalf(k) ? [k] : []);
   /** The sign-in was ended from somewhere else, or ran out. Nothing of theirs stays to be read, but what they hadn't sent waits for them to come back. */
   async function ended() {
-    const was = account(); forget(); const who = await goes(empty(was)); d.tabs.post({ t: 'out' }); d.out(who, 'ended');
+    const was = account() || shut; forget(); const who = await goes(empty(was)); d.tabs.post({ t: 'out' }); d.out(who, 'ended');
   }
   /** Signs this device out for good, once the server has: unsent changes go too, so ask first. */
   async function signedOut() {
@@ -248,8 +264,8 @@ export function store(d: StoreDeps) {
     await Promise.all([q.flush(), pull()]); await refresh(() => true);
   }
   d.tabs.hear((m) => {
-    if (m.t === 'queue') void q.show(); else if (m.t === 'leaving') noMore(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
-    else if (m.t === 'me') { if (!account()) { const mine = life; d.db.get('meta', 'account').then((a) => { if (mine !== life || account() || a !== m.me.account) return; me.value = m.me; void q.show(); }, () => {}); } else if (m.me.account === account()) me.value = m.me; else { forget(); d.out(); } }
+    if (m.t === 'queue') void q.show(); else if (m.t === 'leaving') noMore(); else if (m.t === 'out') { if (account() || shut) { forget(); d.out(); } }
+    else if (m.t === 'me') { if (!account()) { const mine = life; d.db.get('meta', 'account').then((a) => { if (mine !== life || account() || a !== m.me.account) return; itsThem(); me.value = m.me; void q.show(); }, () => {}); } else if (m.me.account === account()) { itsThem(); me.value = m.me; } else { forget(); d.out(); } }
     else if (!account()) return;
     else if (m.t === 'done') { if (m.by && m.by !== account()) return; q.heard(m); void using((x) => x.did(m.done)).catch(catchUp).then(q.show); }
     else if (m.t === 'items') void using((x) => x.pulled(m.ids)).catch(catchUp);
@@ -262,7 +278,7 @@ export function store(d: StoreDeps) {
   }
   return {
     me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, unwritten: q.unwritten as ReadonlySignal<number>, writing: q.writing, unsent, half, problems: q.problems, changes: q.changes,
-    route, refresh: anew, item, pull, flush: q.flush, catchUp, back, heard, /** after something done in InFlite that the stream will say has changed things: asks again for all of them itself, if it doesn't */ echoed: () => using((m) => m.echoed()).catch(() => anew((_, s) => s === 'core')), start, check, signedIn, signedOut, ended,
+    route, refresh: anew, item, pull, flush: q.flush, catchUp, back, heard, lapsed, /** whose things are kept here and not shown until InFlite says it's them; '' when that's nobody's */ shut: () => shut, /** after something done in InFlite that the stream will say has changed things: asks again for all of them itself, if it doesn't */ echoed: () => using((m) => m.echoed()).catch(() => anew((_, s) => s === 'core')), start, check, signedIn, signedOut, ended,
     /** whether InFlite answered last time */
     reached(yes: boolean) { if (online.peek() === yes) return; online.value = yes; if (yes) void back(); },
     /** what the stream says, for anything that isn't an item or an answer: chats, say */
@@ -270,7 +286,7 @@ export function store(d: StoreDeps) {
     items: { make: q.make, change: q.change, remove: q.remove, unremove: q.unremove, undoEntry: q.undoEntry, all }, /** goes up whenever an item here may have changed */ stirred: stirred as ReadonlySignal<number>,
     /** whether this browser is still this person's: another tab may have signed in as someone else, and nothing's sent as them */ same: async () => !!account() && await d.db.get('meta', 'account') === account(),
     /** for keys and the like: this device's own table, wiped with the rest */
-    kept: { get: <T>(k: string) => d.db.get<T>('keys', `${account()} ${k}`), set: (k: string, v: unknown) => account() ? q.writing(putOwn(account(), `${account()} ${k}`, v)) : Promise.reject(new CallFailed('signed_out')) },
+    kept: { get: <T>(k: string) => read<T>('keys', `${account()} ${k}`), set: (k: string, v: unknown) => account() ? q.writing(putOwn(account(), `${account()} ${k}`, v)) : Promise.reject(new CallFailed('signed_out')) },
     /** Whoever this browser is signed in as, whichever tab said so last. */
     whose: () => d.db.get<string>('meta', 'account'), lasting: d.db.lasting,
   };
