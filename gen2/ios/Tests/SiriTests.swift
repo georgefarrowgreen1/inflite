@@ -79,6 +79,17 @@ final class SiriTests: XCTestCase {
     XCTAssertFalse(SiriWords.isRide(line("d", "event", "timed", "Bridesmaids’ lunch")))
   }
 
+  func testARideIsPausedAndCarriedOnWith() {
+    XCTAssertEqual(RideSaid(.paused, isCut: false, hears: true).rawValue, "Paused.")
+    XCTAssertEqual(RideSaid(.on, isCut: false, hears: true).rawValue, "Going again.")
+    XCTAssertEqual(RideSaid(nil, isCut: false, hears: false).rawValue, "There’s no ride on.")
+    XCTAssertEqual(RideSaid(.finished, isCut: false, hears: false), .nothing)
+    // (nothing can be done about these from a locked phone)
+    XCTAssertEqual(RideSaid(.paused, isCut: true, hears: false).rawValue, "Open InFlite to carry on.")
+    XCTAssertEqual(RideSaid(.paused, isCut: true, hears: true), .open, "it’s being listened for, and hasn’t carried on yet")
+    XCTAssertEqual(RideSaid(.paused, isCut: false, hears: false), .open, "paused for hours")
+  }
+
   func testWhatCanBeFoundIsOnlyInFlitesOwn() {
     let good: [String: Any] = ["path": "/note/itm_1", "kind": "note", "title": "Soup"]
     XCTAssertEqual(FindGiven.read([good])?.first, FindGiven(path: "/note/itm_1", kind: .note, title: "Soup", says: nil))

@@ -9,6 +9,7 @@ final class NoticeKindTests: XCTestCase {
     XCTAssertEqual(NoticeKind.of(url: "/people/group/cht_2", tag: "cht_2"), .chat("cht_2"))
     XCTAssertEqual(NoticeKind.of(url: "/people", tag: "ask acc_tom"), .meet("acc_tom"))
     XCTAssertEqual(NoticeKind.of(url: "/weather", tag: "warn:Keswick:wind"), .warning)
+    XCTAssertEqual(NoticeKind.of(url: "/item/itm_dentist", tag: "itm_dentist:leave"), .leave("itm_dentist"))
     // (and so is a page of the app’s own, which is how one that’s been read is known)
     XCTAssertEqual(NoticeKind.of(url: "/people/chat/cht_1", tag: nil), .chat("cht_1"))
     XCTAssertNil(NoticeKind.of(url: "/people/chat/cht_1/about", tag: nil))
@@ -19,10 +20,25 @@ final class NoticeKindTests: XCTestCase {
     let all: [NoticeKind] = [.todo("itm_1"), .chat("cht_1"), .meet("acc_tom"), .warning]
     XCTAssertEqual(all.map { $0.category(hasPass: true) }, ["todo", "chat", "meet", "warning"])
     XCTAssertEqual(all.map { $0.category(hasPass: false) }, ["todo-open", "chat", "meet", "warning"])
+    // (the way there is only offered when the notice says where it is)
+    for pass in [true, false] {
+      XCTAssertEqual(NoticeKind.leave("itm_1").category(hasPass: pass, hasPlace: true), "leave")
+      XCTAssertEqual(NoticeKind.leave("itm_1").category(hasPass: pass), "leave-open")
+    }
+  }
+
+  /// What’s too late in an hour comes through a Focus, and nothing else does: a warning may be a mild one.
+  func testOnlyWhatCantWaitComesThrough() {
+    XCTAssertEqual([NoticeKind.todo("itm_1"), .leave("itm_1"), .chat("cht_1"), .meet("acc_tom"), .warning].map(\.cantWait), [true, true, false, false, false])
+  }
+
+  func testTheWayThereIsAskedOfMaps() {
+    XCTAssertEqual(NoticeKind.way(to: "Quay House, Whitby & + #1?")?.absoluteString, "https://maps.apple.com/?daddr=Quay%20House%2C%20Whitby%20%26%20%2B%20%231%3F")
+    for nowhere in ["", "  ", "https://call.example/abc"] { XCTAssertNil(NoticeKind.way(to: nowhere), nowhere) }
   }
 
   func testTheRestOnlyOpen() {
-    for (url, tag) in [("/item/itm_1", "itm_1:15"), ("/item/itm_1", "itm_1:leave"), ("/weather", "rain:home"), ("/mail/t_1", "t_1"), ("/people/chat/cht_1", "later cht_1"), ("/money", "bill:1"), ("/item/x", "itm_a/../b:due"), ("/people/chat/a/b", "a")] as [(String, String)] {
+    for (url, tag) in [("/item/itm_1", "itm_1:15"), ("/item/itm_1", "itm_1:leaves"), ("/weather", "rain:home"), ("/mail/t_1", "t_1"), ("/people/chat/cht_1", "later cht_1"), ("/money", "bill:1"), ("/item/x", "itm_a/../b:due"), ("/people/chat/a/b", "a")] as [(String, String)] {
       XCTAssertNil(NoticeKind.of(url: url, tag: tag), tag)
     }
     XCTAssertNil(NoticeKind.of(url: nil, tag: nil))
@@ -86,6 +102,119 @@ final class NoticeKindTests: XCTestCase {
     func day(_ line: DayAnswer.Line) -> DayAnswer { DayAnswer(days: [DayAnswer.Day(date: "2026-12-21", zone: "Europe/London", moments: [line])]) }
     XCTAssertTrue(Ticks.isDone("itm_1", since: asked, ticks: [], day: day(done)))
     XCTAssertFalse(Ticks.isDone("itm_1", since: asked, ticks: [], day: day(line("to-do"))))
+  }
+
+  // MARK: Chats read elsewhere
+
+  func testChatsReadElsewhereAreTakenAway() {
+    let read = at("2026-12-21T09:30:00Z"), before = read.addingTimeInterval(-60), after = read.addingTimeInterval(1)
+    func told(_ id: String, _ kind: NoticeKind, _ when: Date) -> NoticesRead.Told { NoticesRead.Told(id: id, kind: kind, at: when) }
+    let here = [
+      told("read", .chat("cht_1"), before), told("too", .chat("cht_2"), before),
+      // (said since, or the same moment)
+      told("new", .chat("cht_1"), after), told("then", .chat("cht_1"), read),
+      // (a mark on what they said, in a chat with nothing to read: the page names only chats that were read, so it stays)
+      told("mark", .chat("cht_3"), before),
+      told("ask", .meet("cht_1"), before), told("bread", .todo("cht_1"), before), told("wind", .warning, before),
+    ]
+    XCTAssertEqual(NoticesRead.over(here, in: ["cht_1", "cht_2"], by: read), ["read", "too"])
+    XCTAssertEqual(NoticesRead.over(here, in: [], by: read), [])
+  }
+
+  // MARK: What’s been said of a plan
+
+  private func event(_ when: String?, _ until: String? = nil, leave: String? = nil, id: String = "itm_1", title: String = "Dentist") -> DayAnswer.Line {
+    var line = DayAnswer.Line(id: id, item: String(id.prefix { $0 != "@" }), type: "event", slot: when == nil ? "all-day" : "timed", at: when.map(at), until: until.map(at), title: title)
+    line.leave = leave.map(at)
+    return line
+  }
+  /// A week from the 21st, as it’s asked for, with what’s on each day.
+  private func week(_ on: [String: [DayAnswer.Line]], said: String = "2026-12-21T12:30:00Z", missing: [String]? = ["weather"]) -> Kept<DayAnswer> {
+    let days = (21...27).map { DayAnswer.Day(date: "2026-12-\($0)", zone: "Europe/London", moments: on["2026-12-\($0)"] ?? []) }
+    return Kept(value: DayAnswer(days: days, missing: missing.map { $0.map(DayAnswer.Missing.init(source:)) }), at: at(said), account: "acc_ada")
+  }
+  private func plan(_ tag: String, _ came: String, _ title: String = "Dentist", _ body: String? = "Today at 14:00, Leeds") -> NoticesRead.Plan {
+    NoticesRead.Plan(id: tag, tag: tag, title: title, body: body, at: at(came))!
+  }
+
+  func testAPlansNoticeIsKnown() {
+    XCTAssertEqual(plan("itm_1:15", "2026-12-21T12:00:00Z").before, 15)
+    XCTAssertNil(plan("itm_1:leave", "2026-12-21T12:00:00Z").before)
+    for tag in ["itm_1:due", "itm_1", "cht_1", "bill:1", "itm_1:", "itm_1:1234567", nil] { XCTAssertNil(NoticesRead.Plan(id: "a", tag: tag, title: "", body: nil, at: Date()), tag ?? "none") }
+  }
+
+  func testAPlansNoticeStaysWhileItsTrue() {
+    let now = at("2026-12-21T12:30:00Z"), soon = plan("itm_1:120", "2026-12-21T12:00:00Z"), dentist = event("2026-12-21T14:00:00Z", "2026-12-21T14:30:00Z", leave: "2026-12-21T12:20:00Z")
+    XCTAssertFalse(soon.isOver(week(["2026-12-21": [dentist]]), at: now))
+    XCTAssertFalse(plan("itm_1:leave", "2026-12-21T12:20:30Z", "Time to set off for Dentist", "It starts at 14:00, Leeds.").isOver(week(["2026-12-21": [dentist]]), at: now))
+    // (brought late, as the phone was off)
+    XCTAssertFalse(plan("itm_1:180", "2026-12-21T12:00:00Z").isOver(week(["2026-12-21": [dentist]]), at: now))
+    // (the same thing from another calendar is one line in the day, and not always this one)
+    XCTAssertFalse(soon.isOver(week(["2026-12-21": [event("2026-12-21T14:00:00Z", id: "itm_2", title: "dentist ")]]), at: now))
+    // A whole day counts back from nine that morning. One that’s a week off is past the last day that’s asked for.
+    XCTAssertFalse(plan("itm_1:1440", "2026-12-21T09:00:00Z", "Bins", "Tomorrow").isOver(week(["2026-12-22": [event(nil, title: "Bins")]]), at: now))
+    XCTAssertFalse(plan("itm_1:10080", "2026-12-21T12:00:00Z", "Bins", "28 December at 12:00").isOver(week([:]), at: now))
+  }
+
+  func testAPlansNoticeGoesOnceItsGoneMovedOrPast() {
+    let now = at("2026-12-21T12:30:00Z"), soon = plan("itm_1:120", "2026-12-21T12:00:00Z"), leaving = plan("itm_1:leave", "2026-12-21T12:20:30Z", "Time to set off for Dentist", "It starts at 14:00, Leeds.")
+    for one in [soon, leaving] {
+      XCTAssertTrue(one.isOver(week([:]), at: now), "gone")
+      XCTAssertTrue(one.isOver(week(["2026-12-22": [event("2026-12-22T14:00:00Z", leave: "2026-12-22T12:20:00Z")]]), at: now), "tomorrow now")
+      XCTAssertTrue(one.isOver(week(["2026-12-21": [event("2026-12-21T13:30:00Z", leave: "2026-12-21T11:50:00Z")]]), at: now), "sooner than it says")
+      XCTAssertTrue(one.isOver(week(["2026-12-21": [event("2026-12-21T14:00:00Z", "2026-12-21T14:30:00Z", leave: "2026-12-21T12:20:00Z")]]), at: at("2026-12-21T14:30:00Z")), "past")
+    }
+    // (they’ve longer now, and will be told again)
+    XCTAssertTrue(leaving.isOver(week(["2026-12-21": [event("2026-12-21T14:00:00Z", leave: "2026-12-21T13:20:00Z")]]), at: now))
+    // One that comes round again: today’s is over, and tomorrow’s hasn’t been said.
+    let run = plan("itm_1:15", "2026-12-21T07:45:00Z", "Run", "Today at 08:00"), runs = ["2026-12-21": [event("2026-12-21T08:00:00Z", "2026-12-21T09:00:00Z", id: "itm_1@2026-12-21", title: "Run")], "2026-12-22": [event("2026-12-22T08:00:00Z", id: "itm_1@2026-12-22", title: "Run")]]
+    XCTAssertTrue(run.isOver(week(runs), at: now))
+    XCTAssertFalse(run.isOver(week(runs), at: at("2026-12-21T08:30:00Z")))
+  }
+
+  /// Once too often is better than not at all: with any doubt, it stays.
+  func testAPlansNoticeStaysWhenTheDayCantSay() {
+    let now = at("2026-12-21T12:30:00Z"), soon = plan("itm_1:120", "2026-12-21T12:00:00Z")
+    XCTAssertFalse(soon.isOver(week([:], said: "2026-12-21T11:00:00Z"), at: now), "the day’s from before it came")
+    for missing in [["events"], ["repeats"], ["icloud~2"], nil] as [[String]?] { XCTAssertFalse(soon.isOver(week([:], missing: missing), at: now), "\(missing ?? [])") }
+    XCTAssertTrue(soon.isOver(week([:], missing: ["weather", "money", "plans"]), at: now), "none of which has it")
+    XCTAssertFalse(soon.isOver(Kept(value: DayAnswer(days: [], missing: []), at: now, account: "acc_ada"), at: now))
+  }
+
+  // MARK: Who it’s from
+
+  /// The same words as the web has, services/chat/src/tell.ts’s with no name in them: app/src/sw-chat.ts.
+  func testNeitherHasNoNameInIt() {
+    func said(_ show: NoticeShow, _ title: String, _ body: String, _ kind: NoticeKind?, message: Bool = false) -> [String] { let is_ = show.said(title, body, about: kind, isMessage: message); return [is_.title, is_.body] }
+    XCTAssertEqual(said(.neither, "Priya", "Sent you a message", .chat("cht_1"), message: true), ["InFlite", "You have a new message"])
+    XCTAssertEqual(said(.neither, "Priya", "Sent you 3 messages", .chat("cht_1"), message: true), ["InFlite", "You have 3 new messages"])
+    XCTAssertEqual(said(.neither, "Whitby 2026", "Priya and Tom sent 12 messages", .chat("cht_2"), message: true), ["InFlite", "You have 12 new messages"])
+    XCTAssertEqual(said(.neither, "Whitby 2026", "Priya mentioned you", .chat("cht_2"), message: true), ["InFlite", "You have a new message"])
+    XCTAssertEqual(said(.neither, "InFlite", "You have 3 new messages", .chat("cht_1"), message: true), ["InFlite", "You have 3 new messages"])
+    XCTAssertEqual(said(.neither, "Priya", "Reacted to your message", .chat("cht_1")), ["InFlite", "There’s something new in your chats"])
+    XCTAssertEqual(said(.neither, "Someone wants to chat", "Tom Hill", .meet("acc_tom")), ["InFlite", "Someone wants to chat"])
+    // The rest have nobody’s name to leave out, and names are as they came.
+    XCTAssertEqual(said(.neither, "Dentist", "Due now", .todo("itm_1")), ["Dentist", "Due now"])
+    XCTAssertEqual(said(.neither, "A message didn’t go", "Open it to send it again", nil), ["A message didn’t go", "Open it to send it again"])
+    XCTAssertEqual(said(.names, "Priya", "Sent you a message", .chat("cht_1"), message: true), ["Priya", "Sent you a message"])
+  }
+
+  /// It’s held for as long as the notices’ own keys are: past the widgets’ pass, and not past whoever chose it.
+  func testWhatTheyChoseOutlastsThePass() {
+    let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("show-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let shelf = Shelf(folder: folder), vault = MemoryVault()
+    XCTAssertEqual(NoticeShow.now(vault), .names)
+    vault.keep(Pass(account: "acc_ada", id: "tok_1", token: "if2_test", expires: Date().addingTimeInterval(86400)))
+    NoticeShow.keep(.neither, vault)
+    XCTAssertEqual(NoticeShow.now(vault), .neither)
+    Here.passEnded(vault: vault, shelf: shelf)
+    XCTAssertEqual(NoticeShow.now(vault), .neither)
+    NoticeShow.keep(.names, vault)
+    XCTAssertEqual(NoticeShow.now(vault), .names)
+    NoticeShow.keep(.neither, vault)
+    Here.signOut(vault: vault, shelf: shelf)
+    XCTAssertEqual(NoticeShow.now(vault), .names)
   }
 
   // MARK: What waits for the page

@@ -13,6 +13,7 @@ import { nowHere } from '../../parts/now.ts';
 import { addDays, units } from '../../parts/words.ts';
 import type { Came } from '../../parts/rides.ts';
 import { onChanged } from './db.ts';
+import { drew, hearHeat, heatNow } from './drawn.ts';
 import { files, keepFiles, type AstraFiles } from './files.ts';
 import { aboutRide, filesHere, freshen, own, theirs } from './here.ts';
 import { GARAGE, RIDE, type GarageRow } from './kept.ts';
@@ -106,7 +107,9 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
   // (one that's been called off may still be on its way out)
   while (now?.signal.aborted) await now.over; if (now) throw new CantOpen('elsewhere', 'A ride’s open in another tab.'); signal.throwIfAborted();
   let ended = () => {}; const mine: Open = now = { account, path: at.peek().path, handle: null, signal, over: new Promise((ok) => { ended = ok; }) }; let close = () => {};
-  const free = () => { if (now === mine) { now = null; openFor.value = null; } ended(); };
+  // (only in the app is there anyone to say it, and it's said again and again, so it's listened for from the start and here rather than in native.ts, which every page has)
+  const deaf = inApp() ? hearHeat() : null;
+  const free = () => { deaf?.(); if (now === mine) { now = null; openFor.value = null; } ended(); };
   try {
     const engine = await engineOf(tell, signal), [{ mine: kept, kept: keeper }, { about, unsaid }, event] = await Promise.all([own(account), training(want), want.event ? eventOf(want.event) : null]); signal.throwIfAborted();
     // (somebody who's said what they weigh has been shown round by Astra's front page, so the engine only does it for one who came another way)
@@ -120,7 +123,7 @@ export async function open(want: Want, account: string, tell: (t: Told) => void,
     ];
     close = () => { if (shut) return; shut = true; for (const off of offs) off(); hangUp(); free(); };
     const host: Host = {
-      owner: account, current: () => theirs(account), files: files!, store: want.look ? lookingStore(store) : store, net, ...about, metric: units.peek().distance === 'km', ...(bluetooth && { bluetooth }), first: !want.look && !want.garage && !likes?.onboarded && unsaid, toast: (words) => say(words),
+      owner: account, current: () => theirs(account), files: files!, store: want.look ? lookingStore(store) : store, net, ...about, metric: units.peek().distance === 'km', ...(bluetooth && { bluetooth }), ...(deaf && { heat: heatNow, drew }), first: !want.look && !want.garage && !likes?.onboarded && unsaid, toast: (words) => say(words),
       saveNumbers: ({ weight, heightCm }) => { if (want.look) return; const day = nowHere().today; for (const [what, value] of [['weight', weight], ['height', heightCm]] as const) if (value) void call('fitness.number.set', { params: { what, day }, body: { value } }).catch(() => say(`Your ${what} is kept in Astra, but InFlite couldn’t be told. Change it in Fitness when you’re connected.`)); },
       rides: async () => (await answer('fitness.activities', { query: { sport: 'ride' } })).data.activities.map((a) => ({ id: a.id, start: Date.parse(a.starts), name: a.title, sport: 'ride', indoor: a.indoor, sum: { secs: a.minutes * 60, moving: a.minutes * 60, ...(a.distance !== undefined && { dist: a.distance }), ...(a.climb !== undefined && { ascent: a.climb }) } })), loadRide: samplesOf,
       routes: async () => (await items.all(isRoute)).map((i) => ({ id: i.id, title: i.title, distance: (i.data as { distance?: number }).distance })),

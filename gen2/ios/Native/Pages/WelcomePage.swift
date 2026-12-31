@@ -14,12 +14,13 @@ struct WelcomePage: View {
     self.rest = rest
   }
 
-  var body: some View { if let first { WelcomeWhole(first: first, rest: rest) } else { PaperPage(paper) } }
+  var body: some View { if let first { WelcomeWhole(first: first, rest: rest, hasMore: paper.hasMore) } else { PaperPage(paper) } }
 }
 
 private struct WelcomeWhole: View {
   let first: FirstBit
   let rest: [Part]
+  let hasMore: Bool
   @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows
   @Environment(\.dynamicTypeSize) private var type
@@ -34,6 +35,7 @@ private struct WelcomeWhole: View {
           PartsLaid(parts: rest)
           LateAnswers(part: first).id(first.at).transition(still ? .opacity : .opacity.combined(with: .offset(y: 14)))
           LateNext(part: first).padding(.top, 14)
+          if hasMore { SeeAll() }
         }
         .padding(.horizontal, 26)
         .padding(.top, 26)

@@ -1,5 +1,6 @@
 // What can be asked of Siri, made into a shortcut, or put on the Action button. The first three answer without opening InFlite, with the
-// widgets’ own pass (which can’t read notes, mail or money), and only once the phone’s unlocked. The other two open it.
+// widgets’ own pass (which can’t read notes, mail or money), and only once the phone’s unlocked. Two more pause a ride and carry on with it,
+// locked or not, as its buttons on the lock screen do. The other two open it.
 import AppIntents
 import CryptoKit
 import WidgetKit
@@ -51,6 +52,29 @@ struct StartRideAct: AppIntent {
   @MainActor func perform() async throws -> some IntentResult {
     PlaceHands.open?("/fitness/record")
     return .result()
+  }
+}
+
+// (there’s none to finish one: it can’t be taken back, and one word misheard would do it)
+struct PauseRideAct: AppIntent {
+  static let title: LocalizedStringResource = "Pause my ride"
+  static let description = IntentDescription("Pause the ride InFlite’s recording, without opening it.")
+  static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+  @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+    let says = await RideRecorder.shared.asked(.pause).rawValue
+    return .result(dialog: "\(says)")
+  }
+}
+
+struct CarryOnRideAct: AppIntent {
+  static let title: LocalizedStringResource = "Carry on with my ride"
+  static let description = IntentDescription("Carry on with a ride that’s paused, without opening InFlite.")
+  static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+  @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+    let says = await RideRecorder.shared.asked(.resume).rawValue
+    return .result(dialog: "\(says)")
   }
 }
 
@@ -132,6 +156,14 @@ struct SiriPhrases: AppShortcutsProvider {
       intent: StartRideAct(),
       phrases: ["Start a ride in \(.applicationName)", "Start a ride with \(.applicationName)", "Record a ride in \(.applicationName)"],
       shortTitle: "Start a ride", systemImageName: "bicycle")
+    AppShortcut(
+      intent: PauseRideAct(),
+      phrases: ["Pause my ride in \(.applicationName)", "Pause my run in \(.applicationName)"],
+      shortTitle: "Pause my ride", systemImageName: "pause.fill")
+    AppShortcut(
+      intent: CarryOnRideAct(),
+      phrases: ["Carry on with my ride in \(.applicationName)", "Carry on my ride in \(.applicationName)", "Carry on with my run in \(.applicationName)", "Resume my ride in \(.applicationName)"],
+      shortTitle: "Carry on", systemImageName: "play.fill")
     AppShortcut(
       intent: AskAct(),
       phrases: ["Ask \(.applicationName)", "Ask \(.applicationName) something", "Open Ask in \(.applicationName)"],

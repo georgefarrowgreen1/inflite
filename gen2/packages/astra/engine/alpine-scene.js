@@ -803,25 +803,72 @@ export function adaptiveDisplay(){
 
 // Measure animation callbacks before either the frame cap or the render worker
 // can skip them. A cap above the refresh rate cannot create more frames.
-export function displayBudget(fps=0){
-  const limit=fps>0?1000/fps:0,intervals=new Float64Array(16);
-  let previous,count=0,display=1000/60;
+export function displayBudget(fps=0,slowest=60){
+  const limit=fps>0?1000/fps:0,longest=1000/slowest,intervals=new Float64Array(16);
+  let previous,count=0,display=longest;
   return now=>{
     const elapsed=now-previous;
     previous=now;
     if(elapsed>=250||elapsed<0){
-      count=0;display=1000/60;
+      count=0;display=longest;
     }else if(elapsed>=3&&elapsed<40){
       intervals[count++]=elapsed;
       if(count===intervals.length){
         // Ignore isolated short callbacks and occasional dropped frames.
         // Keep the 60 Hz baseline when the main thread itself is overloaded.
-        display=clamp(intervals.sort()[3],1000/240,1000/60);
+        display=clamp(intervals.sort()[3],1000/240,longest);
         count=0;
       }
     }
     return max(limit,display);
   };
+}
+
+// How warm the device is, as its host says: 0 to 3, and at least 2 while it is
+// saving power. Ease off as soon as it is said. Take one step back only after
+// a minute of being cooler, or the picture would come and go with the heat.
+export function warmth(){
+  let level=0,since=0;
+  return (now,heat)=>{
+    const said=clamp(Math.round(Number(heat?.level)||0),0,3),next=heat?.low?max(2,said):said;
+    if(next>=level){level=next;since=now;}
+    else if(now-since>=60000){level--;since=now;}
+    return level;
+  };
+}
+
+// The pacer and the display's budget for as warm as it is: 30 a second at 3.
+// A phone that is saving power may halve its own callbacks. From 2 up that is
+// the display's rate, not a picture that is late and has to be made smaller.
+export function warmPace(rate=0){
+  let kind,present,measure;
+  return (now,level=0)=>{
+    const next=level>2?2:level>1?1:0;
+    if(next!==kind){
+      kind=next;
+      const most=next>1?min(rate||30,30):rate;
+      present=framePacer(most);measure=displayBudget(most,next?30:60);
+    }
+    const budget=measure(now);
+    return present(now)?budget:0;
+  };
+}
+
+// The size to begin at, and the largest that on-time frames may earn. Heat
+// lowers only the second, so a cooler phone climbs back by the usual steps.
+// A size picked by hand gives way to it only at the last.
+const warmPixels=[Infinity,1680000,1120000,720000];
+export function pixelBudget(st,w,h,dpi,budget,economy=false){
+  // Start on the same conservative budget at every size. On a wide display
+  // earn resolution up to QHD in small steps after sustained on-time frames.
+  const setting=st.quality||"auto",pixels=w*h;
+  const level=setting==="performance"?0:setting==="balanced"?1:setting==="ultra"||setting==="cinematic"?3:2;
+  const requested=[1080,1440,2160,2880,3384,4320].includes(st.pixels)?st.pixels:0;
+  const target=requested?requested*requested*16/9:setting==="cinematic"?8294400:[720000,1120000,1680000,3686400][level]*(budget<10&&setting==="auto"?.78:1);
+  const base=min(dpi*(level===3&&!requested?1.33:1),2,sqrt((economy?level===0?100000:141000:target)/pixels));
+  const cap=!requested&&!economy && w>=880 && h>520 && w>h && setting==="auto" ? min(dpi,1.7,sqrt(3686400/pixels)) : base;
+  const heat=requested&&!(st.heat>2)?0:st.heat||0;
+  return {setting,level,base,cap:min(cap,sqrt(warmPixels[heat]/pixels))};
 }
 
 // The interval between submitted images includes missed callbacks when
@@ -877,7 +924,7 @@ export function frameQuality(economy=false){
     if(samples===20){
       const pressure=load/samples;
       if(pressure>1.10){
-        size=max(economy?.74:.46,size*(pressure>1.65?.79:.91));
+        size=max(min(ceiling,economy?.74:.46),size*(pressure>1.65?.79:.91));
         stable=trial=0;
       }else{
         // A step that kept time through its trial has moved the wall.
@@ -1918,6 +1965,8 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
   const drawScenery=t=>draw(t.mesh,true);
   const finishing={lens:[0,0],glow:null};
   const clouds=[0,0];
+  // What the canvas covers on the screen and what is drawn for it, in pixels.
+  let shape=[],size=null;
   let hills,origin,markers=[],previous=0,rig,photo,windX=0,windZ=0;
   let frameStart=0,drawn=0,fps=0;
   function render(st,riders,lightMode,now,position,budget,reduced,w=canvas.clientWidth,h=canvas.clientHeight,dpi=globalThis.devicePixelRatio||1){
@@ -1928,14 +1977,7 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
     if(D.busy())return markers;
     if(!w || !h)return [];
     const elapsed=previous?now-previous:0;
-    // Start on the same conservative budget at every size. On a wide display
-    // earn resolution up to QHD in small steps after sustained on-time frames.
-    const setting=st.quality||"auto",pixels=w*h;
-    const level=setting==="performance"?0:setting==="balanced"?1:setting==="ultra"||setting==="cinematic"?3:2;
-    const requested=[1080,1440,2160,2880,3384,4320].includes(st.pixels)?st.pixels:0;
-    const target=requested?requested*requested*16/9:setting==="cinematic"?8294400:[720000,1120000,1680000,3686400][level]*(budget<10&&setting==="auto"?.78:1);
-    const base=min(dpi*(level===3&&!requested?1.33:1),2,sqrt((economy?level===0?100000:141000:target)/pixels));
-    const cap=!requested&&!economy && w>=880 && h>520 && w>h && setting==="auto" ? min(dpi,1.7,sqrt(3686400/pixels)) : base;
+    const {setting,level,base,cap}=pixelBudget(st,w,h,dpi,budget,economy);
     set("opacity",1);
     set("detailLevel",economy?0:level);
     set("season",seasons[st.season]||0);
@@ -1970,6 +2012,8 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
     // which it reports as a failure, and the ride would leave WebGPU for good.
     const cw=max(1,floor(w*ratio)),ch=max(1,floor(h*ratio));
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+    const across=Math.round(w*dpi),down=Math.round(h*dpi);
+    if(shape[0]!==across||shape[1]!==down||shape[2]!==cw||shape[3]!==ch)size=shape=[across,down,cw,ch];
     previous=now;
     const p=at(st);
     set("snowRise",snowRise(roads[st.edge],p));
@@ -2208,7 +2252,9 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
     if(indexed){cells.clear();indexed=null;}
     disposeModels();
   }
-  return {backend:D.kind,render,destroy,takePhoto(){const shot=photo;photo=null;return shot;},get fps(){return fps;}};
+  return {backend:D.kind,render,destroy,takePhoto(){const shot=photo;photo=null;return shot;},
+    // Once for each change of it.
+    takeSize(){const s=size;size=null;return s;},get fps(){return fps;}};
 }
 
 // Which renderer to try first: a ?renderer= query (for tests and support),
@@ -2327,7 +2373,7 @@ if(typeof WorkerGlobalScope!=="undefined" && self instanceof WorkerGlobalScope){
         scene=await ready;
         const labels=scene.render(...data);
         const photo=data[0].capture?scene.takePhoto():null;
-        self.postMessage({labels,fps:scene.fps,backend:scene.backend,photo},photo?[photo]:[]);
+        self.postMessage({labels,fps:scene.fps,backend:scene.backend,photo,size:scene.takeSize()},photo?[photo]:[]);
       }
     }catch(error){self.postMessage({error:error.message,fallback:!!error.fallback});}
   };
@@ -2361,6 +2407,7 @@ function localScene(canvas,atlasBytes,progressive,choice,replace,forced){
       catch(e){if(e.fallback&&scene.backend==="webgpu"){console.warn("3D view: WebGPU stopped, rebuilding on WebGL.",e.message);fallback();return null;}throw e;}
     },
     takePhoto(){return scene?.takePhoto()??photo;},
+    takeSize(){return scene?.takeSize()??null;},
     get fps(){return scene?.fps||0;},
     destroy(){if(closed)return;closed=true;scene?.destroy();}
   };
@@ -2369,7 +2416,7 @@ function localScene(canvas,atlasBytes,progressive,choice,replace,forced){
 export function createScene(canvas,atlasBytes,replace,options={}){
   const choice=rendererChoice(options.renderer),forced=options.forced||{};
   if(!canvas.transferControlToOffscreen || typeof Worker==="undefined")return localScene(canvas,atlasBytes,!!replace,choice,replace,forced);
-  let worker,local,failed=false,pending=false,labels=null,fps=0,sent=0,closed=false,photo,backend=null;
+  let worker,local,failed=false,pending=false,labels=null,fps=0,sent=0,closed=false,photo,size=null,backend=null;
   // Never build a queue of unpresented frames. A wedged worker must still
   // hand control back to WebGL on the main thread or the course map.
   const waiting=()=>pending&&!failed&&performance.now()-sent<12000;
@@ -2388,6 +2435,7 @@ export function createScene(canvas,atlasBytes,replace,options={}){
         if(closed||local||self!==worker){data.photo?.close?.();return;}
         if(data.photo){photo?.close?.();photo=data.photo;}
         if(data.backend)backend=data.backend;
+        if(data.size)size=data.size;
         // WebGPU could not start or was lost: the same ride on WebGL 2,
         // in a new canvas and worker, without leaving the 3D view.
         if(data.fallback&&kind!=="webgl"){
@@ -2429,6 +2477,10 @@ export function createScene(canvas,atlasBytes,replace,options={}){
     takePhoto(){
       if(local)return local.takePhoto();
       const shot=photo;photo=null;return shot;
+    },
+    takeSize(){
+      if(local)return local.takeSize();
+      const s=size;size=null;return s;
     },
     get fps(){return local?.fps||fps;},
     destroy(){if(closed)return;closed=true;worker?.terminate();photo?.close?.();local?.destroy();}

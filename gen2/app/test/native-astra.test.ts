@@ -1,6 +1,6 @@
 // Astra as the iPhone app has it: the controls it draws while the ride's on the TV and what's pressed on them, its front page, when the ride goes to the TV and back, and
 // which trainer it joins by itself. The two papers here are the app's own examples (ios/Fixtures/papers): `node --test` with WRITE=1 writes them.
-import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs'; import { signal } from '@preact/signals';
+import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { signal } from '@preact/signals';
 import type { Frame } from '@inflite/astra/rules/pair.js'; import type { Handle } from '@inflite/astra';
 import { asHeard, frontPaper, hearing, kitParts, ridePaper, wayAsked, wayId, type Front, type RideNow } from '../src/native/astra-paper.ts'; import type { Paper } from '../src/native/paper.ts';
 import { followTv, going, shared, sharing, wanted, type Phase } from '../src/screens/astra/going.ts'; import { joinedOf, joins, storeWith } from '../src/screens/astra/joined.ts'; import { memoryAstra, mineOf } from '../src/screens/astra/db.ts'; import type { Junction } from '../src/screens/astra/phone-say.ts'; import { METRIC, units } from '../src/parts/words.ts';
@@ -82,4 +82,8 @@ test('a trainer that was heard is ready still once the app’s stopped looking, 
   const at = (state: 'found' | 'on' | 'away') => ({ found: [{ id: 'a', name: 'Kestrel 5', state, steers: true }] }), said = (now: any, h: any) => part({ parts: kitParts({ ...FRONT.kit!, now: asHeard(now, h) }) }, 'kit').rows[0].detail, run = (...all: ('found' | 'on' | 'away')[]) => all.reduce((h: any, s) => hearing(h, at(s), 'a'), null);
   assert.equal(said(at('away'), run('found', 'away')), 'Kestrel 5. Ready. It feels the hills'); assert.equal(said(at('on'), run('found', 'on')), 'Kestrel 5. Connected. It feels the hills'); for (const h of [null, run('away'), run('found', 'on', 'away')]) assert.equal(said(at('away'), h), 'Kestrel 5. Not heard just now');
   assert.equal(hearing(run('found'), at('away'), 'b'), null, 'another’s is another’s'); assert.equal(hearing(run('found'), null, undefined), null); assert.equal(asHeard(null, { id: 'a', on: false }), null);
+});
+test('what’s asked about first is pressed whole, by its act and not only its name, so that the app never does it again by itself (`Untold`)', () => {
+  const all = new URL('../../ios/Native/', import.meta.url), views = readdirSync(all, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.swift')).flatMap((x) => readFileSync(new URL(x, all), 'utf8').split(/^(?=(?:private |final )*(?:struct|class|extension|enum) )/m).map((text) => ({ x, text })));
+  assert.ok(views.some(({ text }) => /act\.sure\?\.label[\s\S]*native\.press\(act\)/.test(text))); for (const { x, text } of views) for (const [said, act] of text.matchAll(/\.press\((\w+)\.id\b/g)) assert.ok(!text.includes(`${act}.sure`), `${x}: ${said}…`);
 });

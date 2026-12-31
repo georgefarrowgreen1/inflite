@@ -1,4 +1,4 @@
-# Its worker is found at the address the host gives (`files.js`).
+# Its worker is found at the address the host gives (`files.js`). It eases off as the phone warms or saves power (`st.heat`), and says what size it’s drawn at.
 diff --git a/engine/alpine-scene.js b/engine/alpine-scene.js
 --- a/engine/alpine-scene.js
 +++ b/engine/alpine-scene.js
@@ -15,14 +15,134 @@ diff --git a/engine/alpine-scene.js b/engine/alpine-scene.js
 +  ACTOR_LAYOUT,ACTOR_STRIDE,ACTOR_BYTES,actorStore,actorValues,packActor,pelotonBatches} from "./alpine-rider.js";
  export {kitColour,skinColour,chainPath,spinePoint,elbowCue,cyclingRig,bikeGeometry,riderGeometry} from "./alpine-rider.js";
  
-@@ -1121,5 +1122,5 @@ export function streaming(tiles,economy){
+@@ -803,12 +804,12 @@ export function adaptiveDisplay(){
+ // Measure animation callbacks before either the frame cap or the render worker
+ // can skip them. A cap above the refresh rate cannot create more frames.
+-export function displayBudget(fps=0){
+-  const limit=fps>0?1000/fps:0,intervals=new Float64Array(16);
+-  let previous,count=0,display=1000/60;
++export function displayBudget(fps=0,slowest=60){
++  const limit=fps>0?1000/fps:0,longest=1000/slowest,intervals=new Float64Array(16);
++  let previous,count=0,display=longest;
+   return now=>{
+     const elapsed=now-previous;
+     previous=now;
+     if(elapsed>=250||elapsed<0){
+-      count=0;display=1000/60;
++      count=0;display=longest;
+     }else if(elapsed>=3&&elapsed<40){
+       intervals[count++]=elapsed;
+@@ -816,5 +817,5 @@ export function displayBudget(fps=0){
+         // Ignore isolated short callbacks and occasional dropped frames.
+         // Keep the 60 Hz baseline when the main thread itself is overloaded.
+-        display=clamp(intervals.sort()[3],1000/240,1000/60);
++        display=clamp(intervals.sort()[3],1000/240,longest);
+         count=0;
+       }
+@@ -824,4 +825,51 @@ export function displayBudget(fps=0){
+ }
+ 
++// How warm the device is, as its host says: 0 to 3, and at least 2 while it is
++// saving power. Ease off as soon as it is said. Take one step back only after
++// a minute of being cooler, or the picture would come and go with the heat.
++export function warmth(){
++  let level=0,since=0;
++  return (now,heat)=>{
++    const said=clamp(Math.round(Number(heat?.level)||0),0,3),next=heat?.low?max(2,said):said;
++    if(next>=level){level=next;since=now;}
++    else if(now-since>=60000){level--;since=now;}
++    return level;
++  };
++}
++
++// The pacer and the display's budget for as warm as it is: 30 a second at 3.
++// A phone that is saving power may halve its own callbacks. From 2 up that is
++// the display's rate, not a picture that is late and has to be made smaller.
++export function warmPace(rate=0){
++  let kind,present,measure;
++  return (now,level=0)=>{
++    const next=level>2?2:level>1?1:0;
++    if(next!==kind){
++      kind=next;
++      const most=next>1?min(rate||30,30):rate;
++      present=framePacer(most);measure=displayBudget(most,next?30:60);
++    }
++    const budget=measure(now);
++    return present(now)?budget:0;
++  };
++}
++
++// The size to begin at, and the largest that on-time frames may earn. Heat
++// lowers only the second, so a cooler phone climbs back by the usual steps.
++// A size picked by hand gives way to it only at the last.
++const warmPixels=[Infinity,1680000,1120000,720000];
++export function pixelBudget(st,w,h,dpi,budget,economy=false){
++  // Start on the same conservative budget at every size. On a wide display
++  // earn resolution up to QHD in small steps after sustained on-time frames.
++  const setting=st.quality||"auto",pixels=w*h;
++  const level=setting==="performance"?0:setting==="balanced"?1:setting==="ultra"||setting==="cinematic"?3:2;
++  const requested=[1080,1440,2160,2880,3384,4320].includes(st.pixels)?st.pixels:0;
++  const target=requested?requested*requested*16/9:setting==="cinematic"?8294400:[720000,1120000,1680000,3686400][level]*(budget<10&&setting==="auto"?.78:1);
++  const base=min(dpi*(level===3&&!requested?1.33:1),2,sqrt((economy?level===0?100000:141000:target)/pixels));
++  const cap=!requested&&!economy && w>=880 && h>520 && w>h && setting==="auto" ? min(dpi,1.7,sqrt(3686400/pixels)) : base;
++  const heat=requested&&!(st.heat>2)?0:st.heat||0;
++  return {setting,level,base,cap:min(cap,sqrt(warmPixels[heat]/pixels))};
++}
++
+ // The interval between submitted images includes missed callbacks when
+ // the worker or GPU was still busy. Keep the fast pixel adjustment separate
+@@ -877,5 +925,5 @@ export function frameQuality(economy=false){
+       const pressure=load/samples;
+       if(pressure>1.10){
+-        size=max(economy?.74:.46,size*(pressure>1.65?.79:.91));
++        size=max(min(ceiling,economy?.74:.46),size*(pressure>1.65?.79:.91));
+         stable=trial=0;
+       }else{
+@@ -1121,5 +1169,5 @@ export function streaming(tiles,economy){
    }
    try{
 -    worker=new Worker(new URL("./alpine-scene.js",import.meta.url),{type:"module",name:"alpine-landscape"});
 +    worker=new Worker(sceneAt(),{type:"module",name:"alpine-landscape"});
      worker.onerror=worker.onmessageerror=close;
      if(indexed)worker.postMessage({course:indexed.source});
-@@ -2237,6 +2238,18 @@ async function startRenderer(canvas,atlasBytes,studio,progressive,choice,forced=
+@@ -1918,4 +1966,6 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
+   const finishing={lens:[0,0],glow:null};
+   const clouds=[0,0];
++  // What the canvas covers on the screen and what is drawn for it, in pixels.
++  let shape=[],size=null;
+   let hills,origin,markers=[],previous=0,rig,photo,windX=0,windZ=0;
+   let frameStart=0,drawn=0,fps=0;
+@@ -1928,12 +1978,5 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
+     if(!w || !h)return [];
+     const elapsed=previous?now-previous:0;
+-    // Start on the same conservative budget at every size. On a wide display
+-    // earn resolution up to QHD in small steps after sustained on-time frames.
+-    const setting=st.quality||"auto",pixels=w*h;
+-    const level=setting==="performance"?0:setting==="balanced"?1:setting==="ultra"||setting==="cinematic"?3:2;
+-    const requested=[1080,1440,2160,2880,3384,4320].includes(st.pixels)?st.pixels:0;
+-    const target=requested?requested*requested*16/9:setting==="cinematic"?8294400:[720000,1120000,1680000,3686400][level]*(budget<10&&setting==="auto"?.78:1);
+-    const base=min(dpi*(level===3&&!requested?1.33:1),2,sqrt((economy?level===0?100000:141000:target)/pixels));
+-    const cap=!requested&&!economy && w>=880 && h>520 && w>h && setting==="auto" ? min(dpi,1.7,sqrt(3686400/pixels)) : base;
++    const {setting,level,base,cap}=pixelBudget(st,w,h,dpi,budget,economy);
+     set("opacity",1);
+     set("detailLevel",economy?0:level);
+@@ -1970,4 +2013,6 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
+     const cw=max(1,floor(w*ratio)),ch=max(1,floor(h*ratio));
+     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
++    const across=Math.round(w*dpi),down=Math.round(h*dpi);
++    if(shape[0]!==across||shape[1]!==down||shape[2]!==cw||shape[3]!==ch)size=shape=[across,down,cw,ch];
+     previous=now;
+     const p=at(st);
+@@ -2208,5 +2253,7 @@ function renderer(canvas,atlasBytes,studio=false,progressive=false,D=glDevice(ca
+     disposeModels();
+   }
+-  return {backend:D.kind,render,destroy,takePhoto(){const shot=photo;photo=null;return shot;},get fps(){return fps;}};
++  return {backend:D.kind,render,destroy,takePhoto(){const shot=photo;photo=null;return shot;},
++    // Once for each change of it.
++    takeSize(){const s=size;size=null;return s;},get fps(){return fps;}};
+ }
+ 
+@@ -2237,6 +2284,18 @@ async function startRenderer(canvas,atlasBytes,studio,progressive,choice,forced=
  }
  
 +// The rider and bike as one Actor record, for whoever draws them themselves (the
@@ -41,23 +161,58 @@ diff --git a/engine/alpine-scene.js b/engine/alpine-scene.js
 +  say();
    function draw(){
      if(!closed&&studio)try{studio.update(kit,style,angle,focus);}catch{lost();}
-@@ -2255,4 +2268,5 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
+@@ -2255,4 +2314,5 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
      if(closed)return;
      kit=next;style=custom;angle=yaw;focus=part;
 +    say();
      if(!frame)frame=requestAnimationFrame(()=>{frame=null;draw();});
    }};
-@@ -2286,5 +2300,5 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
+@@ -2286,5 +2346,5 @@ export function garageView(canvas,kit,style={},angle=35,focus="all",options={}){
        if(closed)return;
        try{
 -        if(e.fresh){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;}
 +        if(e.fresh){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;say();}
          ready(renderer(canvas,null,true));
          canvas.addEventListener("webglcontextlost",lost);
-@@ -2368,5 +2382,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
+@@ -2314,5 +2374,5 @@ if(typeof WorkerGlobalScope!=="undefined" && self instanceof WorkerGlobalScope){
+         const labels=scene.render(...data);
+         const photo=data[0].capture?scene.takePhoto():null;
+-        self.postMessage({labels,fps:scene.fps,backend:scene.backend,photo},photo?[photo]:[]);
++        self.postMessage({labels,fps:scene.fps,backend:scene.backend,photo,size:scene.takeSize()},photo?[photo]:[]);
+       }
+     }catch(error){self.postMessage({error:error.message,fallback:!!error.fallback});}
+@@ -2348,4 +2408,5 @@ function localScene(canvas,atlasBytes,progressive,choice,replace,forced){
+     },
+     takePhoto(){return scene?.takePhoto()??photo;},
++    takeSize(){return scene?.takeSize()??null;},
+     get fps(){return scene?.fps||0;},
+     destroy(){if(closed)return;closed=true;scene?.destroy();}
+@@ -2356,5 +2417,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
+   const choice=rendererChoice(options.renderer),forced=options.forced||{};
+   if(!canvas.transferControlToOffscreen || typeof Worker==="undefined")return localScene(canvas,atlasBytes,!!replace,choice,replace,forced);
+-  let worker,local,failed=false,pending=false,labels=null,fps=0,sent=0,closed=false,photo,backend=null;
++  let worker,local,failed=false,pending=false,labels=null,fps=0,sent=0,closed=false,photo,size=null,backend=null;
+   // Never build a queue of unpresented frames. A wedged worker must still
+   // hand control back to WebGL on the main thread or the course map.
+@@ -2368,5 +2429,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
    function spawn(target,kind){
      try{
 -      worker=new Worker(new URL("./alpine-scene.js",import.meta.url),{type:"module"});
 +      worker=new Worker(sceneAt(),{type:"module"});
        const offscreen=target.transferControlToOffscreen();
        const self=worker;
+@@ -2375,4 +2436,5 @@ export function createScene(canvas,atlasBytes,replace,options={}){
+         if(data.photo){photo?.close?.();photo=data.photo;}
+         if(data.backend)backend=data.backend;
++        if(data.size)size=data.size;
+         // WebGPU could not start or was lost: the same ride on WebGL 2,
+         // in a new canvas and worker, without leaving the 3D view.
+@@ -2417,4 +2479,8 @@ export function createScene(canvas,atlasBytes,replace,options={}){
+       const shot=photo;photo=null;return shot;
+     },
++    takeSize(){
++      if(local)return local.takeSize();
++      const s=size;size=null;return s;
++    },
+     get fps(){return local?.fps||fps;},
+     destroy(){if(closed)return;closed=true;worker?.terminate();photo?.close?.();local?.destroy();}

@@ -11,6 +11,7 @@ struct TodoWidget: Widget {
     .description("What’s to be done, to tick from here.")
     .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     .contentMarginsDisabled()
+    .hearsOfChanges()
   }
 }
 

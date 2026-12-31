@@ -10,6 +10,11 @@ struct Trail: Equatable {
   private(set) var paths: [String]
 
   init(_ first: String) { paths = [first] }
+  /// Taken up from where they’d been, with `now` the one that shows.
+  init(_ been: [String], now: String) {
+    paths = been.isEmpty ? [now] : Array(been.suffix(Self.most))
+    _ = go(to: now)
+  }
 
   var now: String { paths.last ?? "/" }
   /// The one before this, where there is one.

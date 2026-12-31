@@ -73,6 +73,23 @@ enum SiriWords {
   }
 }
 
+/// What Siri says of a ride once it’s been asked to pause it or carry on: never how far it is, as anyone may be asking.
+enum RideSaid: String {
+  case paused = "Paused."
+  case going = "Going again."
+  case nothing = "There’s no ride on."
+  /// iOS won’t let it hear where it is until it’s opened: the phone stopped the app, or it’s been paused for hours
+  case open = "Open InFlite to carry on."
+
+  init(_ state: RideRecord.State?, isCut: Bool, hears: Bool) {
+    switch state {
+    case .on: self = .going
+    case .paused: self = isCut || !hears ? .open : .paused
+    case .finished, nil: self = .nothing
+    }
+  }
+}
+
 /// A to-do Siri sent that InFlite never answered for, so that saying it again is the same one and not another. What it was isn’t kept, only
 /// what it comes to (`mark`). It’s with what the widgets keep, so it goes as they sign out and is in no backup.
 struct SiriTry: Codable, Equatable {

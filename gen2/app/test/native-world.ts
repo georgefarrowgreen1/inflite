@@ -2,7 +2,7 @@
 // other side of the bridge, all pretend. Importing this puts them in place, so load native.ts after it.
 import { registerHooks } from 'node:module'; import { join } from 'node:path'; import { signal } from '@preact/signals';
 
-const HERE = import.meta.url, HIVE = join(import.meta.dirname, '../../packages/hive/roof'), OURS = /\/app\/src\/(native|session|parts\/in-app|screens\/ask\/engine)\.ts$/;
+const HERE = import.meta.url, HIVE = join(import.meta.dirname, '../../packages/hive/roof'), OURS = /\/app\/src\/(native|native\/watch-plan|session|parts\/in-app|screens\/ask\/engine)\.ts$/;
 registerHooks({ resolve: (s, c, next) => c.parentURL && OURS.test(c.parentURL) && /^(\.\.?\/)*(data|router|session|parts\/rides)\.ts$|^@inflite\/ui$|^\.\/hive\.ts$/.test(s) ? { url: HERE, shortCircuit: true } : next(s, c) });
 Object.assign(globalThis, { location: new URL('https://2.inflite.ai/'), addEventListener: (t: string, f: (e: Event) => void) => { page.addEventListener(t, f); } }); const page = new EventTarget();
 Object.assign(globalThis, { isSecureContext: false, document: { documentElement: { dataset: {} }, visibilityState: 'visible', addEventListener: (t: string, f: (e: Event) => void) => { page.addEventListener(t, f); } } });
@@ -21,6 +21,7 @@ export async function call(name: string, a: { body?: Record<string, unknown>; pa
 }
 export const confirmThen = async (go: () => Promise<unknown>) => { try { return await go(); } catch (e) { if (failed(e).code !== 'confirm') throw e; at.confirmed++; me.value = { ...me.peek()!, fresh: true }; return go(); } };
 const from = <T>(go: () => Promise<T>) => go(); export const load = Object.assign(from, { quietly: from, later: from });
+export const live = new Set<(n: object) => void>(), onLive = (f: (n: object) => void) => { live.add(f); return () => { live.delete(f); }; };
 export const refresh = async () => {}, newId = (k: string) => `${k}_${++n}`, go = (to: string) => { at.went.push(to); }, say = (text: string) => { at.said.push(text); };
 export const kept = { get: async (k: string) => at.kept.get(k), set: async (k: string, v: unknown) => { at.kept.set(k, v); } };
 export const items = { all: async (want: (i: object) => boolean) => [...at.made.values()].filter(want), make: (i: { id: string }) => { at.made.set(i.id, i); at.order.push('make'); return { id: i.id, kept: Promise.resolve().then(() => { at.order.push('kept'); }), saved: new Promise(() => {}) }; } };

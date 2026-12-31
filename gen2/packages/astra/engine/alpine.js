@@ -27,7 +27,7 @@ import {h,icon,svg} from "./ui.js";
 import {hudBar,pulses,idleControls,zoneAt,zoneName,spring} from "./ride-hud.js";
 import {elevation,instruments,rideDisplay,rideTools,rideSoundControls} from "./alpine-desktop.js";
 import {portal,VOLCANO,volcano,bendPreview,publicRoads,dashboardProfile,packetRiders,forecast,riderTimeline,riderMotion,projectCourse,installCourse,IMPORTED,outfit,bikes,bikeParts,region,roadSurface,roads,at,travel,spawn,plan,circuits,advance,riderPhysics,clamp,left,fork,roadGap,riderPose,paceGroup,roadHeight} from "./alpine-course.js";
-import {createScene,adaptiveDisplay,displayBudget,framePacer,kitColour,skinColour,rendererNames,rendererSetting} from "./alpine-scene.js";
+import {createScene,adaptiveDisplay,warmth,warmPace,kitColour,skinColour,rendererNames,rendererSetting} from "./alpine-scene.js";
 import {summitBend} from "./alpine-scenery.js";
 import {dayCycle,lighting,weatherLayer} from "./alpine-light.js";
 
@@ -805,7 +805,9 @@ function retainRiders(motion,riders,local=false){
   if(local)present.add("self");
   for(const id of motion.keys())if(!present.has(id))motion.delete(id);
 }
-export function createWorld({owner,current,metric,profile:known,saveNumbers,redraw,restored,preferences,garaged,passport,storage,ftp,plannedRide=null,mac,net,ridePrefs,shareCompanion=true,activities=[],history=activities,loadActivity,routes=[],loadRoute,area:opening}){
+export function createWorld({owner,current,metric,profile:known,saveNumbers,redraw,restored,preferences,garaged,passport,storage,ftp,plannedRide=null,mac,net,ridePrefs,shareCompanion=true,activities=[],history=activities,loadActivity,routes=[],loadRoute,area:opening,heat,drew}){
+  // How far to ease off for the heat: one answer for every picture of the world.
+  const warm=warmth(),eased=now=>warm(now,heat?.());
   const unit=metric?"km":"mi", scale=metric?1000:1609.344;
   const high=alt=>Math.round(metric?alt:alt*3.28084)+(metric?" m":" ft");
   const far=m=>display(m/scale,1)+" "+unit;
@@ -1371,7 +1373,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
       if(position===metres){play=false;toggle.textContent="Play preview";}
       scrub.value=position;
       const target=travel({...seed},position),p=at(target);
-      target.seconds=position/seed.speed;target.metres=position;
+      target.seconds=position/seed.speed;target.metres=position;target.heat=eased(now);
       target.conditions=conditions(sky,forecastHours,p.y,Date.now(),target);
       target.pose=riderPose(motion,play?dt:0,target,reduced,85,true,180);
       distance.textContent=far(position)+" · "+high(p.y)+" · "+(p.grade*100).toFixed(1)+"%";
@@ -2145,10 +2147,11 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
       }));
     }
     const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-    const follow=riderMotion(),measure=displayBudget();
+    const follow=riderMotion(),paced=warmPace();
     function animate(now){
       if(!current()||!on)return close();
-      const budget=measure(now);
+      const easing=eased(now),budget=paced(now,easing);
+      if(!budget){raf=requestAnimationFrame(animate);return;}
       const dt=prior?clamp((now-prior)/1000,0,.5)*rate:0;
       prior=now;
       const riders=recording?playback(dt):buffer.sample(follow(feed.all(now),now),now);
@@ -2210,7 +2213,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
               r.pose=riderPose(motion.get(r.id),playing?dt:0,r,reduced.matches);
             }
             retainRiders(motion,riders);
-            focus.camera=angle==="auto"?(reduced.matches?"chase":moment?.camera||shot.camera):angle;focus.quality=quality;focus.season=season;focus.conditions??=conditions(focus.scene?.weather||"live",null,at(focus).y,Date.now(),focus);
+            focus.camera=angle==="auto"?(reduced.matches?"chase":moment?.camera||shot.camera):angle;focus.quality=quality;focus.heat=easing;focus.season=season;focus.conditions??=conditions(focus.scene?.weather||"live",null,at(focus).y,Date.now(),focus);
             rain.draw(now,focus,reduced.matches);
             if(view.render(focus,others,recording?lightingMode:focus.scene?.light||"cycle",now,"hoods",budget,reduced.matches)&&!video.dataset.ready)
               video.dataset.ready="true";
@@ -3463,7 +3466,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
       frame=requestAnimationFrame(animate);
     }
     let last;
-    const present=framePacer(rate),measure=displayBudget(rate);
+    const paced=warmPace(rate);
     const auto=mac&&!rate?adaptiveDisplay():null;
     const reduced=matchMedia("(prefers-reduced-motion: reduce)");
     const follow=riderMotion();
@@ -3474,8 +3477,8 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
     }
     function animate(now){
       if(!active||!current()||tag!==instance)return;
-      const budget=auto?auto(now,window.astraCurrentDisplay?.hz,scene?.fps):measure(now);
-      const web=budget&&(auto||present(now))&&!scene?.waiting;
+      const easing=eased(now),budget=auto?auto(now,window.astraCurrentDisplay?.hz,scene?.fps):paced(now,easing);
+      const web=budget&&!scene?.waiting;
       // Each display can skip independently. Share one prediction and one
       // pass through riderMotion even when both displays want this frame.
       if(!web&&!(mac&&window.astraMetalFrame?.ready?.(now)&&riding())){
@@ -3518,6 +3521,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
           rain.draw(now,st,reduced.matches);
           if(shutter&&state.seconds-shutter.seconds>4)shutter=null;
           if(shutter)st.capture=true;
+          st.heat=easing;
           const labels=scene.render(st,people,lightingMode,now,settings.position,budget,reduced.matches);
           if(shutter){
             const image=scene.takePhoto();
@@ -3526,6 +3530,8 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
               summitPhoto={...shutter,image};shutter=null;
             }
           }
+          const size=drew&&scene.takeSize();
+          if(size)drew({canvas:[size[0],size[1]],world:[size[2],size[3]]});
           if(!labels){frame=requestAnimationFrame(animate);return;}
           loading.remove();drawn=true;wake();
           if(revivedAt){

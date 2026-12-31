@@ -13,6 +13,7 @@ export interface Ride {
   /** rideId() in ../rides.ts, from the moment it starts */ id: string; account: string; sport: string; indoor: boolean; name: string; session?: string; route?: string; zone: string; /** ms */ started: number;
   state: 'on' | 'paused' | 'finished'; /** what's recording it: this page, or the iPhone app */ where: 'page' | 'phone'; /** ms: when it was last heard from */ seen: number; metres: number; secs: number; gear?: string; note?: string; effort?: number; version: 1;
   /** what it was begun with, so that one that's carried on with still knows: a workout's parts, and a lap by itself each so many metres */ steps?: RideStep[]; lap?: number;
+  /** ms: the last that they've read of the iPhone having stopped the app, so that a page that comes back to the ride doesn't say it again */ missed?: number;
 }
 /** Something that happened at a moment. `gap`: it couldn't record, with the screen off or no signal. `low`: the battery was. */
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }

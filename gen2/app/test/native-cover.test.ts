@@ -1,7 +1,7 @@
 // What the app has been handed and when it's told to show the web's page instead (../src/native/cover.ts), with an app that only writes down what it's told.
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import { globSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
 import type { Paper } from '../src/native/paper.ts'; import { MOST } from '../src/native/paper.ts';
-const { coverOf } = await import('../src/native/cover.ts');
+const { coverOf, sheetOf } = await import('../src/native/cover.ts');
 
 const page = (title: string): Omit<Paper, 'at'> => ({ title, look: 'plain', parts: [] });
 function world() {
@@ -40,6 +40,27 @@ test('it’s told each time the app’s page may have come over this one, or gon
   c.put('/money', page('Money')); assert.equal(took(), true); await c.open(true); assert.equal(took(), false, 'a sheet of this page’s shows'); await c.open(false); assert.equal(took(), true); c.put('/money', null); assert.equal(took(), false); c.put('/money', page('Money')); took();
   here = '/mail'; c.moved(); assert.equal(took(), false); here = '/money'; c.moved(); assert.equal(took(), true); refuse = true; c.put('/money', page('Money, later')); assert.equal(took(), true); await new Promise((r) => setTimeout(r, 1)); assert.equal(took(), false, 'the app wouldn’t have it'); refuse = false; c.put('/money', page('Money')); took();
   c.clear(); assert.equal(took(), false, 'signed out');
+});
+/** What's open over the page, with an app that won't take one that says "new" on it. */
+function sheets() {
+  const heard: string[] = [], changed: boolean[] = [], none = async (at: string) => { heard.push(`none ${at}`); }, x = sheetOf({ paper: async (p) => { heard.push(`paper ${p.at} ${p.title}`); if (/new/.test(p.title)) throw new Error('wrong'); }, none }, '/~over', () => { changed.push(x.refused()); });
+  return { x, changed: () => changed.splice(0), took: () => heard.splice(0), soon: () => new Promise((r) => setTimeout(r, 1)) };
+}
+test('a sheet the app won’t take isn’t left open where nobody can see it: the app has none, and this page shows till it’s shut', async () => {
+  const { x, changed, took, soon } = sheets(); x.put(page('Add a plan')); x.put(page('Add a plan')); await soon(); assert.deepEqual(took(), ['paper /~over Add a plan']); assert.ok(!x.refused()); assert.deepEqual(changed(), [], 'one it takes changes nothing');
+  x.put(page('Something new')); await soon(); assert.deepEqual(took(), ['paper /~over Something new', 'none /~over'], 'nor is the one before it left there'); assert.ok(x.refused()); assert.deepEqual(changed(), [true]);
+  // (typed in: it doesn't come and go with every letter)
+  x.put(page('Something new, a')); assert.ok(x.refused()); await soon(); assert.ok(x.refused()); assert.deepEqual(changed(), []); took(); x.put(null); assert.ok(!x.refused()); assert.deepEqual([took(), changed()], [['none /~over'], [false]]);
+});
+test('another sheet in its place that the app can take is the app’s, and only the last one said counts', async () => {
+  const { x, changed, took, soon } = sheets(); x.put(page('Something new')); await soon(); changed(); took(); x.put(page('Rename it')); await soon(); assert.ok(!x.refused()); assert.deepEqual([took(), changed()], [['paper /~over Rename it'], [false]]);
+  x.put(page('Something new')); x.put(page('Rename it')); await soon(); assert.ok(!x.refused()); assert.deepEqual(changed(), []); x.put(page('Something new')); x.put(null); await soon(); assert.ok(!x.refused(), 'shut by then'); assert.deepEqual(changed(), []);
+  // (the app has put it away itself: said again if it's still open, and that there's none if it isn't)
+  took(); x.put(page('Rename it')); await soon(); x.again(); x.put(page('Rename it')); await soon(); assert.deepEqual(took(), ['paper /~over Rename it', 'paper /~over Rename it']); x.again(); x.put(null); assert.deepEqual(took(), ['none /~over']);
+});
+test('a sheet that’s too big is this page’s own, and half an emoji on one doesn’t lose it', async () => {
+  const given: string[] = [], x = sheetOf({ paper: async (p) => { given.push(p.title); }, none: async () => {} }, '/~over', () => {}); x.put(page('x'.repeat(MOST))); await new Promise((r) => setTimeout(r, 1)); assert.ok(x.refused()); assert.deepEqual(given, []);
+  x.put(page('See you 🚲\ud83d')); await new Promise((r) => setTimeout(r, 1)); assert.deepEqual(given, ['See you 🚲']); assert.ok(!x.refused());
 });
 test('whatever would move for ever rests under the app’s page, and nothing that comes to an end is stopped', () => {
   const at = join(import.meta.dirname, '../../packages/ui/src'), bare = (f: string) => readFileSync(join(at, f), 'utf8').replace(/\/\*[^]*?\*\//g, ''), rests = /([^{}]*)\{ animation-play-state: paused; \}/.exec(bare('glass.css'))![1]!;

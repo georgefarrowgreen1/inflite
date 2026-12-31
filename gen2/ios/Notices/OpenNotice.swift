@@ -8,6 +8,23 @@ struct Notice: Codable, Equatable {
   let body: String?
   let url: String?
   let tag: String?
+  /// which chat, and only on what was said there
+  var chat: String?
+  /// where to, and only on when to leave
+  var place: String?
+}
+
+extension Notice {
+  /// (either of the last two that isn’t words is left out, rather than losing the whole of it)
+  init(from decoder: Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    title = try box.decode(String.self, forKey: .title)
+    body = try box.decodeIfPresent(String.self, forKey: .body)
+    url = try box.decodeIfPresent(String.self, forKey: .url)
+    tag = try box.decodeIfPresent(String.self, forKey: .tag)
+    chat = try? box.decodeIfPresent(String.self, forKey: .chat)
+    place = try? box.decodeIfPresent(String.self, forKey: .place)
+  }
 }
 
 enum OpenNotice {

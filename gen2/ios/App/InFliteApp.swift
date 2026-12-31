@@ -28,6 +28,7 @@ import WidgetKit
         Native.shared.sendWritten()
         RideRecorder.shared.settle()
         Web.shared.keepHere()
+        KeptPages.keepPlace()
         Shelf().stir()
         AppNotices.shared.tidy()
         WidgetCenter.shared.reloadAllTimelines()
@@ -57,7 +58,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
       precondition(ear.responds(to: NSSelectorFromString("userNotificationCenter:willPresentNotification:withCompletionHandler:")))
     #endif
     firstOpening()
-    KeptToday.open()
+    KeptPages.open()
     Nimble.shared.begin()
     NotificationCenter.default.addObserver(forName: Here.changed, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.settle(changed: true) }
@@ -92,7 +93,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   func front() {
     firstOpening()
     // (nothing’s done if the page has spoken, or if it’s there already)
-    KeptToday.open()
+    KeptPages.open()
+    if Native.shared.isLongGone() { Web.shared.open(AppLink.url("/")) }
     // (an extension may have found the pass gone, and it can’t tell the app)
     settle()
     RideRecorder.shared.front()
@@ -120,14 +122,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let holds = Keychain().pass != nil, notes = UserDefaults.standard
     if UIApplication.shared.isProtectedDataAvailable {
       Finds.match(Keychain().pass?.account)
+      WatchPlans.match(Keychain().pass?.account)
       if !holds {
         HealthHands.shared.turnOff()
         // (signed out, perhaps from another device: nothing of theirs stays where the next person could see it)
         if changed || notes.bool(forKey: Self.held) {
           AppNotices.shared.clear()
           Downloads.tidy()
-          KeptToday.forget()
+          KeptPages.forgetAll()
         }
+      } else {
+        // (a new pass ends the old one, and what the old one had asked for goes with it)
+        Glance.settle()
       }
       notes.set(holds, forKey: Self.held)
       AppNotices.shared.settle()

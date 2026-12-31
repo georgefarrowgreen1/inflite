@@ -78,8 +78,11 @@ import WidgetKit
   func buttons() {
     func one(_ press: NoticeKind.Press, _ title: String, _ options: UNNotificationActionOptions) -> UNNotificationAction { UNNotificationAction(identifier: press.rawValue, title: title, options: options) }
     func set(_ kind: NoticeKind, _ actions: [UNNotificationAction]) -> UNNotificationCategory { UNNotificationCategory(identifier: kind.category, actions: actions, intentIdentifiers: [], options: []) }
+    let soon = one(.soon, "In 5 minutes", [])
     UNUserNotificationCenter.current().setNotificationCategories([
       UNNotificationCategory(identifier: NoticeKind.passless, actions: [one(.hour, "In an hour", [])], intentIdentifiers: [], options: []),
+      UNNotificationCategory(identifier: NoticeKind.placeless, actions: [one(.see, "See it", .foreground), soon], intentIdentifiers: [], options: []),
+      set(.leave(""), [one(.directions, "Directions", .foreground), soon]),
       set(.todo(""), [one(.done, "Done", .authenticationRequired), one(.hour, "In an hour", []), one(.tomorrow, "Tomorrow", .authenticationRequired)]),
       set(.chat(""), [one(.reply, "Reply", .foreground), one(.read, "Mark as read", .authenticationRequired)]),
       set(.meet(""), [one(.yes, "Yes", .foreground), one(.no, "Not now", .authenticationRequired)]),
@@ -87,12 +90,12 @@ import WidgetKit
     ])
   }
 
-  /// The same notification again: in an hour, or at once with what went wrong.
+  /// The same notification again: in an hour, or in five minutes, or at once with what went wrong.
   func again(_ content: UNNotificationContent, in seconds: TimeInterval, saying body: String? = nil) async {
     guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return }
     if let body { copy.body = body }
     // (the pass may have ended since it came)
-    if let kind = NoticeKind.of(url: copy.userInfo["url"] as? String, tag: copy.userInfo["tag"] as? String) { copy.categoryIdentifier = kind.category(hasPass: vault.pass != nil) }
+    if let kind = NoticeKind.of(url: copy.userInfo["url"] as? String, tag: copy.userInfo["tag"] as? String) { copy.categoryIdentifier = kind.category(hasPass: vault.pass != nil, hasPlace: copy.userInfo["place"] != nil) }
     // (when it was asked for: what’s been done since needn’t be said)
     copy.userInfo["asked"] = Date().timeIntervalSince1970
     let when = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
@@ -114,6 +117,12 @@ import WidgetKit
     }
   }
 
+  /// Read on another of their devices, as the page found out by `at`: what came from those chats before then goes.
+  func read(_ chats: [String], at: Date) async {
+    let over = NoticesRead.over(await delivered(), in: chats, by: at)
+    if !over.isEmpty { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: over) }
+  }
+
   /// Ticked or put off from a notification, so nothing more is said of it now, here or in an hour.
   func over(_ item: String) async {
     let center = UNUserNotificationCenter.current()
@@ -123,8 +132,8 @@ import WidgetKit
     center.removeDeliveredNotifications(withIdentifiers: here.map(\.request.identifier))
   }
 
-  /// Takes away what’s about a to-do that’s been done since it was said, and what was to be said again in an hour. Asked as the app comes to
-  /// the front and goes to the back: a widget can’t, and what’s ticked in the page isn’t known to be until InFlite says so. If it can’t be
+  /// Takes away what’s about a to-do that’s been done since it was said, or a plan that’s gone, moved or past, and what was to be said again. Asked as
+  /// the app comes to the front and goes to the back: a widget can’t, and what’s ticked in the page isn’t known to be until InFlite says so. If it can’t be
   /// asked, it’s still said.
   func tidy() {
     guard spare == .invalid else { return }
@@ -142,10 +151,12 @@ import WidgetKit
     spare = .invalid
   }
 
-  private struct Told {
-    let id: String
-    let kind: NoticeKind
-    let at: Date
+  private typealias Told = NoticesRead.Told
+
+  /// About a plan, if that’s what it is. (`asked`: when it was asked for again, for one that’s still to come)
+  private static func plan(_ request: UNNotificationRequest, at: Date) -> NoticesRead.Plan? {
+    let content = request.content
+    return NoticesRead.Plan(id: request.identifier, tag: content.userInfo["tag"] as? String, title: content.title, body: content.body, at: at)
   }
 
   private func delivered() async -> [Told] {
@@ -157,20 +168,31 @@ import WidgetKit
 
   private func tidied() async {
     let center = UNUserNotificationCenter.current()
-    let coming = await center.pendingNotificationRequests().compactMap { one -> Told? in
+    let waiting = await center.pendingNotificationRequests(), shown = await center.deliveredNotifications()
+    let coming = waiting.compactMap { one -> Told? in
       let info = one.content.userInfo
       guard let asked = info["asked"] as? Double, let kind = NoticeKind.of(url: info["url"] as? String, tag: info["tag"] as? String) else { return nil }
       return Told(id: one.identifier, kind: kind, at: Date(timeIntervalSince1970: asked))
     }
     let here = await delivered()
     func item(_ one: Told) -> String? { if case .todo(let item) = one.kind { return item } else { return nil } }
-    guard (coming + here).contains(where: { item($0) != nil }) else { return }
-    var day: DayAnswer?
-    if case .kept(let kept) = await WidgetAnswers.day(api: Api(), shelf: Shelf(), vault: vault) { day = kept.value }
-    let ticks = Ticks.all()
-    func isOver(_ one: Told) -> Bool { item(one).map { Ticks.isDone($0, since: one.at, ticks: ticks, day: day) } ?? false }
-    center.removePendingNotificationRequests(withIdentifiers: coming.filter(isOver).map(\.id))
-    center.removeDeliveredNotifications(withIdentifiers: here.filter(isOver).map(\.id))
+    let plansComing = waiting.compactMap { one -> NoticesRead.Plan? in
+      guard let asked = one.content.userInfo["asked"] as? Double else { return nil }
+      return Self.plan(one, at: Date(timeIntervalSince1970: asked))
+    }
+    let plansHere = shown.compactMap { one -> NoticesRead.Plan? in Self.plan(one.request, at: one.date) }
+    let hasPlans = !plansComing.isEmpty || !plansHere.isEmpty
+    guard hasPlans || (coming + here).contains(where: { item($0) != nil }) else { return }
+    var day: Kept<DayAnswer>?
+    if case .kept(let kept) = await WidgetAnswers.day(api: Api(), shelf: Shelf(), vault: vault) { day = kept }
+    let ticks = Ticks.all(), now = Date()
+    func isOver(_ one: Told) -> Bool { item(one).map { Ticks.isDone($0, since: one.at, ticks: ticks, day: day?.value) } ?? false }
+    func isPast(_ one: NoticesRead.Plan) -> Bool { day.map { one.isOver($0, at: now) } ?? false }
+    var notComing = coming.filter(isOver).map(\.id), notHere = here.filter(isOver).map(\.id)
+    notComing += plansComing.filter(isPast).map(\.id)
+    notHere += plansHere.filter(isPast).map(\.id)
+    center.removePendingNotificationRequests(withIdentifiers: notComing)
+    center.removeDeliveredNotifications(withIdentifiers: notHere)
   }
 
   private func stop() {
@@ -240,6 +262,8 @@ import WidgetKit
       if await Ticks.putOff(item, said: said) { await gone(item) }
       else { await AppNotices.shared.again(content, in: 1, saying: "That didn’t go, so it’s still today’s. \(Self.instead)") }
     case (.hour, .todo): await AppNotices.shared.again(content, in: 3600)
+    case (.soon, .leave): await AppNotices.shared.again(content, in: 300)
+    case (.directions, .leave): go(content.userInfo["place"] as? String, orOpen: path)
     case (.reply, .chat): if let path { Web.shared.open(AppLink.url(NoticeKind.writing(path))) }
     case (.read, .chat(let chat)):
       if await later(NoticeAct(is: .read, of: chat, at: said), content) { AppNotices.shared.seen(chat: chat) }
@@ -257,6 +281,22 @@ import WidgetKit
     }
     Web.shared.tell(.acts)
     return true
+  }
+
+  /// Maps, once InFlite’s in front, as iOS lets only the app that’s there open another. Without it, the plan itself.
+  private func go(_ place: String?, orOpen path: String?) {
+    guard let way = place.flatMap(NoticeKind.way(to:)) else { return see(path) }
+    Task {
+      for _ in 0..<50 {
+        if UIApplication.shared.applicationState == .active { break }
+        try? await Task.sleep(nanoseconds: 100_000_000)
+      }
+      let went = await UIApplication.shared.open(way, options: [:])
+      if !went { see(path) }
+    }
+  }
+  private func see(_ path: String?) {
+    if let path { Web.shared.open(AppLink.url(path)) }
   }
 
   private func gone(_ item: String) async {

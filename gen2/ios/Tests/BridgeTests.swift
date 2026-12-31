@@ -38,6 +38,7 @@ final class BridgeTests: XCTestCase {
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "pace", "make.pick", "trainer", "tv",
       "widgets.keep", "finds.keep", "acts.take", "acts.done",
+      "native.keep", "notices.read", "notices.show", "watch.keep", "watch.off",
       "mind.run", "mind.found", "mind.stop", "mind.ready", "eye.take",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
@@ -55,6 +56,46 @@ final class BridgeTests: XCTestCase {
     XCTAssertEqual(
       try PageAsk.read(["v": 1, "do": "token.set", "account": "acc_ada", "id": "tok_1", "token": token, "expires": "2027-12-21T09:00:00.000Z"] as [String: Any]),
       .tokenSet(Pass(account: "acc_ada", id: "tok_1", token: token, expires: Date(timeIntervalSince1970: 1_829_379_600))))
+  }
+
+  func testAPageToKeepComesWithItsEnd() throws {
+    let paper: [String: Any] = ["at": "/week", "title": "This week", "look": "plain", "parts": [] as [Any]]
+    guard case .nativeKeep(let read, till: let till) = try PageAsk.read(["v": 1, "do": "native.keep", "paper": paper, "till": "2027-12-21T09:00:00.000Z"] as [String: Any]) else { return XCTFail("something else") }
+    XCTAssertEqual(read.at, "/week")
+    XCTAssertEqual(till, Date(timeIntervalSince1970: 1_829_379_600))
+    // (a week can be as long as any other page)
+    let long: [String: Any] = ["at": "/week", "title": "This week", "look": "plain", "parts": [["id": "a", "k": "say", "text": String(repeating: "a", count: PageAsk.most)]]]
+    XCTAssertNil(code(["v": 1, "do": "native.keep", "paper": long, "till": "2027-12-21T09:00:00.000Z"] as [String: Any]))
+  }
+
+  func testWhatsReadAndWhatNoticesShow() throws {
+    XCTAssertEqual(
+      try PageAsk.read(["v": 1, "do": "notices.read", "chats": ["cht_1", "cht_2"], "at": "2027-12-21T09:00:00.000Z"] as [String: Any]),
+      .noticesRead(chats: ["cht_1", "cht_2"], at: Date(timeIntervalSince1970: 1_829_379_600)))
+    func many(_ n: Int) -> BridgeCode? { code(["v": 1, "do": "notices.read", "chats": (0..<n).map { "cht_\($0)" }, "at": "2027-12-21T09:00:00.000Z"] as [String: Any]) }
+    XCTAssertNil(many(500))
+    XCTAssertEqual(many(501), .wrong)
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "notices.show", "show": "none"] as [String: Any]), .noticesShow(.neither))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "notices.show", "show": "names"] as [String: Any]), .noticesShow(.names))
+  }
+
+  func testSpeedIsCopiedWithWhatThePageKnows() throws {
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "pace"] as [String: Any]), .pace(copy: false, more: nil))
+    XCTAssertEqual(try PageAsk.read(["v": 1, "do": "pace", "copy": true, "more": "Astra: 1920 x 1080"] as [String: Any]), .pace(copy: true, more: "Astra: 1920 x 1080"))
+    XCTAssertEqual(code(["v": 1, "do": "pace", "copy": true, "more": String(repeating: "a", count: 2001)] as [String: Any]), .wrong)
+  }
+
+  func testSessionsForTheWatchKeepTheirRepeats() throws {
+    let sent = try list("good").compactMap { $0["message"] as? [String: Any] }.first { $0["do"] as? String == "watch.keep" }
+    guard case .watchKeep(account: "acc_ada", let plans) = try PageAsk.read(try XCTUnwrap(sent)) else { return XCTFail("something else") }
+    XCTAssertEqual(plans.map(\.sport), [.ride, .run, .run])
+    XCTAssertEqual(plans[0].starts, Date(inflite: "2026-12-22T08:00:00Z"))
+    XCTAssertEqual(plans[0].steps.map(\.repeat), [nil, 4, nil])
+    XCTAssertEqual(plans[0].steps[1].steps?.map(\.name), ["4 min, 250 W", "3 min easy"])
+    XCTAssertEqual(plans[0].steps[1].steps?.first?.watts, [245, 255])
+    XCTAssertEqual(plans[1].steps.first?.speed, [2.78, 3.03])
+    XCTAssertEqual([plans[1].starts == nil, plans[1].day == nil], [false, true])
+    XCTAssertEqual(plans[2].day, "2026-12-24")
   }
 
   func testWhatsPressedOnANotificationIsPutAsThePageHasIt() {
@@ -97,6 +138,7 @@ final class BridgeTests: XCTestCase {
     XCTAssertEqual(hello.can.ride, true)
     XCTAssertEqual(hello.can.mind, MindSize(size: "large", room: 8192, name: "Core Advanced"))
     XCTAssertEqual(hello.can.hears, true)
+    XCTAssertEqual([hello.can.keeps, hello.can.reads, hello.can.shows, hello.can.watch], [true, true, true, true])
     let nobody = HelloAnswer(
       app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")
@@ -145,6 +187,7 @@ final class BridgeTests: XCTestCase {
         event = .trainer(trainer)
       case "tv": event = .tv(here: try XCTUnwrap(said["here"] as? Bool), on: try XCTUnwrap(said["on"] as? Bool))
       case "acts": event = .acts
+      case "heat": event = .heat(level: try XCTUnwrap(said["level"] as? Int), low: try XCTUnwrap(said["low"] as? Bool))
       case "look":
         event = .look(
           id: try XCTUnwrap(said["id"] as? String), call: try XCTUnwrap(said["call"] as? String), name: try XCTUnwrap(said["name"] as? String), args: try XCTUnwrap(said["args"] as? String))

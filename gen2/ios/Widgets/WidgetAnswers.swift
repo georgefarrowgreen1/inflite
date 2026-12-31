@@ -67,7 +67,10 @@ struct DayAnswer: Codable, Equatable {
     /// the weather that day at home, which comes with it
     var weather: Sky?
   }
+  /// something InFlite couldn’t read just now, by what it calls it, so that its not being there isn’t taken to mean that it’s gone
+  struct Missing: Codable, Equatable { let source: String }
   var days: [Day]
+  var missing: [Missing]?
 }
 
 struct WeatherAnswer: Codable, Equatable {
@@ -101,6 +104,53 @@ struct WeatherAnswer: Codable, Equatable {
   let updated: Date
   /// c or f, as they’ve chosen in InFlite. Nil from an older InFlite, or in an answer kept from before
   var temp: String?
+}
+
+// MARK: Being told that the day has changed
+
+/// What InFlite was last given to say so with, from iOS 26: where Apple takes word for this iPhone’s widgets, and the pass that gave it. A new pass
+/// ends the old one, and what the old one gave goes with it, so then it’s given again. (Not a secret: Apple sends to it only for whoever holds the owner’s key.)
+struct GlanceGiven: Codable, Equatable {
+  let token: String
+  let pass: String
+  /// The last of the widgets has gone, and InFlite hasn’t been told that yet.
+  var isOver: Bool?
+
+  static let name = "widget-told"
+  private static let path = "/v2/push/glance", often: TimeInterval = 86_400
+  private struct Sent: Encodable {
+    let token: String
+    let sandbox: Bool
+  }
+
+  /// Whoever hears of it first gives it: the widgets, or the app as it opens. InFlite has it once with each pass, and again after a day, as Apple may have
+  /// told it meanwhile that the last was no good. What didn’t go is given the next time the app opens.
+  static func give(_ address: Data, sandbox: Bool = isSandbox, now: Date = Date(), api: Api = Api(), shelf: Shelf = Shelf(), vault: Vault = Keychain()) async {
+    guard !address.isEmpty, let pass = vault.pass else { return }
+    let new = GlanceGiven(token: address.map { String(format: "%02x", $0) }.joined(), pass: pass.id)
+    if let had = shelf.read(name, as: GlanceGiven.self), had.account == pass.account, had.value == new, now.timeIntervalSince(had.at) < often { return }
+    do { try await api.say("PUT", path, Sent(token: new.token, sandbox: sandbox)) } catch { return }
+    shelf.keep(new, as: name, account: pass.account, vault: vault)
+  }
+
+  /// There are no widgets left to tell. What didn’t get there is owed, and goes the next time the app opens (`onlyOwed`).
+  static func end(onlyOwed: Bool = false, sandbox: Bool = isSandbox, api: Api = Api(), shelf: Shelf = Shelf(), vault: Vault = Keychain()) async {
+    guard let had = shelf.read(name, as: GlanceGiven.self), !onlyOwed || had.value.isOver == true else { return }
+    var over = had.value
+    over.isOver = true
+    if over != had.value { shelf.keep(over, as: name, account: had.account, vault: vault) }
+    do { try await api.say("DELETE", path, Sent(token: over.token, sandbox: sandbox)) } catch ApiFault.offline, ApiFault.later { return } catch {}
+    // (unless one’s been added meanwhile, and given)
+    if shelf.read(name, as: GlanceGiven.self)?.value == over { shelf.drop(name) }
+  }
+
+  /// How long a widget may show an answer without asking again.
+  static func stays(shelf: Shelf, vault: Vault) -> TimeInterval {
+    guard let pass = vault.pass, shelf.read(name, as: GlanceGiven.self)?.value.pass == pass.id else { return WidgetAnswers.stays }
+    return WidgetAnswers.told
+  }
+
+  static var isSandbox: Bool { Settings.apnsHost.contains("sandbox") }
 }
 
 // MARK: What's shown
@@ -197,14 +247,19 @@ enum WidgetAnswers {
   static let old: TimeInterval = 3 * 3600
   static let again: TimeInterval = 1800
 
+  /// How long an answer does for: other widgets made again with it use it too, and that's all once InFlite says when the day has changed.
+  /// It says so a minute after (WAIT in services/live/src/glance.ts), so this is less than that: an answer from before the change would be shown again otherwise.
+  static let stays: TimeInterval = again - 60
+  static let told: TimeInterval = 45
+
   /// What's kept, if there's no need to ask: another widget's answer from the last half hour, unless something was changed on this
   /// iPhone since. So however many widgets there are, InFlite's asked once.
-  static func held<Value: Codable>(_ name: String, as type: Value.Type, shelf: Shelf, vault: Vault, now: Date = Date()) -> Kept<Value>? {
-    guard let kept = shelf.read(name, as: type), kept.account == vault.pass?.account, fresh(kept.at, now: now, stirred: shelf.stirred) else { return nil }
+  static func held<Value: Codable>(_ name: String, as type: Value.Type, shelf: Shelf, vault: Vault, now: Date = Date(), within: TimeInterval = stays) -> Kept<Value>? {
+    guard let kept = shelf.read(name, as: type), kept.account == vault.pass?.account, fresh(kept.at, now: now, stirred: shelf.stirred, within: within) else { return nil }
     return kept
   }
-  static func fresh(_ at: Date, now: Date, stirred: Date?) -> Bool {
-    at <= now && now.timeIntervalSince(at) < again - 60 && (stirred.map { $0 < at } ?? true)
+  static func fresh(_ at: Date, now: Date, stirred: Date?, within: TimeInterval = stays) -> Bool {
+    at <= now && now.timeIntervalSince(at) < within && (stirred.map { $0 < at } ?? true)
   }
   /// When to ask next: half an hour after it was last asked, so that every widget asks at the same time and the first asks for them all.
   static func next(_ asked: Date?, now: Date) -> Date { max(now.addingTimeInterval(300), min(asked ?? now, now).addingTimeInterval(again)) }

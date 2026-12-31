@@ -16,10 +16,10 @@ export function calledOf(w: Pick<What, 'title' | 'text' | 'url' | 'files'>): str
 /** What's under that name: nothing, when it would only say it twice. */
 export const restOf = (w: Pick<What, 'title' | 'text' | 'url' | 'files'>): string => { const all = wordsOf(w); return all === calledOf(w) ? '' : all; };
 export const filesSaid = (files: { name: string; size: number }[]): string => files.length ? `${listOf(files.slice(0, 3).map((f) => f.name).concat(files.length > 3 ? [count(files.length - 3, 'more', 'more')] : []))}, ${sizeName(files.reduce((n, f) => n + f.size, 0))}` : '';
-/** What's in a file besides what it shows. Only a picture is made again, and only as it goes into a chat (send-chat.ts). */
+/** What's in a file besides what it shows. A picture's made again, and a film loses it, only as they go into a chat (send-chat.ts). */
 export function hiddenSaid(files: { type: string }[], chats: boolean): string {
   const kinds = new Set(files.map((f) => putKind(f.type))); if (!kinds.size) return ''; const pics = kinds.has('photo'), films = kinds.has('video'); if (!pics && !films) return `${files.length > 1 ? 'They go as they are, with any hidden details in them.' : 'It goes as it is, with any hidden details in it.'}`;
-  return `${pics && films ? 'Pictures and films keep' : pics ? files.length > 1 ? 'Pictures keep' : 'A picture keeps' : files.length > 1 ? 'Films keep' : 'A film keeps'} when and where ${files.length > 1 ? 'they were' : 'it was'} taken, if ${files.length > 1 ? 'they say' : 'it says'}.${pics && chats ? ` In a chat, ${files.length > 1 ? 'a picture goes' : 'it goes'} smaller and without that.` : ''}`;
+  return `${pics && films ? 'Pictures and films keep' : pics ? files.length > 1 ? 'Pictures keep' : 'A picture keeps' : files.length > 1 ? 'Films keep' : 'A film keeps'} when and where ${files.length > 1 ? 'they were' : 'it was'} taken, if ${files.length > 1 ? 'they say' : 'it says'}.${!chats ? '' : pics && films ? ' In a chat, they go without that, and a picture smaller.' : ` In a chat, ${files.length > 1 ? pics ? 'a picture goes' : 'a film goes' : 'it goes'} ${pics ? 'smaller and ' : ''}without that.`}`;
 }
 /** Words for a chat, which has only so much room, and whether any had to be left out. */
 export const forChat = (w: Pick<What, 'title' | 'text' | 'url'>): { words: string; short: boolean } => { const all = [w.title && !w.text.includes(w.title) ? w.title : '', wordsOf(w)].filter(Boolean).join('\n'), words = cut(all, LINES.words); return { words, short: words.length < all.length }; };

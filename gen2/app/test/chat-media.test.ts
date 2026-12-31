@@ -3,7 +3,7 @@ import { afterEach, mock, test } from 'node:test'; import assert from 'node:asse
 import type { Said } from '@inflite/contract'; import { CallFailed, type Call } from '@inflite/client'; import { openFile, sealFile } from '@inflite/crypto'; import { sealPhoto } from '../../packages/crypto/src/chat-gen1.ts'; import { signal } from '@preact/signals';
 import { MAYA, TOM } from '../../services/chat/test/fakes.ts';
 import type { Put, Sent } from '../src/chat/index.ts'; import { media, type Draw } from '../src/chat/media.ts'; import { seeOnce } from '../src/chat/once.ts'; import { memoryChats, newTurn, type FileHere } from '../src/chat/store.ts';
-import { turn } from './chat-page.ts';
+import { turn } from './chat-page.ts'; import { FILM, PLACED, joined } from './chat-film.ts';
 
 const DAY = 864e5, NOW = Date.parse('2026-12-21T10:00:00Z'), stops: (() => void)[] = []; afterEach(() => { for (const f of stops.splice(0)) f(); mock.timers.reset(); });
 const put = (x: Partial<Put> = {}): Put => ({ id: 'p1', file: new Blob(['a picture'], { type: 'image/png' }), kind: 'photo', ...x }), said = (x: Partial<Said> = {}): Said => ({ id: 'msg_1', chat: 'cht_1', by: TOM, at: '2026-12-21T09:00:00.000Z', form: 2, n: 0, files: [], ...x });
@@ -36,9 +36,14 @@ test('a photo that’s only called a GIF is drawn again like any other', async (
 test('one to be seen once has nothing to stand for it', async () => {
   const d = device(), once = await d.m.ready('cht_1', put({ once: true })); assert.deepEqual([once.sent.once, once.sent.tiny, once.out.once], [true, undefined, true]);
 });
+test('a film goes as long as it was and without where it was taken; one that may still say isn’t sent, but as a file it goes as it is', async () => {
+  const d = device(), of = async (sent: Sent) => new Uint8Array(await openFile('cht_1', sent.id, sent.k, new Uint8Array((await d.db.get('files', sent.id))!.data))), as = (id: string, b: Uint8Array | string, kind: Put['kind'], type = 'video/quicktime') => put({ id, kind, file: new Blob([b as BlobPart], { type }) }), says = (b: Uint8Array) => Buffer.from(b).includes(PLACED), { sent } = await d.m.ready('cht_1', as('f', FILM, 'video'));
+  const WEBM = joined([0x1a, 0x45, 0xdf, 0xa3, 0x42, 0x82, 0x84], 'webm'); assert.ok(says(FILM)); const b = await of(sent); assert.deepEqual([sent.size, b.length, says(b)], [FILM.length, FILM.length, false]); assert.deepEqual([(await d.m.ready('cht_1', as('w', WEBM, 'video', 'video/webm'))).sent.kind, says(await of((await d.m.ready('cht_1', as('a', FILM, 'file'))).sent))], ['video', true]);
+  for (const [id, bad] of [['cut', FILM.subarray(0, 40)], ['odd', 'not a film'], ['mkv', joined([0x1a, 0x45, 0xdf, 0xa3], 'matroska', PLACED)], ['webm', joined(WEBM, 'LOCATION', PLACED)]] as const) await assert.rejects(d.m.ready('cht_1', as(id, bad, 'video')), (e: CallFailed) => e.code === 'cannot' && /may say where it was taken.*Send it as a file, or save it as an MP4/.test(e.message)); assert.equal((await d.db.filesHere()).length, 3);
+});
 test('a recording, a film and a file say what they are', async () => {
   const d = device(), voice = (await d.m.ready('cht_1', put({ id: 'v', kind: 'voice', file: new Blob(['aaa'], { type: 'audio/webm;codecs=opus' }), secs: 4.2, peaks: [1, 2], name: 'x' }))).sent; assert.deepEqual([voice.mime, voice.secs, voice.peaks, voice.name], ['audio/webm', 4.2, [1, 2], undefined]);
-  const film = (await d.m.ready('cht_1', put({ id: 'f', kind: 'video', file: new Blob(['aaa'], { type: 'video/mp4' }) }))).sent; assert.deepEqual([film.w, film.h, film.secs, !!film.tiny], [640, 360, 12, true]); const file = (await d.m.ready('cht_1', put({ id: 'd', kind: 'file', name: 'Plan.pdf', file: new Blob(['aaa']) }))).sent; assert.deepEqual([file.name, file.mime, file.size], ['Plan.pdf', 'application/octet-stream', 3]);
+  const film = (await d.m.ready('cht_1', put({ id: 'f', kind: 'video', file: new Blob([FILM as BlobPart], { type: 'video/mp4' }) }))).sent; assert.deepEqual([film.w, film.h, film.secs, !!film.tiny], [640, 360, 12, true]); const file = (await d.m.ready('cht_1', put({ id: 'd', kind: 'file', name: 'Plan.pdf', file: new Blob(['aaa']) }))).sent; assert.deepEqual([file.name, file.mime, file.size], ['Plan.pdf', 'application/octet-stream', 3]);
 });
 test('what can’t be sent is said so that it can be shown, and may be tried again', async () => {
   let no = true; const d = device({ draw: async (f) => { if (no) throw new Error('HEIC'); return { blob: f, w: 1, h: 1 }; } }), code = (e: CallFailed) => e instanceof CallFailed && e.code === 'cannot'; await assert.rejects(d.m.ready('cht_1', put()), (e: CallFailed) => code(e) && /Send it as a file, or save it as a JPEG/.test(e.message)); no = false; assert.ok(await d.m.ready('cht_1', put()));

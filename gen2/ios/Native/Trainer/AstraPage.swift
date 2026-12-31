@@ -556,14 +556,14 @@ private struct AstraHold: View {
     // (what can’t be held is asked instead)
     .accessibilityAction { asks = true }
     .confirmationDialog(act.sure?.title ?? act.label, isPresented: $asks, titleVisibility: .visible) {
-      Button(act.sure?.label ?? act.label, role: .destructive) { native.press(act.id) }
+      Button(act.sure?.label ?? act.label, role: .destructive) { native.press(act) }
       Button("Cancel", role: .cancel) {}
     }
   }
 
   private func finish() {
     isDone = true
-    native.press(act.id)
+    native.press(act)
   }
 
   private func ring(_ part: Double) -> some View {

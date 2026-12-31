@@ -144,6 +144,10 @@ private struct ValleyCanvasView: UIViewRepresentable {
     CATransaction.commit()
   }
 
+  /// The chip it’s to be drawn with. A layer that isn’t told finds out as it’s first asked for something to draw on, and that picture waits for it. It’s
+  /// told as soon as the valley knows, and not looked up here, as that would hold up the thread that moves the screen.
+  fileprivate func uses(_ device: MTLDevice?) { if let device, picture.device !== device { picture.device = device } }
+
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window == nil { ValleyStage.shared.leave(self) } else { ValleyStage.shared.arrive(self) }
@@ -287,8 +291,9 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   var isFrosted = false { didSet { if isFrosted != oldValue { wake() } } }
   /// Which of those, moving and at rest, and how many of the best a warm iPhone goes without.
   private var pace = LakePace()
-  private var warm = 0
-  private var warmed = 0.0
+  private var heat = LakeHeat()
+  /// When there was first somewhere to draw it, by the phone’s clock. 0 once they’ve left before there was a valley, as that’s no measure of it.
+  private var asked = 0.0
 
   private override init() {
     super.init()
@@ -303,6 +308,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   }
   @objc private func away() {
     isAway = true
+    asked = 0
     if loading || tracing { hasLeft = true }
     for one in canvases { one.canvas?.sheets.drop() }
     link?.isPaused = true
@@ -339,6 +345,8 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   fileprivate func arrive(_ canvas: ValleyCanvas) {
     canvases.removeAll { $0.canvas == nil || $0.canvas === canvas }
     canvases.append(Held(canvas: canvas))
+    canvas.uses(renderer?.device)
+    if asked == 0, renderer == nil, !loading, !isAway { asked = CACurrentMediaTime() }
     if let window = canvas.window, window !== touched {
       touched = window
       let finger = ValleyFinger()
@@ -491,6 +499,8 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
       return
     }
     renderer = made
+    made.asked = asked
+    for one in canvases { one.canvas?.uses(made.device) }
     made.lost = { ValleyStage.shared.gone() }
     let first = made.mayTrace ? 0 : made.device.supportsFamily(.apple7) ? 1 : 3
     pace.steps = [first, first == 0 ? 0 : 1]
@@ -532,7 +542,7 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
   var says: [String] {
     guard var its = renderer?.tallied else { return [] }
     its.steps = pace.steps
-    its.warm = warm
+    its.warm = heat.less
     return its.says
   }
 
@@ -635,14 +645,18 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
     let clears = canvas.rests && canvas.isUnder
     fall = LakeSums.fall(fall, goes: clears || isFrosted && resting, by: dt)
     let isDone = isFrosted && resting && (fall == 0 || !falls)
-    // (rain at thirty a second is a row of dashes. Water that nobody’s touched for a while goes a little slower, to spare the battery)
-    if isFrosted { often(isDone ? 10 : 30) } else { often(resting && falls && look.scale >= 1.5 ? 60 : resting && !falls && now - moved > 30 ? 20 : look.rate) }
+    let hot = ProcessInfo.processInfo.thermalState.rawValue
+    if isFrosted {
+      often(isDone ? 10 : 30)
+    } else {
+      often(resting ? LakeSums.rate(look: look.rate, scale: look.scale, falls: falls, still: now - moved, heat: hot) : look.rate)
+    }
     place(canvas)
     var shot = self.shot(canvas, look)
     shot.keeps = true
     shot.fall = fall
     let isDrawn = renderer.show(state, shot, on: canvas.sheets, next: true)
-    renderer.tell { $0.turned(since: since, each: long, isDrawn: isDrawn, isSeen: !canvas.rests && !(isFrosted && resting)) }
+    renderer.tell { $0.turned(since: since, each: long, isDrawn: isDrawn, isSeen: !canvas.rests && !(isFrosted && resting), heat: hot) }
     if isDrawn {
       stale = false
       canvas.drew(atOnce: false)
@@ -651,25 +665,15 @@ final class ValleyFinger: UIGestureRecognizer, UIGestureRecognizerDelegate {
       let isWanted = canvases.contains { (held: Held) -> Bool in held.canvas.map { $0.owes && $0.isSeen } ?? false }
       if isDone, !isWanted { link?.isPaused = true }
     }
-    if !isFrosted { judge(renderer, resting ? 1 : 0, canvas, now) }
+    if !isFrosted { judge(renderer, resting ? 1 : 0, look, canvas, now, hot) }
   }
 
-  private func step(_ which: Int) -> Int { min((which == 0 ? Self.moving : Self.resting).count - 1, max(pace.steps[which], warm)) }
+  private func step(_ which: Int) -> Int { min((which == 0 ? Self.moving : Self.resting).count - 1, max(pace.steps[which], heat.less)) }
 
   /// Whether it’s too much for this iPhone, or could be better: by how long the GPU takes, and how warm it’s got.
-  private func judge(_ renderer: ValleyRenderer, _ which: Int, _ canvas: ValleyCanvas, _ now: Double) {
-    let state = ProcessInfo.processInfo.thermalState
-    if state == .serious || state == .critical {
-      if now - warmed > (state == .critical ? 5 : 15) {
-        warm = min(Self.moving.count - 1, warm + 1)
-        warmed = now
-      }
-    } else if warm > 0, now - warmed > 30 {
-      warm -= 1
-      warmed = now
-    }
-    let most = min(rate, canvas.window?.screen.maximumFramesPerSecond ?? 60)
-    let room = 0.85 / Double(max(24, most))
+  private func judge(_ renderer: ValleyRenderer, _ which: Int, _ look: Look, _ canvas: ValleyCanvas, _ now: Double, _ hot: Int) {
+    heat.felt(hot, now: now, most: Self.moving.count - 1)
+    let room = LakeSums.room(look: look.rate, rate: rate, screen: canvas.window?.screen.maximumFramesPerSecond ?? 60)
     let count = (which == 0 ? Self.moving : Self.resting).count
     pace.drew(resting: which == 1, now: now, room: room, best: renderer.canTrace ? 0 : 1, last: count - 1) { renderer.cost() }
   }

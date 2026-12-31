@@ -57,9 +57,9 @@ export const cutOf = (marks: readonly Mark[]): number | undefined => { const [a,
 
 export type Recorder = ReturnType<typeof recorderOf>;
 /** The ride that's on or over in this page. `m` is what it comes to so far. */
-interface Going { ride: Ride; m: Machine; k: Keeper | null; cut?: number }
+interface Going { ride: Ride; m: Machine; k: Keeper | null; cut?: number; missed?: number }
 export function recorderOf(d: RunDeps) {
-  const now = signal<Now | null>(null), done = signal<Review | null>(null), other = signal<Other | null>(null), waited = signal<number | null>(null), sleepy = signal(false), stuck = signal<string | null>(null), sparing = signal(false), held = signal(0), beat = signal(0), hearers = new Set<(h: Heard) => void>();
+  const now = signal<Now | null>(null), done = signal<Review | null>(null), other = signal<Other | null>(null), waited = signal<number | null>(null), missed = signal<number | null>(null), sleepy = signal(false), stuck = signal<string | null>(null), sparing = signal(false), held = signal(0), beat = signal(0), hearers = new Set<(h: Heard) => void>();
   let who: string | null = null, going: Going | null = null, free: (() => void) | null = null, clock: (() => void) | null = null, letSleep: (() => void) | null = null, waking = 0, looking: Promise<void> | null = null, acting: Promise<unknown> = Promise.resolve(), owed: string | null = null, watching: (() => void) | null = null, toldAt = 0;
   // when a place last came at all, and one that counted, or it began or carried on; what's been said; and when the page was last seen
   // (`alone`: the last reading with no place in it)
@@ -126,7 +126,7 @@ export function recorderOf(d: RunDeps) {
   function runs(g: Going, at: number): void { came = heard = at; quiet = false; pausedAt = null; g.cut = undefined; units = Math.floor(g.m.metres / unit()); step = stepAt(g.ride.steps, g.m.now(at).ms)?.n ?? null; hid = d.hidden.peek() ? at : null; clock ??= d.every(tick, 1000); if (!g.ride.indoor) place.start(hear); void wake(); holds(); draw(at); }
   function rests(): void { place.stop(); letSleep?.(); letSleep = null; waking++; sleepy.value = false; quiet = false; }
   /** Nothing of it is in this page any more. It may be on the disk still, for whose it is. */
-  function forget(): void { rests(); clock?.(); clock = null; going?.k?.stop(); const g = going; going = null; pausedAt = null; low = soon = false; batch(() => { held.value = 0; sparing.value = false; done.value = null; now.value = null; waited.value = null; stuck.value = null; }); holds(); letGo(); if (g) d.tabs.post({ t: 'gone', who: g.ride.account, id: g.ride.id }); }
+  function forget(): void { rests(); clock?.(); clock = null; going?.k?.stop(); const g = going; going = null; pausedAt = null; low = soon = false; batch(() => { held.value = 0; sparing.value = false; done.value = null; now.value = null; waited.value = missed.value = null; stuck.value = null; }); holds(); letGo(); if (g) d.tabs.post({ t: 'gone', who: g.ride.account, id: g.ride.id }); }
   /** They've signed out on purpose, or it was handed over, in another tab. */
   function gone(): void { const id = going?.ride.id; forget(); if (id) key.shut(id); }
 
@@ -139,10 +139,12 @@ export function recorderOf(d: RunDeps) {
     const ride: Ride = { ...had ?? { id: n.id, account: n.account, sport: n.sport, indoor: false, name: rideName(n.sport, started, zone), zone, started, where: 'phone', version: 1, state: n.state, seen: 0, metres: 0, secs: 0 }, ...ofApp(n), ...(n.state === 'finished' ? { state: 'paused' as const } : {}) };
     // (a page with no room, or none at all, still draws it: the app has the ride)
     if (n.account !== who) return; if (!had || from) await db.write([{ in: 'rides', start: ride }]).catch(() => {}); if (n.account !== who) return;
-    going = { ride, m: machine({ ...ride, sport: ride.sport as RideSport }), k: null, cut: n.cut }; fetched = 0; if (n.state === 'paused') pausedAt = steady(); key.open(ride.id); clock ??= d.every(tick, 1000); heardFrom(n);
+    going = { ride, m: machine({ ...ride, sport: ride.sport as RideSport }), k: null, cut: n.cut, missed: had?.missed }; fetched = 0; if (n.state === 'paused') pausedAt = steady(); key.open(ride.id); clock ??= d.every(tick, 1000); heardFrom(n);
   }
   function heardFrom(n: RideNow | null): void {
     const g = going; if (!n || !g || n.id !== g.ride.id || done.peek()) return; if (n.state === 'finished') { void inTurn(collect); return; }
+    // (once for each time, as the app goes on saying it)
+    if (n.missed && n.missed !== g.missed) missed.value = g.missed = n.missed;
     const was = g.ride.state; g.ride = { ...g.ride, ...ofApp(n) }; g.cut = n.cut; if (n.state === 'on') pausedAt = null; else if (was === 'on') pausedAt = steady(); if (!d.hidden.peek()) draw();
   }
   /** It's over there: all of it's brought here and looked over, and only then may the app let go of it. */
@@ -206,6 +208,8 @@ export function recorderOf(d: RunDeps) {
   async function goes(g: Going): Promise<void> { const { id } = g.ride; if (going === g) forget(); key.shut(id); if (owed === id && d.phone) await d.phone.done(id).then(() => { owed = null; }, () => {}); void look(); }
 
   /* ---- what happens round it ---- */
+  // (they've read it: kept with the ride, as the app goes on saying it to whatever page comes next)
+  missed.subscribe((ms) => { const g = going; if (ms !== null || !g?.missed || g.ride.missed === g.missed) return; g.ride = { ...g.ride, missed: g.missed }; void inTurn(async () => { if (going === g && g.ride.state !== 'finished') await (await d.open()).write([{ in: 'rides', put: g.ride }]); }).catch(() => {}); });
   d.phone?.ride.subscribe((n) => { if (n && !going && !looking && n.account === who) void look(); else heardFrom(n); });
   d.hidden.subscribe((yes) => {
     const g = going, at = steady(); if (yes) { hid = at; void g?.k?.flush(); return; } if (hid === null) return; hid = null; if (!g) { place.look(true); if (who) void look(); return; } if (done.peek()) return;
@@ -228,7 +232,7 @@ export function recorderOf(d: RunDeps) {
   return {
     now: now as ReadonlySignal<Now | null>, done: done as ReadonlySignal<Review | null>, other: other as ReadonlySignal<Other | null>, place: place.signal, sensors: beats,
     /** Every place that was believed, the newest last, for a map and for following a route. */ fixes: computed(() => { void beat.value; void done.value; return going?.m.fixes.slice() ?? []; }),
-    /** ms: how long the screen was off for, once they're back. Set it to null once it's been read. */ waited, /** the phone may turn its screen off: `awake` asks again */ sleepy: sleepy as ReadonlySignal<boolean>, /** why one the iPhone app has couldn't be brought here yet. `look` or `finish` tries again */ stuck: stuck as ReadonlySignal<string | null>,
+    /** ms: how long the screen was off for, once they're back. Set it to null once it's been read. */ waited, /** ms: how long the iPhone had stopped its app for, once that's carried on by itself. The same */ missed, /** the phone may turn its screen off: `awake` asks again */ sleepy: sleepy as ReadonlySignal<boolean>, /** why one the iPhone app has couldn't be brought here yet. `look` or `finish` tries again */ stuck: stuck as ReadonlySignal<string | null>,
     /** how many readings of it, on or finished, can't be put on the disk: they're held, tried again each 5 seconds, and `send` takes them all to InFlite */ held: held as ReadonlySignal<number>,
     /** The hills they've come over, the last so many metres of them. */ heights: (metres: number, n: number) => going?.m.heights(metres, n) ?? null,
     /** They want the battery to last: it's drawn every ten seconds rather than each one, and recorded just the same. */ sparing,

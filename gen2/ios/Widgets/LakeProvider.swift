@@ -1,5 +1,5 @@
 // One timeline for every widget: what’s kept, what’s been ticked, and a picture for each time something in it changes. InFlite’s asked
-// for the day or the forecast at most once in half an hour, by whichever widget is first, however many there are.
+// for the day or the forecast at most once in half an hour, by whichever widget is first, however many there are; and for the day as soon as it changes, where InFlite can say so.
 import SwiftUI
 import WidgetKit
 
@@ -56,7 +56,7 @@ struct LakeProvider: TimelineProvider {
       var note = vault.pass == nil ? WidgetSays.setUp : WidgetSays.away, asked: Date?
       switch wants {
       case .day:
-        if let kept = WidgetAnswers.held(WidgetAnswers.dayName, as: DayAnswer.self, shelf: shelf, vault: vault) { asked = kept.at }
+        if let kept = WidgetAnswers.held(WidgetAnswers.dayName, as: DayAnswer.self, shelf: shelf, vault: vault, within: GlanceGiven.stays(shelf: shelf, vault: vault)) { asked = kept.at }
         else if case .noPass = await LakeAsks.shared.theDay() { note = WidgetSays.setUp }
       case .weather:
         if let kept = WidgetAnswers.held(WidgetAnswers.weatherName, as: WeatherAnswer.self, shelf: shelf, vault: vault) { asked = kept.at }

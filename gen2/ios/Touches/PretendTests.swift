@@ -1,0 +1,176 @@
+import XCTest
+
+/// The app with a page in it, as somebody would find it: one that’s slow, that ends, that can’t be reached or never speaks. The page is a pretend one
+/// (`-IFPretend 1`, Fixtures/pretend.html), which says what it’s heard on every page. Nothing here uses a connection.
+@MainActor final class PretendTests: XCTestCase {
+  private var app = XCUIApplication()
+
+  override func setUp() async throws {
+    continueAfterFailure = false
+    XCUIDevice.shared.orientation = .portrait
+  }
+  override func tearDown() async throws { app.terminate() }
+
+  // MARK: - Before it’s spoken
+
+  func testWhatIsPressedBeforeThePageSpeaksIsHeard() {
+    opensOnce()
+    opens("late")
+    // (as it was left, and all of it can be pressed)
+    press("Mark it")
+    press("The week")
+    sees("Days to come")
+    XCTAssertTrue(words("Heard nothing").exists, "the page had spoken already, so this proves nothing")
+    sees("Heard press mark, then go /week", within: 20)
+  }
+
+  func testAPageThatNeverSpeaksIsShownItself() {
+    opensOnce()
+    opens("mute")
+    sees("Mark it")
+    XCTAssertTrue(app.webViews.staticTexts["The page itself"].waitForExistence(timeout: 30), "what was kept of Today is still in the way")
+  }
+
+  func testNoConnectionAndThenOne() {
+    opens(isNew: true, more: ["-IFPretendOffline", "1"])
+    sees("No connection")
+    tells("returns")
+    sees("Today, pretending", within: 20)
+  }
+
+  // MARK: - After it has
+
+  func testThePageEndsThreeDeepAndBackStillGoesWhereItDid() {
+    opens(isNew: true)
+    sees("Today, pretending")
+    app.buttons["Library"].tap()
+    sees("Things kept")
+    press("Go further in")
+    sees("The first thing")
+    press("Go further still")
+    sees("Heard go /library, then go /item/itm_1, then go /item/itm_2")
+    tells("ends")
+    // (a new one, which has heard nothing and has nowhere behind it)
+    sees("Heard nothing", within: 20)
+    sees("The second thing")
+    back.tap()
+    sees("The first thing")
+    sees("Heard back /item/itm_1")
+    back.tap()
+    sees("Things kept")
+    // (and it stays there, once the page has had time to say otherwise)
+    RunLoop.current.run(until: Date().addingTimeInterval(3.5))
+    sees("Heard back /item/itm_1, then back /library")
+  }
+
+  func testGoingSomewhereAsThePageEndsDoesntJumpBack() {
+    opens("after", isNew: true)
+    press("Mark it")
+    press("The week")
+    sees("Heard press mark, then go /week")
+    app.buttons["Today"].tap()
+    sees("Today, pretending")
+    tells("deafens")
+    press("The week")
+    tells("ends")
+    sees("Days to come")
+    // (longer than a page that’s there is given to follow, and less than the next one takes to speak)
+    RunLoop.current.run(until: Date().addingTimeInterval(4))
+    XCTAssertTrue(words("Days to come").exists, "it’s gone back to the page they left")
+    sees("Heard go /week", within: 20)
+  }
+
+  func testALinkFollowedAsThePageEndsIsOpened() {
+    opens(isNew: true)
+    sees("Today, pretending")
+    tells("deafens")
+    tells("links")
+    tells("ends")
+    sees("Days to come", within: 20)
+    RunLoop.current.run(until: Date().addingTimeInterval(3.5))
+    sees("Days to come")
+    // (it was opened there, and not told to go)
+    sees("Heard nothing")
+  }
+
+  func testASheetTheAppCanNotDrawIsShownOnThePage() {
+    opens(isNew: true)
+    press("Open a sheet")
+    XCTAssertTrue(app.webViews.staticTexts["The sheet itself"].waitForExistence(timeout: 12), "nothing showed")
+    app.webViews.buttons["Shut it"].tap()
+    sees("Heard press sheet")
+  }
+
+  func testALinkThatIsRefusedSaysSo() {
+    opens(isNew: true)
+    press("Follow a bad link")
+    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 8))
+    app.alerts.buttons["OK"].tap()
+    sees("Heard press bad")
+  }
+
+  // MARK: - Coming back
+
+  func testItOpensWhereTheyWere() {
+    opens(isNew: true)
+    app.buttons["Library"].tap()
+    sees("Things kept")
+    press("Go further in")
+    sees("The first thing")
+    XCUIDevice.shared.press(.home)
+    RunLoop.current.run(until: Date().addingTimeInterval(3))
+    app.terminate()
+    opens()
+    sees("The first thing", within: 20)
+    sees("Heard nothing")
+    back.tap()
+    sees("Things kept")
+    // (only once: an opening that comes to nothing isn’t tried again)
+    app.terminate()
+    opens()
+    sees("Today, pretending", within: 20)
+  }
+
+  // MARK: -
+
+  /// `how`: as pretend.html has it. `isNew`: with nothing kept from before.
+  private func opens(_ how: String = "", isNew: Bool = false, more: [String] = []) {
+    app = XCUIApplication()
+    app.launchArguments = ["-IFPretend", "1"] + (how.isEmpty ? [] : ["-IFPretendHow", how]) + (isNew ? ["-IFPretendNew", "1"] : []) + more
+    app.launch()
+  }
+  /// So that Today and the week are kept, for the next opening.
+  private func opensOnce() {
+    opens(isNew: true)
+    sees("Today, pretending")
+    sees("Heard nothing")
+    RunLoop.current.run(until: Date().addingTimeInterval(3))
+    app.terminate()
+  }
+  /// Something nobody could press: `ends`, as iOS ends a page it wants the room of, `deafens`, as it has before it says so, `links`, as a notification that’s
+  /// tapped leads to the week, and `returns`, as a connection does.
+  private func tells(_ what: String) {
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("ai.inflite.pretend.\(what)" as CFString), nil, nil, true)
+  }
+
+  private var back: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).firstMatch }
+  private func words(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
+  /// (and it’s come to rest: a page on its way in isn’t where it’ll be)
+  private func sees(_ text: String, within: TimeInterval = 12, line: UInt = #line) {
+    let its = words(text)
+    XCTAssertTrue(its.waitForExistence(timeout: within), "“\(text)” isn’t there", line: line)
+    let till = Date().addingTimeInterval(6)
+    var was = CGRect.null, same = 0
+    while Date() < till, same < 3 {
+      let now = its.exists ? its.frame : .null
+      same = now == was && !now.isNull ? same + 1 : 0
+      was = now
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    }
+  }
+  private func press(_ text: String, line: UInt = #line) {
+    let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    XCTAssertTrue(its.waitForExistence(timeout: 12), "nothing to press called “\(text)”", line: line)
+    its.tap()
+  }
+}

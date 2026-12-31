@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- A page that isn’t InFlite and speaks to the app as it does, for the app’s own tests of what happens when the page is slow, ends or never speaks
+     (Touches/PretendTests.swift; `-IFPretend 1`, App/WebScreen.swift). A Debug build only. What it’s heard since it was loaded is on every page it says. -->
+<html lang="en-GB" data-how=""><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>InFlite</title>
+<style>body { font: 17px -apple-system, sans-serif; padding: 120px 24px } button { font: inherit; min-height: 44px }</style>
+<body><h1>The page itself</h1><dialog><p>The sheet itself</p><button>Shut it</button></dialog>
+<script>
+(() => {
+  const how = document.documentElement.dataset.how, heard = [], box = document.querySelector('dialog');
+  const ask = (what, body) => window.webkit.messageHandlers.inflite.postMessage({ v: 1, do: what, ...body });
+  const row = (id, title, more) => ({ id, title, ...more }), to = (id, title, href) => row(id, title, { href });
+  const papers = {
+    '/': { title: 'Today, pretending', rows: [row('mark', 'Mark it', { press: 'mark' }), row('sheet', 'Open a sheet', { press: 'sheet' }), row('bad', 'Follow a bad link', { press: 'bad' }), to('week', 'The week', '/week')] },
+    '/week': { title: 'Days to come', up: { href: '/month', label: 'December' }, rows: [row('mon', 'Monday')] },
+    '/library': { title: 'Things kept', rows: [to('one', 'Go further in', '/item/itm_1')] },
+    '/item/itm_1': { title: 'The first thing', up: { href: '/library', label: 'Library' }, rows: [to('two', 'Go further still', '/item/itm_2')] },
+    '/item/itm_2': { title: 'The second thing', up: { href: '/library', label: 'Library' }, rows: [row('end', 'As far as it goes')] },
+  };
+  const paper = (at) => {
+    const { rows, ...its } = papers[at];
+    return { at, look: 'plain', ...its, parts: [{ id: 'rows', k: 'list', rows: [...rows, row('heard', heard.length ? `Heard ${heard.join(', then ')}` : 'Heard nothing')] }] };
+  };
+  let was;
+  const here = () => location.pathname;
+  const says = async () => {
+    const at = here();
+    // (only as it changes, as InFlite’s own does: said again, it’d take somebody back who’s on their way somewhere)
+    if (at !== was) { was = at; await ask('native.at', { path: at }); }
+    if (!papers[at] || box.open) return ask('native.none', { path: at });
+    await ask('native.paper', { paper: paper(at) });
+    if (at !== '/') await ask('native.paper', { paper: paper('/') });
+  };
+  const go = (path) => { history.pushState({ from: here() }, '', path); return says(); };
+  const does = {
+    async sheet() {
+      box.showModal();
+      // (a sheet with a look that no app has: it’s refused, and so this page shows, with the sheet that’s on it)
+      try { await ask('native.paper', { paper: { at: '/~over', title: 'A sheet', look: 'unheard-of', parts: [] } }); } catch { await ask('native.none', { path: '/~over' }); }
+    },
+    async bad() { location.href = 'pretend-other-app://open'; },
+  };
+  box.querySelector('button').onclick = () => { box.close(); says(); };
+  addEventListener('popstate', says);
+  addEventListener('inflite:native', async ({ detail: d }) => {
+    if (d.t === 'go') { heard.push(`go ${d.url}`); if (d.url !== here()) return go(d.url); }
+    else if (d.t === 'press') { heard.push(`press ${d.id}`); await does[d.id]?.(); }
+    else if (d.t === 'back') {
+      heard.push(`back ${d.to ?? ''}`.trim());
+      // (loaded again, it has nothing behind it: it goes where the app says, as InFlite’s own does)
+      if (d.to && history.state?.from !== d.to) history.replaceState(null, '', d.to); else return history.back();
+    } else return;
+    await says();
+  });
+  const begins = async () => {
+    await ask('hello', { account: 'acc_pretend' });
+    await says();
+    await ask('native.keep', { paper: paper('/week'), till: new Date(Date.now() + 6 * 3600e3).toISOString() });
+  };
+  if (how !== 'mute') setTimeout(begins, how === 'late' ? 9000 : 0);
+})();
+</script></body></html>

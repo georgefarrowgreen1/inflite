@@ -11,6 +11,7 @@ import { failed, load, me, online, useRoute, type CallFailed } from '../../data.
 import { ChatsAway } from '../../parts/chats.tsx';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { faceOf } from '../../parts/faces.ts';
+import { inApp } from '../../parts/in-app.ts';
 import { hoursOf } from '../../parts/notified.ts';
 import { NeedsConnection } from '../../parts/state.tsx';
 import { count, sizeName } from '../../parts/words.ts';
@@ -60,11 +61,16 @@ function Seen({ m, chat }: Of) {
 /** What a notice says on this device. Kept as `chat.show`, where the page that draws them reads it; nothing kept is only names. */
 export type Show = 'words' | 'names' | 'none';
 const SHOWS: Record<Show, string> = { words: 'Notices here say who it’s from and what they said. This device opens it: InFlite still can’t read it.', names: 'Notices here say who it’s from, and not what they said.', none: 'Notices here say only that there’s a message.' };
+const CHOICES: { value: Show; label: string }[] = [{ value: 'words', label: 'Names and words' }, { value: 'names', label: 'Names only' }, { value: 'none', label: 'Neither' }];
+/** The iPhone app this is in: null in a browser, undefined until it's here. */
+type App = typeof import('../../native.ts');
+function useApp(): App | null | undefined { const [app, set] = useState<App | null | undefined>(inApp() ? undefined : null); useEffect(() => { let on = true; if (inApp()) load.quietly(() => import('../../native.ts')).then((n) => { if (on) set(n); }, () => {}); return () => { on = false; }; }, []); return app; }
 function Notices({ m, chat }: Of) {
-  const [kept, keep] = useKept<Show>('chat.show'), show = kept ?? 'names', hours = hoursOf(me.value?.quiet), put = (notices: NonNullable<SendBody<'chat.set'>['notices']>) => chat.setMe({ notices });
+  // (the app's notices never have what was said, and one from before it could heed this isn't offered it: whatever was chosen would be nothing but words)
+  const app = useApp(), heeds = app === null || !!app?.hello.value?.can.shows, [kept, keep] = useKept<Show>('chat.show'), show = app ? app.showOf(kept) : kept ?? 'names', choose = (to: Show) => { keep(to); void app?.tellShow(app.showOf(to)).catch(() => {}); }, hours = hoursOf(me.value?.quiet), put = (notices: NonNullable<SendBody<'chat.set'>['notices']>) => chat.setMe({ notices });
   return <div><Label>Notices</Label><Stack gap={3}><Rows><OnOff title="Marks and answers" detail="When someone puts a mark on what you said, or answers a plan." on={m.notices.marks} save={(marks) => put({ marks })} /><OnOff title="People asking to chat" on={m.notices.asks} save={(asks) => put({ asks })} /><OnOff title="Say who it’s from" detail="Off, no notice names anyone, on any of your devices." on={m.notices.names} save={(names) => put({ names })} />
     <Row wrap title="Quiet hours" detail={hours.on ? `Quiet from ${hours.from} to ${hours.to}` : 'None. They’re for everything, in Notifications.'} href="/settings/notifications" /></Rows>
-    <Stack gap={2}><Text as="span" strong>On this device, show</Text><Choice label="On this device, show" value={show} onChange={keep} options={[{ value: 'words', label: 'Names and words' }, { value: 'names', label: 'Names only' }, { value: 'none', label: 'Neither' }]} /><Text size={2} tone="mut">{show !== 'none' && !m.notices.names ? 'Notices don’t name anyone while “Say who it’s from” is off.' : SHOWS[show]}</Text></Stack></Stack></div>;
+    {heeds && <Stack gap={2}><Text as="span" strong>On this device, show</Text><Choice label="On this device, show" value={show} onChange={choose} options={app ? CHOICES.filter((x) => x.value !== 'words') : CHOICES} /><Text size={2} tone="mut">{show !== 'none' && !m.notices.names ? 'Notices don’t name anyone while “Say who it’s from” is off.' : SHOWS[show]}</Text></Stack>}</Stack></div>;
 }
 
 /* ---- this device ---- */

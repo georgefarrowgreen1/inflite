@@ -68,6 +68,14 @@ struct Api {
     return try await withPass(r, sending: bytes)
   }
 
+  /// What comes to the same however often it’s sent, so it has no key of its own. That InFlite took it is all there is to know.
+  func say<In: Encodable>(_ method: String, _ path: String, _ body: In) async throws {
+    var r = try request(method, path)
+    let data = try json(body, in: &r)
+    let _: Taken = try await withPass(r, sending: data)
+  }
+  private struct Taken: Decodable {}
+
   /// To a connection, with its own key and not the pass. A 401 is .refused(401, …): the caller forgets the key.
   func give<In: Encodable>(_ body: In, to connection: String, key: String) async throws {
     var r = try request("POST", "/v2/in/\(connection)")

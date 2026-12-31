@@ -128,6 +128,11 @@ final class ValleyRenderer {
   private var took = LakePace.Cost()
   private var full = false
   private var tally = LakeTally()
+  /// Nil where the chip can’t be asked.
+  private let clock: ValleyClock?
+  /// When it was all ready, and when there was first somewhere to draw it (0 if they left in between), by the phone’s clock.
+  private let ready: Double
+  var asked = 0.0
 
   private static let colourFormat = MTLPixelFormat.bgra8Unorm
   private static let depthFormat = MTLPixelFormat.depth32Float
@@ -154,6 +159,8 @@ final class ValleyRenderer {
     self.ground = ground
     self.queue = queue
     queue.label = "Valley"
+    clock = ValleyClock(device)
+    let began = CACurrentMediaTime()
     let climb = ground.climb()
     self.climb = climb
     mayTrace = device.supportsRaytracing && device.supportsRaytracingFromRender && device.supportsFamily(.apple9)
@@ -215,7 +222,9 @@ final class ValleyRenderer {
     loading.commit()
 
     // Shaders, in the order of `plans`
+    let sent = CACurrentMediaTime()
     let built = try shaders.all()
+    let got = CACurrentMediaTime()
     landShader = Pair(world: built[0], mirror: built[1])
     treeShader = Pair(world: built[2], mirror: built[3])
     skyShader = Pair(world: built[4], mirror: built[5])
@@ -244,6 +253,9 @@ final class ValleyRenderer {
     // iOS refuses anything it’s sent once the app’s been left, and then there’d be no mountains in any of it: it’s all made again, another time.
     loading.waitUntilCompleted()
     guard loading.status == .completed else { throw Wrong.none("loading") }
+    let took = ground.took
+    ready = CACurrentMediaTime()
+    tally.first = LakeFirst(ground: took.read, facing: took.facing, planting: took.planted, upload: (sent - began) + (ready - got), shaders: shaders.took, waited: got - sent)
     self.ground.sent()
   }
 
@@ -289,18 +301,27 @@ final class ValleyRenderer {
     private let lock = NSLock()
     private let group = DispatchGroup()
     private var made: [MTLRenderPipelineState?]
+    private var spent = 0.0
 
     init(_ device: MTLDevice, _ library: MTLLibrary, _ plans: [Plan]) {
       made = [MTLRenderPipelineState?](repeating: nil, count: plans.count)
       let count = plans.count
+      let began = CACurrentMediaTime()
       DispatchQueue.global(qos: .userInitiated).async(group: group) { [self] in
         DispatchQueue.concurrentPerform(iterations: count) { (i: Int) -> Void in
           let one = try? ValleyRenderer.shader(device, library, plans[i])
           lock.lock()
           made[i] = one
+          spent = max(spent, CACurrentMediaTime() - began)
           lock.unlock()
         }
       }
+    }
+    /// How long it was until the last of them was done.
+    var took: Double {
+      lock.lock()
+      defer { lock.unlock() }
+      return spent
     }
     /// All of them, once they’re done, or an error.
     func all() throws -> [MTLRenderPipelineState] {
@@ -629,7 +650,12 @@ final class ValleyRenderer {
     said.contents().storeBytes(of: two, toByteOffset: base + Self.slot, as: SceneSums.Uniforms.self)
     said.contents().storeBytes(of: three, toByteOffset: base + 2 * Self.slot, as: SceneSums.Uniforms.self)
 
+    let top = LakeSums.top(two, down)
+    let isTracing = tracing != nil && !shot.alone && !moved && counted < Self.enough && tracedShown <= 0
+    clock?.begins(isAlone: shot.alone, whole: moved || isTracing || turned.draws && top < down)
+
     if shot.alone { alonePass.colorAttachments[0].texture = shadows }
+    if moved { clock?.marks(.shadows, on: shot.alone ? alonePass : shadowPass) }
     if moved, let e = buffer.makeRenderCommandEncoder(descriptor: shot.alone ? alonePass : shadowPass) {
       e.label = "Shadows"
       e.setRenderPipelineState(shadowShader)
@@ -638,8 +664,9 @@ final class ValleyRenderer {
       e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
       e.endEncoding()
     }
-    if let tracing, !shot.alone, !moved, counted < Self.enough, tracedShown <= 0 {
+    if let tracing, isTracing {
       tracedPass.colorAttachments[0].loadAction = counted == 0 ? .clear : .load
+      clock?.marks(.traced, on: tracedPass)
       if let e = buffer.makeRenderCommandEncoder(descriptor: tracedPass) {
         e.label = "Traced shadows"
         e.setRenderPipelineState(tracing.shadow)
@@ -658,12 +685,13 @@ final class ValleyRenderer {
     }
 
     // (only as much of each is cleared and kept as is drawn on, however large it is, and none of the mirrored world that no water looks at)
-    let top = LakeSums.top(two, down)
     mirrorPass.renderTargetWidth = across
     mirrorPass.renderTargetHeight = down
     worldPass.renderTargetWidth = wide
     worldPass.renderTargetHeight = tall
     hasMirror = false
+    if turned.draws, top < down { clock?.marks(.mirror, on: mirrorPass) }
+    clock?.marks(.world, on: worldPass)
     if turned.draws, top < down, let e = buffer.makeRenderCommandEncoder(descriptor: mirrorPass) {
       e.label = "Mirrored"
       see(e, across, down, from: top)
@@ -791,6 +819,7 @@ final class ValleyRenderer {
   /// Brings it down to the size it’s shown at.
   private func finish(_ buffer: MTLCommandBuffer, _ shot: Shot, onto to: MTLTexture) {
     showPass.colorAttachments[0].texture = to
+    clock?.marks(.show, on: showPass)
     if let world, let e = buffer.makeRenderCommandEncoder(descriptor: showPass) {
       e.label = "To the screen"
       let wide = Float(max(8, Int((Double(shot.across) * shot.scale).rounded())))
@@ -806,17 +835,26 @@ final class ValleyRenderer {
     showPass.colorAttachments[0].texture = nil
     let gate = self.gate
     let hasMirror = self.hasMirror
+    let clock = self.clock
+    let timed = clock?.ends()
     buffer.addCompletedHandler { [weak self] done in
       gate.signal()
       guard let self else { return }
       let spent = done.gpuEndTime - done.gpuStartTime
       let isLost = done.error != nil
       let code = (done.error as? MTLCommandBufferError)?.code
+      let parts = timed.flatMap { clock?.read($0, whole: spent) } ?? []
+      let now = CACurrentMediaTime()
       self.lock.lock()
       if isLost { self.tally.lost += 1 } else {
         self.took.most = max(self.took.most, spent)
         if hasMirror { self.took.hasMirror = true }
         self.tally.add(spent)
+        for one in parts { self.tally.timed(one.part, one.spent) }
+        if self.tally.first.picture == 0 {
+          self.tally.first.picture = now - self.ready
+          if self.asked > 0 { self.tally.first.all = now - self.asked }
+        }
       }
       let first = code == .memoryless && !self.full
       if first { self.full = true }
@@ -834,5 +872,99 @@ final class ValleyRenderer {
     kept.forget()
     if all { rest() }
     lost()
+  }
+}
+
+/// How long each part of a picture takes the graphics chip, by the chip’s own clock (`MTLCounterSampleBuffer`). Only one picture’s timed at once, and few of
+/// them are (`LakeSums.isTimed`). Parts overlap, as the chip works out where things are in one while it colours in another, so together they can come to
+/// more than the picture did.
+private final class ValleyClock: @unchecked Sendable {
+  struct Timed {
+    var parts: [LakePart] = []
+    let phone: UInt64
+    let chip: UInt64
+  }
+  private let device: MTLDevice
+  private let store: MTLCounterSampleBuffer
+  private let lock = NSLock()
+  private var isBusy = false
+  // (these two only where pictures are put together)
+  private var since = 0
+  private var now: Timed?
+
+  /// (a Mac pretending to be a phone says nothing of a phone’s chip)
+  private static func can(_ device: MTLDevice) -> Bool {
+    #if targetEnvironment(simulator)
+    return false
+    #else
+    return device.supportsCounterSampling(.atStageBoundary)
+    #endif
+  }
+
+  init?(_ device: MTLDevice) {
+    guard Self.can(device), let all = device.counterSets, let set = all.first(where: { $0.name == MTLCommonCounterSet.timestamp.rawValue }) else { return nil }
+    let d = MTLCounterSampleBufferDescriptor()
+    d.counterSet = set
+    d.storageMode = .shared
+    d.sampleCount = LakePart.allCases.count * 4
+    d.label = "Valley"
+    guard let store = try? device.makeCounterSampleBuffer(descriptor: d) else { return nil }
+    self.device = device
+    self.store = store
+  }
+
+  /// A picture’s being put together. It’s timed if one’s due, and the last one’s been read.
+  func begins(isAlone: Bool, whole: Bool) {
+    now = nil
+    guard !isAlone else { return }
+    since += 1
+    guard LakeSums.isTimed(since, whole: whole), take() else { return }
+    since = 0
+    let at = device.sampleTimestamps()
+    now = Timed(phone: at.cpu, chip: at.gpu)
+  }
+  private func take() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    if isBusy { return false }
+    isBusy = true
+    return true
+  }
+
+  /// This is how that part’s about to be drawn. (Each is used again for the next picture, so one that isn’t timed says so)
+  func marks(_ part: LakePart, on pass: MTLRenderPassDescriptor) {
+    guard let its = pass.sampleBufferAttachments[0] else { return }
+    guard now != nil else {
+      its.sampleBuffer = nil
+      return
+    }
+    now?.parts.append(part)
+    let first = part.rawValue * 4
+    its.sampleBuffer = store
+    its.startOfVertexSampleIndex = first
+    its.endOfVertexSampleIndex = first + 1
+    its.startOfFragmentSampleIndex = first + 2
+    its.endOfFragmentSampleIndex = first + 3
+  }
+
+  /// It’s all put together. What’s given back, if it’s being timed, goes to `read` once it’s drawn, whether or not that went well.
+  func ends() -> Timed? {
+    defer { now = nil }
+    return now
+  }
+
+  func read(_ timed: Timed, whole: Double) -> [(part: LakePart, spent: LakeSums.Spent)] {
+    let at = device.sampleTimestamps()
+    defer {
+      lock.lock()
+      isBusy = false
+      lock.unlock()
+    }
+    return timed.parts.compactMap { (part: LakePart) -> (part: LakePart, spent: LakeSums.Spent)? in
+      let first = part.rawValue * 4
+      guard let data = try? store.resolveCounterRange(first..<(first + 4)), data.count >= 32 else { return nil }
+      let marks = data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> [UInt64] in (0..<4).map { raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self) } }
+      return LakeSums.spent(marks, chip: (timed.chip, at.gpu), phone: (timed.phone, at.cpu), whole: whole).map { (part: part, spent: $0) }
+    }
   }
 }

@@ -5,6 +5,7 @@ import UIKit
 struct PlannerPanel: View {
   let plan: PlannerBit
   let rest: [Part]
+  let hasMore: Bool
   let spot: WaySpot
   let eye: PlannerEye
   @Binding var isTall: Bool
@@ -69,7 +70,10 @@ struct PlannerPanel: View {
 
   /// Everything else. It isn’t there to be read or pressed until it can be seen.
   private var others: some View {
-    VStack(alignment: .leading, spacing: 14) { PartsLaid(parts: rest) }
+    VStack(alignment: .leading, spacing: 14) {
+      PartsLaid(parts: rest)
+      if hasMore { SeeAll() }
+    }
       .environment(\.onCard, true)
       .padding(.horizontal, 20)
       .padding(.top, 6)

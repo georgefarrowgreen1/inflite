@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Banner, Button, Field, Preview, Sheet, Stack, Strip, TalkCard, TalkPhotos, Text, Viewer, say, type MenuItem, type StripItem, type ViewItem } from '@inflite/ui';
+import { isFilm } from '../../chat/body.ts';
 import { allOf, chats, drawnOnce, fileOf, mine, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
 import { failed, online } from '../../data.ts';
 import { sortOf } from '../../parts/facts.ts';
@@ -92,7 +93,7 @@ export function Once({ of, file, onClose }: { of: Line; file: string; onClose():
 const PICTURE = /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i, FILM = /\.(mp4|m4v|mov|webm)$/i;
 /** What was chosen, taken, dropped or pasted, ready for the strip, and words for whatever can't go. `had`: how many are in it already. `as` 'file': just as they are, pictures too. `once`: one photo, and nothing beside it that would be kept. */
 export function putsOf(given: File[], { had = 0, as, once }: { had?: number; as?: 'file'; once?: boolean } = {}): { puts: Put[]; said: string } {
-  const kindOf = (f: File): Put['kind'] => as ?? (/^image\/(?!svg)/.test(f.type) || !f.type && PICTURE.test(f.name) ? 'photo' : f.type.startsWith('video/') || !f.type && FILM.test(f.name) ? 'video' : 'file');
+  const kindOf = (f: File): Put['kind'] => as ?? (/^image\/(?!svg)/.test(f.type) || !f.type && PICTURE.test(f.name) ? 'photo' : isFilm(f.type) || !f.type && FILM.test(f.name) ? 'video' : 'file');
   const files = once ? given.filter((f) => kindOf(f) === 'photo').slice(0, 1) : given;
   // (a photo's made smaller as it goes, so how large it is now is no matter; one that moves goes as it is)
   const large = files.filter((f) => f.size > MOST.bytes && (kindOf(f) !== 'photo' || f.type === 'image/gif')), empty = files.filter((f) => !f.size), ok = files.filter((f) => !large.includes(f) && !empty.includes(f)), room = Math.max(0, MOST.files - had), it = large[0], said: string[] = once && files.length < given.length ? [files.length ? 'One photo at a time can be seen once, so only the first is here.' : 'Only a photo can be seen once.'] : [];

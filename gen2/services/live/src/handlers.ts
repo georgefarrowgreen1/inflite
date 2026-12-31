@@ -1,10 +1,11 @@
 // What live answers. Anything about one account's streams or connections is done inside that account's own object.
-import { Refused, type LiveNote } from '@inflite/contract';
+import { Refused, may, type Actor, type LiveNote } from '@inflite/contract';
 import { hashText, iso, readJson, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
 import { appleReady } from './apns.ts';
 import { astraHandlers } from './astra.ts';
 import { bringViews } from './bring.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
+import { hear, hush } from './glance.ts';
 import * as hooks from './hooks.ts';
 import { leftViews } from './left.ts';
 // (moving.ts and what moves lean on each other, and it has to be the first of them)
@@ -30,6 +31,8 @@ async function whole(raw: ReadableStream<Uint8Array> | null, most: number): Prom
   if (!raw) return ''; const read = raw.getReader(), text = new TextDecoder(); let out = '', n = 0;
   for (;;) { const { done, value } = await read.read(); if (done) return out + text.decode(); n += value.byteLength; if (n > most) { read.cancel().catch(() => {}); throw new TooBig(); } out += text.decode(value, { stream: true }); }
 }
+/** What a phone does for its own widgets, with the pass they have: it may see the day and change things, and no app is ever given the second (`DIRECT`). The page has no widgets. */
+function byPass(a: Actor): void { if (a.via !== 'token' || !may(a, 'day:read')) throw new Refused('not_allowed', 'Only the InFlite app’s own widgets can ask for this.'); }
 /** JSON or a form, as services send. */
 async function sent(c: Context<'connections.send', Env>, most = SENT): Promise<unknown> {
   let text: string; try { text = await whole(c.raw, most); } catch { throw new Refused('too_big'); }
@@ -90,6 +93,9 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
 
   'push.also': async (c) => { const r = await c.env.DB.prepare('UPDATE devices SET also = ?3 WHERE account = ?1 AND hash = ?2 AND only IS NULL').bind(c.mine, c.body.id, c.body.also ? 1 : null).run(); if (!r.meta.changes) throw new Refused('not_found', 'That device isn’t here any more.'); return ok; },
 
+  'push.glance': async (c) => { byPass(c.actor); await hear(c.env, c.mine, c.actor.access, c.body, d.now()); await inside(c.env, c.mine, 'glances', c.actor.access); return ok; },
+  'push.glance.off': async (c) => { byPass(c.actor); await hush(c.env, c.mine, c.body); await inside(c.env, c.mine, 'glances'); return ok; },
+
   'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell.map((t) => ({ ...t, kind: t.kind ?? 'account' })), { now: d.now() }); return ok; },
   'drive.now': (c) => lookAt(c.env, d, c.actor, c.query.file),
   'drive.read': (c) => readFrom(c.env, d, c.actor, c.query),
@@ -102,7 +108,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   },
   'live.remove': async (c) => { await inside(c.env, c.mine, 'remove', c.actor); return ok; },
   'live.export': async (c) => {
-    const { results: devices } = await c.env.DB.prepare('SELECT name, sub, made FROM devices WHERE account = ?1').bind(c.mine).all<{ name: string; sub: string; made: number }>(), connections = (await list(c.env, d, c.actor)).filter((x) => x.state !== 'off' && x.state !== 'soon');
+    const { results: devices } = await c.env.DB.prepare('SELECT name, sub, made FROM devices WHERE account = ?1').bind(c.mine).all<{ name: string; sub: string; made: number }>(), { results: widgets } = await c.env.DB.prepare('SELECT sub, made FROM glances WHERE account = ?1 ORDER BY made').bind(c.mine).all<{ sub: string; made: number }>(), connections = (await list(c.env, d, c.actor)).filter((x) => x.state !== 'off' && x.state !== 'soon');
     const all = async <T>(sql: string) => (await c.env.DB.prepare(sql).bind(c.mine).all<T>()).results;
     return {
       moves: await all('SELECT area, part, state, there, here, note, started, done FROM moves WHERE account = ?1'), lost: (await all<{ name: string; at: number }>('SELECT name, at FROM lost WHERE account = ?1 ORDER BY at')).map((x) => ({ device: x.name, stopped: iso(x.at) })),
@@ -111,7 +117,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
       left: (await all<{ found: number; sent: number; kept: number; waiting: number; at: number }>('SELECT found, sent, kept, waiting, at FROM left_devices WHERE account = ?1 ORDER BY at')).map((x) => ({ ...x, at: iso(x.at) })),
       failed: (await all<{ what: string; why: string; at: number }>('SELECT what, why, at FROM given_up WHERE account = ?1 ORDER BY at')).map((x) => ({ ...x, at: iso(x.at) })),
       connections: await Promise.all(connections.map(async (x) => ({ ...x, log: await readLog(c.env, c.mine, x.id) }))), webhooks: await hooks.list(c.env, c.mine),
-      notifications: await Promise.all(devices.map(async (v) => ({ device: v.name, service: new URL((JSON.parse(await reveal(c.env.KEEP_KEY, 'push', c.mine, v.sub)) as Sub).endpoint).hostname, since: iso(v.made) }))),
+      notifications: [...await Promise.all(devices.map(async (v) => ({ device: v.name, service: new URL((JSON.parse(await reveal(c.env.KEEP_KEY, 'push', c.mine, v.sub)) as Sub).endpoint).hostname, since: iso(v.made) }))), ...await Promise.all(widgets.map(async (v) => ({ device: 'Widgets', service: new URL(await reveal(c.env.KEEP_KEY, 'glance', c.mine, v.sub)).hostname, since: iso(v.made) })))],
     };
   },
 });

@@ -8,6 +8,7 @@ import { endRiding, heedRiding } from './astra.ts';
 import { carry } from './carry.ts';
 import { dayThere, nextAt } from './clock.ts';
 import { MANY, baseOf, connectorFor, connectorOf, counted, going, live, logged, movedHere, rowOf, rowsOf, waiting, type Did, type Row } from './connections.ts';
+import { LONGEST, WAIT, anyHear, glanceTime } from './glance.ts';
 import { goingOn } from './going-on.ts';
 import { quietAgain, quietThere, rouse } from './hush.ts';
 import { tellMailbox } from './mail-out.ts';
@@ -29,7 +30,7 @@ import { STORE, holding, tend } from './store.ts';
 import { AWAY, actorOf, asking, backoff, broke, isAway, setting, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'rang', 'give', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'startAll', 'goOn', 'notNow', 'peek', 'answer', 'goBack', 'stir', 'mornings', 'access', 'depart', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'rang', 'give', 'devices', 'glances', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'startAll', 'goOn', 'notNow', 'peek', 'answer', 'goBack', 'stir', 'mornings', 'access', 'depart', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
@@ -88,7 +89,7 @@ export class Account {
     try {
       if (!this.account || this.removing) return;
       const now = this.d.now(), due = this.sql<{ name: string }>('SELECT name FROM timers WHERE at <= ?', now).map((t) => t.name);
-      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account, { recall: (k) => this.recall(k), remember: (k, v) => this.remember(k, v), wasDone: (k) => this.wasDone(k), markDone: (k) => this.markDone(k) }), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse(), fitness: () => this.fitness(), rides: () => rides({ env: this.env, d: this.d, account: this.account, lend: (id, work) => this.lend(id, work), spread: (t, s) => this.spread(t, s) }) };
+      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account, { recall: (k) => this.recall(k), remember: (k, v) => this.remember(k, v), wasDone: (k) => this.wasDone(k), markDone: (k) => this.markDone(k) }), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), glance: () => { this.forget('stirred'); return glanceTime(this.env, this.d, this.account); }, tidy: () => this.tidy(), rouse: () => this.rouse(), fitness: () => this.fitness(), rides: () => rides({ env: this.env, d: this.d, account: this.account, lend: (id, work) => this.lend(id, work), spread: (t, s) => this.spread(t, s) }) };
       // (one that a later version left behind would be due for ever. When that one's back it starts its own again: ./going-on.ts)
       for (const n of due) if (!(n in tasks) && !/^(sync|end|move):/.test(n)) this.timer(n, null);
       // (reminders first; a slow service must never hold one up)
@@ -200,7 +201,10 @@ export class Account {
     const now = this.d.now(), lines = notes.map((n) => JSON.stringify(n));
     // (one open for half a day is closed, so that who's behind it is asked again when it comes back)
     for (const s of this.ctx.getWebSockets()) { if (now - seat(s).since > STREAM) { shut(s, 4000, 'again'); continue; } for (const l of lines) try { s.send(l); } catch { break; } }
-    if (notes.some((n) => n.t === 'changed' && n.kind === 'items') && this.recall('devices')) { this.sooner('alerts', now + 3000); this.sooner('prices', now + 3000); }
+    if (!notes.some((n) => n.t === 'changed' && n.kind === 'items')) return;
+    if (this.recall('devices')) { this.sooner('alerts', now + 3000); this.sooner('prices', now + 3000); }
+    // (a while after the last of a burst; but what goes on changing is looked at all the same)
+    if (this.recall('glances')) { const first = Number(this.recall('stirred') ?? now); this.remember('stirred', String(first)); this.timer('glance', Math.min(now + WAIT, first + LONGEST)); }
   }
   private noteConnections() { this.send([{ t: 'changed', kind: 'connections', space: 'me' }]); }
   /** Something of this account's changed, somewhere else. */
@@ -216,17 +220,26 @@ export class Account {
   async end(access?: string[], keep?: string) {
     const over = (a: string) => access ? access.includes(a) : a !== keep; for (const a of access ?? this.ctx.getWebSockets().map((s) => seat(s).access)) if (a && over(a)) this.markDone(`ended:${a}`);
     for (const s of this.ctx.getWebSockets()) if (over(seat(s).access)) { try { s.send(JSON.stringify({ t: 'signed-out' } satisfies LiveNote)); } catch { /* already gone */ } shut(s, 4001, 'signed out'); }
-    if (access) for (const a of access) await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access = ?2').bind(this.account, a).run(); else await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access IS NOT ?2').bind(this.account, keep ?? null).run();
+    const cut = (t: string, a: string) => this.env.DB.prepare(`DELETE FROM ${t} WHERE account = ?1 AND access = ?2`).bind(this.account, a).run(), all = (t: string) => this.env.DB.prepare(`DELETE FROM ${t} WHERE account = ?1 AND access IS NOT ?2`).bind(this.account, keep ?? null).run();
+    if (access) for (const a of access) { await cut('devices', a); await cut('glances', a); } else {
+      await all('devices');
+      // (the widgets' are each under a pass of their own, which goes with the sign-in that made it: only identity knows which of them went. If it can't say, none is left)
+      const passes = keep ? await this.ended((await this.env.DB.prepare('SELECT access FROM glances WHERE account = ?1').bind(this.account).all<{ access: string }>()).results.map((r) => r.access)).catch((e) => { broke('end:glances', e); return null; }) : null;
+      if (passes) for (const a of passes) { this.markDone(`ended:${a}`); await cut('glances', a); } else await all('glances');
+    }
     // (last, so that whatever becomes of it their streams and their notifications have ended)
-    await endRiding(this.env, this.account, access, keep).catch((e) => broke('end:riding', e)); await this.devices();
+    await endRiding(this.env, this.account, access, keep).catch((e) => broke('end:riding', e)); await this.glances(); await this.devices();
   }
 
+  /** Which of these identity no longer knows. */
+  private async ended(some: (string | null)[]): Promise<string[]> {
+    const left = new Set(some); left.delete(null); left.delete(''); if (left.size) for (const x of (await asking(this.env.IDENTITY, system(this.account), 'access.list')).body.access) left.delete(x.id); return [...left] as string[];
+  }
   /** Ends here whatever sign-ins identity has ended without saying which: one that another took the place of, or whose passkey was taken away. */
   private async stillIn() {
     // (who's here first, then who may be: one that's made meanwhile isn't looked for among those there were)
-    const { results } = await this.env.DB.prepare('SELECT DISTINCT access FROM devices WHERE account = ?1').bind(this.account).all<{ access: string | null }>(), here = new Set([...results.map((r) => r.access), ...this.ctx.getWebSockets().map((s) => seat(s).access)]); here.delete(null); here.delete(''); if (!here.size) return;
-    for (const x of (await asking(this.env.IDENTITY, system(this.account), 'access.list')).body.access) here.delete(x.id);
-    if (here.size) await this.end([...here] as string[]);
+    const { results } = await this.env.DB.prepare('SELECT access FROM devices WHERE account = ?1 UNION SELECT access FROM glances WHERE account = ?1').bind(this.account).all<{ access: string | null }>(), here = await this.ended([...results.map((r) => r.access), ...this.ctx.getWebSockets().map((s) => seat(s).access)]);
+    if (here.length) await this.end(here);
   }
 
   /* ---- reminders, the morning, prices, rules ---- */
@@ -238,6 +251,12 @@ export class Account {
     const now = this.d.now(), n = (await this.env.DB.prepare('SELECT (SELECT count(*) FROM devices WHERE account = ?1) + (SELECT count(*) FROM lost WHERE account = ?1 AND at > ?2) n').bind(this.account, now - 30 * DAY).first<{ n: number }>())!.n;
     if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }
   }
+  /** An iPhone's widgets started or stopped being told that the day has changed. */
+  async glances(access?: string) {
+    // (given as its pass ended, and got here after it)
+    if (access && this.wasDone(`ended:${access}`)) await this.env.DB.prepare('DELETE FROM glances WHERE account = ?1 AND access = ?2').bind(this.account, access).run();
+    if (await anyHear(this.env, this.account)) this.remember('glances', '1'); else { this.forget('glances'); this.forget('stirred'); this.timer('glance', null); }
+  }
   // (asked as the person: core says times as their clocks do)
   private async alerts(): Promise<number | null> {
     if (!this.recall('devices')) return null;
@@ -246,7 +265,7 @@ export class Account {
     const now = this.d.now(), from = Math.max(Number(this.recall('alerts') ?? now) - MIN, now - HOUR);
     const { alerts, next } = (await asking(this.env.CORE, actor, 'day.alerts', { query: { from: iso(from), to: iso(now) } })).body;
     const fresh = alerts.filter((a) => !this.wasDone(`alert:${a.id}@${a.at}`));
-    await enqueue(this.env, fresh.map((a) => ({ body: { do: 'push' as const, account: this.account, note: { title: a.title, body: a.body, url: a.url, tag: a.id.slice(0, 80), kind: 'reminder' as const }, at: now } })));
+    await enqueue(this.env, fresh.map((a) => ({ body: { do: 'push' as const, account: this.account, note: { title: a.title, body: a.body, url: a.url, tag: a.id.slice(0, 80), kind: 'reminder' as const, ...a.place && { place: a.place } }, at: now } })));
     for (const a of fresh) this.markDone(`alert:${a.id}@${a.at}`);
     this.remember('alerts', String(now));
     return Math.min(next ? Math.max(ms(next), now + 1000) : Infinity, now + 6 * HOUR);
@@ -452,7 +471,7 @@ export class Account {
     this.sql('DELETE FROM timers'); const rows = await rowsOf(this.env, this.account);
     await Promise.all([...new Set([...this.runs].map((r) => r.id))].map((id) => this.halt(id)));
     await Promise.all(rows.map(async (r) => { const c = connectorFor(this.d, r.id); if (c?.signIn.how !== 'oauth' || !r.secret) return; const k = await this.open(r).catch(() => null); if (k?.tokens) await revoke(this.env, this.d, c.signIn, k.tokens); }));
-    await this.env.DB.batch(['connections', 'oauth', 'log', 'hooks', 'devices', 'once', 'moves', 'lost', 'missed', 'given_up', 'left_devices'].map((t) => this.env.DB.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(this.account)));
+    await this.env.DB.batch(['connections', 'oauth', 'log', 'hooks', 'devices', 'glances', 'once', 'moves', 'lost', 'missed', 'given_up', 'left_devices'].map((t) => this.env.DB.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(this.account)));
     // (their streams stay open: they're still signed in until identity has forgotten them, which comes last, and `end` after it. Told any sooner, a page asks who it is, hears that it's still them, and goes on as if nothing had happened)
     await endRiding(this.env, this.account).catch((e) => broke('end:riding', e)); this.tokens.clear(); this.account = ''; await this.ctx.storage.deleteAll(); this.tables();
   }

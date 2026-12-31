@@ -72,6 +72,8 @@ private struct WebHold: UIViewRepresentable {
   private var begun = false
   /// Where to go once there’s a page, or after trying again.
   private var next: URL?
+  /// When the page was last told that something was pressed: what it asks for just after is what they wanted.
+  private var pressed = Date.distantPast
   private var loads = 0
   /// While there’s no connection to open it with: what says that one’s come back, whether there was none since it began to look, and how often it’s tried by itself.
   private var line: NWPathMonitor?
@@ -89,6 +91,11 @@ private struct WebHold: UIViewRepresentable {
     keepHere()
   }
 
+  /// Nothing’s been opened yet, and nobody’s said where to go: a link always wins over where they were.
+  var canStart: Bool { !begun && next == nil }
+  /// Where they were when they left, to open there (Native/Frame/KeptPages.swift).
+  func start(at path: String) { if canStart { next = AppLink.page(for: AppLink.url(path)) } }
+
   func again() { load(next ?? view.url.flatMap(AppLink.page(for:)) ?? Settings.site) }
 
   /// A link, a widget or a notification. Anything that isn’t a page of InFlite’s is ignored.
@@ -101,7 +108,15 @@ private struct WebHold: UIViewRepresentable {
       next = page
       return
     }
-    if listening, state == .up { tell(.go(AppLink.rest(of: parts))) } else { load(page) }
+    guard listening, state == .up else { return load(page) }
+    // (iOS may have ended the page while the app was away, and not said so yet. It’s opened there, then, as it is when there’s none)
+    tell(.go(AppLink.rest(of: parts))) { [weak self] in
+      guard let self else { return }
+      self.listening = false
+      self.bridge.pageGone()
+      Native.shared.leads(to: parts.percentEncodedPath)
+      self.load(page)
+    }
   }
 
   /// The return from signing in to another service, which isn’t a page anyone else can open.
@@ -124,6 +139,9 @@ private struct WebHold: UIViewRepresentable {
     stopWaiting()
     // (said again, it would be a change while SwiftUI is still drawing the first one)
     if !quietly, state != .up, state != .opening { state = .opening }
+    #if DEBUG
+      if Pretend.isOn { return pretends(url) }
+    #endif
     view.load(URLRequest(url: url))
   }
 
@@ -182,15 +200,29 @@ private struct WebHold: UIViewRepresentable {
 
   // MARK: - Telling the page
 
-  /// Only when the page showing is our own. What it’s told is handed over as a value, never written into code.
-  func tell(_ what: FromApp) {
+  /// Only when the page showing is our own. What it’s told is handed over as a value, never written into code. `lost`: it wasn’t there to hear it, or it
+  /// ended before it had, which iOS may only find out from this.
+  func tell(_ what: FromApp, lost: (() -> Void)? = nil) {
     #if DEBUG
       Gallery.hears(what)
     #endif
-    guard listening, state == .up, let at = view.url, WebRules.isOurs(at) else { return }
+    guard Gallery.paper == nil else { return }
+    #if DEBUG
+      if Pretend.isDeaf { return Pretend.missed(lost) }
+    #endif
+    guard listening, state == .up, let at = view.url, WebRules.isOurs(at) else {
+      lost?()
+      return
+    }
+    switch what {
+    case .go, .press: pressed = Date()
+    default: break
+    }
     view.callAsyncJavaScript(
-      "window.dispatchEvent(new CustomEvent('inflite:native', { detail })); return true;", arguments: ["detail": what.words], in: nil, in: .page,
-      completionHandler: nil)
+      "window.dispatchEvent(new CustomEvent('inflite:native', { detail })); return true;", arguments: ["detail": what.words], in: nil, in: .page
+    ) { answer in
+      if case .failure = answer { lost?() }
+    }
   }
 
   func heard() { listening = true }
@@ -265,7 +297,8 @@ extension Web: WKNavigationDelegate {
       if let url { load(url) }
     case .outside:
       if let url { Screen.openOutside(url) }
-    case .refuse: break
+    case .refuse:
+      if let url, WebRules.tells(url, frame: frame, tapped: action.navigationType == .linkActivated, since: Date().timeIntervalSince(pressed)) { Screen.refused(url) }
     }
     return .cancel
   }
@@ -307,7 +340,11 @@ extension Web: WKNavigationDelegate {
     let e = error as NSError
     // (stopped on purpose: another page was asked for, or it became a download)
     if e.domain == NSURLErrorDomain, e.code == NSURLErrorCancelled { return }
-    if e.domain == "WebKitErrorDomain", e.code == 102 { return }
+    if e.domain == "WebKitErrorDomain", e.code == 102 {
+      // (and so where they are is where they stay)
+      if state == .up { next = nil }
+      return
+    }
     failed(e.domain == NSURLErrorDomain && Self.noConnection.contains(e.code) ? .offline : .broken)
   }
 
@@ -332,7 +369,8 @@ extension Web: WKNavigationDelegate {
     gone = true
     bridge.pageGone()
     ends = ends.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
-    next = webView.url.flatMap(AppLink.page(for:))
+    // (somewhere they’ve asked for since is where it goes, and not back to where it was)
+    next = (next ?? webView.url).flatMap(AppLink.page(for:))
     state = .opening
     // (over and over: stop, and let the person say when)
     if ends.count > 3 {
@@ -431,6 +469,14 @@ extension Web: WKUIDelegate {
     show(a)
   }
 
+  /// A link for something the app never opens. They can take it wherever it does.
+  static func refused(_ url: URL) {
+    let a = UIAlertController(title: "That link can’t be opened here", message: nil, preferredStyle: .alert)
+    a.addAction(UIAlertAction(title: "Copy", style: .default) { _ in UIPasteboard.general.string = url.absoluteString })
+    a.addAction(UIAlertAction(title: "OK", style: .cancel))
+    show(a)
+  }
+
   /// Nil if they said no. With a field, what was typed; without one, nothing much.
   static func ask(_ message: String, cancel: Bool, field: String? = nil) async -> String? {
     await withCheckedContinuation { next in
@@ -459,3 +505,63 @@ extension Look {
     }
   }
 }
+
+#if DEBUG
+  // MARK: - A page that isn’t InFlite
+
+  /// `-IFPretend 1`: Fixtures/pretend.html in the page’s place, at InFlite’s own address and with no connection used, for Touches/PretendTests.swift to see what
+  /// the app does when a page is slow, ends or never speaks. `-IFPretendHow late` has it speak after a few seconds, `mute` never, and `after` at once the first
+  /// time and late from then on. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
+  /// ended and the app doesn’t know it, when it does, when a link’s followed and when the connection’s back, as nothing on the screen could. A Debug build only.
+  enum Pretend {
+    static let isOn = UserDefaults.standard.bool(forKey: "IFPretend")
+    /// Whoever the page says is signed in, as a build that isn’t signed can’t hold a pass.
+    static let account = "acc_pretend"
+    static let isNew = isOn && UserDefaults.standard.bool(forKey: "IFPretendNew")
+    fileprivate static let how = UserDefaults.standard.string(forKey: "IFPretendHow") ?? ""
+    private static let made: String = {
+      guard let file = Bundle.main.url(forResource: "pretend", withExtension: "html"), let page = try? String(contentsOf: file, encoding: .utf8) else { fatalError("There’s no pretend.html") }
+      return page
+    }()
+    @MainActor private static var isAfter = false
+    @MainActor fileprivate static func page() -> String {
+      let now = how != "after" ? how : isAfter ? "late" : ""
+      isAfter = true
+      return made.replacingOccurrences(of: "data-how=\"\"", with: "data-how=\"\(now)\"")
+    }
+    /// It’s ended, and iOS hasn’t said so yet: nothing it’s told gets there, until there’s another.
+    @MainActor fileprivate static var isDeaf = false
+    @MainActor fileprivate static func missed(_ lost: (() -> Void)?) { Task { @MainActor in lost?() } }
+    @MainActor fileprivate static var isOffline = UserDefaults.standard.bool(forKey: "IFPretendOffline")
+    @MainActor fileprivate static var hears = false
+  }
+
+  extension Web {
+    /// (the site’s own address is one the app may open, which is what lets the page and the app speak to each other. Without that rule on they couldn’t)
+    fileprivate func pretends(_ url: URL) {
+      listens()
+      Pretend.isDeaf = false
+      guard Pretend.isOffline else {
+        _ = view.loadSimulatedRequest(URLRequest(url: url), responseHTML: Pretend.page())
+        return
+      }
+      // (as it’s found out in life, and not while SwiftUI’s still drawing)
+      Task { @MainActor in failed(.offline) }
+    }
+    private func listens() {
+      guard !Pretend.hears else { return }
+      Pretend.hears = true
+      let all = CFNotificationCenterGetDarwinNotifyCenter()
+      CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.pretendEnds() } }, "ai.inflite.pretend.ends" as CFString, nil, .deliverImmediately)
+      CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Pretend.isDeaf = true } }, "ai.inflite.pretend.deafens" as CFString, nil, .deliverImmediately)
+      CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.open(AppLink.url("/week")) } }, "ai.inflite.pretend.links" as CFString, nil, .deliverImmediately)
+      CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.pretendReturns() } }, "ai.inflite.pretend.returns" as CFString, nil, .deliverImmediately)
+    }
+    fileprivate func pretendEnds() { webViewWebContentProcessDidTerminate(view) }
+    fileprivate func pretendReturns() {
+      Pretend.isOffline = false
+      hears(line: false)
+      hears(line: true)
+    }
+  }
+#endif

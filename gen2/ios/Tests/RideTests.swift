@@ -273,6 +273,68 @@ final class RideTests: XCTestCase {
     XCTAssertEqual(back.book.record.marks.last, RideMark(at: t0 + 60_000, what: .end))
   }
 
+  func testItCarriesOnByItselfIfItWasntCutForLong() throws {
+    var one: RideGoing? = try RideGoing(new: ride(), at: t0, shelf: shelf)
+    go(try XCTUnwrap(one), 1...60)
+    one = nil
+    let back = RideGoing(try XCTUnwrap(shelf.read(id)), shelf: shelf), cut = t0 + 60_000
+    // (iOS started the app again, with the phone in a pocket)
+    func carries(_ secs: Double, opened: Bool) -> Bool { back.carriesOn(at: cut + secs * 1000, opened: opened) }
+    XCTAssertTrue(carries(30, opened: false))
+    XCTAssertTrue(carries(540, opened: false))
+    XCTAssertFalse(carries(660, opened: false))
+    // (they opened it: closing it may have been how they stopped)
+    XCTAssertTrue(carries(30, opened: true))
+    XCTAssertFalse(carries(61, opened: true))
+    XCTAssertFalse(carries(540, opened: true))
+    XCTAssertEqual(back.state, .paused, "asking changes nothing")
+    XCTAssertNil(back.now(at: cut + 1000, nil, battery: nil).missed)
+    XCTAssertTrue(back.carryOn(at: cut + 540_000))
+    XCTAssertFalse(back.carriesOn(at: cut + 541_000, opened: false), "it’s on")
+    XCTAssertFalse(back.carryOn(at: cut + 541_000))
+    let first = back.now(at: cut + 541_000, nil, battery: nil)
+    XCTAssertEqual(first.state, "on")
+    XCTAssertEqual(first.missed, 540_000, "it says how long was missed")
+    XCTAssertEqual(first.ms, 61_000, "and doesn’t count it")
+    XCTAssertEqual(first.words["missed"] as? Double, 540_000)
+    XCTAssertNil(first.cut)
+    XCTAssertEqual(back.book.record.marks.map(\.what), [.start, .gap, .pause, .resume])
+    XCTAssertEqual(back.shown(at: cut + 541_000).state, .on)
+    // (places iOS had put by from before it carried on are too late to be counted)
+    XCTAssertEqual(back.take(at(300, 9000)), [])
+    go(back, 601...610)
+    XCTAssertEqual(back.sums.metres, 59 * 7 + 9 * 7, accuracy: 0.5, "nothing joins one side to the other")
+    // (they carried on themselves after the second: they were asked, so nothing’s said of it, then or after)
+    let asked = RideGoing(try XCTUnwrap(shelf.read(id)), shelf: shelf)
+    XCTAssertTrue(asked.press(.resume, at: t0 + 3_010_000))
+    XCTAssertNil(asked.now(at: t0 + 3_011_000, nil, battery: nil).missed)
+    go(asked, 3011...3020)
+    // (and a third time in the same ride: only what’s been missed since)
+    let again = RideGoing(try XCTUnwrap(shelf.read(id)), shelf: shelf), end = t0 + 3_020_000
+    XCTAssertTrue(again.carriesOn(at: end + 30_000, opened: true))
+    XCTAssertTrue(again.carryOn(at: end + 30_000))
+    XCTAssertEqual(again.now(at: end + 31_000, nil, battery: nil).missed, 30_000)
+    go(again, 3051...3060)
+    XCTAssertEqual(again.sums.metres, 86 * 7, accuracy: 0.5)
+    XCTAssertTrue(again.press(.end, at: t0 + 3_061_000))
+    XCTAssertNil(again.now(at: t0 + 3_062_000, nil, battery: nil).missed, "it’s over")
+  }
+
+  func testItNeverCarriesOnByItselfAfterAPause() throws {
+    var one: RideGoing? = try RideGoing(new: ride(), at: t0, shelf: shelf)
+    go(try XCTUnwrap(one), 1...60)
+    XCTAssertTrue(try XCTUnwrap(one).press(.pause, at: t0 + 61_000))
+    one = nil
+    let back = RideGoing(try XCTUnwrap(shelf.read(id)), shelf: shelf)
+    XCTAssertFalse(back.carriesOn(at: t0 + 62_000, opened: true))
+    XCTAssertFalse(back.carriesOn(at: t0 + 62_000, opened: false))
+    XCTAssertFalse(back.carryOn(at: t0 + 62_000))
+    XCTAssertEqual(back.state, .paused)
+    // (one they carried on with themselves needs nothing said of it)
+    XCTAssertTrue(back.press(.resume, at: t0 + 70_000))
+    XCTAssertNil(back.now(at: t0 + 71_000, nil, battery: nil).missed)
+  }
+
   func testNoSignal() throws {
     let one = try RideGoing(new: ride(words: ["lost": "No signal."]), at: t0, shelf: shelf)
     XCTAssertEqual((1...30).flatMap { one.tick(at: t0 + Double($0) * 1000, alone(0)) }, [], "there was none to lose")

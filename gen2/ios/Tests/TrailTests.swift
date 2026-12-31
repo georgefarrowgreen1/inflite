@@ -22,6 +22,21 @@ final class TrailTests: XCTestCase {
     XCTAssertEqual(trail.before, "/people", "which the page is told, as its own history has the person just behind")
   }
 
+  func testTakenUpWhereItWasLeft() {
+    var trail = Trail(["/", "/fitness/routes", "/fitness/routes/rt_1"], now: "/fitness/routes/rt_1")
+    XCTAssertEqual(trail.before, "/fitness/routes")
+    XCTAssertEqual(trail.go(to: "/fitness/routes"), .back)
+    XCTAssertEqual(trail.before, "/")
+    // (a link opened before any of it was drawn is one further on)
+    trail = Trail(["/", "/library"], now: "/item/itm_1")
+    XCTAssertEqual(trail.paths, ["/", "/library", "/item/itm_1"])
+    // (and one to a page they’d been through is back at it)
+    trail = Trail(["/", "/library", "/item/itm_1"], now: "/library")
+    XCTAssertEqual(trail.paths, ["/", "/library"])
+    XCTAssertEqual(Trail([], now: "/week").paths, ["/week"], "nowhere before it")
+    XCTAssertLessThanOrEqual(Trail((0..<90).map { "/people/chat/p_\($0)" }, now: "/").paths.count, 40)
+  }
+
   func testFurtherIn() {
     var trail = Trail("/fitness")
     XCTAssertEqual(trail.go(to: "/fitness/routes"), .deeper)

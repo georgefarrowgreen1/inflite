@@ -17,7 +17,7 @@ import { usePaper, useShellSaid } from './wires.tsx';
 const Week: Maker = ({ at, id, query, say }) => {
   const clock = useNow(), { now, today, zone } = clock, asked = id ?? today, ok = isDay(asked), from = mondayOf(ok ? asked : today), here = from === mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), shell = useShellSaid(at), home = useDays({ from: mondayOf(today), to: addDays(mondayOf(today), 7) }), days = r.data?.days ?? [], bare = !!me.value?.day?.off.includes('weather'), up = whole() ? { href: '/month', label: 'Month' } : { href: '/', label: 'Today' };
   const seven = bare || whole() ? undefined : weekOf(from, days), scene = seven && sceneOf(ofDay(home.data?.days.find((d) => d.date === today), home.at || now, me.value?.home?.lat), 'shore', now, { days: seven });
-  const paper = !me.value || !ok || Object.keys(query).length ? null : r.data ? weekPaper({ from, days, now, today, zone, bare, glassy: glassy(), whole: whole(), missing: lacking(r.data.missing), notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}) }) : r.error && !r.waiting ? lost(here ? 'This week' : 'That week', r.error, online.value, { up }) : undefined;
-  usePaper(say, paper, { ...addDoes({ over: { day: here ? today : from } }), [AGAIN]: () => r.refresh() }); return null;
+  const week = r.data && { from, days, now, today, zone, bare, glassy: glassy(), whole: whole(), missing: lacking(r.data.missing), notes: [...shell, ...older(r, online.value, clock)], ...(scene ? { scene } : {}) }, paper = !me.value || !ok || Object.keys(query).length ? null : week ? weekPaper(week) : r.error && !r.waiting ? lost(here ? 'This week' : 'That week', r.error, online.value, { up }) : undefined;
+  usePaper(say, paper, { ...addDoes({ over: { day: here ? today : from } }), [AGAIN]: () => r.refresh() }, paper && week ? weekPaper({ ...week, kept: true }) : undefined); return null;
 };
 export default Week;

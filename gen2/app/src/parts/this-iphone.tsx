@@ -43,10 +43,12 @@ function Drawn() {
   const doing = useDoing(), h = hello.value; if (!h?.can.native) return null; const put = (on: boolean) => { if (!doing.busy) void doing.run(() => plainly(ask('native.use', { on }))).then((r) => { if (r.ok) hello.value = r.got; }); };
   return <><Rows><Row wrap title="Pages drawn by this iPhone" detail="Your main pages are the app’s own. Turned off, they look as they do on the web." end={<Switch label="Pages drawn by this iPhone" on={h.native === 'on'} disabled={!!doing.busy} onChange={put} />} /></Rows><Trouble of={doing.error} /></>;
 }
+/** How large Astra’s been drawn since InFlite was opened, which only this page knows. Nothing if it hasn’t been. */
+const astraSays = () => load.quietly(() => import('../screens/astra/drawn.ts')).then((d) => d.drawnSays(), () => undefined);
 /** How fast the app is here, and all the figures copied for whoever's putting it right. Nothing in an app that doesn't know. */
 function Pace() {
   const doing = useDoing(), can = hello.value?.can.pace, [says, set] = useState(''); useEffect(() => { if (can) void ask('pace', {}).then((r) => set(r.says), () => {}); }, [can]); if (!says) return null;
-  return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(() => plainly(ask('pace', { copy: true }))).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
+  return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(async () => { const more = await astraSays(); return plainly(ask('pace', { copy: true, ...(more && { more }) })); }).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
 }
 /** Ask, where this phone can think for itself, and nothing anywhere else: whether it offers things and uses what it remembers, both this phone's own,
  *  and a page that tries it out on made-up questions (../screens/settings/try-ask.tsx). What the two are kept in is only fetched here. */
@@ -58,6 +60,12 @@ function Asking() {
     {own && <Row wrap title="Use what Ask remembers" detail="Off, it answers without it. Nothing’s forgotten." end={<Switch label="Use what Ask remembers" on={!own.knownOff.value} onChange={own.setKnown} />} />}
     <Row wrap title="Try Ask out" detail="Questions about a made-up life, each marked, so you can see how good it is." href="/settings/iphone/ask" /></Rows></div>;
 }
+/** The next week's sessions in Apple's Workout app on their Watch (../native/watch-plan.ts). Nothing in an app that can't put them there. */
+function OnWatch() {
+  const can = !!hello.value?.can.watch, doing = useDoing(), [its, had] = useState<Pick<typeof import('../native/watch-plan.ts'), 'watchOn' | 'setWatch'> | null>(null);
+  useEffect(() => { if (!can) return; let here = true; void load.quietly(() => import('../native/watch-plan.ts')).then(({ watchOn, setWatch }) => { if (here) had({ watchOn, setWatch }); }, () => {}); return () => { here = false; }; }, [can]); if (!can || !its) return null;
+  return <><Rows><Row wrap title="Sessions on Apple Watch" detail="The next 7 days’ rides and runs, in its Workout app." end={<Switch label="Sessions on Apple Watch" on={its.watchOn.value} disabled={!!doing.busy} onChange={(to) => { if (!doing.busy) void doing.run(() => its.setWatch(to)); }} />} /></Rows><Trouble of={doing.error} /></>;
+}
 /** "This iPhone", in Settings. */
 export function ThisIphone() {
   const h = hello.value, who = me.value, notifying = useNotifying(), doing = useDoing(), { today, zone } = useNow(); useEffect(() => { void latest(); }, []); if (!h || !who) return <Text tone="mut">The app isn’t answering. Close InFlite and open it again.</Text>;
@@ -67,7 +75,7 @@ export function ThisIphone() {
       {!guest && !pass && <Line><Button disabled={!!doing.busy} onClick={() => { void doing.run(makePass).then((r) => { if (r.ok) say('Widgets and sharing are on'); }); }}>{doing.busy ? 'Setting them up' : 'Set them up'}</Button></Line>}<Trouble of={doing.error} />{!guest && !pass && <NeedsConnection>Setting them up needs a connection.</NeedsConnection>}
       {pass && <Text size={2} tone="mut">Signing out here ends them. So does ending “Widgets and sharing, iPhone” in What can get in, which also stops this iPhone sending Health.</Text>}</Stack></div>
     <div><Label>Notifications</Label><ThisDevice of={notifying} /></div>
-    {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}</Stack></div>}
+    {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}<OnWatch /></Stack></div>}
     <Asking />
     <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><Pace /><Drawn /><PhoneSettings /></Stack></div></Stack>;
 }

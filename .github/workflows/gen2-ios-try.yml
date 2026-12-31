@@ -13,10 +13,30 @@ defaults:
     shell: bash
     working-directory: gen2/ios
 jobs:
+  older:
+    # Whether the app that people have can read the pages as they’re made now. It’s told here, and stops nothing being sent.
+    name: The app that’s out
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Give it today’s pages
+        run: |
+          git fetch --quiet --depth 1 origin +refs/heads/test/3-release:refs/remotes/origin/test/3-release
+          bash Send/older.sh origin/test/3-release
   look:
+    name: ${{ matrix.part }}
     # (a branch that ends in -27, -26 or -intel asks for another kind of Mac: whichever's free first will do)
     runs-on: ${{ endsWith(github.ref_name, '-27') && 'xcode-27' || endsWith(github.ref_name, '-26') && 'macos-26' || endsWith(github.ref_name, '-intel') && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        # `ease`: whether each page can be read, pressed and heard. It’s long, so it has a Mac to itself, and isn’t for a branch that’s after something quick.
+        # (a branch with `-ease` in its name has only that. The dash is so that one called `release` has all of it)
+        part: ${{ fromJSON(contains(github.ref_name, '-ease') && '["ease"]' || (contains(github.ref_name, 'quick') || contains(github.ref_name, 'touch') || contains(github.ref_name, 'strain')) && '["look"]' || '["look", "ease"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -34,11 +54,11 @@ jobs:
           fi
           grep -E "ios/Native/.*warning:" "$RUNNER_TEMP/build.log" | sort -u | cut -c1-300 | head -40 || true
       - name: Test, and take a picture of each page
-        run: bash Send/look.sh
+        run: bash Send/look.sh ${{ matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: look
+          name: ${{ matrix.part }}
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
           retention-days: 5

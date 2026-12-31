@@ -8,7 +8,7 @@ struct PlannerPage: View {
 
   var body: some View {
     if let own = paper.planner {
-      PlannerWhole(plan: own.plan, id: own.id, rest: paper.parts.filter { $0.id != own.id })
+      PlannerWhole(plan: own.plan, id: own.id, rest: paper.parts.filter { $0.id != own.id }, hasMore: paper.hasMore)
     } else {
       PaperPage(paper)
     }
@@ -19,6 +19,7 @@ private struct PlannerWhole: View {
   let plan: PlannerBit
   let id: String
   let rest: [Part]
+  let hasMore: Bool
 
   @State private var spot = WaySpot()
   @State private var isTall = false
@@ -44,7 +45,7 @@ private struct PlannerWhole: View {
         PlannerMapView(ground: plan.map, line: plan.hills?.line, spot: spot, eye: eye, top: edges.top, foot: low + foot, id: id)
           .ignoresSafeArea()
         if isFinding { away }
-        PlannerPanel(plan: plan, rest: rest, spot: spot, eye: eye, isTall: $isTall, low: $low, room: room.size.height - 96, foot: Self.isKeys(edges.bottom) && !isFinding ? 8 : foot)
+        PlannerPanel(plan: plan, rest: rest, hasMore: hasMore, spot: spot, eye: eye, isTall: $isTall, low: $low, room: room.size.height - 96, foot: Self.isKeys(edges.bottom) && !isFinding ? 8 : foot)
           .frame(maxHeight: .infinity, alignment: .bottom)
           .ignoresSafeArea(isFinding ? .all : .container, edges: .bottom)
         PlannerFindView(find: plan.find, isIn: $isFinding)

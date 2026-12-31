@@ -12,6 +12,7 @@ struct DayWidget: Widget {
     .description("What’s next, and the rest of your day.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     .contentMarginsDisabled()
+    .hearsOfChanges()
   }
 }
 

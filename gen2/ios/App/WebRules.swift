@@ -38,6 +38,13 @@ enum WebRules {
     return .refuse
   }
 
+  /// Whether they’re told that one was refused: they’d just pressed something, so nothing happening would look broken. `since`: how long ago that was. What a
+  /// page does by itself, or in a frame, isn’t anything they asked for, and what it made itself is no use copied.
+  static func tells(_ url: URL?, frame: Frame, tapped: Bool, since: TimeInterval) -> Bool {
+    guard frame != .inside, tapped || since >= 0 && since < 1, let scheme = url?.scheme?.lowercased() else { return false }
+    return !["about", "blob", "data", "javascript"].contains(scheme)
+  }
+
   /// Files and what the service answers are at /v2/. None of it is a page, so in the page’s place it would fill the screen
   /// with no way back. Only the return from another service leads to one.
   static func isFile(_ url: URL) -> Bool {
@@ -82,5 +89,67 @@ enum WebRules {
     var short = String(name.dropLast(kept.count))
     while short.utf8.count + kept.utf8.count > 200 { short.removeLast() }
     return short + kept
+  }
+}
+
+/// What’s been pressed that the page hasn’t heard: it isn’t there yet, or it ended just as it was being told. It’s all told in the order it was pressed.
+struct Untold {
+  struct One {
+    let what: FromApp
+    /// It can’t be undone, or they were asked first: it’s never done by itself later on.
+    var careful = false
+    var at = Date()
+    /// The page was being told when it ended, so it may have been a while ago by the time there’s another.
+    fileprivate(set) var isBack = false
+    /// The same, to be told a second time, and never a third: it may be what ends the page.
+    var again: One {
+      var one = self
+      one.isBack = true
+      return one
+    }
+  }
+  /// What becomes of one the page was being told when it ended.
+  enum End { case again, say, drop }
+
+  static let most = 60
+  static let long: TimeInterval = 60
+  private(set) var all: [One] = []
+  var isEmpty: Bool { all.isEmpty }
+
+  /// The newest.
+  // (typing says the whole of it each time, and mustn’t push out what was pressed before it)
+  mutating func wait(_ one: One) {
+    if all.count >= Self.most { all.removeFirst() }
+    all.append(one)
+  }
+  /// One that was told and not heard: it was pressed before any of those that only wait.
+  mutating func back(_ one: One) {
+    all.insert(one.again, at: all.firstIndex { !$0.isBack } ?? all.endIndex)
+  }
+  /// The page is there: all of them, and whether any was let go because it was pressed too long ago.
+  mutating func taken(now: Date = Date()) -> (tell: [One], isLate: Bool) {
+    let tell = all.filter { !($0.isBack && Self.isLate($0, now)) }, isLate = tell.count < all.count
+    all = []
+    return (tell, isLate)
+  }
+  /// Whether there were any.
+  @discardableResult mutating func drop(_ which: (FromApp) -> Bool) -> Bool {
+    let had = all.count
+    all.removeAll { which($0.what) }
+    return all.count < had
+  }
+
+  private static func isLate(_ one: One, _ now: Date) -> Bool { now.timeIntervalSince(one.at) >= long }
+  static func end(of one: One, now: Date = Date()) -> End {
+    let isOver = one.isBack || isLate(one, now)
+    switch one.what {
+    case .go, .back, .asked: return isOver ? .say : .again
+    case .press(let path, let id, _):
+      // (what’s open over a page goes with the page, and so does what could be undone)
+      if path == NativePaths.over { return id == "close" ? .drop : .say }
+      return one.careful || id.hasPrefix("said:") || isOver ? .say : .again
+    // (the rest is how something is, and it’s told again as that changes)
+    default: return .drop
+    }
   }
 }

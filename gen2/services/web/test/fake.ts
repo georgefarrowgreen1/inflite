@@ -18,6 +18,7 @@ type Js = { type?: string; enum?: unknown[]; const?: unknown; anyOf?: Js[]; oneO
 const WORDS = ['me', 'itm_abc1', '2026-12-21', '2026-12-21T10:00:00Z', 'ada@me.example', 'https://hooks.example/x', 'ada', '12', '123456', 'GBP', 'abcdefghij', 'AAAA', 'A'.repeat(43), '0'.repeat(32), 'a'.repeat(26), '08:30', '2026-12', ''];
 WORDS.push('cht_abc1', 'msg_abc1', 'mrk_abc1', 'cfl_abc1', 'ask_abc1', 'rpt_abc1', 'keys', 'A'.repeat(87)); // Chat's
 WORDS.push(`gst_abcdefghij.${'A'.repeat(22)}`); // what's after the # in a link somebody was asked with
+WORDS.push('0a'.repeat(32)); // where Apple takes word for an iPhone's widgets
 function sampleOf(s: Js): unknown {
   if (s.default !== undefined) return s.default; if (s.const !== undefined) return s.const; if (s.enum) return s.enum[0];
   const any = s.anyOf ?? s.oneOf; if (any) return sampleOf(any[0]!); if (s.allOf) return sampleOf(s.allOf[0]!);

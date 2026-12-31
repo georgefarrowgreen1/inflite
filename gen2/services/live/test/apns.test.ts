@@ -57,3 +57,8 @@ test('a key pasted on one line, or from Windows, still works; and signing out en
   const { w, p } = await ready(); for (const f of [(s: string) => s.replaceAll('\n', '\\n'), (s: string) => s.replaceAll('\n', '\r\n'), (s: string) => s.replace(/-----[A-Z ]+-----|\n/g, '')]) { const o = await owner(`K${b64u(crypto.getRandomValues(new Uint8Array(6)))}`); Object.assign(w.env, { ...o.set, APNS_KEY: f(o.set.APNS_KEY) }); await w.t.ok(w.ada, 'push.on', { body: p.sub }); const n = w.out.length; await tell(w, {}); await w.pass(MIN); assert.equal(w.out.length, n + 1); }
   await w.t.ok({ ...w.ada, via: 'system' as const }, 'live.end', { body: { access: [w.ada.access] } }); assert.equal(await devices(w), 0);
 });
+test('where to goes with the time to set off, and only inside what’s locked', async () => {
+  const { w, p } = await ready(), at = new Date(w.now()).toISOString(); w.core['day.alerts'] = () => ({ alerts: [{ id: 'itm_1:leave', at, title: 'Time to set off for Dinner', url: '/item/itm_1', place: '1 High Street, Whitby' }, { id: 'itm_2:10', at, title: 'Choir', url: '/item/itm_2' }], next: null });
+  await w.t.ok(w.ada, 'push.on', { body: p.sub }); await w.pass(MIN); const all = await Promise.all(w.out.map(async (o) => { assert.doesNotMatch(o.init.body as string, /Whitby/); return p.read(unb64u((JSON.parse(o.init.body as string) as { box: string }).box)) as Promise<{ tag?: string; place?: string }>; }));
+  assert.deepEqual(all.map((n) => [n.tag, n.place]).sort(), [['itm_1:leave', '1 High Street, Whitby'], ['itm_2:10', undefined]]);
+});

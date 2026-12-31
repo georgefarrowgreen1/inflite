@@ -53,6 +53,7 @@ struct NotePage: View {
           }
           .transition(.opacity)
         }
+        if paper.hasMore { SeeAll().padding(.top, 14) }
       }
       .animation(still ? nil : Animation.small, value: all.map(\.id))
       .padding(.top, -14)

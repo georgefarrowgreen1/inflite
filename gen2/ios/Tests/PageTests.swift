@@ -47,6 +47,120 @@ final class PageTests: XCTestCase {
     }
   }
 
+  // MARK: What can’t be read
+
+  /// A made-up page as the web would say it, with something changed.
+  private func said(_ name: String, _ change: (inout [String: Any]) -> Void) throws -> [String: Any] {
+    let at = try XCTUnwrap(Bundle(for: PageTests.self).url(forResource: "paper-\(name)", withExtension: "json"), name)
+    var page = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: at)) as? [String: Any], name)
+    change(&page)
+    return page
+  }
+  private func page(_ parts: [[String: Any]], at: String = "/week", look: String = "plain", acts: [[String: Any]]? = nil) -> [String: Any] {
+    var page: [String: Any] = ["at": at, "title": "21 to 27 December", "look": look, "parts": parts]
+    if let acts { page["acts"] = acts }
+    return page
+  }
+  private let good: [String: Any] = ["id": "days", "k": "list", "rows": [["id": "itm_1", "title": "Lunch with Priya"]]]
+  /// A word this app hasn’t got, in a part it has.
+  private let odd: [String: Any] = ["id": "late", "k": "list", "rows": [["id": "itm_2", "title": "Post the form", "tone": "glowing"]]]
+
+  func testOnePartThatCantBeReadIsAllThatsLost() throws {
+    for name in ["today", "week", "people", "library-front", "trip", "note", "fitness-front", "held"] {
+      let whole = try paper(name), last = whole.parts.count
+      let one = try Paper.read(try said(name) { page in page["parts"] = (page["parts"] as? [Any] ?? []) + [self.odd] })
+      XCTAssertEqual(one.parts.map(\.id), whole.parts.map(\.id) + ["late"], name)
+      XCTAssertEqual(Array(one.parts.prefix(last)), whole.parts, name)
+      XCTAssertEqual(one.parts.last?.what, .other, name)
+      XCTAssertTrue(one.hasMore, name)
+      XCTAssertFalse(whole.hasMore, name)
+    }
+    // (one with no name of its own still has one, for the page to tell it by)
+    var nameless = odd
+    nameless["id"] = nil
+    XCTAssertEqual(try Paper.read(page([good, nameless])).parts.map(\.id), ["days", "lost:1"])
+  }
+
+  func testWhatsInsideAPartIsTriedByItselfToo() throws {
+    let fold: [String: Any] = ["id": "more", "k": "fold", "label": "More", "open": true, "press": "fold:More", "parts": [good, odd]]
+    let card: [String: Any] = ["id": "card", "k": "card", "parts": [good, odd]]
+    let one = try Paper.read(page([fold, card]))
+    guard case .fold(let f)? = one.parts.first?.what, case .card(let c)? = one.parts.last?.what else { return XCTFail("they’re gone") }
+    XCTAssertEqual(f.parts.map(\.id), ["days", "late"])
+    XCTAssertEqual(c.parts.map(\.id), ["days", "late"])
+    XCTAssertTrue(one.hasMore)
+    XCTAssertFalse(try Paper.read(page([["id": "card", "k": "card", "parts": [good]]])).hasMore)
+    // (one with nothing left in it is lost itself, and isn’t drawn empty)
+    XCTAssertEqual(try Paper.read(page([good, ["id": "card", "k": "card", "parts": [odd]]])).parts.last?.what, .other)
+  }
+
+  func testNothingIsEverAskedLessThanItShouldBe() throws {
+    let bad: [String: Any] = ["id": "bin", "label": "Delete", "kind": "danger", "sure": ["title": "Delete it?"]]
+    let fine: [String: Any] = ["id": "keep", "label": "Keep"]
+    // In a row of buttons it takes them all; in the corner, itself; and in a menu, the menu.
+    let row = try Paper.read(page([good, ["id": "go", "k": "acts", "acts": [fine, bad]]]))
+    XCTAssertEqual(row.parts.last?.what, .other)
+    let corner = try Paper.read(page([good], acts: [fine, bad, ["id": "more", "label": "More", "acts": [fine, bad]]]))
+    XCTAssertEqual(corner.acts?.map(\.id), ["keep"])
+    XCTAssertTrue(corner.hasMore)
+    XCTAssertFalse(try Paper.read(page([good], acts: [fine])).hasMore)
+    // One on a line of a list takes the list.
+    let line: [String: Any] = ["id": "days", "k": "list", "rows": [["id": "itm_1", "title": "Lunch", "acts": [bad]], ["id": "itm_2", "title": "Tea"]]]
+    XCTAssertEqual(try Paper.read(page([good, line])).parts.last?.what, .other)
+  }
+
+  func testAPageThatWouldMisleadIsntShown() throws {
+    let broken: [String: [String: Any]] = [
+      "say": ["text": 4], "note": ["bad": true], "write": ["label": "Words"], "input": ["label": "Name"], "talk": ["items": [["id": "m1"]]],
+      "mind": ["state": "asleep"], "ride": [:], "planner": [:], "people": ["label": "Bcc", "items": [["id": "out:Tom"]], "value": "", "options": [Any]()],
+      "pick": ["label": "Repeats", "on": "week"], "slide": ["label": "Tickets", "value": "two", "from": 0, "to": 8, "step": 1],
+    ]
+    for (kind, rest) in broken {
+      let part = rest.merging(["id": "it", "k": kind]) { was, _ in was }
+      XCTAssertThrowsError(try Paper.read(page([good, part])), kind)
+      XCTAssertThrowsError(try Paper.read(page([good, ["id": "card", "k": "card", "parts": [good, part]]])), "\(kind) in a card")
+    }
+    XCTAssertThrowsError(try Paper.read(page([good, ["id": "it"]])), "it doesn’t say what it is")
+    // Nor one with nothing left of it, but one that’s all of a newer kind still says there’s more.
+    XCTAssertThrowsError(try Paper.read(page([odd])))
+    XCTAssertTrue(try Paper.read(page([["id": "new", "k": "hologram"]])).hasMore)
+    // A sheet, the way in and a ride on the TV are whole or not at all.
+    let fold: [String: Any] = ["id": "more", "k": "fold", "label": "More", "open": true, "press": "fold:More", "parts": [good, odd]]
+    let noAct: [[String: Any]] = [["id": "bin"]]
+    for (at, look) in [("/~over", "plain"), ("/signin", "full"), ("/astra/ride", "full"), ("/astra/phone", "full")] {
+      XCTAssertNoThrow(try Paper.read(page([good], at: at, look: look)), at)
+      XCTAssertThrowsError(try Paper.read(page([good, odd], at: at, look: look)), at)
+      XCTAssertThrowsError(try Paper.read(page([good, fold], at: at, look: look)), at)
+      XCTAssertThrowsError(try Paper.read(page([good], at: at, look: look, acts: noAct)), at)
+    }
+    // (being set up, that’s a page like the others)
+    XCTAssertTrue(try Paper.read(page([good, odd], at: "/astra/ride")).hasMore)
+  }
+
+  func testALetterNeverHidesWhoItGoesTo() throws {
+    let bcc: [String: Any] = ["id": "type:Bcc", "k": "people", "label": "Bcc", "items": [["id": "out:Tom", "label": "Tom Example"]], "value": "", "options": [Any]()]
+    let with = { (its: [String: Any]) in try self.said("mail-new") { page in page["parts"] = [its] + (page["parts"] as? [Any] ?? []) } }
+    let whole = try XCTUnwrap(LetterWritten(try Paper.read(try with(bcc)).parts))
+    XCTAssertEqual(Set(whole.who.map(\.its.label)), ["To", "Bcc"])
+    XCTAssertThrowsError(try Paper.read(try with(bcc.merging(["items": [["id": 4]]]) { _, now in now })))
+  }
+
+  func testWhatsOnlyHowItLooksIsntMissed() throws {
+    var one = page([good])
+    one["scene"] = ["view": "moon"]
+    one["hero"] = ["sort": "comet"]
+    one["up"] = ["href": "/"]
+    let read = try Paper.read(one)
+    XCTAssertNil(read.scene)
+    XCTAssertNil(read.hero)
+    XCTAssertNil(read.up)
+    XCTAssertEqual(read.parts.count, 1)
+    XCTAssertFalse(read.hasMore)
+    one["at"] = "/~over"
+    XCTAssertThrowsError(try Paper.read(one))
+    XCTAssertThrowsError(try Paper.read(page([good], look: "sideways")))
+  }
+
   func testWhatWasUnderstoodIsInTheWords() throws {
     let one = try paper("read-add")
     guard case .input(let its)? = one.parts.first?.what, let said = its.said else { return XCTFail("nothing said") }

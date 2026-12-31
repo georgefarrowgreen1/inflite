@@ -29,16 +29,23 @@ final class NoticeService: UNNotificationServiceExtension {
     guard let text = content.userInfo["box"] as? String, let box = OpenNotice.bytes(text), let keys = Keychain().noticeKeys,
           let notice = try? OpenNotice.open(box, keys: keys), !notice.title.isEmpty,
           let out = content.mutableCopy() as? UNMutableNotificationContent else { return content }
-    out.title = notice.title
-    out.body = notice.body ?? ""
+    let kind = NoticeKind.of(url: notice.url, tag: notice.tag)
+    let said = NoticeShow.now().said(notice.title, notice.body ?? "", about: kind, isMessage: notice.chat != nil)
+    out.title = said.title
+    out.body = said.body
     if let tag = notice.tag { out.threadIdentifier = tag }
     // The app checks this is one of InFlite's own pages before it goes there.
     var info = content.userInfo
     info["box"] = nil
     if let url = notice.url { info["url"] = url }
     if let tag = notice.tag { info["tag"] = tag }
-    // (which buttons it has is worked out here, as Apple isn’t told what it’s about)
-    if let kind = NoticeKind.of(url: notice.url, tag: notice.tag) { out.categoryIdentifier = kind.category(hasPass: Keychain().pass != nil) }
+    let place = notice.place.flatMap { NoticeKind.way(to: $0) == nil ? nil : $0 }
+    if let place { info["place"] = place }
+    // (which buttons it has, and whether it can wait, are worked out here, as Apple isn’t told what it’s about)
+    if let kind {
+      out.categoryIdentifier = kind.category(hasPass: Keychain().pass != nil, hasPlace: place != nil)
+      if kind.cantWait { out.interruptionLevel = .timeSensitive }
+    }
     out.userInfo = info
     return out
   }

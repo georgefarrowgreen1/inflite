@@ -1869,7 +1869,7 @@ async function startRecorder(opts) {
         for(const [k] of intervalFields)quick[k]=last.intervals[k];
         changePlan(last.workout,false);
       }else if(last?.workout&&choices.some(w=>w.id===last.workout))changePlan(last.workout,false);
-      world=createWorld({owner,metric,profile:opts.profile,saveNumbers:opts.saveNumbers,current:live,redraw:draw,restored,preferences,garaged:kit,passport,storage,ftp,plannedRide:opts.planned,mac:opts.mac,net:opts.net,ridePrefs,activities:opts.activities,history:opts.history,loadActivity:opts.loadActivity,routes:opts.routes,loadRoute:opts.loadRoute,area:opts.area});
+      world=createWorld({owner,metric,profile:opts.profile,saveNumbers:opts.saveNumbers,current:live,redraw:draw,restored,preferences,garaged:kit,passport,storage,ftp,plannedRide:opts.planned,mac:opts.mac,net:opts.net,ridePrefs,activities:opts.activities,history:opts.history,loadActivity:opts.loadActivity,routes:opts.routes,loadRoute:opts.loadRoute,area:opts.area,heat:opts.heat,drew:opts.drew});
     } catch (e) {
       if (live()) warn("Couldn’t draw Astra’s world on this device.");
     } finally { loadingWorld=false; }

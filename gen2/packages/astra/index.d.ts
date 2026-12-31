@@ -79,6 +79,10 @@ export interface Host {
   first?: boolean;
   /** What stands for the browser's Bluetooth where there's none: `requestDevice` and `getDevices`, as Web Bluetooth has them. `roles` is all it can join, and an error of its own with a `say` is shown as it is. */
   bluetooth?: { readonly roles?: readonly ('trainer' | 'power' | 'heart' | 'cadence')[]; requestDevice(options: { filters?: { services?: (number | string)[] }[] }): Promise<object>; getDevices(): Promise<object[]> };
+  /** How warm the device is, from 0 to 3, and whether it's saving power: the picture eases off by it, and nothing else does. Asked at every picture, so it answers at once; null while nobody's said. */
+  heat?(): { level: number; low: boolean } | null;
+  /** The picture's size has changed: what it covers on the screen, and how much of that is drawn, both across and down in pixels. */
+  drew?(size: { canvas: [number, number]; world: [number, number] }): void;
   /** Only in Astra for Mac, whose own Bluetooth, fan and sensors these are. */
   mac?: { bluetooth?: object | null; fan?(percent: number): Promise<void>; connected?: Record<string, unknown> };
 }

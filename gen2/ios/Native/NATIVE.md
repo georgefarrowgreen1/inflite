@@ -31,11 +31,12 @@ Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held t
 | --- | --- |
 | `native.at { path, clear?, stays? }` | Where the page is, each time that changes. The path alone. `clear`: this page has the app’s skin on and is see-through, so the app puts the lake and its frost behind it. `stays`: back from here is the same path with less asked of it (one person in Settings › People, and then all of them), so the app heads nowhere else |
 | `native.paper { paper }` | What’s on it, whole, each time that changes. At most 256 KB. `refused` with nobody signed in |
+| `native.keep { paper, till }` | A page to open on the next time, before this one has spoken: `paper` as above, and `till`, when it stops being true. Only pages that need nobody asked first, and only where `can.keeps` says so. Which they are is the page’s to say (`app/src/native/keep.ts`: the week and the month, so far, once each has been still for three seconds, till the end of that day). It isn’t quite the page they see: money, messages, votes, suggestions, anything sealed and whatever’s gone wrong are left out of it, and the month is only marks and how many there are. `wrong` for the way in, or what’s over a page. `refused` with nobody signed in |
 | `native.none { path }` | It has none for that: the web page shows |
 | `native.pic { key, jpeg }` | A picture that a `Face`, a row or a message names. Small, once each |
 | `native.said { text, act? }` | Something said in passing, with a way to undo it |
 | `native.use { on }` | Whether these pages are used. The answer is a new `hello` |
-| `pace { copy? }` | How fast the app is on this iPhone, in a line: `{ says }`. With `copy: true` all its figures are on the clipboard too, for them to send. Only where `hello` says `can.pace` |
+| `pace { copy?, more? }` | How fast the app is on this iPhone, in a line: `{ says }`. With `copy: true` all its figures are on the clipboard too, for them to send, and after them `more`: what only the page knows, at most 2,000 characters. Only where `hello` says `can.pace` |
 | `make.pick { id, question, parts, views }` | Ask: which parts, in which order, and which view → `{ parts: [id], view: id }`. `off` with no model: the page then chooses |
 | `mind.run { id, instructions, text, looks?, shape?, pic?, loose?, most?, live?, talk? }` | Ask’s mind, only where `can.mind` is: Apple’s model with look-ups that are the page’s own → `{ text, json?, held?, on?, used? }`. Each look-up it wants comes as `look`, and is answered with `mind.found`. With a `shape` the answer is JSON in those fields; with `live` it comes as `wrote` while it’s written. `talk { id, more? }` keeps the conversation (`held`), and goes on with it (`on`) by saying only `more` where the app has it still; `used` is how many tokens are in it |
 | `mind.found { id, call, text }`, `mind.stop { id }` | What a look-up found, or that nobody’s waiting any more |
@@ -52,17 +53,19 @@ Types: `Native/Sums/Paper.swift` and `app/src/native/paper.ts`, the same, held t
 | `asked { text, on }` | What they said to the orb, and the page they said it on. This page goes to `/ask` and takes it up |
 | `trainer { now }` | At most four times a second |
 | `tv { here, on }` | When either changes |
+| `heat { level, low }` | How warm the phone is, 0 to 3 as iOS has it, and whether it’s saving power. Only while Astra’s open, for it to ease off by: as either changes, and every minute |
 
 Rules both keep:
 
 1. The app never works anything out about their life. If it isn’t in the paper it isn’t shown. It never writes a figure of its own.
-2. Papers and pictures stay in memory. They’re never written down, and go when anyone signs out, or someone else signs in.
+2. Papers and pictures stay in memory, but for the pages the app opens on (Today, and what `native.keep` gives), which are locked with the phone. They all go when anyone signs out, or someone else signs in.
 3. The valley means the weather, the hour and the season where they are, and nothing else ever. A real warning is always said in words, first. No scene where the weather isn’t known. (The one exception is the top of the races and a race: a still evening with their mountains, the same for everyone, that says nothing of the weather.)
 4. The menu, Settings and anything that sends, pays or deletes never move or rearrange themselves. What can’t be undone has `sure`.
 5. One `go` button on a page at most. Words are plain, short and the same as the web’s own.
 6. What a page shows works with VoiceOver, the largest text, Reduce Motion, Reduce Transparency and Increase Contrast. Anything tapped is 44 points.
 7. `can.native` is 2 from the glass look on: `arc`, `tiles`, `cards`, `faces`, a menu on an act (`acts`) and the small extras beside them are only for such an app (`glassy()` in `app/src/native/here.ts`), and an older one still gets a whole page without them.
-8. A part this app hasn’t got is left out and the page says “See all of it”, which shows the web page.
+8. A part this app hasn’t got, or has a word in it that it can’t read, is left out by itself, and the page says “See all of it”, which shows the web page. So does a page that has lost one of its corner’s buttons. Nothing’s mended inside a part: a row or an act that can’t be read takes all of its part with it, never only its `sure`. The whole page is the web’s, as it always was, where what’s lost is a `say`, `note`, `write`, `input`, `people`, `pick`, `slide`, `talk`, `mind`, `ride` or `planner` (`PartRead` in `Paper.swift`), or all there is; and what’s over a page, the way in and a ride on the TV are read whole or not at all.
+9. An app that’s out can’t be put right, so a new word in an old kind of part is only said to an app that knows it (`here.ts`). `Send/older.sh` gives today’s `Fixtures/papers` to the reader of the last app released, and names any it can’t read. The quick look runs it. It stops nothing being sent.
 
 ### Every other page
 
@@ -73,7 +76,7 @@ paper at its own path. So is **any** day and any week (`/day/2026-12-31`, `/week
   `app/src/native/paper.ts`). `drawn` is a chart, a month or a route’s climb as its shapes and words, from its top left corner, with what can be pressed on it as `spots`. An `input` that’s `plain` is a key, typed as it’s written; a `code` that’s `brief` opens something, so it’s copied for ten minutes only.
 - **Ids** say what’s done: `press:`, `open:`, `tick:`, `turn:`, `choose:`, `pick:`, `slide:`, `fold:`, `type:`. Typing is told a letter at a time as `type:Name`; `type:Name:enter` is Return and
   `type:Name:out` that they’ve gone on from it. `focus` is the field to type in at once.
-- **What’s over a page** (a sheet, a question, a menu) is a paper at `/~over`, `menu: true` for a menu, and `native.none { path: "/~over" }` once it’s gone. While there is one, presses are `at: "/~over"`.
+- **What’s over a page** (a sheet, a question, a menu) is a paper at `/~over`, `menu: true` for a menu, and `native.none { path: "/~over" }` once it’s gone. While there is one, presses are `at: "/~over"`. One that’s refused is said to be gone, and the page under it to have no paper, so that the web page shows with it open till it’s shut.
   Pulling it away presses `close`. The page may answer with the sheet again, as it does to ask about something typed and not kept.
 - **Astra’s own screens** (setting up a ride, the garage, the devices, the routes to choose) are the engine’s, with its own names for things: `app/src/native/engine.ts` reads them, at whatever address they’re over. Its flat drawings go as pictures (`image`). Its bike and rider are a `model`: the app draws them itself, by the engine’s own shader and shapes put into Metal (`Native/Model`, made by `npm run model`), from the record the engine says.
 - **What can’t be read** is left to the web page, whole, by `native.none`: a ride itself, which is the engine’s to draw.
@@ -118,7 +121,7 @@ asks for a passkey for a page that is. Every step after it is the web page’s o
 
 iOS 18 or later. Behind `if #available(iOS 26, *)`: Liquid Glass (`glassEffect`), Apple’s model. Ray tracing only where `supportsRaytracing` and the chip’s built for it (Apple9 family or later); everyone else gets the same picture by shadow map and mirrored drawing. No packages from anyone else.
 
-**Quality:** drawn at one and a half times the screen’s own size or more and brought down, never under it; as often as the screen changes (up to 120 a second, `CADisableMinimumFrameDurationOnPhone`) while anything moves, thirty once it’s only the water, and not at all when covered, in the background, or with Low Power Mode or Reduce Motion, which get one still picture. Warm (`thermalState` serious) comes down a step at a time.
+**Quality:** drawn at one and a half times the screen’s own size or more and brought down, never under it; as often as the screen changes (up to 120 a second, `CADisableMinimumFrameDurationOnPhone`) while anything moves, thirty once it’s only the water, and not at all when covered, in the background, or with Low Power Mode or Reduce Motion, which get one still picture. At rest it’s twenty after half a minute, or at once where the phone’s at all warm (`thermalState` fair or more). Serious or worse comes down a step at a time.
 
 ## 3. The files, and whose
 
@@ -200,6 +203,8 @@ Every page finds `Native` as `@EnvironmentObject var native: Native`, (and `Stag
 
 `-IFDown <points>` and `-IFOpen <tile>` go with `-IFGallery weather` for the pictures further down. `-IFGallery <name>` (a Debug build only) opens the app on `Fixtures/papers/paper-<name>.json`, one `Paper`, with no web page and nobody signed in. One or more for each path, all made up, by whoever draws the page. The Mac check takes a picture of each, light and dark.
 
+`Touches/EaseTests.swift` looks at each as well, by Apple’s own audit: words that are cut off or don’t grow, things too small to press, and anything VoiceOver has no name for; then one of each way a page is laid out, in the largest words. What’s known to be all right is in `Fixtures/ease-known.txt`, each with its reason. A line with none isn’t taken, and one that isn’t so any more fails. How words stand out from what’s behind them is told and never fails.
+
 ## Staying fast
 
 - **A view reads only what it draws.** `Native` and `Stage` are `@Observable`, taken with `@Environment(Native.self)`: a view is drawn again when something it read has changed, and not for anything else. What nothing draws is `@ObservationIgnored`. A picture is asked for by its key (`native.picture(key)`), so one arriving draws only where it goes.
@@ -207,5 +212,5 @@ Every page finds `Native` as `@EnvironmentObject var native: Native`, (and `Stag
 - **What moves costs nothing to draw.** A blur, or a shadow of something with a shape of its own, is worked out again each time it moves: make it one picture first (`drawingGroup()`), as People’s faces do.
 - **With a keyboard** (`Frame/KeyWays.swift`): Escape or Command-[ goes back or shuts what’s open (Escape while typing only stops that), Command-1 to 4 are the menu’s places, Command-K is Search, and Command-Return sends, on the box’s own button.
 - **What’s covered rests.** The lake is drawn plainly under frost, stops there once nothing’s moving and no finger’s down, and stops under a page, or under a sheet once the rain or snow has gone; the web page is hidden once it’s covered, and goes on running.
-- **Today opens as it was left** (`Frame/KeptToday.swift`), for the same person, on the same day, within twelve hours, and the page puts it right a moment later. It’s locked with the phone, never backed up, and gone when they sign out. The same is asked again as the app comes back to the front before the page has spoken. What the web page keeps isn’t backed up either (`Web.keepHere`).
+- **Today opens as it was left** (`Frame/KeptPages.swift`), for the same person, on the same day, within twelve hours, and the page puts it right a moment later. It’s locked with the phone, never backed up, and gone when they sign out. The same is asked again as the app comes back to the front before the page has spoken. What the web page keeps isn’t backed up either (`Web.keepHere`). What `native.keep` gave is there a moment after Today, for as long as it’s true, and never in place of what the page has said. Nor is Today all it can open on: within fifteen minutes it’s where they were.
 - **Measuring.** `-IFGallery all -IFStrain 1` in a Debug build goes about between made-up pages and writes how much work that was (`Frame/Strain.swift`; a branch with `strain` in its name does only that). On somebody’s own iPhone, `Frame/Nimble.swift` keeps a week of how long it took to open and how late the screen was, by sort of page. It stays on the phone unless they copy it.

@@ -421,13 +421,13 @@ struct CodePart: Codable, Equatable {
   var hint: String?
   var acts: [Act]?
 }
-struct FoldPart: Decodable, Equatable {
+struct FoldPart: Equatable {
   var label: String
   var open: Bool
   var press: String
   var parts: [Part]
 }
-struct CardPart: Decodable, Equatable {
+struct CardPart: Equatable {
   var parts: [Part]
   var says: String?
   var href: String?
@@ -598,7 +598,7 @@ struct TrackPart: Codable, Equatable {
   var choose: Choose?
 }
 
-/// One part of a page. `other` is a kind this app hasn’t got: a newer page’s. It’s left out, and the page says there’s more.
+/// One part of a page. `other` is a kind this app hasn’t got, or one it couldn’t read: a newer page’s. It’s left out, and the page says there’s more.
 struct Part: Decodable, Equatable, Identifiable {
   enum What: Equatable {
     case list(ListPart), say(SayPart), figures(FiguresPart), line(LinePart), bars(BarsPart), acts(ActsPart), choose(ChoosePart), field(FieldPart)
@@ -620,6 +620,17 @@ struct Part: Decodable, Equatable, Identifiable {
   init(id: String, _ what: What) {
     self.id = id
     self.what = what
+  }
+
+  /// Whether it, or anything in it, is something this app can’t draw.
+  var hasMore: Bool {
+    switch what {
+    case .other: return true
+    case .fold(let p): return p.parts.contains(where: \.hasMore)
+    case .card(let p): return p.parts.contains(where: \.hasMore)
+    case .kit(.garage(let p)): return p.bikes.contains { $0.parts.contains(where: \.hasMore) }
+    default: return false
+    }
   }
 
   private enum Keys: String, CodingKey { case id, k }
@@ -704,7 +715,107 @@ struct Part: Decodable, Equatable, Identifiable {
   }
 }
 
-struct Paper: Decodable, Equatable {
+// MARK: - What can’t be read
+
+/// One of a page’s parts, tried by itself: a word in it that this app hasn’t got, from a newer page, loses only that part, and the page says “See all of it”.
+/// Nothing’s mended inside one. A row or a button that can’t be read takes all of its part with it, so what’s left never does less asking than it should.
+private struct PartRead: Decodable {
+  let part: Part
+  let isLost: Bool
+
+  /// The whole page goes with it, and the web’s own shows, as when none of it can be read.
+  struct Whole: Error {}
+  /// What a page would mislead without: its words and its warnings, what’s been typed, set or said on it, who it goes to, and what’s the whole of its page.
+  // (not a `field`, whose own button goes with it, nor a `choose`, which is mostly how a page is looked at)
+  static let needed: Set<String> = ["say", "note", "write", "input", "people", "pick", "slide", "talk", "mind", "ride", "planner"]
+  private enum Keys: String, CodingKey { case id, k }
+
+  init(from decoder: Decoder) throws {
+    do {
+      part = try Part(from: decoder)
+      isLost = false
+    } catch {
+      // (one that doesn’t say what it is may be any of those)
+      let c = try decoder.container(keyedBy: Keys.self)
+      guard !decoder.isStrict, !(error is Whole), let kind = try? c.decode(String.self, forKey: .k), !Self.needed.contains(kind) else { throw Whole() }
+      let nth = decoder.codingPath.last?.intValue ?? 0
+      part = Part(id: (try? c.decode(String.self, forKey: .id)) ?? "lost:\(nth)", .other)
+      isLost = true
+    }
+  }
+}
+
+private struct ActRead: Decodable {
+  let act: Act?
+  init(from decoder: Decoder) throws { if decoder.isStrict { act = try Act(from: decoder) } else { act = try? Act(from: decoder) } }
+}
+
+private extension CodingUserInfoKey { static let isStrict = CodingUserInfoKey(rawValue: "isStrict")! }
+private extension Decoder {
+  /// It’s to be read whole or not at all.
+  var isStrict: Bool { userInfo[.isStrict] != nil }
+}
+
+private extension KeyedDecodingContainer {
+  /// The parts that can be read, in their order, with the ones that can’t as `other`. With nothing left but those there’s nothing to show.
+  func parts(_ key: Key) throws -> [Part] {
+    let all = try decode([PartRead].self, forKey: key)
+    let hasAny = all.contains { if case .other = $0.part.what { return false } else { return true } }
+    guard hasAny || !all.contains(where: \.isLost) else { throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "none of it can be read") }
+    return all.map(\.part)
+  }
+}
+
+extension FoldPart: Decodable {
+  private enum Keys: String, CodingKey { case label, open, press, parts }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    label = try c.decode(String.self, forKey: .label)
+    open = try c.decode(Bool.self, forKey: .open)
+    press = try c.decode(String.self, forKey: .press)
+    parts = try c.parts(.parts)
+  }
+}
+
+extension CardPart: Decodable {
+  private enum Keys: String, CodingKey { case parts, says, href, press, chosen }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    parts = try c.parts(.parts)
+    says = try c.decodeIfPresent(String.self, forKey: .says)
+    href = try c.decodeIfPresent(String.self, forKey: .href)
+    press = try c.decodeIfPresent(String.self, forKey: .press)
+    chosen = try c.decodeIfPresent(Bool.self, forKey: .chosen)
+  }
+}
+
+extension Paper: Decodable {
+  private enum Keys: String, CodingKey { case at, title, says, look, scene, parts, acts, up, waiting, hello, menu, focus, hero }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    at = try c.decode(String.self, forKey: .at)
+    title = try c.decode(String.self, forKey: .title)
+    says = try c.decodeIfPresent(String.self, forKey: .says)
+    look = try c.decode(Look.self, forKey: .look)
+    waiting = try c.decodeIfPresent(Bool.self, forKey: .waiting)
+    hello = try c.decodeIfPresent([String].self, forKey: .hello)
+    menu = try c.decodeIfPresent(Bool.self, forKey: .menu)
+    focus = try c.decodeIfPresent(String.self, forKey: .focus)
+    parts = try c.parts(.parts)
+    // (what’s only how it looks, or another way back, isn’t missed)
+    do { scene = try c.decodeIfPresent(Scene.self, forKey: .scene) } catch { if decoder.isStrict { throw error } }
+    do { up = try c.decodeIfPresent(Up.self, forKey: .up) } catch { if decoder.isStrict { throw error } }
+    do { hero = try c.decodeIfPresent(Hero.self, forKey: .hero) } catch { if decoder.isStrict { throw error } }
+    guard let each = try c.decodeIfPresent([ActRead].self, forKey: .acts) else { return }
+    acts = each.compactMap(\.act)
+    isShort = acts?.count != each.count
+  }
+}
+
+struct Paper: Equatable {
   enum Look: String, Codable { case full, strip, plain }
   struct Up: Codable, Equatable {
     var href: String
@@ -727,11 +838,13 @@ struct Paper: Decodable, Equatable {
   var focus: String?
   /// What a page about one thing begins with.
   var hero: Hero?
+  /// One of the corner’s buttons couldn’t be read, so it isn’t there.
+  var isShort = false
 
   static let most = 256 * 1024
 
-  /// Whether any of it is a kind this app can’t draw.
-  var hasMore: Bool { parts.contains { $0.what == .other } }
+  /// Whether any of it is something this app can’t draw, wherever on the page it is.
+  var hasMore: Bool { isShort || parts.contains(where: \.hasMore) }
 
   /// The weather, a day at a time: white over the lake, whatever the hour.
   var isSky: Bool { parts.contains { if case .sky = $0.what { true } else { false } } }
@@ -745,7 +858,11 @@ struct Paper: Decodable, Equatable {
   static func read(_ json: Any) throws -> Paper {
     guard JSONSerialization.isValidJSONObject(json) else { throw BridgeCode.wrong }
     let data = try JSONSerialization.data(withJSONObject: json)
-    guard data.count <= most, let paper = try? JSONDecoder().decode(Paper.self, from: data), NativePaths.has(paper.at) || paper.at == NativePaths.wayIn || paper.at == NativePaths.over else { throw BridgeCode.wrong }
+    let its = json as? [String: Any], at = its?["at"] as? String, reader = JSONDecoder()
+    // (a sheet, the way in, and a ride on the TV or beside it: there’s an answer waited for on each, or a ride to be stopped, and nowhere to ask for the rest)
+    let isRide = ["/astra/ride", "/astra/phone"].contains(at) && its?["look"] as? String == Look.full.rawValue
+    if isRide || at == NativePaths.over || at == NativePaths.wayIn { reader.userInfo[.isStrict] = true }
+    guard data.count <= most, let paper = try? reader.decode(Paper.self, from: data), NativePaths.has(paper.at) || paper.at == NativePaths.wayIn || paper.at == NativePaths.over else { throw BridgeCode.wrong }
     return paper
   }
 }

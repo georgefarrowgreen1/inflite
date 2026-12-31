@@ -97,8 +97,11 @@ export const restsSaid = (v: Pick<Now, 'sport' | 'paused'>): string => (v.paused
 export const lapSaid = (lap: Lap, n: number, sport: string): string => `Lap ${n}: ${lap.metres >= 10 ? `${farName(lap.metres, sport)} in ` : ''}${clock(lap.ms)}`;
 /** Each lap of one that's over, with the one they stopped in, as the activity will have them. One lap by itself is the whole of it, so there are none. */
 export function lapsOf(of: Pick<Machine, 'laps' | 'lap' | 'brief'>): Lap[] { const all = [...of.laps], last = of.lap(), was = all.at(-1); if (was && of.brief) all[all.length - 1] = { ms: was.ms + last.ms, metres: was.metres + last.metres }; else all.push(last); return all.length > 1 ? all : []; }
+const longSaid = (ms: number) => ms < 60e3 ? count(Math.round(ms / 1000), 'second') : ms < 36e5 ? count(Math.round(ms / 60e3), 'minute') : lengthName(ms / 60e3);
 /** "Recording waited for 4 minutes while the screen was off. …" */
-export const waitedSaid = (ms: number, indoor = false): string => `Recording waited for ${ms < 60e3 ? count(Math.round(ms / 1000), 'second') : ms < 36e5 ? count(Math.round(ms / 60e3), 'minute') : lengthName(ms / 60e3)} while the screen was off. The time went on${indoor ? '' : ', but the distance didn’t'}.`;
+export const waitedSaid = (ms: number, indoor = false): string => `Recording waited for ${longSaid(ms)} while the screen was off. The time went on${indoor ? '' : ', but the distance didn’t'}.`;
+/** "Your iPhone stopped InFlite for 4 minutes. …" */
+export const missedSaid = (ms: number, sport: string): string => `Your iPhone stopped InFlite for ${longSaid(ms)}. Your ${oneOf(sport)} leaves that out.`;
 /** "Signal was lost 3 times, about 2.1 km." */
 export const lostSaid = ({ times, metres }: { times: number; metres: number }): string => `Signal was lost ${times === 1 ? 'once' : times === 2 ? 'twice' : `${times} times`}, about ${farName(metres)}.`;
 /** "14:32", or "yesterday at 14:32" when it wasn't today */

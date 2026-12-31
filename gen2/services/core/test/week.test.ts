@@ -50,6 +50,10 @@ test('reminders: before an event, when to set off, and what’s due', async () =
   const ids = (await c.ok(sys(ada), 'day.alerts', { query: { from: at(T, '00:00'), to: at(T, '23:59') } })).alerts.map((a) => a.id); assert.ok(ids.every((i) => i.length <= 80)); assert.equal(new Set(ids).size, ids.length);
 });
 const FRI = '2026-12-18';
+test('when it’s time to set off, where to comes with it, for a phone that can show the way; and with nothing else', async () => {
+  const env = envWith(), c = core(env), T = '2026-12-17', go = { leave: at(T, '18:35'), alerts: [60] }; await add(env, ada, { type: 'event', title: 'Dinner', starts: at(T, '19:00'), data: { ...go, location: ' 1 High Street, Whitby ' } }); await add(env, ada, { type: 'event', title: 'Choir', starts: at(T, '19:30'), data: go });
+  const { alerts } = await c.ok(sys(ada), 'day.alerts', { query: { from: at(T, '00:00'), to: at(T, '23:59') } }); assert.deepEqual(alerts.map((a) => [a.id.split(':')[1], a.title, a.place]).sort(), [['60', 'Choir', undefined], ['60', 'Dinner', undefined], ['leave', 'Time to set off for Choir', undefined], ['leave', 'Time to set off for Dinner', '1 High Street, Whitby']]);
+});
 test('the morning, in a sentence or two', async () => {
   const T = '2026-12-17', env = envWith(), now = Date.parse(at(T, '07:00')), say = (e: Env, who = ada, d = T) => makeDays(e, who, d, addDays(d, 1), now).then(summary); await addAll(env, ada, [{ type: 'event', title: 'Dentist', starts: at(T, '09:30'), data: {} }, ride('Endurance ride', at(T, '12:30'), { planned: true, minutes: 75 }), { type: 'money', title: 'Water bill', data: { kind: 'bill', amount: -4210, currency: 'GBP', due: FRI } }, { type: 'person', title: 'Maya', data: { birthday: '--12-17' } }, { type: 'task', title: 'Post the cards', data: { due: T } }]);
   await online((u) => u.pathname === '/v1/forecast' ? meteo('Europe/London', '2026-12-16', 5, { wet: [41, 42, 43, 44, 45, 46, 47] }) : undefined, async () => {

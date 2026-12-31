@@ -1,11 +1,15 @@
 import SwiftUI
 import UIKit
+import VisionKit
 
-/// A picture from a chat, by itself on black. It opens out of where it was and goes back there: pinched, pressed twice to come closer, pulled down to put it away.
+/// A picture from a chat, a file or Ask, by itself on black. It opens out of where it was and goes back there: pinched, pressed twice to come closer, pulled down to
+/// put it away. Words on it can be held and copied, a number or an address pressed, and what it’s of lifted out, as in Photos. It’s all done on the phone.
 struct PicView: View {
   let key: String
   /// Whose it is, for whoever’s listening.
   let spoken: String
+  /// What’s written on it, once it’s been read: for whoever can’t hold a word.
+  @State private var words = ""
   @Environment(Native.self) private var native
   @Environment(\.dismiss) private var dismiss
 
@@ -13,11 +17,12 @@ struct PicView: View {
     ZStack(alignment: .topTrailing) {
       Color.black.ignoresSafeArea()
       if let image = native.picture(key) {
-        PicZoom(image: image)
+        PicZoom(image: image, words: $words)
           .ignoresSafeArea()
           .accessibilityElement()
           .accessibilityLabel(spoken)
           .accessibilityAddTraits(.isImage)
+          .accessibilityActions { if !words.isEmpty { Button("Copy the words") { UIPasteboard.general.string = words } } }
       }
       Button { dismiss() } label: {
         Glyph("close", size: 18)
@@ -40,6 +45,7 @@ struct PicView: View {
 /// Apple’s own scrolling and pinching, with the picture kept in the middle. A larger copy that comes while it’s being looked at takes its place where it is.
 private struct PicZoom: UIViewRepresentable {
   let image: UIImage
+  @Binding var words: String
 
   func makeCoordinator() -> Keeper { Keeper() }
 
@@ -56,14 +62,49 @@ private struct PicZoom: UIViewRepresentable {
     let twice = UITapGestureRecognizer(target: context.coordinator, action: #selector(Keeper.twice(_:)))
     twice.numberOfTapsRequired = 2
     view.addGestureRecognizer(twice)
+    if ImageAnalyzer.isSupported { view.reads(for: context.coordinator) }
     return view
   }
-  func updateUIView(_ view: PicScroll, context: Context) { if view.pic.image !== image { view.pic.image = image } }
+  func updateUIView(_ view: PicScroll, context: Context) {
+    guard view.pic.image !== image else { return }
+    view.pic.image = image
+    context.coordinator.read(image, on: view) { words = $0 }
+  }
+  static func dismantleUIView(_ view: PicScroll, coordinator: Keeper) { coordinator.reading?.cancel() }
 
-  @MainActor final class Keeper: NSObject, UIScrollViewDelegate {
+  @MainActor final class Keeper: NSObject, UIScrollViewDelegate, ImageAnalysisInteractionDelegate {
+    private static let analyzer = ImageAnalyzer()
+    var reading: Task<Void, Never>?
+
+    /// Read once it’s been still a moment, and again as a larger copy comes. Only ever one that’s open.
+    func read(_ image: UIImage, on view: PicScroll, found: @escaping (String) -> Void) {
+      reading?.cancel()
+      guard let held = view.held else { return }
+      reading = Task { [weak view] in
+        repeat { try? await Task.sleep(for: .milliseconds(400)) } while !Task.isCancelled && view?.isMoving == true
+        guard !Task.isCancelled, let its = try? await Self.analyzer.analyze(image, configuration: ImageAnalyzer.Configuration([.text, .machineReadableCode])) else { return }
+        // (it’s shut, or another’s come; and what they’ve just chosen on it isn’t taken from under them)
+        guard !Task.isCancelled, let view, view.pic.image === image, !held.hasActiveTextSelection else { return }
+        held.analysis = its
+        found(its.transcript)
+      }
+    }
+    /// Pulling, pinching and pressing twice are the picture’s own, but on a word. Lifting something out of it is a long press, which is none of those.
+    func interaction(_ interaction: ImageAnalysisInteraction, shouldBeginAt point: CGPoint, for interactionType: ImageAnalysisInteraction.InteractionTypes) -> Bool {
+      if interactionType.contains(.imageSubject) { return true }
+      return interaction.hasActiveTextSelection || interaction.hasText(at: point) || interaction.hasInteractiveItem(at: point)
+    }
+    /// What it opens goes over the picture, and not under it.
+    func presentingViewController(for interaction: ImageAnalysisInteraction) -> UIViewController? {
+      var next: UIResponder? = interaction.view
+      while let its = next, !(its is UIViewController) { next = its.next }
+      return next as? UIViewController
+    }
+
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { (scrollView as? PicScroll)?.pic }
     @objc func twice(_ tap: UITapGestureRecognizer) {
-      guard let view = tap.view as? PicScroll else { return }
+      // (a word that’s pressed twice is chosen)
+      guard let view = tap.view as? PicScroll, view.held?.hasText(at: tap.location(in: view.pic)) != true else { return }
       if view.zoomScale > 1.01 { view.setZoomScale(1, animated: true) } else {
         let at = tap.location(in: view.pic), wide = view.bounds.width / 2.5, tall = view.bounds.height / 2.5
         view.zoom(to: CGRect(x: at.x - wide / 2, y: at.y - tall / 2, width: wide, height: tall), animated: true)
@@ -74,7 +115,23 @@ private struct PicZoom: UIViewRepresentable {
 
 private final class PicScroll: UIScrollView {
   let pic = UIImageView()
+  /// Apple’s own, for what’s held on it. Nil on an iPhone that can’t.
+  private(set) var held: ImageAnalysisInteraction?
   private var was = CGSize.zero
+
+  var isMoving: Bool { isDragging || isDecelerating || isZooming }
+
+  func reads(for whom: ImageAnalysisInteractionDelegate) {
+    let its = ImageAnalysisInteraction()
+    its.delegate = whom
+    // (not looking things up, which asks Apple about the picture)
+    its.preferredInteractionTypes = [.textSelection, .dataDetectors, .imageSubject]
+    // (nor its extra button, which would be on the picture and grow with it)
+    its.setSupplementaryInterfaceHidden(true, animated: false)
+    pic.isUserInteractionEnabled = true
+    pic.addInteraction(its)
+    held = its
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -84,5 +141,6 @@ private final class PicScroll: UIScrollView {
     zoomScale = 1
     pic.frame = CGRect(origin: .zero, size: bounds.size)
     contentSize = bounds.size
+    held?.setContentsRectNeedsUpdate()
   }
 }

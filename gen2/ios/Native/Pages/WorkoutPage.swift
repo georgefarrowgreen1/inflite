@@ -44,6 +44,7 @@ struct WorkoutPage: View {
         if let shape { WorkoutLarge(part: shape).padding(.top, 18) }
         if !figures.isEmpty { WorkoutFigures(items: figures).padding(.top, shape == nil ? 14 : 0) }
         ForEach(rest) { part in PartView(part) }
+        if paper.hasMore { SeeAll() }
       }
     } else { PaperPage(paper) }
   }

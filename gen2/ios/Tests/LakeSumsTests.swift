@@ -124,6 +124,108 @@ final class LakeSumsTests: XCTestCase {
     XCTAssertEqual(fall, 1)
   }
 
+  func testItsSlowerAtRestAsThePhoneWarms() {
+    func rate(_ heat: Int, falls: Bool = false, still: Double = 3, scale: Double = 1.5, look: Int = 30) -> Int {
+      LakeSums.rate(look: look, scale: scale, falls: falls, still: still, heat: heat)
+    }
+    XCTAssertEqual(rate(0), 30)
+    XCTAssertEqual(rate(0, still: 30), 30)
+    XCTAssertEqual(rate(0, still: 31), 20)
+    for heat in 1...3 { XCTAssertEqual(rate(heat), 20, "as soon as it’s at rest") }
+    // (rain keeps its own pace however warm it is, as slower it’s a row of dashes)
+    for heat in 0...3 {
+      XCTAssertEqual(rate(heat, falls: true, still: 60), 60)
+      XCTAssertEqual(rate(heat, falls: true, still: 60, scale: 1.25), 30)
+    }
+  }
+
+  func testGoingSlowerIsntRoomForADearerPicture() {
+    // (one that takes 13 ms: too long for a step up at thirty a second, and it would be short enough at twenty)
+    func step(_ rate: Int, falls: Bool = false) -> Int {
+      var pace = LakePace()
+      pace.steps = [0, 2]
+      let room = LakeSums.room(look: 30, rate: rate, screen: 120)
+      for i in 1...400 { pace.drew(resting: true, now: 100 + Double(i) / Double(rate), room: room, best: 1, last: 3) { LakePace.Cost(most: 0.013, hasMirror: true) } }
+      return pace.steps[1]
+    }
+    XCTAssertEqual(step(30), 2)
+    XCTAssertEqual(step(LakeSums.rate(look: 30, scale: 1.25, falls: false, still: 3, heat: 1)), 2)
+    XCTAssertEqual(LakeSums.room(look: 30, rate: 20, screen: 60), 0.85 / 30)
+    XCTAssertEqual(LakeSums.room(look: 30, rate: 60, screen: 60), 0.85 / 60, "rain’s drawn faster than its look has it")
+    XCTAssertEqual(LakeSums.room(look: 120, rate: 120, screen: 60), 0.85 / 60)
+  }
+
+  func testWhatHeatTakes() {
+    var its = LakeHeat()
+    for now in 100..<400 { its.felt(1, now: Double(now), most: 4) }
+    XCTAssertEqual(its.less, 0, "only fair takes nothing from how it looks")
+    its.felt(2, now: 400, most: 4)
+    XCTAssertEqual(its.less, 1)
+    its.felt(2, now: 415, most: 4)
+    XCTAssertEqual(its.less, 1)
+    its.felt(2, now: 415.1, most: 4)
+    XCTAssertEqual(its.less, 2)
+    its.felt(3, now: 420.2, most: 4)
+    XCTAssertEqual(its.less, 3, "sooner when it’s critical")
+    for now in 421..<500 { its.felt(3, now: Double(now), most: 4) }
+    XCTAssertEqual(its.less, 4, "there are no more to go without")
+    // (and back one at a time)
+    var back = its
+    back.felt(1, now: 520, most: 4)
+    XCTAssertEqual(back.less, 4)
+    back.felt(1, now: 540, most: 4)
+    back.felt(0, now: 541, most: 4)
+    XCTAssertEqual(back.less, 3)
+    for now in 541..<900 { back.felt(0, now: Double(now), most: 4) }
+    XCTAssertEqual(back.less, 0)
+  }
+
+  func testWhatAPartTook() {
+    // (the phone’s billionths went by four for each of the chip’s)
+    let its = LakeSums.spent([1000, 1250, 1100, 2100], chip: (900, 2900), phone: (50_000, 58_000), whole: 0.00001)
+    XCTAssertEqual(its?.shapes ?? 0, 1e-6, accuracy: 1e-12)
+    XCTAssertEqual(its?.colours ?? 0, 4e-6, accuracy: 1e-12)
+    func said(_ at: [UInt64], chip: (UInt64, UInt64) = (900, 2900), whole: Double = 0.01) -> Bool { LakeSums.spent(at, chip: chip, phone: (50_000, 58_000), whole: whole) != nil }
+    XCTAssertTrue(said([1000, 1250, 1100, 2100]))
+    XCTAssertFalse(said([1000, 1250, 1100, .max]), "the chip’s own word for not knowing")
+    XCTAssertFalse(said([0, 1250, 1100, 2100]))
+    XCTAssertFalse(said([.max, .max, 1100, 2100]), "and not as no time at all")
+    XCTAssertFalse(said([1000, 1250, 0, 0]))
+    XCTAssertFalse(said([1250, 1000, 1100, 2100]))
+    XCTAssertFalse(said([1000, 1250, 2100, 1100]))
+    XCTAssertFalse(said([1000, 1250]))
+    XCTAssertFalse(said([1000, 1250, 1100, 2100], chip: (2900, 2900)))
+    XCTAssertFalse(said([1000, 1250, 1100, 900_000_000], whole: 0.008), "longer than the picture it’s a part of")
+  }
+
+  func testFewAreTimed() {
+    XCTAssertFalse(LakeSums.isTimed(39, whole: true))
+    XCTAssertTrue(LakeSums.isTimed(40, whole: true))
+    XCTAssertFalse(LakeSums.isTimed(79, whole: false))
+    XCTAssertTrue(LakeSums.isTimed(80, whole: false))
+  }
+
+  func testWhatSpeedSaysOfTheParts() {
+    var its = LakeTally()
+    its.add(0.005)
+    XCTAssertEqual(its.says.count, 4)
+    its.timed(.world, LakeSums.Spent(shapes: 0.001, colours: 0.004))
+    its.timed(.world, LakeSums.Spent(shapes: 0.002, colours: 0.002))
+    its.timed(.shadows, LakeSums.Spent(shapes: 0, colours: 0.0005))
+    XCTAssertEqual(its.says.count, 5)
+    XCTAssertEqual(its.says[4], "Lake parts, ms for shapes + colours: shadows 0.00 + 0.50 (1), world 1.50 + 3.00 (2)")
+
+    its.first = LakeFirst(all: 0.9, ground: 0.2, facing: 0.1, planting: 0.15, upload: 0.05, shaders: 0.6, waited: 0.1, picture: 0.0301)
+    XCTAssertEqual(its.says.count, 6)
+    XCTAssertEqual(its.says[5], "Lake first: 900 ms, ground 200, facing 100, planting 150, upload 50, shaders 600 and 100 of it waited for, picture 30")
+    its.first.all = 0
+    XCTAssertTrue(its.says[5].hasPrefix("Lake first: ms, ground 200"), its.says[5])
+
+    for heat in [0, 1, 1, 1, 1, 3, 3, 3, 9] { its.turned(since: 0.25, each: 1.0 / 60, isDrawn: true, isSeen: true, heat: heat) }
+    XCTAssertEqual(its.heats, [0.25, 1, 0, 1])
+    XCTAssertTrue(its.says[3].hasSuffix("phone fair 1 s, serious 0 s, critical 1 s"), its.says[3])
+  }
+
   func testHowItsGone() {
     var its = LakeTally()
     XCTAssertEqual(its.says, [])

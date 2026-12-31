@@ -19,6 +19,7 @@ struct FitPlanPage: View {
     if hasWeek {
       PageScroll(paper) {
         ForEach(paper.parts) { part in one(part) }
+        if paper.hasMore { SeeAll() }
       }
       .environment(\.arrows, true)
     } else { PaperPage(paper) }

@@ -16,7 +16,7 @@ struct RainPage: View {
 
   var body: some View {
     // (it’s dark whatever the hour, so that the rain’s what’s seen)
-    if let rain { RainWhole(title: paper.title, says: paper.says, rain: rain, rest: rest).environment(\.colorScheme, .dark) } else { PaperPage(paper) }
+    if let rain { RainWhole(title: paper.title, says: paper.says, rain: rain, rest: rest, hasMore: paper.hasMore).environment(\.colorScheme, .dark) } else { PaperPage(paper) }
   }
 }
 
@@ -25,6 +25,7 @@ private struct RainWhole: View {
   let says: String?
   let rain: RainBit
   let rest: [Part]
+  let hasMore: Bool
   @State private var clock = RainClock()
   @State private var eye = RainEye()
   @State private var foot: CGFloat = 290
@@ -36,7 +37,7 @@ private struct RainWhole: View {
       let edges = room.safeAreaInsets
       ZStack(alignment: .bottom) {
         RainGround(rain: rain, clock: clock, eye: eye, top: edges.top, foot: foot + edges.bottom).ignoresSafeArea()
-        RainFoot(title: title, says: says, rain: rain, rest: rest, clock: clock, eye: eye)
+        RainFoot(title: title, says: says, rain: rain, rest: rest, hasMore: hasMore, clock: clock, eye: eye)
           .frame(maxWidth: Room.widest)
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = min($0, room.size.height * 0.62) }
           .background(alignment: .bottom) { RainShade(under: edges.bottom) }
@@ -74,6 +75,7 @@ private struct RainFoot: View {
   let says: String?
   let rain: RainBit
   let rest: [Part]
+  let hasMore: Bool
   let clock: RainClock
   let eye: RainEye
   @Environment(Native.self) private var native
@@ -86,6 +88,7 @@ private struct RainFoot: View {
         if eye.isAway { RainBack(place: rain.place) { eye.back() } }
       }
       PartsLaid(parts: rest)
+      if hasMore { SeeAll() }
       RainWords(title: title, says: says, steps: rain.steps, clock: clock)
       if rain.steps.count > 1 {
         RainBars(steps: rain.steps, clock: clock)

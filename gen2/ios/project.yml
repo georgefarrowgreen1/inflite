@@ -102,6 +102,9 @@ targets:
       # (made-up pages, to look at: a Debug build only)
       - path: Fixtures/papers
         buildPhase: resources
+      # (and a page that isn’t InFlite, which speaks as it does: -IFPretend 1)
+      - path: Fixtures/pretend.html
+        buildPhase: resources
       - path: Sharing
       - path: Widgets/RideShown.swift
       - path: Widgets/RideLock.swift
@@ -126,9 +129,9 @@ targets:
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: Daybreak Petal
       configs:
         LiveRelease:
-          EXCLUDED_SOURCE_FILE_NAMES: paper-*.json
+          EXCLUDED_SOURCE_FILE_NAMES: paper-*.json pretend.html
         StagingRelease:
-          EXCLUDED_SOURCE_FILE_NAMES: paper-*.json
+          EXCLUDED_SOURCE_FILE_NAMES: paper-*.json pretend.html
     info:
       properties:
         CFBundleDisplayName: $(INFLITE_NAME)
@@ -200,6 +203,8 @@ targets:
           - webcredentials:$(INFLITE_SITE_HOST)
           - applinks:$(INFLITE_SITE_HOST)
         aps-environment: $(INFLITE_APNS)
+        # (when to leave, and a to-do that’s due, come through a Focus)
+        com.apple.developer.usernotifications.time-sensitive: true
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
 
@@ -218,6 +223,10 @@ targets:
         CFBundleDisplayName: $(INFLITE_NAME)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      properties:
+        # (so that InFlite can say the day has changed: Widgets/LakePush.swift)
+        aps-environment: $(INFLITE_APNS)
 
   InFliteShare:
     templates: [Part, Together, Extension]
@@ -279,10 +288,12 @@ targets:
       - path: App/RideBeats.swift
       - path: Widgets/RideShown.swift
       - path: Health/HealthDays.swift
+      - path: Health/WatchWords.swift
       - path: Widgets/WidgetAnswers.swift
       - path: Widgets/WidgetWords.swift
       - path: Widgets/Ticks.swift
       - path: App/NoticeActs.swift
+      - path: App/NoticesRead.swift
       # (and the widgets as they’re drawn, for pictures of them)
       - path: Widgets/Places.swift
       - path: Widgets/TickIntent.swift
@@ -291,6 +302,7 @@ targets:
       - path: Widgets/LakeFall.swift
       - path: Widgets/LakeProvider.swift
       - path: Widgets/LakeExample.swift
+      - path: Widgets/LakePush.swift
       - path: Widgets/DayWidget.swift
       - path: Widgets/WeatherWidget.swift
       - path: Widgets/TodoWidget.swift
@@ -320,7 +332,13 @@ targets:
   InFliteTouches:
     templates: [Part]
     type: bundle.ui-testing
-    sources: [Touches]
+    sources:
+      - path: Touches
+      # (which pages there are, and what’s known of them: Touches/EaseTests.swift)
+      - path: Fixtures/papers
+        buildPhase: resources
+      - path: Fixtures/ease-known.txt
+        buildPhase: resources
     dependencies:
       - target: InFlite
     settings:

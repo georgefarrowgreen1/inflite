@@ -45,6 +45,7 @@ ios/
     Here.swift                  A  signing this iPhone in and out
     Look.swift                  A  colours and spaces, written by tools/ios-look.mjs
     NoticeKind.swift            B  which buttons a notification has (pure, tested)
+    NoticeShow.swift            B  whether a chat’s notice says who it’s from (pure, tested)
     TrainingGiven.swift         B  the week’s training, as the page gives it (pure, tested)
   App/                          the app only
     InFliteApp.swift            A  the app, its delegate, links and wake-ups
@@ -61,6 +62,8 @@ ios/
     Downloads.swift             A  saving and showing a file, and saying that a slow one’s coming
     AppNotices.swift            A  permission, the device’s address and keys, and what’s pressed on one
     NoticeActs.swift            A  what’s pressed that waits for the page (pure, tested)
+    NoticesRead.swift           B  which notices have been seen to elsewhere (pure, tested)
+    Glance.swift                B  where the widgets can be told that the day has changed
     OfflineScreen.swift         A  a first opening with no connection
     RideRecorder.swift          A  recording: where it is, how high, the lock screen, the voice
     RideSensors.swift           A  heart rate, power and cadence over Bluetooth
@@ -74,9 +77,12 @@ ios/
   Native/                       the app only: the pages it draws itself, the valley, the trainer and the TV. NATIVE.md there is their contract
     Sums/                          the pure parts (tested)
   Fixtures/papers/                 what the page says for each, for both ends and the gallery. Never in a release
+  Fixtures/pretend.html            a page that isn’t InFlite and speaks as it does (`-IFPretend 1`). Never in a release
   Health/                       the app only
     HealthHands.swift           B  asking, reading and waking
     HealthDays.swift            B  sums and shapes (pure, tested)
+    WatchWords.swift            B  the week’s sessions, as the page gives them (pure, tested)
+    WatchPlans.swift            B  putting them on their Watch
   Sharing/                      the app, the share extension and tests
     Shared.swift                B  one shared thing, and its queue
     SendShared.swift            B  sending it
@@ -85,6 +91,7 @@ ios/
     WidgetsBundle.swift         B
     DayWidget.swift  WeatherWidget.swift  TodoWidget.swift  TrainingWidget.swift  AskWidget.swift    B
     LakeProvider.swift          B  the one timeline all of them have
+    LakePush.swift              B  hearing that the day has changed
     LakeLook.swift              B  the lake behind them, its glass and buttons, and the orb
     LakeExample.swift           B  a made-up day, for choosing a widget and for pictures
     OrbStill.swift              B  the orb at rest (pure, tested)
@@ -108,10 +115,12 @@ ios/
     BridgeTests.swift  MindTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  LakeTests.swift  NoticeTests.swift  NoticeKindTests.swift  B
     WidgetPictures.swift        B  every widget as a picture, which Send/look.sh collects
-  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`). Run by the quick look, on `test/native…`
+  Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`), and with a pretend web page (`PretendTests`). Run by the quick look, on `test/native…`
+    EaseTests.swift                whether every page can be read, pressed and heard. It has a Mac to itself (`Send/look.sh ease`), or a branch with `-ease` in its name
+    EaseList.swift                 what’s known to be all right, and why: `Fixtures/ease-known.txt` (pure)
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `App/NoticeActs.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Health/WatchWords.swift`, `App/NoticeActs.swift`, `App/NoticesRead.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -147,8 +156,9 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
 
 ### Entitlements
 
-- App: `com.apple.developer.associated-domains`; `com.apple.security.application-groups`; `keychain-access-groups`; `aps-environment` = `$(INFLITE_APNS)`; `com.apple.developer.healthkit` true; `com.apple.developer.healthkit.background-delivery` true.
-- Extensions: the App Group and the keychain group only.
+- App: `com.apple.developer.associated-domains`; `com.apple.security.application-groups`; `keychain-access-groups`; `aps-environment` = `$(INFLITE_APNS)`; `com.apple.developer.healthkit` true; `com.apple.developer.healthkit.background-delivery` true; `com.apple.developer.usernotifications.time-sensitive` true.
+- Extensions: the App Group and the keychain group only, and `aps-environment` for the widgets.
+- The app’s id at Apple needs Time Sensitive Notifications turned on, and the widgets’ id Push Notifications.
 - App Group: `group.$(INFLITE_BUNDLE_ID)`.
 - Keychain group: `$(AppIdentifierPrefix)$(INFLITE_BUNDLE_ID).shared`, the only one in each list, so it’s the default and no query names it.
 
@@ -237,7 +247,7 @@ The keychain outlives a deleted app, so on the first opening after an install it
 | Main frame or new window, any other `https` host | Opens outside the app |
 | Main frame or new window, any `http` address, after a tap | Opens outside the app: older emails are full of them |
 | `mailto:`, `tel:`, `sms:`, `maps:` after a tap | Opens outside the app |
-| Anything else, including `http:` in a frame or without a tap, `file:` and `javascript:` | Refused |
+| Anything else, including `http:` in a frame or without a tap, `file:` and `javascript:` | Refused. Within a second of a tap, or of a press in the app’s own pages, it says “That link can’t be opened here”, with Copy |
 
 Also: swipe back works; the page fills the screen and `contentInsetAdjustmentBehavior` is `.never`, as the page already leaves room for the notch; the page’s `alert`, `confirm` and `prompt` are shown; the camera and microphone are allowed only for the site’s own host, and iOS still asks; the page is loaded again if iOS ends its process; Safari’s inspector works in staging only.
 
@@ -246,6 +256,10 @@ Also: swipe back works; the page fills the screen and `contentInsetAdjustmentBeh
 **Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. The native offline screen is only for when there’s nothing kept, as at a first opening: “No connection”, “InFlite needs a connection to open here. It’ll open by itself when there is one.”, and “Try again”. It’s tried again when the phone says the connection’s back, and after 5, 10, 20 and then every 60 seconds.
 
 **Links.** A universal link, a widget’s link, or a notification gives an address. `AppLink.page(for:)` turns it into a page of the site, or nothing. When the page is up it’s sent `go`; otherwise the address is what’s loaded. Never opened this way: `/v2`, `/oauth`, `/mcp`, `/apps`, `/api`, `/gen1`, `/frame`, `/assets`, `/hive`, `/.well-known`, and anything that names a file.
+
+**Where they were.** Put away and opened again within fifteen minutes, the app opens where they were, with the last six pages behind it (`Sums/KeptRule.swift`, `Frame/KeptPages.swift`). A link always wins. It’s taken once, so a page that stops the app isn’t opened on twice. Never a ride being recorded or not sent yet, Astra, or anything half written.
+
+**A page that ends.** What’s pressed before a page has spoken, or as one ends, is told to the next: where to go, back, and an ordinary press. What can’t be undone, what was asked about first, and anything over a minute old is never repeated: “That didn’t reach InFlite. Do it again.” Nor is anything told a third time, as it may be what ends the page (`Untold` in `App/WebRules.swift`). A link, a widget or a notification is opened there instead.
 
 **Connecting another service** (Google, Strava and others). Some of them refuse to sign people in inside an app’s web view. So the page sends the address over the bridge (`connect.open`), the app shows it in `ASWebAuthenticationSession`, and Safari’s own sign-ins are there. It returns to `https://<site>/v2/connections/{id}/back`, which the app hears through `.https(host:path:)` and loads in its own web view, where the person is signed in. The app opens only `https` addresses, and only accepts a return to that exact path.
 
@@ -274,7 +288,8 @@ export interface Hello {
   /** `ride`: it records, and takes training files. An app from before that doesn’t say */
   can: { health: boolean; model: AppleModel; ride?: boolean;
     /** Apple’s model can look things up here: which it is, and the tokens it has room for. Left out while it isn’t ready */ mind?: { size: 'small' | 'large'; room: number; name: string };
-    /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean };
+    /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean;
+    /** no, or left out, in an app that doesn’t: `native.keep`, `notices.read`, `notices.show` and `watch.keep` */ keeps?: boolean; reads?: boolean; shows?: boolean; watch?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
@@ -300,6 +315,10 @@ export interface Asks {
   'eye.take': [{ from: 'camera' | 'photos' }, { pic: string; words: string; wide: number; high: number } | null];
   'notices.ask': [{}, NoticePlace];
   'notices.off': [{}, { endpoint: string | null }];
+  'notices.read': [{ chats: string[]; at: string }, null];
+  'notices.show': [{ show: 'names' | 'none' }, null];
+  'watch.keep': [{ account: string; plans: WatchPlan[] }, null];
+  'watch.off': [{}, null];
   'shares.take': [{}, { shares: ToSeal[] }];
   'shares.done': [{ ids: string[] }, null];
   'connect.open': [{ url: string; back: string }, { back: string }];
@@ -325,9 +344,13 @@ export interface RideNow {
   /** when the phone stopped the app, which is why it’s paused */ cut?: number;
   /** readings there’s no room for: held, and tried again */ unkept?: number;
   /** paused, and nothing’s listened for until it’s carried on: it has been hours, or the app has been closed since */ rests?: true;
+  /** ms the phone had stopped the app for, once the ride’s carried on by itself */ missed?: number;
 }
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
+/** One of the next week’s sessions. `starts`, or only its `day`: one of the two. `speed` is metres a second, and both targets are lowest first */
+export interface WatchPlan { id: string; title: string; sport: 'ride' | 'run'; starts?: string; day?: string; steps: (WatchPart | { repeat: number; steps: WatchPart[] })[] }
+export interface WatchPart { kind: 'warmup' | 'work' | 'steady' | 'rest' | 'cooldown' | 'free'; name: string; secs?: number; metres?: number; watts?: [number, number]; speed?: [number, number] }
 /** One part of what the model’s to say, or of what a look-up’s asked with. `may`: it can be left out */
 export type Field = { name: string; about: string; may?: boolean } & (
   | { is: 'text' | 'number' | 'yes' }
@@ -351,6 +374,8 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `mind.stop` | Said again, or for one that’s over, nothing |
 | `eye.take` | Null: they thought better of it. `blocked`: they’ve said no to the camera. `off`: there isn’t one. `busy`: it’s open already. `words` at most 6,000 characters, and `''` when there are none |
 | `notices.ask` | iOS’s own question if it hasn’t been asked; `blocked` if it was refused |
+| `notices.read` | Only when `can.reads` says so. `chats`, one to 500, had been read by `at`, here or on another device: notices from them that came before then go, and later ones stay |
+| `notices.show` | Only when `can.shows` says so, as the page opens and when it’s changed. `names`: a chat’s notice says who it’s from. `none`: only that there’s one. What was said is never in one |
 | `shares.take` | At most 20, oldest first. They stay until `shares.done` |
 | `connect.open` | `back` is the path to return to, `/v2/connections/<id>/back`. The app loads the return itself, so the page usually goes before it hears the answer. Closed by the person: `stopped` |
 | `look` | The colour behind the page and the status bar’s |
@@ -367,6 +392,8 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `near` is for the ride page (`can.native` 6), each second it’s open: it answers at once, looks for and joins what they’ve used before with nothing pressed, looks again for one that’s dropped out, and never brings up iOS’s question (`bluetooth: 'ask'`). What’s near and isn’t theirs is only offered. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
 | `widgets.keep` | `{ account, training }`: the week for the widget of it (`app/src/native/training.ts`), or null for none. `account` must be whoever `hello` last named, or `refused`. `start` and `page` must be InFlite’s own pages. Only when `hello.training` says there’s such a widget, as the page opens or is come back to, and every ten minutes at most |
 | `finds.keep` | `{ account, finds: [{ path, kind, title, says? }] }`: what the iPhone’s own search can find (`app/src/native/finds.ts`), in place of all it had. `account` as above. `kind` is `note`, `list`, `plan`, `trip`, `route` or `person`; `path` one of InFlite’s own pages; 1,500 at most. **Names only: nothing sealed, nothing of money or mail, and never what’s written in a thing.** Only when `can.finds` says so, a few seconds after the page opens or is come back to, every ten minutes at most, and again once something has been removed |
+| `watch.keep` | Only when `can.watch` says so. `{ account, plans }`: the next seven days’ sessions for Apple’s Workout app on their Watch, in place of all InFlite had put there; none is fine. `account` as above. 15 at most, rides and runs only. Each part has `secs` or `metres`, or neither to go on until they say, and `watts` or `speed` or neither; its name, at most 100 characters, says them too. No repeat in a repeat. `blocked`: they’ve told iOS not to |
+| `watch.off` | They’ve turned it off, so all of them go. Said again, nothing. So they do when they sign out, or somebody else signs in |
 | `acts.take` | `{ acts: [{ id, is: 'read' \| 'yes' \| 'no', of, at }] }`: what was pressed on a notification that only the page can do. `of` is the chat, or the account that asked. They stay until `acts.done` |
 | `acts.done` | `{ ids }`, one to twenty: done, or no longer there to do |
 
@@ -399,10 +426,11 @@ export type FromApp =
   | { t: 'ride'; now: RideNow }     // once a second in front, and whenever something’s pressed
   | { t: 'look'; id: string; call: string; name: string; args: string }  // the model wants something looked up; `args` is JSON
   | { t: 'wrote'; id: string; text: string }   // all it’s written so far, eight times a second at most
-  | { t: 'asked'; text: string; on: string };  // they held the orb and said this, on the page at `on`
+  | { t: 'asked'; text: string; on: string }   // they held the orb and said this, on the page at `on`
+  | { t: 'heat'; level: 0 | 1 | 2 | 3; low: boolean };  // how warm the phone is, as iOS has it, and whether it’s saving power
 ```
 
-What the pages it draws itself say and hear (`native.…`, `make.pick`, `trainer`, `tv`, and `press`, `back`, `trainer` and `tv` the other way) is in `Native/NATIVE.md`, section 1. The rules here hold for those too.
+What the pages it draws itself say and hear (`native.…`, `make.pick`, `trainer`, `tv`, and `press`, `back`, `trainer` and `tv` the other way) is in `Native/NATIVE.md`, section 1, with `native.keep`, `pace` and `heat`. The rules here hold for those too.
 
 ### Kept in step
 
@@ -457,6 +485,7 @@ One lake is behind all of them: Weather has its sky, Today its peaks and To-dos 
 - **A `kind` is never changed**: it’s how a widget that’s already on somebody’s phone is known.
 - **One timeline** (`LakeProvider`). There’s an entry as each plan begins and ends, when it’s time to set off and an hour before, on the hour, at sunrise, sunset and midnight, as the light changes, and once a tick’s been seen: 48 at most, a day ahead.
 - **Asking.** `GET /v2/day` for a week, or `GET /v2/weather`. Whichever widget’s first asks for them all: the answer’s used by the rest for half an hour, unless something’s been changed on this phone (`Shelf.stir`, as the app goes to the background and as what’s shared is sent). iOS decides when.
+- **Being told** (iOS 26, Today and To-dos). Where Apple takes word for this iPhone’s widgets goes to InFlite with the pass (`PUT /v2/push/glance`), from the widgets as iOS says it (`LakePush`) and from the app as it opens (`Glance`), once with each pass and again after a day (`GlanceGiven`). When the last of them’s taken away InFlite’s told to stop, and if that doesn’t get there it goes as the app’s next opened. A minute after the last of what changes, live looks at what they’d show, and has Apple tell them only if that’s different: one ask in five minutes at most and 40 a day, whatever Apple says to it, and the last change always goes. Apple’s told nothing but that. While it’s given, an answer does for 45 seconds, which has to stay under live’s minute (`WAIT` in `services/live/src/glance.ts`).
 - **In a Smart Stack** each entry says how much it matters (`LakeHeld.weight`): Today in the hour before they’ve to go, Weather with rain on its way, To-dos in the evening, Training on a day with a session still to do.
 - **Temperatures** are as they’ve chosen in InFlite, which says so with each answer (`temp`). The phone’s own setting is only used if it doesn’t.
 - **Training** isn’t asked for: the pass can’t read it, and a stolen one shouldn’t. The page gives the app the week (`widgets.keep`).
@@ -464,10 +493,14 @@ One lake is behind all of them: Weather has its sky, Today its peaks and To-dos 
 - The last answer is kept in the App Group and shown when there’s no connection, with “From 9:40” once it’s over three hours old. No home set: “Choose a place in Weather”. No pass: “Open InFlite to finish setting up”.
 - Titles, places and times are `.privacySensitive()`, so a locked phone can hide them. **Money is left out altogether**, whatever the answer has. A sealed item’s title comes already neutral from the service: show it as it comes.
 - On a tinted or clear Home Screen, and in StandBy, iOS takes the lake away. Nothing that has words on it is solid then, as it would be one colour with them (`LakeInk`). The orb keeps its colours.
-- **Siri and Shortcuts** (`App/SiriActs.swift`): What’s on, Next ride, Add a to-do, Start a ride, Ask. The first three need no app open and use the widgets’ pass, once the phone’s unlocked; what they say is `App/SiriWords.swift`. Any of them can go on the Action button. Money’s left out, as it is on a widget.
+- **Siri and Shortcuts** (`App/SiriActs.swift`): What’s on, Next ride, Add a to-do, Start a ride, Pause my ride, Carry on with my ride, Ask. The first three need no app open and use the widgets’ pass, once the phone’s unlocked; what they say is `App/SiriWords.swift`. Pausing and carrying on need no app open either, and work locked, as the lock screen’s buttons do; how far it’s been isn’t said, and there’s none to finish one. Any of them can go on the Action button. Money’s left out, as it is on a widget.
 - **The iPhone’s own search** (`App/Finds.swift`): what `finds.keep` gave, kept so that it can’t be read while the phone’s locked. It all goes when the pass does, or when somebody else signs in.
 - **Controls** (iOS 18): Ask, Start ride, New event, New to-do, New note. Each only opens the app at its page: nothing’s begun or added until they’re there.
 - **To look at them**: `WidgetPictures` draws each at its real size, and `Send/look.sh` collects them as `widget-<name>-<light|dark>`: light is by day, dark by night.
+
+### Their Watch
+
+The next seven days’ rides and runs in Apple’s own Workout app, through `WorkoutScheduler`: off until they turn on “Sessions on Apple Watch” in This iPhone, when iOS asks. The page makes each (`app/src/native/watch-plan.ts`): a ride by power, a run by pace, what each part asks in its name too, and no swims or strength. It gives them as InFlite opens or is come back to, every ten minutes at most, and as their training changes while it’s open. `WatchGiven.mark` is made of the session and its parts, so only what’s changed is touched. They all go as it’s turned off, as they sign out, and when the pass ends. What they did there isn’t matched to the session: it comes with Health’s workouts, as any other does.
 
 ### Sharing
 
@@ -494,7 +527,8 @@ Fitness’s recorder is a screen of the page’s, and works in any browser with 
 - **What it comes to** is worked out from those readings by the page’s own rules (`gpsStep`), so live, read back, and in the page are the same. `Fixtures/ride.json` holds both ends to it. A run faster than 12 metres a second, or a walk faster than 4, is a mistake of the satellites’. Climbing counts from 3 metres by the barometer and 10 without, and never between the two. When a mark and a reading are at the same millisecond, `start` and `resume` come before it and the rest after.
 - **Where it is.** Best accuracy, never paused by iOS, with the blue mark that says location’s in use. Less exact while they’re paused, but not off: iOS would put the app to sleep, and nobody could carry on from the lock screen. After three hours paused all of it is let go of, location, sensors and barometer: the ride stays paused just as it is, the lock screen says to open InFlite, the page says that they’re off (`rests`), and one notification says so too where they have InFlite’s on. Carrying on turns it all back on. It’s never finished or thrown away by itself. The barometer says how far up or down, from the height the satellites first gave.
 - **No signal** for twelve seconds is a `gap`: time goes on, sensors go on being kept, and nothing joins the two sides of it.
-- **If iOS stops the app**, or the battery goes, the ride is found at the next opening, paused where its readings end (`cut`), and they choose: carry on or finish.
+- **If iOS stops the app**, or the battery goes, the ride is found the next time the app’s started, cut off where its readings end (`cut`). While it records, the app holds what has iOS start it again by itself (`CLServiceSession`, `CLBackgroundActivitySession` and `liveUpdates`), and listens again before anything that waits. Started by iOS within ten minutes, or opened within one, the ride carries on by itself; the gap stays a gap, and the page says how long that one was (`missed`), until they’ve read it. Otherwise they choose: carry on or finish. One that was paused by hand stays paused.
+- **How often that happens** is kept on the phone, the last ten, with how long and no word of where (`RideCuts`).
 - **The lock screen** is a Live Activity: time (which counts by itself), distance, one more, the part of a workout that’s on, and Pause. Carry on and Finish show once it’s paused, so that it’s never finished by one touch in a pocket, and a late one after they’ve carried on does nothing. If nothing’s been heard for two and a half minutes it says that recording stopped. iOS ends one after eight hours; the ride goes on, and it’s shown again when the app is next opened.
 - **Aloud** the app says what the page gave it words for, over whatever’s playing, which is quieter meanwhile. The page doesn’t speak as well.
 - **Following a route**: the page’s own rules, in `RideFollow`, held to `Fixtures/follow.json`. Only leaving it and coming back are said: turns are the page’s.
@@ -560,12 +594,15 @@ Web notifications don’t work in an app’s web view, so without this the app w
 - The app asks iOS for permission and an address, and makes a P-256 key and a 16-byte secret of its own.
 - The page calls `push.on` with `{ endpoint: "https://api.push.apple.com/3/device/<token>", keys, device: "iPhone, InFlite app" }` (`api.sandbox.push.apple.com` for a Debug build). It ends with the session, as any device’s does.
 - For those two hosts the live service signs with the owner’s Apple key instead of its own, and sends `{ "aps": { "alert": { "title": "InFlite", "body": "Something new for you" }, "sound": "default", "mutable-content": 1 }, "box": "<base64url>" }`. `box` is what a browser would have been sent, locked the same way (RFC 8291, `aes128gcm`).
-- `InFliteNotices` opens the box: `{ title, body?, url?, tag? }`. If it can’t, the general words stay.
+- `InFliteNotices` opens the box: `{ title, body?, url?, tag?, chat?, place? }`. If it can’t, the general words stay. A to-do that’s due and when to leave come through a Focus (`timeSensitive`).
+- **Who it’s from.** With `notices.show` as `none`, a chat’s says “InFlite” and that there’s something new, as the web’s does (`NoticeShow`). The choice is in the keychain with the notices’ keys, so it outlasts the pass and goes at sign-out.
+- **What’s over goes** as the app comes to the front and is left: a to-do that’s been done, and what’s been said of a plan that’s gone, moved or past (`NoticesRead`). Anything the day can’t be sure of stays.
 - **Buttons.** `InFliteNotices` says which a notification has, from its `url` and `tag` (`NoticeKind`), so Apple isn’t told what it’s about. What changes something needs the phone unlocked.
 
 | What it’s about | Its buttons | How |
 | --- | --- | --- |
 | A to-do that’s due | Done, In an hour, Tomorrow | With the pass, as a widget’s tick; “In an hour” is this phone’s own, and all there is without a pass. It isn’t said again if it’s been done by then, as far as the app knew when it was last open. If it didn’t go, the notification comes back and says so |
+| When to leave | Directions, In 5 minutes | Directions opens Maps, when the note says where (`place`); without that the button’s See it, which opens the plan. In 5 minutes is this phone’s own |
 | A chat | Reply, Mark as read | Only the page has the keys to chat. So Reply opens the chat with the cursor in its box (`?write=1`), and nothing’s ever sent from the notification. Read waits for the page (`acts.take`) |
 | Someone who asks to chat | Yes, Not now | The page’s, signed in as it is. Yes opens the app |
 | A weather warning | See it | Opens it |
@@ -590,7 +627,7 @@ enum Settings {
 }
 
 // Kit/Vault.swift
-enum VaultName: String, CaseIterable { case pass, health, notices }
+enum VaultName: String, CaseIterable { case pass, health, notices, show }
 protocol Vault {
   func read(_ name: VaultName) -> Data?
   @discardableResult func write(_ name: VaultName, _ data: Data) -> Bool

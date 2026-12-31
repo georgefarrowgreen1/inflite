@@ -15,6 +15,7 @@ import type { AnswerOf, ChatMe, SendBody } from '@inflite/contract';
 import { LockError, mineOf, type Mine as Pair } from '@inflite/crypto';
 import { call, CallFailed, check as signedInStill, kept, load, lock, me, online, onFlush, onLive, onMissed, refresh, seen, state, writing } from '../data.ts';
 import { faceOf } from '../parts/faces.ts';
+import { inApp } from '../parts/in-app.ts';
 import { home, homeIs } from './home.ts';
 import { chatHere, type Here } from './here.ts';
 import { clears, tellWorker, type Clears } from './notice.ts';
@@ -123,7 +124,7 @@ async function start(): Promise<void> {
     let was = key; waits.push(session.keyState.subscribe((k) => { if (!still() || k === was || !k) return; was = k; queueMicrotask(() => { if (still()) void start(); }); }));
     if (key !== 'open') return settle(key === 'none' ? 'unset' : 'locked');
     let is = session.keyIs.peek(), keys = pairs(session, false); await keys; const renew = async () => { const next = await pairs(session, true); keys = Promise.resolve(next); }; const db = await chatsHere.open(account); if (!still()) return;
-    const n = clears(db, seen); waits.push(() => { n.stop(); if (told === n) told = null; }); await n.ready; if (!still()) return; told = n;
+    const n = clears(db, seen, tellWorker, inApp() ? (chats, at) => { void load.quietly(() => import('../native.ts')).then((x) => x.chatsRead(chats, at)).catch(() => {}); } : undefined); waits.push(() => { n.stop(); if (told === n) told = null; }); await n.ready; if (!still()) return; told = n;
     const h = chatHere({
       db, account, call, lock, me: () => keys, renew, homeIs, live: onLive, missed: onMissed, online, seen, face: faceOf, ended: () => { void signedInStill().catch(() => {}); },
       sparing, ...(where === 'gen1' ? { reads: true } : {}),

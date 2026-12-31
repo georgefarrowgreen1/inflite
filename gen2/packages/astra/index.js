@@ -71,7 +71,7 @@ export async function openAstra(host, { route, area, quick = false, event, watch
     mine: host.mine, planned: host.planned, history, activities: history.filter((r) => r.sport === 'ride' && !r.indoor), loadActivity: (a) => soon(() => host.loadRide(a.id)),
     routes, loadRoute: async (id) => { const w = await soon(() => host.loadRoute(id)); return { title: w.title, coords: coordsOf(w), gravel: w.by === 'gravel' || w.by === 'mtb' }; },
     astraRoute: route && { route: route.id, dir: route.dir }, area, quickRide: quick, onboarding: !!host.first, event: known ? { ...event, start: Date.parse(event.starts) } : undefined, watch, join, against, tour,
-    bluetooth: host.bluetooth, ...(host.mac && { mac: true, bluetooth: host.mac.bluetooth, fan: host.mac.fan && ((n) => host.mac.fan(n)), connected: host.mac.connected }),
+    heat: host.heat && (() => host.heat()), drew: host.drew && ((size) => host.drew(size)), bluetooth: host.bluetooth, ...(host.mac && { mac: true, bluetooth: host.mac.bluetooth, fan: host.mac.fan && ((n) => host.mac.fan(n)), connected: host.mac.connected }),
     save: (a) => host.save(a, fit(a)), download: async (a) => { await (host.download ?? download)(a.raw.name, fit(a)); }, toast: host.toast, open: host.open, done: () => { shut = true; if (open) { open = false; host.done(); } },
   };
   // (a ride that's just been left lets go of its lock a moment later, as does a page that's been reloaded)

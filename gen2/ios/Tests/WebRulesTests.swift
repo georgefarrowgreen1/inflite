@@ -105,4 +105,93 @@ final class WebRulesTests: XCTestCase {
     XCTAssertTrue(long.hasSuffix(".pdf"))
     XCTAssertLessThanOrEqual(long.utf8.count, 200)
   }
+
+  func testARefusedLinkIsSaidOnlyToWhoeverPressedIt() {
+    func tells(_ url: String, _ frame: WebRules.Frame = .main, tapped: Bool = false, since: TimeInterval = 0.2) -> Bool { WebRules.tells(URL(string: url), frame: frame, tapped: tapped, since: since) }
+    XCTAssertTrue(tells("otherapp://open"))
+    XCTAssertTrue(tells("otherapp://open", .newWindow))
+    XCTAssertTrue(tells("ftp://news.example/", tapped: true, since: 900), "pressed on the web page itself")
+    XCTAssertFalse(tells("otherapp://open", since: 1), "the page did it by itself")
+    XCTAssertFalse(tells("otherapp://open", since: -5), "the clock’s been put back")
+    XCTAssertFalse(tells("otherapp://open", .inside, tapped: true))
+    for url in ["about:blank", "blob:https://inflite.ai/1", "data:text/html,hello", "javascript:void(0)", "news"] { XCTAssertFalse(tells(url, tapped: true), url) }
+    XCTAssertFalse(WebRules.tells(nil, frame: .main, tapped: true, since: 0))
+  }
+
+  // MARK: - What the page didn’t hear
+
+  private let then = Date(timeIntervalSinceReferenceDate: 1000)
+  private func pressed(_ id: String, at path: String = "/", careful: Bool = false, after: TimeInterval = 0) -> Untold.One {
+    Untold.One(what: .press(at: path, id: id, value: nil), careful: careful, at: then.addingTimeInterval(after))
+  }
+  private func ids(_ all: [Untold.One]) -> [String] { all.compactMap { $0.what.words["id"] as? String ?? $0.what.words["url"] as? String ?? $0.what.words["t"] as? String } }
+
+  func testWhatIsPressedBeforeThePageIsThereIsToldInOrder() {
+    var untold = Untold()
+    for id in ["a", "b", "c"] { untold.wait(pressed(id)) }
+    let (tell, isLate) = untold.taken(now: then.addingTimeInterval(300))
+    XCTAssertEqual(ids(tell), ["a", "b", "c"], "the page was only slow, and it’s all still wanted")
+    XCTAssertFalse(isLate)
+    XCTAssertTrue(untold.isEmpty, "it’s only told once")
+    for i in 0..<80 { untold.wait(pressed("\(i)")) }
+    XCTAssertEqual(untold.all.count, Untold.most)
+    XCTAssertEqual(ids(untold.all).last, "79")
+  }
+
+  func testWhatWasBeingToldAsItEndedComesFirst() {
+    var untold = Untold()
+    // (two told as it went, and two pressed after it had, in whichever order that’s found out)
+    untold.wait(pressed("c"))
+    untold.back(pressed("a"))
+    untold.wait(pressed("d"))
+    untold.back(pressed("b"))
+    XCTAssertEqual(ids(untold.taken(now: then).tell), ["a", "b", "c", "d"])
+  }
+
+  func testOneFromTooLongAgoIsSaidAndNotDone() {
+    var untold = Untold()
+    untold.back(pressed("old"))
+    untold.back(pressed("new", after: 50))
+    let (tell, isLate) = untold.taken(now: then.addingTimeInterval(61))
+    XCTAssertEqual(ids(tell), ["new"])
+    XCTAssertTrue(isLate)
+  }
+
+  func testWhatIsNeverDoneByItselfLater() {
+    func end(_ one: Untold.One, after: TimeInterval = 1) -> Untold.End { Untold.end(of: one, now: then.addingTimeInterval(after)) }
+    XCTAssertEqual(end(pressed("tick:t1")), .again)
+    XCTAssertEqual(end(pressed("tick:t1"), after: 60), .say, "too long ago")
+    XCTAssertEqual(end(pressed("remove", careful: true)), .say, "they were asked first")
+    XCTAssertEqual(end(pressed("press:Add it", at: "/~over")), .say, "the sheet it was on has gone")
+    XCTAssertEqual(end(pressed("close", at: "/~over")), .drop, "and so there’s nothing to shut")
+    XCTAssertEqual(end(pressed("said:undo")), .say)
+    XCTAssertEqual(end(Untold.One(what: .go("/week"), at: then)), .again)
+    XCTAssertEqual(end(Untold.One(what: .back(to: "/"), at: then)), .again)
+    XCTAssertEqual(end(Untold.One(what: .back(to: nil), at: then), after: 90), .say)
+    XCTAssertEqual(end(Untold.One(what: .asked(text: "Am I free?", on: "/"), at: then)), .again)
+    XCTAssertEqual(end(Untold.One(what: .heat(level: 2, low: false), at: then)), .drop)
+    XCTAssertEqual(end(Untold.One(what: .shares, at: then)), .drop)
+  }
+
+  func testWhatThePageEndedOnTwiceIsntToldAThirdTime() {
+    for what in [FromApp.go("/week"), .back(to: "/"), .asked(text: "Am I free?", on: "/"), .press(at: "/", id: "tick:t1", value: nil)] {
+      let one = Untold.One(what: what, at: then)
+      XCTAssertEqual(Untold.end(of: one, now: then.addingTimeInterval(1)), .again)
+      var untold = Untold()
+      untold.back(one)
+      let again = untold.taken(now: then.addingTimeInterval(2)).tell
+      XCTAssertEqual(again.count, 1)
+      for one in again + [one.again] { XCTAssertEqual(Untold.end(of: one, now: then.addingTimeInterval(3)), .say, "it may be what ends it") }
+    }
+    XCTAssertEqual(Untold.end(of: Untold.One(what: .shares, at: then).again, now: then), .drop)
+  }
+
+  func testALinkTakesThePlaceOfWhereTheyWereGoing() {
+    var untold = Untold()
+    untold.wait(Untold.One(what: .go("/week"), at: then))
+    untold.wait(pressed("tick:t1"))
+    XCTAssertTrue(untold.drop { if case .go = $0 { return true } else { return false } })
+    XCTAssertFalse(untold.drop { if case .go = $0 { return true } else { return false } })
+    XCTAssertEqual(ids(untold.all), ["tick:t1"])
+  }
 }

@@ -12,7 +12,7 @@ type Alert = AnswerOf<'day.alerts'>['alerts'][number];
 const AHEAD = 7 * DAY, EARLIEST = 28 * DAY;
 export const alertViews: Pick<Handlers<'core', Env>, 'day.alerts'> = {
   async 'day.alerts'(c) {
-    const from = Date.parse(c.query.from), to = Date.parse(c.query.to), last = to + AHEAD, zone = zoneOr(c.actor.zone), db = c.env.DB, spaces = await visible(db, c.actor), all: Alert[] = [], add = (id: string, at: number, title: string, body: string, item: string) => { if (at >= from && at <= last) all.push({ id, at: iso(at), title: clip(title, 200), ...(body ? { body: clip(body, 400) } : {}), url: `/item/${item}` }); };
+    const from = Date.parse(c.query.from), to = Date.parse(c.query.to), last = to + AHEAD, zone = zoneOr(c.actor.zone), db = c.env.DB, spaces = await visible(db, c.actor), all: Alert[] = [], add = (id: string, at: number, title: string, body: string, item: string, place?: string) => { if (at >= from && at <= last) all.push({ id, at: iso(at), title: clip(title, 200), ...(body ? { body: clip(body, 400) } : {}), url: `/item/${item}`, ...(place ? { place: clip(place, 200) } : {}) }); };
     const w = windowOf(zone, dayAt(zone, from - DAY), addDays(dayAt(zone, last + EARLIEST), 1));
     const [events, tasks] = await Promise.all([
       among(db, spaces, "type = 'event' AND (json_extract(data, '$.alerts[0]') IS NOT NULL OR json_extract(data, '$.leave') IS NOT NULL) AND (repeats = 1 OR (starts >= ?1 AND starts < ?2) OR (all_day >= ?3 AND all_day < ?4))", w.from, w.to, w.fromDay, w.toDay),
@@ -23,7 +23,7 @@ export const alertViews: Pick<Handlers<'core', Env>, 'day.alerts'> = {
         // (a whole day has no time to be ten minutes before: it counts back from nine that morning)
         const starts = o.starts ?? instantOn(zone, o.allDay!, '09:00'), when = (at: number) => { const day = dayName(dayAt(zone, starts), dayAt(zone, at)), time = o.starts === undefined ? '' : ` at ${timeAt(zone, starts)}`; return cap(`${day}${time}`); };
         for (const m of new Set(d.alerts ?? [])) add(`${i.id}:${m}`, starts - m * MIN, i.title, [when(starts - m * MIN), d.location].filter(Boolean).join(', '), i.id);
-        if (d.leave && r.starts !== null && o.starts !== undefined) { const before = r.starts - Date.parse(d.leave); if (before > 0 && before < 12 * HOUR) add(`${i.id}:leave`, o.starts - before, `Time to set off for ${i.title}`, `It starts at ${timeAt(zone, o.starts)}${d.location ? `, ${d.location}` : ''}.`, i.id); }
+        if (d.leave && r.starts !== null && o.starts !== undefined) { const before = r.starts - Date.parse(d.leave); if (before > 0 && before < 12 * HOUR) add(`${i.id}:leave`, o.starts - before, `Time to set off for ${i.title}`, `It starts at ${timeAt(zone, o.starts)}${d.location ? `, ${d.location}` : ''}.`, i.id, d.location?.trim()); }
       }
     }
     for (const r of tasks) { const i = toItem(r, c.actor); if (i.type !== 'task') continue; const at = i.data.alert ?? i.data.due!; add(`${i.id}:due`, Date.parse(at), i.title, i.data.alert && i.data.due && i.data.due !== i.data.alert ? `Due ${i.data.due.length > 10 ? `${dayName(dayAt(zone, Date.parse(i.data.due)), dayAt(zone, Date.parse(at)))} at ${timeAt(zone, Date.parse(i.data.due))}` : dayName(i.data.due, dayAt(zone, Date.parse(at)))}` : 'Due now', i.id); }

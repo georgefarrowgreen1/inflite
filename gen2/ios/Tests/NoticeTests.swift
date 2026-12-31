@@ -21,6 +21,14 @@ final class NoticeTests: XCTestCase {
       Notice(title: "Dentist", body: "At 14:00. Leave at 13:35.", url: "/item/itm_1", tag: "itm_1"))
   }
 
+  /// Where it is comes with when to leave, and which chat with what was said there. One that’s not as expected is only left out.
+  func testWhatAnOlderInFliteDoesntSay() throws {
+    func read(_ text: String) throws -> Notice { try JSONDecoder().decode(Notice.self, from: Data(text.utf8)) }
+    XCTAssertEqual(try read(#"{"title":"Time to set off for Dentist","body":"It starts at 14:00, Leeds.","url":"/item/itm_1","tag":"itm_1:leave","place":"Leeds"}"#).place, "Leeds")
+    XCTAssertEqual(try read(#"{"title":"Priya","body":"Sent you a message","url":"/people/chat/cht_1","tag":"cht_1","chat":"cht_1"}"#).chat, "cht_1")
+    XCTAssertEqual(try read(#"{"title":"Dentist","place":{"name":"Leeds"}}"#), Notice(title: "Dentist", body: nil, url: nil, tag: nil))
+  }
+
   func testWhatIsntANoticeIsRefused() {
     XCTAssertThrowsError(try OpenNotice.open(OpenNotice.bytes(example)!, keys: keys), "words that aren’t a notification")
   }

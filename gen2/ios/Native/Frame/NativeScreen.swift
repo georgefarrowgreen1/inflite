@@ -11,7 +11,7 @@ struct NativeScreen: View {
   /// The app’s own pages have been shown since anyone signed in, so they’re kept ready.
   @State private var began = false
   /// Somebody’s signed in on this phone, as far as it knows before the page says.
-  @State private var isKnown = Keychain().pass != nil
+  @State private var isKnown = KeptPages.account != nil
   @State private var isSlow = false
   /// The web page is there and hasn’t said a word in all this time, so what’s kept of Today can’t be used: its own can.
   @State private var isMute = false

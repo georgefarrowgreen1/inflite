@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// What the app holds that nobody else may read.
-enum VaultName: String, CaseIterable { case pass, health, notices }
+enum VaultName: String, CaseIterable { case pass, health, notices, show }
 
 protocol Vault {
   func read(_ name: VaultName) -> Data?

@@ -1,12 +1,13 @@
 // Photos, films, recordings and files. Each is sealed under a key of its own, here, before it goes anywhere, and what this device keeps of one is what
 // InFlite has of it: letters nobody can read without the message it came in. They're opened as they're looked at, and the least recently looked at go when
 // there's too much. A photo is always drawn again before it's sent (or copied, if it moves: gif.ts), so that nothing's in it but the picture: not where it was
-// taken, nor on whose phone.
+// taken, nor on whose phone. A film loses the same, and is otherwise as it was: film.ts.
 import { effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { Said } from '@inflite/contract';
 import { LockError, openFile, openGen1File, sealFile } from '@inflite/crypto';
 import type { Put, Sent } from './index.ts';
+import { bareFilm } from './film.ts';
 import { bareGif, isGif } from './gif.ts';
 import { MOST_FILES, newChatId, type ChatDb, type FileHere, type OutFile, type Write } from './store.ts';
 
@@ -71,6 +72,7 @@ export function media(d: MediaDeps): Media {
   async function other(p: Put): Promise<{ bytes: Uint8Array; sent: Omit<Sent, 'id' | 'k'> }> {
     if (p.file.size > MOST) throw cannot(TOO_BIG); if (!p.file.size) throw cannot(`${p.name ? `“${p.name}”` : 'That file'} is empty.`); let bytes: Uint8Array;
     try { bytes = await bytesOf(p.file); } catch { throw cannot(`${p.name ? `“${p.name}”` : 'That file'} can’t be read any more. Choose it again.`); }
+    if (p.kind === 'video' && !bareFilm(bytes)) throw cannot('That video may say where it was taken, and InFlite can’t take that out. Send it as a file, or save it as an MP4.');
     const seen = p.kind === 'video' ? await film(p.file) : {}; if (p.once) delete seen.tiny;
     return { bytes, sent: some({ kind: p.kind, name: p.kind === 'voice' ? undefined : p.name?.slice(0, 180) || undefined, mime: p.file.type.split(';')[0]!.trim().toLowerCase() || 'application/octet-stream', size: bytes.length, ...seen, ...(p.secs === undefined ? {} : { secs: p.secs }), peaks: p.peaks, once: p.once ? true : undefined, alt: p.alt?.trim() || undefined }) };
   }

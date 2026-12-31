@@ -1,5 +1,6 @@
 #!/bin/bash
 # On GitHub's Mac, after building: the tests, then a picture of every page in Fixtures/papers (Native/NATIVE.md, section 4).
+# look.sh ease: only whether each can be read, pressed and heard (Touches/EaseTests.swift), which is long and has a Mac to itself.
 set -uo pipefail
 made="$RUNNER_TEMP/made"; out="$RUNNER_TEMP/pictures"; mkdir -p "$out/valley"
 phone=$(xcrun simctl list devices available --json | python3 -c '
@@ -13,21 +14,33 @@ for k in sorted(at, key=lambda k:(at[k],-len(k)), reverse=True):
 [ -n "$phone" ] || { echo "::error::There’s no iPhone with iOS 26 or 27 on this Mac."; xcrun simctl list devices available | head -30; exit 1; }
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
 bad=0
-tests() { # NAME WHICH
+tests() { # NAME WHICH [ALL BUT]
   TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" \
-    -derivedDataPath "$made" -only-testing:"$2" CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
+    -derivedDataPath "$made" -only-testing:"$2" ${3:+-skip-testing:"$3"} CODE_SIGNING_ALLOWED=NO > "$out/$1.log" 2>&1; local was=$?
   grep -E "Test Case .*(passed|failed)|Executed .* tests" "$out/$1.log" | sort -u | cut -c1-200 | tail -40; [ $was = 0 ] || grep -E "error:|failed" "$out/$1.log" | sort -u | cut -c1-400 | head -40; return $was
 }
+# (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
+presser() {
+  local its="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
+  codesign --force --deep --sign - "$its" 2>&1 | tail -1; xcrun simctl install "$phone" "$its" || echo "what presses the app wouldn't go on"
+}
+pressed() { tests "$@" || { grep -q "Failed to install or launch" "$out/$1.log" && { sleep 20; tests "$@"; }; }; }
+if [ "${1:-}" = ease ]; then
+  presser
+  pressed ease-list InFliteTouches/EaseTests/testWhatsKnownIsKnownWhereItsSaid && pressed ease-list InFliteTouches/EaseTests/testTheListIsRight || bad=1
+  pressed ease InFliteTouches/EaseTests/testEveryPage || bad=1
+  xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
+  pressed ease-large InFliteTouches/EaseTests/testInTheLargestWords || bad=1
+  for f in ordinary large; do cat "$out/valley/ease-$f.txt" 2> /dev/null || { echo "::error::Nothing was said of the $f ones."; bad=1; }; done
+  exit $bad
+fi
 # (a branch with `quick` in its name: what's worked out, and the pages in Send/new.txt only, light and dark. For a first look at new ones; a release has all of it)
 quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 # (one with `touch` in it: only what presses the app)
 [[ "${GITHUB_REF_NAME:-}" == *strain* ]] || {
 [[ "${GITHUB_REF_NAME:-}" == *touch* ]] || tests tests InFliteTests || bad=1
 [ -n "$quick" ] || {
-# (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
-presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
-codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
-tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
+presser; pressed touches InFliteTouches InFliteTouches/EaseTests || bad=1
 }
 }
 small() { sips -s format jpeg -s formatOptions 60 --resampleWidth "$3" "$1" --out "$RUNNER_TEMP/small.jpg" > /dev/null 2>&1 && base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n' | fold -w 4000 | sed "s/^/PIC $2 /"; echo; }

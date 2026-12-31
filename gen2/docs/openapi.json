@@ -52757,6 +52757,142 @@
     ]
    }
   },
+  "/v2/push/glance": {
+   "put": {
+    "operationId": "push.glance",
+    "summary": "Tell the InFlite app’s widgets on this iPhone when the day has changed: only for the app itself, with its own token",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64,200}$"
+         },
+         "sandbox": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "token"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     }
+    ],
+    "x-limit": 20
+   },
+   "delete": {
+    "operationId": "push.glance.off",
+    "summary": "Stop telling them",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64,200}$"
+         },
+         "sandbox": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "token"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     }
+    ],
+    "x-limit": 20
+   }
+  },
   "/v2/push/test": {
    "post": {
     "operationId": "push.test",

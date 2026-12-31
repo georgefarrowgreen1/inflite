@@ -60,7 +60,8 @@ struct OwnPages: View {
     self.native = native
     self.shows = shows
     let path = native.path
-    _trail = State(initialValue: Trail(path))
+    // (opened where they were as they left, back goes where it did)
+    _trail = State(initialValue: Trail(native.came, now: path))
     _layers = State(initialValue: [Layer(id: path)])
     _front = State(initialValue: path)
   }
@@ -131,6 +132,7 @@ struct OwnPages: View {
       .background { HourEar(hears: lights) }
       .background { if shows { keys } }
       .onChange(of: native.path) { (_: String, now: String) in follow(now) }
+      .onAppear { native.been = trail.paths }
       .onChange(of: paper?.scene, initial: true) { (_: Scene?, now: Scene?) in if let now { heldScene = now } }
   }
 
@@ -310,6 +312,7 @@ struct OwnPages: View {
   private func follow(_ path: String) {
     let beside = side(path)
     var move = trail.go(to: path)
+    native.been = trail.paths
     guard NativePaths.has(path), path != front, held == nil else { return }
     if let was = Trail.near(front), let now = Trail.near(path), was != now { move = now > was ? .deeper : .back } else if move == .across, stage.from != nil, !Trail.isPlace(path) { move = .deeper }
     if !shows { settle(path) } else if let beside, !still { pass(path, beside) } else { come(path, still ? .across : move) }

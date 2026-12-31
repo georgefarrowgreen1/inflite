@@ -65,11 +65,21 @@ import UIKit
   @ObservationIgnored private var heading: [String] = []
   @ObservationIgnored private var headed = 0
   /// What was pressed before the page was there to hear it. It’s told as soon as it is.
-  @ObservationIgnored private var early: [FromApp] = []
+  @ObservationIgnored private var early = Untold()
+  /// How many times the page has gone, and so whether it’s still the one that was told something.
+  @ObservationIgnored private var pages = 0
   /// Which question it was that waited last.
   @ObservationIgnored private var waited = 0
   /// When what’s on Today was said.
   @ObservationIgnored private var todayAt: Date?
+  /// Until when each of the other pages that were kept is true, for as long as the web page hasn’t said what’s on it.
+  @ObservationIgnored private var keptTill: [String: Date] = [:]
+  /// Where they’d been when they left, the last of them where they were, and when that was: OwnPages takes its way back from it.
+  @ObservationIgnored private(set) var came: [String] = []
+  @ObservationIgnored private var cameAt = Date.distantPast
+  /// The way to where they are, as OwnPages has it.
+  @ObservationIgnored var been: [String] = []
+  var way: [String] { been.last == path ? been : [path] }
 
   private static let kept = "native.off"
 
@@ -103,13 +113,14 @@ import UIKit
     let isFirst = !hasSpoken
     if isFirst {
       hasSpoken = true
+      came = []
       Nimble.shared.ready()
     }
     web = path
     if isFirst, !early.isEmpty {
-      let waiting = early
-      early = []
-      for one in waiting { Web.shared.tell(one) }
+      let (waiting, isLate) = early.taken()
+      for one in waiting { send(one) }
+      if isLate { saysLost() }
       if !heading.isEmpty, heading.last != path { return waits() }
     }
     if let its = heading.firstIndex(of: path) {
@@ -139,19 +150,43 @@ import UIKit
       if self.path != self.web { self.path = self.web }
     }
   }
-  private func tell(_ what: FromApp) {
-    if hasSpoken { return Web.shared.tell(what) }
-    // (typing says the whole of it each time, and mustn’t push out what was pressed before it)
-    if early.count >= 60 { early.removeFirst() }
-    early.append(what)
+  /// `careful`: it can’t be undone, or they were asked first.
+  private func tell(_ what: FromApp, careful: Bool = false) {
+    let one = Untold.One(what: what, careful: careful)
+    if hasSpoken { send(one) } else { early.wait(one) }
   }
+  private func send(_ one: Untold.One) {
+    let page = pages, by = whose
+    Web.shared.tell(one.what) { [weak self] in self?.missed(one, by: by, page: page) }
+  }
+  /// The page ended just as it was being told this. What it can safely be told later is first in line for the next one, and they’re told of the rest.
+  private func missed(_ one: Untold.One, by: String?, page: Int) {
+    guard by == whose else { return }
+    switch Untold.end(of: one) {
+    case .drop: break
+    case .say: saysLost()
+    case .again:
+      // (there’s another by now, and it’s spoken already)
+      if hasSpoken, page != pages { return send(one.again) }
+      early.back(one)
+      switch one.what {
+      case .asked: waitsForAsked()
+      // (what shows is where it’s going. Nothing’s late until the next page has been told: `at`)
+      case .go, .back: headed += 1
+      default: break
+      }
+    }
+  }
+  private func saysLost() { said = Said(text: "That didn’t reach InFlite. Do it again.") }
   /// They held the orb and said this, on the page at `path`. Before the page is there it waits as what’s pressed does, but not for long: nobody wants
   /// an answer to something they said a while ago and have stopped waiting for.
   func asked(_ text: String, on path: String) {
     sendWritten()
     dropAsked()
     tell(.asked(text: text, on: path))
-    guard !hasSpoken else { return }
+    if !hasSpoken { waitsForAsked() }
+  }
+  private func waitsForAsked() {
     waited += 1
     let mine = waited
     Task { @MainActor [weak self] in
@@ -161,9 +196,7 @@ import UIKit
     }
   }
   @discardableResult private func dropAsked() -> Bool {
-    let had = early.count
-    early.removeAll { if case .asked = $0 { return true } else { return false } }
-    return early.count < had
+    early.drop { if case .asked = $0 { return true } else { return false } }
   }
   /// The app’s just been opened, and this is how Today was left.
   func open(on paper: Paper, whose account: String, said: Date) {
@@ -172,8 +205,29 @@ import UIKit
     put(paper, at: paper.at)
     todayAt = said
   }
-  /// Come back to, before the page has spoken: a Today that’s gone out of date goes, and the page’s own is waited for.
+  /// One of the others that were kept, read a moment after it. The page may have been quicker.
+  func open(also paper: Paper, till: Date, whose account: String) {
+    let isSaid = papers[paper.at] != nil || without.contains(paper.at)
+    guard isOn, KeptPage.opens(account, whose: whose, hasSpoken: hasSpoken, isSaid: isSaid) else { return }
+    if whose == nil { whose = account }
+    put(paper, at: paper.at)
+    keptTill[paper.at] = till
+  }
+  /// They were here a few minutes ago, and somewhere else than Today.
+  func open(at place: KeptPlace) {
+    guard isOn, !hasSpoken, whose == nil || whose == place.account, let now = place.paths.last else { return }
+    if whose == nil { whose = place.account }
+    came = place.paths
+    been = came
+    cameAt = place.at
+    path = now
+  }
+  /// iOS may have started the app long before they came to it, and by then where they were is too long ago.
+  func isLongGone(now: Date = Date()) -> Bool { !hasSpoken && came.last == path && !KeptPlace.isSoon(cameAt, now: now) }
+
+  /// Come back to, before the page has spoken: a Today that’s gone out of date goes, and the page’s own is waited for. So does any other page that was kept.
   func freshen(now: Date = Date()) {
+    for (path, till) in keptTill where till <= now { put(nil, at: path) }
     guard !hasSpoken, let todayAt, papers["/"] != nil, !KeptPage.isFresh(todayAt, now: now) else { return }
     put(nil, at: "/")
   }
@@ -181,7 +235,7 @@ import UIKit
   func leads(to path: String) {
     guard !hasSpoken else { return }
     // (it’s the last thing they asked for, so wherever they were going before it doesn’t matter now)
-    early.removeAll {
+    early.drop {
       switch $0 {
       case .go, .back: return true
       default: return false
@@ -225,6 +279,7 @@ import UIKit
   }
   private func put(_ paper: Paper?, at path: String) {
     if path == "/" { todayAt = paper == nil ? nil : Date() }
+    keptTill[path] = nil
     let its = box(path)
     if its.paper != paper { its.paper = paper }
     let none = !boxes.values.contains { $0.paper != nil }
@@ -299,6 +354,8 @@ import UIKit
 
   func use(_ on: Bool) {
     UserDefaults.standard.set(!on, forKey: Self.kept)
+    came = []
+    been = []
     isOn = on
   }
   /// The web page was loaded again. What was drawn stays until it says otherwise.
@@ -309,6 +366,7 @@ import UIKit
     if wayIn != nil { wayIn = nil }
     if over != nil { over = nil }
     hasSpoken = false
+    pages += 1
   }
   /// Someone else, or nobody: nothing of theirs stays.
   func forget(whose now: String? = nil) {
@@ -317,13 +375,15 @@ import UIKit
     for its in pics.values { its.image = nil }
     pics = [:]
     packed = []
-    early = []
+    early = Untold()
+    came = []
+    been = []
     unsent = nil
     // (pictures of what they pressed, for a page to open out of)
     Stage.shared.from = nil
     Stage.shared.spots = [:]
     Drafts.shared.clear()
-    KeptToday.forget()
+    KeptPages.match(now)
     said = nil
     over = nil
     heading = []
@@ -335,11 +395,12 @@ import UIKit
   /// Anything pressed on a page. One that goes somewhere goes there; anything else is the web page’s to do.
   func press(_ act: Act, value: String? = nil) {
     // (what’s in a sheet is the web page’s to follow, as it shuts the sheet as well)
-    if over == nil, let href = act.href { open(href) } else { press(act.id, value: value) }
+    if over == nil, let href = act.href { open(href) } else { press(act.id, value: value, careful: Self.isCareful(act)) }
   }
+  private static func isCareful(_ act: Act) -> Bool { act.sure != nil || act.kind == .danger }
   /// Pressed on the way in, which isn’t at the path the page is.
   func enter(_ act: Act) {
-    if let href = act.href { open(href) } else { tell(.press(at: NativePaths.wayIn, id: act.id, value: nil)) }
+    if let href = act.href { open(href) } else { tell(.press(at: NativePaths.wayIn, id: act.id, value: nil), careful: Self.isCareful(act)) }
   }
   /// What’s been written and not said yet, which goes before anything else does, or the app’s left.
   @ObservationIgnored var unsent: (@MainActor () -> Void)?
@@ -348,9 +409,9 @@ import UIKit
     unsent = nil
     first()
   }
-  func press(_ id: String, value: String? = nil) {
+  func press(_ id: String, value: String? = nil, careful: Bool = false) {
     sendWritten()
-    tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value))
+    tell(.press(at: over == nil ? path : NativePaths.over, id: id, value: value), careful: careful)
   }
   /// Pulled away. The web page shuts it too, or opens it again if it can’t be shut.
   func shut() {
@@ -363,6 +424,7 @@ import UIKit
     sendWritten()
     // (its own page is shown at once, as it was if they’ve been there before; the web page follows)
     let to = String(href.prefix { $0 != "?" && $0 != "#" })
+    if let till = keptTill[to], till <= Date() { put(nil, at: to) }
     if isOn, whose != nil || Gallery.paper != nil, NativePaths.has(to), !without.contains(to), to == href || papers[to] == nil, to != path { head(to) }
     tell(.go(href))
   }

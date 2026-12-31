@@ -84,7 +84,7 @@ run('photos, a film and a file: sent, opened large, gone through by key, and kep
   await first.click(); await button(big, 'Forward').click(); await sheet(t).getByRole('heading', { name: 'Send it to' }).waitFor(); assert.match(await t.evaluate(() => heard.at(-1)!), /^forward msg_/);
 });
 run('a large film InFlite hasn’t got any more says so, before it’s opened', async (w, on) => {
-  const [m, t, id] = await two(w, on); await t.cut(true); await m.evaluate(async (id) => desk.chat.say(id, { t: 'The long one', files: [{ id: 'l', file: new File([new Uint8Array(4.2e6)], 'Long.webm', { type: 'video/webm' }), kind: 'video', secs: 90 }] }), id); await is(async () => (await w.DB.prepare('SELECT id FROM files WHERE msg IS NOT NULL').all()).results.length, 1);
+  const [m, t, id] = await two(w, on); await t.cut(true); await m.evaluate(async (id) => desk.chat.say(id, { t: 'The long one', files: [{ id: 'l', file: new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x42, 0x82, 0x84]), 'webm', new Uint8Array(4.2e6)], 'Long.webm', { type: 'video/webm' }), kind: 'video', secs: 90 }] }), id); await is(async () => (await w.DB.prepare('SELECT id FROM files WHERE msg IS NOT NULL').all()).results.length, 1);
   await w.DB.prepare('UPDATE files SET gone = ?1').bind(new Date().toISOString()).run(); await t.cut(false); await t.locator('.i-talk-msg', { hasText: 'The long one' }).getByText('InFlite hasn’t got this any more').first().waitFor();
 });
 run('a film opened before it’s known what else the chat has is shown as a film', async (w, on) => {

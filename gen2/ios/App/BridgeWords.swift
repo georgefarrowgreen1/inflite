@@ -35,6 +35,9 @@ enum PageAsk: Equatable {
   case modelStop(id: String)
   case noticesAsk
   case noticesOff
+  /// chats read on another of their devices, and when that was known; and what this phone’s notices say of who they’re from
+  case noticesRead(chats: [String], at: Date)
+  case noticesShow(NoticeShow)
   case sharesTake
   case sharesDone([UUID])
   case connectOpen(url: URL, back: String)
@@ -58,12 +61,14 @@ enum PageAsk: Equatable {
   /// `clear`: the page there is see-through. `stays`: back from it is still that page, as from one person to all of them.
   case nativeAt(String, clear: Bool, stays: Bool)
   case nativePaper(Paper)
+  /// One to open on the next time the app’s opened, and only until then: KeptPages
+  case nativeKeep(Paper, till: Date)
   case nativeNone(String)
   case nativePic(key: String, jpeg: Data)
   case nativeSaid(String, Act?)
   case nativeUse(Bool)
-  /// How fast it is here, in a line; and all of it copied, for them to send
-  case pace(copy: Bool)
+  /// How fast it is here, in a line; and all of it copied, for them to send, with what only the page knows
+  case pace(copy: Bool, more: String?)
   case makePick(MakePick)
   /// Ask’s mind (Mind.swift): one use of Apple’s model with the page’s own look-ups, what one of them found, and stopping it
   case mindRun(MindRun)
@@ -82,13 +87,16 @@ enum PageAsk: Equatable {
   case widgetsKeep(account: String, TrainingGiven?)
   /// what the iPhone’s own search can find, in place of what it had
   case findsKeep(account: String, [FindGiven])
+  /// the next week’s sessions for Apple’s own Workout app on their Watch, in place of what it had; and none any more
+  case watchKeep(account: String, [WatchGiven])
+  case watchOff
   case actsTake
   case actsDone([UUID])
 
   static let most = 64 * 1024
-  /// A ride may bring the line of a long route with it.
+  /// A ride may bring the line of a long route with it, and a page or a week’s sessions can be long.
   static let mostToStart = 256 * 1024
-  private static let big: Set<String> = ["ride.start", "native.paper", "native.pic", "finds.keep"]
+  private static let big: Set<String> = ["ride.start", "native.paper", "native.keep", "native.pic", "finds.keep", "watch.keep"]
 
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
@@ -165,7 +173,7 @@ enum PageAsk: Equatable {
         return act
       }
       return .nativeSaid(try words(m, "text", 500), act)
-    case "pace": return .pace(copy: m["copy"] == nil ? false : try yes(m, "copy"))
+    case "pace": return .pace(copy: m["copy"] == nil ? false : try yes(m, "copy"), more: try m["more"].map { _ in try words(m, "more", 2000) })
     case "native.use": return .nativeUse(try yes(m, "on"))
     case "make.pick":
       let pick = MakePick(id: try text(m, "id", id), question: try words(m, "question", 500), parts: try offers(m, "parts", 30), views: try offers(m, "views", 12))
@@ -208,6 +216,29 @@ enum PageAsk: Equatable {
       return .findsKeep(account: try text(m, "account", id), finds)
     case "acts.take": return .actsTake
     case "acts.done": return .actsDone(try some(m))
+    default: return try newer(what, m)
+    }
+  }
+
+  /// (in two, as one switch over them all is slow for the compiler to make sense of)
+  private static func newer(_ what: String, _ m: [String: Any]) throws -> PageAsk {
+    switch what {
+    case "native.keep":
+      guard let given = m["paper"], let till = Date(inflite: try text(m, "till", ".{1,40}")) else { throw BridgeCode.wrong }
+      let paper = try Paper.read(given)
+      // (what’s open over a page, and the way in, are never opened on)
+      guard NativePaths.has(paper.at) else { throw BridgeCode.wrong }
+      return .nativeKeep(paper, till: till)
+    case "notices.read":
+      guard let given = m["chats"] as? [Any], (1...500).contains(given.count), let at = Date(inflite: try text(m, "at", ".{1,40}")) else { throw BridgeCode.wrong }
+      return .noticesRead(chats: try given.map { try text(["chat": $0], "chat", id) }, at: at)
+    case "notices.show":
+      guard let show = NoticeShow(rawValue: try words(m, "show", 10)) else { throw BridgeCode.wrong }
+      return .noticesShow(show)
+    case "watch.keep":
+      guard let given = m["plans"], let plans = WatchGiven.read(given) else { throw BridgeCode.wrong }
+      return .watchKeep(account: try text(m, "account", id), plans)
+    case "watch.off": return .watchOff
     default: throw BridgeCode.unknown
     }
   }
@@ -307,6 +338,14 @@ struct HelloAnswer: Codable, Equatable {
     var mind: MindSize?
     /// They can talk to it, and what they say stays on the phone.
     var hears: Bool?
+    /// It keeps pages the page gives it (`native.keep`), to open on. Each of these four is left out, or no, in an app that doesn’t.
+    var keeps: Bool?
+    /// It takes away notices of chats read elsewhere (`notices.read`).
+    var reads: Bool?
+    /// Its notices heed what they’re to show of who they’re from (`notices.show`).
+    var shows: Bool?
+    /// It can put sessions on their Watch (`watch.keep`).
+    var watch: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String
@@ -412,6 +451,8 @@ enum FromApp {
   case tv(here: Bool, on: Bool)
   /// Something was pressed on a notification.
   case acts
+  /// How warm the phone is, from 0 to 3 as iOS has it, and whether it’s saving power: for Astra to ease off by.
+  case heat(level: Int, low: Bool)
   /// Ask’s mind wants something looked up: `args` are JSON, and `mind.found` is the answer.
   case look(id: String, call: String, name: String, args: String)
   /// All that it’s written so far.
@@ -433,6 +474,7 @@ enum FromApp {
     case .trainer(let now): return ["t": "trainer", "now": now.words]
     case .tv(let here, let on): return ["t": "tv", "here": here, "on": on]
     case .acts: return ["t": "acts"]
+    case .heat(let level, let low): return ["t": "heat", "level": level, "low": low]
     case .look(let id, let call, let name, let args): return ["t": "look", "id": id, "call": call, "name": name, "args": args]
     case .wrote(let id, let text): return ["t": "wrote", "id": id, "text": text]
     case .asked(let text, let on): return ["t": "asked", "text": text, "on": on]

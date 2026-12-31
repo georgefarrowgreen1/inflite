@@ -2907,6 +2907,22 @@ Whether a device is told of the weather though Weather is on one of the same nam
 - Sent in the body: `{ id: string, also: boolean }`
 - Answer: `{ ok: true }`
 
+### PUT /v2/push/glance
+
+Tell the InFlite app’s widgets on this iPhone when the day has changed: only for the app itself, with its own token. `push.glance`
+
+- Who: signed in, or `items:write`. At most 20 a minute
+- Sent in the body: `{ token: string, sandbox?: boolean }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/push/glance
+
+Stop telling them. `push.glance.off`
+
+- Who: signed in, or `items:write`. At most 20 a minute
+- Sent in the body: `{ token: string, sandbox?: boolean }`
+- Answer: `{ ok: true }`
+
 ### POST /v2/push/test
 
 Send one to each of your devices, to see that it comes. `push.test`

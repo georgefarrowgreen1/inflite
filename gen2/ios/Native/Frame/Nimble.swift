@@ -138,14 +138,17 @@ import UIKit
     if let at = days.firstIndex(where: { $0.day == day }) { change(&days[at]) }
   }
 
-  func says(copy: Bool) -> String {
+  /// `more`: what only the web page knows, such as how large Astra’s drawn, copied after the rest.
+  func says(copy: Bool, more: String? = nil) -> String {
     put()
     if copy {
       var its = utsname()
       uname(&its)
       let model = withUnsafeBytes(of: &its.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
       let told = PaceSums.report(days, on: "\(Settings.version) (\(Settings.build)), \(model), iOS \(UIDevice.current.systemVersion)")
-      UIPasteboard.general.string = ([told] + ValleyStage.shared.says).joined(separator: "\n")
+      var all = [told] + ValleyStage.shared.says + RideCuts.says
+      if let more { all.append(more) }
+      UIPasteboard.general.string = all.joined(separator: "\n")
     }
     return PaceSums.says(days)
   }

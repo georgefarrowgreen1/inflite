@@ -30,18 +30,37 @@ function signature(env: Env, team: string, now: number): Promise<string> {
 const MOST = 4096, GONE = ['BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregistered'];
 /** What Apple gets. `box` is what a browser would have been sent; the app's own extension opens it and puts its words in place of these. */
 const wrapped = (box?: Uint8Array) => JSON.stringify({ aps: { alert: { title: 'InFlite', body: 'Something new for you' }, sound: 'default', 'mutable-content': 1 }, ...(box ? { box: b64u(box) } : {}) });
+/** One ask of Apple, and what its answer comes to. */
+async function post(env: Env, d: Deps, app: { team: string }, to: string, how: Record<string, string>, body: string): Promise<{ sent: Sent; status: number; reason: string }> {
+  const text = await signature(env, app.team, d.now()), headers = { authorization: `bearer ${text}`, 'content-type': 'application/json', ...how };
+  let r: Response, reason = ''; try {
+    r = await reach(d, to, { method: 'POST', headers, body, redirect: 'manual' }, { check: (u) => { if (!isApple(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 }); if (r.ok) { r.body?.cancel().catch(() => {}); return { sent: 'sent', status: r.status, reason }; }
+    const said = (await r.json().catch(() => null) as { reason?: unknown } | null)?.reason; if (typeof said === 'string' && /^[A-Za-z]{1,40}$/.test(said)) reason = said;
+  } catch { return { sent: { again: 60 }, status: 0, reason }; }
+  const is = (sent: Sent) => ({ sent, status: r.status, reason });
+  if (r.status === 410 || (r.status === 400 && GONE.includes(reason))) return is('gone'); if (r.status === 429 || r.status >= 500) return is({ again: after(r, d.now(), 60) });
+  if (reason === 'ExpiredProviderToken' && signed && await signed.text.catch(() => '') === text) signed = null; return is('refused');
+}
+const refused = ({ sent, status, reason }: Awaited<ReturnType<typeof post>>): Sent => { if (sent === 'refused') broke('push:apple', { name: 'refused', status }, reason ? { reason } : {}); return sent; };
 export async function sendApple(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   const app = appOf(env); if (!app || !appleReady(env) || !isApple(sub.endpoint)) return 'refused';
-  const text = await signature(env, app.team, d.now()), headers: Record<string, string> = { authorization: `bearer ${text}`, 'content-type': 'application/json', 'apns-topic': app.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.round(endsAt(n, at) / 1000)) };
+  const how: Record<string, string> = { 'apns-topic': app.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.round(endsAt(n, at) / 1000)) };
   // (a newer note with the same tag takes the place of the last; Apple sees only a hash, different for each device)
-  if (n.tag) headers['apns-collapse-id'] = (await hashText(`${sub.auth} ${n.tag}`)).slice(0, 32);
+  if (n.tag) how['apns-collapse-id'] = (await hashText(`${sub.auth} ${n.tag}`)).slice(0, 32);
   // (one that's still too long once it's cut comes as the general words alone, and says the rest when it's opened)
   let body = wrapped(await lock(sub, pack(n, 2700))); if (enc.encode(body).length > MOST) body = wrapped();
-  let r: Response, reason = ''; try {
-    r = await reach(d, sub.endpoint, { method: 'POST', headers, body, redirect: 'manual' }, { check: (u) => { if (!isApple(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 }); if (r.ok) { r.body?.cancel().catch(() => {}); return 'sent'; }
-    const said = (await r.json().catch(() => null) as { reason?: unknown } | null)?.reason; if (typeof said === 'string' && /^[A-Za-z]{1,40}$/.test(said)) reason = said;
-  } catch { return { again: 60 }; }
-  if (r.status === 410 || (r.status === 400 && GONE.includes(reason))) return 'gone'; if (r.status === 429 || r.status >= 500) return { again: after(r, d.now(), 60) };
-  if (reason === 'ExpiredProviderToken' && signed && await signed.text.catch(() => '') === text) signed = null;
-  broke('push:apple', { name: 'refused', status: r.status }, reason ? { reason } : {}); return 'refused';
+  return refused(await post(env, d, app, sub.endpoint, how, body));
+}
+
+/* ---- the widgets ---- */
+/** Where Apple takes word for one iPhone's widgets: it has the shape of the app's own. */
+export const appleAt = (token: string, sandbox: boolean) => `https://${HOSTS[Number(sandbox)]}/3/device/${token}`;
+/** Whose widgets they are, to Apple: the app's own name, or the widgets'. Its pages say the first and show the second being set up, so whichever it takes is tried, and tried first from then on. */
+const NAMES = ['', '.widgets'], ELSEWHERE = ['DeviceTokenNotForTopic', 'TopicDisallowed', 'BadTopic']; let known = 0;
+/** Tells one iPhone's widgets to look again. (Not kept for a phone that's off: Apple keeps one thing for each app, and that's to be a real notification. Its widgets ask when it's back) */
+export async function glanceApple(env: Env, d: Deps, to: string): Promise<Sent> {
+  const app = appOf(env); if (!app || !appleReady(env) || !isApple(to)) return 'refused';
+  const under = (i: number) => post(env, d, app, to, { 'apns-topic': `${app.topic}${NAMES[i]}.push-type.widgets`, 'apns-push-type': 'widgets', 'apns-priority': '10', 'apns-expiration': '0' }, '{"aps":{"content-changed":true}}');
+  const first = known, one = await under(first); if (!ELSEWHERE.includes(one.reason)) return refused(one);
+  const other = await under(1 - first); if (other.sent === 'sent') known = 1 - first; return refused(other);
 }

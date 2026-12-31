@@ -40,7 +40,8 @@ import WidgetKit
       let ask = await read.value
       await before?.value
       guard who == whose else { return (nil, BridgeCode.refused.rawValue) }
-      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptToday.keep(JSONSent(body: its), for: whose) }
+      if case .success(.nativePaper(let paper)) = ask, paper.at == "/", let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), for: whose) }
+      if case .success(.nativeKeep(let paper, let till)) = ask, let whose, let its = (sent.body as? [String: Any])?["paper"] { KeptPages.keep(JSONSent(body: its), at: paper.at, till: till, for: whose) }
       return await settled(ask)
     }
     line = Task { _ = await mine.value }
@@ -56,6 +57,7 @@ import WidgetKit
     Eye.shared.close()
     Trainer.shared.pageGone()
     TVScreen.shared.comeBack()
+    AstraHeat.shared.at(nil)
     Native.shared.pageGone()
     Self.told = nil
     who = nil
@@ -169,6 +171,7 @@ import WidgetKit
     case .nativeAt(let path, let clear, let stays):
       Native.shared.at(path, clear: clear, stays: stays)
       AppNotices.shared.seen(path)
+      AstraHeat.shared.at(path)
       if who != nil, path == "/ask" || path.hasPrefix("/ask/") {
         Mind.shared.ready()
         Hearing.shared.ready()
@@ -188,7 +191,7 @@ import WidgetKit
     case .nativeSaid(let text, let act):
       Native.shared.said = act.map { Native.Said(text: text, act: $0) } ?? Native.Said(text: text, act: nil)
       return NSNull()
-    case .pace(let copy): return ["says": Nimble.shared.says(copy: copy)]
+    case .pace(let copy, let more): return ["says": Nimble.shared.says(copy: copy, more: more)]
     case .nativeUse(let on):
       Native.shared.use(on)
       return await Self.sayHello()
@@ -233,6 +236,33 @@ import WidgetKit
     case .settings:
       Screen.openSettings()
       return NSNull()
+    case .nativeKeep, .noticesRead, .noticesShow, .watchKeep, .watchOff: return try await newer(ask)
+    }
+  }
+
+  /// (in two, as one switch over them all is slow for the compiler to make sense of)
+  private func newer(_ ask: PageAsk) async throws -> Any {
+    switch ask {
+    case .nativeKeep:
+      // (it’s been put away as it was read, in `inLine`)
+      guard who != nil else { throw BridgeCode.refused }
+      return NSNull()
+    case .noticesRead(let chats, let at):
+      _ = try someone()
+      await AppNotices.shared.read(chats, at: at)
+      return NSNull()
+    case .noticesShow(let show):
+      _ = try someone()
+      NoticeShow.keep(show)
+      return NSNull()
+    case .watchKeep(let account, let plans):
+      guard account == who else { throw BridgeCode.refused }
+      try await WatchPlans.keep(plans, for: account)
+      return NSNull()
+    case .watchOff:
+      await WatchPlans.off()
+      return NSNull()
+    default: throw BridgeCode.unknown
     }
   }
 
@@ -262,7 +292,8 @@ import WidgetKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 11, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: Hearing.can),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 11, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: Hearing.can,
+        keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

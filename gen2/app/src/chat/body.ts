@@ -30,6 +30,8 @@ const KINDS: [Sent['kind'], RegExp][] = [['photo', /^image\/(jpeg|png|webp|gif|a
 const PLAIN = /^(image\/(jpeg|png|webp|gif|avif|bmp|tiff|heic|heif)|(audio|video)\/(?!.*xml)[\w.+-]{1,60}|text\/(plain|csv|calendar)|application\/(pdf|zip|rtf|msword|gpx\+xml|vnd\.(?!.*\+xml)[\w.+-]{1,90}))$/;
 export const mimeOf = (x: unknown): string => { const m = typeof x === 'string' ? x.split(';')[0]!.trim().toLowerCase() : ''; return PLAIN.test(m) ? m : 'application/octet-stream'; };
 export const nameOf = (x: unknown): string => line(typeof x === 'string' ? x.replace(/[/\\]/g, '_') : x, MOST.name).replace(/^\.+/, '');
+/** Films InFlite can take where they were taken out of, by what they're called (film.ts). Any other goes as a file does, just as it is. */
+export const isFilm = (mime: string | undefined): boolean => /^video\/(mp4|quicktime|3gpp2?|x-m4v|webm)$/.test((mime ?? '').split(';')[0]!.trim().toLowerCase());
 const TINY = 'data:image/jpeg;base64,';
 /** A very small picture, whole, so that it can be drawn as it is. */
 function tinyOf(x: unknown): string | undefined { if (typeof x !== 'string') return undefined; const s = x.startsWith(TINY) ? x.slice(TINY.length) : x; return s.length <= Math.ceil(MOST.tiny / 3) * 4 && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(s) ? TINY + s : undefined; }

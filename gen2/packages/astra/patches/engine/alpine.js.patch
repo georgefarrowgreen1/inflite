@@ -1,4 +1,4 @@
-# Everything from outside comes by `net`: presence, times, races, voice, the second screen and the weather. A route of theirs is picked from a list. The garage keeps itself: only what’s changed is written, over what was there, and nothing is written over a garage or a career that couldn’t be read. A new device starts with the garage’s display and favourites. Sharing with a phone is on from the start, and doesn’t stop a quick start. An event or a friend to watch can be opened at once. No accounts of its own, and no dialogs for a phone or for handing a route over: those are pages. InFlite 2’s words.
+# Everything from outside comes by `net`: presence, times, races, voice, the second screen and the weather. A route of theirs is picked from a list. The garage keeps itself: only what’s changed is written, over what was there, and nothing is written over a garage or a career that couldn’t be read. A new device starts with the garage’s display and favourites. Sharing with a phone is on from the start, and doesn’t stop a quick start. An event or a friend to watch can be opened at once. No accounts of its own, and no dialogs for a phone or for handing a route over: those are pages. InFlite 2’s words. The host says how warm the phone is, and hears what size the picture is.
 diff --git a/engine/alpine.js b/engine/alpine.js
 --- a/engine/alpine.js
 +++ b/engine/alpine.js
@@ -19,6 +19,13 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +import {setupSnapshot,fittingRoom,locker} from "./astra-garage.js";
  import {continentCourse,continentRoutes} from "./astra-continent.js";
  import {favoriteLimit,publicRoute,visibleStyle} from "./astra-identity.js";
+@@ -28,5 +28,5 @@ import {hudBar,pulses,idleControls,zoneAt,zoneName,spring} from "./ride-hud.js";
+ import {elevation,instruments,rideDisplay,rideTools,rideSoundControls} from "./alpine-desktop.js";
+ import {portal,VOLCANO,volcano,bendPreview,publicRoads,dashboardProfile,packetRiders,forecast,riderTimeline,riderMotion,projectCourse,installCourse,IMPORTED,outfit,bikes,bikeParts,region,roadSurface,roads,at,travel,spawn,plan,circuits,advance,riderPhysics,clamp,left,fork,roadGap,riderPose,paceGroup,roadHeight} from "./alpine-course.js";
+-import {createScene,adaptiveDisplay,displayBudget,framePacer,kitColour,skinColour,rendererNames,rendererSetting} from "./alpine-scene.js";
++import {createScene,adaptiveDisplay,warmth,warmPace,kitColour,skinColour,rendererNames,rendererSetting} from "./alpine-scene.js";
+ import {summitBend} from "./alpine-scenery.js";
+ import {dayCycle,lighting,weatherLayer} from "./alpine-light.js";
 @@ -314,6 +314,6 @@ function roadPanel(st,traffic,history,notice,range,pace,locate,nearby,release){
  }
  
@@ -51,7 +58,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +  return [["solo","On your own"],["friends","With friends"],["race","Virtual race"],["partner","A partner"],["twin","Your twin"],["pace","Pace group"]];
  }
  // The shared UTC cycle lets people entering the same world see the same
-@@ -813,10 +806,5 @@ function retainRiders(motion,riders,local=false){
+@@ -813,10 +806,7 @@ function retainRiders(motion,riders,local=false){
    for(const id of motion.keys())if(!present.has(id))motion.delete(id);
  }
 -export function createWorld({owner,current,metric,profile:known,saveNumbers,redraw,restored,preferences,passport,storage,ftp,plannedRide=null,mac,astraOnly,astraAccount,accountSetup,accountRoad,ridePrefs,offline:disconnected,shareCompanion=false,accountLink,activities=[],history=activities,loadActivity,area:opening}){
@@ -60,10 +67,12 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 -  // Mac supplies the separate session via its native request bridge.
 -  const offline=disconnected||astraAccount;
 -  const linked=!disconnected&&(!astraAccount||mac||typeof accountLink==="function");
-+export function createWorld({owner,current,metric,profile:known,saveNumbers,redraw,restored,preferences,garaged,passport,storage,ftp,plannedRide=null,mac,net,ridePrefs,shareCompanion=true,activities=[],history=activities,loadActivity,routes=[],loadRoute,area:opening}){
++export function createWorld({owner,current,metric,profile:known,saveNumbers,redraw,restored,preferences,garaged,passport,storage,ftp,plannedRide=null,mac,net,ridePrefs,shareCompanion=true,activities=[],history=activities,loadActivity,routes=[],loadRoute,area:opening,heat,drew}){
++  // How far to ease off for the heat: one answer for every picture of the world.
++  const warm=warmth(),eased=now=>warm(now,heat?.());
    const unit=metric?"km":"mi", scale=metric?1000:1609.344;
    const high=alt=>Math.round(metric?alt:alt*3.28084)+(metric?" m":" ft");
-@@ -828,7 +816,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -828,7 +818,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    const continent=continentRoutes.find(r=>r.id===picked);
    let track=summit>=0?summitCourse(summit):continent?continentCourse(picked):restoreCourse(restored?.ride?.track)||null;
 -  let serial=0,busy=false,problem="",broadcast=false,companion=!!shareCompanion&&linked;
@@ -73,14 +82,14 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +  let state=restored?.ride?.world||spawn(track?"imported":Object.hasOwn(circuits,picked)?picked:"free",initial?.dir===-1?-1:1), mode=restored?.ride?.mode||"solo", selected="", wanted="";
    const routeInfo=()=>{
      const route=track?track.key||track.continent?.id:state.name;
-@@ -836,4 +824,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -836,4 +826,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    };
    const book=passport||emptyBook(),earned=unlocks(book);
 +  // One that couldn't be read when this opened isn't an empty one: it's read again before anything's written over it.
 +  const career=async()=>passport===undefined?await storage.get(["astra",owner])??book:book;
    let ghost=null,ghostBase=null,event=null,cohesion=false,season=state.calendar?"calendar":state.season||"calendar",quality=state.quality||"auto",rate=state.rate||0;
    function chooseCourse(key,entry=null,opponent=null,stage=null){
-@@ -853,13 +843,10 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -853,13 +845,10 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      }
      if(opponent)ghost=opponent;
 -    explore=!entry;redraw();
@@ -97,7 +106,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    timesBoard(document.querySelector("dialog.rr[open]"),api,key,g=>chooseCourse(key,null,g));
    }
    function meet(){
-@@ -876,8 +863,8 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -876,8 +865,8 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          const relay=e.kind==="relay"&&me?relayStart(rows,me):null;
          const time=e.start-now;
 -        const text=time>0?"Starts "+new Date(e.start).toLocaleString():!me?"Join the event again":
@@ -108,7 +117,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +        clock.textContent=text||"Ready to ride";
          if(relay)e.leg=relay.leg;
          result.replaceChildren(standings(e,rows));
-@@ -887,6 +874,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -887,6 +876,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      };
      refreshEvent=poll;stopEvent=()=>{paused=true;clearTimeout(timer);};
 -    info.append(clock,h("small",{},e.scope+" · "+(raceCourse(e)?.name||titleOf(e.course))+" · live position shared with participants"),
@@ -117,14 +126,14 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +      result,btn("Refresh",poll),btn("Ride something else",()=>{event=null;mode="solo";broadcast=false;redraw();}));
      poll();return info;
    }
-@@ -996,5 +983,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -996,5 +985,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    // Measurements remain local unless the rider asks to update their private profile.
    const settings=restored?.ride?.physics ? {...restored.ride.physics} : {weight:known.weight,heightCm:known.heightCm,position:wardrobe.position,psi:wardrobe.psi,parts:wardrobe.parts,bike:wardrobe.bike};
 -  let remember=false,fields=[],rider,explore=!!picked&&picked!=="free",showFPS=false;
 +  let remember=false,fields=[],rider,explore=false,showFPS=false;
    const displayPrefs=()=>({quality,rate,season,lighting:lightingMode,sky:sky==="forecast"?"live":sky,density,fps:showFPS,
      distance:chase.distance,height:chase.height,comfort:chase.comfort,hud:[...hud]});
-@@ -1006,7 +993,37 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1006,7 +995,37 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      hud.splice(0,2,...d.hud);
    }
 +  // A device they haven't ridden on starts as their garage has it.
@@ -162,27 +171,27 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +  }
    let endPreview=()=>{};
    const screen=rideDisplay();
-@@ -1022,4 +1039,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1022,4 +1041,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        estimate?.(rider);
        output.textContent=`${metric?rider.mass.toFixed(1)+" kg":(rider.mass*2.20462).toFixed(1)+" lb"} total · ${Math.round(rider.psi)} psi`;
 +      keepKit();
      };
      for(const [key,name,lo,hi,fallback] of [["weight","Weight",25,250,75],["heightCm","Height",100,235,175],["bike","Bike + kit",4,35,9]]){
-@@ -1038,5 +1056,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1038,5 +1058,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const box=h("div.al-fit",{},row,
        label("Riding position",select([["hoods","Hoods"],["tops","Upright"],["drops","Drops"]],settings.position,k=>{settings.position=k;text();})),
 -      output,h("label.al-remember",{},save,mac?"Remember height and weight on this Mac":astraOnly?"Remember height and weight on this device":"Save height and weight to Fitness"));
 +      output,h("label.al-remember",{},save,"Save height and weight to Fitness"));
      box.append(tyreSetup(settings,text));
      if(!settings.weight || !settings.heightCm) box.append(h("small",{},"Blank fields use the estimates shown."));
-@@ -1052,5 +1070,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1052,5 +1072,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      scene?.destroy();scene=null;
    }
 -  let journeyPage="",pendingStage=null,phoneShift=false;
 +  let journeyPage="",pendingStage=null;
    // Reverse previews and rides begin at the far end without earning stage
    // credit. Keep the selected checkpoint until the rider loads another course.
-@@ -1093,22 +1111,19 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1093,22 +1113,19 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        });
      };
 -    const planned=()=>prepare(async()=>{
@@ -218,7 +227,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 -      }}));
      if(activities.length){
        const options=[...activities].sort((a,b)=>b.start-a.start);
-@@ -1138,24 +1153,10 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1138,24 +1155,10 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    function clubHomes(){
      const holder=h("div.ag-clubs");
 -    const choices=[["","No home café"],...cafes.map(c=>[String(c.edge),c.name])];
@@ -245,7 +254,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +        if(cafe)holder.append(btn(club.name+" · Start at "+cafe.name,()=>atCafe(cafe.edge)));
        }
      }).catch(issue);
-@@ -1164,19 +1165,16 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1164,19 +1167,16 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    function weatherPicker(){
      const place=track?.place;
 -    const choices=[["live","Changing weather"],["clear","Clear & calm"],["rain","Rain"],["thunder","Thunderstorm"],["snow","Snow"],["forecast",place?"Weather at route start":"InFlite Weather"]];
@@ -271,13 +280,13 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +      place&&h("small",{},"InFlite looks up the weather near where the route starts, to about a kilometre."),
        busy&&h("small",{role:"status"},"Loading…"),problem&&h("small",{role:"alert"},problem),
        sky==="forecast"&&h("small",{},conditions(sky,forecastHours,0).label+" · "+Math.round(conditions(sky,forecastHours,0).wind)+" km/h wind"));
-@@ -1187,4 +1185,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1187,4 +1187,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        bikes.map(b=>b.name),names,["Shallow","Deep section","Aero disc","Gold aero","Mid depth","Alloy classic"],["White","Carbon","Matching"],["White","Carbon","Matching"]];
      const note=h("small",{role:"status"});
 +    tell=text=>{note.textContent=text;};
      const rack=h("div.al-rack");
      const title=h("h3");
-@@ -1194,10 +1193,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1194,10 +1195,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const show=next=>{
        fitOpen=next;
 -      if(!astraAccount){
@@ -290,7 +299,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +      if(next)fit.append(note);else equipment.querySelector(".ag-tailor").before(note);
        switcher.firstChild.setAttribute("aria-pressed",String(!next));
        switcher.lastChild.setAttribute("aria-pressed",String(next));
-@@ -1215,40 +1211,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1215,40 +1213,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const room=fittingRoom({kit,style,view,label,select,btn,update,book,settings,metric});
      const {box:fit,refresh}=measurements(room.estimate);
 -    const snapshot=(slots=wardrobe.slots)=>({...build(slots),...ridePrefs&&{preferences:{
@@ -332,14 +341,14 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 -    if(astraAccount)room.hero.append(cloud.panel);
      panel.append(room.hero,h("div.rr-panel.ag-shop",{},switcher,fit,equipment));
      ["Jersey","Skin tone","Design","Bike","Frame colour","Wheels","Helmet","Shoes"].forEach((name,i)=>{
-@@ -1285,4 +1247,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1285,4 +1249,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        if(i===0||i===1||i===4){
          const dot=h("i.as-swatch",{"aria-hidden":"true"});
 +        // (each colour with its name, for whatever shows them as themselves: app/src/native/engine.ts)
 +        list[i].forEach((_,j)=>{choice.options[j].dataset.ink=(i===1?skinColour:kitColour)(j);});
          field.firstChild.prepend(dot);swatches.set(i,dot);
        }
-@@ -1315,11 +1279,11 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1315,11 +1281,11 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        wardrobe.saving=true;
        try{
 -        await storage.put(["alpine-kit",owner],snapshot(slots));
@@ -355,14 +364,21 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +      locker({data:wardrobe,kit,style,settings,store,btn,notice:note,view,wear(slot,index,focused){
          const dialog=focused&&panel.closest("dialog");
          kit=slot.kit.slice();style=visibleStyle(slot.style);settings.psi=slot.psi;settings.parts=slot.parts;settings.bike=bikes[kit[3]].mass;redraw();
-@@ -1334,5 +1298,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1334,5 +1300,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
            framePaint:style.framePaint,helmetPaint:style.helmetPaint};
          try{
 -          await storage.put(["astra",owner],{...book,club:choice});
 +          await storage.put(["astra",owner],{...await career(),club:choice});
            book.club=choice;redraw();
          }catch{note.textContent="Couldn’t save team kit.";}
-@@ -1505,6 +1469,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1408,5 +1374,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+       scrub.value=position;
+       const target=travel({...seed},position),p=at(target);
+-      target.seconds=position/seed.speed;target.metres=position;
++      target.seconds=position/seed.speed;target.metres=position;target.heat=eased(now);
+       target.conditions=conditions(sky,forecastHours,p.y,Date.now(),target);
+       target.pose=riderPose(motion,play?dt:0,target,reduced,85,true,180);
+@@ -1505,6 +1471,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      observer.observe(zoom);
      wide.addEventListener("change",expand);
 -    let stopScout=()=>{},closeHandoff,closeRoutes,friendTimer;
@@ -371,27 +387,27 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    endPreview=()=>{closeRoutes?.();stopScout();clearInterval(friendTimer);observer.disconnect();wide.removeEventListener("change",expand);};
      course.append(trip);
      if(paused&&stats)course.append(stats,training);
-@@ -1522,5 +1486,4 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1522,5 +1488,4 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          startPoint(track?"imported":id,dir??(track?1:state.dir));
          if(choice)state.homePlan=choice;
 -        explore=true;
          redraw();
        }
-@@ -1536,5 +1499,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1536,5 +1501,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        const first=route.list[0];
        if(state.name==="free"&&!event){
 -        routeFields.append(label(astraAccount?"Start point":"Meet at",select([["","Usual start"],...cafes.map(c=>[String(c.edge),c.name])],
 +        routeFields.append(label("Meet at",select([["","Usual start"],...cafes.map(c=>[String(c.edge),c.name])],
            String(state.startCafe??""),v=>atCafe(Number(v)))));
        }
-@@ -1629,5 +1592,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1629,5 +1594,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const environment=h("section.rr-panel.as-display",{},h("h3",{},icon("contrast"),"World & sound"),
        label("Lighting",select([["cycle","Day to night"],...Object.entries(lighting).map(([k,v])=>[k,v.name])],lightingMode,k=>{lightingMode=k;})),weatherPicker(),sounds.setup(),lockAlertSetting());
 -    const rideWith=select(state.stage!=null?[["race","Grand Tour"]]:event?[["friends","Event riders"]]:groupSelect().filter(([k])=>!offline||k!=="friends"),mode,k=>{mode=k;selected="";event=null;broadcast=false;redraw();});
 +    const rideWith=select(state.stage!=null?[["race","Grand Tour"]]:event?[["friends","Event riders"]]:groupSelect(),mode,k=>{mode=k;selected=wanted="";event=null;broadcast=false;redraw();});
      block.append(label("Ride with",rideWith));
      if((mode==="solo"||mode==="friends")&&!event&&state.stage==null&&!state.tt){
-@@ -1705,6 +1668,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1705,6 +1670,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        if(!event||event.kind==="group")block.append(h("label.al-remember",{},stay,"Keep nearby riders together"));
        const live=h("input",{type:"checkbox",checked:broadcast,onchange:()=>broadcast=live.checked});
 -      block.append(h("label.al-remember",{},live,event?"Broadcast to event viewers":"Broadcast to mutual friends"),
@@ -400,27 +416,27 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +        h("small",{},"They see your virtual rider, speed, time and distance."+(track&&!track.key&&!track.continent&&!track.loop&&!track.earth?" Everyone needs the same GPX.":"")));
      }
      if(mode==="friends" && !paused&&!event){
-@@ -1716,5 +1679,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1716,5 +1681,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          atlas.scrollIntoView({block:"nearest"});
        },".as-friend-locate");
 -      const note=h("small",{},"Start ride begins a 5-second countdown, then places you alongside your friend.");
 +      const note=h("small",{},"Ride begins a 5-second countdown, then places you alongside your friend.");
        const rollIn=h("input",{type:"checkbox",checked:rollInOpt,onchange:()=>rollInOpt=rollIn.checked,
          "aria-describedby":"as-roll-help"});
-@@ -1724,5 +1687,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1724,5 +1689,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        const footer=h("div.as-friend-actions",{},find,note,rollOption);
        const box=h("div.al-list.as-friend-list");
 -      block.append(h("small",{},"Mutual Fitness + followers riding live see your virtual position and speed while you ride."),box,empty);
 +      block.append(h("small",{},"Friends, and people you share a space with, see where you are and how fast while you ride."),box,empty);
        const shown=new Map();
        const compass=["North","Northeast","East","Southeast","South","Southwest","West","Northwest"];
-@@ -1736,4 +1699,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1736,4 +1701,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          const ids=new Set(online.map(r=>r.id));
          if(!ids.has(selected))selected="";
 +        if(wanted&&ids.has(wanted)){selected=wanted;wanted="";}
          for(const [id,nodes] of shown)if(!ids.has(id)){
            if(document.activeElement===nodes.button)rideWith.focus({preventScroll:true});
-@@ -1784,25 +1748,14 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1784,25 +1750,14 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        block.append(h("small",{},"When a friend is just ahead, open Race controls to hold their wheel. Steer or brake to release."));
        if(!track&&state.name==="free")block.append(clubHomes());
 -      group=liveGroup(owner,current,null,update,{course:track?.code});
@@ -452,14 +468,14 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    quick.append(btn([icon("pulse"),"Watch live"],()=>watch(),".al-watch"));
      // During recovery the pairing panel can already be above the tabs.
      if(devices.children.length>1&&devices.querySelector(".as-devices"))devices.classList.add("as-split");
-@@ -1835,5 +1788,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1835,5 +1790,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        choices.append(block,...workout,status);
        ride.append(choices,actions);
 -      const challenges=h("div.as-group",{},deck({book,offline,launch:chooseCourse,btn,far,current,events:eventsPanel,board:leaderboard}));
 +      const challenges=h("div.as-group",{},deck({book,launch:chooseCourse,btn,far,current,board:leaderboard}));
        const more=h("div.rr-panel.as-more");
        if(state.stage==null&&!event){
-@@ -1845,25 +1798,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1845,25 +1800,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
            }});
          challenges.prepend(desk);
 -        if(linked){
@@ -486,7 +502,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +      more.append(setupSection("as-challenges","medal","Challenges & tours",
          challenges.children.length>1?"Expeditions, races & career":"Climbs, tours & passport",challenges));
        ride.append(more);
-@@ -1951,6 +1886,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1951,6 +1888,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        !peak&&h("small",{},"Replay unavailable for this ride."));
      // Save sits on its own beside the ride: the name, where it goes, then the other ways to keep it.
 -    const where=astraAccount?(mac?"Saves a FIT file on this Mac and clears this draft.":"Downloads a FIT file and clears this draft.")+" Choose Keep for later to finish on this device."
@@ -494,35 +510,47 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    const where="It goes to Fitness, with this road’s distance and height.";
      const keep=h("section.rr-panel.as-save",{},h("h3",{},"Save this ride"),h("p",{id:"as-fit-copy"},where),name);
      const exports=[peak&&btn([icon("download",18),h("span",{},"Download ride card"),icon("chev",16)],card),download].filter(Boolean);
-@@ -1966,5 +1900,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1966,5 +1902,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        analysisPanel(ride.analysis,hasReplay?t=>watch(replay,Math.max(0,t-2)):null),timeResult(state.homePlan,state.seconds)]});
    }
 -  function watch(recording,from=0,reel=false){
 +  function watch(recording,from=0,reel=false,who=""){
      closeWatch();
      const hadGroup=!!group;
-@@ -1972,5 +1906,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -1972,5 +1908,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      // Read-only feed. No recorder, trainer, microphone or local presence.
      const dialog=h("dialog.al-theatre",{"aria-label":recording?"Astra replay":"Astra live"});
 -    let on=true,feed,raf,view,selectedId="",angle=reel?"auto":"chase",prior=0,lastUi=-Infinity,lastVoice=-Infinity;
 +    let on=true,feed,raf,view,selectedId=who,angle=reel?"auto":"chase",prior=0,lastUi=-Infinity,lastVoice=-Infinity;
      let cursor=from,playing=true,index=0,focus,others=[],oldList="",wasLive=false;
      const moments=recording?rideMoments(recording):[],cuts=reel?highlights(recording,moments):[];
-@@ -2065,5 +1999,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2065,5 +2001,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      if(!recording)top.append(tvButton);
      top.append(exit);
 -    const message=h("h2",{role:"status"},"Looking for live rides…");
 +    const message=h("h2",{"aria-live":"polite"},"Looking for live rides…");
      const hint=h("p");
      function connect(){
-@@ -2072,5 +2006,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2072,5 +2008,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          lastUi=-Infinity;
          if(on&&!raf)raf=requestAnimationFrame(animate);
 -      },{course:track?.code,watch:true,room:event?.id});
 +      },{course:track?.code,watch:true,room:event?.id,world:net.world});
      }
      const retry=btn("Try again",()=>{retry.hidden=true;message.textContent="Connecting…";connect();});
-@@ -2240,10 +2174,10 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2212,8 +2148,9 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+     }
+     const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+-    const follow=riderMotion(),measure=displayBudget();
++    const follow=riderMotion(),paced=warmPace();
+     function animate(now){
+       if(!current()||!on)return close();
+-      const budget=measure(now);
++      const easing=eased(now),budget=paced(now,easing);
++      if(!budget){raf=requestAnimationFrame(animate);return;}
+       const dt=prior?clamp((now-prior)/1000,0,.5)*rate:0;
+       prior=now;
+@@ -2240,10 +2177,10 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          lobby.hidden=false;dialog.classList.add("as-waiting");
          retry.hidden=idle||connecting;
 -        const next=idle?(event?"No event riders live yet":track?"No friends live on this course":"No live rides yet"):feed.message;
@@ -537,14 +565,21 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +            connecting?"Looking for live rides.":"Check your connection or return to your ride.";
          }
          update([],now);
-@@ -2420,5 +2354,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2277,5 +2214,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+             }
+             retainRiders(motion,riders);
+-            focus.camera=angle==="auto"?(reduced.matches?"chase":moment?.camera||shot.camera):angle;focus.quality=quality;focus.season=season;focus.conditions??=conditions(focus.scene?.weather||"live",null,at(focus).y,Date.now(),focus);
++            focus.camera=angle==="auto"?(reduced.matches?"chase":moment?.camera||shot.camera):angle;focus.quality=quality;focus.heat=easing;focus.season=season;focus.conditions??=conditions(focus.scene?.weather||"live",null,at(focus).y,Date.now(),focus);
+             rain.draw(now,focus,reduced.matches);
+             if(view.render(focus,others,recording?lightingMode:focus.scene?.light||"cycle",now,"hoods",budget,reduced.matches)&&!video.dataset.ready)
+@@ -2420,5 +2357,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        // A hidden or covered window keeps recording, so it keeps its place
        // among friends too. Only pausing or leaving the ride ends presence.
 -      group=liveGroup(owner,()=>current() && active,()=>state,()=>refresh(),{course:track?.code,room:event?.id,meet:()=>meetup?.point,sampledAt:()=>clock});
 +      group=liveGroup(owner,()=>current() && active,()=>state,()=>refresh(),{course:track?.code,room:event?.id,meet:()=>meetup?.point,sampledAt:()=>clock,world:net.world});
      }
      const same=ride.mode===mode;
-@@ -2557,7 +2491,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2557,7 +2494,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const panel=h("div.al-hud");
      let rain=weatherLayer(canvas);
 -    const map=h("canvas",{width:382,height:254,role:"img","aria-label":"Your position"});
@@ -554,7 +589,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    const gradient=h("b.al-grade",{"aria-hidden":"true"});
      const {zoom,tools,cart,mapView,reset}=mapControls(state,()=>nearby(clock,true));
      cart.metric=metric;
-@@ -2584,6 +2518,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2584,6 +2521,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        }catch{panel.classList.remove("al-morph");flipMap();}
      };
 -    const mapBtn=btn([map,gradient],toggleMap,".al-map");
@@ -562,14 +597,14 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    const mapBtn=btn([map,gradient,h("span.rh-sr",{},"Toggle route map")],toggleMap,".al-map");
      mapBtn.setAttribute("aria-expanded","false");
      // One glass instrument bar: power centred, cadence and speed to its
-@@ -2685,5 +2618,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2685,5 +2621,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const announced=new Map();
      if(mode==="friends")racing.append(h("div.al-react",{role:"group","aria-label":"Signal to group"},Object.entries(reactions).map(([kind,name])=>btn(name,()=>react(kind)))));
 -    if(mic)racing.append(h("div",{},mic.toggle,h("span",{},"Direct audio with nearby mutual friends")));
 +    if(mic)racing.append(h("div",{},mic.toggle,h("span",{},"Talk straight to friends riding near you")));
      if(event){reverse.disabled=true;racing.append(h("b",{},event.title));}
      const race=btn(traffic?"Riders":"Race",()=>{
-@@ -2913,6 +2846,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2913,6 +2849,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      }
      // Lock-screen alerts (astra-club.js rideAlerts): a climb in about 500 m,
 -    // a junction in about 250 m. To the rider's phone by push, through the
@@ -578,21 +613,21 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    // screen; or here, while this page is out of sight (a phone riding
      // with its screen off). At most one every 45 s, each said once.
      const gate=alertGate();
-@@ -2928,5 +2861,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2928,5 +2864,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          if(globalThis.Notification?.permission!=="granted")return;
          const reg=await navigator.serviceWorker?.getRegistration?.();
 -        const options={body:a.body,tag:"astra-ride",renotify:true,icon:"./icon-192.png",data:{url:"./"}};
 +        const options={body:a.body,tag:"astra-ride",renotify:true,icon:"/icon-192.png",data:{url:"/astra/ride"}};
          if(reg?.showNotification)await reg.showNotification(a.title,options);
          else new Notification(a.title,options);
-@@ -2936,5 +2869,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2936,5 +2872,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        if(now-alertCheck<1000)return;
        alertCheck=now;
 -      const here=document.hidden&&localAlerts(),phone=!!(companion&&linked);
 +      const here=document.hidden&&localAlerts(),phone=companion;
        if(!here&&!phone)return;
        const turnsOn=!track&&!event&&state.stage==null&&state.edge!==IMPORTED;
-@@ -3078,14 +3011,13 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3078,14 +3014,13 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      forkBox.addEventListener("transitionend",e=>{if(e.target===forkBox)place();});
      const shifting=false; // gears are automatic
 -    const unlink=companion&&linked?shareScreen(accountLink||api,()=>active&&current()&&panel.isConnected,
@@ -610,21 +645,50 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +        }else if(cmd.kind==="earth"){
            if(!track?.earth||event||state.stage!=null||!applyEarthChoice(state,cmd.junction,cmd.pick))return false;
            refresh();return true;
-@@ -3094,4 +3026,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3094,4 +3029,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          else if(cmd.kind==="lap")lap();
          else if(mode==="friends"&&Object.hasOwn(reactions,cmd.kind))react(cmd.kind);
 +        else return false;
 +        return true;
        },notice):()=>{};
      stopDraw=()=>{sheet.stop();pause?.cancel();clearTimeout(wakeTimer);settling=null;unbutton();wheel?.release();wheel=null;meetup=null;sound.close();if(mac)window.astraTelemetry?.({});unlink();mic?.close();rain.destroy();resize.disconnect();chipWatch.disconnect();desktop.stop();clearTimeout(tipTimer);idle.stop();insight.clear();};
-@@ -3350,5 +3284,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3350,5 +3287,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        }
        // Ride insights: each fires on a change, never on every refresh.
 -      if(values.gear&&seen.gear&&values.gear!==seen.gear)bar.glow("cad","#8ef5cf");
 +      if(values.gear&&seen.gear&&values.gear!==seen.gear)bar.glow("cad","#b0e52f");
        seen.gear=values.gear||seen.gear;
        const linkState=link?.state||"";
-@@ -3634,19 +3568,35 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3530,5 +3467,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+     }
+     let last;
+-    const present=framePacer(rate),measure=displayBudget(rate);
++    const paced=warmPace(rate);
+     const auto=mac&&!rate?adaptiveDisplay():null;
+     const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+@@ -3541,6 +3478,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+     function animate(now){
+       if(!active||!current()||tag!==instance)return;
+-      const budget=auto?auto(now,window.astraCurrentDisplay?.hz,scene?.fps):measure(now);
+-      const web=budget&&(auto||present(now))&&!scene?.waiting;
++      const easing=eased(now),budget=auto?auto(now,window.astraCurrentDisplay?.hz,scene?.fps):paced(now,easing);
++      const web=budget&&!scene?.waiting;
+       // Each display can skip independently. Share one prediction and one
+       // pass through riderMotion even when both displays want this frame.
+@@ -3585,4 +3522,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+           if(shutter&&state.seconds-shutter.seconds>4)shutter=null;
+           if(shutter)st.capture=true;
++          st.heat=easing;
+           const labels=scene.render(st,people,lightingMode,now,settings.position,budget,reduced.matches);
+           if(shutter){
+@@ -3593,4 +3531,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+             }
+           }
++          const size=drew&&scene.takeSize();
++          if(size)drew({canvas:[size[0],size[1]],world:[size[2],size[3]]});
+           if(!labels){frame=requestAnimationFrame(animate);return;}
+           loading.remove();drawn=true;wake();
+@@ -3634,19 +3574,35 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    return {
      setup,summary,start,friendStart,step,mount,stop,decorate,saveMeasurements,
 -    checkCloud:signal=>setupRequest(owner,undefined,{accountSetup,astraAccount,mac,signal}),
@@ -666,7 +730,7 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    review,keep:()=>putKit(snapshot()),destroy(){keepKit(true);serial++;clearStudio();stop();summitPhoto?.image.close?.();summitPhoto=shutter=null;installCourse(null);},
      valid:()=>{
        if(event&&!eventReady){selectArea("Ride");refreshEvent();document.querySelector(".ax-meet")?.scrollIntoView({block:"nearest"});return false;}
-@@ -3742,4 +3692,12 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
+@@ -3742,4 +3698,12 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
    const isOpen=()=>controls.classList.contains("al-open")||!riders.hidden;
    const later=()=>requestAnimationFrame(()=>place());
 +  // Half height is the most it opens at: with less in it than that, it's only
@@ -679,28 +743,28 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +  const fit=()=>{if(shown&&!drag)panel.style.setProperty("--al-sheet-half",halfOf()+"px");};
    // What floats above the sheet keeps to its top edge while it moves (a drag,
    // a snap, opening, closing): each frame its --base is the sheet's height as
-@@ -3781,5 +3739,5 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
+@@ -3781,5 +3745,5 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
        if(want){
          // Each time it opens at half height, wherever the last one was dragged.
 -        el.classList.add("al-sheet-drag");el.style.removeProperty("height");setSnap("half");
 +        el.classList.add("al-sheet-drag");el.style.removeProperty("height");setSnap("half");fit();
          void el.offsetHeight;el.classList.remove("al-sheet-drag");
          el.classList.add("al-sheet-open");panel.classList.add("al-sheeted");
-@@ -3801,5 +3759,5 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
+@@ -3801,5 +3765,5 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
      // Riders is a long drawer: the sheet grows to full height if it doesn't fit.
      const now=!riders.hidden;
 -    if(shown&&now&&!ridersOpen)requestAnimationFrame(()=>{if(shown&&snap==="half"&&body.scrollHeight>body.clientHeight+1)setSnap("full");});
 +    if(shown&&now&&!ridersOpen)requestAnimationFrame(()=>{if(shown&&snap==="half"&&need()>panel.clientHeight/2+1)setSnap("full");});
      ridersOpen=now;
    }
-@@ -3816,5 +3774,5 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
+@@ -3816,5 +3780,5 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
      const full=el.offsetHeight;
      el.style.setProperty("height",start+"px");
 -    drag={id:e.pointerId,y:e.clientY,start,full,half:panel.clientHeight/2,h:start,v:0,at:e.timeStamp,last:e.clientY};
 +    drag={id:e.pointerId,y:e.clientY,start,full,half:halfOf(),h:start,v:0,at:e.timeStamp,last:e.clientY};
      try{handle.setPointerCapture(e.pointerId);}catch{}
      follow();
-@@ -3866,5 +3824,7 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
+@@ -3866,5 +3830,7 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
    const change=()=>sync(false);
    narrow.addEventListener("change",change);
 +  const sized=new ResizeObserver(()=>{fit();if(shown){later();follow();}});

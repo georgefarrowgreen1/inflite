@@ -177,4 +177,92 @@ final class WidgetTests: XCTestCase {
     vault.keep(Pass(account: "acc_tom", id: "tok_2", token: "if2_other", expires: Date().addingTimeInterval(86400)))
     guard case .nothing = await ask({ _ in nil }) else { return XCTFail("someone else’s answer was shown") }
   }
+
+  // MARK: Being told that the day has changed
+
+  func testAnAnswerDoesForLessOnceTheWidgetsAreTold() throws {
+    let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("widgets-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let shelf = Shelf(folder: folder), vault = MemoryVault(), now = Date()
+    func holds(_ seconds: TimeInterval) -> Bool {
+      WidgetAnswers.held(WidgetAnswers.dayName, as: [String].self, shelf: shelf, vault: vault, now: now.addingTimeInterval(seconds), within: GlanceGiven.stays(shelf: shelf, vault: vault)) != nil
+    }
+    vault.keep(Pass(account: "acc_ada", id: "tok_1", token: "if2_test", expires: now.addingTimeInterval(86400)))
+    shelf.keep(["Soup"], as: WidgetAnswers.dayName, account: "acc_ada", vault: vault)
+    XCTAssertTrue(holds(600))
+    XCTAssertFalse(holds(1800))
+    shelf.keep(GlanceGiven(token: "a1", pass: "tok_1"), as: GlanceGiven.name, account: "acc_ada", vault: vault)
+    XCTAssertTrue(holds(30), "the others that are made again with it")
+    XCTAssertFalse(holds(60), "InFlite says so a minute after a change, and this may be from before it")
+    // (what the old pass gave went with it)
+    vault.keep(Pass(account: "acc_ada", id: "tok_2", token: "if2_new", expires: now.addingTimeInterval(86400)))
+    XCTAssertTrue(holds(600))
+  }
+
+  func testWhereTheyreToldIsGivenOnceWithEachPass() async throws {
+    let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("widgets-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let shelf = Shelf(folder: folder), vault = MemoryVault(), now = Date(), took = (200, #"{"ok":true}"#)
+    func give(_ answer: (Int, String)?, from address: [UInt8] = [0xa1, 0x02], later: TimeInterval = 0) async -> [String] {
+      await GlanceGiven.give(Data(address), sandbox: true, now: now.addingTimeInterval(later), api: Api(vault: vault, shelf: shelf, session: PretendSite.session { _ in answer }, site: PretendSite.url), shelf: shelf, vault: vault)
+      return PretendSite.asked
+    }
+    func had() -> GlanceGiven? { shelf.read(GlanceGiven.name, as: GlanceGiven.self)?.value }
+    let put = ["PUT /v2/push/glance"]
+    var asked = await give(took)
+    XCTAssertEqual(asked, [], "there’s no pass to give it with yet")
+
+    vault.keep(Pass(account: "acc_ada", id: "tok_1", token: "if2_test", expires: now.addingTimeInterval(86400)))
+    // (no connection, and an InFlite from before it could be told: neither has it, so it’s given again)
+    asked = await give(nil)
+    XCTAssertEqual(asked, put)
+    XCTAssertNil(had())
+    asked = await give((404, #"{"error":{"code":"not_found","message":"There’s nothing at that address.","request":"r"}}"#))
+    XCTAssertEqual(asked, put)
+    XCTAssertNil(had())
+    asked = await give(took)
+    XCTAssertEqual(asked, put)
+    XCTAssertEqual(had(), GlanceGiven(token: "a102", pass: "tok_1"))
+    asked = await give(took)
+    XCTAssertEqual(asked, [], "it has it")
+
+    asked = await give(took, from: [0xb1])
+    XCTAssertEqual(asked, put, "Apple changed it")
+    asked = await give(took, from: [0xb1], later: 90_000)
+    XCTAssertEqual(asked, put, "a day later")
+    vault.keep(Pass(account: "acc_ada", id: "tok_2", token: "if2_new", expires: now.addingTimeInterval(86400)))
+    asked = await give(took, from: [0xb1])
+    XCTAssertEqual(asked, put, "a new pass")
+    XCTAssertEqual(had(), GlanceGiven(token: "b1", pass: "tok_2"))
+
+    func end(_ answer: (Int, String)?, onlyOwed: Bool = false) async -> [String] {
+      await GlanceGiven.end(onlyOwed: onlyOwed, sandbox: true, api: Api(vault: vault, shelf: shelf, session: PretendSite.session { _ in answer }, site: PretendSite.url), shelf: shelf, vault: vault)
+      return PretendSite.asked
+    }
+    let gone = ["DELETE /v2/push/glance"]
+    asked = await end(took, onlyOwed: true)
+    XCTAssertEqual(asked, [], "iOS may only not have said where yet, and there are widgets still")
+    XCTAssertEqual(had(), GlanceGiven(token: "b1", pass: "tok_2"))
+    // (the last is taken away with no connection: it’s owed, and goes as the app’s next opened)
+    asked = await end(nil)
+    XCTAssertEqual(asked, gone)
+    asked = await end((503, "{}"), onlyOwed: true)
+    XCTAssertEqual(asked, gone)
+    asked = await end(took, onlyOwed: true)
+    XCTAssertEqual(asked, gone)
+    XCTAssertNil(had())
+    // (and one that’s put back meanwhile is told again)
+    _ = await give(took, from: [0xb1])
+    _ = await end(nil)
+    asked = await give(took, from: [0xb1])
+    XCTAssertEqual(asked, put)
+    asked = await end(took, onlyOwed: true)
+    XCTAssertEqual(asked, [])
+
+    asked = await end(took)
+    XCTAssertEqual(asked, gone)
+    XCTAssertNil(had())
+    asked = await end(took)
+    XCTAssertEqual(asked, [], "it was never given")
+  }
 }

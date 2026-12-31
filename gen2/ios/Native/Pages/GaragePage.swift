@@ -24,6 +24,7 @@ struct GaragePage: View {
         if let figures = its.figures { PartView(figures) }
         PartsLaid(parts: its.rest)
         if let areas = its.areas { PartView(areas).padding(.top, 8) }
+        if paper.hasMore { SeeAll() }
       }
     } else { PaperPage(paper) }
   }

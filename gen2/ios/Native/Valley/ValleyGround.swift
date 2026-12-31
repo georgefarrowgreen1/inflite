@@ -47,6 +47,11 @@ struct ValleyGround {
   /// Two for each tree: where it stands and how tall; then its kind, how wide, a number of its own, and which way round.
   private(set) var trees: [SIMD4<Float>]
   let squares: [Square]
+  /// How long each part of getting it took, in seconds, for Speed’s Copy: reading and unpacking it, which way it faces, and its trees.
+  private(set) var took = (read: 0.0, facing: 0.0, planted: 0.0)
+  private static let opened = ContinuousClock.now
+  /// Seconds, to take one from another. (Not the phone’s own time since it started, which Apple wants a reason for: tools/test/ios-privacy.test.ts)
+  private static var clock: Double { (ContinuousClock.now - opened) / .seconds(1) }
 
   // MARK: - Reading it
 
@@ -55,9 +60,12 @@ struct ValleyGround {
       guard let url = part(name) else { throw Wrong.missing }
       return try unpacked(try Data(contentsOf: url, options: .mappedIfSafe), count)
     }
-    return try ValleyGround(
+    let began = clock
+    var its = try ValleyGround(
       packed: try open("valley-height", n * n * 2), forest: try open("valley-forest", n * n), tint: try open("valley-tint", n * n * 3),
       atlas: try open("valley-trees", treesAcross * treesDown * 4))
+    its.took.read = clock - began - its.took.facing - its.took.planted
+    return its
   }
 
   static func unpacked(_ data: Data, _ count: Int) throws -> [UInt8] {
@@ -105,8 +113,12 @@ struct ValleyGround {
     self.forest = forest
     self.tint = tint
     self.atlas = atlas
+    let began = Self.clock
     facing = Self.facing(high, forest)
+    let faced = Self.clock
     (trees, squares) = Self.planted(high, forest)
+    took.facing = faced - began
+    took.planted = Self.clock - faced
   }
 
   /// It’s all with the GPU now. What’s asked of it here from then on is only how high it is, and its squares.

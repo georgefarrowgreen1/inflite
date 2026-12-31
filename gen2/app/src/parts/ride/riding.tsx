@@ -11,7 +11,7 @@ import { speaks } from './habits.ts'; import { recorder } from './here.ts';
 import { CannotKeep, OpenSettings, Refused, thisPhone } from './notes.tsx';
 import { useToday } from './reads.ts'; import { Road } from './road.tsx';
 import type { Now } from './runner.ts';
-import { clock, farSaid, figure, figures, gpsSaid, into, lapSaid, least, oneOf, restsSaid, shapeOf, stepSaid, waitedSaid } from './say.ts';
+import { clock, farSaid, figure, figures, gpsSaid, into, lapSaid, least, missedSaid, oneOf, restsSaid, shapeOf, stepSaid, waitedSaid } from './say.ts';
 import { Sensing } from './sensing.tsx';
 
 /** What it was begun with, whichever page or app began it. */
@@ -28,11 +28,11 @@ export function Riding({ v }: { v: Now }) {
   // (two figures on black say nothing of what's gone wrong, so they give way to it)
   useEffect(() => { if (v.held > 0 || power <= .05) recorder.sparing.value = false; }, [v.held > 0, power <= .05]);
   useEffect(() => { if (far) tell(far); }, [far]); useEffect(() => { if (paused) lock(false); }, [paused]);
-  const press = (what: 'pause' | 'carryOn' | 'lap' | 'finish') => { void doing.run(() => recorder[what](), what); }, all = figures(v, joined), step = v.step && stepSaid(v.step), place = recorder.place.value, waited = recorder.waited.value, save = () => { recorder.sparing.value = true; }, page = v.where === 'page';
+  const press = (what: 'pause' | 'carryOn' | 'lap' | 'finish') => { void doing.run(() => recorder[what](), what); }, all = figures(v, joined), step = v.step && stepSaid(v.step), place = recorder.place.value, waited = recorder.waited.value, missed = recorder.missed.value, save = () => { recorder.sparing.value = true; }, page = v.where === 'page';
   // (one at a time, the worst first, under what couldn't be done just now)
   const note = recorder.stuck.value ? <Banner tone="bad" action={<Button onClick={() => { void recorder.look(); }}>Try again</Button>}>{recorder.stuck.value}</Banner>
     : v.held > 0 ? page ? <CannotKeep one={one} /> : <Banner tone="bad">{`This phone has no room to keep your ${one}. The app’s holding it: make some room, and leave InFlite open.`}</Banner>
-      : waited !== null ? <Banner action={<Button onClick={() => { recorder.waited.value = null; }}>OK</Button>}>{waitedSaid(waited, v.indoor)}</Banner>
+      : waited !== null ? <Banner action={<Button onClick={() => { recorder.waited.value = null; }}>OK</Button>}>{waitedSaid(waited, v.indoor)}</Banner> : missed !== null ? <Banner action={<Button onClick={() => { recorder.missed.value = null; }}>OK</Button>}>{missedSaid(missed, v.sport)}</Banner>
         : power <= .05 ? <Banner tone="bad" action={!dim && !paused && <Button onClick={save}>Save power</Button>}>Finish soon. Everything so far is safe.</Banner> : power <= .2 && !later && !paused ? <Banner action={<Line gap={2}><Button onClick={() => notNow(true)}>Not now</Button><Button onClick={save}>Save power</Button></Line>}>{`Battery at ${Math.round(power * 100)}%. Save power?`}</Banner>
           : recorder.sleepy.value ? <Banner action={<Button onClick={() => { void recorder.awake(); }}>Keep it awake</Button>}>This screen may turn off.</Banner>
             : page && !v.indoor && !paused && place.is === 'blocked' ? <Banner action={inApp() ? <OpenSettings /> : undefined}>{`InFlite can’t see where you are, so there’s no distance. ${inApp() ? 'Allow it in Settings.' : 'Allow location for this page in your browser’s settings.'}`}</Banner> : v.rests ? <Banner>{restsSaid(v)}</Banner> : null;

@@ -25,6 +25,8 @@ struct RideNow: Codable, Equatable {
   let unkept: Int?
   /// it’s paused, and nothing’s being listened for: it has been so long, or the app has been closed since
   var rests: Bool?
+  /// milliseconds that were missed when the phone stopped the app, and it carried on by itself
+  var missed: Double?
 
   /// As the page gets it: what isn’t known of these three is said, and of the rest left out.
   var words: [String: Any] {
@@ -39,6 +41,7 @@ struct RideNow: Codable, Equatable {
     out["cut"] = cut
     out["unkept"] = unkept
     out["rests"] = rests
+    out["missed"] = missed
     return out
   }
 }
@@ -59,6 +62,9 @@ final class RideGoing {
   private var units: Int
   private var step: Int?
   private var saidLow = false
+  /// milliseconds that were missed when it carried on by itself after the phone stopped the app, which they may not know of. Only that time: what was
+  /// missed before they carried on themselves, they’ve been asked about
+  private var missed: Double?
   /// the last while of it, for a speed that doesn’t jump about
   private var lately: [(ms: Double, metres: Double)] = []
 
@@ -70,6 +76,9 @@ final class RideGoing {
   private static let day = 86_400_000.0
   /// Milliseconds: paused for so long, and it’s more likely to have been forgotten than to be carried on with from the lock screen.
   static let waited = 10_800_000.0
+  /// Milliseconds since the phone stopped the app, in which it carries on by itself: where iOS has started the app again, so the phone’s still in a
+  /// pocket, and where they’ve opened it, as closing it may have been how they stopped. The second is the page’s own (`BACK`, app/src/parts/ride/runner.ts).
+  static let woken = 600_000.0, opened = 60_000.0
   /// Milliseconds: once no place has come for the first, a sensor’s kept by itself each second, and with none only the time,
   /// so that a phone that stops never loses more than the last.
   private static let waits = 3_000.0, alone = 900.0, bare = 5_000.0
@@ -207,6 +216,18 @@ final class RideGoing {
   /// It’s been paused for so long that nothing need be listened for any more. It’s still theirs to carry on or finish, just as it is.
   func isLeft(at: Double) -> Bool { state == .paused && at - last >= Self.waited }
 
+  /// Whether it’s to carry on with nobody asking. Only one the phone cut off, never one they paused. `opened`: by them, and not by iOS.
+  func carriesOn(at: Double, opened: Bool) -> Bool {
+    guard let cut = book.record.cut else { return false }
+    return at - cut <= (opened ? Self.opened : Self.woken)
+  }
+  /// What was missed stays a gap: nothing’s joined over it, and its time isn’t counted.
+  @discardableResult func carryOn(at: Double) -> Bool {
+    guard let cut = book.record.cut, press(.resume, at: at) else { return false }
+    missed = last - cut
+    return true
+  }
+
   /// Nothing’s left on its way to the disk.
   func settle() { book.flush(sure: true) }
 
@@ -219,7 +240,7 @@ final class RideGoing {
       id: ride.id, account: ride.account, sport: ride.sport, state: state.rawValue, ms: time.ms.rounded(), moving: time.moving.rounded(), metres: near(sums.metres),
       climb: near(sums.climb), spd: going && !quiet ? sums.spd : nil, acc: going && !quiet ? sums.acc : nil, hr: sensors?.hr, pwr: sensors?.pwr, cad: sensors?.cad,
       battery: battery, step: stepNow(at: max(at, last))?.index, rows: book.count, cut: book.record.cut, unkept: book.held.isEmpty ? nil : book.held.count,
-      rests: state == .paused && !heard && book.record.cut == nil ? true : nil)
+      rests: state == .paused && !heard && book.record.cut == nil ? true : nil, missed: state == .finished ? nil : missed)
   }
 
   /// `clock`: what the ride’s own time is as a date. `reachable`: the app can start it again from here.
