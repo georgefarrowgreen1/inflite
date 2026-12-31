@@ -142,8 +142,8 @@ struct OwnPages: View {
       .frame(width: space.all.width, height: space.all.height, alignment: .topLeading)
       .contentShape(Rectangle())
       .offset(x: -space.edges.leading, y: -space.edges.top)
-      .gesture(pull)
-      .gesture(pinch)
+      .gesture(pull, isEnabled: Trying.n != 7)
+      .gesture(pinch, isEnabled: Trying.n != 7)
       .onChange(of: space.all, initial: true) { (_: CGSize, now: CGSize) in room = now }
   }
 
@@ -154,16 +154,26 @@ struct OwnPages: View {
     HoldPinch(isOn: shows && canPinch, began: { holdBegan() }, moved: { pinched($0, $1, $2) }, ended: { holdEnded($0) })
   }
 
-  private func stack(_ space: Space) -> some View {
-    ZStack(alignment: .topLeading) {
-      lakeLayer(lakeOf, space)
-      ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in pageLayer(layer, at: at, space) }
-      foot(space.down)
-        .padding(.bottom, space.edges.bottom)
-        .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
-        .accessibilitySortPriority(1)
-        .zIndex(1000)
+  @ViewBuilder private func stack(_ space: Space) -> some View {
+    if Trying.n == 5 {
+      ZStack(alignment: .topLeading) {
+        lakeLayer(lakeOf, space)
+        ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in pageLayer(layer, at: at, space) }
+      }
+      .overlay { feet(space) }
+    } else {
+      ZStack(alignment: .topLeading) {
+        lakeLayer(lakeOf, space)
+        ForEach(Array(layers.enumerated()), id: \.element.id) { at, layer in pageLayer(layer, at: at, space) }
+        feet(space).zIndex(1000)
+      }
     }
+  }
+  private func feet(_ space: Space) -> some View {
+    foot(space.down)
+      .padding(.bottom, space.edges.bottom)
+      .frame(width: space.all.width, height: space.all.height, alignment: .bottom)
+      .accessibilitySortPriority(Trying.n == 6 ? 3 : 1)
   }
 
   private func lakeLayer(_ lake: Lake, _ space: Space) -> some View {

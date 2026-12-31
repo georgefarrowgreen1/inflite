@@ -10,6 +10,12 @@ extension View {
   func grows(_ href: String? = nil, corner: CGFloat = 20) -> some View { modifier(Grows(href: href.map { String($0.prefix { $0 != "?" && $0 != "#" }) }, corner: corner)) }
 }
 
+enum Trying { static let n = UserDefaults.standard.integer(forKey: "IFTry") }
+private struct Solid: UIViewRepresentable {
+  func makeUIView(context: Context) -> UIView { UIView() }
+  func updateUIView(_ view: UIView, context: Context) {}
+}
+
 /// Pieces of glass near each other are drawn as one, and run together as they move.
 struct GlassTogether<Inside: View>: View {
   private let spacing: CGFloat
@@ -20,7 +26,7 @@ struct GlassTogether<Inside: View>: View {
   }
 
   var body: some View {
-    if #available(iOS 26, *) { GlassEffectContainer(spacing: spacing) { inside } } else { inside }
+    if #available(iOS 26, *), Trying.n != 1 { GlassEffectContainer(spacing: spacing) { inside } } else { inside }
   }
 }
 
@@ -44,9 +50,13 @@ private struct GlassBack: ViewModifier {
         .background(Look.surface, in: shape)
         .overlay { shape.strokeBorder(Look.line, lineWidth: 1) }
         .contentShape(shape)
-    } else if #available(iOS 26, *) {
+    } else if #available(iOS 26, *), Trying.n == 4 {
+      content.contentShape(shape).background { Solid().clipShape(shape) }.glassEffect(.regular.tint(tint).interactive(live), in: shape).contentShape(shape)
+    } else if #available(iOS 26, *), Trying.n == 8 {
+      content.contentShape(shape).background { Color.clear.glassEffect(.regular.tint(tint).interactive(live), in: shape) }
+    } else if #available(iOS 26, *), Trying.n != 3 {
       content
-        .glassEffect(.regular.tint(tint).interactive(live), in: shape)
+        .glassEffect(.regular.tint(tint).interactive(live && Trying.n != 2), in: shape)
         .contentShape(shape)
     } else {
       content
