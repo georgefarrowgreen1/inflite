@@ -142,6 +142,23 @@ import XCTest
 
   // MARK: - On a page
 
+  /// What floats over a page is what’s found where it is, whatever has gone by under it.
+  func testTheBarStaysOnTop() {
+    app.terminate()
+    app.launchArguments = ["-IFGallery", "library-front", "-IFHeard", "1"]
+    app.launch()
+    XCTAssertTrue(app.buttons["Money"].waitForExistence(timeout: 20))
+    var under: [String] = []
+    for n in 0..<6 {
+      for its in ["Mail", "Money", "Files", "Notes", "Lists", "Trips", "Today", "People", "Ask"] {
+        let one = app.buttons[its].firstMatch
+        if one.exists, !one.isHittable { under.append("\(its) at \(n)") }
+      }
+      app.swipeUp(velocity: .slow)
+    }
+    XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
   func testTodayIsScrolledAndTicked() {
     let first = words("Review the plans"), was = first.frame.minY
     app.swipeUp()
