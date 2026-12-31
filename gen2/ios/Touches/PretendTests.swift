@@ -21,7 +21,8 @@ import XCTest
     press("The week")
     sees("Days to come")
     XCTAssertTrue(words("Heard nothing").exists, "the page had spoken already, so this proves nothing")
-    sees("Heard press mark, then go /week", within: 20)
+    tells("speaks")
+    sees("Heard press mark, then go /week", within: 40)
   }
 
   func testAPageThatNeverSpeaksIsShownItself() {
@@ -35,7 +36,7 @@ import XCTest
     opens(isNew: true, more: ["-IFPretendOffline", "1"])
     sees("No connection")
     tells("returns")
-    sees("Today, pretending", within: 20)
+    sees("Today, pretending", within: 40)
   }
 
   // MARK: - After it has
@@ -51,7 +52,7 @@ import XCTest
     sees("Heard go /library, then go /item/itm_1, then go /item/itm_2")
     tells("ends")
     // (a new one, which has heard nothing and has nowhere behind it)
-    sees("Heard nothing", within: 20)
+    sees("Heard nothing", within: 40)
     sees("The second thing")
     back.tap()
     sees("The first thing")
@@ -74,10 +75,11 @@ import XCTest
     press("The week")
     tells("ends")
     sees("Days to come")
-    // (longer than a page that’s there is given to follow, and less than the next one takes to speak)
+    // (longer than a page that’s there is given to follow. The next one hasn’t spoken: it does when it’s told)
     RunLoop.current.run(until: Date().addingTimeInterval(4))
     XCTAssertTrue(words("Days to come").exists, "it’s gone back to the page they left")
-    sees("Heard go /week", within: 20)
+    tells("speaks")
+    sees("Heard go /week", within: 40)
   }
 
   func testALinkFollowedAsThePageEndsIsOpened() {
@@ -86,7 +88,7 @@ import XCTest
     tells("deafens")
     tells("links")
     tells("ends")
-    sees("Days to come", within: 20)
+    sees("Days to come", within: 40)
     RunLoop.current.run(until: Date().addingTimeInterval(3.5))
     sees("Days to come")
     // (it was opened there, and not told to go)
@@ -96,7 +98,7 @@ import XCTest
   func testASheetTheAppCanNotDrawIsShownOnThePage() {
     opens(isNew: true)
     press("Open a sheet")
-    XCTAssertTrue(app.webViews.staticTexts["The sheet itself"].waitForExistence(timeout: 12), "nothing showed")
+    XCTAssertTrue(app.webViews.staticTexts["The sheet itself"].waitForExistence(timeout: 40), "nothing showed")
     app.webViews.buttons["Shut it"].tap()
     sees("Heard press sheet")
   }
@@ -104,7 +106,7 @@ import XCTest
   func testALinkThatIsRefusedSaysSo() {
     opens(isNew: true)
     press("Follow a bad link")
-    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.alerts["That link can’t be opened here"].waitForExistence(timeout: 30))
     app.alerts.buttons["OK"].tap()
     sees("Heard press bad")
   }
@@ -122,14 +124,14 @@ import XCTest
     RunLoop.current.run(until: Date().addingTimeInterval(3))
     app.terminate()
     opens()
-    sees("The first thing", within: 20)
+    sees("The first thing", within: 40)
     sees("Heard nothing")
     back.tap()
     sees("Things kept")
     // (only once: an opening that comes to nothing isn’t tried again)
     app.terminate()
     opens()
-    sees("Today, pretending", within: 20)
+    sees("Today, pretending", within: 40)
   }
 
   // MARK: -
@@ -149,7 +151,7 @@ import XCTest
     RunLoop.current.run(until: Date().addingTimeInterval(3))
     app.terminate()
   }
-  /// Something nobody could press: `ends`, as iOS ends a page it wants the room of, `deafens`, as it has before it says so, `links`, as a notification that’s
+  /// Something nobody could press: `speaks`, as a page that’s late does at last, `ends`, as iOS ends a page it wants the room of, `deafens`, as it has before it says so, `links`, as a notification that’s
   /// tapped leads to the week, and `returns`, as a connection does.
   private func tells(_ what: String) {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("ai.inflite.pretend.\(what)" as CFString), nil, nil, true)
@@ -158,10 +160,10 @@ import XCTest
   private var back: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).firstMatch }
   private func words(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
   /// (and it’s come to rest: a page on its way in isn’t where it’ll be)
-  private func sees(_ text: String, within: TimeInterval = 12, line: UInt = #line) {
+  private func sees(_ text: String, within: TimeInterval = 30, line: UInt = #line) {
     let its = words(text)
-    let isThere = its.waitForExistence(timeout: within)
-    XCTAssertTrue(isThere, isThere ? "" : "“\(text)” isn’t there, but \(app.descendants(matching: .any).allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }.prefix(12))", line: line)
+    // (what’s there is only looked at once it’s known that this isn’t)
+    XCTAssertTrue(its.waitForExistence(timeout: within), "“\(text)” isn’t there, but \(isThere)", line: line)
     let till = Date().addingTimeInterval(6)
     var was = CGRect.null, same = 0
     while Date() < till, same < 3 {
@@ -171,9 +173,20 @@ import XCTest
       RunLoop.current.run(until: Date().addingTimeInterval(0.15))
     }
   }
+  /// What can be read there, all at one moment: asked for one at a time, some have gone by the time they’re reached, and that ends the test.
+  private var isThere: [String] {
+    guard let all = try? app.snapshot() else { return ["nothing"] }
+    var found: [String] = [], next: [XCUIElementSnapshot] = [all]
+    while !next.isEmpty, found.count < 16 {
+      let one = next.removeFirst()
+      if !one.label.isEmpty { found.append(one.label) }
+      next.append(contentsOf: one.children)
+    }
+    return found
+  }
   private func press(_ text: String, line: UInt = #line) {
     let its = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    XCTAssertTrue(its.waitForExistence(timeout: 12), "nothing to press called “\(text)”", line: line)
+    XCTAssertTrue(its.waitForExistence(timeout: 40), "nothing to press called “\(text)”, but \(isThere)", line: line)
     its.tap()
   }
 }

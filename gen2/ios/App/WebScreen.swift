@@ -510,15 +510,17 @@ extension Look {
   // MARK: - A page that isn’t InFlite
 
   /// `-IFPretend 1`: Fixtures/pretend.html in the page’s place, at InFlite’s own address and with no connection used, for Touches/PretendTests.swift to see what
-  /// the app does when a page is slow, ends or never speaks. `-IFPretendHow late` has it speak after a few seconds, `mute` never, and `after` at once the first
+  /// the app does when a page is slow, ends or never speaks. `-IFPretendHow late` has it speak once the test says to, `mute` never, and `after` at once the first
   /// time and late from then on. `-IFPretendOffline 1` begins with no connection, and `-IFPretendNew 1` with nothing kept from another time. The test says when the page has
-  /// ended and the app doesn’t know it, when it does, when a link’s followed and when the connection’s back, as nothing on the screen could. A Debug build only.
+  /// ended and the app doesn’t know it, when it does, when it speaks, when a link’s followed and when the connection’s back, as nothing on the screen could. A Debug build only.
   enum Pretend {
     static let isOn = UserDefaults.standard.bool(forKey: "IFPretend")
     /// Whoever the page says is signed in, as a build that isn’t signed can’t hold a pass.
     static let account = "acc_pretend"
     static let isNew = isOn && UserDefaults.standard.bool(forKey: "IFPretendNew")
     fileprivate static let how = UserDefaults.standard.string(forKey: "IFPretendHow") ?? ""
+    /// The page speaks when it’s told to, which on a slow Mac may be long after the app would have shown it as it is.
+    static let isAwaited = isOn && ["late", "after"].contains(how)
     private static let made: String = {
       guard let file = Bundle.main.url(forResource: "pretend", withExtension: "html"), let page = try? String(contentsOf: file, encoding: .utf8) else { fatalError("There’s no pretend.html") }
       return page
@@ -553,9 +555,20 @@ extension Look {
       Pretend.hears = true
       let all = CFNotificationCenterGetDarwinNotifyCenter()
       CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.pretendEnds() } }, "ai.inflite.pretend.ends" as CFString, nil, .deliverImmediately)
+      CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.pretendSpeaks() } }, "ai.inflite.pretend.speaks" as CFString, nil, .deliverImmediately)
       CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Pretend.isDeaf = true } }, "ai.inflite.pretend.deafens" as CFString, nil, .deliverImmediately)
       CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.open(AppLink.url("/week")) } }, "ai.inflite.pretend.links" as CFString, nil, .deliverImmediately)
       CFNotificationCenterAddObserver(all, nil, { _, _, _, _, _ in Task { @MainActor in Web.shared.pretendReturns() } }, "ai.inflite.pretend.returns" as CFString, nil, .deliverImmediately)
+    }
+    /// (it may still be on its way in)
+    fileprivate func pretendSpeaks(_ tries: Int = 80) {
+      view.evaluateJavaScript("!!window.pretendSpeaks && window.pretendSpeaks()") { did, _ in
+        guard did as? Bool != true, tries > 0 else { return }
+        Task { @MainActor in
+          try? await Task.sleep(nanoseconds: 500_000_000)
+          Web.shared.pretendSpeaks(tries - 1)
+        }
+      }
     }
     fileprivate func pretendEnds() { webViewWebContentProcessDidTerminate(view) }
     fileprivate func pretendReturns() {
