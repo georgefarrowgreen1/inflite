@@ -1,0 +1,238 @@
+{
+ "at": "/ask",
+ "title": "Your best month since summer",
+ "says": "11 sessions out of 13.",
+ "look": "full",
+ "scene": {
+  "view": "ridge",
+  "now": {
+   "at": 18.05,
+   "cloud": 0.9,
+   "rain": 1.4,
+   "snow": 0,
+   "see": 9,
+   "wind": 12,
+   "temp": 6.95
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "How’s it going?",
+   "picture": {
+    "p": "bars",
+    "items": [
+     {
+      "part": 0.24,
+      "ink": 2
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.45,
+      "ink": 4
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.51,
+      "ink": 6
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.24,
+      "ink": 2
+     },
+     {
+      "part": 0.26,
+      "ink": 2
+     },
+     {
+      "part": 0.49,
+      "ink": 4
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.5,
+      "ink": 4,
+      "missed": true
+     },
+     {
+      "part": 0.26,
+      "ink": 2
+     },
+     {
+      "part": 0.6,
+      "ink": 3
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.52,
+      "ink": 4
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.59,
+      "ink": 6
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.27,
+      "ink": 2
+     },
+     {
+      "part": 0.64,
+      "ink": 3
+     },
+     {
+      "part": 0.29,
+      "ink": 2
+     },
+     {
+      "part": 0.56,
+      "ink": 4
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.56,
+      "ink": 4,
+      "missed": true
+     },
+     {
+      "part": 0.04,
+      "ink": "rest"
+     },
+     {
+      "part": 0.69,
+      "ink": 3
+     },
+     {
+      "part": 0.88,
+      "ink": 5
+     }
+    ],
+    "says": "Four weeks a day at a time: 11 sessions done and two missed, both Thursdays"
+   },
+   "title": "Your best month since summer",
+   "says": "11 sessions out of 13.",
+   "blocks": [
+    {
+     "id": "b:why",
+     "b": "words",
+     "text": "Your long rides are where it’s coming from. The last one was 20 minutes longer, with your heart no higher."
+    },
+    {
+     "id": "b:missed",
+     "b": "words",
+     "text": "Both the ones you missed were Thursdays, after late meetings."
+    },
+    {
+     "id": "b:so",
+     "b": "words",
+     "text": "Move Thursdays to Friday lunch?",
+     "large": true
+    },
+    {
+     "id": "b:then",
+     "b": "words",
+     "text": "You’re free on all but one of them.",
+     "quiet": true
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Move them"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ }
+}

@@ -1,0 +1,160 @@
+{
+ "at": "/ask",
+ "title": "20 to 23 May, 262 km",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Four days round Keswick in May, with Ben",
+   "picture": {
+    "p": "ways",
+    "lines": [
+     {
+      "line": "oqjlInibRfIoo@|\\gl@tn@ye@b}@y\\jgAwQrlAkErlAjEjgAvQb}@x\\tn@xe@|\\fl@fIno@gIno@}\\fl@un@xe@c}@x\\kgAvQslAjEslAkEkgAwQc}@y\\un@ye@}\\gl@gIoo@",
+      "ink": 1
+     },
+     {
+      "line": "omllI~~oRbI_v@v\\gr@fn@_k@r|@w`@vfAgT~kAgF~kAfFvfAfTr|@v`@fn@~j@v\\fr@bI~u@cI~u@w\\fr@gn@~j@s|@v`@wfAfT_lAfF_lAgFwfAgTs|@w`@gn@_k@w\\gr@cI_v@",
+      "ink": 2
+     },
+     {
+      "line": "_tolInl~Q~AsUvGcTzLcQbQ{LbTwGrU_BrU~AbTvGbQzLzLbQvGbT~ArU_BrUwGbT{LbQcQzLcTvGsU~AsU_BcTwGcQ{L{LcQwGcT_BsU",
+      "ink": 3
+     },
+     {
+      "line": "_aglInibR_|BotL~uJotL~uJoqP",
+      "ink": 4
+     }
+    ],
+    "at": [
+     54.6,
+     -3.13
+    ],
+    "says": "Four ways out of Keswick, a different one each day"
+   },
+   "title": "20 to 23 May, 262 km",
+   "blocks": [
+    {
+     "id": "b:days",
+     "b": "keys",
+     "items": [
+      {
+       "ink": 1,
+       "day": "Thu",
+       "name": "Round the lake",
+       "end": "58 km"
+      },
+      {
+       "ink": 2,
+       "day": "Fri",
+       "name": "Two passes",
+       "end": "84 km"
+      },
+      {
+       "ink": 3,
+       "day": "Sat",
+       "name": "Easy, café and back",
+       "end": "24 km"
+      },
+      {
+       "ink": 4,
+       "day": "Sun",
+       "name": "Home by the coast",
+       "end": "96 km"
+      }
+     ]
+    },
+    {
+     "id": "b:more",
+     "b": "chips",
+     "items": [
+      {
+       "id": "b:more:trains",
+       "label": "Trains",
+       "glyph": "route"
+      },
+      {
+       "id": "b:more:say:What to pack",
+       "label": "14 to pack",
+       "glyph": "trip"
+      },
+      {
+       "id": "b:more:ben",
+       "label": "Ask Ben",
+       "glyph": "people"
+      }
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "free_time:1",
+       "glyph": "calendar",
+       "tone": "calm",
+       "title": "You’re both free that week",
+       "href": "/day/2027-05-20"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Keep the trip"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ }
+}

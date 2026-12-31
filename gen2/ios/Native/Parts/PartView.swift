@@ -61,6 +61,7 @@ private struct PartOfRest: View {
     case .tune(let p): TuneMoreView(part: p, id: part.id)
     case .front(let p): FrontMoreView(part: p, id: part.id)
     case .room: RoomView(part: part, hand: nil)
+    case .mind(let p): VStack(alignment: .leading, spacing: 20) { ForEach(p.blocks) { MindBlockView(block: $0) } }.padding(.horizontal, -Room.side)
     default: ReadPartView(part: part)
     }
   }

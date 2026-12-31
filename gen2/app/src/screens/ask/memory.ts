@@ -1,6 +1,6 @@
 // What someone has told Ask about themselves. It's kept by Hive's own vault on this device, locked with the secret that
 // only their account key opens, so nobody else who uses this browser can read it, and neither can InFlite.
-import { signal } from '@preact/signals';
+import { signal, type ReadonlySignal } from '@preact/signals';
 import { failed, load, me } from '../../data.ts';
 import { hive, type Row } from './hive.ts';
 
@@ -37,7 +37,11 @@ async function edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] 
 }
 /** What's remembered here. It asks for nothing: with the key locked there's simply nothing to go on. */
 export const recall = async (waited = false): Promise<Memory> => memory.peek()?.state === 'open' ? memory.peek()! : edit(undefined, waited);
-export const facts = async (): Promise<string[]> => { const m = await recall().catch(() => null); return m?.state === 'open' ? m.rows.map((r) => r.text) : []; };
+/** They'd rather it answered without what they've told it, which is all still there. This phone's own setting. */
+const UNUSED = 'ask:known', unused = signal((() => { try { return localStorage.getItem(UNUSED) === 'no'; } catch { return false; } })());
+export const knownOff: ReadonlySignal<boolean> = unused;
+export function setKnown(on: boolean): void { unused.value = !on; try { if (on) localStorage.removeItem(UNUSED); else localStorage.setItem(UNUSED, 'no'); } catch { /* storage is off: it lasts as long as this page */ } }
+export const facts = async (): Promise<string[]> => { if (unused.peek()) return []; const m = await recall().catch(() => null); return m?.state === 'open' ? m.rows.map((r) => r.text) : []; };
 const cut = (s: string) => s.trim().slice(0, LONGEST);
 /** Null once it's kept, or why it isn't. (With the key locked, `memory` says so and it can be opened.) */
 export async function remember(fact: string): Promise<string | null> {

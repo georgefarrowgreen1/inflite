@@ -50,7 +50,7 @@ for theme in light dark; do
     [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
     [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|sign-in*|weather*|fitness|route|ask*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|sign-in*|weather*|fitness|route|ask*|mind-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
     for more in 8 20; do nothing "$out/$name-$theme.jpg" || break; sleep $more; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1; done
     nothing "$out/$name-$theme.jpg" && echo "$name-$theme: still nothing drawn"

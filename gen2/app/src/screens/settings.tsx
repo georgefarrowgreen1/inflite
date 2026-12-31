@@ -1,7 +1,7 @@
 // Settings: a list, and beside it whichever part is open. Each part is in ./settings/. Connections and what can get in are
 // screens of their own, so that a link or a notification can open them.
 import type { ComponentType } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Avatar, Button, Detail, Glyph, Label, Row, Rows, Sheet, Stack, Text, Title, Waiting, useNarrow, type GlyphName } from '@inflite/ui';
 import { load, me, useRoute, type Me } from '../data.ts';
 import { at, useBeside, useTitle, type ScreenProps } from '../router.ts';
@@ -44,6 +44,8 @@ export type Section = ComponentType<{ query: Record<string, string> }>;
 export type Told = string | undefined | null;
 const owner = (who: Me) => who.role === 'owner';
 const Iphone: Section = () => { const phone = usePhone(); return phone ? <phone.ThisIphone /> : <Waiting label="Asking the app" />; };
+/** Trying Ask out, with the made-up life it's asked about: fetched when it's opened, and only in the app. */
+const TryAsk: Section = () => { const [It, set] = useState<ComponentType | null>(null); useEffect(() => { void load(() => import('./settings/try-ask.tsx')).then((m) => set(() => m.default), () => {}); }, []); return It ? <It /> : <Waiting label="Getting Ask ready" />; };
 /** `of`: null until it's made, when its address says it isn't here. `only`: who it's for. `own`: it says its own title. */
 const SECTIONS: Record<string, { title: string; of: Section | null; lead?: string; only?: (who: Me) => boolean; own?: boolean }> = {
   you: { title: 'You', of: You }, look: { title: 'Look', of: Look }, notifications: { title: 'Notifications', of: Notifications }, rules: { title: 'Rules', of: Rules, lead: 'A rule never works over the top of you: it says what it did and why, and you can undo it.' },
@@ -55,7 +57,7 @@ const SECTIONS: Record<string, { title: string; of: Section | null; lead?: strin
   key: { title: 'A new account key', of: NewKey, lead: 'Your account key opens your sealed notes and your messages, and only your devices have it. If someone else may have it too, put a new one in its place.' },
   changes: { title: 'Changes', of: Changes, lead: 'Whoever or whatever made a change, it’s here with the reason, and you can put it back.' }, assistants: { title: 'Assistants', of: Assistants, lead: 'Use InFlite from the AI you already have' }, 'assistants/everyone': { title: 'Which assistants are allowed', of: Everyone, only: owner, own: true }, tools: { title: 'Tools', of: Tools, lead: 'For scripts and tools of your own.', only: (who) => who.role !== 'guest' }, export: { title: 'Take a copy', of: Export, lead: 'One file with everything InFlite holds about you: your account, your days, notes, people, mail, connections and every change. It’s JSON, which other tools can read.' },
   delete: { title: 'Delete your account', of: Delete, lead: deleting.lead }, shortcuts: { title: 'Keyboard', of: Shortcuts, lead: 'Everything in InFlite can be done from a keyboard.' },
-  iphone: { title: 'This iPhone', of: Iphone, only: () => inApp(), lead: 'What the app adds on this iPhone. Everything else is the same wherever you sign in.' },
+  iphone: { title: 'This iPhone', of: Iphone, only: () => inApp(), lead: 'What the app adds on this iPhone. Everything else is the same wherever you sign in.' }, 'iphone/ask': { title: 'Try Ask out', of: TryAsk, only: () => inApp() },
 };
 export default function Settings({ params, query, pane }: ScreenProps) { return pane ? <Part name={params.section ?? ''} query={query} /> : <List />; }
 function Part({ name, query }: { name: string; query: Record<string, string> }) {

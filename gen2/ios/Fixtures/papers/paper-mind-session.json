@@ -1,0 +1,251 @@
+{
+ "at": "/ask",
+ "title": "The big climb, in an hour",
+ "says": "Steady, then the steep last mile. Twice.",
+ "look": "full",
+ "scene": {
+  "view": "ridge",
+  "now": {
+   "at": 18.05,
+   "cloud": 0.9,
+   "rain": 1.4,
+   "snow": 0,
+   "see": 9,
+   "wind": 12,
+   "temp": 6.95
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "An hour indoors that feels like the race’s big climb",
+   "picture": {
+    "p": "climb",
+    "heights": [
+     0,
+     0.004,
+     0.008,
+     0.013,
+     0.017,
+     0.021,
+     0.025,
+     0.03,
+     0.034,
+     0.038,
+     0.042,
+     0.047,
+     0.053,
+     0.068,
+     0.084,
+     0.099,
+     0.114,
+     0.129,
+     0.145,
+     0.16,
+     0.175,
+     0.19,
+     0.206,
+     0.221,
+     0.236,
+     0.251,
+     0.267,
+     0.282,
+     0.297,
+     0.312,
+     0.328,
+     0.343,
+     0.358,
+     0.373,
+     0.389,
+     0.404,
+     0.451,
+     0.518,
+     0.583,
+     0.646,
+     0.706,
+     0.761,
+     0.811,
+     0.855,
+     0.893,
+     0.924,
+     0.947,
+     0.962,
+     0.969,
+     0.953,
+     0.926,
+     0.899,
+     0.872,
+     0.845,
+     0.818,
+     0.79,
+     0.763,
+     0.736,
+     0.709,
+     0.682
+    ],
+    "marks": [
+     {
+      "from": 0.2,
+      "to": 0.6,
+      "label": "11 min at 6%",
+      "hard": 1
+     },
+     {
+      "from": 0.6,
+      "to": 0.82,
+      "label": "4 min at 11%",
+      "hard": 2
+     }
+    ],
+    "says": "The climb: 11 minutes at 6%, then 4 at 11%"
+   },
+   "title": "The big climb, in an hour",
+   "says": "Steady, then the steep last mile. Twice.",
+   "blocks": [
+    {
+     "id": "b:parts",
+     "b": "blocks",
+     "items": [
+      {
+       "wide": 0.13,
+       "high": 0.33,
+       "zone": 2
+      },
+      {
+       "wide": 0.18,
+       "high": 0.68,
+       "zone": 4
+      },
+      {
+       "wide": 0.065,
+       "high": 0.97,
+       "zone": 6
+      },
+      {
+       "wide": 0.115,
+       "high": 0.2,
+       "zone": 1
+      },
+      {
+       "wide": 0.18,
+       "high": 0.68,
+       "zone": 4
+      },
+      {
+       "wide": 0.065,
+       "high": 0.97,
+       "zone": 6
+      },
+      {
+       "wide": 0.165,
+       "high": 0.33,
+       "zone": 2
+      },
+      {
+       "wide": 0.08,
+       "high": 0.2,
+       "zone": 1
+      }
+     ],
+     "says": "Easy, 11 minutes steady, 4 hard, a rest, the same again, then easy"
+    },
+    {
+     "id": "b:sums",
+     "b": "figures",
+     "items": [
+      {
+       "value": "1 h",
+       "label": "long"
+      },
+      {
+       "value": "230 W",
+       "label": "on the climb"
+      },
+      {
+       "value": "290 W",
+       "label": "on the steep bit"
+      }
+     ]
+    },
+    {
+     "id": "b:astra",
+     "b": "words",
+     "text": "Astra can set your trainer to the slope.",
+     "quiet": true
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Start"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ }
+}

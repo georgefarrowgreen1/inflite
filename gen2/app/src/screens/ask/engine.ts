@@ -24,6 +24,8 @@ async function lookApple(): Promise<void> {
 /** Whether anything here could put what's found into a sentence. */
 export const canWrite = () => apple.peek() ? appleOn() : engine.peek()?.state === 'on';
 const appleOn = () => !!apple.peek()?.chosen && apple.peek()?.state === 'ready';
+/** Which of Apple's models can look things up here, and how much it has room for (./mind/brain.ts). Null where none can, or it's been turned off. */
+export async function mindHere(): Promise<{ size: 'large' | 'small'; room: number; name: string } | null> { if (!inApp()) return null; if (!apple.peek()) await lookApple(); return appleOn() ? (await load.quietly(() => import('../../native.ts')).catch(() => null))?.hello.peek()?.can.mind ?? null : null; }
 /** `waited`: someone's opened the page that's about it. */
 export async function look(waited = false): Promise<Engine> { return (await Promise.all([lookEngine(waited), lookApple()]))[0]; }
 async function lookEngine(waited: boolean): Promise<Engine> {

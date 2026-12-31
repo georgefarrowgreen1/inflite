@@ -52,7 +52,11 @@ ios/
     WebRules.swift              A  where each navigation goes (pure, tested)
     Bridge.swift                A  hears the page and answers it
     BridgeWords.swift           A  the messages (pure, tested)
-    AppleModel.swift            A  Foundation Models
+    AppleModel.swift            A  Foundation Models, words in and words out
+    Mind.swift                  A  Ask’s mind: the same, with look-ups that are the page’s
+    MindShapes.swift            A  what’s asked of it, the JSON made of what it says, the words as they’re heard, how a picture’s read (pure, tested)
+    Hearing.swift               A  hold the orb and talk
+    Eye.swift                   A  a picture for Ask, and the words on it
     ConnectSheet.swift          A  signing in to another service
     Downloads.swift             A  saving and showing a file
     AppNotices.swift            A  permission, the device’s address and keys, and what’s pressed on one
@@ -101,13 +105,13 @@ ios/
     NoticeService.swift         B
     OpenNotice.swift            B  RFC 8291, opened (pure, tested)
   Tests/
-    BridgeTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
+    BridgeTests.swift  MindTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  LakeTests.swift  NoticeTests.swift  NoticeKindTests.swift  B
     WidgetPictures.swift        B  every widget as a picture, which Send/look.sh collects
   Touches/                      the app’s own pages used by hand, on made-up ones (`-IFGallery all`). Run by the quick look, on `test/native…`
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `App/NoticeActs.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `App/MindShapes.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `App/NoticeActs.swift`, everything in `Widgets` but the bundle, the controls and the ride, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -157,9 +161,9 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
 - `UTImportedTypeDeclarations`: FIT, GPX and TCX, by their makers’ names for them.
 - Words shown when iOS asks:
   - `NSHealthShareUsageDescription`: “InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.”
-  - `NSCameraUsageDescription`: “To take a picture you’re adding or sending.”
-  - `NSMicrophoneUsageDescription`: “To dictate to Ask, or record something you’re sending.”
-  - `NSSpeechRecognitionUsageDescription`: “To turn what you say to Ask into words.”
+  - `NSCameraUsageDescription`: “To take a picture you’re adding, sending or showing to Ask.” Asked the first time they want the camera, never as Ask opens.
+  - `NSMicrophoneUsageDescription`: “To hear what you ask when you hold the orb and talk, or to record something you’re sending.” Asked the first time the orb’s held.
+  - `NSSpeechRecognitionUsageDescription`: “To turn what you say to Ask into words, on this iPhone.” iOS asks this only where Apple’s newer way of hearing isn’t there, so mostly before iOS 26.
   - `NSLocationWhenInUseUsageDescription`: “To show the weather where you are, and to record your rides, runs and walks when you ask.” It’s never asked for always: a ride begins with the app in front.
   - `NSLocationTemporaryUsageDescriptionDictionary`, `Ride`: “To measure how far you go while you record, InFlite needs to know exactly where you are.”
   - `NSBluetoothAlwaysUsageDescription`: “To read your heart-rate strap and power meter while you record.” Asked the first time someone looks for a sensor.
@@ -268,7 +272,9 @@ export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
 export interface Hello {
   v: 1; app: { version: string; build: string }; ios: string;
   /** `ride`: it records, and takes training files. An app from before that doesn’t say */
-  can: { health: boolean; model: AppleModel; ride?: boolean };
+  can: { health: boolean; model: AppleModel; ride?: boolean;
+    /** Apple’s model can look things up here: which it is, and the tokens it has room for. Left out while it isn’t ready */ mind?: { size: 'small' | 'large'; room: number; name: string };
+    /** they can talk to it, and it’s turned into words on the phone */ hears?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
@@ -288,6 +294,10 @@ export interface Asks {
   'health.now': [{}, { sent: number }];
   'model.run': [{ id: string; instructions: string; text: string }, { text: string }];
   'model.stop': [{ id: string }, null];
+  'mind.run': [{ id: string; instructions: string; text: string; looks?: { name: string; about: string; takes: Field[] }[]; shape?: Field[]; pic?: string; loose?: boolean; most?: number; live?: boolean }, { text: string; json?: string }];
+  'mind.found': [{ id: string; call: string; text: string }, null];
+  'mind.stop': [{ id: string }, null];
+  'eye.take': [{ from: 'camera' | 'photos' }, { pic: string; words: string; wide: number; high: number } | null];
   'notices.ask': [{}, NoticePlace];
   'notices.off': [{}, { endpoint: string | null }];
   'shares.take': [{}, { shares: ToSeal[] }];
@@ -317,6 +327,12 @@ export interface RideNow {
 }
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
 export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
+/** One part of what the model’s to say, or of what a look-up’s asked with. `may`: it can be left out */
+export type Field = { name: string; about: string; may?: boolean } & (
+  | { is: 'text' | 'number' | 'yes' }
+  | { is: 'choice'; of: string[] }
+  | { is: 'list'; of?: Field[]; most?: number }  // of words, or of things with these parts
+  | { is: 'thing'; of: Field[] });
 export type Ask = keyof Asks;
 ```
 
@@ -329,6 +345,10 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `health.ask` | iOS’s own sheet. Apple never says whether reading was allowed, so this only means it was asked. `off` where there’s no Health |
 | `health.on` | `key` must look like `ifk_…`. Sends the last 30 days, then keeps going |
 | `model.run` | `instructions` at most 2,000 characters, `text` at most 6,000. One at a time: `busy` |
+| `mind.run` | Section 7, “Ask’s mind”. `instructions` at most 12,000 characters, `text` 24,000. A look-up’s `name` is small letters, digits and `_`. Fields go four deep, 24 to a level and 120 in all; `most` in a list is 50 at most and 12 if it’s left out. `pic` is a key `eye.take` gave. `most` is of tokens. `wrong`: not a shape it can have, or **too long for the room there is, so ask again with less**. `stopped`: by `mind.stop`, or something newer was asked. `off`: the model isn’t ready. `failed`: it took over 90 seconds, or what it said wasn’t the shape |
+| `mind.found` | The answer to a `look`, at most 8,000 characters. `''` is nothing found. For a run or a call that’s over, nothing |
+| `mind.stop` | Said again, or for one that’s over, nothing |
+| `eye.take` | Null: they thought better of it. `blocked`: they’ve said no to the camera. `off`: there isn’t one. `busy`: it’s open already. `words` at most 6,000 characters, and `''` when there are none |
 | `notices.ask` | iOS’s own question if it hasn’t been asked; `blocked` if it was refused |
 | `shares.take` | At most 20, oldest first. They stay until `shares.done` |
 | `connect.open` | `back` is the path to return to, `/v2/connections/<id>/back`. The app loads the return itself, so the page usually goes before it hears the answer. Closed by the person: `stopped` |
@@ -375,7 +395,10 @@ export type FromApp =
   | { t: 'shares' }                 // there’s something to seal
   | { t: 'acts' }                   // something was pressed on a notification
   | { t: 'state'; hello: Hello }    // something in hello changed: signed out, allowed, gone
-  | { t: 'ride'; now: RideNow };    // once a second in front, and whenever something’s pressed
+  | { t: 'ride'; now: RideNow }     // once a second in front, and whenever something’s pressed
+  | { t: 'look'; id: string; call: string; name: string; args: string }  // the model wants something looked up; `args` is JSON
+  | { t: 'wrote'; id: string; text: string }   // all it’s written so far, eight times a second at most
+  | { t: 'asked'; text: string; on: string };  // they held the orb and said this, on the page at `on`
 ```
 
 What the pages it draws itself say and hear (`native.…`, `make.pick`, `trainer`, `tv`, and `press`, `back`, `trainer` and `tv` the other way) is in `Native/NATIVE.md`, section 1. The rules here hold for those too.
@@ -492,6 +515,37 @@ The app only passes words to and fro (`model.run`, `model.stop`). What’s asked
 - **Finding**, as before: a sentence from what a search found, through Hive’s own check (`checkedInsight`).
 
 Whenever it can’t answer, Ask does what it does without one. Nothing in InFlite ever needs it.
+
+### Ask’s mind
+
+`Mind.swift` runs the same model with look-ups. It knows nothing of what any of it’s about: the look-ups, the shape and the instructions are the page’s, and so is checking what it says (`app/src/screens/ask/mind`). Everything happens on the phone. There’s no Private Cloud Compute and no other service.
+
+- **A look-up.** The model asks for one, the page gets `look`, finds it and answers with `mind.found`. Several can be asked for at once. Each has 25 seconds, and then the model’s told it couldn’t be looked up. The same thing asked twice in one run isn’t sent again, and there are twelve at most.
+- **One at a time.** A newer `mind.run` stops the older, and `model.run` and `make.pick` too, which are `busy` while it’s going. The one exception is a run with no `looks` that comes while another’s waiting for a look-up: that’s something being written for that look-up, so it’s done inside it, and the look-up’s own 25 seconds stand still meanwhile.
+- **A shape.** With `shape` the answer’s JSON in those fields, in that order, and is only given whole. A field with `may` that was left out isn’t there.
+- **As it’s written.** With `live`, `wrote` has all of it so far. With a shape that’s always JSON that can be read, of what’s certain: words come as they’re written, but a number, a yes or a choice only once something’s come after it, as `6` may be about to be `62`. A thing in a list isn’t there until it has something in it. So nothing that’s been shown is taken back, only added to.
+- **How it chooses its words.** The likeliest each time, so the same question has the same answer. `loose` is freer, for writing something new.
+- **A picture** goes to the model where it can see one (iOS 27, on the phones whose model does). Anywhere else the words that were read from it, which the page puts in `text`, are all there is.
+- **`can.mind`** is the model on this phone. `large` is iOS 27’s advanced one; anything else is `small`. `room` is in tokens, for the instructions, the look-ups, what they found, the question and the answer together, and is 4,096 where iOS doesn’t say.
+- **Woken early.** As a page under `/ask` opens, and as the orb’s touched, the model’s fetched with the last run’s instructions and look-ups, so it’s quickest when those stay the same from one question to the next.
+
+### Talking to it
+
+`Hearing.swift`: they hold the orb, talk and let go. `can.hears` says whether this phone can.
+
+- **Only on the phone.** From iOS 26 it’s Apple’s `SpeechAnalyzer`, which has no other way. Before that, or for a language it hasn’t got, it’s `SFSpeechRecognizer` told to stay on the phone, and not at all where it can’t. The sound’s never kept.
+- **Their language**, or else British English. iOS fetches what it needs the first time Ask’s opened.
+- **What it’s told to listen for** is the names of their people, routes and trips, as `finds.keep` gave them: in memory only, and gone when they sign out.
+- **The microphone** is on only while they hold it. Music stops for it and goes on after. A call, another app or a locked phone stops it, and nothing’s asked. Two minutes at most.
+- **`asked`** goes to the page once they’ve let go, with everything they said, 2,000 characters at most. Nothing heard is nothing sent.
+
+### Showing it something
+
+`Eye.swift`: the camera, or one from their photos, which iOS lets them choose without InFlite seeing the rest.
+
+- **The page is found** as it’s held (Vision, ten times a second) and marked at its corners. The picture’s straightened to it, or cut to what was on the screen if there wasn’t one, and is 1,600 pixels at the longest.
+- **The words** on it are read in the order somebody would: a column and then the next, but a price beside what it’s for.
+- **It’s held in memory only**, the last twelve, under the key the page is given (`eye:…`), and the app’s own pages can draw it by that key. Nothing’s written to the phone or sent anywhere, and all of them go on signing out.
 
 ### Notifications
 

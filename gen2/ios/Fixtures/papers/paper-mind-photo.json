@@ -1,0 +1,149 @@
+{
+ "at": "/ask",
+ "title": "You could be ready",
+ "says": "19 weeks away, and that Sunday’s free.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "picture": {
+    "p": "photo",
+    "pic": "eye:1",
+    "says": "A poster for the Fell Hundred: Sunday 16 May, 8 am, Keswick, 161 km, 2,400 m"
+   },
+   "title": "You could be ready",
+   "says": "19 weeks away, and that Sunday’s free.",
+   "blocks": [
+    {
+     "id": "b:season",
+     "b": "line",
+     "points": [
+      0.16,
+      0.164,
+      0.169,
+      0.176,
+      0.184,
+      0.195,
+      0.209,
+      0.226,
+      0.246,
+      0.269,
+      0.295,
+      0.323,
+      0.354,
+      0.385,
+      0.417,
+      0.448,
+      0.479,
+      0.507,
+      0.534,
+      0.558,
+      0.579,
+      0.596,
+      0.611,
+      0.622,
+      0.631,
+      0.638,
+      0.643,
+      0.648,
+      0.652,
+      0.657,
+      0.663,
+      0.671,
+      0.681,
+      0.694,
+      0.71,
+      0.73,
+      0.752,
+      0.778,
+      0.805,
+      0.835
+     ],
+     "flag": {
+      "at": 36,
+      "label": "16 May"
+     },
+     "says": "How fit you’d be: from 41 now to 56 by the day"
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_day:1",
+       "glyph": "calendar",
+       "tone": "calm",
+       "title": "That Sunday’s free",
+       "detail": "16 May",
+       "href": "/day/2027-05-16"
+      },
+      {
+       "id": "read_training:2",
+       "glyph": "fitness",
+       "tone": "go",
+       "title": "Fit enough by then",
+       "detail": "19 weeks to go, from 41 now",
+       "href": "/fitness/season"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Add the race"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ }
+}

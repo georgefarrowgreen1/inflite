@@ -606,6 +606,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case plan(PlanMore), done(DoneMore), kit(KitMore), planner(PlannerMore)
     case letter(LetterMore), invest(InvestMore), kept(KeptMore), late(LateMore)
     case studio(StudioMore), trust(TrustMore), tune(TuneMore), front(FrontMore), room(RoomMore)
+    case mind(MindPart)
   }
   let id: String
   let what: What
@@ -677,6 +678,7 @@ struct Part: Decodable, Equatable, Identifiable {
     case "dials": return .dials(try DialsPart(from: decoder))
     case "lakes": return .lakes(try LakesPart(from: decoder))
     case "ride": return .ride(try OutPart(from: decoder))
+    case "mind": return .mind(try MindPart(from: decoder))
     default:
       if let p = try PlanMore.read(kind, from: decoder) { return .plan(p) }
       if let p = try DoneMore.read(kind, from: decoder) { return .done(p) }

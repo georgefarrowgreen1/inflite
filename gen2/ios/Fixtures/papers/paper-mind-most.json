@@ -1,0 +1,306 @@
+{
+ "at": "/ask",
+ "title": "Yes, if everyone’s ready to leave by seven and nobody stops at the café",
+ "says": "You’d have forty minutes to spare before lunch, and the rain isn’t due until one.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 7.33,
+   "cloud": 0.35,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 12,
+   "temp": 8.36
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 8,
+    "cloud": 0.35,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 9
+   },
+   {
+    "at": 10,
+    "cloud": 0.35,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 10.46
+   },
+   {
+    "at": 12,
+    "cloud": 0.35,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 11
+   },
+   {
+    "at": 14,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 10.46
+   },
+   {
+    "at": 16,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 9
+   },
+   {
+    "at": 18,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 7
+   },
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "If Ada’s coming on Saturday, and Ben and Jo want to ride as well, can we all get round the River loop and still be home in time for lunch with everyone at one?",
+   "picture": {
+    "p": "day",
+    "pins": [
+     {
+      "id": "ride",
+      "at": 10,
+      "time": "10:00",
+      "glyph": "bike",
+      "is": "was"
+     },
+     {
+      "id": "ride",
+      "at": 7.33,
+      "time": "7:20",
+      "glyph": "bike",
+      "is": "new"
+     },
+     {
+      "id": "train",
+      "at": 11.53,
+      "time": "11:32",
+      "glyph": "route"
+     },
+     {
+      "id": "dinner",
+      "at": 19.5,
+      "time": "19:30",
+      "glyph": "calendar"
+     }
+    ],
+    "wet": [
+     [
+      13,
+      20
+     ]
+    ],
+    "wetSaid": "Rain",
+    "up": 6.08,
+    "down": 18.2,
+    "says": "Saturday, with your ride at 7:20 instead of ten, Ada’s train at 11:32 and rain from one"
+   },
+   "title": "Yes, if everyone’s ready to leave by seven and nobody stops at the café",
+   "says": "You’d have forty minutes to spare before lunch, and the rain isn’t due until one.",
+   "blocks": [
+    {
+     "id": "b:day",
+     "b": "rows",
+     "items": [
+      {
+       "id": "ride",
+       "time": "7:20",
+       "title": "Long ride",
+       "detail": "3 hours, was at ten",
+       "glyph": "bike",
+       "new": true,
+       "href": "/item/itm_long"
+      },
+      {
+       "id": "leave",
+       "time": "11:10",
+       "title": "Leave for the station",
+       "detail": "20 minutes, by car",
+       "glyph": "route",
+       "new": true
+      },
+      {
+       "id": "train",
+       "time": "11:32",
+       "title": "Ada arrives",
+       "detail": "From Leeds",
+       "face": {
+        "id": "per_ada",
+        "name": "Ada Lind"
+       },
+       "new": true
+      },
+      {
+       "id": "wheel",
+       "time": "15:00",
+       "title": "Collect the wheel",
+       "detail": "Northside Cycles",
+       "glyph": "trip",
+       "href": "/item/itm_wheel"
+      },
+      {
+       "id": "more",
+       "time": "16:45",
+       "title": "Saturday morning with Ada, Ben and Jo, out by the River loop and home over the top road before the rain gets in",
+       "detail": "Northside Cycles, by the old station, upstairs",
+       "glyph": "calendar",
+       "href": "/item/itm_more"
+      }
+     ]
+    },
+    {
+     "id": "b:sums",
+     "b": "figures",
+     "items": [
+      {
+       "value": "1,240 m",
+       "label": "climbed, all told"
+      },
+      {
+       "value": "6 h 40",
+       "label": "from door to door"
+      }
+     ]
+    },
+    {
+     "id": "b:note",
+     "b": "draft",
+     "to": "Ben Nolan",
+     "face": {
+      "id": "per_ben",
+      "name": "Ben Nolan"
+     },
+     "text": "I’ll be at the station for the 11:32. I’ll have been out on the bike, so lunch is on me. Saturday morning with Ada, Ben and Jo, out by the River loop and home over the top road before the rain gets in.",
+     "via": "mail"
+    },
+    {
+     "id": "b:why",
+     "b": "words",
+     "text": "Saturday morning with Ada, Ben and Jo, out by the River loop and home over the top road before the rain gets in. The long way back is quicker than it looks, since the wind’s behind you from the bridge."
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_mail:1",
+       "glyph": "mail",
+       "tone": "sun",
+       "title": "Ada’s train is at 11:32",
+       "quote": true,
+       "detail": "“I’m on the one that gets in at 11:32”",
+       "href": "/mail/thr_ada"
+      },
+      {
+       "id": "read_weather:2",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet from one o’clock",
+       "detail": "Dry and still before that",
+       "href": "/weather/day/2027-03-20"
+      },
+      {
+       "id": "read_training:3",
+       "glyph": "bolt",
+       "tone": "go",
+       "title": "It’s worth keeping",
+       "detail": "Your last long one was 16 days ago",
+       "href": "/fitness"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Keep it and tell all"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/week",
+  "label": "Week"
+ }
+}

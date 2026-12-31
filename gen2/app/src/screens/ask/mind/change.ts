@@ -1,0 +1,277 @@
+// What a change that waits looks like: the day as it'd be with it kept, each thing that'd move lit where it goes and ringed where it was, the
+// messages that'd go, and what's worth knowing before saying yes. It's always worked out again from the steps themselves, so what's shown is
+// what'd be done. Nothing here does any of it: a message has a way to go, which is only taken once the change is kept.
+import type { AnswerOf, Item, RouteName } from '@inflite/contract';
+import { dataOf, drafted, patched } from '@inflite/client/apply.ts';
+import { newId, type Ask } from '@inflite/client/call.ts';
+import type { Block, Find, MindPicture, Pin, Side } from '../../../native/parts-mind.ts';
+import { load } from '../../../load.ts';
+import { bodyOf as asBody, checksOf } from '../../../parts/draft.ts';
+import { glyphOf, hrefOf } from '../../../parts/kinds.ts';
+import { sunOf } from '../../../parts/lake.ts';
+import { plainOf } from '../../../parts/note.ts';
+import { hoursOn } from '../../../parts/sky.ts';
+import { MIN, addDays, cap, dateName, dayAt, dayShort, lengthName, listOf, money, timeAt, weekdayName } from '../../../parts/words.ts';
+import { onePerson } from '../answers.ts';
+import { patchOf } from '../leave-out.ts';
+import { spokenTime } from '../planner.ts';
+import { daysFromThings, firstName, flat, minutesOf, recordOf, type Answer, type Forecast, type Moment, type Records, type Step } from '../records.ts';
+import type { Clock } from '../when.ts';
+import { amiss, mended, orders, tidied } from './check.ts'; import { evened } from './figures.ts'; import { seen } from './others.ts';
+import type { Change, Ctx, Found } from './types.ts';
+
+/* ---- what it's made with ---- */
+/** One of InFlite's own routes, only ever through what this was given: the trial answers it from a life that's made up. */
+export function ask<N extends RouteName>(c: Ctx, name: N, what: Ask<N>): Promise<AnswerOf<N>> {
+  return c.read(name, what);
+}
+export const key = () => newId('key').slice(0, 10);
+/** A day as it reads whenever it's read: "Saturday 26 December". */
+export const dated = (day: string, today: string) => `${weekdayName(day)} ${dateName(day, today)}`;
+/** A name somebody else may have written, fit to be read by whatever's thinking. One that reads like an order is only said to be there. */
+export const called = (title: string) => orders(title) ? 'something in the diary' : seen(title).replace(/\s+/g, ' ').trim().slice(0, 120) || 'something with no name';
+
+/** Somebody it could be sent to, and the way they're usually written to. */
+export interface Someone { id: string; name: string; mail?: string; account?: string; chat?: string; via?: 'mail' | 'chat' }
+type Sent = NonNullable<import('@inflite/client').Ask<'mail.send'>['body']>;
+/** A message that goes once it's kept. `plan`: something they're asked to, which arrives as a card to say yes or no on. */
+export interface Word { is: 'word'; id: string; to: Someone[]; text: string; subject: string; via: 'mail' | 'chat'; plan?: Sent['plan']; /** the thing they're asked to, which that follows */ of?: string; /** what it was asked to say, for writing it again */ say?: string }
+/** How a bigger one is shown and kept (a trip, a race off a poster), so that it still is when some of it changes. */
+export interface Frame { is: 'frame'; picture?: MindPicture; over?: Block[]; under?: Block[]; bare?: true; keep?: string; go?: string; /** what it was asked with, for whoever made it */ of?: Record<string, unknown> }
+export const frameOf = (x: Pick<Change, 'parts'>): Frame | undefined => (x.parts ?? []).find((p): p is Frame => (p as Frame | null)?.is === 'frame');
+/** What was worked out for it, so that it's left out when it's worked out again. */
+interface Noted { is: 'noted'; notes: string[] }
+export const wordsIn = (x: Pick<Change, 'parts'>): Word[] => (x.parts ?? []).filter((p): p is Word => (p as Word | null)?.is === 'word');
+const notedIn = (x: Pick<Change, 'parts'>) => new Set((x.parts ?? []).flatMap((p) => (p as Noted | null)?.is === 'noted' ? (p as Noted).notes : []));
+type Act = NonNullable<Change['acts']>[number] & { id?: string };
+
+/* ---- sending, once it's kept ---- */
+/** The only two ways anything leaves. A test, and nothing else, puts others in their place. */
+export const sends = {
+  /** By InFlite's mail, which waits a few seconds before it goes: for as long as that it can be taken back. */
+  async mail(w: Word): Promise<{ undo: () => Promise<unknown> }> {
+    const [{ call, refresh }, { blank, bodyOf }] = await Promise.all([load(() => import('../../../data.ts')), load(() => import('../../../parts/mail.ts'))]), again = () => refresh((_, service) => service === 'mail');
+    const { id } = await call('mail.send', { body: bodyOf(blank(`ask_${w.id}`, { to: w.to.flatMap((p) => p.mail ? [{ name: p.name, address: p.mail }] : []), subject: w.subject, text: w.text, ...(w.plan ? { plan: w.plan } : {}) })) }); void again();
+    return { undo: async () => { await call('mail.unsend', { params: { id } }); void again(); } };
+  },
+  /** In their chat, sealed on this device as everything there is. What they're asked to goes as the card a chat has for it. */
+  async chat(w: Word): Promise<{ undo: () => Promise<unknown> }> {
+    const chat = await load(() => import('../../../chat/index.ts')), to = w.to[0]!.chat!, at = Date.now(), p = w.plan;
+    await chat.say(to, { t: w.text, ...(p?.times ? { card: { is: 'times' as const, title: p.title, ...(p.place ? { place: p.place } : {}), options: p.times.map((t, i) => ({ id: `t${i + 1}`, starts: t.starts, ...(t.ends ? { ends: t.ends } : {}) })) } } : p ? { card: { is: 'event' as const, title: p.title, zone: p.zone, ...(p.starts ? { starts: p.starts } : {}), ...(p.ends ? { ends: p.ends } : {}), ...(p.allDay ? { allDay: p.allDay } : {}), ...(p.place ? { place: p.place } : {}) } } : {}) });
+    return { undo: async () => { const its = (await chat.search(w.text.slice(0, 60), to)).filter((x) => x.at >= at - 5000).sort((a, b) => b.at - a.at)[0]; if (!its) throw new Error('That message has gone. You can take it back in the chat.'); await chat.takeBack(its.msg); } };
+  },
+};
+const named = (w: Word) => listOf(w.to.map((p) => firstName(p.name)));
+export const actOf = (w: Word): Act => ({ id: `act~${w.id}`, say: w.via === 'mail' ? `Email ${named(w)}` : `Write to ${named(w)} in Chat`, go: () => sends[w.via](w) });
+const draftOf = (w: Word): Block => ({ id: `draft~${w.id}`, b: 'draft', to: named(w), ...(w.to.length === 1 ? { face: { id: w.to[0]!.id, name: w.to[0]!.name } } : {}), text: w.text, via: w.via });
+
+/* ---- the days as they'd be ---- */
+interface Touch { step: Step; was?: Item; now?: Item }
+const PAIRED = (i: Item | undefined) => i?.type === 'event' ? i.data.series : undefined;
+/** Each thing the steps are about: as it is, and as it'd be. What's added has an id of its own already. */
+export function touched(steps: Step[], all: Item[], r: Records): Map<string, Touch> {
+  const by = new Map<string, Touch>(), at = new Date(r.clock.now).toISOString();
+  for (const s of steps) {
+    if (s.do === 'create' && s.item) { const id = s.item.id ?? `new~${s.id}`; by.set(id, { step: s, now: drafted({ ...s.item, id }, r.account, at) }); continue; }
+    // (a race, or a session from the plan: it's in the diary once it's kept, though it isn't made as a thing here)
+    const t = s.do === 'training' ? s.training : undefined; if (t?.what === 'race' && !s.target) { by.set(`new~${s.id}`, { step: s, now: drafted({ type: 'activity', id: `new~${s.id}`, title: t.name, ...(t.starts ? { starts: t.starts } : { allDay: t.day }), data: { sport: t.kind === 'run' ? 'run' : 'ride', planned: true } }, r.account, at) }); continue; }
+    if (t?.what === 'session') { const w = typeof t.workout === 'string' ? null : t.workout as { name: string; sport?: string; minutes?: number }; by.set(`new~${s.id}`, { step: s, now: drafted({ type: 'activity', id: `new~${s.id}`, title: w?.name ?? 'A session', ...(t.starts ? { starts: t.starts } : { allDay: t.day }), data: { sport: (w?.sport ?? 'ride') as 'ride', planned: true, ...(w?.minutes ? { minutes: w.minutes } : {}) } }, r.account, at) }); continue; }
+    if (!s.target) continue; const had = by.get(s.target), was = had?.was ?? all.find((i) => i.id === s.target), from = had?.now ?? was; if (!from) continue;
+    if (s.do === 'remove') by.set(s.target, { step: s, ...(was ? { was } : {}) }); else { const p = patchOf(s); by.set(s.target, { step: s, ...(was ? { was } : {}), now: p ? patched(from, p) : from }); }
+  }
+  return by;
+}
+/** What there is with these steps done: the next one's worked out on top of them. */
+export function after(r: Records, steps: Step[]): Records {
+  if (!steps.length) return r; const now = async () => { const all = await r.things(), by = touched(steps, all, r); return { all, by }; };
+  return { ...r,
+    // (each change of a thing makes it a newer one, and a step has to say which it was written for)
+    things: async () => { const { all, by } = await now(), here = new Set(all.map((i) => i.id)); return [...all.flatMap((i) => { const t = by.get(i.id); return !t ? [i] : t.now ? [{ ...t.now, version: i.version + steps.filter((s) => s.target === i.id).length } as Item] : []; }), ...[...by.values()].flatMap((t) => t.now && !here.has(t.now.id) && !t.now.id.startsWith('new~') ? [t.now] : [])]; },
+    days: async (from, to) => { const [days, { by }] = await Promise.all([r.days(from, to), now()]), nows = [...by.values()].flatMap((t) => t.now ? [t.now] : []), again = new Map(daysFromThings(nows, from, to, r.clock).map((d) => [d.date, d.moments])); return days.map((d) => ({ ...d, moments: [...d.moments.filter((m) => !m.item || !by.has(m.item)), ...again.get(d.date) ?? []] })); },
+  };
+}
+const zoneOf = (i: Item, c: Clock) => i.type === 'event' ? i.data.zone ?? c.zone : c.zone;
+/** The day something's on, or is for. */
+export function dayOf(i: Item | undefined, c: Clock): string | undefined { if (!i) return undefined; if (i.starts) return dayAt(c.zone, i.starts); const due = (dataOf(i) as { due?: string }).due; return i.allDay ?? (due ? due.length > 10 ? dayAt(c.zone, due) : due : undefined); }
+export const minutesIn = (i: Pick<Item, 'starts' | 'ends' | 'data'> | undefined): number | undefined => !i ? undefined : i.starts && i.ends ? (Date.parse(i.ends) - Date.parse(i.starts)) / MIN : (i.data as { minutes?: number }).minutes;
+/** One line of a day as it'd be. `from`, when it was somewhere else. */
+export interface Line { m: Moment; day: string; fresh?: true; off?: true; from?: { day: string; time?: string }; item?: Item; step?: Step }
+const rank = (m: Moment) => m.slot === 'all-day' ? 0 : m.slot === 'timed' ? 1 : 2;
+/** The whole of a day with the change kept, by time, and what'd go from it. */
+async function dayWith(r: Records, day: string, by: Map<string, Touch>): Promise<Line[]> {
+  const c = r.clock, was = (await r.days(day, day)).find((d) => d.date === day)?.moments.filter((m) => m.type !== 'message') ?? [], nows = [...by.values()].flatMap((t) => t.now ? [t.now] : []), own = daysFromThings(nows, day, day, c)[0]?.moments ?? [], out: Line[] = was.filter((m) => !m.item || !by.has(m.item)).map((m) => ({ m, day }));
+  /** when a repeating one is moved this once, it's a new thing, and the old one goes from its place */ const once = new Map([...by.values()].flatMap((t) => { const s = PAIRED(t.now); return s && t.step.do === 'create' && by.has(s) ? [[s, t.now!]] as const : []; }));
+  for (const m of own) {
+    const t = by.get(m.item!)!, old = was.find((x) => x.item === m.item), series = PAIRED(t.now), pair = t.step.do === 'create' && series ? by.get(series) : undefined, off = pair && (pair.step.patch?.data as { except?: string[] } | undefined)?.except?.at(-1), length = minutesIn(t.now), line: Line = { m: { ...m, ...(old?.with ? { with: old.with } : {}), ...(old?.where && old.where === (dataOf(t.now!) as { location?: string }).location ? { where: old.where } : {}), ...(!m.until && m.at && length ? { until: new Date(Date.parse(m.at) + length * MIN).toISOString() } : {}) }, day, item: t.now!, step: t.step };
+    // (one that repeats, and isn't changed on this day, is only there as it was)
+    if (old && t.was && old.title === m.title && old.at === m.at && (old.until ?? '') === (m.until ?? '') && t.step.do !== 'create' && JSON.stringify(dataOf(t.was)) === JSON.stringify({ ...dataOf(t.now!), except: dataOf(t.was).except })) { out.push({ m: old, day }); continue; }
+    line.fresh = true; const first = off ? { day: dayAt(c.zone, off), time: timeAt(c.zone, off) } : t.was ? { day: dayOf(t.was, c), ...(t.was.starts ? { time: timeAt(zoneOf(t.was, c), t.was.starts) } : {}) } : undefined, before = first?.day ? first as { day: string; time?: string } : undefined;
+    if (before && (before.day !== day || before.time !== (m.at && m.slot === 'timed' ? timeAt(c.zone, m.at) : undefined))) line.from = before;
+    // (how long it takes to get there is the same at another hour, as near as anyone here knows)
+    if (old?.leave && old.at && m.at) line.m = { ...line.m, leave: new Date(Date.parse(m.at) - (Date.parse(old.at) - Date.parse(old.leave))).toISOString() }; out.push(line);
+  }
+  for (const m of was) { const t = m.item ? by.get(m.item) : undefined; if (!t || own.some((x) => x.item === m.item)) continue; const moved = once.get(m.item!); if (moved && dayOf(moved, c) === day) continue; if (t.now && dayOf(t.now, c) !== day && !moved && !(dataOf(t.now) as { repeat?: unknown }).repeat || t.step.do === 'remove' || moved || (dataOf(t.now!) as { repeat?: unknown }).repeat || (dataOf(t.now!) as { done?: unknown }).done || (dataOf(t.now!) as { paid?: unknown }).paid) out.push({ m, day, off: true, ...(t.was ? { item: t.was } : {}), step: t.step }); }
+  return out.sort((a, b) => rank(a.m) - rank(b.m) || ((a.m.at ?? '') < (b.m.at ?? '') ? -1 : (a.m.at ?? '') > (b.m.at ?? '') ? 1 : 0));
+}
+
+/* ---- when it's wet, and light ---- */
+export interface Sky { f: Forecast | null; wet: [number, number][]; said?: string; up: number; down: number }
+export async function skyOn(r: Records, day: string): Promise<Sky> {
+  const c = r.clock, f = r.home && day >= c.today && day <= addDays(c.today, 14) ? await r.weather(r.home, day === c.today ? undefined : day).catch(() => null) : null, hours = f ? hoursOn(f, day) : [], its = f?.days.find((d) => d.date === day), wet: [number, number][] = [];
+  for (const h of hours) if (h.rain) { const at = minutesOf(h.time) / 60, last = wet.at(-1); if (last && last[1] === at) last[1] = at + 1; else wet.push([at, at + 1]); }
+  const [up, down] = its?.sunrise && its.sunset ? [its.sunrise, its.sunset] : sunOf(null, c.zone, day), hour = (at: string | number) => Math.round(minutesOf(timeAt(c.zone, at)) / 60 * 100) / 100, clock = (n: number) => `${String(n).padStart(2, '0')}:00`;
+  const all = wet.length === 1 && wet[0]![0] === 0 && wet[0]![1] === 24, said = !wet.length ? undefined : all ? 'Rain all day' : `Rain ${listOf(wet.slice(0, 3).map(([a, b]) => b === 24 ? `from ${clock(a)}` : a === 0 ? `until ${clock(b)}` : `from ${clock(a)} to ${clock(b)}`))}`;
+  return { f, wet, ...(said ? { said } : {}), up: hour(up), down: hour(down) };
+}
+
+/* ---- what's worth knowing ---- */
+/** Somebody else has kept this time for them, so moving it here doesn't move it there. */
+const BOOKED = /\b(?:appointment|dentist|dental|doctor|gp|hospital|clinic|surgery|physio|optician|vet|interview|exam|court|hearing|flight|train|ferry|check.?in|mot|wedding|funeral|class|lesson|meeting)\b/i;
+const OUTSIDE = /^(?:ride|run|walk)$/, INSIDE = /\b(?:turbo|indoor|trainer|zwift|treadmill|gym|pool)\b/i;
+/** Whether something stays where it is when a day's put in order: booked with somebody, with other people in it, or not only theirs. */
+export function fixed(i: Item, m?: Moment): boolean { return i.type !== 'activity' && i.type !== 'task' && (i.type !== 'event' || !!i.data.people?.length || !!i.data.asked || !!i.data.poll || !!i.data.repeat || BOOKED.test(i.title) || BOOKED.test(i.data.location ?? '')) || !!m?.with?.length || !!m?.leave || i.space !== 'me' || !!i.readonly || i.source !== 'inflite'; }
+const span = (l: Line) => { const from = Date.parse(l.m.at!), to = l.m.until ? Date.parse(l.m.until) : from + 60 * MIN; return { from, to, leave: l.m.leave ? Date.parse(l.m.leave) : from }; };
+const timed = (l: Line) => l.m.slot === 'timed' && !!l.m.at && !l.off;
+function clashes(lines: Line[], c: Clock): string[] {
+  const out: string[] = [], all = lines.filter(timed), at = (n: number) => timeAt(c.zone, n);
+  for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
+    if (!a.fresh && !b.fresh) continue; const x = span(a), y = span(b), first = x.from <= y.from ? [a, x, b, y] as const : [b, y, a, x] as const, [p, u, q, v] = first;
+    if (u.to > v.from) out.push(`${p.m.title} overlaps ${q.m.title} at ${at(v.from)}.`); else if (u.to > v.leave) out.push(`${p.m.title} would still be on when it’s time to leave for ${q.m.title}, at ${at(v.leave)}.`);
+  } return out;
+}
+/** Who else a change is to. What's theirs, or is booked with them, isn't moved without that being said. */
+async function others(r: Records, t: Touch, told: Set<string>): Promise<string[]> {
+  const i = t.was; if (!i || t.step.do === 'create' || i.type !== 'event' && i.space === 'me') return []; const gone = !t.now, when = gone || i.starts !== t.now?.starts || i.allDay !== t.now?.allDay || (dataOf(t.now!) as { except?: string[] }).except?.length !== (dataOf(i) as { except?: string[] }).except?.length; const out: string[] = [], space = i.space === 'me' ? undefined : (await r.spaces()).find((s) => s.id === i.space);
+  if (i.type === 'event') {
+    if (i.data.asked) out.push(`Whoever you asked to ${i.title} is told that it’s ${gone ? 'off' : 'changed'}.`);
+    const ids = new Set(i.data.people ?? []), all = await r.people(), who = [...ids].flatMap((id) => all.find((p) => p.id === id || p.account === id) ?? []).filter((p) => p.account !== r.account && !told.has(p.id) && !(p.account && told.has(p.account)));
+    if (when && !i.data.asked && who.length) out.push(`${listOf(who.map((p) => firstName(p.name)))} ${who.length === 1 ? 'is' : 'are'} in ${i.title}, and won’t know unless you say.`); else if (when && !who.length && !i.data.asked && (BOOKED.test(i.title) || BOOKED.test(i.data.location ?? ''))) out.push(`${i.title} is booked with somebody else, so check with them first.`);
+  }
+  if (space && space.kind !== 'private') out.push(`${i.title} is in ${space.name}, so everyone there sees this change too.`); return out;
+}
+function weathers(lines: Line[], sky: Sky, c: Clock): string[] {
+  const out: string[] = []; for (const l of lines) {
+    if (!l.fresh || !timed(l) || l.item?.type !== 'activity' || !OUTSIDE.test(l.item.data.sport) || INSIDE.test(l.item.title) || l.item.data.indoor) continue; const { from, to } = span(l), a = minutesOf(timeAt(c.zone, from)) / 60, b = a + (to - from) / 36e5, wet = sky.wet.find(([x, y]) => x < b && y > a);
+    if (wet) out.push(`It’s likely to rain ${wet[0] <= a ? 'as it starts' : `from ${String(wet[0]).padStart(2, '0')}:00`}, during ${l.m.title}.`); if (a < sky.up - .25 || b > sky.down + .25) out.push(`Part of ${l.m.title} would be in the dark.`);
+  } return out;
+}
+
+/** What's on while they'd be away. */
+async function missed(r: Records, by: Map<string, Touch>): Promise<string[]> {
+  const c = r.clock, out: string[] = []; for (const t of by.values()) { const i = t.now; if (i?.type !== 'trip' || !i.allDay || t.was && t.was.allDay === i.allDay && t.was.allDayUntil === i.allDayUntil) continue; const seen = new Set<string>(); for (const d of await r.days(i.allDay, i.allDayUntil ?? i.allDay)) for (const m of d.moments) { if (m.item && by.has(m.item) || m.type !== 'event' && m.type !== 'activity' && m.type !== 'trip' || seen.has(m.item ?? m.id)) continue; seen.add(m.item ?? m.id); out.push(`${m.title} is ${dayShort(d.date, c.today)}${m.slot === 'timed' && m.at ? ` at ${timeAt(c.zone, m.at)}` : ''}, while you’d be away.`); } } return out.slice(0, 5);
+}
+
+/* ---- as it's drawn ---- */
+const hourOf = (c: Clock, at: string) => Math.round(minutesOf(timeAt(c.zone, at)) / 60 * 100) / 100, wasSaid = (l: Line, c: Clock) => !l.from ? '' : l.from.day === l.day ? l.from.time ? `was at ${spokenTime(l.from.time)}` : 'was any time' : `was ${dayShort(l.from.day, c.today)}${l.from.time ? ` at ${spokenTime(l.from.time)}` : ''}`;
+const glyph = (m: Moment) => glyphOf({ id: m.item ?? m.id, type: m.type, title: m.title }), lengthOf = (l: Line) => { const n = l.m.until && l.m.at ? (Date.parse(l.m.until) - Date.parse(l.m.at)) / MIN : 0; return n ? lengthName(n) : ''; };
+type Row = Extract<Block, { b: 'rows' }>['items'][number];
+function rowsOf(lines: Line[], c: Clock, many = false): Row[] {
+  const out: Row[] = []; for (const l of lines) {
+    const { m } = l, time = m.slot === 'timed' && m.at ? timeAt(c.zone, m.at) : '', detail = l.off ? 'goes' : l.fresh ? [lengthOf(l), wasSaid(l, c), l.from ? '' : m.where ?? m.detail ?? cash(l.item).replace(/, $/, '')].filter(Boolean).join(', ') : [m.where ?? m.detail, lengthOf(l)].filter(Boolean)[0] ?? '', who = m.with?.length === 1 ? m.with[0] : undefined;
+    if (m.leave && m.at && !l.off) out.push({ id: `go~${m.id}`, time: timeAt(c.zone, m.leave), title: `Leave for ${m.where ?? m.title}`, detail: lengthName((Date.parse(m.at) - Date.parse(m.leave)) / MIN), glyph: 'pin', ...(l.fresh ? { new: true as const } : {}) });
+    out.push({ id: `${l.off ? 'off~' : ''}${m.id}`, time: many ? `${cap(dayShort(l.day, c.today))}${time ? ` ${time}` : ''}` : time || (m.slot === 'all-day' ? 'All day' : m.type === 'money' ? 'Due' : 'To do'), title: m.title, ...(detail ? { detail: cap(detail) } : {}), glyph: glyph(m), ...(who ? { face: { id: who.id, name: who.name } } : {}), ...(l.fresh ? { new: true as const } : {}), ...(l.off ? { off: true as const } : {}), ...(l.step?.do === 'create' || l.step?.do === 'training' ? {} : { href: hrefOf(m) }) });
+  } return many ? out : out.sort((a, b) => /^\d/.test(a.time) && /^\d/.test(b.time) ? a.time < b.time ? -1 : a.time > b.time ? 1 : 0 : 0);
+}
+function dayPicture(day: string, lines: Line[], sky: Sky, c: Clock): MindPicture {
+  const pins: Pin[] = []; for (const l of lines) { if (!timed(l)) continue; const at = l.m.at!, who = l.m.with?.length === 1 ? l.m.with[0] : undefined; if (l.from?.day === day && l.from.time) pins.push({ id: l.m.id, at: minutesOf(l.from.time) / 60, time: l.from.time, glyph: glyph(l.m), is: 'was' }); pins.push({ id: l.m.id, at: hourOf(c, at), time: timeAt(c.zone, at), glyph: glyph(l.m), ...(who ? { face: { id: who.id, name: who.name } } : {}), ...(l.fresh ? { is: 'new' as const } : {}) }); }
+  for (const l of lines) if (l.off && l.m.at && l.m.slot === 'timed') pins.push({ id: l.m.id, at: hourOf(c, l.m.at), time: timeAt(c.zone, l.m.at), glyph: glyph(l.m), is: 'was' });
+  const says = [...lines.filter(timed).map((l) => `${l.m.title} at ${timeAt(c.zone, l.m.at!)}${l.from ? `, ${wasSaid(l, c)}` : ''}`), ...(sky.said ? [sky.said] : [])].join('. ');
+  return { p: 'day', pins: pins.sort((a, b) => a.at - b.at), ...(sky.wet.length ? { wet: sky.wet, wetSaid: sky.said! } : {}), up: sky.up, down: sky.down, says: `${cap(dayShort(day, c.today))}. ${says || 'Nothing with a time'}.` };
+}
+/** Two that change days with each other. */
+function swapPicture(fresh: Line[], c: Clock): MindPicture | undefined {
+  const [a, b] = fresh; if (fresh.length !== 2 || !a!.from || !b!.from || a!.day === b!.day || a!.from.day !== b!.day || b!.from.day !== a!.day) return undefined; const [x, y] = a!.day < b!.day ? [a!, b!] : [b!, a!];
+  const side = (l: Line): Side => ({ day: weekdayName(l.day), glyph: glyph(l.m), title: l.m.title, ...(lengthOf(l) ? { detail: lengthOf(l) } : {}), on: true }); return { p: 'swap', a: side(x), b: side(y), says: `${x.m.title} ${dayShort(x.day, c.today)}, and ${y.m.title} ${dayShort(y.day, c.today)}, the other way round.` };
+}
+/** What's written, or on a list, to be read before it's kept. */
+const written = (s: Step): Block[] => { const i = s.do === 'create' ? s.item : undefined; return i?.type !== 'document' ? [] : i.data.kind === 'note' ? [{ id: `wrote~${s.id}`, b: 'wrote', title: i.title, text: plainOf(i.data.body ?? '') || i.title }] : i.data.kind === 'list' ? [{ id: `list~${s.id}`, b: 'list', title: i.title, items: (i.data.checks ?? []).map((k) => k.text), ticks: true }] : []; };
+const OWN = /^(?:rows|draft|wrote|list|trip)~/;
+/** One that's put here, and so is drawn again when any of it changes. */
+export const isOurs = (b: Block) => OWN.test(b.id);
+
+/** What somebody's asked to, as it goes to them: when and where it is, and never who else or what's written on it. */
+export function planOf(i: Item, c: Clock, ask = true): NonNullable<Word['plan']> { const d = dataOf(i) as { location?: string; place?: string }, place = d.location ?? d.place; return { ...(i.type === 'event' ? { item: i.id } : {}), title: i.title.slice(0, 120), ...(i.starts ? { starts: i.starts, ...(i.ends ? { ends: i.ends } : {}) } : { allDay: i.allDay ?? c.today, ...(i.allDayUntil ? { allDayUntil: i.allDayUntil } : {}) }), zone: zoneOf(i, c), ...(place ? { place: place.slice(0, 300) } : {}), ask }; }
+
+/* ---- all of it ---- */
+export interface Making {
+  steps: Step[]; words?: Word[]; /** the rest of its parts, as they are */ parts?: unknown[]; /** what's worth knowing that isn't worked out here */ notes?: string[]; day?: string; keep?: string; go?: string;
+  /** instead of the day */ picture?: MindPicture; /** over what's worked out here, and under it */ over?: Block[]; under?: Block[]; /** without the day's own lines */ bare?: true; /** what another look-up put in the same change, left as it is */ theirs?: Pick<Change, 'acts' | 'blocks'>;
+}
+export interface Made { change: Change; text: string; facts: string[]; finds: Find[] }
+const cash = (i: Item | undefined) => { const d = i ? dataOf(i) as { amount?: number; currency?: string } : {}; return d.amount ? `${money(Math.abs(d.amount), d.currency ?? 'GBP')}, ` : ''; };
+const facted = (l: Line, c: Clock) => { const { m } = l, at = m.slot === 'timed' && m.at ? `, ${timeAt(c.zone, m.at)}${m.until ? ` to ${timeAt(c.zone, m.until)}` : ''}` : m.slot === 'all-day' ? ', all day' : m.type === 'money' ? `, ${cash(l.item)}due` : ', to do'; return `${called(m.title)}, ${dated(l.day, c.today)}${at}${lengthOf(l) ? `, ${lengthOf(l)}` : ''}${l.from ? `, was ${l.from.day === l.day ? '' : `${dated(l.from.day, c.today)} `}${l.from.time ? `at ${l.from.time}` : l.m.slot === 'to-do' ? '' : 'all day'}`.trimEnd() : ''}${l.off ? ', would go' : ''}`; };
+/** The change as it's shown, worked out from its steps and what's there now. */
+export async function changeOf(m: Making, c: Ctx): Promise<Made> {
+  const { r } = c, k = r.clock, things = await r.things(), by = touched(m.steps, things, r), words = (m.words ?? []).map((w) => { const id = w.of, i = id && w.plan ? by.get(id)?.now ?? things.find((x) => x.id === id) : undefined; return i ? { ...w, plan: planOf(i, k, w.plan!.ask) } : w; }), days = [...new Set([...by.values()].flatMap((t) => { const now = dayOf(t.now, k), was = dayOf(t.was, k), out = (t.step.patch?.data as { except?: string[] } | undefined)?.except?.at(-1); return [t.now && !(t.step.do === 'change' && out) ? now : undefined, out ? dayAt(k.zone, out) : undefined, was && !(dataOf(t.was!) as { repeat?: unknown }).repeat ? was : undefined].filter((d): d is string => !!d); }))].filter((d) => d >= addDays(k.today, -31)).sort().slice(0, 14);
+  const all = new Map<string, Line[]>(); for (const d of days) all.set(d, await dayWith(r, d, by)); const fresh = days.flatMap((d) => all.get(d)!.filter((l) => l.fresh)), off = days.flatMap((d) => all.get(d)!.filter((l) => l.off && !fresh.some((f) => f.m.item === l.m.item))), count = (d: string) => all.get(d)!.filter((l) => l.fresh).length;
+  const day = m.day && all.has(m.day) ? m.day : [...days].sort((a, b) => count(b) - count(a) || (a < b ? -1 : 1))[0], lines = day ? all.get(day)! : [], sky = day ? await skyOn(r, day) : null, on = new Set([...fresh, ...off].map((l) => l.day)), whole = on.size === 1 && !!day && on.has(day);
+  const told = new Set(words.flatMap((w) => w.to.flatMap((p) => [p.id, ...(p.account ? [p.account] : [])]))), worked = [...new Set([...days.flatMap((d) => clashes(all.get(d)!, k)), ...(sky && whole ? weathers(lines, sky, k) : []), ...await missed(r, by), ...(await Promise.all([...by.values()].map((t) => others(r, t, told)))).flat()])], notes = [...new Set([...(m.notes ?? []), ...worked])];
+  // (what has no day of its own is said as the step says it: a tick, a new name, something on a list)
+  const plain = m.steps.filter((s) => !written(s).length && s.do !== 'draft' && !fresh.some((l) => l.step === s) && !off.some((l) => l.step === s) && !(s.item?.type === 'document' && s.item.data.kind === 'route') && !(s.do === 'change' && fresh.some((l) => PAIRED(l.item) === s.target)) && !(s.target && fresh.some((l) => l.m.item === s.target))), said: Row[] = plain.map((s) => ({ id: `step~${s.id}`, time: s.when ?? '', title: s.say.replace(/\.$/, ''), new: true as const }));
+  const rows = m.bare ? [] : [...(whole ? rowsOf(lines, k).slice(0, 14) : rowsOf([...fresh, ...off].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.m.at ?? '') < (b.m.at ?? '') ? -1 : 1), k, true).filter((x) => !x.id.startsWith('go~'))), ...said], docs = m.steps.flatMap(written), picture = m.picture ?? (m.bare ? undefined : swapPicture(fresh, k) ?? (whole && lines.some((l) => l.m.slot === 'timed' && (l.fresh || l.off)) ? dayPicture(day!, lines, sky!, k) : undefined));
+  const asked = words.some((w) => w.plan), under = (m.under ?? []).map((b) => b.b === 'chips' && asked ? { ...b, items: b.items.filter((i) => !i.id.startsWith('say:Ask ')) } : b).filter((b) => b.b !== 'chips' || b.items.length);
+  const blocks: Block[] = [...(m.over ?? []), ...(rows.length ? [{ id: `rows~${m.steps[0]?.id ?? 'day'}`, b: 'rows' as const, items: rows }] : []), ...(m.bare ? [] : docs), ...words.map(draftOf), ...under, ...(m.theirs?.blocks ?? [])], acts: Act[] = [...words.map(actOf), ...(m.theirs?.acts ?? [])], parts = [...(m.parts ?? []), ...words, ...(worked.length ? [{ is: 'noted', notes: worked } satisfies Noted] : [])];
+  const change: Change = { steps: m.steps, ...(acts.length ? { acts } : {}), ...(picture ? { picture } : {}), blocks, keep: words.length ? m.steps.length ? 'Keep and send' : 'Send it' : m.keep ?? keepFor(m.steps), ...(day ? { day } : {}), ...(notes.length ? { notes } : {}), parts, ...(m.go ? { go: m.go } : {}) };
+  /* what may be said of it */
+  const clock = (n: number) => timeAt(k.zone, n), gaps = fresh.flatMap((l) => { if (!timed(l)) return []; const { to } = span(l), next = all.get(l.day)!.filter((x) => timed(x) && x !== l && span(x).leave >= to).sort((a, b) => span(a).leave - span(b).leave)[0]; if (!next) return []; const v = span(next); return [`${called(l.m.title)} ends at ${clock(to)}, ${lengthName((v.leave - to) / MIN)} before ${v.leave < v.from ? `leaving for ${called(next.m.title)} at ${clock(v.leave)}` : `${called(next.m.title)} at ${clock(v.from)}`}`]; });
+  const days_ = new Set<string>(), once = (l: Line) => l.m.slot !== 'all-day' || !days_.has(l.m.item ?? l.m.id) && !!days_.add(l.m.item ?? l.m.id), facts = [...fresh.filter(once).map((l) => facted(l, k)), ...off.map((l) => facted(l, k)), ...(whole ? lines.filter((l) => !l.fresh && !l.off).slice(0, 10).map((l) => facted(l, k)) : []), ...gaps, ...lines.flatMap((l) => l.m.leave && l.m.at ? [`Leave for ${called(l.m.where ?? l.m.title)} at ${timeAt(k.zone, l.m.leave)}, ${lengthName((Date.parse(l.m.at) - Date.parse(l.m.leave)) / MIN)} before ${timeAt(k.zone, l.m.at)}, ${dated(l.day, k.today)}`] : []), ...said.map((x) => called(x.title)), ...(m.over ?? []).flatMap((b) => b.b === 'keys' ? b.items.map((i) => `${i.day ? `${i.day}, ` : ''}${i.name}${i.end ? `, ${i.end}` : ''}`) : []), ...(sky?.said && whole ? [`${sky.said}, ${dated(day!, k.today)}`] : []), ...notes.map(called), ...docs.flatMap((d) => d.b === 'wrote' ? [`A note called ${d.title}`] : d.b === 'list' ? [`A list called ${d.title}, ${d.items.length} things`] : []), ...words.map((w) => `A message to ${listOf(w.to.map((p) => p.name))}, ${w.via === 'mail' ? 'by mail' : 'in Chat'}: ${w.text}`)];
+  const finds: Find[] = [...off, ...fresh.filter((l) => l.from)].slice(0, 3).map((l): Find => ({ id: `found~${l.m.item ?? l.m.id}`, glyph: glyph(l.m), tone: l.item?.type === 'activity' ? 'go' : 'calm', title: l.m.title, detail: l.off ? `${cap(dayShort(l.day, k.today))}${l.m.at && l.m.slot === 'timed' ? `, ${timeAt(k.zone, l.m.at)}` : ''}` : `Now ${dayShort(l.from!.day, k.today)}${l.from!.time ? `, ${l.from!.time}` : ''}`, href: hrefOf(l.m) }));
+  if (sky?.said && whole) finds.push({ id: `sky~${day}`, glyph: 'weather', tone: 'rain', title: sky.said, detail: `${sky.f?.place ?? r.home?.label ?? 'Home'}, ${dayShort(day!, k.today)}`, href: `/weather?day=${day}` });
+  return { change, facts, finds, text: `This is ready and waits for their yes. Nothing’s been changed${words.length ? ' or sent' : ''} yet.\n${facts.filter((f) => !notes.map(called).includes(f)).slice(0, 14).join('\n')}${notes.length ? `\nWorth knowing before they say yes: ${notes.map(called).join(' ')}` : ''}`.slice(0, 1200) };
+}
+/** What's on the button. */
+function keepFor(steps: Step[]): string {
+  const does = new Set(steps.map((s) => s.do)), one = steps.length === 1 ? steps[0]! : null, made = one?.do === 'create' ? one.item : undefined;
+  return one?.do === 'remove' ? 'Remove it' : one?.do === 'training' && one.training?.what === 'race' ? 'Add the race' : made?.type === 'document' ? made.data.kind === 'list' ? 'Keep the list' : 'Keep the note' : made ? 'Add it' : one?.when === 'Done' ? 'Tick it off' : one?.when === 'Paid' ? 'Mark it paid' : one?.do === 'move-session' ? 'Move it' : does.size === 1 && does.has('move-session') ? 'Move them' : 'Keep it';
+}
+export const foundOf = (m: Made): Found => ({ text: m.text, facts: m.facts, ...(m.finds.length ? { finds: m.finds } : {}), ...(m.change.picture ? { picture: m.change.picture } : {}), change: m.change });
+/** The same change with some of it other, and more put to it: what was put in it elsewhere, and isn't drawn here, stays as it is. */
+export function remade(was: Change, now: Partial<Making>, c: Ctx, more: Pick<Making, 'words' | 'notes' | 'parts'> = {}): Promise<Made> {
+  const mine = new Set(wordsIn(was).map((w) => `act~${w.id}`)), noted = notedIn(was), f = frameOf({ parts: [...more.parts ?? [], ...was.parts ?? []] }), foreign = was.blocks.filter((b) => !isOurs(b) && !f?.over?.some((x) => x.id === b.id) && !f?.under?.some((x) => x.id === b.id)), its = foreign.length > 0 && !was.blocks.some(isOurs);
+  return changeOf({ steps: was.steps, words: [...wordsIn(was), ...more.words ?? []], parts: [...(was.parts ?? []).filter((p) => !['word', 'noted', ...(more.parts?.length ? ['frame'] : [])].includes((p as { is?: string } | null)?.is ?? '')), ...more.parts ?? []], notes: [...(was.notes ?? []).filter((n) => !noted.has(n)), ...more.notes ?? []], ...(was.day ? { day: was.day } : {}), ...(was.go ? { go: was.go } : {}),
+    ...(f ? { ...(f.picture ? { picture: f.picture } : {}), ...(f.over ? { over: f.over } : {}), ...(f.under ? { under: f.under } : {}), ...(f.bare ? { bare: true as const } : {}), ...(f.keep ? { keep: f.keep } : {}), ...(f.go ? { go: f.go } : {}) } : {}), ...(!f && its ? { ...(was.picture ? { picture: was.picture } : {}), keep: was.keep } : {}),
+    theirs: { blocks: foreign, acts: (was.acts ?? []).filter((a) => !mine.has((a as Act).id ?? '')) }, ...now }, c);
+}
+
+/* ---- put right by hand ---- */
+/** With a message, a note or a list as they've written it themselves. Theirs is never looked over: it's their own. */
+export function retold(change: Change, block: string, text: string): Change {
+  const said = text.replace(/\r\n?/g, '\n').trim().slice(0, 20_000); if (!said) return change; const [kind, id] = [block.split('~')[0], block.slice(block.indexOf('~') + 1)], put = (b: Block) => change.blocks.map((x) => x.id === block ? b : x);
+  if (kind === 'draft') { const w = wordsIn(change).find((x) => x.id === id); if (!w) return change; const now = { ...w, text: said }; return { ...change, parts: (change.parts ?? []).map((p) => p === w ? now : p), acts: (change.acts ?? []).map((a) => (a as Act).id === `act~${id}` ? actOf(now) : a), blocks: put(draftOf(now)) }; }
+  if (kind !== 'wrote' && kind !== 'list') return change; const s = change.steps.find((x) => x.id === id), i = s?.item; if (!s || i?.type !== 'document') return change;
+  const now: Step = kind === 'wrote' ? { ...s, item: { ...i, data: { ...i.data, body: asBody(said) } } } : { ...s, item: { ...i, data: { ...i.data, checks: checksOf(said, key) } } }, [b] = written(now); return { ...change, steps: change.steps.map((x) => x === s ? now : x), blocks: b ? put(b) : change.blocks };
+}
+export const edited = retold;
+
+/* ---- writing to somebody ---- */
+/** How somebody's body is, and what they have, is theirs alone. The first are never in anything that's sent; the rest only when it's what they asked to say. */
+const NEVER = /\b(?:heart ?rate|heartbeat|hrv|bpm|beats a minute|resting (?:heart|pulse)|pulse|slept|sleep(?:ing)?|asleep|deep sleep|rem)\b|\bheart\b[^.\n]{0,40}(?:\b(?:beats?|high(?:er)?|low(?:er)?|fast|slow|pounding|settled?|average|usual|racing|slower|faster)\b|\d)|(?:\d|\bbeats\b)[^.\n]{0,20}\bheart\b|\b(?:last|a short|short|a bad|bad) night\b[^.\n]{0,40}\d ?(?:h|hours?|hrs?|m|mins?|minutes?)\b|\d ?(?:h|hours?|hrs?|m|mins?|minutes?)\b[^.\n]{0,30}\b(?:last|short|bad) night\b|\b(?:recovery|readiness)\b[^.\n]{0,24}\d|\d ?%? ?[^.\n]{0,12}\b(?:recovery|readiness|recovered)\b/i;
+/** Told by its own words too, when it's an appointment: what somebody's being treated for is as private as what they've got. */
+const OWN_ONLY = /[£$€]\s?\d|\b\d[\d,.]*\s?(?:pounds|quid|euros|dollars)\b|\b(?:balance|savings|salary|overdraft|ftp|threshold|fatigue|blood|medicines?|medication|tablets|diagnos\w+|pregnan\w+|kilos|bmi|weigh(?:s|t|ed)?|ill(?:ness)?|poorly|unwell|injur\w+|hurts?|pain|knee|sore|doctor|hospital|clinic|surgery|dentist|chemo\w*|radiotherapy|counsell\w+|therap(?:y|ies|ist)|(?:mri|ct|bone|brain|baby|body|ultra ?sound) scans?|scans?|x-?rays?|ultrasound|biops\w+|physio\w*|osteopath|chiropract\w+|anti-?depressants?|psychiatr\w+|psycholog\w+|depress(?:ed|ion)|anxiety|cancer|ivf|smear|dialysis|rehab|prescription|inhaler|insulin|vasectomy|hrt|gp)\b|\b(?:fitness|form|load)\b[^.\n]{0,20}\d|\d+\s?(?:w|watts)\b/gi;
+/** What's in it that isn't to be told to anybody else, as it was put. */
+export function private_(text: string, asked: string): string[] { const never = NEVER.exec(text) ?? NEVER.exec(evened(text)), all = flat(asked), has = (x: string) => { const w = flat(x).split(' ').filter(Boolean); return w.every((y) => all.split(' ').some((z) => z === y || y.length > 4 && z.startsWith(y.slice(0, y.length - 2)))); }; return [...(never && (/\d/.test(text) || /\d/.test(never[0]) || !has(never[0])) ? [never[0]] : []), ...(text.match(OWN_ONLY) ?? []).filter((x) => !has(x))]; }
+/** Everything they've said themselves so far: the only words a request can come from. */
+export const spoken = (c: Ctx) => [...c.before.map((b) => b.asked), c.asked].join('\n');
+/** A message in their own words, from what was found. Every time, day, place and name in it is one that's there. Null: it couldn't be written from that. */
+export async function written_(c: Ctx, o: { to: Someone[]; say: string; from?: string[]; what?: string; was?: string }): Promise<string | null> {
+  const names = listOf(o.to.map((p) => firstName(p.name))), theirs = spoken(c), from = (o.from ?? []).filter((f) => !private_(f, theirs).length), source = [o.say, theirs, names, ...o.to.map((p) => p.name), ...from], ok = (t: string) => { const bad = [...amiss(t, source, { clock: c.r.clock, done: true }), ...private_(t, theirs).map((x) => `“${x}” is private to them`)]; return t.length > 900 ? [...bad, 'it’s too long'] : bad; }; let more = '';
+  for (let i = 0; i < 2 && !c.signal.aborted; i++) {
+    const got = await c.write({ about: `${o.what ?? 'A short message'} from the person you’re helping to ${names}, in the person’s own voice: “I”, British English, warm and plain, one to three sentences. Begin with ${names}. No sign-off, no subject, nothing but the message. What they want to say: ${o.say.slice(0, 600)}${o.was ? `\nIt says this now, and is to be changed as they’ve asked: ${o.was}` : ''}${more}`, from: from.slice(0, 12).join('\n') }); if (!got) break;
+    const t = tidied(got).replace(/^(?:message|text|email)\s*:\s*/i, '').replace(/^[“"']|[”"']$/g, '').trim(), bad = ok(t); if (!t) continue; if (!bad.length) return t; more = `\n(It was “${t.slice(0, 200)}”, but ${bad.slice(0, 3).join(', and ')}. Write it again without that.)`;
+    if (i) { const left = mended(t, source, { clock: c.r.clock, done: true }); if (left.length > 12 && !ok(left).length) return left; }
+  }
+  // (with nothing written, it's as they put it themselves)
+  const own = tidied(o.say).replace(/[^.?!]$/, '$&.'), t = own ? `${/^(?:hi|hello|dear)\b/i.test(own) || own.toLowerCase().startsWith(names.toLowerCase()) ? '' : `${names}, `}${/^(?:I\b|I’|\p{Lu}\S*\s\p{Lu})/u.test(own) ? own : own.charAt(0).toLowerCase() + own.slice(1)}` : ''; return t && !ok(t).length ? cap(t) : null;
+}
+/** When each of these last wrote, or was written to. */
+const chatRows = new WeakMap<object, Promise<AnswerOf<'chat.sync'>['chats']>>();
+const chatsOf = (c: Ctx) => { let p = chatRows.get(c.r); if (!p) chatRows.set(c.r, p = ask(c, 'chat.sync', { query: { limit: 1 } }).then((x) => x.home === 'here' ? x.chats : [], () => [])); return p; };
+/** Somebody by name, and how they're usually written to: whichever of mail and chat was used last. `way`: how they asked for it to go. */
+export async function someone(c: Ctx, name: string, way?: 'mail' | 'chat'): Promise<Someone | { no: Answer }> {
+  const got = await onePerson(c.r, name, { typed: c.asked, facts: c.known }); if ('no' in got) return got; const { who } = got, mail = recordOf(who, await c.r.things())?.data.emails[0], row = who.account ? (await chatsOf(c)).find((x) => x.kind === 'pair' && !x.ended && !x.left && x.people.some((p) => p.account === who.account)) : undefined;
+  const last = mail && row && !way ? (await c.r.mail({ person: mail }).catch(() => [])).map((x) => Date.parse(x.at)).sort((a, b) => b - a)[0] : undefined, chat = row && (way ? way === 'chat' : !mail || !last || Date.parse(row.last ?? '') > last);
+  const p: Someone = { id: who.id, name: who.name, ...(mail ? { mail } : {}), ...(who.account ? { account: who.account } : {}), ...(row ? { chat: row.id } : {}) }; if (chat) return { ...p, via: 'chat' }; if (mail) return { ...p, via: 'mail' }; if (row) return { ...p, via: 'chat' };
+  return { no: { say: `${who.name}’s email address isn’t in People${who.account ? ', and you haven’t got a chat with them here' : ''}, so there’s nowhere to send it.`, used: [{ id: who.id, title: who.name, href: `/people/${encodeURIComponent(who.id)}` }] } };
+}
+/** Whether mail is theirs to send from here. When that can't be asked, it's found out when it's sent. */
+export const mailIsTheirs = async (c: Ctx): Promise<boolean> => { try { return (await ask(c, 'mail.access', {})).on; } catch (e) { return (e as { code?: string }).code !== 'not_allowed'; } };

@@ -1,0 +1,258 @@
+import SwiftUI
+import UIKit
+
+/// Talking to Ask: held for as long as they speak, or pressed once to begin and once to ask. It knows when to ask and when to stop; Hearing does the hearing.
+@MainActor @Observable final class MindTalk {
+  static let shared = MindTalk()
+  enum How { case none, held, tapped }
+
+  private(set) var how = How.none
+  /// The finger’s slid away: letting go there stops it.
+  private(set) var isAway = false
+  /// The box to type in is open on an answer, where it isn’t always.
+  var types = false
+  /// Where what’s typed is kept until it’s asked.
+  static let typed = "/ask say"
+  /// They’ve gone to take or choose a picture, with what’s typed to go with it.
+  @ObservationIgnored var shows = false
+  /// They’ve finished, and it’s on its way.
+  private(set) var isAsking = false
+  /// Goes up as each question’s asked, to be felt.
+  private(set) var asked = 0
+  @ObservationIgnored private var turn = 0
+  @ObservationIgnored private var wasAtTop = true
+
+  /// A made-up page of somebody talking, for its picture.
+  static let madeUp: Bool = {
+    #if DEBUG
+      return UserDefaults.standard.string(forKey: "IFGallery") == "mind-hear"
+    #else
+      return false
+    #endif
+  }()
+  private static let said = (text: "Ada’s coming on Saturday, can I still get my long ride in", settled: 25)
+  private static let loud: [Float] = (0..<28).map { n in
+    let at = Double(n), fast: Double = abs(sin(at * 0.9)), slow: Double = 0.5 + 0.5 * abs(cos(at * 0.37))
+    return Float(0.12 + 0.5 * fast * slow)
+  }
+
+  var isOn: Bool { how != .none || Self.madeUp }
+  var text: String { Self.madeUp ? Self.said.text : Hearing.shared.text }
+  var settled: Int { Self.madeUp ? Self.said.settled : Hearing.shared.settled }
+  var level: [Float] { Self.madeUp ? Self.loud : Hearing.shared.level }
+  /// It isn’t hearing them quite yet, or has just stopped.
+  var isWaiting: Bool { !Self.madeUp && Hearing.shared.state != .on }
+
+  /// A finger’s down on the orb: what it’ll need is got ready, in case.
+  func touched() { Mind.shared.ready() }
+
+  func hold(on path: String) {
+    guard how == .none, Hearing.can else { return }
+    // (the page isn’t pulled down by a finger that’s holding the orb)
+    wasAtTop = Stage.shared.isAtTop
+    Stage.shared.isAtTop = false
+    begin(.held, path)
+  }
+  func slid(_ by: CGSize) {
+    guard how == .held else { return }
+    let now = MindHold.isAway(Double(by.width), Double(by.height))
+    if now != isAway { isAway = now }
+  }
+  /// The finger’s gone. `cancelled` where the phone took it away.
+  func letGo(cancelled: Bool) {
+    guard how == .held else { return }
+    Stage.shared.isAtTop = wasAtTop
+    if !isAway, Hearing.shared.state == .starting { return early() }
+    if cancelled || isAway { return stop() }
+    if MindHold.said(text) { return ask() }
+    // (the last words may still be on their way)
+    let mine = turn
+    Task { @MainActor in
+      let until = Date().addingTimeInterval(MindHold.late)
+      while Date() < until {
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        guard turn == mine else { return }
+        if MindHold.said(text) { return ask() }
+      }
+      stop()
+    }
+  }
+
+  /// Let go before it could hear anything: the first time, iOS asks whether it may, which takes the finger off the orb. Hearing says when it’s ready.
+  private func early() {
+    end()
+    let mine = turn
+    Task { @MainActor in
+      await Hearing.shared.finish()
+      while turn == mine, Hearing.shared.state != .off { try? await Task.sleep(nanoseconds: 200_000_000) }
+      if turn == mine { explain() }
+    }
+  }
+
+  /// Pressed once to begin, and again to ask.
+  func tap(on path: String) {
+    switch how {
+    case .none: if Hearing.can { begin(.tapped, path) }
+    case .tapped: if isAsking { break } else if MindHold.said(text) { ask() } else { stop() }
+    case .held: break
+    }
+  }
+
+  /// The picture’s being asked about, and so is what was typed for it.
+  func showed() {
+    guard shows else { return }
+    shows = false
+    Drafts.shared[Self.typed] = nil
+    types = false
+  }
+
+  func stop() {
+    guard how != .none else { return }
+    end()
+    Hearing.shared.cancel()
+  }
+
+  private func begin(_ now: How, _ path: String) {
+    turn += 1
+    let mine = turn
+    isAway = false
+    types = false
+    how = now
+    Hearing.shared.why = nil
+    Task { @MainActor in
+      await Hearing.shared.start(on: path)
+      guard turn == mine else { return }
+      await watch(mine)
+    }
+  }
+
+  /// Until it’s over: it may end by itself, and whoever only pressed has nothing to let go of.
+  private func watch(_ mine: Int) async {
+    var last = text, since = Date()
+    while turn == mine, how != .none {
+      let state = Hearing.shared.state
+      if state == .off {
+        end()
+        return explain()
+      }
+      if text != last {
+        last = text
+        since = Date()
+      }
+      if how == .tapped, state == .on {
+        switch MindHold.next(said: MindHold.said(text), quiet: Date().timeIntervalSince(since)) {
+        case .goesOn: break
+        case .asks: return ask()
+        case .stops: return stop()
+        }
+      }
+      try? await Task.sleep(nanoseconds: 120_000_000)
+    }
+  }
+
+  /// Its words stay up until they’ve been taken.
+  private func ask() {
+    guard !isAsking else { return }
+    turn += 1
+    isAsking = true
+    let mine = turn
+    asked += 1
+    Task { @MainActor in
+      await Hearing.shared.finish()
+      guard turn == mine else { return }
+      end()
+      explain()
+    }
+  }
+  /// Why it didn’t, where there’s something to say about it.
+  private func explain() {
+    guard let why = Hearing.shared.why else { return }
+    Native.shared.said = Native.Said(text: why)
+    Hearing.shared.why = nil
+  }
+  private func end() {
+    turn += 1
+    how = .none
+    isAway = false
+    isAsking = false
+  }
+}
+
+/// What they’re saying, large at the foot of a page that’s dimmed behind it. What’s settled is white, and what may still change is softer.
+struct MindHearing: View {
+  /// How much room the menu has under it.
+  let foot: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.accessibilityReduceTransparency) private var solid
+  @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
+
+  private var talk: MindTalk { MindTalk.shared }
+
+  var body: some View {
+    ZStack(alignment: .bottomLeading) {
+      LinearGradient(
+        stops: [.init(color: MindInks.shade.opacity(solid ? 0.9 : 0.4), location: 0), .init(color: MindInks.shade.opacity(solid ? 0.95 : 0.66), location: 0.45), .init(color: MindInks.shade.opacity(0.96), location: 0.85), .init(color: MindInks.shade.opacity(0.98), location: 1)],
+        startPoint: .top, endPoint: .bottom)
+        .padding(.horizontal, -200)
+        .padding(.bottom, -120)
+        .contentShape(Rectangle())
+        // (pressed anywhere else, it stops)
+        .onTapGesture { if talk.how == .tapped { talk.stop() } }
+        .accessibilityHidden(true)
+      words
+        .frame(maxWidth: Room.widest, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.bottom, foot + 30)
+        .opacity(talk.isAway ? 0.4 : 1)
+        .animation(.easeOut(duration: 0.2), value: talk.isAway)
+        .allowsHitTesting(false)
+    }
+    .environment(\.colorScheme, .dark)
+    .accessibilityAction(.escape) { talk.stop() }
+  }
+
+  private var words: some View {
+    let text = talk.text, parts = MindHold.parts(text, settled: talk.settled), isAny = MindHold.said(text)
+    return VStack(alignment: .leading, spacing: 14) {
+      Group {
+        if isAny {
+          Text("\(Text(parts.settled).foregroundStyle(Color.white))\(Text(parts.rest).foregroundStyle(Color.white.opacity(0.62)))")
+        } else { Text(talk.isWaiting ? "One moment" : "Listening").foregroundStyle(Color.white.opacity(0.62)) }
+      }
+      .font(.system(size: min(size, 60), weight: .bold))
+      .tracking(-0.8)
+      // (what was said last is what’s seen, where there’s more than there’s room for)
+      .lineLimit(8)
+      .truncationMode(.head)
+      .minimumScaleFactor(0.6)
+      .contentTransition(.opacity)
+      .animation(still ? nil : .easeOut(duration: 0.18), value: text)
+      Text(hint).font(.subheadline.weight(.medium)).foregroundStyle(Color.white.opacity(0.8)).contentTransition(.opacity)
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private var hint: String {
+    if talk.isAsking { return "Asking" }
+    if talk.how == .tapped { return "Press the orb when you’ve finished" }
+    return talk.isAway ? "Let go to forget it" : "Let go to ask"
+  }
+}
+
+/// Their voice, as it’s heard. Only this is drawn again as it changes.
+struct MindWave: View {
+  @Environment(\.accessibilityReduceMotion) private var still
+  private static let count = 28
+
+  var body: some View {
+    let bars = still ? Array(repeating: 0.3, count: Self.count) : MindHold.bars(MindTalk.shared.level, count: Self.count)
+    HStack(spacing: 3.5) {
+      ForEach(0..<Self.count, id: \.self) { n in
+        Capsule().fill(Color.white).frame(width: 3.2, height: 34).scaleEffect(y: CGFloat(bars[n]))
+      }
+    }
+    .animation(still ? nil : .linear(duration: 0.1), value: bars)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .accessibilityHidden(true)
+  }
+}

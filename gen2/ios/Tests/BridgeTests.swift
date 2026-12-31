@@ -38,6 +38,7 @@ final class BridgeTests: XCTestCase {
       "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
       "native.at", "native.paper", "native.none", "native.pic", "native.said", "native.use", "pace", "make.pick", "trainer", "tv",
       "widgets.keep", "finds.keep", "acts.take", "acts.done",
+      "mind.run", "mind.found", "mind.stop", "eye.take",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
     XCTAssertEqual(try asked("good"), all)
@@ -94,6 +95,8 @@ final class BridgeTests: XCTestCase {
     XCTAssertEqual(hello.words as NSDictionary, said as NSDictionary)
     XCTAssertNotNil(hello.pass)
     XCTAssertEqual(hello.can.ride, true)
+    XCTAssertEqual(hello.can.mind, MindSize(size: "large", room: 8192, name: "Core Advanced"))
+    XCTAssertEqual(hello.can.hears, true)
     let nobody = HelloAnswer(
       app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")
@@ -141,6 +144,11 @@ final class BridgeTests: XCTestCase {
         event = .trainer(trainer)
       case "tv": event = .tv(here: try XCTUnwrap(said["here"] as? Bool), on: try XCTUnwrap(said["on"] as? Bool))
       case "acts": event = .acts
+      case "look":
+        event = .look(
+          id: try XCTUnwrap(said["id"] as? String), call: try XCTUnwrap(said["call"] as? String), name: try XCTUnwrap(said["name"] as? String), args: try XCTUnwrap(said["args"] as? String))
+      case "wrote": event = .wrote(id: try XCTUnwrap(said["id"] as? String), text: try XCTUnwrap(said["text"] as? String))
+      case "asked": event = .asked(text: try XCTUnwrap(said["text"] as? String), on: try XCTUnwrap(said["on"] as? String))
       default: return XCTFail("nothing the app says")
       }
       XCTAssertEqual(event.words as NSDictionary, said as NSDictionary)

@@ -1,0 +1,83 @@
+{
+ "at": "/ask",
+ "title": "Here’s one",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Write me something about a wet Sunday",
+   "title": "Here’s one",
+   "blocks": [
+    {
+     "id": "b:poem",
+     "b": "wrote",
+     "title": "Kettle",
+     "text": "The kettle ticks. The rain comes in\nsideways off the fell, and thin.\n\nYour coat’s still wet from yesterday.\nThe bike leans where you left it, grey\nwith half the lane still on its wheels.\n\nStay in, it says. You know how it feels\nto be the only light for miles.\nThe kettle clicks. The whole house smiles."
+    },
+    {
+     "id": "next",
+     "b": "chips",
+     "items": [
+      {
+       "id": "next:1",
+       "label": "Keep it as a note"
+      },
+      {
+       "id": "next:2",
+       "label": "Send it to Ada"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "words": "Make it shorter",
+    "press": "next:0",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ]
+}

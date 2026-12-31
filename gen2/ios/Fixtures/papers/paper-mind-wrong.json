@@ -1,0 +1,108 @@
+{
+ "at": "/ask",
+ "title": "That didn’t come to anything it could be sure of",
+ "look": "full",
+ "scene": {
+  "view": "reeds",
+  "now": {
+   "at": 18.05,
+   "cloud": 0.9,
+   "rain": 1.4,
+   "snow": 0,
+   "see": 9,
+   "wind": 12,
+   "temp": 6.95
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "What’s Ben up to in May?",
+   "title": "That didn’t come to anything it could be sure of",
+   "blocks": [
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_day:1",
+       "glyph": "calendar",
+       "tone": "calm",
+       "title": "Nothing with Ben in May yet",
+       "href": "/month"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "words": "Try again",
+    "press": "again",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/people",
+  "label": "People"
+ }
+}

@@ -9,7 +9,7 @@ import Foundation
 @MainActor final class AppleModel {
   static let shared = AppleModel()
   private var running: (id: String, task: Task<String, Error>)?
-  /// So that picking a page’s parts (Native/Ask/PagePicker.swift) never asks it at the same time.
+  /// So that picking a page’s parts (Native/Ask/PagePicker.swift) and Ask’s mind (Mind.swift) never ask it at the same time.
   var isBusy: Bool { running != nil }
   private var late = false
   /// The longest anyone is kept waiting for an answer they can do without.
@@ -31,7 +31,7 @@ import Foundation
   }
 
   func run(id: String, instructions: String, text: String) async throws -> String {
-    guard running == nil else { throw BridgeCode.busy }
+    guard running == nil, !Mind.shared.isBusy else { throw BridgeCode.busy }
     guard state == "ready" else { throw BridgeCode.off }
     let task = Task { try await Self.answer(instructions, text) }
     running = (id, task)

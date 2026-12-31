@@ -1,0 +1,231 @@
+{
+ "at": "/ask",
+ "title": "Still on for May",
+ "says": "Two light weeks, then you climb again.",
+ "look": "full",
+ "scene": {
+  "view": "ridge",
+  "now": {
+   "at": 18.05,
+   "cloud": 0.9,
+   "rain": 1.4,
+   "snow": 0,
+   "see": 9,
+   "wind": 12,
+   "temp": 6.95
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Work’s mad until the 20th, and my knee’s sore",
+   "picture": {
+    "p": "line",
+    "points": [
+     0.18,
+     0.193,
+     0.206,
+     0.218,
+     0.231,
+     0.244,
+     0.257,
+     0.27,
+     0.277,
+     0.265,
+     0.252,
+     0.239,
+     0.226,
+     0.213,
+     0.201,
+     0.199,
+     0.248,
+     0.297,
+     0.345,
+     0.393,
+     0.439,
+     0.484,
+     0.528,
+     0.569,
+     0.609,
+     0.647,
+     0.682,
+     0.715,
+     0.745,
+     0.772,
+     0.796,
+     0.816,
+     0.834,
+     0.848,
+     0.859,
+     0.866,
+     0.87,
+     0.87,
+     0.866,
+     0.859
+    ],
+    "was": [
+     0.18,
+     0.21,
+     0.24,
+     0.269,
+     0.299,
+     0.328,
+     0.358,
+     0.386,
+     0.415,
+     0.443,
+     0.471,
+     0.498,
+     0.524,
+     0.55,
+     0.576,
+     0.6,
+     0.624,
+     0.647,
+     0.67,
+     0.691,
+     0.712,
+     0.731,
+     0.75,
+     0.768,
+     0.785,
+     0.8,
+     0.815,
+     0.829,
+     0.841,
+     0.852,
+     0.862,
+     0.871,
+     0.879,
+     0.886,
+     0.891,
+     0.895,
+     0.898,
+     0.9,
+     0.9,
+     0.899
+    ],
+    "now": 8,
+    "dip": [
+     8,
+     15
+    ],
+    "flag": {
+     "at": 36,
+     "label": "Fell Hundred"
+    },
+    "says": "How fit you’d be: a small dip now, and nearly as high by May"
+   },
+   "title": "Still on for May",
+   "says": "Two light weeks, then you climb again.",
+   "blocks": [
+    {
+     "id": "b:why",
+     "b": "finds",
+     "items": [
+      {
+       "id": "hours",
+       "glyph": "clock",
+       "tone": "sun",
+       "title": "Three hours this week, not six",
+       "detail": "All of them before eight or at the weekend"
+      },
+      {
+       "id": "run",
+       "glyph": "shoes",
+       "tone": "go",
+       "title": "No running for now",
+       "detail": "Easy spinning until you say it’s better"
+      },
+      {
+       "id": "lose",
+       "glyph": "mountain",
+       "tone": "calm",
+       "title": "You’d lose very little",
+       "detail": "Fitness of 54 on the day, not 56",
+       "href": "/fitness/season"
+      }
+     ]
+    },
+    {
+     "id": "b:doctor",
+     "b": "words",
+     "text": "If it still hurts on Friday, get it looked at.",
+     "quiet": true
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Change the plan"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ }
+}

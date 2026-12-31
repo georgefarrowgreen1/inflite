@@ -1,0 +1,119 @@
+{
+ "at": "/ask",
+ "title": "£1,960",
+ "says": "There’s £120 more in the second email. The price holds until Friday.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "What did the plumber say it’d cost?",
+   "title": "£1,960",
+   "says": "There’s £120 more in the second email. The price holds until Friday.",
+   "blocks": [
+    {
+     "id": "b:a",
+     "b": "source",
+     "who": "Hollin Plumbing",
+     "face": {
+      "id": "per_hollin",
+      "name": "Hollin Plumbing"
+     },
+     "when": "9 January",
+     "lines": [
+      {
+       "text": "Good to meet you both on Tuesday. The old tank would have to come out first."
+      },
+      {
+       "text": "Boiler, tank and fitting comes to £1,840. I can hold that price until the 15th.",
+       "lit": true
+      }
+     ],
+     "href": "/mail/thr_hollin"
+    },
+    {
+     "id": "b:b",
+     "b": "source",
+     "who": "Hollin Plumbing",
+     "face": {
+      "id": "per_hollin",
+      "name": "Hollin Plumbing"
+     },
+     "when": "11 January",
+     "lines": [
+      {
+       "text": "Had another look at the photos."
+      },
+      {
+       "text": "You’ll need a new valve as well, so £120 on top.",
+       "lit": true
+      }
+     ],
+     "href": "/mail/thr_hollin"
+    },
+    {
+     "id": "next",
+     "b": "chips",
+     "items": [
+      {
+       "id": "next:1",
+       "label": "Ask if they can do it sooner"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "words": "Say yes, for a Monday",
+    "press": "next:0",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/mail",
+  "label": "Mail"
+ }
+}

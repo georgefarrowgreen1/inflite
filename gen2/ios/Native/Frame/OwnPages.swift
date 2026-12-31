@@ -209,7 +209,7 @@ struct OwnPages: View {
     while first > 0, isFull(layers[first - 1].id), layers[first - 1].hand == nil { first -= 1 }
     let its = layers[last], shares = first < last
     let covered = layers[(last + 1)...].contains { $0.seen > 0 }
-    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || covered && isStill)
+    return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || covered && isStill || native.papers[its.id]?.mind?.hidesLake == true)
   }
 
   private func page(_ layer: Layer, edges: EdgeInsets, menu: CGFloat) -> some View {

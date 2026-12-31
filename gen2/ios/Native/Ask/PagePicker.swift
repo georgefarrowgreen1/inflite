@@ -9,13 +9,15 @@ import Foundation
 @MainActor final class PagePicker {
   static let shared = PagePicker()
   private var running: Task<PageChoice, Error>?
+  /// So that Ask’s mind, which stops this first, waits until it’s let go of the model.
+  var isBusy: Bool { running != nil }
   private var late = false
 
   private init() {}
 
   /// One at a time. The page only asks once Ask has its answer, so it never comes while the same question’s being put into words.
   func pick(_ pick: MakePick) async throws -> PageChoice {
-    guard running == nil, !AppleModel.shared.isBusy else { throw BridgeCode.busy }
+    guard running == nil, !AppleModel.shared.isBusy, !Mind.shared.isBusy else { throw BridgeCode.busy }
     guard AppleModel.shared.state == "ready" else { throw BridgeCode.off }
     let task: Task<PageChoice, Error> = Task { try await Self.choose(pick) }
     running = task
@@ -58,7 +60,7 @@ import Foundation
         let schema = try GenerationSchema(root: page, dependencies: [part, view])
         let session = LanguageModelSession(instructions: PickSums.instructions)
         // (the same question comes to the same page)
-        let options = GenerationOptions(sampling: .greedy)
+        let options = AppleOptions.made()
         let made: GeneratedContent = try await session.respond(to: PickSums.prompt(pick), schema: schema, options: options).content
         let parts: [String] = try made.value([String].self, forProperty: "parts")
         let place: String = try made.value(String.self, forProperty: "view")

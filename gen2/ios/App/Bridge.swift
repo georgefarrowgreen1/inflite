@@ -51,6 +51,9 @@ import WidgetKit
   func pageGone() {
     AppleModel.shared.stop()
     PagePicker.shared.stop()
+    Mind.shared.stop()
+    Hearing.shared.cancel()
+    Eye.shared.close()
     Trainer.shared.pageGone()
     TVScreen.shared.comeBack()
     Native.shared.pageGone()
@@ -62,7 +65,10 @@ import WidgetKit
     switch ask {
     case .hello(let account):
       Here.match(account)
-      if account == nil || account != Native.shared.whose { Native.shared.forget(whose: account) }
+      if account == nil || account != Native.shared.whose {
+        Native.shared.forget(whose: account)
+        forgetAsked()
+      }
       who = account
       let hello = await Self.sayHello()
       if account != nil { Self.offerShares() }
@@ -83,6 +89,7 @@ import WidgetKit
       TVScreen.shared.comeBack()
       who = nil
       Native.shared.forget()
+      forgetAsked()
       Here.signOut()
       Self.told = await Self.hello()
       return NSNull()
@@ -104,6 +111,19 @@ import WidgetKit
     case .modelStop(let id):
       AppleModel.shared.stop(id: id)
       return NSNull()
+    case .mindRun(let run):
+      _ = try someone()
+      return try await Mind.shared.run(run).words
+    case .mindFound(let id, let call, let text):
+      Mind.shared.found(id: id, call: call, text: text)
+      return NSNull()
+    case .mindStop(let id):
+      Mind.shared.stop(id: id)
+      return NSNull()
+    case .eyeTake(let from):
+      _ = try someone()
+      guard let taken = try await Eye.shared.take(from: from) else { return NSNull() }
+      return taken.words
 
     case .noticesAsk:
       let place = try await AppNotices.shared.ask()
@@ -144,6 +164,10 @@ import WidgetKit
 
     case .nativeAt(let path, let clear, let stays):
       Native.shared.at(path, clear: clear, stays: stays)
+      if who != nil, path == "/ask" || path.hasPrefix("/ask/") {
+        Mind.shared.ready()
+        Hearing.shared.ready()
+      }
       return NSNull()
     case .nativePaper(let paper):
       guard who != nil || paper.at == NativePaths.wayIn else { throw BridgeCode.refused }
@@ -178,6 +202,7 @@ import WidgetKit
     case .findsKeep(let account, let finds):
       guard account == who else { throw BridgeCode.refused }
       Finds.keep(finds, for: account)
+      Hearing.shared.names = finds.filter { [.person, .route, .trip].contains($0.kind) }.map(\.title)
       return NSNull()
     case .actsTake:
       let theirs = try someone()
@@ -206,6 +231,13 @@ import WidgetKit
     }
   }
 
+  /// Someone else, or nobody: what was asked, said and photographed goes with whoever it was.
+  private func forgetAsked() {
+    Mind.shared.forget()
+    Hearing.shared.forget()
+    Eye.shared.forget()
+  }
+
   private func someone() throws -> String {
     guard let who else { throw BridgeCode.refused }
     return who
@@ -225,7 +257,7 @@ import WidgetKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 10, trainer: true, pace: true, finds: Finds.can),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 11, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: Hearing.can),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

@@ -1,0 +1,193 @@
+{
+ "at": "/ask",
+ "title": "Ride today, rest tomorrow?",
+ "says": "It’s the other way round at the moment.",
+ "look": "full",
+ "scene": {
+  "view": "shore",
+  "now": {
+   "at": 10,
+   "cloud": 0.35,
+   "rain": 0,
+   "snow": 0,
+   "see": 30,
+   "wind": 12,
+   "temp": 10.46
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 10,
+    "cloud": 0.35,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 10.46
+   },
+   {
+    "at": 12,
+    "cloud": 0.35,
+    "rain": 0,
+    "snow": 0,
+    "see": 30,
+    "wind": 12,
+    "temp": 11
+   },
+   {
+    "at": 14,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 10.46
+   },
+   {
+    "at": 16,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 9
+   },
+   {
+    "at": 18,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 7
+   },
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "picture": {
+    "p": "swap",
+    "a": {
+     "day": "Today",
+     "glyph": "bike",
+     "title": "Hill repeats",
+     "detail": "Free from four",
+     "on": true
+    },
+    "b": {
+     "day": "Tomorrow",
+     "glyph": "moon",
+     "title": "Rest",
+     "detail": "Out with Jo at six"
+    },
+    "says": "Hill repeats today and rest tomorrow, the other way round from now"
+   },
+   "first": true,
+   "title": "Ride today, rest tomorrow?",
+   "says": "It’s the other way round at the moment.",
+   "blocks": [
+    {
+     "id": "b:why",
+     "b": "finds",
+     "items": [
+      {
+       "id": "heart",
+       "glyph": "heart",
+       "tone": "heart",
+       "title": "You’ve recovered well",
+       "detail": "Two good nights, and your heart’s settled",
+       "href": "/fitness/heart"
+      },
+      {
+       "id": "wind",
+       "glyph": "wind",
+       "tone": "rain",
+       "title": "Tomorrow’s a gale",
+       "detail": "45 mph on the top road",
+       "href": "/weather"
+      },
+      {
+       "id": "jo",
+       "glyph": "calendar",
+       "tone": "calm",
+       "title": "Jo asked about tomorrow",
+       "quote": true,
+       "detail": "“Six at the Crown?”, sent last night",
+       "href": "/mail/thr_jo"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Swap them"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "say:0",
+     "label": "Don’t offer things",
+     "glyph": "bell"
+    },
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/",
+  "label": "Today"
+ }
+}

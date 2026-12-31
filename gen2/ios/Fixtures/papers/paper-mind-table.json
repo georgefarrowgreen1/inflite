@@ -1,0 +1,124 @@
+{
+ "at": "/ask",
+ "title": "Northside, by £18",
+ "says": "Bath is quicker by a day, if that matters more.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Which bike shop’s best for the wheel?",
+   "title": "Northside, by £18",
+   "says": "Bath is quicker by a day, if that matters more.",
+   "blocks": [
+    {
+     "id": "b:shops",
+     "b": "table",
+     "title": "What each would charge",
+     "heads": [
+      "Shop",
+      "Price",
+      "Ready",
+      "Away"
+     ],
+     "rows": [
+      [
+       "Northside Cycles",
+       "£64",
+       "Saturday",
+       "2 km"
+      ],
+      [
+       "Lind and Reyes",
+       "£82",
+       "Friday",
+       "6 km"
+      ],
+      [
+       "Nolan’s",
+       "£95",
+       "Tuesday",
+       "11 km"
+      ]
+     ]
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_thing:1",
+       "glyph": "note",
+       "tone": "sun",
+       "title": "Wheel quotes",
+       "detail": "Your note from 2 March",
+       "href": "/note/itm_quotes"
+      }
+     ]
+    },
+    {
+     "id": "next",
+     "b": "chips",
+     "items": [
+      {
+       "id": "next:1",
+       "label": "Put Saturday in my day"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "words": "Tell Northside yes",
+    "press": "next:0",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/library",
+  "label": "Library"
+ }
+}

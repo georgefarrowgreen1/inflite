@@ -1,0 +1,213 @@
+{
+ "at": "/ask",
+ "title": "19 weeks, from Monday",
+ "look": "full",
+ "scene": {
+  "view": "ridge",
+  "now": {
+   "at": 18.05,
+   "cloud": 0.9,
+   "rain": 1.4,
+   "snow": 0,
+   "see": 9,
+   "wind": 12,
+   "temp": 6.95
+  },
+  "month": 2.61,
+  "up": 6.08,
+  "down": 18.2,
+  "moon": 0.41,
+  "ground": 0.1,
+  "hours": [
+   {
+    "at": 20,
+    "cloud": 0.9,
+    "rain": 1.4,
+    "snow": 0,
+    "see": 9,
+    "wind": 12,
+    "temp": 5
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "Get me round the Fell Hundred. I’ve got Tuesdays, Thursdays and weekends",
+   "picture": {
+    "p": "bars",
+    "items": [
+     {
+      "part": 0.42,
+      "ink": "base"
+     },
+     {
+      "part": 0.48,
+      "ink": "base"
+     },
+     {
+      "part": 0.54,
+      "ink": "base"
+     },
+     {
+      "part": 0.36,
+      "ink": "base"
+     },
+     {
+      "part": 0.57,
+      "ink": "base"
+     },
+     {
+      "part": 0.63,
+      "ink": "base"
+     },
+     {
+      "part": 0.18,
+      "ink": "easier"
+     },
+     {
+      "part": 0.65,
+      "ink": "build"
+     },
+     {
+      "part": 0.71,
+      "ink": "build"
+     },
+     {
+      "part": 0.47,
+      "ink": "build"
+     },
+     {
+      "part": 0.73,
+      "ink": "build"
+     },
+     {
+      "part": 0.79,
+      "ink": "build"
+     },
+     {
+      "part": 0.53,
+      "ink": "build"
+     },
+     {
+      "part": 0.83,
+      "ink": "build"
+     },
+     {
+      "part": 0.87,
+      "ink": "race"
+     },
+     {
+      "part": 0.57,
+      "ink": "race"
+     },
+     {
+      "part": 0.85,
+      "ink": "race"
+     },
+     {
+      "part": 0.53,
+      "ink": "taper"
+     },
+     {
+      "part": 0.34,
+      "ink": "taper"
+     }
+    ],
+    "flag": true,
+    "says": "19 weeks, building to early May and then easing off"
+   },
+   "title": "19 weeks, from Monday",
+   "blocks": [
+    {
+     "id": "b:phases",
+     "b": "keys",
+     "items": [
+      {
+       "ink": "base",
+       "name": "Get the hours in",
+       "end": "to 21 February"
+      },
+      {
+       "ink": "build",
+       "name": "Longer climbs",
+       "end": "to 11 April"
+      },
+      {
+       "ink": "race",
+       "name": "Ride it in pieces",
+       "end": "to 2 May"
+      },
+      {
+       "ink": "taper",
+       "name": "Rest, then race",
+       "end": "16 May"
+      }
+     ]
+    },
+    {
+     "id": "b:left",
+     "b": "words",
+     "text": "It’s left you half term with the family, and put a rest before Jo’s wedding.",
+     "quiet": true
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Start this plan"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/fitness",
+  "label": "Fitness"
+ }
+}

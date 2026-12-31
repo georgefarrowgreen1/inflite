@@ -65,6 +65,12 @@ enum PageAsk: Equatable {
   /// How fast it is here, in a line; and all of it copied, for them to send
   case pace(copy: Bool)
   case makePick(MakePick)
+  /// Ask’s mind (Mind.swift): one use of Apple’s model with the page’s own look-ups, what one of them found, and stopping it
+  case mindRun(MindRun)
+  case mindFound(id: String, call: String, text: String)
+  case mindStop(id: String)
+  /// a picture they take or choose, and the words on it
+  case eyeTake(EyeFrom)
   case trainerFind
   case trainerUse(UUID)
   case trainerForget(UUID)
@@ -162,6 +168,18 @@ enum PageAsk: Equatable {
     case "make.pick":
       let pick = MakePick(id: try text(m, "id", id), question: try words(m, "question", 500), parts: try offers(m, "parts", 30), views: try offers(m, "views", 12))
       return .makePick(pick)
+    case "mind.run":
+      let ask = MindRun.read(m, id: try text(m, "id", id), instructions: try words(m, "instructions", 12_000), text: try words(m, "text", 24_000))
+      guard let ask else { throw BridgeCode.wrong }
+      return .mindRun(ask)
+    case "mind.found":
+      // (nothing found is an answer too)
+      guard let found = m["text"] as? String, found.utf16.count <= 8000 else { throw BridgeCode.wrong }
+      return .mindFound(id: try text(m, "id", id), call: try text(m, "call", id), text: found)
+    case "mind.stop": return .mindStop(id: try text(m, "id", id))
+    case "eye.take":
+      guard let from = EyeFrom(rawValue: try words(m, "from", 10)) else { throw BridgeCode.wrong }
+      return .eyeTake(from)
     case "trainer":
       switch m["how"] as? String {
       case "find": return .trainerFind
@@ -280,6 +298,10 @@ struct HelloAnswer: Codable, Equatable {
     var pace: Bool?
     /// What the page gives it can be found from the Home Screen.
     var finds: Bool?
+    /// Apple’s model here can look things up: which it is and how much room it has. Left out while it isn’t ready, and in an app from before.
+    var mind: MindSize?
+    /// They can talk to it, and what they say stays on the phone.
+    var hears: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String
@@ -380,6 +402,12 @@ enum FromApp {
   case tv(here: Bool, on: Bool)
   /// Something was pressed on a notification.
   case acts
+  /// Ask’s mind wants something looked up: `args` are JSON, and `mind.found` is the answer.
+  case look(id: String, call: String, name: String, args: String)
+  /// All that it’s written so far.
+  case wrote(id: String, text: String)
+  /// They held the orb and said this, on the page at `on`.
+  case asked(text: String, on: String)
 
   var words: [String: Any] {
     switch self {
@@ -395,6 +423,9 @@ enum FromApp {
     case .trainer(let now): return ["t": "trainer", "now": now.words]
     case .tv(let here, let on): return ["t": "tv", "here": here, "on": on]
     case .acts: return ["t": "acts"]
+    case .look(let id, let call, let name, let args): return ["t": "look", "id": id, "call": call, "name": name, "args": args]
+    case .wrote(let id, let text): return ["t": "wrote", "id": id, "text": text]
+    case .asked(let text, let on): return ["t": "asked", "text": text, "on": on]
     }
   }
 }

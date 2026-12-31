@@ -1,6 +1,6 @@
 // What's behind Ask: what it remembers, the model this device can run, and what was asked before.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Card, Choice, Detail, Empty, Field, Glyph, Label, Line, Progress, RoundButton, Row, Rows, Sheet, Stack, Switch, Text, Waiting, say } from '@inflite/ui';
+import { Button, Card, Choice, Detail, Empty, Field, Label, Line, Progress, RoundButton, Row, Rows, Sheet, Stack, Switch, Text, Waiting, say } from '@inflite/ui';
 import { online, useRoute } from '../../data.ts';
 import { useUnlock } from '../../parts/locked.tsx';
 import { useNow } from '../../parts/now.ts';
@@ -26,8 +26,8 @@ export function MemoryPage() {
     : <Card title={m.state === 'none' ? 'A key keeps this private' : 'Locked on this device'}><Stack gap={3}><Text>{m.state === 'none' ? 'What you tell Ask about yourself is locked with your account key, so that only you can read it. You haven’t got one yet.' : 'What you’ve told Ask is locked with your account key, and this device hasn’t opened it.'}</Text><Unlock none={m.state === 'none'} /></Stack></Card>;
   const add = async () => { if (!text.trim() || busy) return; set(true); const why = await remember(text); set(false); if (why) say(why); else { write(''); say('Remembered'); } }, full = m.rows.length >= MOST;
   const drop = async (f: Fact) => { edit(null); await forget([f.id]); say('Forgotten', () => { void remember(f.text); }); };
-  return <Stack gap={4}><Text tone="mut">Things you’ve told Ask, such as “my sister is Ada” or “I ride on Sundays”. It uses them when you ask for something. They’re on this device only, locked with your account key.</Text>
-    {m.rows.length ? <Rows>{m.rows.map((f) => <Row key={f.id} wrap title={f.text} onOpen={() => edit(f)} end={<Glyph name="edit" />} />)}</Rows> : <Card title="Nothing yet">Tell it something here, or say “remember that…” to Ask.</Card>}
+  return <Stack gap={4}><Text tone="mut">Things you’ve told Ask, such as “my sister is Ada” or “I ride on Sundays”. It uses them when you ask for something. They’re on this device only, locked with your account key. Press one to put it right.</Text>
+    {m.rows.length ? <Rows>{m.rows.map((f) => <Row key={f.id} wrap title={f.text} onOpen={() => edit(f)} end={<RoundButton glyph="bin" label={`Forget: ${f.text}`} onClick={() => { void drop(f); }} />} />)}</Rows> : <Card title="Nothing yet">Tell it something here, or say “remember that…” to Ask.</Card>}
     {full ? <Text size={2}>That’s as much as Ask can remember. Forget something to make room.</Text> : <Stack gap={2}><Field label="Something to remember" value={text} maxLength={LONGEST} onInput={write} onEnter={() => { void add(); }} /><Line><Button kind="go" disabled={!text.trim() || busy} onClick={() => { void add(); }}>Remember it</Button></Line></Stack>}
     {m.rows.length > 0 && <Line><Button kind="plain" glyph="bin" onClick={() => ask(true)}>Forget everything</Button></Line>}
     {open && <FactSheet key={open.id} of={open} onClose={() => edit(null)} onForget={() => { void drop(open); }} />}

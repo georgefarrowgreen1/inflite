@@ -180,9 +180,9 @@ targets:
         NSHealthShareUsageDescription: InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.
         # (Apple asks for this of any app that can use Health. InFlite never writes to it, so iOS never shows it.)
         NSHealthUpdateUsageDescription: InFlite only reads from Health. It never adds or changes anything there.
-        NSCameraUsageDescription: To take a picture you’re adding or sending.
-        NSMicrophoneUsageDescription: To dictate to Ask, or record something you’re sending.
-        NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words.
+        NSCameraUsageDescription: To take a picture you’re adding, sending or showing to Ask.
+        NSMicrophoneUsageDescription: To hear what you ask when you hold the orb and talk, or to record something you’re sending.
+        NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words, on this iPhone.
         NSLocationWhenInUseUsageDescription: To show the weather where you are, and to record your rides, runs and walks when you ask.
         NSLocationTemporaryUsageDescriptionDictionary:
           Ride: To measure how far you go while you record, InFlite needs to know exactly where you are.
@@ -270,6 +270,7 @@ targets:
       - path: Sharing
       - path: App/WebRules.swift
       - path: App/BridgeWords.swift
+      - path: App/MindShapes.swift
       - path: App/SiriWords.swift
       - path: App/RideRows.swift
       - path: App/RideSums.swift

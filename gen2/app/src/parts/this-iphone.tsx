@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, IconPicks, Label, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import { me } from '../data.ts';
+import { load } from '../load.ts';
 import { type HomeIcon, ask, healthOn, hello, latest, makePass, passHere, plainly, sharesLocked, takeShares } from '../native.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Connection } from './getting-in.ts';
@@ -47,6 +48,16 @@ function Pace() {
   const doing = useDoing(), can = hello.value?.can.pace, [says, set] = useState(''); useEffect(() => { if (can) void ask('pace', {}).then((r) => set(r.says), () => {}); }, [can]); if (!says) return null;
   return <><Rows><Row wrap title="Speed" detail={says} end={<Button disabled={!!doing.busy} onClick={() => { void doing.run(() => plainly(ask('pace', { copy: true }))).then((r) => { if (r.ok) { set(r.got.says); say('Copied'); } }); }}>Copy</Button>} /></Rows><Trouble of={doing.error} /></>;
 }
+/** Ask, where this phone can think for itself, and nothing anywhere else: whether it offers things and uses what it remembers, both this phone's own,
+ *  and a page that tries it out on made-up questions (../screens/settings/try-ask.tsx). What the two are kept in is only fetched here. */
+function Asking() {
+  const can = !!hello.value?.can.mind, [own, had] = useState<(Pick<typeof import('../screens/ask/mind/first.ts'), 'firstOff' | 'setFirst'> & Pick<typeof import('../screens/ask/memory.ts'), 'knownOff' | 'setKnown'>) | null>(null);
+  useEffect(() => { if (!can) return; let here = true; void Promise.all([load.quietly(() => import('../screens/ask/mind/first.ts')), load.quietly(() => import('../screens/ask/memory.ts'))]).then(([a, b]) => { if (here) had({ firstOff: a.firstOff, setFirst: a.setFirst, knownOff: b.knownOff, setKnown: b.setKnown }); }, () => {}); return () => { here = false; }; }, [can]); if (!can) return null;
+  return <div><Label>Ask</Label><Rows>
+    {own && <Row wrap title="Offer things itself" detail="Once a day at most, on Today." end={<Switch label="Offer things itself" on={!own.firstOff.value} onChange={own.setFirst} />} />}
+    {own && <Row wrap title="Use what Ask remembers" detail="Off, it answers without it. Nothing’s forgotten." end={<Switch label="Use what Ask remembers" on={!own.knownOff.value} onChange={own.setKnown} />} />}
+    <Row wrap title="Try Ask out" detail="Questions about a made-up life, each marked, so you can see how good it is." href="/settings/iphone/ask" /></Rows></div>;
+}
 /** "This iPhone", in Settings. */
 export function ThisIphone() {
   const h = hello.value, who = me.value, notifying = useNotifying(), doing = useDoing(), { today, zone } = useNow(); useEffect(() => { void latest(); }, []); if (!h || !who) return <Text tone="mut">The app isn’t answering. Close InFlite and open it again.</Text>;
@@ -57,5 +68,6 @@ export function ThisIphone() {
       {pass && <Text size={2} tone="mut">Signing out here ends them. So does ending “Widgets and sharing, iPhone” in What can get in, which also stops this iPhone sending Health.</Text>}</Stack></div>
     <div><Label>Notifications</Label><ThisDevice of={notifying} /></div>
     {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}</Stack></div>}
+    <Asking />
     <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><Pace /><Drawn /><PhoneSettings /></Stack></div></Stack>;
 }

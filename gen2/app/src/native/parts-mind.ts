@@ -10,7 +10,7 @@ export interface Pin { id: string; at: number; time: string; glyph: string; face
 export type MindPicture =
   /** A day, by the sun. Hours after midnight. `wet`: when it rains, drawn along it. */
   | { p: 'day'; pins: Pin[]; wet?: [from: number, to: number][]; wetSaid?: string; up: number; down: number; says: string }
-  /** How fit they'd be, 0 to 1, evenly spaced: `was` is as it stood, dotted. `now`, `dip` and `flag` are places along `points`. */
+  /** How fit they'd be, 0 to 1, evenly spaced: `was` is as it stood, dotted. `now`, `dip` and `flag` are places along it: how far, 0 to 1, or which of `points`, where any of them is past 1. */
   | { p: 'line'; points: number[]; was?: number[]; now?: number; dip?: [number, number]; flag?: { at: number; label: string }; says: string }
   /** Weeks or days as bars. `ink` 1 to 7 as Fitness's zones, or a phase: `base`, `build`, `race`, `taper`, `easier`. `missed`: dotted. */
   | { p: 'bars'; items: { part: number; ink: number | 'base' | 'build' | 'race' | 'taper' | 'easier' | 'rest'; missed?: true; label?: string }[]; flag?: true; says: string }
@@ -44,6 +44,8 @@ export type Block = { id: string } & (
   | { b: 'draft'; to: string; face?: Face; text: string; via: 'mail' | 'chat' }
   /** Something it's written: a note, a letter, a poem. The pen changes it, as a draft's does. */
   | { b: 'wrote'; title?: string; text: string }
+  /** A line of its own among the words, as under a photo of a race: how fit they'd be, 0 to 1 and evenly spaced, with a mark on the day. `at` as a picture's `line` has it. */
+  | { b: 'line'; points: number[]; flag?: { at: number; label: string }; says: string }
   | { b: 'chips'; items: Act[] });
 /** What's at the foot, where the menu is on other pages. The orb's always at its end, and holding it is talking. */
 export interface Pill {

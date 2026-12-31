@@ -4,9 +4,17 @@ import SwiftUI
 /// Where a question’s got to.
 enum AskPhase: Equatable { case ready, thinking, answer }
 
-/// Ask: what they need, then a page made to answer it, its parts arriving one after the other. The page says what’s on it and why; which
-/// of the three this is comes from the paper. The one orb goes through all of it, and the box to ask in is always at its foot.
+/// Ask. An answer that’s drawn has a page of its own (Native/Mind); one that’s made of parts is as it was.
 struct AskPage: View {
+  private let paper: Paper
+  init(_ paper: Paper) { self.paper = paper }
+
+  var body: some View { if let mind = paper.mind { MindPage(paper: paper, mind: mind) } else { AskOfParts(paper) } }
+}
+
+/// What they need, then a page made to answer it, its parts arriving one after the other. The page says what’s on it and why; which
+/// of the three this is comes from the paper. The one orb goes through all of it, and the box to ask in is always at its foot.
+private struct AskOfParts: View {
   private let paper: Paper
   @Environment(Stage.self) private var stage
   @Environment(\.pageShows) private var shows

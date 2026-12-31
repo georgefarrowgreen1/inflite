@@ -213,7 +213,7 @@ function handsOf(d: Doing): jobs.Hands {
 async function job(d: Doing, p: Extract<Part, { do: 'week' | 'ease' | 'pack' | 'owed' }>): Promise<Made[]> { const h = handsOf(d), got = p.do === 'week' ? await jobs.week(d.r, p.when, h) : p.do === 'ease' ? await jobs.ease(d.r, p.when, h) : p.do === 'pack' ? await jobs.pack(d.r, p.q, h, check) : await jobs.owed(d.r, p.q, h); if ('no' in got) { d.notes.length = 0; throw new Say(got.no); } return got.steps; }
 const letters = 'abcdefghijklmnopqrst';
 /** What a plan's called afterwards, in the history and beside whatever it made. */
-const nameFor = (steps: Step[], day: string | undefined, c: Clock) => day ? `Plan for ${dated(day, c.today)}` : steps.length === 1 ? cap(steps[0]!.do === 'draft' ? `A message ${steps[0]!.say.split(':')[0]}` : steps[0]!.say.replace(/\.$/, '')).slice(0, 200) : `${count(steps.length, 'change')} you asked for`;
+export const nameFor = (steps: Step[], day: string | undefined, c: Clock) => day ? `Plan for ${dated(day, c.today)}` : steps.length === 1 ? cap(steps[0]!.do === 'draft' ? `A message ${steps[0]!.say.split(':')[0]}` : steps[0]!.say.replace(/\.$/, '')).slice(0, 200) : `${count(steps.length, 'change')} you asked for`;
 
 /** What Ask reads, once the parts so far are done: two things asked of one list, of one repeat or of one day follow on from each other. */
 function following(r: Records, out: Made[]): Records {

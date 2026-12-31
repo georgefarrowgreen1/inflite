@@ -1,0 +1,133 @@
+{
+ "at": "/ask",
+ "title": "Forty things, most of them small",
+ "says": "Ben has a tent and a stove, if you’d sooner carry less.",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "mind",
+   "k": "mind",
+   "state": "made",
+   "asked": "What do I need for four days camping by bike?",
+   "title": "Forty things, most of them small",
+   "says": "Ben has a tent and a stove, if you’d sooner carry less.",
+   "blocks": [
+    {
+     "id": "b:pack",
+     "b": "list",
+     "title": "Keswick",
+     "items": [
+      "Tent",
+      "Sleeping bag",
+      "Stove and a full canister",
+      "Two pans",
+      "Matches, in a dry bag",
+      "Waterproof coat",
+      "Waterproof trousers",
+      "Warm hat",
+      "Gloves",
+      "Three pairs of socks",
+      "Base layers",
+      "Fleece",
+      "Shorts",
+      "Helmet",
+      "Front light",
+      "Back light",
+      "Charging lead",
+      "Battery",
+      "Pump",
+      "Two inner tubes",
+      "Tyre levers",
+      "Multitool",
+      "Chain oil",
+      "Spare brake pads",
+      "Bottles",
+      "Porridge",
+      "Coffee",
+      "Soup",
+      "Oatcakes",
+      "Cheese",
+      "Apples",
+      "Sun cream",
+      "Plasters",
+      "Toothbrush",
+      "Towel",
+      "Map of the lakes",
+      "Train tickets",
+      "Bank card",
+      "House key",
+      "A book"
+     ],
+     "ticks": true
+    },
+    {
+     "id": "finds",
+     "b": "finds",
+     "items": [
+      {
+       "id": "read_weather:1",
+       "glyph": "rain",
+       "tone": "rain",
+       "title": "Wet on two of the days",
+       "href": "/weather"
+      }
+     ]
+    }
+   ],
+   "pill": {
+    "keep": {
+     "id": "keep",
+     "label": "Keep the list"
+    },
+    "drop": "drop",
+    "field": "say"
+   }
+  }
+ ],
+ "acts": [
+  {
+   "id": "more",
+   "label": "More",
+   "glyph": "more",
+   "small": true,
+   "acts": [
+    {
+     "id": "new",
+     "label": "Start afresh",
+     "glyph": "plus"
+    },
+    {
+     "id": "again",
+     "label": "Ask that again",
+     "glyph": "repeat"
+    },
+    {
+     "id": "eye:camera",
+     "label": "Take a picture of something",
+     "glyph": "image"
+    },
+    {
+     "id": "eye:photos",
+     "label": "Choose a picture",
+     "glyph": "library"
+    },
+    {
+     "id": "earlier",
+     "label": "Earlier",
+     "glyph": "clock",
+     "href": "/ask/earlier"
+    },
+    {
+     "id": "memory",
+     "label": "What Ask remembers",
+     "glyph": "lock",
+     "href": "/ask/memory"
+    }
+   ]
+  }
+ ],
+ "up": {
+  "href": "/trip/itm_keswick",
+  "label": "Trip"
+ }
+}

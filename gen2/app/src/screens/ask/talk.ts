@@ -21,9 +21,11 @@ import { caughtUp, followed, gone, leaveOut } from './leave-out.ts';
 import { near } from './near.ts';
 import { ownLines } from './own.ts';
 import { smallSaid } from './small.ts';
-import { propose, revised } from './planner.ts';
+import { nameFor, propose, revised } from './planner.ts';
 import { best, fits, flat, owes, usedOf, type Answer, type Plan, type Step } from './records.ts';
 import { reads, type Reads } from './reads.ts';
+import { careFor } from './mind/coach-care.ts';
+import { versioned } from './mind/step-from.ts';
 import { keywords, orInvested, understand, type Intent, type Part } from './read.ts';
 import { FEELS, toRead, unsure, worded } from './think.ts';
 import { readFor, thought } from './thought.ts';
@@ -59,8 +61,9 @@ const say = (text: string, more: Partial<Answer> = {}): Pick<Turn, 'answer'> => 
 /** The one thing said to Ask that's kept anywhere else, said wherever it says that the rest isn't. */
 export const PLANS_KEPT = 'A plan is kept by InFlite as well. What you asked for goes from it once it’s done.';
 export const HELP: Answer = { say: 'Ask finds things, answers from your own records, and turns a request into a plan you approve. Try “what should I do today”, “plan my week”, or “remind me to call Nan at four”.', detail: `It works on this device. What you type stays here, except the words it searches for. ${PLANS_KEPT}`, used: [] };
-export async function ask(text: string): Promise<void> {
-  const asked = text.trim().slice(0, 2000); if (!asked) return; const id = newId('key'), at = Date.now(), before = talk.peek().turns; talk.value = { ...talk.peek(), turns: [...before, { id, asked, at, busy: 'looking' }] };
+/** `its`: Ask's mind asks it, by that name, when no model could (./mind/mind.ts). It shows what comes of it on its own page, and only the question's kept. */
+export async function ask(text: string, its?: string): Promise<void> {
+  const asked = text.trim().slice(0, 2000); if (!asked) return; const id = its ?? newId('key'), at = Date.now(), before = talk.peek().turns.filter((t) => t.id !== id); talk.value = { ...talk.peek(), turns: [...before, { id, asked, at, busy: 'looking', ...(its ? { before: true } : {}) }] };
   try { patch(id, { busy: undefined, ...await reply(id, asked, before) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save();
 }
 export async function again(id: string): Promise<void> { const t = talk.peek().turns.find((x) => x.id === id); if (!t) return; patch(id, { busy: 'looking', wrong: undefined, answer: undefined, before: undefined, offer: undefined, unlock: undefined, suggests: undefined, model: undefined, foot: undefined }); try { patch(id, { busy: undefined, ...await reply(id, t.asked, talk.peek().turns.filter((x) => x.id !== id)) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save(); }
@@ -69,6 +72,10 @@ const footOf = (r: Reads) => [r.offline ? 'From what this device has kept. You�
 
 /** Rules first, as they're quick and sure. What they aren't sure of goes to Apple's model, where there is one, and if nothing good comes of that their own answer stands. */
 async function reply(id: string, asked: string, before: Turn[]): Promise<Partial<Turn>> {
+  // (somebody who should get help now is told so before anything else is thought of, with a model here or without one)
+  const care = careFor(asked, before.map((t) => t.asked)); if (care && !care.other) return say(care.say); const got = await thinkOf(id, asked, before); return care ? { ...got, foot: [care.say, got.foot].filter(Boolean).join(' ') } : got;
+}
+async function thinkOf(id: string, asked: string, before: Turn[]): Promise<Partial<Turn>> {
   const m = await thinker(), was = last; if (!m) return byRules(id, asked, before); const r = reads(), i = understand(asked, r.clock, { was, hive: await helpers() }), mine = stopping = new AbortController(), { signal } = mine, on = (busy: Turn['busy']) => { if (!signal.aborted) patch(id, { busy }); }, stopped = (): Partial<Turn> => say('Stopped.');
   const offered = before.at(-1)?.suggests; if (i.kind === 'yes' && offered?.length && !before.some((t) => t.offer?.state === 'open')) { const parts = offered.flatMap((l) => { const p = understand(l, r.clock); return p.kind === 'plan' ? p.parts : []; }); return byRules(id, offered.join(', then '), before, { kind: 'plan', parts }); }
   if (toRead(asked)) { on('reading'); const read = await readFor(m, asked, r, signal); if (signal.aborted) return stopped(); if (read) return read; on('looking'); }
@@ -152,6 +159,26 @@ export async function doOffer(turn: string): Promise<void> {
 export async function undoOffer(turn: string): Promise<boolean> {
   const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'done') return false; let ok = true;
   if (o.here) { const back = o.steps.filter((s) => s.do === 'restore'); if (back.length) { const left = await binAgain(back); patch(turn, { wrong: left.join(' ') || undefined }); if (left.length) return false; } for (const c of [...o.changes ?? []].reverse()) ok = await items.undo(c) && ok; await binDrafts(o.id, o.steps.filter((s) => s.do === 'draft')); } else ok = !!await undoPlan(o.id, { quiet: true }); if (ok) patchOffer(turn, { state: 'undone' }); return ok;
+}
+/* ---- Ask's mind (./mind/mind.ts) ---- */
+/** What it was asked, for what's kept on this device. What it answered comes from their records, so that never is. */
+export function noted(id: string, asked: string): void { if (!asked || talk.peek().turns.some((t) => t.id === id)) return; const t = talk.peek(); talk.value = { ...t, turns: [...t.turns, { id, asked, at: Date.now(), model: true, before: true }] }; void save(); }
+/** Does what it put forward, once that's been kept: a plan like any other, so InFlite checks it, writes it down and can put it back. All of it, or none.
+ *  `made`: when it was put forward, and `from`: what it was written from. It's called by what it does, as every plan is, and never by a model's words for it. */
+export async function doNow(id: string, o: { steps: Step[]; notes: string[]; on?: string; asked: string; made?: number; from?: Item[] }): Promise<{ plan?: string; undo: () => Promise<boolean> } | { wrong: string }> {
+  const its = () => talk.peek().turns.find((t) => t.id === id), back = (t: Turn) => { if (!its()) talk.value = { ...talk.peek(), turns: [...talk.peek().turns, t] }; }; back({ id, asked: o.asked, at: Date.now(), model: true, before: true });
+  try {
+    const was = its()?.offer; if (!(was?.state === 'open' && was.steps === o.steps)) {
+      // (looked at before there's any plan of it: one that's too late, or is of something that isn't as it was, was never asked for)
+      const made = o.made ?? Date.now(), clock = nowHere(); if (o.steps.some((s) => gone(s, made, clock))) return { wrong: LATE }; const all = new Map((await items.all()).map((x) => [x.id, x])), get = (x: string) => all.get(x); if (o.from && !caughtUp(o.steps, o.from, get)) return { wrong: CHANGED };
+      // (what was looked at just now is what may go, and nothing newer: InFlite refuses one that says another version)
+      if (was?.state === 'open') await drop(id); const about = new Set(o.steps.map((s) => s.target)), steps = o.from ? versioned(o.steps, get, true) : o.steps, next = await offer({ ...o, steps, title: nameFor(steps, o.on, clock), made, from: o.from ?? [...all.values()].filter((x) => about.has(x.id)) }); patch(id, { offer: next, wrong: undefined });
+    }
+    await doOffer(id); const done = its(), now = done?.offer; if (!done || now?.state !== 'done') { const wrong = done?.wrong; if (now?.state === 'open') await drop(id); return { wrong: wrong ?? 'That couldn’t be done just now, so nothing’s changed. Try again.' }; }
+    // (asked for long after, when what was said has been cleared away, it can still be put back)
+    const undo = () => { back(done); return undoOffer(id); }, left = now.here ? [] : o.steps.filter((s) => !now.steps.some((x) => x.id === s.id)); if (left.length) return { wrong: await undo() ? `“${left[0]!.say.replace(/\.$/, '')}” couldn’t be done, so none of it was.` : `“${left[0]!.say.replace(/\.$/, '')}” couldn’t be done. The rest was, and it’s in Changes.` };
+    return { ...(now.here ? {} : { plan: now.id }), undo };
+  } catch (e) { return { wrong: failed(e).message }; }
 }
 /** A plan that's been put right by hand: a new one takes its place. */
 export async function replace(turn: string, steps: Step[]): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; try { const next = await offer({ ...o, ...await without(o, steps), off: [] }); if (!o.here) await call('plans.dismiss', { params: { id: o.id } }).catch(() => {}); patch(turn, { offer: next, wrong: undefined }); } catch (e) { patch(turn, { wrong: failed(e).message }); } }

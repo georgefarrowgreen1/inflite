@@ -1,12 +1,14 @@
 // Ask: one box for finding, asking and planning. What's typed is understood on this device (./ask/read.ts) and comes to one
 // of: a place to go, an answer from someone's own records (./ask/answers.ts), a plan that waits for a yes
 // (./ask/planner.ts), or what was found. Nothing here sends what was typed anywhere but Search and the plan itself.
+import type { ComponentType } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { AskBox, AskHead, AskPicks, AskRoom, AskSaid, AskThinks, AskThread, AskTry, AskTurn, Banner, Button, Card, Empty, Heed, Line, Message, Onward, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
-import { call, confirmThen, failed, me, online, refresh, useRoute } from '../data.ts';
+import { call, confirmThen, failed, load, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { asks } from '../parts/asks.ts';
 import { hourAt } from '../parts/hellos.ts';
+import { inApp } from '../parts/in-app.ts';
 import { KeyHint } from '../parts/key-hint.tsx';
 import { nowHere, useNow } from '../parts/now.ts';
 import { UNSURE, clashSaid, untickSaid, type Clash } from '../parts/checked-said.ts';
@@ -14,7 +16,7 @@ import { Me } from '../parts/me.tsx';
 import { approving, undoPlan } from '../parts/acts.tsx';
 import { Failed, Gone } from '../parts/state.tsx';
 import { canHear, helpers, hive } from './ask/hive.ts';
-import { look } from './ask/engine.ts';
+import { look, mindHere } from './ask/engine.ts';
 import { OfferCard, OfferWaiting } from './ask/offer.tsx';
 import { Behind, DevicePage, EarlierPage, MemoryPage, Unlock } from './ask/pages.tsx';
 import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, without, type Offer, type Turn } from './ask/talk.ts';
@@ -38,10 +40,15 @@ function Asking({ params }: ScreenProps) {
   const waits = useWaiting(), was = past.value, own = new Set([params.plan, ...talk.value.turns.map((t) => t.offer?.id)]), some = !!waits?.some((p) => !own.has(p.id)) || (Array.isArray(was) && was.some((p) => p.id !== talk.value.id)); useEffect(() => { void lookBack(); }, []); useBeside(params.id === 'earlier' ? null : some ? '/ask/earlier' : !waits || was === null ? undefined : null);
   const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', vote = params.plan && waits ? planAt(waits, params.plan) : undefined, asks = vote && isVote(vote) ? vote : undefined, name = page ? PAGES[page][0] : asks ? 'Ask people?' : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
   const sections: MenuItem[] = [{ label: 'Ask', href: '/ask', on: !page }, ...(talk.value.turns.length ? [{ label: 'New conversation', onPick: () => { startAfresh(); go('/ask'); } }] : []), ...(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((p) => ({ label: PAGES[p][0], href: `/ask/${p}`, on: p === page }))];
-  return <><Title title={name} detail={asks && <WroteBy of={asks} />} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
+  return <><Title title={name} detail={asks && <WroteBy of={asks} />} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talks id={id} />}</>;
 }
 
 /* ---- a conversation ---- */
+/** In the app, where Ask has a mind, it's what that came to (./ask/minded.tsx), under the app's own page of it. A conversation from before is as it always was. */
+function Talks({ id }: { id: string }) {
+  const [its, set] = useState<ComponentType | null>(null); useEffect(() => { if (!id && inApp()) void mindHere().then((m) => m && load.quietly(() => import('./ask/minded.tsx')).then((x) => set(() => x.default))).catch(() => { /* there's still what's below */ }); }, [id]); const Its = its;
+  return Its && !id ? <Its /> : <Talking id={id} />;
+}
 function Talking({ id }: { id: string }) {
   const t = talk.value, [text, write] = useState(''), [gone, lost] = useState(false), [front, bring] = useState(''), busy = t.turns.some((x) => x.busy), last = t.turns.at(-1), tries = useMemo(() => { const { now, zone } = nowHere(); return asks(hourAt(now, zone)); }, [t.id]), [own, have] = useState<Own[]>([]), lines = useMemo(() => mixed(own, tries), [own, tries]);
   // (what's theirs comes in when it's been read, and isn't looked for once something's been asked)
