@@ -22,21 +22,21 @@
        "title": "Bring in what you’ve done",
        "detail": "From a watch or an app you use, or files you have",
        "href": "/fitness/sources",
-       "glyph": "next"
+       "glyph": "link"
       },
       {
        "id": "plan",
        "title": "Say when you can train",
        "detail": "InFlite makes a plan that fits your week, and changes it as you go",
        "href": "/fitness/plan/new",
-       "glyph": "next"
+       "glyph": "calendar"
       },
       {
        "id": "record",
        "title": "Record one now",
        "detail": "With this phone or computer, and any sensors you have",
        "href": "/fitness/record",
-       "glyph": "next"
+       "glyph": "record"
       }
      ]
     }

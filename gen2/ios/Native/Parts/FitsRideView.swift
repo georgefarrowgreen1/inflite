@@ -275,13 +275,15 @@ private struct FitsHills: View {
 
   @ViewBuilder private func laid(_ wide: CGFloat) -> some View {
     let its = ZStack(alignment: .topLeading) {
+      // (the glass is under the hills, which stay sharp, and its edge goes over them)
+      FitsHillsGlass(along: along, wide: wide, tall: Self.tall + Self.over * 2, isEdge: false)
       FitsHillsDrawn(way: way, scheme: scheme)
         .equatable()
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .mask(alignment: .leading) { Rectangle().frame(width: isDrawn ? wide : 0) }
         .frame(height: Self.tall)
         .offset(y: Self.over)
-      FitsHillsGlass(along: along, wide: wide, tall: Self.tall + Self.over * 2)
+      FitsHillsGlass(along: along, wide: wide, tall: Self.tall + Self.over * 2, isEdge: true)
     }
     .contentShape(Rectangle())
     if stops.isEmpty { its } else {
@@ -306,16 +308,23 @@ private struct FitsHillsGlass: View {
   let along: FitsAlong
   let wide: CGFloat
   let tall: CGFloat
+  let isEdge: Bool
+  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     if let part = along.part {
-      Color.clear
+      its
         .frame(width: 30, height: tall)
-        .lens(15, held: along.isHeld || FitsHand.isHeldForItsPicture)
         .offset(x: min(max(0, wide * CGFloat(part) - 15), wide - 30))
         .allowsHitTesting(false)
         .transition(.opacity)
     }
+  }
+  @ViewBuilder private var its: some View {
+    let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+    if isEdge {
+      if contrast == .increased { shape.strokeBorder(Ink.main, lineWidth: 2) } else { shape.strokeBorder(Color.white.opacity(0.7), lineWidth: 1.2) }
+    } else { Color.clear.lens(15, held: along.isHeld || FitsHand.isHeldForItsPicture) }
   }
 }
 

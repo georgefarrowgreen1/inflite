@@ -185,6 +185,9 @@ struct FitsUnder: View {
   @ViewBuilder private func one(_ part: Part) -> some View {
     if case .list(let p) = part.what { FitsRows(part: p) } else if case .front(.outs(let p)) = part.what { FitsOuts(part: p) } else if part.id == "felt", case .choose(let p) = part.what, p.items.count == 5 {
       FrontFelt(part: p, id: part.id, isNamed: isNamed, inks: FitsInk.felt(scheme), glows: false)
+    } else if case .acts = part.what {
+      // (as wide as Start, and everything else)
+      PartView(part).padding(.horizontal, FitsRoom.side)
     } else { PartView(part) }
   }
 }
