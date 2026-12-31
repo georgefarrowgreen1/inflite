@@ -1,6 +1,6 @@
 // Every page the iPhone app has none of its own made for is read off the web's (app/src/native/reader.ts): what's on it, what's typed in it, and whatever
 // opens over it. With a pretend app, and a real household.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
+import { after, before, beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Browser, Page } from 'playwright'; import type { Actor, RouteName, ServiceBinding } from '@inflite/contract'; import type { Act, Paper, Part, Row } from '../../app/src/native/paper.ts';
 import { launch } from '../../tools/browser.mjs'; import { PHONE } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
@@ -9,6 +9,8 @@ import { standIn } from './pretend.ts';
 
 const OVER = '/~over'; let s: Stack, b: Browser, c: Scene, p: Page;
 before(async () => { s = await stack({ entry: 'tests/e2e/hands.ts', outside: (u) => outside(u), vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'], context: { ...PHONE } }); p = c.maya.device.page; await c.maya.device.context.addInitScript(standIn); }, { timeout: 120_000 });
+// (so many pages one after another are more than InFlite takes from one place in a minute, and what's written then waits: each comes from its own)
+let visits = 0; beforeEach(async () => { await c.maya.device.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `203.0.113.${++visits}` }); });
 after(async () => { await b?.close(); await s?.stop(); });
 const go = async (to: string) => { await p.goto(to); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); };
 const all = (ps: Part[]): Part[] => ps.flatMap((x) => [x, ...('parts' in x ? all(x.parts) : [])]), rows = (x: Paper): Row[] => all(x.parts).flatMap((q) => q.k === 'list' ? q.rows : []), acts = (x: Paper): Act[] => [...x.acts ?? [], ...all(x.parts).flatMap((q) => 'acts' in q ? q.acts ?? [] : [])];
