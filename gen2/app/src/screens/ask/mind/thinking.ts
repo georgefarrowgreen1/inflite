@@ -9,7 +9,7 @@ import { called, isOurs, private_, remade, wordsIn } from './change.ts';
 import { TO_SOMEONE, amiss, backed, mended, sentences, tidied, untold } from './check.ts';
 import { CARE, careBlock, careFor, trains, unwell } from './coach-care.ts';
 import { dayIn } from './coach-reads.ts';
-import { ABOUT, LOOK_IN, choose, everyLook, likely, lookIn, sameAgain, suited, waitingLook, type Group } from './looks.ts';
+import { ABOUT, LOOK_IN, choose, everyLook, forThat, likely, lookIn, sameAgain, suited, waitingLook, type Group } from './looks.ts';
 import { noting } from './step-from.ts';
 import { calledFor, madeFor, TWO, type Made } from './made.ts';
 import { fitting } from './once.ts';
@@ -18,7 +18,7 @@ import { onlyToKnow, sitsStill, effortOf, toDo } from './effort.ts';
 import { IM_WELL, NOT_BEST, isImWell, notWell, wellnessNow } from './well.ts';
 import { isHard } from './can-take.ts';
 import { doneThen } from './period.ts';
-import { chatted, talkOf } from './chat.ts';
+import { asksNext, chatted, nextUp, talkOf } from './chat.ts';
 import { dayish, goesOnOfWorld, ofFacts, worldly } from './kind.ts';
 import { LOOK_FIRST, SHAPE, draftOf, onceKept, isLive, linesFor, nothingHeld, piecesOf, replyFrom, UNDONE, hardOne, righted, shownSoFar, soFar, wrongIn, type Against, type Drafted } from './reply.ts';
 import { canGoOn, heldAgain, knownAs, type Talk } from './going-on.ts';
@@ -112,7 +112,7 @@ export async function think(asks: Question): Promise<Thought | null> {
   const { brain, signal, r } = q, large = brain.size === 'large', instructions = INSTRUCTIONS[brain.size], shape = SHAPE[brain.size], tight = brain.room < 6000, loose = WRITES.test(q.asked), /* (room for something long is taken from the look-ups only where something long's to be written: "What are the bills due?" wants the look-ups. Of the world there are none to take it from) */ lengthy = loose && (LENGTHY.test(q.asked) || worldly(q.asked)), began = Date.now(), slow = () => Date.now() - began > 20_000, most = Math.min(Math.floor(brain.room * (tight ? .13 : .16)) + (!lengthy ? 0 : tokens(q.asked) > 180 ? tight ? 150 : 500 : tight ? 450 : 700), 2600);
   // (somebody who should get help now is told so, in words that are never the model's, and nothing else is thought about)
   // (unless it's of somebody else, and what they've asked for is a message about it: then it's said over what they asked for)
-  const care = careFor(q.asked, q.before.map((b) => b.asked)); if (care && !care.other) return { reply: helped(careBlock(care.say)), finds: [] }; const talk = !care && !q.seen && !q.change && talkOf(q.asked); if (talk) return chatted(q, talk); const beside = care ? [careBlock(care.say)] : []; const ill = care ? null : unwell(q.asked), minds = ill && (ill.is === 'ill' ? illOf(ill.what, r.clock.today, r.clock.today) : hurtOf(ill.part, ill.bad, r.clock.today, { run: true, swim: true } as never)).care, ran = new Set<string>();
+  const care = careFor(q.asked, q.before.map((b) => b.asked)); if (care && !care.other) return { reply: helped(careBlock(care.say)), finds: [] }; const talk = !care && !q.seen && !q.change && talkOf(q.asked); if (talk) return chatted(q, talk); if (!care && !q.seen && !q.change && asksNext(q.asked)) { const next = await nextUp(q); if (signal.aborted) return { finds: [], stopped: true }; if (next) return next; } const beside = care ? [careBlock(care.say)] : []; const ill = care ? null : unwell(q.asked), minds = ill && (ill.is === 'ill' ? illOf(ill.what, r.clock.today, r.clock.today) : hurtOf(ill.part, ill.bad, r.clock.today, { run: true, swim: true } as never)).care, ran = new Set<string>();
   // (somebody who isn't well, or may not be, is only ever given an easy one, whether a look-up makes it or it's said in the answer. A hard one that's waiting is put away only for somebody who's said so plainly)
   // (a session's for them to do however it's asked for, "make me hard intervals" as much as "make me a hard ride", so how they are counts whichever it was. Asked what threshold is, or for a poem about a run, nobody's going to ride it)
   const well = q.change || notWell(q.asked) && trains(q.asked) || toDo(q.asked, q.before) ? wellnessNow(q) : 'no', poorly = well !== 'no', away = well === 'surely' && !!q.change && hardIn(q.change);
@@ -157,7 +157,7 @@ export async function think(asks: Question): Promise<Thought | null> {
   const looking: Run['looking'] = (l, a, f) => { q.looking?.(l, a, f); if (l.name === LOOK_IN) return; if (!f) { const id = ++turn, say = l.busy(a); (a as Args & { [K: symbol]: number })[TURN] = id; busy.set(id, { id: `look-${id}`, ...signOf(l.name), title: say, going: true }); tellFound(say); } else { busy.delete((a as { [K: symbol]: number })[TURN] ?? [...busy.keys()][0]!); tellFound([...busy.values()].at(-1)?.title); } };
 
   /* which look-ups it has */
-  const all = await everyLook(), first = likely({ asked: q.asked, on: q.on, before: q.before, ...(q.change ? { change: q.change } : {}), ...(q.seen ? { seen: q.seen } : {}) }); let groups = first.groups;
+  const all = forThat(await everyLook(), q), first = likely({ asked: q.asked, on: q.on, before: q.before, ...(q.change ? { change: q.change } : {}), ...(q.seen ? { seen: q.seen } : {}) }); let groups = first.groups;
   // (what has nothing of theirs in it is asked for in the shape of what it is, and there's nothing to look up for it. Not a time of a train, or anything that InFlite has a rule for: training, or somebody ill or hurt. A list has a look-up of its own, as it's kept)
   const suits = suited(q.asked, q.before), asksNote = /\bnotes?\b(?! (?:to|for|saying)\b)/i.test(q.asked), plainly = q.change || !TO_WRITE.test(q.asked.trim()) || BARE.test(q.asked.trim()) && !q.before.some((b) => !b.old) ? undefined : suits.find((x) => x.name === 'write_list' || x.name === 'write_note' && asksNote)?.name;
   const kind = world && !ill && !poorly && !isLive(q.asked) && !asksNote && !/\blists?\b/i.test(q.asked) && suits.every((x) => x.name === 'write_note' || x.name === 'write_message' && !TO_SEND(q.asked)) ? madeFor(q.asked) : undefined;

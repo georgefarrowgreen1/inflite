@@ -6,6 +6,7 @@ import { addDays, cap, daysFrom, listOf, dateName, timeAt, dayAt, weekdayName } 
 import { flat, type Answer, type Step } from '../records.ts';
 import type { Turn } from '../talk.ts';
 import { askedAway, linked, linesOf, type Line } from './about.ts';
+import { withoutThat } from './asked-for.ts';
 import { amiss, boasts, knownFrom, mended, odd, ofTheirs, TO_SOMEONE, orders, pretends, sentences, tidied, untold, untoldBy, type Around } from './check.ts';
 import { cutTo } from './brain.ts';
 import { unwell } from './coach-care.ts';
@@ -43,11 +44,11 @@ export const linesFor = (f: Find, facts: readonly string[]): string[] => { const
 interface Laid { block: Block; world: boolean; /** reasons that aren't what they're said to be from: the id of each, and what it says */ astray?: Map<string, string> }
 /** Something they'd be asked, and not something they'd say: "Did you try anything?" is nobody's next question to Ask. What's asked of Ask itself is: "Are you sure?" */
 const OF_ASK = /\b(?:are you sure|how (?:do|did|can) you (?:know|work|get|tell)|(?:where|what) did you (?:get|find|look|read|mean|move|change|add|leave)|what (?:do|would|did) you (?:think|suggest|mean|recommend|reckon|know|find|remember)|do you (?:know|have|remember|think)|(?:have|did) you (?:moved?|added?|sent|send|put|chang\w+|look\w*|check\w*|count\w*|includ\w+)|what have you|why (?:did|do|have) you|can you|could you)\b/i;
-const TO_THEM = /^\W*(?:(?:and|so|but) )?(?:(?:what|when|where|who|why|how|which)(?: [\w’']+){0,3} )?(?:did|do|does|have|had|are|were|was|is) (?:you|your)\b|^\W*(?:would you|do you want|want (?:me )?to|shall i help|can i help|let me know|how did (?:it|that) (?:go|feel)|did (?:it|that) go|which of your)\b/i;
+const TO_THEM = /^\W*(?:(?:and|so|but) )?(?:(?:what|when|where|who|why|how|which)(?: [\w’']+){0,3} )?(?:did|do|does|have|had|are|were|was|is) (?:you|your)\b|^\W*(?:would you|do you want|want (?:me )?to|shall i help|can i help|let me know|how did (?:it|that) (?:go|feel)|did (?:it|that) go|which of your)\b|^\W*what(?:[’']s| is) (?:(?:next|new|up|on|ahead|happening|planned) (?:for|with) you\b|your (?!name\b)|on your mind\b)/i;
 const toThem = (s: string) => TO_THEM.test(s) && !OF_ASK.test(s);
 export interface Drafted { title: string; figure?: string; says?: string; laid: Laid[]; keep?: string; next: string[]; remember?: string; waits?: true }
 type Raw = Record<string, unknown>;
-const words = (v: unknown, most = 4000): string => typeof v === 'string' || typeof v === 'number' ? tidied(String(v)).slice(0, most) : '', many = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
+const words = (v: unknown, most = 4000): string => typeof v === 'string' || typeof v === 'number' ? withoutThat(tidied(String(v))).slice(0, most) : '', many = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
 /** Ask's own words have no pictures among them. What it writes for them to use may. */
 const plain = (s: string): string => s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu, (c) => /[©®™\d#*]/.test(c) ? c : '').replace(/[^\S\n]{2,}/g, ' ').trim();
 /** One line: no stop at the end of a title, or of a few words in a list. */
@@ -76,7 +77,7 @@ function laidOf(raw: unknown, i: number, held: Held): Laid | null {
 }
 /** What came back, as an answer. Null when there's nothing in it. `text`: what it said when it didn't keep to the shape. */
 export function draftOf(json: unknown, held: Held, text = ''): Drafted | null {
-  const r = json && typeof json === 'object' && !Array.isArray(json) ? json as Raw : null; if (!r) { const all = sentences(tidied(text)); return all.length ? { title: line(all[0], 120), ...(all[1] ? { says: all.slice(1).join(' ') } : {}), laid: [], next: [] } : null; }
+  const r = json && typeof json === 'object' && !Array.isArray(json) ? json as Raw : null; if (!r) { const all = sentences(withoutThat(tidied(text))); return all.length ? { title: line(all[0], 120), ...(all[1] ? { says: all.slice(1).join(' ') } : {}), laid: [], next: [] } : null; }
   const seen = new Set<string>(), laid = many(r.blocks).flatMap((b, i) => { const l = laidOf(b, i, held); if (!l || seen.has(l.block.id)) return []; seen.add(l.block.id); return [l]; }), title = line(r.title, 120), figure = line(r.figure, 24), says = plain(words(r.says, 600)).replace(/\s*\n\s*/g, ' '), keep = line(r.keep, 40), remember = line(r.remember, 280);
   return title || figure || says || laid.length ? { title, ...(figure && /\d/.test(figure) ? { figure } : {}), ...(says && flat(says) !== flat(title) ? { says } : {}), laid, ...(keep ? { keep } : {}), next: many(r.next).map((x) => line(x, 80)).filter((x) => x && !odd(x) && !orders(x) && !toThem(x)).slice(0, 2), ...(remember ? { remember } : {}) } : null;
 }
@@ -279,12 +280,19 @@ export function righted(d: Drafted, a: Against): Drafted {
 const TO_ONE = (asked: string): boolean => /\b(?:message|e-?mail|text|letter|note|reply|invitation)\b/i.test(asked) && namesIn(asked.replace(/^\W*\p{L}+/u, '')).length > 0;
 /** Something short enough for the button, that starts with what it does. */
 const buttoned = (s: string | undefined): string | undefined => s && s.length <= 24 && /^\p{Lu}/u.test(cap(s)) && !/[?;:]/.test(s) && !/,/.test(s.replace(/^yes, /i, '')) && !odd(s) ? cap(s) : undefined;
+/** Whether that's what the button would do. One that ticks, takes away or sends says so, and nothing else does: "Tick off" is never on one that adds. */
+function says(label: string, c: Change): boolean {
+  const s = c.steps, sends = /\bsend\b/i.test(c.keep) || s.some((x) => x.do === 'draft'), is = (r: RegExp) => r.test(label);
+  if (is(/\b(?:tick\w*|done|complete\w*|finish\w*|paid)\b/i) && !s.some((x) => x.when === 'Done' || x.when === 'Paid')) return false;
+  if (is(/\b(?:remove|cancel|delete|bin|drop|scrap|get rid|take (?:it|them) (?:off|out|away))\b/i) && !s.some((x) => x.do === 'remove' || /\b(?:cancel|remove|take|off|out)\b/i.test(`${x.when} ${x.say}`))) return false;
+  return is(/\b(?:send|sent|e-?mail|message|text|reply|ask|tell|invite)\b/i) === sends || !sends && !is(/\b(?:send|sent)\b/i);
+}
 /** What's worth knowing before they say yes, in InFlite's own words, unless it's said in what's shown already. */
 const NOTES = 'notes';
 export function notesBlock(c: Change): Block | null { const has = flat(JSON.stringify(c.blocks)), left = [...new Set(c.notes ?? [])].filter((n) => !has.includes(flat(n))); return left.length ? { id: NOTES, b: 'words', text: left.join('\n'), quiet: true } : null; }
 /** The page's blocks in their order: what would change first, then its own, then what it read if it hasn't shown that. */
 export function replyFrom(d: Drafted, o: { change?: Change; held: Held; sources?: readonly Block[]; asked?: string; writing?: boolean }): Reply {
-  const mine = d.laid.map((l) => l.block).filter((b) => !o.change?.blocks.some((x) => x.id === b.id)), keep = o.change && (buttoned(d.keep) ?? o.change.keep), at = o.change ? notesBlock(o.change) : null, shown = [...o.change?.blocks ?? [], ...(at ? [at] : []), ...mine], rest = (o.sources ?? []).filter((b) => !shown.some((x) => x.id === b.id)).flatMap((b): Block[] => { if (b.b !== 'finds') return [b]; const has = new Set(shown.flatMap((x) => x.b === 'finds' ? x.items.flatMap((i) => [i.id, ...(i.href ? [i.href] : [])]) : [])), items = b.items.filter((i) => !has.has(i.id) && !has.has(i.href ?? '')); return items.length ? [{ ...b, items }] : []; }).slice(-3);
+  const mine = d.laid.map((l) => l.block).filter((b) => !o.change?.blocks.some((x) => x.id === b.id)), label = buttoned(d.keep), keep = o.change && (label && says(label, o.change) ? label : o.change.keep), at = o.change ? notesBlock(o.change) : null, shown = [...o.change?.blocks ?? [], ...(at ? [at] : []), ...mine], rest = (o.sources ?? []).filter((b) => !shown.some((x) => x.id === b.id)).flatMap((b): Block[] => { if (b.b !== 'finds') return [b]; const has = new Set(shown.flatMap((x) => x.b === 'finds' ? x.items.flatMap((i) => [i.id, ...(i.href ? [i.href] : [])]) : [])), items = b.items.filter((i) => !has.has(i.id) && !has.has(i.href ?? '')); return items.length ? [{ ...b, items }] : []; }).slice(-3);
   const said = [d.title, d.figure, d.says, ...mine.flatMap((b) => b.b === 'words' || b.b === 'wrote' ? [b.text] : b.b === 'figures' ? b.items.map((x) => x.value) : b.b === 'finds' ? b.items.map((x) => `${x.title}, ${x.detail ?? ''}`) : b.b === 'list' ? b.items : [])].filter(Boolean).join('. ');
   // (what's put forward and what was read are InFlite's own, and stay as they are)
   const ours = new Set([...o.change?.blocks ?? [], ...(at ? [at] : []), ...rest, ...o.held.blocks.values()].map((b) => b.id));

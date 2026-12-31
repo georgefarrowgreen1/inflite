@@ -2,6 +2,7 @@
 // has the likely ones, from what was asked and where; the rest are a step away, by asking for the group they're in (`look_in`). Each
 // group's file is fetched the first time something in it is wanted.
 import { load } from '../../../load.ts';
+import { onlyAsks } from './asked-for.ts';
 import { lookTokens } from './brain.ts';
 import { asksDone, goesOn } from './period.ts';
 import type { Change, Ctx, Found, Look } from './types.ts';
@@ -11,7 +12,7 @@ export type Group = 'days' | 'changes' | 'finding' | 'letters' | 'money' | 'trai
 export const ABOUT: Record<Group, string> = { days: 'what’s on, free time, weather, what they did', changes: 'adding, moving, removing, messages, notes, lists', finding: 'notes, files, people, anything by its words', letters: 'their mail', money: 'bills, spending, sums', training: 'rides, races, plans, fitness, being tired or ill', trips: 'planning a trip, routes, packing', picture: 'the picture they took', memory: 'what they’ve asked you to remember' };
 /** What a question about it says. The more of these, the likelier it is. */
 const SAYS: Record<Group, RegExp> = {
-  days: /\b(?:today|tonight|tomorrow|day|week(?:end)?|month|when|free|time|busy|diary|calendar|appointment|meeting|dinner|lunch|leave|late|early|morning|afternoon|evening|mon|tues?|wed(?:nes)?|thurs?|fri|sat(?:ur)?|sun(?:day)?|weather|rain(?:ing)?|dry|wind|cold|warm|umbrella|coat|sunset|plans?)(?:day)?s?\b/gi,
+  days: /\b(?:today|tonight|tomorrow|day|week(?:end)?|month|when|next|coming up|free|time|busy|diary|calendar|appointment|meeting|dinner|lunch|leave|late|early|morning|afternoon|evening|mon|tues?|wed(?:nes)?|thurs?|fri|sat(?:ur)?|sun(?:day)?|weather|rain(?:ing)?|dry|wind|cold|warm|umbrella|coat|sunset|plans?)(?:day)?s?\b/gi,
   changes: /\b(?:add|move|shift|swap|cancel|remove|delete|put|book|schedule|remind|reminder|tick|done|message|tell|email|text|reply|send|invite|ask|write|draft|note|list|make|change|instead|push|bring|rename|share)\b/gi,
   finding: /\b(?:where|find|who|whose|note|notes|list|file|files|password|number|address|phone|birthdays?|called|document|warranty|recipe|passport|know|say|says|said)\b/gi, letters: /\b(?:e-?mails?|mail|letters?|wrote|said|say|says|invoice|quote|quoted|booking|reference|confirmation|replied|heard|promised|charged|order|delivery|parcel|receipt|ticket|seat|plumber|builder|company|paid|price|cost)\b/gi,
   money: /[£€$]|\b(?:money|bills?|owe|owed|cost|costs|spend|spent|spending|pay|paid|subscriptions?|balance|account|savings?|afford|budget|shares|invest\w*|dividends?|cheap|price|much|percent|sum|add up|total|split)\b/gi,
@@ -54,6 +55,14 @@ export async function everyLook(): Promise<Groups> {
   const [read, own, changes, trips, seen, coach] = await Promise.all([some(load.quietly(() => import('./looks-read.ts')), (m) => m.READS), some(load.quietly(() => import('./looks-own.ts')), (m) => m.OWN), some(load.quietly(() => import('./looks-change.ts')), (m) => m.CHANGES), some(load.quietly(() => import('./looks-trip.ts')), (m) => m.TRIPS), some(load.quietly(() => import('./looks-seen.ts')), (m) => m.SEEN), some(load.quietly(() => import('./looks-coach.ts')), (m) => m.COACH)]);
   const all: Groups = { days: named(read, 'read_day', 'find_time', 'weather', 'what_they_did'), changes, finding: named(read, 'search_everything', 'read_thing', 'people'), letters: named(own, 'read_mail'), money: named(own, 'money', 'work_out'), training: coach, trips, picture: seen, memory: named(own, 'remember', 'forget') };
   if (read.length && own.length && changes.length && trips.length && seen.length && coach.length) had = all; return all;
+}
+/** Those that put something forward, which are only for somebody who's asked for something to be done. What a picture's of may well be for the diary, and so it's never kept from that. */
+const PUTS = new Set<Group>(['changes', 'trips', 'memory']), READS_ONLY = new Set(['read_training', 'read_season', 'read_activity']);
+export interface AskedOf { asked: string; before: readonly { asked: string }[]; change?: unknown; seen?: unknown }
+/** What there is for that question. Only asked something, there's nothing in it that changes anything, and where it isn't of their training nothing that makes them any. */
+export function forThat(all: Groups, a: AskedOf): Groups {
+  if (a.change || a.seen || !onlyAsks(a.asked)) return all; const trains = SAYS.training.test(a.asked); SAYS.training.lastIndex = 0; const wants = suited(a.asked, a.before).map((x) => x.name);
+  return Object.fromEntries((Object.keys(all) as Group[]).map((g) => [g, all[g].filter((l) => wants.includes(l.name) || !PUTS.has(g) && (g !== 'training' || trains || READS_ONLY.has(l.name)))])) as unknown as Groups;
 }
 export const LOOK_IN = 'look_in';
 /** Asks for more look-ups. What comes of it isn't an answer: whoever's running it starts again with them (./thinking.ts). */
