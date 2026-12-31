@@ -27,6 +27,25 @@ quick=""; [[ "${GITHUB_REF_NAME:-}" == *quick* ]] && quick=1
 # (what presses the app is an app itself, put together from Apple's own once its signature's made: an iPhone that finds it broken says it's never heard of it)
 presses="$made/Build/Products/LiveDebug-iphonesimulator/InFliteTouches-Runner.app"
 codesign --force --deep --sign - "$presses" 2>&1 | tail -1; xcrun simctl install "$phone" "$presses" || echo "what presses the app wouldn't go on"
+one=InFliteTouches/TouchTests/testTheWeatherIsLookedAbout
+( for i in $(seq 1 90); do sleep 20; p=$(pgrep -f 'LiveDebug.*InFlite.app/InFlite|/InFlite.app/InFlite' | head -1); [ -n "$p" ] && { sample "$p" 1 -file "$out/sample-$i.txt" > /dev/null 2>&1; echo "$(date +%T) $p $(ps -o %cpu=,rss= -p "$p")" >> "$out/how.txt"; }; done ) & watcher=$!
+TEST_RUNNER_VALLEY_OUT="$out/valley" xcodebuild test-without-building -project InFlite.xcodeproj -scheme InFlite -configuration LiveDebug -destination "platform=iOS Simulator,id=$phone" -derivedDataPath "$made" -only-testing:"$one" -test-iterations 5 CODE_SIGNING_ALLOWED=NO > "$out/one.log" 2>&1; bad=$?
+kill $watcher; grep -E "Test Case .*(started|passed|failed)|error:|    t = " "$out/one.log" | cut -c1-170 | tail -150; echo "HOW"; cat "$out/how.txt"
+for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips ~/Library/Logs/DiagnosticReports/*/*.ips 2>/dev/null | head -6); do echo "REPORT $f"; python3 - "$f" <<'P'
+import json,sys
+t=open(sys.argv[1]).read(); h,b=t.split('\n',1)
+try: d=json.loads(b)
+except Exception as e: print('unread',e,t[:600]); sys.exit()
+print(d.get('procName'),d.get('captureTime'),d.get('exception'),d.get('termination'),str(d.get('asi'))[:900])
+im=d.get('usedImages',[])
+for i,x in enumerate(d.get('threads',[])):
+    if x.get('triggered') or i==0:
+        print('THREAD',i,x.get('name'),x.get('queue'))
+        for f in x.get('frames',[])[:46]: print('  ',(im[f['imageIndex']].get('name') or '?')[:26],(f.get('symbol') or hex(f.get('imageOffset',0)))[:150],f.get('sourceFile',''),f.get('sourceLine',''))
+P
+done
+for f in $(ls -t "$out"/sample-*.txt 2>/dev/null | head -14); do echo "SAMPLE $f"; grep -m1 "Physical footprint:" "$f"; awk '/Thread_/{n++} n==1' "$f" | grep "InFlite" | awk '{$1=$1};1' | cut -c1-170 | awk '!s[$0]++' | head -14; done
+exit $bad
 tests touches InFliteTouches || { grep -q "Failed to install or launch" "$out/touches.log" && { sleep 20; tests touches InFliteTouches; }; } || bad=1
 }
 }
