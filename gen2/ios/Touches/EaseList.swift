@@ -69,3 +69,19 @@ struct EaseList {
     }
   }
 }
+
+/// What’s been looked at so far and what was found, written down page by page: `seen today`, then `found today clipped Lunch with`. Pure.
+struct EaseKept {
+  var seen: [String] = []
+  var found: [EaseFound] = []
+
+  init(_ text: String) {
+    for line in text.split(whereSeparator: \.isNewline) {
+      let bits = line.split(separator: " ", maxSplits: 3).map(String.init)
+      if bits.count == 2, bits[0] == "seen" { seen.append(bits[1]) }
+      if bits.count > 2, bits[0] == "found" { found.append(EaseFound(bits[1], bits[2], bits.count > 3 ? bits[3] : "")) }
+    }
+  }
+  /// (what was found first, so that a page that’s down as seen has all of it)
+  static func text(_ page: String, _ found: [EaseFound]) -> String { found.map { "found \($0.line)\n" }.joined() + "seen \(page)\n" }
+}
