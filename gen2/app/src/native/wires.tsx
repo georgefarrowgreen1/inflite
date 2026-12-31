@@ -2,15 +2,17 @@
 import type { ComponentChild } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { say as pass } from '@inflite/ui';
+import { askFiles } from '@inflite/ui/more/ask-files.ts';
 import type { MoveId } from '@inflite/contract';
 import { failed, load, me, online, problems, useRoute, waiting, type CallFailed } from '../data.ts';
+import { hello } from '../native.ts';
 import { canSignIn } from '../parts/coming-in.ts';
 import { asks } from '../router.ts';
 import { keyOf, shellSaid } from './bits.ts';
 import type { Does, MakerProps } from './made.ts';
 import { useScene } from './here.ts';
 import type { Paper, Part, View } from './paper.ts';
-import { sendPic } from './run.tsx';
+import { isLate, sendPic } from './run.tsx';
 
 /** How long a page may be on its way before the web's own shows, which can say why. */
 const LONG = 6000;
@@ -33,6 +35,11 @@ export const picOf = (src: string | undefined): string | undefined => { if (!src
 export async function tried<T>(f: () => Promise<T> | T): Promise<{ ok: true; got: T } | { ok: false }> { try { return { ok: true, got: await f() }; } catch (e) { pass(failed(e).message); return { ok: false }; } }
 /** A sheet of the web's, over whatever's here: the app shows this page for as long as it's open (cover.ts). */
 export const sheet = (made: (shut: () => void) => ComponentChild): void => { const shut = () => { asks.value = null; }; asks.value = made(shut); };
+/** Files chosen straight away, from where something's pressed on the app's page, and no sheet of the web's before them. Only an app that asks for them itself has somewhere to stand that choice (`can.picks`).
+ *  False: it can't be done here, so they're to be asked some other way. Thought better of, nothing's happened. */
+export function chooseHere(then: (files: File[]) => void): boolean {
+  if (!hello.peek()?.can.picks || isLate()) return false; askFiles(then); return true;
+}
 
 /** That some of it is still on its way from the older InFlite, as the web's page says it (parts/on-its-way.tsx). Null when it isn't. */
 export function useOnItsWay(of: MoveId, on = true): { title: string; says: string } | null {

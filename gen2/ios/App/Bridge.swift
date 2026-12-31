@@ -55,6 +55,7 @@ import WidgetKit
     PagePicker.shared.stop()
     Mind.shared.stop()
     Eye.shared.close()
+    Chooser.shared.pageGone()
     Trainer.shared.pageGone()
     TVScreen.shared.comeBack()
     AstraHeat.shared.at(nil)
@@ -293,7 +294,7 @@ import WidgetKit
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
       can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true, native: 11, trainer: true, pace: true, finds: Finds.can, mind: Mind.size, hears: await Hearing.known(),
-        keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can),
+        keeps: KeptPages.can, reads: NoticesRead.can, shows: NoticeShow.can, watch: WatchPlans.can, picks: Chooser.can ? true : nil),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting(),
       icon: UIApplication.shared.supportsAlternateIcons ? HomeIcon.named(UIApplication.shared.alternateIconName).rawValue : nil,

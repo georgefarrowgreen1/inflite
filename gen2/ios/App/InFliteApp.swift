@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     HealthHands.shared.begin()
     RideRecorder.shared.begin()
     Downloads.tidy()
+    Chooser.tidy(all: true)
     settle()
     return true
   }
@@ -129,6 +130,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if changed || notes.bool(forKey: Self.held) {
           AppNotices.shared.clear()
           Downloads.tidy()
+          Chooser.shared.pageGone()
           KeptPages.forgetAll()
         }
       } else {

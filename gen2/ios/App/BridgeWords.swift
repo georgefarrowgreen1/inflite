@@ -346,6 +346,8 @@ struct HelloAnswer: Codable, Equatable {
     var shows: Bool?
     /// It can put sessions on their Watch (`watch.keep`).
     var watch: Bool?
+    /// A file the page asks for is chosen in the app, from where they pressed (App/Chooser.swift). Left out before iOS 18.4, and in an app from before.
+    var picks: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String

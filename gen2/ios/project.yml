@@ -183,7 +183,7 @@ targets:
         NSHealthShareUsageDescription: InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.
         # (Apple asks for this of any app that can use Health. InFlite never writes to it, so iOS never shows it.)
         NSHealthUpdateUsageDescription: InFlite only reads from Health. It never adds or changes anything there.
-        NSCameraUsageDescription: To take a picture you’re adding, sending or showing to Ask.
+        NSCameraUsageDescription: To take a picture or a video, or scan a page, that you’re adding, sending or showing to Ask.
         NSMicrophoneUsageDescription: To hear what you ask when you hold the orb and talk, or to record something you’re sending.
         NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words, on this iPhone.
         NSLocationWhenInUseUsageDescription: To show the weather where you are, and to record your rides, runs and walks when you ask.

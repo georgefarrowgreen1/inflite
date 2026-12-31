@@ -41,7 +41,9 @@ const keep = keeping({ can: () => hello.peek()?.can.keeps === true, who: () => m
 /** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
 let held: string | undefined;
 /** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most. */
-const ready = new Set<string>(), early = earlyOf((path, id, value) => void does.get(path)?.[id]?.(value));
+const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays = true; try { void does.get(path)?.[id]?.(value); } finally { replays = false; } });
+/** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
+let replays = false; export const isLate = (): boolean => replays;
 /** Whether this app came after that page did. */
 const since = (way: string): boolean => (whole() || !SINCE4.includes(way)) && (rides() || !SINCE6.includes(way)) && (fits7() || !SINCE7.includes(way)) && (rest8() || !SINCE8.includes(way));
 /** Those of the newest pages whose maker has nothing to say of them as they are: they're read, as any other page is. */

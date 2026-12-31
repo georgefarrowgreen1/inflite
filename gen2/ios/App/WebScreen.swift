@@ -81,6 +81,25 @@ private struct WebHold: UIViewRepresentable {
   private var tries = 0
   private var nextTry: Task<Void, Never>?
 
+  // MARK: - Who chooses a file
+
+  /// Something of the app’s own was pressed last, and not the page: a file it asks for is chosen where they pressed (App/Chooser.swift). Touched itself, WebKit’s own menu
+  /// is where they touched.
+  private nonisolated(unsafe) var isByApp = false
+  private nonisolated static let panel = "webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:"
+  /// (WebKit looks at what it may ask only as it’s given somebody to ask)
+  private func isAsked(byApp now: Bool) {
+    guard begun, now != isByApp else { return }
+    isByApp = now
+    view.uiDelegate = nil
+    view.uiDelegate = self
+  }
+  func touched(in its: UIView) { if begun, its.isDescendant(of: view) { isAsked(byApp: false) } }
+  nonisolated override func responds(to its: Selector!) -> Bool {
+    if let its, !isByApp, NSStringFromSelector(its) == Self.panel { return false }
+    return super.responds(to: its)
+  }
+
   // MARK: - Opening
 
   func begin() {
@@ -218,6 +237,8 @@ private struct WebHold: UIViewRepresentable {
     case .go: pressed = Date()
     case .press:
       pressed = Date()
+      LastPress.pressed()
+      isAsked(byApp: true)
       attend()
     default: break
     }
@@ -255,6 +276,7 @@ private struct WebHold: UIViewRepresentable {
     c.applicationNameForUserAgent = "InFliteApp/\(Settings.version)"
     c.allowsInlineMediaPlayback = true
     c.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "inflite")
+    if Chooser.can { c.userContentController.addUserScript(WKUserScript(source: Chooser.watches, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Chooser.world)) }
 
     let v = WKWebView(frame: .zero, configuration: c)
     v.navigationDelegate = self
@@ -287,6 +309,7 @@ private struct WebHold: UIViewRepresentable {
         "webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:",
         "webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:",
       ] { precondition(responds(to: NSSelectorFromString(name)), "The web view won’t hear \(name)") }
+      if #available(iOS 18.4, *) { precondition(Self.instancesRespond(to: NSSelectorFromString(Self.panel)), "The web view won’t hear \(Self.panel)") }
     }
   #endif
 }
@@ -435,6 +458,19 @@ extension Web: WKUIDelegate {
   func webView(
     _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo
   ) async -> String? { await Screen.ask(prompt, cancel: true, field: defaultText ?? "") }
+
+  /// A file, for something that was pressed on a page of the app’s own (`responds(to:)` above says when it’s asked). Before iOS 18.4 it never is, and WebKit’s menu comes up
+  /// wherever it does.
+  @available(iOS 18.4, *)
+  @objc(webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:)
+  func webView(
+    _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
+  ) {
+    let spot = LastPress.spot, many = parameters.allowsMultipleSelection, folders = parameters.allowsDirectories
+    webView.callAsyncJavaScript(Chooser.reads, arguments: [:], in: frame, in: Chooser.world) { answer in
+      Chooser.shared.choose(FileWant((try? answer.get()) as? [String: Any] ?? [:], many: many, folders: folders), by: spot, then: completionHandler)
+    }
+  }
 
   /// The camera and the microphone, for our own page only. iOS still asks the person.
   func webView(
