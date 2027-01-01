@@ -12,7 +12,7 @@ const minutesIn = (f: Fact): number | undefined => 'minutes' in f.value ? f.valu
 /** Where it is on the day: when it is, or when it begins. */
 const atOf = (f: Fact): number | undefined => 'at' in f.value ? f.value.at : 'from' in f.value ? f.value.from : undefined;
 /** Which of their things it was found in. (what somebody wrote is said in their words instead) */
-const FOUND: Record<string, string> = { read_day: 'In your diary', people: 'In People', weather: 'In the forecast', read_likes: 'In Settings', day: 'Where InFlite starts a day', part: 'Where that part of a day starts', now: 'A little after now' };
+const FOUND: Record<string, string> = { read_day: 'In your diary', people: 'In People', weather: 'In the forecast', read_likes: 'In Settings', bin: 'In the Bin', day: 'Where InFlite starts a day', part: 'Where that part of a day starts', now: 'A little after now' };
 const source = (f: Fact): Pick<FromRow, 'detail' | 'quote'> => !('look' in f.from) ? {} : f.from.quote ? { detail: `“${f.from.quote}”`, quote: true } : FOUND[f.from.look] ? { detail: FOUND[f.from.look]! } : {};
 /** What it is with its time taken out, as that's beside it: “Out by 7:30” is “Out”, and “Leave by 9:30 for Dentist” is “Leave for Dentist”. */
 function titled(f: Fact, today: string): string { const d = dayOf(f), day = d ? ` ${onPut(dayShort(d, today))}` : '', s = day && f.says.endsWith(day) ? f.says.slice(0, -day.length) : f.says, i = s.indexOf(f.put); return i < 0 ? cap(f.of ?? s) : cap(`${s.slice(0, i).replace(/ (?:at|by|from|says) $/, '').replace(/ is until $/, ' ends').replace(/[,\s]+$/, '')}${s.slice(i + f.put.length)}`); }
@@ -21,7 +21,7 @@ function alone(f: Fact): FromRow { const name = 'name' in f.value && f.says.star
 /** The one thing that it comes down to: whoever's letter it's out of, or what's in the diary that it's all to be in time for. Two that are as much a part of it as each other are neither. */
 function opens(all: readonly Fact[]): WhereFrom['open'] {
   const found = all.flatMap((f) => 'look' in f.from && f.from.href ? [{ f, from: f.from, href: f.from.href }] : []), things = found.filter((x) => x.from.thing), last = things.filter((x) => atOf(x.f) !== undefined).sort((a, b) => atOf(b.f)! - atOf(a.f)!)[0], only = (some: typeof found) => new Set(some.map((x) => x.href)).size === 1 ? some[0] : undefined, x = found.find((y) => y.from.quote) ?? last ?? (things.length ? only(things) : only(found)); if (!x) return undefined;
-  const label = x.from.quote || x.from.look === 'read_day' && x.from.thing ? `Open ${nameOf(x.f.of ?? x.f.put, 30)}` : ({ read_day: 'Open your diary', people: 'Open their page', weather: 'Open Weather', read_likes: 'Open Settings' } as Record<string, string>)[x.from.look] ?? 'Open it'; return { label, href: x.href };
+  const label = x.from.quote || x.from.look === 'read_day' && x.from.thing ? `Open ${nameOf(x.f.of ?? x.f.put, 30)}` : ({ read_day: 'Open your diary', people: 'Open their page', weather: 'Open Weather', read_likes: 'Open Settings', bin: 'Open the Bin' } as Record<string, string>)[x.from.look] ?? 'Open it'; return { label, href: x.href };
 }
 /** Null: it isn't one of its figures. `today`: the day the page was made on, as “today” on it is that. */
 export function whereFrom(p: { day: string; facts: readonly Fact[] }, id: string): WhereFrom | null {

@@ -4,7 +4,7 @@ import { clockOf, gaps, minutesOf } from '../records.ts';
 import { clockPut, longPut, type Fact, type Facts, type From } from './facts.ts';
 
 /** What one's called, and how it's said whole. */
-export interface Say { of?: string; says(put: string): string; use?: number; until?: number }
+export interface Say { of?: string; says(put: string): string; use?: number; until?: number; /** it may be over the night, up to so many minutes */ far?: number }
 type At = { at: number; day: string }; const at = (f: Fact): At => f.value as At, mins = (f: Fact): number => (f.value as { minutes: number }).minutes, inMs = (zone: string, x: At): number => x.at >= 1440 ? Date.parse(instantOn(zone, x.day, '00:00')) + WHOLE_DAY : Date.parse(instantOn(zone, x.day, clockOf(x.at)));
 const named = (s: Say, put: string) => ({ put, says: s.says(put), use: s.use ?? 4, ...(s.of ? { of: s.of } : {}), ...(s.until ? { until: s.until } : {}) });
 
@@ -17,7 +17,9 @@ export function plus(facts: Facts, from: Fact, long: Fact, s: Say): Fact | null 
 /** A time down to five minutes. */
 export function floor(facts: Facts, from: Fact, s: Say): Fact { const x = at(from), to = x.at - x.at % 5; return facts.add({ kind: 'time', value: { at: to, day: x.day }, from: { sum: 'floor', of: [from.id] }, ...named(s, clockPut(to)) }); }
 /** How long it is from one time of a day to a later one. */
-export function gap(facts: Facts, from: Fact, to: Fact, s: Say): Fact | null { const a = at(from), b = at(to), n = a.day === b.day ? Math.round((inMs(facts.zone, b) - inMs(facts.zone, a)) / MIN) : 0; return n > 0 ? facts.add({ kind: 'length', value: { minutes: n }, from: { sum: 'gap', of: [from.id, to.id] }, ...named(s, longPut(n)) }) : null; }
+export function gap(facts: Facts, from: Fact, to: Fact, s: Say): Fact | null { const a = at(from), b = at(to), n = a.day === b.day || s.far ? Math.round((inMs(facts.zone, b) - inMs(facts.zone, a)) / MIN) : 0; return n > 0 && n <= (s.far ?? 1440) ? facts.add({ kind: 'length', value: { minutes: n }, from: { sum: 'gap', of: [from.id, to.id] }, ...named(s, s.far && n >= 1440 ? hoursPut(n) : longPut(n)) }) : null; }
+/** In hours, however many, as that's what's asked for: “73 hours”. */
+const hoursPut = (n: number): string => `${Math.round(n / 60)} hours`;
 const weeks = (n: number): string => { const w = Math.floor(n / 7), d = n % 7; return n > 13 ? ` (${w} weeks${d ? ` and ${d} day${d === 1 ? '' : 's'}` : ''})` : ''; };
 /** How many days it is between two, whichever's first. Null: they're the one day. */
 export function daysBetween(facts: Facts, a: Fact, b: Fact, s: Say): Fact | null { const day = (f: Fact) => (f.value as { day: string }).day, n = Math.abs(daysFrom(day(a), day(b))), put = `${n} day${n === 1 ? '' : 's'}`; return n ? facts.add({ kind: 'length', value: { minutes: n * 1440 }, from: { sum: 'days', of: [a.id, b.id] }, ...named({ ...s, says: (p) => `${s.says(p)}${weeks(n)}` }, put) }) : null; }

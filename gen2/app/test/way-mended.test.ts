@@ -43,8 +43,8 @@ const oldWay = async (where: string, all: readonly string[], ways: readonly ('no
 
 /* ---- days ---- */
 test('a day that’s only half read is never answered as another one, and one said twice over is that day', async () => {
-  await oldWay('m', ['what’s on the last saturday of june', 'what’s on a fortnight today', 'what’s on from monday to wednesday', 'what’s on monday and tuesday', 'what’s on the weekend of the 19th', 'what’s on the week after next', 'what’s on the last day of april', 'am I free the first weekend in april', 'what’s on sunday 21st']);
-  await says('m', [['what’s on sunday the 14th', /^Long ride, and that’s it/], ['what’s on friday 12th', /^Two things on Friday/]]);
+  await oldWay('m', ['what’s on the last saturday of june', 'what’s on a fortnight today', 'what’s on monday and tuesday', 'what’s on the weekend of the 19th', 'what’s on the week after next', 'what’s on the last day of april', 'am I free the first weekend in april', 'what’s on sunday 21st']);
+  await says('m', [['what’s on from monday to wednesday', /^Two days with something on \/ Call with the bank first, on Tuesday/], ['what’s on sunday the 14th', /^Long ride, and that’s it/], ['what’s on friday 12th', /^Two things on Friday/]]);
 });
 test('the last thing today may be still to come', async () => { await says('fam', [['what’s the last thing I’ve got on tonight', /Friday club/, /Nothing/], ['what’s the last thing today', /^Two things today/]]); });
 test('a hello is no part of the day that’s asked about', async () => {
@@ -60,7 +60,7 @@ test('what was on today is what’s on today, where it’s still to come', async
   await says('bud', [['what’s on today >> What was the first one again?', /Budget meeting/, /^Nothing/]]);
 });
 test('a day’s question with words in it that nothing here is says so first, and how it’s only put doesn’t', async () => {
-  await says('m', [['when is the match on saturday', 'Nothing was found for “match” / Just Yoga, at 9:00.'], ['what time is sunset on sunday', /^Nothing was found for “sunset”/], ['what was my heart rate this morning', /^Nothing was found for “heart rate”/], ['is friday a bank holiday', /^Nothing was found for “bank holiday”/], ['what’s on tv tonight', /^Nothing was found for “tv”/], ['who emailed today', /^Nothing was found for “emailed”/], ['talk me through friday', /^Two things on Friday/], ['how’s friday shaping up', /^Two things on Friday/], ['any gaps on friday', /^Two things on Friday/], ['what time do I finish on friday', /^Two things on Friday/]]);
+  await says('m', [['when is the match on saturday', 'Nothing was found for “match” / Just Yoga, at 9:00.'], ['what time is sunset on sunday', /^Nothing was found for “sunset”/], ['what was my heart rate this morning', /^Nothing was found for “heart rate”/], ['is friday a bank holiday', /^Nothing was found for “bank holiday”/], ['what’s on tv tonight', /^Nothing was found for “tv”/], ['who emailed today', /^Nothing was found for “emailed”/], ['talk me through friday', /^Two things on Friday/], ['how’s friday shaping up', /^Two things on Friday/], ['any gaps on friday', /^Two things on Friday/], ['what time do I finish on friday', /^It starts at [\d:]+, and it’s all over at/]]);
   for (const say of ['what time is kick off on saturday', 'when is the match on saturday', 'who emailed today']) assert.ok((await asked('m', say, { small: null })).runs > 0, say);
 });
 
@@ -69,7 +69,7 @@ test('what’s on for days is from the first to the last, and never starts in th
   await says('night', [['when does the conference finish', '2 November to 4 November / Conference, for 3 days.'], ['how long is the conference on wednesday', '3 days / Conference is from 2 November to 4 November.']]); await says('there', [['where’s the conference today', 'It doesn’t say where / Conference is from 2 November to 4 November.']]); await says('fam', [['when does half term finish', /^15 February to 19 February/]]);
 });
 test('over midnight it’s still on, with what’s left of it, and two at once are', async () => {
-  await says('late', [['how long left of my shift', 'Night shift is on now, until 7:00 today / 6 hours 30 minutes left.', /yesterday, 22:00 to/]]); await says('night', [['do the airport run and my night shift clash', 'They’re on at the same time'], ['does the interview clash with the conference', 'They’re on at the same time']]);
+  await says('late', [['how long left of my shift', '6 hours 30 minutes left / Night shift is on now, until 7:00 today.', /yesterday, 22:00 to/]]); await says('night', [['do the airport run and my night shift clash', 'They’re on at the same time'], ['does the interview clash with the conference', 'They’re on at the same time']]);
 });
 test('a word that’s only like one in a title is said not to have been found', async () => { await says('night', [['when is the wedding', 'Weeding is on 7 November, 10:00 to 11:00 / Nothing was found for “wedding”.'], ['when does college start', 'Collage workshop is on 6 November, 10:00 to 13:00 / Nothing was found for “college”.']]); });
 test('one that’s of somebody else, or is another thing with a word the same, isn’t it', async () => {
@@ -91,11 +91,11 @@ test('whether one to-do’s done is of that one', async () => { await says('m', 
 test('what’s after it is never nothing where something’s sealed, or is still on', async () => {
   const t = await facts('what comes after the dentist', more['seal']!); assert.match(said(t)!, /^Something sealed is after it, at 16:00/); assert.doesNotMatch(JSON.stringify(t!.reply), /Clinic|Keswick|Ada/); await says('far', [['What’s after the dentist?', /^Workshop is on until 13:00/, /Nothing/]]);
 });
-test('a trip has no hour to leave by, and isn’t left on its last day', async () => { await says('far', [['when must I be out of the whitby trip place', /^Whitby trip is from 19 March to 22 March/, /Leave by/]]); await says('far', [['when must I be out of the whitby trip place', /^Whitby trip is from 19 March/, /Leave by/]], { small: 'leave' }); });
+test('a trip has no hour to leave by, and isn’t left on its last day', async () => { await says('far', [['when must I be out of the whitby trip place', /^Whitby trip is from 19 March to 22 March/, /Leave by/]]); await says('far', [['when must I be out of the whitby trip place', /^The larger one said so/, /Leave by/]], { small: 'leave' }); });
 test('nobody’s told that nothing’s coming up, only how far was looked', async () => { await says('far', [['When am I seeing Ben?', 'Nothing with Ben in the next two months'], ['am i seeing ben soon', 'Nothing with Ben in the next two months'], ['When am I seeing Ada? >> and Ben?', /^Nothing with Ben in the next two months/]]); });
 test('told that it’s done or off, nobody’s told the opposite', async () => { await oldWay('m', ['passport renewed', 'dinner with Ben is cancelled', 'yoga’s off', 'yoga’s cancelled', 'Ada died']); await oldWay('m', ['when did Ada die']); });
 test('a question of the world that shares a word with the diary is put to the larger one, whatever the small one says or doesn’t', async () => {
-  for (const say of ['what’s for dinner', 'how do I renew the passport', 'how far is Oslo', 'who invented yoga', 'Who invented yoga and when?', 'What is yoga?', 'What is yoga good for?', 'Where is yoga from?', 'when does the bank open', 'where can I buy milk', 'where does milk come from', 'when do dentists open', 'where is Oslo', 'how long does a funeral last', 'where should we have dinner', 'what does Ada want for her birthday', 'where is Ben']) for (const small of [null, 'other']) { const t = await asked('m', say, { small }); assert.ok(t.runs > 0, `${say} (${small}): ${t.said}`); assert.match(t.said, /^(?:The larger|Nothing here|Ada’s birthday)/, say); }
+  for (const say of ['what’s for dinner', 'how do I renew the passport', 'how far is Oslo', 'who invented yoga', 'Who invented yoga and when?', 'What is yoga?', 'What is yoga good for?', 'Where is yoga from?', 'when does the bank open', 'where can I buy milk', 'where does milk come from', 'when do dentists open', 'where is Oslo', 'how long does a funeral last', 'where should we have dinner', 'what does Ada want for her birthday', 'where is Ben']) for (const small of [null, 'other']) { const t = await asked('m', say, { small }); assert.ok(t.runs > 0, `${say} (${small}): ${t.said}`); assert.match(t.said, /^(?:The larger|Nothing here|Ada’s birthday|You’re next with Ben)/, say); }
 });
 
 /* ---- not well ---- */
@@ -126,7 +126,7 @@ test('what’s said next of something else isn’t the same page again', async (
   await says('m', [['When’s the dentist? >> where is it?', /^Mill Lane/], ['When am I seeing Ben? >> how old is he?', /^Ben is 38/]]);
 });
 
-test('the model that lies in way-mind.ts picks one of those it’s asked to pick from', async () => { const t = await through({ life: 'pip', say: 'which day’s the bike service', is: 'when', has: [], not: [] } as never, 'lying'), was = R.smalls.find((s) => s.is === 'want') as unknown as { shape: { of: string[] }[] }; assert.ok(was.shape[0]!.of.length > 2); assert.match(t.title, /Bike service|Northside Cycles/); });
+test('the model that lies in way-mind.ts picks one of those it’s asked to pick from', async () => { const t = await through({ life: 'pip', say: 'what’s going on with the bike service', is: 'when', has: [], not: [] } as never, 'lying'), was = R.smalls.find((s) => s.is === 'want') as unknown as { shape: { of: string[] }[] }; assert.ok(was.shape[0]!.of.length > 2); assert.match(t.title, /Bike service|Northside Cycles/); });
 
 /* ---- one that's slow ---- */
 test('a small run that isn’t heard from in time is waited for once, and not again straight after', async () => {

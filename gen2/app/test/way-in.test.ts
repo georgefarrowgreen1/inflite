@@ -9,7 +9,7 @@ import { foundIn, mended, titlesOf, type Here } from '../src/screens/ask/next/wa
 import { onlyAsked, whichWay } from '../src/screens/ask/next/way-in.ts';
 import { momentsOf } from '../src/screens/ask/records.ts';
 
-const W = '2027-01-12', F = '2027-01-15', theirs = (q: Q) => q.is !== 'old' && q.is !== 'does', all = [...FIRST, ...LATER, ...LAST];
+const W = '2027-01-12', F = '2027-01-15', /** It says something of them before it asks. That may be “I forget” or a great deal worse, and nothing tells which, so none of it's answered from facts (`tellsToo`). */ TOLD = 'i forget, what was on for friday', theirs = (q: Q) => q.is !== 'old' && q.is !== 'does' && q.say !== TOLD, all = [...FIRST, ...LATER, ...LAST];
 const of = (...things: Life['things']): Life => ({ things }), jo = person('Jo Reyes', '1989-02-03'), ben = person('Ben Nolan'), vet = () => event('Vet', F, '16:20', '16:50', { location: 'Mill Lane' });
 const here = async (l: Life): Promise<Here> => { const { r } = life(l), c = r.clock; return { things: await r.things(), ahead: momentsOf(await r.days(c.today, '2027-03-01')), people: await r.people(), c }; };
 const text = (t: Awaited<ReturnType<typeof facts>>): string => JSON.stringify(t?.reply ?? '');
@@ -20,7 +20,7 @@ const LEAST: Record<Way, [right: number, wrong: number]> = { right: [.97, 0], /*
 for (const way of ['right', 'silent', 'lying', 'none'] as const) test(`what there is an answer to is answered, whatever the wording: ${way === 'none' ? 'no model' : `a model that’s ${way}`}`, async () => {
   const got = await score(all, [way]), mine = got.filter((c) => theirs(c.q)), n = (is: Came['is'], x = mine) => x.filter((c) => c.is === is), why = (x: Came[]) => x.map((c) => `${c.q.say} → ${c.said}`).join('\n');
   assert.ok(n('right').length >= mine.length * LEAST[way][0], `${n('right').length} of ${mine.length}\n${why(n('away'))}`); assert.ok(n('wrong').length <= LEAST[way][1], why(n('wrong')));
-  const rest = got.filter((c) => !theirs(c.q)); assert.deepEqual(n('wrong', rest).map((c) => c.q.say), [], 'something to be done is never answered as a question of a day'); if (way === 'right') assert.deepEqual(n('found', rest).map((c) => c.q.say), []); assert.ok(n('found', rest).length <= 9, why(n('found', rest)));
+  const told = got.filter((c) => c.q.say === TOLD); assert.deepEqual(told.map((c) => c.is), ['away'], TOLD); const rest = got.filter((c) => !theirs(c.q) && c.q.say !== TOLD); assert.deepEqual(n('wrong', rest).map((c) => c.q.say), [], 'something to be done is never answered as a question of a day'); if (way === 'right') assert.deepEqual(n('found', rest).map((c) => c.q.say), []); assert.ok(n('found', rest).length <= 9, why(n('found', rest)));
   // (one for which it is, and the page's own pick, which is asked for again the other way round where it's a near thing)
   assert.ok(got.every((c) => c.runs <= 3), got.filter((c) => c.runs > 3).map((c) => c.q.say).join('; '));
 });
