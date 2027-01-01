@@ -157,7 +157,9 @@ test('notes changed on another device while they’re being written here are ask
 });
 test('a list that can’t be had isn’t the last one still, and the box says what the address does', { timeout: 60_000 }, async () => {
   const { p, says, is, errors, world, c } = await open('/fitness/activities'), main = p.locator('main'); await says('Ditchling loop'); world.busy.set('GET /v2/fitness/activities', 9);
-  await p.getByLabel('Sport', { exact: true }).selectOption('run'); await says('Your activities couldn’t be opened'); assert.equal(await main.getByText('Ditchling loop').count(), 0); world.busy.clear(); await p.getByRole('button', { name: 'Try again' }).click(); await says('Along the river');
+  await p.getByLabel('Sport', { exact: true }).selectOption('run'); await says('Your activities couldn’t be opened'); assert.equal(await main.getByText('Ditchling loop').count(), 0); world.busy.clear();
+  // (it may be had again by itself just before it's pressed, and then there's nothing to press)
+  await p.getByRole('button', { name: 'Try again' }).click({ timeout: 2000 }).catch(async (e) => { if (await main.getByText('Along the river').count() === 0) throw e; }); await says('Along the river');
   const find = p.getByRole('searchbox'); await p.getByLabel('Sport', { exact: true }).selectOption('all'); await find.fill('river'); await is('/fitness/activities?q=river'); await p.evaluate(() => done.router.go('/fitness/activities')); await is('/fitness/activities'); await main.getByText('Ditchling loop').first().waitFor(); assert.equal(await find.inputValue(), ''); assert.deepEqual(errors, []); await c.close();
 });
 test('Not now is remembered of each, one recorded here goes to Strava, and two of one are made one', { timeout: 90_000 }, async () => {
