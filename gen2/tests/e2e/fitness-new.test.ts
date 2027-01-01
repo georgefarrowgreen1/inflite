@@ -25,5 +25,6 @@ test('who’s new and has only looked at Settings, at a space or at a page with 
 });
 test('who has rides there has them brought, and isn’t asked to begin afresh meanwhile', { timeout: 90_000 }, async (t) => {
   const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Tom'); assert.deepEqual(await made(account), { made: 1, signed: 1 });
+  for (let i = 0; i < 100 && await home(d) === 'older'; i++) await d.page.waitForTimeout(100); // (it's begun a moment after they're here)
   assert.equal(await home(d), 'moving'); await open(d); assert.equal(await main(d).getByRole('link', { name: 'Say when you can train' }).count(), 0); assert.equal(await (await s.db('core')).prepare("SELECT count(*) AS n FROM homes WHERE account = ?1 AND part = 'gen1-fitness'").bind(account).first('n'), 0, 'and it isn’t used here until it has all come'); assert.deepEqual(d.errors, []);
 });

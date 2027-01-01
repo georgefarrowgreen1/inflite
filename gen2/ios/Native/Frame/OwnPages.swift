@@ -10,6 +10,54 @@ private struct HourEar: View {
   var body: some View { Color.clear.accessibilityHidden(true).onChange(of: stage.hour) { _, now in hears(now) } }
 }
 
+/// What Library’s page goes into over the menu: its own ground, and nothing of it’s left behind what’s there. All of it goes from 72 over the menu, and what’s at the end of a row before it gets to Search and +. Drawn in, it only goes
+/// as it comes to the menu; and while something’s said in passing it’s gone before that. (By itself, so that nothing but this is drawn again as they’re drawn in)
+private struct ShelfFade: View {
+  let path: String
+  /// From the foot of the screen to the menu’s top, and from its side to the orb’s.
+  let menu: CGFloat
+  let side: CGFloat
+  let isAside: Bool
+  @Environment(Native.self) private var native
+  @Environment(Stage.self) private var stage
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.accessibilityVoiceOverEnabled) private var spoken
+  @Environment(\.accessibilitySwitchControlEnabled) private var switched
+  @Environment(\.dynamicTypeSize) private var type
+
+  var body: some View {
+    let stays = spoken || switched || type.isAccessibilitySize, isSaid = native.said != nil && native.over == nil
+    let place = ShelfSpots.place(isThere: stage.tools?.at == path, isTucked: stage.tucked && !stays, isAside: isAside, isSaid: isSaid, stays: stays)
+    let over = CGFloat(ShelfSpots.tall + ShelfSpots.gap), words = place == .over ? over : 0
+    ZStack(alignment: .bottomTrailing) {
+      edge(from: 24, middle: nil, to: 0)
+      edge(from: 72, middle: 24, to: 0).opacity(stage.tucked && !stays ? 0 : 1)
+      corner(over).opacity(place == .over ? 1 : 0)
+      edge(from: words + 110, middle: nil, to: words + 68).opacity(isSaid ? 1 : 0)
+    }
+    .animation(.easeInOut(duration: still ? 0.15 : 0.28), value: place)
+    .animation(.easeInOut(duration: still ? 0.15 : 0.28), value: isSaid)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+
+  /// From nothing so far over the menu, a little over half at `middle`, to all of it.
+  private func edge(from: CGFloat, middle: CGFloat?, to: CGFloat) -> some View {
+    let tall = menu + from
+    var stops = [Gradient.Stop(color: Room.ground.opacity(0), location: 0)]
+    if let middle { stops.append(Gradient.Stop(color: Room.ground.opacity(0.55), location: (from - middle) / tall)) }
+    stops.append(Gradient.Stop(color: Room.ground, location: (from - to) / tall))
+    return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(maxWidth: .infinity).frame(height: tall)
+  }
+  /// What’s behind the two of them, from 52 left of them and 62 over them: softly enough that a figure going behind it fades, and isn’t cut in two.
+  private func corner(_ over: CGFloat) -> some View {
+    let wide = side + CGFloat(ShelfSpots.wide) + 52, tall = menu + over + 62
+    return LinearGradient(stops: [.init(color: Room.ground.opacity(0), location: 0), .init(color: Room.ground, location: 50 / tall)], startPoint: .top, endPoint: .bottom)
+      .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 30 / wide)], startPoint: .leading, endPoint: .trailing) }
+      .frame(width: wide, height: tall)
+  }
+}
+
 /// The app’s own pages: the one that shows, the ones behind it, and how one opens out of another. A page opens out of what was touched and closes
 /// back into it; pulled down, in from the edge or pinched, it’s in the hand and can be thrown away. The lake is behind the pages that are over
 /// it, and goes with them. The menu stays where it is.
@@ -86,6 +134,8 @@ struct OwnPages: View {
   private func isRain(_ path: String) -> Bool { path == "/weather/map" && native.papers[path]?.parts.contains { if case .late(.rain) = $0.what { true } else { false } } == true }
   /// Astra’s front page, and a ride: what they draw is over all of the lake, so there’s none to see once they’ve arrived.
   private func hasOwnGround(_ path: String) -> Bool { ["/astra", "/astra/ride", "/astra/phone"].contains(path) && native.papers[path] != nil && isFull(path) }
+  /// Library’s seven, which have Search and + over the menu.
+  private func isShelf(_ path: String) -> Bool { path == "/library" && native.papers[path]?.parts.contains { if case .shelf = $0.what { true } else { false } } == true }
   private func isPlanner(_ path: String) -> Bool { native.papers[path]?.isPlanner == true }
   /// It’s dark whatever the hour.
   private func isWorkout(_ path: String) -> Bool { path.hasPrefix("/fitness/workouts/") && native.papers[path]?.parts.contains { if case .plan = $0.what { true } else { false } } == true }
@@ -122,6 +172,8 @@ struct OwnPages: View {
     var isOverKeys: Bool { edges.bottom > 44 }
     /// How far the menu’s let down towards the foot of the screen, as in Apple’s own. Over the keyboard there’s only ever the line, which is held a little above it.
     var down: CGFloat { isOverKeys ? -CGFloat(FootLine.overKeys) : edges.bottom > 20 ? 12 : -8 }
+    /// It’s on its side, with room right of the orb for what would be over the menu.
+    var isAside: Bool { ShelfSpots.isAside(wide: Double(all.width), tall: Double(all.height), edge: Double(max(edges.leading, edges.trailing))) }
   }
 
   // (in small pieces: it’s too much for the compiler as one)
@@ -214,7 +266,7 @@ struct OwnPages: View {
   private func pageLayer(_ layer: Layer, at: Int, _ space: Space) -> some View {
     let menu = clear(layer.id, space)
     let isFront = layer.id == front
-    return HeldPage(hand: layer.hand ?? .whole(space.all), depth: layer.depth, room: space.all, from: layer.from, ground: ground(layer.id), inside: page(layer, edges: space.edges, menu: menu))
+    return HeldPage(hand: layer.hand ?? .whole(space.all), depth: layer.depth, room: space.all, from: layer.from, ground: ground(layer.id), inside: page(layer, space, menu: menu))
       .offset(x: layer.slid * space.all.width)
       .opacity(layer.seen)
       .environment(\.colorScheme, tone(layer.id))
@@ -246,7 +298,8 @@ struct OwnPages: View {
     return Lake(id: its.id, at: first, hand: its.hand, depth: its.depth, seen: shares ? 1 : its.seen, from: its.from, scene: native.papers[its.id]?.scene, rests: its.seen == 0 || isStill && (covered || hasOwnGround(its.id)) || native.papers[its.id]?.mind?.hidesLake == true)
   }
 
-  private func page(_ layer: Layer, edges: EdgeInsets, menu: CGFloat) -> some View {
+  private func page(_ layer: Layer, _ space: Space, menu: CGFloat) -> some View {
+    let edges = space.edges
     let its = native.papers[layer.id], isFront = layer.id == front, hasBack = canGoBack(layer.id)
     let isOut = isOut(layer.id), hasTop = !isOut && (PageTop.has(its, back: hasBack) || !isFull(layer.id))
     return ZStack(alignment: .top) {
@@ -258,7 +311,11 @@ struct OwnPages: View {
       .safeAreaPadding(.bottom, edges.bottom + (isFull(layer.id) && layer.id.hasPrefix("/astra") ? 0 : menu))
       .safeAreaPadding(.leading, edges.leading)
       .safeAreaPadding(.trailing, edges.trailing)
-      if !isFull(layer.id), !isOut {
+      if isShelf(layer.id) {
+        ShelfFade(path: layer.id, menu: Room.menu + edges.bottom - space.down, side: max(20, (space.all.width - CGFloat(ShelfSpots.menu)) / 2), isAside: space.isAside)
+          .opacity(menu > 0 ? 1 : 0)
+          .frame(maxHeight: .infinity, alignment: .bottom)
+      } else if !isFull(layer.id), !isOut {
         SoftEdge(edge: .bottom, height: Room.menu + edges.bottom + 30)
           .opacity(menu > 0 ? 1 : 0)
           .frame(maxHeight: .infinity, alignment: .bottom)
@@ -318,7 +375,7 @@ struct OwnPages: View {
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
       if hasMenu {
-        PageMenu(path: front, screen: space.all)
+        PageMenu(path: front, screen: space.all, isAside: space.isAside)
           .transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
     }

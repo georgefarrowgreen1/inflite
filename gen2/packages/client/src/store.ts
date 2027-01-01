@@ -159,6 +159,8 @@ export function store(d: StoreDeps) {
   function refresh(want: (name: RouteName, service: Service, e: Entry) => boolean): Promise<unknown> { return Promise.all([...entries.values()].map((e) => { if (!want(e.name, factOf(e.name).service, e)) return; if (e.users) return load(e, true); e.old.value = true; return; })); }
   /** The same for a screen that has changed something: what was here isn't good any more, whatever's said of it. */
   const anew = (want: (name: RouteName, service: Service) => boolean) => refresh((n, s, e) => want(n, s) && (e.turn = undefined, true));
+  /** A screen broke on what's here. What it was showing isn't good any more, whatever's said of it, and is asked for: nothing else would, as it isn't on the screen now. */
+  const doubt = () => { const t = now(); for (const e of entries.values()) if (e.raw.peek() !== undefined && Math.abs(t - e.used) < 2000) { e.turn = undefined; void load(e, true); } };
   const write = async (w: Write[], mine = life, clear?: Table[]) => { if (mine === life) await d.db.write(w, clear, account() || undefined); };
   /** Puts a settled change into every answer that has the item, so nothing flickers back while core is asked again. */
   function settled(all: Map<string, Now>) {
@@ -278,7 +280,7 @@ export function store(d: StoreDeps) {
   }
   return {
     me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, unwritten: q.unwritten as ReadonlySignal<number>, writing: q.writing, unsent, half, problems: q.problems, changes: q.changes,
-    route, refresh: anew, item, pull, flush: q.flush, catchUp, back, heard, lapsed, /** whose things are kept here and not shown until InFlite says it's them; '' when that's nobody's */ shut: () => shut, /** after something done in InFlite that the stream will say has changed things: asks again for all of them itself, if it doesn't */ echoed: () => using((m) => m.echoed()).catch(() => anew((_, s) => s === 'core')), start, check, signedIn, signedOut, ended,
+    route, refresh: anew, doubt, item, pull, flush: q.flush, catchUp, back, heard, lapsed, /** whose things are kept here and not shown until InFlite says it's them; '' when that's nobody's */ shut: () => shut, /** after something done in InFlite that the stream will say has changed things: asks again for all of them itself, if it doesn't */ echoed: () => using((m) => m.echoed()).catch(() => anew((_, s) => s === 'core')), start, check, signedIn, signedOut, ended,
     /** whether InFlite answered last time */
     reached(yes: boolean) { if (online.peek() === yes) return; online.value = yes; if (yes) void back(); },
     /** what the stream says, for anything that isn't an item or an answer: chats, say */

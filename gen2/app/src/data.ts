@@ -98,7 +98,7 @@ const filesLeft = (whose: string, how: 'on purpose' | 'ended') => lock('inflite:
   catch { unfiled(); try { indexedDB.deleteDatabase('inflite2-files'); } catch { /* none, or not allowed one */ } }
 });
 
-export const { me, online, waiting, problems, onLive, refresh, echoed, shut, lapsed } = shop;
+export const { me, online, waiting, problems, onLive, refresh, doubt, echoed, shut, lapsed } = shop;
 export { asOf, onGone } from '@inflite/client';
 /** Goes up whenever an item here may have changed, for what follows them all. And whether this browser is still this person's. */
 export const { stirred, same, changes, flush: flushItems } = shop;

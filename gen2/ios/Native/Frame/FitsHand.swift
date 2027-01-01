@@ -1,14 +1,16 @@
 import Observation
 import SwiftUI
 
-/// Where they are among Fitness’s seven, for the pages, the bar and whatever’s on a picture. It’s kept above the pages, so it outlives any that’s taken away. Only what
+/// Where they are among pages that stand side by side, Fitness’s seven or Library’s, for the pages, the bar and whatever’s on a picture. It’s kept above the pages, so it outlives any that’s taken away. Only what
 /// draws by one of these is drawn again as it changes: `slid` and `held` go with a finger, so nothing large reads them.
 @MainActor @Observable final class FitsHand {
-  /// The page that’s open, 0 to 6.
+  /// The names of the pages, in the order they’re in: five to seven.
+  private(set) var ids: [String]
+  /// The page that’s open, 0 to the last.
   var place = 0
   /// Swiped to a side, this far.
   var slid: Double = 0
-  /// A finger’s along the bar, there: 0 to 6, and anywhere between two.
+  /// A finger’s along the bar, there: 0 to the last, and anywhere between two.
   var held: Double?
   /// The room there is for a page.
   var wide: Double = 390
@@ -19,16 +21,24 @@ import SwiftUI
   /// Nothing’s being slid and nothing’s on its way. (Said, and not worked out from `slid`, which changes at every step of a finger)
   private(set) var isStill = true
   /// The pages whose pictures have drawn themselves in, or never will.
-  var drew: Set<FitsId> = []
+  var drew: Set<String> = []
   /// What’s slid along by itself, on the screen: a side swipe that begins on one is its own (`.fitsKeeps`).
   @ObservationIgnored var keeps: [String: CGRect] = [:]
 
-  var open: FitsId { FitsId.at(place) }
+  init(_ ids: [String] = FitsId.allCases.map(\.rawValue)) { self.ids = ids }
+
+  var count: Int { ids.count }
+  var open: String { ids.indices.contains(place) ? ids[place] : ids.first ?? "" }
+  /// How far along the bar they are: under a finger that’s on it, or wherever the pages are on their way to.
+  var along: Double { held ?? min(Double(count - 1), max(0, Double(place) - slid / max(1, wide))) }
+
+  /// There’s one more of them or one fewer (mail, once they’re not a guest any more). Whoever has the hand says where they are among these.
+  func takes(_ ids: [String]) { self.ids = ids }
 
   /// A finger, or the bar, begins to move the pages. All the others are whole from here on, so that nothing’s blank as it’s swiped in.
   func begins() {
     if isStill { isStill = false }
-    if drew.count < FitsId.allCases.count { drew = Set(FitsId.allCases) }
+    if drew.count < count { drew = Set(ids) }
   }
   /// They’ve come to rest.
   func rests() {
@@ -48,11 +58,13 @@ import SwiftUI
 }
 
 extension View {
-  /// This is slid along by itself, so a side swipe that begins on it never turns the page. `id`: its own, among everything on the seven.
+  /// This is slid along by itself, so a side swipe that begins on it never turns the page. `id`: its own, among everything on all of them.
   func fitsKeeps(_ id: String) -> some View { modifier(FitsKeeps(id: id)) }
-  /// A picture on that page, which may draw itself in, once: what’s inside reads `fitsDrawn`, which goes from false to true with its movement. Only the page Fitness opens on
+  /// A picture on that page, which may draw itself in, once: what’s inside reads `fitsDrawn`, which goes from false to true with its movement. Only the page it opens on
   /// does. Any other’s whole at once, and so is this one with Reduce Motion, in Low Power Mode, or when it comes back.
-  func fitsDraws(_ id: FitsId) -> some View { modifier(FitsDraws(id: id)) }
+  func fitsDraws(_ id: FitsId) -> some View { modifier(FitsDraws(id: id.rawValue)) }
+  /// The same, on one of Library’s. (By another name: both have an `.all`)
+  func shelfDraws(_ id: ShelfId) -> some View { modifier(FitsDraws(id: id.rawValue)) }
 }
 
 private struct FitsKeeps: ViewModifier {
@@ -67,7 +79,7 @@ private struct FitsKeeps: ViewModifier {
 }
 
 private struct FitsDraws: ViewModifier {
-  let id: FitsId
+  let id: String
   @Environment(FitsHand.self) private var hand: FitsHand?
   @Environment(\.pageShows) private var shows
   @Environment(\.accessibilityReduceMotion) private var still

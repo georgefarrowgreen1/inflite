@@ -3,7 +3,7 @@
 // What's shown being right is heard.test.ts's and trust.test.ts's; this is only that it isn't asked for without a reason. ASKS=file.json writes down every one by its name.
 import { after, afterEach, before, test, type TestContext } from 'node:test'; import assert from 'node:assert/strict'; import { writeFileSync } from 'node:fs';
 import { Response as Said } from 'miniflare'; import type { Browser, BrowserContext, Page } from 'playwright';
-import { pretendDrive } from '../../connectors/test/pretend-drive.ts'; import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { launch } from '../../tools/browser.mjs';
+import { pretendDrive } from '../../connectors/test/pretend-drive.ts'; import { addDays, instantOn, weekday } from '../../app/src/parts/words.ts'; import { launch } from '../../tools/browser.mjs';
 import { counting, hidden, phone, pictures, tally, things, wait, type Asked } from './counting.ts'; import type {} from './hands.ts'; import { outside, scene, ZONE, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 
 /** The most each may ask for, pictures apart. Before any of this it was, in the same household: 10 and 11 to open and to come back, 5 and 12 for a tick, 4 to 9 for somebody else's, 10 for the second time round, 23 and 46 in the iPhone app. */
@@ -56,7 +56,8 @@ test('something ticked on Today, in one tab and with two open', { timeout: 118_0
   const q = await open(); await wait(5000); const all = await asks.during(() => tick(p, two.id)); within(t, 'ticks', all, MOST.ticks); for (const x of [p, q]) assert.equal(all.filter((y) => y.page === x && y.name === 'day.get').length, 1, 'each asks for its day'); await p.close(); await q.close();
 });
 test('something of somebody else’s changes, on each page', { timeout: 118_000 }, async (t) => {
-  const p = await open(), over: string[] = []; await round(p); for (const path of ['/', ...PAGES]) { await to(p, path, 3500); const all = await asks.during(theirs, { least: 3500, still: 2000 }); say(t, `theirs ${path}`, all, THEIRS[path as '/']); over.push(...things(all).length > THEIRS[path as '/'] ? [`${path}: ${things(all).length}\n${order(all).join('\n')}`] : []); assert.ok(all.some((x) => x.name === 'sync.pull'), 'and it was heard'); } assert.deepEqual(over, []);
+  // (her run in three days' time is under Coming up, with its picture, which is in the answer for its own week: from a Friday on, that's one more)
+  const p = await open(), over: string[] = [], most = { ...THEIRS, '/': THEIRS['/'] + (weekday(addDays(c.today, 3)) < weekday(c.today) ? 1 : 0) }; await round(p); for (const path of ['/', ...PAGES]) { await to(p, path, 3500); const all = await asks.during(theirs, { least: 3500, still: 2000 }); say(t, `theirs ${path}`, all, most[path as '/']); over.push(...things(all).length > most[path as '/'] ? [`${path}: ${things(all).length}\n${order(all).join('\n')}`] : []); assert.ok(all.some((x) => x.name === 'sync.pull'), 'and it was heard'); } assert.deepEqual(over, []);
 });
 test('while it was shut a letter came, and a calendar and her Drive were read: Today and Fitness are as they were', { timeout: 118_000 }, async (t) => {
   await clock(24); let p = await open(); await round(p); await wait(2000); await p.close(); const { connections } = await c.maya.ok('connections.list', '/v2/connections'), read = connections.filter((x) => /^(calendar-link~|google-drive$)/.test(x.id)); assert.equal(read.length, 2, connections.map((x) => x.id).join(' '));

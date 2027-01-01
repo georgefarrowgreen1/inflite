@@ -11,7 +11,7 @@ import type { Act, Face, Paper, Part, Row } from './paper.ts';
 import type { Due, PostRow } from './parts-rooms.ts';
 
 const MAY = 14 * 864e5, FRESH = 3, SEEN = 2, BILLS = 3, NOTES = 3, LISTS = 2, TICKS = 5, TRIPS = 3, SHEETS = 10;
-const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${upTo(t, n - 1).trimEnd()}…` : t; };
+export const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${upTo(t, n - 1).trimEnd()}…` : t; };
 /** Whether a letter's one that might be waiting for them: somebody the guard has nothing against, lately, with a question in it. */
 export const mayAsk = (r: Letter, now: number): boolean => !r.wary && !r.stranger && !r.news && proved(r) && !r.labels.includes('Unverified') && Date.parse(r.at) > now - MAY && /\?/.test(`${r.subject} ${r.preview}`);
 /** (a full stop that ends a word and not a sentence) */
@@ -51,13 +51,13 @@ const sortOf = (x: Pick<Kept, 'type' | 'kind'>): Sort | null => x.type === 'trip
 /** Which sorts come first: whatever was changed last is nearest. */
 export function sortsIn(all: Pick<Kept, 'type' | 'kind'>[]): Sort[] { const seen = new Set<Sort>(); for (const x of all) { const s = sortOf(x); if (s) seen.add(s); } for (const s of Object.keys(KINDS) as Sort[]) seen.add(s); return [...seen]; }
 
-function headline(o: RoomsIn): string {
+export function headline(o: Pick<RoomsIn, 'post' | 'purse' | 'ready'>): string {
   const p = o.post, soon = o.purse?.soon; if (p?.ask) return `${clip(shortName({ name: p.ask.row.from, address: p.ask.row.address }), 24)} needs an answer`;
   if (soon) return `${clip(soon.title, 28)} is ${soon.when === 'late' ? 'late' : `due ${soon.when}`}`;
   if (p?.unread) { const one = p.unread === 1 && p.rows.find((r) => r.unread); return one && proved(one) && !one.wary && !one.from.includes('@') ? `${clip(shortName({ name: one.from, address: one.address }), 24)} has written` : p.unread === 1 ? 'One new letter' : `${p.unread.toLocaleString('en-GB')} new letters`; }
   return o.ready ? 'All quiet' : 'Library';
 }
-function postRow(r: Letter, o: PostIn): PostRow {
+export function postRow(r: Letter, o: PostIn): PostRow {
   const x = letterRow(r, { ...o, flow: true }), [first = '', marks = ''] = (x.detail ?? '').split('\n'), face: Face = x.face ?? { id: r.id, name: '?' };
   // (what's wrong with it is said first there, and it's said here too)
   return { id: `post:${r.id}`, face, name: x.title, says: r.wary || r.stranger ? [first, marks].filter(Boolean).join(', ') : first, time: x.end ?? '', href: x.href!, ...(r.unread ? { fresh: true } : {}), acts: [x.right, x.left].filter((a): a is Act => !!a) };

@@ -16,7 +16,7 @@ import { addDays, instantOn } from '../parts/words.ts';
 import { at, back, go, heed } from '../router.ts';
 import { behindOf } from './behind.ts';
 import { coverOf, sheetOf } from './cover.ts';
-import { daily, glassy, mind11, rides, fits7, rest8, whole } from './here.ts';
+import { daily, glassy, mind11, rides, fits7, rest8, shelf13, whole } from './here.ts';
 import { keeping } from './keep.ts';
 import type { Does, Maker, SendPic } from './made.ts';
 import { PAGES } from './pages.ts';
@@ -40,7 +40,7 @@ const cover = coverOf({ paper: (paper) => ask('native.paper', { paper }), none: 
 const keep = keeping({ can: () => hello.peek()?.can.keeps === true, who: () => me.peek()?.account, till: () => { const { zone, today } = nowHere(); return instantOn(zone, addDays(today, 1), '00:00'); }, keep: (paper, till) => ask('native.keep', { paper, till }) });
 /** Where one of Astra's own screens is read just now, over whatever that address would say of itself. */
 let held: string | undefined;
-/** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most: but for which of Fitness's pages is open, which the app says only once. */
+/** The pages this one's got to as well: until then, the app shows the page as it kept it. What's pressed on it by then waits for this one, in the order it was pressed, and five seconds at most: but for which of Fitness's or Library's pages is open, which the app says only once. */
 const ready = new Set<string>(), early = earlyOf((path, id, value) => { replays = true; try { void does.get(path)?.[id]?.(value); } finally { replays = false; } }, 5000, (id) => id === 'page');
 /** What's being done now was pressed a while ago, before this page had got to it. A browser asks for no files then: only as something's pressed. */
 let replays = false; export const isLate = (): boolean => replays;
@@ -125,7 +125,9 @@ function All() {
     reads = reading({ wanted: () => { const yes = here() !== WAY_IN /* (it's there a moment after they're in, and read, it'd be taken for the way in's own page, over all of it) */ && !tv.peek().on && (!made(here()) || studioOpen()); if (!yes && held) { if (!tv.peek().on) none(held); held = undefined; } return yes; }, page: (p, d) => { const path = here(); held = p && studioOpen() ? path : undefined; if (p) said(path, p, d); else none(path); }, over: (p, d) => { const no = p === false; if (no !== blind) { blind = no; watched(); } over(tv.peek().on || touches() ? null : p || null, d); }, pic: sendPic, drawn: sendMade });
     return () => { reads?.stop(); reads = undefined; blind = false; held = undefined; over(null, {}); watched(); };
   }, [reader]);
-  const [taken, take] = useState(0); useEffect(() => onGone(() => { keep.again(); take((n) => n + 1); }), []);
+  const [taken, take] = useState(0), anew = () => { keep.again(); take((n) => n + 1); }; useEffect(() => onGone(anew), []);
+  // (a name with an amount in it is on what's kept of Library's seven only while Money isn't hidden, ./shelf-kept.ts. That's changed on Settings, or on another device, and Library may not be drawn again today: so the old one goes at once, as with what's been taken back, and it's made again. An older app's has the same names either way)
+  const hidden = on && shelf13() && me.value ? !!me.value.day?.off?.includes('money') : undefined, hid = useRef<boolean | undefined>(undefined); useEffect(() => { if (hidden === undefined) return; const was = hid.current; hid.current = hidden; if (was !== undefined && was !== hidden) anew(); }, [hidden]);
   useEffect(() => { if (on) return; cover.clear(!!shut()); keep.drop(); does.clear(); left.clear(); /* (nor does the app keep anything of whoever's gone: its pictures are to be sent again) */ ready.clear(); pics.clear(); early.drop(); undo = undefined; }, [on]);
   return on ? <>{path !== '/' && <One key="/" url="/" shows={false} />}<One key={path} url={url} shows />{whole() && <Warm key={taken} at={path} anew={taken > 0} />}</> : null;
 }

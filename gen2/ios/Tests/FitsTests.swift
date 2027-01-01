@@ -53,6 +53,23 @@ final class FitsTests: XCTestCase {
     XCTAssertEqual(FitsSums.place(40, wide: 0), 0)
   }
 
+  /// Library has six for a guest: the open one’s as wide as ever, and the rest have what’s left.
+  func testThereMayBeFiveOrSix() {
+    for count in 5...7 {
+      for place in 0..<count {
+        let all = FitsSums.slots(wide: 374, names: FitsSums.names(wide: 374, isNamed: true, count: count), place: Double(place))
+        XCTAssertEqual(all.count, count)
+        XCTAssertEqual(all[place].wide, FitsSums.openWide, accuracy: 0.001)
+        XCTAssertEqual(all[count - 1].x + all[count - 1].wide, 370, accuracy: 0.001)
+        XCTAssertTrue(all.allSatisfy { $0.wide >= 44 })
+      }
+      XCTAssertEqual(FitsSums.place(900, wide: 374, count: count), Double(count - 1))
+      XCTAssertEqual(FitsSums.turned(-300, at: count - 1, wide: 390, count: count), count - 1)
+      XCTAssertEqual(FitsSums.turned(-300, at: count - 2, wide: 390, count: count), count - 1)
+      XCTAssertGreaterThan(FitsSums.slid(-200, at: count - 1, step: 390, count: count), -60)
+    }
+  }
+
   // MARK: Turning
 
   func testASwipeTurnsThePage() {

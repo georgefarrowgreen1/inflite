@@ -178,8 +178,8 @@ private struct RoomPostRow: View {
   }
 }
 
-/// What a long press offers: a swipe on this page goes to the next room.
-private struct RoomMenu: ViewModifier {
+/// What a long press offers: a swipe on this page goes to the next room. (Library’s letters at 13 have it too)
+struct RoomMenu: ViewModifier {
   let acts: [Act]
   @Environment(Native.self) private var native
 

@@ -28,7 +28,7 @@ const Money: Maker = (p) => { const m = useRoute('money.get', {}), odd = Object.
 const Wait = ({ say, odd }: { say: MakerProps['say']; odd: boolean }) => { usePaper(say, odd ? null : undefined); return null; };
 /** One of the web's own sheets for Money, and whatever that one opens after it. */
 function Over({ first, shut }: { first: Open; shut: () => void }) { const m = useRoute('money.get', {}).data, [open, set] = useState<Open | null>(first); useEffect(() => { if (!open) shut(); }, [open]); return open && <Opened open={open} m={m} set={set} see={over} />; }
-const over = (first: Open): void => sheet((shut) => <Over first={first} shut={shut} />);
+export const over = (first: Open): void => sheet((shut) => <Over first={first} shut={shut} />);
 /** What one of them's worth, and how it has moved today, where that's known. */
 const worthSaid = (h: Holding): string => h.value === null ? h.fresh ? online.value ? 'Getting its price' : 'No price yet' : 'No price just now' : `${money(h.value, h.currency)}${h.day ? ` ${h.day > 0 ? 'up' : 'down'} ${percent(Math.abs(h.day))}` : ''}`;
 function Front({ at, say, m, of }: MakerProps & { m: Answer; of: Read<Answer> }) {

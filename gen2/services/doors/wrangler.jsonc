@@ -14,7 +14,7 @@
   // HOSTS: each old address, and the app it was for (packages/contract/src/old.ts). The same ones as in tools/doors.mjs: a test holds them to it
   "vars": {
     "HOME": "https://inflite.ai",
-    "HOSTS": "os.inflite.ai=today,next.inflite.ai=today,finance.inflite.ai=money,email.inflite.ai=mail,chat.inflite.ai=chat,fitness.inflite.ai=fitness,astra.inflite.ai=astra"
+    "HOSTS": "os.inflite.ai=today,finance.inflite.ai=money,email.inflite.ai=mail,chat.inflite.ai=chat,fitness.inflite.ai=fitness,astra.inflite.ai=astra"
   },
 
   // Staging: what stands in for the first generation is one Worker, which looks at the address to know which of them it's being.

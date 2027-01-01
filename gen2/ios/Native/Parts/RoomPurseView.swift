@@ -217,8 +217,8 @@ struct RoomPurseView: View {
   }
 }
 
-/// The days so far, eased from one to the next so that it’s never higher or lower than they were; or what’s under them.
-private struct PurseLine: Shape {
+/// The days so far, eased from one to the next so that it’s never higher or lower than they were; or what’s under them. (Library’s Money at 13 has it too)
+struct PurseLine: Shape {
   let sums: PurseSums
   let isShade: Bool
 

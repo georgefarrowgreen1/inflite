@@ -81,9 +81,9 @@ for theme in light dark; do
   xcrun simctl ui "$phone" appearance $theme
   for name in $(ls Fixtures/papers | sed 's/^paper-//;s/\.json$//'); do
     [ -n "$quick" ] && ! grep -qx "$name" Send/new.txt && continue
-    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*|fits.*)$" <<< "$name" && continue
+    [ -z "$quick" ] && [ $theme = dark ] && ! grep -qE "^(today|people|library|money|chat|settings|mail|ride-.*|fits.*|shelf.*)$" <<< "$name" && continue
     xcrun simctl launch --terminate-running-process "$phone" "$id" -IFGallery "$name" > /dev/null || { echo "$name didn't open"; bad=1; }
-    case $name in today*|sign-in*|weather*|fitness|fits*|route|ask*|mind-*|talk-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
+    case $name in today*|sign-in*|weather*|fitness|fits*|shelf*|route|ask*|mind-*|talk-*|season|week|ride-*) sleep 12;; *) sleep 5;; esac; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1
     # (a picture of nothing: a slow Mac hadn't drawn it yet. One that's still nothing a good while later has something wrong with it)
     for more in 8 20; do nothing "$out/$name-$theme.jpg" || break; sleep $more; xcrun simctl io "$phone" screenshot --type=jpeg "$out/$name-$theme.jpg" > /dev/null 2>&1; done
     nothing "$out/$name-$theme.jpg" && echo "$name-$theme: still nothing drawn"
@@ -103,10 +103,16 @@ for theme in light dark; do
   # (Fitness’s seven: All is among the pages above)
   for one in ready week shape power race ride; do near "fits-$one" fits $theme -IFOpen $one; done
   near fits-foot fits $theme -IFDown 9000
+  # (and Library’s, each as it opens and read to its foot; and the ones that are laid out in another way with something not there, `kept` as it’s opened on before the web page has started. A page that’s been read down has Search and + in the menu’s room)
+  for one in mail money files notes lists trips; do near "shelf-$one" shelf $theme -IFOpen $one; near "shelf-$one-foot" shelf $theme -IFOpen $one -IFDown 9000; done
+  near shelf-down shelf $theme -IFDown 230; near shelf-foot shelf $theme -IFDown 9000
+  for one in "quiet mail" "first mail" "first money" "first files" "first notes" "first lists" "first trips" "guest files" "hidden money" "sealed notes" "sealed files" "sealed lists" "done lists" "away trips" "half mail" "half trips" "plain money" "few files" "few trips" "kept money" "kept files" "kept notes" "kept lists"; do set -- $one; near "shelf-$1-$2" "shelf-$1" $theme -IFOpen "$2"; done
 done
 near fits-half fits dark -IFOpen week -IFSwipe half
 # (and each picture that’s held, as it is with a finger on it)
 for one in ready shape power ride; do near "fits-$one-held" fits dark -IFOpen $one -IFHold 1; done
+near shelf-half shelf dark -IFOpen money -IFSwipe half; near shelf-whole shelf dark -IFOpen money -IFSwipe whole
+for one in money files; do near "shelf-$one-held" shelf dark -IFOpen $one -IFHold 1; done
 near room-half library-front dark -IFOpen money -IFSwipe half
 near room-whole library-front dark -IFOpen money -IFSwipe whole
 near room-first library-front dark -IFSwipe whole
@@ -114,6 +120,7 @@ xcrun simctl ui "$phone" content_size accessibility-extra-extra-extra-large
 [ -n "$quick" ] || for one in "top fitness-front 0" "down fitness-front 700" "low fitness-front 1700" "seven fitness-front 2500" "did fitness-done 430"; do set -- $one; near "$1" "$2" large -IFDown "$3"; done
 near room-top library-front large; for one in money files notes; do near "room-$one" library-front large -IFOpen $one; done
 for one in all ready week shape power race ride; do near "fits-$one" fits large -IFOpen $one; done
+for one in all mail money files notes lists trips; do near "shelf-$one" shelf large -IFOpen $one; done
 xcrun simctl ui "$phone" content_size large
 [ -n "$quick" ] || {
 # The weather further down, and what its tiles open

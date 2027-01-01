@@ -33,6 +33,8 @@ export const mind11 = (): boolean => (hello.value?.can.native ?? 0) >= 11 && !!h
 export const talks = (): boolean => mind11() && !!hello.value?.can.talk;
 /** Whether Fitness is seven pages side by side, in one paper. */
 export const fits12 = (): boolean => (hello.value?.can.native ?? 0) >= 12;
+/** Whether Library is seven pages side by side, in one paper, with Search and + over the menu. Before that (10 to 12) it's ./rooms.tsx's. */
+export const shelf13 = (): boolean => (hello.value?.can.native ?? 0) >= 13;
 /** (the week is what Today asks for as well, so it's one question between them) */
 export function useScene(view: View, more?: Pick<Scene, 'climb'>): Scene | undefined {
   const { now, today } = useNow(), from = mondayOf(today), r = useDays({ from, to: addDays(from, 7) }), d = r.data?.days.find((x) => x.date === today), who = me.value;

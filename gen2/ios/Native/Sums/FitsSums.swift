@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where things are on Fitness’s bar, its arc, its nights and its week, worked out by itself so that it can be tested. In points, from the top left corner of what they’re drawn in.
+/// Where things are on the bar Fitness and Library share, and on Fitness’s arc, its nights and its week, worked out by itself so that it can be tested. In points, from the top left corner of what they’re drawn in.
 enum FitsSums {
   struct Spot: Equatable {
     var x: Double
@@ -134,18 +134,18 @@ enum FitsSums {
 
   /// How wide the one that’s open is, and on how narrow a phone no name fits.
   static let openWide = 98.0, narrow = 360.0
-  /// How much wider than the rest the one that’s open is: as much as makes it 98, or nothing where its name isn’t in the bar.
-  static func names(wide: Double, isNamed: Bool, edge: Double = 4) -> [Double] {
-    let count = Double(FitsId.allCases.count), room = wide - edge * 2
-    return FitsId.allCases.map { _ in isNamed ? max(0, (openWide * count - room) / (count - 1)) : 0 }
+  /// How much wider than the rest the one that’s open is: as much as makes it 98, or nothing where its name isn’t in the bar. `count`: how many there are, five to seven; Fitness has seven.
+  static func names(wide: Double, isNamed: Bool, edge: Double = 4, count: Int = 7) -> [Double] {
+    let all = Double(count), room = wide - edge * 2
+    return (0..<max(0, count)).map { _ in isNamed && count > 1 ? max(0, (openWide * all - room) / (all - 1)) : 0 }
   }
-  /// Its seven places. `names`: how much wider each is when it’s open. `place` is anywhere from 0 to 6.
+  /// Its places. `names`: how much wider each is when it’s open. `place` is anywhere from the first, 0, to the last.
   static func slots(wide: Double, names: [Double], place: Double, edge: Double = 4) -> [RoomsSums.Slot] { RoomsSums.slots(wide: wide, names: names, place: place, edge: edge) }
-  /// Where along it a finger is, 0 to 6 and anywhere between two.
-  static func place(_ x: Double, wide: Double, edge: Double = 4) -> Double {
-    let count = Double(FitsId.allCases.count), step = (wide - edge * 2) / count
+  /// Where along it a finger is, 0 to the last and anywhere between two.
+  static func place(_ x: Double, wide: Double, edge: Double = 4, count: Int = 7) -> Double {
+    let step = (wide - edge * 2) / Double(max(1, count))
     guard step > 0, x.isFinite else { return 0 }
-    return min(count - 1, max(0, (x - edge) / step - 0.5))
+    return min(Double(count - 1), max(0, (x - edge) / step - 0.5))
   }
 
   /// Six heights, 0 to 1, spread over any number of weeks, for the small picture of a race; and each’s phase.
@@ -165,14 +165,14 @@ enum FitsSums {
 
   // MARK: Turning
 
-  /// Where a swipe ends: on past .36 of the width, a throw counted, and nowhere where there’s no page that way. `at` 0 to 6.
-  static func turned(_ x: Double, at: Int, wide: Double) -> Int {
+  /// Where a swipe ends: on past .36 of the width, a throw counted, and nowhere where there’s no page that way. `at` 0 to the last.
+  static func turned(_ x: Double, at: Int, wide: Double, count: Int = 7) -> Int {
     guard abs(x) > wide * 0.36 else { return at }
-    return min(FitsId.allCases.count - 1, max(0, at + (x < 0 ? 1 : -1)))
+    return min(count - 1, max(0, at + (x < 0 ? 1 : -1)))
   }
   /// How far the page goes with a finger: all the way with it, never on past the next, and only giving a little where there’s none that way.
-  static func slid(_ x: Double, at: Int, step: Double) -> Double {
-    if x > 0 ? at == 0 : at == FitsId.allCases.count - 1 { return RoomsSums.gives(x) }
+  static func slid(_ x: Double, at: Int, step: Double, count: Int = 7) -> Double {
+    if x > 0 ? at == 0 : at == count - 1 { return RoomsSums.gives(x) }
     return min(step, max(-step, x))
   }
 

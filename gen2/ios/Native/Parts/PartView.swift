@@ -63,6 +63,7 @@ private struct PartOfRest: View {
     case .room: RoomView(part: part, hand: nil)
     // (Fitness has each to itself. Among other things it’s only what it says)
     case .fits(let p): FitsSay(title: p.title, text: p.text)
+    case .shelf(let p): FitsSay(title: p.title, text: p.text)
     case .mind(let p): VStack(alignment: .leading, spacing: 20) { ForEach(p.blocks) { MindBlockView(block: $0) } }.padding(.horizontal, -Room.side)
     default: ReadPartView(part: part)
     }

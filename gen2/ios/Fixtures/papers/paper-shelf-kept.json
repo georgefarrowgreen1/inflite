@@ -1,0 +1,578 @@
+{
+ "at": "/library",
+ "title": "Library",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "all",
+   "k": "shelfAll",
+   "label": "All",
+   "says": "All",
+   "got": {
+    "files": {
+     "end": "The lake, yesterday"
+    },
+    "lines": [
+     {
+      "to": "notes",
+      "title": "Kitchen, second go",
+      "text": "Notes"
+     },
+     {
+      "to": "lists",
+      "title": "Shopping",
+      "text": "Lists"
+     }
+    ],
+    "top": [
+     {
+      "id": "jobs",
+      "title": "House jobs",
+      "href": "/note/jobs"
+     },
+     {
+      "id": "lease",
+      "title": "Lease",
+      "href": "/file/lease"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "every",
+     "title": "Everything",
+     "href": "/library?kind=all"
+    },
+    {
+     "id": "routes",
+     "title": "Routes",
+     "href": "/fitness/routes"
+    },
+    {
+     "id": "bin",
+     "title": "Bin",
+     "href": "/bin"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "mail",
+   "k": "shelfMail",
+   "label": "Mail",
+   "says": "Mail, not here yet",
+   "waits": true,
+   "doors": [
+    {
+     "id": "mail",
+     "title": "All your mail",
+     "href": "/mail"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:email",
+      "label": "Email",
+      "glyph": "mail",
+      "href": "/mail/new"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "money",
+   "k": "shelfMoney",
+   "label": "Money",
+   "says": "Money, not here yet",
+   "waits": true,
+   "doors": [
+    {
+     "id": "money",
+     "title": "All of Money",
+     "href": "/money"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:bill",
+      "label": "Bill",
+      "glyph": "money"
+     },
+     {
+      "id": "add:payment",
+      "label": "Payment",
+      "glyph": "plus"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "files",
+   "k": "shelfFiles",
+   "label": "Files",
+   "says": "Files, The lake, yesterday",
+   "got": {
+    "items": [
+     {
+      "id": "lake",
+      "title": "The lake",
+      "href": "/file/lake",
+      "when": "Yesterday",
+      "glyph": "file",
+      "sort": "other"
+     },
+     {
+      "id": "above",
+      "title": "Above Keswick",
+      "href": "/file/above",
+      "when": "18 December",
+      "glyph": "file",
+      "sort": "other"
+     },
+     {
+      "id": "tickets",
+      "title": "Whitby tickets",
+      "href": "/file/tickets",
+      "when": "16 December",
+      "glyph": "file",
+      "sort": "other"
+     }
+    ],
+    "ends": [],
+    "folders": []
+   },
+   "doors": [
+    {
+     "id": "files",
+     "title": "All your files",
+     "href": "/library?kind=file"
+    },
+    {
+     "id": "storage",
+     "title": "Storage",
+     "href": "/settings/storage"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     }
+    ]
+   }
+  },
+  {
+   "id": "notes",
+   "k": "shelfNotes",
+   "label": "Notes",
+   "says": "Notes, Kitchen, second go",
+   "got": {
+    "items": [
+     {
+      "id": "kitchen",
+      "title": "Kitchen, second go",
+      "href": "/note/kitchen"
+     },
+     {
+      "id": "fit",
+      "title": "Bike fit",
+      "href": "/note/fit"
+     },
+     {
+      "id": "jo",
+      "title": "Things to ask Jo",
+      "href": "/note/jo"
+     },
+     {
+      "id": "paint",
+      "title": "Paint",
+      "href": "/note/paint"
+     },
+     {
+      "id": "garden",
+      "title": "Garden, spring",
+      "href": "/note/garden"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "notes",
+     "title": "All your notes",
+     "href": "/library?kind=note"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lists",
+   "k": "shelfLists",
+   "label": "Lists",
+   "says": "Lists, Shopping",
+   "got": {
+    "now": 0,
+    "lists": [
+     {
+      "id": "shopping",
+      "title": "Shopping",
+      "href": "/list/shopping",
+      "done": 0,
+      "of": 0,
+      "items": []
+     },
+     {
+      "id": "packing",
+      "title": "Whitby packing",
+      "href": "/list/packing",
+      "done": 0,
+      "of": 0,
+      "items": []
+     },
+     {
+      "id": "house",
+      "title": "House",
+      "href": "/list/house",
+      "done": 0,
+      "of": 0,
+      "items": []
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "lists",
+     "title": "All your lists",
+     "href": "/library?kind=list"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "trips",
+   "k": "shelfTrips",
+   "label": "Trips",
+   "says": "Trips, not here yet",
+   "waits": true,
+   "doors": [
+    {
+     "id": "trips",
+     "title": "All your trips",
+     "href": "/library?kind=trip"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  }
+ ]
+}

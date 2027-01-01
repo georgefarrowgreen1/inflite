@@ -5,7 +5,7 @@ import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Toasts, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
 import { NAME } from './alone.ts';
 import { follow, held, home } from './chat/home.ts';
-import { afresh, call, failed, kept, load, me, onLive, online, pause, problems, refresh, state, useRoute, waiting, written } from './data.ts';
+import { afresh, call, doubt, failed, kept, load, me, onLive, online, pause, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { Met } from './parts/must.tsx';
 import type { OlderSheet } from './parts/older.tsx';
@@ -53,6 +53,8 @@ const saidBy = (e: unknown) => { const { name = 'Error', message = '' } = (e ?? 
 class Safe extends Component<{ children?: ComponentChildren; of: string; title?: string; /** what's said instead, when it's the report itself that broke */ or?: ComponentChildren }, { broke: string | null }> {
   override state = { broke: null as string | null };
   static override getDerivedStateFromError(e: unknown) { return { broke: saidBy(e) }; }
+  /** (once what it was showing has been put down) */
+  override componentDidCatch() { setTimeout(doubt); }
   override componentDidUpdate(was: { of: string }) { if (was.of !== this.props.of && this.state.broke !== null) this.setState({ broke: null }); }
   override render() { return this.state.broke !== null ? this.props.or ?? <Broken title={this.props.title} what={this.state.broke} onAgain={() => this.setState({ broke: null })} /> : this.props.children; }
 }

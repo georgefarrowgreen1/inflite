@@ -1,0 +1,1134 @@
+{
+ "at": "/library",
+ "title": "Library",
+ "look": "plain",
+ "parts": [
+  {
+   "id": "all",
+   "k": "shelfAll",
+   "label": "All",
+   "says": "All, Hollin Plumbing is due tomorrow",
+   "got": {
+    "title": "Hollin Plumbing is due tomorrow",
+    "text": "£18, tomorrow",
+    "lit": true,
+    "acts": [
+     {
+      "id": "pay:visit",
+      "label": "Mark paid",
+      "kind": "go"
+     },
+     {
+      "id": "open:visit",
+      "label": "Open it",
+      "href": "/item/visit"
+     }
+    ],
+    "money": {
+     "value": "£412",
+     "unit": "left"
+    },
+    "files": {
+     "end": "The lake, yesterday"
+    },
+    "top": [
+     {
+      "id": "jobs",
+      "title": "House jobs",
+      "href": "/note/jobs"
+     },
+     {
+      "id": "lease",
+      "title": "Lease",
+      "href": "/file/lease"
+     },
+     {
+      "id": "keys",
+      "title": "Spare keys",
+      "href": "/note/keys",
+      "sealed": true
+     }
+    ],
+    "lines": [
+     {
+      "to": "mail",
+      "title": "Ada and Jo",
+      "text": "Mail",
+      "value": "2",
+      "unit": "new"
+     },
+     {
+      "to": "notes",
+      "title": "Kitchen, second go",
+      "text": "Notes, 20 December"
+     },
+     {
+      "to": "lists",
+      "title": "Whitby packing",
+      "text": "Lists",
+      "value": "9",
+      "unit": "left"
+     },
+     {
+      "to": "trips",
+      "title": "Whitby",
+      "text": "Trips",
+      "value": "17",
+      "unit": "days"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "every",
+     "title": "Everything",
+     "href": "/library?kind=all"
+    },
+    {
+     "id": "routes",
+     "title": "Routes",
+     "href": "/fitness/routes"
+    },
+    {
+     "id": "bin",
+     "title": "Bin",
+     "href": "/bin"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "mail",
+   "k": "shelfMail",
+   "label": "Mail",
+   "says": "Mail, 2 new",
+   "got": {
+    "faces": [
+     {
+      "id": "post:t_hall",
+      "face": {
+       "id": "ada@example.com",
+       "name": "Ada Lind"
+      },
+      "name": "Ada",
+      "time": "08:12",
+      "title": "Ada has written",
+      "says": "The paint for the hall is here, and it’s the pale one.",
+      "href": "/mail/t_hall",
+      "acts": [
+       {
+        "id": "open:t_hall",
+        "label": "Open it",
+        "href": "/mail/t_hall"
+       }
+      ]
+     },
+     {
+      "id": "post:t_keys",
+      "face": {
+       "id": "jo@example.com",
+       "name": "Jo Reyes"
+      },
+      "name": "Jo",
+      "time": "Yesterday",
+      "title": "Jo has written",
+      "says": "Your spare keys are with me until the weekend.",
+      "href": "/mail/t_keys",
+      "acts": [
+       {
+        "id": "open:t_keys",
+        "label": "Open it",
+        "href": "/mail/t_keys"
+       }
+      ]
+     }
+    ],
+    "unread": 2,
+    "rows": [
+     {
+      "id": "post:t_visit",
+      "face": {
+       "id": "visits@example.com",
+       "name": "Hollin Plumbing"
+      },
+      "name": "Hollin Plumbing",
+      "says": "Your visit on Monday",
+      "time": "Yesterday",
+      "href": "/mail/t_visit",
+      "acts": [
+       {
+        "id": "archive:t_visit",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_visit",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     },
+     {
+      "id": "post:t_photos",
+      "face": {
+       "id": "jo@example.com",
+       "name": "Jo Reyes"
+      },
+      "name": "Jo Reyes",
+      "says": "Photos from Keswick",
+      "time": "18 December",
+      "href": "/mail/t_photos",
+      "acts": [
+       {
+        "id": "archive:t_photos",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_photos",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     },
+     {
+      "id": "post:t_kitchen",
+      "face": {
+       "id": "ada@example.com",
+       "name": "Ada Lind"
+      },
+      "name": "Ada Lind",
+      "says": "The kitchen drawings",
+      "time": "16 December",
+      "href": "/mail/t_kitchen",
+      "acts": [
+       {
+        "id": "archive:t_kitchen",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_kitchen",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     },
+     {
+      "id": "post:t_lights",
+      "face": {
+       "id": "ben@example.com",
+       "name": "Ben Nolan"
+      },
+      "name": "Ben Nolan",
+      "says": "Lights for the way home",
+      "time": "14 December",
+      "href": "/mail/t_lights",
+      "acts": [
+       {
+        "id": "archive:t_lights",
+        "label": "Archive",
+        "glyph": "archive"
+       },
+       {
+        "id": "bin:t_lights",
+        "label": "Bin",
+        "glyph": "bin",
+        "kind": "danger"
+       }
+      ]
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "updates",
+     "title": "Updates",
+     "text": "9 unread",
+     "href": "/mail/box/updates"
+    },
+    {
+     "id": "mail",
+     "title": "All your mail",
+     "href": "/mail"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:email",
+      "label": "Email",
+      "glyph": "mail",
+      "href": "/mail/new"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "money",
+   "k": "shelfMoney",
+   "label": "Money",
+   "says": "Money, £412 left this month",
+   "got": {
+    "value": "£412",
+    "says": "left this month",
+    "about": "£412 left this month",
+    "days": [
+     {
+      "label": "1 December",
+      "value": "£1,480 left",
+      "part": 1
+     },
+     {
+      "label": "2 December, £1,475 left",
+      "value": "Bakery £5",
+      "part": 0.997
+     },
+     {
+      "label": "3 December, £1,419 left",
+      "value": "Market £56",
+      "part": 0.959
+     },
+     {
+      "label": "4 December, £1,396 left",
+      "value": "Water £23",
+      "part": 0.943
+     },
+     {
+      "label": "5 December, £1,390 left",
+      "value": "Coffee £6",
+      "part": 0.939
+     },
+     {
+      "label": "6 December, £1,200 left",
+      "value": "Bike shop £190",
+      "part": 0.811
+     },
+     {
+      "label": "7 December, £1,180 left",
+      "value": "Bakery £20",
+      "part": 0.797
+     },
+     {
+      "label": "8 December, £1,165 left",
+      "value": "Library fine £15",
+      "part": 0.787
+     },
+     {
+      "label": "9 December, £1,160 left",
+      "value": "Coffee £5",
+      "part": 0.784
+     },
+     {
+      "label": "10 December, £1,089 left",
+      "value": "Market £71",
+      "part": 0.736
+     },
+     {
+      "label": "11 December, £1,060 left",
+      "value": "Hardware shop £29",
+      "part": 0.716
+     },
+     {
+      "label": "12 December, £1,009 left",
+      "value": "Market £51",
+      "part": 0.682
+     },
+     {
+      "label": "13 December, £1,000 left",
+      "value": "Coffee £9",
+      "part": 0.676
+     },
+     {
+      "label": "14 December, £940 left",
+      "value": "Phone £60",
+      "part": 0.635
+     },
+     {
+      "label": "15 December, £925 left",
+      "value": "Bakery £15",
+      "part": 0.625
+     },
+     {
+      "label": "16 December, £860 left",
+      "value": "Market £65",
+      "part": 0.581
+     },
+     {
+      "label": "17 December, £850 left",
+      "value": "Coffee £10",
+      "part": 0.574
+     },
+     {
+      "label": "18 December, £761 left",
+      "value": "Rail tickets £89",
+      "part": 0.514
+     },
+     {
+      "label": "19 December, £719 left",
+      "value": "Market £42",
+      "part": 0.486
+     },
+     {
+      "label": "20 December, £639 left",
+      "value": "Electricity £80",
+      "part": 0.432
+     },
+     {
+      "label": "21 December, £559 left",
+      "value": "Shoes £80",
+      "part": 0.378
+     },
+     {
+      "label": "22 December, £412 left",
+      "value": "Market £147",
+      "part": 0.278
+     }
+    ],
+    "long": 31,
+    "last": 0.245,
+    "bills": [
+     {
+      "id": "bill:visit",
+      "title": "Hollin Plumbing",
+      "when": "Tomorrow",
+      "amount": "£18",
+      "href": "/item/visit",
+      "at": 0.733
+     },
+     {
+      "id": "bill:gym",
+      "title": "Gym",
+      "when": "29 December",
+      "amount": "£32",
+      "href": "/item/gym",
+      "at": 0.933
+     }
+    ],
+    "spent": [
+     {
+      "id": "bills",
+      "label": "Bills",
+      "value": "£512",
+      "part": 0.479
+     },
+     {
+      "id": "groceries",
+      "label": "Groceries",
+      "value": "£286",
+      "part": 0.268
+     },
+     {
+      "id": "shopping",
+      "label": "Shopping",
+      "value": "£190",
+      "part": 0.178
+     },
+     {
+      "id": "other",
+      "label": "Other",
+      "value": "£80",
+      "part": 0.075
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "money",
+     "title": "All of Money",
+     "href": "/money"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:bill",
+      "label": "Bill",
+      "glyph": "money"
+     },
+     {
+      "id": "add:payment",
+      "label": "Payment",
+      "glyph": "plus"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "files",
+   "k": "shelfFiles",
+   "label": "Files",
+   "says": "Files, The lake, yesterday",
+   "got": {
+    "items": [
+     {
+      "id": "lake",
+      "title": "The lake",
+      "when": "Yesterday",
+      "is": "Photo, 2.1 MB",
+      "glyph": "picture",
+      "pic": "made:lake",
+      "sort": "picture",
+      "href": "/file/lake"
+     },
+     {
+      "id": "above",
+      "title": "Above Keswick",
+      "when": "18 December",
+      "is": "Photo, 3.4 MB",
+      "glyph": "picture",
+      "pic": "made:above",
+      "sort": "picture",
+      "href": "/file/above"
+     },
+     {
+      "id": "tickets",
+      "title": "Whitby tickets",
+      "when": "16 December",
+      "is": "PDF, 240 KB",
+      "glyph": "file",
+      "sort": "paper",
+      "href": "/file/tickets"
+     }
+    ],
+    "ends": [
+     {
+      "id": "boiler",
+      "title": "Boiler guarantee",
+      "says": "Expires in March, in Papers",
+      "href": "/file/boiler"
+     }
+    ],
+    "folders": [
+     {
+      "id": "papers",
+      "title": "Papers",
+      "says": "9 things",
+      "href": "/library/folder/papers",
+      "two": [
+       {
+        "is": "PDF"
+       },
+       {
+        "is": "PDF"
+       }
+      ]
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "files",
+     "title": "All your files",
+     "href": "/library?kind=file"
+    },
+    {
+     "id": "storage",
+     "title": "Storage",
+     "href": "/settings/storage"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     }
+    ]
+   }
+  },
+  {
+   "id": "notes",
+   "k": "shelfNotes",
+   "label": "Notes",
+   "says": "Notes, Kitchen, second go",
+   "got": {
+    "items": [
+     {
+      "id": "kitchen",
+      "when": "20 December",
+      "href": "/note/kitchen",
+      "title": "Kitchen, second go",
+      "words": "Move the sink under the window, and ask about the worktop. Pale oak or nothing. Sockets: two by the kettle and one on the island. Ask about the wall by the door, and whether the floor can go in before the units do. Tiles are here in March, so the wall has to be done by then or they sit in the hall."
+     },
+     {
+      "id": "fit",
+      "when": "18 December",
+      "href": "/note/fit",
+      "title": "Bike fit",
+      "words": "Saddle up four, bars down"
+     },
+     {
+      "id": "jo",
+      "when": "14 December",
+      "href": "/note/jo",
+      "title": "Things to ask Jo",
+      "words": "Who’s driving, what to bring"
+     },
+     {
+      "id": "shut",
+      "when": "9 December",
+      "href": "/note/shut",
+      "title": "Sealed note",
+      "sealed": true,
+      "shut": true
+     },
+     {
+      "id": "paint",
+      "when": "3 December",
+      "href": "/note/paint",
+      "title": "Paint",
+      "words": "The hall is the pale one"
+     },
+     {
+      "id": "garden",
+      "when": "29 November",
+      "href": "/note/garden",
+      "title": "Garden, spring",
+      "words": "Beans by the wall"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "notes",
+     "title": "All your notes",
+     "href": "/library?kind=note"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lists",
+   "k": "shelfLists",
+   "label": "Lists",
+   "says": "Lists, Whitby packing, 9 left",
+   "got": {
+    "now": 1,
+    "lists": [
+     {
+      "id": "shopping",
+      "title": "Shopping",
+      "href": "/list/shopping",
+      "done": 14,
+      "of": 14,
+      "says": "All done",
+      "left": "Done",
+      "items": [
+       {
+        "id": "tick:shopping:0",
+        "text": "Coffee",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:1",
+        "text": "Bananas",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:2",
+        "text": "Inner tubes",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:3",
+        "text": "Oats",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:4",
+        "text": "Washing powder",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:5",
+        "text": "Lentils",
+        "on": true
+       },
+       {
+        "id": "tick:shopping:6",
+        "text": "Bin bags",
+        "on": true
+       }
+      ]
+     },
+     {
+      "id": "packing",
+      "title": "Whitby packing",
+      "href": "/list/packing",
+      "done": 3,
+      "of": 12,
+      "says": "3 of 12 done",
+      "left": "9 left",
+      "items": [
+       {
+        "id": "tick:packing:0",
+        "text": "Waterproofs",
+        "on": false
+       },
+       {
+        "id": "tick:packing:1",
+        "text": "Lights",
+        "on": false
+       },
+       {
+        "id": "tick:packing:2",
+        "text": "Gloves",
+        "on": false
+       },
+       {
+        "id": "tick:packing:3",
+        "text": "Charger",
+        "on": false
+       },
+       {
+        "id": "tick:packing:4",
+        "text": "Walking boots",
+        "on": false
+       },
+       {
+        "id": "tick:packing:5",
+        "text": "Books",
+        "on": false
+       },
+       {
+        "id": "tick:packing:6",
+        "text": "Towels",
+        "on": false
+       },
+       {
+        "id": "tick:packing:7",
+        "text": "Bird guide",
+        "on": false
+       },
+       {
+        "id": "tick:packing:8",
+        "text": "Tickets",
+        "on": false
+       }
+      ]
+     },
+     {
+      "id": "house",
+      "title": "House",
+      "href": "/list/house",
+      "done": 4,
+      "of": 5,
+      "says": "4 of 5 done",
+      "left": "1 left",
+      "items": [
+       {
+        "id": "tick:house:0",
+        "text": "Bleed the radiators",
+        "on": false
+       }
+      ]
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "lists",
+     "title": "All your lists",
+     "href": "/library?kind=list"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  },
+  {
+   "id": "trips",
+   "k": "shelfTrips",
+   "label": "Trips",
+   "says": "Trips, 17 days to Whitby",
+   "got": {
+    "value": "17",
+    "unit": "days to Whitby",
+    "text": "8 to 10 January. Shared with Ada",
+    "name": "Whitby",
+    "href": "/trip/whitby",
+    "stops": [
+     {
+      "id": "one",
+      "title": "Leeds to York",
+      "text": "10:12, arrives 10:36",
+      "day": "Friday 8 January",
+      "side": 0,
+      "gap": 48
+     },
+     {
+      "id": "two",
+      "title": "York to Whitby",
+      "text": "10:49, arrives 12:55",
+      "side": 0.5,
+      "gap": 48
+     },
+     {
+      "id": "stay",
+      "title": "Harbour cottage",
+      "text": "15:00, until Sunday 10 January",
+      "side": 1,
+      "gap": 96
+     },
+     {
+      "id": "dinner",
+      "title": "Dinner with Ada",
+      "text": "19:00",
+      "day": "Saturday 9 January",
+      "side": 1,
+      "gap": 80
+     },
+     {
+      "id": "stay-out",
+      "title": "Leave Harbour cottage",
+      "text": "10:00",
+      "day": "Sunday 10 January",
+      "side": 1,
+      "gap": 49
+     },
+     {
+      "id": "home",
+      "title": "Whitby to Leeds",
+      "text": "14:20, arrives 17:02",
+      "side": 1,
+      "gap": 44
+     }
+    ],
+    "end": 0,
+    "pack": {
+     "done": 3,
+     "of": 12,
+     "says": "3 of 12 packed",
+     "href": "/trip/whitby"
+    },
+    "rows": [
+     {
+      "id": "keswick",
+      "title": "Keswick",
+      "text": "13 February",
+      "href": "/trip/keswick"
+     }
+    ]
+   },
+   "doors": [
+    {
+     "id": "trips",
+     "title": "All your trips",
+     "href": "/library?kind=trip"
+    }
+   ],
+   "add": {
+    "id": "add",
+    "label": "Add",
+    "glyph": "plus",
+    "acts": [
+     {
+      "id": "add:trip",
+      "label": "Trip",
+      "glyph": "trip"
+     },
+     {
+      "id": "add:event",
+      "label": "Event",
+      "glyph": "calendar"
+     },
+     {
+      "id": "add:todo",
+      "label": "To-do",
+      "glyph": "check"
+     },
+     {
+      "id": "add:note",
+      "label": "Note",
+      "glyph": "note"
+     },
+     {
+      "id": "add:list",
+      "label": "List",
+      "glyph": "list"
+     },
+     {
+      "id": "add:files",
+      "label": "File or scan",
+      "glyph": "file"
+     },
+     {
+      "id": "add:route",
+      "label": "Route",
+      "glyph": "route"
+     },
+     {
+      "id": "add:folder",
+      "label": "Folder",
+      "glyph": "folder"
+     }
+    ]
+   }
+  }
+ ]
+}

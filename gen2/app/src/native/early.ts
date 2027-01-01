@@ -1,6 +1,6 @@
 // What's pressed on a page the app shows as it kept it, before this one's got to it: it's held, and done in the order it was pressed. Only run.tsx uses it.
 export interface Early { /** Pressed too soon. */ wait: (path: string, id: string, value?: string) => void; /** What's on a page now: done, once everything pressed on it is there to press. */ here: (path: string, has: (id: string) => boolean) => void; /** They've left it, or it's not coming. */ drop: (path?: string) => void }
-/** `after`: how long the first of them waits at most. Then whatever can be done is. `stays`: what's no press but how things stand there, as which of Fitness's pages is open. The app says it once, however slow this one is to get to it, so it's the last
+/** `after`: how long the first of them waits at most. Then whatever can be done is. `stays`: what's no press but how things stand there, as which of Fitness's or Library's pages is open. The app says it once, however slow this one is to get to it, so it's the last
  *  that was said that counts, and it waits for as long as they're there. */
 export function earlyOf(press: (path: string, id: string, value?: string) => void, after = 5000, stays: (id: string) => boolean = () => false): Early {
   interface One { id: string; value: string | undefined } let held: { path: string; all: One[]; till?: ReturnType<typeof setTimeout> } | undefined;

@@ -87,6 +87,19 @@ async function investments(c: Ctx, pricesOf: typeof pricesFor, items: Cash[], th
   return { watching, investments: { value: w.value, currency: w.currency, change: w.change, holdings: w.lines.map(row).sort((a, b) => (b.value ?? -1) - (a.value ?? -1)), priced: times.length ? iso(Math.max(...times)) : written.length ? iso(Math.min(...written.map((l) => l.thing.said))) : null, credit, stale: w.stale || late, rates: w.rates, left: w.left, cost: w.cost } };
 }
 
+/** What was paid on one day, in one currency, of one sort: `least` is the most that went out in one go, and `title` who that was to. */
+interface Bit { day: string; currency: string; sort: string; n: number; got: number; went: number; least: number; title: string }
+/** The month those come to: in whichever currency there are most payments in (or, of two with as many, the first by its letters), and a day and a sort at a time in each. */
+function monthBy(month: string, bits: Bit[]): { main?: { currency: string; n: number; got: number; went: number }; by: NonNullable<Money['month']['by']> } {
+  const all = new Map<string, { currency: string; n: number; got: number; went: number }>(), days = new Map<string, NonNullable<Money['month']['by']>['days'][number]>(), sorts = new Map<string, { name: string; currency: string; out: number }>();
+  for (const b of bits) {
+    const m = all.get(b.currency) ?? { currency: b.currency, n: 0, got: 0, went: 0 }; m.n += b.n; m.got += b.got; m.went += b.went; all.set(b.currency, m);
+    const d = days.get(`${b.day} ${b.currency}`) ?? { on: b.day, currency: b.currency, in: 0, out: 0 }; d.in += b.got; d.out += b.went; if (b.least < 0 && -b.least > (d.most?.amount ?? 0)) d.most = { title: b.title, amount: -b.least }; days.set(`${b.day} ${b.currency}`, d);
+    if (b.sort && b.went) { const s = sorts.get(`${b.sort} ${b.currency}`) ?? { name: b.sort, currency: b.currency, out: 0 }; s.out += b.went; sorts.set(`${b.sort} ${b.currency}`, s); }
+  }
+  return { main: [...all.values()].sort((a, b) => b.n - a.n || (a.currency < b.currency ? -1 : 1))[0], by: { month, days: [...days.values()], sorts: [...sorts.values()].sort((a, b) => b.out - a.out || (a.name < b.name ? -1 : 1)) } };
+}
+
 /** With whatever gives the prices: the one there is, or one a test makes up. */
 export const moneyWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, 'money.get' | 'money.import'> => ({
   ...importViews,
@@ -94,7 +107,8 @@ export const moneyWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
     const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), month = monthOf(today), year = monthOf(addDays(month.from, -335)).from, spaces = JSON.stringify(await visible(db, c.actor));
     const ask = async (where: string, ...v: (string | number)[]) => (await db.prepare(`SELECT * FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND ${where}`).bind(spaces, ...v).all<Row>()).results.map((r) => ({ r, i: toItem(r, c.actor) as Cash }));
     const [bills, paid, sums, rest, plan, months, may, there, here] = await Promise.all([ask("json_extract(data, '$.kind') IN ('bill', 'subscription')"), ask("json_extract(data, '$.kind') IN ('payment', 'income') ORDER BY coalesce(all_day, date(coalesce(starts, created) / 1000, 'unixepoch')) DESC, created DESC, id LIMIT 60"),
-      db.prepare("SELECT json_extract(data, '$.currency') AS currency, count(*) AS n, total(CASE WHEN json_extract(data, '$.amount') > 0 THEN json_extract(data, '$.amount') ELSE 0 END) AS got, total(CASE WHEN json_extract(data, '$.amount') < 0 THEN -json_extract(data, '$.amount') ELSE 0 END) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1 ORDER BY n DESC").bind(spaces, month.from, month.to).all<{ currency: string; n: number; got: number; went: number }>(),
+      // (this month, by day, currency and sort: its own sums are these added up, so that they can't disagree. A name that isn't in a sum is that of the row its one min() is from)
+      db.prepare("SELECT all_day AS day, json_extract(data, '$.currency') AS currency, trim(coalesce(json_extract(data, '$.category'), '')) AS sort, count(*) AS n, total(max(json_extract(data, '$.amount'), 0)) AS got, total(max(-json_extract(data, '$.amount'), 0)) AS went, min(json_extract(data, '$.amount')) AS least, title FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1, 2, 3 ORDER BY 1, 2, 3").bind(spaces, month.from, month.to).all<Bit>(),
       ask("json_extract(data, '$.kind') IN ('holding', 'account', 'watch', 'isa') ORDER BY title, id"), planOf(db, c.actor.account),
       db.prepare("SELECT substr(all_day, 1, 7) AS month, json_extract(data, '$.currency') AS currency, total(max(json_extract(data, '$.amount'), 0)) AS got, total(max(-json_extract(data, '$.amount'), 0)) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1, 2 ORDER BY 1, 2").bind(spaces, year, month.to).all<{ month: string; currency: string; got: number; went: number }>(),
       db.prepare(`SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')${within(c.actor, 'space')}`).bind(c.actor.account).all<{ space: string }>(), markets(c.env, c.actor), partsHere(db, c.actor.account)]);
@@ -102,11 +116,11 @@ export const moneyWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
     const edit = new Set([c.actor.account, ...may.results.map((x) => x.space)]), pay: Money['pay'] = {};
     for (const { r, i } of bills) { const on = i.data.kind === 'bill' && payable(r, i) && edit.has(r.space) ? next(r, i.data) : null; if (on) pay[i.id] = payAction(i, on === '9999' ? today : on, +c.now, shortOf(r), { who: c.actor.account, on: today }); }
     const line = (kind: string) => bills.filter((x) => x.i.data.kind === kind).flatMap(({ r, i }) => { let on = next(r, i.data); if (kind === 'subscription' && on && i.data.repeat && i.data.due && on < today) on = nextDay(i.data.repeat, i.data.due, addDays(today, -1), shortOf(r)); return on ? [{ on, i: on === '9999' ? i : { ...i, data: { ...i.data, due: on } } }] : []; }).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : a.i.title < b.i.title ? -1 : 1).map((x) => x.i);
-    const main = sums.results[0], kept = rest.map((x) => x.i), told = await investments(c, from, kept, there, zone);
+    const { main, by } = monthBy(month.from.slice(0, 7), sums.results), kept = rest.map((x) => x.i), told = await investments(c, from, kept, there, zone);
     return {
       due: line('bill'), subscriptions: line('subscription'), payments: paid.map((x) => x.i),
       accounts: rest.filter((x) => x.i.data.kind === 'account').map(({ i }) => ({ name: i.data.account && i.data.account !== i.title ? `${i.title}, ${i.data.account}` : i.title, balance: i.data.amount, currency: i.data.currency, asOf: asOf(i, zone) })),
-      ...told, month: { in: main?.got ?? 0, out: main?.went ?? 0, currency: main?.currency ?? 'GBP' },
+      ...told, month: { in: main?.got ?? 0, out: main?.went ?? 0, currency: main?.currency ?? 'GBP', by },
       kept, owing: bills.filter((x) => x.i.data.owed?.length).map((x) => x.i), pay, months: months.results.map((m) => ({ month: m.month, currency: m.currency, in: m.got, out: m.went })),
       plan, ...(kept.filter(holds).some(olders(c.actor.account, here)) ? { older: true } : {}), isa: isaOf(kept, c.actor.account, dayAt('Europe/London', +c.now)),
     };

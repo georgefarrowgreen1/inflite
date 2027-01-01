@@ -10,7 +10,10 @@ struct LibraryPage: View {
     return nil
   }
 
-  var body: some View { if let jump { RoomsPage(paper: paper, jump: jump) } else { list } }
+  var body: some View {
+    // (an app at 13 is sent the seven, and one at 10 to 12 the rooms: which it is, is what’s in the paper)
+    if !paper.shelf.isEmpty { ShelfPage(paper) } else if let jump { RoomsPage(paper: paper, jump: jump) } else { list }
+  }
 
   /// One sort of thing, or everything.
   private var list: some View {

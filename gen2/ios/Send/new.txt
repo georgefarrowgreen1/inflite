@@ -51,3 +51,15 @@ fits-norace
 fits-noplan
 fits-new
 fits-half
+shelf
+shelf-quiet
+shelf-first
+shelf-guest
+shelf-hidden
+shelf-sealed
+shelf-done
+shelf-away
+shelf-half
+shelf-plain
+shelf-few
+shelf-kept
