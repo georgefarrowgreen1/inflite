@@ -137,10 +137,12 @@ extension View {
 
 extension View {
   /// What something somebody wrote is on, over the lake. A page with the line is masked at its foot (MindPage), and glass that’s under a mask can’t be trusted to see what’s behind it, so there it’s drawn: the evening, deeper to its foot, with a light edge.
-  func mindBack(_ corner: CGFloat) -> some View { modifier(MindBack(corner: corner)) }
+  /// `over`: laid on other words, which mustn’t show through its own.
+  func mindBack(_ corner: CGFloat, over: Bool = false) -> some View { modifier(MindBack(corner: corner, over: over)) }
 }
 private struct MindBack: ViewModifier {
   let corner: CGFloat
+  let over: Bool
   @Environment(\.mindLooks) private var looks
   @Environment(\.accessibilityReduceTransparency) private var solid
   @Environment(\.colorSchemeContrast) private var contrast
@@ -151,7 +153,7 @@ private struct MindBack: ViewModifier {
       content
         .background {
           shape
-            .fill(LinearGradient(colors: [Glow.hex(0x544868).opacity(0.72), Glow.hex(0x28243a).opacity(0.8)], startPoint: .topLeading, endPoint: UnitPoint(x: 0.7, y: 0.9)))
+            .fill(LinearGradient(colors: [Glow.hex(0x544868).opacity(over ? 0.97 : 0.72), Glow.hex(0x28243a).opacity(over ? 0.98 : 0.8)], startPoint: .topLeading, endPoint: UnitPoint(x: 0.7, y: 0.9)))
             .shadow(color: .black.opacity(0.3), radius: 20, y: 14)
         }
         .overlay { shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.42), Color.white.opacity(0.24)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8) }

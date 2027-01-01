@@ -116,7 +116,7 @@ private struct MindHeldCard: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .topTrailing) { shuts }
     .foregroundStyle(Color.white)
-    .mindBack(26)
+    .mindBack(26, over: true)
     .padding(.horizontal, Room.side)
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { MindHolds.shared.shut() }
