@@ -7,7 +7,7 @@ import { earlierCopy, joined, letGo, openCopy, putBy, tidy, type Copies, type He
 /** Something locked to who they were before, with the keys the new one kept. */
 const openAs = async (x: Parameters<typeof openTo>[0], k: Key) => { const was = await openWas(k.ak, k.sealed), pair = was.box[0]!; return openTo(x, pair.privateKey, { key: (await mineOf(pair)).key, kems: was.kem }); };
 /** What the browser keeps, for whoever's signed in. */
-function store(): Copies & { has(k: string): boolean } { const all = new Map<string, unknown>(); return { get: async <T>(k: string) => all.get(k) as T | undefined, set: async (k, v) => { if (v === undefined) all.delete(k); else all.set(k, v); }, has: (k) => all.has(k) }; }
+function store(): Copies & { has(k: string): boolean } { const all = new Map<string, unknown>(); return { get: async <T>(k: string) => all.get(k) as T | undefined, set: async (k, v) => { if (v === undefined) all.delete(k); else all.set(k, v); }, drop: async (k, only) => { if (only(all.get(k))) all.delete(k); }, has: (k) => all.has(k) }; }
 const copy = async (k: Key): Promise<Here> => { const { key, privateKey } = await oneTimePair(); return { wrap: await wrapTo(k.ak, k.epoch, 'device', `key_${k.epoch}_${key.slice(0, 6)}`, key), privateKey, sealed: k.sealed }; };
 const made = async (epoch: number): Promise<Key> => { const ak = newAccountKey(); return { ak, epoch, sealed: (await newKeys(ak, epoch)).sealed }; };
 
@@ -55,4 +55,8 @@ test('made from a copy from before the second key was put beside it, it’s refu
   const { w, a, p, one, two, relied } = await again(), bare = { ...one, sealed: one.sealed.filter((s) => s.name !== 'kem') }, kem = p.keys.keys.kem, theirs = await wrapTo(newAccountKey(), 1, 'trusted', p.id, p.keys.keys.box, kem); assert.ok(relied);
   const old = (await joined(two, bare)).body, r = await w.t.call(a, 'keys.join', { body: old }); assert.ok(!r.ok && r.error.code === 'cannot'); const over = await renewal(bare, { id: p.passkey, prf: await p.on.prf(p.passkey) }, (await newRecoveryKey()).code, false, 2), q = await w.t.call(a, 'keys.replace', { body: over.body }); assert.ok(!q.ok && q.error.code === 'cannot');
   const { next, body } = await joined(two, one); await w.t.ok(a, 'keys.join', { body }); const was = await openWas(next.ak, next.sealed); await openTo(theirs, was.box[0]!.privateKey, { key: p.keys.keys.box, kems: was.kem });
+});
+test('a new copy that’s put there just as the old one’s being let go of is never what goes', async () => {
+  const c = store(), next = await copy(await made(2)); await c.set('device', await copy(await made(1))); const { drop } = c; c.drop = async (k, only) => { await c.set('device', next); await drop(k, only); };
+  await tidy(c, { epoch: 2, has: {} }); assert.equal((await c.get<Here>('device'))!.wrap.id, next.wrap.id);
 });

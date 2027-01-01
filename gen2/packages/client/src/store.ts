@@ -288,7 +288,8 @@ export function store(d: StoreDeps) {
     items: { make: q.make, change: q.change, remove: q.remove, unremove: q.unremove, undoEntry: q.undoEntry, all }, /** goes up whenever an item here may have changed */ stirred: stirred as ReadonlySignal<number>,
     /** whether this browser is still this person's: another tab may have signed in as someone else, and nothing's sent as them */ same: async () => !!account() && await d.db.get('meta', 'account') === account(),
     /** for keys and the like: this device's own table, wiped with the rest */
-    kept: { get: <T>(k: string) => read<T>('keys', `${account()} ${k}`), set: (k: string, v: unknown) => account() ? q.writing(putOwn(account(), `${account()} ${k}`, v)) : Promise.reject(new CallFailed('signed_out')) },
+    kept: { get: <T>(k: string) => read<T>('keys', `${account()} ${k}`), set: (k: string, v: unknown) => account() ? q.writing(putOwn(account(), `${account()} ${k}`, v)) : Promise.reject(new CallFailed('signed_out')),
+      /** One goes if what's there now is the one that's meant: another tab, or this one, may have just put a new one in its place. */ drop: (k: string, only: (now: unknown) => boolean) => account() ? q.writing(d.db.write([{ in: 'keys', key: `${account()} ${k}`, only }])) : Promise.reject(new CallFailed('signed_out')) },
     /** Whoever this browser is signed in as, whichever tab said so last. */
     whose: () => d.db.get<string>('meta', 'account'), lasting: d.db.lasting,
   };
