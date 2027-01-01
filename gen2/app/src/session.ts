@@ -218,9 +218,9 @@ export async function signIn(/** they're in: their key may still take a moment *
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
 }
-/** `as`: whoever is in here already. They've looked at whose it is, but it could have changed since, and nobody carries on as somebody else. */
-export async function carryOn(as?: string): Promise<Entered & { first: boolean }> {
-  const r = await anew(() => call('signin.gen1', { body: { device: deviceName(), zone: zone() } })); if (as && r.me.account !== as) { await call('signout').catch(() => {}); void refresh(() => true); throw no('Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.', 'account'); }
+/** `as`: whoever is in here already. They've looked at whose it is, but it could have changed since, and nobody carries on as somebody else. `out`: told why, before they're signed out for it, which can take a while and be heard of first. */
+export async function carryOn(as?: string, out?: (why: string) => void): Promise<Entered & { first: boolean }> {
+  const r = await anew(() => call('signin.gen1', { body: { device: deviceName(), zone: zone() } })); if (as && r.me.account !== as) { const why = 'Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.'; out?.(why); await call('signout').catch(() => {}); void refresh(() => true); throw no(why, 'account'); }
   return { ...await entered(r.me, r.sealed, null), first: r.first };
 }
 const remember = (p: Proof) => { last = p; clearTimeout(forgetting); forgetting = setTimeout(forgetProof, 5 * 60e3); };
