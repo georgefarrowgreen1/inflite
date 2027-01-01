@@ -9,6 +9,8 @@ enum ShelfInk {
   static let faint = 0.22, dim = 0.15
   /// A file that’s no picture is a white sheet, whichever the phone is.
   static let sheet = two(0xffffff, 0xe6e7ee)
+  /// One that’s only known by its name as yet, and may be a picture: in the dark it isn’t white, as that would flash as the picture came.
+  static let bare = two(0xffffff, 0x2a2a31)
   static let onSheet = Glow.hex(0x17171d), softOnSheet = Glow.hex(0x6d6d78)
 
   private static func two(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -324,7 +326,7 @@ struct ShelfCover: View {
 
   var body: some View {
     // (its picture’s laid over what it’s given, as it’d be as large as it likes otherwise)
-    ShelfInk.sheet
+    (isBare ? ShelfInk.bare : ShelfInk.sheet)
       .overlay {
         if let pic = item.pic, let image = native.picture(pic) {
           Image(uiImage: image).resizable().scaledToFill()
@@ -338,9 +340,11 @@ struct ShelfCover: View {
       .accessibilityHidden(true)
   }
 
+  private var isBare: Bool { item.sort == .other && item.is == nil && item.pic == nil }
+
   private var words: some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(item.title).font(.system(size: min(name, 22), weight: .bold)).tracking(-0.25).foregroundStyle(ShelfInk.onSheet).lineLimit(4)
+      Text(item.title).font(.system(size: min(name, 22), weight: .bold)).tracking(-0.25).foregroundStyle(isBare ? AnyShapeStyle(Ink.main) : AnyShapeStyle(ShelfInk.onSheet)).lineLimit(4)
       if let its = item.is { Text(its).font(.system(size: min(small, 19))).foregroundStyle(ShelfInk.softOnSheet).lineLimit(2) }
     }
     .multilineTextAlignment(.leading)

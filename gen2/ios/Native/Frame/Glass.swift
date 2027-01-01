@@ -99,7 +99,7 @@ private struct LensBack: ViewModifier {
   private func plain(_ content: Content) -> some View {
     let isDark = scheme == .dark
     return content
-      .background(Color.white.opacity(isDark ? 0.1 : 0.34), in: shape)
+      .background(LinearGradient(colors: isDark ? [.white.opacity(0.1), .white.opacity(0.1)] : [.white.opacity(0.58), .white.opacity(0.36), .white.opacity(0.5)], startPoint: .top, endPoint: .bottom), in: shape)
       .overlay { shape.strokeBorder(glassEdge, lineWidth: 1.2) }
       // (white on white has no edge without one)
       .overlay { shape.stroke(isDark ? Color.black.opacity(0.4) : Color(red: 0.2, green: 0.2, blue: 0.31).opacity(0.17), lineWidth: 0.6) }
@@ -110,10 +110,12 @@ private struct LensGlass: ViewModifier {
   let shape: RoundedRectangle
   let isReal: Bool
   let held: Bool
+  @Environment(\.colorScheme) private var scheme
 
   func body(content: Content) -> some View {
     if #available(iOS 26, *) {
-      let glass: Glass = isReal ? Glass.clear.interactive(held) : Glass.identity
+      // (in light even Apple’s clear glass is all but white, and hides the shade it’s laid on. So there it’s the fill and the edge alone, which show what’s under them)
+      let glass: Glass = isReal && scheme == .dark ? Glass.clear.interactive(held) : Glass.identity
       content
         .glassEffect(glass, in: shape)
         // (they change places at once)
