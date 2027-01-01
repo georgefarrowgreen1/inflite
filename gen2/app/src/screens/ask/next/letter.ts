@@ -18,6 +18,9 @@ export const LETTER = { large: { text: 8800, most: 320 }, small: { text: 4200, m
 /** What's said with the pieces, so that nobody's told that a letter doesn't say something when it wasn't all read to whoever's answering. */
 export const ONLY_PIECES = 'These are pieces of it, and not all of it. If the answer isn’t in them, say you can’t see it there, and never that it doesn’t say.';
 
+/** How many of its sentences are handed on at the most, where the model gave nothing to go by. */
+const EVERY = 24;
+
 /* ---- word for word ---- */
 interface At { w: string; from: number; to: number }
 /** Its words, and where each is: with no capitals, accents or points, as those are all that somebody copying it out may get wrong. */
@@ -72,7 +75,7 @@ let before: Promise<unknown> = Promise.resolve();
 export async function readLetter(o: { text: string; name: string; asked: string; /** the same and whatever was being looked for, which only InFlite's own rules go by */ want?: string; asks: Asks | undefined; size: 'large' | 'small' }): Promise<LetterRead> {
   const { text, asks, size } = o, asked = o.asked.replace(/\s+/g, ' ').trim(); if (!text.trim()) return { pieces: [], by: 'code' };
   if (asks) { const mine = before.then(() => asks({ instructions: LETTERS, text: `WHAT THEY WANT TO KNOW\n${asked.slice(0, LETTER.asked) || 'What it is, and what it says'}\n\n${named(o.name).toUpperCase()} WROTE\n“${cutTo(text, LETTER[size].text).replace(/[“”"]/g, '’')}”`, shape: quotesShape(size), most: LETTER[size].most })).catch(() => null); before = mine; const pieces = heldTo(await mine, text, size); if (pieces.length) return { pieces, by: 'model' }; }
-  const near = byCode(text, o.want ?? asked, asked, QUOTES[size]), some = near.length ? near : sentences(joined(text)).slice(0, QUOTES[size]).map((x) => told(x).slice(0, LETTER.each)).filter(Boolean); return { pieces: wholeOf(joined(text), some.map((words) => ({ is: 'says', words }))), by: 'code' };
+  /* (what has to do with it comes first, and then the rest of it in its order, as far as there's room where it's handed on: what answers them may have no word of theirs in it, and it was all given before letters were read alone) */ const near = byCode(text, o.want ?? asked, asked, QUOTES[size]), rest = sentences(joined(text)).map((x) => told(x).slice(0, LETTER.each)).filter((x) => x && !near.includes(x)), some = [...near, ...rest].slice(0, EVERY); return { pieces: wholeOf(joined(text), some.map((words) => ({ is: 'says', words }))), by: 'code' };
 }
 
 /* ---- handed on ---- */

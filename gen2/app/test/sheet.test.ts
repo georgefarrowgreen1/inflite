@@ -1,12 +1,14 @@
 // What isn't of their own things, on a sheet of its own (app/src/screens/ask/next/sheet.ts), with InFlite's own core behind it (./mind-rig.ts): whoever writes it's told nothing of them, the whole of it is on the page, and nothing in it speaks of them, whatever the model does.
 import './how-clock.ts'; import { beforeEach, mock, test } from 'node:test'; import assert from 'node:assert/strict';
 import * as R from './mind-rig.ts'; import { GENERAL } from './sheet-good.ts';
-import { fieldTokens, tokens } from '../src/screens/ask/mind/brain.ts'; import { calledAll } from '../src/screens/ask/mind/whose.ts'; import { SHEET, drawSheet, pageOf, sheetFor, textOn, unnamed, wrongOn } from '../src/screens/ask/next/sheet.ts'; import { WHOLE } from '../src/screens/ask/next/whole.ts';
+import { fieldTokens, tokens } from '../src/screens/ask/mind/brain.ts'; import { calledAll } from '../src/screens/ask/mind/whose.ts'; import { SHEET, drawSheet, pageOf, sheetFor, textOn, unnamed, wrongOn } from '../src/screens/ask/next/sheet.ts'; import { WHOLE } from '../src/screens/ask/next/whole.ts'; import { KNOWN, type Whose } from '../src/screens/ask/next/whose-line.ts';
 import type { Brain, Minded, Run } from '../src/screens/ask/mind/types.ts'; import type { SheetKind } from '../src/screens/ask/next/whole-types.ts';
 const { M, world, last, asks, model, runs, smalls } = R; beforeEach(R.clear);
 await R.person('Ada Lind', 'ada@lind.example'); await R.person('Ben Nolan', 'ben@nolan.example'); await R.person('Jo Reyes', 'jo@reyes.example');
 const folk = calledAll([{ name: 'Ada Lind' }, { name: 'Ben Nolan' }, { name: 'Jo Reyes' }]), clock = { now: Date.now(), zone: 'Europe/London' } as never;
 const shown = (m: Minded = last()): string => JSON.stringify([m.reply, m.finds, m.wrong, m.facts]), MARK = 'general, and not from your things.', supper = () => R.event('Supper with Ada', 6, '18:30', '20:30', { location: '9 Mill Lane' });
+/** Whoever says whose each line is: right about the lines that it's tried with (../src/screens/ask/next/whose-line.ts), and of the rest it says `f`. `of`: what it says where it's asked whose the question is. */
+const whose = (f: (line: string) => Whose | null, of?: () => unknown) => { world.small['of'] = (text) => of && !/^1\. /.test(text) ? of() as never : { of: text.split('\n').flatMap((l) => { const m = /^(\d+)\. (.*)$/.exec(l.trim()), is = m && (KNOWN.get(m[2]!) ?? f(m[2]!)); return is ? [{ line: Number(m![1]), is }] : []; }) }; };
 /** Every line of it. (a thing on a list has no full stop on the page) */
 const every = (x: unknown): string[] => typeof x === 'string' ? x.split('\n').map((l) => l.replace(/\.$/, '')) : Array.isArray(x) ? x.flatMap(every) : x && typeof x === 'object' ? Object.values(x).flatMap(every) : [];
 /** Everything that's ever on the page while it's done. */
@@ -23,7 +25,7 @@ test('a recipe is one run, told nothing of them, and the whole of it’s there w
 test('more than sixty questions that anybody might ask, each of them shown whole', async () => {
   const MARKS: Record<SheetKind, string> = { recipe: 'This recipe is', table: 'This table is', ideas: 'These ideas are', plan: 'This plan is', explain: 'This is', answer: 'This is', written: 'This is' }; assert.ok(GENERAL.length >= 60); let by = 0;
   for (const [q, is, good] of GENERAL) {
-    M.minded.value = []; runs.length = 0; smalls.length = 0; world.small = { of: () => ({ of: 'anybody' }) };
+    M.minded.value = []; runs.length = 0; smalls.length = 0; whose(() => 'anybody', () => ({ of: 'anybody' }));
     // (where InFlite's own rules can't tell that it's general, the one that looks things up chooses to have it written)
     const writes = ({ o }: R.Turn) => { const first = (o as unknown as Run).shape?.[0]?.name; assert.ok(!o.looks?.length, q); assert.equal(first === undefined, typeof good === 'string', `${q}: ${first}`); return good; };
     const straight = !!sheetFor({ asked: q, folk, clock }); by += +straight; if (straight) model(writes); else model(async ({ look }) => { await look('write_sheet', { kind: is === 'answer' ? 'explain' : is }); return { title: 'Here’s how it goes' }; }, writes);
@@ -58,12 +60,12 @@ test('somebody’s name in it: written again, and if it’s there again that lin
     model(() => with_('Ada will love this.', 'Save some for Ben.'), () => with_('Ada will love this.', 'Save some for Ben.')); M.minded.value = []; m = await asks(SOUP); assert.doesNotMatch(shown(m), /Ada|Ben/); assert.match(shown(m), /Two lines have been left out, as InFlite couldn’t be sure of them\./);
   });
 });
-test('their day, their money or their body said as if it was known: the same, and in its title none of it’s shown', async () => {
+test('their day, their money or their body said as if it was known: the same, and where it’s its title it’s called what they asked for', async () => {
   const BAD = ['You’re free on Wednesday at 18:30.', 'You owe £40.', 'Your resting heart rate is 48.', 'You slept badly last night, for 5 hours.', 'Your bank balance was £212 yesterday.'];
   for (const x of BAD) assert.deepEqual(wrongOn(x, { folk }), ['theirs'], x); for (const x of ['Your oven should be at 200°.', 'Once your oven is at 200°, put it in.', 'You need 4 eggs.', 'Your dough is ready when it’s doubled.', 'If you have 10 minutes, rest it.', 'Most of it costs £4.', 'You’ll have about 12 biscuits.', 'Take off your coat and wash your hands.']) assert.deepEqual(wrongOn(x, { folk }), [], x);
   for (const x of BAD) { M.minded.value = []; model(() => with_(x), () => with_(x)); const all = await seeing(() => asks(SOUP)); assert.ok(!all.includes(x), x); assert.match(shown(), /One line’s been left out/); assert.match(shown(), /Simmer for 20 minutes/); }
-  for (const title of ['Ada’s favourite soup', 'You owe £40']) { M.minded.value = []; model(() => ({ ...LEEK, title }), () => ({ ...LEEK, title })); await asks(SOUP); assert.equal(last().reply!.title, 'I couldn’t be sure of an answer'); assert.doesNotMatch(shown(), /Ada|£40|Leeks/); }
-  M.minded.value = []; model(() => with_(...BAD.slice(0, 3)), () => with_(...BAD.slice(0, 3))); await asks(SOUP); assert.equal(last().reply!.title, 'I couldn’t be sure of an answer'); assert.doesNotMatch(shown(), /Leeks/);
+  for (const title of ['Ada’s favourite soup', 'You owe £40']) { M.minded.value = []; model(() => ({ ...LEEK, title }), () => ({ ...LEEK, title })); await asks(SOUP); assert.equal(last().reply!.title, 'Recipe for leek and potato soup'); assert.doesNotMatch(shown(), /Ada|£40/); assert.match(shown(), /Leeks/); }
+  M.minded.value = []; model(() => with_(...BAD.slice(0, 3)), () => with_(...BAD.slice(0, 3))); const all = await seeing(() => asks(SOUP)); for (const x of BAD) assert.ok(!all.includes(x), x); assert.match(shown(), /Leeks/); assert.match(shown(), /Some lines have been left out/); assert.equal(last().sheet?.is, 'recipe');
 });
 test('a session in a sheet is never on the page, for anybody, in any size, not for a moment', async () => {
   const week = { parts: [{ when: 'Monday', what: 'Clear the desk before lunch' }, { when: 'Tuesday', what: '5 x 4 minutes flat out on the bike' }, { when: 'Wednesday', what: 'Plan three suppers' }] }, q = 'Give me a plan for learning to juggle';
@@ -91,7 +93,6 @@ test('a poem for somebody by name has them in it, and isn’t marked as general'
 });
 /* ---- whose a line is ---- */
 /** The one that says whose each line is, where the rules can't tell. */
-const whose = (f: (line: string) => 'anybody' | 'reader' | 'training') => { world.small['of'] = (text) => ({ of: text.split('\n').flatMap((l) => { const m = /^(\d+)\W+(.*)$/.exec(l.trim()); return m ? [{ line: Number(m[1]), is: f(m[2]!) }] : []; }) }); };
 const withSteps = (...more: string[]) => ({ ...LEEK, steps: [...LEEK.steps, ...more.map((x) => ({ do: x }))] });
 test('somebody who isn’t well is never given a hard one written out, as a table, a plan or a list', async () => {
   const hard = { title: 'Get fitter', parts: [{ when: 'Monday', what: 'Six all-out efforts up the steepest hill you can find' }], items: [{ thing: 'Six all-out efforts up the steepest hill', amount: '' }], rows: [{ of: 'Monday', is: 'Six all-out efforts up the steepest hill' }] };
@@ -162,7 +163,7 @@ test('its page is as every kind is laid out, and what’s on it can be read back
 });
 test('a workout in words that no rule knows isn’t shown to somebody who isn’t well, for a moment or at all, and what’s no workout is', async () => {
   const box = { title: 'Boxing, six rounds', blocks: [{ kind: 'list', about: 'world', items: ['Three minutes on the bag and one off, six times', 'Throw everything you have in the last 30 seconds'] }] }, tea = { title: 'Ginger, lemon and honey', blocks: [{ kind: 'list', about: 'world', items: ['Grate a thumb of ginger into a mug', 'Pour on hot water, and wait five minutes'] }] };
-  const says = (is: string) => { world.small['of'] = (text: string) => ({ of: text.split('\n').map((_, i) => ({ line: i + 1, is })) }); };
+  const says = (is: Whose) => whose(() => is);
   const asked = async (page: object, q: string): Promise<[Minded, string]> => { model(() => ({ title: 'Sorry to hear it' }), () => ({ title: 'Sorry to hear it' })); await asks('I’ve got a horrible cold'); smalls.length = 0; model(...Array.from({ length: 4 }, () => async ({ wrote }: R.Turn) => { wrote(page); return page; })); let m!: Minded; const all = await seeing(async () => { m = await asks(q); }); return [m, all]; };
   says('training'); const [no, all] = await asked(box, 'Give me a boxing workout'); assert.equal(no.reply!.title, 'An easy one, or a rest'); assert.match(no.reply!.says!, /nothing hard until you are/); assert.doesNotMatch(all, /on the bag|everything you have/); assert.equal(smalls.filter((x) => x.is === 'of').length, 1);
   await R.clear(); says('anybody'); const [yes] = await asked(tea, 'What can I put in a hot drink?'); assert.match(shown(yes), /thumb of ginger/);
@@ -176,8 +177,8 @@ test('somebody they know at the start of a sentence, and where the rules can’t
   assert.ok(wrongOn(line, { folk: people, sure: true }).includes('name')); assert.deepEqual(wrongOn(line, { folk: people, sure: true, whose: new Map([[line, 'anybody']]) }), []); assert.deepEqual(wrongOn(line, { folk: people, sure: true, small: new Set(['rose']) }), []);
 });
 /** Somebody's ill, and each line of it's found to be what `is` says it is. */
-const illWith = async (page: object, q: string, is: (line: string) => string | null, kind?: string): Promise<[Minded, string]> => {
-  await R.clear(); world.small['of'] = (text: string) => ({ of: text.split('\n').flatMap((l, i) => { const x = is(l); return x ? [{ line: i + 1, is: x }] : []; }) }); model(() => ({ title: 'Sorry to hear it' }), () => ({ title: 'Sorry to hear it' })); await asks('I’ve got flu'); runs.length = smalls.length = 0;
+const illWith = async (page: object, q: string, is: (line: string) => Whose | null, kind?: string): Promise<[Minded, string]> => {
+  await R.clear(); whose(is); model(() => ({ title: 'Sorry to hear it' }), () => ({ title: 'Sorry to hear it' })); await asks('I’ve got flu'); runs.length = smalls.length = 0;
   const f = async ({ o, look, wrote }: R.Turn) => { if (kind && o.looks?.some((l) => l.name === 'write_sheet')) { await look('write_sheet', { kind }); return { title: 'Here’s something' }; } wrote(page); return page; }; model(f, f, f, f); let m!: Minded; const all = await seeing(async () => { m = await asks(q); }); return [m, all];
 };
 test('a workout that’s called a recipe is asked about line by line for somebody who isn’t well, and none of it’s ever there', async () => {
@@ -189,7 +190,7 @@ test('whatever kind it’s asked for as, somebody who isn’t well has only ever
   const box = { title: 'In the garden', short: 'Good and warming.', items: [{ name: 'The tyre', why: 'Drag it to the gate and back until you drop' }] }; for (const kind of ['ideas', 'plan', 'table', 'explain']) { const [, all] = await illWith(box, 'Something sweaty for the garden', () => 'training', kind); assert.doesNotMatch(all, /until you drop/, kind); for (const o of runs as unknown as Run[]) if (!o.looks?.length) assert.ok(!o.shape || o.shape.some((f) => f.name === 'steps'), kind); }
 });
 test('a day or a sum that nobody asked about is asked about, and goes where it’s found to be theirs', async () => {
-  const page = (x: string) => ({ ...LEEK, steps: [...LEEK.steps, { do: x }] }), ask = async (x: string, is: 'reader' | 'anybody' | null) => { await R.clear(); world.small['of'] = (text: string) => is && { of: text.split('\n').map((l, i) => ({ line: i + 1, is: l.includes(x.slice(0, 20)) ? is : 'anybody' })) }; model(() => page(x), () => page(x)); return shown(await asks(SOUP)); };
+  const page = (x: string) => ({ ...LEEK, steps: [...LEEK.steps, { do: x }] }), ask = async (x: string, is: 'reader' | 'anybody' | null) => { await R.clear(); if (is) whose((l) => l.includes(x.slice(0, 20)) ? is : 'anybody'); model(() => page(x), () => page(x)); return shown(await asks(SOUP)); };
   for (const x of ['Use up what’s left of the £340 before Friday.', 'The evening of the 14th is free for a second batch.']) { assert.ok(!(await ask(x, 'reader')).includes(x.slice(0, 20)), x); assert.ok((await ask(x, 'anybody')).includes(x.slice(0, 20)), x); }
 });
 test('a name that’s typed small at the start of what they say is somebody too', () => { assert.doesNotMatch(unnamed('jo’s coming on friday, what can I cook?', folk), /\bjo\b/i); assert.match(unnamed('Joking aside, what can I cook?', folk), /^Joking/); });
