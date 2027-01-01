@@ -166,11 +166,42 @@ import XCTest
         let find = app.buttons["Find"].firstMatch, add = app.buttons["Add"].firstMatch
         rests(find)
         for name in Self.names where !bar(name).isHittable { under.append("\(name) in the bar, on \(page) at \(n): \(bar(name).frame)") }
-        for (its, name) in [(find, "Find"), (add, "Add")] where !its.isHittable { under.append("\(name), on \(page) at \(n): \(its.exists ? its.frame : CGRect.null)") }
+        // (once they’ve moved into the menu’s room Find is pressed, in the next one. VoiceOver keeps the menu whole, so it never finds them there)
+        for (its, name) in [(find, "Find"), (add, "Add")] where !its.isHittable && !(name == "Find" && its.exists && its.frame.height > 54) { under.append("\(name), on \(page) at \(n): \(its.exists ? its.frame : CGRect.null)") }
         app.swipeUp(velocity: 260)
       }
     }
     XCTAssertEqual(under, [], "something else is found where these are")
+  }
+
+  /// A finger on Find has Search, wherever that is by then and whatever’s under it.
+  func testFindIsPressedWhereverItIs() {
+    for page in Self.names {
+      opens(["-IFOpen", page.lowercased()])
+      isOpen(page)
+      app.swipeUp(velocity: 260)
+      let find = app.buttons["Find"].firstMatch
+      rests(find)
+      find.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      XCTAssertTrue(says("go /search"), "\(page), at \(find.frame): \(told)")
+    }
+  }
+
+  /// A swipe anywhere that nothing else is slid goes to the one beside it, there and back.
+  func testEachIsOpenedByASwipe() {
+    opens()
+    func swipes(_ way: CGFloat) {
+      let at = { (x: CGFloat) in self.app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.76)) }
+      at(0.5 - way * 0.35).press(forDuration: 0.05, thenDragTo: at(0.5 + way * 0.35))
+    }
+    for name in Self.names.dropFirst() {
+      swipes(-1)
+      isOpen(name)
+    }
+    for name in Self.names.dropLast().reversed() {
+      swipes(1)
+      isOpen(name)
+    }
   }
 
   func testNoOtherPageHasThem() {
