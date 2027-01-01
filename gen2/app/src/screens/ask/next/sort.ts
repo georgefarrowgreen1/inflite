@@ -16,10 +16,12 @@ import type { Fact } from './facts.ts';
 import { idOf } from './finding.ts';
 import type { Asks } from './whole-types.ts';
 
-export type Want = 'day' | 'free' | 'next' | 'one' | 'with' | 'until' | 'leave' | 'todo' | 'age' | 'between' | 'fits';
+export type Want = 'day' | 'free' | 'next' | 'one' | 'with' | 'until' | 'leave' | 'todo' | 'age' | 'between' | 'fits' | /* (what was found, whatever was asked of it: ./way-in.ts) */ 'thing' | 'both' | 'either' | 'who';
+/** What of it's asked for, where that's known: what the page leads with. All that's known is on it whichever it is. */
+export type Way = 'when' | 'where' | 'long' | 'who' | 'until' | 'leave' | 'then' | 'two' | 'seen' | 'age' | 'day' | 'free' | 'todo' | 'fits' | 'next' | 'all';
 export interface DayAsk {
   want: Want; field?: 'when' | 'where' | 'long' | 'who' | 'last'; /** a thing by its name */ q?: string; /** people, as they're called in People */ names: string[]; /** the things it's about, by their ids in the diary or their own: what's said next of “it” is of these */ on?: string[];
-  from: string; to: string; /** what a stretch was called: "this week" */ span?: string; part?: 'morning' | 'afternoon' | 'evening'; /** at an hour, and until another */ time?: string; till?: string; minutes?: number; sport?: Sport; /** asked the other way round: "am I busy" */ busy?: true; /** what they asked for so many of: "weeks" */ unit?: string; /** whenever it's for */ any?: true; /** false: the model's still to say which it is */ sure: boolean;
+  from: string; to: string; /** what a stretch was called: "this week" */ span?: string; part?: 'morning' | 'afternoon' | 'evening'; /** at an hour, and until another */ time?: string; till?: string; minutes?: number; sport?: Sport; /** asked the other way round: "am I busy" */ busy?: true; /** what they asked for so many of: "weeks" */ unit?: string; /** whenever it's for */ any?: true; way?: Way; /** all that was asked of it, where that's more than one thing, so that what isn't known is said */ parts?: Way[]; /** with what's free of it too, as nobody's sure which was asked */ open?: true; /** something new would go in it: how they are, and what they've said no to, have their say */ room?: true; /** it's of what's been: the last there was, or whichever's nearest to now */ been?: 'last' | 'near'; /** what they've named that nothing here is called: that's said before anything else is */ lacks?: string; /** and it may be only how they've typed it, so what's nearest is still what's large */ slip?: true; /** false: the model's still to say which it is */ sure: boolean;
 }
 /** The longest that a question's taken to be one of these, in letters, and the most days it may be about. */
 const LONG = 300, DAYS = 31, PARTLY = { money: 1, trips: 1, picture: 1, memory: 1 } as Record<string, 1 | undefined>;
@@ -65,7 +67,7 @@ function leftIn(text: string, known: ReadonlySet<string>, dated_: readonly strin
 }
 
 /* ---- the question ---- */
-type Asked = { asked: string; on?: string; r: Records; known?: readonly string[]; before: readonly Turned[]; change?: Change; seen?: Ctx['seen'] };
+export type Asked = { asked: string; on?: string; r: Records; known?: readonly string[]; before: readonly Turned[]; change?: Change; seen?: Ctx['seen'] };
 /** Null: it isn't one of these, and goes on as it would have. With `sure` false, `whichOf` is still to say what it wants. */
 export async function dayAsk(q: Asked): Promise<DayAsk | null> {
   const { asked, r, before } = q, c = r.clock, known = q.known ?? [], last = before.at(-1), was = last && !last.old ? last.built?.ask : undefined; if (q.seen || q.change || !asked.trim() || asked.length > LONG) return null; const more = was && await goneOn(asked, was, r, known); if (more) return more;

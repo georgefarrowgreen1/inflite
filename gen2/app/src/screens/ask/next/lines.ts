@@ -5,11 +5,11 @@ import type { Fact } from './facts.ts';
 /** Words, and facts by their ids. */
 export type Said = (string | { f: string })[];
 /** `id`: its maker, and which of its ways it's put. `rank`: InFlite's own order, 0 to 1. `side`: it says yes, or no. */
-export interface Line { id: string; text: Said; of: string[]; role: 'title' | 'under' | 'why'; rank: number; side?: 'yes' | 'no' }
+export interface Line { id: string; text: Said; of: string[]; role: 'title' | 'under' | 'why' | 'more'; rank: number; side?: 'yes' | 'no' }
 /** `ways`: the same thing said differently, the plainest first. One that hasn't all its facts is null. */
 export interface Maker<In> { id: string; role: Line['role']; rank: number; side?: Line['side']; holds(x: In): boolean; ways: ((x: In) => Said | null)[] }
 /** As many letters as a title has room for, and any other line. */
-export const LONGEST = { title: 64, under: 120, why: 160 } as const;
+export const LONGEST = { title: 64, under: 120, why: 160, more: 120 } as const;
 
 /** The line in pieces as it's shown, each with the fact it is where it's one: for whoever makes a figure of it something to press. */
 export function pieces(text: Said, all: readonly Fact[]): { text: string; f?: string }[] { const by = new Map(all.map((f) => [f.id, f])), out = text.map((x) => typeof x === 'string' ? { text: x } : { text: by.get(x.f)?.put ?? '', f: x.f }).filter((x) => x.text); return out.map((x, i) => i ? x : { ...x, text: cap(x.text) }); }

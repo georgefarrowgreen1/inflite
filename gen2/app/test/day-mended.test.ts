@@ -40,8 +40,8 @@ test('away for days, nobody’s told yes: nor that a day of it is free, and a pa
   ]);
 });
 test('a birthday isn’t seeing somebody, nor a day that’s taken, and nor is a to-do with their name in it', async () => all([
-  ['Am I free on 3 February at 15:00?', { things: [jo] }, 'Yes, you’re free at 15:00'], ['Am I free on 3 February?', { things: [jo] }, '3 February’s yours'], ['When am I seeing Jo?', { things: [jo] }, null], ['How long until my birthday?', { things: [jo] }, null], ['When’s Jo’s birthday?', { things: [jo] }, '3 February / 22 days to go, turning 38.'],
-  ['When am I seeing Ben?', { things: [ben, todo('Ring Ben', '2027-01-11'), event('Lunch with Ben', '2027-01-18', '12:30', '13:30')] }, 'Monday, for Lunch with Ben / From 12:30 to 13:30.'], ['When am I seeing Ben?', { things: [ben, todo('Ring Ben', '2027-01-11')] }, null],
+  ['Am I free on 3 February at 15:00?', { things: [jo] }, 'Yes, you’re free at 15:00'], ['Am I free on 3 February?', { things: [jo] }, '3 February’s yours'], ['When am I seeing Jo?', { things: [jo] }, 'Nothing with Jo in the next two months'], ['How long until my birthday?', { things: [jo] }, null], ['When’s Jo’s birthday?', { things: [jo] }, '3 February / 22 days to go, turning 38.'],
+  ['When am I seeing Ben?', { things: [ben, todo('Ring Ben', '2027-01-11'), event('Lunch with Ben', '2027-01-18', '12:30', '13:30')] }, 'Monday, for Lunch with Ben / From 12:30 to 13:30.'], ['When am I seeing Ben?', { things: [ben, todo('Ring Ben', '2027-01-11')] }, 'Nothing with Ben in the next two months'],
 ]));
 test('free is by what’s there: early, late, and after the part that was asked about', async () => all([
   ['Am I free on Thursday?', { things: [event('Dentist', H, '06:00', '06:45')] }, 'Free from 7:00'], ['Am I free on Thursday?', { before: '09:00', things: [event('Dentist', H, '08:00', '09:00')] }, 'Free from 9:00'], ['Am I free on Thursday?', { things: [event('Radio', H, '21:45', '22:30')] }, 'Free until 21:45 / Radio is at 21:45.'],
@@ -54,7 +54,7 @@ test('a new one isn’t the one that’s planned, and is as long as they said', 
 test('a model that picks the wrong one is never what makes a figure, or a yes', async () => {
   const known = ['The dog needs walking for 5 minutes before bed', 'My nan lives 90 minutes away'], wrong = { after: { after: 'k1', way: 'k2' } }, fits = { want: { want: 'fits' } }, both = [ride(), event('Dentist', S, '14:00', '14:30')]; await all([
     ['When must I leave for the dentist?', { things: [dentist()], known }, 'Dentist’s at 10:00 / InFlite doesn’t know how long it takes to get there.', wrong], [LONG, { things: [ride(), ada], mail: mail([GETS, '2027-01-11']), known }, 'Yes, if you’re out by 7:30 / Ada’s email says 11:32. GOLD', { ...YES, ...wrong }],
-    ['Is the dentist before my long ride?', { things: both }, null, fits], ['Can I skip my long ride on Saturday?', { things: both }, null, fits], ['Should I do my long ride on Saturday?', { things: both }, null, fits],
+    ['Is the dentist before my long ride?', { things: both }, '90 minutes between them / Long ride is at 9:30, and Dentist at 14:00.', fits], ['Can I skip my long ride on Saturday?', { things: both }, null, fits], ['Should I do my long ride on Saturday?', { things: both }, null, fits],
   ]);
 });
 test('nobody’s told when to leave by a time that nobody knows, and both reminders are there', async () => {
@@ -64,7 +64,7 @@ test('what’s been is said as what was there, and never as still to come', asyn
   ['What did I do yesterday?', { things: [event('Walk', '2027-01-11', '10:00', '11:00')] }, 'Just Walk, at 10:00'], ['What did I do on Sunday?', { things: [event('Walk', '2027-01-10', '07:00', '08:00'), event('Lunch', '2027-01-10', '12:00', '13:00')] }, 'Two things on 10 January'], ['What did I do today?', { now: '16:00', things: [event('Walk', T, '10:00', '11:00'), event('Choir', T, '19:00', '20:00')] }, 'Walk, and that’s it'],
 ]));
 test('there being more than one is said, a question with two parts isn’t half answered, and weeks are weeks', async () => {
-  const two = [event('School run', F, '08:15', '08:45'), event('School run', F, '15:00', '15:30')]; await all([['When’s the school run?', { things: two }, 'Friday, 8:15 to 8:45 / That’s the soonest. There are others.'], ['When’s the dentist and where is it?', { things: [dentist()] }, null], ['How many weeks until the Whitby trip?', { things: [whole('Whitby trip', '2027-01-29', '2027-01-31')] }, '2 weeks and 3 days to go / Friday 29 January.']]);
+  const two = [event('School run', F, '08:15', '08:45'), event('School run', F, '15:00', '15:30')]; await all([['When’s the school run?', { things: two }, 'Friday, 8:15 to 8:45 / That’s the soonest. There are others.'], ['When’s the dentist and where is it?', { things: [dentist()] }, 'Dentist is on Thursday, 10:00 to 10:30 / At 9 Mill Lane, Whitby.'], ['How many weeks until the Whitby trip?', { things: [whole('Whitby trip', '2027-01-29', '2027-01-31')] }, '2 weeks and 3 days to go / Friday 29 January.']]);
   const t = await facts('When’s the school run?', { things: two }); assert.equal(t!.reply!.blocks.flatMap((b) => b.b === 'finds' ? b.items : []).length, 2);
 });
 

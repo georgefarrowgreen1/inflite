@@ -117,7 +117,7 @@ async function byRules(id: string, asked: string, before: Turn[], as?: Intent, h
     case 'find': {
       const all = await find(i.q, r); if (!i.question) return nearest(all, false); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();
       if (canWrite() && a.used.length) { stopping = new AbortController(); patch(id, { busy: 'reading' }); const said = await grounded(asked, a.used, stopping.signal).catch((e: unknown) => { if (r.offline) return ''; throw e; }); if (stopping.signal.aborted) return answered({ ...a, say: 'Stopped. This is what was found.' }); if (said !== null) return said ? { answer: { say: said, used: a.used }, foot: apple.peek() ? footOf(r) : 'Put into words on this device, from what’s below. Check anything that matters.', model: true } : answered({ ...a, say: 'What’s here doesn’t answer that, and Ask won’t guess. This is the nearest.' }); }
-      if (!a.used.length) return nearest({ say: 'Nothing here answers that. Ask only knows what’s in your InFlite.', used: [] });
+      if (!a.used.length) return nearest({ say: 'Nothing here answers that. Ask only knows what’s in your InFlite.', used: [], lost: true });
       return answered({ ...a, say: `Ask can’t answer that from your records, but ${a.used.length === 1 ? 'this looks' : 'these look'} close.`, ...(e?.state === 'off' && !canWrite() ? { next: { label: 'What a model would add', href: '/ask/device' } } : {}) });
     }
   }

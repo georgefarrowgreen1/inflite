@@ -329,11 +329,13 @@ export function cutShort(r: Reply, change?: Change): Reply {
   const { says, begun: _, ...rest } = r, on = r.blocks.filter((b) => !change?.blocks.includes(b)), last = on.at(-1), said = says && (last ? says : wholeOf(says)), blocks = r.blocks.flatMap((b) => { if (b !== last || b.b !== 'words' && b.b !== 'wrote') return [b]; const text = b.b === 'words' && b.large ? b.text : wholeOf(b.text); return text ? [{ ...b, text }] : []; });
   return { ...rest, ...(said ? { says: said } : {}), blocks: [...blocks, { id: 'stopped', b: 'words', text: 'Stopped.', quiet: true }], ...(change ? { keep: r.keep ?? change.keep } : {}) };
 }
+/** What's large where Ask's own rules had no answer. */
+export const COULDNT = 'I couldn’t answer that';
 /** What Ask's own rules came to (../talk.ts), as an answer on this page: these are set words, for when there's no model or it's failed. */
 export function replyOfTurn(t: Turn): { reply: Reply; change?: Change } {
   const a = t.answer, o = t.offer, all = sentences(a?.say ?? ''), short = all[0] && all[0].length <= 60 ? all[0].replace(/\.$/, '') : '', rest = short ? all.slice(1).join(' ') : a?.say ?? '', change: Change | undefined = o && o.state === 'open' ? { steps: o.steps, blocks: stepRows(o.steps), keep: o.steps.some((s) => s.draft) && o.steps.length === 1 ? 'Keep the draft' : 'Keep it', ...(o.on ? { day: o.on } : {}), notes: o.notes } : undefined;
   const says = [rest, a?.detail, t.foot].filter(Boolean).join(' '), at = change && notesBlock(change), notes: Block[] = at ? [at] : [], next = [...(a?.choices ?? []).map((c) => c.as), ...(t.suggests ?? [])].slice(0, 2);
-  return { reply: { title: short || o?.title || t.wrong || 'I couldn’t answer that', ...(says ? { says } : {}), blocks: [...change?.blocks ?? [], ...notes, ...rowsOf(a?.used ?? [])], ...(change ? { keep: change.keep } : {}), next }, ...(change ? { change } : {}) };
+  return { reply: { title: short || o?.title || t.wrong || COULDNT, ...(says ? { says } : {}), blocks: [...change?.blocks ?? [], ...notes, ...rowsOf(a?.used ?? [])], ...(change ? { keep: change.keep } : {}), next }, ...(change ? { change } : {}) };
 }
 /** Its day as somewhere on the arc, for look-ups that have only times. */
 export const pinAt = (id: string, time: string, glyph: string, more: Partial<Pin> = {}): Pin => ({ id, at: Math.round((Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60) * 100) / 100, time, glyph, ...more });
