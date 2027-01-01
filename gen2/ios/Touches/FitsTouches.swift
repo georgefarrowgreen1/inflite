@@ -224,7 +224,7 @@ import XCTest
   private func isOpen(_ name: String, line: UInt = #line) {
     let till = Date().addingTimeInterval(6)
     while Date() < till, !bar(name).isSelected { RunLoop.current.run(until: Date().addingTimeInterval(0.15)) }
-    XCTAssertTrue(bar(name).isSelected, "\(name) isn’t open. Told: \(told)", line: line)
+    XCTAssertTrue(bar(name).isSelected, "\(name) isn’t open. Swiped \(swiped). Told: \(told)", line: line)
     XCTAssertEqual(Self.names.filter { bar($0).isSelected }, [name], "only one’s open", line: line)
     // (until it’s come to rest)
     RunLoop.current.run(until: Date().addingTimeInterval(0.5))
@@ -251,7 +251,13 @@ import XCTest
     return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * x, dy: its.frame.midY))
   }
   /// From side to side: -1 to the next, 1 to the one before.
-  private func swipe(_ way: CGFloat, on name: String) { title(name, 0.5 - way * 0.35).press(forDuration: 0.05, thenDragTo: title(name, 0.5 + way * 0.35)) }
+  private func swipe(_ way: CGFloat, on name: String) {
+    let from = title(name, 0.5 - way * 0.35), to = title(name, 0.5 + way * 0.35)
+    swiped = "\(from.screenPoint) to \(to.screenPoint)"
+    from.press(forDuration: 0.05, thenDragTo: to)
+  }
+  /// Where the last swipe was, for when it came to nothing.
+  private var swiped = "nowhere"
 
   private var told: String { app.staticTexts["heard"].exists ? app.staticTexts["heard"].label : "nothing" }
   private func says(_ start: String) -> Bool {

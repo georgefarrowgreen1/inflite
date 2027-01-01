@@ -72,7 +72,7 @@ describe('what it can’t see', () => {
     }
   }));
   test('she’s told which and where, and not what: it may be read on a locked phone', clocked(async () => {
-    const w = await world(); await add(w.env, tom, event('Birthday tea', TUE, '10:30', '11:30', { space: 'spc_home' })); const { told } = await w.told((await w.wish()).plan!.id); assert.equal(told.length, 1); assert.equal(told[0]!.title, 'Your ride on Tuesday runs into something at Home.'); assert.equal(told[0]!.account, 'acc_maya'); assert.equal(told[0]!.kind, 'reminder'); assert.ok(!JSON.stringify(told).includes('tea'));
+    const w = await world(); await add(w.env, tom, event('Birthday tea', TUE, '10:30', '11:30', { space: 'spc_home' })); const { told } = await w.told((await w.wish()).plan!.id); assert.equal(told.length, 1); assert.equal(told[0]!.title, 'Your ride on Tuesday runs into something at Home.'); assert.equal(told[0]!.account, 'acc_maya'); assert.equal(told[0]!.kind, 'reminder'); /* (but for what it's numbered, which is chance) */ assert.ok(!JSON.stringify(told).replace(/[a-z]{3}_\w+/g, '').includes('tea'));
     const all = await world({ spaces: undefined }), r = await all.wish(); assert.deepEqual((await all.told(r.plan!.id)).told, []);
     const own = await world({ spaces: undefined, scopes: ['day:read', 'plans:write'] }); await add(own.env, maya, { type: 'activity', title: 'Hills', starts: at(TUE, '10:30'), ends: at(TUE, '11:30'), data: { sport: 'ride', planned: true } } as NewItem); assert.equal((await own.told((await own.wish()).plan!.id)).told[0]!.title, 'Your ride on Tuesday runs into something else of yours.');
   }));

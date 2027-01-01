@@ -83,7 +83,7 @@ import XCTest
 
   func testASealedNoteSaysOnlyThat() {
     opens("notes", of: "shelf-sealed")
-    XCTAssertTrue(button("Sealed note, 21 December. Only your devices can open this").waitForExistence(timeout: 6))
+    XCTAssertTrue(button("Sealed note, Yesterday. Only your devices can open this").waitForExistence(timeout: 6))
     button("Open your sealed notes").tap()
     XCTAssertTrue(says("press unlock"), told)
   }

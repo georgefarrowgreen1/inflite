@@ -15,6 +15,8 @@ const run = (name: string, args: object, asked: string, more: object = {}): Prom
 const forward = async (...a: Parameters<typeof run>): Promise<Change> => { const f = await run(...a); assert.ok(f.change, f.text); return f.change; };
 const next = async (x: Change, words: string, more: object = {}): Promise<Change> => { const y = await amend(x, words, ctx(words, { change: x, ...more })); assert.ok(y, `“${words}” isn’t about it`); return y; };
 const rows = (x: Change) => x.blocks.flatMap((b) => b.b === 'rows' ? b.items : []), drafts = (x: Change) => x.blocks.flatMap((b) => b.b === 'draft' ? [b] : []), first = (x: Change) => ((x.steps[0] as { args?: object }).args ?? x.steps[0]!.patch ?? x.steps[0]!.item) as { starts?: string; ends?: string; data?: Record<string, unknown> };
+/** All that's in something, but for its ids, which are made up as they're needed and may have any figure in them. */
+const inside = (x: unknown) => JSON.stringify(x, (k, v: unknown) => k === 'id' ? undefined : v);
 /** Nothing leaves in a test: who'd have been written to is put here. */
 async function sent<T>(go: (out: { by: string; w: Word }[], back: Word[]) => Promise<T>): Promise<T> { const was = { ...sends }, out: { by: string; w: Word }[] = [], back: Word[] = []; for (const by of ['mail', 'chat'] as const) sends[by] = async (w) => { out.push({ by, w }); return { undo: async () => { back.push(w); } }; }; try { return await go(out, back); } finally { Object.assign(sends, was); } }
 const RIDE = ['move_thing', { what: 'Long ride', to: 'Saturday 07:20' }, 'Can I fit the long ride in on Saturday?'] as const;
@@ -51,8 +53,8 @@ test('an invitation follows what it’s for: when that moves so does what they�
 });
 
 test('how a body is, and what somebody has, is never told to anybody else', async () => {
-  const f = await run('write_message', { to: ['Tom'], say: 'My resting heart rate is 48 and I’ll be late.' }, 'tell Tom I’ll be late'); assert.doesNotMatch(JSON.stringify(f.change?.blocks ?? []), /48|heart/i);
-  const known = ['Resting heart rate 48', 'Slept 5 h 10 min', 'Joint account £2,140', 'Twelve rides since December']; const g = await run('write_message', { to: ['Ada'], say: 'I’ve done twelve rides since December.' }, 'write to Ada about how my riding’s been going', { facts: known }); assert.match(drafts(g.change!)[0]!.text, /twelve rides/i); assert.doesNotMatch(JSON.stringify(g.change), /48|5 h 10|2,140/);
+  const f = await run('write_message', { to: ['Tom'], say: 'My resting heart rate is 48 and I’ll be late.' }, 'tell Tom I’ll be late'); assert.doesNotMatch(inside(f.change?.blocks ?? []), /48|heart/i);
+  const known = ['Resting heart rate 48', 'Slept 5 h 10 min', 'Joint account £2,140', 'Twelve rides since December']; const g = await run('write_message', { to: ['Ada'], say: 'I’ve done twelve rides since December.' }, 'write to Ada about how my riding’s been going', { facts: known }); assert.match(drafts(g.change!)[0]!.text, /twelve rides/i); assert.doesNotMatch(inside(g.change), /48|5 h 10|2,140/);
   let given = ''; await run('write_message', { to: ['Ada'], say: 'Riding is going well.' }, 'tell Ada my riding is going well', { facts: known, write: async (o: { about: string; from: string }) => { given = `${o.about}\n${o.from}`; return 'Ada, riding is going well.'; } }); assert.doesNotMatch(given, /48|Slept|2,140/, 'whoever writes it isn’t even shown them');
   assert.ok(private_('I slept 5 hours', 'tell Ada how I slept').length, 'not even when they ask, with the figure in it'); assert.ok(private_('My FTP is 250 watts', 'tell Ada about my ride').length); assert.deepEqual(private_('I’ll be there at eight', ''), []);
 });

@@ -1,8 +1,8 @@
 // Where a device keeps things: IndexedDB, or this page's memory where there isn't one (some private windows).
 export type Table = 'items' | 'answers' | 'queue' | 'meta' | 'keys';
 export const tables: Table[] = ['items', 'answers', 'queue', 'meta', 'keys'];
-/** Without `put`, it's deleted. */
-export interface Write { in: Table; key: string; put?: unknown }
+/** Without `put`, it's deleted. `only`: not unless what's there says so, looked at as it's written, so that nothing can come between the two. */
+export interface Write { in: Table; key: string; put?: unknown; only?(now: unknown): boolean }
 export interface Db {
   get<T>(t: Table, key: string): Promise<T | undefined>;
   all<T>(t: Table): Promise<[string, T][]>;
@@ -36,11 +36,11 @@ export function memoryDb(): Db {
   return {
     lasting: false, get: async (t, k) => copy(all.get(t)!.get(k)) as never,
     all: async (t) => [...all.get(t)!].sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, copy(v)] as never),
-    write: async (w, clear = [], whose) => { if (whose !== undefined && (all.get('meta')!.get('account') ?? whose) !== whose) return; const put = w.map((x) => copy(x)); if (whose !== undefined) all.get('meta')!.set('account', whose); for (const t of clear) all.get(t)!.clear(); for (const x of put) if (x.put === undefined) all.get(x.in)!.delete(x.key); else all.get(x.in)!.set(x.key, x.put); },
+    write: async (w, clear = [], whose) => { if (whose !== undefined && (all.get('meta')!.get('account') ?? whose) !== whose) return; const put = w.map((x) => ({ ...x, put: copy(x.put) })); if (whose !== undefined) all.get('meta')!.set('account', whose); for (const t of clear) all.get(t)!.clear(); for (const x of put) if (x.only && !x.only(all.get(x.in)!.get(x.key))) continue; else if (x.put === undefined) all.get(x.in)!.delete(x.key); else all.get(x.in)!.set(x.key, x.put); },
   };
 }
 const asked = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const into = (tx: IDBTransaction, all: Write[]) => { for (const x of all) if (x.put === undefined) tx.objectStore(x.in).delete(x.key); else tx.objectStore(x.in).put(x.put, x.key); };
+const into = (tx: IDBTransaction, all: Write[]) => { for (const x of all) { const s = tx.objectStore(x.in), go = () => { if (x.put === undefined) s.delete(x.key); else s.put(x.put, x.key); }; if (x.only) { const r = s.get(x.key); r.onsuccess = () => { if (x.only!(r.result)) go(); }; } else go(); } };
 /** All of it happens or none does: if it can't be finished, what's kept stays in the shape it was. */
 function reshape(tx: IDBTransaction, from: number) {
   const read = <T>(t: Table) => { const s = tx.objectStore(t); return [s.getAllKeys(), s.getAll()] as [IDBRequest<IDBValidKey[]>, IDBRequest<T[]>]; }, who = tx.objectStore('meta').get('account'), queue = read<object>('queue'), keys = read<unknown>('keys');
@@ -62,7 +62,7 @@ export function browserDb(name = 'inflite2', idb: IDBFactory = indexedDB): Db {
     write: (w, clear = [], whose) => using((d) => new Promise<void>((ok, no) => {
       const names = [...new Set([...clear, ...w.map((x) => x.in)])]; if (!names.length) return ok(); if (whose !== undefined && !names.includes('meta')) names.push('meta');
       const tx = d.transaction(names, 'readwrite'); tx.oncomplete = () => ok(); tx.onabort = tx.onerror = () => no(tx.error ?? new Error('not kept'));
-      const go = () => { for (const t of clear) tx.objectStore(t).clear(); into(tx, w); tx.commit?.(); }; if (whose === undefined) return go();
+      const go = () => { for (const t of clear) tx.objectStore(t).clear(); into(tx, w); /* (one that looks first has more to ask) */ if (!w.some((x) => x.only)) tx.commit?.(); }; if (whose === undefined) return go();
       const r = tx.objectStore('meta').get('account'); r.onsuccess = () => { if ((r.result ?? whose) !== whose) return; try { tx.objectStore('meta').put(whose, 'account'); go(); } catch (e) { /* (thrown in here, nobody would hear of it) */ no(e as Error); tx.abort(); } };
     })),
   };

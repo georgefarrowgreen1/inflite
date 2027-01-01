@@ -247,7 +247,7 @@ export function shown(d: ShownDeps): Shown {
   }
   async function draft(w: Window, chat: string): Promise<void> { const is = await d.kept.draft(chat).catch(() => null); if (!w.over) w.draft.value = is ?? { t: '' }; }
   function windowOf(id: string, at?: string): Window {
-    const key = `${id} ${at ?? ''}`, there = windows.get(key); if (there) return there; const lines = new Map<string, { sig: string; line: Line }>(); let drawn = false;
+    const key = `${id} ${at ?? ''}`, there = windows.get(key); if (there) return there; const lines = new Map<string, { sig: string; line: Line }>(); let drawn = false, coming = false;
     const w: Window = { id, ...(at ? { at } : {}), chat: signal(undefined), said: signal([]), marks: signal(new Map()), short: signal(false), more: signal(false), back: signal(still), on: signal(still), newFrom: signal(undefined), draft: signal({ t: '' }), begun: false, ready: signal(false), used: 0, left: false, over: false, talk: null as never };
     /** The same line while it's the same, so that only what's changed is drawn again. */
     const same = (l: Line): Line => { const sig = JSON.stringify({ ...l, body: undefined }), was = lines.get(l.id); if (was?.sig === sig && was.line.body === l.body) return was.line; lines.set(l.id, { sig, line: l }); return l; };
@@ -255,7 +255,8 @@ export function shown(d: ShownDeps): Shown {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
       // (what comes once there's something to look at is drawn when its words are open: drawn before, it'd be read out without them, and grow under whoever's reading)
       const was = (id: string) => asleep ? undefined : lines.get(id)?.line, at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine, was(s.id))); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
-      return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine, was(o.id)))] : []))];
+      const here = drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at; coming = here.length < at.length;
+      return [...here.map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine, was(o.id)))] : []))];
     });
     let waited: Later[] = []; const later = computed<Later[]>(() => {
       const bodyOf = (id: string, key: string, sig: string) => { const b = had<Body | null>(key, sig); return b === undefined && !asleep ? waited.find((x) => x.id === id)?.body : b; };
@@ -265,8 +266,8 @@ export function shown(d: ShownDeps): Shown {
     const goBack = () => { void older(w); }, goOn = () => { void newer(w); }, chat = computed<Chat | null | undefined>(() => { const id = w.chat.value; return typeof id === 'string' ? w.ready.value ? chats.value?.find((c) => c.id === id) ?? null : undefined : id; });
     const back = computed<More | undefined>(() => w.more.value || w.back.value.waiting ? { ...w.back.value, get: goBack } : undefined), on = computed<More | undefined>(() => w.short.value ? { ...w.on.value, get: goOn } : undefined);
     (w as { talk: ReadonlySignal<Talk> }).talk = computed<Talk>(() => {
-      const c = chat.value, trust = typeof w.chat.value === 'string' ? d.trust.who(w.chat.value) : null, o = back.value, n = on.value;
-      return { chat: c, lines: c ? all.value : [], ...(w.newFrom.value ? { newFrom: w.newFrom.value } : {}), ...(o ? { older: o } : {}), ...(n ? { newer: n } : {}), typing: c?.typing ?? [], draft: w.draft.value, later: later.value, who: { state: trust?.state ?? 'looking', unknown: (trust?.unknown ?? []).map(them) } };
+      const c = chat.value, its = c ? all.value : [], trust = typeof w.chat.value === 'string' ? d.trust.who(w.chat.value) : null, o = back.value, n = on.value;
+      return { chat: c, lines: its, ...(c && coming ? { coming } : {}), ...(w.newFrom.value ? { newFrom: w.newFrom.value } : {}), ...(o ? { older: o } : {}), ...(n ? { newer: n } : {}), typing: c?.typing ?? [], draft: w.draft.value, later: later.value, who: { state: trust?.state ?? 'looking', unknown: (trust?.unknown ?? []).map(them) } };
     });
     windows.set(key, w); void begin(w); void letGo(key, w); return w;
   }

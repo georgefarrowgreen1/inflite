@@ -9,6 +9,8 @@ export const AskedPage = ({ who, title, day, place, children, actions }: Kids & 
 /** One of those over everything else, a sheet that's open among it, for as long as it's here: it's the page then, and Escape doesn't put it away. */
 export function AskedOver({ children }: Kids) {
   const at = useRef<HTMLDialogElement>(null), opens = () => { if (at.current && !at.current.open) at.current.showModal(); }; useLayoutEffect(opens, []);
+  // (a browser lets a second Escape by, whatever's said of `cancel`: this would shut and be opened again, and one more in between would be the sheet's underneath. So none comes to anything)
+  useLayoutEffect(() => { const none = (e: KeyboardEvent) => { if (e.key === 'Escape') e.preventDefault(); }; addEventListener('keydown', none, true); return () => { removeEventListener('keydown', none, true); }; }, []);
   return <dialog class="i-asked-over" ref={at} onCancel={(e) => { e.preventDefault(); }} onClose={opens}>{children}</dialog>;
 }
 /** One answer of a few, each as big as a thumb. */

@@ -41,13 +41,15 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   useTitle(chat.name);
 
   /* ---- what's drawn: once its words are open, or it'd be drawn twice ---- */
-  const view = at ?? '', [late, setLate] = useState<string>(), drawn = useRef<string | undefined>(undefined), soon = drawn.current !== view && late !== view && lines.some((l) => l.not === 'opening'), opening = talk.chat === undefined || soon || !!at && !lines.length; if (!opening) drawn.current = view;
-  useEffect(() => { const t = setTimeout(() => setLate(view), 500); return () => clearTimeout(t); }, [view]);
+  const view = at ?? '', [late, setLate] = useState<string>(), [slow, setSlow] = useState(false), drawn = useRef<string | undefined>(undefined), newLine = useRef<string | null | undefined>(null),
+    // (what's new is all here before it's settled where that begins, as it's counted from the end: sooner, it'd be put at something older, or all be read at the foot without being seen. One message that's gone to needn't wait for it)
+    unsure = newLine.current === null && !slow && !!base.chat && !!base.coming && chat.unread > 0, soon = drawn.current !== view && late !== view && lines.some((l) => l.not === 'opening'), opening = talk.chat === undefined || soon || unsure && !at || !!at && !lines.length; if (!opening) drawn.current = view;
+  useEffect(() => { const t = setTimeout(() => setLate(view), 500); return () => clearTimeout(t); }, [view]); useEffect(() => { const t = setTimeout(() => setSlow(true), 2000); return () => clearTimeout(t); }, []);
   const shown = (l: Line) => !!at && (l.id === at || l.was === at), aim = lines.find(shown)?.id, lost = !!at && talk.chat !== undefined && !talk.older?.waiting && !aim;
   // (it's a moment between being found and being here)
   useEffect(() => { if (!lost) return; const t = setTimeout(() => { say(talk.older?.error ? 'That message can’t be reached just now.' : 'That message isn’t here any more.'); go(path, { replace: true }); }, 700); return () => clearTimeout(t); }, [lost, at]);
   // (it's found once, from the end of the chat, and kept while they're here. `newFrom` may still be where it was the last time, for a moment)
-  const newLine = useRef<string | null | undefined>(null), upto = useRef(0); if (newLine.current === null && base.chat) { newLine.current = chat.unread ? newOf(base.lines, chat.unread) ?? base.newFrom : undefined; const n = base.lines.find((l) => l.id === newLine.current); upto.current = n ? n.at - 1 : base.lines.findLast((l) => !isOut(l))?.at ?? 0; }
+  const upto = useRef(0); if (newLine.current === null && base.chat && !unsure) { newLine.current = chat.unread && !base.coming ? newOf(base.lines, chat.unread) ?? base.newFrom : undefined; const n = base.lines.find((l) => l.id === newLine.current); upto.current = n ? n.at - 1 : base.lines.findLast((l) => !isOut(l))?.at ?? 0; }
   const newFrom = newLine.current ?? undefined;
   const newest = useRef(false), toNewest = () => { if (!at) return hold.current?.foot(); newest.current = true; go(path, { replace: true }); };
   useLayoutEffect(() => { if (!at && newest.current && !opening) { newest.current = false; hold.current?.foot(); } });
@@ -57,7 +59,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   useEffect(() => { if (!looking || chat.over) return; here(id, true); const t = setInterval(() => here(id, true), 45e3); return () => { clearInterval(t); here(id, false); }; }, [id, looking, !chat.over]);
   // (under the app's own page it's that one they're reading: ../../native/chat.tsx)
   useEffect(() => { if (!last || opening || !looking || hid || !foot.at || talk.newer) return; upto.current = last.at; if (chat.unread || chat.again) void read(id, last.at).catch(() => {}); }, [last?.at, opening, looking, hid, foot.at, !talk.newer, chat.unread, chat.again]);
-  const fresh = base.lines.filter((l) => !l.mine && !l.happened && !l.not && l.at > upto.current).length;
+  const fresh = newLine.current === null ? chat.unread : base.lines.filter((l) => !l.mine && !l.happened && !l.not && l.at > upto.current).length;
 
   /* ---- what can be done ---- */
   const blocked = useBlocked(), gone = !group && !!them && blocked.has(them.account), lift = useDoing(), cannot = !!chat.over || gone || changed.length > 0 || who.state === 'wrong', write = () => { requestAnimationFrame(() => requestAnimationFrame(() => boxHere()?.focus())); };
@@ -78,7 +80,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
       else if (e.key === 'Escape' && !typing) { if (picking.current) { e.preventDefault(); pick(null); } else if (finding.current) { e.preventDefault(); now.current.unsearch(); } }
     }; document.addEventListener('keydown', key, true); return () => document.removeEventListener('keydown', key, true);
   }, []);
-  useEffect(() => { if (query.write && !opening) write(); }, [query.write, opening]);
+  const canWrite = !opening || unsure; useEffect(() => { if (query.write && canWrite) write(); }, [query.write, canWrite]);
   // (there's nobody to give the cursor to when the box would bring the keyboard up: it goes back to what opened it)
   const unsearch = () => { search(false); requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>('#pane .i-chat-head [aria-label="Search this chat"]')?.focus(); }); };
   const picking = useRef(false), finding = useRef(false); picking.current = !!picked; finding.current = searching; now.current.unsearch = unsearch;

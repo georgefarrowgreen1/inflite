@@ -31,7 +31,7 @@ import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { lostOf, type Lost } from './parts/half.ts';
 import { setUnwritten } from './parts/unwritten.ts';
 import { holding } from './parts/hold.ts';
-import { earlierCopy, joined, letGo as letEarlierGo, openCopy, putBy, tidy, type Here } from './parts/earlier.ts';
+import { dropCopy, earlierCopy, joined, letGo as letEarlierGo, openCopy, putBy, tidy, type Here } from './parts/earlier.ts';
 import { inApp } from './parts/in-app.ts';
 import { forgetRides, hasDb, ridesHere, unsaved } from './parts/ride/db.ts';
 import { loadWaits } from './parts/waits.ts';
@@ -167,8 +167,7 @@ async function held(): Promise<Key | null> {
   const here = await kept.get<Here>('device'); if (me.peek()?.account !== who) return null; if (here && replaced(here.wrap.epoch)) { await tidy(kept, me.peek()!); return null; }
   // (one that won't open: the passkey will do it)
   const k = here && await openCopy(here); if (me.peek()?.account !== who) return null; if (k) { isOpen(k); return k; }
-  // (another tab may have the new one by now)
-  if (here && (await kept.get<Here>('device'))?.wrap.id === here.wrap.id) await kept.set('device', undefined); return null;
+  if (here) await dropCopy(kept, here); return null;
 }
 /** The key that's open here, with what another device has since put beside it: an earlier one brought back. Null: there's nothing newer. It's asked once for each, unless it's known to have changed. */
 const looked = new WeakMap<Key, Promise<Key | null>>();
