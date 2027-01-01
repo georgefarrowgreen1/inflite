@@ -7,9 +7,10 @@ import { before as beforehand } from '../../tools/across.mjs'; import { launch }
 import { everyone, found, moved, next, wrangler, type Everybody } from './older.ts'; import { PHONE, device, join, type Device } from './people.ts'; import { stack, type ServiceName, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
 const DAY = 864e5, nothing = mkdtempSync(path(tmpdir(), 'first-')), idOf = (who: string) => invented(who).id, who: Record<string, string> = {}, on: Record<string, Device> = {};
+// (the live one needn’t wait a month for now, as the owner said: NO_MONTH, services/web/wrangler.jsonc. What’s here is how it is without that)
 let s: Stack, b: Browser, g: Everybody, p: Page;
 before(async () => {
-  g = await everyone(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder, vars: { live: { MOVES: '' } } }), launch()]);
+  g = await everyone(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder, vars: { web: { NO_MONTH: '' }, live: { MOVES: '' } } }), launch()]);
   on.maya = await fresh('/', false); on.bea = await fresh(); p = on.maya.page; p.on('request', (q) => { asks.push([`${q.method()} ${new URL(q.url()).pathname}`, Date.now()]); });
   who.maya = (await join(on.maya, await s.invite(), 'Maya')).account; who.bea = (await join(on.bea, await s.invite({ email: 'bea@post.example' }), 'Bea')).account; await run("UPDATE accounts SET role = 'owner' WHERE id = ?", who.maya); await p.reload(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.role === 'owner');
   await (await s.db('live')).prepare("INSERT INTO lost (account, hash, name, at) VALUES (?, 'x', 'An old phone', ?)").bind(who.maya, Date.now()).run(); await moved(s, who.maya, [], true); await moved(s, who.bea, ['files']);

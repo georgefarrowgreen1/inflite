@@ -169,6 +169,15 @@ test('somebody else signs in here: nothing that was good for the last person is 
   const w = anything(), d = w.device(), t = d.tab(); await t.open(); await press(t, 'spaces.list'); assert.deepEqual(await press(t, 'spaces.list'), []); await t.signedOut(); for (const x of ['answers', 'items'] as const) assert.deepEqual(await d.db.all(x), []); assert.deepEqual(await d.db.all('meta'), [['account', '']]);
   const his = d.tab({ call: (async (n: string) => { his.asked.push(n); return n === 'me.get' ? person('acc_tom', 'Tom') : n === 'sync.pull' ? { spaces: [], more: false } : { theirs: n }; }) as unknown as Call }); await his.signedIn(person('acc_tom', 'Tom')); his.net.on = 99; void his.back(); his.heard({ t: 'hello', at: 'x', marks: { ...w.of('acc_ada') } }); await rest(60); const r = his.route('spaces.list'), off = r.use(); await until(() => r.data.value); assert.deepEqual(r.data.value, { theirs: 'spaces.list' }); off();
 });
+test('somebody signs in while the last person’s page is still waiting to hear: what’s theirs is asked for, and that wait comes to nothing', async () => {
+  const w = anything(), t = w.device().tab(); await t.start(); await t.check(); t.net.on = 99; void t.back(); await rest(5); await t.signedOut(); await t.signedIn(person(ada.account, ada.name)); t.took(true); void t.back(); t.heard({ t: 'hello', at: 'x' }); await until(() => t.asked.includes('me.get')); await rest(30); assert.equal(t.asked.filter((n) => n === 'me.get').length, 1);
+});
+test('an InFlite that keeps no counts is asked at once by a page that’s come back: there’s nothing to wait for', async () => {
+  const w = anything(), t = w.device().tab(); await t.start(); await t.check(); t.net.on = 99; t.heard({ t: 'hello', at: 'x' }); await rest(60); const on = t.route('spaces.list'), off = on.use(); await rest(30); t.took(true); void t.back(); await rest(30); assert.ok(t.took().includes('spaces.list')); off();
+});
+test('a screen that broke on what was good: that’s asked for once more, and nothing else is', async () => {
+  const w = anything(), t = w.device().tab(); await t.open(); await press(t, 'spaces.list'); await press(t, 'people.list'); w.clock += 5000; t.route('people.list'); t.took(true); t.doubt(); await rest(30); assert.deepEqual(t.took(true), ['people.list']); assert.deepEqual(await press(t, 'people.list'), []);
+});
 test('signed out while a hello is being looked into: nothing’s written after, and nothing’s good', async () => {
   const w = anything(), d = w.device(), t = d.tab(); await t.start(); await t.check(); let free = () => {}; const held = new Promise<undefined>((ok) => { free = () => ok(undefined); }); t.net.refuse = (n) => n === 'sync.pull' ? held : undefined; void t.connect(); await rest(20); await t.signedOut(); free(); await rest(60); assert.deepEqual(await d.db.all('meta'), [['account', '']]);
 });

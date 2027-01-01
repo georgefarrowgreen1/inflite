@@ -41,7 +41,9 @@ test('by key alone: one’s found, written down, bought more of and sold, each c
   await to(/^Undo$/); await key('Enter'); await until(() => get(it!.id), (i) => i.data.units === 160 && i.data.trades!.length === 2); await pane().getByText('Sold 60 at £9').waitFor({ state: 'detached' });
   // one figure, wherever it's looked at: 160 at £8.94
   const w = await worth(), h = w.holdings.find((x) => x.id === it!.id)!; assert.deepEqual([h.units, h.value], [160, 143040]); await pane().getByText('£1,430.40', { exact: false }).first().waitFor(); await row(it!.title).getByText('£1,430.40', { exact: true }).waitFor(); await list().getByText(money(w.value, w.currency), { exact: true }).first().waitFor();
-  await open(p, '/money'); await list().getByText(money(w.value, w.currency), { exact: true }).first().waitFor(); await row(it!.title).getByText('£1,430.40', { exact: true }).waitFor(); const { got, payers } = await c.maya.ok('money.income', '/v2/money/income'); assert.ok(payers.find((x) => x.item === it!.id)!.year === Math.round(160 * 15.3), 'what it pays goes by the same 160'); assert.ok(got.filter((x) => x.item === it!.id).every((x) => x.units <= 160));
+  await open(p, '/money'); await list().getByText(money(w.value, w.currency), { exact: true }).first().waitFor(); await row(it!.title).getByText('£1,430.40', { exact: true }).waitFor(); const { got, payers } = await c.maya.ok('money.income', '/v2/money/income'); 
+  // (the older one's stand-in pays 9.2p on the 66th day of this year and 6.1p on the 248th, and a twentieth less each year before: one that isn't due yet was last paid a year ago)
+  const now = Date.now(), year = [[66, 9.2], [248, 6.1]].reduce((n, [d, each]) => n + Math.round(160 * (Date.UTC(new Date(now).getUTCFullYear(), 0, d!) <= now ? each! : each! * .95)), 0); assert.ok(Math.abs(payers.find((x) => x.item === it!.id)!.year - year) <= 1, 'what it pays goes by the same 160'); assert.ok(got.filter((x) => x.item === it!.id).every((x) => x.units <= 160));
 });
 
 test('a buy on each of two devices, neither with a connection: both are there, on both', { timeout: 120_000 }, async () => {
