@@ -89,7 +89,7 @@ export interface Draft { t: string; /** the message it answers */ re?: string; f
 /** Something to be said later. `stuck`: its time came and it couldn't go, so it's asked about. */
 export interface Later { id: string; chat: string; due: number; body?: Body; files: Had[]; stuck?: 'keys' | 'people' | 'ended' | 'back' | 'missed'; going?: Going }
 export interface Talk {
-  /** undefined until it's known; null when it isn't there, or isn't any more */ chat: Chat | null | undefined; /** oldest first */ lines: Line[]; /** the first one that was new when it was opened, and it stays that while it is */ newFrom?: string;
+  /** undefined until it's known; null when it isn't there, or isn't any more */ chat: Chat | null | undefined; /** oldest first */ lines: Line[]; /** some have come that aren't among those yet, as their words are still being opened */ coming?: true; /** the first one that was new when it was opened, and it stays that while it is */ newFrom?: string;
   /** more either way: undefined when that's all there is. `waiting` while it's coming, `error` when it can't be reached just now */ older?: More; newer?: More; /** first names */ typing: string[]; draft: Draft; later: Later[]; who: WhoIsHere;
 }
 export interface More { waiting: boolean; error: CallFailed | null; get(): void }

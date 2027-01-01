@@ -46,8 +46,8 @@ const away = new Set<string>();
 function Talking({ at, query, say, shows, chat }: MakerProps & { chat: Of }) {
   const id = chat.id, clock = useNow(), talk = useTalk(id), hue = useHue(), blocked = useBlocked(), shell = useShellSaid(at), [most, show] = useState(FEW), [had, have] = useState<ReadonlySet<string>>(new Set()), [back, put] = useState<string>(), [large, see] = useState<string>(), [days, know] = useState<Record<string, Then>>({}), new4 = whole(), late = useLate(talk.who.state === 'looking', 1500), looking = seen.value;
   // (drawn once its words are open, or it'd be drawn twice)
-  const drawn = useRef(false), slow = useLate(!drawn.current, 500), opening = talk.chat === undefined || !drawn.current && !slow && talk.lines.some((l) => l.not === 'opening'); if (!opening) drawn.current = true;
-  const from = useRef<string | undefined>(undefined); if (talk.chat && !from.current) from.current = (chat.unread ? newOf(talk.lines, chat.unread) : undefined) ?? talk.newFrom;
+  const drawn = useRef(false), slow = useLate(!drawn.current, 500), opening = talk.chat === undefined || !drawn.current && !slow && (talk.lines.some((l) => l.not === 'opening') || !!talk.coming && chat.unread > 0); if (!opening) drawn.current = true;
+  const from = useRef<string | undefined>(undefined); if (talk.chat && !from.current && !talk.coming) from.current = (chat.unread ? newOf(talk.lines, chat.unread) : undefined) ?? talk.newFrom;
   const stands = standingSaid(standing.value, online.value, true), shut = !!stands && stands.way !== 'again' && stands.way !== 'none', ok = !shut && plainOne(chat, talk, blocked, { mine: keywarn.value.mine, late });
   // (as the web's own page has it: while it's what they're looking at, at its foot, where the app opens it. An app from before never says it isn't there, and one that does has a moment to)
   const [foot, stand] = useState(!away.has(id)); useEffect(() => () => { away.delete(id); }, []);

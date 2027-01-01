@@ -149,6 +149,19 @@ run('what’s new is read once they’ve come down to it, and coming back at onc
   // (something found by looking can be answered: the box comes back for it)
   await m.pane.getByRole('button', { name: 'Search this chat' }).click(); await m.getByLabel('Search this chat', { exact: true }).last().fill('Line 30.'); await m.keyboard.press('Enter'); await m.pane.locator('.i-talk-msg[data-at]', { hasText: 'Line 30.' }).waitFor(); await m.menu('Line 30.', 'Answer'); await m.bar.getByText('Answering Tom').waitFor(); await until(() => m.box.evaluate((e) => e === document.activeElement), 'the box to have the cursor');
 });
+// (more before it than is new, and fewer: where it begins is counted from the end, so what isn't open yet would have it in the wrong place)
+for (const [old, fresh] of [[20, 12], [1, 40]] as const) run(`come back to while what’s new is still being opened, it’s at what’s new, and that isn’t read until they’ve come down to it: ${fresh} after ${old}`, async (w, on) => {
+  const { m, t, id } = await two(w, on), unread = () => m.evaluate((id) => thread.chat.chats.value!.find((c) => c.id === id)!.unread, id), all = (n: number) => m.waitForFunction(([id, n]) => thread.chat.chats.value!.find((c) => c.id === id)!.unread === n, [id, n] as const, { timeout: 30_000 });
+  await t.evaluate(async ([id, n]) => { for (let i = 1; i <= n; i++) await thread.chat.say(id, { t: `Before ${i}.` }); }, [id, old] as const); await m.msg(`Before ${old}.`).waitFor(); await all(0); await m.go('/people');
+  // (each is locked, and here opening them takes a while: it does on a phone that's busy)
+  await m.evaluate(() => { const is = SubtleCrypto.prototype.decrypt, w = globalThis as never as { free(): void }, held = new Promise<void>((ok) => { w.free = ok; }); SubtleCrypto.prototype.decrypt = async function (...a) { await held; return is.apply(this, a); }; });
+  await t.evaluate(async ([id, n]) => { for (let i = 1; i <= n; i++) await thread.chat.say(id, { t: `Line ${i}. ${'It’s dry until two on Saturday. '.repeat(5)}` }); }, [id, fresh] as const); await all(fresh);
+  // (and to answer, the cursor's in the box meanwhile)
+  await m.go(`/people/chat/${id}?write=1`); await until(() => m.box.evaluate((e) => e === document.activeElement), 'the box to have the cursor'); assert.equal(await m.pane.getByRole('separator', { name: 'New' }).count(), 0, 'not settled yet'); await m.evaluate(() => { (globalThis as never as { free(): void }).free(); });
+  await m.pane.getByRole('separator', { name: 'New' }).waitFor(); await new Promise((r) => setTimeout(r, 600)); assert.equal(await unread(), fresh, 'it isn’t read while it’s out of sight');
+  assert.match(await m.pane.evaluate((e) => { const line = e.querySelector('.i-talk-new')!; return [...e.querySelectorAll('.i-talk-msg')].find((x) => line.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING)?.textContent ?? ''; }), /Line 1\./, 'the line’s where they’d left off');
+  await m.pane.evaluate((e) => { e.scrollTop = e.scrollHeight; }); await all(0);
+});
 run('nothing written is lost or said twice while something’s being made ready, or when it can’t be', async (w, on) => {
   const { m, t, id } = await two(w, on), png = Buffer.from(await m.evaluate(async () => [...new Uint8Array(await (await thread.photo(800, 600, '#a9d3ea', '#2f5876')).arrayBuffer())])), add = async (what: string, f: { name: string; mimeType: string; buffer: Buffer }[]) => { await m.bar.getByRole('button', { name: 'Add something' }).click(); const [c] = await Promise.all([m.waitForEvent('filechooser'), m.bar.getByRole('button', { name: what, exact: true }).click()]); await c.setFiles(f); };
   // (a photo that takes a while: they write on, go away, and are back before it's gone)
