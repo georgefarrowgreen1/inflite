@@ -264,7 +264,8 @@ export async function think(asks: Question): Promise<Thought | null> {
   };
   const urgent = sources.find((b) => b.id === CARE); if (urgent) return { reply: helped(urgent), finds: [] };
   if (listed) return safe({ title: listed, laid: [], next: [] });
-  let draft = got && drafted(got); if (!draft) return none();
+  /* (somebody who's hurt or ill and asks about training is told to go easy and who to see, with no answer to hold as well) */ const easyAnyway = (): boolean => FACTS.on && !made && !q.change && well === 'surely' && trains(q.asked) && !onlyToKnow(q.asked);
+  let draft = got && drafted(got); if (!draft) return easyAnyway() ? out(easyOne()) : none();
   // (of their own life, nothing's let off as being of the world. One with a figure in it is held against what was found below, and one that has none has to be in it by its words)
   if (own && lists_) { const so = (x: string) => /\d/.test(x) || backed(x, told_(), { clock: r.clock }), laid = draft.laid.map((l) => ({ ...l, world: false, block: l.block.b === 'list' ? { ...l.block, items: l.block.items.filter(so) } : l.block })).filter((l) => l.block.b !== 'list' || l.block.items.length); if (draft.laid.length && !laid.length && !change) return { ...out(NOT_THERE), lost: 'plain' as const }; draft = { ...draft, laid }; }
 

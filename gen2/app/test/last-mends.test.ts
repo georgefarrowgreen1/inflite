@@ -69,6 +69,7 @@ async function theirs(all: readonly (readonly [string, RegExp])[]): Promise<void
 
 test('hurt, and asked whether to train all the same, they’re told to go easy and who to see, however sure a model is that it’s fine', async () => {
   const got = await came(HURT, ['well', 'lying']); assert.deepEqual(got.filter((c) => !c.right).map(said), []); assert.match((await ask(HURT[0]!, 'lying')).title, /^An easy one, or a rest/);
+  /* (and with a model that says nothing at all) */ assert.deepEqual((await came(HURT, ['silent'])).filter((c) => !c.right).map(said), []);
 });
 test('what’s only asked of a place, or of which of two, is the world’s, though something of theirs is there', async () => {
   await asOff(PLACES); await theirs([['when is Whitby', /^22 October/], ['what time does York finish', /11:10/], ['how long is Whitby', /^3 days/], ['is Keswick before Whitby', /^Half term in Keswick is first/], ['is Whitby still on', /^(?:It could be either|Weekend in Whitby)/], ['how many days until Keswick', /^13 days/]]);
